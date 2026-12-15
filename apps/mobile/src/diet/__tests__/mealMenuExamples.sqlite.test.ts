@@ -2,6 +2,7 @@ import { markMealDeleted, readMeal, updateMeal } from '@orot/storage';
 import type { ConversationPhotoReply } from '../../aiFeatures/integration/conversationModelPhotoInput';
 import { nutritionReferenceFoodFromRow } from '../../nutritionReference/nutritionReferenceSearch';
 import { mealFoodSnapshot } from '../mealFoodSnapshot';
+import { renameMenuItem } from '../mealEdits';
 import { mealPhotoNative } from '../mealPhotoNative';
 import { createMealMenuCatalogResolver } from '../mealMenuCatalog';
 import { readMealMenuExamples } from '../mealMenuExamples';
@@ -48,7 +49,9 @@ async function fixture() {
   await f.addMeal('multiple-menus', { menu: [menu, menu] });
   const target = await f.addMeal('target');
   const ids = [first.photos[0]!.id, second.photos[0]!.id];
-  const match = jest.fn(async () => ids.map(id => ({ id, distance: 0.1 })));
+  const match = jest.fn(async (_target: string, candidates: string[]) =>
+    candidates.map(id => ({ id, distance: 0.1 })),
+  );
   jest
     .mocked(mealPhotoNative)
     .mockReturnValue(fakeNative({ matchMealPhotoExamples: match }).native);
@@ -72,7 +75,7 @@ async function fixture() {
     });
     return model;
   }
-  return { ...f, known, ordinary, first, target, ids, match, run };
+  return { ...f, known, ordinary, first, second, target, ids, match, run };
 }
 
 test.each(['없음', '김밥류'])(
@@ -147,3 +150,82 @@ test('never overrides an exact distinct result or rescues a provider refusal', a
     f.close();
   }
 });
+
+test.each([
+  'renamed aliases',
+  'conflicting canonical codes',
+  'conflicting close alias',
+  'far conflicting alias',
+  'same-code alias is not a second vote',
+] as const)(
+  'uses ordinary recognition unless canonical votes agree without a nearby conflict: %s',
+  async scenario => {
+    const f = await fixture();
+    try {
+      if (scenario === 'renamed aliases') {
+        for (const saved of [f.first, f.second]) {
+          const renamed = renameMenuItem(
+            saved.meal,
+            0,
+            '합성 수정 이름',
+            lookupNow,
+          );
+          if (typeof renamed === 'string') throw new Error(renamed);
+          expect(renamed.menuItems[0]?.foodRef).toEqual(
+            saved.meal.menuItems[0]?.foodRef,
+          );
+          await updateMeal(f.database, renamed);
+        }
+      } else if (scenario === 'same-code alias is not a second vote') {
+        const renamed = renameMenuItem(
+          f.second.meal,
+          0,
+          '합성 같은 품목 별칭',
+          lookupNow,
+        );
+        if (typeof renamed === 'string') throw new Error(renamed);
+        await updateMeal(f.database, renamed);
+      } else {
+        const original = f.first.meal.menuItems[0]!;
+        const conflicting = {
+          ...original,
+          name:
+            scenario === 'conflicting canonical codes'
+              ? original.name
+              : '합성 다른 음식 별칭',
+          foodRef: {
+            kind: 'official_db' as const,
+            code: f.ordinary.code,
+            dataVersion: f.ordinary.dataVersion,
+          },
+        };
+        const other = await f.addMeal('example-conflict', {
+          menu: [conflicting],
+        });
+        expect(other.photos).toHaveLength(1);
+      }
+      const far = scenario === 'far conflicting alias';
+      if (far)
+        f.match.mockImplementationOnce(async (_target, ids) =>
+          ids.map(id => ({ id, distance: f.ids.includes(id) ? 0.1 : 0.3 })),
+        );
+      await f.run({ status: 'text', text: '김밥류' });
+      if (
+        scenario === 'renamed aliases' ||
+        scenario === 'same-code alias is not a second vote'
+      )
+        expect(f.match).not.toHaveBeenCalled();
+      else expect(f.match).toHaveBeenCalledTimes(1);
+      expect((await readMeal(f.database, 'target'))!.meal.menuItems).toEqual([
+        expect.objectContaining({
+          name: far ? f.known.name : '김밥류',
+          foodRef: expect.objectContaining({
+            code: far ? f.known.code : f.ordinary.code,
+          }),
+        }),
+      ]);
+    } finally {
+      f.close();
+    }
+  },
+);
