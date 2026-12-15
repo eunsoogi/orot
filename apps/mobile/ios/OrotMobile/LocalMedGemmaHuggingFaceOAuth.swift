@@ -226,7 +226,7 @@ extension LocalMedGemmaSettingsControl {
                         directory: LocalMedGemmaReceivedInventory.appDirectory(), notify: notify,
                     )
                 }
-                if accepted.active == nil, state == .noReceipt {
+                if accepted.active == nil, showsDownloadOffer {
                     presentation.setActionTitle(String(localized: "Download model"))
                 }
             case let .failure(error):

@@ -8,6 +8,9 @@ final class LocalMedGemmaSettingsControl: UIView {
     let presentation = LocalMedGemmaSettingsStatus()
     private let inventory = LocalMedGemmaInventorySchedule()
     private var state: LocalPreparationState = .unavailable
+    var showsDownloadOffer: Bool {
+        state == .noReceipt
+    }
     var preparedForStandardChoice: Bool {
         state == .prepared
     }
