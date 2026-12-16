@@ -4,7 +4,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { readFileSync, existsSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { iosTestConfig, speechJourneyTests } from './ios-test-config.mjs';
+import { resolveIosTestRunProfile, speechJourneyTests } from './ios-test-config.mjs';
 import { backupTests, iosTestInventory } from './ios-test-inventory.mjs';
 import { resolveIosTestProfileSelection } from './ios-test-profile-selection.mjs';
 import { verifyIosTestSimulator } from './ios-test-simulator.mjs';
@@ -24,14 +24,14 @@ import { iosTestXcodeArguments } from './ios-test-xcode-arguments.mjs';
 import { prepareSelectedMedicalDocumentPhoto } from './medical-document-photo-fixture.mjs';
 import { verifySystemAppearanceSelection } from './run-ios-system-appearance-test.mjs';
 
-const [profile, runFile, ownerFile, results, ...selected] = process.argv.slice(2);
+const [destination, runFile, ownerFile, results, ...selected] = process.argv.slice(2);
 if (!results)
   throw new Error(
     'Usage: run-ios-tests.mjs <profile> <xctestrun> <owner-file> <xcresult> [test-identifiers]',
   );
-const spec = iosTestConfig(profile);
+const { spec, selectionProfile: profile } = resolveIosTestRunProfile(destination);
 const owner = JSON.parse(readFileSync(ownerFile, 'utf8'));
-if (verifyIosTestSimulator(owner, profile).state !== 'Booted')
+if (verifyIosTestSimulator(owner, destination).state !== 'Booted')
   throw new Error('iOS tests require their booted owned simulator');
 if (!existsSync(runFile) || existsSync(results))
   throw new Error('Missing products or existing integration results');
@@ -161,7 +161,7 @@ if (new Set(tests.map((test) => test.split('/')[0])).size !== 1)
   throw new Error('iOS and UI targets require separate verified invocations');
 // A single destination and worker avoid test-runner clones and retries concealing the first result.
 // Boot sampling already records host processes; do not block XCTest startup on a duplicate ps query.
-prepareSelectedMedicalDocumentPhoto(profile, owner, tests, {
+prepareSelectedMedicalDocumentPhoto(destination, owner, tests, {
   standaloneFixture: isFixtureProfile && !fixtureSession,
   galleryPhotoReceipt: process.env.OROT_IOS_GALLERY_PHOTO_RECEIPT,
   explicitSelection: selected.length === 1,
@@ -184,7 +184,7 @@ const stopLifecycleDiagnostics = await startIosSimulatorLifecycleDiagnosticsForU
   udid: owner.udid,
   path: resolve(results) + '.lifecycle.log',
   invocationId,
-  profile,
+  profile: destination,
   tests,
   uiTarget: spec.uiTarget,
 });
