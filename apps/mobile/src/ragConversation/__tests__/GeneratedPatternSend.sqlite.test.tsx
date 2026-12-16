@@ -25,10 +25,10 @@ import {
   protectGeneratedPatternSelection,
 } from '../testSupport/generatedPatternPickerHarness';
 import {
+  commitAndNotifyPatternDeletion,
   materialArchiveData,
   materialArchiveGeneration,
 } from '../testSupport/expectMaterialArchive';
-
 const mockNativeProtection = jest.fn<Promise<boolean>, []>();
 jest.mock('../conversationExecutionNative', () =>
   require('../../../test-support/conversationExecutionNativeMock').protectedExecutionMock(
@@ -37,11 +37,9 @@ jest.mock('../conversationExecutionNative', () =>
     true,
   ),
 );
-
 const modelAnswer = '이전에 선택한 분석의 합성 답변';
 const patternId = 'test-pattern';
 const question = '선택한 이전 결과를 보여 주세요.';
-
 test.each([
   'ready',
   'no-meaningful-difference',
@@ -49,6 +47,7 @@ test.each([
   'lock',
   'recipient',
   'deletion',
+  'notified-deletion',
 ] as const)(
   'an explicitly selected saved pattern reaches only the authorized durable send: %s',
   async mode => {
@@ -153,14 +152,16 @@ test.each([
         await f.db.execute('DELETE FROM conversation_artifacts WHERE id=?', [
           patternId,
         ]);
+      if (mode === 'notified-deletion')
+        await act(() => commitAndNotifyPatternDeletion(f.db, patternId));
       if (mode === 'lock') boundary.lock();
       if (mode === 'recipient') {
         recipient = 'Different synthetic recipient';
         await view.rerender(ui(2));
       }
-      await act(async () => {
-        await fireEvent.press(screen.getByTestId('rag-conversation-send'));
-      });
+      const pressSend = () =>
+        act(() => fireEvent.press(screen.getByTestId('rag-conversation-send')));
+      await pressSend();
       if (mode !== 'ready' && mode !== 'no-meaningful-difference') {
         await waitFor(() =>
           expect(store.getSnapshot().sessions[0]?.busy).toBe(false),
@@ -169,13 +170,20 @@ test.each([
         expect(lookup).not.toHaveBeenCalled();
         expect(boundary.confirm).not.toHaveBeenCalled();
         expect(await f.storage.read('pattern-send-2')).toBeNull();
-        if (mode === 'recipient') {
+        if (mode === 'recipient' || mode === 'notified-deletion') {
           expect(screen.getByText('선택한 생성 자료 제거')).toBeVisible();
           await fireEvent.press(screen.getByText('선택한 생성 자료 제거'));
           expect(screen.queryByText('선택한 생성 자료 제거')).toBeNull();
           expect(
             screen.getByRole('button', { name: '첨부 항목 선택' }),
           ).toBeEnabled();
+        }
+        if (mode === 'notified-deletion') {
+          await pressSend();
+          expect(send).toHaveBeenCalledTimes(1);
+          expect(send.mock.calls[0]?.[3]).not.toHaveProperty(
+            'selectedMaterial',
+          );
         }
         return;
       }

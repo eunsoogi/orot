@@ -1,4 +1,5 @@
 import { presentEvidenceSource } from '../../aiFeatures/integration/evidenceSourcePresentation';
+import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
 import type { SqlDatabase } from '@orot/storage';
 import {
   providerSuccess,
@@ -213,4 +214,17 @@ export async function expectMaterialArchive(
       signal,
     ),
   ).toEqual({ status: 'unavailable' });
+}
+
+export async function commitAndNotifyPatternDeletion(
+  database: SqlDatabase,
+  id: string,
+) {
+  await database.execute('DELETE FROM conversation_artifacts WHERE id = ?', [
+    id,
+  ]);
+  notifyLocalSourceDeleted('local', new Set([id]), {
+    removedCatalogArtifactId: id,
+    catalogRemoval: true,
+  });
 }

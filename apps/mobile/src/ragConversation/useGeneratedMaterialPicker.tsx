@@ -68,25 +68,25 @@ export function useGeneratedMaterialPicker(
       }),
     [enabled, store, id],
   );
-  const observe = useCallback(() => {
-    const ticket = active.current;
-    if (!ticket) return;
-    if (!current('display', true)) {
-      clear();
-      return;
-    }
-    if (ticket.retired || current('display')) return;
-    if (!ticket.selection) {
-      clear();
-      return;
-    }
-    // Preserve only the removable label. Clearing the whole ticket here would
-    // make the same Send fall through to the ordinary composer route.
-    active.current = { retired: true };
-    ticket.sending?.abort();
-    ticket.catalog?.remove();
-    setPage(undefined);
-  }, [current, clear]);
+  const observe = useCallback(
+    (committedDeletion = false) => {
+      const ticket = active.current;
+      if (!ticket) return;
+      if (!current('display', true)) return clear();
+      if (ticket.retired || (!committedDeletion && current('display'))) return;
+      if (!ticket.selection) {
+        clear();
+        return;
+      }
+      // Preserve only the removable label. Clearing the whole ticket here would
+      // make the same Send fall through to the ordinary composer route.
+      active.current = { retired: true };
+      ticket.sending?.abort();
+      ticket.catalog?.remove();
+      setPage(undefined);
+    },
+    [current, clear],
+  );
   useLayoutEffect(() => observe(), [modelRevision, observe]);
   useLayoutEffect(() => {
     if (!enabled) return;
@@ -104,7 +104,7 @@ export function useGeneratedMaterialPicker(
       store.directPhotoDrafts.subscribe(observe),
       store.photoDrafts.subscribe(observe),
       subscribeLocalDataClear(clear),
-      subscribeLocalSourceDeletion(clear),
+      subscribeLocalSourceDeletion(() => observe(true)),
       root?.(visible => {
         if (!visible) clear();
       }),
