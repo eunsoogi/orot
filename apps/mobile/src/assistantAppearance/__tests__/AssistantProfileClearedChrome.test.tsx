@@ -107,7 +107,7 @@ test.each([
       geometry,
       resolveNavigationRootLayout(geometry),
     );
-    expect(frame.reservedRegions.map(({ id }) => id)).toEqual([
+    expect(frame?.reservedRegions.map(({ id }) => id)).toEqual([
       'initial',
       'second',
     ]);
