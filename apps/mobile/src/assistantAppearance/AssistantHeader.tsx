@@ -7,6 +7,7 @@ import {
   Pressable,
   StyleSheet,
   View,
+  type LayoutChangeEvent,
 } from 'react-native';
 import { ComposerGlassBackground } from '../ragConversation/ComposerGlassBackground';
 import { AppText } from '../layout/AppText';
@@ -50,12 +51,14 @@ export function AssistantHeader({
   showStatusText = true,
   editable = true,
   visualLift = 0,
+  onLayout,
 }: {
   session: ConversationSession;
   status?: string | null;
   showStatusText?: boolean;
   editable?: boolean;
   visualLift?: number;
+  onLayout?: (event: LayoutChangeEvent) => void;
 }) {
   const appearance = useAssistantAppearance();
   return appearance ? (
@@ -66,6 +69,7 @@ export function AssistantHeader({
       showStatusText={showStatusText}
       editable={editable}
       visualLift={visualLift}
+      onLayout={onLayout}
     />
   ) : null;
 }
@@ -78,12 +82,14 @@ function ActiveAssistantHeader({
   showStatusText,
   editable,
   visualLift,
+  onLayout,
 }: {
   session: ConversationSession;
   status?: string | null;
   showStatusText: boolean;
   editable: boolean;
   visualLift: number;
+  onLayout?: (event: LayoutChangeEvent) => void;
   appearance: NonNullable<ReturnType<typeof useAssistantAppearance>>;
 }) {
   const focused = useIsFocused();
@@ -126,6 +132,7 @@ function ActiveAssistantHeader({
       disabled={!editable}
       accessibilityState={{ disabled: !editable }}
       onPress={appearance.edit}
+      onLayout={onLayout}
       style={styles.container}
       testID="assistant-floating-identity"
     >

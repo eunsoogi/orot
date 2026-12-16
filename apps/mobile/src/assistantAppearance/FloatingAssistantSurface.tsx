@@ -1,5 +1,10 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import {
+  StyleSheet,
+  View,
+  useWindowDimensions,
+  type LayoutChangeEvent,
+} from 'react-native';
 import { useNavigationContentFrame } from '../navigation/navigationContentFrame';
 import type { ConversationSession } from '../ragConversation/conversationSessionTypes';
 import { useAssistantAppearance } from './AssistantAppearanceProvider';
@@ -10,6 +15,7 @@ import {
   assistantProfileMaximumWidth,
   assistantProfileMinimumWidth,
   centeredProfileBelowGear,
+  clearMeasuredProfileOcclusion,
 } from './assistantProfileGeometry';
 import { AssistantHeader } from './AssistantHeader';
 import { appSpacing } from '../layout/appSpacing';
@@ -49,6 +55,21 @@ export function FloatingAssistantSurface({
   interactiveReply?: boolean;
 }) {
   const [height, setHeight] = useState(0);
+  const [profileSize, setProfileSize] = useState<{
+    width: number;
+    height: number;
+  }>();
+  const measureProfile = useCallback(
+    ({ nativeEvent: { layout } }: LayoutChangeEvent) => {
+      const { width, height } = layout;
+      setProfileSize(previous =>
+        previous?.width === width && previous.height === height
+          ? previous
+          : { width, height },
+      );
+    },
+    [],
+  );
   const [surfaceHeight, setSurfaceHeight] = useState(0);
   const appearance = useAssistantAppearance();
   const frame = useNavigationContentFrame();
@@ -79,6 +100,15 @@ export function FloatingAssistantSurface({
           lift,
         )
       : undefined;
+  // Use the identity's own bounds, not the title frame which includes this padding.
+  const profileTop = fallback
+    ? clearMeasuredProfileOcclusion(
+        identityWidth === undefined ? frame : null,
+        fallback,
+        profileSize,
+        lift,
+      )
+    : undefined;
   const reservedHeight = !hideIdentity && appearance?.ready ? height : 0;
   useEffect(() => {
     onReplyViewport?.(
@@ -122,7 +152,7 @@ export function FloatingAssistantSurface({
             style={[
               styles.profile,
               topIndicator && styles.profileAtSystemTop,
-              fallback && { paddingTop: fallback.top },
+              profileTop !== undefined && { paddingTop: profileTop },
             ]}
             testID="assistant-floating-profile-frame"
             materialFrameTestID="assistant-floating-profile-material-frame"
@@ -148,6 +178,7 @@ export function FloatingAssistantSurface({
                 status={profileStatus}
                 showStatusText={showProfileStatusText}
                 visualLift={profileVisualLift}
+                onLayout={measureProfile}
               />
             </View>
           </TitleBlurSurface>

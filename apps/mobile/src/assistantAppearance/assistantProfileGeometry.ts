@@ -24,13 +24,7 @@ export function centeredProfileBelowGear(
   const body = frame.availableContentFrame;
   const axis = body.x + body.width / 2;
   const floor = Math.min(width, assistantProfileMinimumWidth) / 2;
-  const left = axis - width / 2;
-  const right = axis + width / 2;
-  const relevant = frame.reservedRegions
-    .filter(region => region.isActive && region.kind === 'occlusion')
-    .map(region => region.frame)
-    .filter(region => region.x < right && region.x + region.width > left)
-    .sort((a, b) => a.y - b.y);
+  const relevant = profileOcclusions(frame, axis, width);
   let position = body.y + top;
   const overlaps = (region: (typeof relevant)[number]) =>
     region.y < position + assistantProfileMinimumHeight &&
@@ -52,4 +46,42 @@ export function centeredProfileBelowGear(
     );
   }
   return { top: position - body.y, width: Math.max(0, 2 * half) };
+}
+
+/** Expand only the vertical safety check to the actual wrapped hit target.
+ * The width and base origin are independent of any previous movement. */
+export function clearMeasuredProfileOcclusion(
+  frame: NavigationContentFrame | null,
+  base: { top: number; width: number },
+  measured: { width: number; height: number } | undefined,
+  lift: number,
+) {
+  if (!frame || !measured || measured.width <= 0 || measured.height <= 0)
+    return base.top;
+  const body = frame.availableContentFrame;
+  const axis = body.x + body.width / 2;
+  const width = Math.min(base.width, measured.width);
+  let top = body.y + base.top;
+  for (const region of profileOcclusions(frame, axis, width)) {
+    if (
+      region.y < top + measured.height &&
+      region.y + region.height > top - lift
+    )
+      top = region.y + region.height + lift + appSpacing.sm;
+  }
+  return top - body.y;
+}
+
+function profileOcclusions(
+  frame: NavigationContentFrame,
+  axis: number,
+  width: number,
+) {
+  const left = axis - width / 2;
+  const right = axis + width / 2;
+  return frame.reservedRegions
+    .filter(region => region.isActive && region.kind === 'occlusion')
+    .map(region => region.frame)
+    .filter(region => region.x < right && region.x + region.width > left)
+    .sort((a, b) => a.y - b.y);
 }

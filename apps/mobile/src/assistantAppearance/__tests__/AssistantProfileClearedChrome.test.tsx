@@ -1,5 +1,5 @@
 import '../../../test-support/mocks/focusedRoute';
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import { StyleSheet, View } from 'react-native';
 import { FloatingSettingsInsetContext } from '../../layout/floatingSettingsInset';
 import {
@@ -75,5 +75,65 @@ test.each([
       maxWidth: cap,
     });
     expect(frame).toHaveStyle({ paddingTop: top, paddingHorizontal: 16 });
+  },
+);
+
+test.each([
+  [174, 200],
+  [269, 60],
+])(
+  'a measured wrapped identity clears only an intersecting second region at x=%i',
+  async (x, expectedTop) => {
+    const region = (
+      id: string,
+      frame: { x: number; y: number; width: number; height: number },
+    ) => ({
+      id,
+      kind: 'occlusion' as const,
+      isActive: true,
+      frame,
+      margins: { top: 0, left: 0, right: 0, bottom: 0 },
+    });
+    const geometry = createNavigationGeometrySnapshot({
+      windowBounds: { x: 0, y: 0, width: 320, height: 669 },
+      safeAreaInsets: { top: 0, left: 0, right: 0, bottom: 0 },
+      reservedRegionsSupported: true,
+      reservedRegions: [
+        region('initial', { x: 230, y: 6, width: 60, height: 50 }),
+        region('second', { x, y: 168, width: 35, height: 24 }),
+      ],
+    });
+    const frame = resolveNavigationContentFrame(
+      geometry,
+      resolveNavigationRootLayout(geometry),
+    );
+    expect(frame.reservedRegions.map(({ id }) => id)).toEqual([
+      'initial',
+      'second',
+    ]);
+    await render(
+      <NavigationContentFrameContext.Provider value={frame}>
+        <FloatingSettingsInsetContext.Provider
+          value={{ inset: 150, clearBelow: 60 }}
+        >
+          <FloatingAssistantSurface session={session}>
+            <View />
+          </FloatingAssistantSurface>
+        </FloatingSettingsInsetContext.Provider>
+      </NavigationContentFrameContext.Provider>,
+    );
+    const profile = () =>
+      screen.getByTestId('assistant-floating-profile-frame');
+    const measure = (height: number) =>
+      fireEvent(screen.getByTestId('assistant-floating-identity'), 'layout', {
+        nativeEvent: { layout: { x: 50, y: 0, width: 176, height } },
+      });
+    expect(profile()).toHaveStyle({ paddingTop: 60 });
+    await measure(216);
+    expect(profile()).toHaveStyle({ paddingTop: expectedTop });
+    await measure(216);
+    expect(profile()).toHaveStyle({ paddingTop: expectedTop });
+    await measure(100);
+    expect(profile()).toHaveStyle({ paddingTop: 60 });
   },
 );
