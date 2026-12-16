@@ -40,13 +40,12 @@ export function NavigationRouteSceneBody({
   if (!savedReport) return scroll;
   // The shell has already measured or reserved Back and the home area. Move
   // the actual clip boundary above that region without counting it twice.
+  const backClearance = {
+    marginBottom: reserveBack ? scrollContentInsets.bottom : 0,
+  };
   return (
     <View
-      style={[
-        styles.fill,
-        styles.clip,
-        { marginBottom: reserveBack ? scrollContentInsets.bottom : 0 },
-      ]}
+      style={[styles.fill, styles.clip, backClearance]}
       testID="navigation-saved-report-viewport"
     >
       {scroll}
