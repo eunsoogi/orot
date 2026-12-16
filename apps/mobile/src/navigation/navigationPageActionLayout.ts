@@ -47,6 +47,7 @@ export function pageActionRailLayout({
   actionCount,
   hasContextualBack = false,
   pinContextualBack = false,
+  compact = false,
 }: {
   height: number;
   top: number;
@@ -56,11 +57,13 @@ export function pageActionRailLayout({
   actionCount: number;
   hasContextualBack?: boolean;
   pinContextualBack?: boolean;
+  compact?: boolean;
 }) {
   const available = Math.max(0, height - top - bottom);
   // The root surface follows the canonical destination count; shared Back gets its own 48pt target and 4pt gap.
   const navHeight = rootTabs
-    ? NAVIGATION_ROOT_RAIL_HEIGHT +
+    ? NAVIGATION_ROOT_RAIL_HEIGHT -
+      (compact ? 54 : 0) +
       (hasContextualBack ? NAVIGATION_ROOT_BACK_GROUP_HEIGHT : 0)
     : navigationCount * step;
   const pageSpace = available - navHeight;
@@ -155,5 +158,8 @@ export const pageActionDockStyles = StyleSheet.create({
     justifyContent: 'flex-end',
     gap: appSpacing.sm,
   },
-  railActions: { position: 'absolute', gap: appSpacing.xs },
+  railActions: {
+    position: 'absolute',
+    gap: NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING,
+  },
 });

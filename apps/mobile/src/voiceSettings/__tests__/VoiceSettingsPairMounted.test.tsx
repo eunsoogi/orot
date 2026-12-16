@@ -1,3 +1,4 @@
+import { chooseSystemOption } from '../../layout/testSupport/systemSelectionTestSupport';
 import '../../../test-support/mocks/safeArea';
 import '../../../test-support/mocks/liveVoiceRuntime';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
@@ -196,8 +197,7 @@ test('starting a new paired save removes the earlier success before showing a de
       await view.findByTestId('inference-disclosure-allow'),
     );
   expect(await view.findByText(t('modelSettings.voiceSaved'))).toBeVisible();
-  await fireEvent.press(view.getByTestId('live-voice-language'));
-  await fireEvent.press(view.getByRole('radio', { name: '영어' }));
+  await chooseSystemOption('live-voice-language', '영어');
   await fireEvent.press(view.getByTestId('voice-settings-save'));
   expect(view.queryByText(t('modelSettings.voiceSaved'))).toBeNull();
   await fireEvent.press(await view.findByTestId('inference-disclosure-cancel'));

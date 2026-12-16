@@ -13,6 +13,8 @@ import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { currentEvidenceCondition } from '../../healthEvidence/evidenceCandidateScope';
 import { readOverviewMetricSnapshot } from './metricReadCancellation';
 import { readOverviewChartHealthContext } from '../../healthEvidence/healthContext/healthContextReport';
+import { readOverviewBodyMassChartHealthContext } from './readOverviewBodyMassChartHealthContext';
+import { readOverviewScopedQuantityChartHealthContext } from './readOverviewScopedQuantityChartHealthContext';
 import {
   isOverviewDerivedHeartRate,
   overviewMetrics,
@@ -50,13 +52,22 @@ export async function projectOverviewMetricSnapshot(
   selection: readonly OverviewMetric[] = [],
   chartReport?: Awaited<ReturnType<typeof readOverviewChartHealthContext>>,
   presentation?: 'overview-display',
-  sleepOnly = false,
+  scope?: 'sleep' | 'bodyMass' | 'workouts',
 ) {
   const window = overviewMetricWindow(now);
+  const sleepOnly = scope === 'sleep';
   const results: Partial<Record<OverviewMetric, OverviewMetricProjection>> = {};
   const report =
     chartReport ??
-    (await readOverviewChartHealthContext(tx, window, presentation, sleepOnly));
+    (await (scope === 'bodyMass'
+      ? readOverviewBodyMassChartHealthContext(tx, window)
+      : scope === 'workouts'
+        ? readOverviewScopedQuantityChartHealthContext(
+            tx,
+            window,
+            'overview-workouts',
+          )
+        : readOverviewChartHealthContext(tx, window, presentation, sleepOnly)));
   const quantityTruncated = report.limitations.includes(
     'quantity_sensor_series_limit_reached',
   );
@@ -64,7 +75,7 @@ export async function projectOverviewMetricSnapshot(
   const end = localQueryTimestampKeyExpression(
     "json_extract(r.payload_json, '$.endedAt')",
   );
-  const names = await readOverviewMetricSourceNames(tx, window, sleepOnly);
+  const names = await readOverviewMetricSourceNames(tx, window, scope);
   const complete = report.days.filter(day => !day.partial);
   const previous = complete.slice(-14, -7);
   const recent = complete.slice(-7);
@@ -108,7 +119,7 @@ export async function projectOverviewMetricSnapshot(
       !before.includes('') &&
       JSON.stringify(before) === JSON.stringify(after);
   }
-  for (const metric of sleepOnly ? (['sleep'] as const) : overviewMetrics) {
+  for (const metric of scope ? [scope] : overviewMetrics) {
     if (isOverviewDerivedHeartRate(metric)) {
       if (selection.includes(metric)) {
         const derived = await projectOverviewDerivedHeartRate(

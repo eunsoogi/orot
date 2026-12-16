@@ -19,7 +19,7 @@ enum LiteratureConsentUITestConditions {
         XCTAssertFalse(node("provider-selection-confirmation").exists)
         option.tap()
         // Settings includes literature in the model review, not a pre-disclosure toggle.
-        NavigationPageActionUITestConditions.tap(app, id: "provider-selection-confirm", label: "이 AI 사용")
+        NavigationPageActionUITestConditions.tap(app, id: "provider-selection-confirm", label: "저장")
 
         // For this on-device choice, Europe PMC is the only external recipient.
         let sheet = node("inference-disclosure-sheet")

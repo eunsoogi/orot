@@ -14,8 +14,10 @@ import { appFontSizes } from '../../layout/appTypography';
 /** Account controls use actual authentication state; model selection never implies consent. */
 export function ProviderCatalogAccount({
   setup,
+  showAction = true,
 }: {
   readonly setup: ChatGPTAccountSetup;
+  readonly showAction?: boolean;
 }) {
   const index = setup.accounts.findIndex(
     account => account.issuedClientID === setup.selectedAccountID,
@@ -59,7 +61,7 @@ export function ProviderCatalogAccount({
                 : copy.chatGPTNoAccounts}
             </Text>
           </Pressable>
-          {actionVisible ? (
+          {showAction && actionVisible ? (
             <View
               pointerEvents="box-none"
               style={shared.catalogActionLane}

@@ -206,6 +206,7 @@ export function NavigationPageActionDock({
   return (
     <Surface
       {...surfaceProps}
+      clearChrome
       actions={descriptors}
       isPageDock
       pageMetricsRequest={

@@ -5,6 +5,7 @@ import { AppText as Text } from '../layout/AppText';
 import type { FeatureSectionState } from '../providers/selection/FeatureSectionState';
 import { FeatureVoiceModelPicker } from './FeatureVoiceModelPicker';
 import { VoiceModelGroups } from './VoiceModelGroups';
+import { providerSettingsStyles as shared } from '../layout/providerSettingsPresentation';
 import { VoiceSettingsSaveSection } from './VoiceSettingsSaveSection';
 
 export function VoiceSettingsPresentation({
@@ -32,16 +33,19 @@ export function VoiceSettingsPresentation({
   return (
     <View testID="voice-settings-panel">
       {unavailable ? (
-        <Text accessibilityRole="alert">
-          {t('modelSettings.liveVoicePairRecovery')}
-        </Text>
+        <View style={shared.catalogContent}>
+          <Text accessibilityRole="alert">
+            {t('modelSettings.liveVoicePairRecovery')}
+          </Text>
+        </View>
       ) : null}
       {active ? overlay : null}
       {section ? (
-        <>
-          <FeatureVoiceModelPicker {...compact} section={section} />
-          {compact.mode === 'openai-api' ? compactDetails : null}
-        </>
+        <FeatureVoiceModelPicker
+          {...compact}
+          section={section}
+          details={compact.mode === 'openai-api' ? compactDetails : null}
+        />
       ) : (
         <VoiceModelGroups {...legacy} />
       )}

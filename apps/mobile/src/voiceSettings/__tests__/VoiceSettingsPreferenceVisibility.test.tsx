@@ -84,26 +84,35 @@ test('saved Live shows the saved catalog preference, with the adjacent option co
   const language = view.getByTestId('live-voice-language');
   const button = view.getByRole('button', { name: '목소리 언어' });
   expect(language).toBeTruthy();
-  expect(view.getByText('한국어')).toBeTruthy();
-  expect(view.getByText('노을 (한국어)')).toBeTruthy();
+  expect(language).toHaveProp('accessibilityValue', { text: '한국어' });
+  expect(view.getByTestId('live-voice-voice')).toHaveProp(
+    'accessibilityValue',
+    {
+      text: '노을 (한국어)',
+    },
+  );
   const pane = view.getByTestId('openai-voice-preferences');
   const shellInset =
     StyleSheet.flatten(pane.parent?.props.style).paddingHorizontal ?? 0;
   const boxInset = StyleSheet.flatten(group.props.style).paddingHorizontal;
-  for (const closed of [button, view.getByTestId('live-voice-voice')]) {
-    expect(closed.props.accessibilityState.expanded).toBe(false);
-    const rowStyle = StyleSheet.flatten(closed.props.style);
+  for (const [control, selected] of [
+    [button, '한국어'],
+    [view.getByTestId('live-voice-voice'), '노을 (한국어)'],
+  ] as const) {
+    expect(control.props.selector.choices).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ label: selected, checked: true }),
+      ]),
+    );
+    const paint = view.getByText(selected, {
+      includeHiddenElements: true,
+    }).parent;
+    const rowStyle = StyleSheet.flatten(paint?.props.style);
     expect(rowStyle.minHeight).toBe(44);
     expect(shellInset + boxInset + rowStyle.paddingHorizontal).toBe(
       providerCatalogContentInset,
     );
   }
-  await fireEvent.press(button);
-  const expanded = view.getByRole('radio', { name: '한국어' });
-  expect(
-    shellInset +
-      boxInset +
-      StyleSheet.flatten(expanded.props.style).paddingHorizontal,
-  ).toBe(providerCatalogContentInset);
+  expect(view.queryByRole('radiogroup')).toBeNull();
   expect(StyleSheet.flatten(group.props.style).paddingBottom).toBe(8);
 });

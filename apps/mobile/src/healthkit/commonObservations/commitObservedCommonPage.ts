@@ -1,3 +1,4 @@
+import { captureOverviewPointCommit } from '../../routes/overview/overviewPointCommits';
 import {
   insertAbsentHealthObservations,
   readStoredRecordsByIds,
@@ -28,6 +29,10 @@ export async function commitObservedCommonPage(input: {
   current?: () => boolean;
   recoveryRejection?: Error;
 }) {
+  const receipt =
+    input.feature === 'steps' || input.feature === 'bodyMass'
+      ? captureOverviewPointCommit(input.repository)
+      : undefined;
   let upserted = 0;
   const deleted = await commitHealthKitChanges(
     input.repository,
@@ -56,8 +61,10 @@ export async function commitObservedCommonPage(input: {
           input.candidates,
           guardBatchInsert,
         ));
-      if (inserted) upserted = input.candidates.length;
-      else if (
+      if (inserted) {
+        upserted = input.candidates.length;
+        for (const row of input.candidates) receipt?.record(row);
+      } else if (
         sql &&
         beforeBatchInsert &&
         input.candidates.length >= 2 &&
@@ -79,7 +86,10 @@ export async function commitObservedCommonPage(input: {
             continue;
           }
           const next = preserveIngestedAt(existing, candidate);
-          if (next !== existing) changed.push(next);
+          if (next !== existing) {
+            changed.push(next);
+            receipt?.record(existing);
+          }
         }
         if (absent.length >= 2) {
           const batchInserted = await insertAbsentHealthObservations(
@@ -99,7 +109,9 @@ export async function commitObservedCommonPage(input: {
         }
         // Modified existing rows still flow through writer.get + writer.put so
         // commitHealthKitChanges captures exact pre/post period facts.
+        for (const row of absent) receipt?.record(row);
         for (const next of changed) {
+          receipt?.record(next);
           await writer.get('health_observation', next.id);
           await writer.put('health_observation', next);
           upserted++;
@@ -110,6 +122,8 @@ export async function commitObservedCommonPage(input: {
           const next = preserveIngestedAt(existing, candidate);
           if (next !== existing) {
             await writer.put('health_observation', next);
+            receipt?.record(existing);
+            receipt?.record(next);
             upserted++;
           }
         }
@@ -135,5 +149,6 @@ export async function commitObservedCommonPage(input: {
     (upserted > 0 || input.deletedIds.size > 0)
   )
     notifyOverviewHeartRateImportCommitted();
+  receipt?.publish();
   return { upserted, deleted };
 }

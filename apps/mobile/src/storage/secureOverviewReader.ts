@@ -1,3 +1,4 @@
+import { readOverviewStepsClockFacet } from '../routes/overview/readOverviewStepsClockFacet';
 import { createSecureOverviewChartReads } from './secureOverviewChartReads';
 import { observeColdOverview } from '../appEntry/coldOverviewTrace';
 import {
@@ -107,8 +108,14 @@ export function createSecureOverviewReader(
       reborrow,
     });
   };
-  const { chart, readSleepDisplay, readSleepEpisode } =
-    createSecureOverviewChartReads(run);
+  const {
+    chart,
+    readSleepDisplay,
+    readBodyMassDisplay,
+    readWorkoutsDisplay,
+    readBloodPressureDisplay,
+    readSleepEpisode,
+  } = createSecureOverviewChartReads(run);
   const readWorkoutChoice = (
     signal: AbortSignal,
     publish: (receipt: WorkoutChoiceReceipt) => void,
@@ -148,6 +155,33 @@ export function createSecureOverviewReader(
       tx => readSelectedOverviewStepChange(tx, now, signal, metric),
       signal,
       publish,
+    );
+  const readStepsClockDisplay = (
+    now: Date,
+    signal: AbortSignal,
+    current: () => boolean,
+    expected: string | null,
+    publish: OverviewProjectionPublication<
+      Awaited<ReturnType<typeof readOverviewStepsClockFacet>>
+    >,
+  ) =>
+    run(
+      tx =>
+        expected === null
+          ? Promise.resolve(undefined)
+          : readOverviewStepsClockFacet(
+              tx,
+              now,
+              expected,
+              () => !signal.aborted && current(),
+            ),
+      signal,
+      publish,
+      true,
+      undefined,
+      undefined,
+      false,
+      { current },
     );
   const readBodyMass = (
     now: Date,
@@ -190,6 +224,10 @@ export function createSecureOverviewReader(
     readHeartRate,
     readSleepEpisode,
     readSleepDisplay,
+    readBodyMassDisplay,
+    readWorkoutsDisplay,
+    readStepsClockDisplay,
+    readBloodPressureDisplay,
     readWorkoutDuration,
     readBodyMass,
     readWorkoutChoice,

@@ -1,3 +1,7 @@
+import { captureOverviewStepsClock } from './overviewStepsClock';
+import { captureOverviewWorkoutClock } from './overviewWorkoutClock';
+import { captureBodyMassClock } from './overviewBodyMassClock';
+import { captureOverviewBloodPressureClock } from './readOverviewBloodPressure';
 import {
   localQueryTimestampKey,
   localQueryTimestampKeyExpression,
@@ -13,21 +17,35 @@ export type OverviewClockWitness = Readonly<{
   validBefore: number;
   fromInclusive: string;
   timeZone: string;
+  sleepOnly?: true;
+  bodyMassValidBefore?: number | undefined;
+  bloodPressureValidBefore?: number | undefined;
+  workoutsValidBefore?: number | undefined;
+  stepsValidBefore?: number | undefined;
 }>;
 
-/** Conservative time-only bound for the default local Heart/Sleep chart.
- * It conveys neither source revision nor permission. Run only in the same
- * already admitted transaction as the exact projection; other cohorts need
- * their own bounds, including deferred Steps and independent native workouts. */
+/** Positive time trigger for selected local Heart and, if selected, Sleep.
+ * Run only inside the admitting chart transaction. This proves a reason to
+ * refresh these projections, not that any other selected panel is current.
+ * It conveys neither source revision nor permission. */
 export async function captureDefaultOverviewClock(
   tx: SqlExecutor,
   now: Date,
   selection: readonly string[],
 ): Promise<OverviewClockWitness | undefined> {
+  const sleep = selection.includes('sleep');
+  const heartSelected = selection.includes('heartRate');
+  const bodyMass = selection.includes('bodyMass');
+  const pressure = selection.includes('bloodPressure');
+  const workouts = selection.includes('workouts');
+  const steps = selection.includes('steps');
   if (
-    selection.length !== 2 ||
-    !selection.includes('heartRate') ||
-    !selection.includes('sleep') ||
+    (!heartSelected &&
+      !sleep &&
+      !bodyMass &&
+      !pressure &&
+      !workouts &&
+      !steps) ||
     !Number.isFinite(now.getTime())
   )
     return;
@@ -44,6 +62,12 @@ export async function captureDefaultOverviewClock(
     overviewQuantityConcept.restingHeartRate,
     overviewQuantityConcept.walkingHeartRate,
   ];
+  const cohort =
+    [heartSelected ? heart : '', sleep ? overviewAsleepIntervalCondition : '']
+      .filter(Boolean)
+      .map(predicate => `(${predicate})`)
+      .join(' OR ') || '0';
+  const concepts = heartSelected ? heartCategories : [];
   const cutoff = localQueryTimestampKey(window.toExclusive);
   const edge = localQueryTimestampKey(midnight.toISOString());
   const current = currentEvidenceCondition('health_observation');
@@ -52,13 +76,13 @@ export async function captureDefaultOverviewClock(
       `SELECT
          (SELECT r.effective_at FROM health_observations r
           WHERE ${current} AND ${at} >= ? AND ${at} < ?
-            AND (${heart} OR (${overviewAsleepIntervalCondition}))
+            AND (${cohort})
           ORDER BY ${at} LIMIT 1) AS next_point,
          EXISTS(SELECT 1 FROM health_observations r
           WHERE ${current}
-            AND (${heart} OR (${overviewAsleepIntervalCondition}))
+            AND (${cohort})
             AND ${at} < ? AND ${end} >= ?) AS ongoing_interval`,
-      [cutoff, edge, ...heartCategories, ...heartCategories, cutoff, cutoff],
+      [cutoff, edge, ...concepts, ...concepts, cutoff, cutoff],
     );
     const row = rows[0];
     if (!row || (row.ongoing_interval !== 0 && row.ongoing_interval !== 1))
@@ -67,13 +91,36 @@ export async function captureDefaultOverviewClock(
     if (next !== null && typeof next !== 'string') return;
     const boundary = next === null ? midnight.getTime() : Date.parse(next);
     if (!Number.isFinite(boundary) || boundary < now.getTime()) return;
+    const bodyMassValidBefore = bodyMass
+      ? await captureBodyMassClock(tx, now, midnight)
+      : undefined;
+    const bloodPressureValidBefore = pressure
+      ? await captureOverviewBloodPressureClock(tx, now, midnight).catch(
+          () => undefined,
+        )
+      : undefined;
+    const workoutsValidBefore = workouts
+      ? await captureOverviewWorkoutClock(tx, now, midnight).catch(
+          () => undefined,
+        )
+      : undefined;
+    const stepsValidBefore = steps
+      ? await captureOverviewStepsClock(tx, now, window.timeZone).catch(
+          () => undefined,
+        )
+      : undefined;
     return {
+      stepsValidBefore,
+      workoutsValidBefore,
+      bloodPressureValidBefore,
       capturedAt: now.getTime(),
       validBefore: row.ongoing_interval
         ? now.getTime() + 1
         : Math.min(Math.max(boundary, now.getTime() + 1), midnight.getTime()),
       fromInclusive: window.fromInclusive,
       timeZone: window.timeZone,
+      ...(sleep && !heartSelected ? { sleepOnly: true as const } : {}),
+      ...(bodyMassValidBefore === undefined ? {} : { bodyMassValidBefore }),
     };
   } catch {
     return;
@@ -88,6 +135,15 @@ export function overviewClockCurrent(receipt: OverviewClockWitness, now: Date) {
     time >= receipt.validBefore
   )
     return false;
+  return overviewClockWindowCurrent(receipt, now);
+}
+
+export function overviewClockWindowCurrent(
+  receipt: OverviewClockWitness,
+  now: Date,
+) {
+  const time = now.getTime();
+  if (!Number.isFinite(time) || time < receipt.capturedAt) return false;
   const window = overviewMetricWindow(now);
   return (
     window.fromInclusive === receipt.fromInclusive &&

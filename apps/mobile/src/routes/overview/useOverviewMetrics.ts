@@ -1,8 +1,8 @@
+import { createOverviewTabClockRefresh } from './overviewTabClockRefresh';
 import {
-  createOverviewTabClockRefresh,
   overviewDisplayFacet,
   overviewMetricReaders,
-} from './overviewTabClockRefresh';
+} from './overviewTabReadFacets';
 import { createCompatibilityWorkoutGate } from './overviewHeartGeneration';
 import {
   createScopedOverviewReadRetry,
@@ -38,7 +38,7 @@ export function useOverviewMetrics() {
     selectionGeneration,
     hasSnapshot,
     publishChart,
-    publishSleep,
+    publishLocalMetric,
     clearSnapshot,
     discardOrdinaryChart,
     retireWorkout,
@@ -109,9 +109,9 @@ export function useOverviewMetrics() {
       () => visible.current && selectionCurrent(),
       (snapshot, proof, trace) =>
         publishChart(snapshot, selectionStart, proof, trace),
-      publishSleep,
+      publishLocalMetric,
     );
-    const settled = () => clock.onReturn(mayPublish);
+    const settled = () => clock.onReturn(mayPublish, invalidateSnapshot);
     const gate = createCompatibilityWorkoutGate(controller.signal);
     const { interruption, heartRead, workoutChart, finish } =
       createOverviewInterruptedWorkout({
@@ -229,7 +229,7 @@ export function useOverviewMetrics() {
     visible,
     retry,
     publishChart,
-    publishSleep,
+    publishLocalMetric,
     clearSnapshot,
     setHeart,
     setState,

@@ -1,22 +1,49 @@
+import { useRef, type ReactNode } from 'react';
 import {
   Platform,
   View,
   StyleSheet,
   Pressable,
   requireNativeComponent,
+  type NativeSyntheticEvent,
   type StyleProp,
   type ViewProps,
   type ViewStyle,
 } from 'react-native';
 import { AppSymbol } from './AppSymbol';
 import { appColors } from './appColors';
+import { appRadii } from './appRadii';
+
+/** The top strip passes the same semantic action payload already used by the rail. */
+type GlassIconNavigationAction = Readonly<{
+  id: string;
+  label: string;
+  accessibilityLabel: string;
+  testID: string;
+  primary?: boolean;
+  destructive?: boolean;
+  neutralSelection?: boolean;
+}>;
+
+export type SystemSelectionChoice = Readonly<{
+  id: string;
+  label: string;
+  disabled?: boolean;
+}>;
 
 interface NativeProps extends ViewProps {
+  selector?: {
+    value: string;
+    choices: readonly (SystemSelectionChoice & { checked: boolean })[];
+  };
+  onMenuChoice?: (event: NativeSyntheticEvent<{ id: string }>) => void;
+  navigationAction?: GlassIconNavigationAction;
   symbolName: string;
   visualScale: number;
   actionLabel: string;
   actionHint: string;
   actionTestID: string;
+  actionSelected: boolean;
   disabled: boolean;
   busy: boolean;
   onGlassIconPress: () => void;
@@ -37,13 +64,19 @@ export function GlassIconButton({
   style,
   testID = '',
   visualScale = 1,
+  navigationAction,
 }: {
+  readonly navigationAction?: GlassIconNavigationAction;
   readonly visualScale?: number;
   readonly symbolName: string;
   readonly accessibilityLabel: string;
   readonly accessibilityHint?: string;
   readonly accessibilityRole?: 'button';
-  readonly accessibilityState?: { disabled?: boolean; busy?: boolean };
+  readonly accessibilityState?: {
+    disabled?: boolean;
+    busy?: boolean;
+    selected?: boolean;
+  };
   readonly disabled?: boolean;
   readonly onPress?: () => void;
   readonly style?: StyleProp<ViewStyle>;
@@ -56,13 +89,22 @@ export function GlassIconButton({
   const invoke = () => {
     if (!disabled) onPress?.();
   };
+  const danger =
+    navigationAction?.neutralSelection !== true &&
+    navigationAction?.destructive === true;
+  const prominent =
+    !danger &&
+    navigationAction?.neutralSelection !== true &&
+    navigationAction?.primary === true;
   return NativeButton ? (
     <NativeButton
       symbolName={symbolName}
+      navigationAction={navigationAction}
       visualScale={scale}
       actionLabel={accessibilityLabel}
       actionHint={accessibilityHint}
       actionTestID={testID}
+      actionSelected={accessibilityState?.selected ?? false}
       disabled={disabled}
       busy={accessibilityState?.busy ?? false}
       onGlassIconPress={invoke}
@@ -78,13 +120,21 @@ export function GlassIconButton({
       accessibilityState={{ ...accessibilityState, disabled }}
       disabled={disabled}
       onPress={invoke}
-      style={style}
+      style={[style, (danger || prominent) && styles.fallbackTone]}
       testID={testID}
     >
       <View pointerEvents="none" style={{ transform: [{ scale }] }}>
         <AppSymbol
           name={symbolName}
-          color={disabled ? appColors.secondary : appColors.text}
+          color={
+            disabled
+              ? appColors.secondary
+              : danger
+                ? appColors.danger
+                : prominent
+                  ? appColors.primaryText
+                  : appColors.text
+          }
         />
       </View>
     </Pressable>
@@ -92,6 +142,83 @@ export function GlassIconButton({
 }
 
 const styles = StyleSheet.create({
+  fallbackTone: {
+    borderRadius: appRadii.full,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   // UIKit owns the border. A React border shrinks the bridged control inside its layout box.
   native: { borderRadius: 0, borderWidth: 0, overflow: 'visible' },
 });
+
+/** Paint stays in the shared select row. The native button alone handles taps,
+ * accessibility and the system UIMenu; React never mounts an option list. */
+export function SystemSelectionMenu({
+  label,
+  value,
+  selected,
+  choices,
+  disabled,
+  onSelect,
+  children,
+  testID,
+}: {
+  readonly label: string;
+  readonly value: string;
+  readonly selected?: string;
+  readonly choices: readonly SystemSelectionChoice[];
+  readonly disabled?: boolean;
+  readonly onSelect: (id: string) => void;
+  readonly children: ReactNode;
+  readonly testID: string;
+}) {
+  const blocked = disabled || choices.length === 0;
+  const live = useRef({ choices, onSelect, blocked });
+  live.current = { choices, onSelect, blocked };
+  return (
+    <View>
+      <View
+        pointerEvents="none"
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+      >
+        {children}
+      </View>
+      {NativeButton ? (
+        <NativeButton
+          actionLabel={label}
+          actionHint=""
+          actionSelected={false}
+          actionTestID={testID}
+          symbolName=""
+          visualScale={1}
+          disabled={Boolean(blocked)}
+          busy={false}
+          accessibilityRole="button"
+          accessibilityLabel={label}
+          accessibilityValue={{ text: value }}
+          accessibilityState={{ disabled: Boolean(blocked) }}
+          selector={{
+            value,
+            choices: choices.map(choice => ({
+              ...choice,
+              checked: selected === choice.id,
+            })),
+          }}
+          onGlassIconPress={() => {}}
+          onMenuChoice={({ nativeEvent: { id } }) => {
+            const current = live.current;
+            if (
+              !current.blocked &&
+              current.choices.some(
+                choice => choice.id === id && !choice.disabled,
+              )
+            )
+              current.onSelect(id);
+          }}
+          style={StyleSheet.absoluteFill}
+        />
+      ) : null}
+    </View>
+  );
+}

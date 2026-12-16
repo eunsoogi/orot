@@ -127,11 +127,25 @@ export function useOverviewDisplayState(
     },
     [],
   );
-  const publishSleep = useCallback(
-    (sleep: OverviewMetricProjection | undefined) => {
+  const publishLocalMetric = useCallback(
+    (
+      metric: 'sleep' | 'bodyMass' | 'bloodPressure' | 'workouts' | 'steps',
+      value: OverviewMetricProjection | undefined,
+      empty?: typeof bloodPressureEmpty | 'partial-empty',
+    ) => {
+      if (metric === 'steps') {
+        setStepRequest(undefined);
+        setUnconfirmedSteps(false);
+        setSettledSteps(empty === 'partial-empty' ? empty : undefined);
+      }
       setChart(previous => ({
         ...previous,
-        metrics: { ...previous.metrics, sleep },
+        metrics: { ...previous.metrics, [metric]: value },
+        ...(metric === 'bloodPressure'
+          ? {
+              bloodPressureEmpty: empty === 'partial-empty' ? undefined : empty,
+            }
+          : {}),
       }));
     },
     [],
@@ -222,7 +236,7 @@ export function useOverviewDisplayState(
     selectionGeneration,
     hasSnapshot,
     publishChart,
-    publishSleep,
+    publishLocalMetric,
     clearSnapshot,
     discardOrdinaryChart,
     retireWorkout,

@@ -1,4 +1,5 @@
 import { presentEvidenceSource } from '../../aiFeatures/integration/evidenceSourcePresentation';
+import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
 import type { SqlDatabase } from '@orot/storage';
 import {
   providerSuccess,
@@ -21,9 +22,10 @@ type Catalog = NonNullable<
   Awaited<ReturnType<typeof generatedMaterialSelection>>
 >;
 
-function dependencies(database: SqlDatabase) {
+export function materialArchiveData(database: SqlDatabase) {
   const storage = createConversationArtifactStorage(database);
-  const data = localData([]).data;
+  const fixture = localData([]);
+  const { data } = fixture;
   Object.assign(data, createLocalEvidenceData(database), {
     repository: createLocalHealthEvidenceRepository(database),
   });
@@ -37,38 +39,11 @@ function dependencies(database: SqlDatabase) {
     });
   data.conversationArtifactDiscovery = async registry =>
     createConversationArtifactDiscovery({ database, storage, registry, data });
-  return data;
+  return fixture;
 }
 
-export async function expectMaterialArchive(
-  database: SqlDatabase,
-  selection: NonNullable<Awaited<ReturnType<Catalog['pick']>>>,
-  retire: () => void,
-) {
-  const parent = selection.identity();
-  const preview = JSON.parse((await selection.read())!.content);
-  const expected =
-    preview.questions?.[0]?.questionText ??
-    preview.sections?.[0]?.summary ??
-    preview.sections?.[0]?.content;
-  expect(expected).toBeTruthy();
-  const data = dependencies(database);
-  const storage = await data.openConversationArtifactStorage!();
-  const fake = publicEvidenceFixture();
-  const signal = fake.controller.signal;
-  const sessionId = 'archive-' + parent.type;
-  const id = 'answer-' + sessionId;
-  const createdAt = '2090-01-01T00:00:00.000Z';
-  const question = '선택한 이전 결과를 보여 주세요.';
-  await storage.createSession(sessionId, await storage.currentGeneration());
-  await storage.startRequest({
-    id,
-    sessionId,
-    sessionVersion: 0,
-    createdAt,
-    question,
-  });
-  const generate = jest.fn(async (request: LanguageModelRequest) => {
+export function materialArchiveGeneration(answer = '저장된 자료') {
+  return jest.fn(async (request: LanguageModelRequest) => {
     const alias = JSON.stringify(request.messages).match(
       /\\"evidenceId\\":\\"(e\d+)\\"/,
     )?.[1];
@@ -76,7 +51,7 @@ export async function expectMaterialArchive(
       ? providerSuccess({
           text: JSON.stringify({
             type: 'result',
-            value: { answerKind: 'prior_output', answer: '저장된 자료' },
+            value: { answerKind: 'prior_output', answer },
             citations: [alias],
           }),
           finishReason: 'complete' as const,
@@ -94,6 +69,37 @@ export async function expectMaterialArchive(
           ],
         });
   });
+}
+
+export async function expectMaterialArchive(
+  database: SqlDatabase,
+  selection: NonNullable<Awaited<ReturnType<Catalog['pick']>>>,
+  retire: () => void,
+) {
+  const parent = selection.identity();
+  const preview = JSON.parse((await selection.read())!.content);
+  const expected =
+    preview.questions?.[0]?.questionText ??
+    preview.sections?.[0]?.summary ??
+    preview.sections?.[0]?.content;
+  expect(expected).toBeTruthy();
+  const { data } = materialArchiveData(database);
+  const storage = await data.openConversationArtifactStorage!();
+  const fake = publicEvidenceFixture();
+  const signal = fake.controller.signal;
+  const sessionId = 'archive-' + parent.type;
+  const id = 'answer-' + sessionId;
+  const createdAt = '2090-01-01T00:00:00.000Z';
+  const question = '선택한 이전 결과를 보여 주세요.';
+  await storage.createSession(sessionId, await storage.currentGeneration());
+  await storage.startRequest({
+    id,
+    sessionId,
+    sessionVersion: 0,
+    createdAt,
+    question,
+  });
+  const generate = materialArchiveGeneration();
   const send = createRagConversationService({
     consent: {
       ...fake.consent,
@@ -159,8 +165,8 @@ export async function expectMaterialArchive(
   const { target } = result.committedRecordingCitations;
   retire();
   expect(await selection.recheck()).toBe(false);
-  const archive = createArchivedCitationService(async () =>
-    dependencies(database),
+  const archive = createArchivedCitationService(
+    async () => materialArchiveData(database).data,
   );
   const opened = await archive.resolve(target, 0, signal);
   expect(opened?.kind).toBe('detail');
@@ -208,4 +214,17 @@ export async function expectMaterialArchive(
       signal,
     ),
   ).toEqual({ status: 'unavailable' });
+}
+
+export async function commitAndNotifyPatternDeletion(
+  database: SqlDatabase,
+  id: string,
+) {
+  await database.execute('DELETE FROM conversation_artifacts WHERE id = ?', [
+    id,
+  ]);
+  notifyLocalSourceDeleted('local', new Set([id]), {
+    removedCatalogArtifactId: id,
+    catalogRemoval: true,
+  });
 }

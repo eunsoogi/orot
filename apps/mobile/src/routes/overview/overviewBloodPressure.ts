@@ -136,7 +136,7 @@ function stat(values: readonly number[]): OverviewBloodPressureStat {
 /** Blood pressure is a point reading: the headline is the latest real pair,
  * the chart is a daily mean of admitted pairs, and nothing is interpolated. */
 export function projectOverviewBloodPressure(
-  report: OverviewChartHealthContext,
+  report: Pick<OverviewChartHealthContext, 'window' | 'days' | 'limitations'>,
   components: readonly OverviewBloodPressureComponent[],
 ): { projection: OverviewMetricProjection | null; unpaired: boolean } {
   const { admitted, excluded, mixedUnits } = admitPairs(components);

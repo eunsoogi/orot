@@ -8,6 +8,7 @@ import {
   dietClassificationOption,
   loadDietClassificationSelection,
 } from '../../diet/dietClassificationModel';
+import { useFeatureModelCommit } from './FeatureModelCommitSurface';
 import { useNavigationRouteActions } from '../../navigation/useNavigationRouteActions';
 import { FeatureLanguageModelPicker } from './FeatureLanguageModelPicker';
 import type { FeatureSectionState } from './FeatureSectionState';
@@ -101,7 +102,10 @@ export function FeatureDietModelPanel({
     )
       return;
     const captured = store.liveWitness();
-    if (!captured) return;
+    if (!captured) {
+      setSaveError(true);
+      return;
+    }
     const stamp = ++epoch.current;
     const current = () =>
       stamp === epoch.current &&
@@ -137,6 +141,25 @@ export function FeatureDietModelPanel({
   const disabled =
     loading || loadError || saving || !pending || !exact(pending);
   const label = t('modelSettings.confirmLanguage');
+  const featureCommit = useFeatureModelCommit(
+    section.active && pending
+      ? {
+          label,
+          id: 'confirm-diet-model',
+          cancelID: 'cancel-diet-model',
+          testID: 'provider-selection-confirm',
+          blocked: disabled,
+          busy: saving,
+          reason:
+            disabled && !saving ? t('modelSettings.accountReadFailed') : null,
+          onSave: save,
+          onCancel: () => {
+            setPending(null);
+            setSaveError(false);
+          },
+        }
+      : undefined,
+  );
   const hasDock = useNavigationRouteActions(
     [
       {
@@ -163,7 +186,7 @@ export function FeatureDietModelPanel({
           ]
         : []),
     ],
-    section.active,
+    section.active && !featureCommit,
   );
   return (
     <>
@@ -186,10 +209,14 @@ export function FeatureDietModelPanel({
       />
       {loadError || saveError ? (
         <AppText accessibilityRole="alert">
-          {t('modelSettings.accountReadFailed')}
+          {t(
+            saveError
+              ? 'provider.selection.storageSaveError'
+              : 'modelSettings.accountReadFailed',
+          )}
         </AppText>
       ) : null}
-      {section.active && pending && !hasDock ? (
+      {section.active && pending && !featureCommit && !hasDock ? (
         <AppButton
           title={label}
           testID="provider-selection-confirm"

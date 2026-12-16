@@ -1,3 +1,5 @@
+import { bindOverviewPointCommitOwner } from '../../routes/overview/overviewPointCommits';
+import { agentMemoryDatabaseFacade } from '../agentMemoryDatabaseFacade';
 import { installNativeModule } from '../../../test-support/installNativeModule';
 import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { open, type DB } from '@op-engineering/op-sqlite';
@@ -86,6 +88,11 @@ export async function fixture() {
     },
   });
   let owner: DB | null = db as unknown as DB;
+  bindOverviewPointCommitOwner(
+    repository,
+    agentMemoryDatabaseFacade(db),
+    () => owner === db,
+  );
   return {
     queries,
     setStepsFailure(next: boolean) {

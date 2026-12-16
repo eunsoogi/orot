@@ -1,12 +1,15 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useNavigationContentFrame } from '../navigation/navigationContentFrame';
 import type { ConversationSession } from '../ragConversation/conversationSessionTypes';
 import { useAssistantAppearance } from './AssistantAppearanceProvider';
+import { useFloatingSettingsInset } from '../layout/floatingSettingsInset';
 import { TitleBlurSurface } from '../layout/TitleBlurSurface';
 import { FloatingIdentityInset } from './FloatingIdentityInset';
+import { assistantProfileMaximumWidth } from './assistantProfileGeometry';
 import { AssistantHeader } from './AssistantHeader';
 import { appSpacing } from '../layout/appSpacing';
+import { focusedContentColumn } from '../layout/reportReadingLayout';
 
 // The title blur feathers into the transcript; its Reduce Transparency
 // fallback ends at the profile edge and never covers the reply or rows.
@@ -44,7 +47,19 @@ export function FloatingAssistantSurface({
   const [height, setHeight] = useState(0);
   const [surfaceHeight, setSurfaceHeight] = useState(0);
   const appearance = useAssistantAppearance();
-  const topIndicator = useNavigationContentFrame()?.systemIndicatorAtTop;
+  const frame = useNavigationContentFrame();
+  const floatingSettingsInset = useFloatingSettingsInset();
+  const topIndicator = frame?.systemIndicatorAtTop;
+  const { width } = useWindowDimensions();
+  const contentWidth = frame?.availableContentFrame.width ?? width;
+  const identityLane = Math.min(contentWidth, identityWidth ?? contentWidth);
+  // Only a profile wide enough to reach the gear moves. Keep the body,
+  // reading column, passive blur and already safe centered profile unchanged.
+  const profileWidth = Math.min(assistantProfileMaximumWidth, identityLane);
+  const existingTrailing =
+    contentWidth - identityLane + (identityLane - profileWidth) / 2;
+  const profileTrailing =
+    2 * Math.max(0, floatingSettingsInset - existingTrailing);
   const reservedHeight = !hideIdentity && appearance?.ready ? height : 0;
   useEffect(() => {
     onReplyViewport?.(
@@ -94,12 +109,22 @@ export function FloatingAssistantSurface({
             solidBottomInset={profileMaterialReach}
             onLayout={event => setHeight(event.nativeEvent.layout.height)}
           >
-            <AssistantHeader
-              session={session}
-              status={profileStatus}
-              showStatusText={showProfileStatusText}
-              visualLift={profileVisualLift}
-            />
+            {/* Constrain interactive content, not the passive window-edge blur. */}
+            <View
+              pointerEvents="box-none"
+              style={[
+                styles.profileColumn,
+                profileTrailing > 0 && { paddingEnd: profileTrailing },
+              ]}
+              testID="assistant-profile-content-column"
+            >
+              <AssistantHeader
+                session={session}
+                status={profileStatus}
+                showStatusText={showProfileStatusText}
+                visualLift={profileVisualLift}
+              />
+            </View>
           </TitleBlurSurface>
           {reply ? (
             <View
@@ -141,5 +166,6 @@ const styles = StyleSheet.create({
     marginHorizontal: appSpacing.lg,
     alignItems: 'center',
   },
+  profileColumn: { ...focusedContentColumn, alignItems: 'center' },
   profileAtSystemTop: { paddingTop: 0 },
 });

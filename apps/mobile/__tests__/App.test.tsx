@@ -1,3 +1,7 @@
+import {
+  requestSharedBack,
+  getSharedBack,
+} from '../test-support/requestSharedBack';
 import '../test-support/mocks/backupReady';
 import '../test-support/mocks/safeArea';
 import '../src/routes/testSupport/activeSettingsSyncProtection';
@@ -85,7 +89,6 @@ test('keeps Home compact and groups calendar and appointment management under th
   const bridge = createCalendarBridge();
   const loadAppointments = jest.fn(async () => store.repository);
   await renderApp({ loadAppointments, calendarBridge: bridge });
-
   expect(screen.getByTestId('rag-conversation-screen')).toBeTruthy();
   await selectTab('overview');
   expect(screen.getByTestId('overview-title')).toHaveTextContent('한눈에');
@@ -99,26 +102,26 @@ test('keeps Home compact and groups calendar and appointment management under th
     screen.getByTestId('navigation-tab-overview').props.accessibilityState,
   ).toEqual(expect.objectContaining({ selected: true }));
   await waitFor(() => expect(loadAppointments).toHaveBeenCalledTimes(1));
-
   await selectTab('records');
   await fireEvent.press(screen.getByTestId('records-open-schedule'));
   expect(screen.queryByTestId('records-section-tabs')).toBeNull();
-  expect(screen.getByTestId('navigation-back')).toBeTruthy();
+  expect(getSharedBack().kind).toBe('gesture');
   expect(screen.queryByTestId('navigation-route-columns-route-1')).toBeNull();
   expect(screen.getByTestId('calendar-title')).toHaveTextContent('일정');
   expect(screen.queryByTestId('calendar-connect')).toBeNull();
   expect(screen.getByTestId('schedule-open-appointments')).toBeTruthy();
-  expect(screen.getByTestId('open-medical-appointments')).toHaveTextContent(
-    /일정 분류/,
+  expect(screen.getByTestId('open-medical-appointments')).toHaveProp(
+    'accessibilityLabel',
+    '일정 분류',
   );
   expect(bridge.requestAccessAndListUpcomingEvents).not.toHaveBeenCalled();
 
   await fireEvent.press(screen.getByTestId('schedule-open-appointments'));
   expect(screen.getByRole('header', { name: '예약' })).toBeTruthy();
   expect(screen.queryByTestId('navigation-tab-schedule')).toBeNull();
-  await fireEvent.press(screen.getByTestId('navigation-back'));
+  await requestSharedBack();
   expect(screen.getByTestId('calendar-title')).toHaveTextContent('일정');
-  await fireEvent.press(screen.getByTestId('navigation-back'));
+  await requestSharedBack();
   expect(screen.getByTestId('records-title')).toBeVisible();
 });
 
@@ -144,7 +147,7 @@ test('opens provider settings from Settings and returns there on Back', async ()
   ).toBeTruthy();
   expect(screen.getByTestId('settings-provider-screen')).toBeTruthy();
   expect(screen.queryByTestId('chatgpt-account-action')).toBeNull();
-  await fireEvent.press(screen.getByTestId('navigation-back'));
+  await requestSharedBack();
   await waitFor(() =>
     expect(screen.getByTestId('settings-title')).toBeTruthy(),
   );
@@ -159,13 +162,14 @@ test('keeps consent-gated recording reachable from Records', async () => {
   await fireEvent.press(await screen.findByTestId('saved-recordings-new'));
   expect(await screen.findByRole('header', { name: '상담 녹음' })).toBeTruthy();
   expect(screen.getByTestId('navigation-keyboard-avoiding-root')).toBeVisible();
-  expect(screen.getByTestId('navigation-back')).toBeVisible();
+  expect(screen.queryByTestId('navigation-back')).toBeNull();
+  expect(getSharedBack().kind).toBe('gesture');
   expect(screen.queryByTestId('recording-back')).toBeNull();
   expect(screen.getByRole('checkbox')).toBeVisible();
   expect(screen.getByTestId('recording-microphone-control')).toBeDisabled();
-  await fireEvent.press(screen.getByTestId('navigation-back'));
+  await requestSharedBack();
   expect(await screen.findByTestId('recording-library-panel')).toBeTruthy();
-  await fireEvent.press(screen.getByTestId('navigation-back'));
+  await requestSharedBack();
   await waitFor(() => expect(screen.getByTestId('records-title')).toBeTruthy());
 });
 

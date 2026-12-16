@@ -37,6 +37,15 @@ export function healthQuantityDailySql(
     throw new Error(
       'Selected pattern points require the exact unpooled evidence path.',
     );
+  if (
+    (family === 'overview-body-mass' ||
+      family === 'overview-workouts' ||
+      family === 'overview-steps') &&
+    (mode !== 'raw' || presentation !== 'overview-display' || indexedLatest)
+  )
+    throw new Error(
+      'Selected display scope requires its raw chart projection.',
+    );
   const reading = mode === 'read';
   const filling = mode === 'fill';
   const dailyName = reading ? 'raw_daily' : 'daily';

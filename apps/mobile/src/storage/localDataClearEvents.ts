@@ -33,6 +33,8 @@ export type RemovedRecord = RemovedRowFacts & {
 export type SourceDeletionDetails = {
   /** Transient exact database owner of a committed withdrawal, never logged or stored. */
   readonly databaseOwner?: object;
+  /** Exact same-transaction proof that a HealthKit commit did not affect Recent catalogs. */
+  readonly recentCatalogUnchanged?: true;
   /** The analysis itself was explicitly removed, not a record it cited. */
   readonly removedCatalogArtifactId?: string;
   readonly catalogRemoval?: true;

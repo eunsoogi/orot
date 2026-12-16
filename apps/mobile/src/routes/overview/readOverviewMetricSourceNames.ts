@@ -11,7 +11,7 @@ import type { overviewMetricWindow } from './overviewMetricWindow';
 export function readOverviewMetricSourceNames(
   tx: SqlExecutor,
   window: ReturnType<typeof overviewMetricWindow>,
-  sleepOnly: boolean,
+  scope: 'sleep' | 'bodyMass' | 'workouts' | undefined,
 ) {
   const sourceFields = `lower(json_extract(r.payload_json, '$.concept')) AS concept,
     json_extract(r.payload_json, '$.value.unit') AS unit,
@@ -24,6 +24,28 @@ export function readOverviewMetricSourceNames(
     "json_extract(r.payload_json, '$.endedAt')",
   );
   const current = currentEvidenceCondition('health_observation');
+  const scopedQuantity =
+    scope === 'bodyMass'
+      ? "json_extract(r.payload_json, '$.concept') IN ('body_mass', 'weight')"
+      : scope === 'workouts'
+        ? `json_extract(r.payload_json, '$.concept') = 'workout_duration'
+           AND json_extract(r.payload_json, '$.observationKind') NOT IN ('diagnosis', 'allergy', 'procedure')
+           AND ${workoutDurationSqlAmount("json_extract(r.payload_json, '$.value.amount')")}`
+        : undefined;
+  if (scopedQuantity)
+    return tx.execute(
+      `SELECT DISTINCT ${sourceFields}, NULL AS measured_at
+       FROM health_observations r WHERE ${current}
+        AND ${scopedQuantity}
+        AND ${at} >= ? AND ${at} < ?
+        AND json_extract(r.payload_json, '$.value.kind') = 'quantity'
+        AND json_type(r.payload_json, '$.value.amount') IN ('integer', 'real')`,
+      [
+        localQueryTimestampKey(window.fromInclusive),
+        localQueryTimestampKey(window.toExclusive),
+      ],
+    );
+  const sleepOnly = scope === 'sleep';
   return tx.execute(
     `SELECT * FROM (
     WITH ${

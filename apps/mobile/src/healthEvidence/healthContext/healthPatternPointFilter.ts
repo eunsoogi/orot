@@ -65,6 +65,9 @@ export type HealthQuantityFamily =
   | 'measurements'
   | 'activity'
   | 'ordinary-heart-rate'
+  | 'overview-workouts'
+  | 'overview-steps'
+  | 'overview-body-mass'
   | 'pattern-point-measurements';
 /** Canonical quantity family admission is applied before any sensor aggregation. */
 export function healthQuantityFamilyFilter(
@@ -74,8 +77,16 @@ export function healthQuantityFamilyFilter(
 ) {
   if (family === 'all') return '';
   if (family === 'activity') return `AND ${activity}`;
+  if (family === 'overview-steps') return `AND ${concept} = 'step_count'`;
+  if (family === 'overview-workouts')
+    return `AND ${concept} = 'workout_duration'`;
+  if (family === 'overview-body-mass')
+    return `AND ${overviewBodyMassConcept(concept)}`;
   if (family === 'ordinary-heart-rate') return `AND ${concept} = 'heart_rate'`;
   if (family === 'pattern-point-measurements')
     return `AND ${concept} IN ('body_mass', 'weight', 'blood pressure systolic', 'blood_pressure_systolic', 'blood pressure diastolic', 'blood_pressure_diastolic')`;
   return `AND NOT (${activity})`;
 }
+
+export const overviewBodyMassConcept = (concept: string) =>
+  `${concept} IN ('body_mass', 'weight')`;

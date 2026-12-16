@@ -1,4 +1,4 @@
-import { useContext, useState, type ReactNode } from 'react';
+import { useContext, useMemo, useState, type ReactNode } from 'react';
 import { NavigationGlassFallbackSurface } from './NavigationGlassFallbackSurface';
 import { useNavigationGeometry } from './NavigationGeometryProvider';
 import type { NavigationGeometryRect } from './navigationGeometry';
@@ -51,6 +51,7 @@ export interface NavigationGlassSurfaceProps {
   readonly children: ReactNode;
   readonly style?: StyleProp<ViewStyle>;
   readonly fallbackStyle?: StyleProp<ViewStyle>;
+  readonly clearChrome?: boolean;
   readonly testID: string;
   readonly actions?: readonly NavigationGlassAction[];
   readonly onAction?: NavigationGlassActionEventHandler;
@@ -100,6 +101,8 @@ const NativeNavigationGlassSurface =
     ? requireNativeComponent<NavigationGlassNativeProps>('NavigationGlassView')
     : null;
 
+const emptyActions: readonly NavigationGlassAction[] = [];
+
 const coordinates = ({ x, y, width, height }: NavigationGeometryRect) => [
   x,
   y,
@@ -108,7 +111,8 @@ const coordinates = ({ x, y, width, height }: NavigationGeometryRect) => [
 ];
 
 export function NavigationGlassSurface({
-  actions = [],
+  actions = emptyActions,
+  clearChrome,
   children,
   layoutMode,
   onAction,
@@ -164,6 +168,14 @@ export function NavigationGlassSurface({
   const ownRequest =
     isBottom && !pageMetricsRequest ? { revision, actions } : undefined;
 
+  const nativeActions = useMemo(
+    () =>
+      clearChrome
+        ? actions.map(action => ({ ...action, clearChrome: true }))
+        : actions,
+    [actions, clearChrome],
+  );
+
   if (NativeNavigationGlassSurface) {
     return (
       <NativeNavigationGlassSurface
@@ -190,7 +202,7 @@ export function NavigationGlassSurface({
                 );
               }
         }
-        actions={actions}
+        actions={nativeActions}
         layoutMode={layoutMode}
         onAction={onAction}
         railBottomInset={railBottomInset}
@@ -212,6 +224,7 @@ export function NavigationGlassSurface({
 
   return (
     <NavigationGlassFallbackSurface
+      clearChrome={clearChrome}
       actions={actions}
       layoutMode={layoutMode}
       style={fallbackStyle ? [style, fallbackStyle] : style}

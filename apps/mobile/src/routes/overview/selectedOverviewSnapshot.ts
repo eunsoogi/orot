@@ -1,3 +1,5 @@
+import type { OverviewPointCommitReceipt } from './overviewPointCommits';
+import { overviewMetricWindow } from './overviewMetricWindow';
 import type { OverviewSleepCommitReceipt } from './overviewSleepCommits';
 import {
   captureDefaultOverviewClock,
@@ -29,6 +31,7 @@ export type SelectedOverviewSnapshot = {
   clock?: OverviewClockWitness;
   sleepCommits?: OverviewSleepCommitReceipt | undefined;
   stepsScope?: string;
+  pointCommits?: OverviewPointCommitReceipt | undefined;
   settledSteps?: 'partial-empty' | 'unavailable';
   chart: Awaited<ReturnType<typeof projectOverviewMetricSnapshot>>;
 };
@@ -98,19 +101,13 @@ export async function readSelectedOverviewProjection(
   // together. A failed Steps projection is distinct from a verified empty day.
   const { deferredSteps, ...settledChart } = chart;
   const { fromInclusive, timeZone } = deferredSteps.window;
-  const widgetRevision =
-    await preferences.getSyncCheckpoint(widgetSelectionKey);
-  // The upper instant advances within the same civil window. The same
-  // selection and persisted revisions must still select this exact query.
-  const stepsScope = JSON.stringify([
-    fromInclusive,
-    timeZone,
+  const stepsScope = await overviewStepsScope(
+    preferences,
+    { fromInclusive, timeZone },
     selection,
     widgets,
     witness,
-    widgetRevision?.updatedAt,
-    widgetRevision?.value,
-  ]);
+  );
   const metrics = { ...settledChart.metrics };
   delete metrics.steps;
   try {
@@ -130,6 +127,47 @@ export async function readSelectedOverviewProjection(
       settledSteps: 'unavailable',
     };
   }
+}
+
+async function overviewStepsScope(
+  preferences: Awaited<ReturnType<typeof snapshotOverviewPreferences>>,
+  window: Pick<
+    ReturnType<typeof overviewMetricWindow>,
+    'fromInclusive' | 'timeZone'
+  >,
+  selection: readonly OverviewMetricChoice[],
+  widgets: readonly OverviewWidgetChoice[] | undefined,
+  witness: string | null,
+) {
+  const revision = await preferences.getSyncCheckpoint(widgetSelectionKey);
+  return JSON.stringify([
+    window.fromInclusive,
+    window.timeZone,
+    selection,
+    widgets,
+    witness,
+    revision?.updatedAt,
+    revision?.value,
+  ]);
+}
+
+/** Re-use the full display's exact chart and widget preferences on the same DB snapshot. */
+export async function readOverviewStepsScope(tx: SqlExecutor, now: Date) {
+  const preferences = await snapshotOverviewPreferences(tx);
+  const { selection, witness } =
+    await loadOverviewMetricSelectionProof(preferences);
+  if (!selection.includes('steps')) return;
+  const widgets = await loadStoredOverviewWidgetSelection(
+    preferences,
+    selection,
+  );
+  return overviewStepsScope(
+    preferences,
+    overviewMetricWindow(now),
+    selection,
+    widgets,
+    witness,
+  );
 }
 
 export async function loadSelectedOverviewSnapshot(
