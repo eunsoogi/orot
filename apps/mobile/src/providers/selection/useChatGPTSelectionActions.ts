@@ -61,12 +61,18 @@ export function useChatGPTSelectionActions({
   const actionInProgress = useRef(false);
   const appleOnly = appleOption ? [appleOption] : [];
 
-  async function onAction() {
+  async function onAction(catalogOnly = false) {
     if (actionInProgress.current || !accountListReady || accountListError)
       return;
     const account = accounts.find(
       value => value.issuedClientID === selectedAccountID,
     );
+    // Model settings can discover an existing catalog, never start authentication.
+    if (
+      catalogOnly &&
+      (!account || account.requiresSignIn || !account.hasDirectPlanAccess)
+    )
+      return;
     if (accounts.length > 0 && !account) {
       setActionStatus(providerSelectionText.chatGPTChooseAccount);
       setActionError(true);
@@ -215,7 +221,8 @@ export function useChatGPTSelectionActions({
     actionError,
     actionStatus,
     clearStatus,
-    onAction,
+    onAction: () => onAction(),
+    onRefreshCatalog: () => onAction(true),
     onSignOut,
     signingIn,
     signingOut,

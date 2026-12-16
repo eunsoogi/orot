@@ -1,21 +1,22 @@
-import { ProviderSelectionHeading } from './ProviderSelectionHeading';
-import { AdaptiveColumns } from '../../layout/AdaptiveColumns';
+import { FeatureModelSettingsSections } from './FeatureModelSettingsSections';
+import { FeatureLanguageModelPicker } from './FeatureLanguageModelPicker';
 import { AppText as Text } from '../../layout/AppText';
 import { useSavedSearchChoices } from './useSavedSearchChoices';
 import { useConversationModelConfirmation } from './useConversationModelConfirmation';
-import { APPLE_PCC_PROVIDER_ID } from './privateCloudCompute';
-import { ModelSelectionTabs } from './ModelSelectionTabs';
-import { useProviderSelectionScrollLane } from './useProviderSelectionScrollLane';
 import { useEffect, useMemo, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { ProviderSelectionViewport } from './ProviderSelectionViewport';
 import ChatGPTAccountSetupCard from './ChatGPTAccountSetupCard';
-import { ProviderSelectionChoices } from './ProviderSelectionChoices';
+import { LegacyProviderSelectionPanel } from './LegacyProviderSelectionPanel';
 import { ProviderSelectionFooter } from './ProviderSelectionFooter';
 import {
   providerSelectionScreenStyles as styles,
   selectionSummaryMessage,
+  canShowRemoteSelectionSummary,
 } from './providerSelectionScreenPresentation';
-import { resolveProviderSelection } from './providerSelection';
+import {
+  findSelectedOption,
+  resolveProviderSelection,
+} from './providerSelection';
 import type { ProviderSelectionScreenProps } from './ProviderSelectionScreenProps';
 import { useProviderSelectionNavigationState } from './providerSelectionNavigationState';
 import type { ProviderSelection, ProviderSelectionOption } from './types';
@@ -23,6 +24,7 @@ import { savedApiKeySelectionOption } from '../apiKey/apiKeySelectionOptions';
 import { calendarCapableOptions } from '../../calendarModelSettings/calendarCapableOptions';
 export default function ProviderSelectionScreen({
   presentation = 'feature',
+  featureSections,
   screenTitle,
   screenIntroduction,
   navigationRouteKey,
@@ -36,11 +38,6 @@ export default function ProviderSelectionScreen({
   onSelectionCommitted,
   onNavigationStateChange,
 }: ProviderSelectionScreenProps) {
-  const isSettings = presentation !== 'feature';
-  const { edge, contentStyle, onLayout } = useProviderSelectionScrollLane(
-    Boolean(navigationRouteKey) && isSettings,
-    isSettings,
-  );
   const search = useSavedSearchChoices(selectionStore);
   const [savedSelection, setSavedSelection] =
     useState<ProviderSelection | null>(null);
@@ -70,11 +67,11 @@ export default function ProviderSelectionScreen({
       mounted = false;
     };
   }, [selectionStore]);
-  const resolution = useMemo(
-    () => resolveProviderSelection(savedSelection, options, requirements),
-    [savedSelection, options, requirements],
+  const resolution = resolveProviderSelection(
+    savedSelection,
+    options,
+    requirements,
   );
-  // Saved identity remains visible even before the account catalog is refreshed.
   const calendarOptions = useMemo(
     () => calendarCapableOptions(options),
     [options],
@@ -85,25 +82,16 @@ export default function ProviderSelectionScreen({
   const displayedCache = savedApiOption
     ? [...cachedOptions, savedApiOption]
     : cachedOptions;
-  const selectedOption = [...options, ...displayedCache].find(
-    option =>
-      option.provider.id === savedSelection?.providerId &&
-      option.modelId === savedSelection?.modelId,
-  );
+  const selectedOption =
+    findSelectedOption(options, savedSelection) ??
+    findSelectedOption(displayedCache, savedSelection);
   const pendingSelection = pendingOption
     ? { providerId: pendingOption.provider.id, modelId: pendingOption.modelId }
     : null;
-  // Availability may change while the user is reviewing the remote disclosure.
   const pendingResolution = pendingSelection
     ? resolveProviderSelection(pendingSelection, options, requirements)
     : null;
-  const currentPendingOption = pendingSelection
-    ? options.find(
-        option =>
-          option.provider.id === pendingSelection.providerId &&
-          option.modelId === pendingSelection.modelId,
-      )
-    : undefined;
+  const currentPendingOption = findSelectedOption(options, pendingSelection);
   const confirmationOption = currentPendingOption ?? pendingOption;
   const { unifiedReview, selectedFile, confirmSelection, disclosureSheet } =
     useConversationModelConfirmation({
@@ -132,118 +120,128 @@ export default function ProviderSelectionScreen({
     savedModelId: savedSelection?.modelId,
     presentation,
   });
-  const host = { testID: 'provider-selection-scroll-lane', onLayout };
-  const screen = (
-    <View style={styles.root} {...host}>
-      <ScrollView
-        {...edge.indicatorProps}
-        contentContainerStyle={contentStyle}
-        style={[styles.scrollView, edge.scrollViewStyle]}
-        testID={
-          presentation.replace('feature', 'provider-selection') + '-screen'
-        }
-      >
-        <ProviderSelectionHeading
-          isSettings={isSettings}
-          introduction={screenIntroduction}
-          title={screenTitle}
-          onBack={navigationRouteKey ? undefined : onBack}
+  const choose = (option: ProviderSelectionOption) => {
+    publishNavigationState(
+      { hasPendingSelection: true, isSavingSelection: false },
+      true,
+    );
+    const sameTarget =
+      unifiedReview &&
+      option.provider.id === savedSelection?.providerId &&
+      option.modelId === savedSelection.modelId;
+    search.choose(option, sameTarget, unifiedReview);
+    selectedFile.choose(option, sameTarget);
+    setPendingOption(option);
+    setSaveError(false);
+  };
+  const footer = (registerActions: boolean) =>
+    presentation === 'settings-accounts' ? null : (
+      <ProviderSelectionFooter
+        registerActions={registerActions}
+        showSummary={presentation !== 'settings-provider'}
+        inlineConsent={!unifiedReview}
+        searchChoices={unifiedReview ? undefined : search.choices}
+        mealChoice={unifiedReview ? search.mealChoice : undefined}
+        searchReviewStatus={search.status}
+        onSearchChoices={search.change}
+        selectedFile={unifiedReview ? selectedFile : undefined}
+        message={selectionMessage}
+        saveError={saveError}
+        remoteAvailable={canShowRemoteSelectionSummary(options)}
+        resolution={pendingResolution}
+        onCancel={() => {
+          publishNavigationState(
+            { hasPendingSelection: false, isSavingSelection: false },
+            true,
+          );
+          search.choose();
+          selectedFile.choose();
+          setPendingOption(null);
+        }}
+        onConfirm={() => {
+          if (search.canConfirm()) confirmSelection();
+        }}
+        option={pendingOption ? confirmationOption : null}
+        saving={saving}
+      />
+    );
+  return (
+    <ProviderSelectionViewport
+      presentation={presentation}
+      featureSections={featureSections}
+      navigationRouteKey={navigationRouteKey}
+      screenTitle={screenTitle}
+      screenIntroduction={screenIntroduction}
+      onBack={onBack}
+      overlay={disclosureSheet}
+    >
+      {chatGPTSetup && presentation === 'settings-accounts' ? (
+        <ChatGPTAccountSetupCard setup={chatGPTSetup} />
+      ) : null}
+      {presentation === 'settings-provider' && loadError ? (
+        <Text accessibilityRole="alert" style={styles.error}>
+          {selectionMessage}
+        </Text>
+      ) : null}
+      {featureSections ? (
+        <FeatureModelSettingsSections
+          conversationLocked={saving || pendingOption !== null}
+          renderConversation={section => (
+            <>
+              <FeatureLanguageModelPicker
+                testID="conversation-feature-model"
+                options={options}
+                cached={displayedCache}
+                saved={savedSelection}
+                pending={pendingOption}
+                disabled={loading || saving || section.disabled}
+                allows={option =>
+                  resolveProviderSelection(
+                    { providerId: option.provider.id, modelId: option.modelId },
+                    options,
+                    requirements,
+                  ).ok
+                }
+                onChoose={choose}
+                active={section.active}
+                onEngage={section.onEngage}
+                chatGPTSetup={chatGPTSetup}
+                apiKeyCatalog={apiKeyCatalog}
+              />
+              {footer(section.active)}
+            </>
+          )}
+          calendar={{ options: calendarOptions, chatGPTSetup, apiKeyCatalog }}
+          diet={{
+            options,
+            cached: displayedCache,
+            chatGPTSetup,
+            apiKeyCatalog,
+          }}
+          onState={publishNavigationState}
         />
-        {chatGPTSetup && presentation === 'settings-accounts' ? (
-          <ChatGPTAccountSetupCard setup={chatGPTSetup} />
-        ) : null}
-        <ModelSelectionTabs
+      ) : (
+        <LegacyProviderSelectionPanel
+          {...{
+            presentation,
+            calendarOptions,
+            chatGPTSetup,
+            apiKeyCatalog,
+            saving,
+            pendingOption,
+            savedSelection,
+            options,
+            loading,
+            requirements,
+            selectedOption,
+          }}
+          cachedOptions={displayedCache}
           onCalendarStateChange={publishNavigationState}
-          calendarOptions={calendarOptions}
-          chatGPTSetup={chatGPTSetup}
-          apiKeyCatalog={apiKeyCatalog}
-          enabled={presentation === 'settings-provider'}
-          locked={saving || pendingOption !== null}
-          onOpenAccounts={chatGPTSetup?.onOpenAccounts}
+          onChoose={choose}
         >
-          {presentation !== 'settings-accounts' ? (
-            <ProviderSelectionChoices
-              cachedOptions={displayedCache}
-              preferredProviderId={
-                presentation === 'settings-provider'
-                  ? savedSelection?.providerId
-                  : undefined
-              }
-              chatGPTSetup={chatGPTSetup}
-              apiKeyCatalog={apiKeyCatalog}
-              loading={loading}
-              onChoose={option => {
-                publishNavigationState(
-                  { hasPendingSelection: true, isSavingSelection: false },
-                  true,
-                );
-                const sameTarget =
-                  unifiedReview &&
-                  option.provider.id === savedSelection?.providerId &&
-                  option.modelId === savedSelection.modelId;
-                search.choose(option, sameTarget, unifiedReview);
-                selectedFile.choose(option, sameTarget);
-                setPendingOption(option);
-                setSaveError(false);
-              }}
-              options={options}
-              pendingOption={pendingOption}
-              presentation={presentation}
-              requirements={requirements}
-              saving={saving}
-              selectedOption={selectedOption}
-            />
-          ) : null}
-          {presentation === 'settings-provider' && loadError ? (
-            <Text accessibilityRole="alert" style={styles.error}>
-              {selectionMessage}
-            </Text>
-          ) : null}
-          {presentation !== 'settings-accounts' ? (
-            <ProviderSelectionFooter
-              showSummary={presentation !== 'settings-provider'}
-              inlineConsent={!unifiedReview}
-              searchChoices={unifiedReview ? undefined : search.choices}
-              mealChoice={unifiedReview ? search.mealChoice : undefined}
-              searchReviewStatus={search.status}
-              onSearchChoices={search.change}
-              selectedFile={unifiedReview ? selectedFile : undefined}
-              message={selectionMessage}
-              saveError={saveError}
-              remoteAvailable={options.some(
-                option =>
-                  option.privacyBoundary !== 'on-device' &&
-                  option.provider.id !== APPLE_PCC_PROVIDER_ID &&
-                  // API-key rows name their own recipient when chosen.
-                  !option.catalogGroup,
-              )}
-              resolution={pendingResolution}
-              onCancel={() => {
-                publishNavigationState(
-                  { hasPendingSelection: false, isSavingSelection: false },
-                  true,
-                );
-                search.choose();
-                selectedFile.choose();
-                setPendingOption(null);
-              }}
-              onConfirm={() => {
-                if (search.canConfirm()) confirmSelection();
-              }}
-              option={pendingOption ? confirmationOption : null}
-              saving={saving}
-            />
-          ) : null}
-        </ModelSelectionTabs>
-      </ScrollView>
-      {disclosureSheet}
-    </View>
-  );
-  // Select the same native usable region as the Settings tab before measuring
-  // whether this page can borrow the full-width scroll-indicator lane.
-  return isSettings ? (
-    <AdaptiveColumns primary={screen} testID="settings-provider-columns" />
-  ) : (
-    screen
+          {footer(true)}
+        </LegacyProviderSelectionPanel>
+      )}
+    </ProviderSelectionViewport>
   );
 }

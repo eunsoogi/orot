@@ -3,10 +3,11 @@ import XCTest
 /// Drive stock Settings against display-only catalog data with a synthetic Refresh failure.
 final class SettingsVoiceCatalogUITests: OrotFailFastTestCase {
     @MainActor
-    func testCachedVoiceModelsExposeOnlyPublicIdentifiersAndKeepRefresh() throws {
+    func testLegacyCachedVoiceModelsExposeOnlyPublicIdentifiersAndKeepRefresh() throws {
         let app = XCUIApplication()
         app.launchArguments = [
             "-OROT_TEST_SCENARIO", "settings-voice-catalog",
+            "-OROT_TEST_LEGACY_VOICE_CATALOG", "synthetic",
             "-AppleLanguages", "(ko)", "-AppleLocale", "ko_KR",
         ]
         app.launch()
@@ -58,6 +59,64 @@ final class SettingsVoiceCatalogUITests: OrotFailFastTestCase {
         XCTAssertTrue(app.staticTexts["네트워크 연결을 확인한 뒤 다시 시도해 주세요."].waitForAppearance())
         XCTAssertFalse(speech.isEnabled)
         XCTAssertFalse(tools.isEnabled)
+    }
+
+    @MainActor
+    func testFeatureVoiceCatalogKeepsCachedSpeechUnavailableAndRefreshesWithoutKeys() throws {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-OROT_TEST_SCENARIO", "settings-voice-catalog",
+            "-AppleLanguages", "(ko)", "-AppleLocale", "ko_KR",
+        ]
+        app.launch()
+        defer { app.terminate() }
+
+        NavigationUITestConditions.route(app, markers: ["settings-title"])
+        let settings = UITestConditions.element(app, "settings-open-provider")
+        _ = try XCTUnwrap(FormUITestConditions.reveal(settings, in: app, scrollID: "navigation-route-scroll"))
+        settings.tap()
+        let screenID = "settings-provider-screen"
+        NavigationUITestConditions.route(app, markers: [screenID])
+
+        let provider = UITestConditions.element(app, "voice-feature-model-provider")
+        let model = UITestConditions.element(app, "voice-feature-model-model")
+        let firstChoice = UITestConditions.element(app, "voice-feature-model-model-choice-0")
+        _ = try XCTUnwrap(FormUITestConditions.reveal(model, in: app, scrollID: screenID))
+        model.tap()
+        try assertRow(firstChoice, in: app, scrollID: screenID, contains: ["Apple 시스템 음성"], excludes: ["apple-system-speech"])
+        XCTAssertTrue(firstChoice.isSelected)
+        _ = try XCTUnwrap(FormUITestConditions.reveal(provider, in: app, scrollID: screenID))
+        provider.tap()
+        let openAI = UITestConditions.element(app, "voice-feature-model-provider-choice-1")
+        try assertRow(openAI, in: app, scrollID: screenID, contains: ["OpenAI API"])
+        XCTAssertTrue(openAI.isHittable)
+        openAI.tap()
+        _ = try XCTUnwrap(FormUITestConditions.reveal(model, in: app, scrollID: screenID))
+        XCTAssertEqual(model.value as? String, "선택 안 함")
+        model.tap()
+
+        try assertRow(firstChoice, in: app, scrollID: screenID, contains: ["GPT-Live-1.1"])
+        XCTAssertFalse(firstChoice.isEnabled)
+        XCTAssertFalse(firstChoice.isSelected)
+        XCTAssertEqual(model.value as? String, "선택 안 함")
+        XCTAssertFalse(UITestConditions.element(app, "model-tab-voice").exists)
+        XCTAssertEqual(app.secureTextFields.count, 0)
+        let refresh = app.buttons["voice-model-refresh"]
+        _ = try XCTUnwrap(FormUITestConditions.reveal(refresh, in: app, scrollID: screenID))
+        XCTAssertTrue(refresh.isHittable)
+        XCTAssertTrue(refresh.isEnabled)
+        XCTAssertEqual(refresh.label, "OpenAI API 모델 새로고침")
+        let refreshCount = app.staticTexts["synthetic-voice-catalog-refresh-count"]
+        UITestConditions.value(refreshCount, equals: "0")
+        refresh.tap()
+        UITestConditions.value(refreshCount, equals: "1")
+        XCTAssertTrue(app.staticTexts["네트워크 연결을 확인한 뒤 다시 시도해 주세요."].waitForAppearance())
+        _ = try XCTUnwrap(FormUITestConditions.reveal(model, in: app, scrollID: screenID))
+        XCTAssertEqual(model.value as? String, "선택 안 함")
+        try assertRow(firstChoice, in: app, scrollID: screenID, contains: ["GPT-Live-1.1"])
+        XCTAssertFalse(firstChoice.isEnabled)
+        XCTAssertFalse(firstChoice.isSelected)
+        XCTAssertEqual(app.secureTextFields.count, 0)
     }
 
     @MainActor

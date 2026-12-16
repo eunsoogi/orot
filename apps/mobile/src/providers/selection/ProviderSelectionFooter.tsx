@@ -38,6 +38,7 @@ export function ProviderSelectionFooter({
   searchReviewStatus = 'ready',
   inlineConsent = true,
   showSummary = true,
+  registerActions = true,
   onSearchChoices,
   selectedFile,
 }: {
@@ -52,6 +53,7 @@ export function ProviderSelectionFooter({
   readonly searchReviewStatus?: 'ready' | 'loading' | 'unreadable';
   readonly inlineConsent?: boolean;
   readonly showSummary?: boolean;
+  readonly registerActions?: boolean;
   readonly onSearchChoices?: (value: SettingsSearchChoices) => void;
   readonly selectedFile?: {
     readonly enabled: boolean;
@@ -60,35 +62,38 @@ export function ProviderSelectionFooter({
   readonly onConfirm: () => void;
   readonly onCancel: () => void;
 }) {
-  const hasDock = useNavigationRouteActions([
-    {
-      id: 'confirm-provider',
-      label: t('modelSettings.confirmLanguage'),
-      accessibilityLabel: t('modelSettings.confirmLanguage'),
-      testID: 'provider-selection-confirm',
-      systemImageName: 'checkmark',
-      disabled:
-        saving ||
-        !option ||
-        resolution?.ok !== true ||
-        searchReviewStatus !== 'ready',
-      busy: saving,
-      onPress: onConfirm,
-    },
-    ...(option
-      ? [
-          {
-            id: 'cancel-provider-selection',
-            label: providerSelectionText.cancel,
-            accessibilityLabel: providerSelectionText.cancel,
-            testID: 'provider-selection-cancel',
-            systemImageName: 'xmark',
-            disabled: saving,
-            onPress: onCancel,
-          },
-        ]
-      : []),
-  ]);
+  const hasDock = useNavigationRouteActions(
+    [
+      {
+        id: 'confirm-provider',
+        label: t('modelSettings.confirmLanguage'),
+        accessibilityLabel: t('modelSettings.confirmLanguage'),
+        testID: 'provider-selection-confirm',
+        systemImageName: 'checkmark',
+        disabled:
+          saving ||
+          !option ||
+          resolution?.ok !== true ||
+          searchReviewStatus !== 'ready',
+        busy: saving,
+        onPress: onConfirm,
+      },
+      ...(option
+        ? [
+            {
+              id: 'cancel-provider-selection',
+              label: providerSelectionText.cancel,
+              accessibilityLabel: providerSelectionText.cancel,
+              testID: 'provider-selection-cancel',
+              systemImageName: 'xmark',
+              disabled: saving,
+              onPress: onCancel,
+            },
+          ]
+        : []),
+    ],
+    registerActions,
+  );
   return (
     <View style={styles.footer} testID="provider-selection-footer">
       {saveError ? (

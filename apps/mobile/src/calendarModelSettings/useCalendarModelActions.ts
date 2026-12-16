@@ -8,30 +8,34 @@ export function useCalendarModelActions(
   available: boolean,
   confirm: () => void,
   cancel: () => void,
+  active = true,
 ) {
-  return useNavigationRouteActions([
-    {
-      id: 'confirm-calendar-model',
-      label: t('modelSettings.confirmLanguage'),
-      accessibilityLabel: t('modelSettings.confirmLanguage'),
-      testID: 'provider-selection-confirm',
-      systemImageName: 'checkmark',
-      disabled: !pending || saving || !available,
-      busy: saving,
-      onPress: confirm,
-    },
-    ...(pending
-      ? [
-          {
-            id: 'cancel-calendar-model',
-            label: t('provider.selection.cancel'),
-            accessibilityLabel: t('provider.selection.cancel'),
-            testID: 'provider-selection-cancel',
-            systemImageName: 'xmark',
-            disabled: saving,
-            onPress: cancel,
-          },
-        ]
-      : []),
-  ]);
+  return useNavigationRouteActions(
+    [
+      {
+        id: 'confirm-calendar-model',
+        label: t('modelSettings.confirmLanguage'),
+        accessibilityLabel: t('modelSettings.confirmLanguage'),
+        testID: 'provider-selection-confirm',
+        systemImageName: 'checkmark',
+        disabled: !pending || saving || !available,
+        busy: saving,
+        onPress: confirm,
+      },
+      ...(pending
+        ? [
+            {
+              id: 'cancel-calendar-model',
+              label: t('provider.selection.cancel'),
+              accessibilityLabel: t('provider.selection.cancel'),
+              testID: 'provider-selection-cancel',
+              systemImageName: 'xmark',
+              disabled: saving,
+              onPress: cancel,
+            },
+          ]
+        : []),
+    ],
+    active,
+  );
 }

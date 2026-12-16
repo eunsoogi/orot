@@ -7,6 +7,7 @@ import { NavigationRouteAdapter } from '../src/navigation/NavigationRouteAdapter
 import { createNavigationController } from '../src/navigation/navigationController';
 import type { NavigationRouteActions } from '../src/navigation/NavigationRouteAdapter';
 import type { AppNavigationRoute } from '../src/routes/appNavigationRoute';
+import { SettingsChatGPTAccountRoute } from '../src/routes/SettingsChatGPTAccountRoute';
 import { SettingsAccountsRoute } from '../src/routes/SettingsAccountsRoute';
 import { SettingsRoute } from '../src/routes/SettingsRoute';
 import { createAppleSelectionOption } from '../src/providers/selection/options';
@@ -54,6 +55,8 @@ const serviceDependencies: AiFeatureServiceDependencies = {
   },
 };
 
+const readFixtureApiStatus = async () => false;
+
 // Keep this fixture on the production adapter while selecting only Settings accounts.
 function SettingsAccountsLayoutProbe() {
   const controller = useMemo(
@@ -81,6 +84,18 @@ function renderRoute(actions: NavigationRouteActions<AppNavigationRoute>) {
   if (actions.route.name === 'settings-accounts') {
     return (
       <SettingsAccountsRoute
+        active={actions.ownership?.isRouteActive?.() ?? true}
+        chatGPTServices={chatGPTServices}
+        readApiStatus={readFixtureApiStatus}
+        onOpen={name => {
+          if (name === 'settings-account-chatgpt') actions.push(name);
+        }}
+      />
+    );
+  }
+  if (actions.route.name === 'settings-account-chatgpt') {
+    return (
+      <SettingsChatGPTAccountRoute
         actions={actions}
         onSelectionCommitted={() => undefined}
         serviceDependencies={serviceDependencies}

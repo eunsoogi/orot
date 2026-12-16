@@ -93,7 +93,7 @@ test('full integration execution preserves profile observations and every regist
   // Visit preparation adds one native accessibility fixture; fade lifecycle adds six cases.
   // The ticketed voice continuation completion case is in the core schedule once.
   // Daily reminder, Records history, and the native workout chart each add an observation.
-  assert.equal(scheduled.length, 325);
+  assert.equal(scheduled.length, 326);
   assert.equal(
     scheduled.filter(
       (identifier) =>
@@ -111,15 +111,18 @@ test('full integration execution preserves profile observations and every regist
     1,
   );
   const identifiers = new Set(scheduled);
-  assert.equal(identifiers.size, 318);
+  assert.equal(identifiers.size, 319);
   const frequencies = new Map();
   for (const identifier of scheduled)
     frequencies.set(identifier, (frequencies.get(identifier) ?? 0) + 1);
-  // The synthetic display journey belongs to Debug and adds one observation.
-  const voiceCatalog =
-    'OrotUITests/SettingsVoiceCatalogUITests/testCachedVoiceModelsExposeOnlyPublicIdentifiersAndKeepRefresh';
-  assert.equal(frequencies.get(voiceCatalog), 1);
-  assert.ok(iosTestCohortTasks('debug').some((task) => task.identifiers.includes(voiceCatalog)));
+  // Both synthetic Voice catalog journeys run once in Debug, not in Core.
+  for (const voiceCatalog of [
+    'OrotUITests/SettingsVoiceCatalogUITests/testLegacyCachedVoiceModelsExposeOnlyPublicIdentifiersAndKeepRefresh',
+    'OrotUITests/SettingsVoiceCatalogUITests/testFeatureVoiceCatalogKeepsCachedSpeechUnavailableAndRefreshesWithoutKeys',
+  ]) {
+    assert.equal(frequencies.get(voiceCatalog), 1);
+    assert.ok(iosTestCohortTasks('debug').some((task) => task.identifiers.includes(voiceCatalog)));
+  }
   // The synthetic disclosure journey belongs to conversation fixtures and remains singular in the full schedule.
   assert.equal(
     frequencies.get(
