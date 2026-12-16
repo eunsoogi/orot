@@ -102,12 +102,12 @@ test.each(['registration', 'manual'] as const)(
       expect(menu?.map(item => [item.name, item.foodRef])).toEqual([
         ['감자찌개', null],
         ['오이 무침', expect.objectContaining({ code: 'side' })],
-        ['무국', expect.objectContaining({ code: 'radish-soup' })],
+        ['뭇국', expect.objectContaining({ code: 'radish-soup' })],
         ['콜라', null],
         ['아이스 아메리카노', null],
         ['탄산수', expect.objectContaining({ code: 'water' })],
-        ['가상', expect.objectContaining({ code: 'cola' })],
-        ['별나라 콜라 무설탕', expect.objectContaining({ code: 'zero' })],
+        ['가상콜라', expect.objectContaining({ code: 'cola' })],
+        ['별나라 콜라 제로', expect.objectContaining({ code: 'zero' })],
       ]);
       expect(
         menu?.every(
@@ -127,12 +127,12 @@ test.each(['registration', 'manual'] as const)(
       for (const name of [
         '감자찌개',
         '오이 무침',
-        '무국',
+        '뭇국',
         '콜라',
         '아이스 아메리카노',
         '탄산수',
-        '가상',
-        '별나라 콜라 무설탕',
+        '가상콜라',
+        '별나라 콜라 제로',
       ]) {
         expect(card.getByText(`${name} 1인분`)).toBeVisible();
       }
