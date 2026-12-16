@@ -180,13 +180,7 @@ export function createConversationStopHandler(input: {
       // System interruption is not an explicit user cancellation; persist the true state.
       input.activities.get(id)?.finish(status);
       if (!current()) return;
-      if (
-        (turn?.coldStopping ||
-          turn?.saving ||
-          turn?.summarySaving ||
-          turn?.summaryCommitted) &&
-        !cleanup.settled
-      ) {
+      if ((turn?.coldStopping || turn?.saving) && !cleanup.settled) {
         diagnose?.('stop-awaiting-commit');
         if (diagnose) stopSettlement.start(controller);
         return;

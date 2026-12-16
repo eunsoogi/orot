@@ -151,13 +151,10 @@ export const healthkitSettingsKo = {
   'dailyReport.chatNote': '보고서 내용은 대화에 자동으로 전달되지 않아요.',
   'dailyReport.followUpIdentity': '선택한 보고서: {date} {zone}',
   'conversationActions.possibilities': '질병 가능성 보고서 요청하기',
-  'conversationActions.healthSummary': '내 건강 정보 요약하기',
   'dailyReport.openFromChat': '오늘의 보고서 요청하기',
   'dailyReport.useLatestSaved': '최신 저장 보고서 연결하기',
   'dailyReport.entryError':
     '보고서 화면을 열지 못했어요. 잠시 후 다시 시도해 주세요.',
-  'conversationIntent.healthSummary':
-    '최근 건강 기록을 날짜와 근거 출처와 함께 요약해 주세요.',
   'conversationIntent.possibilities':
     '건강 기록에서 검토할 가능성을 지지 및 반대 근거와 불확실성을 구분해 설명해 주세요.',
   'conversationIntent.visitQuestions':

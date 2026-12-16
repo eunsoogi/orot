@@ -1,6 +1,5 @@
 import { ConversationReferenceActions } from './ConversationReferenceActions';
 import { useGeneratedMaterialPicker } from './useGeneratedMaterialPicker';
-import { bindOverviewSummarySender } from './bindOverviewSummarySender';
 import { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppText } from '../layout/AppText';
@@ -108,7 +107,7 @@ export function ConversationRecordingComposer({
     store,
     id,
     isEntryCurrent,
-    unified ? bindOverviewSummarySender(store, id, send) : send,
+    send,
     prepare,
   );
   return (

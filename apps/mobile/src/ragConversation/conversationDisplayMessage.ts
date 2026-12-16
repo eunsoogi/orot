@@ -89,11 +89,8 @@ export interface DisplayMessage extends RagConversationMessage {
   /** Display-only compared values from an exact completed archived turn. */
   readonly healthPatternResult?: true;
   readonly healthPattern?: import('../storage/savedHealthPattern').SavedHealthPattern;
+  /** A summary saved before Health Record Summary was removed; read only. */
   readonly healthSummary?: import('./healthSummary').HealthSummaryResult | null;
-  readonly healthSummaryRetryFailed?: boolean;
-  readonly retryHealthSummary?: () => Promise<
-    import('./healthSummary').HealthSummaryResult | null
-  >;
   readonly visitQuestions?: import('./conversationVisitQuestions').ConversationVisitQuestions;
   readonly visitQuestionsUnavailable?: boolean;
   /** Failed prompts stay visible when the user has already drafted a different question. */

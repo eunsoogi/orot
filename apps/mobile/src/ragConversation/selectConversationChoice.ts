@@ -9,10 +9,7 @@ import type {
 } from './conversationSessions';
 import { setConversationEntryForSession } from './useConversationEntryIntent';
 
-type Choice = Extract<
-  ConversationIntent,
-  'possibilities' | 'visit-questions' | 'health-summary'
->;
+type Choice = Extract<ConversationIntent, 'possibilities' | 'visit-questions'>;
 
 /** Choice options for callers outside the conversation screen. */
 export type ConversationChoiceOptions = Readonly<{
@@ -68,9 +65,6 @@ export function conversationChoiceActions(
   isCurrent: () => boolean,
 ) {
   return {
-    onOpenHealthSummary: () => {
-      selectConversationChoice(store, 'health-summary', isCurrent);
-    },
     onOpenVisitQuestions: () => {
       selectConversationChoice(store, 'visit-questions', isCurrent);
     },

@@ -32,29 +32,6 @@ export const overviewWidgetStatesKo = {
     '저장한 분석이 있는지 아직 확인하지 못했어요.',
   'overview.widget.possibility.generating':
     '건강 기록을 바탕으로 질병 가능성을 분석하고 있어요.',
-  'overview.widget.summary.empty':
-    '아직 저장된 건강 기록 요약이 없어요. 기록의 주요 내용을 요약해 만들 수 있어요.',
-  'overview.widget.summary.loading': '저장한 건강 기록 요약을 확인하고 있어요.',
-  'overview.widget.summary.error': '저장한 건강 기록 요약을 불러오지 못했어요.',
-  'overview.widget.summary.provider':
-    'AI 서비스에서 건강 기록 요약을 만들지 못했어요. 연결 상태를 확인한 뒤 다시 분석해 주세요.',
-  'overview.widget.summary.validation':
-    '분석 결과를 확인하지 못했어요. 다시 분석해 주세요.',
-  'overview.widget.summary.access':
-    '건강 기록에 접근할 수 없어요. 잠금을 해제한 뒤 다시 시도해 주세요.',
-  'overview.widget.summary.incomplete':
-    '건강 기록 분석을 마치지 못했어요. 다시 분석해 주세요.',
-  'overview.widget.summary.unrecoverable':
-    '저장한 원본이나 연결을 확인할 수 없어요. 최근 목록에서 저장본을 확인해 주세요. 새 요약이 필요하면 다시 분석해 주세요.',
-  'overview.widget.summary.olderOnly':
-    '최신 원본이나 연결을 확인할 수 없어 이전 요약을 보여 드려요. 최근 목록에서 저장본을 확인해 주세요. 새 요약이 필요하면 다시 분석해 주세요.',
-  'overview.widget.summary.previous':
-    '최신 요약을 불러오지 못해 이전 요약을 보여 드려요.',
-  'overview.widget.summary.missing': '선택한 건강 기록 요약을 찾을 수 없어요.',
-  'overview.widget.summary.stale':
-    '현재 저장본과 일치하는지 확인할 수 없어요. 다시 불러와 주세요.',
-  'overview.widget.summary.create': `${generatedMaterialTitles.health_summary} 만들기`,
-  'overview.widget.summary.generating': '건강 기록을 요약하고 있어요.',
   // Verified disabled causes use the same words on every widget.
   'overview.widget.blocked.model':
     '사용할 모델을 확인하지 못해 지금은 만들 수 없어요.',

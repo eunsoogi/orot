@@ -29,8 +29,6 @@ export function conversationTemplateTarget(
             reportRequest: admission.today,
           }
         : undefined;
-    case 'health-summary':
-      return { intent, entryKey: 'model-health-summary' };
     case 'possibilities':
       return {
         intent,

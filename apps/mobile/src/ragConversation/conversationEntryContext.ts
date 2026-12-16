@@ -3,6 +3,8 @@ import { possibilityTemplateInstruction } from './conversationReportTemplate';
 import type { JsonValue } from '@orot/model-runtime';
 import type { EvidenceItem } from '@orot/agent-runtime';
 
+// 'health-summary' stays readable so a saved run of an earlier version keeps
+// its exact model input; no current entry can select it.
 const intents = new Set([
   'conversation',
   'health-summary',
