@@ -139,8 +139,12 @@ export function dailyReadAppleProvider(
   };
 }
 
-export function selectDailyAppleProvider() {
-  const option = createAppleSelectionOption('available');
+export function selectDailyAppleProvider(nativeContextWindow?: number) {
+  const option = createAppleSelectionOption(
+    'available',
+    nativeContextWindow,
+    nativeContextWindow !== undefined,
+  );
   const { provider, modelId } = option;
   jest.spyOn(selection, 'resolveSelectedAiProvider').mockResolvedValue({
     status: 'ready',

@@ -87,10 +87,11 @@ export function DietHomeHeader({
 
 const styles = StyleSheet.create({
   // Identical title width and 44-point minimum in normal and export modes.
-  // Text may wrap and grow naturally; transient controls never change that measure.
+  // The shared title starts at the page inset like Records and Settings.
+  // The minimum belongs to the touch targets, not the title line.
   header: {
     minHeight: 44,
-    justifyContent: 'center',
+    justifyContent: 'flex-start',
     paddingEnd: 132 + 3 * appSpacing.sm,
   },
   title: { flexShrink: 1 },
