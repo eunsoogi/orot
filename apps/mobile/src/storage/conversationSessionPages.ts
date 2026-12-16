@@ -42,7 +42,7 @@ export async function listConversationSessionPage(
   // The first page also counts every listed conversation, so History can show
   // the same total as main before later pages are read.
   const total = `(SELECT count(*) FROM conversation_session_list l
-       JOIN conversation_artifact_sessions s ON s.id = l.session_id
+       CROSS JOIN conversation_artifact_sessions s ON s.id = l.session_id
        JOIN conversation_artifact_generation g ON g.singleton = 1 AND s.generation = g.generation
        WHERE ${sessionFilter}
          AND NOT EXISTS (SELECT 1 FROM conversation_session_list_pending p WHERE p.session_id = l.session_id))
