@@ -49,10 +49,10 @@ export function pauseScreenReadsForCommit(): {
   reopen(): void;
   running?: Promise<unknown>;
 } {
-  const reopen = close();
-  if (running.size === 0) return { reopen };
+  const release = close();
+  if (running.size === 0) return { reopen: release };
   return {
-    reopen,
+    reopen: release,
     running: Promise.allSettled([...running].map(entry => entry.done)),
   };
 }
