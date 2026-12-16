@@ -145,6 +145,7 @@ function PhotoViewerStage({
       <View
         style={[
           styles.fallbackClose,
+          rail && styles.fallbackRail,
           rail
             ? {
                 paddingTop: rail.top,
@@ -222,6 +223,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#000' },
   railSurface: { height: '100%', padding: 0 },
   fallbackClose: { alignItems: 'flex-end' },
+  fallbackRail: { gap: NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING },
   controlsSide: { position: 'absolute', top: 0, bottom: 0 },
   // Respect the physical side reported by UIKit, independently of the reading direction.
   controlsLeft: { left: 0, alignItems: 'flex-start' },

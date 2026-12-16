@@ -1,31 +1,25 @@
 import { t } from '../i18n';
 import { providerCatalogContentInset } from '../layout/providerSettingsPresentation';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { AppSymbol } from '../layout/AppSymbol';
 import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { appRadii } from '../layout/appRadii';
-import {
-  CompactSelectOption,
-  compactSelectRowStyle,
-} from '../layout/CompactSelectOption';
+import { compactSelectRowStyle } from '../layout/CompactSelectOption';
+import { SystemSelectionMenu } from '../layout/GlassIconButton';
 
 export function LiveVoiceCatalogSelect<Key extends string>({
   label,
   options,
   value,
-  expanded,
   busy,
   onSelect,
-  onToggle,
   testID,
 }: {
   readonly label: string;
   readonly options: readonly (readonly [Key, string])[];
   readonly value?: Key;
-  readonly expanded: boolean;
   readonly busy: boolean;
-  readonly onToggle: () => void;
   readonly onSelect: (value: Key) => void;
   readonly testID: string;
 }) {
@@ -34,38 +28,28 @@ export function LiveVoiceCatalogSelect<Key extends string>({
     t('modelSettings.liveVoiceUnselected');
   return (
     <View style={styles.box}>
-      <Pressable
+      <SystemSelectionMenu
         testID={testID}
-        style={[compactSelectRowStyle, styles.inset]}
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        accessibilityValue={{ text: selected }}
-        accessibilityState={{ expanded, disabled: busy }}
+        label={label}
+        value={selected}
+        selected={value}
+        choices={options.map(([id, name]) => ({ id, label: name }))}
         disabled={busy}
-        onPress={onToggle}
+        onSelect={id => {
+          const option = options.find(([candidate]) => candidate === id);
+          if (option) onSelect(option[0]);
+        }}
       >
-        <Text style={styles.value}>{label}</Text>
-        <Text style={styles.current}>{selected}</Text>
-        <AppSymbol
-          name={expanded ? 'chevron.up' : 'chevron.down'}
-          size={12}
-          color={appColors.secondary}
-        />
-      </Pressable>
-      {expanded ? (
-        <View accessibilityRole="radiogroup">
-          {options.map(([id, name]) => (
-            <CompactSelectOption
-              key={id}
-              label={name}
-              selected={value === id}
-              disabled={busy}
-              style={styles.inset}
-              onPress={() => onSelect(id)}
-            />
-          ))}
+        <View style={[compactSelectRowStyle, styles.inset]}>
+          <Text style={styles.value}>{label}</Text>
+          <Text style={styles.current}>{selected}</Text>
+          <AppSymbol
+            name="chevron.down"
+            size={12}
+            color={appColors.secondary}
+          />
         </View>
-      ) : null}
+      </SystemSelectionMenu>
     </View>
   );
 }

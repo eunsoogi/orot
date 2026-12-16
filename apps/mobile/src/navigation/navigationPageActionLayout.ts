@@ -158,5 +158,8 @@ export const pageActionDockStyles = StyleSheet.create({
     justifyContent: 'flex-end',
     gap: appSpacing.sm,
   },
-  railActions: { position: 'absolute', gap: appSpacing.xs },
+  railActions: {
+    position: 'absolute',
+    gap: NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING,
+  },
 });

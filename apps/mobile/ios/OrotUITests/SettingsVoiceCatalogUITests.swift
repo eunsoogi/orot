@@ -80,25 +80,28 @@ final class SettingsVoiceCatalogUITests: OrotFailFastTestCase {
 
         let provider = UITestConditions.element(app, "voice-feature-model-provider")
         let model = UITestConditions.element(app, "voice-feature-model-model")
-        let firstChoice = UITestConditions.element(app, "voice-feature-model-model-choice-0")
         _ = try XCTUnwrap(FormUITestConditions.reveal(model, in: app, scrollID: screenID))
+        XCTAssertEqual(model.value as? String, "Apple 시스템 음성")
         model.tap()
-        try assertRow(firstChoice, in: app, scrollID: screenID, contains: ["Apple 시스템 음성"], excludes: ["apple-system-speech"])
-        XCTAssertTrue(firstChoice.isSelected)
+        let local = try nativeOption("Apple 시스템 음성", in: app)
+        XCTAssertTrue(local.isSelected)
+        local.tap()
+
         _ = try XCTUnwrap(FormUITestConditions.reveal(provider, in: app, scrollID: screenID))
         provider.tap()
-        let openAI = UITestConditions.element(app, "voice-feature-model-provider-choice-1")
-        try assertRow(openAI, in: app, scrollID: screenID, contains: ["OpenAI API"])
+        let openAI = try nativeOption("OpenAI API", in: app)
         XCTAssertTrue(openAI.isHittable)
         openAI.tap()
         _ = try XCTUnwrap(FormUITestConditions.reveal(model, in: app, scrollID: screenID))
         XCTAssertEqual(model.value as? String, "선택 안 함")
         model.tap()
 
-        try assertRow(firstChoice, in: app, scrollID: screenID, contains: ["GPT-Live-1.1"])
-        XCTAssertFalse(firstChoice.isEnabled)
-        XCTAssertFalse(firstChoice.isSelected)
+        let cached = try nativeOption("GPT-Live-1.1", in: app)
+        XCTAssertFalse(cached.isEnabled)
+        XCTAssertFalse(cached.isSelected)
         XCTAssertEqual(model.value as? String, "선택 안 함")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.04, dy: 0.15)).tap()
+        XCTAssertTrue(cached.waitForNonExistence(timeout: 5))
         XCTAssertFalse(UITestConditions.element(app, "model-tab-voice").exists)
         XCTAssertEqual(app.secureTextFields.count, 0)
         let refresh = app.buttons["voice-model-refresh"]
@@ -113,10 +116,29 @@ final class SettingsVoiceCatalogUITests: OrotFailFastTestCase {
         XCTAssertTrue(app.staticTexts["네트워크 연결을 확인한 뒤 다시 시도해 주세요."].waitForAppearance())
         _ = try XCTUnwrap(FormUITestConditions.reveal(model, in: app, scrollID: screenID))
         XCTAssertEqual(model.value as? String, "선택 안 함")
-        try assertRow(firstChoice, in: app, scrollID: screenID, contains: ["GPT-Live-1.1"])
-        XCTAssertFalse(firstChoice.isEnabled)
-        XCTAssertFalse(firstChoice.isSelected)
+        model.tap()
+        let afterRefresh = try nativeOption("GPT-Live-1.1", in: app)
+        XCTAssertFalse(afterRefresh.isEnabled)
+        XCTAssertFalse(afterRefresh.isSelected)
         XCTAssertEqual(app.secureTextFields.count, 0)
+    }
+
+    @MainActor
+    private func nativeOption(_ title: String, in app: XCUIApplication) throws -> XCUIElement {
+        let menuItem = app.menuItems[title]
+        let button = app.buttons[title]
+        let deadline = Date().addingTimeInterval(5)
+        while Date() < deadline {
+            if menuItem.exists {
+                return menuItem
+            }
+            if button.exists {
+                return button
+            }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+        }
+        return try XCTUnwrap([menuItem, button].first(where: \.exists),
+                             "UIKit did not expose the expected native menu option: \(title)")
     }
 
     @MainActor

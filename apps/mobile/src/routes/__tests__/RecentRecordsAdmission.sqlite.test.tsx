@@ -3,9 +3,10 @@ import '../../../test-support/mocks/safeArea';
 import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { readProtectedRecentMaterialPage } from '../../generatedReports/certifiedRecentMaterialPage';
 import { loadRecentMaterial } from '../../generatedReports/recentMaterialReader';
-import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, screen, waitFor } from '@testing-library/react-native';
 import type { PropsWithChildren } from 'react';
 import { AppState } from 'react-native';
+import { systemChoices } from '../../layout/testSupport/systemSelectionTestSupport';
 import { voiceSettingsStore } from '../../voiceSettings/voiceSettingsStore';
 import type { RecentMaterialReadyLease } from '../../generatedReports/certifiedRecentMaterialPage';
 import { createNavigationController } from '../../navigation/navigationController';
@@ -117,10 +118,13 @@ test.each(['settles', 'native-lock'] as const)(
         'voice-feature-model-provider',
       );
       await waitFor(() => expect(provider).toBeEnabled());
-      await fireEvent.press(provider);
-      expect(
-        await screen.findByTestId('voice-feature-model-provider-choices'),
-      ).toBeTruthy();
+      await waitFor(() =>
+        expect(systemChoices('voice-feature-model-provider')).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({ id: 'local', label: 'Apple' }),
+          ]),
+        ),
+      );
       verify.mockClear();
       write = f.database.execute(update);
       await entered.promise;

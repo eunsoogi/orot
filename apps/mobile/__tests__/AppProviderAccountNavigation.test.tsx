@@ -28,11 +28,10 @@ import type { AiFeatureServiceDependencies } from '../src/aiFeatures/integration
 import type { ChatGPTSelectionServices } from '../src/providers/selection/chatGPTServices';
 import { providerSuccess } from '@orot/model-runtime';
 import App from '../App';
+import { systemChoices } from '../src/layout/testSupport/systemSelectionTestSupport';
 import { openFeatureModelChoices } from '../src/routes/testSupport/openFeatureModelChoices';
 import { createAppointmentStore } from '../test-support/appointmentStore';
-
 afterEach(() => jest.restoreAllMocks());
-
 test.each(['compact', 'duo'] as const)(
   'opens ChatGPT account details without model-picker copy and returns in %s',
   async layout => {
@@ -143,7 +142,11 @@ test('keeps model selection and account management on separate Settings screens'
   await waitFor(() =>
     expect(services.listModels).toHaveBeenCalledWith(accountID),
   );
-  expect(await screen.findByText('GPT Synthetic')).toBeTruthy();
+  await waitFor(() =>
+    expect(systemChoices('conversation-feature-model-model')).toContainEqual(
+      expect.objectContaining({ label: 'GPT Synthetic', checked: false }),
+    ),
+  );
   expect(services.signIn).not.toHaveBeenCalled();
   expect(services.signOut).not.toHaveBeenCalled();
 
@@ -219,7 +222,6 @@ test('keeps sign-in on the Settings account detail until shared Back is confirme
   await pressAlertButton(alert, 0);
   expect(screen.getByTestId('chatgpt-cancel-sign-in')).toBeTruthy();
   expect(cancelSignIn).not.toHaveBeenCalled();
-
   await requestSharedBack();
   await waitFor(() => expect(alert).toHaveBeenCalledTimes(2));
   await pressAlertButton(alert, 1);
@@ -233,7 +235,6 @@ test('keeps sign-in on the Settings account detail until shared Back is confirme
   expect(cancelSignIn).toHaveBeenCalledTimes(1);
   await signInPress;
 });
-
 function providerDependencies(
   chatGPTServices: ChatGPTSelectionServices,
   store = selectionStore(null),

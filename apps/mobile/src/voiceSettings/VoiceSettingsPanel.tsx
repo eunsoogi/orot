@@ -1,8 +1,9 @@
 import { buildVoiceSettingsOptions } from './buildVoiceSettingsOptions';
-import type { FeatureSectionState } from '../providers/selection/FeatureSectionState';
-import { t } from '../i18n';
 import { useEffect, useState, type ComponentProps } from 'react';
-import { useVoiceSettingsRouteSave } from './useVoiceSettingsRouteSave';
+import {
+  useVoiceSettingsSavePresentation,
+  type VoiceSettingsPanelProps,
+} from './useVoiceSettingsSavePresentation';
 import { useVoiceCatalog } from './useVoiceCatalog';
 import { useVoiceSelection } from './useVoiceSelection';
 import {
@@ -13,7 +14,6 @@ import { liveModel } from './liveVoicePreferences';
 import { useModelSettingsServices } from '../agent/execution/ModelSettingsServices';
 import { voiceSettingsStore } from './voiceSettingsStore';
 import { VoiceModelChoices } from './VoiceModelChoices';
-import { LiveVoicePreferencesPanel } from './LiveVoicePreferencesPanel';
 import type { LiveVoicePreferencesDraft } from './LiveVoicePreferencesPanel';
 import type { LiveResponsesBackend } from './liveResponsesSettingsIdentity';
 import { selectOpenAiVoicePair } from './reviewOpenAiVoicePair';
@@ -38,13 +38,7 @@ export function VoiceSettingsPanel({
   livePreferences,
   featureSection,
   onFeatureBusy,
-}: {
-  readonly onOpenAccounts?: () => void;
-  readonly active?: boolean;
-  readonly onFeatureBusy?: (pending: boolean, saving: boolean) => void;
-  readonly featureSection?: FeatureSectionState;
-  readonly livePreferences?: ComponentProps<typeof LiveVoicePreferencesPanel>;
-}) {
+}: VoiceSettingsPanelProps) {
   const { voice, voicePair } = useModelSettingsServices();
   const catalog = useVoiceCatalog();
   const selection = useVoiceSelection(catalog);
@@ -97,10 +91,12 @@ export function VoiceSettingsPanel({
       mode === savedMode &&
       model === savedModel &&
       voice === voiceSettingsStore,
-    hasDraft: speechRevision === revision || tool?.revision === revision,
+    hasSpeechDraft: speechRevision === revision,
+    hasToolDraft: tool?.revision === revision,
     freshToolModels: catalog.fresh ? catalog.toolIds : null,
-    restore: (owner, restored) => {
-      setSpeechRevision(owner);
+    restore: (owner, restored, fields) => {
+      if (fields.speech) setSpeechRevision(owner);
+      if (!fields.tool) return;
       setReviewedTool({ revision: owner, model: restoredToolModel(restored) });
       setTool({
         revision: owner,
@@ -157,19 +153,25 @@ export function VoiceSettingsPanel({
   useEffect(() => {
     onFeatureBusy?.(draftDirty, saving);
   }, [draftDirty, saving, onFeatureBusy]);
-  const saveLabel = t('modelSettings.confirmVoice');
-  const requestSave = () => {
-    if (!saveDisabled) {
-      if (apiDraft) pairedSave.save();
-      else selection.save();
-    }
-  };
-  const hasDock = useVoiceSettingsRouteSave({
+  const { saveLabel, requestSave, inline } = useVoiceSettingsSavePresentation({
     active,
-    label: saveLabel,
-    disabled: saveDisabled,
-    busy: busy || pairedSave.busy,
-    onPress: requestSave,
+    featureSection,
+    saveDisabled,
+    busy,
+    failedLoad,
+    apiDraft,
+    pairReady: Boolean(pair),
+    saving,
+    selection,
+    pairedSave,
+    cancelDraft: () => {
+      if (!savedMode || !savedModel) return;
+      selection.choose(savedMode, savedModel);
+      setTool(undefined);
+      setSpeechRevision(undefined);
+      setPrefs(undefined);
+      setPreferencesRevision(previous => previous + 1);
+    },
   });
   const choose: ComponentProps<typeof VoiceModelChoices>['onChoose'] = (
     nextMode,
@@ -237,7 +239,7 @@ export function VoiceSettingsPanel({
       }}
       save={{
         label: saveLabel,
-        inline: !hasDock,
+        inline,
         disabled: saveDisabled,
         declined: pairedSave.declined,
         message: pairedSave.error || message,

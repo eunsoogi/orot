@@ -227,6 +227,16 @@ a Liquid Glass implementation. The adaptive root rail is custom UIKit navigation
 with native material and a custom selection transition, not a system UITabBar;
 these distinctions must remain explicit in design validation.
 
+### Sidebar action rhythm
+
+Equal contextual rail actions in one group use 48pt targets with a 12pt
+(`appSpacing.md`) inter-button gap, for a 60pt center-to-center pitch. The
+same fit and gap apply to route controls, photo viewers and confirmation
+sheets on either physical rail edge. This matches the existing UIKit
+contextual stack. The separate root destination capsule keeps its existing
+52pt targets and 2pt gap; Back, between-group spacing, and compact and bottom
+controls retain their existing treatment.
+
 ### Surface audit coverage
 
 The shared borderless rule applies to root Settings groups and their privacy, backup, notification, reminder, calendar-sync and integration information cards; Records capture/material headers and recording playback/selection-summary groups; Overview summary and metric-selection panels; Conversation activity and saved-output cards; and Calendar month, quick-action and event shells. These containers already have semantic surface fills, spacing, labels or symbols, so an enclosing line does not carry an additional state.
