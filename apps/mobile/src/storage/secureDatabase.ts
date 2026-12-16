@@ -3,6 +3,8 @@ import { beginColdOverviewSpan } from '../appEntry/coldOverviewTrace';
 import { bindAppointmentRepositoryOwner } from './appointmentRepositoryOwner';
 import { startStartupMigrationObservation } from './startupMigrationProgress';
 import { createSecureOverviewReader } from './secureOverviewReader';
+import { closeScreenReader } from './committedScreenRead';
+import { bindSecureScreenReads } from './secureScreenReads';
 import { validOverviewDatabaseKey } from './overviewKeychainReadiness';
 import { IOS_LIBRARY_PATH, isSQLCipher, open } from '@op-engineering/op-sqlite';
 import { createAppointmentRepository, resolveDatabaseKey } from '@orot/storage';
@@ -135,6 +137,8 @@ export function openLocalStorage(): Promise<RecordRepository> {
         stopRemovalTracking?.();
         database = null;
         currentRepository = null;
+        // No screen reader stays open on a retired writer's file.
+        await closeScreenReader().catch(() => undefined);
         if (retireOpenedDatabase) {
           try {
             await retireOpenedDatabase();
@@ -155,6 +159,11 @@ export function openLocalStorage(): Promise<RecordRepository> {
 export const readIsolatedOverview = createSecureOverviewReader(
   openLocalStorage,
   () => database,
+  async () => validOverviewDatabaseKey(await keyStore.getSecret()),
+  DATABASE_NAME,
+);
+bindSecureScreenReads(
+  () => (isSQLCipher() && currentRepository ? database : null),
   async () => validOverviewDatabaseKey(await keyStore.getSecret()),
   DATABASE_NAME,
 );

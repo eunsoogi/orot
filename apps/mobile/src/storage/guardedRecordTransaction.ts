@@ -18,6 +18,11 @@ import {
   markSettlementFailure,
 } from './settlementFailureDiagnostics';
 import {
+  aroundSynchronousCommit,
+  commitAfterScreenReads,
+  pauseScreenReadsForCommit,
+} from './screenReadCommitGate';
+import {
   traceDatabaseWork,
   type DatabaseTraceSpan,
 } from './databaseContentionTrace';
@@ -72,6 +77,8 @@ export function createGuardedRecordTransaction({
     let completedNatively = false;
     let callbackFailure: { error: unknown } | undefined;
     let accepting = true;
+    let finished = false;
+    let reopenScreenReads: (() => void) | undefined;
     const pending = new Set<Promise<SqlResult>>();
     const submit = async (execute: () => Promise<SqlResult>) => {
       if (!accepting) throw new Error('The database transaction ended.');
@@ -93,6 +100,7 @@ export function createGuardedRecordTransaction({
       const control = (apply: () => ReturnType<typeof tx.commit>) => {
         if (!accepting || pending.size)
           throw new Error('A database statement is still pending.');
+        finished = true;
         return track(apply, undefined, false, scope);
       };
       const executor = {
@@ -112,7 +120,8 @@ export function createGuardedRecordTransaction({
                 )
               : run();
           }),
-        commit: () => control(() => tx.commit()),
+        // A synchronous COMMIT cannot wait for a running screen read.
+        commit: () => control(() => aroundSynchronousCommit(() => tx.commit())),
         rollback: () => control(() => tx.rollback()),
       };
       if (nativeSettlement)
@@ -141,6 +150,13 @@ export function createGuardedRecordTransaction({
         );
         if (pending.size)
           throw new Error('A database statement escaped its transaction.');
+        // The driver commits right after this callback: screen reads pause
+        // from here until the transaction settles (#4065).
+        if (!finished) {
+          const gate = pauseScreenReadsForCommit();
+          reopenScreenReads = gate.reopen;
+          if (gate.running) await gate.running;
+        }
       } catch (error) {
         accepting = false;
         if (pending.size) await Promise.allSettled([...pending]);
@@ -173,6 +189,7 @@ export function createGuardedRecordTransaction({
         markSettlementFailure(epoch, 'writer_generic');
       throw error;
     } finally {
+      reopenScreenReads?.();
       open.delete(scope);
       if (scope.dirty) epoch.dirtyTransactions--;
       if (committedExactly && open.size === 0) clearSettlementFailure(epoch);
@@ -188,7 +205,11 @@ export function createGuardedSqlQuery(
   return (sql, call, owner) => {
     if (protectedSqlRead(sql)) return call();
     return track(
-      () => afterPhysicalReadersClose(epoch, call),
+      () =>
+        afterPhysicalReadersClose(epoch, () =>
+          // Outside a transaction a write commits when it ends.
+          owner ? call() : commitAfterScreenReads(call),
+        ),
       undefined,
       false,
       owner,

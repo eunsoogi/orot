@@ -158,6 +158,50 @@ static void concurrent_opens_share_one_entry(void) {
     CHECK(derivations() == before, "the race leaves one reusable entry");
 }
 
+static int count_on(sqlite3 *db) {
+    sqlite3_stmt *statement = NULL;
+    int result = -1;
+    if (sqlite3_prepare_v2(db, "SELECT count(*) FROM t", -1, &statement, NULL) == SQLITE_OK &&
+        sqlite3_step(statement) == SQLITE_ROW)
+        result = sqlite3_column_int(statement, 0);
+    sqlite3_finalize(statement);
+    return result;
+}
+
+// #4065: the writer, one screen reader that stays open and repeated At a Glance
+// reads share one derivation. Wrong-key attempts can push entries out of the
+// memo, but never make an open connection derive again.
+static void screen_reader_workload(void) {
+    char path[1024], key[65], wrong[65];
+    file_path(path, sizeof path, "screen-reader.db");
+    random_key(key);
+    create_database(path, key, 10);
+    orot_sqlcipher_forget_derived_keys();
+    sqlite3_uint64 start = derivations();
+    sqlite3 *writer = open_keyed(path, key, SQLITE_OPEN_READWRITE);
+    sqlite3 *screen = open_keyed(path, key, SQLITE_OPEN_READONLY);
+    CHECK(count_on(writer) == 10 && count_on(screen) == 10, "writer and screen reader read");
+    for (int i = 0; i < 20; i++)
+        CHECK(read_count(path, key) == 10, "overview reader reads");
+    CHECK(derivations() == start + 1, "writer, screen reader and overview reads derive once");
+    for (int i = 0; i < 4; i++) {
+        random_key(wrong);
+        CHECK(read_count(path, wrong) == -SQLITE_NOTADB, "wrong key refused");
+    }
+    sqlite3_uint64 pressured = derivations();
+    CHECK(sqlite3_exec(writer, "INSERT INTO t VALUES(11)", NULL, NULL, NULL) == SQLITE_OK,
+          "open writer still writes");
+    CHECK(count_on(screen) == 11, "open screen reader sees the commit");
+    CHECK(derivations() == pressured, "open connections never derive again");
+    CHECK(read_count(path, key) == 11, "new reader after wrong keys opens");
+    printf("screen reader workload: 1 derivation for writer + screen reader + 20 reads; "
+           "4 wrong keys derived %llu; next new open derived %llu\n",
+           (unsigned long long)(pressured - start - 1),
+           (unsigned long long)(derivations() - pressured));
+    sqlite3_close_v2(screen);
+    sqlite3_close_v2(writer);
+}
+
 int main(int argc, char **argv) {
     if (argc != 2)
         return 2;
@@ -168,10 +212,11 @@ int main(int argc, char **argv) {
     forget_and_file_unchanged();
     derived_key_absent_from_log();
     concurrent_opens_share_one_entry();
+    screen_reader_workload();
     if (failures) {
         fprintf(stderr, "derived key memo: %d failures\n", failures);
         return 1;
     }
-    printf("derived key memo: 6 cases passed\n");
+    printf("derived key memo: 7 cases passed\n");
     return 0;
 }

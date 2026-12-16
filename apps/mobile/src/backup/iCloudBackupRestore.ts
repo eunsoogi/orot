@@ -13,6 +13,7 @@ import {
   type ICloudBackupRestoreNativeModule,
 } from './iCloudBackupRestoreNative';
 import { forgetDerivedDatabaseKeys } from '../storage/derivedDatabaseKeys';
+import { suspendScreenReads } from '../storage/committedScreenRead';
 
 /** The steps a restore screen shows; only `download` can be cancelled. */
 export type ICloudBackupRestoreStage = 'download' | 'verify' | 'finish';
@@ -140,7 +141,10 @@ async function restore(
   // The restored file never reuses a key derived for the earlier one.
   forgetDerivedDatabaseKeys();
   try {
-    return await installRestore(native, prepared.token);
+    // No screen reader stays open on, or reopens, a file being placed.
+    return await suspendScreenReads(() =>
+      installRestore(native, prepared.token),
+    );
   } finally {
     forgetDerivedDatabaseKeys();
   }

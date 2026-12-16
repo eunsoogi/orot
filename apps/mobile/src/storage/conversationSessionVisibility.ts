@@ -15,6 +15,7 @@ import { notifyConversationVisibilityChanged } from './conversationVisibilityEve
 import { protectedDatabaseOwnerIdentity } from './protectedReadEpoch';
 import { drainVisitQuestionRemovals } from './visitQuestionRemovalLog';
 import { listConversationSessionPage } from './conversationSessionPages';
+import { readCommittedScreen } from './committedScreenRead';
 import { isConversationPhotoSourceId } from '../ragConversation/conversationSubmittedInput';
 
 // Match the native deletion fence. Completed claims keep the ownership ban.
@@ -71,7 +72,11 @@ export function createConversationSessionVisibility(
       limit = 50,
     ) {
       await ensure();
-      return listConversationSessionPage(database, cursor, limit);
+      return readCommittedScreen(
+        database,
+        reader => listConversationSessionPage(reader, cursor, limit),
+        'one',
+      );
     },
     hideSession: createHideOwnedConversationSession(database, ensure),
     async undoHiddenSession(

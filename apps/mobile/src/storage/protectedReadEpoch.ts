@@ -5,6 +5,7 @@ import {
   sharedAsyncSqlMethods,
   synchronousSqlHooks,
 } from './databaseAdmission';
+import { commitAfterScreenReads } from './screenReadCommitGate';
 import {
   createGuardedRecordTransaction,
   createGuardedSqlQuery,
@@ -184,7 +185,10 @@ export function guardedNativeDatabase<T extends SqlDatabase>(
         return (...args: unknown[]) =>
           admission.shared(() =>
             track(() =>
-              afterPhysicalReadersClose(epoch, () => value.apply(target, args)),
+              afterPhysicalReadersClose(epoch, () =>
+                // These may write outside a transaction, which commits.
+                commitAfterScreenReads(async () => value.apply(target, args)),
+              ),
             ),
           );
       if (typeof key === 'string' && synchronousSqlHooks.has(key))
