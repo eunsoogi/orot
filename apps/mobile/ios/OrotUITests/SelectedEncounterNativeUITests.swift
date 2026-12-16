@@ -53,14 +53,14 @@ final class SelectedEncounterNativeUITests: OrotFailFastTestCase {
         guard requireFixtureReady(app) else { return }
 
         try openDetail(app, source: base + ":9")
-        try tap(app, "encounter-start")
+        guard RecordingFixtureUITestConditions.startSavedAnalysis(app) else { return }
         try verifyCandidates(app)
         try checkWidths(app, expected: ["9": [8, 1]])
         try tap(app, "encounter-deny")
         try tap(app, "navigation-back")
 
         try openDetail(app, source: base + ":65")
-        try tap(app, "encounter-start")
+        guard RecordingFixtureUITestConditions.startSavedAnalysis(app) else { return }
         let progress = UITestConditions.element(app, "encounter-batch-progress")
         FormUITestConditions.reveal(progress, in: app, scrollID: "navigation-route-scroll", requireHittable: false)
         UITestConditions.value(progress, equals: "전사 묶음 1개를 처리했어요.")
@@ -111,7 +111,13 @@ final class SelectedEncounterNativeUITests: OrotFailFastTestCase {
         XCTAssertEqual(locators, ["text_range": 2, "audio_time_range": 2])
         try tap(app, "navigation-back")
         try openDetail(app, source: base + ":65")
-        XCTAssertTrue(UITestConditions.exists(UITestConditions.element(app, "encounter-start")))
+        let analysisMenu = app.buttons["recording-analysis-menu"]
+        guard UITestConditions.exists(analysisMenu) else {
+            XCTFail("The reopened recording detail has no analysis menu")
+            return
+        }
+        XCTAssertTrue(analysisMenu.isEnabled)
+        XCTAssertFalse(UITestConditions.element(app, "encounter-save").exists)
         try checkWidths(app, expected: ["9": [8, 1], "65": [8, 8, 8, 8, 8, 8, 8, 8, 1]])
     }
 
