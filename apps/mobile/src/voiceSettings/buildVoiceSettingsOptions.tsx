@@ -1,6 +1,7 @@
 import type { ComponentProps } from 'react';
 import { VoiceModelChoices } from './VoiceModelChoices';
 import { OpenAiVoicePairForm } from './OpenAiVoicePairForm';
+import { SavedLiveVoicePreferences } from './SavedLiveVoicePreferences';
 import { VoicePairPreferences } from './VoicePairPreferences';
 import { LiveToolsConsentStatus } from './LiveToolsConsentStatus';
 import { OpenAiVoiceToolOptions } from './OpenAiVoiceToolOptions';
@@ -139,7 +140,11 @@ export function buildVoiceSettingsOptions({
   return {
     choices,
     apiOptions,
-    compactDetails: showApi ? preferences : null,
+    compactDetails: showApi ? (
+      preferences
+    ) : compact && catalog.connected && saved ? (
+      <SavedLiveVoicePreferences settings={saved} featureRows />
+    ) : null,
     tools,
   };
 }

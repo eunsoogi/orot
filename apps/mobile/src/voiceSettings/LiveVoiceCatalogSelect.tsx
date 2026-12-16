@@ -31,7 +31,11 @@ export function LiveVoiceCatalogSelect<Key extends string>({
 }) {
   const selected =
     options.find(([id]) => id === value)?.[1] ??
-    t('modelSettings.liveVoiceUnselected');
+    t(
+      featureRows && !options.length
+        ? 'modelSettings.featureNotSelected'
+        : 'modelSettings.liveVoiceUnselected',
+    );
   const choices = options.map(([id, name]) => ({ id, label: name }));
   const select = (id: string) => {
     const option = options.find(([candidate]) => candidate === id);
@@ -71,6 +75,33 @@ export function LiveVoiceCatalogSelect<Key extends string>({
           />
         </View>
       </SystemSelectionMenu>
+    </View>
+  );
+}
+
+const ignoreSelection = () => {};
+
+/** Leave both controls in the shared card; no provider choices are invented. */
+export function UnavailableLiveVoicePreferences() {
+  return (
+    <View testID="live-voice-preferences">
+      <LiveVoiceCatalogSelect
+        label={t('modelSettings.liveVoiceLanguage')}
+        testID="live-voice-language"
+        featureRows
+        options={[]}
+        busy
+        onSelect={ignoreSelection}
+      />
+      <LiveVoiceCatalogSelect
+        label={t('modelSettings.liveVoiceName')}
+        testID="live-voice-voice"
+        featureRows
+        last
+        options={[]}
+        busy
+        onSelect={ignoreSelection}
+      />
     </View>
   );
 }

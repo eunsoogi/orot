@@ -33,7 +33,7 @@ export function SettingsFeatureCatalogAction({
   ) : null;
 }
 
-/** Same compact 44pt action beside each model selector. */
+/** Independent 44pt catalogue action beside its provider label. */
 export function FeatureCatalogRefreshButton({
   provider,
   busy,
@@ -56,7 +56,7 @@ export function FeatureCatalogRefreshButton({
       accessibilityState={{ busy, disabled: busy || disabled }}
       disabled={busy || disabled}
       onPress={onRefresh}
-      style={[shared.action, styles.leading]}
+      style={[shared.action, styles.leading, disabled && styles.disabled]}
       testID={testID}
     >
       {busy ? (
@@ -65,11 +65,14 @@ export function FeatureCatalogRefreshButton({
         <AppSymbol
           name="arrow.triangle.2.circlepath"
           size={18}
-          color={disabled ? appColors.secondary : appColors.primary}
+          color={appColors.secondary}
         />
       )}
     </Pressable>
   );
 }
 
-const styles = StyleSheet.create({ leading: { alignItems: 'flex-start' } });
+const styles = StyleSheet.create({
+  leading: { alignItems: 'flex-start' },
+  disabled: { opacity: 0.45 },
+});

@@ -52,7 +52,7 @@ export function useVoiceSettingsSavePresentation({
           blocked: saveDisabled,
           busy: saving,
           reason: failedLoad
-            ? t('modelSettings.voiceReadFailed')
+            ? null
             : blockedField
               ? t(
                   blockedField === 'speech'
