@@ -27,11 +27,17 @@ enum NavigationActionTone {
     /// Page actions and Back/Home keep a visible capsule on the clear rail container;
     /// neutral overflow ("더 보기") and root tabs stay plain.
     static func surface(for action: NavigationActionDescriptor, glassAvailable: Bool) -> Surface {
-        if action.rootTab { return .plain }
+        if action.rootTab {
+            return .plain
+        }
         if !action.clearChrome {
-            if glassAvailable, isProminent(action) { return .prominentGlass }
+            if glassAvailable, isProminent(action) {
+                return .prominentGlass
+            }
             if !glassAvailable {
-                if action.destructive { return .destructiveFilled }
+                if action.destructive {
+                    return .destructiveFilled
+                }
                 return isProminent(action) ? .filled : .plain
             }
         }
@@ -80,8 +86,12 @@ enum NavigationActionTone {
 
     static func legacyTint(for action: NavigationActionDescriptor) -> UIColor? {
         guard !action.clearChrome else { return nil }
-        if action.destructive { return destructiveTint }
-        if isProminent(action) { return NavigationGlassPalette.primaryTint }
+        if action.destructive {
+            return destructiveTint
+        }
+        if isProminent(action) {
+            return NavigationGlassPalette.primaryTint
+        }
         return action.rootTab && action.selected ? NavigationGlassPalette.selectedRootTabForeground : .label
     }
 }
