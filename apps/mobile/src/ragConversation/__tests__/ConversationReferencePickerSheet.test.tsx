@@ -11,12 +11,16 @@ import { openGeometry } from '../../navigation/testSupport/navigationOpenGeometr
 import { leftSplitGeometry } from '../../navigation/testSupport/navigationSplitGeometry';
 
 test.each([
-  ['compact', undefined],
-  ['right', openGeometry],
-  ['left', leftSplitGeometry],
+  ['compact', undefined, 'full'],
+  ['right', openGeometry, 'full'],
+  ['left', leftSplitGeometry, 'full'],
+  ['right', openGeometry, 'page'],
+  ['left', leftSplitGeometry, 'page'],
+  ['right', openGeometry, 'clipped'],
+  ['left', leftSplitGeometry, 'clipped'],
 ] as const)(
-  'uses one natively dismissible sheet and its own %s rail projection',
-  async (side, geometry) => {
+  'uses one natively dismissible sheet and its own %s rail projection (%s, %s)',
+  async (side, geometry, viewport) => {
     const close = jest.fn();
     await render(
       <ConversationReferencePickerSheet
@@ -52,6 +56,12 @@ test.each([
         {
           nativeEvent: {
             ...geometry,
+            viewportBounds:
+              viewport === 'full'
+                ? geometry.windowBounds
+                : viewport === 'page'
+                  ? { x: 0, y: 110, width, height: height - 110 }
+                  : { x: 65, y: 110, width: width - 130, height: height - 110 },
             navigationSide: side,
             navigationFrame: {
               x: side === 'left' ? inset : width - inset - 48,
@@ -64,8 +74,18 @@ test.each([
       );
       expect(pick.getByTestId('fixture-picker-dock')).toHaveProp(
         'layoutMode',
-        side,
+        viewport === 'clipped' ? 'bottom' : side,
       );
+      if (viewport === 'page') {
+        expect(pick.getByTestId('fixture-picker-dock')).toHaveProp(
+          'railRightInset',
+          inset,
+        );
+        expect(pick.getByTestId('fixture-picker-dock')).toHaveProp(
+          'railAvailableHeight',
+          height - 110,
+        );
+      }
     }
     expect(pick.getByTestId('fixture-picker-content')).toBeVisible();
     expect(close).not.toHaveBeenCalled();
