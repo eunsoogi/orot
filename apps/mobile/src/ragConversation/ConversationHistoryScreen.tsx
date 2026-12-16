@@ -4,6 +4,7 @@ import { useConversationSessions } from './ConversationSessionsContext';
 import type { ConversationSessions } from './conversationSessions';
 import { ConversationHistoryLayout } from './ConversationHistoryLayout';
 import { ConversationHistoryRecovery } from './ConversationHistoryRecovery';
+import { useHistoryNextPage } from './useHistoryNextPage';
 import { Alert } from 'react-native';
 import { t } from '../i18n';
 import { navigationText } from '../i18n/navigation';
@@ -75,6 +76,7 @@ export function ConversationHistoryContent({
       current = false;
     };
   }, [store, attempt]);
+  const loadNextPage = useHistoryNextPage(store, setLoadFailed);
   const state = useSyncExternalStore(store.subscribe, store.getSnapshot);
   // Restored sessions can arrive newest first, so insertion order is not chronology.
   const rows = [...state.sessions]
@@ -185,12 +187,7 @@ export function ConversationHistoryContent({
           return false;
         store.select(id);
       }}
-      onEndReached={() => {
-        if (store.historyHasMore?.())
-          store.loadMoreHistory?.().catch(() => {
-            setLoadFailed(true);
-          });
-      }}
+      onEndReached={loadNextPage}
       rows={rows}
       conversationCount={rows.length + (store.historyUnlisted?.() ?? 0)}
       selectedSession={selectedSession ?? null}

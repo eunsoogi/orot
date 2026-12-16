@@ -1,0 +1,52 @@
+import { useCallback, useEffect, useRef } from 'react';
+import { AppState } from 'react-native';
+import type { ConversationSessions } from './conversationSessions';
+
+/** Read History's next page without letting the app leaving, locking or
+ * returning change rows already shown. A read refused while the app is away
+ * (protected data unavailable) is not reported; it repeats once the app is
+ * active again. A real failure is reported, and any later successful page
+ * read clears the report. */
+export function useHistoryNextPage(
+  store: ConversationSessions,
+  setLoadFailed: (failed: boolean) => void,
+) {
+  const retry = useRef(false);
+  const mounted = useRef(true);
+  const load = useCallback(() => {
+    if (!store.historyHasMore?.() || !store.loadMoreHistory) return;
+    if (AppState.currentState !== 'active') {
+      retry.current = true;
+      return;
+    }
+    let away = false;
+    const watch = AppState.addEventListener('change', state => {
+      if (state !== 'active') away = true;
+    });
+    store
+      .loadMoreHistory()
+      .then(
+        () => {
+          if (mounted.current) setLoadFailed(false);
+        },
+        () => {
+          if (away || AppState.currentState !== 'active') retry.current = true;
+          else if (mounted.current) setLoadFailed(true);
+        },
+      )
+      .finally(() => watch.remove());
+  }, [store, setLoadFailed]);
+  useEffect(() => {
+    mounted.current = true;
+    const subscription = AppState.addEventListener('change', state => {
+      if (state !== 'active' || !retry.current) return;
+      retry.current = false;
+      load();
+    });
+    return () => {
+      mounted.current = false;
+      subscription.remove();
+    };
+  }, [load]);
+  return load;
+}
