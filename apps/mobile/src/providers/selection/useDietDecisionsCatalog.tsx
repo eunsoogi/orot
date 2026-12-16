@@ -5,6 +5,10 @@ import { t } from '../../i18n';
 import { voiceSettingsStore as voice } from '../../voiceSettings/voiceSettingsStore';
 import { calendarDecisionsCatalogIds } from '../calendarDecisions/calendarDecisionsIdentity';
 import { createMealPhotoDecisionsOption } from '../calendarDecisions/mealPhotoDecisionsAdapter';
+import {
+  loadGeminiDietDecisionsOption,
+  subscribeGeminiDietDecisions,
+} from '../geminiDecisions/geminiDietPhotoAdapter';
 import type { ProviderSelectionOption } from './types';
 
 /** Fresh metadata belongs to one account generation. No network call happens
@@ -93,14 +97,43 @@ function useDietDecisionsCatalog(enabled: boolean) {
   };
 }
 
+function useGeminiDietDecisions(enabled: boolean) {
+  const [option, setOption] = useState<ProviderSelectionOption>();
+  useEffect(() => {
+    if (!enabled) return;
+    let retired = false;
+    let generation = 0;
+    const refresh = () => {
+      const current = ++generation;
+      setOption(undefined);
+      void loadGeminiDietDecisionsOption().then(
+        next => {
+          if (!retired && generation === current) setOption(next);
+        },
+        () => undefined,
+      );
+    };
+    const stop = subscribeGeminiDietDecisions(refresh);
+    refresh();
+    return () => {
+      retired = true;
+      stop();
+    };
+  }, [enabled]);
+  return enabled ? option : undefined;
+}
+
 /** Compose with the shared selector; no control or route is added to Menu. */
 export function useDietDecisionsPicker(
   enabled: boolean,
   base: readonly ProviderSelectionOption[],
 ) {
   const decisions = useDietDecisionsCatalog(enabled);
+  const gemini = useGeminiDietDecisions(enabled);
   return {
-    options: enabled ? [...base, ...decisions.options] : base,
+    options: enabled
+      ? [...base, ...decisions.options, ...(gemini ? [gemini] : [])]
+      : base,
     pickerProps: {
       extraFamily: decisions.connected
         ? { id: 'calendar-decisions', label: calendarDecisionsProviderLabel }

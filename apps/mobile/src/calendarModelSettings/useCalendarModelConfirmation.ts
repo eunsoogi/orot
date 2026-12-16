@@ -1,3 +1,4 @@
+import { calendarChoiceIsCurrent } from './useGeminiCalendarOption';
 import { useModelSettingsReview } from '../agent/execution/useModelSettingsReview';
 import { useModelConsentSave } from '../agent/execution/useModelConsentSave';
 import { t } from '../i18n';
@@ -61,6 +62,8 @@ export function useCalendarModelConfirmation({
       loadError
     )
       return;
+    const exactOptionCurrent = () => calendarChoiceIsCurrent(pending, current);
+    if (!exactOptionCurrent()) return;
     const owner = generation.current;
     let checkingAccount = false;
     setSaving(true);
@@ -73,7 +76,8 @@ export function useCalendarModelConfirmation({
         current,
         undefined,
         async isCurrent => {
-          const owned = () => isCurrent() && owner === generation.current;
+          const owned = () =>
+            isCurrent() && owner === generation.current && exactOptionCurrent();
           if (isCalendarDecisionsProvider(current.provider.id)) {
             checkingAccount = true;
             const account = await voiceSettingsStore.accountStatus();

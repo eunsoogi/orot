@@ -28,7 +28,7 @@ export function SettingsFeatureCatalogAction({
     <FeatureCatalogRefreshButton
       provider={item.label}
       busy={catalog.refreshing}
-      onRefresh={catalog.refresh}
+      onRefresh={() => catalog.refresh(item.id)}
     />
   ) : null;
 }

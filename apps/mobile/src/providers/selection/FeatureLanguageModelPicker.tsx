@@ -7,6 +7,8 @@ import {
 import type { ApiKeyCatalogControls } from '../apiKey/useApiKeySelectionOptions';
 import { useState, type ReactNode } from 'react';
 import { FeatureModelCatalogIssue } from './FeatureModelCatalogIssue';
+import { isGeminiDecisionsModel } from '../geminiDecisions/geminiDecisionsIdentity';
+import { geminiDietDecisionsFamily } from '../geminiDecisions/geminiDietPhotoAdapter';
 import { t } from '../../i18n';
 import {
   apiKeyProviderDescriptor,
@@ -43,9 +45,8 @@ function family(providerId: string, item?: ProviderSelectionOption) {
         : undefined;
 }
 
-function selectionKey(value: ProviderSelection) {
-  return JSON.stringify([value.providerId, value.modelId]);
-}
+const selectionKey = (value: ProviderSelection) =>
+  JSON.stringify([value.providerId, value.modelId]);
 const keyOf = (option: ProviderSelectionOption) =>
   selectionKey({ providerId: option.provider.id, modelId: option.modelId });
 
@@ -56,7 +57,6 @@ function modelLabel(option: ProviderSelectionOption) {
       ? t('modelSettings.applePccChoice')
       : option.displayName;
 }
-
 const planFamily = { id: 'chatgpt', label: 'ChatGPT' };
 
 /** Read-only catalog options can name a saved model, never confirm a new pair. */
@@ -76,6 +76,7 @@ export function FeatureLanguageModelPicker({
   extraCatalogIssue,
   extraFamily,
   photoKind,
+  showDisconnectedFamilies = false,
   apiKeyCatalog,
 }: {
   readonly testID: string;
@@ -94,6 +95,7 @@ export function FeatureLanguageModelPicker({
   readonly apiKeyCatalog?: ApiKeyCatalogControls;
   readonly extraFamily?: { id: string; label: string };
   readonly photoKind?: 'diet' | 'menu';
+  readonly showDisconnectedFamilies?: boolean;
 }) {
   const [chosenFamily, setChosenFamily] = useState<string>();
   const otherPhotoFamily =
@@ -115,7 +117,11 @@ export function FeatureLanguageModelPicker({
   const selected = (selectedKey && choices.get(selectedKey)) || undefined;
   const selectedFamily = selected
     ? family(selected.provider.id, selected)
-    : saved && family(saved.providerId);
+    : saved &&
+        (photoKind === 'diet' || showDisconnectedFamilies) &&
+        isGeminiDecisionsModel(saved.providerId, saved.modelId)
+      ? geminiDietDecisionsFamily
+      : saved && family(saved.providerId);
   const refreshChatGPT = Boolean(
     chatGPTSetup?.accounts.some(
       item => item.hasDirectPlanAccess && !item.requiresSignIn,
@@ -137,25 +143,24 @@ export function FeatureLanguageModelPicker({
     ...apiCatalogs,
   ])
     if (group && group.id !== otherPhotoFamily) groups.set(group.id, group);
-
-  if (photoKind) {
+  const tracksFamilyAvailability = photoKind || showDisconnectedFamilies;
+  if (tracksFamilyAvailability) {
     const openAiFamily =
-      photoKind === 'diet'
-        ? { id: 'calendar-decisions', label: calendarDecisionsProviderLabel }
-        : { id: OPENAI_RESPONSES_PROVIDER_ID, label: 'OpenAI API - Responses' };
+      photoKind === 'menu'
+        ? { id: OPENAI_RESPONSES_PROVIDER_ID, label: 'OpenAI API - Responses' }
+        : { id: 'calendar-decisions', label: calendarDecisionsProviderLabel };
     const refreshable = new Set([
       ...(refreshChatGPT ? [planFamily.id] : []),
       ...(extraFamily && extraCatalogAction ? [extraFamily.id] : []),
       ...apiCatalogs.map(item => item.id),
     ]);
     const eligible = new Set(
-      options
-        .filter(allows)
-        .map(option => family(option.provider.id, option)?.id),
+      options.filter(allows).map(item => family(item.provider.id, item)?.id),
     );
     for (const group of [
       planFamily,
       openAiFamily,
+      ...(photoKind === 'menu' ? [] : [geminiDietDecisionsFamily]),
       ...apiKeyProviders.map(item => ({
         id: item.id,
         label: item.displayName,
@@ -169,11 +174,8 @@ export function FeatureLanguageModelPicker({
       });
     }
   }
-
   const provider =
-    (chosenFamily && groups.get(chosenFamily)) ||
-    (selectedFamily && groups.get(selectedFamily.id)) ||
-    undefined;
+    groups.get(chosenFamily ?? '') ?? groups.get(selectedFamily?.id ?? '');
   const models = [...choices.values()]
     .filter(option => family(option.provider.id, option)?.id === provider?.id)
     .map(option => ({
@@ -221,16 +223,15 @@ export function FeatureLanguageModelPicker({
       onEngage={onEngage}
       onProvider={id => {
         const group = groups.get(id);
-        if (!photoKind || (group && !group.disabled)) setChosenFamily(id);
+        if (!tracksFamilyAvailability || (group && !group.disabled))
+          setChosenFamily(id);
       }}
       onModel={key => {
         const option = choices.get(key);
         if (
           option &&
-          (!photoKind ||
-            models.some(
-              candidate => candidate.id === key && !candidate.disabled,
-            )) &&
+          (!tracksFamilyAvailability ||
+            family(option.provider.id, option)?.id === provider?.id) &&
           options.includes(option) &&
           allows(option)
         )

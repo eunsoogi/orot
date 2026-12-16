@@ -9,6 +9,7 @@ import type { SupportedPhotoInput } from './mealMenuRecognitionGate';
 import { sendUntilAborted } from './mealMenuRecognitionSend';
 import type { DayPhoto } from './mealPhotoNative';
 import { isCalendarDecisionsProvider } from '../providers/calendarDecisions/calendarDecisionsIdentity';
+import { isGeminiDecisionsModel } from '../providers/geminiDecisions/geminiDecisionsIdentity';
 import { resolveDietClassificationPhoto } from './dietClassificationModel';
 
 // The photo adapter is shared, but the selected destination and grant are independent.
@@ -193,9 +194,11 @@ export async function classifyDay(
   };
   // Match the native Diet lane and keep one shared Decisions slot available to Calendar.
   const maxWorkers = Math.max(1, Math.trunc(concurrency) || 1);
-  const transportLimit = isCalendarDecisionsProvider(target.providerId)
-    ? 3
-    : maxWorkers;
+  const transportLimit =
+    isCalendarDecisionsProvider(target.providerId) ||
+    isGeminiDecisionsModel(target.providerId, target.modelId)
+      ? 3
+      : maxWorkers;
   const workerCount = Math.min(maxWorkers, transportLimit, batches.length);
   try {
     await Promise.all(Array.from({ length: workerCount }, () => runWorker()));

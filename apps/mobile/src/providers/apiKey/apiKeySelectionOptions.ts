@@ -1,3 +1,7 @@
+import {
+  observeGeminiDecisionModel,
+  rememberGeminiDecisionCatalog,
+} from '../geminiDecisions/geminiDecisionCatalog';
 import type { ProviderSelectionOption } from '../selection/types';
 import type {
   ApiConnectionErrorKind,
@@ -38,6 +42,7 @@ export interface ApiKeySelectionDependencies {
   ) => ApiKeyCredentialStore;
   readonly transport?: ApiHttpTransport;
   readonly signal?: AbortSignal;
+  readonly explicitRefreshProvider?: string;
 }
 
 // Keep the epoch witness on the exact adapter. It is not a grant, and a
@@ -64,12 +69,29 @@ export async function loadApiKeyCatalogOptions(
   const apiKey = credential ? await store.requestKey(credential.epoch) : null;
   if (!credential || !apiKey)
     return { state: { status: 'disconnected' }, options: [] };
+  const recordDecision =
+    descriptor.id === 'gemini-api' &&
+    dependencies.explicitRefreshProvider === descriptor.id;
+  let decision: ReturnType<typeof observeGeminiDecisionModel>;
   const catalog = await loadApiKeyModelCatalog(descriptor, apiKey, {
+    ...(recordDecision
+      ? {
+          observeModelPage: json => {
+            decision ??= observeGeminiDecisionModel(json);
+          },
+        }
+      : {}),
     transport: dependencies.transport,
     signal: dependencies.signal,
   });
   if (!catalog.ok)
     return { state: { status: 'failed', kind: catalog.kind }, options: [] };
+  if (recordDecision)
+    await rememberGeminiDecisionCatalog(
+      credential,
+      decision ?? null,
+      dependencies.signal,
+    ).catch(() => {});
   return {
     state: { status: 'ready' },
     options: catalog.models.map(model =>

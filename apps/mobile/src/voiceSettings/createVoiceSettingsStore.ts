@@ -1,7 +1,7 @@
 import { createVoiceConsentIdentity } from './voiceConsentIdentity';
 import { createConsentGeneration } from '../agent/execution/consentGeneration';
 import { createVoiceCatalogDisplayStore } from './voiceCatalogDisplayStore';
-import { supportedMenuResponsesModelIds } from '../providers/openAiResponses/openAiResponsesIdentity';
+import { menuResponsesCatalogIds } from '../providers/openAiResponses/openAiResponsesIdentity';
 import { validVoiceModel } from './voiceModels';
 import {
   legacyVoiceCredentials,
@@ -44,7 +44,7 @@ export function createVoiceSettingsStore(input: {
     read,
     enqueue,
     catalogPurpose: 'meal-menu',
-    acceptedIds: supportedMenuResponsesModelIds,
+    acceptedIds: menuResponsesCatalogIds,
   });
   async function readOwnedApiKey(
     expectedRevision: number,

@@ -132,3 +132,60 @@ test('shared account discovery does not publish the Voice tab’s display cache'
   expect(await current.loadDisplayModelCatalog(0)).toEqual([]);
   expect(items.size).toBe(1);
 });
+
+test('Menu refresh preserves the larger provider list in exact order, cached only for the same account', async () => {
+  const optionsA = [
+    'z-future-provider-model',
+    'ft:menu-workspace:model:snapshot',
+    ...Array.from({ length: 96 }, (_, index) => `f-${index}-${'x'.repeat(50)}`),
+    'a-final-provider-model',
+  ];
+  const listed = (ids: readonly unknown[]) =>
+    ({
+      ...success(),
+      json: async () => ({ data: ids.map(id => ({ id })) }),
+    }) as Response;
+  const request = jest.spyOn(globalThis, 'fetch');
+  const signal = new AbortController().signal;
+  const current = () => true;
+  await expect(
+    reopen().refreshMenuResponsesCatalog(signal, current),
+  ).rejects.toThrow();
+  expect(request).not.toHaveBeenCalled();
+  expect(await reopen().loadMenuResponsesCatalog(0)).toEqual([]);
+
+  auth('a'.repeat(64), 'synthetic-account-a');
+  request.mockResolvedValueOnce(
+    listed([...optionsA, optionsA[0], 'bad id', 7]),
+  );
+  await reopen().refreshMenuResponsesCatalog(signal, current);
+  const reopened = reopen();
+  expect(await reopened.loadMenuResponsesCatalog(0)).toEqual(optionsA);
+  expect(await reopened.loadDisplayModelCatalog(0)).toEqual([]);
+  expect(request).toHaveBeenCalledTimes(1);
+  const persisted = items.get(
+    service + '.meal-menu-model-catalog.v1',
+  )!.password;
+  expect(persisted.length).toBeGreaterThan(4096);
+  expect(persisted).not.toContain('synthetic-account-a');
+
+  request.mockRejectedValueOnce(new Error('temporary unavailable'));
+  await expect(
+    reopened.refreshMenuResponsesCatalog(signal, current),
+  ).rejects.toThrow('network');
+  expect(await reopen().loadMenuResponsesCatalog(0)).toEqual(optionsA);
+
+  auth('b'.repeat(64), 'synthetic-account-b');
+  expect(await reopen().loadMenuResponsesCatalog(0)).toEqual([]);
+  request.mockResolvedValueOnce(listed(['future-account-b', 'a-second']));
+  await reopen().refreshMenuResponsesCatalog(signal, current);
+  expect(await reopen().loadMenuResponsesCatalog(0)).toEqual([
+    'future-account-b',
+    'a-second',
+  ]);
+  expect(request.mock.calls.map(([, init]) => init?.headers)).toEqual([
+    { Authorization: 'Bearer synthetic-account-a' },
+    { Authorization: 'Bearer synthetic-account-a' },
+    { Authorization: 'Bearer synthetic-account-b' },
+  ]);
+});

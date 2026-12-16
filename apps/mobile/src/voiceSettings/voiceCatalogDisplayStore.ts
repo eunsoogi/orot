@@ -3,6 +3,7 @@ import {
   getGenericPassword,
   setGenericPassword,
 } from 'react-native-keychain';
+import { isResponsesCatalogModelId } from '../providers/openAiResponses/openAiResponsesIdentity';
 import { discoverApiModels } from './voiceApiModelCatalog';
 import { liveModel } from './liveVoicePreferences';
 import { isLiveResponsesBackend } from './liveResponsesSettingsIdentity';
@@ -35,6 +36,8 @@ export function createVoiceCatalogDisplayStore(input: {
       ? '.meal-menu-model-catalog.v1'
       : '.model-catalog-display.v1');
   const acceptedIds = input.acceptedIds ?? supportedVoiceModelIds;
+  // Menu can list the entire provider catalogue; Voice still stores a few IDs.
+  const maxCache = input.catalogPurpose === 'meal-menu' ? 65_536 : 4096;
   const snapshot = async () => {
     await input.settle();
     const revision = input.revision();
@@ -50,9 +53,18 @@ export function createVoiceCatalogDisplayStore(input: {
         await input.settle();
         return !signal.aborted && input.revision() === revision;
       },
+      input.catalogPurpose === 'meal-menu'
+        ? isResponsesCatalogModelId
+        : undefined,
     );
     if (persist && observed?.epoch) {
       const captured = observed;
+      const body = JSON.stringify({
+        version: 1,
+        epoch: captured.epoch,
+        ids: acceptedIds(result.ids),
+      });
+      if (body.length > maxCache) throw new Error('invalid');
       // Order cache publication with existing account writes. Failure to store
       // presentation data never invalidates otherwise fresh network discovery.
       await input
@@ -65,18 +77,10 @@ export function createVoiceCatalogDisplayStore(input: {
             captured.epoch !== current.credentialEpoch
           )
             return;
-          await setGenericPassword(
-            cacheAccount,
-            JSON.stringify({
-              version: 1,
-              epoch: captured.epoch,
-              ids: acceptedIds(result.ids),
-            }),
-            {
-              service,
-              accessible: ACCESSIBLE.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
-            },
-          );
+          await setGenericPassword(cacheAccount, body, {
+            service,
+            accessible: ACCESSIBLE.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+          });
         })
         .catch(() => {});
     }
@@ -94,7 +98,7 @@ export function createVoiceCatalogDisplayStore(input: {
       if (
         !cache ||
         cache.username !== cacheAccount ||
-        cache.password.length > 4096
+        cache.password.length > maxCache
       )
         return [];
       const current = await snapshot();

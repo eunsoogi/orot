@@ -14,6 +14,12 @@ import {
   resolveMealPhotoDecisions,
 } from '../providers/calendarDecisions/mealPhotoDecisionsAdapter';
 
+import { isGeminiDecisionsModel } from '../providers/geminiDecisions/geminiDecisionsIdentity';
+import {
+  isGeminiDietDecisionsOption,
+  resolveGeminiDietDecisions,
+} from '../providers/geminiDecisions/geminiDietPhotoAdapter';
+
 export const dietClassificationModelStore = new KeychainProviderSelectionStore(
   'com.orot.mobile.diet-classification-selection.v1',
 );
@@ -24,6 +30,8 @@ export function dietClassificationOption(option: ProviderSelectionOption) {
   if (option.availability.status !== 'available') return false;
   if (isCalendarDecisionsProvider(option.provider.id))
     return isMealPhotoDecisionsOption(option);
+  if (isGeminiDecisionsModel(option.provider.id, option.modelId))
+    return isGeminiDietDecisionsOption(option);
   const imagePort = imageInputPort(option.provider, option.recipient ?? '');
   return imagePort?.port.model === option.modelId;
 }
@@ -74,6 +82,8 @@ export async function resolveDietClassificationPhoto() {
     if (!selected) return { status: 'unselected' } as const;
     if (isCalendarDecisionsProvider(selected.providerId))
       return await resolveMealPhotoDecisions(selected, owns);
+    if (isGeminiDecisionsModel(selected.providerId, selected.modelId))
+      return await resolveGeminiDietDecisions(selected, owns);
     const noWrite = async (): Promise<never> => {
       throw new Error('Legacy Diet choice is read-only');
     };

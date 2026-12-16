@@ -17,6 +17,16 @@ import { CALENDAR_DECISIONS_PROVIDER_ID } from './calendarDecisionsIdentity';
 interface NativeDecisionsTransport {
   post(body: string, apiKey: string, requestId: string): Promise<string>;
   cancel(requestId: string): void;
+  postGeminiCalendar?(
+    body: string,
+    apiKey: string,
+    requestId: string,
+  ): Promise<string>;
+  postGeminiMealPhotos?(
+    body: string,
+    apiKey: string,
+    requestId: string,
+  ): Promise<string>;
   postMealPhotos?(
     body: string,
     apiKey: string,
