@@ -25,6 +25,10 @@ const account = (
   clearError: jest.fn(),
   ...state,
 });
+const renderAccount = (
+  provider: ApiKeyCardProvider,
+  state?: Partial<ApiKeyAccountState>,
+) => render(<ApiKeyAccountCard provider={provider} account={account(state)} />);
 const [anthropic, gemini] = apiKeyProviders;
 type HostNode = ReturnType<typeof screen.getByTestId>;
 // Flattens the rendered host tree so artwork can be checked without native pixels.
@@ -43,9 +47,7 @@ const providers: readonly ApiKeyCardProvider[] = [
 it.each(providers.map(p => [p.displayName, p] as const))(
   'renders %s through the one shared card layout',
   async (_, provider) => {
-    const view = await render(
-      <ApiKeyAccountCard provider={provider} account={account()} />,
-    );
+    const view = await renderAccount(provider);
     const id = provider.id;
     expect(
       view.getByRole('header', { name: provider.displayName }),
@@ -98,9 +100,7 @@ it('opens the official key creation page for each provider', () => {
 
 it('shows 2, 3 and 5 disclosure lines for OpenAI, Claude and Gemini', async () => {
   const lines = async (provider: ApiKeyCardProvider) => {
-    const view = await render(
-      <ApiKeyAccountCard provider={provider} account={account()} />,
-    );
+    const view = await renderAccount(provider);
     const kind = new RegExp(
       `^${provider.id}-(recipient|unsupported|notice|billing)$`,
     );
@@ -155,9 +155,7 @@ it('changes the disclosures when the routing values change', async () => {
     unsupportedFeatures: [],
     connectionNotices: ['apiKeyCard.paidRegion'],
   });
-  const view = await render(
-    <ApiKeyAccountCard provider={changed} account={account()} />,
-  );
+  const view = await renderAccount(changed);
   expect(view.getByTestId('anthropic-api-recipient')).toHaveTextContent(
     /Synthetic Recipient/,
   );
@@ -171,12 +169,7 @@ it('changes the disclosures when the routing values change', async () => {
 
 it('keeps disclosure help once connected and shows read failure as blocked', async () => {
   const provider = apiKeyCardProvider(gemini!);
-  const connected = await render(
-    <ApiKeyAccountCard
-      provider={provider}
-      account={account({ connected: true })}
-    />,
-  );
+  const connected = await renderAccount(provider, { connected: true });
   expect(connected.getAllByTestId('provider-account-help')).toHaveLength(1);
   expect(connected.getByTestId('gemini-api-recipient')).toHaveTextContent(
     /Google Gemini API/,
@@ -186,12 +179,10 @@ it('keeps disclosure help once connected and shows read failure as blocked', asy
     'link',
   );
   expect(connected.queryByTestId('gemini-api-key')).toBeNull();
-  const failed = await render(
-    <ApiKeyAccountCard
-      provider={provider}
-      account={account({ readFailed: true, error: t('apiKeyCard.reopen') })}
-    />,
-  );
+  const failed = await renderAccount(provider, {
+    readFailed: true,
+    error: t('apiKeyCard.reopen'),
+  });
   expect(failed.getByTestId('gemini-api-account-connection')).toHaveTextContent(
     t('apiKeyCard.readFailed'),
   );

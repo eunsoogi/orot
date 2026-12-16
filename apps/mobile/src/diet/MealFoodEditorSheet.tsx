@@ -4,12 +4,14 @@ import { DietEditorEdgeScrollView } from './DietEditorEdgeScrollView';
 import { AppText as Text } from '../layout/AppText';
 import type { MealFoodDestination } from './localMealFoodWrites';
 import { MealFoodDirectPanel } from './MealFoodDirectPanel';
+import { MealFoodNewPanel } from './MealFoodNewPanel';
 import { MealFoodPortionPanel } from './MealFoodPortionPanel';
 import { editMealFoodSnapshot, mealFoodSnapshot } from './mealFoodSnapshot';
 import { mealFoodStyles as styles } from './mealFoodStyles';
 import type { useMealFoodSave } from './useMealFoodSave';
 
 export type MealFoodEditorPanel =
+  | { kind: 'new'; mealId: string; name: string; id: string }
   | {
       kind: 'direct';
       name: string;
@@ -56,28 +58,28 @@ type Writer = ReturnType<typeof useMealFoodSave>;
 
 export function MealFoodEditorSheet({
   panel,
+  mealId,
   partySize,
   error,
   saving,
   manage,
   persist,
-  show,
   editNutrition,
 }: {
   panel: MealFoodEditorPanel;
+  mealId: string;
   partySize: number | null;
   error: string | null;
   saving: boolean;
   manage: Writer['manage'];
   persist: Writer['persist'];
-  show(panel: MealFoodEditorPanel): void;
   editNutrition(
     item: MealMenuItem,
     destination: NonNullable<MealFoodDestination>,
   ): void;
 }) {
   const frame =
-    panel.kind === 'direct'
+    panel.kind !== 'amount'
       ? {
           style: styles.screen,
           automaticallyAdjustKeyboardInsets: true,
@@ -85,7 +87,8 @@ export function MealFoodEditorSheet({
           contentContainerStyle: styles.sheet,
         }
       : { style: styles.searchScreen };
-  const Frame = panel.kind === 'direct' ? DietEditorEdgeScrollView : View;
+  const Frame = panel.kind === 'amount' ? View : DietEditorEdgeScrollView;
+  if (panel.kind === 'new' && panel.mealId !== mealId) return null;
 
   return (
     <Frame {...frame}>
@@ -94,7 +97,16 @@ export function MealFoodEditorSheet({
           {error}
         </Text>
       ) : null}
-      {panel.kind === 'direct' ? (
+      {panel.kind === 'new' ? (
+        <MealFoodNewPanel
+          key={panel.id}
+          name={panel.name}
+          id={panel.id}
+          partySize={partySize}
+          saving={saving}
+          onSave={(item, custom) => persist(item, null, custom)}
+        />
+      ) : panel.kind === 'direct' ? (
         <MealFoodDirectPanel
           name={panel.name}
           id={panel.id}
@@ -108,7 +120,7 @@ export function MealFoodEditorSheet({
                 }
               : undefined
           }
-          onSave={(food, keep) => {
+          onSave={food => {
             const item = mealFoodSnapshot({ kind: 'custom', food });
             if (panel.destination) {
               persist(
@@ -117,16 +129,7 @@ export function MealFoodEditorSheet({
               );
               return;
             }
-            if (panel.original) {
-              manage(food, 'update');
-              return;
-            }
-            show({
-              kind: 'amount',
-              item: keep ? item : { ...item, foodRef: null },
-              destination: null,
-              custom: keep ? food : undefined,
-            });
+            if (panel.original) manage(food, 'update');
           }}
         />
       ) : (

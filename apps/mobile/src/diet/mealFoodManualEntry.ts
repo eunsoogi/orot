@@ -14,7 +14,7 @@ export type ManualFoodFields = {
   nutrients: Partial<Record<MealNutrientKey, string>>;
 };
 
-function numberOrNull(value: string | undefined) {
+export function numberOrNull(value: string | undefined) {
   const text = value?.trim();
   if (!text) return null;
   return /^\d*(?:[.,]\d+)?$/u.test(text) ? Number(text.replace(',', '.')) : NaN;

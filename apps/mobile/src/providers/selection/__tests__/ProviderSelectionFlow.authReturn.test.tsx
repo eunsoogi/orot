@@ -57,7 +57,9 @@ it('refreshes the Settings account route after a synthetic auth return', async (
   );
   const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
   // Press awaits the async sign-in handler. Observe the pending UI before both settle.
-  const pressing = fireEvent.press(screen.getByTestId('chatgpt-account-action'));
+  const pressing = fireEvent.press(
+    screen.getByTestId('chatgpt-account-action'),
+  );
   try {
     expect(await screen.findByTestId('chatgpt-cancel-sign-in')).toBeTruthy();
     expect(screen.getAllByTestId('provider-account-help')).toEqual([help]);
