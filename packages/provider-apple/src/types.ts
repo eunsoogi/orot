@@ -1,4 +1,8 @@
-import type { LanguageModelRequest, LanguageModelResponse } from '@orot/model-runtime';
+import type {
+  LanguageModelRequest,
+  LanguageModelResponse,
+  NativeRequestHandoffFence,
+} from '@orot/model-runtime';
 
 export type AppleAvailabilityStatus =
   | 'available'
@@ -26,14 +30,14 @@ export interface AppleCancellationSignal {
 }
 
 /** App-owned request fence. Neither the model nor the serialized bridge payload sees it. */
-export type AppleNativeHandoffFence = () => Promise<
-  { current(): boolean; dispose(): void } | undefined
->;
+export type AppleNativeHandoffFence = NativeRequestHandoffFence;
 
 export interface AppleGenerationOptions {
   readonly nativeHandoffFence?: AppleNativeHandoffFence;
   readonly signal?: AppleCancellationSignal;
   readonly analysisContextWindow?: number;
+  /** Ephemeral observation only. Never included in the request or its identity. */
+  readonly watchLookupAnswer?: true;
 }
 
 export type AppleNativeStreamPacket =
@@ -58,7 +62,8 @@ export interface AppleFoundationModelsNativeBridge {
     request: LanguageModelRequest,
     requestId: string,
     analysisWindow?: number,
-    /** JS-only stop hook shared by iterator return and provider cleanup. */
+    lookupSession?: 'fresh',
+    /** Only the session flag is serialized. The iterator and watchdog share this JS-only stop. */
     cancelGeneration?: () => void,
   ): AsyncIterable<AppleNativeStreamPacket>;
   cancel(requestId: string): void;

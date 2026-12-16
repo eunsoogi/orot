@@ -183,13 +183,11 @@ test('an ordinary app switch retains admitted title paint without rereading elig
   resolve.mockReset().mockResolvedValue(readyLocal(() => true));
   let loseProtection = () => {};
   let regainProtection = () => {};
-  const subscribe = jest.fn(
-    (onLoss: () => void, _fg?: boolean, onAvailable?: () => void) => {
-      loseProtection = onLoss;
-      regainProtection = onAvailable ?? (() => {});
-      return () => {};
-    },
-  );
+  const subscribe = jest.fn((onLoss: () => void, onAvailable?: () => void) => {
+    loseProtection = onLoss;
+    regainProtection = onAvailable ?? (() => {});
+    return () => {};
+  });
   jest.spyOn(protection, 'createNativeProtectedDataWitness').mockReturnValue({
     isForeground: () => AppState.currentState === 'active',
     readAvailability: async () => true,
@@ -213,17 +211,13 @@ test('an ordinary app switch retains admitted title paint without rereading elig
     }).toEqual({ inactive: true, resumed: true, resolveCalls: 1 });
     await move('background');
     await act(async () => loseProtection());
-    expect(result.current()).toBe(false);
+    expect(result.current()).toBe(true);
     expect(resolve).toHaveBeenCalledTimes(1);
     await move('active');
     expect(result.current()).toBe(true);
-    expect(resolve).toHaveBeenCalledTimes(2);
-    await act(async () => loseProtection());
-    expect(result.current()).toBe(false);
-    expect(resolve).toHaveBeenCalledTimes(2);
     await act(async () => regainProtection());
     expect(result.current()).toBe(true);
-    expect(resolve).toHaveBeenCalledTimes(3);
+    expect(resolve).toHaveBeenCalledTimes(1);
     await unmount();
   } finally {
     AppState.currentState = previous;

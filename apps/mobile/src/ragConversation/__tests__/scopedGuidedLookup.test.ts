@@ -5,7 +5,7 @@ import {
   healthContextToolDefinition,
   withNativeHealthDayMinimum,
 } from '../../conversationTools/healthContextToolDefinition';
-import { scopeAppleConversationTask } from '../appleScopedConversationTask';
+import { scopeConversationTask } from '../scopedConversationTask';
 import { restoreConversationTask } from '../conversationTaskVersions';
 import {
   freshGuidedLookup,
@@ -54,7 +54,7 @@ test.each([false, true])(
   authored => {
     const request = options(authored);
     const stock = freshGuidedLookup(request);
-    const scoped = scopeAppleConversationTask(stock, request, evidence);
+    const scoped = scopeConversationTask(stock, request, evidence);
     expect(scoped.taskVersion).toBe('79:' + stock.taskVersion + ':100000');
     expect(scoped.systemPrompt).toContain('mode:"duration"');
     expect(scoped.systemPrompt).not.toContain('For Europe PMC');
@@ -96,17 +96,21 @@ test.each([false, true])(
   },
 );
 
-test('a remotely processed request is not transformed even with the same tool catalog', () => {
+test('a remote request receives the scope but retains its existing non-guided tool contract', () => {
   const request = options(true, true);
   const stock = freshGuidedLookup(request);
-  expect(scopeAppleConversationTask(stock, request, evidence)).toBe(stock);
+  const scoped = scopeConversationTask(stock, request, evidence);
+  expect(scoped.taskVersion).toBe('79:' + stock.taskVersion + ':100000');
+  expect(guidedReadOptions(scoped, request.workflow).tools).toBe(
+    request.workflow.tools,
+  );
 });
 
 test('an unrelated or inherited version identity must not opt into the transform', () => {
   const request = options(true);
   const original = freshGuidedLookup(request);
   const unknown = { ...original, taskVersion: 'toString' };
-  expect(scopeAppleConversationTask(unknown, request, evidence)).toBe(unknown);
+  expect(scopeConversationTask(unknown, request, evidence)).toBe(unknown);
   expect(
     restoreConversationTask({ ...unknown, taskVersion: '79:toString:100000' }),
   ).toBeUndefined();
@@ -123,7 +127,7 @@ test.each([
     const request = options(authored, false, true, guided);
     const stock = freshGuidedLookup(request);
     expect(stock.taskVersion).toBe(version);
-    const scoped = scopeAppleConversationTask(stock, request, evidence);
+    const scoped = scopeConversationTask(stock, request, evidence);
     const restored = restoreConversationTask(scoped)!;
     expect(scoped.taskVersion).toBe('79:' + version + ':100000');
     expect(restored.systemPrompt).toBe(scoped.systemPrompt);

@@ -32,10 +32,23 @@ test('a displayed medical document thumbnail survives lock and key-window loss',
   const view = native('OrotMobile/MedicalDocumentThumbnailView.swift');
   const port = native('OrotMobile/MedicalDocumentThumbnailReadPort.swift');
   expect(view + port).not.toMatch(/didResignKeyNotification/);
-  // Lock withdraws only pending work; the exact already-painted row keeps its image.
-  expect(port).toMatch(
-    /protectedDataWillBecomeUnavailableNotification, lostRead/,
+  // Lock applies to every reader. Only the originating window can wake an
+  // unfinished open when key focus returns after the app became active.
+  expect(port).toContain(
+    '(UIApplication.protectedDataWillBecomeUnavailableNotification, nil, lostRead)',
   );
+  expect(port).toContain(
+    '(UIApplication.protectedDataDidBecomeAvailableNotification, nil, becameReadable)',
+  );
+  expect(port).toContain(
+    '(UIWindow.didBecomeKeyNotification, window, retryPending)',
+  );
+  expect(port).toContain('addObserver(forName: event, object: owner,');
+  expect(view).toMatch(
+    /lostRead: [^}]*cancelUnpaintedThumbnail\(\)[^}]*viewer\.suspendPending\(\)/,
+  );
+  expect(view).toMatch(/retryPending: [^}]*evaluate\(\)/);
+  // Lock withdraws only pending work. The already-painted row keeps its image.
   const cancel = view.slice(
     view.indexOf('private func cancelUnpaintedThumbnail()'),
     view.indexOf('private func observeViewport()'),

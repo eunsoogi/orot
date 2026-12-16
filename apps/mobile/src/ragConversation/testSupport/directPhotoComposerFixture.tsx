@@ -190,22 +190,19 @@ export async function directPhotoComposerFixture({
         }
       : null;
   });
-  const session = () => {
-    const snapshot = store.getSnapshot();
-    return snapshot.sessions.find(item => item.id === snapshot.activeId)!;
-  };
+  const session = (snapshot = store.getSnapshot()) =>
+    snapshot.sessions.find(item => item.id === snapshot.activeId)!;
+  const visible = Object.assign(() => isEntryCurrent(), {
+    routeOwnsDraft: ownsDraftRoute,
+  });
   function CurrentView() {
     const snapshot = useSyncExternalStore(store.subscribe, store.getSnapshot);
-    const active = snapshot.sessions.find(
-      item => item.id === snapshot.activeId,
-    )!;
+    const active = session(snapshot);
     const composer = (
       <ConversationSteeringComposer
         store={store}
         session={active}
-        isEntryCurrent={Object.assign(() => isEntryCurrent(), {
-          routeOwnsDraft: ownsDraftRoute,
-        })}
+        isEntryCurrent={visible}
         photo={{ status: 'empty', onSelect: onPickOCR, onRemove: jest.fn() }}
         onSend={onSendText}
         onCancel={jest.fn()}
@@ -218,7 +215,7 @@ export async function directPhotoComposerFixture({
       composer,
       entryChoices,
       withWorkspace,
-      isEntryCurrent,
+      isEntryCurrent: visible,
     });
   }
   return {

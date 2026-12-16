@@ -1,6 +1,11 @@
 import { mockMeasureInWindow } from '../../../../test-support/measureInWindow';
 import { ChartTooltipHost } from '../ChartTooltipHost';
-import { AppState, Dimensions } from 'react-native';
+import { Dimensions, StyleSheet } from 'react-native';
+import {
+  captureDisplayTransitions,
+  exerciseDisplayTransitions,
+  monitorDisplayCommits,
+} from '../../../../test-support/displayTransitions';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { ChartPlot } from '../ChartPlot';
 import { chartRangeGeometry } from '../chartRangeGeometry';
@@ -86,9 +91,8 @@ test('shows a span and independent mean marker while exposing accessible bounds,
   expect(plot.props.accessibilityLabel).toMatch(/2035-01-02.*측정되지 않음/);
 });
 
-test('chooses a plotted range through the existing contextual callout', async () => {
-  const state = AppState.currentState;
-  AppState.currentState = 'active';
+test('keeps a selected heart-rate range and its measured callout until the user dismisses it', async () => {
+  const app = captureDisplayTransitions();
 
   const measure = mockMeasureInWindow(function (
     this: { props: { testID?: string } },
@@ -103,7 +107,7 @@ test('chooses a plotted range through the existing contextual callout', async ()
     screen: Dimensions.get('screen'),
   };
   await act(async () => Dimensions.set({ window: size, screen: size }));
-  const view = await render(
+  const commits = monitorDisplayCommits(
     <ChartTooltipHost testID="heart-host">
       <ChartPlot
         data={data}
@@ -117,19 +121,33 @@ test('chooses a plotted range through the existing contextual callout', async ()
       />
     </ChartTooltipHost>,
   );
-  const mark = screen.getAllByTestId('chart-range-bucket', {
-    includeHiddenElements: true,
-  })[0]!;
-  await fireEvent.press(mark);
-  expect(
-    screen.getByTestId('heart-plot-tooltip', { includeHiddenElements: true }),
-  ).toHaveTextContent(/평균 70 BPM/);
-  await fireEvent.press(mark);
-  expect(
-    screen.queryByTestId('heart-plot-tooltip', { includeHiddenElements: true }),
-  ).toBeNull();
-  await view.unmount();
-  measure.mockRestore();
-  AppState.currentState = state;
-  await act(async () => Dimensions.set(previous));
+  const view = await render(commits.tree);
+  const hidden = { includeHiddenElements: true };
+  const tooltip = () => screen.getByTestId('heart-plot-tooltip', hidden);
+  try {
+    const mark = screen.getAllByTestId('chart-range-bucket', hidden)[0]!;
+    await fireEvent.press(mark);
+    await fireEvent(tooltip(), 'layout', {
+      nativeEvent: { layout: { width: 240, height: 40 } },
+    });
+    const shown = tooltip();
+    const frame = StyleSheet.flatten(shown.props.style);
+    expect(frame).toMatchObject({ opacity: 1, position: 'absolute' });
+    const expectSame = () => {
+      expect(tooltip()).toBe(shown);
+      expect(shown).toHaveTextContent(/평균 70 BPM/);
+      expect(StyleSheet.flatten(shown.props.style)).toEqual(frame);
+    };
+    expectSame();
+    commits.watch(expectSame);
+    await exerciseDisplayTransitions(app, expectSame);
+    commits.stop();
+    await fireEvent.press(mark);
+    expect(screen.queryByTestId('heart-plot-tooltip', hidden)).toBeNull();
+  } finally {
+    await view.unmount();
+    measure.mockRestore();
+    app.restore();
+    await act(async () => Dimensions.set(previous));
+  }
 });

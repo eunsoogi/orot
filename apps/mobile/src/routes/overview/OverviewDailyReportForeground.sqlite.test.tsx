@@ -9,13 +9,13 @@ import {
 import { AppState } from 'react-native';
 import { t } from '../../i18n';
 import * as today from '../../aiFeatures/integration/dailyReportTodayIdentity';
-import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
-import type { ConversationExecutionEvent } from '../../ragConversation/conversationExecutionLease';
+import { installReportProtection } from './testSupport/summaryProtection';
 import {
   dailyArtifactFixture,
   identity,
 } from './testSupport/overviewDailyArtifactTestFixture';
 import { captureOverviewAppState } from './testSupport/overviewHeartForegroundFixture';
+import { monitorOverviewCreate } from './testSupport/overviewCreateContinuity';
 import {
   useOverviewDailyReportArtifact,
   type OverviewDailyReportOwner,
@@ -31,25 +31,8 @@ test('Daily return and lock notifications keep the settled report without reread
   AppState.currentState = 'active';
   const app = captureOverviewAppState();
   const clock = jest.spyOn(today, 'todayIdentity').mockReturnValue(identity);
-  const listeners = new Set<(event: ConversationExecutionEvent) => void>();
-  let phase: 'active' | 'background' = 'active';
-  let available = true;
-  const probe = jest.fn(async () => available);
-  const notify = (event: ConversationExecutionEvent) => {
-    for (const listener of [...listeners]) listener(event);
-  };
-  jest.mocked(conversationExecutionNative).mockReturnValue({
-    bridgeAvailable: true,
-    currentPhase: () => phase,
-    protectedDataAvailable: probe,
-    begin: async () => true,
-    isActive: async () => true,
-    end: jest.fn(),
-    subscribe(listener) {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-  });
+  const native = installReportProtection();
+  const { probe } = native;
   const lookup = jest.spyOn(fixture.services.dailyReport!, 'lookup');
   const sources = jest.spyOn(fixture.services, 'dailyReportSources');
   let owns = true;
@@ -73,7 +56,8 @@ test('Daily return and lock notifications keep the settled report without reread
       onOpenSource={openSource}
     />
   );
-  const view = await render(dashboard(true));
+  const action = monitorOverviewCreate(app, native);
+  const view = await render(dashboard(true), { wrapper: action.wrapper });
   const body = 'overview-artifact-daily-report-body';
   const create = 'overview-artifact-daily-report-create';
   try {
@@ -84,9 +68,14 @@ test('Daily return and lock notifications keep the settled report without reread
     expect(screen.getByText(empty)).toBeVisible();
     const emptyReads = lookup.mock.calls.length;
     expect(emptyReads).toBeGreaterThan(0);
+    const checks = probe.mock.calls.length;
+    await action.check(create, () =>
+      expect(screen.getByText(empty)).toBeVisible(),
+    );
+    expect(probe).toHaveBeenCalledTimes(checks);
+    expect(lookup).toHaveBeenCalledTimes(emptyReads);
     await act(async () => {
-      phase = 'background';
-      notify({ kind: 'phase' });
+      native.phase('background');
       app.move('background');
     });
     await act(async () => app.move('active'));
@@ -94,8 +83,7 @@ test('Daily return and lock notifications keep the settled report without reread
     expect(screen.queryByText(loading, hidden)).toBeNull();
     expect(lookup).toHaveBeenCalledTimes(emptyReads);
     await act(async () => {
-      phase = 'active';
-      notify({ kind: 'foreground' });
+      native.phase('active');
     });
     expect(screen.getByText(empty)).toBeVisible();
     expect(lookup).toHaveBeenCalledTimes(emptyReads);
@@ -120,10 +108,13 @@ test('Daily return and lock notifications keep the settled report without reread
     const initialSources = sources.mock.calls.length;
     const initialChecks = probe.mock.calls.length;
     expect(initial).toBeGreaterThan(0);
+    await action.check('overview-artifact-daily-report-details', () => {
+      expect(screen.getByTestId(body)).toBe(displayed);
+      expect(screen.getByTestId(sourceID)).toBe(source);
+    });
     for (const order of ['native-first', 'react-first'] as const) {
       await act(async () => {
-        phase = 'background';
-        notify({ kind: 'phase' });
+        native.phase('background');
         app.move('background');
       });
       expect(screen.getByTestId(body, hidden)).toBe(displayed);
@@ -136,8 +127,7 @@ test('Daily return and lock notifications keep the settled report without reread
       expect(lookup).toHaveBeenCalledTimes(initial);
       await act(async () => {
         if (order === 'native-first') {
-          phase = 'active';
-          notify({ kind: 'foreground' });
+          native.phase('active');
         }
         app.move('active');
       });
@@ -156,8 +146,7 @@ test('Daily return and lock notifications keep the settled report without reread
         expect(screen.queryByText(loading, hidden)).toBeNull();
         expect(lookup).toHaveBeenCalledTimes(initial);
         await act(async () => {
-          phase = 'active';
-          notify({ kind: 'foreground' });
+          native.phase('active');
         });
       }
       expect(await screen.findByTestId(body)).toBe(displayed);
@@ -169,13 +158,11 @@ test('Daily return and lock notifications keep the settled report without reread
       expect(sources).toHaveBeenCalledTimes(initialSources);
     }
     await act(async () => {
-      available = false;
-      notify({ kind: 'protectedData', available });
+      native.protect(false);
     });
     expect(screen.getByTestId(body, hidden)).toBe(displayed);
     await act(async () => {
-      available = true;
-      notify({ kind: 'protectedData', available });
+      native.protect(true);
     });
     expect(screen.getByTestId(body, hidden)).toBe(displayed);
     expect(lookup).toHaveBeenCalledTimes(initial);
@@ -193,14 +180,12 @@ test('Daily return and lock notifications keep the settled report without reread
     const replacement = await dailyArtifactFixture();
     try {
       await act(async () => {
-        phase = 'background';
-        notify({ kind: 'phase' });
+        native.phase('background');
         app.move('background');
         fixture.selectDatabase(replacement.database);
       });
       await act(async () => {
-        phase = 'active';
-        notify({ kind: 'foreground' });
+        native.phase('active');
         app.move('active');
       });
       expect(screen.queryByTestId(body, hidden)).toBeNull();

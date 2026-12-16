@@ -7,6 +7,7 @@ import {
   within,
 } from '@testing-library/react-native';
 import { ScrollView } from 'react-native';
+import { exerciseDisplayTransitions } from '../../../test-support/displayTransitions';
 import { t } from '../../i18n';
 import {
   notifyLocalDataCleared,
@@ -134,17 +135,21 @@ test('switcher, background and lock keep the published card through return', asy
   const host = await mountRecentChanges();
   await host.open();
   const card = sleepCard();
-  for (const step of ['inactive', 'background', 'lock', 'active'] as const) {
-    await act(async () => (step === 'lock' ? scene.lock() : scene.move(step)));
+  const viewed = detail();
+  const scroller = scroll();
+  await exerciseDisplayTransitions(scene, () => {
+    expect(detail()).toBe(viewed);
+    expect(scroll()).toBe(scroller);
     expect(sleepCard()).toBe(card);
     expect(card).toBeVisible();
     expect(card).toHaveTextContent(/30분 늘었어요/u);
     expect(
       within(detail()).queryByTestId('overview-recent-change-card-status'),
     ).toBeNull();
-  }
-  expect(host.confirmAvailable).toHaveBeenCalledTimes(1);
+    expect(host.confirmAvailable).toHaveBeenCalledTimes(1);
+  });
   await host.back();
+  expect(host.controller.getSnapshot().currentRoute).toBe(host.origin);
   await host.view.unmount();
 });
 
@@ -154,18 +159,21 @@ test.each([notifyLocalDataCleared, notifyLocalSourceDeleted])(
     const host = await mountRecentChanges();
     await host.open();
     expect(sleepCard()).toBeVisible();
+    await act(async () => scene.move('background'));
     await act(async () => remove());
     expect(detail()).not.toHaveTextContent(/30분/);
     expect(within(detail()).queryByLabelText(/30분/)).toBeNull();
     expect(
       screen.getByText(t('overview.recentChangesUnavailable')),
     ).toBeVisible();
+    await act(async () => scene.move('active'));
+    expect(detail()).not.toHaveTextContent(/30분/);
     await host.back();
     await host.view.unmount();
   },
 );
 
-test.each(['inactive', 'lock'] as const)(
+test.each(['inactive', 'background', 'lock'] as const)(
   'a pending open is cancelled on %s even if permission resolves later',
   async step => {
     const host = await mountRecentChanges();
@@ -173,12 +181,25 @@ test.each(['inactive', 'lock'] as const)(
     host.confirmAvailable.mockReturnValueOnce(pending.promise);
     await host.open();
     expect(host.confirmAvailable).toHaveBeenCalledTimes(1);
-    await act(async () => {
-      if (step === 'lock') scene.lock();
-      else scene.move(step);
-      scene.move('active');
-      pending.resolve(true);
-    });
+    await act(async () => (step === 'lock' ? scene.lock() : scene.move(step)));
+    await act(async () =>
+      step === 'lock' ? scene.unlock() : scene.move('active'),
+    );
+    expect(host.controller.getSnapshot().currentRoute).toBe(host.origin);
+    // A stalled native request cannot block a new tap or unpublish its card.
+    const next = Promise.withResolvers<boolean>();
+    host.confirmAvailable.mockReturnValueOnce(next.promise);
+    await host.open();
+    expect(host.confirmAvailable).toHaveBeenCalledTimes(2);
+    await act(async () => pending.resolve(true));
+    expect(host.controller.getSnapshot().currentRoute).toBe(host.origin);
+    // Finishing the first request must not release the new tap's guard.
+    await host.open();
+    expect(host.confirmAvailable).toHaveBeenCalledTimes(2);
+    await act(async () => next.resolve(true));
+    expect(host.controller.getSnapshot().routes).toHaveLength(2);
+    expect(sleepCard()).toBeVisible();
+    await host.back();
     expect(host.controller.getSnapshot().currentRoute).toBe(host.origin);
     await host.view.unmount();
   },

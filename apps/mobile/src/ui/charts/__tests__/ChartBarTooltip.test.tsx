@@ -5,6 +5,7 @@ import {
   screen,
   within,
 } from '@testing-library/react-native';
+import { installDisplayTransitions } from '../../../../test-support/displayTransitions';
 import { StyleSheet } from 'react-native';
 import { installChartBarTooltipTestMeasurements } from '../testSupport/chartBarTooltipFixture';
 import { ChartPlot } from '../ChartPlot';
@@ -18,6 +19,7 @@ jest.mock('react-native-chart-kit/v2', () => {
     BarChart: (props: object) => <View {...props} testID="bars" />,
   };
 });
+const transitions = installDisplayTransitions();
 const measurement = installChartBarTooltipTestMeasurements();
 const data: ChartData = {
   metric: 'sleep',
@@ -216,6 +218,12 @@ test('floating label uses the route overlay outside the chart and avoids touch/a
   });
   expect(tooltip()!.props.pointerEvents).toBe('none');
   expect(tooltip()!.props.accessibilityElementsHidden).toBe(true);
+  const shown = tooltip();
+  const frame = StyleSheet.flatten(shown!.props.style);
+  await transitions(() => {
+    expect(tooltip()).toBe(shown);
+    expect(StyleSheet.flatten(tooltip()!.props.style)).toEqual(frame);
+  });
   await fireEvent(screen.getByTestId('chart-host'), 'touchMove');
   expect(tooltip()).toBeNull();
   measurement.setPlotY(20);

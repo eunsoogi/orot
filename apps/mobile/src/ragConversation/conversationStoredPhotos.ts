@@ -68,7 +68,7 @@ export function createConversationStoredPhotos(
       // The native save independently admits background only under the original short lease.
       const stop = protection.subscribeToLoss(() => {
         retired = true;
-      }, false);
+      });
       const current = () =>
         !retired && mounted() && canUseMedicalDocumentGeneration(generation);
       try {

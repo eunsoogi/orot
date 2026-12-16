@@ -96,7 +96,7 @@ test.each(['save', 'retire', 'return'] as const)(
         const [staleMenu, staleSelect] = show.mock.lastCall!;
         const index = staleMenu.options.indexOf(t('recording.detail.aiTitle'));
         await move('inactive');
-        expect(dismiss).toHaveBeenCalledTimes(1);
+        expect(dismiss).not.toHaveBeenCalled();
         await fireEvent.press(screen.getByTestId('recording-analysis-menu'));
         expect(show).toHaveBeenCalledTimes(1);
         await act(async () => staleSelect(index));
@@ -199,8 +199,7 @@ test('real native protection loss invalidates title actions even during active A
     isForeground: () => true,
     readAvailability: availability,
     confirmAvailable: availability,
-    subscribeToLoss(loss, foregroundOnly, available) {
-      expect(foregroundOnly).toBe(false);
+    subscribeToLoss(loss, available) {
       const listener = { loss, available };
       listeners.add(listener);
       return () => {

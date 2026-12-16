@@ -48,7 +48,6 @@ export function DietHomeRoute({
   } = useDietDay(input.repository, input.state.date, input.state.revision, {
     adopt: retained ? session : undefined,
     canPresent: canAct,
-    visible: active,
   });
   const { admission, notice, setNotice } = useDietHomeNotice(
     repository,

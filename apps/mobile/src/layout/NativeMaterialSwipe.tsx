@@ -7,6 +7,7 @@ import {
   type NativeSyntheticEvent,
   type ViewProps,
 } from 'react-native';
+import { appRadii } from './appRadii';
 import {
   swipeActionCaption,
   type SwipeActionIconTile,
@@ -17,12 +18,13 @@ export type NativeMaterialDeleteAppearance = 'full-size-delete';
 interface NativeProps extends ViewProps {
   readonly materialActions: readonly (Pick<
     SwipeActionIconTile,
-    'label' | 'symbol' | 'tone' | 'testID'
+    'label' | 'symbol' | 'tone' | 'testID' | 'iconOnly'
   > & {
     readonly caption: string;
     readonly appearance?: NativeMaterialDeleteAppearance;
   })[];
   readonly materialDisabled: boolean;
+  readonly materialFaceRadius: number;
   readonly materialRevealed: boolean;
   readonly onMaterialSwipeAction: (
     event: NativeSyntheticEvent<{ index: number; actionID: string }>,
@@ -84,11 +86,13 @@ export function NativeMaterialSwipe({
           symbol: action.symbol,
           tone: action.tone,
           testID: action.testID,
+          ...(action.iconOnly && { iconOnly: true }),
           ...(deleteAppearance && action.tone === 'destructive'
             ? { appearance: deleteAppearance }
             : {}),
         }))}
         materialDisabled={disabled}
+        materialFaceRadius={appRadii.xl}
         materialRevealed={revealed}
         onMaterialSwipeReveal={event => {
           const next = event.nativeEvent.revealed;

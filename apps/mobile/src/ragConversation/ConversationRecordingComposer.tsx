@@ -163,6 +163,7 @@ export function ConversationRecordingComposer({
       ) : null}
       <ConversationSteeringComposer
         {...composer}
+        attachmentBusy={blocked}
         preflightError={fileAttachment.error ?? composer.preflightError}
         photo={
           photo && {

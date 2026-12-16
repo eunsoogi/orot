@@ -1,6 +1,12 @@
 import '../testSupport/mockMealPhotoNative';
 import '../testSupport/mockMealSessionDate';
-import { act, render, screen, waitFor } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react-native';
 import { useLayoutEffect, type ReactNode } from 'react';
 import { AppState, Dimensions, Text } from 'react-native';
 import {
@@ -69,25 +75,26 @@ test.each([
     let canonical = true;
     const losses = new Set<() => void>();
     const confirmAvailable = jest.fn(async () => available);
+    const lock = () => {
+      available = false;
+      for (const loss of losses) loss();
+    };
     jest.mocked(createNativeProtectedDataWitness).mockReturnValue({
       isForeground: () => AppState.currentState === 'active',
       readAvailability: async () => available,
       confirmAvailable,
       subscribeToLoss(listener) {
         losses.add(listener);
-        return () => {
-          losses.delete(listener);
-        };
+        return () => losses.delete(listener);
       },
     });
-    const repository = createDietRepository(
-      async () => store.database,
-      fake.native,
-      {
-        current: owner => canonical && owner === store.database,
-        protection: createNativeProtectedDataWitness,
-      },
-    );
+    const access = {
+      current: (owner: typeof store.database) =>
+        canonical && owner === store.database,
+      protection: createNativeProtectedDataWitness,
+    };
+    const open = async () => store.database;
+    const repository = createDietRepository(open, fake.native, access);
     const photo = preparedPhoto('a');
     fake.store(photo.id);
     const drafts = [{ key: photo.id, photos: [photo] }];
@@ -117,10 +124,7 @@ test.each([
         expect(taken.mock.results[0]?.value).toBeTruthy();
         if (mode === 'clear-before-publication') notifyLocalDataCleared();
         if (mode === 'owner-before-publication') canonical = false;
-        if (mode === 'lock-before-publication') {
-          available = false;
-          for (const loss of losses) loss();
-        }
+        if (mode === 'lock-before-publication') lock();
       }, []);
       return null;
     }
@@ -160,10 +164,7 @@ test.each([
         </DietRepositoryContext.Provider>
       );
     }
-    let release!: () => void;
-    const held = new Promise<void>(resolve => {
-      release = resolve;
-    });
+    const { promise: held, resolve: release } = Promise.withResolvers<void>();
     let writer: Promise<unknown> | undefined;
     const ui = await render(renderTab('overview'));
     try {
@@ -173,16 +174,11 @@ test.each([
       if (mode === 'different-date')
         await act(async () => session.update({ date: '2026-12-08' }));
       if (mode === 'retired-db') canonical = false;
-      if (mode === 'data-cleared') notifyLocalDataCleared();
-      if (mode === 'locked') {
-        available = false;
-        for (const loss of losses) loss();
-        available = true;
-      }
-      let mark!: () => void;
-      const entered = new Promise<void>(resolve => {
-        mark = resolve;
-      });
+      if (mode === 'data-cleared')
+        await act(async () => notifyLocalDataCleared());
+      if (mode === 'locked') lock();
+      available = true;
+      const { promise: entered, resolve: mark } = Promise.withResolvers<void>();
       writer = store.database.transaction(async tx => {
         await tx.execute(
           'UPDATE health_observations SET payload_json = payload_json',
@@ -220,6 +216,12 @@ test.each([
         release();
         await writer;
       });
+      if (mode === 'retired-db') {
+        expect(await screen.findByTestId('diet-load-error')).toBeVisible();
+        expect(screen.queryByTestId(card)).toBeNull();
+        canonical = true;
+        await fireEvent.press(screen.getByTestId('diet-retry'));
+      }
       if (mode === 'different-date')
         expect(await screen.findByTestId('diet-empty')).toBeVisible();
       else expect(await screen.findByTestId(card)).toBeVisible();

@@ -145,26 +145,33 @@ export function withCompleteHistoryRecordWindows(prompt: string) {
     );
 }
 
-/** Remove only exact disabled fragments from the shipped base, including its record-window wording. */
+/** Preserve historical wording, but give fresh requests a stable shared prefix and scoped suffix. */
 export function scopedConversationInstructions(
   base: string,
   scope: ConversationInstructionScope,
   guideRecordPeriod: (prompt: string) => string = prompt => prompt,
 ) {
   let prompt = base;
+  const core: string[] = [];
+  const optional: string[] = [];
   for (const [key, text] of instructions) {
-    if (
-      key === 'core' ||
-      (key === 'research' ? scope.literature || scope.web : scope[key])
-    )
-      continue;
-    prompt = prompt.replace(
-      guideRecordPeriod(withCompleteHistoryRecordWindows(text)),
-      '',
-    );
+    const fragment = guideRecordPeriod(withCompleteHistoryRecordWindows(text));
+    if (!prompt.includes(fragment)) continue;
+    prompt = prompt.replace(fragment, '');
+    if (key === 'core') core.push(fragment);
+    else if (key === 'research' ? scope.literature || scope.web : scope[key])
+      optional.push(fragment);
   }
-  return scope.possibility
-    ? prompt
-    : prompt +
-        ' Discuss only tentative, evidence-supported explanations. Separate observed records from attributed user reports, preserve conflicting reports, and state material uncertainty with supporting or contradictory citations. A medication record alone does not establish indication, use, diagnosis, or causation. Do not provide a definitive diagnosis, a numeric disease probability, or recommend starting, stopping or changing medication.';
+  const safety = scope.possibility
+    ? ''
+    : 'Discuss only tentative, evidence-supported explanations. Separate observed records from attributed user reports, preserve conflicting reports, and state material uncertainty with supporting or contradictory citations. A medication record alone does not establish indication, use, diagnosis, or causation. Do not provide a definitive diagnosis, a numeric disease probability, or recommend starting, stopping or changing medication. ';
+  return [
+    core.join('').trim(),
+    conversationAnswerRequirements,
+    conversationTemporalRequirements,
+    safety.trim(),
+    (optional.join('') + prompt).trim(),
+  ]
+    .filter(Boolean)
+    .join(' ');
 }

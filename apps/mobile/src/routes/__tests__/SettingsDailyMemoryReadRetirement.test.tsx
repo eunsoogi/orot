@@ -29,28 +29,30 @@ const ownership = { isCurrent: () => true, subscribe: () => () => {} };
 const key = 'settings-daily-report-memory';
 const registerTail = () => {
   let retire: (() => void) | undefined;
+  let resume: (() => void) | undefined;
   jest.mocked(createNativeProtectedDataWitness).mockReturnValue({
     isForeground: () => true,
     readAvailability: async () => true,
     confirmAvailable: async () => true,
-    subscribeToLoss(loss) {
+    subscribeToLoss(loss, unlock) {
+      resume = unlock;
       retire = loss;
       return () => {
         retire = undefined;
       };
     },
   });
-  return () => retire?.();
+  return { expire: () => retire?.(), wake: () => resume?.() };
 };
 
 test.each(['protection loss', 'owner replacement'] as const)(
-  'Daily read %s shows Retry and admits no stale value or write',
+  'a pending Daily read recovers from %s without admitting stale values or writes',
   async invalidation => {
     const phase = AppState.currentState;
     AppState.currentState = 'active';
     const db = openSqliteTestDatabase(':memory:');
     const held = Promise.withResolvers<void>();
-    const expire = registerTail();
+    const { expire, wake } = registerTail();
     let protectedData = true;
     let confirmations = 0;
     let retired = false;
@@ -120,17 +122,22 @@ test.each(['protection loss', 'owner replacement'] as const)(
             expire();
           });
           expect(screen.queryByTestId(`${key}-toggle`)).toBeNull();
-          await fireEvent.press(await screen.findByTestId(`${key}-recover`));
+          expect(
+            screen.getByText(t('settings.automaticMemory.checking')),
+          ).toBeVisible();
+          expect(screen.getByTestId(`${key}-recover`)).toBeDisabled();
           expect(reader).toHaveBeenCalledTimes(1);
           protectedData = true;
           await act(async () => held.resolve());
           expect(reader).toHaveBeenCalledTimes(1);
+          await act(async () => wake());
+        } else {
+          expect(screen.queryByTestId(`${key}-toggle`)).toBeNull();
+          expect(
+            await screen.findByText(t('settings.automaticMemory.unavailable')),
+          ).toBeVisible();
+          await fireEvent.press(await screen.findByTestId(`${key}-recover`));
         }
-        expect(screen.queryByTestId(`${key}-toggle`)).toBeNull();
-        expect(
-          await screen.findByText(t('settings.automaticMemory.unavailable')),
-        ).toBeVisible();
-        await fireEvent.press(await screen.findByTestId(`${key}-recover`));
         const toggle = await screen.findByTestId(`${key}-toggle`);
         expect(toggle.props.value).toBe(true);
         expect(reader).toHaveBeenCalledTimes(2);
@@ -140,6 +147,61 @@ test.each(['protection loss', 'owner replacement'] as const)(
       }
     } finally {
       held.resolve();
+      AppState.currentState = phase;
+      db.close();
+    }
+  },
+);
+
+test.each([false, true])(
+  'a denied gesture keeps the settled %s value until a new gesture succeeds',
+  async previous => {
+    const phase = AppState.currentState;
+    AppState.currentState = 'active';
+    const db = openSqliteTestDatabase(':memory:');
+    const { expire, wake } = registerTail();
+    let enabled = previous;
+    const proof = jest.fn(async () => true);
+    jest.mocked(bindLocalProtectedDataGeneration).mockReturnValue(proof);
+    const change = jest.fn(async (next: boolean) => {
+      enabled = next;
+      return { saved: true, receipt: undefined };
+    });
+    const read = jest.fn(async () => ({ enabled, publishEnable: () => true }));
+    const open = jest
+      .mocked(openSavedGeneratedReportReferences)
+      .mockClear()
+      .mockResolvedValue({
+        ...withUnownedBookmarkCatalogFixture(
+          createConversationArtifactStorage(db.database),
+        ),
+        readAutomaticDailyReportMemorySettings: read,
+        changeAutomaticDailyReportMemorySettings: change,
+      });
+    const view = await render(
+      <SettingsDailyReportMemorySection ownership={ownership} />,
+    );
+    try {
+      const toggle = await screen.findByTestId(`${key}-toggle`);
+      await act(async () => expire());
+      await act(async () => wake());
+      expect(open).toHaveBeenCalledTimes(1);
+      proof.mockResolvedValueOnce(false);
+      await fireEvent(toggle, 'valueChange', !previous);
+      expect(change).not.toHaveBeenCalled();
+      expect(open).toHaveBeenCalledTimes(1);
+      expect(read).toHaveBeenCalledTimes(1);
+      expect(screen.getByTestId(`${key}-toggle`)).toBe(toggle);
+      expect(toggle.props.value).toBe(previous);
+      expect(screen.getByTestId(`${key}-status`)).toHaveProp(
+        'accessibilityRole',
+        'alert',
+      );
+      await fireEvent(toggle, 'valueChange', !previous);
+      expect(change).toHaveBeenCalledTimes(1);
+      expect(toggle.props.value).toBe(!previous);
+    } finally {
+      await view.unmount();
       AppState.currentState = phase;
       db.close();
     }

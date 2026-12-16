@@ -106,10 +106,11 @@ test.each(['caption', 'group-caption', 'resume', 'lock'] as const)(
       expect(
         screen.getAllByTestId('conversation-sent-photo-image'),
       ).toHaveLength(1);
+      const sent = screen.getByTestId('conversation-sent-photo-image');
       await act(() => transition('background'));
       // Model the production background layout rerender without a new session snapshot.
       await view.rerender(f.renderView());
-      expect(screen.queryByTestId('conversation-sent-photo-image')).toBeNull();
+      expect(screen.getByTestId('conversation-sent-photo-image')).toBe(sent);
       if (scenario === 'lock') {
         await act(() => {
           for (const listener of [...events])

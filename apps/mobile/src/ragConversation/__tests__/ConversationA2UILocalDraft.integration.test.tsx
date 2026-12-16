@@ -88,7 +88,9 @@ test('a completed reply owns its local draft', async () => {
   }
   try {
     const view = await render(<Scene />);
-    store.setDraft(1, '이 화면에서 쓸 메모 칸을 주세요.');
+    await act(async () =>
+      store.setDraft(1, '이 화면에서 쓸 메모 칸을 주세요.'),
+    );
     let sending: Promise<void> | undefined;
     await act(async () => {
       sending = store.send(1, (question, previousMessages, signal) =>

@@ -209,12 +209,7 @@ export function useDailyReminderSettings() {
             status: resultStatus(result),
           }));
         } catch {
-          if (request !== requestID.current) return;
-          setState(current => ({
-            ...current,
-            authorization: undefined,
-            status: 'error',
-          }));
+          // A failed OS probe does not change the last confirmed schedule.
         }
       };
       reconcile();

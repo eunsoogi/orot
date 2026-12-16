@@ -38,8 +38,9 @@ export function RetainedDietRoot({
   const repositoryFactory = useContext(DietRepositoryContext);
   const [opened, setOpened] = useState(visible);
   const [protectedLoss, setProtectedLoss] = useState(false);
-  const [scene, setScene] = useState({ revision: 0, ready: true });
-  const sceneNow = useRef(scene);
+  const [actionRevision, setActionRevision] = useState(0);
+  const revision = useRef(0);
+  const locked = useRef(false);
   const [admission, setAdmission] = useState<{
     factory: typeof repositoryFactory;
     epoch: number;
@@ -71,27 +72,25 @@ export function RetainedDietRoot({
     let ended = false;
     let generation = 0;
     let proving = false;
-    const updateScene = (ready: boolean, retireActions = false) => {
-      const value = sceneNow.current;
-      if (value.ready === ready && !retireActions) return;
-      sceneNow.current = {
-        ready,
-        revision: value.revision + Number(retireActions),
-      };
-      setScene(sceneNow.current);
+    locked.current = false;
+    // Retire captured handlers synchronously. The view and its scroll owner
+    // have a separate lifetime, tied only to the repository and tab.
+    const pause = () => {
+      generation++;
+      proving = false;
+      setActionRevision(++revision.current);
     };
-    let admittedMode: 'protected' | 'visibleOnly' | undefined;
     const retire = () => {
       generation += 1;
       proving = false;
-      admittedMode = undefined;
       admittedEpoch.current = undefined;
       setAdmission(undefined);
     };
     const prove = () => {
       if (
         ended ||
-        (admittedEpoch.current && sceneNow.current.ready) ||
+        admittedEpoch.current ||
+        locked.current ||
         proving ||
         !liveAuthority.current()
       )
@@ -101,12 +100,10 @@ export function RetainedDietRoot({
         if (ended || generation !== ticket || !liveAuthority.current()) return;
         const epoch = ++nextEpoch.current;
         admittedEpoch.current = epoch;
-        admittedMode = mode;
         setAdmission({ factory: repositoryFactory, epoch, mode });
       };
       if (!witness) {
-        if (!admittedEpoch.current) admit('visibleOnly');
-        updateScene(true);
+        admit('visibleOnly');
         return;
       }
       if (!witness.isForeground()) return;
@@ -117,8 +114,7 @@ export function RetainedDietRoot({
         if (!witness.isForeground() || !liveAuthority.current()) return;
         if (available) {
           setProtectedLoss(false);
-          if (admittedMode !== 'protected') admit('protected');
-          updateScene(true);
+          admit('protected');
         } else {
           // A present bridge that cannot prove availability is not equivalent
           // to an unsupported platform. Explicit retry starts a fresh proof.
@@ -131,24 +127,17 @@ export function RetainedDietRoot({
     observer.current = prove;
     const protection = witness?.subscribeToLoss(
       () => {
-        setProtectedLoss(true);
-        retire();
+        locked.current = true;
+        pause();
       },
-      false,
       () => {
-        if (admittedMode === 'visibleOnly') retire();
+        locked.current = false;
         prove();
       },
     );
     const appState = subscribeToAppStateChanges(phase => {
       if (phase === 'active') prove();
-      else if (phase === 'background' || phase === 'extension') {
-        generation += 1;
-        proving = false;
-        // The OS may briefly cover the same data owner. Keep its mounted
-        // state, but retire old actions and reprove before new work on return.
-        updateScene(false, true);
-      }
+      else pause();
     });
     const clear = subscribeLocalDataClear(() => {
       retire();
@@ -195,23 +184,17 @@ export function RetainedDietRoot({
   const exactTab = captureTab?.();
   const canAct = () =>
     admittedEpoch.current === epoch &&
-    sceneNow.current.ready &&
-    sceneNow.current.revision === scene.revision &&
+    !locked.current &&
+    revision.current === actionRevision &&
     exactTab?.() !== false &&
     isCurrent();
   return (
-    <RetainedRootTabPresentation
-      visible={visible}
-      presentationActive={scene.ready}
-      isActionCurrent={canAct}
-    >
+    <RetainedRootTabPresentation visible={visible} isActionCurrent={canAct}>
       <NavigationLeaveStateRegistrationProvider
-        registerLeaveState={
-          visible && scene.ready ? registerLeaveState : () => () => {}
-        }
+        registerLeaveState={visible ? registerLeaveState : () => () => {}}
       >
         <NavigationPrimaryActionContext.Provider
-          value={visible && scene.ready ? primary : null}
+          value={visible ? primary : null}
         >
           <NavigationRouteScrollView key={epoch}>
             {visible ? children : retained.current}

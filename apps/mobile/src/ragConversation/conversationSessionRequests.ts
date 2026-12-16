@@ -100,7 +100,7 @@ export function createConversationSessionRequests(
     async send(
       id: number,
       onSend: ConversationSender,
-      explicitQuestion?: string,
+      explicitQuestion?: Parameters<typeof prepareConversationRequest>[2],
       hasPhoto = false,
       onOwner?: (cancel: () => boolean) => void,
       visitRetryOf?: number,

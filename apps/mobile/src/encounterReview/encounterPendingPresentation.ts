@@ -1,4 +1,3 @@
-import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import { AppState } from 'react-native';
 import {
   subscribeLocalDataClear,
@@ -36,28 +35,27 @@ export function watchEncounterPendingPresentation(
   const receipt = result.protectedReceipt;
   const canPresent = () =>
     !presentation?.aborted &&
-    (!approval?.aborted || (!receipt && Boolean(result.display))) &&
-    result.display?.current() !== false &&
-    (!receipt || AppState.currentState !== 'background');
-  const withdrawProtectedReview = () => {
-    retire();
-    receipt?.retire();
-  };
+    (!approval?.aborted || Boolean(result.display)) &&
+    result.display?.current() !== false;
+  const admissible = () =>
+    canPresent() && !approval?.aborted && (!receipt || receipt.confirm());
+  // A completed review belongs to the selected transcript. The native
+  // receipt authorizes a gesture, not an already mounted edit buffer.
   const canAct = () => {
-    if (!receipt) return !approval?.aborted;
-    if (canPresent() && receipt.confirm()) return true;
-    withdrawProtectedReview();
+    if (
+      AppState.currentState === 'background' ||
+      AppState.currentState === 'inactive'
+    )
+      return false;
+    if (admissible()) return true;
+    if (!canPresent()) retire();
+    else retireApproval();
     return false;
   };
-  // Pending Apple output belongs to this foreground review. A foreground
-  // recheck also catches a native invalidation that arrived without its event.
-  const phase = receipt
-    ? subscribeToAppStateChanges(state => {
-        if (state === 'background') withdrawProtectedReview();
-        if (state === 'active') canAct();
-      })
-    : undefined;
-  const approvalRetired = receipt ? retire : retireApproval;
+  const approvalRetired = () => {
+    if (!receipt) retireApproval();
+    else if (!result.display) retire();
+  };
   presentation?.addEventListener('abort', retire, { once: true });
   approval?.addEventListener('abort', approvalRetired, { once: true });
   const clear = subscribeLocalDataClear(retire);
@@ -65,10 +63,9 @@ export function watchEncounterPendingPresentation(
     if (!ids || ids.has(sourceId)) retire();
   }, 'local');
   return {
-    canPresent,
+    admissible,
     canAct,
     stop() {
-      phase?.remove();
       clear();
       deleted();
       presentation?.removeEventListener('abort', retire);

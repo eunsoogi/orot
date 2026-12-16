@@ -1,4 +1,5 @@
 import { createContext } from 'react';
+import { subscribeToAppStateChanges } from '../../appEntry/appForeground';
 import type {
   NavigationController,
   NavigationRoute,
@@ -20,7 +21,7 @@ export function createOverviewRecentChangesRegistration(
 ) {
   const slots = new WeakMap<Route, RecentChangesSnapshot>();
   const listeners = new Set<() => void>();
-  let opening = false;
+  let opening: object | undefined;
   let retireCurrent: (() => void) | undefined;
   return {
     get: (route: Route) => slots.get(route),
@@ -39,13 +40,18 @@ export function createOverviewRecentChangesRegistration(
       const atOrigin = () =>
         controller.getSnapshot().currentRoute === origin && current();
       if (opening || origin.name !== 'root' || !atOrigin()) return;
-      opening = true;
+      const attempt = {};
+      opening = attempt;
       let route: Route | undefined;
       let live = true;
       let signal: AbortSignal | undefined;
+      let phase: ReturnType<typeof subscribeToAppStateChanges> | undefined;
       let releaseProtection: (() => void) | undefined;
       const stop: Array<() => void> = [];
       const finishOpening = () => {
+        if (opening === attempt) opening = undefined;
+        phase?.remove();
+        phase = undefined;
         const release = releaseProtection;
         releaseProtection = undefined;
         release?.();
@@ -69,6 +75,9 @@ export function createOverviewRecentChangesRegistration(
           subscribeLocalDataClear(retire),
           subscribeLocalSourceDeletion(retire),
         );
+        phase = subscribeToAppStateChanges(next => {
+          if (!route && next !== 'active') retire();
+        });
         releaseProtection = witness.subscribeToLoss(() => {
           // A callback already queued before unsubscribe may arrive after the push.
           if (!route) retire();
@@ -98,7 +107,6 @@ export function createOverviewRecentChangesRegistration(
       } catch {
         retire();
       } finally {
-        opening = false;
         finishOpening();
         if (!signal) retire();
       }

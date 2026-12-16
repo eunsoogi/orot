@@ -1,6 +1,6 @@
 import type { LanguageModelDeclarations } from './languageModelGuidance';
 import type { LanguageModelExecutionOptions } from './execution-options';
-export type { LanguageModelExecutionOptions } from './execution-options';
+export type { LanguageModelExecutionOptions, NativeRequestHandoffFence } from './execution-options';
 import type { PublicWebSearch } from './publicWebSearch';
 
 export type ProviderId = string;
@@ -22,6 +22,7 @@ export type ProviderErrorCode =
   | 'internal_error'
   | 'malformed_response'
   | 'required_tool_missing'
+  | 'response_stalled'
   | 'invalid_provider'
   | 'invalid_request'
   | 'provider_unavailable'

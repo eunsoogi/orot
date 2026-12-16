@@ -1,3 +1,4 @@
+import { bindModelToolOfferMessage } from './modelToolOffers';
 import type { LanguageModelRequest, LanguageModelResponse } from '@orot/model-runtime';
 import { fitsAnalysisContext, nativeAnalysisWindow } from './analysisContextBudget';
 import type { TaskResponderInput } from './contracts';
@@ -167,6 +168,13 @@ export async function prepareRevisionFinalization<TResult>(
         },
       ],
     };
+    if (options.refreshExternalToolOffers)
+      bindModelToolOfferMessage(
+        decisionRequest,
+        original.tools.map((tool) => tool.name),
+        (names) =>
+          `Allowed scope: ${JSON.stringify(research.allowedScope)}. Available reads: ${names.join(', ')}.`,
+      );
     if (!fits(decisionRequest)) return;
   }
   // Same outstanding native callback is included in the decision. Only a live completed,

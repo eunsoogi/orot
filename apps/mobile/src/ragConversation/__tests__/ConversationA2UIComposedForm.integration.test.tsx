@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { installDisplayTransitions } from '../../../test-support/displayTransitions';
 import { AccessibilityInfo, AppState } from 'react-native';
 import { NavigationMotionContext } from '../../navigation/NavigationMotionContext';
 import { ConversationTranscriptMessages } from '../ConversationTranscriptMessages';
@@ -25,6 +26,7 @@ import { resetLabel, resetProposal } from '../testSupport/composedResetFixture';
 import { fixture, response } from '../testSupport/conversationEnvelopeFixtures';
 import { useConversationPresentationSnapshot } from '../useConversationPresentationSnapshot';
 
+const transitions = installDisplayTransitions();
 const parts = [
   '물을 마시고 하루를 시작해요.',
   '차를 우리고 가방을 챙겨요.',
@@ -115,8 +117,6 @@ test.each([
 test.each([false, true])(
   'the ordinary reply mounts both local controls; reset=%s',
   async reset => {
-    const oldState = AppState.currentState;
-    AppState.currentState = 'active';
     const motion = jest
       .spyOn(AccessibilityInfo, 'isReduceMotionEnabled')
       .mockResolvedValue(true);
@@ -177,7 +177,10 @@ test.each([false, true])(
         await fireEvent.press(tea());
         await fireEvent(toggle(), 'valueChange', true);
         expect(toggle()).toHaveProp('value', true);
-        expect(tea()).toHaveProp('accessibilityState', { checked: true });
+        await transitions(() => {
+          expect(tea()).toHaveProp('accessibilityState', { checked: true });
+          expect(toggle()).toHaveProp('value', true);
+        });
         if (reset) {
           const button = screen.getByRole('button', { name: resetLabel });
           AppState.currentState = 'background';
@@ -207,7 +210,6 @@ test.each([false, true])(
     } finally {
       store.dispose();
       motion.mockRestore();
-      AppState.currentState = oldState;
     }
   },
 );

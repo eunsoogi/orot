@@ -26,8 +26,8 @@ function fixture() {
   let notifyLoss: (() => void) | undefined;
   const verify = jest.fn<Promise<boolean>, []>().mockResolvedValue(true);
   const subscribeToLoss = jest.fn(
-    (loss: () => void, foregroundOnly?: boolean, available?: () => void) => {
-      if (foregroundOnly) notifyLoss = loss;
+    (loss: () => void, available?: () => void) => {
+      notifyLoss = loss;
       notifyAvailable = available;
       return remove;
     },
@@ -43,13 +43,13 @@ function fixture() {
     remove,
     verify,
     available: () => notifyAvailable?.(),
-    foregroundRoundTrip: () => notifyLoss?.(),
+    lock: () => notifyLoss?.(),
   };
 }
 
 afterEach(() => jest.clearAllMocks());
 
-test('recovers once after a verified native unlock, not from a foreground change alone', async () => {
+test('recovers once after a verified native unlock, not from a loss alone', async () => {
   const f = fixture();
   const delivered = heldProof();
   const refresh = jest.fn(async (recovery: MemoryUnlockRead) => {
@@ -61,7 +61,7 @@ test('recovers once after a verified native unlock, not from a foreground change
     refresh,
   );
   try {
-    f.foregroundRoundTrip();
+    f.lock();
     expect(f.verify).not.toHaveBeenCalled();
     expect(refresh).not.toHaveBeenCalled();
     f.available();
@@ -75,7 +75,7 @@ test('recovers once after a verified native unlock, not from a foreground change
   expect(f.remove).toHaveBeenCalledTimes(1);
 });
 
-test('retires a held final proof after background and return on the same route', async () => {
+test('retires a held final proof after locking on the same route', async () => {
   const f = fixture();
   const entered = heldProof();
   const held = heldProof();
@@ -95,7 +95,7 @@ test('retires a held final proof after background and return on the same route',
   try {
     f.available();
     await entered.promise;
-    f.foregroundRoundTrip();
+    f.lock();
     held.finish(true);
     await expect(delivered.promise).resolves.toBe(false);
     f.available();

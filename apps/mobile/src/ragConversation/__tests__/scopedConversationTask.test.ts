@@ -6,7 +6,7 @@ import type {
 } from '@orot/agent-runtime';
 import { stableJson } from '../../aiFeatures/integration/evidenceUtils';
 import { conversationToolDeclarations } from '../../conversationTools/conversationToolDeclarations';
-import { scopeAppleConversationTask } from '../appleScopedConversationTask';
+import { scopeConversationTask } from '../scopedConversationTask';
 import { restoreConversationTask } from '../conversationTaskVersions';
 import {
   freshConversationTask,
@@ -17,7 +17,7 @@ import { freshCompactOrdinaryConversationTask } from '../compactOrdinaryConversa
 const evidence: EvidenceBatch = { items: [], coverage: [], conflicts: [] };
 const turn: TaskResponderInput = { request: '어제 몇 걸음 걸었어?', evidence };
 const declarations = conversationToolDeclarations;
-type Options = Parameters<typeof scopeAppleConversationTask>[1];
+type Options = Parameters<typeof scopeConversationTask>[1];
 const tool = (id: string, sourceKind: EvidenceSearchTool['sourceKind']) =>
   ({ id, sourceKind }) as EvidenceSearchTool;
 const health = tool(declarations.health.id, 'personal_record');
@@ -49,9 +49,9 @@ function options(
   } as unknown as Options;
 }
 
-test('on-device with the health tool keeps relevant safety and sends requirements once', () => {
+test('a conversation with the health tool keeps relevant safety and sends requirements once', () => {
   const base = freshCompactOrdinaryConversationTask;
-  const task = scopeAppleConversationTask(base, options([health]), evidence);
+  const task = scopeConversationTask(base, options([health]), evidence);
   const [oldUser] = base.createMessages(turn);
   const [newUser] = task.createMessages(turn);
   if (
@@ -112,7 +112,7 @@ test.each([
 ] as const)(
   'an available %s tool retains the exact relevant fragment',
   (offered, start, middle) => {
-    const task = scopeAppleConversationTask(
+    const task = scopeConversationTask(
       freshConversationTask,
       options([offered]),
       evidence,
@@ -144,7 +144,7 @@ test('ordinary no-lookup turns do not imply access to a configured but excluded 
       },
     },
   };
-  const task = scopeAppleConversationTask(
+  const task = scopeConversationTask(
     freshConversationTask,
     unavailable,
     evidence,
@@ -158,7 +158,7 @@ test('ordinary no-lookup turns do not imply access to a configured but excluded 
 });
 
 test('ordinary and mixed symptom turns keep the clinical attribution rules', () => {
-  const task = scopeAppleConversationTask(
+  const task = scopeConversationTask(
     freshConversationTask,
     options([health]),
     evidence,
@@ -179,7 +179,7 @@ test('ordinary and mixed symptom turns keep the clinical attribution rules', () 
 test('plain possibility and actual selected visit preserve the separately requested rules', () => {
   const o = options([health]);
   expect(
-    scopeAppleConversationTask(
+    scopeConversationTask(
       freshConversationTask,
       { ...o, entryIntent: 'possibilities' },
       evidence,
@@ -192,56 +192,46 @@ test('plain possibility and actual selected visit preserve the separately reques
     >,
   };
   expect(
-    scopeAppleConversationTask(freshConversationTask, visit, evidence)
-      .systemPrompt,
+    scopeConversationTask(freshConversationTask, visit, evidence).systemPrompt,
   ).toContain('When entryContext identifies a selected visit');
   expect(
-    scopeAppleConversationTask(
-      freshPossibilityMeasuredEvidenceTask,
-      o,
-      evidence,
-    ),
+    scopeConversationTask(freshPossibilityMeasuredEvidenceTask, o, evidence),
   ).toBe(freshPossibilityMeasuredEvidenceTask);
 });
 
 test.each([
+  [APPLE_PROVIDER_ID, false],
   [APPLE_PCC_PROVIDER_ID, true],
-  ['claude', true],
-  ['gemini', true],
-  ['medgemma', false],
-  [APPLE_PROVIDER_ID, true],
+  ['chatgpt-plan', true],
+  ['anthropic-api', true],
+  ['gemini-api', true],
 ] as const)(
-  '%s stays on the byte-identical original contract (remote=%s)',
+  '%s gets the same fixed record profile independent of processing location',
   (provider, remote) => {
     const base = freshConversationTask;
-    expect(
-      scopeAppleConversationTask(
-        base,
-        options([health], provider, remote),
-        evidence,
-      ),
-    ).toBe(base);
-    expect(restoreConversationTask(base)?.systemPrompt).toBe(base.systemPrompt);
+    const candidate = scopeConversationTask(
+      base,
+      options([health], provider, remote),
+      evidence,
+    );
+    const expected = scopeConversationTask(base, options([health]), evidence);
+    expect(candidate.taskVersion).toBe(expected.taskVersion);
+    expect(candidate.systemPrompt).toBe(expected.systemPrompt);
+    expect(candidate.createMessages(turn)).toEqual(
+      expected.createMessages(turn),
+    );
+    expect(restoreConversationTask(base)).toBe(base);
   },
 );
-test('an incomplete workflow selection cannot replace the existing task', () => {
-  const base = freshCompactOrdinaryConversationTask;
-  const local = options([health]);
-  // Simulate runtime omissions without claiming partial objects satisfy the wire type.
-  for (const missing of [
-    ['provider', 'execution', 'tools'],
-    ['provider', 'execution'],
-    ['provider', 'tools'],
-    ['remoteProcessing'],
-  ] as const) {
-    const execution = { ...local.workflow.execution };
-    const workflow = { ...local.workflow, execution };
-    for (const key of missing)
-      if (key === 'remoteProcessing') Reflect.deleteProperty(execution, key);
-      else Reflect.deleteProperty(workflow, key);
 
-    expect(
-      scopeAppleConversationTask(base, { ...local, workflow }, evidence),
-    ).toBe(base);
+test('missing tools or allowed scope cannot replace the existing task', () => {
+  const base = freshCompactOrdinaryConversationTask;
+  const input = options([health]);
+  for (const key of ['tools', 'execution'] as const) {
+    const workflow = { ...input.workflow };
+    Reflect.deleteProperty(workflow, key);
+    expect(scopeConversationTask(base, { ...input, workflow }, evidence)).toBe(
+      base,
+    );
   }
 });

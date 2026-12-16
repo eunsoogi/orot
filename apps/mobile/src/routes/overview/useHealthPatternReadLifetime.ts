@@ -1,4 +1,5 @@
 import { useEffect, type Dispatch, type SetStateAction } from 'react';
+import { pendingPresentationRead } from '../../storage/pendingPresentationRead';
 import { recentHealthContextWindow } from '../../healthEvidence/healthContext/window';
 import type { ConversationSessions } from '../../ragConversation/conversationSessions';
 import type {
@@ -30,55 +31,66 @@ export function useHealthPatternReadLifetime({
   readonly setOwned: Dispatch<SetStateAction<AdmittedPattern | undefined>>;
 }) {
   useEffect(() => {
-    const operation = new AbortController();
     let acquired: HealthPatternReadOwner | undefined;
-    const current = () => !operation.signal.aborted && ownsRoute();
-    let inFlight = false;
-    // The action gate starts admission; it cannot tear down an admitted view.
+    let stop: (() => void) | undefined;
+    let retired = false;
+    const release = () => {
+      if (retired) return;
+      retired = true;
+      stop?.();
+      acquired?.dispose();
+    };
+    const retire = () => {
+      if (retired) return;
+      release();
+      setAcquisition('settled');
+      setOwned(previous =>
+        previous?.read === acquired ? undefined : previous,
+      );
+    };
     const begin = () => {
-      if (!current()) {
-        operation.abort();
-        setOwned(undefined);
-        return;
-      }
-      if (!canAct() || inFlight || acquired) return;
-      inFlight = true;
+      if (retired) return;
+      if (!ownsRoute()) return retire();
+      if (!canAct() || stop) return;
       setAcquisition('pending');
-      capability
-        .acquire({
-          signal: operation.signal,
-          store,
-          isCurrent: current,
-          retire() {
-            operation.abort();
-            setAcquisition('settled');
-            setOwned(previous =>
-              previous?.read === acquired ? undefined : previous,
-            );
-          },
-        })
-        .then(read => {
-          if (current()) setAcquisition('settled');
-          if (!read || !current()) {
+      stop = pendingPresentationRead(
+        async signal => {
+          const current = () => !retired && !signal.aborted && ownsRoute();
+          if (!current()) return;
+          // A different tab may now cover this route. Wait for selection before
+          // retrying admission. An already acquired owner has no wake listener.
+          if (!canAct()) {
+            stop = undefined;
+            return;
+          }
+          const read = await capability.acquire({
+            signal,
+            store,
+            isCurrent: current,
+            retire() {
+              if (!signal.aborted) retire();
+            },
+          });
+          if (!current()) {
             read?.dispose();
             return;
           }
+          setAcquisition('settled');
+          if (!read) return;
           acquired = read;
           setOwned({ read, end: recentHealthContextWindow(1) });
-        })
-        .catch(() => {
-          if (current()) setAcquisition('settled');
-        })
-        .finally(() => {
-          inFlight = false;
-        });
+        },
+        () => {
+          if (!retired && ownsRoute()) setAcquisition('settled');
+        },
+      );
+      if (retired) stop();
     };
-    const stop = subscribe(begin);
+    const unsubscribe = subscribe(begin);
     begin();
     return () => {
-      operation.abort();
-      acquired?.dispose();
-      stop();
+      unsubscribe();
+      release();
     };
   }, [
     capability,

@@ -13,7 +13,7 @@ jest.mock('../mealMenuRecognitionStore', () => ({
   recoverMealMenuRecognitionOnce: jest.fn(async () => undefined),
 }));
 
-test('an adopted day survives ordinary inactivity but not protected-data loss', async () => {
+test('an adopted day remains published across inactivity and protected-data loss', async () => {
   const date = '2026-12-14';
   const session = createDietSession(date);
   const day = { meals: [], hasAnyMeal: false, datesWithMeals: [] };
@@ -39,16 +39,10 @@ test('an adopted day survives ordinary inactivity but not protected-data loss', 
     isForeground: () => AppState.currentState === 'active',
     confirmAvailable: async () => true,
     readAvailability: async () => true,
-    subscribeToLoss(listener, foregroundOnly = true) {
+    subscribeToLoss(listener) {
       protectionLoss.add(listener);
-      const watcher = foregroundOnly
-        ? AppState.addEventListener('change', state => {
-            if (state !== 'active') listener();
-          })
-        : undefined;
       return () => {
         protectionLoss.delete(listener);
-        watcher?.remove();
       };
     },
   });
@@ -73,7 +67,7 @@ test('an adopted day survives ordinary inactivity but not protected-data loss', 
     expect(loadDay).not.toHaveBeenCalled();
     await act(() => phase('inactive'));
     await view.rerender(1);
-    expect(view.result.current.state.status).toBe('loading');
+    expect(view.result.current.state.status).toBe('ready');
     await act(() => phase('active'));
     await view.rerender(2);
     expect(view.result.current.state.status).toBe('ready');
@@ -82,7 +76,7 @@ test('an adopted day survives ordinary inactivity but not protected-data loss', 
     await act(() => {
       for (const notify of [...protectionLoss]) notify();
     });
-    expect(view.result.current.state.status).toBe('error');
+    expect(view.result.current.state.status).toBe('ready');
     expect(loadDay).not.toHaveBeenCalled();
   } finally {
     await unmount?.();

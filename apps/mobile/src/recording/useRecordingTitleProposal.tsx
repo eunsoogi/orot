@@ -35,9 +35,11 @@ export function useRecordingTitleProposal(
     setProposal(undefined);
     setBusy(false);
     setError(false);
+    let locked = false;
     const rotate = () => {
       epoch.current = undefined;
-      if (AppState.currentState !== 'active' || !owner?.isCurrent()) return;
+      if (locked || AppState.currentState !== 'active' || !owner?.isCurrent())
+        return;
       const next = Symbol();
       epoch.current = next;
       setRenderedEpoch(next);
@@ -56,10 +58,13 @@ export function useRecordingTitleProposal(
     });
     const stopProtection = createNativeProtectedDataWitness()?.subscribeToLoss(
       () => {
+        locked = true;
         epoch.current = undefined;
       },
-      false,
-      rotate,
+      () => {
+        locked = false;
+        rotate();
+      },
     );
     return () => {
       const stale = attempt.current;
@@ -97,10 +102,7 @@ export function useRecordingTitleProposal(
       if (next !== 'active') run.abort.abort();
     });
     const protection = createNativeProtectedDataWitness();
-    const stopProtection = protection?.subscribeToLoss(
-      () => run.abort.abort(),
-      false,
-    );
+    const stopProtection = protection?.subscribeToLoss(() => run.abort.abort());
     setError(false);
     setBusy(true);
     try {
@@ -142,8 +144,22 @@ export function useRecordingTitleProposal(
 
   async function save() {
     const current = attempt.current;
-    if (!current || !proposal || busy || !owner?.isCurrent()) return;
+    const owns = () =>
+      !!renderedEpoch &&
+      epoch.current === renderedEpoch &&
+      AppState.currentState === 'active' &&
+      owner?.isCurrent() &&
+      attempt.current === current;
+    if (!current || !proposal || busy || !owner || !owns()) return;
     setBusy(true);
+    const witness = createNativeProtectedDataWitness();
+    if ((witness && !(await witness.confirmAvailable())) || !owns()) {
+      if (attempt.current === current) {
+        setBusy(false);
+        if (owns()) setError(true);
+      }
+      return;
+    }
     const title = proposal.title;
     const stored = await proposal.save();
     if (owner.isCurrent() && !current.abort.signal.aborted) {

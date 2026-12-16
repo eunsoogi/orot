@@ -235,7 +235,7 @@ test.each([
         expect(ordinary).toHaveBeenCalledTimes(1);
       } else {
         expect(result.status).toBe('failed');
-        expect(requests).toHaveLength(1);
+        expect(requests).toHaveLength(mode === 'wrong-index' ? 2 : 1);
         expect(persisted.heads).toHaveLength(0);
       }
       if (!denied) expect(ordinary).not.toHaveBeenCalled();

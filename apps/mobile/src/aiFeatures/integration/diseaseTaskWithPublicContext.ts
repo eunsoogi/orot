@@ -54,6 +54,8 @@ const compactDiseaseTaskWithPublicContext = {
     [appDataReads.personal]:
       'Search relevant local records, transcripts and documents.',
     [appDataReads.memory]: 'Search reviewed local memory.',
+    [appDataReads.documents]:
+      'Read relevant imported medical documents. Distinguish the confirmed exam date from the import date.',
     [appDataReads.generated]: 'Search prior app analyses, not verified facts.',
     [appDataReads.conversation]: 'Search prior AI answers, not verified facts.',
     [appDataReads.research]: 'Search saved public research.',

@@ -1,4 +1,4 @@
-import { restoreScopedAppleConversationTask } from './appleScopedConversationTask';
+import { restoreScopedConversationTask } from './scopedConversationTask';
 import { restoreGuidedLookup } from './guidedLookupTask';
 import {
   compactEvidenceLookupTask,
@@ -54,7 +54,7 @@ export function restoreConversationTask(
 ): typeof ragConversationTask | undefined {
   if (identity.taskType !== ragConversationTask.taskType) return undefined;
   if (identity.taskVersion.startsWith('79:'))
-    return restoreScopedAppleConversationTask(identity.taskVersion);
+    return restoreScopedConversationTask(identity.taskVersion);
   const guided = restoreGuidedLookup(identity.taskVersion);
   if (guided) return guided;
   if (identity.taskVersion === currentTask.taskVersion) return currentTask;

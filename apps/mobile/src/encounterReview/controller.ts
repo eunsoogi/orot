@@ -101,7 +101,7 @@ export class EncounterReviewController {
       };
       // Apple receipts must still be live at initial publication and later gestures.
       this.confirmPending = presentation.canAct;
-      if (!presentation.canPresent() || !presentation.canAct()) {
+      if (!presentation.admissible()) {
         this.retirePending?.();
         this.retirePending = undefined;
         this.confirmPending = undefined;

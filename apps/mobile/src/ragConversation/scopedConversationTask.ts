@@ -1,5 +1,4 @@
 import type { EvidenceBatch, TaskResponderContract } from '@orot/agent-runtime';
-import { isOnDeviceAppDataProvider } from '../agent/execution/appDataModelAllowlist';
 import { recordFirstResponsePrompt } from '../agent/execution/recordFirstResponsePrompt';
 import { observedRecordAnswerPolicy } from '../agent/execution/observedRecordAnswerPolicy';
 import { conversationToolDeclarations } from '../conversationTools/conversationToolDeclarations';
@@ -69,11 +68,7 @@ function scopedTask(
   const task: Task = {
     ...base,
     taskVersion: version,
-    systemPrompt: [
-      prompt.trim(),
-      conversationAnswerRequirements,
-      conversationTemporalRequirements,
-    ].join(' '),
+    systemPrompt: prompt.trim(),
     createMessages(input) {
       return base.createMessages(input).map(message => {
         if (message.role !== 'user' || typeof message.content !== 'string')
@@ -99,7 +94,7 @@ function scopedTask(
 }
 
 /** Choose a frozen profile from already admitted workflow inputs, not user/model text. */
-export function scopeAppleConversationTask(
+export function scopeConversationTask(
   task: Task,
   options: Pick<
     RagConversationRunOptions,
@@ -107,16 +102,14 @@ export function scopeAppleConversationTask(
   > & {
     workflow: Pick<
       RagConversationRunOptions['workflow'],
-      'provider' | 'execution' | 'tools'
+      'execution' | 'tools'
     >;
   },
   initialEvidence: EvidenceBatch,
 ): Task {
-  const { provider, execution, tools } = options.workflow;
+  const { execution, tools } = options.workflow;
   if (
-    execution?.remoteProcessing !== false ||
-    !isOnDeviceAppDataProvider(execution.providerId) ||
-    execution.providerId !== provider?.id ||
+    !execution?.allowedScope ||
     !Array.isArray(tools) ||
     !scopeBase(task.taskVersion)
   )
@@ -124,7 +117,6 @@ export function scopeAppleConversationTask(
   const allowed = execution.allowedScope;
   const available = tools.filter(
     tool =>
-      provider.capabilities.toolCalling &&
       allowed.sourceKinds.includes(tool.sourceKind) &&
       allowed.sourceIds?.length !== 0,
   );
@@ -165,7 +157,7 @@ export function scopeAppleConversationTask(
 }
 
 /** Only pinned, app-authored profiles can reconstruct a new protected task. */
-export function restoreScopedAppleConversationTask(
+export function restoreScopedConversationTask(
   version: string,
 ): Task | undefined {
   const match = /^79:(75|76|84|85|86|87|88|89):([01]{6})$/u.exec(version);
@@ -179,7 +171,7 @@ export function restoreScopedAppleConversationTask(
 }
 
 /** Cold restoration binds only the underlying clinical task and keeps the saved prompt identity. */
-export function bindScopedAppleConversationTask(
+export function bindScopedConversationTask(
   task: Task,
   resolve: LocalEvidenceIdentityResolver,
 ) {

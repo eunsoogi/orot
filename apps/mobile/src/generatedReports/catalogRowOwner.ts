@@ -86,6 +86,7 @@ type RecentRemovalSelection = Readonly<{
   version: string;
   visitStamp?: string;
   confirmNative: () => Promise<boolean>;
+  bindGesture?: () => (() => Promise<boolean>) | null;
 }>;
 const recentRemovalSelections = new WeakMap<object, RecentRemovalSelection>();
 

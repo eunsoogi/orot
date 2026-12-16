@@ -28,6 +28,7 @@ import {
   beganAppleNativeStream,
   refusedAppleHandoff,
 } from './nativeHandoff';
+import { lookupAnswerStream } from './lookupAnswerStream';
 import { textUpdate } from './streamTextUpdate';
 import { AppleToolLifetime } from './toolLifetime';
 import { APPLE_PCC_PROVIDER_CAPABILITIES, APPLE_PROVIDER_CAPABILITIES } from './capabilities';
@@ -115,20 +116,23 @@ export class AppleFoundationModelsProvider implements LanguageModelProvider {
     let finishTools: ReturnType<AppleToolLifetime['begin']> | undefined;
     try {
       finishTools = this.toolLifetime.begin(request, options.signal);
+      const watch = options.watchLookupAnswer && this.capabilities.lookupAnswerWatchdog;
+      const args: [number?, 'fresh'?, (() => void)?] =
+        this.capabilities.orderedStructuredStream || watch
+          ? [options.analysisContextWindow, watch ? 'fresh' : undefined, cancel]
+          : analysisArguments(options);
       const started = await runAppleNativeHandoff(options, () => {
         startedNative = true;
-        // Both iterators close on a local early exit. Share the once-only request
-        // stop so the bridge and the provider cannot cancel it independently.
-        const stream = this.capabilities.orderedStructuredStream
-          ? this.native.stream(request, requestId, options.analysisContextWindow, cancel)
-          : this.native.stream(request, requestId, ...analysisArguments(options));
-        return beganAppleNativeStream(stream);
+        return beganAppleNativeStream(this.native.stream(request, requestId, ...args));
       });
       if (!started) {
         yield refusedAppleHandoff();
         return;
       }
-      for await (const packet of started.value) {
+      const packets = watch
+        ? lookupAnswerStream(started.value, cancel, options.signal)
+        : started.value;
+      for await (const packet of packets) {
         if (options.signal?.aborted) throw abortError();
         const result = this.streamPacket(packet);
         if (result.text !== undefined) {
@@ -143,7 +147,7 @@ export class AppleFoundationModelsProvider implements LanguageModelProvider {
         }
         if (result.response) {
           if (options.signal?.aborted) throw abortError();
-          if (result.response.text !== text) {
+          if (!watch && result.response.text !== text) {
             const update = textUpdate(text, result.response.text);
             if (update) yield providerSuccess(update);
           }

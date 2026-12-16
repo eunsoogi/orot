@@ -5,7 +5,6 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
 } from 'react';
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServiceTypes';
 import { recentHealthContextWindow } from '../../healthEvidence/healthContext/window';
@@ -45,7 +44,6 @@ export function useOverviewHealthPatternRouteOwner({
   readonly subscribe: (listener: () => void) => () => void;
 }) {
   const store = useConversationSessions();
-  const visible = useSyncExternalStore(subscribe, canAct);
   const open = useContext(PersonalToolSourceRoute);
   const [acquisition, setAcquisition] = useState<'pending' | 'settled'>(
     'pending',
@@ -177,9 +175,6 @@ export function useOverviewHealthPatternRouteOwner({
         return live.current.options;
       },
       ownsData: () => ownsRoute() && ownsAdmittedPattern(owned?.read),
-      mayRender: () =>
-        ownsRoute() &&
-        (owned?.read.mayRender?.() ?? ownsAdmittedPattern(owned?.read)),
       canAct: active,
       subscribe(listener) {
         optionListeners.current.add(listener);
@@ -209,7 +204,6 @@ export function useOverviewHealthPatternRouteOwner({
     [ownsRoute, owned, active, subscribeActions, open],
   );
   const phase = healthPatternPreparationPhase(
-    visible || !!window,
     !!window && ownsRoute() && ownsAdmittedPattern(owned?.read),
     acquisition,
     !!services.readCommittedHealthPatternSummary,

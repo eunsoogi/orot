@@ -38,7 +38,9 @@ export async function readInitialOverviewAllHistoryAbsence(
   };
   signal.addEventListener('abort', retire, { once: true });
   try {
-    stopProtection = witness.subscribeToLoss(retire, false);
+    stopProtection = witness.subscribeToLoss(() => {
+      if (stopProtection) retire();
+    });
     stopWatch = revision.watch(retire);
     if (
       !stopWatch ||
@@ -56,6 +58,10 @@ export async function readInitialOverviewAllHistoryAbsence(
       !current()
     )
       return retire();
+    // The proof describes the database revision. Locking only interrupts
+    // unfinished SQL, and must not restore the preparing caption.
+    stopProtection();
+    stopProtection = undefined;
     publish(current);
   } catch {
     retire();

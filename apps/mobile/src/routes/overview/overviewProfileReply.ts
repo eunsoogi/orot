@@ -30,8 +30,8 @@ export function overviewProfileReply(
 ) {
   if (!canPaint) return undefined;
   if (session.error.trim()) {
-    // Composer preflight has its own local, draft-bound alert.
-    return session.errorSurface !== 'composerPreflight'
+    // Draft-bound errors already have their own alert in the composer.
+    return !session.errorSurface
       ? { type: 'error' as const, text: session.error }
       : undefined;
   }

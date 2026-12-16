@@ -52,7 +52,7 @@ export function createSettingsPermissionContinuation({
   const owner = ownership?.subscribe(() => {
     if (!routeCurrent()) retire();
   });
-  const lost = protection?.subscribeToLoss(() => retire(), false);
+  const lost = protection?.subscribeToLoss(() => retire());
   const cleared = subscribeLocalDataClear(() => retire());
 
   async function active() {

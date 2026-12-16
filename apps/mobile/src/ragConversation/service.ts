@@ -1,7 +1,7 @@
-import { freshScopedAppleTask } from './appleScopedConversationSelection';
 import { guidedReadOptions } from './guidedLookupTask';
+import { freshScopedConversationTask } from './scopedConversationSelection';
 import {
-  routedPortableResearchVersion,
+  freshRoutedPossibilityVersion,
   routedStagedNativeVersion,
   routedStagedNarrowVersion,
   withRoutedPossibilityAnalysisTask,
@@ -27,7 +27,7 @@ import { revalidateWithLocalDeletionGuard } from '../aiFeatures/integration/dele
 import type { LocalEvidenceIdentityResolver } from '../aiFeatures/integration/deletionAwareEvidence';
 import type { createConversationDocumentRangeRecovery } from '../aiFeatures/integration/conversationDocumentRangeRecovery';
 import type { EvidenceSourceReadResult } from '../aiFeatures/integration/evidenceSourceDocument';
-import { conversationWorkflowContext } from './conversationWorkflowContext';
+import { liveTurnContext } from './conversationWorkflowContext';
 import type { LocalE5RagService } from '../rag/localE5RagService';
 import type {
   GroundedRagAnswer,
@@ -136,7 +136,7 @@ export async function runRagConversationTurn(
     // The task/runtime still require a lookup and citations for substantive factual claims.
     stage = 'workflow';
     providerDiagnostic('rag', 'workflow', 'started');
-    const context = conversationWorkflowContext(options);
+    const { context, watchLookupAnswer } = liveTurnContext(options);
     const possibilityAttempt =
       options.entryIntent === 'possibilities' && !validPhoto
         ? armPossibilityAttempt(context, question)
@@ -165,7 +165,10 @@ export async function runRagConversationTurn(
             ? routedStagedNativeVersion
             : undefined
         : undefined;
-    const conversationTask = freshScopedAppleTask(options, initialEvidence);
+    const conversationTask = freshScopedConversationTask(
+      options,
+      initialEvidence,
+    );
     // This live owner can survive a warm pause; cold reconstruction lacks it.
     const recovery =
       stagedVersion === routedStagedNarrowVersion
@@ -176,7 +179,7 @@ export async function runRagConversationTurn(
           conversationTask,
           { context },
           analysisBudget,
-          stagedVersion ?? routedPortableResearchVersion,
+          freshRoutedPossibilityVersion(stagedVersion),
           stagedVersion
             ? options.proveCanonicalHealthPromptEvidence
             : undefined,
@@ -187,6 +190,7 @@ export async function runRagConversationTurn(
     const result = await runContinuableConversationWorkflow(
       {
         ...options.workflow,
+        watchLookupAnswer,
         ...(recovery
           ? { tools: recovery.tools(options.workflow.tools) }
           : guidedReadOptions(conversationTask, options.workflow)),

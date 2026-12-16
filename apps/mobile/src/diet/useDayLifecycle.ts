@@ -24,7 +24,9 @@ export function useDayLifecycle(
       haltRef.current();
     };
     const sub = subscribeToAppStateChanges(state => {
-      if (state === 'background') halt();
+      // A route exit owns disposal. Backgrounding only cancels work still
+      // running, preserving consent, retry choices and staged photos.
+      if (state === 'background' && locked.current) controller.current.abort();
     });
     const off = actions.ownership?.subscribe(() => {
       if (

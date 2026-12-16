@@ -13,4 +13,7 @@ export interface LanguageModelGuidance {
 }
 
 /** Adapter declarations that describe the wire and processing boundary only. */
-export interface LanguageModelDeclarations extends LanguageModelGuidance, ProcessingDeclaration {}
+export interface LanguageModelDeclarations extends LanguageModelGuidance, ProcessingDeclaration {
+  /** This route can stop a silent reply after a completed local lookup. */
+  readonly lookupAnswerWatchdog?: true;
+}

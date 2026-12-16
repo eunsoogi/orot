@@ -15,19 +15,15 @@ import { createEuropePmcMedicalEvidenceService } from '../../externalMedicalEvid
 import type { AiFeatureLocalData } from './localData';
 import { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import { requireSelectedAi, resolveSelectedAiProvider } from './provider';
-import { executionOptions, toolsFor } from './featureServiceExecution';
+import { executionOptions } from './featureServiceExecution';
 import { createSymptomSummaryPersistence } from './symptomSummaryPersistence';
 import { createRagConversationService } from './ragConversationService';
 import { createConversationSummaryIntegration } from './conversationSummaryIntegration';
-import { conversationGeneratedTools } from './conversationGeneratedTools';
 import { retainLiteratureResults } from './researchRetention';
 import { createResearchInputTracker } from './researchInputTracker';
 import type { AiFeatureServiceDependencies } from './featureServiceDependencies';
-import {
-  annotatePublicSearchLimit,
-  budgetAfterPublicSearch,
-  runDefaultPublicSearch,
-} from './defaultPublicSearch';
+import { budgetAfterPublicSearch } from './defaultPublicSearch';
+import { prepareAnalysisFeatureToolScope } from './analysisFeatureToolScope';
 import { diseasePublicContextTaskForBudget } from './diseaseTaskWithPublicContext';
 import {
   DISEASE_REQUEST,
@@ -108,55 +104,53 @@ export function createAiFeatureServices(
       ),
       literatureConsent: queryConsent,
       requireAbstract: true,
+      recoverUnavailable: !summary,
       loadData: privateLocalData,
       originFeature: summary ? 'symptom_summary' : 'disease_hypotheses',
       captureResearchInputs: researchInputs.capture,
       validateResearchInputs: researchInputs.revalidate,
       onResearchRetained: researchInputs.recordResearch,
     });
-    const localTools = researchInputs.wrap([
-      ...toolsFor(undefined, data, registry, 6, summary),
-      ...conversationGeneratedTools(data, registry, undefined).tools,
-    ]);
     const runId = dependencies.createOperationRunId?.() ?? operationRunId();
-    const publicSearch = await runDefaultPublicSearch({
-      tool: external.publicWebTool,
-      operationRunId: runId,
-      request: summary ? '혈압 심박 수면 활동' : DISEASE_REQUEST,
+    const evidence = await prepareAnalysisFeatureToolScope({
+      summary,
+      selected,
+      consent,
+      external,
+      data,
+      registry,
+      researchInputs,
+      runId,
       signal: operationSignal,
     });
-    // An external lookup failure must neither trigger another request nor block a local result.
-    const tools = [
-      ...localTools,
-      ...(publicSearch.status === 'success' ? external.tools : []),
-    ];
+    const { publicSearch } = evidence;
     const execution = executionOptions({
       selected,
       operationRunId: runId,
       consent,
       registry,
-      tools,
-      external,
+      tools: evidence.tools,
+      external: evidence.external,
       medicalExplanation: true,
       consentPurpose: summary ? 'symptom_summary' : 'disease_hypotheses',
     });
     const workflow = {
       ...execution,
+      ...(evidence.refreshExternalToolOffers
+        ? { refreshExternalToolOffers: evidence.refreshExternalToolOffers }
+        : {}),
       execution: {
         ...execution.execution,
         budget: budgetAfterPublicSearch(
           execution.execution.budget,
           publicSearch,
-          Boolean(external.publicWebTool),
+          evidence.publicWebAttempted,
         ),
       },
       request: summary
         ? '복용약과 활동·걸음수, 혈압·심박수·체중, 수면 및 증상 기록에서 확인된 내용을 날짜와 함께 정리해 주세요. 관련 공개 웹자료나 의학 문헌의 일반적인 의미를 별도 항목으로 작성해 주세요. 웹검색에서 AI가 정리한 설명과 원문 문헌, 개인 기록의 사실을 구분하고 개인의 질환이나 원인으로 단정하지 마세요. 검색을 사용할 수 없다면 의학 설명은 만들지 말고 그 한계를 밝히세요.'
         : DISEASE_REQUEST,
-      initialEvidence:
-        publicSearch.status === 'success'
-          ? publicSearch.batch
-          : { items: [], coverage: [], conflicts: [] },
+      initialEvidence: evidence.initialEvidence,
     };
     const invocation = { ...observer, signal: operationSignal };
     const resolver = (reference: Agent.EvidenceReference) =>
@@ -177,7 +171,7 @@ export function createAiFeatureServices(
       : diseaseRunnerWithConversation(diseaseRunner, selected, operationSignal);
     const outcome = await run(workflow, undefined, invocation, resolver, task);
     return summaryPersistence.save(
-      annotatePublicSearchLimit(outcome, publicSearch),
+      evidence.annotate(outcome),
       selected,
       runId,
       operationSignal,

@@ -13,7 +13,7 @@ import type { ConversationSessions } from './conversationSessions';
 
 /** Public screen inputs keep the transcript, source actions, and composer on their existing owners. */
 export interface ConversationScreenProps {
-  readonly isEntryCurrent?: () => boolean;
+  readonly isEntryCurrent?: import('./reportBookmarkOwnership').ReportBookmarkVisibility;
   readonly ownsConversationPresentation?: () => boolean;
   readonly discoverManualVisits?: import('../aiFeatures/integration/featureServiceTypes').AiFeatureServices['conversationArtifacts'];
   /** A native dashboard detail shows the already-active session, not a new entry. */

@@ -36,6 +36,17 @@ const MAX_DAYS = 31;
 const MAX_LOOKBACK_DAYS = 365;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
+/** Reject nonexistent civil dates before local-day arithmetic can normalize them. */
+function isCivilDate(value: unknown): value is string {
+  if (typeof value !== 'string' || !DATE.test(value)) return false;
+  // UTC is used only to validate the Gregorian date, not to choose the read window.
+  const instant = Date.parse(`${value}T00:00:00Z`);
+  return (
+    Number.isFinite(instant) &&
+    new Date(instant).toISOString().slice(0, 10) === value
+  );
+}
+
 function parseRange(value: unknown): JsonObject | undefined {
   if (typeof value !== 'object' || value === null || Array.isArray(value))
     return undefined;
@@ -44,10 +55,8 @@ function parseRange(value: unknown): JsonObject | undefined {
   const { fromDate, toDate } = record;
   if (
     keys !== 'fromDate,toDate' ||
-    typeof fromDate !== 'string' ||
-    typeof toDate !== 'string' ||
-    !DATE.test(fromDate) ||
-    !DATE.test(toDate) ||
+    !isCivilDate(fromDate) ||
+    !isCivilDate(toDate) ||
     fromDate > toDate ||
     shiftDate(fromDate, MAX_DAYS - 1) < toDate
   )
@@ -71,7 +80,11 @@ export function visitConversationToolReach(
   };
 }
 
-const DATE_FIELD: JsonObject = { type: 'string', pattern: DATE.source };
+// The schema is portable; parseRange and window still enforce the admitted local dates.
+const DATE_FIELD: JsonObject = {
+  type: 'string',
+  description: 'Local calendar date in YYYY-MM-DD format.',
+};
 
 /**
  * Period tool for new visit questions. Photo observations come from the
