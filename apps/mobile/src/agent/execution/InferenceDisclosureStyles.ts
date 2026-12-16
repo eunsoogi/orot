@@ -24,17 +24,6 @@ export const disclosureStyles = StyleSheet.create({
     backgroundColor: appColors.background,
     overflow: 'hidden',
   },
-  grabber: {
-    // Reserve the previous 26pt top inset outside the scroller so text cannot cover the cue.
-    marginTop: appSpacing.sm,
-    marginBottom: appSpacing.cozy,
-    alignSelf: 'center',
-    width: 36,
-    height: 5,
-    borderRadius: appRadii.full,
-    backgroundColor: appColors.secondary,
-  },
-  compactGrabber: { marginTop: appSpacing.tight, marginBottom: appSpacing.sm },
   content: {
     paddingHorizontal: appSpacing.xl,
     paddingBottom: appSpacing.xl,
