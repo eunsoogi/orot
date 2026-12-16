@@ -154,9 +154,13 @@ export async function prepareDiseaseSharedTools(input: DiseaseToolsInput) {
           publicSearch.status === 'empty') &&
         outcome.status === 'workflow' &&
         outcome.result.status === 'result' &&
+        Array.isArray(outcome.result.citations) &&
         outcome.result.citations.some(
           reference =>
-            publicWebSources(reference) && external.validates(reference),
+            reference &&
+            typeof reference === 'object' &&
+            publicWebSources(reference) &&
+            external.validates(reference),
         )
       )
         return outcome;

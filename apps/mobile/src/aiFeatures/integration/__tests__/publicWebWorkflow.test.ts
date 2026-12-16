@@ -15,6 +15,27 @@ test('disease analysis executes the public lookup before its model workflow', as
   await run.services.generateDiseaseHypotheses();
   expect(run.search).toHaveBeenCalledTimes(1);
   expect(runner).toHaveBeenCalledTimes(1);
+  const settings = run.settings!;
+  expect(settings.readGrant.mock.calls).toEqual([
+    ['conversation', 'public-web'],
+    ['conversation', 'public-web'],
+  ]);
+  const webRequests = settings.authorize.mock.calls
+    .map(([request]) => request)
+    .filter(request => request.consentScope?.purpose === 'public_web_search');
+  expect(webRequests).toHaveLength(2);
+  for (const request of webRequests) {
+    expect(request).toMatchObject({
+      providerId: settings.identity.providerId,
+      modelId: settings.identity.modelId,
+      recipient: settings.identity.recipient,
+      allowedScope: {
+        sourceKinds: ['external_medical'],
+        sourceIds: ['public-web'],
+      },
+    });
+    expect(settings.port.isAuthorizationCurrent?.(request)).toBe(true);
+  }
   expect(run.search.mock.invocationCallOrder[0]).toBeLessThan(
     runner.mock.invocationCallOrder[0]!,
   );
@@ -60,6 +81,29 @@ test('denied search still returns the local analysis with a visible limitation',
     '동의를 확인하지 못해',
   );
 });
+
+test.each(['withdrawn', 'wrong-recipient'] as const)(
+  'the Disease lookup sends nothing with a %s Settings grant',
+  async grant => {
+    const runner = jest.fn(
+      async (options: Parameters<typeof runDiseaseHypothesisAnalysis>[0]) => {
+        expect(options.initialEvidence.items).toEqual([]);
+        return {
+          status: 'incomplete_inventory' as const,
+          reason: 'unavailable' as const,
+        };
+      },
+    );
+    const run = workflowFixture(true, runner, grant);
+    await run.services.generateDiseaseHypotheses();
+    expect(runner).toHaveBeenCalledTimes(1);
+    expect(run.settings!.readGrant).toHaveBeenCalledTimes(
+      grant === 'withdrawn' ? 2 : 1,
+    );
+    expect(run.search).not.toHaveBeenCalled();
+    expect(run.literature.search).not.toHaveBeenCalled();
+  },
+);
 
 test('real feature orchestration combines default web search and a local tool within four model calls', async () => {
   const run = workflowFixture();

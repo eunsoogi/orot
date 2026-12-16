@@ -221,11 +221,18 @@ test('suppresses a stale failure notice only after a visible and run-valid publi
       },
     });
     const uncited = visible([]);
+    if (uncited.status !== 'workflow') throw Error('Expected fixture result.');
+    const legacy = { ...uncited, result: { ...uncited.result } };
+    Reflect.deleteProperty(legacy.result, 'citations');
+    const malformed = { ...uncited, result: { ...uncited.result } };
+    Reflect.set(malformed.result, 'citations', [null, webCitation.sourceId]);
     const invented = visible([
       { ...webCitation, evidenceRevision: 'invented' },
     ]);
     const published = visible([webCitation]);
     expect(actual.annotate(uncited)).not.toEqual(uncited);
+    expect(actual.annotate(legacy)).not.toEqual(legacy);
+    expect(actual.annotate(malformed)).not.toEqual(malformed);
     expect(actual.annotate(invented)).not.toEqual(invented);
     expect(actual.annotate(published)).toBe(published);
   } finally {
