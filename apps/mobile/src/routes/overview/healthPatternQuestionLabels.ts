@@ -1,9 +1,16 @@
 import {
+  HEALTH_PATTERN_CATALOG,
   healthPatternPlanById,
   type HealthPatternMetric,
   type HealthPatternPlan,
 } from '../../healthEvidence/healthContext/healthPatternCatalog';
-import { selectHealthPatternQuestions } from '../../healthEvidence/healthContext/healthPatternQuestionSelection';
+import {
+  healthPatternQuestionCategory,
+  minimumQuestionCategories,
+  selectHealthPatternQuestions,
+} from '../../healthEvidence/healthContext/healthPatternQuestionSelection';
+import { weekdayWeekendGroup } from '../../healthEvidence/healthContext/healthPatternWeekdayWeekend';
+import type { PreparedHealthPatternQuestion } from './healthPatternScreenTypes';
 import { supportsSelectedHealthPatternPlan } from '../../aiFeatures/integration/selectedPatternQuantityReader';
 import {
   questionForm,
@@ -34,6 +41,8 @@ export const labels = {
 } as const satisfies Record<HealthPatternMetric, string>;
 
 export function healthPatternQuestion(plan: HealthPatternPlan) {
+  if (plan.group === 'observed_nights')
+    return t('healthPatterns.question.recordedSleep');
   return t(
     plan.group === 'weekday_vs_weekend_observed'
       ? 'healthPatterns.question.weekpart'
@@ -52,7 +61,7 @@ export function prepareHealthPatternQuestion(
   const plan = healthPatternPlanById(suggested.id);
   if (!plan) return [];
   const form = questionForm(suggested.questionAst);
-  if (!form)
+  if (!form || plan.group === 'observed_nights')
     return [Object.freeze({ plan, question: healthPatternQuestion(plan) })];
   const key =
     plan.group === 'weekday_vs_weekend_observed'
@@ -70,15 +79,38 @@ export function prepareHealthPatternQuestion(
   return [Object.freeze({ plan, question })];
 }
 
-/** Display only ranked plans attested for the current protected period. A
- * supported reader alone is not proof that both observed groups exist. */
+/** Only a successfully admitted period may offer these display-only questions.
+ * They never join the evidence summary, model input or selected comparison. */
 export function prepareOverviewHealthPatternQuestions(
   eligible: readonly SuggestedHealthPatternPlan[],
 ) {
-  return selectHealthPatternQuestions(
+  const preferred = selectHealthPatternQuestions(
     eligible.filter(plan => {
       const canonical = healthPatternPlanById(plan.id);
       return !!canonical && supportsSelectedHealthPatternPlan(canonical);
     }),
-  ).flatMap(prepareHealthPatternQuestion);
+  );
+  const questions: PreparedHealthPatternQuestion[] = preferred.flatMap(
+    prepareHealthPatternQuestion,
+  );
+  const seen = new Set(preferred.map(healthPatternQuestionCategory));
+  for (const plan of HEALTH_PATTERN_CATALOG) {
+    if (questions.length >= minimumQuestionCategories) break;
+    if (
+      plan.group !== weekdayWeekendGroup ||
+      !supportsSelectedHealthPatternPlan(plan)
+    )
+      continue;
+    const category = healthPatternQuestionCategory(plan);
+    if (seen.has(category)) continue;
+    seen.add(category);
+    questions.push(
+      Object.freeze({
+        plan,
+        question: healthPatternQuestion(plan),
+        insufficientData: true,
+      }),
+    );
+  }
+  return questions;
 }

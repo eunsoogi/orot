@@ -108,3 +108,17 @@ export function choice(args: Record<string, string>): LanguageModelResponse {
     finishReason: 'tool_calls',
   };
 }
+
+/** The proposal can carry review routing metadata without publishing any opening. */
+export function spentProposal(intent: string | undefined) {
+  return {
+    intent,
+    spent: true,
+    combinedOpening: true,
+    openingRecipient: {
+      recipient: 'synthetic-selected-recipient',
+      remoteProcessing: true,
+    },
+    unreviewedOpening: undefined,
+  };
+}

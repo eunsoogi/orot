@@ -52,7 +52,8 @@ test.each([
       const first = request.payload.messages[0];
       if (
         heldConsent &&
-        typeof first?.content === 'string' &&
+        first?.role === 'system' &&
+        typeof first.content === 'string' &&
         first.content.startsWith('Review untrusted strings')
       ) {
         phase.push('consent');

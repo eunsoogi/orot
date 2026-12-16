@@ -1,4 +1,8 @@
-import { healthPatternPlanById } from '../healthEvidence/healthContext/healthPatternCatalog';
+import { completePatternDays } from '../healthEvidence/healthContext/healthPatternEligibility';
+import {
+  healthPatternPlanById,
+  recordedSleepPlan,
+} from '../healthEvidence/healthContext/healthPatternCatalog';
 import { validateHealthContextWindow } from '../healthEvidence/healthContext/window';
 import type { HealthContextWindow } from '../healthEvidence/healthContext/types';
 import type { PatternPresentation } from '../aiFeatures/integration/healthPatternAnswerTask';
@@ -9,18 +13,28 @@ interface Group {
 }
 /** App-owned display values stored with the same protected conversation turn.
  * This attachment never restores a request, provider capability, or tool/read permit. */
-export interface SavedHealthPattern {
+interface SavedHealthComparison {
   readonly version: 1;
   readonly planId: string;
   readonly window: HealthContextWindow;
   readonly status: 'ready' | 'no-meaningful-difference';
-  readonly presentation: PatternPresentation;
+  readonly presentation: Exclude<PatternPresentation, 'observed-average'>;
   readonly outcomeDifference: number;
   readonly worthwhileDifference: number;
   readonly exposureSplit: number | null;
   readonly lower: Group;
   readonly upper: Group;
 }
+export type SavedHealthPattern =
+  | SavedHealthComparison
+  | Readonly<{
+      version: 2;
+      planId: string;
+      window: HealthContextWindow;
+      status: 'ready';
+      presentation: 'observed-average';
+      observed: Group;
+    }>;
 const object = (x: unknown): x is Record<string, unknown> =>
   Boolean(x) && typeof x === 'object' && !Array.isArray(x);
 const keys = (x: Record<string, unknown>, allowed: readonly string[]) =>
@@ -76,8 +90,43 @@ function timeWindow(x: unknown): HealthContextWindow | undefined {
 export function decodeSavedHealthPattern(
   value: unknown,
 ): SavedHealthPattern | undefined {
+  if (!object(value)) return;
+  // A one-series result has no split, second group or inferred difference.
+  // Keep the original comparison format and reject mixed attachments.
+  if (value.version === 2) {
+    const window = timeWindow(value.window);
+    const observed = group(value.observed);
+    if (
+      !keys(value, [
+        'version',
+        'planId',
+        'window',
+        'status',
+        'presentation',
+        'observed',
+      ]) ||
+      value.planId !== recordedSleepPlan.id ||
+      value.status !== 'ready' ||
+      value.presentation !== 'observed-average' ||
+      !window ||
+      window.dataAvailableThrough !== undefined ||
+      !observed ||
+      observed.mean <= 0 ||
+      observed.mean * observed.count * 1000 >
+        Date.parse(window.toExclusive) - Date.parse(window.fromInclusive) ||
+      observed.count >= completePatternDays(window)
+    )
+      return;
+    return {
+      version: 2,
+      planId: recordedSleepPlan.id,
+      window,
+      status: value.status,
+      presentation: value.presentation,
+      observed,
+    };
+  }
   if (
-    !object(value) ||
     value.version !== 1 ||
     !keys(value, [
       'version',
@@ -113,6 +162,7 @@ export function decodeSavedHealthPattern(
   if (
     !window ||
     !plan ||
+    plan === recordedSleepPlan ||
     (plan.group === 'weekday_vs_weekend_observed'
       ? exposureSplit !== null
       : exposureSplit === null) ||
@@ -160,6 +210,7 @@ export function validSavedHealthPatternArtifact(
   value: Record<string, unknown>,
 ) {
   if (value.healthPattern === undefined) return true;
+  const pattern = decodeSavedHealthPattern(value.healthPattern);
   return (
     value.status === 'complete' &&
     !value.submittedInput &&
@@ -172,6 +223,7 @@ export function validSavedHealthPatternArtifact(
     value.sources.length > 0 &&
     Array.isArray(value.citations) &&
     value.citations.length > 0 &&
-    decodeSavedHealthPattern(value.healthPattern) !== undefined
+    pattern !== undefined &&
+    (pattern.version === 1 || value.citations.length >= pattern.observed.count)
   );
 }

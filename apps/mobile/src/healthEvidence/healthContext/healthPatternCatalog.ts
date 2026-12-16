@@ -26,7 +26,8 @@ type Alignment = 'same_civil_day' | 'following_civil_day' | 'same_night';
 type Group =
   | 'lower_vs_upper_observed'
   | 'earlier_vs_later_observed'
-  | 'weekday_vs_weekend_observed';
+  | 'weekday_vs_weekend_observed'
+  | 'observed_nights';
 export type HealthPatternPlan = Readonly<{
   id: string;
   exposure: HealthPatternMetric;
@@ -88,18 +89,24 @@ function plan(
   });
 }
 
-function weekPartPlan(metric: HealthPatternMetric): HealthPatternPlan {
+function singleSeriesPlan(
+  metric: HealthPatternMetric,
+  group: 'weekday_vs_weekend_observed' | 'observed_nights',
+): HealthPatternPlan {
   const base = plan(metric, metric, 'same_civil_day');
-  const group = 'weekday_vs_weekend_observed' as const;
   return Object.freeze({
     ...base,
     id: [base.alignment, metric, metric, group].join(':'),
     group,
-    // This compares observed calendar groups; one actual day in each is enough.
-    minimumComparablePairs: 2,
+    // An average has one series and no second cohort to populate.
+    minimumComparablePairs: group === 'observed_nights' ? 1 : 2,
     minimumPerGroup: 1,
   });
 }
+export const recordedSleepPlan = singleSeriesPlan(
+  'asleep-duration',
+  'observed_nights',
+);
 const cross = (
   exposure: readonly HealthPatternMetric[],
   outcome: readonly HealthPatternMetric[],
@@ -114,10 +121,8 @@ const workoutVolumes = new Set<HealthPatternMetric>([
   'workout-elapsed-minutes',
   'workout-sessions',
 ]);
-const pressureComponents = new Set<HealthPatternMetric>([
-  'systolic-pressure',
-  'diastolic-pressure',
-]);
+const pressures = ['systolic-pressure', 'diastolic-pressure'] as const;
+const pressureComponents = new Set<HealthPatternMetric>(pressures);
 
 /** Civil-day association is one canonical direction per unordered pair.
  * Do not pad the catalog with mechanical components of the same measurement. */
@@ -134,35 +139,23 @@ const sameDay = followingDayMetrics.flatMap((first, index) =>
 
 /** Sleep exposure pairs its bedtime date with the following wake/activity date.
  * Same-night plans pair activity or recorded meals with that date's bedtime.
- * A catalog choice is not evidence: never offer it without a current summary. */
+ * A displayed catalog choice alone conveys no eligibility or evidence. */
 export const HEALTH_PATTERN_CATALOG: readonly HealthPatternPlan[] =
   Object.freeze([
     ...cross(sleepMetrics, followingDayMetrics, 'following_civil_day'),
-    ...cross(
-      ['steps'],
-      ['systolic-pressure', 'diastolic-pressure'],
-      'following_civil_day',
-    ),
+    ...cross(['steps'], pressures, 'following_civil_day'),
     ...cross(
       [...workoutVolumes, 'workout-start-clock', 'workout-end-clock'],
       ['steps'],
       'following_civil_day',
     ),
-    ...cross(
-      [...workoutVolumes],
-      ['systolic-pressure', 'diastolic-pressure'],
-      'following_civil_day',
-    ),
-    ...cross(
-      ['body-mass'],
-      ['systolic-pressure', 'diastolic-pressure'],
-      'following_civil_day',
-    ),
+    ...cross([...workoutVolumes], pressures, 'following_civil_day'),
+    ...cross(['body-mass'], pressures, 'following_civil_day'),
     ...cross([...workoutVolumes], ['body-mass'], 'following_civil_day'),
     ...cross(['steps'], ['body-mass'], 'following_civil_day'),
     ...cross(
       ['workout-start-clock', 'workout-end-clock'],
-      ['systolic-pressure', 'diastolic-pressure'],
+      pressures,
       'following_civil_day',
     ),
     ...cross(
@@ -197,7 +190,8 @@ export const HEALTH_PATTERN_CATALOG: readonly HealthPatternPlan[] =
         'systolic-pressure',
         'diastolic-pressure',
       ] as const
-    ).map(weekPartPlan),
+    ).map(metric => singleSeriesPlan(metric, 'weekday_vs_weekend_observed')),
+    recordedSleepPlan,
   ]);
 
 /** Approved measurement combinations outside the ready-question catalog.

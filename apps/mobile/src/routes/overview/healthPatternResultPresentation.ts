@@ -4,7 +4,6 @@ import {
   type HealthPatternMetric,
   healthPatternPlanById,
 } from '../../healthEvidence/healthContext/healthPatternCatalog';
-import { dateDisplayFormatter } from '../../i18n/dateDisplay';
 import { healthContextDays } from '../../healthEvidence/healthContext/window';
 import type { SavedHealthPattern } from '../../storage/savedHealthPattern';
 import { healthPatternQuestion, labels } from './healthPatternQuestionLabels';
@@ -19,13 +18,15 @@ import type {
 type ObservedGroup = Readonly<{ mean: number; count: number }>;
 export type OwnedHealthPatternComparison = Readonly<{
   status: ComparableHealthPattern['status'];
-  comparison: {
-    planId: string;
-    exposureSplit: number | null;
-    outcomeDifference: number;
-    lower: ObservedGroup;
-    upper: ObservedGroup;
-  };
+  comparison:
+    | { planId: string; observed: ObservedGroup }
+    | {
+        planId: string;
+        exposureSplit: number | null;
+        outcomeDifference: number;
+        lower: ObservedGroup;
+        upper: ObservedGroup;
+      };
   references: readonly EvidenceReference[];
 }>;
 
@@ -100,20 +101,14 @@ export function presentSavedHealthPattern(result: SavedHealthPattern) {
   const plan = healthPatternPlanById(result.planId);
   if (!plan) return;
   try {
-    const days = healthContextDays(result.window);
-    const first = days[0],
-      last = days.at(-1);
-    if (!first || !last) return;
-    const format = dateDisplayFormatter('ko-KR', {
-      timeZone: result.window.timeZone,
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-    });
-    const period = t('healthPatterns.savedPeriod', {
-      from: format.format(new Date(first.fromInclusive)),
-      to: format.format(new Date(last.fromInclusive)),
-    });
+    // Exact dates belong to the user-opened source detail, not the card.
+    const days = healthContextDays(result.window).length;
+    if (!days) return;
+    // Older archives may hold a window that is not a whole number of weeks.
+    const period =
+      days % 7
+        ? t('healthPatterns.savedPeriodDays', { days })
+        : t('healthPatterns.savedPeriod', { weeks: days / 7 });
     return presentHealthPattern(
       { plan, question: healthPatternQuestion(plan) },
       period,
@@ -134,6 +129,34 @@ function presentHealthPattern(
   result: OwnedHealthPatternComparison,
 ): ComparableHealthPattern | undefined {
   const { exposure, outcome, id, group, alignment } = selected.plan;
+  if ('observed' in result.comparison) {
+    const { observed, planId } = result.comparison;
+    if (
+      planId !== id ||
+      group !== 'observed_nights' ||
+      result.status !== 'ready' ||
+      !Number.isFinite(observed.mean) ||
+      observed.mean <= 0 ||
+      !Number.isSafeInteger(observed.count) ||
+      observed.count <= 0
+    )
+      return;
+    return {
+      status: result.status,
+      question: selected.question,
+      period,
+      statement: t('healthPatterns.observed.mean', {
+        value: formatValue(outcome, observed.mean),
+      }),
+      // The exact night count stays in the user-opened source detail.
+      comparison: t('healthPatterns.observed.nights', {
+        value: formatValue(outcome, observed.mean),
+      }),
+      rule: t('healthPatterns.observed.rule'),
+      references: result.references,
+    };
+  }
+  if (group === 'observed_nights') return;
   const { planId, exposureSplit, outcomeDifference, lower, upper } =
     result.comparison;
   const weekpart = group === 'weekday_vs_weekend_observed';
@@ -190,8 +213,6 @@ function presentHealthPattern(
       {
         low: formatValue(outcome, lower.mean),
         high: formatValue(outcome, upper.mean),
-        lowCount: lower.count,
-        highCount: upper.count,
       },
     ),
     rule: weekpart
