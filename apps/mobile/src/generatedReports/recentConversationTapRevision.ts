@@ -21,6 +21,14 @@ export type RecentConversationTapRevision = Readonly<{
   schema: number;
 }>;
 
+// This metadata hint belongs only to the original row. A copied revision,
+// an attachment or a retained detail must never create a Share action.
+let nextRowInstance = 0;
+const textReports = new WeakMap<
+  RecentConversationTapRevision,
+  Locator & { readonly instance: number }
+>();
+
 function counter(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 }
@@ -67,7 +75,13 @@ export async function readRecentConversationTapRevisions(
   const schema = await canonicalSchema(tx);
   if (schema === undefined || !current()) return revisions;
   const { rows } = await tx.execute(
-    `SELECT a.id, s.id AS session, s.version, s.generation
+    `SELECT a.id, s.id AS session, s.version, s.generation,
+       CASE WHEN json_valid(a.result_json) THEN
+         json_type(a.result_json,'$.answer')='text'
+         AND json_type(a.result_json,'$.submittedInput') IS NULL
+         AND json_type(a.result_json,'$.possibilityPhotoSources') IS NULL
+         AND json_type(a.result_json,'$.treatmentContext') IS NULL
+       END AS plain
      FROM json_each(?) picked
      JOIN main.conversation_artifacts a ON a.id=json_extract(picked.value,'$.id')
        AND a.created_at=json_extract(picked.value,'$.createdAt')
@@ -84,7 +98,7 @@ export async function readRecentConversationTapRevisions(
     ],
   );
   if (!current()) return revisions;
-  for (const { id, session, version, generation } of rows) {
+  for (const { id, session, version, generation, plain } of rows) {
     if (
       typeof id !== 'string' ||
       typeof session !== 'string' ||
@@ -93,7 +107,19 @@ export async function readRecentConversationTapRevisions(
       !counter(generation)
     )
       return new Map();
-    revisions.set(id, { session, version, generation, schema });
+    const stamp = Object.freeze({ session, version, generation, schema });
+    const locator = selected.find(row => row.id === id);
+    if (plain === 1 && locator) {
+      const { key, kind, createdAt } = locator;
+      textReports.set(stamp, {
+        id,
+        key,
+        kind,
+        createdAt,
+        instance: ++nextRowInstance,
+      });
+    }
+    revisions.set(id, stamp);
   }
   return revisions;
 }
@@ -131,8 +157,38 @@ export async function verifyRecentConversationTapRevision(
 
 const publishedRevisions = new WeakMap<object, RecentConversationTapRevision>();
 
+/** A relisted item with the same persistent ID gets a fresh React surface.
+ * A delayed UIKit event cannot select its new action by index or old ID. */
+export function catalogPresentationKey(row: GeneratedReportRow) {
+  const stamp = publishedRevisions.get(row);
+  const instance = stamp && textReports.get(stamp)?.instance;
+  return instance ? `${row.key}:${instance}` : row.key;
+}
+
 export const recentConversationTapRevision = (row: object) =>
   publishedRevisions.get(row);
+
+/** A completed catalog checkpoint is required in addition to a read revision.
+ * Recent rows and historic reports without a checkpoint stay display-only. */
+export function conversationShareRevision(row: GeneratedReportRow) {
+  const stamp = publishedRevisions.get(row);
+  const expected = stamp && textReports.get(stamp);
+  if (
+    stamp &&
+    expected &&
+    expected.id === row.id &&
+    expected.key === row.key &&
+    expected.kind === row.kind &&
+    expected.createdAt === row.createdAt &&
+    row.origin === 'conversation' &&
+    row.key === `conversation:${row.id}` &&
+    isConversationMaterialKind(row.kind) &&
+    !row.unavailable &&
+    row.removalVersion ===
+      JSON.stringify([stamp.session, stamp.version, stamp.generation])
+  )
+    return stamp;
+}
 
 /** Capture within the same read transaction that produced these exact row
  * objects. Unreadable Conversation metadata cannot suppress adjacent kinds. */

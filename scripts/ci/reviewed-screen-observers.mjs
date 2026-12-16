@@ -114,6 +114,8 @@ export const reviewedScreenObservers = {
   'src/generatedReports/useCommittedReportReread.ts': 'lock phase',
   'src/generatedReports/useGeneratedReportAccess.ts': 'lock phase',
   'src/generatedReports/loadReportPresentation.ts': 'pending',
+  // Revoke only the in-flight system share. Never withdraw the saved list.
+  'src/generatedReports/protectedConversationShare.ts': 'lock phase',
   // Finish animation or measure the actual viewport without rerouting or replacing data.
   'src/medicalAppointments/ClassificationMovingStage.tsx': 'phase',
   'src/navigation/NavigationContentTransition.tsx': 'phase',

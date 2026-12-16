@@ -1,5 +1,5 @@
 import { Alert, AppState } from 'react-native';
-import type { SqlDatabase } from '@orot/storage';
+import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { protectedDatabaseOwnerIdentity } from '../storage/protectedReadLease';
 import { bindLocalProtectedDataGeneration } from '../encounterReview/localEncounterProtection';
 import {
@@ -59,7 +59,7 @@ export async function renewReportLease(
 // A deletion version is optional and cannot stand in for the conversation
 // snapshot. Both normal and renewed taps verify the listing's original stamp.
 export async function verifyListedReport(
-  database: SqlDatabase,
+  database: SqlExecutor,
   row: GeneratedReportRow,
   current: () => boolean,
 ) {
