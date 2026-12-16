@@ -169,7 +169,7 @@ it('changes the disclosures when the routing values change', async () => {
   expect(view.getByTestId('anthropic-api-notice')).toBeTruthy();
 });
 
-it('hides disclosures once connected and shows read failure as blocked', async () => {
+it('keeps disclosure help once connected and shows read failure as blocked', async () => {
   const provider = apiKeyCardProvider(gemini!);
   const connected = await render(
     <ApiKeyAccountCard
@@ -177,7 +177,14 @@ it('hides disclosures once connected and shows read failure as blocked', async (
       account={account({ connected: true })}
     />,
   );
-  expect(connected.queryByTestId('gemini-api-recipient')).toBeNull();
+  expect(connected.getAllByTestId('provider-account-help')).toHaveLength(1);
+  expect(connected.getByTestId('gemini-api-recipient')).toHaveTextContent(
+    /Google Gemini API/,
+  );
+  expect(connected.getByTestId('gemini-api-key-page')).toHaveProp(
+    'accessibilityRole',
+    'link',
+  );
   expect(connected.queryByTestId('gemini-api-key')).toBeNull();
   const failed = await render(
     <ApiKeyAccountCard
@@ -187,6 +194,11 @@ it('hides disclosures once connected and shows read failure as blocked', async (
   );
   expect(failed.getByTestId('gemini-api-account-connection')).toHaveTextContent(
     t('apiKeyCard.readFailed'),
+  );
+  expect(failed.getAllByTestId('provider-account-help')).toHaveLength(1);
+  expect(failed.getByTestId('gemini-api-key-page')).toHaveProp(
+    'accessibilityRole',
+    'link',
   );
   expect(failed.getByRole('alert')).toHaveTextContent(t('apiKeyCard.reopen'));
   expect(failed.getByTestId('gemini-api-key').props.editable).toBe(false);

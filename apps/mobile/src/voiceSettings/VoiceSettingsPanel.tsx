@@ -183,41 +183,42 @@ export function VoiceSettingsPanel({
     }
     selection.choose(nextMode, id);
   };
-  const { apiOptions, choices } = buildVoiceSettingsOptions({
-    selection: {
-      model,
-      apiSelectable,
-      knownPair,
-      eligible,
-      active,
-      failedLoad,
-      busy,
-      preview,
-      speechRevision,
-    },
-    pair: {
-      catalog,
-      saved,
-      livePreferences,
-      preferencesRevision: featureSection ? preferencesRevision : undefined,
-      canEditPreferences: voice === voiceSettingsStore,
-      pairedSave,
-      saveDisabled,
-      completedReview,
-      tool,
-      setPrefs,
-      setTool,
-      requestSave,
-      choose,
-      compact: Boolean(featureSection),
-    },
-  });
+  const { apiOptions, choices, compactDetails, tools } =
+    buildVoiceSettingsOptions({
+      selection: {
+        model,
+        apiSelectable,
+        knownPair,
+        active,
+        failedLoad,
+        busy,
+        preview,
+        speechRevision,
+      },
+      pair: {
+        catalog,
+        saved,
+        livePreferences,
+        preferencesRevision: featureSection ? preferencesRevision : undefined,
+        canEditPreferences: voice === voiceSettingsStore,
+        pairedSave,
+        saveDisabled,
+        completedReview,
+        tool,
+        setPrefs,
+        setTool,
+        requestSave,
+        choose,
+        compact: Boolean(featureSection),
+      },
+    });
   return (
     <VoiceSettingsPresentation
       section={featureSection}
       active={active}
       unavailable={selection.pairAwaitingActivation}
       overlay={pairedSave.disclosureSheet}
+      compactDetails={compactDetails}
       compact={{
         catalog,
         mode,
@@ -225,6 +226,7 @@ export function VoiceSettingsPanel({
         busy: busy || pairedSave.busy || failedLoad,
         apiSelectable,
         onChoose: choose,
+        tools,
       }}
       legacy={{
         api: apiOptions,
