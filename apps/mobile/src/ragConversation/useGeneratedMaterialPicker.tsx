@@ -37,6 +37,8 @@ function label(row: Row) {
       return t('ragConversation.material.summary');
     case 'visit_questions':
       return t('ragConversation.material.questions');
+    case 'health_pattern':
+      return t('healthPatterns.title');
     default:
       return t('ragConversation.material.possibilities');
   }
