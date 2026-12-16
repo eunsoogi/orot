@@ -25,9 +25,16 @@ const saved: Readonly<Record<string, string>> = {
 
 const bases = [
   ...Object.keys(saved),
-  '86p1', '87p1', '88p1', '89p1',
-  '84-ordered', '85-ordered', '88-ordered', '89-ordered',
-  '88-ordered-p1', '89-ordered-p1',
+  '86p1',
+  '87p1',
+  '88p1',
+  '89p1',
+  '84-ordered',
+  '85-ordered',
+  '88-ordered',
+  '89-ordered',
+  '88-ordered-p1',
+  '89-ordered-p1',
 ];
 test.each(bases.flatMap(base => [base, `79:${base}:100000`]))(
   'restores the saved period contract v%s without a new model call or read',
@@ -43,7 +50,14 @@ test.each(bases.flatMap(base => [base, `79:${base}:100000`]))(
     const scoped = base !== taskVersion;
     const shared = base.endsWith('p1');
     const ordered = base.includes('-ordered');
-    const historical = ['86', '87', '88', '89', '88-ordered', '89-ordered'].includes(base);
+    const historical = [
+      '86',
+      '87',
+      '88',
+      '89',
+      '88-ordered',
+      '89-ordered',
+    ].includes(base);
     const health = f.options.tools.find(
       tool => tool.id === appDataReads.health,
     )!;
@@ -87,12 +101,16 @@ test.each(bases.flatMap(base => [base, `79:${base}:100000`]))(
       expect(run.task.systemPrompt).toContain(
         'For a result, write type first, then value with answerKind before answer.',
       );
-      expect(run.task.requiresEvidenceFromStream?.(
-        '{"type":"result","value":{"answerKind":"grounded",',
-      )).toBe(true);
-      expect(run.task.requiresEvidenceFromStream?.(
-        '{"type":"result","value":{"answer":"late","answerKind":"grounded",',
-      )).toBe(false);
+      expect(
+        run.task.requiresEvidenceFromStream?.(
+          '{"type":"result","value":{"answerKind":"grounded",',
+        ),
+      ).toBe(true);
+      expect(
+        run.task.requiresEvidenceFromStream?.(
+          '{"type":"result","value":{"answer":"late","answerKind":"grounded",',
+        ),
+      ).toBe(false);
     }
     const reader = run.tools.find(tool => tool.id === appDataReads.health)!;
     expect(reader.inputSchema).toEqual(health.inputSchema);

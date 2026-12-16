@@ -39,7 +39,8 @@ const options = (
           nativeToolIntegerMinimum: guided,
           orderedStructuredStream,
           streaming: orderedStructuredStream,
-          compactConversationPrompt: orderedStructuredStream && authoredCurrentRequest === true,
+          compactConversationPrompt:
+            orderedStructuredStream && authoredCurrentRequest === true,
           processing: remoteProcessing ? 'remote' : 'on-device',
         },
       },
@@ -150,9 +151,11 @@ test.each([
     expect(restored.requiresEvidenceFromStream?.(partial)).toBe(false);
     expect(restored.requiresEvidenceFromStream?.(grounded)).toBe(true);
     expect(restored.fullLookupAfterCompletion).toBe(true);
-    expect(restored.requiresEvidenceFromStream?.(
-      '{"type":"result","value":{"answer":"late","answerKind":"grounded",',
-    )).toBe(false);
+    expect(
+      restored.requiresEvidenceFromStream?.(
+        '{"type":"result","value":{"answer":"late","answerKind":"grounded",',
+      ),
+    ).toBe(false);
     const restoredTools = guidedLookupTools(restored, request.workflow.tools);
     expect(restoredTools[0]?.nativeToolInputSchema).toEqual(
       guidedLookupTools(stock, request.workflow.tools)[0]
