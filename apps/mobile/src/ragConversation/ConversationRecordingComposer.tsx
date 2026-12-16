@@ -55,6 +55,7 @@ export function ConversationRecordingComposer({
     id,
     unified,
     isEntryCurrent,
+    modelRevision,
   );
   const fileAttachment = useConversationFileAttachment({
     store,

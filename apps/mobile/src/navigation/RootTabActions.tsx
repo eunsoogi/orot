@@ -17,6 +17,7 @@ import { appSpacing } from '../layout/appSpacing';
 interface RootTabActionsProps<Name extends string> {
   readonly controller: NavigationController<Name>;
   readonly disabled: boolean;
+  readonly hideSettings?: boolean;
   readonly rootTabs: NavigationRootTabs;
 }
 
@@ -25,24 +26,27 @@ export function RootTabActions<Name extends string>({
   controller,
   disabled,
   rootTabs,
+  hideSettings = false,
 }: RootTabActionsProps<Name>) {
   return (
     <>
-      {rootTabItems.map(item => (
-        <RootTabAction
-          key={item.id}
-          accessibilityLabel={item.accessibilityLabel}
-          disabled={disabled}
-          item={item}
-          onPress={() => {
-            if (rootTabs.activeTab === item.id) return;
-            settleNavigationRequest(
-              controller.requestTabSwitch(() => rootTabs.onSelect(item.id)),
-            );
-          }}
-          selected={rootTabs.activeTab === item.id}
-        />
-      ))}
+      {rootTabItems
+        .filter(item => !hideSettings || item.id !== 'settings')
+        .map(item => (
+          <RootTabAction
+            key={item.id}
+            accessibilityLabel={item.accessibilityLabel}
+            disabled={disabled}
+            item={item}
+            onPress={() => {
+              if (rootTabs.activeTab === item.id) return;
+              settleNavigationRequest(
+                controller.requestTabSwitch(() => rootTabs.onSelect(item.id)),
+              );
+            }}
+            selected={rootTabs.activeTab === item.id}
+          />
+        ))}
     </>
   );
 }

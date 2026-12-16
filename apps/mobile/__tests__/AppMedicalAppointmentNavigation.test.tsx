@@ -1,3 +1,7 @@
+import {
+  requestSharedBack,
+  expectSharedBackEnabled,
+} from '../test-support/requestSharedBack';
 import '../test-support/mocks/backupReady';
 import '../test-support/mocks/bloodPressureImport';
 import '../test-support/mocks/observationImport';
@@ -148,8 +152,8 @@ it('opens classification with the saved AI and returns without manual entry', as
     ),
   );
   expect(screen.queryByTestId('medical-appointment-manual')).toBeNull();
-  expect(screen.getByTestId('navigation-back')).toBeEnabled();
-  await fireEvent.press(screen.getByTestId('navigation-back'));
+  expectSharedBackEnabled();
+  await requestSharedBack();
   expect(await screen.findByTestId('open-medical-appointments')).toBeTruthy();
   // Classification resolves the saved selection without introducing a manual route.
   expect(loadSelection).toHaveBeenCalledTimes(1);
@@ -182,13 +186,13 @@ it('allows Back without manual entry while the saved AI lookup is pending', asyn
   await fireEvent.press(screen.getByTestId('records-open-schedule'));
   await fireEvent.press(await screen.findByTestId('open-medical-appointments'));
   await waitFor(() => expect(load).toHaveBeenCalledTimes(1));
-  expect(screen.getByTestId('navigation-back')).toBeEnabled();
+  expectSharedBackEnabled();
   expect(screen.queryByTestId('medical-appointment-manual')).toBeNull();
   expect(
     await screen.findByText(medicalAppointmentCopy.providerResolving),
   ).toBeTruthy();
-  expect(screen.getByTestId('navigation-back')).toBeEnabled();
-  await fireEvent.press(screen.getByTestId('navigation-back'));
+  expectSharedBackEnabled();
+  await requestSharedBack();
   expect(await screen.findByTestId('open-medical-appointments')).toBeTruthy();
 
   await act(async () => failSelection(new Error('AI selection unavailable')));
@@ -223,7 +227,7 @@ it('offers model selection rather than manual fallback when saved provider looku
     screen.getByTestId('medical-appointment-select-provider'),
   ).toBeEnabled();
   expect(screen.getByTestId('medical-appointment-import')).toBeDisabled();
-  expect(screen.getByTestId('navigation-back')).toBeEnabled();
-  await fireEvent.press(screen.getByTestId('navigation-back'));
+  expectSharedBackEnabled();
+  await requestSharedBack();
   expect(await screen.findByTestId('open-medical-appointments')).toBeTruthy();
 });

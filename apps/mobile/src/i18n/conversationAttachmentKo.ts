@@ -64,6 +64,7 @@ export const conversationAttachmentKo = {
   'ragConversation.material.blocked':
     '생성 자료는 아직 전송할 수 없어요. 글만 보내려면 자료를 제거해 주세요.',
   'ragConversation.recording.select': '저장된 녹음 선택',
+  'ragConversation.recording.selectHelp': '대화에 첨부할 녹음을 선택해요.',
   'ragConversation.recording.remove': '선택한 녹음 제거',
   'ragConversation.recording.close': '닫기',
   'ragConversation.recording.unnamed': '제목 없는 녹음',

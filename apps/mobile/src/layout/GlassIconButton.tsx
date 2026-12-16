@@ -10,13 +10,27 @@ import {
 } from 'react-native';
 import { AppSymbol } from './AppSymbol';
 import { appColors } from './appColors';
+import { appRadii } from './appRadii';
+
+/** The top strip passes the same semantic action payload already used by the rail. */
+type GlassIconNavigationAction = Readonly<{
+  id: string;
+  label: string;
+  accessibilityLabel: string;
+  testID: string;
+  primary?: boolean;
+  destructive?: boolean;
+  neutralSelection?: boolean;
+}>;
 
 interface NativeProps extends ViewProps {
+  navigationAction?: GlassIconNavigationAction;
   symbolName: string;
   visualScale: number;
   actionLabel: string;
   actionHint: string;
   actionTestID: string;
+  actionSelected: boolean;
   disabled: boolean;
   busy: boolean;
   onGlassIconPress: () => void;
@@ -37,13 +51,19 @@ export function GlassIconButton({
   style,
   testID = '',
   visualScale = 1,
+  navigationAction,
 }: {
+  readonly navigationAction?: GlassIconNavigationAction;
   readonly visualScale?: number;
   readonly symbolName: string;
   readonly accessibilityLabel: string;
   readonly accessibilityHint?: string;
   readonly accessibilityRole?: 'button';
-  readonly accessibilityState?: { disabled?: boolean; busy?: boolean };
+  readonly accessibilityState?: {
+    disabled?: boolean;
+    busy?: boolean;
+    selected?: boolean;
+  };
   readonly disabled?: boolean;
   readonly onPress?: () => void;
   readonly style?: StyleProp<ViewStyle>;
@@ -56,13 +76,22 @@ export function GlassIconButton({
   const invoke = () => {
     if (!disabled) onPress?.();
   };
+  const danger =
+    navigationAction?.neutralSelection !== true &&
+    navigationAction?.destructive === true;
+  const prominent =
+    !danger &&
+    navigationAction?.neutralSelection !== true &&
+    navigationAction?.primary === true;
   return NativeButton ? (
     <NativeButton
       symbolName={symbolName}
+      navigationAction={navigationAction}
       visualScale={scale}
       actionLabel={accessibilityLabel}
       actionHint={accessibilityHint}
       actionTestID={testID}
+      actionSelected={accessibilityState?.selected ?? false}
       disabled={disabled}
       busy={accessibilityState?.busy ?? false}
       onGlassIconPress={invoke}
@@ -78,13 +107,25 @@ export function GlassIconButton({
       accessibilityState={{ ...accessibilityState, disabled }}
       disabled={disabled}
       onPress={invoke}
-      style={style}
+      style={[
+        style,
+        (danger || prominent) && styles.fallbackTone,
+        prominent && styles.fallbackPrimary,
+      ]}
       testID={testID}
     >
       <View pointerEvents="none" style={{ transform: [{ scale }] }}>
         <AppSymbol
           name={symbolName}
-          color={disabled ? appColors.secondary : appColors.text}
+          color={
+            disabled
+              ? appColors.secondary
+              : danger
+                ? appColors.danger
+                : prominent
+                  ? appColors.onPrimary
+                  : appColors.text
+          }
         />
       </View>
     </Pressable>
@@ -92,6 +133,12 @@ export function GlassIconButton({
 }
 
 const styles = StyleSheet.create({
+  fallbackTone: {
+    borderRadius: appRadii.full,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  fallbackPrimary: { backgroundColor: appColors.primaryAction },
   // UIKit owns the border. A React border shrinks the bridged control inside its layout box.
   native: { borderRadius: 0, borderWidth: 0, overflow: 'visible' },
 });

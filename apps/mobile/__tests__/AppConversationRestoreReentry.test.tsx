@@ -1,3 +1,4 @@
+import { requestSharedBack } from '../test-support/requestSharedBack';
 import '../test-support/mocks/backupReady';
 import '../test-support/mocks/bloodPressureImport';
 import '../test-support/mocks/observationImport';
@@ -213,7 +214,7 @@ test('retains the Overview draft and scroll without re-reading or exposing the a
     expect(screen.getByText('이전 대화')).toBeVisible();
     expect(screen.queryByTestId('conversation-history-list')).toBeNull();
     expect(screen.queryByTestId('rag-conversation-input')).toBeNull();
-    await fireEvent.press(screen.getByTestId('navigation-back'));
+    await requestSharedBack();
     expect(
       await screen.findByTestId('overview-overview-sections'),
     ).toBeVisible();

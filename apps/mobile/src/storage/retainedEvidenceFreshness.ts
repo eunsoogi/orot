@@ -17,7 +17,10 @@ import { decodeConversationArtifact } from './conversationArtifactCodec';
 import { readResearchArtifact } from './researchArtifactCodec';
 import { assertSymptomPeriodAvailable } from './symptomSummaryQuarantine';
 import { requireNonPhotoSources } from '../conversationTools/conversationArtifactSources';
-
+import {
+  assertSelectedPatternAttachment,
+  isSelectedPatternLocator,
+} from './savedPatternAttachment';
 import type { ReadOnlyPeriodValidation } from './readOnlyPeriodValidation';
 
 interface Ancestry {
@@ -115,6 +118,12 @@ async function assertGeneratedConversationCurrent(
     );
   ancestry.path.add(key);
   try {
+    if (isSelectedPatternLocator(source.reference.locator))
+      return await assertSelectedPatternAttachment(
+        tx,
+        source.id,
+        source.revision,
+      );
     const result = await tx.execute(
       `SELECT a.result_json, a.id, a.session_id, a.created_at
        FROM conversation_artifacts a
