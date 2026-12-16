@@ -108,28 +108,25 @@ export function MealFoodEditorSheet({
         />
       ) : panel.kind === 'direct' ? (
         <MealFoodDirectPanel
+          key={panel.id}
           name={panel.name}
           id={panel.id}
           original={panel.original}
-          editingSnapshot={Boolean(panel.destination)}
           saving={saving}
           onRemove={
             panel.original && !panel.destination
-              ? () => {
-                  manage(panel.original!, 'remove');
-                }
+              ? () => manage(panel.original!, 'remove')
               : undefined
           }
           onSave={food => {
             const item = mealFoodSnapshot({ kind: 'custom', food });
             if (panel.destination) {
-              persist(
+              return persist(
                 editMealFoodSnapshot(panel.destination.previous, item),
                 panel.destination,
               );
-              return;
             }
-            if (panel.original) manage(food, 'update');
+            if (panel.original) return manage(food, 'update');
           }}
         />
       ) : (

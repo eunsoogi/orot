@@ -55,10 +55,10 @@ export function useDietFoodSearchPresentation(open: boolean) {
 export function useDietFoodSearchRail(
   frame: Frame | undefined,
   insets: Inset,
-  savedPortion = false,
+  editRailControls?: 2 | 3,
   showRail = true,
 ) {
-  const rail = usePhotoViewerRail(insets, true, savedPortion);
+  const rail = usePhotoViewerRail(insets, true, Boolean(editRailControls));
   const geometry = useNavigationGeometry();
   // Native geometry and React onLayout can straddle a width-only resize.
   const viewportWidth =
@@ -69,15 +69,15 @@ export function useDietFoodSearchRail(
     !frame ||
     Math.abs(frame.height - rail.height) > 1 ||
     frame.width - rail.laneWidth < NAVIGATION_MINIMUM_COLUMN_WIDTH ||
-    (savedPortion &&
+    (editRailControls &&
       (viewportWidth === undefined ||
         Math.abs(frame.width - viewportWidth) > 1 ||
         !fitsNavigationRailSegment(
           rail.height,
           rail.top,
           rail.bottom,
-          2 * NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT +
-            NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING,
+          editRailControls * NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT +
+            (editRailControls - 1) * NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING,
         )))
   )
     return;

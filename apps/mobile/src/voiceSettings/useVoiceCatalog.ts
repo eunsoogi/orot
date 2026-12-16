@@ -73,13 +73,12 @@ export function useVoiceCatalog() {
         }
       } catch {
         if (!alive || request !== generation.current) return;
+        revision.current = null;
         setConnected(false);
         setIds([]);
         setFresh(false);
-        setStatusCopy({
-          message: t('modelSettings.accountReadFailed'),
-          actionRequired: true,
-        });
+        // A passive owner read is not a catalogue refresh result.
+        setStatusCopy({ message: t('modelSettings.accountReadFailed') });
       }
     };
     load();

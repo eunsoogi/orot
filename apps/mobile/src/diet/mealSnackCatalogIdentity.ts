@@ -44,6 +44,26 @@ function snackName(name: string, aliases = true): Snack | undefined {
   };
 }
 
+/** Only same-package maker/product-kind annotations are not flavors.
+ * Keep any unfamiliar remainder whole, including flavored chip descriptors. */
+function corroboratingSnackQualifier(family: string, qualifier: string) {
+  const descriptor = qualifier.replace(/^농심/u, '');
+  return (
+    descriptor === '' ||
+    (family === '포테토칩' && descriptor === '감자칩') ||
+    (family === '새우깡' && descriptor === '새우과자')
+  );
+}
+
+function matchesSnackBrand(brand: string, family: string) {
+  const key = removeCompany(brand);
+  if (key === '농심') return true;
+  // Model annotations sometimes repeat the printed product instead of its
+  // maker. Reuse the exact same-family OCR spelling rule, not a fuzzy match.
+  const named = snackName(key);
+  return named?.family === family && !named.explicit;
+}
+
 /** Query only known same-family packaging spellings; no global edit-distance
  * relaxation or brand/variant inferred from an unrelated snack. */
 export function mealSnackCatalogQuery(
@@ -54,7 +74,9 @@ export function mealSnackCatalogQuery(
   if (!base) return;
   const detailed = snackName(requested);
   const variant =
-    detailed?.family === base.family && !base.explicit
+    detailed?.family === base.family &&
+    !base.explicit &&
+    !corroboratingSnackQualifier(base.family, detailed.variant)
       ? detailed.variant
       : base.variant;
   if (
@@ -98,8 +120,7 @@ export function mealSnackCatalogScore(
     removeCompany(food.manufacturer ?? '') !== '농심'
   )
     return 0;
-  if (brand && ![wanted.family, '농심'].includes(removeCompany(brand)))
-    return 0;
+  if (brand && !matchesSnackBrand(brand, wanted.family)) return 0;
   const label = mealProductKey(food.name).replace(/^농심/u, '');
   // An explicit Original label supplies the same ordinary family, and wins
   // over an unqualified duplicate; no other suffix can be silently substituted.

@@ -204,6 +204,7 @@ export function DietHomeRoute({
                   key={stored.meal.id}
                   mediaCurrent={() => recoverySettled && stampCurrent()}
                   stampCurrent={stampCurrent}
+                  stampSettledCurrent={dayCurrent}
                   stored={stored}
                   stampRepository={input.repository}
                   {...card}

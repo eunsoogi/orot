@@ -32,7 +32,7 @@ type Props = {
   readonly trailingAction?: ReactNode;
   readonly glassClose?: boolean;
   readonly edgeScrollIndicators?: boolean;
-  readonly savedPortionRail?: boolean;
+  readonly editRail?: 'portion' | 'snapshot' | 'custom';
   readonly children: ReactNode;
 };
 
@@ -63,7 +63,7 @@ function DietEditorSheetStage({
   glassClose = false,
   glassBack = false,
   edgeScrollIndicators = false,
-  savedPortionRail = false,
+  editRail,
   children,
 }: Props) {
   const { width, fontScale } = useWindowDimensions();
@@ -73,13 +73,13 @@ function DietEditorSheetStage({
   const rail = useDietFoodSearchRail(
     frame,
     insets,
-    savedPortionRail,
+    editRail === 'custom' ? 3 : editRail ? 2 : undefined,
     glassClose && !hideHeader,
   );
-  const { host, action } = useNavigationPrimaryActionHost(
-    'diet-food-portion-modal',
+  const { host, actions } = useNavigationPrimaryActionHost(
+    'diet-food-editor-modal',
   );
-  const amountSave = savedPortionRail && rail ? action : undefined;
+  const railActions = editRail && rail ? actions : undefined;
   const leftInset = Math.max(
     insets.left,
     rail?.side === 'left' ? rail.laneWidth : 0,
@@ -100,8 +100,8 @@ function DietEditorSheetStage({
 
   const close = glassClose ? (
     <DietFoodSearchClose
-      back={glassBack || Boolean(rail && savedPortionRail)}
-      railAction={amountSave}
+      back={glassBack || Boolean(rail && editRail === 'portion')}
+      railActions={railActions}
       close={onCancel}
       disabled={cancelDisabled}
       testID={cancelTestID}
@@ -192,7 +192,7 @@ function DietEditorSheetStage({
                 </View>
               )}
               <DietEditorScrollInsetsContext.Provider value={scrollInsets}>
-                {savedPortionRail ? (
+                {editRail ? (
                   <NavigationPrimaryActionContext.Provider
                     value={rail ? host : null}
                   >
