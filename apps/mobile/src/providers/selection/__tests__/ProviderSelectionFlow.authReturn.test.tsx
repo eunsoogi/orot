@@ -1,8 +1,10 @@
+import { Linking } from 'react-native';
 import '../../../../test-support/mocks/safeArea';
 import '../testSupport/mockOpenAIAccounts';
 import '../testSupport/mockAppleOption';
 import { makeAppleOption } from '../testSupport/appleOption';
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -21,13 +23,17 @@ it('refreshes the Settings account route after a synthetic auth return', async (
     requiresSignIn: false,
     hasDirectPlanAccess: true,
   };
+  let signInReturn!: (value: typeof account) => void;
+  const signIn = new Promise<typeof account>(resolve => {
+    signInReturn = resolve;
+  });
   const services: ChatGPTSelectionServices = {
     listAccounts: jest
       .fn()
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce([account]),
     listModels: jest.fn(),
-    signIn: jest.fn().mockResolvedValue(account),
+    signIn: jest.fn().mockReturnValue(signIn),
     signOut: jest.fn(),
     cancelSignIn: jest.fn(),
   };
@@ -45,7 +51,25 @@ it('refreshes the Settings account route after a synthetic auth return', async (
     />,
   );
   await waitFor(() => expect(services.listAccounts).toHaveBeenCalledTimes(1));
-  await fireEvent.press(screen.getByTestId('chatgpt-account-action'));
+  const help = screen.getByTestId('provider-account-help');
+  expect(screen.getAllByText(providerSelectionText.remotePrivacy)).toHaveLength(
+    1,
+  );
+  const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+  try {
+    await fireEvent.press(screen.getByTestId('chatgpt-account-action'));
+    expect(await screen.findByTestId('chatgpt-cancel-sign-in')).toBeTruthy();
+    expect(screen.getAllByTestId('provider-account-help')).toEqual([help]);
+    expect(open).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('link'));
+    expect(open).toHaveBeenCalledWith(
+      'https://openai.com/policies/privacy-policy/',
+    );
+    expect(screen.queryByTestId('openai-api-key-page')).toBeNull();
+  } finally {
+    open.mockRestore();
+  }
+  await act(async () => signInReturn(account));
 
   await waitFor(() => expect(services.listAccounts).toHaveBeenCalledTimes(2));
   expect(services.signIn).toHaveBeenCalledWith(undefined);
@@ -57,4 +81,5 @@ it('refreshes the Settings account route after a synthetic auth return', async (
   expect(screen.getByTestId('chatgpt-account-sign-out')).toBeTruthy();
   expect(onBack).not.toHaveBeenCalled();
   expect(services.listModels).not.toHaveBeenCalled();
+  expect(screen.getAllByTestId('provider-account-help')).toEqual([help]);
 });

@@ -1,15 +1,8 @@
-import { View } from 'react-native';
 import { t } from '../../i18n';
-import { AppText as Text } from '../../layout/AppText';
-import { ExternalLink } from '../../layout/ExternalLink';
-import { providerSettingsStyles } from '../../layout/providerSettingsPresentation';
-import { apiKeyPanelStyles as styles } from '../../voiceSettings/apiKeyPanelStyles';
+import { ProviderAccountHelp } from '../ProviderAccountHelp';
 import type { ApiKeyCardProvider } from './apiKeyCardProvider';
 
-/** Disclosures shown before a key is connected, one line each. Every value is read
- * from the provider description that routing and consent also read, so the card
- * cannot promise a recipient, feature or billing party the request path does not use.
- * A line whose list is empty is not drawn. */
+/** Render the routing descriptor's actual recipient, limits, terms and billing. */
 export function ApiKeyCardNotes({
   provider,
   testID,
@@ -20,34 +13,43 @@ export function ApiKeyCardNotes({
   const features = provider.unsupportedFeatures
     .map(feature => t(`apiKeyProvider.feature.${feature}`))
     .join(', ');
-  const note = providerSettingsStyles.detail;
   return (
-    <View style={styles.guidance}>
-      <Text style={note} testID={`${testID}-recipient`}>
-        {t('apiKeyCard.recipient', { recipient: provider.recipient })}
-      </Text>
-      {features ? (
-        <Text style={note} testID={`${testID}-unsupported`}>
-          {t('apiKeyCard.unsupported', { features })}
-        </Text>
-      ) : null}
-      {provider.notices.map(key => (
-        <Text key={key} style={note} testID={`${testID}-notice`}>
-          {t(key)}
-        </Text>
-      ))}
-      <Text style={note} testID={`${testID}-billing`}>
-        {t('apiKeyCard.billing', {
-          product: provider.subscriptionProduct,
-          billingEntity: provider.billingEntity,
-        })}
-      </Text>
-      <ExternalLink
-        url={provider.keyPageUrl}
-        label={t('apiKeyCard.keyPage')}
-        hint={t('apiKeyCard.keyPageHint', { provider: provider.displayName })}
-        testID={`${testID}-key-page`}
-      />
-    </View>
+    <ProviderAccountHelp
+      provider={provider.displayName}
+      lines={[
+        {
+          key: 'recipient',
+          text: t('apiKeyCard.recipient', { recipient: provider.recipient }),
+          testID: `${testID}-recipient`,
+        },
+        ...(features
+          ? [
+              {
+                key: 'unsupported',
+                text: t('apiKeyCard.unsupported', { features }),
+                testID: `${testID}-unsupported`,
+              },
+            ]
+          : []),
+        ...provider.notices.map(key => ({
+          key,
+          text: t(key),
+          testID: `${testID}-notice`,
+        })),
+        {
+          key: 'billing',
+          text: t('apiKeyCard.billing', {
+            product: provider.subscriptionProduct,
+            billingEntity: provider.billingEntity,
+          }),
+          testID: `${testID}-billing`,
+        },
+      ]}
+      link={{
+        url: provider.keyPageUrl,
+        label: t('apiKeyCard.keyPage'),
+        testID: `${testID}-key-page`,
+      }}
+    />
   );
 }

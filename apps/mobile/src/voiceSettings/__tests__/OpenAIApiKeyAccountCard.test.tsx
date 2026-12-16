@@ -44,6 +44,8 @@ it('writes the existing voice settings record and never reveals the stored key',
       t('apiKeyCard.disconnected'),
     ),
   );
+  expect(view.getAllByTestId('provider-account-help')).toHaveLength(1);
+  expect(view.getByTestId(`${id}-key-page`)).toBeTruthy();
   // Success is the status word; no confirmation sentence is added.
   expect(view.queryByTestId(`${id}-error`)).toBeNull();
 });
@@ -111,6 +113,7 @@ it('says saving, not checking, and locks every action while a save is pending', 
     t('apiKeyCard.saving'),
   );
   expect(view.queryByText(t('apiKeyCard.checking'))).toBeNull();
+  expect(view.getAllByTestId('provider-account-help')).toHaveLength(1);
   expect(view.getByTestId(`${id}-key`).props.editable).toBe(false);
   expect(view.getByTestId(`${id}-remove`)).toBeDisabled();
   expect(view.getByTestId(`${id}-edit`)).toBeDisabled();
@@ -149,8 +152,10 @@ it('uses shared accessibility names and the OpenAI disclosures', async () => {
       name: t('apiKeyProvider.editKey', { provider }),
     }),
   ).toBeTruthy();
-  // Disclosures are shown while a key is being entered, not while connected.
-  expect(view.queryByTestId(`${id}-billing`)).toBeNull();
+  const help = view.getByTestId('provider-account-help');
+  expect(view.queryByTestId(`${id}-key`)).toBeNull();
+  expect(view.getByRole('link')).toBeTruthy();
+  expect(view.getByTestId(`${id}-billing`)).toBeTruthy();
   await fireEvent.press(view.getByTestId(`${id}-edit`));
   expect(view.getByLabelText(t('apiKeyProvider.apiKey', { provider }))).toBe(
     view.getByTestId(`${id}-key`),
@@ -162,6 +167,7 @@ it('uses shared accessibility names and the OpenAI disclosures', async () => {
   expect(view.getByTestId(`${id}-billing`)).toHaveTextContent(
     t('apiKeyCard.billing', { product: 'ChatGPT', billingEntity: 'OpenAI' }),
   );
+  expect(view.getAllByTestId('provider-account-help')).toEqual([help]);
   expect(view.queryByTestId(`${id}-unsupported`)).toBeNull();
   expect(view.queryByTestId(`${id}-notice`)).toBeNull();
   const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
