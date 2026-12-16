@@ -11,15 +11,37 @@ test('Apple Visit keeps the shared numeric contract through its tagged period an
     new LocalEvidenceReferenceRegistry(),
     'visit',
   );
-  const tool = taggedVisitPeriodTool(canonical, false)!;
-  const cloud = taggedVisitPeriodTool(canonical, true)!;
+  const tool = taggedVisitPeriodTool(canonical, true)!;
+  const cloud = taggedVisitPeriodTool(canonical)!;
   expect(JSON.stringify(tool.inputSchema)).not.toContain('pattern');
   expect(JSON.stringify(cloud.inputSchema)).toContain('pattern');
-  expect(tool.inputSchema).toHaveProperty(
+  expect(cloud.inputSchema).toHaveProperty(
     'properties.numeric',
     canonical.inputSchema.properties &&
       (canonical.inputSchema.properties as Record<string, unknown>).numeric,
   );
+  expect(tool.inputSchema).toMatchObject({
+    properties: {
+      numeric: {
+        type: 'object',
+        additionalProperties: false,
+        properties: {
+          comparison: { required: ['before', 'after'] },
+          threshold: {
+            required: ['concept', 'unit', 'operator', 'value'],
+            properties: { operator: { enum: ['gt', 'gte', 'lt', 'lte'] } },
+          },
+        },
+      },
+    },
+  });
+  for (const malformed of [
+    'not requested',
+    {},
+    { threshold: { operator: 'other' } },
+  ])
+    expect(tool.parseInput({ numeric: malformed })).toBeUndefined();
+  expect(read).not.toHaveBeenCalled();
   const numeric =
     'diff:2025-01-01,2025-01-08,2025-01-09,2025-01-16;count:step_count,count,gte,1000';
   const parsed = tool.parseInput({

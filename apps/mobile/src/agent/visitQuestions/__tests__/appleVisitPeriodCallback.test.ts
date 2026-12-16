@@ -98,6 +98,11 @@ test.each(appleVisitPeriodCases)(
         'detail',
         'numeric',
       ]);
+      expect(parameters.properties[3]).toMatchObject({
+        name: 'numeric',
+        optional: true,
+        schema: { kind: 'object' },
+      });
       const period = parameters.properties[0];
       expect(period?.optional).toBe(true);
       if (period?.schema.kind !== 'union')

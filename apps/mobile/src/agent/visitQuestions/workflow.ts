@@ -133,7 +133,7 @@ export async function runVisitQuestionWorkflow(input: {
     maxEvidenceItems: budget.maxEvidenceItems,
     // Local Foundation Models cannot generate the guided ISO regex. Keep strict local parsing.
     healthContextTool: guidedTools
-      ? taggedVisitPeriodTool(healthContext, remoteProcessing)
+      ? taggedVisitPeriodTool(healthContext, !remoteProcessing)
       : healthContext,
     generatedTools: input.generatedTools,
     notePeriodEvidence: item =>

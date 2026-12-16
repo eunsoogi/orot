@@ -2,6 +2,7 @@ import { periodChoice } from '../../conversationTools/guidedHealthPeriod';
 import { healthContextToolDescription } from '../../conversationTools/healthContextToolDefinition';
 import type { JsonObject } from '@orot/model-runtime';
 import type { EvidenceSearchTool } from '@orot/agent-runtime';
+import { healthNumericObjectToolSchema } from '../../healthEvidence/healthContext/numericRequest';
 import { visitInstantPattern } from '../../conversationTools/visitInstantPattern';
 
 // ISO minutes with an explicit offset denote the same instant as adding
@@ -41,7 +42,7 @@ function exactFields(
  * shape in the existing parser before admitting any local read. */
 export function taggedVisitPeriodTool(
   tool: EvidenceSearchTool | undefined,
-  guideExplicitInstant = true,
+  localApple = false,
 ): EvidenceSearchTool | undefined {
   if (!tool || tool.id !== 'local-health-context') return tool;
   const properties = tool.inputSchema.properties;
@@ -62,7 +63,7 @@ export function taggedVisitPeriodTool(
     ...windowSchema,
     description:
       'The explicit period window, with two ISO instants and an IANA time zone.',
-    properties: guideExplicitInstant
+    properties: !localApple
       ? {
           ...fields,
           fromInclusive: { ...start, pattern: visitInstantPattern },
@@ -140,7 +141,9 @@ export function taggedVisitPeriodTool(
         },
         topics,
         detail,
-        ...(numeric ? { numeric } : {}),
+        ...(numeric
+          ? { numeric: localApple ? healthNumericObjectToolSchema() : numeric }
+          : {}),
       },
     },
     // LangChain and protected replay both reparse the normalized input.
