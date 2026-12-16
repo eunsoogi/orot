@@ -139,9 +139,18 @@ export function NavigationActionBar<Name extends string>({
   const directPages =
     chrome.directCount === null
       ? pageActions
-      : pageActions.slice(0, chrome.directCount);
+      : pageActions
+          .slice(0, chrome.directCount)
+          .filter(action => chrome.commit?.includes(action) ?? true);
   const directPrimary = chrome.directCount === 0 ? undefined : primaryAction;
-  if (!visible.length && !directPages.length && !directPrimary) return null;
+  if (
+    !visible.length &&
+    !directPages.length &&
+    !directPrimary &&
+    !chrome.commit?.save &&
+    !chrome.commit?.reason
+  )
+    return null;
   const actions = (
     <View
       style={rootTabs ? styles.rootTabs : styles.actions}

@@ -25,6 +25,8 @@ export interface NavigationRouteAction extends NavigationPrimaryAction {
   readonly accessibilityHint?: string;
   readonly systemImageName?: string;
   readonly busy?: boolean;
+  /** This decision must be directly usable, not hidden in an overflow menu. */
+  readonly directCommit?: { kind: 'save' | 'cancel'; reason?: string | null };
 }
 /** Overrides stack Back for a detail that opens and closes within one route. */
 export interface NavigationRouteBackAction {

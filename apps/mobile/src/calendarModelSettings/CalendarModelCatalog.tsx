@@ -1,5 +1,4 @@
-import { AppButton } from '../layout/AppButton';
-import { t } from '../i18n';
+import { FeatureCatalogRefreshButton } from '../providers/selection/SettingsFeatureCatalogAction';
 import { FeatureLanguageModelPicker } from '../providers/selection/FeatureLanguageModelPicker';
 import { resolveProviderSelection } from '../providers/selection/providerSelection';
 import type {
@@ -87,15 +86,12 @@ export function CalendarModelCatalog({
           }
           extraCatalogAction={
             connected ? (
-              <AppButton
-                size="compact"
-                variant="text"
+              <FeatureCatalogRefreshButton
                 testID="calendar-model-refresh"
-                title={t('modelSettings.refreshProviderModels', {
-                  provider: 'OpenAI API',
-                })}
-                disabled={refreshing || saving}
-                onPress={refresh}
+                provider="OpenAI API"
+                busy={refreshing}
+                disabled={saving}
+                onRefresh={refresh}
               />
             ) : null
           }

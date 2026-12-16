@@ -1,99 +1,35 @@
+import { systemChoices } from '../../layout/testSupport/systemSelectionTestSupport';
 import { openFeatureModelChoices } from '../testSupport/openFeatureModelChoices';
 import '../../../test-support/mocks/deviceKeychain';
 import '../../../test-support/mocks/focusedRoute';
+import '../../../test-support/mocks/safeArea';
 import '../../../test-support/mocks/memoryDatabase';
 import '../../../test-support/mocks/liveVoiceRuntime';
 import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  within,
-} from '@testing-library/react-native';
+  featureSettingsRoute,
+  installWritableSettingsAuthorities,
+  mockSettingsRandom,
+} from '../testSupport/settingsFeatureStoreRoute';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { setGenericPassword } from 'react-native-keychain';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
-import { createAppleSelectionOption } from '../../providers/selection/options';
 import { openLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
 import { settingsConsentRepository } from '../../storage/settingsConsentRepository';
 import { createSettingsConsentStorage } from '../../storage/settingsConsentStorage';
-import { writeSettingsVoicePairSelection } from '../../storage/settingsVoicePairSelection';
+import {
+  readSettingsVoicePairSelection,
+  writeSettingsVoicePairSelection,
+} from '../../storage/settingsVoicePairSelection';
 import { liveVoiceModelId } from '../../agent/execution/liveVoiceSettingsIdentity';
 import { voiceSettingsStore } from '../../voiceSettings/voiceSettingsStore';
-import { SettingsProviderRoute } from '../SettingsProviderRoute';
+import { assertFeatureModelRoundTrip } from '../testSupport/featureModelPersistence';
 import {
   installSyntheticKeychain,
   key,
   publishSavedPair,
 } from '../testSupport/settingsVoiceReopenFixture';
-// Keep the real Voice store and inject the host SQLite reader in place of the
-// native module's lazy import, which the standard Jest runner cannot load.
-jest.mock('../../voiceSettings/voiceSettingsStore', () => {
-  const { createVoiceSettingsStore } = jest.requireActual(
-    '../../voiceSettings/createVoiceSettingsStore',
-  );
-  const { apiCredentialMutation, beginVoiceSettingsMutation } =
-    jest.requireActual('../../voiceSettings/voiceConsentIdentity');
-  const { currentVoicePairAuthorities } = jest.requireActual(
-    '../../voiceSettings/voicePairAuthorities',
-  );
-  const { readSettingsVoicePairSelection } = jest.requireActual(
-    '../../storage/settingsVoicePairSelection',
-  );
-  const { openLocalAgentMemoryDatabase: openFixtureDatabase } =
-    jest.requireMock('../../storage/secureDatabase');
-  return {
-    voiceSettingsStore: createVoiceSettingsStore({
-      service: 'synthetic-settings-voice',
-      beginSettingsMutation: beginVoiceSettingsMutation,
-      beginCredentialMutation: () => apiCredentialMutation.begin(),
-      readVoicePairActive: currentVoicePairAuthorities,
-      readVoicePairSelection: async () =>
-        readSettingsVoicePairSelection(await openFixtureDatabase()),
-    }),
-  };
-});
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: () => undefined,
-}));
-jest.mock('../../storage/settingsConsentAuthority', () => ({
-  settingsConsentAuthority: jest.fn(),
-}));
-jest.mock('../../storage/settingsConsentRepository', () => ({
-  settingsConsentRepository: jest.fn(),
-}));
 async function openVoiceModelSettings() {
-  const view = await render(
-    <SettingsProviderRoute
-      actions={
-        {
-          route: { key: 'synthetic-settings', name: 'settings-provider' },
-          onBack: jest.fn(async () => {}),
-          push: jest.fn(),
-        } as never
-      }
-      onSelectionCommitted={jest.fn()}
-      serviceDependencies={
-        {
-          selectedAi: {
-            selectionStore: {
-              load: async () => null,
-              save: jest.fn(),
-              clear: jest.fn(),
-            },
-            chatGPTServices: {
-              listAccounts: async () => [],
-              listModels: jest.fn(),
-              signIn: jest.fn(),
-              signOut: jest.fn(),
-              cancelSignIn: jest.fn(),
-            },
-            loadAppleOption: async () =>
-              createAppleSelectionOption('available'),
-          },
-        } as never
-      }
-    />,
-  );
+  const view = await render(featureSettingsRoute());
   await openFeatureModelChoices('voice', 'OpenAI API');
   return view;
 }
@@ -142,13 +78,18 @@ test.each([
       expect(voice).toHaveProp('accessibilityValue', { text: '노을 (한국어)' });
       expect(screen.getByTestId('voice-feature-model-model')).toHaveProp(
         'accessibilityValue',
-        { text: 'GPT-Live-1.1' },
+        {
+          text: 'GPT-Live-1.1',
+        },
       );
-      const speech = screen.getByTestId('voice-feature-model-model-choice-0');
-      expect(speech).toHaveTextContent('GPT-Live-1.1');
-      expect(speech).toHaveProp(
-        'accessibilityState',
-        expect.objectContaining({ selected: true, disabled: true }),
+      expect(systemChoices('voice-feature-model-model')).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            label: 'GPT-Live-1.1',
+            checked: true,
+            disabled: true,
+          }),
+        ]),
       );
       const tools = screen.getByTestId('voice-feature-model-tool');
       expect(tools).toHaveProp('accessibilityValue', { text: 'GPT-6 Sol' });
@@ -182,14 +123,17 @@ test.each([
           json: async () => ({ data: ids.map(id => ({ id })) }),
         } as Response);
         await fireEvent.press(screen.getByTestId('voice-model-refresh'));
-        await fireEvent.press(screen.getByTestId('voice-feature-model-tool'));
-        const choices = within(
-          await screen.findByTestId('voice-feature-model-tool-choices'),
+        const choices = systemChoices('voice-feature-model-tool');
+        expect(choices.some(choice => choice.label === 'GPT-6 Sol')).toBe(
+          false,
         );
-        expect(choices.queryByRole('radio', { name: 'GPT-6 Sol' })).toBeNull();
         expect(
-          choices.getByRole('radio', { name: 'GPT-6 Luna' }),
-        ).toBeEnabled();
+          choices.find(choice => choice.label === 'GPT-6 Luna')?.disabled,
+        ).not.toBe(true);
+        expect(choices.some(choice => choice.label === 'GPT-6 Luna')).toBe(
+          true,
+        );
+        expect(screen.getByTestId('voice-feature-model-tool')).toBeEnabled();
         expect(screen.getByTestId('voice-settings-save')).toBeDisabled();
       }
       if (catalog === 'complete catalog') {
@@ -219,14 +163,18 @@ test.each([
       expect(screen.queryByTestId('live-voice-language')).toBeNull();
       expect(screen.getByTestId('voice-feature-model-tool')).not.toHaveProp(
         'accessibilityValue',
-        { text: 'GPT-6 Sol' },
+        {
+          text: 'GPT-6 Sol',
+        },
       );
       await reopened.unmount();
       const newOwner = await openVoiceModelSettings();
       expect(screen.queryByTestId('live-voice-voice')).toBeNull();
       expect(screen.getByTestId('voice-feature-model-tool')).not.toHaveProp(
         'accessibilityValue',
-        { text: 'GPT-6 Sol' },
+        {
+          text: 'GPT-6 Sol',
+        },
       );
       expect(screen.getByTestId('voice-settings-save')).toBeDisabled();
       expect(await voiceSettingsStore.consentAccountEpoch()).not.toBe(
@@ -248,3 +196,22 @@ test.each([
     }
   },
 );
+
+test('commits five feature choices from the visible Save and cold reopens the exact values', async () => {
+  const db = openSqliteTestDatabase(':memory:');
+  const store = createSettingsConsentStorage(db.database);
+  jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue(db.database);
+  jest.mocked(settingsConsentRepository).mockResolvedValue(store);
+  installSyntheticKeychain();
+  installWritableSettingsAuthorities();
+  const random = mockSettingsRandom();
+  try {
+    await voiceSettingsStore.setAccountKey(key);
+    await assertFeatureModelRoundTrip(() => featureSettingsRoute(true), {
+      readSpeechAndTool: () => readSettingsVoicePairSelection(db.database),
+    });
+  } finally {
+    random.mockRestore();
+    db.close();
+  }
+});

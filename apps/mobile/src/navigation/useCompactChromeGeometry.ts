@@ -6,12 +6,14 @@ import type {
   NavigationGeometryRect,
   NavigationGeometrySnapshot,
 } from './navigationGeometry';
+import { navigationDirectCommitPlan } from './navigationDirectCommitPlan';
 import { navigationRailPresentation } from './navigationRailPresentation';
 import type { NavigationRootLayout } from './navigationRootLayout';
 import {
-  navigationTopChromePlan,
-  floatingSettingsTarget,
   floatingSettingsGap,
+  floatingSettingsTarget,
+  minimumNavigationTopControlWidth,
+  navigationTopChromePlan,
   type NavigationCompactChrome,
 } from './NavigationTopChrome';
 import { DockedKeyboardContext } from './useDockedKeyboardPadding';
@@ -33,18 +35,51 @@ export function useCompactChromeGeometry(
         keyboard?.visible ? keyboard.height : 0,
       )
     : 0;
-  const plan = navigationTopChromePlan(
+  const pages = compact?.pages ?? [];
+  const inline = pages.slice(directCount);
+  const width =
     physical?.width ??
-      fallbackWidth ??
-      Math.max(
-        0,
-        (compact?.width ?? 0) - (safeArea?.left ?? 0) - (safeArea?.right ?? 0),
-      ),
-    (compact?.pages.length ?? 0) - directCount,
-    Boolean(compact?.settings),
-  );
-  const extra =
-    physical && geometry ? compactTopExtra(physical, plan.height, geometry) : 0;
+    fallbackWidth ??
+    Math.max(
+      0,
+      (compact?.width ?? 0) - (safeArea?.left ?? 0) - (safeArea?.right ?? 0),
+    );
+  const layoutTop = (length: number) => {
+    const plan = navigationTopChromePlan(
+      width,
+      length,
+      Boolean(compact?.settings),
+    );
+    const extra =
+      physical && geometry
+        ? compactTopExtra(physical, plan.height, geometry)
+        : 0;
+    return { plan, extra };
+  };
+  const proposed = layoutTop(inline.length);
+  // The Top Strip and the native rail share one commit owner. Keep the same
+  // callbacks in the existing fallback until an actual measured lane can fit.
+  const topFits =
+    physical !== undefined &&
+    width >= minimumNavigationTopControlWidth &&
+    proposed.plan.height + proposed.extra <= physical.height;
+  const fitsRailAlone = !inline.some(action => action.directCommit);
+  const directBottom = topFits
+    ? pages
+    : fitsRailAlone
+      ? pages.slice(0, directCount)
+      : [];
+  const commit = compact
+    ? navigationDirectCommitPlan({
+        actions: pages,
+        directBottom,
+        railCapacity: 0,
+        canUseRail: false,
+      })
+    : null;
+  const topPages = commit ? inline.filter(commit.includes) : inline;
+  const { plan, extra } =
+    topPages.length === inline.length ? proposed : layoutTop(topPages.length);
   const settingsOffset =
     compact?.settings && physical && geometry
       ? floatingSettingsOffset({ ...physical, y: physical.y + extra }, geometry)
@@ -55,9 +90,11 @@ export function useCompactChromeGeometry(
     floatingInset: compact?.settings
       ? floatingSettingsTarget + 2 * floatingSettingsGap + settingsOffset
       : 0,
+    topPages,
     chrome: {
       moveSettings: Boolean(compact),
       directCount: compact ? directCount : null,
+      commit,
       hideBack: Boolean(compact && !hasNavigationDuoGeometry(geometry)),
     },
     frame: {

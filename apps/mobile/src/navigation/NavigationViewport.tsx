@@ -133,8 +133,7 @@ export function NavigationViewport({
     ...occlusionInput,
     measuredBottomActionOcclusion,
   });
-  // Every route shares one bottom edge. Keep fixed controls and final items clear without
-  // clipping every intermediate item at that edge or reserving it above a keyboard.
+  // Share one bottom edge without clipping items above the keyboard.
   const safeArea = geometry?.safeAreaFrame;
   const scrollSafeBottom = measureNavigationSafeBottom(viewport, safeArea) ?? 0;
   const occlusion = {
@@ -148,18 +147,23 @@ export function NavigationViewport({
       ),
     },
   };
-  // The measured parent shrinks with KeyboardAvoidingView. Derive its edge clearance once,
-  // rather than deducting the full-window home area again above an already visible keyboard.
-  const { chrome, frame, plan, clearance, settingsOffset, floatingInset } =
-    useCompactChromeGeometry(
-      compact,
-      layout,
-      geometry,
-      available,
-      viewportBounds?.width,
-      consumed,
-      safeAreaInsets,
-    );
+  const {
+    chrome,
+    frame,
+    plan,
+    clearance,
+    settingsOffset,
+    floatingInset,
+    topPages,
+  } = useCompactChromeGeometry(
+    compact,
+    layout,
+    geometry,
+    available,
+    viewportBounds?.width,
+    consumed,
+    safeAreaInsets,
+  );
   const presentationFrame = withNavigationTopClearance(sharedFrame, clearance);
   useEffect(() => {
     if (active && presentationFrame)
@@ -230,11 +234,7 @@ export function NavigationViewport({
               </View>
               {compact && (plan.height > 0 || compact.settings) ? (
                 <View pointerEvents="box-none" style={frame}>
-                  {compact.renderTop(
-                    chrome.directCount ?? 0,
-                    plan.columns,
-                    settingsOffset,
-                  )}
+                  {compact.renderTop(topPages, plan.columns, settingsOffset)}
                 </View>
               ) : null}
             </View>

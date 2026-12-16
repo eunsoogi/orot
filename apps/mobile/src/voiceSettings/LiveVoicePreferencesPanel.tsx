@@ -73,7 +73,7 @@ export function LiveVoicePreferencesPanel({
     useState<Awaited<ReturnType<typeof store.load>>>();
   const [draft, setDraft] = useState<Preferences>();
   const [manualGroup, setManualGroup] = useState(false);
-  const [open, setOpen] = useState<'language' | 'voice'>();
+
   const [motionAllowed, setMotionAllowed] = useState(false);
   const opacity = useRef(new Animated.Value(1)).current;
   useEffect(() => {
@@ -121,7 +121,6 @@ export function LiveVoicePreferencesPanel({
     setLoaded(undefined);
     setDraft(undefined);
     setManualGroup(false);
-    setOpen(undefined);
     opacity.setValue(1);
     if (ready)
       store.load().then(
@@ -197,7 +196,6 @@ export function LiveVoicePreferencesPanel({
     }
     setManualGroup(true);
     setDraft({ ...draft, language: value });
-    setOpen(undefined);
   };
   return (
     <View style={styles.group} testID="live-voice-preferences">
@@ -206,9 +204,7 @@ export function LiveVoicePreferencesPanel({
         testID="live-voice-language"
         options={languages}
         value={language}
-        expanded={open === 'language'}
         busy={busy}
-        onToggle={() => setOpen(open === 'language' ? undefined : 'language')}
         onSelect={selectLanguage}
       />
       <Animated.View style={voiceOpacity}>
@@ -217,13 +213,10 @@ export function LiveVoicePreferencesPanel({
           testID="live-voice-voice"
           options={visibleVoices.map(id => [id, voiceLabel(id)] as const)}
           value={compatible ? draft.voice : undefined}
-          expanded={open === 'voice'}
           busy={busy || !language}
-          onToggle={() => setOpen(open === 'voice' ? undefined : 'voice')}
           onSelect={(voice: LiveVoice) => {
             if (!language) return;
             setDraft({ ...draft, language, voice });
-            setOpen(undefined);
           }}
         />
         {language && !compatible ? (

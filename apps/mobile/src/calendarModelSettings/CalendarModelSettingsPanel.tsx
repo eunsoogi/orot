@@ -4,6 +4,7 @@ import type { CalendarModelSettingsPanelProps } from './CalendarModelSettingsPan
 import { refreshCalendarModels } from './refreshCalendarModels';
 import { useCalendarModelConfirmation } from './useCalendarModelConfirmation';
 import { useEffect, useRef, useState } from 'react';
+import { useFeatureModelCommit } from '../providers/selection/FeatureModelCommitSurface';
 import { useCalendarModelActions } from './useCalendarModelActions';
 import { View } from 'react-native';
 
@@ -168,13 +169,29 @@ export function CalendarModelSettingsPanel({
     setPending,
     setMessage,
   });
+  const canConfirm = resolution?.ok === true && !loadError;
+  const featureCommit = useFeatureModelCommit(
+    featureSection?.active && pending
+      ? {
+          label: t('modelSettings.confirmLanguage'),
+          id: 'confirm-calendar-model',
+          cancelID: 'cancel-calendar-model',
+          testID: 'provider-selection-confirm',
+          blocked: !canConfirm,
+          busy: saving,
+          reason: canConfirm ? null : t('modelSettings.accountReadFailed'),
+          onSave: confirm,
+          onCancel: () => setPending(null),
+        }
+      : undefined,
+  );
   const hasDock = useCalendarModelActions(
     pending !== null,
     saving,
     resolution?.ok === true && !loadError,
     confirm,
     () => setPending(null),
-    featureSection?.active ?? true,
+    !featureCommit && (featureSection?.active ?? true),
   );
   const savedOption = all.find(
     option =>
@@ -214,12 +231,14 @@ export function CalendarModelSettingsPanel({
         <ProviderSelectionConfirmation
           inlineConsent={false}
           summaryAbove
-          hasActionDock={hasDock}
+          hasActionDock={featureCommit || hasDock}
           option={current ?? pending}
           blockedMessage={
-            resolution?.ok ? null : t('modelSettings.accountReadFailed')
+            featureCommit || canConfirm
+              ? null
+              : t('modelSettings.accountReadFailed')
           }
-          canConfirm={resolution?.ok === true}
+          canConfirm={canConfirm}
           saving={saving}
           onConfirm={confirm}
           onCancel={() => setPending(null)}
