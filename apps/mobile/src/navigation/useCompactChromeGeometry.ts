@@ -1,6 +1,6 @@
 import type { NavigationContentFrame } from './navigationContentFrame';
 import { useContext } from 'react';
-import type { Insets } from 'react-native-safe-area-context';
+import type { EdgeInsets } from 'react-native-safe-area-context';
 import { hasNavigationDuoGeometry } from './navigationDuoGeometry';
 import type {
   NavigationGeometryRect,
@@ -20,8 +20,8 @@ export function useCompactChromeGeometry(
   geometry: NavigationGeometrySnapshot | null,
   physical: NavigationGeometryRect | undefined,
   fallbackWidth: number | undefined,
-  consumed: Insets | null,
-  safeArea: Insets | null,
+  consumed: EdgeInsets | null,
+  safeArea: EdgeInsets | null,
 ) {
   const keyboard = useContext(DockedKeyboardContext);
   const directCount = compact

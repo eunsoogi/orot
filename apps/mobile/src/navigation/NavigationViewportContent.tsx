@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import {
   SafeAreaProvider,
   SafeAreaView,
-  type Insets,
+  type EdgeInsets,
 } from 'react-native-safe-area-context';
 import type { NavigationGeometryRect } from './navigationGeometry';
 
@@ -18,7 +18,7 @@ export function NavigationViewportContent({
   children,
 }: {
   readonly consumed: boolean;
-  readonly safeAreaInsets: Insets | null;
+  readonly safeAreaInsets: EdgeInsets | null;
   readonly frame?: NavigationGeometryRect;
   readonly childHandlesSafeArea: boolean;
   readonly children: ReactNode;
