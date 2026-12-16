@@ -1,4 +1,5 @@
 import { requestSharedBack } from '../../../../test-support/requestSharedBack';
+import { openFeatureModelChoices } from '../../../routes/testSupport/openFeatureModelChoices';
 import { openSavedWebSettingsFixture } from '../../../providers/selection/testSupport/SavedWebSearchRoundTrip.fixture';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import { AccessibilityInfo } from 'react-native';
@@ -93,13 +94,20 @@ test.each([
             await view.findByTestId('settings-provider-screen'),
           ).toBeTruthy();
           expect(view.queryByTestId('provider-selection-screen')).toBeNull();
-          expect(view.getByTestId('model-tab-language')).toHaveProp(
-            'accessibilityState',
-            expect.objectContaining({ selected: true }),
+          expect(
+            view.getByTestId('feature-model-section-conversation'),
+          ).toBeVisible();
+          expect(view.queryByRole('tab', { name: '언어' })).toBeNull();
+        };
+        const currentModel = async () => {
+          await openFeatureModelChoices(
+            'conversation',
+            local ? 'Apple' : 'ChatGPT',
           );
+          return view.findByRole('radio', { name: option.displayName });
         };
         const choose = async () => {
-          await fireEvent.press(await view.findByTestId('provider-option-0'));
+          await fireEvent.press(await currentModel());
           await waitFor(() =>
             expect(
               view.getByTestId('provider-selection-confirm'),
@@ -117,18 +125,17 @@ test.each([
           await fireEvent.changeText(await view.findByTestId(rootId), prompt);
         }
         await open();
-        const originalSettings = view.getByTestId('settings-provider-screen');
-        await fireEvent.press(view.getByTestId('chatgpt-account-details'));
-        await fireEvent.press(
-          view.getByTestId('settings-provider-manage-accounts'),
-        );
+        await requestSharedBack();
+        const originalSettings = await view.findByTestId('settings-title');
+        await fireEvent.press(view.getByTestId('settings-open-accounts'));
         expect(
           await view.findByTestId('settings-accounts-screen'),
         ).toBeTruthy();
         await requestSharedBack();
-        expect(await view.findByTestId('settings-provider-screen')).toBe(
+        expect(await view.findByTestId('settings-title')).toBe(
           originalSettings,
         );
+        await fireEvent.press(view.getByTestId('settings-open-provider'));
         await choose();
         const scope = await view.findByTestId('inference-disclosure-scope');
         expect(scope).toHaveTextContent(/Europe PMC[\s\S]+의학 문헌/);
@@ -177,7 +184,7 @@ test.each([
             permissions: [{ purpose: 'public_web_search' }],
           });
         await open();
-        const savedRow = await view.findByTestId('provider-option-0');
+        const savedRow = await currentModel();
         await waitFor(() => expect(savedRow).toBeSelected());
         expect(view.getByTestId('provider-selection-confirm')).toBeDisabled();
         expect(view.queryByTestId('inference-disclosure-sheet')).toBeNull();

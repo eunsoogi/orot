@@ -1,4 +1,5 @@
 import '../testSupport/mockMealPhotoNative';
+import '../testSupport/mockDayClassificationSelection';
 import '../../../test-support/mocks/memoryDatabase';
 import {
   act,

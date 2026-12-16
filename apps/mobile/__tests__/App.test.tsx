@@ -143,7 +143,7 @@ test('opens provider settings from Settings and returns there on Back', async ()
   await fireEvent.press(screen.getByTestId('settings-open-provider'));
 
   expect(
-    await screen.findByRole('header', { name: 'AI 제공자와 모델' }),
+    await screen.findByRole('header', { name: '기능별 모델' }),
   ).toBeTruthy();
   expect(screen.getByTestId('settings-provider-screen')).toBeTruthy();
   expect(screen.queryByTestId('chatgpt-account-action')).toBeNull();

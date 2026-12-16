@@ -1,10 +1,15 @@
+import { isRegistryApiKeyAccountRoute } from '../providers/apiKey/apiKeyAccountNavigation';
 import type {
   ProviderSelection,
   ProviderSelectionOption,
 } from '../providers/selection';
 import type { AiFeatureServiceDependencies } from '../aiFeatures/integration/featureServices';
 import type { NavigationRouteActions } from '../navigation/NavigationRouteAdapter';
-import { SettingsAccountsRoute } from './SettingsAccountsRoute';
+import {
+  SettingsAccountsRoute,
+  SettingsApiAccountRoute,
+} from './SettingsAccountsRoute';
+import { SettingsChatGPTAccountRoute } from './SettingsChatGPTAccountRoute';
 import { SettingsAiToolsRoute } from './SettingsAiToolsRoute';
 import { SettingsDataSourcesRoute } from './SettingsDataSourcesRoute';
 import { SettingsDisplayModeRoute } from './SettingsDisplayModeRoute';
@@ -20,6 +25,7 @@ import type { CalendarAutoSyncActions } from '../calendar/useCalendarAutoSync';
 
 interface SettingsDetailsRouteProps {
   readonly route: AppNavigationRoute;
+  readonly active?: boolean;
   readonly actions: NavigationRouteActions<AppNavigationRoute>;
   readonly calendarSync: CalendarAutoSyncActions;
   readonly serviceDependencies?: AiFeatureServiceDependencies;
@@ -32,6 +38,7 @@ interface SettingsDetailsRouteProps {
 /** Keeps Settings-only destinations in the shared guarded app route stack. */
 export function SettingsDetailsRoute({
   route,
+  active = true,
   actions,
   calendarSync,
   serviceDependencies,
@@ -49,11 +56,21 @@ export function SettingsDetailsRoute({
     case 'settings-accounts':
       return (
         <SettingsAccountsRoute
+          active={active}
+          chatGPTServices={serviceDependencies?.selectedAi?.chatGPTServices}
+          onOpen={name => actions.push(name)}
+        />
+      );
+    case 'settings-account-chatgpt':
+      return (
+        <SettingsChatGPTAccountRoute
           actions={actions}
           onSelectionCommitted={onSelectionCommitted}
           serviceDependencies={serviceDependencies}
         />
       );
+    case 'settings-account-openai-api':
+      return <SettingsApiAccountRoute route={route} />;
     case 'settings-health-data': // Older route callers use the combined destination.
     case 'settings-privacy':
       return (
@@ -84,6 +101,8 @@ export function SettingsDetailsRoute({
     case 'settings-backup':
       return <SettingsBackupRoute />;
     default:
-      return null;
+      return isRegistryApiKeyAccountRoute(route) ? (
+        <SettingsApiAccountRoute route={route} />
+      ) : null;
   }
 }

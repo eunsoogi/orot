@@ -45,7 +45,7 @@ test('shows the installed application version supplied by native metadata', asyn
   }
 });
 
-test('shows one compact list and preserves each Settings destination', async () => {
+test('groups assistant and general controls and preserves each Settings destination', async () => {
   const onOpenProviderSettings = jest.fn();
   const onOpenAccounts = jest.fn();
   const onOpenPrivacy = jest.fn();
@@ -102,14 +102,14 @@ test('shows one compact list and preserves each Settings destination', async () 
   expect(destinations.queryByTestId('settings-open-backup')).toBeNull();
   expect(screen.queryByTestId('settings-daily-reminder-switch')).toBeNull();
   expect(screen.queryAllByRole('switch')).toHaveLength(0);
-  expect(screen.getByText('AI 제공자와 모델')).toBeTruthy();
-  expect(screen.getByText('연결된 계정')).toBeTruthy();
+  expect(screen.getByText('기능별 모델')).toBeTruthy();
+  expect(screen.getByText('외부 제공자')).toBeTruthy();
   // These destinations keep their actions but no longer expose loading/account subtitles.
   expect(screen.getByTestId('settings-open-provider')).toHaveTextContent(
-    /^AI 제공자와 모델$/,
+    /^기능별 모델$/,
   );
   expect(screen.getByTestId('settings-open-accounts')).toHaveTextContent(
-    /^연결된 계정$/,
+    /^외부 제공자$/,
   );
   expect(screen.queryByText(t('provider.selection.rowLoading'))).toBeNull();
   expect(

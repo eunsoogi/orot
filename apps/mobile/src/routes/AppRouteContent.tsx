@@ -15,6 +15,7 @@ import { AppOverviewRoute } from './AppOverviewRoute';
 import { SavedRecordingsRoute } from './SavedRecordingsRoute';
 import { RecordsRoute } from './RecordsRoute';
 import { ScheduleOwnedRoute } from './ScheduleOwnedRoute';
+import { isRegistryApiKeyAccountRoute } from '../providers/apiKey/apiKeyAccountNavigation';
 import { SettingsRoute } from './SettingsRoute';
 import { SettingsDetailsRoute } from './SettingsDetailsRoute';
 import { HealthRecordsDestination } from './HealthRecordsRoute';
@@ -94,6 +95,16 @@ export function AppRouteContent(routeProps: AppRouteContentProps) {
         );
     }
   }
+  const renderSettings = () => (
+    <SettingsDetailsRoute
+      active={active}
+      actions={actions}
+      calendarSync={calendarSync}
+      onSelectionCommitted={onProviderSelectionCommitted}
+      route={actions.route.name}
+      serviceDependencies={serviceDependencies}
+    />
+  );
   switch (actions.route.name) {
     case 'schedule':
       return (
@@ -177,6 +188,8 @@ export function AppRouteContent(routeProps: AppRouteContentProps) {
         />
       );
     case 'settings-accounts':
+    case 'settings-account-chatgpt':
+    case 'settings-account-openai-api':
     case 'settings-provider':
     case 'settings-privacy':
     case 'settings-privacy-policy':
@@ -188,14 +201,10 @@ export function AppRouteContent(routeProps: AppRouteContentProps) {
     case 'settings-health-data':
     case 'settings-sync-status':
     case 'settings-backup':
-      return (
-        <SettingsDetailsRoute
-          actions={actions}
-          calendarSync={calendarSync}
-          onSelectionCommitted={onProviderSelectionCommitted}
-          route={actions.route.name}
-          serviceDependencies={serviceDependencies}
-        />
-      );
+      return renderSettings();
+    default:
+      return isRegistryApiKeyAccountRoute(actions.route.name)
+        ? renderSettings()
+        : null;
   }
 }

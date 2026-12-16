@@ -62,13 +62,11 @@ test('shows the empty connection state beside its original sign-in action', asyn
   const subscription = within(
     screen.getByTestId('subscription-account-section'),
   );
-  expect(screen.getByRole('header', { name: 'ChatGPT' })).toBeTruthy();
   expect(subscription.getByTestId('chatgpt-account-action')).toBeTruthy();
   expect(subscription.queryByTestId('openai-api-key')).toBeNull();
-  const api = within(screen.getByTestId('openai-api-account'));
-  expect(api.getByTestId('openai-api-connect')).toBeTruthy();
-  expect(api.getByRole('link')).toBeTruthy();
-  expect(api.queryByTestId('chatgpt-account-action')).toBeNull();
+  expect(screen.queryByTestId('openai-api-account')).toBeNull();
+  expect(screen.queryByTestId('anthropic-api-account')).toBeNull();
+  expect(screen.queryByTestId('gemini-api-account')).toBeNull();
   expect(screen.getByTestId('settings-accounts-list')).toBeTruthy();
   expect(screen.getByTestId('settings-accounts-actions')).toBeTruthy();
   expect(screen.queryByTestId('settings-accounts-panels-secondary')).toBeNull();

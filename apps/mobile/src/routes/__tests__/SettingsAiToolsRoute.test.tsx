@@ -42,7 +42,12 @@ test('Settings opens the AI tool catalog from one destination row', async () => 
   );
   const row = screen.getByTestId('settings-open-ai-tools');
   expect(row.props.accessibilityRole).toBe('button');
-  expect(row.props.accessibilityLabel).toBe('AI 도구');
+  expect(row.props.accessibilityLabel).toBe('도구');
+  const group = within(screen.getByTestId('settings-assistant-group'));
+  expect(group.getByTestId('settings-assistant-header')).toBeTruthy();
+  expect(
+    group.getAllByRole('button').map(item => item.props.accessibilityLabel),
+  ).toEqual(['외부 제공자', '기능별 모델', '기억', '도구']);
   await fireEvent.press(row);
   expect(onOpenAiTools).toHaveBeenCalledTimes(1);
   await view.unmount();
