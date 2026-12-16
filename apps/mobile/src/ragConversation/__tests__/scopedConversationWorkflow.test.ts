@@ -146,7 +146,7 @@ test.each([false, true])(
       const system = request.messages.find(
         message => message.role === 'system',
       );
-      if (typeof system?.content !== 'string')
+      if (system?.role !== 'system' || typeof system.content !== 'string')
         throw Error('Expected task instructions.');
       const text = normalize(system.content)!;
       expect(planWire).toContain(text);
@@ -156,8 +156,10 @@ test.each([false, true])(
       expect(text).not.toContain('Use public-web-search');
       expect(text).not.toContain('For Europe PMC');
       const user = request.messages.find(message => message.role === 'user');
-      expect(user?.content).not.toContain('answerRequirements');
-      expect(user?.content).not.toContain('temporalRequirements');
+      if (user?.role !== 'user' || typeof user.content !== 'string')
+        throw Error('Expected the serialized user request.');
+      expect(user.content).not.toContain('answerRequirements');
+      expect(user.content).not.toContain('temporalRequirements');
     }
   },
 );
