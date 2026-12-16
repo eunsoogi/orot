@@ -32,6 +32,13 @@ const dependencies = {
   '../storage/agentMemoryExactDeletion': () =>
     require('../../storage/agentMemoryExactDeletion'),
   '../storage/secureDatabase': () => require('../../storage/secureDatabase'),
+  '../storage/committedScreenRead': () =>
+    require('../../storage/committedScreenRead'),
+  // The storage adapter is mocked, so its schema setup is too.
+  '../storage/agentMemorySchema': () => ({
+    ensureAgentMemorySchema: async () => {},
+    readyAgentMemorySchemaFor: async () => {},
+  }),
 };
 runInNewContext(transformed.code, {
   module: loaded,

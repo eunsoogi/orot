@@ -5,18 +5,20 @@ import { readCommittedRecentSourcePage } from '../committedRecentSourcePage';
 import { listConversationArtifactPage } from '../conversationArtifactPages';
 import { listConversationSessionPage } from '../conversationSessionPages';
 import {
+  openedSessionId,
+  openScreenReadStore,
+  screenReads,
+  type JournalMode,
+  type ScreenReadStore,
+} from '../testSupport/screenReadsDuringHealthKitCommit';
+import {
   appendConversationTurn,
   commitWorkoutPage,
   holdWorkoutPage,
   median,
   now,
-  openedSessionId,
-  openScreenReadStore,
   round,
-  screenReads,
-  type JournalMode,
-  type ScreenReadStore,
-} from '../testSupport/screenReadsDuringHealthKitCommit';
+} from '../testSupport/screenReadWorkload';
 
 jest.mock('@op-engineering/op-sqlite', () => ({}));
 

@@ -35,7 +35,7 @@ import { createConversationRequestStorage } from './conversationRequestStorage';
 import { createConversationTaskCardStorage } from './conversationTaskCards';
 import { withPossibilityDocuments } from './possibilityDocumentContext';
 import type { ConversationArtifact } from './conversationArtifactCodec';
-import { readCommittedScreen } from './committedScreenRead';
+import { readCommittedScreen, screenTransactions } from './committedScreenRead';
 /** Session and source validation share each write transaction; no retry can reopen a removed session. */
 export function createConversationArtifactStorage(
   database: SqlDatabase,
@@ -117,6 +117,11 @@ export function createConversationArtifactStorage(
     writeDirectPhotoReply: createDirectPhotoReplyWriter(database, ensure),
     ...createConversationStoredPhotoLinks(database, ensure),
     ...createConversationProjectionReaders(database, ensure),
+    // Opening a session reads its rows on the screen reader (#4065).
+    readSessionPresentationMany: createConversationProjectionReaders(
+      screenTransactions(database),
+      ensure,
+    ).readSessionPresentationMany,
     readPlainContextPage: createPlainConversationContextReader(
       database,
       listTimeline,

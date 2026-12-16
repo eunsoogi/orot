@@ -212,3 +212,13 @@ export async function readCommittedScreen<T>(
   observer?.('writer');
   return read(owner);
 }
+
+/** `database` whose transactions read one committed state on the screen
+ * reader (#4065); single statements stay on the writer. */
+export function screenTransactions(database: SqlDatabase): SqlDatabase {
+  return {
+    execute: (sql, bindings) => database.execute(sql, bindings),
+    transaction: work =>
+      readCommittedScreen(database, screen => screen.transaction(work)),
+  };
+}
