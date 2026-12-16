@@ -11,10 +11,6 @@ export { runDailyReportWorkflow } from './dailyReportWorkflow';
 export type { RecapExtractionOptions, RecapExtractionOutcome } from './recap/extract';
 export { createProductionChatModel, invokeProductionRequest } from './langchain/production';
 export {
-  registerLookupAnswerActivity,
-  type LookupAnswerActivity,
-} from './langchain/lookupAnswerActivity';
-export {
   createLocalRecordQueryService,
   LOCAL_MEMORY_MAX_RESULTS,
   LOCAL_OBSERVATION_QUERY_TYPES,

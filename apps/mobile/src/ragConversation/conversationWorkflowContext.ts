@@ -3,7 +3,6 @@ import { parsePossibilityConversationReport } from './conversationReportTemplate
 import type { JsonValue } from '@orot/model-runtime';
 import type { RagConversationRunOptions } from './service';
 import { boundedProviderHistory } from './conversationHistoryPayload';
-import { ensureLookupAnswerAppActivity } from './lookupAnswerAppActivity';
 
 /** Keep validated prior dialogue distinct from ordinary, bounded provider history. */
 export function conversationWorkflowContext(
@@ -97,11 +96,11 @@ export function liveTurnContext(options: RagConversationRunOptions) {
   const chat =
     (options.entryIntent ?? 'conversation') === 'conversation' &&
     !workflow.photoInput;
-  const watch = chat && workflow.provider?.capabilities.lookupAnswerWatchdog;
-  // The limits count only foreground time; app state changes alone never stop a reply.
-  if (watch) ensureLookupAnswerAppActivity();
   return {
     context: conversationWorkflowContext(options),
-    watchLookupAnswer: watch ? (true as const) : undefined,
+    watchLookupAnswer:
+      chat && workflow.provider?.capabilities.lookupAnswerWatchdog
+        ? (true as const)
+        : undefined,
   };
 }

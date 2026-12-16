@@ -1,4 +1,3 @@
-import { lookupAnswerActivity } from './lookupAnswerActivity';
 import {
   providerFailure,
   type LanguageModelExecutionOptions,
@@ -9,59 +8,44 @@ import {
 
 type StreamResult = ProviderResult<LanguageModelStreamEvent>;
 
-/** After a return to the foreground, events queued while paused are read first. */
-export const LOOKUP_ANSWER_RESUME_GRACE_MS = 1_000;
-/** A timer this late means JavaScript was suspended without an app-state event. */
-const SUSPENDED_TIMER_SLACK_MS = 5_000;
+/** The limit is counted in steps of at most this length. */
+export const LOOKUP_ANSWER_STEP_MS = 1_000;
+/** A step this much later than planned means the app could not run, for example
+ * while suspended in the background or on a locked device. */
+const LATE_STEP_MS = 1_000;
 
-/** A limit that counts only active time. While inactive it keeps its remaining
- * time; on return it resumes with at least the grace period. */
-function pausableLimit(expire: () => void) {
-  const activity = lookupAnswerActivity();
-  let remaining = 0;
-  let startedAt = 0;
+/** A limit that counts only time in which the app could run. Each step adds the
+ * time that actually passed; a step that wakes far later than planned adds only
+ * its planned share, and it never expires the limit itself: the next step gives
+ * events that queued while the app was stopped a chance to arrive first. While
+ * the app keeps running, the limit ends exactly on time. */
+function runningTimeLimit(expire: () => void) {
+  let limit = 0;
+  let counted = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let paused = !activity.isActive();
-  const halt = () => {
-    if (timer === undefined) return;
-    clearTimeout(timer);
-    timer = undefined;
-    remaining = Math.max(0, remaining - (Date.now() - startedAt));
-  };
-  const run = () => {
-    halt();
-    if (paused) return;
-    startedAt = Date.now();
-    const planned = remaining;
+  const step = (resumed: boolean) => {
+    const planned = resumed
+      ? LOOKUP_ANSWER_STEP_MS
+      : Math.min(LOOKUP_ANSWER_STEP_MS, limit - counted);
+    const startedAt = Date.now();
     timer = setTimeout(() => {
-      timer = undefined;
-      // A suspended app fires its overdue timer on return, possibly before the
-      // app-state event. Treat that as a return, not as silence.
-      if (Date.now() - startedAt > planned + SUSPENDED_TIMER_SLACK_MS) {
-        remaining = LOOKUP_ANSWER_RESUME_GRACE_MS;
-        run();
-      } else expire();
+      const passed = Date.now() - startedAt;
+      const late = passed > planned + LATE_STEP_MS;
+      counted += late ? planned : passed;
+      if (!late && counted >= limit) expire();
+      else step(late);
     }, planned);
   };
-  const unsubscribe = activity.subscribe((active) => {
-    if (!active) {
-      halt();
-      paused = true;
-    } else if (paused) {
-      paused = false;
-      remaining = Math.max(remaining, LOOKUP_ANSWER_RESUME_GRACE_MS);
-      run();
-    }
-  });
   return {
     arm(ms: number) {
-      halt();
-      remaining = ms;
-      run();
+      if (timer !== undefined) clearTimeout(timer);
+      limit = ms;
+      counted = 0;
+      step(false);
     },
     dispose() {
-      halt();
-      unsubscribe();
+      if (timer !== undefined) clearTimeout(timer);
+      timer = undefined;
     },
   };
 }
@@ -87,7 +71,7 @@ export async function* watchLookupAnswerStream(
     settle = resolve;
   });
   const stop = () => settle('stopped');
-  const clock = pausableLimit(() => settle('silent'));
+  const clock = runningTimeLimit(() => settle('silent'));
   let progressed = false;
   const progress = () => {
     if (call.signal.aborted) return;
