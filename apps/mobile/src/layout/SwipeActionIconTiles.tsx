@@ -38,6 +38,31 @@ export function swipeActionCaption(action: SwipeActionIconTile) {
     : action.caption;
 }
 
+type LibraryAction = Pick<
+  SwipeActionIconTile,
+  'label' | 'hint' | 'onPress' | 'testID'
+>;
+
+/** Owners supply only authorized callbacks and spoken names. Keep a caption for
+ * Delete alone and supply UIKit with titles in case either disc cannot be drawn. */
+export function materialShareDeleteActions(
+  remove: LibraryAction,
+  share?: LibraryAction,
+) {
+  const deletion = { ...remove, symbol: 'trash', tone: 'destructive' } as const;
+  if (!share) return [deletion] as const;
+  return [
+    {
+      ...share,
+      caption: share.label,
+      symbol: 'square.and.arrow.up',
+      tone: 'primary',
+      iconOnly: true,
+    },
+    { ...deletion, iconOnly: true },
+  ] as const;
+}
+
 /** Matches the compact circle and caption of native History without inheriting
  * UIKit's full-swipe dispatch. The swipe host owns when actions may run. */
 export function SwipeActionIconTiles({

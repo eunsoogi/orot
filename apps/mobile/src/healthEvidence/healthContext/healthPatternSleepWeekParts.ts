@@ -1,10 +1,17 @@
-import type { HealthPatternPlan } from './healthPatternCatalog';
-import { MAX_SELECTED_HEALTH_PATTERN_REFERENCES } from './healthPatternEligibility';
+import {
+  recordedSleepPlan,
+  type HealthPatternPlan,
+} from './healthPatternCatalog';
+import {
+  MAX_SELECTED_HEALTH_PATTERN_REFERENCES,
+  type HealthPatternAvailability,
+} from './healthPatternEligibility';
 import {
   maximumSelectedSleepMembers,
   type PatternSleepEpisode,
 } from './healthPatternSleepAggregate';
 import {
+  splitObservedWeekParts,
   weekdayWeekendAvailability,
   weekdayWeekendMetric,
 } from './healthPatternWeekdayWeekend';
@@ -12,6 +19,7 @@ import {
 const metrics = ['asleep-duration', 'bedtime-clock', 'wake-clock'] as const;
 
 export function selectedSleepWeekPartMetric(plan: HealthPatternPlan) {
+  if (plan === recordedSleepPlan) return 'asleep-duration' as const;
   const metric = weekdayWeekendMetric(plan);
   return metrics.find(candidate => candidate === metric);
 }
@@ -42,12 +50,33 @@ export function sleepWeekPartReferenceMode(
 export function sleepWeekPartAvailability(
   episodes: readonly PatternSleepEpisode[],
   canSelect: (plan: HealthPatternPlan) => boolean,
-) {
+): HealthPatternAvailability[] {
   const membership = new Map(
     episodes.map(episode => [episode.bedtimeDate, episode.memberCount]),
   );
   const mode = sleepWeekPartReferenceMode(episodes);
-  if (membership.size !== episodes.length || !mode) return [];
+  if (!episodes.length || membership.size !== episodes.length || !mode)
+    return [];
+  // Use the same complete nights, reference budget and receipt reader for a
+  // descriptive average when a weekday/weekend comparison is impossible.
+  const { lower, upper } = splitObservedWeekParts(
+    episodes,
+    episode => episode.bedtimeDate,
+  );
+  if (!lower.length || !upper.length) {
+    if (!canSelect(recordedSleepPlan)) return [];
+    return [
+      {
+        planId: recordedSleepPlan.id,
+        coverage: 'observed',
+        observationCount: episodes.length,
+        selectedReferenceCount:
+          mode === 'episode'
+            ? episodes.length
+            : episodes.reduce((sum, episode) => sum + episode.memberCount, 0),
+      },
+    ];
+  }
   return metrics.flatMap(metric =>
     weekdayWeekendAvailability(
       metric,

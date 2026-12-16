@@ -14,7 +14,11 @@ jest.mock('../src/multiAgent/modelCallFreshness', () => ({
 
 const call = jest.mocked(callModelWithEvidenceFreshness);
 const original: LanguageModelRequest = {
-  messages: [{ role: 'user', content: 'Read the synthetic entry.' }],
+  messages: [
+    { role: 'system', content: 'private prior messages' },
+    { role: 'user', content: 'private evidence and instructions' },
+  ],
+  responseFormat: { name: 'private_result', schema: { type: 'object' } },
 };
 const response = (
   query: string,
@@ -39,6 +43,7 @@ function fixture(remote = false, denied = false) {
   const context: RuntimeContext<{ summary: string }> = {
     options: {
       ...run.options,
+      request: 'Read the synthetic entry.',
       onNativeToolDenial,
       execution: {
         ...execution,
@@ -47,7 +52,7 @@ function fixture(remote = false, denied = false) {
       },
       provider: {
         ...provider,
-        capabilities: { ...provider.capabilities, processing: 'on-device' },
+        capabilities: { ...provider.capabilities, processing: remote ? 'remote' : 'on-device' },
       },
       tools: [tool],
     },
@@ -67,32 +72,35 @@ function fixture(remote = false, denied = false) {
   return { consume, context, controller, check, state, onNativeToolDenial, onTaskStreamEvent };
 }
 
-test('a single corrected call uses the ordinary lookup node, one model slot and no preview', async () => {
-  const run = fixture();
-  call.mockResolvedValueOnce({ status: 'response', response: response('same') });
-  await expect(run.consume()).resolves.toMatchObject({
-    modelCalls: 2,
-    phase: 'evidence_search',
-    selectedToolId: 'search_records',
-  });
-  expect(run.context.pendingNativeToolCallId).toBe('second');
-  expect(run.context.researchInput).toEqual({ query: 'same' });
-  expect(run.check).toHaveBeenCalledWith({ query: 'same' });
-  expect(run.onNativeToolDenial.mock.calls).toEqual([['arguments_rejected']]);
-  expect(run.onTaskStreamEvent).not.toHaveBeenCalled();
-  const request = call.mock.calls[0]![1];
-  expect(request.tools?.map((tool) => tool.name)).toEqual(['search_records']);
-  expect(request.toolChoice).toBe('required');
-  expect(request.messages[0]).toEqual(original.messages[0]);
-  expect(request.messages.at(-1)).toMatchObject({
-    role: 'system',
-    content: expect.stringContaining('Invalid lookup arguments.'),
-  });
-  expect(JSON.stringify(request)).not.toContain('untrusted preview');
-  expect(JSON.stringify(run.context.nativeToolMessages)).not.toContain('first');
-  await expect(run.consume(response('', 'later'))).resolves.toMatchObject({ terminal: true });
-  expect(call).toHaveBeenCalledTimes(1);
-});
+test.each([false, true])(
+  'one correction uses one slot and no preview (remote = %s)',
+  async (remote) => {
+    const run = fixture(remote);
+    call.mockResolvedValueOnce({ status: 'response', response: response('same') });
+    await expect(run.consume()).resolves.toMatchObject({
+      modelCalls: 2,
+      phase: 'evidence_search',
+      selectedToolId: 'search_records',
+    });
+    expect(run.context.pendingNativeToolCallId).toBe('second');
+    expect(run.context.researchInput).toEqual({ query: 'same' });
+    expect(run.check).toHaveBeenCalledWith({ query: 'same' });
+    expect(run.onNativeToolDenial.mock.calls).toEqual([['arguments_rejected']]);
+    expect(run.onTaskStreamEvent).not.toHaveBeenCalled();
+    const request = call.mock.calls[0]![1];
+    expect(request.tools?.map((tool) => tool.name)).toEqual(['search_records']);
+    expect(request.toolChoice).toBe('required');
+    expect(request.messages).toEqual([
+      { role: 'system', content: expect.stringContaining('Invalid lookup arguments.') },
+      { role: 'user', content: run.context.options.request },
+    ]);
+    expect(request.responseFormat).toBeUndefined();
+    expect(JSON.stringify(request)).not.toMatch(/untrusted preview|private|first/);
+    expect(JSON.stringify(run.context.nativeToolMessages)).not.toContain('first');
+    await expect(run.consume(response('', 'later'))).resolves.toMatchObject({ terminal: true });
+    expect(call).toHaveBeenCalledTimes(1);
+  },
+);
 
 test.each([
   ['another bad call', response('')],
@@ -114,36 +122,31 @@ test.each([
   expect(run.onTaskStreamEvent).not.toHaveBeenCalled();
 });
 
-test.each([
-  'remote',
-  'denied',
-  'unknown',
-  'ambiguous',
-  'no answer slot',
-  'no tool slot',
-  'too large',
-])('skips correction when %s', async (reason) => {
-  const run = fixture(reason === 'remote', reason === 'denied');
-  const reply =
-    reason === 'unknown'
-      ? response('', 'id', 'unknown')
-      : reason === 'ambiguous'
-        ? { ...rejected, toolCalls: [...rejected.toolCalls, ...rejected.toolCalls] }
-        : rejected;
-  const budget = {
-    ...run.state.budget,
-    ...(reason === 'no answer slot' && { maxModelCalls: 2 }),
-    ...(reason === 'too large' && { maxPayloadBytes: 4 }),
-  };
-  await expect(
-    run.consume(reply, { budget, toolCalls: reason === 'no tool slot' ? 1 : 0 }),
-  ).resolves.toMatchObject({ terminal: true });
-  expect(call).not.toHaveBeenCalled();
-  expect(run.context.researchInput).toBeUndefined();
-});
+test.each(['denied', 'unknown', 'ambiguous', 'no answer slot', 'no tool slot', 'too large'])(
+  'skips correction when %s',
+  async (reason) => {
+    const run = fixture(true, reason === 'denied');
+    const reply =
+      reason === 'unknown'
+        ? response('', 'id', 'unknown')
+        : reason === 'ambiguous'
+          ? { ...rejected, toolCalls: [...rejected.toolCalls, ...rejected.toolCalls] }
+          : rejected;
+    const budget = {
+      ...run.state.budget,
+      ...(reason === 'no answer slot' && { maxModelCalls: 2 }),
+      ...(reason === 'too large' && { maxPayloadBytes: 4 }),
+    };
+    await expect(
+      run.consume(reply, { budget, toolCalls: reason === 'no tool slot' ? 1 : 0 }),
+    ).resolves.toMatchObject({ terminal: true });
+    expect(call).not.toHaveBeenCalled();
+    expect(run.context.researchInput).toBeUndefined();
+  },
+);
 
 test.each(['before', 'during'])('Stop %s correction prevents a lookup', async (when) => {
-  const run = fixture();
+  const run = fixture(true);
   if (when === 'before') run.controller.abort();
   call.mockImplementationOnce(async () => {
     run.controller.abort();
@@ -164,7 +167,7 @@ test('correction does not submit a previous completed handoff a second time', as
   call.mockResolvedValueOnce({ status: 'response', response: response('same') });
   await expect(run.consume()).resolves.toMatchObject({ phase: 'evidence_search' });
   const revised = call.mock.calls[0]![1];
-  expect(revised.messages).toContainEqual(original.messages[0]);
+  expect(revised.messages).toContainEqual({ role: 'user', content: run.context.options.request });
   expect(
     revised.messages.some(
       (m) => m.role === 'tool' || (m.role === 'assistant' && m.toolCalls?.length),

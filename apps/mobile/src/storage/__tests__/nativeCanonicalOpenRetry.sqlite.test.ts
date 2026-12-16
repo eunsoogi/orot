@@ -1,4 +1,5 @@
 import type { NativeSettledTransaction } from '../nativeTransactionSettlement';
+import { savedMemoryShareRevision } from '../savedMemoryShareRevision';
 import type { DB } from '@op-engineering/op-sqlite';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 
@@ -117,6 +118,13 @@ test('first install publishes the original native connection after real SQLite s
     const first = storage.openLocalStorage();
     expect(storage.openLocalStorage()).toBe(first);
     expect(await first).toBe(await storage.openLocalStorage());
+    const revision = await savedMemoryShareRevision(sql.database);
+    expect(revision).toBeDefined();
+    expect(
+      await savedMemoryShareRevision(
+        await storage.openLocalAgentMemoryDatabase(),
+      ),
+    ).toBe(revision);
     expect(random).toHaveBeenCalledTimes(1);
     expect(openNative).toHaveBeenCalledTimes(1);
     expect(publish).toHaveBeenCalledTimes(1);

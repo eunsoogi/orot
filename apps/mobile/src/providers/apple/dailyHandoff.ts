@@ -1,5 +1,6 @@
 import type { LanguageModelProvider } from '@orot/model-runtime';
 import type { AppleGenerationOptions } from '@orot/provider-apple';
+import { dailyBridgeAudit } from './dailyBridgeAudit';
 import { bindDailyAppleRequest } from './dailyRequestBinding';
 import { dailyAppleProtection } from './nativeBridge';
 
@@ -33,7 +34,11 @@ export function openAppleDailyHandoff(
             ...options,
             analysisContextWindow,
             nativeHandoffFence: async () => {
-              if (!current() || !(await reprove()) || !current()) return;
+              if (!current()) {
+                dailyBridgeAudit.authorityLost();
+                return;
+              }
+              if (!(await reprove()) || !current()) return;
               bindDailyAppleRequest(wire, runId, epoch);
               return { current, dispose: () => {} };
             },

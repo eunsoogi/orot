@@ -71,7 +71,7 @@ export async function generateConversationTemplateProposal(input: {
   if (
     input.healthPatternWeeks &&
     ownedIds?.length &&
-    ownedIds.length <= 3 &&
+    ownedIds.length <= 5 &&
     new Set(ownedIds).size === ownedIds.length &&
     ownedIds.every((id) => id.length <= 128 && /^[a-z_]+:[a-z-]+:[a-z-]+:[a-z_]+$/.test(id))
   ) {
@@ -85,7 +85,7 @@ export async function generateConversationTemplateProposal(input: {
       ? [...intents, visitFollowup, ...patternChoices]
       : [...intents, ...patternChoices];
   const patternGuidance = patternChoices.length
-    ? ` The current Pattern Finder period is ${input.healthPatternWeeks} complete weeks. For an explicit request to compare two recorded health measures, choose exactly an offered health-pattern option only if it matches the named measures, orientation, and time relationship. For an explicit request to compare the user’s recorded measures, choose health-pattern-clarify when zero or multiple offered plans match. Do not use clarification for an ordinary lookup, general health question, urgent request, or text that merely mentions a metric. For a named health-pattern plan also return weeks as the exact count string the user explicitly asked for, or current only if the user gave no period. If they named an ambiguous or unsupported period, choose health-pattern-clarify. For non-plan decisions return intent alone. Never guess a measure, time range, threshold, or causality.`
+    ? ` The current Pattern Finder period is ${input.healthPatternWeeks} complete weeks. For an explicit request to compare two recorded health measures, choose exactly an offered health-pattern option only if it matches the named measures, orientation, and time relationship. Only select observed_nights for an explicit request for average recorded sleep, never a comparison. For an explicit request to compare the user’s recorded measures, choose health-pattern-clarify when zero or multiple offered plans match. Do not use clarification for an ordinary lookup, general health question, urgent request, or text that merely mentions a metric. For a named health-pattern plan also return weeks as the exact count string the user explicitly asked for, or current only if the user gave no period. If they named an ambiguous or unsupported period, choose health-pattern-clarify. For non-plan decisions return intent alone. Never guess a measure, time range, threshold, or causality.`
     : '';
   const value = await callModel(
     input.provider,

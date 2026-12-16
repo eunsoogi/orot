@@ -31,16 +31,8 @@ export async function correctNativeRead<T>(
   ) => Promise<Partial<WorkflowState> | undefined>,
 ): Promise<Partial<WorkflowState> | undefined> {
   const call = rejected.toolCalls[0];
+  if (!call || tool.execution !== 'local_read_only' || context.options.photoInput) return;
   if (
-    !call ||
-    tool.execution !== 'local_read_only' ||
-    context.options.execution.remoteProcessing ||
-    context.options.provider.capabilities.processing !== 'on-device'
-  )
-    return;
-  const accept = tool.nativeArgumentCorrection?.(call.arguments);
-  if (
-    !accept ||
     !build ||
     context.nativeArgumentCorrectionUsed ||
     state.modelCalls + 2 > executionLimit(state.budget, 'maxModelCalls') ||
@@ -50,9 +42,16 @@ export async function correctNativeRead<T>(
     context.nativeToolMessages?.some((message) => hasToolCallIdentity(message, call.id))
   )
     return;
-  const request = build();
-  const definition = request.tools?.find((t) => t.name === tool.id);
+  const definition = build().tools?.find((t) => t.name === tool.id);
   if (!definition) return;
+  let accept: ((input: JsonObject) => boolean) | undefined;
+  try {
+    accept = tool.nativeArgumentCorrection?.(call.arguments);
+  } catch {
+    // A reader that cannot establish the rejected scope cannot authorize a repair.
+    return;
+  }
+  if (!accept) return;
   context.nativeArgumentCorrectionUsed = true;
   reportNativeToolDenial(context, 'arguments_rejected');
   if (context.signal.aborted) {
@@ -61,19 +60,26 @@ export async function correctNativeRead<T>(
   }
   const next = { ...state, modelCalls: state.modelCalls + 1 };
   reportProgress(context, { type: 'model_started', phase: 'revised_response' });
-  const result = await callModelWithEvidenceFreshness(context, {
-    ...request,
+  // Start a separate, consent-checked request for the exact selected recipient.
+  // Neither the answer schema, prior evidence nor pending steering belongs here.
+  const correction = {
+    ...context,
+    correctingNativeRead: true as const,
+    midTurnSteeringBudget: undefined,
+  };
+  const result = await callModelWithEvidenceFreshness(correction, {
     messages: [
-      ...request.messages,
       {
         role: 'system',
         content:
           'Invalid lookup arguments. Correct the single call using its schema. Preserve the requested period, record types and source.',
       },
+      { role: 'user', content: context.options.request },
     ],
     tools: [definition],
     toolChoice: 'required',
   });
+  if (correction.outcome) context.outcome = correction.outcome;
   const { modelCalls } = next;
   if (context.signal.aborted) {
     canceled(context);

@@ -225,7 +225,7 @@ export interface EvidenceSearchTool {
   readonly nativeToolInputSchema?: JsonObject;
   /** Opt in a read-only schema to one model correction. The gate compares only
    * validated domain input with the rejected scope, without exposing it to a model. */
-  nativeArgumentCorrection?(rejected: unknown): (parsed: JsonObject) => boolean;
+  nativeArgumentCorrection?(rejected: unknown): ((parsed: JsonObject) => boolean) | undefined;
   parseInput(value: unknown): JsonObject | undefined;
   search(
     request: EvidenceSearchRequest,

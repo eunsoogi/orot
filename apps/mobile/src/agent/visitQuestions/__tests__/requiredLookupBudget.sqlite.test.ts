@@ -17,6 +17,7 @@ import {
   visitHealthFixture,
 } from '../testSupport/healthContextFixture';
 import { selectedOption } from '../testSupport/workflowFixtures';
+import { visitCivilDateCases } from '../testSupport/visitCivilDateCases';
 
 test.each(['read', 'missing-tool'] as const)(
   'admits the bounded portable first Visit lookup and never accepts it as a final answer (%s)',
@@ -104,16 +105,23 @@ test.each(['read', 'missing-tool'] as const)(
   },
 );
 
-test.each(['apple', 'shared'] as const)(
-  'direct Visit admits the authoritative meal/photo period tool through %s transport',
-  async transport => {
+test.each(
+  (['apple', 'shared'] as const).flatMap(transport =>
+    visitCivilDateCases.map(
+      ([name, zone, now, from, to, expected]) =>
+        [transport, name, zone, now, from, to, expected] as const,
+    ),
+  ),
+)(
+  'direct Visit checks the local civil period before the %s transport read (%s)',
+  async (transport, _name, timeZone, clock, fromDate, toDate, expected) => {
     const fixture = await visitHealthFixture();
     const readMeals = jest.fn(async () => undefined);
     const tool = createVisitConversationTool({
       photos: [],
       readMeals,
-      timeZone: 'UTC',
-      now: () => '2026-10-05T12:00:00.000Z',
+      timeZone,
+      now: () => clock,
       metadata: new Map(),
       notice: () => {},
     });
@@ -155,7 +163,7 @@ test.each(['apple', 'shared'] as const)(
           {
             id: 'synthetic-meal-read',
             name: visitConversationToolId,
-            arguments: { fromDate: '2026-10-02', toDate: '2026-10-03' },
+            arguments: { fromDate, toDate },
           },
         ],
       });
@@ -190,11 +198,17 @@ test.each(['apple', 'shared'] as const)(
         providerErrorCode: 'unsupported_capability',
       });
       expect(afterSerialization).toHaveBeenCalledTimes(1);
+      if (!expected) {
+        expect(readMeals).not.toHaveBeenCalled();
+        expect(result.status).not.toBe('ready');
+        expect(await fixture.records.list('visit_question')).toEqual([]);
+        return;
+      }
       expect(readMeals).toHaveBeenCalledTimes(1);
       expect(readMeals).toHaveBeenCalledWith(
         expect.objectContaining({
-          fromInclusive: '2026-10-02T00:00:00.000Z',
-          toExclusive: '2026-10-04T00:00:00.000Z',
+          fromInclusive: expected[0],
+          toExclusive: expected[1],
         }),
         expect.any(AbortSignal),
       );
