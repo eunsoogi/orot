@@ -33,7 +33,9 @@ test.each([
     expect(modal).toHaveProp('presentationStyle', 'pageSheet');
     expect(modal).toHaveProp('allowSwipeDismissal', true);
     expect(
-      pick.getByTestId('fixture-picker-grabber', { includeHiddenElements: true }),
+      pick.getByTestId('fixture-picker-grabber', {
+        includeHiddenElements: true,
+      }),
     ).toHaveProp('pointerEvents', 'none');
     expect(pick.getByTestId('fixture-picker-dock')).toHaveProp(
       'layoutMode',
