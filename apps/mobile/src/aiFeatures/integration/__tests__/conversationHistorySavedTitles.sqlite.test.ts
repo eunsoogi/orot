@@ -56,7 +56,8 @@ test('a saved conversation shows the same title in History and once open, after 
       sources: [],
       citations: [],
     });
-    for (const _launch of [1, 2]) {
+    // The second launch reads the same database again.
+    for (let launch = 0; launch < 2; launch++) {
       const store = sessionsFor(storage);
       await store.loadHistory();
       const listed = {

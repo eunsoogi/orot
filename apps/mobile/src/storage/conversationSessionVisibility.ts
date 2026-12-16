@@ -16,7 +16,10 @@ import { protectedDatabaseOwnerIdentity } from './protectedReadEpoch';
 import { drainVisitQuestionRemovals } from './visitQuestionRemovalLog';
 import { listConversationSessionPage } from './conversationSessionPages';
 import { settleConversationSessionList } from './conversationSessionList';
-import { readConversationSessionTitles } from './conversationSessionTitles';
+import {
+  readConversationSessionTitles,
+  type SavedSessionTitle,
+} from './conversationSessionTitles';
 import { isConversationPhotoSourceId } from '../ragConversation/conversationSubmittedInput';
 
 // Match the native deletion fence. Completed claims keep the ownership ban.
@@ -85,10 +88,12 @@ export function createConversationSessionVisibility(
       });
       return {
         ...page,
-        items: page.items.map(item => {
-          const title = titles.get(item.id);
-          return title ? { ...item, title } : item;
-        }),
+        items: page.items.map(
+          (item): typeof item & { readonly title?: SavedSessionTitle } => {
+            const title = titles.get(item.id);
+            return title ? { ...item, title } : item;
+          },
+        ),
       };
     },
     async readSessionTitles(

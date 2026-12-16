@@ -113,7 +113,9 @@ export async function setupConversationSessionList(tx: SqlExecutor) {
   await setupConversationArtifactTitles(tx);
 }
 
-const settleBatch = 64;
+// Large enough that a typical history settles in one listing after an upgrade,
+// small enough to keep each write transaction short.
+const settleBatch = 500;
 
 /** Settle at most one batch of pending sessions. Returns whether any remain. */
 export async function settleConversationSessionList(

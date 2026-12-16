@@ -44,7 +44,8 @@ export function createConversationSessionReadPorts(input: {
   // A conversation opened outside History shows the title History lists for it.
   const attachExisting: typeof attach = async (...args) => {
     const id = await attach(...args);
-    if (options.readSavedHistoryDisplay) refreshTitles(id).catch(() => {});
+    if (options.readSavedHistoryDisplay)
+      await refreshTitles(id).catch(() => {});
     return id;
   };
   const listed = createConversationListedSessions({
