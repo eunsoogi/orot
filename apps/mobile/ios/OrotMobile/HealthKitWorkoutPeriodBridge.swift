@@ -200,7 +200,7 @@ private enum WorkoutPeriodBridgeOperations {
         WorkoutPeriodDiagnostics.report(reason, since: retired.started)
         retired.expiry.cancel()
         retired.work.cancel()
-        retired.call.resolve(["status": "unavailable"])
+        retired.call.resolve(reason == .timeout ? ["status": "unavailable", "reason": "timeout"] : ["status": "unavailable"])
     }
 }
 

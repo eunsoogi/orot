@@ -7,6 +7,7 @@ import { workoutReadDiagnostics } from '../../healthkit/workoutReadDiagnostics';
 import type { WorkoutPeriodResult } from '../../healthkit/workoutPeriodNativeRead';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import {
+  acquireWorkoutReadEpoch,
   awaitIndependentReadSettlement,
   hasPendingWorkoutMetadata,
 } from '../../storage/protectedReadEpoch';
@@ -37,6 +38,7 @@ type PreviousWorkoutOwner = Readonly<{
   period: WorkoutPeriod;
   cohort: readonly PeriodWorkout[];
   choice: string | null;
+  nativeDeadlineRecovery?: true;
 }>;
 const trace = workoutReadDiagnostics('overview');
 const unavailable: Read = { result: unavailableOverviewWorkout };
@@ -55,11 +57,16 @@ export async function readOverviewHeartWorkout(
   const native = conversationExecutionNative();
   const current = () =>
     !signal.aborted && parentCurrent() && native?.currentPhase?.() === 'active';
-  // Ownership and phase only; the app asks no separate protection witness.
-  // Keep the asynchronous boundary so a committing writer settles first.
+  // Ordinary reads keep their existing asynchronous ownership boundary.
+  // A deadline replacement additionally needs fresh native protection both
+  // before admission and at final publication, not the prior owner's proof.
   const confirm = async () => {
     await null;
-    return current();
+    if (!current()) return false;
+    return (
+      !previous?.nativeDeadlineRecovery ||
+      ((await native?.protectedDataAvailable()) === true && current())
+    );
   };
   try {
     if (
@@ -93,8 +100,12 @@ export async function readOverviewHeartWorkout(
     let preparedForRecovery: boolean | undefined;
     let recoveredNative = false;
     while (owned()) {
-      // Owner-only: unrelated writers neither delay nor retire this read.
-      const epoch = overviewWorkoutOwnerLease(recoveryOwnerCurrent);
+      // Regular reads ignore unrelated writers; a deadline replacement pins the workout revision.
+      const deadlineRecovery = previous?.nativeDeadlineRecovery === true;
+      const epoch = deadlineRecovery
+        ? acquireWorkoutReadEpoch(database)
+        : overviewWorkoutOwnerLease(recoveryOwnerCurrent);
+      if (!epoch) return unavailable;
       const target: OverviewWorkoutReadOwner = { abort, epoch };
       let retained = false;
       try {
@@ -132,6 +143,7 @@ export async function readOverviewHeartWorkout(
         const validated = result && (await resultCurrent());
         if (
           !validated &&
+          !deadlineRecovery &&
           !nativeUnavailable &&
           (cohort.dispatched()
             ? !recoveredNative
@@ -162,10 +174,12 @@ export async function readOverviewHeartWorkout(
         }
         if (!validated || !result) return unavailable;
         if (result.status === 'unavailable') {
+          const nativeDeadline = transientBridgeFailure === 'timeout';
           const dispatched = cohort.dispatched();
-          // A protection refusal or stale owner is terminal. A busy bridge can be
-          // re-read once on foreground with the same protected source.
+          // Generic native refusal and a second deadline attempt are terminal.
+          // Unlike a legacy busy result, a deadline never schedules a foreground read.
           if (
+            previous?.nativeDeadlineRecovery ||
             (previous && !manualRetry) ||
             !transientBridgeFailure ||
             !dispatched?.length ||
@@ -177,6 +191,7 @@ export async function readOverviewHeartWorkout(
             period,
             choice: observedChoice,
             cohort: dispatched.map(workout => ({ ...workout })),
+            ...(nativeDeadline && { nativeDeadlineRecovery: true as const }),
           };
           let recoveryClaimed = false;
           const recover = async (manual: boolean) => {
@@ -184,6 +199,11 @@ export async function readOverviewHeartWorkout(
             recoveryClaimed = true;
             try {
               if (!(await confirm()) || !liveOwner()) return;
+              if (
+                nativeDeadline &&
+                ((await native?.protectedDataAvailable()) !== true || !owned())
+              )
+                return;
               return await readOverviewHeartWorkout(
                 abort,
                 parentCurrent,
@@ -196,15 +216,15 @@ export async function readOverviewHeartWorkout(
               if (manual) recoveryClaimed = false;
             }
           };
-          // Explicit recovery shares the guarded owner, selection and actual
-          // cohort, but can offer another retry for another transient result.
+          // Explicit retry uses the same guarded owner, selection and cohort.
           return {
             result: unavailable.result,
             recoveryOwnerCurrent,
             retryWorkout: () => recover(true),
-            ...(!previous && {
-              recoverWorkoutOnForeground: () => recover(false),
-            }),
+            ...(!previous &&
+              !nativeDeadline && {
+                recoverWorkoutOnForeground: () => recover(false),
+              }),
           };
         }
         target.settled = true;
