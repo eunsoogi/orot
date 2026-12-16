@@ -53,13 +53,16 @@ export function FloatingAssistantSurface({
   const { width } = useWindowDimensions();
   const contentWidth = frame?.availableContentFrame.width ?? width;
   const identityLane = Math.min(contentWidth, identityWidth ?? contentWidth);
-  // Only a profile wide enough to reach the gear moves. Keep the body,
-  // reading column, passive blur and already safe centered profile unchanged.
+  // The profile and reply share the same center. If the gear is close,
+  // shorten both sides of the interactive lane instead of shifting its axis.
   const profileWidth = Math.min(assistantProfileMaximumWidth, identityLane);
   const existingTrailing =
     contentWidth - identityLane + (identityLane - profileWidth) / 2;
-  const profileTrailing =
-    2 * Math.max(0, floatingSettingsInset - existingTrailing);
+  const profileShortfall = Math.max(
+    0,
+    floatingSettingsInset - existingTrailing,
+  );
+  const centeredProfileWidth = Math.max(0, profileWidth - 2 * profileShortfall);
   const reservedHeight = !hideIdentity && appearance?.ready ? height : 0;
   useEffect(() => {
     onReplyViewport?.(
@@ -114,7 +117,7 @@ export function FloatingAssistantSurface({
               pointerEvents="box-none"
               style={[
                 styles.profileColumn,
-                profileTrailing > 0 && { paddingEnd: profileTrailing },
+                profileShortfall > 0 && { maxWidth: centeredProfileWidth },
               ]}
               testID="assistant-profile-content-column"
             >
