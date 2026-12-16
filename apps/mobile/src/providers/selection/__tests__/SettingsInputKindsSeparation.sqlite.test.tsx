@@ -10,6 +10,12 @@ import { photoSelection } from '../../apiKey/testSupport/apiKeyPhotoSelection';
 import { SettingsDietRecordSharingSection } from '../../../routes/SettingsDietRecordSharingSection';
 import { providerSelectionStore } from '../keychainSelectionStore';
 
+// This fixture mounts the section directly; production Settings supplies the focused route.
+jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
+  useIsFocused: () => true,
+}));
+
 const meal = (rows: readonly SettingsConsentPermission[] = []) =>
   rows.some(row => row.dataCategories.includes('meal_records'));
 const file = (rows: readonly SettingsConsentPermission[] = []) =>

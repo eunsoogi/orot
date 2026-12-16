@@ -7,6 +7,12 @@ import { saveModelSettingsConsent } from '../../../agent/execution/saveModelSett
 import { SettingsDietRecordSharingSection } from '../../../routes/SettingsDietRecordSharingSection';
 import { providerSelectionStore } from '../keychainSelectionStore';
 
+// This fixture mounts the section directly; production Settings supplies the focused route.
+jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
+  useIsFocused: () => true,
+}));
+
 const toggle = 'settings-consent-mealRecords';
 
 test('Diet owns explicit meal review, durable switch and revocation, with no model write', async () => {

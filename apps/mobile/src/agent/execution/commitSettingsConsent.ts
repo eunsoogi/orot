@@ -32,9 +32,12 @@ export async function commitSettingsConsent(input: {
   const { prior, next: suspended } =
     input.expectedGeneration === undefined
       ? await (async () => {
-          const prior = await input.authority.current();
+          const previousAuthority = await input.authority.current();
           if (!requestCurrent()) throw new Error('Settings decision cancelled');
-          return { prior, next: await input.authority.suspend() };
+          return {
+            prior: previousAuthority,
+            next: await input.authority.suspend(),
+          };
         })()
       : await input.authority.suspendForJointReplacement(
           requestCurrent,

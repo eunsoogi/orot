@@ -48,7 +48,7 @@ export function SettingsDietRecordSharingSection({
       refresh();
     };
     const unsubscribeSelection = subscribeSavedMealRecordSettings(invalidate);
-    void readSavedMealRecordSettings(signal).then(
+    readSavedMealRecordSettings(signal).then(
       next => {
         if (signal.aborted || !next?.isCurrent()) return;
         unsubscribe =
@@ -91,7 +91,7 @@ export function SettingsDietRecordSharingSection({
       scope.current === captured &&
       !captured.signal.aborted &&
       operation.current === pending;
-    void (async () => {
+    (async () => {
       try {
         if (next) {
           const allowed = await confirmDisclosure(
