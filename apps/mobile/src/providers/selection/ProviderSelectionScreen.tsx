@@ -138,7 +138,8 @@ export default function ProviderSelectionScreen({
     presentation === 'settings-accounts' ? null : (
       <ProviderSelectionFooter
         registerActions={registerActions}
-        showSummary={presentation !== 'settings-provider'}
+        showSummary={!featureSections && presentation !== 'settings-provider'}
+        featureLayout={featureSections}
         inlineConsent={!unifiedReview}
         searchChoices={unifiedReview ? undefined : search.choices}
         mealChoice={unifiedReview ? search.mealChoice : undefined}

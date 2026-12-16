@@ -69,6 +69,7 @@ export function withNavigationTopClearance(
   const availableContentFrame = frame.availableContentFrame;
   return {
     ...frame,
+    preChromeContentTop: frame.preChromeContentTop ?? availableContentFrame.y,
     availableContentFrame: {
       ...availableContentFrame,
       y:
