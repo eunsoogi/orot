@@ -4,7 +4,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { readFileSync, existsSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { iosTestConfig, iosTestSelectionProfile, speechJourneyTests } from './ios-test-config.mjs';
+import { resolveIosTestRunProfile, speechJourneyTests } from './ios-test-config.mjs';
 import { backupTests, iosTestInventory } from './ios-test-inventory.mjs';
 import { resolveIosTestProfileSelection } from './ios-test-profile-selection.mjs';
 import { verifyIosTestSimulator } from './ios-test-simulator.mjs';
@@ -24,17 +24,14 @@ import { iosTestXcodeArguments } from './ios-test-xcode-arguments.mjs';
 import { prepareSelectedMedicalDocumentPhoto } from './medical-document-photo-fixture.mjs';
 import { verifySystemAppearanceSelection } from './run-ios-system-appearance-test.mjs';
 
-const [profile, runFile, ownerFile, results, ...selected] = process.argv.slice(2);
+const [destination, runFile, ownerFile, results, ...selected] = process.argv.slice(2);
 if (!results)
   throw new Error(
     'Usage: run-ios-tests.mjs <profile> <xctestrun> <owner-file> <xcresult> [test-identifiers]',
   );
-const spec = iosTestConfig(profile);
-// The owned destination is verified for the requested profile. Compact and wide then reuse
-// every Core selection rule, so only Core's admitted cases and host phases can run there.
-const selectionProfile = iosTestSelectionProfile(profile);
+const { spec, selectionProfile: profile } = resolveIosTestRunProfile(destination);
 const owner = JSON.parse(readFileSync(ownerFile, 'utf8'));
-if (verifyIosTestSimulator(owner, profile).state !== 'Booted')
+if (verifyIosTestSimulator(owner, destination).state !== 'Booted')
   throw new Error('iOS tests require their booted owned simulator');
 if (!existsSync(runFile) || existsSync(results))
   throw new Error('Missing products or existing integration results');
@@ -43,7 +40,7 @@ const tests = selected.length
   : iosTestInventory(profile, process.env.OROT_IOS_TEST_SUITE ?? 'all');
 const backupSelection = tests.some((test) => test.includes('/BackupPersistenceUITests/'));
 const { fixtureSelection, hostPreparation, isFixtureProfile } = resolveIosTestProfileSelection(
-  selectionProfile,
+  profile,
   tests,
   process.env.OROT_IOS_TEST_PHASE,
   process.env.TEST_RUNNER_OROT_ROTATION_CONTROL,
@@ -53,15 +50,15 @@ const { fixtureSelection, hostPreparation, isFixtureProfile } = resolveIosTestPr
 const fixtureSession = /^[a-f0-9-]{36}$/i.test(
   process.env.TEST_RUNNER_OROT_IOS_FIXTURE_SESSION ?? '',
 );
-verifySystemAppearanceSelection(selectionProfile, tests, fixtureSession, process.env);
+verifySystemAppearanceSelection(profile, tests, fixtureSession, process.env);
 const sharedPersistence = process.env.OROT_IOS_SHARED_PERSISTENCE_PHASE !== undefined;
 if (tests.some((test) => encounterReviewPersistenceTests.includes(test)))
-  verifyEncounterReviewPhaseSelection(selectionProfile, tests, process.env);
-if (sharedPersistence) verifySharedPersistenceSelection(selectionProfile, tests, process.env);
+  verifyEncounterReviewPhaseSelection(profile, tests, process.env);
+if (sharedPersistence) verifySharedPersistenceSelection(profile, tests, process.env);
 if (!sharedPersistence && tests.some((test) => statePersistenceTests.includes(test))) {
   const index = statePersistencePhases.indexOf(process.env.OROT_IOS_STATE_PHASE);
   if (
-    selectionProfile !== 'core' ||
+    profile !== 'core' ||
     tests.length !== 1 ||
     index < 0 ||
     tests[0] !== statePersistenceTests[index] ||
@@ -82,7 +79,7 @@ if (!sharedPersistence && tests.some((test) => recordingPersistenceTests.include
         ? recordingPersistenceTests[1]
         : null;
   if (
-    selectionProfile !== 'core' ||
+    profile !== 'core' ||
     tests.length !== 1 ||
     tests[0] !== expected ||
     (phase === 'read' && !process.env.TEST_RUNNER_OROT_RECORDING_BASELINE)
@@ -98,7 +95,7 @@ if (tests.some((test) => fixtureIsolationTests.includes(test))) {
         ? fixtureIsolationTests[1]
         : null;
   if (
-    selectionProfile !== 'core' ||
+    profile !== 'core' ||
     tests.length !== 1 ||
     tests[0] !== expected ||
     !process.env.TEST_RUNNER_OROT_FIXTURE_TOKEN ||
@@ -164,7 +161,7 @@ if (new Set(tests.map((test) => test.split('/')[0])).size !== 1)
   throw new Error('iOS and UI targets require separate verified invocations');
 // A single destination and worker avoid test-runner clones and retries concealing the first result.
 // Boot sampling already records host processes; do not block XCTest startup on a duplicate ps query.
-prepareSelectedMedicalDocumentPhoto(profile, owner, tests, {
+prepareSelectedMedicalDocumentPhoto(destination, owner, tests, {
   standaloneFixture: isFixtureProfile && !fixtureSession,
   galleryPhotoReceipt: process.env.OROT_IOS_GALLERY_PHOTO_RECEIPT,
   explicitSelection: selected.length === 1,
@@ -187,7 +184,7 @@ const stopLifecycleDiagnostics = await startIosSimulatorLifecycleDiagnosticsForU
   udid: owner.udid,
   path: resolve(results) + '.lifecycle.log',
   invocationId,
-  profile,
+  profile: destination,
   tests,
   uiTarget: spec.uiTarget,
 });
@@ -201,7 +198,7 @@ try {
     {
       stdio: 'inherit',
       // Xcode forwards this public prefix to the runner, including its automatic restart after a crash.
-      env: environmentForRunner(selectionProfile, tests, invocationId),
+      env: environmentForRunner(profile, tests, invocationId),
     },
   );
   const status = await new Promise((resolveStatus, reject) => {
@@ -213,11 +210,7 @@ try {
   await stopLifecycleDiagnostics({ testExitCode: status });
   await stopDiagnostics();
   await stopAuthDiagnostics();
-  const permissionProbe = notificationPermissionProbeLogPredicate(
-    selectionProfile,
-    tests,
-    process.env,
-  );
+  const permissionProbe = notificationPermissionProbeLogPredicate(profile, tests, process.env);
   if (status !== 0 || permissionProbe) {
     const diagnostic = spawnSync(
       'xcrun',

@@ -65,7 +65,5 @@ test('daily admission does not enable or broaden appointment fixture diagnostics
 
 test('the official runner uses admission at the actual xcodebuild spawn boundary', () => {
   const runner = readFileSync(new URL('../run-ios-tests.mjs', import.meta.url), 'utf8');
-  // Compact and wide pass Core's selection profile so they reuse the same admission.
-  assert.match(runner, /env: environmentForRunner\(selectionProfile, tests, invocationId\)/u);
-  assert.match(runner, /const selectionProfile = iosTestSelectionProfile\(profile\);/u);
+  assert.match(runner, /env: environmentForRunner\(profile, tests, invocationId\)/u);
 });

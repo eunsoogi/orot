@@ -17,6 +17,15 @@ export function iosTestSelectionProfile(profile) {
   return iosCoreViewportProfiles.includes(profile) ? 'core' : profile;
 }
 
+/** Split a runner argument into its own destination config and the profile whose checks apply.
+ * Callers verify Simulator ownership with the destination and admit tests with the selection profile. */
+export function resolveIosTestRunProfile(destination) {
+  return {
+    spec: iosTestConfig(destination),
+    selectionProfile: iosTestSelectionProfile(destination),
+  };
+}
+
 export function iosTestConfig(profile) {
   const common = {
     scheme: 'OrotTests',
