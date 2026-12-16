@@ -55,7 +55,6 @@ test.each([
     });
   },
 );
-
 test('a private scout rebuilds the exact advertised list and fails closed if a retained witness later retires', async () => {
   const { bindModelToolOfferMessage, prepareModelToolOffers } =
     require('../../../../../../packages/agent-runtime/src/multiAgent/modelToolOffers') as typeof import('../../../../../../packages/agent-runtime/src/multiAgent/modelToolOffers');
@@ -92,9 +91,10 @@ test('a private scout rebuilds the exact advertised list and fails closed if a r
     request,
     new AbortController().signal,
   );
-  expect(scoped?.request.messages[0]?.content).toBe(
-    'local-medical-documents,europe-pmc-publication-search',
-  );
+  expect(scoped?.request.messages[0]).toMatchObject({
+    role: 'system',
+    content: 'local-medical-documents,europe-pmc-publication-search',
+  });
   expect(scoped?.request.tools).toBeUndefined();
   expect(scoped?.current?.()).toBe(true);
   medicalLive = false;

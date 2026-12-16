@@ -171,9 +171,12 @@ export async function prepareDiseaseSharedTools(input: DiseaseToolsInput) {
   return {
     offer,
     tools,
-    refreshExternalToolOffers: (ids: readonly string[], signal: AbortSignal) =>
+    refreshExternalToolOffers: (
+      ids: readonly string[],
+      offerSignal: AbortSignal,
+    ) =>
       diseaseSearchWitnesses(
-        { ...input, signal },
+        { ...input, signal: offerSignal },
         currentGrants.filter(id => ids.includes(id)),
       ),
     publicSearch,
