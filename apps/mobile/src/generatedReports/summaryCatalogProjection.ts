@@ -23,7 +23,7 @@ export function summaryCatalogProjection(
   const presentation = indexed ? 'r.presentation' : summaryPresentation;
   const body = indexed ? 'r.body_ok' : summaryBody;
   const history = indexed ? 'r.history_ok' : summaryHistory;
-  const source = indexed ? 'recent_summary_catalog_v2' : 'symptom_summary_runs';
+  const source = indexed ? 'recent_summary_catalog_v3' : 'symptom_summary_runs';
   const daily = tables.has('daily_report_revisions');
   const versioned = tables.has(summaryCatalogRevisions);
   const removalVersion = versioned

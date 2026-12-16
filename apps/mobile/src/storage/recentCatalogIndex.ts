@@ -17,7 +17,7 @@ export type RecentCatalogIndex = Readonly<{
     target?: {
       column: string;
       source: string;
-      relatedIds?: (record: string) => string;
+      relatedIds?: (record: string, row: 'NEW' | 'OLD') => string;
     };
   }[];
 }>;
@@ -31,7 +31,7 @@ function declareTriggers(index: RecentCatalogIndex) {
       const match = owner.target ?? { column: 'id', source: id };
       const targetPredicate = (column: string, row: 'NEW' | 'OLD') => {
         const value = selector(row);
-        const related = owner.target?.relatedIds?.(value);
+        const related = owner.target?.relatedIds?.(value, row);
         return related ? `${column} IN (${related})` : `${column}=${value}`;
       };
       const refresh = (row: 'NEW' | 'OLD') =>

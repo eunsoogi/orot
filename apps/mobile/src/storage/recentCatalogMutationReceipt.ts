@@ -3,6 +3,8 @@ import {
   type SqlExecutor,
 } from '@orot/storage';
 
+import { matchingSummarySymptomPeriod } from './symptomSummaryQuarantine';
+
 const journal = 'recent_catalog_revision_v1';
 const operations = ['INSERT', 'UPDATE', 'DELETE'] as const;
 
@@ -20,6 +22,7 @@ const watched = [
   'symptom_summary_runs',
   'symptom_summary_sources',
   'symptom_summary_periods',
+  'symptom_entries',
   'legacy_symptom_deleted',
   'summary_period_policy',
   'conversation_invalid_summaries',
@@ -45,6 +48,9 @@ const names = (table: Watched) =>
 const plan = watched.map(table => ({ table, triggers: names(table) }));
 
 function relevant(table: Watched, row: 'OLD' | 'NEW') {
+  if (table === 'symptom_entries')
+    return `EXISTS (SELECT 1 FROM legacy_symptom_deleted WHERE id=${row}.id)
+      AND EXISTS (SELECT 1 FROM symptom_summary_periods p WHERE (${matchingSummarySymptomPeriod(row)}))`;
   if (table === 'source_records')
     return `CASE WHEN json_valid(${row}.payload_json)
       THEN json_extract(${row}.payload_json,'$.sourceKind') IN ('audio_recording','medical_document') ELSE 1 END`;
@@ -78,6 +84,12 @@ export async function setupRecentCatalogMutationReceipt(tx: SqlExecutor) {
   const installed = new Set(rows.map(row => row.name));
   for (const { table, triggers } of plan) {
     if (!installed.has(table)) continue;
+    if (
+      table === 'symptom_entries' &&
+      (!installed.has('legacy_symptom_deleted') ||
+        !installed.has('symptom_summary_periods'))
+    )
+      continue;
     for (const [index, operation] of operations.entries()) {
       if (installed.has(triggers[index]!)) continue;
       const guard =
