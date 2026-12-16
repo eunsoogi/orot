@@ -123,8 +123,13 @@ test('BodyMass chart facet matches the stock daily chart, sensor labels and comp
   const f = await fixture();
   try {
     const seed = await f.repository.get('health_observation', 'now');
-    if (!seed || seed.value.kind !== 'quantity')
-      throw new Error('Missing synthetic point seed');
+    const source = seed?.provenance.source;
+    if (
+      !seed ||
+      seed.value.kind !== 'quantity' ||
+      source?.system !== 'healthkit'
+    )
+      throw new Error('Missing synthetic HealthKit point seed');
     for (const [id, daysAgo, amount, sensor] of [
       ['prior-scale', 8, 69, 'Scale A'],
       ['recent-scale', 3, 71, 'Scale A'],
@@ -142,7 +147,7 @@ test('BodyMass chart facet matches the stock daily chart, sensor labels and comp
         provenance: {
           ...seed.provenance,
           source: {
-            ...seed.provenance.source,
+            ...source,
             sourceIdentifier: sensor,
             sourceName: sensor,
           },
