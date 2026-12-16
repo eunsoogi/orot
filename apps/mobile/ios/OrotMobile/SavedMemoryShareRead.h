@@ -64,8 +64,9 @@ constexpr const char *selection = R"sql(
 )sql";
 
 // Conversation-authored history keeps its original receipt after a correction.
-// Only a visible, completed source in that same current session can authorize
-// its own history entry. Local-only notes have no external sharing grant.
+// A save can refer to an earlier user sentence. Both the command and its
+// source must still have a matching, visible text-only completion. They count
+// once when they are the same request. No conversation text leaves this query.
 inline bool visibleOriginal(sqlite3 *db, NSString *root) {
     bool additional = [root hasPrefix:@"conversation-history-operation:"];
     if (!additional && ![root hasPrefix:@"conversation-history:"])
@@ -78,19 +79,32 @@ inline bool visibleOriginal(sqlite3 *db, NSString *root) {
     query += R"sql( h
         JOIN main.conversation_artifact_sessions s ON s.id=h.session_id
         JOIN main.conversation_artifact_generation g ON g.singleton=1 AND g.generation=s.generation
-        JOIN main.conversation_requests r ON r.id=h.request_id AND r.session_id=s.id
-        JOIN main.conversation_artifacts a ON a.id=h.source_request_id AND a.session_id=s.id
-        WHERE h.entry_id=? AND s.hidden=0 AND s.version=r.session_version AND r.status='completed'
-          AND json_valid(a.result_json)
-          AND json_extract(a.result_json,'$.status')='complete'
-          AND json_extract(a.result_json,'$.id')=a.id
-          AND json_extract(a.result_json,'$.sessionId')=s.id
-          AND json_type(a.result_json,'$.question')='text'
+        WHERE h.entry_id=? AND s.hidden=0
           AND NOT EXISTS (SELECT 1 FROM main.conversation_artifact_removed_sessions WHERE id=s.id)
-          AND NOT EXISTS (SELECT 1 FROM main.conversation_deleted_artifacts WHERE id IN (a.id,r.id))
-          AND NOT EXISTS (SELECT 1 FROM main.conversation_invalid_parents WHERE id IN (a.id,r.id))
-          AND NOT EXISTS (SELECT 1 FROM main.source_deletion_tombstones WHERE source_id IN (a.id,r.id))
-          AND NOT EXISTS (SELECT 1 FROM main.agent_memory_removed_sources WHERE source_id IN (a.id,r.id))
+          AND 1+(h.request_id<>h.source_request_id)=(
+            SELECT count(*) FROM main.conversation_requests r
+            JOIN main.conversation_completions c ON c.request_id=r.id AND c.message_id=r.id
+              AND c.session_id=r.session_id
+            JOIN main.conversation_artifacts a ON a.id=c.message_id AND a.session_id=c.session_id
+            WHERE r.id IN (h.request_id,h.source_request_id) AND r.session_id=s.id
+              AND r.session_version=s.version AND r.status='completed'
+              AND r.input_json IS NULL AND r.interruption_reason IS NULL
+              AND r.created_at=a.created_at AND json_valid(a.result_json)
+              AND json_extract(a.result_json,'$.status')='complete'
+              AND json_extract(a.result_json,'$.id')=a.id
+              AND json_extract(a.result_json,'$.sessionId')=s.id
+              AND json_extract(a.result_json,'$.createdAt')=a.created_at
+              AND json_type(a.result_json,'$.question')='text'
+              AND json_extract(a.result_json,'$.question')=r.question
+              AND json_type(a.result_json,'$.submittedInput') IS NULL
+              AND json_type(a.result_json,'$.treatmentContext') IS NULL
+              AND NOT EXISTS (SELECT 1 FROM main.conversation_request_sources WHERE request_id=a.id)
+              AND NOT EXISTS (SELECT 1 FROM main.conversation_artifact_withdrawn_sources WHERE artifact_id=a.id)
+              AND NOT EXISTS (SELECT 1 FROM main.conversation_deleted_artifacts WHERE id=a.id)
+              AND NOT EXISTS (SELECT 1 FROM main.conversation_invalid_parents WHERE id=a.id)
+              AND NOT EXISTS (SELECT 1 FROM main.source_deletion_tombstones WHERE source_id=a.id)
+              AND NOT EXISTS (SELECT 1 FROM main.agent_memory_removed_sources WHERE source_id=a.id)
+          )
     )sql";
     if (additional)
         query += " AND h.session_version=s.version";

@@ -29,21 +29,29 @@ void seed(sqlite3 *db) {
             request_id TEXT,source_request_id TEXT,session_version INT,operation_run_id TEXT,operation_key TEXT);
         CREATE TABLE conversation_artifact_sessions(id TEXT,hidden INT,version INT,generation INT);
         CREATE TABLE conversation_artifact_generation(singleton INT,generation INT);
-        CREATE TABLE conversation_requests(id TEXT,session_id TEXT,session_version INT,status TEXT);
-        CREATE TABLE conversation_artifacts(id TEXT,session_id TEXT,result_json TEXT);
+        CREATE TABLE conversation_requests(id TEXT PRIMARY KEY,session_id TEXT,session_version INT,
+            status TEXT,question TEXT,created_at TEXT,input_json TEXT,interruption_reason TEXT);
+        CREATE TABLE conversation_artifacts(id TEXT PRIMARY KEY,session_id TEXT,created_at TEXT,result_json TEXT);
+        CREATE TABLE conversation_completions(request_id TEXT PRIMARY KEY,session_id TEXT,message_id TEXT);
+        CREATE TABLE conversation_artifact_withdrawn_sources(artifact_id TEXT,record_kind TEXT,record_id TEXT);
+        CREATE TABLE conversation_request_sources(request_id TEXT,source_id TEXT);
         CREATE TABLE conversation_artifact_removed_sessions(id TEXT);
         CREATE TABLE conversation_deleted_artifacts(id TEXT);
         CREATE TABLE conversation_invalid_parents(id TEXT);
         INSERT INTO conversation_artifact_generation VALUES(1,7);
         INSERT INTO conversation_artifact_sessions VALUES('session',0,2,7);
-        INSERT INTO conversation_requests VALUES('request','session',2,'completed');
-        INSERT INTO conversation_artifacts VALUES('request','session',
-            '{"id":"request","sessionId":"session","question":"synthetic","status":"complete"}');
+        INSERT INTO conversation_requests VALUES
+            ('request','session',2,'completed','synthetic','2026-01-01T00:00:00Z',NULL,NULL),
+            ('prior','session',2,'completed','additional','2025-12-31T00:00:00Z',NULL,NULL);
+        INSERT INTO conversation_completions SELECT id,session_id,id FROM conversation_requests;
+        INSERT INTO conversation_artifacts
+            SELECT id,session_id,created_at,json_object('id',id,'sessionId',session_id,
+                'createdAt',created_at,'question',question,'status','complete') FROM conversation_requests;
         INSERT INTO conversation_history_receipts VALUES(
             'conversation-history:request','session','request','request');
         INSERT INTO conversation_history_operation_receipts VALUES(
             'conversation-history-operation:%5B%22request%22%2C%22run%22%2C%22tool-2%22%5D',
-            'session','request','request',2,'run','tool-2');
+            'session','request','prior',2,'run','tool-2');
     )sql");
     for (NSString *verb in @[ @"INSERT", @"UPDATE", @"DELETE" ]) {
         NSString *trigger = [NSString
@@ -101,7 +109,20 @@ int main() {
         assert(!currentBody(db, @"manual-history-first", stamp));
         assert(!currentBody(db, @"conversation-local-memory:auto:request", stamp));
         assert([currentBody(db, source, stamp) isEqualToString:@"합성\nsynthetic"]);
-        execute(db, "BEGIN; UPDATE conversation_requests SET status='pending'");
+        // Correcting a user sentence does not detach it from the source's access rules.
+        execute(db, R"sql(
+            BEGIN;
+            UPDATE manual_history_entries SET supersedes_id='conversation-history:request',
+                payload_json=json_set(payload_json,'$.supersedesId','conversation-history:request')
+            WHERE id='manual-history-tip';
+        )sql");
+        NSString *corrected = revision(db);
+        assert(!currentBody(db, source, corrected) && !currentBody(db, tip, stamp));
+        assert([currentBody(db, tip, corrected) isEqualToString:@"합성\ncurrent"]);
+        execute(db, "INSERT INTO conversation_artifact_withdrawn_sources "
+                    "VALUES('request','note','gone')");
+        assert(!currentBody(db, tip, corrected));
+        execute(db, "ROLLBACK; BEGIN; UPDATE conversation_requests SET status='interrupted'");
         assert(!currentBody(db, source, stamp));
         execute(db, "ROLLBACK; BEGIN; UPDATE conversation_artifact_generation SET generation=99");
         assert(!currentBody(db, source, stamp));
@@ -116,6 +137,27 @@ int main() {
         NSString *operation =
             @"conversation-history-operation:%5B%22request%22%2C%22run%22%2C%22tool-2%22%5D";
         assert([currentBody(db, operation, stamp) isEqualToString:@"합성\nadditional"]);
+        for (
+            const char *change : {
+                "INSERT INTO conversation_artifact_withdrawn_sources VALUES('prior','note','gone')",
+                "DELETE FROM conversation_completions WHERE request_id='prior'",
+                "UPDATE conversation_completions SET message_id='other' WHERE request_id='request'",
+                "UPDATE conversation_requests SET question='other' WHERE id='prior'",
+                "UPDATE conversation_requests SET created_at='other' WHERE id='prior'",
+                "UPDATE conversation_requests SET input_json='{}' WHERE id='prior'",
+                "INSERT INTO conversation_request_sources VALUES('prior','attachment')",
+                "UPDATE conversation_requests SET session_version=3 WHERE id='prior'",
+            }) {
+            execute(db, "BEGIN");
+            execute(db, change);
+            if (currentBody(db, operation, stamp)) {
+                fputs("A withdrawn or mismatched conversation source remained shareable.\n",
+                      stderr);
+                return 1;
+            }
+            execute(db, "ROLLBACK");
+            assert(currentBody(db, operation, stamp));
+        }
         execute(db, "UPDATE conversation_history_operation_receipts SET operation_key='tool-3'");
         assert(!currentBody(db, operation, stamp));
         execute(db, "UPDATE conversation_artifact_sessions SET hidden=1");
