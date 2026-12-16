@@ -1,3 +1,4 @@
+import { lookupAnswerActivity } from './lookupAnswerActivity';
 import {
   providerFailure,
   type LanguageModelExecutionOptions,
@@ -7,6 +8,63 @@ import {
 } from '@orot/model-runtime';
 
 type StreamResult = ProviderResult<LanguageModelStreamEvent>;
+
+/** After a return to the foreground, events queued while paused are read first. */
+export const LOOKUP_ANSWER_RESUME_GRACE_MS = 1_000;
+/** A timer this late means JavaScript was suspended without an app-state event. */
+const SUSPENDED_TIMER_SLACK_MS = 5_000;
+
+/** A limit that counts only active time. While inactive it keeps its remaining
+ * time; on return it resumes with at least the grace period. */
+function pausableLimit(expire: () => void) {
+  const activity = lookupAnswerActivity();
+  let remaining = 0;
+  let startedAt = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let paused = !activity.isActive();
+  const halt = () => {
+    if (timer === undefined) return;
+    clearTimeout(timer);
+    timer = undefined;
+    remaining = Math.max(0, remaining - (Date.now() - startedAt));
+  };
+  const run = () => {
+    halt();
+    if (paused) return;
+    startedAt = Date.now();
+    const planned = remaining;
+    timer = setTimeout(() => {
+      timer = undefined;
+      // A suspended app fires its overdue timer on return, possibly before the
+      // app-state event. Treat that as a return, not as silence.
+      if (Date.now() - startedAt > planned + SUSPENDED_TIMER_SLACK_MS) {
+        remaining = LOOKUP_ANSWER_RESUME_GRACE_MS;
+        run();
+      } else expire();
+    }, planned);
+  };
+  const unsubscribe = activity.subscribe((active) => {
+    if (!active) {
+      halt();
+      paused = true;
+    } else if (paused) {
+      paused = false;
+      remaining = Math.max(remaining, LOOKUP_ANSWER_RESUME_GRACE_MS);
+      run();
+    }
+  });
+  return {
+    arm(ms: number) {
+      halt();
+      remaining = ms;
+      run();
+    },
+    dispose() {
+      halt();
+      unsubscribe();
+    },
+  };
+}
 
 /** Opens one provider stream with its own signal and progress callback. */
 export type WatchedStreamOpener = (
@@ -29,19 +87,15 @@ export async function* watchLookupAnswerStream(
     settle = resolve;
   });
   const stop = () => settle('stopped');
-  let timer: ReturnType<typeof setTimeout> | undefined;
+  const clock = pausableLimit(() => settle('silent'));
   let progressed = false;
-  const arm = (ms: number) => {
-    if (timer !== undefined) clearTimeout(timer);
-    timer = setTimeout(() => settle('silent'), ms);
-  };
   const progress = () => {
     if (call.signal.aborted) return;
     progressed = true;
-    arm(limits.progressGapMs);
+    clock.arm(limits.progressGapMs);
   };
   let snapshot = '';
-  arm(limits.firstProgressMs);
+  clock.arm(limits.firstProgressMs);
   if (signal?.aborted) stop();
   else signal?.addEventListener('abort', stop, { once: true });
   let iterator: AsyncIterator<StreamResult> | undefined;
@@ -77,7 +131,7 @@ export async function* watchLookupAnswerStream(
       if (finished) return;
     }
   } finally {
-    if (timer !== undefined) clearTimeout(timer);
+    clock.dispose();
     signal?.removeEventListener('abort', stop);
     // Cancel an unfinished request first. Then release the iterator without waiting,
     // so a finished adapter runs its own cleanup (listeners, retained tool calls).
