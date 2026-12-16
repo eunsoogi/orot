@@ -142,6 +142,8 @@ export const reviewedScreenObservers = {
   'src/ragConversation/useReplyScroll.ts': 'phase',
   // Suspend work on attachment drafts; keep the preview and menu until explicit removal.
   'src/ragConversation/directPhotoDraftOwner.ts': 'execution phase',
+  // Pause only the lookup-answer limit timer; never clears, hides or replaces a shown draft.
+  'src/ragConversation/lookupAnswerAppActivity.ts': 'phase',
   // Authorize memory operations, protect settings, recover only pending reads or writes.
   'src/ragConversation/useWarmDailyReportMemory.ts': 'phase',
   'src/routes/SettingsDailyReportMemorySection.tsx': 'lock phase',

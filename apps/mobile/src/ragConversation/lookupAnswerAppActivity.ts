@@ -3,6 +3,7 @@ import {
   registerLookupAnswerActivity,
   type LookupAnswerActivity,
 } from '@orot/agent-runtime';
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 
 /** The app switcher (`inactive`), background and a locked device pause the
  * lookup-answer limits. An unknown startup state counts as active. */
@@ -13,7 +14,7 @@ export function appStateLookupAnswerActivity(): LookupAnswerActivity {
   return {
     isActive: () => isActive(AppState.currentState),
     subscribe(listener) {
-      const subscription = AppState.addEventListener('change', state =>
+      const subscription = subscribeToAppStateChanges(state =>
         listener(isActive(state)),
       );
       return () => subscription.remove();
