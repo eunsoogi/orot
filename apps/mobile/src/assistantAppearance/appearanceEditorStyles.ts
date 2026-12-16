@@ -23,6 +23,7 @@ export const appearanceEditorStyles = StyleSheet.create({
     textAlign: 'center',
     marginTop: appSpacing.xxl,
   },
+  editorTitle: { textAlign: 'left' },
   preview: {
     alignItems: 'center',
     gap: appSpacing.lg,
