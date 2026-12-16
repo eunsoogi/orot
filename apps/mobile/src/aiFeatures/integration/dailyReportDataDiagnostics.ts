@@ -1,5 +1,5 @@
 import { providerDiagnostic } from '../../providers/diagnostics';
-import type { Stage } from '../../providers/diagnosticTypes';
+import type { Outcome, Stage } from '../../providers/diagnosticTypes';
 
 type DataStage = Extract<Stage, `daily_report_data_${string}`>;
 
@@ -45,4 +45,54 @@ export function postProviderProof<T>(
   return observeDailyReportData('daily_report_data_post_provider', signal, () =>
     refresh(signal),
   );
+}
+
+const closedProviderFailures = [
+  'invalid_request',
+  'context_limit',
+  'unsupported_capability',
+  'safety_refusal',
+  'internal_error',
+  'provider_unavailable',
+] as const;
+
+type ProtectedDailyStage = Extract<Stage, `daily_report_data_tool_${string}`>;
+
+/** Inspect only own data properties. Unknown errors, getters, and proxies
+ * remain generic; diagnostic exceptions cannot replace the original error. */
+function closedProviderFailure(error: unknown): Outcome {
+  try {
+    if (error && typeof error === 'object') {
+      const value: unknown = Object.getOwnPropertyDescriptor(
+        error,
+        'code',
+      )?.value;
+      const code = closedProviderFailures.find(item => item === value);
+      return code === 'context_limit' ? 'budget_exceeded' : (code ?? 'failed');
+    }
+  } catch {
+    // An optional observer may not surface a bad descriptor or proxy.
+  }
+  return 'failed';
+}
+
+/** Synchronous observation only; never introduce a scheduling boundary. */
+export function traceDailyProtectedStage(
+  phase: 'callback_proof' | 'result' | 'fence' | 'provider',
+  outcome:
+    'started' | 'completed' | 'unavailable' | 'failed' | 'authority_lost',
+  error?: unknown,
+) {
+  const stage: ProtectedDailyStage = `daily_report_data_tool_${phase}`;
+  try {
+    providerDiagnostic(
+      'daily_report',
+      stage,
+      phase === 'provider' && outcome === 'failed'
+        ? closedProviderFailure(error)
+        : outcome,
+    );
+  } catch {
+    // The sink may not change the protected result or original exception.
+  }
 }

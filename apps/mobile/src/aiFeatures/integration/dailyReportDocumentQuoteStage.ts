@@ -1,3 +1,4 @@
+import { traceDailyProtectedStage } from './dailyReportDataDiagnostics';
 import type {
   LanguageModelMessage,
   LanguageModelRequest,
@@ -6,8 +7,6 @@ import type {
 } from '@orot/model-runtime';
 import type { SpanFact } from './dailyReportDocumentSupplementSource';
 import type { ReportModelFact } from './dailyReportModelAnalysis';
-import type { DailyReportOpenNativeDocumentOwner } from './dailyReportTypes';
-import { stableJson } from './evidenceUtils';
 import { dailyReportProviderFacts } from './dailyReportProjection';
 import type { LocalEvidenceData } from '../../healthEvidence/localEvidenceData';
 import type { LocalHealthEvidenceRecord } from '../../healthEvidence/localEvidenceQueries';
@@ -176,8 +175,19 @@ export async function prepareDailyDocumentQuoteFlow(
     }) {
       const { call, span, evidence, current } = input;
       if (!current()) return;
-      const [document] = await input.project([span.text]);
-      if (!document?.text || !current()) return;
+      traceDailyProtectedStage('result', 'started');
+      let document;
+      try {
+        [document] = await input.project([span.text]);
+        if (!document?.text || !current()) {
+          traceDailyProtectedStage('result', 'unavailable');
+          return;
+        }
+      } catch (error) {
+        traceDailyProtectedStage('result', 'failed');
+        throw error;
+      }
+      traceDailyProtectedStage('result', 'completed');
       const response = await input.dispatch(
         dailyDocumentQuoteOffer(base, call, span.index, document.text),
       );
@@ -206,36 +216,7 @@ export async function prepareDailyDocumentQuoteFlow(
     },
   };
 }
-type NativeDispatch = NonNullable<
-  ReturnType<DailyReportOpenNativeDocumentOwner>
->['dispatch'];
-/** Every request, including the fresh quote stage, must prove the exact
- * immutable offer and the current native document owner just before dispatch. */
-export function dailyScopedReadDispatch(
-  owns: (signal: AbortSignal) => boolean,
-  admit: (offer: LanguageModelRequest) => void,
-  dispatch: NativeDispatch,
-) {
-  return async (
-    request: LanguageModelRequest,
-    signal: AbortSignal,
-    reprove: () => Promise<boolean>,
-  ) => {
-    if (!owns(signal)) return;
-    admit(request);
-    const stamp = stableJson(request);
-    const current = () => owns(signal) && stableJson(request) === stamp;
-    let sampled = false;
-    let admitted = false;
-    const response = await dispatch(request, signal, async () => {
-      if (sampled || !current()) return false;
-      sampled = true;
-      admitted = !!(await reprove()) && current();
-      return admitted;
-    });
-    return admitted && current() ? response : undefined;
-  };
-}
+export { dailyScopedReadDispatch } from './dailyScopedReadDispatch';
 export const dailyQuoteProject =
   (data: Pick<LocalEvidenceData, 'findIdentifiers'>, signal: AbortSignal) =>
   (values: readonly LocalHealthEvidenceRecord[]): Project =>

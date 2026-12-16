@@ -35,6 +35,7 @@ export type Outcome =
   | 'cancelled'
   | 'consent_required'
   | 'provider_unavailable'
+  | 'authority_lost'
   | 'budget_exhausted'
   | 'unavailable'
   | 'budget_exceeded'

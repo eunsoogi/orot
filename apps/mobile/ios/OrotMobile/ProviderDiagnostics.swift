@@ -1,5 +1,4 @@
 import Foundation
-
 /// Closed diagnostic tokens preserve failure boundaries without logging health or task content.
 @objc(OrotProviderDiagnostics)
 final class OrotProviderDiagnostics: NSObject {
@@ -17,7 +16,6 @@ final class OrotProviderDiagnostics: NSObject {
             "historyValidationCostEnabled": enabled && arguments.contains("-OROT_HISTORY_VALIDATION_COST"),
         ]))
     }
-
     @objc func report(_ feature: String, stage: String, outcome: String) {
         guard !ColdOverviewTrace.handle(feature, lane: stage, payload: outcome), !NavigationDockedKeyboardDiagnostics.reportJS(feature, stage, outcome), ProcessDiagnosticWitness.current?.acceptAndContinueJS(feature: feature, stage: stage, outcome: outcome) == true, !WorkoutPeriodDiagnostics.handleJS(feature, stage: stage, outcome: outcome), !HealthSyncPhaseDiagnostics.handle(feature, name: stage, values: outcome) else { return }
         if ["live_health", "report_calendar_daily", "report_calendar_conversation"].contains(feature) {
@@ -44,9 +42,11 @@ final class OrotProviderDiagnostics: NSObject {
                 "daily_report_data_post_provider", "daily_report_data_save_reproof",
                 "daily_report_data_retry_snapshot", "daily_report_data_retry_projection",
             ]
-            guard feature == "daily_report",
-                  stages.contains(stage),
-                  ["started", "completed", "failed", "cancelled"].contains(outcome) else { return }
+            let toolStages = ["callback_proof", "result", "fence", "provider"].map { "daily_report_data_tool_" + $0 }
+            let ordinary = stages.contains(stage) && ["started", "completed", "failed", "cancelled"].contains(outcome)
+            let tool = toolStages.contains(stage) && ["started", "completed", "failed", "unavailable"].contains(outcome)
+            guard feature == "daily_report", ordinary || tool || (stage == "daily_report_data_tool_provider" &&
+                ["invalid_request", "budget_exceeded", "unsupported_capability", "safety_refusal", "internal_error", "provider_unavailable", "authority_lost"].contains(outcome)) else { return }
             NSLog("OROT_PROVIDER_DIAGNOSTIC layer=app feature=%@ stage=%@ outcome=%@", feature, stage, outcome)
             return
         }

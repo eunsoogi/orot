@@ -1,3 +1,4 @@
+import { traceDailyProtectedStage } from './dailyReportDataDiagnostics';
 import { invokeProductionRequest } from '@orot/agent-runtime';
 import { dailyNativeContextWindow } from './dailyReportContextBudget';
 import { openDailyDocumentHandoff } from './dailyReportProviderSelection';
@@ -30,8 +31,10 @@ export function dailyDocumentOwner(
         unsubscribe();
       },
       async dispatch(request, signal, reprove) {
-        if (signal.aborted || !current())
+        if (signal.aborted || !current()) {
+          traceDailyProtectedStage('provider', 'authority_lost');
           throw new Error('Daily operation retired.');
+        }
         signal.addEventListener('abort', retire, { once: true });
         try {
           const result = await invokeProductionRequest(
@@ -47,8 +50,10 @@ export function dailyDocumentOwner(
             throw new Error('Daily handoff unavailable.');
           return result;
         } catch (error) {
-          if (signal.aborted || !current())
+          if (signal.aborted || !current()) {
+            traceDailyProtectedStage('provider', 'authority_lost');
             throw new Error('Daily handoff unavailable.');
+          }
           throw error;
         } finally {
           signal.removeEventListener('abort', retire);

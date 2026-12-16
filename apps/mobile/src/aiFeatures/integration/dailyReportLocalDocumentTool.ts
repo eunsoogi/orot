@@ -1,7 +1,8 @@
+import { currentDailyToolWitness } from './dailyToolWitness';
+import { traceDailyProtectedStage } from './dailyReportDataDiagnostics';
 import { assertDailyAnalysisContext } from './dailyReportContextBudget';
 import { compactSettledDailyLinkIds } from './dailyReportLinkedHistory';
 import { dailyLinkSession, type DailyLinkAccess } from './dailyLinkSession';
-import { isOnDeviceAppDataProvider } from '../../agent/execution/appDataModelAllowlist';
 import type {
   LanguageModelRequest,
   LanguageModelResponse,
@@ -9,7 +10,6 @@ import type {
 import type { LocalEvidenceData } from '../../healthEvidence/localEvidenceData';
 import type { DailyReportSnapshotResult } from '../../healthEvidence/healthContext/dailyReportSnapshotResult';
 import type { DailyReportCalendarWindow } from '../../healthEvidence/healthContext/dailyReportWindow';
-import { APPLE_FOUNDATION_MODEL_SELECTION_ID } from '../../providers/selection/options';
 import type { SelectedAiResolution } from './provider';
 import type { ReportModelFact } from './dailyReportModelAnalysis';
 import type { DailyReportOpenNativeDocumentOwner } from './dailyReportTypes';
@@ -20,13 +20,13 @@ import {
 } from './dailyReportDocumentQuoteStage';
 import {
   requestedIndex,
-  dailyReadAt,
+  collectDailyReads,
+  dailyReadStillMatches,
   dailyReadDefinition,
   projectDailyRead,
   type DailyRead,
 } from './dailyReportReadPolicy';
 type Selected = Extract<SelectedAiResolution, { status: 'ready' }>;
-
 /** Binds optional local reads to the exact staged snapshot and selected local model. */
 export function bindDailyReportLocalDocumentTool(input: {
   readonly selected: Selected;
@@ -43,33 +43,10 @@ export function bindDailyReportLocalDocumentTool(input: {
   readonly open: DailyReportOpenNativeDocumentOwner;
 }) {
   const { selected, snapshot, day } = input;
-  const witness = selected.onDeviceSelectionWitness;
-  if (
-    selected.remoteProcessing ||
-    !isOnDeviceAppDataProvider(selected.provider.id) ||
-    !selected.provider.capabilities.toolCalling ||
-    selected.option.privacyBoundary !== 'on-device' ||
-    selected.option.availability.status !== 'available' ||
-    selected.option.provider !== selected.provider ||
-    selected.modelId !== APPLE_FOUNDATION_MODEL_SELECTION_ID ||
-    selected.option.modelId !== selected.modelId ||
-    selected.selection.providerId !== selected.provider.id ||
-    selected.selection.modelId !== selected.modelId ||
-    !witness?.isCurrent() ||
-    !input.current()
-  )
-    return;
+  const witness = currentDailyToolWitness(selected, () => input.current());
+  if (!witness) return;
   const groups = input.factSourceIndexes;
-  const admitted = new Map<number, DailyRead>();
-  const available = new Map<DailyRead['name'], number[]>();
-  groups.forEach((_, index) => {
-    const read = dailyReadAt(snapshot, groups, day, index);
-    if (!read) return;
-    admitted.set(index, read);
-    const indexes = available.get(read.name) ?? [];
-    indexes.push(index);
-    available.set(read.name, indexes);
-  });
+  const { admitted, available } = collectDailyReads(snapshot, groups, day);
   if (!admitted.size) return;
   const native = input.open({
     selected,
@@ -101,14 +78,7 @@ export function bindDailyReportLocalDocumentTool(input: {
     : undefined;
   const used: DailyRead[] = [];
   const matches = (fresh: DailyReportSnapshotResult) =>
-    used.every(initial => {
-      const row = dailyReadAt(fresh, groups, day, initial.index);
-      return (
-        row?.name === initial.name &&
-        row.stamp === initial.stamp &&
-        row.span?.text === initial.span?.text
-      );
-    });
+    used.every(initial => dailyReadStillMatches(fresh, groups, day, initial));
   const dispatch = dailyScopedReadDispatch(
     owns,
     request => assertDailyAnalysisContext(request, selected),
@@ -195,8 +165,19 @@ export function bindDailyReportLocalDocumentTool(input: {
         };
         ids.add(call.id);
         used.push(read);
-        const fresh = await input.reprove(signal);
-        if (!fresh || !owns(signal) || !matches(fresh)) return;
+        let fresh;
+        traceDailyProtectedStage('callback_proof', 'started');
+        try {
+          fresh = await input.reprove(signal);
+          if (!fresh || !owns(signal) || !matches(fresh)) {
+            traceDailyProtectedStage('callback_proof', 'unavailable');
+            return;
+          }
+        } catch (error) {
+          traceDailyProtectedStage('callback_proof', 'failed');
+          throw error;
+        }
+        traceDailyProtectedStage('callback_proof', 'completed');
         const base = accepted.name === read.name;
         if (base && !available.delete(read.name)) return;
         if (base && read.span) {
@@ -212,26 +193,37 @@ export function bindDailyReportLocalDocumentTool(input: {
           ({ messages, evidence } = quotation);
           continue;
         }
-        const item = !base
-          ? await links?.lookup(
-              accepted.name,
-              read.index,
-              signal,
-              () => owns(signal),
-              async () => {
-                const renewed = await input.reprove(signal);
-                return !!renewed && matches(renewed);
-              },
-            )
-          : await projectDailyRead(
-              read,
-              fresh,
-              groups,
-              input.data,
-              signal,
-              facts[read.index]?.text,
-            );
-        if (!item || !owns(signal)) return;
+        if (base) traceDailyProtectedStage('result', 'started');
+        let item;
+        try {
+          item = !base
+            ? await links?.lookup(
+                accepted.name,
+                read.index,
+                signal,
+                () => owns(signal),
+                async () => {
+                  const renewed = await input.reprove(signal);
+                  return !!renewed && matches(renewed);
+                },
+              )
+            : await projectDailyRead(
+                read,
+                fresh,
+                groups,
+                input.data,
+                signal,
+                facts[read.index]?.text,
+              );
+          if (!item || !owns(signal)) {
+            if (base) traceDailyProtectedStage('result', 'unavailable');
+            return;
+          }
+        } catch (error) {
+          if (base) traceDailyProtectedStage('result', 'failed');
+          throw error;
+        }
+        if (base) traceDailyProtectedStage('result', 'completed');
         if (!base) linkIds.add(accepted.id);
         const result = base ? { items: [item] } : item;
         quotes.note({ name: accepted.name, index: read.index, result });

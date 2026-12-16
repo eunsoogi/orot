@@ -1,3 +1,4 @@
+import { dailyProtectedTrace } from '../testSupport/dailyProtectedTrace';
 import {
   dailyReadAppleProvider,
   selectDailyAppleProvider,
@@ -137,7 +138,7 @@ test.each([
       );
       if (started.status !== 'started') throw new Error(started.status);
       controller.signal.addEventListener('abort', started.cancel);
-      const result = await started.result;
+      const result = await dailyProtectedTrace(mode, started.result);
       const { index, heart, plan } = model.indexes;
       const saved = await readAtomicReportPersistence(database, runId);
       const delivered = mode === 'read' || mode === 'invalid-source';
