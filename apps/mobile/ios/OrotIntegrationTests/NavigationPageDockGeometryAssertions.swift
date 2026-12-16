@@ -18,8 +18,8 @@ func verifyTopAlignedPageDock(in window: UIWindow, controller: UIViewController)
         surface.railTopInset = top
         surface.railBottomInset = window.bounds.height - top - span
         surface.actions = (0 ..< 2).map { index in
-            ["id": "page-\\(index)", "label": "Synthetic action \\(index)",
-             "accessibilityLabel": "Synthetic action \\(index)", "testID": "page-\\(index)",
+            ["id": "page-\(index)", "label": "Synthetic action \(index)",
+             "accessibilityLabel": "Synthetic action \(index)", "testID": "page-\(index)",
              "railAnchor": anchor]
         } as NSArray
         surface.layoutIfNeeded()

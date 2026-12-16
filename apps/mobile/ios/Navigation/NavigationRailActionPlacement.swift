@@ -18,6 +18,7 @@ enum NavigationRailActionPlacement {
         views.append(contentsOf: rest.compactMap { buttons[$0.id] })
         return views
     }
+
     /// The shared pitch applies between real actions. A spacer at one outer edge is
     /// elastic clearance only; charging a fixed gap there makes a two-button rail
     /// over-constrained at its exact 108pt admission boundary. Keep the normal gaps
