@@ -3,6 +3,21 @@ import { replaceTriggerDefinition } from './triggerDefinition';
 import type { SqlExecutor } from '@orot/storage';
 import { setupConversationRequestSources } from './conversationRequestSources';
 
+/** Session-scoped lookups. Each index runs in the caller's setup transaction,
+ * so an interrupted upgrade leaves no partial index and setup can repeat.
+ * Keep the set narrow: every index is maintained on each request save. */
+export const conversationRequestIndexDefinitions = [
+  // Timeline reads (session and version) and session-removal cleanup (session prefix).
+  'CREATE INDEX IF NOT EXISTS conversation_requests_session ON conversation_requests (session_id, session_version)',
+  // Session-removal cleanup, and answer-removal cleanup and removed-question checks by message.
+  'CREATE INDEX IF NOT EXISTS conversation_completions_session ON conversation_completions (session_id)',
+  'CREATE INDEX IF NOT EXISTS conversation_completions_message ON conversation_completions (message_id)',
+] as const;
+
+async function setupConversationRequestIndexes(tx: SqlExecutor) {
+  for (const sql of conversationRequestIndexDefinitions) await tx.execute(sql);
+}
+
 /** Request checkpoints and completion rows share the protected answer database. */
 export async function setupConversationRequests(tx: SqlExecutor) {
   await tx.execute(
@@ -37,6 +52,7 @@ export async function setupConversationRequests(tx: SqlExecutor) {
   await tx.execute(
     'CREATE TABLE IF NOT EXISTS conversation_completions (request_id TEXT PRIMARY KEY NOT NULL, session_id TEXT NOT NULL, message_id TEXT NOT NULL)',
   );
+  await setupConversationRequestIndexes(tx);
   await tx.execute(
     'CREATE TRIGGER IF NOT EXISTS conversation_requests_session_removed AFTER DELETE ON conversation_artifact_sessions BEGIN DELETE FROM conversation_requests WHERE session_id = OLD.id; DELETE FROM conversation_completions WHERE session_id = OLD.id; END',
   );
