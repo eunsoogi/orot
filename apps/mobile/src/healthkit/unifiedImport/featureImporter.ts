@@ -1,3 +1,6 @@
+import { inheritOverviewPointCommitOwner } from '../../routes/overview/overviewPointCommits';
+import { captureOverviewSleepCommit } from '../../routes/overview/overviewSleepCommits';
+import { currentCanonicalEvidenceOwner } from '../../storage/canonicalEvidenceOwner';
 import type { RecordRepository } from '@orot/storage';
 import type {
   HealthKitAuthorizationResult,
@@ -51,6 +54,16 @@ export function createUnifiedFeatureImporter(options: {
       });
       return commonOutcome(result);
     }
+    const sleepCommit =
+      feature === 'sleep'
+        ? captureOverviewSleepCommit(() => {
+            const { isCurrentLocalRecordRepository } =
+              require('../../storage/secureDatabase') as typeof import('../../storage/secureDatabase');
+            return isCurrentLocalRecordRepository(repository)
+              ? currentCanonicalEvidenceOwner()
+              : undefined;
+          })
+        : undefined;
     const healthKitClient = instrumentHealthKit(
       options.healthKit,
       instrumentation,
@@ -71,6 +84,7 @@ export function createUnifiedFeatureImporter(options: {
     }
     if (feature === 'sleep') {
       const result = await syncHealthKitSleep({
+        onOverviewCommit: sleepCommit,
         healthKit: healthKitClient,
         repository: instrumentedRepository,
         now,
@@ -114,13 +128,16 @@ function instrumentRepository(
 ): RecordRepository {
   const transaction: RecordRepository['transaction'] = operation =>
     instrumentation.persist(() => repository.transaction(operation));
-  return new Proxy(repository, {
-    get(target, property) {
-      if (property === 'transaction') return transaction;
-      const value = Reflect.get(target, property, target);
-      return typeof value === 'function' ? value.bind(target) : value;
-    },
-  });
+  return inheritOverviewPointCommitOwner(
+    repository,
+    new Proxy(repository, {
+      get(target, property) {
+        if (property === 'transaction') return transaction;
+        const value = Reflect.get(target, property, target);
+        return typeof value === 'function' ? value.bind(target) : value;
+      },
+    }),
+  );
 }
 
 function commonOutcome(
