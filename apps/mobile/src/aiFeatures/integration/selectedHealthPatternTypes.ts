@@ -1,6 +1,6 @@
 import type { EvidenceReference } from '@orot/agent-runtime';
 import type { HealthPatternPlan } from '../../healthEvidence/healthContext/healthPatternCatalog';
-import type { HealthPatternComparison } from '../../healthEvidence/healthContext/healthPatternComparison';
+import type { healthPatternDisplayFacts } from '../../healthEvidence/healthContext/healthPatternComparison';
 import type { HealthPatternSeries } from '../../healthEvidence/healthContext/healthPatternPairing';
 import type { HealthContextWindow } from '../../healthEvidence/healthContext/types';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
@@ -9,10 +9,6 @@ import type { PatternPresentation } from './healthPatternAnswerTask';
 import { stableJson } from './evidenceUtils';
 
 export type Ready = Parameters<typeof executionOptions>[0]['selected'];
-export type Compared = Extract<
-  HealthPatternComparison,
-  { status: 'difference' | 'no_meaningful_difference' }
->;
 export type Question = Readonly<{ plan: HealthPatternPlan; question: string }>;
 export type Window = Readonly<HealthContextWindow>;
 export type Selection = Readonly<{ signal: AbortSignal; isCurrent(): boolean }>;
@@ -56,10 +52,7 @@ export type SelectedHealthPatternOutcome =
       question: Question;
       window: Window;
       presentation: PatternPresentation;
-      comparison: Omit<Compared, 'lower' | 'upper'> & {
-        lower: { mean: number; count: number };
-        upper: { mean: number; count: number };
-      };
+      comparison: ReturnType<typeof healthPatternDisplayFacts>;
       references: readonly EvidenceReference[];
     };
 

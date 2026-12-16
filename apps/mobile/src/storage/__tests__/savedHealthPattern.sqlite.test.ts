@@ -1,6 +1,10 @@
 import { setup } from '../testSupport/conversationHistoryDisplayFixture';
 import { savedHealthPattern as result } from '../testSupport/savedHealthPatternFixture';
-import { decodeSavedHealthPattern } from '../savedHealthPattern';
+import { recordedSleepPlan } from '../../healthEvidence/healthContext/healthPatternCatalog';
+import {
+  decodeSavedHealthPattern,
+  validSavedHealthPatternArtifact,
+} from '../savedHealthPattern';
 test('stock protected completion saves and reopens the typed comparison without source reads or a new run', async () => {
   const f = await setup(':memory:');
   try {
@@ -62,4 +66,37 @@ test('future, mixed or fabricated saved comparison fields fail closed', () => {
       lower: { ...result.lower, extra: true },
     }),
   ).toBeUndefined();
+});
+
+test('a saved observed average cannot acquire comparison groups, unbounded nights or unsupported fields', () => {
+  const pattern = {
+    version: 2,
+    planId: recordedSleepPlan.id,
+    window: result.window,
+    presentation: 'observed-average',
+    status: 'ready',
+    observed: { mean: 25_200, count: 2 },
+  };
+  expect(decodeSavedHealthPattern(pattern)).toEqual(pattern);
+  for (const invalid of [
+    { ...pattern, version: 1 },
+    { ...pattern, status: 'no-meaningful-difference' },
+    { ...pattern, planId: result.planId },
+    { ...pattern, presentation: 'difference-first' },
+    { ...pattern, lower: result.lower },
+    { ...pattern, outcomeDifference: 0 },
+    { ...pattern, observed: { mean: 25_200, count: 28 } },
+    { ...pattern, observed: { mean: 0, count: 2 } },
+    { ...pattern, observed: { mean: Number.MAX_VALUE, count: 2 } },
+    { ...result, planId: recordedSleepPlan.id },
+  ])
+    expect(decodeSavedHealthPattern(invalid)).toBeUndefined();
+  expect(
+    validSavedHealthPatternArtifact({
+      status: 'complete',
+      sources: [{}],
+      citations: [{}],
+      healthPattern: pattern,
+    }),
+  ).toBe(false);
 });

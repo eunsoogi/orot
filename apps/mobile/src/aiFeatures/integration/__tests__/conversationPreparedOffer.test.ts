@@ -47,19 +47,22 @@ test.each(Object.entries(textRequests))(
   },
 );
 
-test('measures the native period schema on ordinary on-device turns only', async () => {
-  const plain = await prepareTextOffer(textRequests['composer plain']);
-  expect(plain.nativeHealthSchema?.properties).toHaveProperty('period');
-  expect(plain.nativeHealthSchema?.properties).not.toHaveProperty('days');
-  expect(plain.nativeHealthSchema?.properties).not.toHaveProperty('window');
+test('offers the same period choices for local and remote text, preserving the photo contract', async () => {
   for (const input of [
-    textRequests['composer photo'],
+    textRequests['composer plain'],
     { observer: composer(), remote: true },
   ]) {
-    const other = await prepareTextOffer(input);
-    expect(other.nativeHealthSchema?.properties).toHaveProperty('days');
-    expect(other.nativeHealthSchema?.properties).not.toHaveProperty('period');
+    const { nativeHealthSchema } = await prepareTextOffer(input);
+    expect(nativeHealthSchema?.properties).toHaveProperty('period.anyOf', [
+      expect.objectContaining({ required: ['mode', 'recent'] }),
+      expect.objectContaining({ required: ['mode', 'fixedDates'] }),
+    ]);
+    expect(nativeHealthSchema?.properties).not.toHaveProperty('days');
+    expect(nativeHealthSchema?.properties).not.toHaveProperty('window');
   }
+  const photo = await prepareTextOffer(textRequests['composer photo']);
+  expect(photo.nativeHealthSchema?.properties).toHaveProperty('days');
+  expect(photo.nativeHealthSchema?.properties).not.toHaveProperty('period');
 });
 
 test('a lost binding is re-evaluated once without losing the other saves', async () => {

@@ -33,5 +33,9 @@ export function usePatternRecommendationIntent({
   const requestOtherQuestions = useCallback(() => {
     if (owned && active() && !requested) setIntent({ read: owned, weeks });
   }, [active, owned, requested, weeks]);
-  return { requested, requestOtherQuestions, setWeeks };
+  // A late completion must not consume the user's next gesture.
+  const finishRequest = useCallback(() => {
+    setIntent(previous => (previous === intent ? undefined : previous));
+  }, [intent]);
+  return { requested, requestOtherQuestions, setWeeks, finishRequest };
 }

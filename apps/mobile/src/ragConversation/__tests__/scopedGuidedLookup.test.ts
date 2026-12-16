@@ -45,7 +45,7 @@ const options = (
         remoteProcessing,
         allowedScope: { sourceKinds: ['personal_record'] },
       },
-      tools: [reader],
+      tools: guided ? [reader] : [],
     },
   }) as unknown as RagConversationRunOptions;
 
@@ -96,14 +96,17 @@ test.each([false, true])(
   },
 );
 
-test('a remote request receives the scope but retains its existing non-guided tool contract', () => {
+test('a remote request receives the scope but uses the same guided contract', () => {
   const request = options(true, true);
   const stock = freshGuidedLookup(request);
   const scoped = scopeConversationTask(stock, request, evidence);
   expect(scoped.taskVersion).toBe('79:' + stock.taskVersion + ':100000');
-  expect(guidedReadOptions(scoped, request.workflow).tools).toBe(
-    request.workflow.tools,
+  expect(
+    guidedReadOptions(scoped, request.workflow).tools[0]?.nativeToolInputSchema,
+  ).toEqual(
+    guidedLookupTools(stock, request.workflow.tools)[0]?.nativeToolInputSchema,
   );
+  expect(stock.taskVersion).toBe('86p1');
 });
 
 test('an unrelated or inherited version identity must not opt into the transform', () => {
@@ -119,8 +122,8 @@ test('an unrelated or inherited version identity must not opt into the transform
 test.each([
   [undefined, false, '84'],
   [true, false, '85'],
-  [undefined, true, '88'],
-  [true, true, '89'],
+  [undefined, true, '88p1'],
+  [true, true, '89p1'],
 ] as const)(
   'scoped stream keeps baseline early cutoff and cold replay, version %s %s %s',
   (authored, guided, version) => {
@@ -129,7 +132,9 @@ test.each([
     expect(stock.taskVersion).toBe(version);
     const scoped = scopeConversationTask(stock, request, evidence);
     const restored = restoreConversationTask(scoped)!;
-    expect(scoped.taskVersion).toBe('79:' + version + ':100000');
+    expect(scoped.taskVersion).toBe(
+      '79:' + version + (guided ? ':100000' : ':000000'),
+    );
     expect(restored.systemPrompt).toBe(scoped.systemPrompt);
     expect(restored.requiresEvidenceFromStream).toBe(
       stock.requiresEvidenceFromStream,
@@ -147,5 +152,20 @@ test.each([
         ?.nativeToolInputSchema,
     );
     expect(restoreConversationTask(stock)).toBe(stock);
+  },
+);
+
+test.each(['86p1', '87p1', '88p1', '89p1'])(
+  'scoped %s strips the p1 period prompt if no record source is allowed',
+  version => {
+    const restored = restoreConversationTask({
+      taskType: 'grounded_rag_conversation',
+      taskVersion: `79:${version}:000000`,
+    });
+    expect(restored?.systemPrompt).toBeDefined();
+    expect(restored?.systemPrompt).not.toContain(
+      'positive integer count and unit',
+    );
+    expect(restored?.systemPrompt).not.toContain('mode:"duration"');
   },
 );

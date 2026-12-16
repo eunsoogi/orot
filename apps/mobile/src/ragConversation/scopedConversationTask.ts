@@ -16,7 +16,11 @@ import {
 } from './compactOrdinaryConversation';
 import { bindPossibilityClinicalRelevance } from './possibilityClinicalRelevance';
 import type { LocalEvidenceIdentityResolver } from '../aiFeatures/integration/deletionAwareEvidence';
-import { guidedLookupPrompt, restoreGuidedLookup } from './guidedLookupTask';
+import {
+  restoreGuidedLookup,
+  scopedGuidedLookupPrompt,
+} from './guidedLookupTask';
+import { scopedConversationVersion } from './scopedConversationVersion';
 import { freshConversationTask } from './freshConversationTask';
 import type { RagConversationRunOptions } from './service';
 import { isObject } from './taskHistory';
@@ -58,7 +62,7 @@ function scopedTask(
   let prompt = scopedConversationInstructions(
     base.systemPrompt,
     scope,
-    restoreGuidedLookup(base.taskVersion) ? guidedLookupPrompt : undefined,
+    scopedGuidedLookupPrompt(base.taskVersion),
   );
   if (!scope.record) {
     prompt = prompt
@@ -160,12 +164,12 @@ export function scopeConversationTask(
 export function restoreScopedConversationTask(
   version: string,
 ): Task | undefined {
-  const match = /^79:(75|76|84|85|86|87|88|89):([01]{6})$/u.exec(version);
+  const match = scopedConversationVersion(version);
   if (!match) return undefined;
-  const base = scopeBase(match[1]!);
+  const base = scopeBase(match.base);
   if (!base) return undefined;
   const scope = Object.fromEntries(
-    keys.map((key, index) => [key, match[2]![index] === '1']),
+    keys.map((key, index) => [key, match.profile[index] === '1']),
   ) as ConversationInstructionScope;
   return scopedTask(base, scope, version);
 }

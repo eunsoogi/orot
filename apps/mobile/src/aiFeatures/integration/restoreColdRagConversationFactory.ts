@@ -129,7 +129,7 @@ export async function restoreColdRagConversationFactory(input: ColdRagInput) {
     (!aliases.length || (await registry.revalidateEvidence(aliases, signal)));
   let options: MultiAgentWorkflowOptions<GroundedRagAnswer> = {
     ...guardHistory(execution, historyIsCurrent, true),
-    tools: guidedLookupTools(task, execution.tools),
+    tools: guidedLookupTools(task, execution.tools, true),
     ...(publicSearch
       ? {
           execution: {
