@@ -3,10 +3,14 @@ import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useNavigationContentFrame } from '../navigation/navigationContentFrame';
 import type { ConversationSession } from '../ragConversation/conversationSessionTypes';
 import { useAssistantAppearance } from './AssistantAppearanceProvider';
-import { useFloatingSettingsInset } from '../layout/floatingSettingsInset';
+import { useFloatingSettingsLayout } from '../layout/floatingSettingsInset';
 import { TitleBlurSurface } from '../layout/TitleBlurSurface';
 import { FloatingIdentityInset } from './FloatingIdentityInset';
-import { assistantProfileMaximumWidth } from './assistantProfileGeometry';
+import {
+  assistantProfileMaximumWidth,
+  assistantProfileMinimumWidth,
+  centeredProfileBelowGear,
+} from './assistantProfileGeometry';
 import { AssistantHeader } from './AssistantHeader';
 import { appSpacing } from '../layout/appSpacing';
 import { focusedContentColumn } from '../layout/reportReadingLayout';
@@ -48,7 +52,7 @@ export function FloatingAssistantSurface({
   const [surfaceHeight, setSurfaceHeight] = useState(0);
   const appearance = useAssistantAppearance();
   const frame = useNavigationContentFrame();
-  const floatingSettingsInset = useFloatingSettingsInset();
+  const gear = useFloatingSettingsLayout();
   const topIndicator = frame?.systemIndicatorAtTop;
   const { width } = useWindowDimensions();
   const contentWidth = frame?.availableContentFrame.width ?? width;
@@ -58,11 +62,23 @@ export function FloatingAssistantSurface({
   const profileWidth = Math.min(assistantProfileMaximumWidth, identityLane);
   const existingTrailing =
     contentWidth - identityLane + (identityLane - profileWidth) / 2;
-  const profileShortfall = Math.max(
-    0,
-    floatingSettingsInset - existingTrailing,
-  );
+  const profileShortfall = Math.max(0, gear.inset - existingTrailing);
   const centeredProfileWidth = Math.max(0, profileWidth - 2 * profileShortfall);
+  const lift = Math.max(0, profileVisualLift);
+  const fallback =
+    profileShortfall > 0 &&
+    centeredProfileWidth < assistantProfileMinimumWidth &&
+    gear.clearBelow !== undefined
+      ? centeredProfileBelowGear(
+          identityWidth === undefined ? frame : null,
+          profileWidth,
+          Math.max(
+            topIndicator ? 0 : appSpacing.sm,
+            gear.clearBelow > 0 ? gear.clearBelow + lift : 0,
+          ),
+          lift,
+        )
+      : undefined;
   const reservedHeight = !hideIdentity && appearance?.ready ? height : 0;
   useEffect(() => {
     onReplyViewport?.(
@@ -103,7 +119,11 @@ export function FloatingAssistantSurface({
           testID="assistant-floating-overlay"
         >
           <TitleBlurSurface
-            style={[styles.profile, topIndicator && styles.profileAtSystemTop]}
+            style={[
+              styles.profile,
+              topIndicator && styles.profileAtSystemTop,
+              fallback && { paddingTop: fallback.top },
+            ]}
             testID="assistant-floating-profile-frame"
             materialFrameTestID="assistant-floating-profile-material-frame"
             materialTestID="assistant-floating-profile-material"
@@ -117,7 +137,9 @@ export function FloatingAssistantSurface({
               pointerEvents="box-none"
               style={[
                 styles.profileColumn,
-                profileShortfall > 0 && { maxWidth: centeredProfileWidth },
+                profileShortfall > 0 && {
+                  maxWidth: fallback?.width ?? centeredProfileWidth,
+                },
               ]}
               testID="assistant-profile-content-column"
             >

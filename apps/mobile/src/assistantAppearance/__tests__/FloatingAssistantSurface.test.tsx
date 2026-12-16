@@ -180,7 +180,6 @@ test.each([320, 860])(
     expect(screen.getByTestId('transcript')).toBe(transcript);
   },
 );
-
 test('reports exact reply space after measured surface, full profile and dock', async () => {
   const onReplyViewport = jest.fn();
   const surface = (dock: number) => (
@@ -208,7 +207,6 @@ test('reports exact reply space after measured surface, full profile and dock', 
   await app.rerender(surface(180));
   expect(onReplyViewport).toHaveBeenLastCalledWith(30);
 });
-
 test.each([
   [320, 200],
   [860, 720],

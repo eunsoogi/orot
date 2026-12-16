@@ -58,6 +58,39 @@ const rightSplit = {
   ),
 } satisfies NavigationGeometryPayload;
 
+const compactInteriorLens = {
+  windowBounds: { x: 0, y: 0, width: 320, height: 669 },
+  navigationSide: 'bottom',
+  reservedRegionsSupported: true,
+  safeAreaInsets: { top: 0, left: 0, right: 0, bottom: 0 },
+  reservedRegions: [
+    {
+      id: 'interior-active-occlusion',
+      kind: 'occlusion',
+      isActive: true,
+      frame: { x: 230, y: 6, width: 60, height: 50 },
+      margins: { top: 0, left: 0, right: 0, bottom: 0 },
+    },
+  ],
+} satisfies NavigationGeometryPayload;
+const severeRightLens = {
+  ...rightSplit,
+  reservedRegions: rightSplit.reservedRegions.map((region, index) =>
+    index === 2
+      ? { ...region, frame: { x: 243, y: 0, width: 226, height: 124 } }
+      : region,
+  ),
+} satisfies NavigationGeometryPayload;
+
+const crossingLens = {
+  ...severeRightLens,
+  reservedRegions: severeRightLens.reservedRegions.map((region, index) =>
+    index === 2
+      ? { ...region, frame: { x: 223, y: 0, width: 246, height: 124 } }
+      : region,
+  ),
+} satisfies NavigationGeometryPayload;
+
 function LaneEvidence() {
   const frame = useNavigationContentFrame();
   const inset = useFloatingSettingsInset();
@@ -89,6 +122,9 @@ test.each([
   ['compact', undefined, 320],
   ['left', { ...leftSplitGeometry, navigationSide: 'left' }, 469],
   ['right', rightSplit, 469],
+  ['interior-lens', compactInteriorLens, 320],
+  ['deep-right-lens', severeRightLens, 469],
+  ['crossing-lens', crossingLens, 469],
   ['wide', { ...openGeometry, navigationSide: 'right' }, 951],
 ] as const)(
   'Overview active profile shares its reply axis in %s while keeping the real gear',
@@ -156,10 +192,26 @@ test.each([
       expect(screen.getAllByTestId('navigation-tab-settings')).toHaveLength(1);
       const usableWidth = lane.width ?? width;
       const identityWidth = Math.min(280, maxWidth, usableWidth);
-      expect((usableWidth - identityWidth) / 2).toBeGreaterThanOrEqual(
-        lane.inset - 0.01,
-      );
-      expect(identityWidth).toBeGreaterThanOrEqual(64);
+      const vertical =
+        _name === 'interior-lens' ||
+        _name === 'deep-right-lens' ||
+        _name === 'crossing-lens';
+      expect(identityWidth).toBeGreaterThanOrEqual(96);
+      expect(
+        screen.getByTestId('assistant-floating-profile-frame'),
+      ).toHaveStyle({
+        paddingTop: _name === 'crossing-lens' ? 132 : vertical ? 60 : 8,
+      });
+      if (vertical) {
+        // Keep the real floating gear at its prior top and above the full avatar target.
+        expect(screen.getByTestId('navigation-floating-settings')).toHaveStyle({
+          top: 8,
+        });
+      } else {
+        expect((usableWidth - identityWidth) / 2).toBeGreaterThanOrEqual(
+          lane.inset - 0.01,
+        );
+      }
       await ui.rerender(scene(idle));
       expect(
         screen.queryByTestId('assistant-floating-reply-accessory'),
