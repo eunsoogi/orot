@@ -14,14 +14,20 @@ import { createLiveVoicePreferenceStore } from '../liveVoicePreferenceStore';
 import { t } from '../../i18n';
 import { loadLiveResponsesSettings } from '../liveResponsesSettings';
 import { useVoiceConsentSave } from '../useVoiceConsentSave';
-
+import { saveReviewedOpenAiVoicePair } from '../saveReviewedOpenAiVoicePair';
 jest.mock('../liveResponsesSettings', () => ({
   loadLiveResponsesSettings: jest.fn(async () => ({ kind: 'off' })),
 }));
 jest.mock('../useVoiceConsentSave', () => ({ useVoiceConsentSave: jest.fn() }));
-
+jest.mock('../saveReviewedOpenAiVoicePair', () => ({
+  saveReviewedOpenAiVoicePair: jest.fn(),
+}));
+const toolSelect = () => screen.getByTestId('voice-feature-model-tool');
+async function chooseTool(label: string) {
+  await fireEvent.press(toolSelect());
+  await fireEvent.press(await screen.findByRole('radio', { name: label }));
+}
 const featureSection = { active: true, disabled: false, onEngage: jest.fn() };
-
 beforeEach(() => {
   jest.clearAllMocks();
   jest
@@ -35,7 +41,6 @@ beforeEach(() => {
     .mocked(useVoiceConsentSave)
     .mockReturnValue(jest.fn(async () => undefined));
 });
-
 test('exact reopened speech unchanged does not hide backend-only or preference-only drafts from the route', async () => {
   jest.mocked(voiceSettingsStore.load).mockResolvedValue({
     mode: 'openai-api',
@@ -80,20 +85,14 @@ test('exact reopened speech unchanged does not hide backend-only or preference-o
   );
   await fireEvent.press(model);
   await fireEvent.press(await screen.findByTestId('voice-model-refresh'));
-  await waitFor(() =>
-    expect(screen.getByTestId('voice-tool-model-gpt-6-sol')).toHaveProp(
-      'accessibilityState',
-      expect.objectContaining({ selected: true }),
-    ),
-  );
+  await waitFor(() => expect(toolSelect()).toBeEnabled());
+  expect(toolSelect()).toHaveProp('accessibilityValue', { text: 'GPT-6 Sol' });
   expect(onFeatureBusy).toHaveBeenLastCalledWith(false, false);
-
-  await fireEvent.press(screen.getByTestId('voice-tool-model-gpt-6-luna'));
+  await chooseTool('GPT-6 Luna');
   expect(onFeatureBusy).toHaveBeenLastCalledWith(true, false);
   expect(model).toHaveProp('accessibilityValue', { text: 'GPT-Live-1.1' });
-  await fireEvent.press(screen.getByTestId('voice-tool-model-gpt-6-sol'));
+  await chooseTool('GPT-6 Sol');
   expect(onFeatureBusy).toHaveBeenLastCalledWith(false, false);
-
   await fireEvent.press(await screen.findByRole('button', { name: '목소리' }));
   await fireEvent.press(
     screen.getByRole('radio', { name: 'Quartz (호주 영어)' }),
@@ -102,7 +101,6 @@ test('exact reopened speech unchanged does not hide backend-only or preference-o
   expect(model).toHaveProp('accessibilityValue', { text: 'GPT-Live-1.1' });
   expect(voiceSettingsStore.save).not.toHaveBeenCalled();
 });
-
 test('the shared Save reports the held local write without mistaking initial loading for a write', async () => {
   jest.mocked(voiceSettingsStore.load).mockResolvedValue({
     mode: 'local',
@@ -137,7 +135,6 @@ test('the shared Save reports the held local write without mistaking initial loa
   expect(onFeatureBusy).toHaveBeenLastCalledWith(false, false);
   expect(confirm).toBeEnabled();
 });
-
 test('the compact OpenAI catalog shows its real failure without changing the active local model', async () => {
   jest.mocked(voiceSettingsStore.load).mockResolvedValue({
     mode: 'local',
@@ -170,4 +167,84 @@ test('the compact OpenAI catalog shows its real failure without changing the act
   await fireEvent.press(provider);
   await fireEvent.press(await screen.findByRole('radio', { name: 'Apple' }));
   expect(screen.queryByText(status)).toBeNull();
+});
+test('the compact Save reviews, commits and reopens the distinct speech and tool models', async () => {
+  jest.mocked(loadLiveResponsesSettings).mockResolvedValue({ kind: 'off' });
+  jest.mocked(voiceSettingsStore.load).mockResolvedValue({
+    mode: 'local',
+    model: 'apple-system-speech',
+    hasApiKey: true,
+  });
+  jest
+    .mocked(saveReviewedOpenAiVoicePair)
+    .mockImplementation(async ({ pair }) => {
+      jest.mocked(voiceSettingsStore.load).mockResolvedValue({
+        mode: 'openai-api',
+        model: pair.speechModel,
+        hasApiKey: true,
+      });
+      jest.mocked(loadLiveResponsesSettings).mockResolvedValue({
+        kind: 'active',
+        credentialEpoch: 'synthetic-owner',
+        nativeGrant: {
+          backendModel: pair.backendModel,
+          grantID: 'synthetic-reviewed',
+          generation: 'synthetic',
+        },
+        current: () => true,
+        subscribe: () => () => {},
+      });
+      return () => true;
+    });
+  const props = { featureSection };
+  const view = await render(<VoiceSettingsDockFixture {...props} />);
+  const provider = await screen.findByTestId('voice-feature-model-provider');
+  await waitFor(() => expect(provider).toBeEnabled());
+  await fireEvent.press(provider);
+  await fireEvent.press(
+    await screen.findByRole('radio', { name: 'OpenAI API' }),
+  );
+  await fireEvent.press(screen.getByTestId('voice-feature-model-model'));
+  await fireEvent.press(await screen.findByTestId('voice-model-refresh'));
+  await fireEvent.press(
+    await screen.findByRole('radio', { name: 'GPT-Live-1.1' }),
+  );
+  const save = screen.getByTestId('voice-settings-shared-dock-save');
+  expect(save).toBeDisabled();
+  await chooseTool('GPT-6 Luna');
+  expect(toolSelect()).toHaveProp('accessibilityValue', { text: 'GPT-6 Luna' });
+  expect(saveReviewedOpenAiVoicePair).not.toHaveBeenCalled();
+  expect(screen.queryByTestId('voice-settings-save')).toBeNull();
+  await fireEvent.press(save);
+  await fireEvent.press(
+    await screen.findByTestId('inference-disclosure-allow'),
+  );
+  expect(saveReviewedOpenAiVoicePair).not.toHaveBeenCalled();
+  await fireEvent.press(
+    await screen.findByTestId('inference-disclosure-allow'),
+  );
+  await waitFor(() =>
+    expect(saveReviewedOpenAiVoicePair).toHaveBeenCalledTimes(1),
+  );
+  expect(saveReviewedOpenAiVoicePair).toHaveBeenCalledWith(
+    expect.objectContaining({
+      pair: {
+        speechModel: 'gpt-live-1.1',
+        backendModel: 'gpt-6-luna',
+        accountRevision: 1,
+      },
+    }),
+  );
+  await view.unmount();
+  await render(<VoiceSettingsDockFixture {...props} />);
+  await waitFor(() =>
+    expect(toolSelect()).toHaveProp('accessibilityValue', {
+      text: 'GPT-6 Luna',
+    }),
+  );
+  expect(screen.getByTestId('voice-feature-model-model')).toHaveProp(
+    'accessibilityValue',
+    { text: 'GPT-Live-1.1' },
+  );
+  expect(toolSelect()).toBeDisabled();
 });

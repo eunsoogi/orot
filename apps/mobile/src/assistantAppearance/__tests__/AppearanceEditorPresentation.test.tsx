@@ -106,7 +106,11 @@ test.each([320, 466])(
     const shell = view.getByTestId('assistant-appearance-name-field');
     expect(shell).toHaveStyle({ borderRadius: 9999, minHeight: 44 });
     expect(StyleSheet.flatten(shell.props.style).borderWidth).toBeUndefined();
-    const name = view.getByLabelText(t('assistantAppearance.nameLabel'));
+    const name = view.getByLabelText(t('assistantAppearance.nameOptional'));
+    expect(name).toHaveProp(
+      'accessibilityLabel',
+      t('assistantAppearance.nameLabel'),
+    );
     await fireEvent.changeText(name, '저장하지 않은 이름');
     // Simulate UIKit's completed downward dismissal, not a custom JS gesture.
     await fireEvent(sheet, 'requestClose');
@@ -144,7 +148,7 @@ test('sheet cannot dismiss while saving; an explicit blank name survives a reope
     );
     const firstSheet = await first.findByTestId('assistant-appearance-sheet');
     await fireEvent.changeText(
-      first.getByLabelText(t('assistantAppearance.nameLabel')),
+      first.getByLabelText(t('assistantAppearance.nameOptional')),
       '가'.repeat(25),
     );
     await fireEvent.press(first.getByTestId('assistant-appearance-save'));
@@ -153,14 +157,19 @@ test('sheet cannot dismiss while saving; an explicit blank name survives a reope
     );
     expect(appearanceStore.save).not.toHaveBeenCalled();
     await fireEvent.changeText(
-      first.getByLabelText(t('assistantAppearance.nameLabel')),
+      first.getByLabelText(t('assistantAppearance.nameOptional')),
       '새 비서',
     );
-    await fireEvent.press(first.getByTestId('assistant-appearance-save'));
-    expect(firstSheet.props.allowSwipeDismissal).toBe(false);
+    const pendingSave = fireEvent.press(
+      first.getByTestId('assistant-appearance-save'),
+    );
+    await waitFor(() =>
+      expect(firstSheet.props.allowSwipeDismissal).toBe(false),
+    );
     await fireEvent(firstSheet, 'requestClose');
     expect(cancel).not.toHaveBeenCalled();
     await act(async () => held.resolve());
+    await pendingSave;
     await waitFor(() =>
       expect(savedCallback).toHaveBeenCalledWith({
         avatar: saved.avatar,
@@ -179,10 +188,10 @@ test('sheet cannot dismiss while saving; an explicit blank name survives a reope
     );
     await second.findByTestId('assistant-appearance-sheet');
     expect(
-      second.getByLabelText(t('assistantAppearance.nameLabel')).props.value,
+      second.getByLabelText(t('assistantAppearance.nameOptional')).props.value,
     ).toBe('새 비서');
     await fireEvent.changeText(
-      second.getByLabelText(t('assistantAppearance.nameLabel')),
+      second.getByLabelText(t('assistantAppearance.nameOptional')),
       ' ',
     );
     await fireEvent.press(second.getByTestId('assistant-appearance-save'));

@@ -3,6 +3,8 @@ import { FeatureModelSelectors } from '../providers/selection/FeatureModelSelect
 import { AppButton } from '../layout/AppButton';
 import { t } from '../i18n';
 import { OpenAiVoiceCatalogStatus } from './OpenAiVoiceCatalogStatus';
+import { voiceToolModelTitle } from './OpenAiVoiceToolOptions';
+import type { LiveResponsesBackend } from './liveResponsesSettingsIdentity';
 import { voiceModels } from './voiceModels';
 import type { FeatureSectionState } from '../providers/selection/FeatureSectionState';
 import type { useVoiceCatalog } from './useVoiceCatalog';
@@ -22,6 +24,7 @@ export function FeatureVoiceModelPicker({
   apiSelectable,
   busy,
   onChoose,
+  tools,
 }: {
   readonly section: FeatureSectionState;
   readonly catalog: ReturnType<typeof useVoiceCatalog>;
@@ -30,6 +33,12 @@ export function FeatureVoiceModelPicker({
   readonly apiSelectable: boolean;
   readonly busy: boolean;
   readonly onChoose: (mode: Mode, id: string) => void;
+  readonly tools: {
+    models: readonly LiveResponsesBackend[];
+    selected?: LiveResponsesBackend;
+    disabled: boolean;
+    choose(model: LiveResponsesBackend): void;
+  };
 }) {
   const [filter, setFilter] = useState<string>();
   const selected = providers.find(item => item.id === (filter ?? mode));
@@ -46,6 +55,8 @@ export function FeatureVoiceModelPicker({
       label: item.title,
       disabled: item.mode === 'openai-api' && !apiSelectable,
     }));
+  const toolActive = selected?.id === 'openai-api' && mode === 'openai-api';
+  const selectedTool = toolActive ? tools.selected : undefined;
   return (
     <FeatureModelSelectors
       testID="voice-feature-model"
@@ -71,6 +82,19 @@ export function FeatureVoiceModelPicker({
       active={section.active}
       onEngage={section.onEngage}
       disabled={busy || section.disabled}
+      tool={{
+        selected: selectedTool
+          ? { id: selectedTool, label: voiceToolModelTitle(selectedTool) }
+          : undefined,
+        options: toolActive
+          ? tools.models.map(id => ({ id, label: voiceToolModelTitle(id) }))
+          : [],
+        disabled: !toolActive || tools.disabled,
+        onSelect: id => {
+          const current = tools.models.find(candidate => candidate === id);
+          if (toolActive && !tools.disabled && current) tools.choose(current);
+        },
+      }}
       catalogAction={
         selected?.id === 'openai-api' ? (
           <>
@@ -79,6 +103,8 @@ export function FeatureVoiceModelPicker({
                 title={t('modelSettings.refreshProviderModels', {
                   provider: 'OpenAI API',
                 })}
+                size="compact"
+                variant="text"
                 disabled={catalog.busy}
                 testID="voice-model-refresh"
                 onPress={catalog.refresh}
