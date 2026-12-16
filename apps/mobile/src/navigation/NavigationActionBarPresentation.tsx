@@ -200,6 +200,7 @@ export function NavigationActionBarPresentation({
       }
     >
       <Surface
+        clearChrome
         actions={displayedNavigation}
         onAction={event =>
           event.nativeEvent.id === 'navigation-overflow'

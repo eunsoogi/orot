@@ -3,11 +3,7 @@ import { Animated, Easing, Pressable, StyleSheet } from 'react-native';
 import type { NavigationController } from './navigationController';
 import type { NavigationRootTabs } from './rootTabs';
 import { rootTabItems } from './rootTabs';
-import {
-  appColors,
-  resolveAppColors,
-  useResolvedAppColors,
-} from '../layout/appColors';
+import { useResolvedAppColors } from '../layout/appColors';
 import { COMPACT_APP_SYMBOL_POINT_SIZE } from '../layout/iconSizing';
 import { settleNavigationRequest } from './nativeNavigationActions';
 import { NavigationMotionContext } from './NavigationMotionContext';
@@ -74,7 +70,7 @@ function RootTabAction({
   const unselectedForeground = palette.secondary;
   const foregroundColor = selectionProgress.interpolate({
     inputRange: [0, 1],
-    outputRange: [unselectedForeground, resolveAppColors('light').onPrimary],
+    outputRange: [unselectedForeground, palette.primaryText],
   });
 
   useEffect(() => {
@@ -108,11 +104,6 @@ function RootTabAction({
       style={styles.tab}
       testID={item.testID}
     >
-      <Animated.View
-        accessibilityElementsHidden
-        pointerEvents="none"
-        style={[styles.selectedBackground, { opacity: selectionProgress }]}
-      />
       <Animated.Text
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
@@ -136,15 +127,6 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     paddingHorizontal: appSpacing.tight,
     position: 'relative',
-  },
-  selectedBackground: {
-    backgroundColor: appColors.primaryAction,
-    borderRadius: ROOT_TAB_TOUCH_TARGET_HEIGHT / 2,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
-    right: 0,
-    top: 0,
   },
   // Keep the fallback glyph scale independent from the tab's touch target.
   symbol: {
