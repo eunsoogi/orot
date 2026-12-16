@@ -2,11 +2,8 @@ import {
   modelWireWithoutSelectedPeriod,
   syntheticHealthPatternTools,
 } from '../testSupport/healthPatternToolsFixture';
-import { createRecordRepository } from '@orot/storage';
 import { healthPatternPlanFor } from '../../../healthEvidence/healthContext/healthPatternCatalog';
 import { compareHealthPattern } from '../../../healthEvidence/healthContext/healthPatternComparison';
-import { initializeMemoryOnlyTempStore } from '../../../storage/memoryOnlyTempStore';
-import { openFinalSaveSqlite } from '../../../storage/testSupport/finalSaveSqlite';
 import {
   supportsSelectedHealthPatternPlan,
   createSelectedPatternQuantityReader,
@@ -20,21 +17,18 @@ import {
   readCommittedHealthPatternRecommendations,
 } from '../../../healthEvidence/healthContext/healthPatternSummary';
 import {
-  prepareReportDatabase,
   reportObservation,
   reportProvider,
   selectedReportProvider,
 } from '../testSupport/dailyReportFailureStageFixtures';
-
-const at = (day: number, time: string) =>
-  `2035-01-${String(day).padStart(2, '0')}T${time}:00Z`;
+import {
+  openSelectedPatternDatabase,
+  syntheticJanuaryInstant as at,
+} from '../testSupport/selectedPatternDatabase';
 
 test('selected sleep/workout comparisons reprove exactly matched original sources', async () => {
-  const f = openFinalSaveSqlite(true);
+  const { sqlite: f, repository } = await openSelectedPatternDatabase();
   try {
-    await prepareReportDatabase(f.database);
-    await initializeMemoryOnlyTempStore(f.database);
-    const repository = createRecordRepository(f.database);
     for (let day = 2; day <= 8; day++) {
       const workoutStart = at(day, '16:00');
       const workoutEnd = at(day, '17:30');
