@@ -21,7 +21,9 @@ final class MealPhotoCardStampTests: XCTestCase {
             XCTAssertLessThanOrEqual(cardSize[0], width)
             XCTAssertLessThanOrEqual(cardSize[1], height)
             XCTAssertEqual(cardSize.max(), MealPhotoStamper.cardLongestEdge(width: width, height: height))
-            if width == 800 { XCTAssertEqual(card, full) }
+            if width == 800 {
+                XCTAssertEqual(card, full)
+            }
             try assertCenteredLines(full, size: fullSize)
             try assertCenteredLines(card, size: cardSize)
         }
@@ -34,7 +36,9 @@ final class MealPhotoCardStampTests: XCTestCase {
         let store = MealPhotoFileStore(rootDirectory: root)
         let cold = UUID().uuidString.lowercased(), warm = UUID().uuidString.lowercased()
         let image = try MealPhotoStampFixtures.jpeg(width: 2048, height: 1536, white: 0.10)
-        for id in [cold, warm] { try store.store(display: image, thumbnail: Data([1]), id: id) }
+        for id in [cold, warm] {
+            try store.store(display: image, thumbnail: Data([1]), id: id)
+        }
         let cardBytes = try MealPhotoStamper.stamp(image, text: text, card: true)
         let warmURL = try store.writeStamped(cardBytes, id: warm, key: key, variant: .cardStamp)
         XCTAssertTrue(warmURL.lastPathComponent.hasSuffix(".card-stamp.jpg"))

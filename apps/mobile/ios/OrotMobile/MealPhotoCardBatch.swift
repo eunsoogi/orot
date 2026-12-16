@@ -14,6 +14,7 @@ final class MealPhotoCardBatch {
         queue.qualityOfService = .userInitiated
         return queue
     }()
+
     private let renderer: (Data, String) throws -> Data
 
     init(renderer: @escaping (Data, String) throws -> Data = {
@@ -118,29 +119,28 @@ final class MealPhotoCardBatch {
 }
 
 #if canImport(React)
-extension MealPhotoModule {
-    @objc(prepareCardStamps:batch:resolver:rejecter:)
-    public func prepareCardStamps(
-        _ requests: [[String: Any]],
-        batch: String,
-        resolver resolve: @escaping RCTPromiseResolveBlock,
-        rejecter reject: @escaping RCTPromiseRejectBlock,
-    ) {
-        guard !batch.isEmpty, batch.utf8.count <= 128, requests.count <= 64 else {
-            reject("MEAL_PHOTO_FAILED", "The meal photo card request is invalid.", nil)
-            return
-        }
-        cardStamps.prepare(requests, store: store, writer: work) { [weak self] id, outcome in
-            let result: [String: String] = switch outcome {
-            case let .ready(url): ["status": "ready", "stamped": url.absoluteString]
-            case .missing: ["status": "missing"]
-            case let .failed(reason): ["status": "failed", "reason": reason.rawValue]
+    public extension MealPhotoModule {
+        @objc(prepareCardStamps:batch:resolver:rejecter:)
+        func prepareCardStamps(
+            _ requests: [[String: Any]],
+            batch: String,
+            resolver resolve: @escaping RCTPromiseResolveBlock,
+            rejecter reject: @escaping RCTPromiseRejectBlock,
+        ) {
+            guard !batch.isEmpty, batch.utf8.count <= 128, requests.count <= 64 else {
+                reject("MEAL_PHOTO_FAILED", "The meal photo card request is invalid.", nil)
+                return
             }
-            self?.sendEvent(withName: "MealPhotoCardStamp", body: ["batch": batch, "id": id, "result": result])
-        } finished: {
-            resolve(NSNull())
+            cardStamps.prepare(requests, store: store, writer: work) { [weak self] id, outcome in
+                let result: [String: String] = switch outcome {
+                case let .ready(url): ["status": "ready", "stamped": url.absoluteString]
+                case .missing: ["status": "missing"]
+                case let .failed(reason): ["status": "failed", "reason": reason.rawValue]
+                }
+                self?.sendEvent(withName: "MealPhotoCardStamp", body: ["batch": batch, "id": id, "result": result])
+            } finished: {
+                resolve(NSNull())
+            }
         }
     }
-}
-
 #endif

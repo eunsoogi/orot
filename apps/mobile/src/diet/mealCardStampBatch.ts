@@ -60,7 +60,7 @@ export function createMealCardStampBatch(prepare: Prepare) {
         for (const target of targets ?? [])
           if (target.current()) target.deliver(result);
       };
-      void Promise.resolve()
+      Promise.resolve()
         .then(() =>
           prepare(
             [...group.values()].map(targets => targets[0]!.request),
