@@ -6,7 +6,10 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Settings } from 'react-native';
 import { LiveVoicePreferencesPanel } from '../LiveVoicePreferencesPanel';
 import { createLiveVoicePreferenceStore } from '../liveVoicePreferenceStore';
-import { catalogVoiceLanguage, snapshotForNextCall } from '../liveVoicePreferences';
+import {
+  catalogVoiceLanguage,
+  snapshotForNextCall,
+} from '../liveVoicePreferences';
 
 jest.mock('react-native/Libraries/Settings/Settings', () => ({
   __esModule: true,
@@ -15,7 +18,7 @@ jest.mock('react-native/Libraries/Settings/Settings', () => ({
 
 test('saved language and compact filtered voice drafts are applied only by sidebar Save', async () => {
   let stored: unknown;
-  const write = jest.fn(async (value) => {
+  const write = jest.fn(async value => {
     stored = value;
   });
   const store = createLiveVoicePreferenceStore({
@@ -35,13 +38,18 @@ test('saved language and compact filtered voice drafts are applied only by sideb
   const select = await screen.findByRole('button', { name: '목소리' });
   expect(select.props.accessibilityValue).toEqual({ text: '기본값 (Marin)' });
   expect(screen.queryByRole('radio')).toBeNull();
-  expect(screen.getByRole('button', { name: '목소리 언어' }).props.accessibilityValue).toEqual({
+  expect(
+    screen.getByRole('button', { name: '목소리 언어' }).props
+      .accessibilityValue,
+  ).toEqual({
     text: '영어',
   });
   expect(screen.queryByText('저장', { exact: true })).toBeNull();
   const voices = systemChoices('live-voice-voice');
-  expect(voices.some((choice) => choice.label === '노을 (한국어)')).toBe(false);
-  expect(voices.find((choice) => choice.label === '기본값 (Marin)')?.checked).toBe(true);
+  expect(voices.some(choice => choice.label === '노을 (한국어)')).toBe(false);
+  expect(
+    voices.find(choice => choice.label === '기본값 (Marin)')?.checked,
+  ).toBe(true);
   await chooseSystemOption('live-voice-voice', 'Quartz (호주 영어)');
   expect(screen.queryByRole('radio')).toBeNull();
   expect(write).not.toHaveBeenCalled();
@@ -52,7 +60,9 @@ test('saved language and compact filtered voice drafts are applied only by sideb
     dirty: true,
   });
   await store.save(staged.owner, staged.preferences);
-  await view.rerender(<LiveVoicePreferencesPanel {...props} saveRevision={1} />);
+  await view.rerender(
+    <LiveVoicePreferencesPanel {...props} saveRevision={1} />,
+  );
   const reloaded = await screen.findByRole('button', { name: '목소리' });
   expect(reloaded.props.accessibilityValue).toEqual({
     text: 'Quartz (호주 영어)',
@@ -72,7 +82,8 @@ test('saved catalog group does not impose a spoken language or rewrite its valid
     write,
   });
   const read = await store.load();
-  if (read.kind !== 'ready') throw new Error('Expected legacy voice to survive');
+  if (read.kind !== 'ready')
+    throw new Error('Expected legacy voice to survive');
   expect(read.preferences).toEqual({
     schema: 1,
     language: 'en',
@@ -82,11 +93,18 @@ test('saved catalog group does not impose a spoken language or rewrite its valid
     voice: 'noeul',
   });
   await render(
-    <LiveVoicePreferencesPanel store={store} ready authorityRevision={1} systemLanguage="ja" />,
+    <LiveVoicePreferencesPanel
+      store={store}
+      ready
+      authorityRevision={1}
+      systemLanguage="ja"
+    />,
   );
   const group = await screen.findByRole('button', { name: '목소리 언어' });
   expect(group.props.accessibilityValue).toEqual({ text: '영어' });
-  expect(screen.getByRole('button', { name: '목소리' }).props.accessibilityValue).toEqual({
+  expect(
+    screen.getByRole('button', { name: '목소리' }).props.accessibilityValue,
+  ).toEqual({
     text: '선택',
   });
   expect(screen.getByText('저장된 목소리: 노을 (한국어)')).toBeTruthy();
@@ -128,7 +146,10 @@ test('inactive capability and changed owner clear stale drafts; sidebar busy dis
   const before = select.props.accessibilityValue;
   const calls = draft.mock.calls.length;
   await fireEvent(select, 'menuChoice', { nativeEvent: { id: choice.id } });
-  expect(screen.getByTestId('live-voice-voice')).toHaveProp('accessibilityValue', before);
+  expect(screen.getByTestId('live-voice-voice')).toHaveProp(
+    'accessibilityValue',
+    before,
+  );
   expect(draft).toHaveBeenCalledTimes(calls);
   expect(screen.queryByRole('radio')).toBeNull();
   await view.rerender(
@@ -161,19 +182,23 @@ test('unsupported locale requires a named language, then only matching voices ap
   );
   await screen.findByRole('button', { name: '목소리 언어' });
   expect(screen.getByRole('button', { name: '목소리' })).toBeDisabled();
-  expect(systemChoices('live-voice-language').some((item) => item.label === '자동 감지')).toBe(
-    false,
-  );
+  expect(
+    systemChoices('live-voice-language').some(
+      item => item.label === '자동 감지',
+    ),
+  ).toBe(false);
   await chooseSystemOption('live-voice-language', '한국어');
   const voices = systemChoices('live-voice-voice');
-  expect(voices.some((item) => item.label === '노을 (한국어)')).toBe(true);
-  expect(voices.some((item) => item.label === 'Quartz (호주 영어)')).toBe(false);
+  expect(voices.some(item => item.label === '노을 (한국어)')).toBe(true);
+  expect(voices.some(item => item.label === 'Quartz (호주 영어)')).toBe(false);
   expect(write).not.toHaveBeenCalled();
 });
 
 test('production locale reads the first preferred Apple language, not the formatting locale', async () => {
   const settings = jest.spyOn(Settings, 'get');
-  settings.mockImplementation((key) => (key === 'AppleLanguages' ? ['ko-KR', 'en-US'] : 'en_US'));
+  settings.mockImplementation(key =>
+    key === 'AppleLanguages' ? ['ko-KR', 'en-US'] : 'en_US',
+  );
   const store = createLiveVoicePreferenceStore({
     currentOwner: async () => 'synthetic-owner',
     read: async () => undefined,
@@ -183,14 +208,26 @@ test('production locale reads the first preferred Apple language, not the format
     const first = await render(
       <LiveVoicePreferencesPanel store={store} ready authorityRevision={1} />,
     );
-    expect((await screen.findByTestId('live-voice-language')).props.accessibilityValue).toEqual({
+    expect(
+      (await screen.findByTestId('live-voice-language')).props
+        .accessibilityValue,
+    ).toEqual({
       text: '한국어',
     });
-    expect(settings.mock.calls.every(([key]) => key === 'AppleLanguages')).toBe(true);
+    expect(settings.mock.calls.every(([key]) => key === 'AppleLanguages')).toBe(
+      true,
+    );
     await first.unmount();
-    settings.mockImplementation((key) => (key === 'AppleLocale' ? 'ko_KR' : undefined));
-    await render(<LiveVoicePreferencesPanel store={store} ready authorityRevision={2} />);
-    expect((await screen.findByTestId('live-voice-language')).props.accessibilityValue).toEqual({
+    settings.mockImplementation(key =>
+      key === 'AppleLocale' ? 'ko_KR' : undefined,
+    );
+    await render(
+      <LiveVoicePreferencesPanel store={store} ready authorityRevision={2} />,
+    );
+    expect(
+      (await screen.findByTestId('live-voice-language')).props
+        .accessibilityValue,
+    ).toEqual({
       text: '선택',
     });
     expect(screen.getByTestId('live-voice-voice')).toBeDisabled();

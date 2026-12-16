@@ -11,9 +11,16 @@ import '../test-support/mocks/observationImport';
 import '../test-support/mocks/safeArea';
 import '../test-support/mocks/availableAppleOption';
 jest.mock('../src/storage/settingsConsentAuthority', () =>
-  jest.requireActual('../src/agent/execution/testSupport/syntheticConsentAuthority'),
+  jest.requireActual(
+    '../src/agent/execution/testSupport/syntheticConsentAuthority',
+  ),
 );
-import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react-native';
 import { openSqliteTestDatabase } from '../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createSettingsConsentStorage } from '../src/storage/settingsConsentStorage';
 import { settingsConsentRepository } from '../src/storage/settingsConsentRepository';
@@ -21,7 +28,10 @@ import { Alert } from 'react-native';
 import type { ComponentProps } from 'react';
 import type { ChatGPTSelectionServices } from '../src/providers/selection/chatGPTServices';
 import { nativeChatGPTSelectionServices } from '../src/providers/selection/chatGPTServices';
-import type { ProviderSelection, ProviderSelectionStore } from '../src/providers/selection/types';
+import type {
+  ProviderSelection,
+  ProviderSelectionStore,
+} from '../src/providers/selection/types';
 import { navigationText } from '../src/i18n/navigation';
 import {
   apple,
@@ -54,30 +64,40 @@ async function renderApp(props: ComponentProps<typeof App> = {}) {
 
 async function openProviderSettings() {
   await fireEvent.press(screen.getByTestId('navigation-tab-settings'));
-  await waitFor(() => expect(screen.getByTestId('settings-title')).toBeTruthy());
+  await waitFor(() =>
+    expect(screen.getByTestId('settings-title')).toBeTruthy(),
+  );
   await fireEvent.press(screen.getByTestId('settings-open-provider'));
 }
 
 test('routes Settings provider controls through shared Back', async () => {
   await renderApp();
   await openProviderSettings();
-  await waitFor(() => expect(screen.getByTestId('settings-provider-screen')).toBeTruthy());
+  await waitFor(() =>
+    expect(screen.getByTestId('settings-provider-screen')).toBeTruthy(),
+  );
   await openFeatureModelChoices('conversation', 'Apple');
   expect(
     systemChoices('conversation-feature-model-model').some(
-      (item) => item.label === 'Apple Intelligence',
+      item => item.label === 'Apple Intelligence',
     ),
   ).toBe(true);
   expect(screen.queryByTestId('chatgpt-account-action')).toBeNull();
   expect(screen.queryByTestId('chatgpt-account-sign-out')).toBeNull();
   expect(screen.getByTestId('navigation-back')).toBeTruthy();
   await fireEvent.press(screen.getByTestId('navigation-back'));
-  await waitFor(() => expect(screen.getByTestId('settings-title')).toBeTruthy());
+  await waitFor(() =>
+    expect(screen.getByTestId('settings-title')).toBeTruthy(),
+  );
 
   await fireEvent.press(screen.getByTestId('settings-open-provider'));
-  await waitFor(() => expect(screen.getByTestId('settings-provider-screen')).toBeTruthy());
+  await waitFor(() =>
+    expect(screen.getByTestId('settings-provider-screen')).toBeTruthy(),
+  );
   await fireEvent.press(screen.getByTestId('navigation-back'));
-  await waitFor(() => expect(screen.getByTestId('settings-title')).toBeTruthy());
+  await waitFor(() =>
+    expect(screen.getByTestId('settings-title')).toBeTruthy(),
+  );
 });
 
 test('retains a committed selection without a model subtitle on Settings', async () => {
@@ -93,12 +113,15 @@ test('retains a committed selection without a model subtitle on Settings', async
 
     await openProviderSettings();
     await openFeatureModelChoices('conversation', 'Apple');
-    await chooseSystemOption('conversation-feature-model-model', 'Apple Intelligence');
+    await chooseSystemOption(
+      'conversation-feature-model-model',
+      'Apple Intelligence',
+    );
     await fireEvent.press(screen.getByTestId('provider-selection-confirm'));
 
-    expect(await screen.findByTestId('inference-disclosure-recipient')).toHaveTextContent(
-      'Europe PMC',
-    );
+    expect(
+      await screen.findByTestId('inference-disclosure-recipient'),
+    ).toHaveTextContent('Europe PMC');
     expect(await store.load()).toBeNull();
     await fireEvent.press(screen.getByTestId('inference-disclosure-allow'));
     await screen.findByTestId('settings-title');
@@ -128,8 +151,13 @@ test('guards a pending provider choice through shared Back', async () => {
 
   await openProviderSettings();
   await openFeatureModelChoices('conversation', 'Apple');
-  await chooseSystemOption('conversation-feature-model-model', 'Apple Intelligence');
-  await waitFor(() => expect(screen.getByTestId('provider-selection-confirm')).toBeTruthy());
+  await chooseSystemOption(
+    'conversation-feature-model-model',
+    'Apple Intelligence',
+  );
+  await waitFor(() =>
+    expect(screen.getByTestId('provider-selection-confirm')).toBeTruthy(),
+  );
   await fireEvent.press(screen.getByTestId('navigation-back'));
   await waitFor(() => expect(alert).toHaveBeenCalledTimes(1));
   expect(alert.mock.calls[0]?.[0]).toBe(navigationText.leaveUnsaved.title);
@@ -140,7 +168,9 @@ test('guards a pending provider choice through shared Back', async () => {
   await fireEvent.press(screen.getByTestId('navigation-back'));
   await waitFor(() => expect(alert).toHaveBeenCalledTimes(2));
   await pressAlertButton(alert, 1);
-  await waitFor(() => expect(screen.getByTestId('settings-title')).toBeTruthy());
+  await waitFor(() =>
+    expect(screen.getByTestId('settings-title')).toBeTruthy(),
+  );
   expect(store.save).not.toHaveBeenCalled();
 });
 
@@ -161,11 +191,13 @@ function providerDependencies(
   };
 }
 
-function persistedSelectionStore(initial: ProviderSelection | null): ProviderSelectionStore {
+function persistedSelectionStore(
+  initial: ProviderSelection | null,
+): ProviderSelectionStore {
   let current = initial;
   return {
     load: async () => current,
-    save: async (selection) => {
+    save: async selection => {
       current = selection;
     },
     clear: async () => {

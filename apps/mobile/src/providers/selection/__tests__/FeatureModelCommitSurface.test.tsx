@@ -32,7 +32,9 @@ it('keeps one visible Save and Cancel even when navigation provides no action su
   const onCancel = jest.fn();
   const screenFor = (reason?: string, draft = true) => (
     <FeatureModelCommitHost>
-      {draft ? <Draft reason={reason} onSave={onSave} onCancel={onCancel} /> : null}
+      {draft ? (
+        <Draft reason={reason} onSave={onSave} onCancel={onCancel} />
+      ) : null}
       <FeatureModelCommitSurface />
     </FeatureModelCommitHost>
   );

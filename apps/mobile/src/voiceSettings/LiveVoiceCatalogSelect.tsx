@@ -24,7 +24,8 @@ export function LiveVoiceCatalogSelect<Key extends string>({
   readonly testID: string;
 }) {
   const selected =
-    options.find(([id]) => id === value)?.[1] ?? t('modelSettings.liveVoiceUnselected');
+    options.find(([id]) => id === value)?.[1] ??
+    t('modelSettings.liveVoiceUnselected');
   return (
     <View style={styles.box}>
       <SystemSelectionMenu
@@ -34,7 +35,7 @@ export function LiveVoiceCatalogSelect<Key extends string>({
         selected={value}
         choices={options.map(([id, name]) => ({ id, label: name }))}
         disabled={busy}
-        onSelect={(id) => {
+        onSelect={id => {
           const option = options.find(([candidate]) => candidate === id);
           if (option) onSelect(option[0]);
         }}
@@ -42,7 +43,11 @@ export function LiveVoiceCatalogSelect<Key extends string>({
         <View style={[compactSelectRowStyle, styles.inset]}>
           <Text style={styles.value}>{label}</Text>
           <Text style={styles.current}>{selected}</Text>
-          <AppSymbol name="chevron.down" size={12} color={appColors.secondary} />
+          <AppSymbol
+            name="chevron.down"
+            size={12}
+            color={appColors.secondary}
+          />
         </View>
       </SystemSelectionMenu>
     </View>

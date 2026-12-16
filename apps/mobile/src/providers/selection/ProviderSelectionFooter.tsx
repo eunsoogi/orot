@@ -17,7 +17,10 @@ import {
   resolutionMessage,
 } from './providerSelectionScreenPresentation';
 import { providerSelectionText } from './text';
-import type { ProviderSelectionOption, ProviderSelectionResolution } from './types';
+import type {
+  ProviderSelectionOption,
+  ProviderSelectionResolution,
+} from './types';
 import { useFeatureModelCommit } from './FeatureModelCommitSurface';
 import { useNavigationRouteActions } from '../../navigation/useNavigationRouteActions';
 
@@ -93,7 +96,11 @@ export function ProviderSelectionFooter({
         accessibilityLabel: t('modelSettings.confirmLanguage'),
         testID: 'provider-selection-confirm',
         systemImageName: 'checkmark',
-        disabled: saving || !option || resolution?.ok !== true || searchReviewStatus !== 'ready',
+        disabled:
+          saving ||
+          !option ||
+          resolution?.ok !== true ||
+          searchReviewStatus !== 'ready',
         busy: saving,
         onPress: onConfirm,
       },
@@ -117,7 +124,14 @@ export function ProviderSelectionFooter({
   const remotePrivacy = inlineConsent && remoteAvailable;
   // The focused route may register its check without a visible footer. Keeping
   // an empty child here would add a second group gap before the next heading.
-  if (!option && !saveError && !remotePrivacy && !showSummary && !inlineIdleAction) return null;
+  if (
+    !option &&
+    !saveError &&
+    !remotePrivacy &&
+    !showSummary &&
+    !inlineIdleAction
+  )
+    return null;
   return (
     <View style={styles.footer} testID="provider-selection-footer">
       {saveError ? (
@@ -126,7 +140,11 @@ export function ProviderSelectionFooter({
         </Text>
       ) : null}
       {option && !featureCommit && searchReviewStatus !== 'ready' ? (
-        <Text accessibilityRole={searchReviewStatus === 'unreadable' ? 'alert' : 'progressbar'}>
+        <Text
+          accessibilityRole={
+            searchReviewStatus === 'unreadable' ? 'alert' : 'progressbar'
+          }
+        >
           {t(
             searchReviewStatus === 'unreadable'
               ? 'modelSettings.searchConsentUnavailable'
@@ -142,7 +160,8 @@ export function ProviderSelectionFooter({
           retainLocalPrivacy={featureLayout}
           consentChoices={
             <>
-              {mealChoice && option.privacyBoundary === 'selected-context-remote' ? (
+              {mealChoice &&
+              option.privacyBoundary === 'selected-context-remote' ? (
                 <SettingsConsentSwitch
                   name="mealRecords"
                   copy={t('modelSettings.consentMealRecords')}
@@ -172,15 +191,23 @@ export function ProviderSelectionFooter({
           blockedMessage={featureCommit ? null : resolutionMessage(resolution)}
           canConfirm={resolution?.ok === true && searchReviewStatus === 'ready'}
           saving={saving}
-          hasActionDock={featureCommit || hasDock || (featureLayout && !registerActions)}
+          hasActionDock={
+            featureCommit || hasDock || (featureLayout && !registerActions)
+          }
           onConfirm={onConfirm}
           onCancel={onCancel}
         />
       ) : (
         <>
-          {remotePrivacy ? <Text>{providerSelectionText.remotePrivacy}</Text> : null}
-          {showSummary ? <ProviderSelectionCurrentSummary message={message} /> : null}
-          {inlineIdleAction ? <Button disabled title={t('modelSettings.confirmLanguage')} /> : null}
+          {remotePrivacy ? (
+            <Text>{providerSelectionText.remotePrivacy}</Text>
+          ) : null}
+          {showSummary ? (
+            <ProviderSelectionCurrentSummary message={message} />
+          ) : null}
+          {inlineIdleAction ? (
+            <Button disabled title={t('modelSettings.confirmLanguage')} />
+          ) : null}
         </>
       )}
     </View>
@@ -199,8 +226,16 @@ export function ProviderSelectionCurrentSummary({
   const selected = message.startsWith(prefix);
   return (
     <ModelSelectionSummary
-      label={draft ? t('modelSettings.selectedAiPrefix') : selected ? prefix : undefined}
-      value={draft ?? (selected ? message.slice(prefix.length).trimStart() : message)}
+      label={
+        draft
+          ? t('modelSettings.selectedAiPrefix')
+          : selected
+            ? prefix
+            : undefined
+      }
+      value={
+        draft ?? (selected ? message.slice(prefix.length).trimStart() : message)
+      }
       testID="provider-selection-current"
     />
   );

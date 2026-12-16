@@ -1,8 +1,17 @@
 import { t } from '../i18n';
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Settings, StyleSheet, View } from 'react-native';
+import {
+  AccessibilityInfo,
+  Animated,
+  Settings,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { AppText as Text } from '../layout/AppText';
-import { LiveVoiceCatalogSelect, liveVoiceSelectBoxInset } from './LiveVoiceCatalogSelect';
+import {
+  LiveVoiceCatalogSelect,
+  liveVoiceSelectBoxInset,
+} from './LiveVoiceCatalogSelect';
 import {
   catalogVoiceLanguage,
   liveVoiceCatalog,
@@ -20,12 +29,16 @@ export function voiceLabel(voice: LiveVoice) {
   if (voice === 'quartz') return t('modelSettings.liveVoiceQuartz');
   return voice[0]!.toUpperCase() + voice.slice(1);
 }
-const languages = liveVoiceCatalog.map(([id, label]) => [id, t(label)] as const);
+const languages = liveVoiceCatalog.map(
+  ([id, label]) => [id, t(label)] as const,
+);
 
 function systemVoiceLanguage() {
   try {
     const preferred = Settings.get('AppleLanguages');
-    return catalogVoiceLanguage(Array.isArray(preferred) ? preferred[0] : undefined);
+    return catalogVoiceLanguage(
+      Array.isArray(preferred) ? preferred[0] : undefined,
+    );
   } catch {
     // Missing preferred-language settings are unresolved, not a region/formatting language.
     return undefined;
@@ -56,7 +69,8 @@ export function LiveVoicePreferencesPanel({
   readonly saveRevision?: number;
   readonly systemLanguage?: LiveVoiceLanguage | null;
 }) {
-  const [loaded, setLoaded] = useState<Awaited<ReturnType<typeof store.load>>>();
+  const [loaded, setLoaded] =
+    useState<Awaited<ReturnType<typeof store.load>>>();
   const [draft, setDraft] = useState<Preferences>();
   const [manualGroup, setManualGroup] = useState(false);
 
@@ -65,18 +79,21 @@ export function LiveVoicePreferencesPanel({
   useEffect(() => {
     let active = true,
       observed = false;
-    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', (reduced) => {
-      observed = true;
-      if (active) {
-        if (reduced) {
-          opacity.stopAnimation();
-          opacity.setValue(1);
+    const sub = AccessibilityInfo.addEventListener(
+      'reduceMotionChanged',
+      reduced => {
+        observed = true;
+        if (active) {
+          if (reduced) {
+            opacity.stopAnimation();
+            opacity.setValue(1);
+          }
+          setMotionAllowed(!reduced);
         }
-        setMotionAllowed(!reduced);
-      }
-    });
+      },
+    );
     AccessibilityInfo.isReduceMotionEnabled().then(
-      (reduced) => {
+      reduced => {
         if (active && !observed) setMotionAllowed(!reduced);
       },
       () => undefined,
@@ -107,7 +124,7 @@ export function LiveVoicePreferencesPanel({
     opacity.setValue(1);
     if (ready)
       store.load().then(
-        (value) => {
+        value => {
           if (!active) return;
           setLoaded(value);
           if (value.kind === 'ready') setDraft(value.preferences);
@@ -130,14 +147,15 @@ export function LiveVoicePreferencesPanel({
       : undefined;
   const storedGroup = draft?.language === 'auto' ? undefined : draft?.language;
   const inferredGroup = liveVoiceCatalog.find(([, , ids]) =>
-    (ids as readonly LiveVoice[]).some((id) => id === draft?.voice),
+    (ids as readonly LiveVoice[]).some(id => id === draft?.voice),
   )?.[0];
   // A stored group wins; only group-less legacy records need inferred metadata.
   const language = manualGroup
     ? storedGroup
     : (storedGroup ?? inferredGroup ?? systemLanguage ?? undefined);
   const visibleVoices = language ? voicesForLanguage(language) : [];
-  const compatible = !!draft && (!language || visibleVoices.includes(draft.voice));
+  const compatible =
+    !!draft && (!language || visibleVoices.includes(draft.voice));
   useEffect(() => {
     if (currentLoad?.kind !== 'ready' || !draft) return;
     if (!compatible) {
@@ -154,10 +172,16 @@ export function LiveVoicePreferencesPanel({
   }, [currentLoad, draft, compatible]);
   if (!ready) return null;
   if (!currentLoad)
-    return <Text accessibilityRole="status">{t('modelSettings.liveVoicePreferenceLoading')}</Text>;
+    return (
+      <Text accessibilityRole="status">
+        {t('modelSettings.liveVoicePreferenceLoading')}
+      </Text>
+    );
   if (currentLoad.kind !== 'ready' || !draft)
     return (
-      <Text accessibilityRole="alert">{t('modelSettings.liveVoicePreferenceUnavailable')}</Text>
+      <Text accessibilityRole="alert">
+        {t('modelSettings.liveVoicePreferenceUnavailable')}
+      </Text>
     );
 
   const voiceOpacity = { opacity: language ? opacity : 1 };
@@ -187,7 +211,7 @@ export function LiveVoicePreferencesPanel({
         <LiveVoiceCatalogSelect
           label={t('modelSettings.liveVoiceName')}
           testID="live-voice-voice"
-          options={visibleVoices.map((id) => [id, voiceLabel(id)] as const)}
+          options={visibleVoices.map(id => [id, voiceLabel(id)] as const)}
           value={compatible ? draft.voice : undefined}
           busy={busy || !language}
           onSelect={(voice: LiveVoice) => {

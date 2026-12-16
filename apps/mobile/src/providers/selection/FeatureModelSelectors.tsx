@@ -8,7 +8,10 @@ import { appSpacing } from '../../layout/appSpacing';
 import { appTypography } from '../../layout/appTypography';
 import { settingsListSurface } from '../../routes/settingsListColors';
 import { SettingsListRowFrame } from '../../routes/SettingsListRowFrame';
-import { SystemSelectionMenu, type SystemSelectionChoice } from '../../layout/GlassIconButton';
+import {
+  SystemSelectionMenu,
+  type SystemSelectionChoice,
+} from '../../layout/GlassIconButton';
 
 type Choice = SystemSelectionChoice;
 type Field = 'provider' | 'model' | 'tool';
@@ -76,7 +79,7 @@ export function FeatureModelSelectors({
             choices={options}
             disabled={disabled || fieldDisabled}
             testID={testID + '-' + field}
-            onSelect={(id) => {
+            onSelect={id => {
               onEngage();
               select(id);
             }}
@@ -85,7 +88,11 @@ export function FeatureModelSelectors({
               <SettingsListRowFrame last={field === (tool ? 'tool' : 'model')}>
                 <AppText style={styles.label}>{label}</AppText>
                 <AppText style={styles.value}>{value}</AppText>
-                <AppSymbol name="chevron.up.chevron.down" size={12} color={appColors.secondary} />
+                <AppSymbol
+                  name="chevron.up.chevron.down"
+                  size={12}
+                  color={appColors.secondary}
+                />
               </SettingsListRowFrame>
             </View>
           </SystemSelectionMenu>
@@ -102,7 +109,9 @@ export function FeatureModelSelectors({
     <View style={settingsListSurface} testID={testID}>
       {row('provider', provider, providers, onProvider)}
       {row('model', model, models, onModel)}
-      {tool ? row('tool', tool.selected, tool.options, tool.onSelect, tool.disabled) : null}
+      {tool
+        ? row('tool', tool.selected, tool.options, tool.onSelect, tool.disabled)
+        : null}
       {catalogStatus}
       {details}
     </View>

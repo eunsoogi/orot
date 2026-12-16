@@ -2,7 +2,13 @@ import { chooseSystemOption } from '../../layout/testSupport/systemSelectionTest
 import '../../../test-support/mocks/safeArea';
 import '../../../test-support/mocks/liveVoiceRuntime';
 import '../testSupport/mockVoiceSettingsStore';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react-native';
 import { VoiceSettingsDockFixture } from '../testSupport/VoiceSettingsDockFixture';
 import { voiceSettingsStore } from '../voiceSettingsStore';
 import { createLiveVoicePreferenceStore } from '../liveVoicePreferenceStore';
@@ -24,12 +30,16 @@ async function chooseTool(label: string) {
 const featureSection = { active: true, disabled: false, onEngage: jest.fn() };
 beforeEach(() => {
   jest.clearAllMocks();
-  jest.mocked(voiceSettingsStore.accountStatus).mockResolvedValue({ connected: true, revision: 1 });
+  jest
+    .mocked(voiceSettingsStore.accountStatus)
+    .mockResolvedValue({ connected: true, revision: 1 });
   jest.mocked(voiceSettingsStore.discoverModels).mockResolvedValue({
     revision: 1,
     ids: ['gpt-live-1.1', 'gpt-6-sol', 'gpt-6-luna'],
   });
-  jest.mocked(useVoiceConsentSave).mockReturnValue(jest.fn(async () => undefined));
+  jest
+    .mocked(useVoiceConsentSave)
+    .mockReturnValue(jest.fn(async () => undefined));
 });
 test('exact reopened speech unchanged does not hide backend-only or preference-only drafts from the route', async () => {
   jest.mocked(voiceSettingsStore.load).mockResolvedValue({
@@ -70,7 +80,9 @@ test('exact reopened speech unchanged does not hide backend-only or preference-o
     />,
   );
   const model = await screen.findByTestId('voice-feature-model-model');
-  await waitFor(() => expect(model).toHaveProp('accessibilityValue', { text: 'GPT-Live-1.1' }));
+  await waitFor(() =>
+    expect(model).toHaveProp('accessibilityValue', { text: 'GPT-Live-1.1' }),
+  );
   await fireEvent.press(await screen.findByTestId('voice-model-refresh'));
   await waitFor(() => expect(toolSelect()).toBeEnabled());
   expect(toolSelect()).toHaveProp('accessibilityValue', { text: 'GPT-6 Sol' });
@@ -94,14 +106,17 @@ test('the shared Save reports the held local write without mistaking initial loa
   let finish = () => {};
   const write = jest.fn(
     () =>
-      new Promise<void>((resolve) => {
+      new Promise<void>(resolve => {
         finish = resolve;
       }),
   );
   jest.mocked(useVoiceConsentSave).mockReturnValue(write);
   const onFeatureBusy = jest.fn();
   await render(
-    <VoiceSettingsDockFixture featureSection={featureSection} onFeatureBusy={onFeatureBusy} />,
+    <VoiceSettingsDockFixture
+      featureSection={featureSection}
+      onFeatureBusy={onFeatureBusy}
+    />,
   );
   const confirm = await screen.findByTestId('voice-settings-shared-dock-save');
   await waitFor(() => expect(confirm).toBeEnabled());
@@ -122,10 +137,15 @@ test('the compact OpenAI catalog shows its real failure without changing the act
     model: 'apple-system-speech',
     hasApiKey: true,
   });
-  jest.mocked(voiceSettingsStore.discoverModels).mockRejectedValueOnce(new Error('network'));
+  jest
+    .mocked(voiceSettingsStore.discoverModels)
+    .mockRejectedValueOnce(new Error('network'));
   const onFeatureBusy = jest.fn();
   await render(
-    <VoiceSettingsDockFixture featureSection={featureSection} onFeatureBusy={onFeatureBusy} />,
+    <VoiceSettingsDockFixture
+      featureSection={featureSection}
+      onFeatureBusy={onFeatureBusy}
+    />,
   );
   const provider = await screen.findByTestId('voice-feature-model-provider');
   await waitFor(() => expect(provider).toBeEnabled());
@@ -146,25 +166,27 @@ test('the compact Save reviews, commits and reopens the distinct speech and tool
     model: 'apple-system-speech',
     hasApiKey: true,
   });
-  jest.mocked(saveReviewedOpenAiVoicePair).mockImplementation(async ({ pair }) => {
-    jest.mocked(voiceSettingsStore.load).mockResolvedValue({
-      mode: 'openai-api',
-      model: pair.speechModel,
-      hasApiKey: true,
+  jest
+    .mocked(saveReviewedOpenAiVoicePair)
+    .mockImplementation(async ({ pair }) => {
+      jest.mocked(voiceSettingsStore.load).mockResolvedValue({
+        mode: 'openai-api',
+        model: pair.speechModel,
+        hasApiKey: true,
+      });
+      jest.mocked(loadLiveResponsesSettings).mockResolvedValue({
+        kind: 'active',
+        credentialEpoch: 'synthetic-owner',
+        nativeGrant: {
+          backendModel: pair.backendModel,
+          grantID: 'synthetic-reviewed',
+          generation: 'synthetic',
+        },
+        current: () => true,
+        subscribe: () => () => {},
+      });
+      return () => true;
     });
-    jest.mocked(loadLiveResponsesSettings).mockResolvedValue({
-      kind: 'active',
-      credentialEpoch: 'synthetic-owner',
-      nativeGrant: {
-        backendModel: pair.backendModel,
-        grantID: 'synthetic-reviewed',
-        generation: 'synthetic',
-      },
-      current: () => true,
-      subscribe: () => () => {},
-    });
-    return () => true;
-  });
   const props = { featureSection };
   const view = await render(<VoiceSettingsDockFixture {...props} />);
   const provider = await screen.findByTestId('voice-feature-model-provider');
@@ -179,10 +201,16 @@ test('the compact Save reviews, commits and reopens the distinct speech and tool
   expect(saveReviewedOpenAiVoicePair).not.toHaveBeenCalled();
   expect(screen.queryByTestId('voice-settings-save')).toBeNull();
   await fireEvent.press(save);
-  await fireEvent.press(await screen.findByTestId('inference-disclosure-allow'));
+  await fireEvent.press(
+    await screen.findByTestId('inference-disclosure-allow'),
+  );
   expect(saveReviewedOpenAiVoicePair).not.toHaveBeenCalled();
-  await fireEvent.press(await screen.findByTestId('inference-disclosure-allow'));
-  await waitFor(() => expect(saveReviewedOpenAiVoicePair).toHaveBeenCalledTimes(1));
+  await fireEvent.press(
+    await screen.findByTestId('inference-disclosure-allow'),
+  );
+  await waitFor(() =>
+    expect(saveReviewedOpenAiVoicePair).toHaveBeenCalledTimes(1),
+  );
   expect(saveReviewedOpenAiVoicePair).toHaveBeenCalledWith(
     expect.objectContaining({
       pair: {
@@ -199,8 +227,11 @@ test('the compact Save reviews, commits and reopens the distinct speech and tool
       text: 'GPT-6 Luna',
     }),
   );
-  expect(screen.getByTestId('voice-feature-model-model')).toHaveProp('accessibilityValue', {
-    text: 'GPT-Live-1.1',
-  });
+  expect(screen.getByTestId('voice-feature-model-model')).toHaveProp(
+    'accessibilityValue',
+    {
+      text: 'GPT-Live-1.1',
+    },
+  );
   expect(toolSelect()).toBeDisabled();
 });

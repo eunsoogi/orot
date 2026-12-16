@@ -1,6 +1,9 @@
 import type { ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
-import { FeatureModelCommitHost, FeatureModelCommitSurface } from './FeatureModelCommitSurface';
+import {
+  FeatureModelCommitHost,
+  FeatureModelCommitSurface,
+} from './FeatureModelCommitSurface';
 import { AdaptiveColumns } from '../../layout/AdaptiveColumns';
 import { ProviderSelectionHeading } from './ProviderSelectionHeading';
 import { useProviderSelectionScrollLane } from './useProviderSelectionScrollLane';
@@ -9,9 +12,15 @@ import type { ProviderSelectionScreenProps } from './ProviderSelectionScreenProp
 
 type Props = Pick<
   ProviderSelectionScreenProps,
-  'featureSections' | 'screenTitle' | 'screenIntroduction' | 'navigationRouteKey' | 'onBack'
+  | 'featureSections'
+  | 'screenTitle'
+  | 'screenIntroduction'
+  | 'navigationRouteKey'
+  | 'onBack'
 > & {
-  readonly presentation: NonNullable<ProviderSelectionScreenProps['presentation']>;
+  readonly presentation: NonNullable<
+    ProviderSelectionScreenProps['presentation']
+  >;
   readonly children: ReactNode;
   readonly overlay: ReactNode;
 };
@@ -32,12 +41,18 @@ export function ProviderSelectionViewport({
     isSettings,
   );
   const screen = (
-    <View style={styles.root} testID="provider-selection-scroll-lane" onLayout={onLayout}>
+    <View
+      style={styles.root}
+      testID="provider-selection-scroll-lane"
+      onLayout={onLayout}
+    >
       <ScrollView
         {...edge.indicatorProps}
         contentContainerStyle={contentStyle}
         style={[styles.scrollView, edge.scrollViewStyle]}
-        testID={presentation.replace('feature', 'provider-selection') + '-screen'}
+        testID={
+          presentation.replace('feature', 'provider-selection') + '-screen'
+        }
       >
         <ProviderSelectionHeading
           isSettings={isSettings}
@@ -58,5 +73,9 @@ export function ProviderSelectionViewport({
   ) : (
     screen
   );
-  return featureSections ? <FeatureModelCommitHost>{columns}</FeatureModelCommitHost> : columns;
+  return featureSections ? (
+    <FeatureModelCommitHost>{columns}</FeatureModelCommitHost>
+  ) : (
+    columns
+  );
 }

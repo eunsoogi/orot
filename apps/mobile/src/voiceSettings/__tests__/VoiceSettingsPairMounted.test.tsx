@@ -34,7 +34,9 @@ test('whole paired form opens only after explicit refresh; one chosen model cann
     model: 'apple-system-speech',
     hasApiKey: true,
   });
-  jest.mocked(voiceSettingsStore.accountStatus).mockResolvedValue({ connected: true, revision: 4 });
+  jest
+    .mocked(voiceSettingsStore.accountStatus)
+    .mockResolvedValue({ connected: true, revision: 4 });
   jest.mocked(voiceSettingsStore.discoverModels).mockResolvedValue({
     revision: 4,
     ids: ['gpt-live-1.1', 'gpt-6-luna', 'gpt-6-sol', 'synthetic-unsupported'],
@@ -46,14 +48,18 @@ test('whole paired form opens only after explicit refresh; one chosen model cann
     write: jest.fn(),
   });
   const view = await render(
-    <VoiceSettingsPanel livePreferences={{ ready: true, store, authorityRevision: 4 }} />,
+    <VoiceSettingsPanel
+      livePreferences={{ ready: true, store, authorityRevision: 4 }}
+    />,
   );
   await view.findByTestId('voice-model-apple-system-speech');
   expect(view.queryByTestId('voice-current-model')).toBeNull();
   expect(view.queryByTestId('openai-voice-pair-form')).toBeNull();
   expect(loadPreferences).not.toHaveBeenCalled();
   expect(voiceSettingsStore.discoverModels).not.toHaveBeenCalled();
-  await waitFor(() => expect(view.getByTestId('voice-model-refresh')).not.toBeDisabled());
+  await waitFor(() =>
+    expect(view.getByTestId('voice-model-refresh')).not.toBeDisabled(),
+  );
   await fireEvent.press(view.getByTestId('voice-model-refresh'));
   await view.findByTestId('openai-voice-pair-form');
   expect(view.getByRole('header', { name: '음성 모델' })).toBeVisible();
@@ -89,13 +95,17 @@ test('cold reopen does not present an interrupted pair as current or auto-activa
     ids: ['gpt-live-1.1', 'gpt-6-luna'],
   });
   const view = await render(<VoiceSettingsPanel />);
-  expect(await view.findByText(/음성 모델 설정이 완료되지 않았어요/)).toBeVisible();
+  expect(
+    await view.findByText(/음성 모델 설정이 완료되지 않았어요/),
+  ).toBeVisible();
   expect(view.queryByTestId('voice-current-model')).toBeNull();
   expect(view.queryByTestId('openai-voice-pair-form')).toBeNull();
   expect(voiceSettingsStore.discoverModels).not.toHaveBeenCalled();
   expect(saveReviewedOpenAiVoicePair).not.toHaveBeenCalled();
   expect(view.getByTestId('voice-settings-save')).toBeDisabled();
-  await waitFor(() => expect(view.getByTestId('voice-model-refresh')).toBeEnabled());
+  await waitFor(() =>
+    expect(view.getByTestId('voice-model-refresh')).toBeEnabled(),
+  );
   await fireEvent.press(view.getByTestId('voice-model-refresh'));
   await fireEvent.press(await view.findByTestId('voice-tool-model-gpt-6-luna'));
   expect(view.getByTestId('voice-settings-save')).toBeDisabled();
@@ -108,7 +118,7 @@ test('cold paired settings evaluate the live receipt at mounted state publicatio
   jest.clearAllMocks();
   let active = true;
   let supplied!: () => void;
-  const pending = new Promise<void>((resolve) => {
+  const pending = new Promise<void>(resolve => {
     supplied = resolve;
   });
   const loadVoicePairPresentation = jest.fn(async () => {
@@ -128,7 +138,9 @@ test('cold paired settings evaluate the live receipt at mounted state publicatio
     expect(loadVoicePairPresentation).toHaveBeenCalledTimes(1);
     supplied();
     active = false;
-    expect(await view.findByText(/음성 모델 설정이 완료되지 않았어요/)).toBeVisible();
+    expect(
+      await view.findByText(/음성 모델 설정이 완료되지 않았어요/),
+    ).toBeVisible();
     expect(view.queryByTestId('voice-current-model')).toBeNull();
   } finally {
     Reflect.deleteProperty(voiceSettingsStore, 'loadVoicePairPresentation');
@@ -172,14 +184,18 @@ test('starting a new paired save removes the earlier success before showing a de
       }}
     />,
   );
-  await waitFor(() => expect(view.getByTestId('voice-model-refresh')).toBeEnabled());
+  await waitFor(() =>
+    expect(view.getByTestId('voice-model-refresh')).toBeEnabled(),
+  );
   await fireEvent.press(view.getByTestId('voice-model-refresh'));
   await fireEvent.press(await view.findByTestId('voice-model-gpt-live-1.1'));
   await fireEvent.press(view.getByTestId('voice-tool-model-gpt-6-sol'));
   const save = await view.findByTestId('voice-settings-save');
   await fireEvent.press(save);
   for (let step = 0; step < 2; step += 1)
-    await fireEvent.press(await view.findByTestId('inference-disclosure-allow'));
+    await fireEvent.press(
+      await view.findByTestId('inference-disclosure-allow'),
+    );
   expect(await view.findByText(t('modelSettings.voiceSaved'))).toBeVisible();
   await chooseSystemOption('live-voice-language', '영어');
   await fireEvent.press(view.getByTestId('voice-settings-save'));

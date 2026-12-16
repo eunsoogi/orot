@@ -1,13 +1,19 @@
 import { FeatureCatalogRefreshButton } from '../providers/selection/SettingsFeatureCatalogAction';
 import { FeatureLanguageModelPicker } from '../providers/selection/FeatureLanguageModelPicker';
 import { resolveProviderSelection } from '../providers/selection/providerSelection';
-import type { ProviderSelection, ProviderSelectionOption } from '../providers/selection/types';
+import type {
+  ProviderSelection,
+  ProviderSelectionOption,
+} from '../providers/selection/types';
 import type { CalendarModelSettingsPanelProps } from './CalendarModelSettingsPanel.types';
 import { calendarModelRequirements as requirements } from './CalendarApiCatalogChoices';
 import { calendarApiProvider } from './calendarCatalogCache';
 import { LegacyCalendarModelCatalog } from './LegacyCalendarModelCatalog';
 
-type Data = Pick<CalendarModelSettingsPanelProps, 'options' | 'chatGPTSetup' | 'apiKeyCatalog'> & {
+type Data = Pick<
+  CalendarModelSettingsPanelProps,
+  'options' | 'chatGPTSetup' | 'apiKeyCatalog'
+> & {
   readonly all: readonly ProviderSelectionOption[];
   readonly displayedApiOptions: readonly ProviderSelectionOption[];
   readonly apiOptions: readonly ProviderSelectionOption[];
@@ -53,11 +59,15 @@ export function CalendarModelCatalog({
         <FeatureLanguageModelPicker
           testID="calendar-feature-model"
           options={all}
-          cached={savedReadOnly ? [...displayedApiOptions, savedReadOnly] : displayedApiOptions}
+          cached={
+            savedReadOnly
+              ? [...displayedApiOptions, savedReadOnly]
+              : displayedApiOptions
+          }
           saved={saved}
           pending={pending}
           disabled={loading || saving || section.disabled}
-          allows={(option) =>
+          allows={option =>
             resolveProviderSelection(
               { providerId: option.provider.id, modelId: option.modelId },
               all,
@@ -69,7 +79,11 @@ export function CalendarModelCatalog({
           onEngage={section.onEngage}
           chatGPTSetup={chatGPTSetup}
           apiKeyCatalog={apiKeyCatalog}
-          extraFamily={connected ? { id: 'calendar-decisions', label: 'OpenAI API' } : undefined}
+          extraFamily={
+            connected
+              ? { id: 'calendar-decisions', label: 'OpenAI API' }
+              : undefined
+          }
           extraCatalogAction={
             connected ? (
               <FeatureCatalogRefreshButton

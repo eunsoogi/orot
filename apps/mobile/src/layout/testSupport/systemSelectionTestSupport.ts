@@ -9,14 +9,16 @@ type MenuChoice = Readonly<{
 
 export function systemChoices(testID: string): readonly MenuChoice[] {
   const options = screen.getByTestId(testID).props.selector?.choices;
-  if (!Array.isArray(options)) throw new Error('Expected a native selection menu');
+  if (!Array.isArray(options))
+    throw new Error('Expected a native selection menu');
   return options;
 }
 
 export async function chooseSystemOption(testID: string, label: string) {
   const selected = await waitFor(() => {
-    const choice = systemChoices(testID).find((item) => item.label === label);
-    if (!choice || choice.disabled) throw new Error('Native menu item unavailable: ' + label);
+    const choice = systemChoices(testID).find(item => item.label === label);
+    if (!choice || choice.disabled)
+      throw new Error('Native menu item unavailable: ' + label);
     return choice;
   });
   const control = screen.getByTestId(testID);

@@ -4,7 +4,9 @@ import { selectOpenAiVoicePair } from '../reviewOpenAiVoicePair';
 import { usePreviouslyReviewedVoicePair } from '../usePreviouslyReviewedVoicePair';
 import { voiceSettingsStore } from '../voiceSettingsStore';
 
-jest.mock('../liveResponsesSettings', () => ({ loadLiveResponsesSettings: jest.fn() }));
+jest.mock('../liveResponsesSettings', () => ({
+  loadLiveResponsesSettings: jest.fn(),
+}));
 jest.mock('../voiceSettingsStore', () => ({
   voiceSettingsStore: { accountRevisionMatches: jest.fn() },
 }));
@@ -21,7 +23,11 @@ function restoreOldPair(current: () => boolean = () => true) {
   jest.mocked(loadLiveResponsesSettings).mockResolvedValue({
     kind: 'active',
     credentialEpoch: 'synthetic-account',
-    nativeGrant: { backendModel: 'gpt-6-sol', grantID: 'synthetic', generation: 'synthetic' },
+    nativeGrant: {
+      backendModel: 'gpt-6-sol',
+      grantID: 'synthetic',
+      generation: 'synthetic',
+    },
     current,
     subscribe: () => () => {},
   });
@@ -29,7 +35,7 @@ function restoreOldPair(current: () => boolean = () => true) {
 
 it.each([false, true])(
   'enables an eligible replacement tool without reselecting proven speech (tool draft %p)',
-  async (hasToolDraft) => {
+  async hasToolDraft => {
     restoreOldPair();
     const restored = jest.fn();
     await renderHook(() =>
@@ -40,17 +46,23 @@ it.each([false, true])(
       }),
     );
     await waitFor(() =>
-      expect(restored).toHaveBeenCalledWith(fixtures.revision, expect.anything(), {
-        speech: true,
-        tool: false,
-      }),
+      expect(restored).toHaveBeenCalledWith(
+        fixtures.revision,
+        expect.anything(),
+        {
+          speech: true,
+          tool: false,
+        },
+      ),
     );
     const draft = (backendModel?: string) =>
       selectOpenAiVoicePair({
         revision: fixtures.revision,
         fresh: true,
         speechIds: ['gpt-live-1.1'],
-        speechModel: restored.mock.lastCall?.[2]?.speech ? 'gpt-live-1.1' : undefined,
+        speechModel: restored.mock.lastCall?.[2]?.speech
+          ? 'gpt-live-1.1'
+          : undefined,
         toolIds: fixtures.freshToolModels,
         backendModel,
       });

@@ -13,10 +13,17 @@ import {
 import { AppSymbol } from './AppSymbol';
 import { appColors } from './appColors';
 
-export type SystemSelectionChoice = Readonly<{ id: string; label: string; disabled?: boolean }>;
+export type SystemSelectionChoice = Readonly<{
+  id: string;
+  label: string;
+  disabled?: boolean;
+}>;
 
 interface NativeProps extends ViewProps {
-  selector?: { value: string; choices: readonly (SystemSelectionChoice & { checked: boolean })[] };
+  selector?: {
+    value: string;
+    choices: readonly (SystemSelectionChoice & { checked: boolean })[];
+  };
   onMenuChoice?: (event: NativeSyntheticEvent<{ id: string }>) => void;
   symbolName: string;
   visualScale: number;
@@ -28,7 +35,9 @@ interface NativeProps extends ViewProps {
   onGlassIconPress: () => void;
 }
 const NativeButton =
-  Platform.OS === 'ios' ? requireNativeComponent<NativeProps>('GlassIconButton') : null;
+  Platform.OS === 'ios'
+    ? requireNativeComponent<NativeProps>('GlassIconButton')
+    : null;
 
 /** Native UIKit owns the whole action; no transparent ancestor or duplicate React touch target. */
 export function GlassIconButton({
@@ -53,7 +62,9 @@ export function GlassIconButton({
   readonly style?: StyleProp<ViewStyle>;
   readonly testID?: string;
 }) {
-  const scale = Number.isFinite(visualScale) ? Math.max(0.5, Math.min(1, visualScale)) : 1;
+  const scale = Number.isFinite(visualScale)
+    ? Math.max(0.5, Math.min(1, visualScale))
+    : 1;
   // Mirror the native guard at the bridge boundary: stale queued events cannot activate a disabled action.
   const invoke = () => {
     if (!disabled) onPress?.();
@@ -84,7 +95,10 @@ export function GlassIconButton({
       testID={testID}
     >
       <View pointerEvents="none" style={{ transform: [{ scale }] }}>
-        <AppSymbol name={symbolName} color={disabled ? appColors.secondary : appColors.text} />
+        <AppSymbol
+          name={symbolName}
+          color={disabled ? appColors.secondary : appColors.text}
+        />
       </View>
     </Pressable>
   );
@@ -143,14 +157,19 @@ export function SystemSelectionMenu({
           accessibilityState={{ disabled: Boolean(blocked) }}
           selector={{
             value,
-            choices: choices.map((choice) => ({ ...choice, checked: selected === choice.id })),
+            choices: choices.map(choice => ({
+              ...choice,
+              checked: selected === choice.id,
+            })),
           }}
           onGlassIconPress={() => {}}
           onMenuChoice={({ nativeEvent: { id } }) => {
             const current = live.current;
             if (
               !current.blocked &&
-              current.choices.some((choice) => choice.id === id && !choice.disabled)
+              current.choices.some(
+                choice => choice.id === id && !choice.disabled,
+              )
             )
               current.onSelect(id);
           }}

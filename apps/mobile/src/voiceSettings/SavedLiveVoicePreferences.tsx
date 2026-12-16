@@ -1,6 +1,9 @@
 import { StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
-import { LiveVoiceCatalogSelect, liveVoiceSelectBoxInset } from './LiveVoiceCatalogSelect';
+import {
+  LiveVoiceCatalogSelect,
+  liveVoiceSelectBoxInset,
+} from './LiveVoiceCatalogSelect';
 import { voiceLabel } from './LiveVoicePreferencesPanel';
 import { liveVoiceCatalog } from './liveVoicePreferences';
 import type { RestorableLiveResponsesSettings } from './liveResponsesSettingsState';
@@ -15,7 +18,9 @@ export function SavedLiveVoicePreferences({
   if (!settings?.current() || !settings.savedPreferences) return null;
   const { language, voice } = settings.savedPreferences;
   const group = liveVoiceCatalog.find(([id]) => id === language);
-  const languageLabel = group ? t(group[1]) : t('modelSettings.liveVoiceLanguageAutomatic');
+  const languageLabel = group
+    ? t(group[1])
+    : t('modelSettings.liveVoiceLanguageAutomatic');
   return (
     <View style={styles.group} testID="live-voice-preferences">
       <LiveVoiceCatalogSelect

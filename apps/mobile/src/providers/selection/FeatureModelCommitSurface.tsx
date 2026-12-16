@@ -32,11 +32,18 @@ const Visible = createContext<Commit | undefined>(undefined);
 
 /** Compact feature settings own one measured-in-flow commit surface, outside
  * scrolling and independent of native navigation dock capacity. */
-export function FeatureModelCommitHost({ children }: { readonly children: ReactNode }) {
+export function FeatureModelCommitHost({
+  children,
+}: {
+  readonly children: ReactNode;
+}) {
   const [entry, setEntry] = useState<Registration>();
-  const publish = useCallback<Publish>((next) => {
+  const publish = useCallback<Publish>(next => {
     setEntry(next);
-    return () => setEntry((current) => (current?.token === next.token ? undefined : current));
+    return () =>
+      setEntry(current =>
+        current?.token === next.token ? undefined : current,
+      );
   }, []);
   return (
     <Host.Provider value={publish}>
@@ -63,10 +70,12 @@ export function useFeatureModelCommit(action: Commit | undefined) {
         reason,
         onSave: () => {
           const next = current.current;
-          if (alive && next && !next.blocked && !next.busy) return next.onSave();
+          if (alive && next && !next.blocked && !next.busy)
+            return next.onSave();
         },
         onCancel: () => {
-          if (alive && current.current && !current.current.busy) current.current.onCancel();
+          if (alive && current.current && !current.current.busy)
+            current.current.onCancel();
         },
       },
     });

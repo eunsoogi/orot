@@ -20,15 +20,18 @@ export function ProviderCatalogAccount({
   readonly showAction?: boolean;
 }) {
   const index = setup.accounts.findIndex(
-    (account) => account.issuedClientID === setup.selectedAccountID,
+    account => account.issuedClientID === setup.selectedAccountID,
   );
   const account = setup.accounts[index];
   const [expanded, setExpanded] = useState(false);
-  const ready = account && !account.requiresSignIn && account.hasDirectPlanAccess;
+  const ready =
+    account && !account.requiresSignIn && account.hasDirectPlanAccess;
   // Cancelling an active sign-in remains available while starting other actions is disabled.
-  const actionDisabled = !setup.signingIn && (setup.busy || setup.actionDisabled);
+  const actionDisabled =
+    !setup.signingIn && (setup.busy || setup.actionDisabled);
   // Settings keeps authentication on its dedicated account route.
-  const actionVisible = setup.presentation !== 'settings-provider' || Boolean(ready);
+  const actionVisible =
+    setup.presentation !== 'settings-provider' || Boolean(ready);
   const actionBusy = setup.busy || setup.signingIn || setup.signingOut;
   // Preserve the prior success wording as VoiceOver's action name after loading.
   const actionLabel = setup.signingIn
@@ -48,12 +51,14 @@ export function ProviderCatalogAccount({
             accessibilityRole="button"
             accessibilityLabel={t('modelSettings.chatgptAccount')}
             accessibilityState={{ expanded }}
-            onPress={() => setExpanded((value) => !value)}
+            onPress={() => setExpanded(value => !value)}
             testID="chatgpt-account-details"
           >
             <Text style={shared.title}>ChatGPT</Text>
             <Text style={shared.secondary}>
-              {account ? copy.chatGPTAccountName(index + 1) : copy.chatGPTNoAccounts}
+              {account
+                ? copy.chatGPTAccountName(index + 1)
+                : copy.chatGPTNoAccounts}
             </Text>
           </Pressable>
           {showAction && actionVisible ? (
@@ -70,7 +75,9 @@ export function ProviderCatalogAccount({
                   busy: actionBusy,
                 }}
                 disabled={actionDisabled}
-                onPress={setup.signingIn ? setup.onCancelSignIn : setup.onAction}
+                onPress={
+                  setup.signingIn ? setup.onCancelSignIn : setup.onAction
+                }
                 testID={
                   setup.signingIn
                     ? 'chatgpt-cancel-sign-in'
@@ -83,7 +90,9 @@ export function ProviderCatalogAccount({
                 <AppSymbol
                   name="arrow.triangle.2.circlepath"
                   size={18}
-                  color={actionDisabled ? appColors.secondary : appColors.primary}
+                  color={
+                    actionDisabled ? appColors.secondary : appColors.primary
+                  }
                 />
               </Pressable>
             </View>
@@ -104,8 +113,13 @@ export function ProviderCatalogAccount({
               style={styles.action}
             >
               <View style={styles.accountCopy}>
-                <Text style={styles.accountText}>{copy.chatGPTAccountName(number + 1)}</Text>
-                <Text style={styles.accountText} testID={`chatgpt-account-permission-${number}`}>
+                <Text style={styles.accountText}>
+                  {copy.chatGPTAccountName(number + 1)}
+                </Text>
+                <Text
+                  style={styles.accountText}
+                  testID={`chatgpt-account-permission-${number}`}
+                >
                   {item.requiresSignIn
                     ? copy.chatGPTAccountSignedOut
                     : item.hasDirectPlanAccess
@@ -147,7 +161,9 @@ export function ProviderCatalogAccount({
             testID="chatgpt-account-sign-out"
             style={styles.action}
           >
-            <Text style={shared.secondary}>{copy.chatGPTSignOutAccount(index + 1)}</Text>
+            <Text style={shared.secondary}>
+              {copy.chatGPTSignOutAccount(index + 1)}
+            </Text>
           </Pressable>
         ) : null}
       </View>

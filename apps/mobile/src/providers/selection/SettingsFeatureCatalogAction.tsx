@@ -8,11 +8,11 @@ import type { ApiKeyCatalogControls } from '../apiKey/useApiKeySelectionOptions'
 
 export const connectedFeatureCatalogs = (catalog?: ApiKeyCatalogControls) =>
   apiKeyProviders
-    .filter((item) => {
+    .filter(item => {
       const state = catalog?.states?.[item.id];
       return state && state.status !== 'disconnected';
     })
-    .map((item) => ({ id: item.id, label: item.displayName }));
+    .map(item => ({ id: item.id, label: item.displayName }));
 
 export function SettingsFeatureCatalogAction({
   catalog,
@@ -21,7 +21,9 @@ export function SettingsFeatureCatalogAction({
   readonly catalog?: ApiKeyCatalogControls;
   readonly family: string;
 }) {
-  const item = connectedFeatureCatalogs(catalog).find((choice) => choice.id === family);
+  const item = connectedFeatureCatalogs(catalog).find(
+    choice => choice.id === family,
+  );
   return item && catalog ? (
     <FeatureCatalogRefreshButton
       provider={item.label}
@@ -48,7 +50,9 @@ export function FeatureCatalogRefreshButton({
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={t('modelSettings.refreshProviderModels', { provider })}
+      accessibilityLabel={t('modelSettings.refreshProviderModels', {
+        provider,
+      })}
       accessibilityState={{ busy, disabled: busy || disabled }}
       disabled={busy || disabled}
       onPress={onRefresh}

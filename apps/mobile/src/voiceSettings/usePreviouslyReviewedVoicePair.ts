@@ -21,17 +21,26 @@ export function useCurrentVoicePairPreview(
     latest: RestorableLiveResponsesSettings;
   }>();
   const preview =
-    renewed?.original === settings && renewed?.revision === revision ? renewed.latest : settings;
+    renewed?.original === settings && renewed?.revision === revision
+      ? renewed.latest
+      : settings;
   useEffect(() => {
     if (!settings || !preview || revision === null) return;
     let current = true;
     let read = 0;
     const refresh = () => {
-      invalidate((value) => value + 1);
+      invalidate(value => value + 1);
       const request = ++read;
-      if (preview.current() || !voiceSettingsStore.accountRevisionMatches(revision)) return;
-      loadLiveResponsesSettings(settings.credentialEpoch, 'settings-presentation')
-        .then((latest) => {
+      if (
+        preview.current() ||
+        !voiceSettingsStore.accountRevisionMatches(revision)
+      )
+        return;
+      loadLiveResponsesSettings(
+        settings.credentialEpoch,
+        'settings-presentation',
+      )
+        .then(latest => {
           if (
             !current ||
             request !== read ||
@@ -77,7 +86,7 @@ export function usePreviouslyReviewedVoicePair(input: {
     if (revision === null || !eligible) return;
     let active = true;
     loadLiveResponsesSettings(undefined, 'settings-presentation')
-      .then((settings) => {
+      .then(settings => {
         const latest = live.current;
         if (
           !active ||
@@ -95,7 +104,8 @@ export function usePreviouslyReviewedVoicePair(input: {
           !latest.hasToolDraft &&
           (latest.freshToolModels === null ||
             latest.freshToolModels.includes(restoredToolModel(settings)));
-        if (speech || tool) latest.restore(revision, settings, { speech, tool });
+        if (speech || tool)
+          latest.restore(revision, settings, { speech, tool });
       })
       .catch(() => {});
     return () => {

@@ -22,7 +22,10 @@ export function VoiceSettingsPresentation({
   readonly active: boolean;
   readonly unavailable: boolean;
   readonly overlay: ReactNode;
-  readonly compact: Omit<ComponentProps<typeof FeatureVoiceModelPicker>, 'section'>;
+  readonly compact: Omit<
+    ComponentProps<typeof FeatureVoiceModelPicker>,
+    'section'
+  >;
   readonly compactDetails: ReactNode;
   readonly legacy: ComponentProps<typeof VoiceModelGroups>;
   readonly save: ComponentProps<typeof VoiceSettingsSaveSection>;
@@ -31,7 +34,9 @@ export function VoiceSettingsPresentation({
     <View testID="voice-settings-panel">
       {unavailable ? (
         <View style={shared.catalogContent}>
-          <Text accessibilityRole="alert">{t('modelSettings.liveVoicePairRecovery')}</Text>
+          <Text accessibilityRole="alert">
+            {t('modelSettings.liveVoicePairRecovery')}
+          </Text>
         </View>
       ) : null}
       {active ? overlay : null}

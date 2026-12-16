@@ -42,12 +42,16 @@ export function FeatureVoiceModelPicker({
   };
 }) {
   const [filter, setFilter] = useState<string>();
-  const selected = providers.find((item) => item.id === (filter ?? mode));
+  const selected = providers.find(item => item.id === (filter ?? mode));
   const allowed = (id: string) =>
     catalog.ids.includes(id) || (mode === 'openai-api' && model === id);
   const models: Picker['models'] = voiceModels
-    .filter((item) => item.mode === selected?.id && (item.mode === 'local' || allowed(item.id)))
-    .map((item) => ({
+    .filter(
+      item =>
+        item.mode === selected?.id &&
+        (item.mode === 'local' || allowed(item.id)),
+    )
+    .map(item => ({
       id: item.id,
       label: item.title,
       disabled: item.mode === 'openai-api' && !apiSelectable,
@@ -58,15 +62,23 @@ export function FeatureVoiceModelPicker({
     <FeatureModelSelectors
       testID="voice-feature-model"
       provider={selected}
-      model={selected?.id === mode ? models.find((item) => item.id === model) : undefined}
+      model={
+        selected?.id === mode
+          ? models.find(item => item.id === model)
+          : undefined
+      }
       providers={providers.filter(
-        (item) => item.id === 'local' || catalog.connected || mode === 'openai-api',
+        item =>
+          item.id === 'local' || catalog.connected || mode === 'openai-api',
       )}
       models={models}
       onProvider={setFilter}
-      onModel={(id) => {
-        const choice = voiceModels.find((item) => item.id === id && item.mode === selected?.id);
-        if (choice && (choice.mode === 'local' || apiSelectable)) onChoose(choice.mode, id);
+      onModel={id => {
+        const choice = voiceModels.find(
+          item => item.id === id && item.mode === selected?.id,
+        );
+        if (choice && (choice.mode === 'local' || apiSelectable))
+          onChoose(choice.mode, id);
       }}
       active={section.active}
       onEngage={section.onEngage}
@@ -76,11 +88,11 @@ export function FeatureVoiceModelPicker({
           ? { id: selectedTool, label: voiceToolModelTitle(selectedTool) }
           : undefined,
         options: toolActive
-          ? tools.models.map((id) => ({ id, label: voiceToolModelTitle(id) }))
+          ? tools.models.map(id => ({ id, label: voiceToolModelTitle(id) }))
           : [],
         disabled: !toolActive || tools.disabled,
-        onSelect: (id) => {
-          const current = tools.models.find((candidate) => candidate === id);
+        onSelect: id => {
+          const current = tools.models.find(candidate => candidate === id);
           if (toolActive && !tools.disabled && current) tools.choose(current);
         },
       }}
@@ -95,7 +107,9 @@ export function FeatureVoiceModelPicker({
         ) : null
       }
       catalogStatus={
-        selected?.id === 'openai-api' ? <OpenAiVoiceCatalogStatus catalog={catalog} /> : null
+        selected?.id === 'openai-api' ? (
+          <OpenAiVoiceCatalogStatus catalog={catalog} />
+        ) : null
       }
       details={details}
     />

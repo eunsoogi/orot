@@ -34,7 +34,9 @@ it('hosts stable checked and disabled UIKit menu rows without an inline option l
   expect(screen.queryByRole('radiogroup')).toBeNull();
   expect(screen.queryByText('Cached only')).toBeNull();
   await fireEvent(target(), 'menuChoice', { nativeEvent: { id: 'cached' } });
-  await fireEvent(target(), 'menuChoice', { nativeEvent: { id: 'not-current' } });
+  await fireEvent(target(), 'menuChoice', {
+    nativeEvent: { id: 'not-current' },
+  });
   expect(onSelect).not.toHaveBeenCalled();
   await fireEvent(target(), 'menuChoice', { nativeEvent: { id: 'selected' } });
   expect(onSelect).toHaveBeenCalledWith('selected');

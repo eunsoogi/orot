@@ -12,7 +12,11 @@ import { useFeatureModelCommit } from './FeatureModelCommitSurface';
 import { useNavigationRouteActions } from '../../navigation/useNavigationRouteActions';
 import { FeatureLanguageModelPicker } from './FeatureLanguageModelPicker';
 import type { FeatureSectionState } from './FeatureSectionState';
-import type { ChatGPTAccountSetup, ProviderSelection, ProviderSelectionOption } from './types';
+import type {
+  ChatGPTAccountSetup,
+  ProviderSelection,
+  ProviderSelectionOption,
+} from './types';
 
 type Busy = (pending: boolean, saving: boolean) => void;
 
@@ -30,7 +34,9 @@ export function FeatureDietModelPanel({
   readonly cached: readonly ProviderSelectionOption[];
   readonly chatGPTSetup?: ChatGPTAccountSetup;
   readonly onBusy: Busy;
-  readonly apiKeyCatalog?: React.ComponentProps<typeof FeatureLanguageModelPicker>['apiKeyCatalog'];
+  readonly apiKeyCatalog?: React.ComponentProps<
+    typeof FeatureLanguageModelPicker
+  >['apiKeyCatalog'];
 }) {
   const [saved, setSaved] = useState<ProviderSelection | null>(null);
   const [pending, setPending] = useState<ProviderSelectionOption | null>(null);
@@ -58,7 +64,7 @@ export function FeatureDietModelPanel({
     }
     let current = true;
     loadDietClassificationSelection().then(
-      (value) => {
+      value => {
         if (!current) return;
         setSaved(value);
         setLoadError(false);
@@ -79,7 +85,7 @@ export function FeatureDietModelPanel({
   }, [pending, saving, onBusy]);
   const exact = (choice: ProviderSelectionOption) =>
     authority.current.options.some(
-      (item) =>
+      item =>
         item.provider === choice.provider &&
         item.modelId === choice.modelId &&
         dietClassificationOption(item),
@@ -115,8 +121,14 @@ export function FeatureDietModelPanel({
         providerId: pending.provider.id,
         modelId: pending.modelId,
       };
-      const committed = await store.replaceOwned(expected, target, captured, current);
-      if (!current() || !committed?.()) throw new Error('Day model selection changed');
+      const committed = await store.replaceOwned(
+        expected,
+        target,
+        captured,
+        current,
+      );
+      if (!current() || !committed?.())
+        throw new Error('Day model selection changed');
       setSaved(target);
       setPending(null);
     } catch {
@@ -126,7 +138,8 @@ export function FeatureDietModelPanel({
       if (mounted.current) setSaving(false);
     }
   };
-  const disabled = loading || loadError || saving || !pending || !exact(pending);
+  const disabled =
+    loading || loadError || saving || !pending || !exact(pending);
   const label = t('modelSettings.confirmLanguage');
   const featureCommit = useFeatureModelCommit(
     section.active && pending
@@ -135,7 +148,8 @@ export function FeatureDietModelPanel({
           testID: 'provider-selection-confirm',
           blocked: disabled,
           busy: saving,
-          reason: disabled && !saving ? t('modelSettings.accountReadFailed') : null,
+          reason:
+            disabled && !saving ? t('modelSettings.accountReadFailed') : null,
           onSave: save,
           onCancel: () => {
             setPending(null);
@@ -183,7 +197,7 @@ export function FeatureDietModelPanel({
         pending={pending}
         disabled={loading || loadError || saving || section.disabled}
         allows={dietClassificationOption}
-        onChoose={(option) => {
+        onChoose={option => {
           setPending(option);
           setSaveError(false);
         }}
@@ -192,7 +206,9 @@ export function FeatureDietModelPanel({
         apiKeyCatalog={apiKeyCatalog}
       />
       {loadError || saveError ? (
-        <AppText accessibilityRole="alert">{t('modelSettings.accountReadFailed')}</AppText>
+        <AppText accessibilityRole="alert">
+          {t('modelSettings.accountReadFailed')}
+        </AppText>
       ) : null}
       {section.active && pending && !featureCommit && !hasDock ? (
         <AppButton
