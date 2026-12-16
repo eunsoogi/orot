@@ -23,6 +23,7 @@ export function NavigationPageActionButtons({
 }) {
   const button = (action: NavigationRouteAction) => (
     <NavigationActionButton
+      clearChrome
       accessibilityHint={action.accessibilityHint}
       accessibilityLabel={action.accessibilityLabel}
       busy={action.busy}

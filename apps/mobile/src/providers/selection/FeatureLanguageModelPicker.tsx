@@ -1,5 +1,6 @@
 import {
   connectedFeatureCatalogs,
+  FeatureCatalogRefreshButton,
   SettingsFeatureCatalogAction,
 } from './SettingsFeatureCatalogAction';
 import type { ApiKeyCatalogControls } from '../apiKey/useApiKeySelectionOptions';
@@ -124,14 +125,16 @@ export function FeatureLanguageModelPicker({
           label: selected ? modelLabel(selected) : (saved?.modelId ?? ''),
         }
       : undefined;
+  const plan =
+    provider?.id === 'chatgpt' && refreshChatGPT ? chatGPTSetup : undefined;
   const catalogAction =
-    provider?.id === 'chatgpt' && refreshChatGPT && chatGPTSetup ? (
-      <ProviderCatalogAccount
-        setup={{
-          ...chatGPTSetup,
-          onOpenAccounts: undefined,
-          onAction: chatGPTSetup.onRefreshCatalog ?? (() => undefined),
-        }}
+    plan && plan.onRefreshCatalog ? (
+      <FeatureCatalogRefreshButton
+        provider="ChatGPT"
+        busy={plan.busy || plan.signingIn || plan.signingOut}
+        disabled={plan.actionDisabled}
+        onRefresh={plan.onRefreshCatalog}
+        testID="settings-provider-load-models"
       />
     ) : (
       provider &&
@@ -162,6 +165,14 @@ export function FeatureLanguageModelPicker({
           onChoose(option);
       }}
       catalogAction={catalogAction}
+      catalogStatus={
+        plan ? (
+          <ProviderCatalogAccount
+            setup={{ ...plan, onOpenAccounts: undefined }}
+            showAction={false}
+          />
+        ) : null
+      }
     />
   );
 }

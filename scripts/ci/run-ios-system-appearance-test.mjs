@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { systemDisplayModeTest } from './ios-acceptance-diagnostic-inventory.mjs';
+import { iosTestSelectionProfile } from './ios-test-config.mjs';
 import { hasInstalledApp } from './ios-test-fixture-container.mjs';
 import { executeIosFixtureSession } from './ios-test-fixture-session.mjs';
 import { runIosSimulatorCommand, verifyIosTestSimulator } from './ios-test-simulator.mjs';
@@ -20,17 +21,21 @@ export function verifySystemAppearanceSelection(profile, tests, fixtureSession, 
     throw new Error('System display mode requires run-ios-system-appearance-test.mjs');
 }
 
+/** Run the one system display mode journey on a fresh owned Core-family destination.
+ * Compact and wide reuse Core's selection check; ownership is still verified for the named profile. */
 export async function runSystemAppearanceTest(
-  { runFile, ownerFile, results },
+  { runFile, ownerFile, results, profile = 'core' },
   {
     verify = verifyIosTestSimulator,
     simctl = runIosSimulatorCommand,
     execute = executeIosFixtureSession,
   } = {},
 ) {
+  if (iosTestSelectionProfile(profile) !== 'core')
+    throw new Error('System appearance requires a Core, compact or wide destination');
   const owner = JSON.parse(readFileSync(ownerFile, 'utf8'));
   const ownedCommand = (command, ...args) => {
-    if (verify(owner, 'core').state !== 'Booted')
+    if (verify(owner, profile).state !== 'Booted')
       throw new Error('System appearance requires its booted owned Core Simulator');
     return simctl([command, owner.udid, ...args]);
   };
@@ -59,7 +64,7 @@ export async function runSystemAppearanceTest(
       command: [
         process.execPath,
         fileURLToPath(new URL('./run-ios-tests.mjs', import.meta.url)),
-        'core',
+        profile,
         runFile,
         ownerFile,
         results,
@@ -110,10 +115,10 @@ export async function runSystemAppearanceTest(
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const [runFile, ownerFile, results] = process.argv.slice(2);
-  if (!results)
+  const [runFile, ownerFile, results, profile = 'core', ...extra] = process.argv.slice(2);
+  if (!results || extra.length)
     throw new Error(
-      'Usage: run-ios-system-appearance-test.mjs <xctestrun> <core-owner-file> <xcresult>',
+      'Usage: run-ios-system-appearance-test.mjs <xctestrun> <owner-file> <xcresult> [core|compact|wide]',
     );
-  await runSystemAppearanceTest({ runFile, ownerFile, results });
+  await runSystemAppearanceTest({ runFile, ownerFile, results, profile });
 }

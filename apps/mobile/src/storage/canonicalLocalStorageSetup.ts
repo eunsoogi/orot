@@ -7,6 +7,8 @@ import {
   type RecordRepository,
   type SqlDatabase,
 } from '@orot/storage';
+import { setupRecentCatalogMutationReceipt } from './recentCatalogMutationReceipt';
+import { installRecentSummaryIndex } from './recentSummaryCatalogIndex';
 import { installRecentManualNoteTapSchema } from './recentManualNoteTapSchema';
 import { installRecentAgentMemoryTapSchema } from './recentAgentMemoryTapSchema';
 import { installAuthoredMemoryRetirement } from './authoredMemoryRetirementSchema';
@@ -14,6 +16,9 @@ import { enrollCanonicalRetentionSchema } from './canonicalRetentionSchema';
 import { initializeMemoryOnlyTempStore } from './memoryOnlyTempStore';
 import { protectedDatabaseOwnerIdentity } from './protectedReadEpoch';
 import { createSymptomSummaryStorage } from './symptomSummaryStorage';
+import { installRecentVisitStampIndex } from './recentVisitStampSchema';
+import { installRecentVisitIndex } from './recentVisitCatalogIndex';
+import { installRecentManualIndex } from './recentManualCatalogIndex';
 import { setupVisitQuestionPeriods } from './visitQuestionPeriods';
 import { bindProtectedLocalRepositories } from './workoutStepAnchorContract';
 
@@ -64,6 +69,16 @@ export async function completeCanonicalLocalStorageSetup(
   try {
     removalOwner?.registerStop(stopRemovalTracking);
     assertCurrent();
+    // Install Visit and note metadata before capturing any protected tap cookie.
+    // Source rows themselves are backfilled only after owner publication.
+    await database.transaction(async tx => {
+      assertCurrent();
+      await installRecentVisitStampIndex(tx);
+      await installRecentVisitIndex(tx);
+      await installRecentManualIndex(tx);
+      assertCurrent();
+    });
+    assertCurrent();
     const summary = createSymptomSummaryStorage(database);
     if (protectedDatabaseOwnerIdentity(database)) {
       enrollCanonicalRetentionSchema(
@@ -73,6 +88,12 @@ export async function completeCanonicalLocalStorageSetup(
           ? cookie =>
               registerDailyRead(agentMemoryDatabaseFacade(database), cookie)
           : undefined,
+        async tx => {
+          assertCurrent();
+          await installRecentSummaryIndex(tx);
+          assertCurrent();
+          await setupRecentCatalogMutationReceipt(tx);
+        },
       );
       await summary.prepareRetentionGuards();
     } else {

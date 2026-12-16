@@ -1,5 +1,5 @@
 import '../../../test-support/mocks/safeArea';
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Platform, StyleSheet, View } from 'react-native';
 import { expectSharedPageHeading } from '../../layout/testSupport/pageHeadingTestSupport';
 import { RecordsHeading } from '../../routes/RecordsRouteEntries';
@@ -17,6 +17,16 @@ const selectionActions: readonly NavigationRouteAction[] = [
     accessibilityLabel: '취소',
     onPress: noop,
   },
+  ...[
+    ['delete', '삭제'],
+    ['export', '내보내기'],
+  ].map(([id, label]) => ({
+    id,
+    testID: 'selection-' + id,
+    label,
+    accessibilityLabel: label,
+    onPress: noop,
+  })),
 ];
 
 function headings(mode: 'normal' | 'selection' | 'duo') {
@@ -107,6 +117,72 @@ test.each([
       expect(screen.getByTestId('diet-title')).not.toHaveProp(
         'maxFontSizeMultiplier',
       );
+    } finally {
+      dimensions.mockRestore();
+      os.restore();
+    }
+  },
+);
+
+test.each([
+  [375, 335, true],
+  [402, 362, true],
+  [440, 400, false],
+  [620, 350, true],
+] as const)(
+  'uses the measured %i point window/%i point heading lane at AX XXXL (stack=%s)',
+  async (width, lane, stack) => {
+    const os = jest.replaceProperty(Platform, 'OS', 'ios');
+    const dimensions = jest.spyOn(
+      require('react-native'),
+      'useWindowDimensions',
+    );
+    dimensions.mockReturnValue({
+      width,
+      height: 874,
+      scale: 3,
+      fontScale: 3.571,
+    });
+    const row = () => screen.getByTestId('diet-home-title-row');
+    const actions = () => screen.getByTestId('diet-home-title-actions');
+    const style = (id: string) =>
+      StyleSheet.flatten(screen.getByTestId(id).props.style);
+    try {
+      const mounted = await render(headings('normal'));
+      await fireEvent(row(), 'layout', {
+        nativeEvent: { layout: { x: 0, y: 0, width: lane, height: 44 } },
+      });
+      const aligned = style('diet-home-title-row');
+      for (const mode of ['normal', 'selection', 'normal'] as const) {
+        await mounted.rerender(headings(mode));
+        expectSharedPageHeading(screen.getByTestId('diet-title'), '식단');
+        expect(style('diet-home-title-row')).toEqual(aligned);
+        expect(style('diet-heading-page').paddingTop).toBe(
+          style('records-heading-page').paddingTop,
+        );
+        expect(style('diet-title').lineHeight).toBe(
+          style('records-title').lineHeight,
+        );
+        expect(screen.getByTestId('diet-title')).not.toHaveProp(
+          'numberOfLines',
+        );
+        expect(screen.getByTestId('diet-title')).not.toHaveProp(
+          'maxFontSizeMultiplier',
+        );
+        expect(aligned.paddingEnd).toBe(stack ? undefined : 156);
+        expect(StyleSheet.flatten(actions().props.style).position).toBe(
+          stack ? undefined : 'absolute',
+        );
+        for (const id of mode === 'selection'
+          ? ['selection-cancel', 'selection-delete', 'selection-export']
+          : ['diet-add', 'diet-export-select']) {
+          expect(style(id)).toMatchObject({ width: 44, height: 44 });
+        }
+      }
+      await mounted.rerender(headings('duo'));
+      expect(style('diet-home-title-row').paddingEnd).toBeUndefined();
+      expect(style('diet-home-title-row').gap).toBeUndefined();
+      expect(screen.queryByTestId('diet-add')).toBeNull();
     } finally {
       dimensions.mockRestore();
       os.restore();

@@ -1,17 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
-import { GlassIconButton } from '../layout/GlassIconButton';
 import { AppText as Text } from '../layout/AppText';
 import { AppButton } from '../layout/AppButton';
 import { AppProgress } from '../layout/AppProgress';
-import { PageHeading } from '../layout/PageHeading';
 import {
   MaterialLibraryRows,
   MaterialLibraryScreen,
-  materialLibraryStyles,
-  useMaterialLibraryTitleInset,
 } from '../layout/MaterialLibraryRows';
 import { t } from '../i18n';
+import { RecordingLibraryHeading } from './RecordingLibraryHeading';
 import RecordingLibrarySummaryRow from './RecordingLibrarySummaryRow';
 import type { RecordingLibrarySummary } from './recordingLibraryService';
 import type { RecordingSourceRecord } from './recordingTypes';
@@ -40,7 +37,6 @@ export default function RecordingLibraryList({
   readonly onNewRecording?: () => void;
   readonly onRetry?: () => void;
 }) {
-  const titleInset = useMaterialLibraryTitleInset();
   const [revealedId, setRevealedId] = useState<string | null>(null);
   const currentShare = useRef<((id: string) => void) | null>(null);
   useLayoutEffect(() => {
@@ -99,36 +95,11 @@ export default function RecordingLibraryList({
   const List = materials ? MaterialLibraryRows : View;
   return (
     <Lane style={styles.libraryLane} testID="recording-library-lane">
-      <View
-        style={[styles.libraryHeading, onNewRecording ? titleInset : undefined]}
-      >
-        {onNewRecording ? (
-          // The saved-recordings route shares the Settings page title.
-          <PageHeading style={styles.pageTitle} testID="saved-recordings-title">
-            {t('recording.library.title')}
-          </PageHeading>
-        ) : (
-          <Text accessibilityRole="header" style={styles.title}>
-            {t('recording.library.title')}
-          </Text>
-        )}
-        {onNewRecording && !hasDock ? (
-          <GlassIconButton
-            accessibilityRole="button"
-            accessibilityLabel={t('recording.start')}
-            disabled={disabled}
-            onPress={onNewRecording}
-            style={styles.listPlaybackButton}
-            testID="saved-recordings-new"
-            symbolName="mic.fill"
-          />
-        ) : null}
-      </View>
-      {onNewRecording ? (
-        <Text style={materialLibraryStyles.description}>
-          {t('recording.library.description')}
-        </Text>
-      ) : null}
+      <RecordingLibraryHeading
+        destination={Boolean(onNewRecording)}
+        action={hasDock ? undefined : onNewRecording}
+        disabled={disabled}
+      />
       {loading ? (
         <View>
           <AppProgress accessibilityElementsHidden />

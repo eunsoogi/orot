@@ -28,9 +28,7 @@ export function SavedLiveVoicePreferences({
         testID="live-voice-language"
         options={[[language, languageLabel]]}
         value={language}
-        expanded={false}
         busy
-        onToggle={noop}
         onSelect={noop}
       />
       <LiveVoiceCatalogSelect
@@ -38,9 +36,7 @@ export function SavedLiveVoicePreferences({
         testID="live-voice-voice"
         options={[[voice, voiceLabel(voice)]]}
         value={voice}
-        expanded={false}
         busy
-        onToggle={noop}
         onSelect={noop}
       />
     </View>

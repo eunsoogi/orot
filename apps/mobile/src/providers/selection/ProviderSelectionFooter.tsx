@@ -21,6 +21,7 @@ import type {
   ProviderSelectionOption,
   ProviderSelectionResolution,
 } from './types';
+import { useFeatureModelCommit } from './FeatureModelCommitSurface';
 import { useNavigationRouteActions } from '../../navigation/useNavigationRouteActions';
 
 /** Keeps selection, disclosure and final actions in the parent page's continuous scroll flow. */
@@ -64,6 +65,31 @@ export function ProviderSelectionFooter({
   readonly onConfirm: () => void;
   readonly onCancel: () => void;
 }) {
+  const canConfirm = resolution?.ok === true && searchReviewStatus === 'ready';
+  const reason =
+    searchReviewStatus === 'ready'
+      ? (resolutionMessage(resolution) ??
+        (canConfirm ? null : providerSelectionText.unavailableProvider))
+      : t(
+          searchReviewStatus === 'unreadable'
+            ? 'modelSettings.searchConsentUnavailable'
+            : 'modelSettings.searchConsentLoading',
+        );
+  const featureCommit = useFeatureModelCommit(
+    featureLayout && registerActions && option
+      ? {
+          label: t('modelSettings.confirmLanguage'),
+          id: 'confirm-provider',
+          cancelID: 'cancel-provider-selection',
+          testID: 'provider-selection-confirm',
+          blocked: !canConfirm,
+          busy: saving,
+          reason,
+          onSave: onConfirm,
+          onCancel,
+        }
+      : undefined,
+  );
   const hasDock = useNavigationRouteActions(
     [
       {
@@ -94,7 +120,7 @@ export function ProviderSelectionFooter({
           ]
         : []),
     ],
-    registerActions,
+    registerActions && !featureCommit,
   );
   const inlineIdleAction = !hasDock && !featureLayout;
   const remotePrivacy = inlineConsent && remoteAvailable;
@@ -115,7 +141,7 @@ export function ProviderSelectionFooter({
           {providerSelectionText.storageSaveError}
         </Text>
       ) : null}
-      {option && searchReviewStatus !== 'ready' ? (
+      {option && !featureCommit && searchReviewStatus !== 'ready' ? (
         <Text
           accessibilityRole={
             searchReviewStatus === 'unreadable' ? 'alert' : 'progressbar'
@@ -164,10 +190,12 @@ export function ProviderSelectionFooter({
               ) : null}
             </>
           }
-          blockedMessage={resolutionMessage(resolution)}
+          blockedMessage={featureCommit ? null : resolutionMessage(resolution)}
           canConfirm={resolution?.ok === true && searchReviewStatus === 'ready'}
           saving={saving}
-          hasActionDock={hasDock || (featureLayout && !registerActions)}
+          hasActionDock={
+            featureCommit || hasDock || (featureLayout && !registerActions)
+          }
           onConfirm={onConfirm}
           onCancel={onCancel}
         />

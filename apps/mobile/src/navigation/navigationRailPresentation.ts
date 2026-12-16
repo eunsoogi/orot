@@ -20,6 +20,7 @@ export function navigationRailPresentation(
   actionCount: number,
   hasContextualBack = false,
   actions: readonly { railAnchor?: 'default' | 'top' | 'bottom' }[] = [],
+  compact = false,
 ) {
   const candidate = layout.placement === 'right' ? layout : undefined;
   const height = candidate
@@ -36,6 +37,7 @@ export function navigationRailPresentation(
           candidate.railTopInset,
           bottomInset ?? 0,
           hasContextualBack,
+          compact,
         )
       : fitsNavigationRailSegment(
           height,
@@ -56,12 +58,14 @@ export function navigationRailPresentation(
         actionCount,
         hasContextualBack,
         pinContextualBack: candidate.railSide !== 'left' && hasContextualBack,
+        compact,
       })
     : undefined;
   const fits = navFits && pageLayout?.fits === true;
   // A genuine compact window still falls back normally. Only an otherwise
   // usable rail can be retained while the transient keyboard covers it.
   const keyboardSuspended = Boolean(
+    !compact &&
     candidate &&
     keyboardHeight > 0 &&
     !fits &&

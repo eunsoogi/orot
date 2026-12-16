@@ -28,5 +28,4 @@ export const apiKeyPanelStyles = StyleSheet.create({
     backgroundColor: appColors.background,
     borderRadius: appRadii.control,
   },
-  guidance: { gap: appSpacing.sm, paddingHorizontal: appSpacing.md },
 });

@@ -3,7 +3,7 @@ import '../../../test-support/mocks/safeArea';
 import '../testSupport/mockDocumentReader';
 import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { rewindBeforeMemoryMetadata } from '../../../../../packages/storage/__tests__/historicalMigrationSupport';
-import { act, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { createRecordRepository } from '@orot/storage';
 import { loadRecentMaterial } from '../../generatedReports/recentMaterialReader';
@@ -135,7 +135,7 @@ test('first Records entry after v17 upgrade shows both committed first pages wit
   }
 });
 
-test('an indexed source failure leaves the verified report visible without banners', async () => {
+test('an indexed source failure keeps the verified report visible and offers a source retry', async () => {
   const f = openInterleavableRecentSourceDatabase();
   let mounted: Awaited<ReturnType<typeof mountRecords>> | undefined;
   try {
@@ -150,10 +150,19 @@ test('an indexed source failure leaves the verified report visible without banne
     });
     expect(screen.queryByTestId('records-recent-partial')).toBeNull();
     expect(screen.queryByTestId('records-recent-partial-retry')).toBeNull();
-    expect(screen.queryByTestId('records-recent-sources-error')).toBeNull();
-    expect(screen.queryByTestId('records-recent-sources-retry')).toBeNull();
+    expect(
+      await screen.findByTestId('records-recent-sources-error'),
+    ).toBeVisible();
+    const retry = screen.getByTestId('records-recent-sources-retry');
+    expect(retry).toBeEnabled();
     expect(screen.queryByText('Synthetic carried-forward file')).toBeNull();
-    expect(jest.mocked(loadRecentSourceMaterial)).toHaveBeenCalledTimes(1);
+    expect(loadRecentSourceMaterial).toHaveBeenCalledTimes(1);
+    await fireEvent.press(retry);
+    await waitFor(() =>
+      expect(loadRecentSourceMaterial).toHaveBeenCalledTimes(2),
+    );
+    expect(screen.getByTestId('records-recent-source-visit:30')).toBeVisible();
+    expect(screen.queryByText('Synthetic carried-forward file')).toBeNull();
   } finally {
     await mounted?.unmount();
     f.close();

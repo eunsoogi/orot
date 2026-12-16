@@ -48,10 +48,7 @@ async function publishGeometry(nativeEvent: NavigationGeometryPayload) {
   );
 }
 
-function assertRight(
-  geometry: NavigationGeometryPayload,
-  saveAvailable: boolean,
-) {
+function assertRight(geometry: NavigationGeometryPayload) {
   const layout = resolveNavigationRootLayout(
     createNavigationGeometrySnapshot(geometry),
   );
@@ -67,21 +64,9 @@ function assertRight(
     ],
   });
   expect(rail.props.railTopInset).toBeGreaterThan(layout.railTopInset);
-  const dock = screen.queryByTestId('navigation-page-action-surface');
-  if (saveAvailable) {
-    expect(dock?.props.actions).toEqual([
-      expect.objectContaining({
-        id: 'page:confirm-provider',
-        testID: 'provider-selection-confirm',
-        disabled: true, // No model is chosen in this synthetic receipt.
-      }),
-    ]);
-    expect(dock?.props.layoutMode).toBe('right');
-    expect(dock?.props.railBackTopInset).toBeUndefined();
-    expect(dock?.props.railTopInset).toBeGreaterThan(
-      rail.props.railBackTopInset + 48,
-    );
-  } else expect(dock).toBeNull();
+  // An idle settings page must not reserve the route action dock.
+  expect(screen.queryByTestId('navigation-page-action-surface')).toBeNull();
+  expect(screen.queryByTestId('feature-model-commit')).toBeNull();
   return rail;
 }
 
@@ -100,30 +85,18 @@ test.each([
     'settings-privacy',
     'settings-open-permissions-and-sync',
     'settings-permissions-and-sync-title',
-    false,
   ],
-  ['settings-memory', 'settings-open-memory', 'settings-memory-title', false],
-  [
-    'settings-ai-tools',
-    'settings-open-ai-tools',
-    'settings-ai-tools-title',
-    false,
-  ],
+  ['settings-memory', 'settings-open-memory', 'settings-memory-title'],
+  ['settings-ai-tools', 'settings-open-ai-tools', 'settings-ai-tools-title'],
   [
     'settings-notifications',
     'settings-open-notifications',
     'settings-notifications-title',
-    false,
   ],
-  [
-    'settings-provider',
-    'settings-open-provider',
-    'settings-provider-screen',
-    true,
-  ],
+  ['settings-provider', 'settings-open-provider', 'settings-provider-screen'],
 ] as const)(
   '%s submits its safe-right Back contract on cold entry and warm geometry changes',
-  async (route, row, marker, hasSave) => {
+  async (route, row, marker) => {
     AppState.currentState = 'active';
     const listeners = new Set<(status: AppStateStatus) => void>();
     jest
@@ -174,20 +147,19 @@ test.each([
     await publishGeometry(openGeometry);
     await fireEvent.press(screen.getByTestId(row));
     await screen.findByTestId(marker);
-    if (hasSave) await screen.findByTestId('provider-selection-confirm');
     await waitFor(() =>
       expect(screen.getByTestId('navigation-back')).toBeEnabled(),
     );
-    const cold = assertRight(openGeometry, hasSave);
+    const cold = assertRight(openGeometry);
     await setAppState('background');
     await setAppState('active');
     await publishGeometry(rotatedGeometry);
-    await waitFor(() => assertRight(rotatedGeometry, hasSave));
+    await waitFor(() => assertRight(rotatedGeometry));
     expect(screen.getByTestId('navigation-right-rail')).toBe(cold);
     await publishGeometry(compact);
     expect(screen.queryByTestId('navigation-right-rail')).toBeNull();
     await publishGeometry(openGeometry);
-    await waitFor(() => assertRight(openGeometry, hasSave));
+    await waitFor(() => assertRight(openGeometry));
     expect(screen.getAllByTestId('navigation-back')).toHaveLength(1);
     expect(controller.getSnapshot().currentRoute.name).toBe(route);
     await fireEvent.press(screen.getByTestId('navigation-back'));

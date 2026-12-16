@@ -60,6 +60,17 @@ test('recent source cursors seek a partial metadata index, retain offsets and de
     expect(second.at(-1)).toMatchObject({ id: 'medical-file', title: 'Imported file' });
     const all = [...first, ...second];
     expect(new Set(all.map((row) => row.id)).size).toBe(26);
+    expect(all.filter((row) => row.kind === 'audio_recording')).toHaveLength(24);
+    expect(
+      all
+        .filter((row) => row.kind === 'audio_recording')
+        .every((row) => row.recordingDurationMs === 900),
+    ).toBe(true);
+    expect(
+      all
+        .filter((row) => row.kind === 'medical_document')
+        .every((row) => row.recordingDurationMs === undefined),
+    ).toBe(true);
     expect(all.map((row) => row.id)).not.toContain('note-not-in-feed');
     expect(JSON.stringify(all)).not.toContain('raw locator');
     for (const [sql, bindings] of execute.mock.calls) {

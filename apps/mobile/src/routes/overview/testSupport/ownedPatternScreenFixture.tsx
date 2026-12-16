@@ -1,3 +1,7 @@
+import {
+  PersonalToolSourceRoute,
+  type PersonalSourceLease,
+} from '../../../ragConversation/personalToolSourceRoute';
 import { useEffect } from 'react';
 import { act, render, screen } from '@testing-library/react-native';
 import {
@@ -119,7 +123,15 @@ export function ownedPatternScreenFixture() {
     get activeOwner() {
       return activeOwner;
     },
-    async mount(mode: 'empty' | PatternRecords, segments = 2) {
+    async mount(
+      mode: 'empty' | PatternRecords,
+      segments = 2,
+      source?: {
+        isSelected: () => boolean;
+        open: (lease: PersonalSourceLease) => boolean;
+        ownsRoute?: () => boolean;
+      },
+    ) {
       const now = new Date();
       await prepareBorrowedDatabase(db.database);
       if (mode !== 'empty')
@@ -150,13 +162,19 @@ export function ownedPatternScreenFixture() {
           }}
         >
           <RootModel bind={binding.resolve} />
-          <OverviewOwnedAnalysisRoute
-            kind="health-summary"
-            ownership={owner}
-            isCurrent={live}
-            services={services}
-            onOpenSource={() => {}}
-          />
+          <PersonalToolSourceRoute.Provider value={source?.open ?? null}>
+            <OverviewOwnedAnalysisRoute
+              kind="health-summary"
+              ownership={
+                source?.ownsRoute
+                  ? { ...owner, isCurrent: source.ownsRoute }
+                  : owner
+              }
+              isCurrent={source?.isSelected ?? live}
+              services={services}
+              onOpenSource={() => {}}
+            />
+          </PersonalToolSourceRoute.Provider>
         </ConversationSessionsProvider>,
       ));
       const store = await binding.promise;

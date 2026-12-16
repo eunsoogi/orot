@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { StyleSheet, useColorScheme, View } from 'react-native';
 import { AppSymbol } from '../../layout/AppSymbol';
+import { appColorPalettes } from '../../layout/appColors';
 import type { NavigationSurfaceProps } from '../NavigationActionBar';
 import { NavigationActionBar } from '../NavigationActionBar';
 import { createNavigationController } from '../navigationController';
@@ -70,28 +71,43 @@ test('fallback chrome preserves named Back and Health Data hit targets without v
   await fireEvent.press(settings);
   expect(action.onPress).toHaveBeenCalledTimes(1);
 });
-it('uses a light control foreground for dark system appearance', async () => {
-  mockUseColorScheme.mockReturnValue('dark');
-  const controller = createNavigationController<'home' | 'details'>('home');
-  controller.push('details');
+test.each(['light', 'dark'] as const)(
+  'uses appearance-aware glyph color without a filled Back button (%s)',
+  async appearance => {
+    mockUseColorScheme.mockReturnValue(appearance);
+    jest.mocked(AppSymbol).mockClear();
+    const controller = createNavigationController<'home' | 'details'>('home');
+    controller.push('details');
 
-  await render(
-    <NavigationActionBar
-      controller={controller}
-      safeAreaHandledByParent
-      surface={FallbackSurface}
-    />,
-  );
+    await render(
+      <NavigationActionBar
+        controller={controller}
+        safeAreaHandledByParent
+        surface={FallbackSurface}
+      />,
+    );
 
-  const back = screen.getByRole('button', {
-    name: '이전 화면으로 돌아가기',
-  });
-  expect(StyleSheet.flatten(back.props.style)).toEqual(
-    expect.objectContaining({ borderColor: '#ffffff', borderWidth: 1 }),
-  );
-  expect(
-    jest.mocked(AppSymbol).mock.calls.map(([props]) => props),
-  ).toContainEqual(
-    expect.objectContaining({ name: 'chevron.backward', color: '#f7f8fa' }),
-  );
-});
+    const back = screen.getByRole('button', {
+      name: '이전 화면으로 돌아가기',
+    });
+    const style = StyleSheet.flatten(back.props.style);
+    expect(style.borderWidth).toBe(1);
+    expect(style.backgroundColor).toBeUndefined();
+    if (appearance === 'dark') expect(style.borderColor).toBe('#ffffff');
+
+    // Native symbols accept dynamic iOS colors, unlike the old filled fallback.
+    expect(
+      jest.mocked(AppSymbol).mock.calls.map(([props]) => props),
+    ).toContainEqual(
+      expect.objectContaining({
+        name: 'chevron.backward',
+        color: expect.objectContaining({
+          dynamic: expect.objectContaining({
+            light: appColorPalettes.light.text,
+            dark: appColorPalettes.dark.text,
+          }),
+        }),
+      }),
+    );
+  },
+);

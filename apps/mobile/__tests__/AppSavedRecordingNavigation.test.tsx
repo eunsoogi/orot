@@ -1,3 +1,7 @@
+import {
+  requestSharedBack,
+  expectSharedBackEnabled,
+} from '../test-support/requestSharedBack';
 import '../test-support/mocks/backupReady';
 import '../test-support/mocks/safeArea';
 import {
@@ -85,10 +89,8 @@ test.each([false, true])(
       expect(reads).toHaveBeenCalledTimes(readCount);
     }
     for (const marker of ['recording-library-panel', 'records-title']) {
-      await waitFor(() =>
-        expect(screen.getByTestId('navigation-back')).toBeEnabled(),
-      );
-      await fireEvent.press(screen.getByTestId('navigation-back'));
+      await waitFor(() => expectSharedBackEnabled());
+      await requestSharedBack();
       expect(await screen.findByTestId(marker)).toBeTruthy();
       if (marker === 'recording-library-panel') {
         expect(
