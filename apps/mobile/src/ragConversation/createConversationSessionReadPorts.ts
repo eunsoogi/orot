@@ -9,6 +9,7 @@ import { conversationRestorationForOptions } from './conversationSessionRestoreS
 import { createConversationSessionAttachment } from './conversationSessionAttachment';
 import { createConversationHistoryLoader } from './conversationHistoryLoader';
 import { createConversationListedSessions } from './conversationListedSessions';
+import { createSavedTitleRefresh } from './conversationSavedTitle';
 
 export function createConversationSessionReadPorts(input: {
   options: ConversationSessionOptions;
@@ -24,7 +25,13 @@ export function createConversationSessionReadPorts(input: {
   const { options, find, update, snapshot, apply, empty, valid, lifecycle } =
     input;
   const restoration = conversationRestorationForOptions(options, find, update);
-  const attachExisting = createConversationSessionAttachment({
+  const refreshTitles = createSavedTitleRefresh({
+    options,
+    snapshot,
+    update,
+    valid,
+  });
+  const attach = createConversationSessionAttachment({
     retention: options.retention,
     restoration,
     canRestore: Boolean(options.restoreSession),
@@ -34,6 +41,12 @@ export function createConversationSessionReadPorts(input: {
     apply,
     valid,
   });
+  // A conversation opened outside History shows the title History lists for it.
+  const attachExisting: typeof attach = async (...args) => {
+    const id = await attach(...args);
+    if (options.readSavedHistoryDisplay) refreshTitles(id).catch(() => {});
+    return id;
+  };
   const listed = createConversationListedSessions({
     options,
     restoration,
@@ -45,9 +58,9 @@ export function createConversationSessionReadPorts(input: {
   });
   const history = createConversationHistoryLoader({
     options,
-    // The saved display path never derives a title from content, so a row
-    // needs nothing but its identity and time. Paths that title a session from
-    // its restored turns keep restoring each saved conversation to list it.
+    // The saved display path lists each row with its saved title. Paths that
+    // title a session from its restored turns keep restoring each saved
+    // conversation to list it.
     list:
       options.retention?.attachListed && options.readSavedHistoryDisplay
         ? listed.list
@@ -90,7 +103,7 @@ export function createConversationSessionReadPorts(input: {
       historyHasMore: history.hasMore,
       historyUnlisted: history.unlisted,
     },
-    listed,
+    listed: { ...listed, refreshTitles: () => refreshTitles() },
     retrySave,
   };
 }

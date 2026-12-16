@@ -77,14 +77,41 @@ export function sessionsFor(
   );
 }
 
-// A statement that returns saved text or result JSON. An existence probe
-// (`SELECT 1 ...`) returns no conversation content.
+// A statement that reads an answer, a result or other saved content besides
+// the question that titles a row. An existence probe (`SELECT 1 ...`) reads none.
 export const contentReads = (sql: readonly string[]) =>
   sql.filter(
     query =>
-      /result_json|\bquestion\b|reply_text|task_json|event_json|answer/u.test(
-        query,
-      ) &&
+      /result_json|reply_text|task_json|event_json|\banswer\b/u.test(query) &&
       /^\s*SELECT/iu.test(query) &&
       !/^\s*SELECT 1 /u.test(query),
   );
+
+/** Save one question the way the app does: a request, then its answer. */
+export async function saveTurn(
+  storage: ReturnType<typeof createConversationArtifactStorage>,
+  sessionId: string,
+  id: string,
+  minute: number,
+  question: string,
+) {
+  await storage.startRequest({
+    id,
+    question,
+    createdAt: time(minute),
+    sessionId,
+    sessionVersion: 0,
+  });
+  await storage.append({
+    id,
+    sessionId,
+    createdAt: time(minute),
+    providerId: 'synthetic',
+    modelId: 'synthetic',
+    status: 'complete',
+    question,
+    answer: `answer to ${question}`,
+    sources: [],
+    citations: [],
+  });
+}

@@ -5,25 +5,25 @@ import type {
 
 type SessionCursor = { readonly updatedAt: string; readonly id: string };
 
-/** One History page of durable identities; it contains no private text. */
+/** One History page of durable identities and the title each one shows. */
 export type ListConversationSessions = (cursor?: SessionCursor) => Promise<{
   readonly items: readonly {
     readonly id: string;
     readonly updatedAt: string;
     readonly version: number;
+    /** The saved title; absent when nothing shown can title it. */
+    readonly title?: import('../storage/conversationSessionTitles').SavedSessionTitle;
   }[];
   readonly nextCursor: SessionCursor | null;
   /** First page only: every saved conversation History lists. */
   readonly total?: number;
 }>;
-type ListedItem = {
-  readonly id: string;
-  readonly version: number;
-  readonly updatedAt: string;
-};
+type ListedItem = Awaited<
+  ReturnType<ListConversationSessions>
+>['items'][number];
 
 /** History lists saved conversations one page at a time and reads no
- * conversation content; a listed conversation restores only when opened.
+ * answer or result; a listed conversation restores only when opened.
  * Hydration leaves the active draft selected and deduplicates sessions. */
 export function createConversationHistoryLoader(input: {
   options: ConversationSessionOptions;

@@ -1,7 +1,6 @@
 import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { settleConversationSessionList } from '../../../storage/conversationSessionList';
 import { savedHistoryTranscript } from '../../../ragConversation/conversationSavedHistoryDisplay';
-import { getRagConversationCopy } from '../../../ragConversation/copy';
 import {
   contentReads,
   recordSql,
@@ -12,7 +11,7 @@ import {
 
 jest.setTimeout(120_000);
 
-test('opening History reads one page of identities and no conversation content, with the same statements at 30, 100 and 300 sessions', async () => {
+test('opening History reads one page of identities and titles and no answer content, with the same statements at 30, 100 and 300 sessions', async () => {
   const counts: number[] = [];
   for (const total of [30, 100, 300]) {
     await withMigratedDatabase(async ({ database }) => {
@@ -30,12 +29,14 @@ test('opening History reads one page of identities and no conversation content, 
       expect(contentReads(sql)).toEqual([]);
       const listed = store.getSnapshot().sessions.filter(item => item.listed);
       expect(listed).toHaveLength(Math.min(total, 50));
-      // Newest first, with each row's last activity time and the title main shows.
+      // Newest first, with each row's last activity time and saved title.
       expect(listed[0]!.createdAt).toBe(time(total - 1));
+      expect(listed.map(item => item.title)).toEqual(
+        listed.map((_, index) => `private question ${total - 1 - index}`),
+      );
       expect(
         listed.every(
           item =>
-            item.title === getRagConversationCopy().newConversation &&
             !item.messages.length &&
             !item.savedHistoryDisplay &&
             !item.restoring,

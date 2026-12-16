@@ -74,6 +74,15 @@ export interface ConversationSessionOptions {
   >;
   readonly execution?: import('./conversationExecutionLease').ConversationExecutionAdapter;
   readonly listSessions?: import('./conversationHistoryLoader').ListConversationSessions;
+  /** Saved titles of at most 50 conversations, keyed by durable id. */
+  readonly readSessionTitles?: (
+    sessions: readonly { readonly id: string; readonly version: number }[],
+  ) => Promise<
+    ReadonlyMap<
+      string,
+      import('../storage/conversationSessionTitles').SavedSessionTitle
+    >
+  >;
   readonly restoreTasks?: (
     id: string,
     signal: AbortSignal,

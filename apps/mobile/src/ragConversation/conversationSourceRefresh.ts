@@ -21,6 +21,8 @@ export function refreshConversationSources(input: {
   retryTaskIds: ReadonlySet<number>;
   update: (id: number, change: Partial<ConversationSession>) => void;
   apply: (change: Partial<ConversationSnapshot>) => void;
+  /** Re-read saved titles once the cached view is withheld. */
+  refreshTitles?: () => Promise<void>;
 }) {
   const { snapshot, options, requests, restoration, update } = input;
   const [origin, deletedIds] = input.event ?? [];
@@ -100,6 +102,7 @@ export function refreshConversationSources(input: {
       )
         input.refreshTasks(session.id, durableId).catch(() => {});
     }
+    input.refreshTitles?.().catch(() => {});
     return;
   }
   for (const session of snapshot.sessions) {
@@ -126,4 +129,5 @@ export function refreshConversationSources(input: {
   }
   // Withdraw the stale Undo view, not the independent conversation record.
   if (snapshot.deleted) input.apply({ deleted: null });
+  input.refreshTitles?.().catch(() => {});
 }

@@ -1,6 +1,7 @@
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { removedMaterialQuestionCurrent } from './removedMaterialQuestion';
 import { replaceTriggerDefinition } from './triggerDefinition';
+import { setupConversationArtifactTitles } from './conversationSessionTitles';
 
 /** Every row that can make a session visible in History, with its time.
  * `scope` limits each source to a set of session ids (an SQL list operand).
@@ -109,6 +110,7 @@ export async function setupConversationSessionList(tx: SqlExecutor) {
     );
   for (const sql of triggerDefinitions())
     await replaceTriggerDefinition(tx, sql);
+  await setupConversationArtifactTitles(tx);
 }
 
 const settleBatch = 64;

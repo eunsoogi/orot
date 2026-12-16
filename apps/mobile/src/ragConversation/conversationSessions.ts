@@ -202,7 +202,6 @@ export function createConversationSessions(
       deferReloadId?: number,
     ) {
       if (disposed) return;
-      const retryIds = invalidateTasks(snapshot, taskState, taskRefresh);
       refreshConversationSources({
         snapshot,
         event,
@@ -211,7 +210,8 @@ export function createConversationSessions(
         requests,
         restoration,
         refreshTasks: taskRefresh.start,
-        retryTaskIds: retryIds,
+        retryTaskIds: invalidateTasks(snapshot, taskState, taskRefresh),
+        refreshTitles: listed.refreshTitles,
         update,
         apply: change => apply({ ...snapshot, ...change }),
       });

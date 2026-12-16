@@ -16,6 +16,7 @@ import { protectedDatabaseOwnerIdentity } from './protectedReadEpoch';
 import { drainVisitQuestionRemovals } from './visitQuestionRemovalLog';
 import { listConversationSessionPage } from './conversationSessionPages';
 import { settleConversationSessionList } from './conversationSessionList';
+import { readConversationSessionTitles } from './conversationSessionTitles';
 import { isConversationPhotoSourceId } from '../ragConversation/conversationSubmittedInput';
 
 // Match the native deletion fence. Completed claims keep the ownership ban.
@@ -75,7 +76,32 @@ export function createConversationSessionVisibility(
       // Settle one bounded batch left pending by writes or an upgrade. The page
       // is exact either way; settling only keeps later pages on the index.
       await settleConversationSessionList(database);
-      return listConversationSessionPage(database, cursor, limit);
+      let page!: Awaited<ReturnType<typeof listConversationSessionPage>>;
+      let titles!: Awaited<ReturnType<typeof readConversationSessionTitles>>;
+      // One read: each row's title belongs to the version it is listed with.
+      await database.transaction(async tx => {
+        page = await listConversationSessionPage(tx, cursor, limit);
+        titles = await readConversationSessionTitles(tx, page.items);
+      });
+      return {
+        ...page,
+        items: page.items.map(item => {
+          const title = titles.get(item.id);
+          return title ? { ...item, title } : item;
+        }),
+      };
+    },
+    async readSessionTitles(
+      sessions: readonly { readonly id: string; readonly version: number }[],
+    ) {
+      if (sessions.length > 50)
+        throw new RangeError('Invalid conversation title request.');
+      await ensure();
+      let titles!: Awaited<ReturnType<typeof readConversationSessionTitles>>;
+      await database.transaction(async tx => {
+        titles = await readConversationSessionTitles(tx, sessions);
+      });
+      return titles;
     },
     hideSession: createHideOwnedConversationSession(database, ensure),
     async undoHiddenSession(

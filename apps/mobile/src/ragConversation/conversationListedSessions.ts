@@ -5,10 +5,13 @@ import type {
 } from './conversationSessionTypes';
 import type { createConversationSessionRestoreState } from './conversationSessionRestoreState';
 import { t } from '../i18n';
+import { savedSessionTitleText } from './conversationSavedTitle';
+import type { ListConversationSessions } from './conversationHistoryLoader';
 
 /** History rows for saved conversations that have not been opened. A row holds
- * only its durable identity and last activity time; nothing is read from the
- * conversation until it becomes active, where the existing restore path runs. */
+ * its durable identity, last activity time and saved title; its turns are read
+ * only once it becomes active, where the existing restore path runs. The title
+ * stays the same once open. */
 export function createConversationListedSessions(input: {
   options: ConversationSessionOptions;
   restoration: ReturnType<typeof createConversationSessionRestoreState>;
@@ -21,7 +24,7 @@ export function createConversationListedSessions(input: {
   const { options, snapshot } = input;
   /** Append one page of rows without changing the selection. */
   const list = (
-    items: readonly { id: string; version: number; updatedAt: string }[],
+    items: Awaited<ReturnType<ListConversationSessions>>['items'],
   ) => {
     if (!input.valid()) return;
     const previous = snapshot();
@@ -31,6 +34,7 @@ export function createConversationListedSessions(input: {
         ...previous.sessions,
         ...items.map(item => ({
           ...input.empty(),
+          title: savedSessionTitleText(item.title),
           createdAt: item.updatedAt,
           listed: { id: item.id, version: item.version },
         })),

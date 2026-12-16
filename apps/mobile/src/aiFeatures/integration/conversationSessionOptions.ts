@@ -51,6 +51,8 @@ export function createConversationSessionOptions(
     coldResume: input.coldResume,
     execution: conversationExecutionNative() ?? undefined,
     listSessions: async cursor => (await openStorage()).listSessions(cursor),
+    readSessionTitles: async sessions =>
+      (await openStorage()).readSessionTitles(sessions),
     restoreTasks: async (sessionId, signal) => {
       const storage = await openStorage();
       return restoreConversationTaskCards(storage, sessionId, signal);
