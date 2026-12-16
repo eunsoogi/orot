@@ -32,8 +32,11 @@ test('compact and wide use iOS 27.0 on their own iPhones with the Core product',
     assert.equal(config.runtime, 'com.apple.CoreSimulator.SimRuntime.iOS-27-0');
     assert.equal(config.runtimeBuild, null);
     assert.equal(config.device, devices[profile]);
-    const strip = ({ profile: _p, device: _d, ...rest }) => rest;
-    assert.deepEqual(strip(config), strip(core));
+    assert.deepEqual(
+      { ...config, profile: 'core', device: core.device },
+      core,
+      'only the profile name and device differ from Core',
+    );
     assert.deepEqual(iosTestBuildSpec(profile), iosTestBuildSpec('core'));
     assert.ok(iosTestBuildSpec('core').compatibleExecutions.includes(profile));
     assert.equal(iosTestSelectionProfile(profile), 'core');
