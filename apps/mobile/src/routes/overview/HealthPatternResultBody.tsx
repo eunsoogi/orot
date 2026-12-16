@@ -20,7 +20,9 @@ export function HealthPatternResultBody({
         </Text>
         <Text style={appTypography.caption}>{result.period}</Text>
         <Text style={appTypography.body}>{result.statement}</Text>
-        <Text style={appTypography.body}>{result.comparison}</Text>
+        {!result.comparisonRepeatsStatement ? (
+          <Text style={appTypography.body}>{result.comparison}</Text>
+        ) : null}
         <Text style={appTypography.caption}>{result.rule}</Text>
       </OverviewReportArtifactFrame>
     </SavedTemplateTextSurface>
