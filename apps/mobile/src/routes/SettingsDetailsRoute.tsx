@@ -12,6 +12,7 @@ import {
 import { SettingsChatGPTAccountRoute } from './SettingsChatGPTAccountRoute';
 import { SettingsAiToolsRoute } from './SettingsAiToolsRoute';
 import { SettingsDataSourcesRoute } from './SettingsDataSourcesRoute';
+import { SettingsDietRoute } from './SettingsDietRoute';
 import { SettingsDisplayModeRoute } from './SettingsDisplayModeRoute';
 import { SettingsMemoryRoute } from './SettingsMemoryRoute';
 import { SettingsNotificationsRoute } from './SettingsNotificationsRoute';
@@ -80,9 +81,10 @@ export function SettingsDetailsRoute({
         />
       );
     case 'settings-privacy-policy':
+      return <SettingsPrivacyRoute policy />;
+    case 'settings-diet':
       return (
-        <SettingsPrivacyRoute
-          policy
+        <SettingsDietRoute
           onOpenMenuAnalysis={() => actions.push('diet-menu-analysis')}
         />
       );
