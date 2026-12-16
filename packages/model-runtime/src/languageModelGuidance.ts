@@ -54,16 +54,20 @@ export function canStreamOrderedResult(provider?: LanguageModelProvider): boolea
   );
 }
 
-/** One signal that aborts when either input does. Listeners are removed on abort. */
+/** One signal that aborts when either input does. Call `release` when the request
+ * ends: it removes the listeners from both inputs, as does an abort. */
 export function eitherAbortSignal(
   first?: AbortSignal,
   second?: AbortSignal,
-): AbortSignal | undefined {
-  if (!first || !second) return first ?? second;
+): { readonly signal: AbortSignal | undefined; release(): void } {
+  if (!first || !second) return { signal: first ?? second, release: () => undefined };
   const controller = new AbortController();
-  const abort = () => {
+  const release = () => {
     first.removeEventListener('abort', abort);
     second.removeEventListener('abort', abort);
+  };
+  const abort = () => {
+    release();
     controller.abort();
   };
   if (first.aborted || second.aborted) abort();
@@ -71,5 +75,5 @@ export function eitherAbortSignal(
     first.addEventListener('abort', abort, { once: true });
     second.addEventListener('abort', abort, { once: true });
   }
-  return controller.signal;
+  return { signal: controller.signal, release };
 }

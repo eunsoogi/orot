@@ -99,6 +99,8 @@ export function createChatGPTPlanProvider(
       });
     },
     stream(request, execution) {
+      // The lookup-answer limit ends only this request through its call signal.
+      const linked = eitherAbortSignal(execution?.signal, execution?.callSignal);
       return cancellableStream(
         createChatGPTPlanStream(
           options,
@@ -109,8 +111,8 @@ export function createChatGPTPlanProvider(
           execution?.onResponseStarted,
           execution?.onProgress,
         ),
-        // The lookup-answer limit ends only this request through its call signal.
-        eitherAbortSignal(execution?.signal, execution?.callSignal),
+        linked.signal,
+        linked.release,
       );
     },
   };

@@ -68,12 +68,22 @@ export function chatGPT(): Route {
   };
 }
 
-export function apiKey(id: ApiKeyProviderId): Route {
+/** Claude and Gemini also expose what the native transport was asked to do. */
+export interface ApiKeyRoute extends Route {
+  /** The `watchedAnswer` flag of each native start, in order. */
+  watchedFlags(): readonly boolean[];
+  /** The native transport timed out on a watched reply. */
+  transportStall(): void;
+}
+
+export function apiKey(id: ApiKeyProviderId): ApiKeyRoute {
   const native = observeBridge();
   const ids: string[] = [];
+  const watched: boolean[] = [];
   const cancelled: string[] = [];
-  native.start.mockImplementation((requestId: string) => {
+  native.start.mockImplementation((requestId: string, ...rest: unknown[]) => {
     ids.push(requestId);
+    watched.push(rest[3] === true);
     if (id === 'anthropic-api')
       deliverPacket(
         requestId,
@@ -120,6 +130,8 @@ export function apiKey(id: ApiKeyProviderId): Route {
     kinds: ['text', 'reasoning', 'tool_arguments'],
     started: () => ids.length,
     cancelled: () => cancelled.length,
+    watchedFlags: () => watched,
+    transportStall: () => deliverPacket(ids.at(-1)!, { type: 'stalled' }),
     progress(kind) {
       if (id === 'gemini-api') {
         const part =

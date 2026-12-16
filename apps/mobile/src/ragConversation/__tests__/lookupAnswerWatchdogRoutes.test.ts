@@ -7,6 +7,7 @@ import {
 import { FakeNativeBridge } from '../../../../../packages/provider-apple/__tests__/providerTestSupport';
 import {
   apiKey,
+  type ApiKeyRoute,
   chatGPT,
   request,
   type Route,
@@ -77,7 +78,11 @@ const routes: readonly [string, () => Route, LookupAnswerWatchdog][] = [
   ['Private Cloud Compute', () => apple('private-cloud-compute'), remote],
 ];
 
-function invoke(route: Route, signal = new AbortController().signal) {
+function invoke(
+  route: Route,
+  signal = new AbortController().signal,
+  watch = true,
+) {
   const outcome: { value?: string; code?: string; error?: unknown } = {};
   const done = invokeProductionRequest(
     route.provider,
@@ -88,7 +93,7 @@ function invoke(route: Route, signal = new AbortController().signal) {
     undefined,
     undefined,
     undefined,
-    true,
+    watch || undefined,
   ).then(
     response => {
       outcome.value = response.text;
@@ -181,5 +186,64 @@ describe.each(routes)('%s', (_name, create, limits) => {
     expect(outcome.value).toBeUndefined();
     expect(route.cancelled()).toBe(1);
     expect(jest.getTimerCount()).toBe(0);
+  });
+});
+
+/** The native URLSession stream of Claude and Gemini has its own idle and total
+ * limits. A watched reply asks the transport to defer to the watchdog, and a
+ * transport timeout on it is the same stall the runtime retries once. */
+describe.each([
+  ['Claude', 'anthropic-api'],
+  ['Gemini', 'gemini-api'],
+] as const)('%s native transport', (_name, id) => {
+  test('a watched reply asks the native stream to defer its limits; an ordinary one does not', async () => {
+    const flags: boolean[] = [];
+    for (const [watch, text] of [
+      [true, 'watched'],
+      [false, 'ordinary'],
+    ] as const) {
+      const route: ApiKeyRoute = apiKey(id);
+      const { outcome, done } = invoke(route, undefined, watch);
+      await jest.advanceTimersByTimeAsync(0);
+      route.complete(text);
+      await done;
+      expect(outcome.value).toContain(text);
+      flags.push(...route.watchedFlags());
+    }
+    expect(flags).toEqual([true, false]);
+  });
+
+  test('a native timeout on a watched reply, with no byte or after a keep-alive, is response_stalled', async () => {
+    for (const keepAlive of [false, true]) {
+      const route = apiKey(id);
+      const { outcome, done } = invoke(route);
+      await jest.advanceTimersByTimeAsync(0);
+      if (keepAlive) route.keepAlive();
+      route.transportStall();
+      await jest.advanceTimersByTimeAsync(0);
+      await done;
+      expect(outcome.code).toBe('response_stalled');
+      expect(outcome.value).toBeUndefined();
+      route.late();
+      await jest.advanceTimersByTimeAsync(1);
+      expect(outcome.value).toBeUndefined();
+      expect(jest.getTimerCount()).toBe(0);
+    }
+  });
+
+  test('slow but steady output past the former 300 s transport total completes on a watched reply', async () => {
+    const route = apiKey(id);
+    const { outcome, done } = invoke(route);
+    await jest.advanceTimersByTimeAsync(0);
+    for (let at = 0; at < 600_000; at += remote.progressGapMs - 1) {
+      route.progress('text');
+      await jest.advanceTimersByTimeAsync(remote.progressGapMs - 1);
+    }
+    route.complete('final');
+    await jest.advanceTimersByTimeAsync(1);
+    await done;
+    expect(outcome).toEqual({ value: expect.stringContaining('final') });
+    expect(route.watchedFlags()).toEqual([true]);
+    expect(route.cancelled()).toBe(0);
   });
 });

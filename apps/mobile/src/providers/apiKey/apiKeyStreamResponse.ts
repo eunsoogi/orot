@@ -54,7 +54,12 @@ export function streamApiKeyResponse(
 
   return async function* (request, execution) {
     // The lookup-answer limit ends only this request through its call signal.
-    const signal = eitherAbortSignal(execution?.signal, execution?.callSignal);
+    const linked = eitherAbortSignal(execution?.signal, execution?.callSignal);
+    const signal = linked.signal;
+    // Only a watched reply has a call signal; its transport limits defer to the watchdog.
+    const transportOptions = execution?.callSignal
+      ? { watchedAnswer: true as const }
+      : undefined;
     if (hasNonTextInput(request.messages)) {
       yield providerFailure({
         code: 'unsupported_input',
@@ -93,9 +98,19 @@ export function streamApiKeyResponse(
       for await (const packet of streamTransport(
         wire.request(key, modelId, request),
         signal,
+        transportOptions,
       )) {
         if (signal?.aborted) throw new ApiConnectionError('cancelled');
         if (packet.type === 'failure') throw new ApiConnectionError('network');
+        if (packet.type === 'stalled') {
+          // Same closed result as the watchdog, so the runtime retries once.
+          yield providerFailure({
+            code: 'response_stalled',
+            message: `${descriptor.displayName} stopped responding.`,
+            retryable: false,
+          });
+          return;
+        }
         if (packet.type === 'httpError') {
           let body: unknown;
           try {
@@ -168,6 +183,8 @@ export function streamApiKeyResponse(
       throw new ApiConnectionError('network');
     } catch (error) {
       yield fail(signal?.aborted ? 'cancelled' : connectionErrorKind(error));
+    } finally {
+      linked.release();
     }
   };
 }

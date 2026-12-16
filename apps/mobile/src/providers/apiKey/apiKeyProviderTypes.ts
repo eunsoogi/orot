@@ -66,11 +66,21 @@ export type ApiHttpStreamPacket =
       readonly body: string;
     }
   | { readonly type: 'end' }
-  | { readonly type: 'failure' };
+  | { readonly type: 'failure' }
+  /** A watched answer went idle at the transport; sent only for `watchedAnswer`. */
+  | { readonly type: 'stalled' };
+
+export interface ApiHttpStreamOptions {
+  /** The lookup-answer watchdog guards this reply. The transport then lifts its
+   * idle and total limits so the watchdog decides, and reports its own timeout
+   * as `stalled`. Never part of the request or its identity. */
+  readonly watchedAnswer?: true;
+}
 
 export type ApiHttpStreamTransport = (
   request: ApiHttpRequest,
   signal?: AbortSignal,
+  options?: ApiHttpStreamOptions,
 ) => AsyncIterable<ApiHttpStreamPacket>;
 
 export interface ApiKeyStreamDecoder {

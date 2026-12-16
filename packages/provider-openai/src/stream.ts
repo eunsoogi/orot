@@ -11,6 +11,7 @@ import {
   type ToolCall,
 } from '@orot/model-runtime';
 import { EventQueue } from './event-queue';
+import { observe } from './observe';
 import { toProviderError } from './errors';
 import type { ChatGPTPlanProviderOptions } from './provider';
 import type { ChatGPTPlanNativeEvent } from './native-contract';
@@ -114,18 +115,15 @@ class ChatGPTPlanStreamIterator implements AsyncIterator<ProviderResult<Language
           return this.finish(malformedResponse());
         if (!this.responseStarted) {
           this.responseStarted = true;
-          try {
-            this.onResponseStarted?.();
-          } catch {
-            /* Optional observation cannot fail the stream. */
-          }
+          observe(() => this.onResponseStarted?.());
         }
         return this.next();
       }
       if (event.type === 'progress') {
         // Content-free reasoning or tool-argument output: lookup-answer progress, never an event.
-        if (event.kind === 'reasoning' || event.kind === 'tool_arguments')
-          this.onProgress?.(event.kind);
+        const kind = event.kind;
+        if (kind === 'reasoning' || kind === 'tool_arguments')
+          observe(() => this.onProgress?.(kind));
         return this.next();
       }
       if (event.type === 'steering_ready' || event.type === 'steering') {
