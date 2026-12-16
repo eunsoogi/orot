@@ -102,6 +102,8 @@ export function searchPublicWeb(
             return;
           }
           // The public tool consumes only the final annotated evidence body.
+        } else if (event.type === 'progress') {
+          // Content-free progress carries nothing for the public result.
         } else if (event.type === 'failed') finish(providerFailure(toProviderError(event.error)));
         else if (event.type === 'completed') {
           if (

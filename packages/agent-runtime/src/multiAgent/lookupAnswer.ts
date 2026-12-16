@@ -9,18 +9,17 @@ import type { VerifiedModelReplay } from './verifiedModelReplay';
 /** The response is private until it passes the normal terminal checks. */
 const observe: ModelTextObserver = Object.assign(() => {}, { watchLookupAnswer: true as const });
 
-/** Match the current validated local read, never a mutation, remote call or initial proposal. */
-export function isLocalLookupAnswer<T>(context: RuntimeContext<T>, offered: LanguageModelRequest) {
+/** Match the answer to a current validated local read, never a mutation or initial
+ * proposal. The route qualifies by its declared limits, not by name or location:
+ * consent and the recipient are checked again on every call. */
+export function isLookupAnswer<T>(context: RuntimeContext<T>, offered: LanguageModelRequest) {
   const { options } = context;
   const { provider } = options;
   if (
     !options.watchLookupAnswer ||
-    options.execution.remoteProcessing ||
     options.photoInput ||
-    provider.capabilities.processing !== 'on-device' ||
     !provider.capabilities.lookupAnswerWatchdog ||
     !provider.capabilities.streaming ||
-    provider.capabilities.structuredOutputStreaming === false ||
     !provider.stream ||
     options.task.nativeToolResultMode !== 'evidence_references' ||
     context.pendingNativeToolCallId ||

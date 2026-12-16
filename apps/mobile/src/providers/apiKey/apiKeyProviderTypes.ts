@@ -76,6 +76,9 @@ export type ApiHttpStreamTransport = (
 export interface ApiKeyStreamDecoder {
   /** Returns only answer text deltas. Tool calls are held until the turn is complete. */
   push(json: unknown): readonly string[];
+  /** Classifies one vendor frame that carries model output other than answer
+   * text. Keep-alive and metadata frames return undefined. */
+  progress?(json: unknown): 'reasoning' | 'tool_arguments' | undefined;
   /** Undefined means the connection ended before the vendor's terminal message. */
   finish(
     request: LanguageModelRequest,

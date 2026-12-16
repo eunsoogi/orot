@@ -24,6 +24,7 @@ export function createChatGPTPlanStream(
   continuationsByCallID: CompletedContinuationCache,
   steering?: LanguageModelExecutionOptions['midTurnSteering'],
   onResponseStarted?: () => void,
+  onProgress?: LanguageModelExecutionOptions['onProgress'],
 ): AsyncIterable<ProviderResult<LanguageModelStreamEvent>> {
   return {
     [Symbol.asyncIterator]() {
@@ -34,6 +35,7 @@ export function createChatGPTPlanStream(
         continuationsByCallID,
         steering,
         onResponseStarted,
+        onProgress,
       );
     },
   };
@@ -62,6 +64,7 @@ class ChatGPTPlanStreamIterator implements AsyncIterator<ProviderResult<Language
     private readonly continuationsByCallID: CompletedContinuationCache,
     steering?: LanguageModelExecutionOptions['midTurnSteering'],
     private readonly onResponseStarted?: () => void,
+    private readonly onProgress?: LanguageModelExecutionOptions['onProgress'],
   ) {
     this.steering = new MidTurnSteering(options, requestID, steering);
     this.prepared = prepareRequest(options.model.slug, request, continuationsByCallID);
@@ -117,6 +120,12 @@ class ChatGPTPlanStreamIterator implements AsyncIterator<ProviderResult<Language
             /* Optional observation cannot fail the stream. */
           }
         }
+        return this.next();
+      }
+      if (event.type === 'progress') {
+        // Content-free reasoning or tool-argument output: lookup-answer progress, never an event.
+        if (event.kind === 'reasoning' || event.kind === 'tool_arguments')
+          this.onProgress?.(event.kind);
         return this.next();
       }
       if (event.type === 'steering_ready' || event.type === 'steering') {

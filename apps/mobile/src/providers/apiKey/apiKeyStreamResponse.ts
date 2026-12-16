@@ -1,4 +1,5 @@
 import {
+  eitherAbortSignal,
   providerFailure,
   providerSuccess,
   type LanguageModelProvider,
@@ -25,6 +26,18 @@ type ApiKeyStreamOptions = Pick<
   readonly streamTransport?: ApiHttpStreamTransport;
 };
 
+/** Output that is not yielded still counts toward the lookup-answer limits. */
+function reportProgress(
+  execution: Parameters<NonNullable<LanguageModelProvider['stream']>>[1],
+  kind: 'text' | 'reasoning' | 'tool_arguments',
+) {
+  try {
+    execution?.onProgress?.(kind);
+  } catch {
+    /* Optional observation cannot fail the stream. */
+  }
+}
+
 /** Uses the selected credential epoch and the same failure categories as generate.
  * An interrupted stream never emits a completed response or an executable tool call. */
 export function streamApiKeyResponse(
@@ -40,7 +53,8 @@ export function streamApiKeyResponse(
     providerFailure(providerErrorFor(kind, descriptor.displayName));
 
   return async function* (request, execution) {
-    const signal = execution?.signal;
+    // The lookup-answer limit ends only this request through its call signal.
+    const signal = eitherAbortSignal(execution?.signal, execution?.callSignal);
     if (hasNonTextInput(request.messages)) {
       yield providerFailure({
         code: 'unsupported_input',
@@ -104,16 +118,19 @@ export function streamApiKeyResponse(
               );
             for (const delta of decoder.push(json)) {
               if (signal?.aborted) throw new ApiConnectionError('cancelled');
+              if (!delta) continue;
               // The buffered runtime can stop a request while the discriminator
               // is arriving. Other consumers still see only validated JSON.
               if (
-                delta &&
-                (!request.responseFormat || execution?.privateStructuredDeltas)
+                !request.responseFormat ||
+                execution?.privateStructuredDeltas
               ) {
                 markStarted();
                 yield providerSuccess({ type: 'text_delta', text: delta });
-              }
+              } else reportProgress(execution, 'text');
             }
+            const kind = decoder.progress?.(json);
+            if (kind) reportProgress(execution, kind);
           }
         }
         if (packet.type === 'end') {

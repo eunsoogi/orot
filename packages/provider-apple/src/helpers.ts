@@ -70,8 +70,6 @@ export function nativeFailure(error: unknown): ProviderError {
     return unavailableFailure(status);
   }
   // The native tag, not the SDK's free-form details, proves this failure.
-  if (code === 'LOOKUP_ANSWER_STALLED')
-    return { code: 'response_stalled', message: 'The answer stalled.', retryable: false };
   if (code === 'CONTEXT_LIMIT_EXCEEDED') {
     return {
       code: 'context_limit',

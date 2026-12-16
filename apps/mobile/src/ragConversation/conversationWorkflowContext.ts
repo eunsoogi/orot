@@ -91,14 +91,16 @@ export function conversationWorkflowContext(
 /** Invocation-only policy stays out of the model messages and saved identity. */
 export function liveTurnContext(options: RagConversationRunOptions) {
   const { workflow } = options;
-  const localChat =
+  // Every route that declares lookup-answer limits qualifies. Consent and the
+  // selected recipient are still checked before each call, including the retry.
+  const chat =
     (options.entryIntent ?? 'conversation') === 'conversation' &&
-    !workflow.photoInput &&
-    workflow.execution?.remoteProcessing === false;
+    !workflow.photoInput;
   return {
     context: conversationWorkflowContext(options),
-    watchLookupAnswer: localChat
-      ? workflow.provider?.capabilities.lookupAnswerWatchdog
-      : undefined,
+    watchLookupAnswer:
+      chat && workflow.provider?.capabilities.lookupAnswerWatchdog
+        ? (true as const)
+        : undefined,
   };
 }

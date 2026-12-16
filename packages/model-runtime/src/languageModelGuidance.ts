@@ -16,10 +16,29 @@ export interface LanguageModelGuidance {
   readonly canonicalHealthPrompt?: true;
 }
 
+/** Limits for an answer after a completed record lookup. Only progress resets them:
+ * text, reasoning or tool-argument output that the adapter reports. Keep-alive
+ * frames, headers and repeated snapshots never count. */
+export interface LookupAnswerWatchdog {
+  /** From dispatch until the first progress event. */
+  readonly firstProgressMs: number;
+  /** Between later progress events. */
+  readonly progressGapMs: number;
+}
+
+/** Remote defaults without recorded measurements (#4025). Change them only when the
+ * gaps of completed answers show a need, and record the reason on the issue. */
+export const REMOTE_LOOKUP_ANSWER_WATCHDOG: LookupAnswerWatchdog = Object.freeze({
+  firstProgressMs: 120_000,
+  progressGapMs: 30_000,
+});
+
 /** Adapter declarations that describe the wire and processing boundary only. */
 export interface LanguageModelDeclarations extends LanguageModelGuidance, ProcessingDeclaration {
-  /** This route can stop a silent reply after a completed local lookup. */
-  readonly lookupAnswerWatchdog?: true;
+  /** The shared runtime may stop and retry a silent reply after a completed
+   * lookup. The adapter reports progress through `onProgress` and cancels the
+   * active request when the per-call signal aborts. */
+  readonly lookupAnswerWatchdog?: LookupAnswerWatchdog;
 }
 
 /** A disabled or missing stream must keep its ordinary completion path.
@@ -33,4 +52,24 @@ export function canStreamOrderedResult(provider?: LanguageModelProvider): boolea
     capabilities.toolCalling &&
     typeof provider?.stream === 'function',
   );
+}
+
+/** One signal that aborts when either input does. Listeners are removed on abort. */
+export function eitherAbortSignal(
+  first?: AbortSignal,
+  second?: AbortSignal,
+): AbortSignal | undefined {
+  if (!first || !second) return first ?? second;
+  const controller = new AbortController();
+  const abort = () => {
+    first.removeEventListener('abort', abort);
+    second.removeEventListener('abort', abort);
+    controller.abort();
+  };
+  if (first.aborted || second.aborted) abort();
+  else {
+    first.addEventListener('abort', abort, { once: true });
+    second.addEventListener('abort', abort, { once: true });
+  }
+  return controller.signal;
 }
