@@ -6,6 +6,12 @@ import {
 } from '../encounterReview/encounterOperation';
 import { t } from '../i18n';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
+import { subscribeRecentMaterialChanges } from '../storage/agentMemoryVisibilityEvents';
+import {
+  subscribeLocalDataClear,
+  subscribeLocalSourceDeletion,
+} from '../storage/localDataClearEvents';
+import type { SavedMemoryShareTarget } from './savedMemoryShare';
 import {
   removeSavedMemory,
   savedMemoryRemovalTarget,
@@ -18,18 +24,21 @@ type Protection = EncounterOperation;
 type Target = {
   read: Read;
   started?: true;
+  sharing?: true;
   protection?: Protection;
 };
 
-/** One confirmation per current list read, including while the native alert is open. */
+/** One operation per current list read, including the native alert or chooser. */
 export function useSavedMemorySwipeActions({
   read,
   owner,
   refresh,
+  blocked,
 }: {
   read: Read | null;
   owner?: NavigationRouteOwnership;
   refresh: () => Promise<void>;
+  blocked: boolean;
 }) {
   const [working, setWorking] = useState<Target>();
   const [failure, setFailure] = useState<{ read: Read; message: string }>();
@@ -44,6 +53,10 @@ export function useSavedMemorySwipeActions({
       target.protection?.dispose();
     };
   }, [read]);
+  useLayoutEffect(() => {
+    const target = pending.current;
+    if (blocked && target?.sharing) target.protection?.dispose();
+  }, [blocked]);
 
   const current = (target: Target) =>
     pending.current === target &&
@@ -52,7 +65,12 @@ export function useSavedMemorySwipeActions({
     target.read.isCurrent();
 
   function claim(row: SavedMemory) {
-    if (!read?.isCurrent() || owner?.isCurrent() !== true || pending.current)
+    if (
+      latest.current !== read ||
+      !read?.isCurrent() ||
+      owner?.isCurrent() !== true ||
+      pending.current
+    )
       return;
     if (!read.rows.includes(row)) return;
     const target: Target = { read };
@@ -96,11 +114,46 @@ export function useSavedMemorySwipeActions({
       if (current(target) && !protection?.signal.aborted)
         setFailure({
           read: target.read,
-          message: t('savedMemory.deleteFailed'),
+          message: t(
+            target.sharing
+              ? 'savedMemory.shareFailed'
+              : 'savedMemory.deleteFailed',
+          ),
         });
     } finally {
       release(target);
     }
+  }
+
+  function retireShare() {
+    const target = pending.current;
+    if (target?.sharing) release(target);
+  }
+
+  function requestShare(share: SavedMemoryShareTarget) {
+    if (!owner || blocked) return;
+    const target = claim(share.row);
+    if (!target) return;
+    target.sharing = true;
+    return perform(target, async protection => {
+      const stop = () => release(target);
+      // Revocation is synchronous, even if the route immediately returns or
+      // the replacement list is still reading in the background.
+      const unsubscribe = [
+        owner.subscribe(() => {
+          if (!current(target)) stop();
+        }),
+        subscribeLocalDataClear(stop),
+        subscribeLocalSourceDeletion(stop),
+        subscribeRecentMaterialChanges(stop),
+      ];
+      try {
+        if (await protection.confirm())
+          await share.share(() => current(target), protection.signal);
+      } finally {
+        for (const remove of unsubscribe) remove();
+      }
+    });
   }
 
   async function requestDelete(row: SavedMemory, requirePhysical = false) {
@@ -160,5 +213,7 @@ export function useSavedMemorySwipeActions({
     busy: !!working && working.read === read,
     error: failure && failure.read === read ? failure.message : undefined,
     requestDelete,
+    requestShare,
+    retireShare,
   };
 }

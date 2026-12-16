@@ -119,9 +119,10 @@ test('reveals separate Share and Delete tiles outside the translated rounded car
   const first = within(lane).getByTestId(`recording-share-${id}`);
   const last = within(lane).getByTestId(`recording-delete-${id}`);
   expect(lane.children).toEqual([first, last]);
-  for (const [action, systemColor, symbol, accessibilityLabel, caption] of [
-    [first, 'systemBlue', 'square.and.arrow.up', '공유', '공유'],
-    [last, 'systemRed', 'trash', '삭제', '삭제'],
+  // Caption nodes are hidden from accessibility, so inspect the entire tile.
+  for (const [action, systemColor, symbol, accessibilityLabel] of [
+    [first, 'systemBlue', 'square.and.arrow.up', '공유'],
+    [last, 'systemRed', 'trash', '삭제'],
   ] as const) {
     const tile = within(action).getByTestId(`${action.props.testID}-icon`);
     expect(StyleSheet.flatten(tile.props.style)).toMatchObject({
@@ -133,8 +134,8 @@ test('reveals separate Share and Delete tiles outside the translated rounded car
     expect(tile.children[0]).toHaveProp('symbolName', symbol);
     expect(tile.children[0]).toHaveProp('tintColor', '#ffffff');
     expect(action).toHaveProp('accessibilityLabel', accessibilityLabel);
-    expect(action.children[1]).toHaveTextContent(caption);
-    expect(action.children).toHaveLength(2);
+    expect(action.children).toHaveLength(1);
+    expect(action.children[0]).toBe(tile);
   }
   expect(share).not.toHaveBeenCalled();
   expect(alert).not.toHaveBeenCalled();
@@ -213,6 +214,11 @@ test('paints tiles progressively in a physical left drag without exposing action
   expect(clip()).toHaveProp('pointerEvents', 'none');
   expect(clip()).toHaveProp('accessibilityElementsHidden', true);
   expect(clip()).toHaveProp('importantForAccessibility', 'no-hide-descendants');
+  for (const name of ['share', 'delete']) {
+    const tile = `recording-${name}-${id}`;
+    expect(screen.getByTestId(tile + '-icon', hidden)).toBeTruthy();
+    expect(screen.queryByTestId(tile + '-caption', hidden)).toBeNull();
+  }
   await fireEvent.press(screen.getByTestId(shareId, hidden));
   await short.release();
   await act(() => jest.advanceTimersByTime(1_000));

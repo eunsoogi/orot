@@ -82,6 +82,19 @@ test('native action events keep recording share ownership and deletion confirmat
     await fireEvent(details, 'accessibilityAction', {
       nativeEvent: { actionName: 'delete' },
     });
+    // VoiceOver reveals the same icon-only pair through the accessible fallback.
+    for (const [action, name] of [
+      ['share', '공유'],
+      ['delete', '삭제'],
+    ]) {
+      const id = `recording-${action}-${source.id}`;
+      expect(await screen.findByTestId(id)).toHaveAccessibleName(name);
+      expect(screen.getByTestId(id + '-icon')).toBeVisible();
+      expect(
+        screen.queryByTestId(id + '-caption', { includeHiddenElements: true }),
+      ).toBeNull();
+    }
+    expect(share).not.toHaveBeenCalled();
     expect(alert).toHaveBeenCalledTimes(1);
     expect(service.deleteRecording).not.toHaveBeenCalled();
     await fireEvent.press(

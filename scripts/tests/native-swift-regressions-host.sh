@@ -65,6 +65,17 @@ SWIFT
 # Limit compiler processes, not the concurrency exercised inside each test.
 xcrun swift test --jobs 1 --package-path "$orot_host_root"
 
+# Verify the native Saved Memory read and lazy handoff using only synthetic input.
+memory_sources="$repository_root/apps/mobile/ios/OrotMobile"
+xcrun clang++ -std=c++20 -fobjc-arc -framework Foundation -lsqlite3 -I "$memory_sources" \
+  "$repository_root/scripts/tests/SavedMemoryShareReadHostRegression.mm" \
+  -o "$orot_host_root/memory-read"
+"$orot_host_root/memory-read"
+xcrun swiftc -parse-as-library "$memory_sources/SavedMemoryShareAccess.swift" \
+  "$repository_root/scripts/tests/SavedMemoryShareAccessHostRegression.swift" \
+  -o "$orot_host_root/memory-access"
+"$orot_host_root/memory-access"
+
 # Recording export copies with the shared protected-file guard: on a host that cannot
 # create or read protected files those cases are skipped with a reason; the rest still run.
 TMPDIR="$orot_host_root" "$repository_root/scripts/tests/recording-export-files-host.sh"
@@ -99,6 +110,26 @@ xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-mac
   -o "$orot_host_root/date-selection-calendar"
 "$orot_host_root/date-selection-calendar" -AppleLanguages '(en)' -AppleLocale en_US
 "$orot_host_root/date-selection-calendar" -AppleLanguages '(ko)' -AppleLocale ko_KR
+
+# Exercise typed discovery before confirmation and actual Memory item requests
+# on a UIKit controller without showing the chooser or sending anything.
+xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-macabi \
+  -Fsystem "$macos_sdk/System/iOSSupport/System/Library/Frameworks" \
+  -I "$macos_sdk/System/iOSSupport/usr/lib/swift" -L "$macos_sdk/System/iOSSupport/usr/lib/swift" \
+  "$memory_sources/PopoverSourceRegion.swift" "$memory_sources/SavedMemoryShareAccess.swift" \
+  "$memory_sources/SavedMemoryShareSheet.swift" "$repository_root/scripts/tests/SavedMemoryShareSheetHostRegression.swift" \
+  -o "$orot_host_root/memory-sheet"
+"$orot_host_root/memory-sheet"
+
+# UIKit renders both rows' action images offscreen. A short row or an absent
+# symbol must leave the original title available to the system.
+xcrun --sdk macosx clang -target arm64-apple-ios15.1-macabi -fobjc-arc -Werror \
+  -isysroot "$macos_sdk" -iframework "$macos_sdk/System/iOSSupport/System/Library/Frameworks" \
+  -framework UIKit -framework Foundation -framework CoreGraphics \
+  -I "$repository_root/apps/mobile/ios/Navigation" \
+  "$repository_root/scripts/tests/MaterialSwipeArtworkHostRegression.m" \
+  -o "$orot_host_root/material-swipe-artwork"
+"$orot_host_root/material-swipe-artwork"
 
 # Shipping navigation action tone with real UIKit through Mac Catalyst: secondary
 # page actions keep neutral Glass on the clear rail, destructive wins over primary,

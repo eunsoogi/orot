@@ -4,7 +4,10 @@ import type {
   EvidenceSearchTool,
 } from '@orot/agent-runtime';
 import type { GroundedRagAnswer } from './task';
-import { guidedConversationPeriod } from '../conversationTools/guidedHealthPeriod';
+import {
+  guidedConversationPeriod,
+  supportsGuidedPeriod,
+} from '../conversationTools/guidedHealthPeriod';
 import type { RagConversationRunOptions } from './service';
 import { freshConversationTask } from './freshConversationTask';
 import { withVersionedConversationPrompt } from './possibilityClinicalRelevance';
@@ -34,8 +37,24 @@ const standard = withVersionedConversationPrompt(
 const compact = compactOrdinaryTask(standard, '87');
 const streamed = withStreamedEvidenceLookup(standard, '88');
 const streamedCompact = compactOrdinaryTask(streamed, '89');
+const historical = [standard, compact, streamed, streamedCompact];
+
+// Version the period contract independently of the answer and stream layout.
+// Reuse each layout's hooks, including its own mandatory lookup instructions.
+const prompt = standard.systemPrompt.replace(
+  'copy the user’s quantity and unit directly',
+  'copy the positive integer count and unit from the question',
+);
+const shared = withVersionedConversationPrompt(standard, prompt, '86p1');
+const sharedStream = withVersionedConversationPrompt(streamed, prompt, '88p1');
+const fresh = new Map<Task, Task>([
+  [freshConversationTask, shared],
+  [freshCompactOrdinaryConversationTask, compactOrdinaryTask(shared, '87p1')],
+  [ordinaryEvidenceLookupTask, sharedStream],
+  [compactEvidenceLookupTask, compactOrdinaryTask(sharedStream, '89p1')],
+]);
 export function restoreGuidedLookup(version: string) {
-  return [standard, compact, streamed, streamedCompact].find(
+  return [...historical, ...fresh.values()].find(
     task => task.taskVersion === version,
   );
 }
@@ -43,32 +62,39 @@ export function restoreGuidedLookup(version: string) {
 export function guidedLookupTools(
   task: Task,
   tools: readonly EvidenceSearchTool[],
+  persisted = false,
 ) {
-  return restoreGuidedLookup(task.taskVersion)
-    ? tools.map(guidedConversationPeriod)
-    : tools;
+  const saved = restoreGuidedLookup(task.taskVersion);
+  if (!saved) return tools;
+  const legacy = historical.includes(saved);
+  return tools.map(tool => {
+    if (legacy && !tool.nativeToolIntegerMinimum) return tool;
+    const guided = guidedConversationPeriod(tool, legacy);
+    // The old durable wrapper retained the description and parser, but
+    // exposed the flat domain schema and no correction to the provider.
+    if (legacy && persisted && guided !== tool)
+      return {
+        ...tool,
+        description: guided.description,
+        parseInput: guided.parseInput,
+      };
+    return guided;
+  });
 }
 
 export function freshGuidedLookup(options: RagConversationRunOptions) {
   const original = conversationTaskForRequest(options);
-  const { execution, provider, tools } = options.workflow;
+  const { provider, tools } = options.workflow;
   if (
-    execution?.remoteProcessing !== false ||
-    !provider?.capabilities.nativeToolIntegerMinimum ||
-    provider.capabilities.processing !== 'on-device' ||
+    !provider?.capabilities.toolCalling ||
     options.photoEvidence?.length ||
+    options.workflow.photoInput ||
     (options.entryIntent !== undefined &&
       options.entryIntent !== 'conversation') ||
-    !tools?.some(
-      tool =>
-        tool.id === 'local-health-context' && tool.nativeToolIntegerMinimum,
-    )
+    !tools?.some(supportsGuidedPeriod)
   )
     return original;
-  if (original === ordinaryEvidenceLookupTask) return streamed;
-  if (original === compactEvidenceLookupTask) return streamedCompact;
-  if (original === freshConversationTask) return standard;
-  return original === freshCompactOrdinaryConversationTask ? compact : original;
+  return fresh.get(original) ?? original;
 }
 
 export function guidedReadOptions(
