@@ -54,9 +54,9 @@ export function useRecentMergeAnchor(
         if (!mounted.length) return;
         const tagged = mounted.flatMap(row => {
           const tag = findNodeHandle(row.node);
-          return tag === null ? [] : [{ ...row, tag }];
+          return typeof tag === 'number' ? [{ ...row, tag }] : [];
         });
-        const scopeTag = anchor.scope ? findNodeHandle(anchor.scope) : null;
+        const scopeTag = (anchor.scope && findNodeHandle(anchor.scope)) ?? null;
         focusedRecentRecordOrdinal(
           scopeTag,
           tagged.map(row => row.tag),
