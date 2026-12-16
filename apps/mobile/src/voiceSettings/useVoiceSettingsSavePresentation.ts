@@ -42,8 +42,11 @@ export function useVoiceSettingsSavePresentation({
   cancelDraft: () => void;
 }) {
   const saveLabel = t('modelSettings.confirmVoice');
-  const requestSave = () =>
-    saveDisabled ? undefined : apiDraft ? pairedSave.save() : selection.save();
+  const requestSave = (): void => {
+    if (saveDisabled) return;
+    if (apiDraft) void pairedSave.save();
+    else void selection.save();
+  };
   const featureCommit = useFeatureModelCommit(
     featureSection && active
       ? {

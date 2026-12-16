@@ -6,6 +6,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react-native';
 import { Alert, AppState, StyleSheet, View } from 'react-native';
 import { selectionStore } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
@@ -25,6 +26,7 @@ import { appSpacing } from '../../layout/appSpacing';
 import { settingsListSurface } from '../settingsListColors';
 import { settingsSubsectionStyles } from '../SettingsSubsection';
 import type { AppNavigationRoute } from '../appNavigationRoute';
+import { chooseSystemOption } from '../../layout/testSupport/systemSelectionTestSupport';
 import { openFeatureModelChoices } from '../testSupport/openFeatureModelChoices';
 import { recordsRouteTestProps } from '../testSupport/recordsRouteTestProps';
 
@@ -43,7 +45,7 @@ function ReactSurface({ children, testID, style }: NavigationSurfaceProps) {
 }
 
 test.each(['privacy', 'stay-then-discard', 'save'] as const)(
-  'the expanded React Settings rail keeps Back above the page action: %s',
+  'the expanded React Settings route keeps Back on the rail and its save in the shared feature surface: %s',
   async outcome => {
     const phase = AppState.currentState;
     AppState.currentState = 'active';
@@ -133,16 +135,28 @@ test.each(['privacy', 'stay-then-discard', 'save'] as const)(
         await fireEvent.press(back);
       } else {
         await openFeatureModelChoices('conversation', 'Apple');
-        const apple = await screen.findByRole('radio', {
-          name: 'Apple Intelligence',
-        });
-        expect(apple).toBeEnabled();
-        await fireEvent.press(apple);
+        await chooseSystemOption(
+          'conversation-feature-model-model',
+          'Apple Intelligence',
+        );
         const save = await screen.findByTestId('provider-selection-confirm');
         expect(save).toBeEnabled();
         expect(
-          StyleSheet.flatten(save.parent?.props.style).top,
-        ).toBeGreaterThanOrEqual(layout.railTopInset + 48);
+          screen.getAllByTestId('provider-selection-confirm'),
+        ).toHaveLength(1);
+        expect(screen.getByTestId('feature-model-commit')).toContainElement(
+          save,
+        );
+        expect(
+          within(screen.getByTestId('navigation-right-rail')).queryByTestId(
+            'provider-selection-confirm',
+          ),
+        ).toBeNull();
+        expect(
+          within(
+            screen.getByTestId('provider-selection-scroll-lane'),
+          ).queryByTestId('provider-selection-confirm'),
+        ).toBeNull();
         if (outcome === 'save') {
           await fireEvent.press(save);
           const allow = await screen.findByTestId('inference-disclosure-allow');

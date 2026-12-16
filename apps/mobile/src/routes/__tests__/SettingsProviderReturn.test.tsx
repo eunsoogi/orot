@@ -16,6 +16,7 @@ import { loadPrivateCloudComputeOption } from '../../providers/selection/private
 import type { NavigationRouteActions } from '../../navigation/NavigationRouteAdapter';
 import type { AppNavigationRoute } from '../appNavigationRoute';
 import { SettingsProviderRoute } from '../SettingsProviderRoute';
+import { openFeatureModelChoices } from '../testSupport/openFeatureModelChoices';
 
 let mockFocused = true;
 jest.mock('@react-navigation/native', () =>
@@ -125,15 +126,7 @@ test('retains settled model options with zero rereads on unchanged focus and app
       screen.getByTestId('conversation-feature-model-provider'),
     ).toBeEnabled(),
   );
-  await fireEvent.press(
-    screen.getByTestId('conversation-feature-model-provider'),
-  );
-  await fireEvent.press(
-    await within(
-      screen.getByTestId('conversation-feature-model-provider-choices'),
-    ).findByText('ChatGPT'),
-  );
-  await fireEvent.press(screen.getByTestId('conversation-feature-model-model'));
+  await openFeatureModelChoices('conversation', 'ChatGPT');
   const loadButton = await screen.findByTestId('settings-provider-load-models');
   expect(chatGPTServices.signIn).not.toHaveBeenCalled();
   await waitFor(() => expect(loadButton).toBeEnabled());

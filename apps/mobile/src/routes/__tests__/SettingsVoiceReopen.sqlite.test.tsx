@@ -2,6 +2,7 @@ import { systemChoices } from '../../layout/testSupport/systemSelectionTestSuppo
 import { openFeatureModelChoices } from '../testSupport/openFeatureModelChoices';
 import '../../../test-support/mocks/deviceKeychain';
 import '../../../test-support/mocks/focusedRoute';
+import '../../../test-support/mocks/safeArea';
 import '../../../test-support/mocks/memoryDatabase';
 import '../../../test-support/mocks/liveVoiceRuntime';
 import {

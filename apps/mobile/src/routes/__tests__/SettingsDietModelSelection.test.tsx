@@ -5,6 +5,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react-native';
 import type { LanguageModelProvider } from '@orot/model-runtime';
 import { bindImageInputPort } from '@orot/model-runtime';
@@ -12,6 +13,7 @@ import {
   getGenericPassword,
   type UserCredentials,
 } from 'react-native-keychain';
+import { chooseSystemOption } from '../../layout/testSupport/systemSelectionTestSupport';
 import { calendarModelStore } from '../../calendarModelSettings/calendarModelStore';
 import {
   dietClassificationModelStore,
@@ -111,10 +113,16 @@ test('inherits the existing day-classifier choice until a confirmed different sl
     }),
   );
   expect(await dietClassificationModelStore.loadStrict()).toBeNull();
-  await fireEvent.press(model());
-  await fireEvent.press(screen.getByText('새 식단 모델'));
+  const choose = () =>
+    chooseSystemOption('diet-feature-model-model', '새 식단 모델');
+  const footer = () => within(screen.getByTestId('feature-model-commit'));
+  await choose();
   expect(await dietClassificationModelStore.loadStrict()).toBeNull();
-  await fireEvent.press(screen.getByTestId('provider-selection-confirm'));
+  await fireEvent.press(footer().getByTestId('provider-selection-cancel'));
+  expect(screen.queryByTestId('feature-model-commit')).toBeNull();
+  expect(await dietClassificationModelStore.loadStrict()).toBeNull();
+  await choose();
+  await fireEvent.press(footer().getByTestId('provider-selection-confirm'));
   await waitFor(async () => {
     expect(await dietClassificationModelStore.loadStrict()).toEqual(
       expect.objectContaining(selectionOf(next)),
