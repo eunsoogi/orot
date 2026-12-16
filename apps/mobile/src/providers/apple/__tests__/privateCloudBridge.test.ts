@@ -24,7 +24,10 @@ it('routes PCC sends explicitly and keeps local and recap sends local', async ()
     cancel: jest.fn(),
   };
   const original = NativeModules.AppleFoundationModelsModule;
+  const originalDiagnostics = NativeModules.OrotProviderDiagnostics;
+  const report = jest.fn();
   NativeModules.AppleFoundationModelsModule = native;
+  NativeModules.OrotProviderDiagnostics = { report };
   try {
     await jest.isolateModulesAsync(async () => {
       const {
@@ -93,16 +96,42 @@ it('routes PCC sends explicitly and keeps local and recap sends local', async ()
         }),
         'daily',
       );
-      await expect(local.generate(daily, 'replay')).rejects.toThrow();
+      const bridgeStage = 'daily_report_data_tool_native_bridge';
+      expect(report.mock.calls).toEqual([
+        ['daily_report', bridgeStage, 'native_invoked'],
+      ]);
+      await expect(local.generate(daily, 'replay')).rejects.toMatchObject({
+        code: 'NATIVE_MODULE_UNAVAILABLE',
+      });
       const retired = { ...request };
       bindDailyAppleRequest(retired, 'other-run', '1');
       native.dailyProtectionEpoch.mockReturnValue('3');
-      await expect(local.generate(retired, 'retired')).rejects.toThrow();
+      await expect(local.generate(retired, 'retired')).rejects.toMatchObject({
+        code: 'NATIVE_MODULE_UNAVAILABLE',
+      });
+      expect(report.mock.calls).toEqual([
+        ['daily_report', bridgeStage, 'native_invoked'],
+        ['daily_report', bridgeStage, 'binding_consumed'],
+        ['daily_report', bridgeStage, 'protection_changed'],
+      ]);
       expect(native.generate).toHaveBeenCalledTimes(4);
+      const quiet = { ...request };
+      bindDailyAppleRequest(quiet, 'synthetic-quiet', '3');
+      report.mockImplementation(() => {
+        throw new Error('Synthetic diagnostics sink failure.');
+      });
+      await expect(local.generate(quiet, 'quiet')).resolves.toEqual(response);
+      await expect(local.generate(quiet, 'quiet-replay')).rejects.toMatchObject(
+        {
+          code: 'NATIVE_MODULE_UNAVAILABLE',
+        },
+      );
+      expect(native.generate).toHaveBeenCalledTimes(5);
       pcc.cancel('pcc-request');
       expect(native.cancel).toHaveBeenCalledWith('pcc-request');
     });
   } finally {
     NativeModules.AppleFoundationModelsModule = original;
+    NativeModules.OrotProviderDiagnostics = originalDiagnostics;
   }
 });

@@ -153,6 +153,7 @@ export type Stage =
   | 'daily_report_data_tool_result'
   | 'daily_report_data_tool_fence'
   | 'daily_report_data_tool_provider'
+  | 'daily_report_data_tool_native_bridge'
   | 'daily_report_data_post_provider'
   | 'daily_report_data_save_reproof'
   | 'daily_report_data_retry_snapshot'

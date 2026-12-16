@@ -1,5 +1,11 @@
 import { currentDailyToolWitness } from './dailyToolWitness';
 import { traceDailyProtectedStage } from './dailyReportDataDiagnostics';
+import {
+  appendDailyReadResult,
+  collectDailyReadOffers,
+  deniedDailyReadIndex,
+  exactDailyReadCall,
+} from './dailyReportReadContinuation';
 import { assertDailyAnalysisContext } from './dailyReportContextBudget';
 import { compactSettledDailyLinkIds } from './dailyReportLinkedHistory';
 import { dailyLinkSession, type DailyLinkAccess } from './dailyLinkSession';
@@ -19,8 +25,6 @@ import {
   prepareDailyDocumentQuoteFlow,
 } from './dailyReportDocumentQuoteStage';
 import {
-  requestedIndex,
-  collectDailyReads,
   dailyReadStillMatches,
   dailyReadDefinition,
   projectDailyRead,
@@ -46,7 +50,7 @@ export function bindDailyReportLocalDocumentTool(input: {
   const witness = currentDailyToolWitness(selected, () => input.current());
   if (!witness) return;
   const groups = input.factSourceIndexes;
-  const { admitted, available } = collectDailyReads(snapshot, groups, day);
+  const { admitted, available } = collectDailyReadOffers(snapshot, groups, day);
   if (!admitted.size) return;
   const native = input.open({
     selected,
@@ -112,6 +116,7 @@ export function bindDailyReportLocalDocumentTool(input: {
       );
       let messages = quotes.opening;
       let evidence = facts;
+      let correction: 'unused' | 'awaiting' | 'consumed' = 'unused';
       const readCurrent = async () => {
         const fresh = await input.reprove(signal);
         return !!fresh && matches(fresh) && (!links || (await links.recheck()));
@@ -121,7 +126,7 @@ export function bindDailyReportLocalDocumentTool(input: {
           ...Array.from(available, ([name, indexes]) =>
             dailyReadDefinition(name, indexes),
           ),
-          ...(links?.definitions() ?? []),
+          ...(correction === 'awaiting' ? [] : (links?.definitions() ?? [])),
         ];
         const offer: LanguageModelRequest = {
           ...request,
@@ -144,26 +149,31 @@ export function bindDailyReportLocalDocumentTool(input: {
           }
           return { response, facts: evidence };
         }
-        const call = response.toolCalls[0];
-        const index = requestedIndex(call?.arguments);
-        const read = index === undefined ? undefined : admitted.get(index);
-        if (
-          response.toolCalls.length !== 1 ||
-          typeof call?.id !== 'string' ||
-          !call.id.trim() ||
-          ids.has(call.id) ||
-          !read ||
-          !tools.some(tool => tool.name === call.name) ||
-          facts[read.index]?.role !== 'evidence'
-        )
-          return;
-        // Freeze the validated callback target before any asynchronous read.
-        const accepted = {
-          id: call.id,
-          name: call.name,
-          arguments: { index: read.index },
-        };
-        ids.add(call.id);
+        const accepted = exactDailyReadCall(response.toolCalls, tools, ids);
+        if (!accepted) return;
+        const { index } = accepted.arguments;
+        ids.add(accepted.id);
+        const canonical = [...available].find(
+          ([name]) => name === accepted.name,
+        )?.[1];
+        if (canonical && !canonical.includes(index)) {
+          if (correction !== 'unused') return;
+          correction = 'awaiting';
+          messages = appendDailyReadResult(
+            messages,
+            accepted,
+            deniedDailyReadIndex,
+          );
+          continue;
+        }
+        const read = admitted.get(index);
+        if (!read || facts[index]?.role !== 'evidence') return;
+        if (correction === 'awaiting') {
+          if (!canonical) return;
+          // The correction consumed the denial pair. It is not later evidence.
+          messages = messages.slice(0, -2);
+          correction = 'consumed';
+        }
         used.push(read);
         let fresh;
         traceDailyProtectedStage('callback_proof', 'started');
@@ -227,11 +237,7 @@ export function bindDailyReportLocalDocumentTool(input: {
         if (!base) linkIds.add(accepted.id);
         const result = base ? { items: [item] } : item;
         quotes.note({ name: accepted.name, index: read.index, result });
-        messages = [
-          ...messages,
-          { role: 'assistant', content: '', toolCalls: [accepted] },
-          { role: 'tool', toolCallId: accepted.id, result },
-        ];
+        messages = appendDailyReadResult(messages, accepted, result);
       }
     },
   };

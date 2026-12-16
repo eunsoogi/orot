@@ -43,7 +43,8 @@ final class OrotProviderDiagnostics: NSObject {
             let toolStages = ["callback_proof", "result", "fence", "provider"].map { "daily_report_data_tool_" + $0 }
             let ordinary = stages.contains(stage) && ["started", "completed", "failed", "cancelled"].contains(outcome)
             let tool = toolStages.contains(stage) && ["started", "completed", "failed", "unavailable"].contains(outcome)
-            guard feature == "daily_report", ordinary || tool || (stage == "daily_report_data_tool_provider" &&
+            let bridge = stage == "daily_report_data_tool_native_bridge" && ["binding_consumed", "protection_changed", "native_invoked"].contains(outcome)
+            guard feature == "daily_report", ordinary || tool || bridge || (stage == "daily_report_data_tool_provider" &&
                 ["invalid_request", "budget_exceeded", "unsupported_capability", "safety_refusal", "internal_error", "provider_unavailable", "authority_lost"].contains(outcome)) else { return }
             NSLog("OROT_PROVIDER_DIAGNOSTIC layer=app feature=%@ stage=%@ outcome=%@", feature, stage, outcome)
             return

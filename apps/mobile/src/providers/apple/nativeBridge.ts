@@ -1,3 +1,4 @@
+import { dailyBridgeAudit as dailyAudit } from './dailyBridgeAudit';
 import { isRecapTransformation } from './recapRequest';
 import { optionalNativeModule } from '../../native/requireNativeModule';
 import { NativeEventEmitter } from 'react-native';
@@ -55,12 +56,8 @@ const nativeModule = optionalNativeModule<NativeAppleModule>(
 );
 const emitter = nativeModule ? new NativeEventEmitter(nativeModule) : undefined;
 
-export function dailyAppleProtection() {
-  const epoch = nativeModule?.dailyProtectionEpoch?.();
-  return typeof epoch === 'string' && /^[1-9]\d*$/.test(epoch)
-    ? epoch
-    : undefined;
-}
+export const dailyAppleProtection = () =>
+  dailyAudit.epoch(nativeModule?.dailyProtectionEpoch?.());
 
 export const appleFoundationModelsNativeBridge: AppleFoundationModelsNativeBridge =
   {
@@ -73,7 +70,8 @@ export const appleFoundationModelsNativeBridge: AppleFoundationModelsNativeBridg
         return appleRecapNativeBridge.generate(request, requestId);
       if (!nativeModule) throw bridgeUnavailable();
       const daily = takeDailyAppleRequest(request);
-      if (daily === null) throw bridgeUnavailable();
+      if (daily === null)
+        throw dailyAudit.reject('binding_consumed', bridgeUnavailable());
       const page = takeAppleEncounterPage(request);
       if (page === null || (page && daily)) throw bridgeUnavailable();
       if (page) {
@@ -92,8 +90,10 @@ export const appleFoundationModelsNativeBridge: AppleFoundationModelsNativeBridg
       const wire = serializeAppleRequest(request, analysisContextWindow);
       if (daily) {
         if (dailyAppleProtection() !== daily.dailyProtection)
-          throw bridgeUnavailable();
-        return nativeModule.generate({ ...wire, ...daily }, requestId);
+          throw dailyAudit.reject('protection_changed', bridgeUnavailable());
+        return dailyAudit.called(
+          nativeModule.generate({ ...wire, ...daily }, requestId),
+        );
       }
       return nativeModule.generate(wire, requestId);
     },

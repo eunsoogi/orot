@@ -10,10 +10,7 @@ import type { NavigationRoute } from '../../navigation/navigationController';
 import type { AppNavigationRoute } from '../appNavigationRoute';
 import { OverviewChangeSentence } from './OverviewChangeSentence';
 import { OverviewWidgetHeading } from './OverviewWidgetHeading';
-import {
-  overviewMetricSymbol,
-  overviewMetricTitle,
-} from './overviewMetricPresentation';
+import { overviewMetricTitle } from './overviewMetricPresentation';
 import { overviewMetricStyles } from './overviewMetricStyles';
 import { OverviewRecentChangesRegistration } from './overviewRecentChangesRegistration';
 import { useOverviewPageStyle } from './useOverviewPageStyle';
@@ -66,7 +63,6 @@ export function OverviewRecentChangesRoute({
             >
               <OverviewWidgetHeading
                 accessible={false}
-                symbol={overviewMetricSymbol(metric)}
                 testID={`overview-recent-change-heading-${metric}`}
                 title={title}
               />

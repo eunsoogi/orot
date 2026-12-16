@@ -193,25 +193,6 @@ export function requestedIndex(value: unknown) {
   return args.index;
 }
 
-/** Offer only indexes the exact current Daily snapshot can prove. */
-export function collectDailyReads(
-  snapshot: DailyReportSnapshotResult,
-  groups: Groups,
-  day: DailyReportCalendarWindow,
-) {
-  const admitted = new Map<number, DailyRead>();
-  const available = new Map<DailyRead['name'], number[]>();
-  groups.forEach((_, index) => {
-    const read = dailyReadAt(snapshot, groups, day, index);
-    if (!read) return;
-    admitted.set(index, read);
-    const indexes = available.get(read.name) ?? [];
-    indexes.push(index);
-    available.set(read.name, indexes);
-  });
-  return { admitted, available };
-}
-
 /** Revalidation cannot retarget an already accepted callback to another excerpt. */
 export function dailyReadStillMatches(
   fresh: DailyReportSnapshotResult,

@@ -28,7 +28,6 @@ const evidence = 'overview-recent-change-evidence';
 function expectCard(
   metric: string,
   title: string,
-  symbol: string,
   copy: string,
   amounts: string[],
 ) {
@@ -44,9 +43,8 @@ function expectCard(
   expect(within(heading).getByText(title)).toHaveStyle(
     overviewMetricStyles.widgetTitle,
   );
-  const icon = within(heading).getByTestId(/-icon$/).children[0];
-  expect(icon).toHaveProp('symbolName', symbol);
-  expect(icon).toHaveProp('accessibilityElementsHidden', true);
+  expect(within(heading).queryByTestId(/-icon$/)).toBeNull();
+  expect(heading.children).toHaveLength(1);
   const sentence = body.getByTestId(
     'overview-recent-change-sentence-' + metric,
   );
@@ -65,7 +63,7 @@ function expectCard(
   });
 }
 
-test('shows only the first three distinct changes from the same complete period in widget order', async () => {
+test('shows only distinct changes from the same complete period in widget order', async () => {
   const bodyMass = {
     ...createMetric('bodyMass'),
     comparison: { ...weeklySleep.comparison!, previous: 70, recent: 69.5 },
@@ -92,22 +90,21 @@ test('shows only the first three distinct changes from the same complete period 
     'overview-recent-change-card-bodyMass',
     'overview-recent-change-card-sleep',
     'overview-recent-change-card-heartRate',
+    'overview-recent-change-card-steps',
   ]);
-  expect(detail().getAllByRole('text')).toHaveLength(3);
+  expect(detail().getAllByRole('text')).toHaveLength(4);
   expect(
     detail().getByTestId('overview-recent-change-sentence-bodyMass'),
   ).toHaveStyle(style);
   expectCard(
     'bodyMass',
     '체중',
-    'scalemass',
     '최근 7일, 하루 평균 체중이 0.5 kg 줄었어요.',
     ['0.5 kg'],
   );
   expectCard(
     'sleep',
     '수면',
-    'moon',
     '최근 7일, 하루 평균 수면 시간이 30분 늘었어요.',
     ['30분'],
   );
@@ -115,7 +112,6 @@ test('shows only the first three distinct changes from the same complete period 
   expectCard(
     'heartRate',
     '평균 심박수',
-    'heart',
     '최근 7일, 하루 평균 심박수가 7 BPM 줄었어요.',
     ['7 BPM'],
   );
@@ -143,7 +139,6 @@ test('today keeps its own sentence and never mixes with a weekly finding', async
   expectCard(
     'steps',
     '걸음수',
-    'figure.walk',
     '오늘, 어제 같은 시간까지와 비교해 990걸음 덜 걸었어요.',
     ['990걸음'],
   );
@@ -189,7 +184,7 @@ test.each([
     });
     await host.open();
     expect(detail().getAllByRole('text')).toHaveLength(1);
-    expectCard('bloodPressure', '혈압', 'gauge', sentence, [...amounts]);
+    expectCard('bloodPressure', '혈압', sentence, [...amounts]);
     await host.view.unmount();
   },
 );

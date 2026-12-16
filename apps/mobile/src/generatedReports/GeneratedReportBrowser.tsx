@@ -5,7 +5,7 @@ import {
 import { reopenCatalogRow } from './retainedReportTap';
 import { GeneratedReportBookmarkAction } from './GeneratedReportBookmarkAction';
 import { GeneratedReportContent } from './GeneratedReportContent';
-import { catalogRemovalAction } from './GeneratedReportCatalogRemoval';
+import { catalogBrowserActions } from './catalogBrowserActions';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRetainedReportCatalog as useCatalog } from './useRetainedReportCatalog';
 import { AppText } from '../layout/AppText';
@@ -55,10 +55,10 @@ export function GeneratedReportBrowser({
     useState<GeneratedReportPagination>('idle');
   const request = useRef<AbortController | null>(null);
   const inactiveOwner = useRef({});
-  const removal = useRef<AbortController | null>(null);
+  const action = useRef<AbortController | null>(null);
   const abort = useCallback(() => {
     request.current?.abort();
-    removal.current?.abort();
+    action.current?.abort();
     request.current = null;
     setPagination(previous => (previous === 'loading' ? 'ready' : previous));
     setState(previous => (previous === 'loading' ? 'idle' : previous));
@@ -81,7 +81,7 @@ export function GeneratedReportBrowser({
       const last = append ? rows.at(-1) : undefined;
       if (append && (!last || catalogRowOwner(last)?.() === false)) return;
       request.current?.abort();
-      removal.current?.abort();
+      action.current?.abort();
       const controller = new AbortController();
       request.current = controller;
       const owns = () =>
@@ -180,10 +180,10 @@ export function GeneratedReportBrowser({
   const canPage = pagination === 'ready' || pagination === 'failed';
   const dropRow = (key: string) =>
     setRows(previous => previous.filter(item => item.key !== key));
-  const remove =
+  const actions =
     destination && ownership
-      ? catalogRemovalAction(open, metadataCurrent, removal, dropRow)
-      : undefined;
+      ? catalogBrowserActions(open, metadataCurrent, action, dropRow, ownership)
+      : {};
   return (
     <GeneratedReportFrame destination={destination} selected={!!selected}>
       {!destination && !expanded ? (
@@ -235,9 +235,10 @@ export function GeneratedReportBrowser({
           {!selected && state === 'ready' ? (
             <GeneratedReportRows
               rows={rows}
+              active={active}
               pagination={pagination}
               onOpen={read}
-              onRemove={remove}
+              {...actions}
               onMore={() => canPage && metadataCurrent() && list(true)}
             />
           ) : null}
