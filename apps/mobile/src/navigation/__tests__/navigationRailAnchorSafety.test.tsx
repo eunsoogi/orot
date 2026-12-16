@@ -147,7 +147,7 @@ test('the bottom fallback keeps save, delete and export clear with semantic glyp
     ['save', appColors.primaryText],
     ['delete', appColors.danger],
     ['export', appColors.primaryText],
-  ]) {
+  ] as const) {
     const button = screen.getByTestId(id);
     const style = StyleSheet.flatten(button.props.style);
     expect(style.backgroundColor).toBeUndefined();
