@@ -12,6 +12,7 @@ import {
   type HealthPatternMetric,
 } from '../../healthEvidence/healthContext/healthPatternCatalog';
 import { weekdayWeekendGroup } from '../../healthEvidence/healthContext/healthPatternWeekdayWeekend';
+import { healthContextDays } from '../../healthEvidence/healthContext/window';
 import { t } from '../../i18n';
 import { ConversationComposerFocusScope } from '../../ragConversation/ConversationComposerFocus';
 import { ConversationSessionsProvider } from '../../ragConversation/ConversationSessionsContext';
@@ -52,6 +53,8 @@ const dataBacked = [
     'following_civil_day',
     'lower_vs_upper_observed',
   )!,
+  weekpart('body-mass'),
+  weekpart('systolic-pressure'),
 ];
 const current = () => true;
 const ownership = { isCurrent: current, subscribe: () => () => {} };
@@ -76,10 +79,10 @@ function fixture(
       window,
       availability: plans.map((plan, index) => ({
         planId: plan.id,
-        comparablePairs: 16 - index * 2,
-        selectedReferenceCount: 32 - index * 4,
-        lowerCount: 8 - index,
-        upperCount: 8 - index,
+        comparablePairs: 12 - index,
+        selectedReferenceCount: 2 * (12 - index),
+        lowerCount: 12 - index - Math.min(4, 8 - index),
+        upperCount: Math.min(4, 8 - index),
         coverage: 'comparable' as const,
       })),
     }),
@@ -122,28 +125,46 @@ function fixture(
   };
 }
 
-test.each([0, 1, 2, 5])(
-  'the owned analysis entry offers only verified choices with %i eligible plans',
+test.each([0, 1, 2, 3, 4, 5, 7])(
+  'the owned entry keeps verified choices first with %i eligible categories in every period',
   async count => {
     const f = fixture(count);
     await render(f.view);
     await screen.findByTestId('health-pattern-other-questions');
-    expect(buttons()).toHaveLength(count);
-    for (const [index, plan] of f.plans.entries()) {
+    for (const [n, weeks] of [4, 2, 8].entries()) {
+      const tab = screen.getByRole('tab', {
+        name: t('healthPatterns.period', { weeks }),
+      });
+      if (n) await fireEvent.press(tab);
+      await screen.findByTestId('health-pattern-other-questions');
+      expect(tab).toHaveProp('accessibilityState', {
+        selected: true,
+        disabled: false,
+      });
       expect(
-        screen.getByTestId(`health-pattern-question-${index}`),
-      ).toHaveTextContent(healthPatternQuestion(plan));
+        healthContextDays(f.readSummary.mock.calls[n]![0].window),
+      ).toHaveLength(7 * weeks);
+      expect(buttons()).toHaveLength(Math.max(3, Math.min(count, 5)));
+      expect(
+        new Set(buttons().map(row => row.props.accessibilityLabel)).size,
+      ).toBe(buttons().length);
+      for (const [index, plan] of f.plans.slice(0, 5).entries()) {
+        expect(buttons()[index]).toHaveTextContent(healthPatternQuestion(plan));
+      }
     }
     expect(screen.getByText(t('healthPatterns.composer'))).toBeVisible();
     expect(f.recommended).not.toHaveBeenCalled();
     expect(f.launch).not.toHaveBeenCalled();
     if (count > 0) {
-      await fireEvent.press(buttons().at(-1)!);
+      await fireEvent.press(buttons()[Math.min(count, 5) - 1]!);
       expect(
         await screen.findByText(t('healthPatterns.nonComparable')),
       ).toBeVisible();
       expect(f.launch).toHaveBeenCalledTimes(1);
-      expect(f.launch.mock.calls[0]?.[2].weeks).toBe(4);
+      expect(f.launch.mock.calls[0]?.[2].weeks).toBe(8);
+      expect(f.launch.mock.calls[0]?.[1]).toEqual(
+        f.readSummary.mock.calls[2]![0].window,
+      );
       expect(screen.queryByTestId('health-pattern-result')).toBeNull();
     }
   },
@@ -178,7 +199,8 @@ test('switching periods keeps a verified question without starting analysis or r
   });
   await fireEvent.press(recentEightWeeks);
   await waitFor(() => expect(f.readSummary).toHaveBeenCalledTimes(2));
-  expect(buttons()).toHaveLength(1);
+  expect(buttons()).toHaveLength(3);
+  expect(buttons()[0]).toHaveTextContent(healthPatternQuestion(f.plans[0]!));
   expect(f.launch).not.toHaveBeenCalled();
   expect(f.recommended).not.toHaveBeenCalled();
   await fireEvent.press(buttons()[0]!);
