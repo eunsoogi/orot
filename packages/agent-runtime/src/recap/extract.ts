@@ -12,7 +12,13 @@ import type {
   LanguageModelRequest,
   ProviderErrorCode,
 } from '@orot/model-runtime';
-import type { ExecutionConsentPort, MultiAgentExecutionIdentity } from '../multiAgent/contracts';
+import type {
+  EvidenceSearchTool,
+  ExecutionConsentPort,
+  MultiAgentExecutionIdentity,
+} from '../multiAgent/contracts';
+import { conversationToolDefinitionsForProvider } from '../multiAgent/guidedSchema';
+import { recapToolTurn, type RecapToolTurn } from './toolTurn';
 import { v4 as createUuid } from '@langchain/core/utils/uuid';
 import { callModel, observeUntilAbort } from '../multiAgent/modelCall';
 import { recapChunks, RecapChunkBudgetError } from './chunks';
@@ -44,6 +50,9 @@ export interface RecapExtractionOptions {
   isCurrent: (snapshot: RecapInput) => Promise<boolean>;
   signal: AbortSignal;
   evidenceMode?: 'references';
+  /** The shared tools the caller's builder offered this step (#3968). A tool
+   * result can help read the transcript; every answer still quotes the chunk. */
+  tools?: readonly EvidenceSearchTool[];
 }
 
 /** Consent is for exact outbound data only. Validated uncertainty is returned for automatic saving, without content approval. */
@@ -96,6 +105,14 @@ export async function extractTranscriptRecap(
     return observed.kind === 'value' && observed.value;
   };
   let questions: RecapQuestionResult[] = [];
+  const offered = options.tools ?? [];
+  // Only a model that calls tools natively receives them. The definitions are
+  // the shared ones, converted the same way as in every workflow request.
+  const toolDefinitions =
+    provider.capabilities.toolCalling === true
+      ? conversationToolDefinitionsForProvider(offered, provider.capabilities)
+      : [];
+  let modelCalls = 0;
   // A short, per-extraction nonce binds each response to the snapshot held locally.
   const requestRunId = options.evidenceMode === 'references' ? createUuid() : '';
   const chunkCount = options.evidenceMode === 'references' ? unitChunks.length : chunks.length;
@@ -106,6 +123,20 @@ export async function extractTranscriptRecap(
     const requestRef = `${requestRunId}:${chunkIndex}`;
     const schema =
       options.evidenceMode === 'references' ? recapReferenceJsonSchema : recapModelJsonSchema;
+    // A continuation needs one more model call; a bounded run offers tools
+    // only while that call and every later chunk still fit its budget.
+    const remainingChunks = chunkCount - chunkIndex - 1;
+    const turn: RecapToolTurn = recapToolTurn({
+      tools: offered,
+      definitions: toolDefinitions,
+      execution,
+      chunkIndex,
+      signal,
+      callsLeft: () =>
+        execution.budget.executionLimits === 'unbounded'
+          ? Infinity
+          : execution.budget.maxModelCalls - modelCalls - remainingChunks,
+    });
     const request: LanguageModelRequest = {
       // Providers that do not expose this control retain their own output limit.
       ...(execution.budget.executionLimits !== 'unbounded' &&
@@ -174,29 +205,44 @@ export async function extractTranscriptRecap(
           }
         : {}),
     };
-    const response = await callModel(
-      provider,
-      request,
-      execution,
-      {
-        subscribeAuthorizationInvalidation: (outbound, listener) =>
-          options.consent.subscribeAuthorizationInvalidation?.(outbound, listener) ?? (() => {}),
-        isAuthorizationCurrent: (outbound) => isExecutionConsentCurrent(options.consent, outbound),
-        authorize: async (outbound) => {
-          const authorized = await options.consent.authorize(outbound);
-          // A long consent interaction must not send a deleted/corrected source after approval.
-          return authorized === 'authorized' && (await current())
-            ? 'authorized'
-            : 'renewal_required';
+    const dispatch = (wire: LanguageModelRequest) => {
+      modelCalls += 1;
+      return callModel(
+        provider,
+        wire,
+        execution,
+        {
+          subscribeAuthorizationInvalidation: (outbound, listener) =>
+            options.consent.subscribeAuthorizationInvalidation?.(outbound, listener) ?? (() => {}),
+          isAuthorizationCurrent: (outbound) =>
+            isExecutionConsentCurrent(options.consent, outbound),
+          authorize: async (outbound) => {
+            const authorized = await options.consent.authorize(outbound);
+            // A long consent interaction must not send a deleted/corrected source after approval.
+            return authorized === 'authorized' && (await current())
+              ? 'authorized'
+              : 'renewal_required';
+          },
         },
-      },
-      signal,
-    );
-    if (signal.aborted) return { status: 'cancelled' };
-    if (!(await current())) return { status: signal.aborted ? 'cancelled' : 'stale_source' };
-    if (response.status !== 'response') {
-      if (response.status === 'cancelled') return { status: 'cancelled' };
-      return response;
+        signal,
+      );
+    };
+    let response = await dispatch(turn.offer(request));
+    // Run each tool call and continue with its result. A declined read ends
+    // the step here: nothing more is sent and no recap is returned.
+    for (;;) {
+      if (signal.aborted) return { status: 'cancelled' };
+      if (!(await current())) return { status: signal.aborted ? 'cancelled' : 'stale_source' };
+      if (response.status !== 'response') {
+        if (response.status === 'cancelled') return { status: 'cancelled' };
+        return response;
+      }
+      if (!response.response.toolCalls.length) break;
+      const next = await turn.run(request, response.response);
+      if (next.status !== 'continue') return next;
+      if (signal.aborted) return { status: 'cancelled' };
+      if (!(await current())) return { status: signal.aborted ? 'cancelled' : 'stale_source' };
+      response = await dispatch(next.request);
     }
     try {
       if (response.response.finishReason !== 'complete' || response.response.toolCalls.length) {
