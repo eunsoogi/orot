@@ -164,8 +164,8 @@ test.each([
       }
       await view.rerender(<App tab="records" />);
       await assertAlignment('records-title', 78);
-      await act(async () => {
-        void controller.push('detail');
+      await act(() => {
+        controller.push('detail');
       });
       expect(screen.getByTestId('fixture-detail')).toBeVisible();
       expect(screen.queryByTestId('navigation-floating-settings')).toBeNull();

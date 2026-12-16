@@ -17,10 +17,17 @@ export function useFloatingSettingsTitle(
     id: number;
     center: number;
   }>();
-  const { x, y, width, height } = lane ?? {};
+  const { x, y: laneY, width: laneWidth, height: laneHeight } = lane ?? {};
   const generation = useMemo(
-    () => ({ pageKey, x, y, width, height, frameTop }),
-    [pageKey, x, y, width, height, frameTop],
+    () => ({
+      pageKey,
+      x,
+      y: laneY,
+      width: laneWidth,
+      height: laneHeight,
+      frameTop,
+    }),
+    [pageKey, x, laneY, laneWidth, laneHeight, frameTop],
   );
   latest.current = generation;
   const measureTitle = useMemo(() => {
