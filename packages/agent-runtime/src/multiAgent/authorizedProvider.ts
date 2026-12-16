@@ -8,6 +8,7 @@ export function guardProviderAuthorization(
   original: LanguageModelProvider,
   isCurrent: () => boolean,
   subscribeInvalidation?: (listener: () => void) => () => void,
+  guardNativeHandoff = false,
 ) {
   let started = false;
   let denied = false;
@@ -61,12 +62,38 @@ export function guardProviderAuthorization(
     }
     return { signal: controller.signal, dispose, invalidate };
   };
+  const dispatchOptions = (
+    options: Parameters<LanguageModelProvider['generate']>[1],
+    call: ReturnType<typeof enter>,
+  ) => ({
+    ...options,
+    signal: call.signal,
+    ...(guardNativeHandoff
+      ? {
+          nativeHandoffFence: async () => {
+            const previous = options?.nativeHandoffFence;
+            const prior = await previous?.();
+            if (previous && !prior) return;
+            return {
+              current: () => {
+                if (call.signal.aborted || !current()) {
+                  call.invalidate();
+                  return false;
+                }
+                return !prior || prior.current();
+              },
+              dispose: () => prior?.dispose(),
+            };
+          },
+        }
+      : {}),
+  });
   const provider: LanguageModelProvider = {
     ...original,
     async generate(request, options) {
       const call = enter(options?.signal);
       try {
-        const result = await original.generate(request, { ...options, signal: call.signal });
+        const result = await original.generate(request, dispatchOptions(options, call));
         if (call.signal.aborted || !current()) {
           // A current-only fence may have no invalidation event. Retained native
           // callbacks must stop immediately, before the outer run finally ends.
@@ -83,10 +110,7 @@ export function guardProviderAuthorization(
           async *stream(request, options) {
             const call = enter(options?.signal);
             try {
-              for await (const event of original.stream!(request, {
-                ...options,
-                signal: call.signal,
-              })) {
+              for await (const event of original.stream!(request, dispatchOptions(options, call))) {
                 if (call.signal.aborted || !current()) {
                   // A current-only fence may have no invalidation event. Retained native
                   // callbacks must stop immediately, before the outer run finally ends.

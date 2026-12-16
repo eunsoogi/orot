@@ -46,11 +46,12 @@ type DiseaseToolsInput = {
  * dispatching a query. Unmarked ports might prompt; the Disease run must not
  * acquire new permission when it builds its tool list. Actual dispatch still
  * reauthorizes the exact query through the existing tool handler. */
-async function diseaseSearchGrants(
+async function diseaseSearchWitnesses(
   { consent, external, selected, runId, signal }: DiseaseToolsInput,
   candidates?: readonly string[],
-): Promise<string[]> {
-  if (!isSettingsOnlyExecutionConsent(consent) || signal.aborted) return [];
+): Promise<ReadonlyMap<string, () => boolean>> {
+  if (!isSettingsOnlyExecutionConsent(consent) || signal.aborted)
+    return new Map();
   const topics = defaultPublicSearchInput(DISEASE_REQUEST);
   const web = async () => {
     const query = parsePublicWebQuery(topics)?.query;
@@ -92,12 +93,23 @@ async function diseaseSearchGrants(
       return false;
     }
   };
-  return signal.aborted
-    ? []
-    : [
-        ...(current(publicWeb) ? [conversationToolIds.web] : []),
-        ...(current(medicalSearch) ? [conversationToolIds.literature] : []),
-      ];
+  const witnesses = new Map<string, () => boolean>();
+  if (!signal.aborted) {
+    if (current(publicWeb))
+      witnesses.set(conversationToolIds.web, () => current(publicWeb));
+    if (current(medicalSearch))
+      witnesses.set(conversationToolIds.literature, () =>
+        current(medicalSearch),
+      );
+  }
+  return witnesses;
+}
+
+async function diseaseSearchGrants(
+  input: DiseaseToolsInput,
+  candidates?: readonly string[],
+) {
+  return [...(await diseaseSearchWitnesses(input, candidates)).keys()];
 }
 
 /** Assemble the same local and public handlers used by Conversation, then ask
@@ -159,6 +171,11 @@ export async function prepareDiseaseSharedTools(input: DiseaseToolsInput) {
   return {
     offer,
     tools,
+    refreshExternalToolOffers: (ids: readonly string[], signal: AbortSignal) =>
+      diseaseSearchWitnesses(
+        { ...input, signal },
+        currentGrants.filter(id => ids.includes(id)),
+      ),
     publicSearch,
     initialEvidence,
     publicWebAttempted: Boolean(publicWebTool),

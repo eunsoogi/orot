@@ -33,15 +33,17 @@ export function diseaseWebSettings(
     authorityGeneration: 'synthetic-web-settings',
     credentialEpoch: 'synthetic-web-epoch',
   };
+  const retired = new Set<string>();
   const owner = {
     slot: 'conversation' as const,
     domain: 'public-web' as const,
     identity,
-    isCurrent: () => true,
+    isCurrent: () => !retired.has('public-web'),
   };
   const medicalOwner = {
     ...owner,
     domain: 'medical-search' as const,
+    isCurrent: () => !retired.has('medical-search'),
     identity: {
       ...identity,
       providerId: 'europe-pmc',
@@ -51,6 +53,7 @@ export function diseaseWebSettings(
   };
   let reads = 0;
   const readGrant = jest.fn(async (_slot: string, domain: string) => {
+    if (retired.has(domain)) return null;
     if (domain === 'medical-search')
       return allowMedical
         ? {
@@ -90,5 +93,12 @@ export function diseaseWebSettings(
   });
   markSettingsOnlyExecutionConsent(port);
   const authorize = jest.spyOn(port, 'authorize');
-  return { port, authorize, readGrant, identity };
+  return {
+    port,
+    authorize,
+    readGrant,
+    identity,
+    retire: (domain: string) => retired.add(domain),
+    restore: (domain: string) => retired.delete(domain),
+  };
 }

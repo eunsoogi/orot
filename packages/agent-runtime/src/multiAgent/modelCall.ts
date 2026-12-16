@@ -36,7 +36,6 @@ export type ModelCallOutcome =
   | { readonly status: 'consent_required' }
   | { readonly status: 'budget_exceeded' }
   | { readonly status: 'unavailable'; readonly errorCode: ProviderErrorCode };
-
 // Consent and payload-budget failures happen before the provider is invoked.
 type ProviderCallOutcome = Exclude<
   ModelCallOutcome,
@@ -51,7 +50,6 @@ export type ModelTextObserver = ((event: LanguageModelTextEvent) => void) & {
   readonly requiresEvidenceFromStream?: (raw: string) => boolean;
   readonly projectOwnedTransport?: (event: LanguageModelTextEvent) => void;
 };
-
 // Returning an iterator is only a stop request; providers expose no stronger cancellation proof.
 async function collectStream(
   provider: LanguageModelProvider,
@@ -86,7 +84,6 @@ async function collectStream(
     return control.decision;
   return result.status === 'cancelled' ? { ...result, providerStop } : result;
 }
-
 /** Cancellation wins without claiming a provider stop that has not been observed. */
 async function observeAdapter(
   operation: Promise<LanguageModelResponse>,
@@ -109,7 +106,6 @@ async function observeAdapter(
     ? { status: 'response', response: observed.value.value }
     : { status: 'unavailable', errorCode: observed.value.errorCode };
 }
-
 function recordTelemetry(
   sink: TelemetrySink | undefined,
   operation: TelemetryOperation,
@@ -137,7 +133,6 @@ function recordTelemetry(
     // A sink is best-effort and never receives or logs the request itself.
   }
 }
-
 // Consent and payload bounds are checked on the exact request immediately before provider use.
 export async function callModel(
   provider: LanguageModelProvider,
@@ -148,9 +143,11 @@ export async function callModel(
   telemetry?: TelemetrySink,
   onTextEvent?: ModelTextObserver,
   onModelStage?: ModelStageObserver,
+  confirmToolOffer?: () => boolean,
 ): Promise<ModelCallOutcome> {
   const authorization = await authorizeModelCall(request, execution, consent, signal, provider);
   if (authorization.status !== 'authorized') return authorization;
+  if (confirmToolOffer?.() === false) return { status: 'consent_required' };
   return dispatchAuthorizedModelCall(
     provider,
     request,
@@ -160,9 +157,10 @@ export async function callModel(
     telemetry,
     onTextEvent,
     onModelStage,
+    signal,
+    confirmToolOffer,
   );
 }
-
 /** Called only after the caller has durably recorded dispatch intent, when journaling is active. */
 export async function dispatchAuthorizedModelCall(
   provider: LanguageModelProvider,
@@ -174,6 +172,7 @@ export async function dispatchAuthorizedModelCall(
   onTextEvent?: ModelTextObserver,
   onModelStage?: ModelStageObserver,
   executionSignal = signal,
+  confirmToolOffer?: () => boolean,
 ): Promise<ModelCallOutcome> {
   // Approval and native execution have distinct lifetimes in a paused graph.
   if (executionSignal.aborted) return { status: 'cancelled', providerStop: 'not_started' };
@@ -185,8 +184,9 @@ export async function dispatchAuthorizedModelCall(
   }
   const guarded = guardProviderAuthorization(
     provider,
-    () => authorization.isCurrent(),
+    () => authorization.isCurrent() && confirmToolOffer?.() !== false,
     (listener) => authorization.subscribeInvalidation(listener),
+    Boolean(confirmToolOffer),
   );
   return observeModelStage(onModelStage, 'provider_wait', async (): Promise<ModelCallOutcome> => {
     // A selected SDK window does not overrule a smaller adapter limit.

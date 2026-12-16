@@ -37,6 +37,7 @@ export async function prepareAnalysisFeatureToolScope({
   });
   return {
     publicSearch,
+    refreshExternalToolOffers: undefined,
     external,
     publicWebAttempted: Boolean(external.publicWebTool),
     tools: [
