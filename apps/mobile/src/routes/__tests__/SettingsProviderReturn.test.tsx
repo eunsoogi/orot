@@ -1,7 +1,6 @@
 import '../../../test-support/mocks/safeArea';
 import {
   act,
-  fireEvent,
   render,
   screen,
   waitFor,
