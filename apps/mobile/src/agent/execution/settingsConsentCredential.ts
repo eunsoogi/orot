@@ -1,3 +1,4 @@
+import { OPENAI_RESPONSES_PROVIDER_ID } from '../../providers/openAiResponses/openAiResponsesIdentity';
 import { liveVoiceProviderId } from './liveVoiceSettingsIdentity';
 import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import { APPLE_PCC_PROVIDER_ID } from '../../providers/selection/privateCloudCompute';
@@ -55,6 +56,7 @@ export async function settingsConsentCredential(
     return readChatGPTConsentCredential();
   }
   if (
+    providerId === OPENAI_RESPONSES_PROVIDER_ID ||
     providerId === 'openai-api-decisions' ||
     providerId === 'openai-realtime' ||
     providerId === liveVoiceProviderId

@@ -26,8 +26,15 @@ export function createVoiceCatalogDisplayStore(input: {
   settle(): Promise<unknown>;
   read(): Promise<StoredVoiceSettings>;
   enqueue(work: () => Promise<void>): Promise<void>;
+  catalogPurpose?: 'meal-menu';
+  acceptedIds?: (ids: readonly unknown[]) => string[];
 }) {
-  const service = input.service + '.model-catalog-display.v1';
+  const service =
+    input.service +
+    (input.catalogPurpose === 'meal-menu'
+      ? '.meal-menu-model-catalog.v1'
+      : '.model-catalog-display.v1');
+  const acceptedIds = input.acceptedIds ?? supportedVoiceModelIds;
   const snapshot = async () => {
     await input.settle();
     const revision = input.revision();
@@ -63,7 +70,7 @@ export function createVoiceCatalogDisplayStore(input: {
             JSON.stringify({
               version: 1,
               epoch: captured.epoch,
-              ids: supportedVoiceModelIds(result.ids),
+              ids: acceptedIds(result.ids),
             }),
             {
               service,
@@ -106,7 +113,7 @@ export function createVoiceCatalogDisplayStore(input: {
         ids?: unknown;
       };
       return version === 1 && epoch === current.epoch && Array.isArray(ids)
-        ? supportedVoiceModelIds(ids)
+        ? acceptedIds(ids)
         : [];
     },
     discoverModels: (signal: AbortSignal) => discover(signal, false),

@@ -2,6 +2,7 @@ import {
   boundImageInputPort,
   isBoundedInlineJPEG,
   providerProcessingLocation,
+  type StructuredOutputFormat,
 } from '@orot/model-runtime';
 import { canDiscloseDirectPhoto } from '../../agent/execution/directPhotoConsentScope';
 import { usesPhotoCredentialEpoch } from '../../providers/photoCredentials';
@@ -26,6 +27,7 @@ export interface ConversationPhotoSendInput {
   readonly jpegBase64s: readonly string[];
   /** An explicit caption or instruction, without records or earlier conversation. */
   readonly prompt: string;
+  readonly responseFormat?: StructuredOutputFormat;
   readonly signal: AbortSignal;
   /** Selection, account and owner fence, sampled up to the native start. */
   readonly isCurrent: () => boolean;
@@ -43,6 +45,7 @@ export type ConversationPhotoInput =
       readonly recipient: string;
       readonly providerName: string;
       readonly modelName: string;
+      readonly structuredOutput?: true;
       /** Absent means remote. `on-device` keeps photo bytes on this iPhone. */
       readonly destination?: 'on-device' | 'remote';
       send(input: ConversationPhotoSendInput): Promise<ConversationPhotoReply>;
@@ -78,7 +81,7 @@ function selectedAccountPhoto(selected: PhotoSelection) {
   const { provider, modelId } = selected;
   const route = imageInputPort(provider, selected.recipient);
   if (
-    route?.recipient &&
+    route?.recipient === selected.recipient &&
     route.port.destination === 'remote' &&
     route.port.model === modelId
   )
@@ -91,8 +94,7 @@ export function conversationPhotoDelivery(selected: PhotoSelection) {
   if (selected.option.availability.status !== 'available')
     return { status: 'unavailable' as const };
   const route = selectedAccountPhoto(selected);
-  if (!route || route.recipient !== selected.recipient)
-    return { status: 'unsupported' as const };
+  if (!route) return { status: 'unsupported' as const };
   const { provider, recipient } = selected;
   const { port } = route;
   return {
@@ -134,6 +136,7 @@ export function conversationModelPhotoInput(
     recipient: selected.recipient,
     providerName: provider.displayName,
     modelName: option.displayName,
+    ...(port.structuredOutput ? { structuredOutput: true as const } : {}),
     /** Shared LangChain image model over this account's photo port. */
     send: (input: ConversationPhotoSendInput) =>
       sendPhotosThroughModel(port, input),
