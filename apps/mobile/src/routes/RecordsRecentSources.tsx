@@ -93,6 +93,7 @@ export function RecordsRecentSources(props: RecordsRecentSourcesProps) {
   return (
     <View
       ref={anchor.scope}
+      onLayout={anchor.onLayout}
       collapsable={false}
       pointerEvents={inert ? 'none' : 'auto'}
       style={styles.container}

@@ -7,7 +7,12 @@ import type { RecentRecordEntry } from './RecordsRecentTimeline';
 import { recentRecordIdentity } from './useRecentVisibleMerge';
 
 type Row = ComponentRef<typeof Pressable>;
-type VisibleRow = Readonly<{ id: string; node: Row; y: number }>;
+type MeasuredRow = Readonly<{
+  id: string;
+  node: Row;
+  y: number;
+  height: number;
+}>;
 
 /** Retained native rows remain the same accessibility elements. On the one
  * provisional-to-certified reflow, compensate for content inserted above the
@@ -29,9 +34,10 @@ export function useRecentMergeAnchor(
   }, [records]);
   const refs = useRef(new Map<string, (node: Row | null) => void>());
   const ready = useRef<{
-    visible: readonly VisibleRow[];
+    measured: ReadonlyMap<string, MeasuredRow>;
     scope: ComponentRef<typeof View> | null;
-    place: ReturnType<NonNullable<typeof scroll>['capture']>;
+    content: ComponentRef<typeof View>;
+    geometry: string;
   } | null>(null);
   const take = useRef(() => {});
   useLayoutEffect(() => {
@@ -41,16 +47,59 @@ export function useRecentMergeAnchor(
       ready.current = null;
       return;
     }
+    const geometry = (viewport: {
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+    }) =>
+      [
+        content?.x,
+        content?.width,
+        top,
+        bottom,
+        viewport.x,
+        viewport.y,
+        viewport.width,
+        viewport.height,
+      ].join(':');
     if (!provisional) {
       const anchor = ready.current;
       ready.current = null;
-      if (!anchor || scope.current !== anchor.scope) return;
-      const owns = () => current() && scope.current === anchor.scope;
+      const viewport = scroll.readViewport();
+      if (
+        !anchor ||
+        viewport?.content !== anchor.content ||
+        geometry(viewport) !== anchor.geometry ||
+        scope.current !== anchor.scope
+      )
+        return;
+      // Layout samples are in scroll-content coordinates. Reproject onto the
+      // latest offset without waiting for a new native sample on every scroll.
+      const { offset } = viewport;
+      const visibleTop = offset + Math.max(0, top - viewport.y);
+      const visibleBottom =
+        offset + Math.min(viewport.height, bottom - viewport.y);
+      if (visibleBottom <= visibleTop) return;
+      const place = scroll.capture(true);
+      const owns = () => {
+        if (!current() || scope.current !== anchor.scope) return false;
+        const latest = scroll.readViewport();
+        return (
+          latest?.content === anchor.content &&
+          geometry(latest) === anchor.geometry
+        );
+      };
       const frame = requestAnimationFrame(() => {
         if (!owns()) return;
-        const mounted = anchor.visible.filter(
-          row => rows.current.get(row.id) === row.node,
-        );
+        const mounted = [...anchor.measured.values()]
+          .sort((a, b) => a.y - b.y)
+          .filter(
+            row =>
+              rows.current.get(row.id) === row.node &&
+              row.y + row.height > visibleTop &&
+              row.y < visibleBottom,
+          );
         if (!mounted.length) return;
         const tagged = mounted.flatMap(row => {
           const tag = findNodeHandle(row.node);
@@ -65,10 +114,10 @@ export function useRecentMergeAnchor(
           const ownsRow = () =>
             owns() && rows.current.get(picked.id) === picked.node;
           if (!ownsRow()) return;
-          picked.node.measureInWindow((_x, y, _width, height) => {
+          picked.node.measureLayout(anchor.content, (_x, y, _width, height) => {
             if (!Number.isFinite(y) || height <= 0 || !ownsRow()) return;
             const delta = y - picked.y;
-            if (Math.abs(delta) > 0.5) anchor.place(ownsRow, delta);
+            if (Math.abs(delta) > 0.5) place(ownsRow, delta);
           });
         });
       });
@@ -81,46 +130,40 @@ export function useRecentMergeAnchor(
     let sample = 0;
     const capture = () => {
       const batch = ++sample;
-      const place = scroll.capture(true);
+      const viewport = scroll.readViewport();
       const capturedScope = scope.current;
-      // Sample the last committed rows. A later harmless React render must
-      // not retire the one native focus request for a completed merge.
+      ready.current = null;
+      if (!viewport) return;
       const sampled = sampledRecords.current;
-      const visible: VisibleRow[] = [];
-      const scan = (index: number) => {
-        if (!current() || batch !== sample) return;
-        const row = sampled[index];
-        if (!row) {
-          ready.current = visible.length
-            ? { visible, scope: capturedScope, place }
-            : null;
-          return;
-        }
+      const measured = new Map<string, MeasuredRow>();
+      ready.current = {
+        measured,
+        scope: capturedScope,
+        content: viewport.content,
+        geometry: geometry(viewport),
+      };
+      for (const row of sampled) {
         const id = recentRecordIdentity(row);
         const node = rows.current.get(id);
-        if (!node) return scan(index + 1);
-        node.measureInWindow((_x, y, _width, height) => {
-          if (!current() || batch !== sample) return;
+        if (!node) continue;
+        node.measureLayout(viewport.content, (_x, y, _width, height) => {
           if (
+            !current() ||
+            batch !== sample ||
+            rows.current.get(id) !== node ||
             !Number.isFinite(y) ||
-            height <= 0 ||
-            y + height <= top ||
-            y >= bottom
+            height <= 0
           )
-            return scan(index + 1);
-          visible.push({ id, node, y });
-          scan(index + 1);
+            return;
+          measured.set(id, { id, node, y, height });
         });
-      };
-      scan(0);
+      }
     };
     take.current = capture;
-    const unobserve = scroll.observeViewportScroll(capture);
     capture();
     return () => {
       live = false;
       take.current = () => {};
-      unobserve();
     };
   }, [active, bottom, content?.width, content?.x, top, provisional, scroll]);
   return {

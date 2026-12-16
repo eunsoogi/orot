@@ -21,6 +21,10 @@ import {
 } from './navigationRouteRefresh';
 import { useNavigationContentInset } from './useNavigationContentInset';
 import { useNavigationEdgeVerticalScroll } from './navigationEdgeScroll';
+import {
+  readRouteScrollViewport,
+  type RouteScrollViewport,
+} from './navigationRouteScrollViewport';
 
 interface NavigationRouteScrollPosition {
   readonly preserve: () => void;
@@ -29,6 +33,7 @@ interface NavigationRouteScrollPosition {
   readonly capture: (
     yieldToNewTouch?: boolean,
   ) => (current: () => boolean, insertionDelta?: number) => void;
+  readonly readViewport: () => RouteScrollViewport | null;
   readonly suspendScroll: () => () => void;
   readonly observeViewportScroll: (listener: () => void) => () => void;
 }
@@ -147,12 +152,20 @@ export function NavigationRouteScrollView({
       capturedFrames.current.add(frame);
     };
   }, []);
+  const readViewport = useCallback(
+    () =>
+      mounted.current
+        ? readRouteScrollViewport(scrollViewRef.current, currentOffset.current)
+        : null,
+    [],
+  );
   const position = useMemo(
     () => ({
       preserve,
       restore,
       scrollToTop,
       capture,
+      readViewport,
       suspendScroll,
       observeViewportScroll,
     }),
@@ -161,6 +174,7 @@ export function NavigationRouteScrollView({
       restore,
       scrollToTop,
       capture,
+      readViewport,
       suspendScroll,
       observeViewportScroll,
     ],
