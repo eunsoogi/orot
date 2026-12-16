@@ -1,3 +1,4 @@
+import { maximumQuestionCategories } from '../../healthEvidence/healthContext/healthPatternQuestionSelection';
 import type {
   HealthPatternComposerTurn,
   PatternComposerOrigin,
@@ -25,9 +26,10 @@ export function capturePatternComposerTurn(input: {
   ) => Promise<HealthPatternScreenOutcome>;
 }): HealthPatternComposerTurn | undefined {
   if (!input.isCurrent()) return;
-  const questions = input.window.questions.slice(0, 3);
+  const questions = input.window.questions.filter(q => !q.insufficientData);
   if (
     !questions.length ||
+    questions.length > maximumQuestionCategories ||
     new Set(questions.map(q => q.plan.id)).size !== questions.length
   )
     return;

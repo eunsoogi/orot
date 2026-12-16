@@ -86,16 +86,11 @@ export function createHealthPatternResultReceipts() {
       )
         return false;
       const attachment = decodeSavedHealthPattern({
-        version: 1,
+        ...result.comparison,
+        version: result.comparison.status === 'observed' ? 2 : 1,
         window: result.window,
         status: result.status,
         presentation: result.presentation,
-        planId: result.comparison.planId,
-        exposureSplit: result.comparison.exposureSplit,
-        outcomeDifference: result.comparison.outcomeDifference,
-        worthwhileDifference: result.comparison.worthwhileDifference,
-        lower: result.comparison.lower,
-        upper: result.comparison.upper,
       });
       if (!attachment) return false;
       saving.add(result);

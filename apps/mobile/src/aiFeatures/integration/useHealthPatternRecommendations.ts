@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { SuggestedHealthPatternPlan } from './healthPatternQuestionWording';
 import {
   eligibleHealthPatternPlans,
@@ -6,11 +6,12 @@ import {
 } from '../../healthEvidence/healthContext/healthPatternEligibility';
 import { selectHealthPatternQuestions } from '../../healthEvidence/healthContext/healthPatternQuestionSelection';
 import type { AiFeatureServices } from './featureServiceTypes';
+import { supportsSelectedHealthPatternPlan } from './selectedPatternQuantityReader';
 
 type Recommend = NonNullable<AiFeatureServices['recommendHealthPatterns']>;
 
 type Completed = {
-  readonly summary: HealthPatternRecommendationSummary;
+  readonly menu: object;
   readonly owner: () => boolean;
   readonly recommend: Recommend;
   readonly plans: readonly SuggestedHealthPatternPlan[];
@@ -23,67 +24,73 @@ const noPlans: readonly SuggestedHealthPatternPlan[] = [];
  * shown throughout preparation, not replaced with a loading screen. */
 export function useHealthPatternRecommendations({
   summary,
+  menu = summary,
   isCurrent,
   recommend,
+  onSettled,
   retainOnInactive = false,
 }: {
   readonly summary?: HealthPatternRecommendationSummary;
+  readonly menu?: object;
   /** A stable function bound to the current owner, not a boolean UI flag. */
   readonly isCurrent: () => boolean;
   readonly recommend?: Recommend;
+  readonly onSettled?: () => void;
   readonly retainOnInactive?: boolean;
 }): readonly SuggestedHealthPatternPlan[] {
   const catalog = useMemo(
     () =>
       summary
-        ? selectHealthPatternQuestions(eligibleHealthPatternPlans(summary))
+        ? selectHealthPatternQuestions(
+            eligibleHealthPatternPlans(summary).filter(
+              supportsSelectedHealthPatternPlan,
+            ),
+          )
         : noPlans,
     [summary],
   );
   const [completed, setCompleted] = useState<Completed>();
-  const attempted = useRef<
-    Pick<Completed, 'summary' | 'recommend'> | undefined
-  >(undefined);
-
-  const matching =
-    completed?.summary === summary && completed?.recommend === recommend;
-  const settled = retainOnInactive && matching;
   useEffect(() => {
-    if (summary?.status !== 'ready' || !recommend || !isCurrent() || settled)
-      return;
+    if (!recommend || !isCurrent()) return;
     const controller = new AbortController();
     const current = () => !controller.signal.aborted && isCurrent();
-    // Deferring launch one turn also cancels development effect replay without
-    // starting a second provider operation or withholding local suggestions.
+    // Only a live, explicit request supplies a recommender. A failed or empty
+    // response cannot remove an existing list or restore a previous period.
     Promise.resolve()
       .then(async () => {
-        if (!current()) return;
-        // A paused owner never resends an already-dispatched explicit request.
-        if (
-          retainOnInactive &&
-          attempted.current?.summary === summary &&
-          attempted.current.recommend === recommend
-        )
-          return;
-        if (retainOnInactive) attempted.current = { summary, recommend };
+        if (!current() || !menu || summary?.status !== 'ready') return;
         const plans = await recommend({
           summary,
           isCurrent: current,
           signal: controller.signal,
         });
-        if (current())
-          setCompleted({ summary, owner: isCurrent, recommend, plans });
+        // The service returns the plain catalog on a denied or unusable
+        // proposal. A retry must not erase a previous useful wording.
+        if (
+          current() &&
+          plans.length &&
+          (plans.length !== catalog.length ||
+            plans.some(
+              (plan, i) => plan.questionAst || plan.id !== catalog[i]?.id,
+            ))
+        )
+          setCompleted({ menu, owner: isCurrent, recommend, plans });
       })
       .catch(() => {
-        // Preparation is optional; retain the deterministic current catalog.
+        // Keep the current questions on optional provider failure.
+      })
+      .finally(() => {
+        if (current()) onSettled?.();
       });
     return () => controller.abort();
-  }, [isCurrent, recommend, retainOnInactive, settled, summary]);
+  }, [catalog, isCurrent, menu, onSettled, recommend, summary]);
 
   if (!retainOnInactive && !isCurrent()) return noPlans;
-  return completed &&
-    matching &&
-    (retainOnInactive || completed.owner === isCurrent)
+  return summary &&
+    completed &&
+    completed.menu === menu &&
+    (retainOnInactive ||
+      (completed.owner === isCurrent && completed.recommend === recommend))
     ? completed.plans
     : catalog;
 }

@@ -1,6 +1,9 @@
 import type { MultiAgentWorkflowOptions } from '@orot/agent-runtime';
 import { MAX_SELECTED_HEALTH_PATTERN_REFERENCES } from '../../healthEvidence/healthContext/healthPatternEligibility';
-import { compareHealthPattern } from '../../healthEvidence/healthContext/healthPatternComparison';
+import {
+  compareHealthPattern,
+  healthPatternDisplayFacts,
+} from '../../healthEvidence/healthContext/healthPatternComparison';
 import { validateHealthContextWindow } from '../../healthEvidence/healthContext/window';
 import { createHealthPatternResultReceipts } from './healthPatternResultReceipts';
 import { createLinkedAbortController } from './linkedAbortController';
@@ -25,7 +28,7 @@ const safeFailure = { status: 'failed' } as const;
 const cancelled = { status: 'cancelled' } as const;
 const noComparison = { status: 'non-comparable' } as const;
 /** Uses the existing analysis graph; the explicit selection is the only path
- * to request the named two series. Preparation never selects a provider or reads rows. */
+ * to request the named series. Preparation never selects a provider or reads rows. */
 export function createSelectedHealthPatternService({
   selectedAi,
   consent,
@@ -143,16 +146,15 @@ export function createSelectedHealthPatternService({
         if (exposure.scope !== scope || outcome.scope !== scope)
           return noComparison;
         const result = compareHealthPattern(question.plan, exposure, outcome);
-        if (
-          result.status !== 'difference' &&
-          result.status !== 'no_meaningful_difference'
-        )
-          return noComparison;
-        const all = [...result.lower.pairs, ...result.upper.pairs].flatMap(
-          row =>
-            [...row.exposureReferences, ...row.outcomeReferences].map(
-              referenceOnly,
-            ),
+        if (!('planId' in result)) return noComparison;
+        const pairs =
+          result.status === 'observed'
+            ? result.observed.pairs
+            : [...result.lower.pairs, ...result.upper.pairs];
+        const all = pairs.flatMap(row =>
+          [...row.exposureReferences, ...row.outcomeReferences].map(
+            referenceOnly,
+          ),
         );
         const references = [
           ...new Map(
@@ -161,6 +163,7 @@ export function createSelectedHealthPatternService({
         ];
         if (
           !references.length ||
+          (result.status === 'observed' && references.length < pairs.length) ||
           references.length > MAX_SELECTED_HEALTH_PATTERN_REFERENCES ||
           !references.every(ref => registry.resolve(ref))
         )
@@ -192,21 +195,16 @@ export function createSelectedHealthPatternService({
             ? { status: 'denied' }
             : safeFailure;
         if (!(await reprove(launchSignal))) return cancelled;
-        const { lower, upper, ...comparison } = result;
         const ready: PatternResult = Object.freeze({
           status:
-            result.status === 'difference'
-              ? 'ready'
-              : 'no-meaningful-difference',
+            result.status === 'no_meaningful_difference'
+              ? 'no-meaningful-difference'
+              : 'ready',
           question,
           window: owner.window,
           presentation: response.value,
           references: Object.freeze(references),
-          comparison: {
-            ...comparison,
-            lower: { mean: lower.mean, count: lower.pairs.length },
-            upper: { mean: upper.mean, count: upper.pairs.length },
-          },
+          comparison: healthPatternDisplayFacts(result),
         });
         receipts.register(ready, {
           registry,

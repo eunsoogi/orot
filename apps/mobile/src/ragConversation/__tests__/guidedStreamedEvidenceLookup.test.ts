@@ -11,8 +11,8 @@ import { bindPossibilityClinicalRelevance } from '../possibilityClinicalRelevanc
 import { streamedEvidenceFixture } from '../testSupport/streamedEvidenceFixture';
 
 test.each([
-  [undefined, '86', '88-ordered'],
-  ['conversation', '87', '89-ordered'],
+  [undefined, '86', '88-ordered-p1'],
+  ['conversation', '87', '89-ordered-p1'],
 ] as const)(
   'keeps guided periods across cancellation (entry %s, saved %s, fresh %s)',
   async (entryIntent, savedVersion, freshVersion) => {
@@ -32,7 +32,8 @@ test.each([
       taskVersion: savedVersion,
     })!;
     expect(saved.systemPrompt).toContain('mode:"duration"');
-    expect(selected.systemPrompt).toContain(saved.systemPrompt);
+    expect(saved.systemPrompt).toContain('user’s quantity and unit');
+    expect(selected.systemPrompt).toContain('positive integer count and unit');
     expect(selected.systemPrompt).toContain('answerKind before answer');
     expect(saved.requiresEvidenceFromStream).toBeUndefined();
     expect(saved.requiredEvidenceLookupMessages).toBeUndefined();
@@ -45,10 +46,16 @@ test.each([
     expect(guided.parseInput({ period })).toMatchObject({ days: 14 });
     expect(guided.parseInput({ period, days: 14 })).toBeUndefined();
     expect(guided.nativeArgumentCorrection).toBeDefined();
-    expect(guided.nativeToolInputSchema).toEqual(
-      guidedReadOptions(saved, workflow).tools.find(
-        tool => tool.id === health.id,
-      )?.nativeToolInputSchema,
+    const historical = guidedReadOptions(saved, workflow).tools.find(
+      tool => tool.id === health.id,
+    );
+    expect(historical?.nativeToolInputSchema?.properties).toHaveProperty(
+      'detail.enum',
+      ['summary', 'weekly', 'daily'],
+    );
+    expect(guided.nativeToolInputSchema?.properties).toHaveProperty(
+      'period.anyOf.0.properties.mode.enum',
+      ['duration'],
     );
 
     const result = await runMultiAgentWorkflow(

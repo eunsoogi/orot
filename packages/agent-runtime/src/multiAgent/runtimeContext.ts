@@ -67,6 +67,8 @@ export interface RuntimeContext<TResult> {
   nativeToolMessages?: import('./nativeTools').NativeToolMessages;
   pendingNativeToolCallId?: string;
   nativeArgumentCorrectionUsed?: boolean;
+  /** A scope-locked lookup cannot consume a queued change to the user's task. */
+  readonly correctingNativeRead?: true;
   outcome?: PrivateOutcome<TResult>;
   /** Ephemeral task correction guidance; it is never written to graph checkpoints. */
   responseCorrectionInstruction?: string;

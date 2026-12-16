@@ -1,0 +1,175 @@
+import { useEffect } from 'react';
+import { act, render, screen } from '@testing-library/react-native';
+import {
+  providerSuccess,
+  type LanguageModelProvider,
+} from '@orot/model-runtime';
+import { createRecordRepository } from '@orot/storage';
+import { createAiFeatureServices } from '../../../aiFeatures/integration/featureServices';
+import { createHealthPatternFeatures } from '../../../aiFeatures/integration/healthPatternFeatures';
+import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
+import {
+  reportProvider,
+  selectedReportProvider,
+} from '../../../aiFeatures/integration/testSupport/dailyReportFailureStageFixtures';
+import {
+  ConversationSessionsProvider,
+  useConversationSessions,
+} from '../../../ragConversation/ConversationSessionsContext';
+import { createConversationSessionRetention } from '../../../ragConversation/conversationSessionRetention';
+import { bindCanonicalEvidenceOwner } from '../../../storage/canonicalEvidenceOwner';
+import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
+import { initializeMemoryOnlyTempStore } from '../../../storage/memoryOnlyTempStore';
+import { openFinalSaveSqlite } from '../../../storage/testSupport/finalSaveSqlite';
+import type { HealthPatternReadOwner } from '../healthPatternScreenTypes';
+import { OverviewOwnedAnalysisRoute } from '../OverviewOwnedAnalysisRoute';
+import {
+  installDensePatternProtectedScene,
+  seedDensePatternObservations,
+  type PatternRecords,
+} from './seedDensePatternObservations';
+
+const live = () => true;
+const owner = { isCurrent: live, subscribe: () => () => {} };
+const foreground = (listener: (visible: boolean) => void) => {
+  listener(true);
+  return () => {};
+};
+type ModelBinding = (store: ReturnType<typeof useConversationSessions>) => void;
+function RootModel({ bind }: { bind: ModelBinding }) {
+  const store = useConversationSessions();
+  useEffect(() => bind(store), [bind, store]);
+  return null;
+}
+
+export const other = () =>
+  screen.findByTestId('health-pattern-other-questions');
+export const rows = () => screen.queryAllByTestId(/^health-pattern-question-/u);
+
+export const modelResult = (value: unknown, citations: string[] = []) =>
+  providerSuccess({
+    text: JSON.stringify({ type: 'result', value, citations }),
+    toolCalls: [],
+    finishReason: 'complete' as const,
+  });
+
+/** Real mounted feature, aggregate receipts and retention. Only the native
+ * protection surface, observations and selected provider are synthetic. */
+export function ownedPatternScreenFixture() {
+  const db = openFinalSaveSqlite(true);
+  const scene = installDensePatternProtectedScene();
+  const provider: LanguageModelProvider = reportProvider();
+  const selection = selectedReportProvider(provider);
+  const selectedAi = jest.fn(async () => ({
+    ...selection,
+    onDeviceSelectionWitness: { isCurrent: live, subscribe: () => () => {} },
+  }));
+  const generate = jest
+    .spyOn(provider, 'generate')
+    .mockImplementation(async request => {
+      const wire = JSON.stringify(request.messages);
+      const presentation = wire.includes('observed-average')
+        ? 'observed-average'
+        : wire.includes('no-meaningful-difference')
+          ? 'no-meaningful-difference'
+          : 'difference-first';
+      return modelResult({ presentation }, ['e1']);
+    });
+  const authorize = jest.fn(async () => 'authorized' as const);
+  const consent = { authorize };
+  const features = createHealthPatternFeatures(consent, selectedAi);
+  const summary = jest.fn(features.readCommittedHealthPatternSummary);
+  const recommend = jest.fn(features.recommendHealthPatterns);
+  let activeOwner: HealthPatternReadOwner | undefined;
+  const launch = jest.fn<
+    ReturnType<HealthPatternReadOwner['launch']>,
+    Parameters<HealthPatternReadOwner['launch']>
+  >(function (this: HealthPatternReadOwner, ...args) {
+    return this.launch(...args);
+  });
+  const services = {
+    ...createAiFeatureServices(consent),
+    ...features,
+    readCommittedHealthPatternSummary: summary,
+    recommendHealthPatterns: recommend,
+    healthPatternRoute: {
+      async acquire(
+        input: Parameters<typeof features.healthPatternRoute.acquire>[0],
+      ) {
+        const op = await features.healthPatternRoute.acquire(input);
+        activeOwner = op;
+        return op && { ...op, launch: launch.bind(op) };
+      },
+    },
+  };
+  let dispose: (() => Promise<void>) | undefined;
+  const repository = createRecordRepository(db.database);
+  const sid = 'pattern-mounted';
+  return {
+    ...scene,
+    db,
+    selectedAi,
+    generate,
+    authorize,
+    summary,
+    recommend,
+    launch,
+    repository,
+    sid,
+    get activeOwner() {
+      return activeOwner;
+    },
+    async mount(mode: 'empty' | PatternRecords, segments = 2) {
+      const now = new Date();
+      await prepareBorrowedDatabase(db.database);
+      if (mode !== 'empty')
+        await seedDensePatternObservations(repository, now, segments, mode);
+      const storage = createConversationArtifactStorage(db.database);
+      await storage.createSession(sid, await storage.currentGeneration());
+      await initializeMemoryOnlyTempStore(db.database);
+      const model = selection.selection;
+      bindCanonicalEvidenceOwner(() => db.database);
+      let next = 0;
+      const binding = Promise.withResolvers<Parameters<ModelBinding>[0]>();
+      ({ unmount: dispose } = await render(
+        <ConversationSessionsProvider
+          subscribeRootConversationVisibility={foreground}
+          options={{
+            continuousSession: async () => ({
+              id: sid,
+              version: 0,
+              model,
+              updatedAt: now.toISOString(),
+            }),
+            retention: createConversationSessionRetention({
+              openStorage: async () => storage,
+              createId: () => 'pattern-mounted-' + ++next,
+              now: () => now.toISOString(),
+            }),
+            restoreSession: async () => [],
+          }}
+        >
+          <RootModel bind={binding.resolve} />
+          <OverviewOwnedAnalysisRoute
+            kind="health-summary"
+            ownership={owner}
+            isCurrent={live}
+            services={services}
+            onOpenSource={() => {}}
+          />
+        </ConversationSessionsProvider>,
+      ));
+      const store = await binding.promise;
+      await act(() => store.synchronizeModel());
+
+      await other();
+      return storage;
+    },
+    async close() {
+      await dispose?.();
+      bindCanonicalEvidenceOwner(() => undefined);
+      scene.restoreScene();
+      db.close();
+    },
+  };
+}

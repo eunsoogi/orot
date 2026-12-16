@@ -1,4 +1,5 @@
 import { registerPublishedDailyMemorySnapshot } from './publishedDailyMemorySnapshot';
+import { installSavedMemoryShareRevision } from './savedMemoryShareRevision';
 import {
   IOS_LIBRARY_PATH,
   open,
@@ -105,6 +106,12 @@ export async function finishCanonicalLocalStartup(
       }),
   );
   try {
+    // Only the private primary has a chance to publish this witness. An
+    // unsupported TEMP schema must not take down reading or deletion.
+    if (current())
+      await database
+        .transaction(installSavedMemoryShareRevision)
+        .catch(() => undefined);
     enter('publication');
     if (!current() || pending.publish() !== true) {
       throw new Error('The native canonical database was not published.');

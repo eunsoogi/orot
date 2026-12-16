@@ -48,10 +48,6 @@ export function useOverviewHealthPatternRouteOwner({
   const [acquisition, setAcquisition] = useState<'pending' | 'settled'>(
     'pending',
   );
-  const [summaryState, setSummaryState] = useState<{
-    window: ReturnType<typeof recentHealthContextWindow>;
-    status: 'ready' | 'unavailable';
-  }>();
   const [weeks, setPeriod] = useState<HealthPatternWindowWeeks>(
     defaultHealthPatternWeeks,
   );
@@ -83,7 +79,7 @@ export function useOverviewHealthPatternRouteOwner({
     () => canAct() && ownsRoute() && owned?.read.isCurrent() === true,
     [canAct, owned, ownsRoute],
   );
-  const { requested, requestOtherQuestions, setWeeks } =
+  const { requested, requestOtherQuestions, setWeeks, finishRequest } =
     usePatternRecommendationIntent({
       owned: owned?.read,
       active,
@@ -101,6 +97,15 @@ export function useOverviewHealthPatternRouteOwner({
     },
     [owned, subscribe],
   );
+  useLayoutEffect(() => {
+    if (!requested) return;
+    // Park the visible list, never a pending instruction to send data later.
+    const cancel = () => {
+      if (!active()) finishRequest();
+    };
+    cancel();
+    return subscribeActions(cancel);
+  }, [active, finishRequest, requested, subscribeActions]);
   const guardedServices = useMemo(() => {
     const read = services.readCommittedHealthPatternSummary;
     const recommendation = services.recommendHealthPatterns;
@@ -119,10 +124,6 @@ export function useOverviewHealthPatternRouteOwner({
           });
           if (!active() || request.signal.aborted || !request.isCurrent())
             return { status: 'cancelled' };
-          setSummaryState({
-            window: request.window,
-            status: summary.status === 'ready' ? 'ready' : 'unavailable',
-          });
           return summary;
         }),
       recommendHealthPatterns:
@@ -139,7 +140,8 @@ export function useOverviewHealthPatternRouteOwner({
     };
     return protect;
   }, [services, owned, active]);
-  const plans = useOverviewOwnedPatternSuggestions({
+  const { plans, status } = useOverviewOwnedPatternSuggestions({
+    onSettled: finishRequest,
     services: {
       readCommittedHealthPatternSummary:
         guardedServices.readCommittedHealthPatternSummary,
@@ -157,11 +159,11 @@ export function useOverviewHealthPatternRouteOwner({
       periods.map(period => ({
         weeks: period,
         questions:
-          period === weeks && window
+          period === weeks && window && status === 'ready'
             ? prepareOverviewHealthPatternQuestions(plans)
             : [],
       })),
-    [plans, weeks, window],
+    [plans, status, weeks, window],
   );
   const live = useRef({ options, weeks, window });
   const optionListeners = useRef(new Set<() => void>());
@@ -207,7 +209,7 @@ export function useOverviewHealthPatternRouteOwner({
     !!window && ownsRoute() && ownsAdmittedPattern(owned?.read),
     acquisition,
     !!services.readCommittedHealthPatternSummary,
-    summaryState?.window === window ? summaryState?.status : undefined,
+    status,
   );
   return {
     owner,
@@ -215,6 +217,14 @@ export function useOverviewHealthPatternRouteOwner({
     setWeeks,
     phase,
     requestOtherQuestions:
-      phase === 'ready' && !requested ? requestOtherQuestions : undefined,
+      phase === 'ready' && !requested
+        ? () => {
+            if (
+              live.current.window === window &&
+              services.recommendHealthPatterns
+            )
+              requestOtherQuestions();
+          }
+        : undefined,
   };
 }
