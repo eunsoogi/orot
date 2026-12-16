@@ -1,4 +1,3 @@
-import { subscribeToAppStateChanges } from '../../appEntry/appForeground';
 import { useCallback, useRef } from 'react';
 import { AppState } from 'react-native';
 import type { NavigationRouteActions } from '../../navigation/navigationRouteContracts';
@@ -36,24 +35,12 @@ export function useOpenPendingPersonalSource(
         !lease.current()
       )
         return false;
-      const subscription = subscribeToAppStateChanges(
-        function revokeOnInactive(state) {
-          if (state !== 'active') lease.retire();
-        },
-      );
-      let observingApp = true;
-      const removeAppObserver = () => {
-        if (observingApp) subscription.remove();
-        observingApp = false;
-      };
       const instance = ++nextInstance.current;
       active.current = lease;
       let stopOwner = () => {};
       const dispose = () => {
         if (active.current === lease) active.current = undefined;
         stopOwner();
-        lease.signal.removeEventListener('abort', removeAppObserver);
-        removeAppObserver();
         lease.retire();
       };
       const dismiss = () => {
@@ -70,7 +57,6 @@ export function useOpenPendingPersonalSource(
       stopOwner = owner.subscribe(() => {
         if (!owner.isCurrent() || originCurrent?.() === false) dismiss();
       });
-      lease.signal.addEventListener('abort', removeAppObserver, { once: true });
       if (
         !owner.isCurrent() ||
         originCurrent?.() === false ||

@@ -1,4 +1,3 @@
-import { subscribeToAppStateChanges } from '../../appEntry/appForeground';
 import {
   createContext,
   useCallback,
@@ -103,15 +102,12 @@ export function ChartTooltipHost({
   );
   const show = useCallback(
     (topic: Topic) => {
+      if (AppState.currentState != null && AppState.currentState !== 'active')
+        return;
       request.current = topic;
       const host = hostRef.current;
       const next = ++serial.current;
-      if (
-        !host ||
-        navigation?.isFocused() === false ||
-        (AppState.currentState != null && AppState.currentState !== 'active')
-      )
-        return dismiss();
+      if (!host || navigation?.isFocused() === false) return dismiss();
       setSelection(undefined);
       measure(host, hostRect => {
         if (request.current !== topic || !chartRectValid(hostRect)) return;
@@ -139,14 +135,7 @@ export function ChartTooltipHost({
     };
   }, [dismiss, width, height, fontScale, frame, geometry]);
   useEffect(() => {
-    const removeBlur = navigation?.addListener('blur', dismiss);
-    const subscription = subscribeToAppStateChanges(state => {
-      if (state !== 'active') dismiss();
-    });
-    return () => {
-      removeBlur?.();
-      subscription.remove();
-    };
+    return navigation?.addListener('blur', dismiss);
   }, [dismiss, navigation]);
   // Only while shown: scroll doesn't relayout a content child, so remeasure
   // its native position and dismiss rather than painting stale values in flight.
@@ -155,12 +144,21 @@ export function ChartTooltipHost({
     let measuring = false;
     const timer = setInterval(() => {
       const host = hostRef.current;
-      if (!host || measuring || request.current !== selection.topic) return;
+      // UIKit may report transient empty bounds under the app switcher.
+      if (
+        !host ||
+        measuring ||
+        request.current !== selection.topic ||
+        (AppState.currentState != null && AppState.currentState !== 'active')
+      )
+        return;
       measuring = true;
       measure(selection.topic.source, plot => {
         measure(host, currentHost => {
           measuring = false;
           if (
+            (AppState.currentState == null ||
+              AppState.currentState === 'active') &&
             request.current === selection.topic &&
             (!stableChartTooltipRect(plot, selection.plot) ||
               !stableChartTooltipRect(currentHost, selection.host))

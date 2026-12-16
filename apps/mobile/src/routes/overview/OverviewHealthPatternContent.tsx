@@ -51,8 +51,7 @@ export function OverviewHealthPatternContent({
   readonly recommendationAction?: React.ReactNode;
   readonly preparationPhase?: HealthPatternPreparationPhase;
 }) {
-  const { owned, canAct, latest, notice, busy, select } =
-    useHealthPatternScreen(owner);
+  const { owned, latest, notice, busy, select } = useHealthPatternScreen(owner);
   const [defaultWeeks, setDefaultWeeks] = useState<HealthPatternWindowWeeks>(
     defaultHealthPatternWeeks,
   );
@@ -85,12 +84,10 @@ export function OverviewHealthPatternContent({
       if (capture.current === provide) capture.current = null;
     };
   }, [capture, owner, select, window]);
-  const mayRender = useSyncExternalStore(
-    owner.subscribe,
-    owner.mayRender ?? owner.ownsData,
-  );
-  const disabled = !mayRender || !canAct || busy;
-  const result = mayRender ? latest : undefined;
+  // Gestures still consult owner.canAct at dispatch. The visual state
+  // belongs to the selected data, including while the scene is parked.
+  const disabled = !owned || busy;
+  const result = owned ? latest : undefined;
   const currentResult = useRef(result);
   useLayoutEffect(() => {
     currentResult.current = result;
@@ -117,7 +114,7 @@ export function OverviewHealthPatternContent({
         ) : undefined
       }
     >
-      {mayRender ? (
+      {owned ? (
         <View style={reportReadingLayout.sections}>
           {windows.length > 1 ? (
             <SectionGlassSelector
@@ -198,7 +195,7 @@ export function OverviewHealthPatternContent({
       ) : (
         <Text style={appTypography.body}>
           {t(
-            owned || preparationPhase === 'preparing'
+            preparationPhase === 'preparing'
               ? 'healthPatterns.preparing'
               : 'healthPatterns.denied',
           )}

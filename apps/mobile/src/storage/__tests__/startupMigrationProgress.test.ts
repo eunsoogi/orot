@@ -43,7 +43,7 @@ test('native protected-data loss permanently retires the exact in-flight splash 
   });
   const observer = startStartupMigrationObservation();
   try {
-    expect(subscribeToLoss).toHaveBeenCalledWith(expect.any(Function), false);
+    expect(subscribeToLoss).toHaveBeenCalledWith(expect.any(Function));
     observer.report(true);
     expect(startupMigrationProgress.getSnapshot()).toBe(true);
     lose();

@@ -75,7 +75,31 @@ test('a newer wake supersedes a held ready response and a mismatched window cann
   expect(scope.callbacks.size).toBe(0);
 });
 
-test.each(['protectedData', 'daily-report-scene-retired'])(
+test('a lock cancels the old proof and only a new action can sample the unlocked generation', async () => {
+  const scope = observe();
+  scope.sample.mockResolvedValue(ready());
+  await expect(scope.confirm(signal(), live)).resolves.toBe(true);
+  const held = Promise.withResolvers<unknown>();
+  scope.sample.mockReturnValueOnce(held.promise);
+  const pending = scope.confirm(signal(), live);
+  scope.emit('protectedData', false);
+  held.resolve(ready());
+  await expect(pending).resolves.toBe(false);
+  await expect(scope.confirm(signal(), live)).resolves.toBe(false);
+  scope.emit('daily-report-scene');
+  expect(scope.retire).not.toHaveBeenCalled();
+  expect(scope.sample).toHaveBeenCalledTimes(2);
+  scope.emit('protectedData', true);
+  expect(scope.sample).toHaveBeenCalledTimes(2);
+  scope.sample.mockResolvedValueOnce(ready(first, second));
+  await expect(scope.confirm(signal(), live)).resolves.toBe(true);
+  scope.sample.mockResolvedValueOnce({ status: 'denied' });
+  await expect(scope.confirm(signal(), live)).resolves.toBe(false);
+  expect(scope.retire).not.toHaveBeenCalled();
+  scope.dispose();
+});
+
+test.each(['daily-report-scene-retired'])(
   'real %s retirement wins over an older ready callback',
   async kind => {
     const scope = observe();

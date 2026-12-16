@@ -18,10 +18,13 @@ export function useDailyMemoryActionIntent() {
   return { intent, publishAction, consumeAction };
 }
 
-/** Loss only: native protection changes must never trigger an ordinary read. */
-export function observeDailyMemoryActionProtectionLoss(retire: () => void) {
+/** Only interrupted reads need to wake after lock. */
+export function observeDailyMemoryActionProtection(
+  pause: () => void,
+  resume: () => void,
+) {
   try {
-    return createNativeProtectedDataWitness()?.subscribeToLoss(retire, false);
+    return createNativeProtectedDataWitness()?.subscribeToLoss(pause, resume);
   } catch {
     // An unavailable observation cannot grant a new intent.
     return undefined;

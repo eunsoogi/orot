@@ -7,6 +7,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { t } from '../i18n';
+import { pendingPresentationRead } from '../storage/pendingPresentationRead';
 import { AppText as Text } from '../layout/AppText';
 import { PulsingSkeleton } from '../layout/PulsingSkeleton';
 import { appColors } from '../layout/appColors';
@@ -46,7 +47,7 @@ export function useMealPhotoFiles(
   last.current = found;
   const key = ids.join(',');
   useEffect(() => {
-    if (!allowed || currentOwner.current?.() === false) return;
+    if (!allowed) return;
     const previous = last.current;
     // Resume a dispatch deferred while covered, but never reread a settled
     // map simply because the same retained day becomes visible again.
@@ -57,17 +58,18 @@ export function useMealPhotoFiles(
       previous.revision === revision
     )
       return;
-    let current = true;
     const finish = (files: Record<string, MealPhotoFiles>) => {
-      if (current) setFound({ repository, key, revision, files });
+      setFound({ repository, key, revision, files });
     };
-    repository
-      .photoFiles(key ? key.split(',') : [])
-      .then(finish)
-      .catch(() => finish({}));
-    return () => {
-      current = false;
-    };
+    return pendingPresentationRead(
+      async signal => {
+        if (currentOwner.current?.() === false) return;
+        const files = await repository.photoFiles(key ? key.split(',') : []);
+        if (!signal.aborted) finish(files);
+      },
+      () => finish({}),
+      true,
+    );
   }, [repository, key, revision, allowed]);
   return enabled && found?.repository === repository && found.key === key
     ? found.files

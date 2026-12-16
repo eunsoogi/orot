@@ -21,7 +21,8 @@ type ViewState = {
 
 export function useHealthPatternScreen(owner: HealthPatternScreenOwner) {
   const owned = useSyncExternalStore(owner.subscribe, owner.ownsData);
-  const canAct = useSyncExternalStore(owner.subscribe, owner.canAct);
+  const activation = useRef(0);
+  const captured = activation.current;
   const initial = (): ViewState => ({
     owner,
     latest: owner.initialOutcome,
@@ -39,6 +40,7 @@ export function useHealthPatternScreen(owner: HealthPatternScreenOwner) {
     };
     const stop = owner.subscribe(() => {
       if (owner.ownsData() && owner.canAct()) return;
+      activation.current++;
       cancel();
       setView(previous =>
         previous.owner !== owner
@@ -67,6 +69,7 @@ export function useHealthPatternScreen(owner: HealthPatternScreenOwner) {
     const cancelled = { status: 'cancelled' } as const;
     if (
       mountedOwner.current !== owner ||
+      activation.current !== captured ||
       !owner.ownsData() ||
       !owner.canAct() ||
       pending.current ||
@@ -129,5 +132,5 @@ export function useHealthPatternScreen(owner: HealthPatternScreenOwner) {
       });
     return outcome;
   }
-  return { owned, canAct, select, ...displayed };
+  return { owned, select, ...displayed };
 }

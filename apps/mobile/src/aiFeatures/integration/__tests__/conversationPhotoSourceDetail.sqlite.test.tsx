@@ -1,5 +1,7 @@
 import type { EvidenceReference } from '@orot/agent-runtime';
 import { act, render, screen } from '@testing-library/react-native';
+import { AppState } from 'react-native';
+import { captureDisplayTransitions } from '../../../../test-support/displayTransitions';
 import { readConversationEvidenceSource } from '../../../agent/visitQuestions/conversationSources';
 import {
   firstJPEG,
@@ -122,90 +124,117 @@ test.each([true, false])(
   },
 );
 
-test('a lock between the inner JPEG read and final report proof blocks first paint', async () => {
-  const fixture = await openPhotoAnalysis();
-  const losses = new Set<() => void>();
-  let unlocked = true;
-  const lock = () => {
-    unlocked = false;
-    for (const loss of [...losses]) loss();
-  };
-  jest.mocked(createNativeProtectedDataWitness).mockReturnValue({
-    isForeground: () => true,
-    readAvailability: async () => unlocked,
-    confirmAvailable: async () => unlocked,
-    subscribeToLoss(loss) {
-      losses.add(loss);
-      return () => {
-        losses.delete(loss);
-      };
-    },
-  });
-  let finishProof!: () => void;
-  const proof = new Promise<void>(resolve => {
-    finishProof = resolve;
-  });
-  try {
-    await fixture.add('3', [firstJPEG, secondJPEG], 2);
-    let innerRead!: () => void;
-    const innerSettled = new Promise<void>(resolve => {
-      innerRead = resolve;
+test.each(['lock', 'inactive', 'background'] as const)(
+  'interrupting first paint at %s rejects the stale JPEG and resumes just the unfinished read',
+  async edge => {
+    const fixture = await openPhotoAnalysis();
+    const losses = new Set<() => void>();
+    const resumes = new Set<() => void>();
+    const app = captureDisplayTransitions();
+    let unlocked = true;
+    const lock = () => {
+      unlocked = false;
+      for (const loss of [...losses]) loss();
+    };
+    jest.mocked(createNativeProtectedDataWitness).mockReturnValue({
+      isForeground: () => AppState.currentState === 'active',
+      readAvailability: async () => unlocked,
+      confirmAvailable: async () => unlocked,
+      subscribeToLoss(loss, available) {
+        if (available) resumes.add(available);
+        losses.add(loss);
+        return () => {
+          losses.delete(loss);
+          if (available) resumes.delete(available);
+        };
+      },
     });
-    const readSource = async (
-      _reference: EvidenceReference,
-      signal: AbortSignal,
-    ) => {
-      const result = await readConversationEvidenceSource(source, signal);
-      if (
-        result.status !== 'available' ||
-        result.document.sourceKind !== 'conversation_evidence' ||
-        !result.document.photo
-      )
-        return result;
-      const photo = result.document.photo;
-      return {
-        ...result,
-        document: {
-          ...result.document,
-          photo: {
-            ...photo,
-            async read(active: AbortSignal) {
-              const bytes = await photo.read(active);
-              expect(bytes).toBe(secondJPEG);
-              innerRead();
-              await proof;
-              return bytes;
+    let finishProof!: () => void;
+    const proof = new Promise<void>(resolve => {
+      finishProof = resolve;
+    });
+    try {
+      await fixture.add('3', [firstJPEG, secondJPEG], 2);
+      let innerRead!: () => void;
+      const innerSettled = new Promise<void>(resolve => {
+        innerRead = resolve;
+      });
+      const readSource = async (
+        _reference: EvidenceReference,
+        signal: AbortSignal,
+      ) => {
+        const result = await readConversationEvidenceSource(source, signal);
+        if (
+          result.status !== 'available' ||
+          result.document.sourceKind !== 'conversation_evidence' ||
+          !result.document.photo
+        )
+          return result;
+        const photo = result.document.photo;
+        return {
+          ...result,
+          document: {
+            ...result.document,
+            photo: {
+              ...photo,
+              async read(active: AbortSignal) {
+                const bytes = await photo.read(active);
+                expect(bytes).toBe(secondJPEG);
+                innerRead();
+                await proof;
+                return bytes;
+              },
             },
           },
-        },
+        };
       };
-    };
-    const view = await render(
-      <EvidenceSourceDetailScreen
-        sheet
-        reference={reference}
-        readSource={readSource}
-        onBack={jest.fn()}
-      />,
-    );
-    try {
-      await innerSettled;
-      expect(fixture.read).toHaveBeenCalledTimes(1);
-      expect(screen.queryByTestId(imageId)).toBeNull();
-      await act(async () => {
-        lock();
+      const view = await render(
+        <EvidenceSourceDetailScreen
+          sheet
+          reference={reference}
+          readSource={readSource}
+          onBack={jest.fn()}
+        />,
+      );
+      try {
+        expect(await screen.findByText(source.observation)).toBeVisible();
+        await innerSettled;
+        expect(fixture.read).toHaveBeenCalledTimes(1);
+        expect(screen.queryByTestId(imageId)).toBeNull();
+        await act(async () => {
+          if (edge === 'lock') lock();
+          else app.move(edge);
+          finishProof();
+        });
+        expect(screen.queryByTestId(imageId)).toBeNull();
+        expect(screen.getByText(source.observation)).toBeVisible();
+        unlocked = true;
+        expect(fixture.read).toHaveBeenCalledTimes(1);
+        await act(async () => {
+          if (edge === 'lock') for (const resume of [...resumes]) resume();
+          else app.move('active');
+        });
+        const picture = await screen.findByTestId(imageId);
+        expect(picture.props.source.uri).toBe(
+          'data:image/jpeg;base64,' + secondJPEG,
+        );
+        expect(fixture.read).toHaveBeenCalledTimes(2);
+        expect(losses.size).toBe(0);
+        expect(resumes.size).toBe(0);
+        await act(async () => app.move('inactive'));
+        expect(screen.getByTestId(imageId)).toBe(picture);
+        await act(async () => app.move('background'));
+        expect(screen.getByTestId(imageId)).toBe(picture);
+        await act(async () => app.move('active'));
+        expect(screen.getByTestId(imageId)).toBe(picture);
+        expect(fixture.read).toHaveBeenCalledTimes(2);
+      } finally {
         finishProof();
-      });
-      expect(screen.queryByTestId(imageId)).toBeNull();
-      expect(screen.getByText(source.observation)).toBeVisible();
-      unlocked = true;
-      expect(fixture.read).toHaveBeenCalledTimes(1);
-      expect(losses.size).toBe(0);
+        await view.unmount();
+      }
     } finally {
-      finishProof();
-      await view.unmount();
+      app.restore();
+      fixture.close();
     }
-  } finally {
-    fixture.close();
-  }
-});
+  },
+);

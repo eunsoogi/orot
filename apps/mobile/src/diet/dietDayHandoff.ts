@@ -9,6 +9,7 @@ import type { DietSession } from './dietSession';
 
 export type DietDayAdmission = {
   readonly day: DietDay;
+  readonly didPresent: () => void;
   readonly current: () => boolean;
   readonly end: () => void;
   readonly subscribe: (listener: () => void) => () => void;
@@ -46,6 +47,7 @@ export function prepareDietDayOffer(
   let active = true;
   let proof = false;
   let adopted = false;
+  let displayed = false;
   const stops: (() => void)[] = [];
   const listeners = new Set<() => void>();
   const end = () => {
@@ -67,7 +69,13 @@ export function prepareDietDayOffer(
     else dispose();
   };
   try {
-    subscribe(protection.subscribeToLoss(end, false));
+    subscribe(
+      protection.subscribeToLoss(() => {
+        // A pending handoff cannot cross a lock. Once committed, the same
+        // day remains visible until its data or database ownership changes.
+        if (!displayed) end();
+      }),
+    );
     const phase = subscribeToAppStateChanges(status => {
       if (!adopted && status !== 'active') end();
     });
@@ -76,7 +84,7 @@ export function prepareDietDayOffer(
     subscribe(subscribeLocalSourceDeletion(end, 'local'));
     subscribe(
       session.subscribe(() => {
-        if (session.getState().revision !== revision) end();
+        if (!displayed && session.getState().revision !== revision) end();
       }),
     );
   } catch {
@@ -84,7 +92,10 @@ export function prepareDietDayOffer(
     return;
   }
   return {
-    end,
+    // Once taken, only the display owner may release the committed receipt.
+    end: () => {
+      if (!adopted) end();
+    },
     publish(day: DietDay, availability?: Promise<boolean>) {
       if (!active || adopted) return;
       const owner = owners.get(day);
@@ -93,7 +104,7 @@ export function prepareDietDayOffer(
         active &&
         proof &&
         (adopted || protection.isForeground()) &&
-        session.getState().revision === revision &&
+        (displayed || session.getState().revision === revision) &&
         owner();
       const candidate: Offer = {
         repository,
@@ -103,11 +114,11 @@ export function prepareDietDayOffer(
         current,
         adopt() {
           if (!current()) return false;
-          // An adopted day is presentation, not a pending foreground offer.
-          // Only actual protected-data loss (plus the same source/owner guards)
-          // retires it. The route still gates visibility/actions when covered.
           adopted = true;
           return true;
+        },
+        didPresent() {
+          displayed = true;
         },
         end,
         subscribe(listener) {

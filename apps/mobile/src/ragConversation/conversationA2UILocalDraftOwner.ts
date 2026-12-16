@@ -1,4 +1,3 @@
-import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import { visibleSavedHistoryDisplay } from './conversationSavedHistoryDisplay';
 import { createConversationA2UIModalArbiter } from './conversationA2UIModalArbiter';
 import {
@@ -22,6 +21,7 @@ import type { ConversationSessions } from './conversationSessions';
 import { entryIntentSender } from './entryIntentSender';
 
 interface Owner {
+  readonly canAct?: () => boolean;
   readonly surface: (root: ConversationA2UINode) => string | undefined;
   readonly subscribe: (listener: () => void) => () => void;
   readonly dispatchAction?: (
@@ -69,8 +69,8 @@ export function useConversationA2UILocalDraftOwner(
         active?.id === lease.id &&
         active.version === lease.version &&
         ownsPresentation?.() === true &&
-        archiveVisibility?.() === true &&
-        archiveVisibility.route?.isCurrent() === true &&
+        (archiveVisibility?.routeOwnsDraft ?? archiveVisibility)?.() === true &&
+        archiveVisibility?.route?.isCurrent() === true &&
         !!session &&
         !session.busy &&
         !session.preparingSend &&
@@ -81,11 +81,7 @@ export function useConversationA2UILocalDraftOwner(
       );
     };
     const resolveSurface = (root: ConversationA2UINode) => {
-      if (
-        AppState.currentState !== 'active' ||
-        ownsPresentation?.() === false ||
-        !store.ownsActiveSession(sessionId)
-      )
+      if (ownsPresentation?.() === false || !store.ownsActiveSession(sessionId))
         return undefined;
       const session = store
         .getSnapshot()
@@ -106,6 +102,8 @@ export function useConversationA2UILocalDraftOwner(
     };
     return {
       hasArchive,
+      canAct: () =>
+        AppState.currentState === 'active' && archiveVisibility?.() !== false,
       dispatchAction: onSend
         ? (root, payload) => {
             const expected = resolveSurface(root);
@@ -114,6 +112,7 @@ export function useConversationA2UILocalDraftOwner(
               .sessions.find(item => item.id === sessionId);
             const prompt = payload.label.trim();
             if (
+              AppState.currentState !== 'active' ||
               !expected ||
               !session ||
               session.preparingSend ||
@@ -137,7 +136,12 @@ export function useConversationA2UILocalDraftOwner(
         : undefined,
       beginArchive(root, lease, mounted, onLost) {
         const current = () => hasArchive(root, lease);
-        if (!current()) return;
+        if (
+          AppState.currentState !== 'active' ||
+          !archiveVisibility?.() ||
+          !current()
+        )
+          return;
         const controller = sheets.acquire();
         if (!controller) return;
         const owner = captureReportBookmarkOwner({
@@ -145,10 +149,12 @@ export function useConversationA2UILocalDraftOwner(
           sessionId,
           current: Object.assign(current, {
             route: archiveVisibility?.route,
+            routeOwnsDraft: current,
             subscribeRoot: archiveVisibility?.subscribeRoot,
           }),
           mounted,
           allowDraftChanges: true,
+          parkDisplay: current,
           onLost: () => {
             sheets.release(controller);
             onLost();
@@ -171,12 +177,10 @@ export function useConversationA2UILocalDraftOwner(
         const stop = store.subscribe(listener);
         const route = archiveVisibility?.route?.subscribe(listener);
         const root = archiveVisibility?.subscribeRoot?.(listener);
-        const appState = subscribeToAppStateChanges(listener);
         return () => {
           stop();
           route?.();
           root?.();
-          appState.remove();
         };
       },
     };

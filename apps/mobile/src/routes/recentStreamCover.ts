@@ -1,4 +1,4 @@
-import { useLayoutEffect } from 'react';
+import { useLayoutEffect, useMemo, type RefObject } from 'react';
 import type { RecordsTabAuthority } from './useAppRootTab';
 
 /** Ordinary cover resets the active stream's witness and cursor, not the
@@ -67,3 +67,38 @@ export type RecentWarmPaintPort = Readonly<{
   settledOwner?: () => boolean;
   publish(): void;
 }>;
+
+/** Remember only an unfinished next-page request. A new owner, refresh or
+ * deletion advances the generation and cannot inherit this cursor. */
+export function useRecentPageContinuation<Row>(
+  pending: RefObject<AbortController | null>,
+  generation: RefObject<number>,
+  published: RefObject<readonly Row[]>,
+  abort: () => void,
+) {
+  return useMemo(() => {
+    let paging: AbortController | null = null;
+    let interrupted: number | undefined;
+    const more = (request: (before: Row) => Promise<boolean>, tail: Row) => {
+      if (pending.current) return Promise.resolve(false);
+      const reading = request(tail);
+      paging = pending.current;
+      return reading;
+    };
+    return {
+      more,
+      suspend() {
+        const resume = paging && paging === pending.current;
+        abort();
+        paging = null;
+        if (resume) interrupted = generation.current;
+      },
+      resume(request: (before: Row) => Promise<boolean>) {
+        if (interrupted !== generation.current) return;
+        interrupted = undefined;
+        const tail = published.current.at(-1);
+        if (tail) more(request, tail);
+      },
+    };
+  }, [abort, generation, pending, published]);
+}

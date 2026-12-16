@@ -8,8 +8,7 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { AppState, View } from 'react-native';
-import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
-import type { ConversationExecutionEvent } from '../../ragConversation/conversationExecutionLease';
+import { installReportProtection } from './testSupport/summaryProtection';
 import { createConversationSessions } from '../../ragConversation/conversationSessions';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { ensureConversationArtifactSchema } from '../../storage/conversationArtifactSchemaAdmission';
@@ -18,56 +17,31 @@ import { createOverviewHealthSummaryStorage } from './overviewHealthSummaryRead'
 import { overviewHealthSummaryFixture } from './testSupport/overviewHealthSummaryFixture';
 import { installOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import { captureOverviewAppState } from './testSupport/overviewHeartForegroundFixture';
+import { monitorOverviewCreate } from './testSupport/overviewCreateContinuity';
+import { OverviewReportDetailContext } from './OverviewReportNavigation';
 import {
   useOverviewHealthSummaryArtifact,
   type OverviewHealthSummaryOwner,
 } from './useOverviewHealthSummaryArtifact';
 
-const mockSummaryCreate = { press: undefined as (() => void) | undefined };
-jest.mock('../../layout/AppButton', () => {
-  const actual = jest.requireActual<typeof import('../../layout/AppButton')>(
-    '../../layout/AppButton',
-  );
-  return {
-    ...actual,
-    AppButton(props: React.ComponentProps<typeof actual.AppButton>) {
-      if (props.testID === 'overview-artifact-health-summary-create')
-        mockSummaryCreate.press = props.onPress;
-      return <actual.AppButton {...props} />;
-    },
-  };
-});
-
 function Mounted(props: OverviewHealthSummaryOwner) {
   return <View>{useOverviewHealthSummaryArtifact(props)}</View>;
 }
 
-test('settled Summary survives ordinary return without SQL reopen but loses its exact protected owner on deletion', async () => {
+test.each([false, true])(
+  'Summary actions and body survive switching, and deletion retires the exact owner (detail %s)',
+  checkHealthSummary,
+);
+
+async function checkHealthSummary(detail: boolean) {
   const f = await overviewHealthSummaryFixture();
   const original = AppState.currentState;
   AppState.currentState = 'active';
   const app = captureOverviewAppState();
   const scene = installOverviewNativeSceneFixture();
   scene.status('pending');
-  const listeners = new Set<(event: ConversationExecutionEvent) => void>();
-  const notify = (event: ConversationExecutionEvent) => {
-    for (const listener of [...listeners]) listener(event);
-  };
-  let phase: 'active' | 'background' = 'active';
-  let available = true;
-  const protectedDataAvailable = jest.fn(async () => available);
-  jest.mocked(conversationExecutionNative).mockReturnValue({
-    bridgeAvailable: true,
-    currentPhase: () => phase,
-    protectedDataAvailable,
-    begin: async () => true,
-    isActive: async () => true,
-    end: jest.fn(),
-    subscribe(listener) {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-  });
+  const native = installReportProtection();
+  const { probe: protectedDataAvailable } = native;
   // Use the actual archive on a guarded handle to this fixture's existing DB.
   // A caller that supplies only payload data cannot mint a retained receipt.
   const database = guardedNativeDatabase(f.database);
@@ -84,16 +58,20 @@ test('settled Summary survives ordinary return without SQL reopen but loses its 
   );
   await store.synchronizeModel();
   const ownership = { isCurrent: () => true, subscribe: () => () => {} };
+  const action = monitorOverviewCreate(app, native, scene);
   const view = await render(
-    <Mounted
-      active
-      ownership={ownership}
-      store={store}
-      services={f.services}
-      openStorage={openStorage}
-      onOpenSource={jest.fn()}
-      onLinkError={jest.fn()}
-    />,
+    <OverviewReportDetailContext.Provider value={detail}>
+      <Mounted
+        active
+        ownership={ownership}
+        store={store}
+        services={f.services}
+        openStorage={openStorage}
+        onOpenSource={jest.fn()}
+        onLinkError={jest.fn()}
+      />
+    </OverviewReportDetailContext.Provider>,
+    { wrapper: action.wrapper },
   );
   const create = 'overview-artifact-health-summary-create';
   const body = 'health-summary-card';
@@ -101,23 +79,31 @@ test('settled Summary survives ordinary return without SQL reopen but loses its 
   const pause = () =>
     act(async () => {
       scene.status('pending');
-      phase = 'background';
-      notify({ kind: 'phase' });
+      native.phase('background');
       app.move('background');
     });
   try {
     expect(screen.queryByTestId(body, hidden)).toBeNull();
     await act(async () => scene.status('ready'));
     await waitFor(() => expect(screen.getByTestId(create)).toBeEnabled());
+    const checks = protectedDataAvailable.mock.calls.length;
+    const opened = openStorage.mock.calls.length;
+    await action.check(create);
+    expect(protectedDataAvailable).toHaveBeenCalledTimes(checks);
+    expect(openStorage).toHaveBeenCalledTimes(opened);
     await fireEvent.press(screen.getByTestId(create));
     const displayed = await screen.findByTestId(body);
     expect(displayed).toBeVisible();
     const reads = openStorage.mock.calls.length;
     const readSaved = jest.spyOn(storage, 'readSessionPresentationMany');
     const probes = protectedDataAvailable.mock.calls.length;
+    await action.check(create, () => {
+      expect(screen.getByTestId(body)).toBe(displayed);
+      expect(displayed).toBeVisible();
+    });
     await pause();
     await act(async () => {
-      phase = 'active';
+      native.phase('active', false);
       app.move('active');
     });
     expect(screen.getByTestId(body, hidden)).toBe(displayed);
@@ -134,14 +120,14 @@ test('settled Summary survives ordinary return without SQL reopen but loses its 
     expect(openStorage).toHaveBeenCalledTimes(reads);
     expect(f.synthesize).toHaveBeenCalledTimes(1);
     expect(openStorage).toHaveBeenCalledTimes(reads);
-    await act(async () => notify({ kind: 'protectedData', available: true }));
+    await act(async () => native.protect(true));
     expect(screen.getByTestId(body)).toBe(displayed);
     expect(displayed).toBeVisible();
     expect(openStorage).toHaveBeenCalledTimes(reads);
     expect(readSaved).not.toHaveBeenCalled();
     await pause();
     await act(async () => {
-      phase = 'active';
+      native.phase('active', false);
       app.move('active');
       scene.status('denied');
     });
@@ -151,22 +137,19 @@ test('settled Summary survives ordinary return without SQL reopen but loses its 
     expect(readSaved).not.toHaveBeenCalled();
     await pause();
     await act(async () => {
-      available = false;
-      scene.status('denied');
-      scene.lock();
-      notify({ kind: 'protectedData', available });
+      native.protect(false, () => {
+        scene.status('denied');
+        scene.lock();
+      });
     });
     expect(screen.getByTestId(body, hidden)).toBe(displayed);
     await act(async () => {
-      phase = 'active';
-      notify({ kind: 'foreground' });
+      native.phase('active');
       app.move('active');
     });
     expect(screen.getByTestId(body, hidden)).toBe(displayed);
     await act(async () => {
-      available = true;
-      scene.status('ready');
-      notify({ kind: 'protectedData', available });
+      native.protect(true, () => scene.status('ready'));
     });
     expect(screen.getByTestId(body)).toBe(displayed);
     expect(openStorage).toHaveBeenCalledTimes(reads);
@@ -199,9 +182,8 @@ test('settled Summary survives ordinary return without SQL reopen but loses its 
     });
     expect(screen.queryByTestId(body, hidden)).toBeNull();
     await act(async () => {
-      phase = 'active';
       scene.status('ready');
-      notify({ kind: 'foreground' });
+      native.phase('active');
       app.move('active');
     });
     await waitFor(() =>
@@ -217,4 +199,4 @@ test('settled Summary survives ordinary return without SQL reopen but loses its 
     app.restore();
     AppState.currentState = original;
   }
-});
+}

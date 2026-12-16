@@ -7,6 +7,7 @@ import {
 import Slider from '@react-native-community/slider';
 import {
   createContext,
+  useCallback,
   useContext,
   useLayoutEffect,
   useRef,
@@ -31,6 +32,7 @@ export const ConversationA2UIComposedOwner = createContext<
   | {
       surface: string;
       current: () => boolean;
+      canAct?: () => boolean;
       subscribe?: (listener: () => void) => () => void;
       revision?: number;
       tabSelections?: ConversationA2UITabSelections;
@@ -52,6 +54,7 @@ export function ConversationA2UIComposedControl({
       key={owner.surface + ':' + (owner.revision ?? 0)}
       control={control}
       current={owner.current}
+      canAct={owner.canAct}
       subscribe={owner.subscribe}
       tabSelections={
         owner.tabSelections?.resetRevision === owner.revision
@@ -80,7 +83,12 @@ export function ConversationA2UIComposedReset({ label }: { label: string }) {
       style={[styles.option, styles.reset]}
       onPress={() => {
         // A queued native press must not reinstate a retired form mount.
-        if (mountedOwner.current === owner && owner.current()) owner.reset?.();
+        if (
+          owner.canAct?.() !== false &&
+          mountedOwner.current === owner &&
+          owner.current()
+        )
+          owner.reset?.();
       }}
     >
       <AppText allowFontScaling>{label}</AppText>
@@ -90,15 +98,21 @@ export function ConversationA2UIComposedReset({ label }: { label: string }) {
 
 function MountedControl({
   control,
-  current,
+  current: owned,
+  canAct,
   subscribe,
   tabSelections,
 }: {
   control: ComposedControl;
   current: () => boolean;
+  canAct?: () => boolean;
   subscribe?: (listener: () => void) => () => void;
   tabSelections?: ConversationA2UITabSelections;
 }) {
+  const current = useCallback(
+    () => canAct?.() !== false && owned(),
+    [canAct, owned],
+  );
   const mounted = useRef(false);
   useLayoutEffect(() => {
     mounted.current = true;

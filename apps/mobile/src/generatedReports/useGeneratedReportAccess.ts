@@ -1,6 +1,7 @@
 import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import { useCallback, useLayoutEffect, useReducer, useRef } from 'react';
 import { AppState } from 'react-native';
+import { createNativeProtectedDataWitness } from '../storage/nativeProtectedData';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 import {
   subscribeLocalDataClear,
@@ -13,17 +14,19 @@ export function useGeneratedReportAccess(
   ownership: NavigationRouteOwnership | undefined,
   invalidate: () => void,
   abort: () => void,
-  retainOnBlur = false,
-  onAppSuspended?: () => void,
+  retainOnBlur: boolean,
+  suspend: () => void,
   onOrdinaryCover?: () => void,
 ) {
   const live = useRef({ active, ownership });
   live.current = { active, ownership };
+  const locked = useRef(false);
   const foreground = useRef(AppState.currentState === 'active');
   const [accessVersion, wake] = useReducer((version: number) => version + 1, 0);
   const canAccess = useCallback(
     () =>
       live.current.active &&
+      !locked.current &&
       foreground.current &&
       AppState.currentState === 'active' &&
       (live.current.ownership?.isCurrent() ?? true),
@@ -37,21 +40,14 @@ export function useGeneratedReportAccess(
   useLayoutEffect(() => {
     foreground.current = AppState.currentState === 'active';
     // Old rows cannot survive replacement of the route's ownership object.
-    if (!retainOnBlur || !foreground.current) (onOrdinaryCover ?? invalidate)();
+    if (!retainOnBlur) (onOrdinaryCover ?? invalidate)();
     let ready = canAccess();
     const sync = (appTransition = false) => {
       const next = canAccess();
       if (ready === next) return;
       ready = next;
       if (!next) {
-        if (
-          appTransition &&
-          !foreground.current &&
-          onAppSuspended &&
-          live.current.active &&
-          (live.current.ownership?.isCurrent() ?? true)
-        )
-          onAppSuspended();
+        if (appTransition) suspend();
         else if (onOrdinaryCover) onOrdinaryCover();
         else if (retainOnBlur && foreground.current) abort();
         else invalidate();
@@ -60,24 +56,32 @@ export function useGeneratedReportAccess(
     };
     const leave = ownership?.subscribe(() => {
       // Losing the actual route while suspended must disarm any pending return.
-      if (onAppSuspended && !foreground.current && !ownership.isCurrent())
-        (onOrdinaryCover ?? invalidate)();
+      if (!ready && !ownership.isCurrent()) (onOrdinaryCover ?? invalidate)();
       sync();
     });
     const clear = subscribeLocalDataClear(invalidate);
     const deleted = subscribeLocalSourceDeletion(invalidate);
     const appState = subscribeToAppStateChanges(value => {
       foreground.current = value === 'active';
-      if (retainOnBlur && !foreground.current && !ready)
-        (onOrdinaryCover ?? invalidate)();
       sync(true);
     });
+    const protection = createNativeProtectedDataWitness()?.subscribeToLoss(
+      () => {
+        locked.current = true;
+        sync(true);
+      },
+      () => {
+        locked.current = false;
+        sync(true);
+      },
+    );
     return () => {
       abort();
       leave?.();
       clear();
       deleted();
       appState.remove();
+      protection?.();
     };
   }, [
     abort,
@@ -86,7 +90,7 @@ export function useGeneratedReportAccess(
     invalidate,
     ownership,
     retainOnBlur,
-    onAppSuspended,
+    suspend,
     onOrdinaryCover,
   ]);
 

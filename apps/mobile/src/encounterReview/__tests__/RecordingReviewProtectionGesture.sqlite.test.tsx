@@ -9,6 +9,7 @@ import { AppState } from 'react-native';
 import { installReportAppState } from '../../routes/testSupport/generatedReportPublicSourceFixture';
 import { startStockSavedRecordingAnalysis } from '../testSupport/startStockSavedRecordingAnalysis';
 import { reviewCopy } from '../strings';
+import { t } from '../../i18n';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 
 import { RecordingReviewRoute } from '../../routes/RecordingReviewRoute';
@@ -41,16 +42,18 @@ test.each(['current', 'retired'] as const)(
       expect(screen.getByTestId(candidateId)).toHaveProp('value', approved);
       await fireEvent.press(save);
 
-      const expected =
-        protection === 'retired' ? reviewCopy.unavailable : reviewCopy.saved;
-      expect(await screen.findByText(expected)).toBeVisible();
-      expect(screen.queryByTestId(candidateId)).toBeNull();
-      expect(screen.queryByTestId('encounter-save')).toBeNull();
       if (protection === 'retired') {
+        expect(
+          await screen.findByText(t('encounterReview.approvalExpired')),
+        ).toBeVisible();
+        expect(screen.getByTestId(candidateId)).toHaveProp('value', approved);
+        expect(screen.queryByTestId('encounter-save')).toBeNull();
         expect(decide).not.toHaveBeenCalled();
         expect(screen.queryByText(reviewCopy.saved)).toBeNull();
         expect(await fixture.rows()).toEqual([]);
       } else {
+        expect(await screen.findByText(reviewCopy.saved)).toBeVisible();
+        expect(screen.queryByTestId(candidateId)).toBeNull();
         expect(decide).toHaveBeenCalledTimes(1);
         expect(await fixture.rows()).toMatchObject([
           { value: { kind: 'text', text: approved } },
@@ -65,7 +68,7 @@ test.each(['current', 'retired'] as const)(
 );
 
 test.each(['background', 'missed protection change'] as const)(
-  'returning to the saved recording withdraws the unapproved Apple review: %s',
+  'the mounted recording keeps an edited Apple review without using the receipt on return: %s',
   async interruption => {
     const previousPhase = AppState.currentState;
     AppState.currentState = 'active';
@@ -81,15 +84,30 @@ test.each(['background', 'missed protection change'] as const)(
       expect(screen.getByTestId('encounter-save')).toBeEnabled();
       const restoreCalls = restore.mock.calls.length;
 
-      if (interruption === 'background') await move('background');
-      else f.setProtectionGeneration('2686cef9-2adf-48e6-b055-c2a1777ba952');
-      await move('active');
-
-      expect(screen.getByTestId('encounter-status')).toHaveTextContent(
-        reviewCopy.unavailable,
-      );
-      expect(screen.queryByTestId(candidateId)).toBeNull();
-      expect(screen.queryByTestId('encounter-save')).toBeNull();
+      const field = screen.getByTestId(candidateId);
+      await fireEvent.changeText(field, 'Synthetic pending text');
+      const save = screen.getByTestId('encounter-save');
+      for (const phase of [
+        'inactive',
+        'active',
+        'inactive',
+        'background',
+        'active',
+      ] as const) {
+        if (
+          phase === 'background' &&
+          interruption === 'missed protection change'
+        )
+          f.setProtectionGeneration('2686cef9-2adf-48e6-b055-c2a1777ba952');
+        await move(phase);
+        expect(screen.getByTestId(candidateId)).toBe(field);
+        expect(field).toHaveProp('value', 'Synthetic pending text');
+        expect(screen.getByTestId('encounter-save')).toBe(save);
+        expect(save).toBeEnabled();
+        expect(screen.getByTestId('encounter-status')).toHaveTextContent(
+          reviewCopy.pending,
+        );
+      }
       expect(restore).toHaveBeenCalledTimes(restoreCalls);
       expect(decide).not.toHaveBeenCalled();
       expect(await fixture.rows()).toEqual([]);

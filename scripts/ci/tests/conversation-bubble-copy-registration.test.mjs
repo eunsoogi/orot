@@ -41,6 +41,11 @@ test('the iOS app compiles the bubble host exactly once and exposes its React vi
   assert.equal(allSources.split(build).length, 2, 'not in any other target');
   const native = read('apps/mobile/ios/OrotMobile/' + host + '.m');
   const react = read('apps/mobile/src/ragConversation/ConversationBubbleCopyHost.tsx');
+  assert.doesNotMatch(native, /WillResignActiveNotification|ProtectedDataWillBecomeUnavailable/);
+  assert.match(
+    native,
+    /canCopyRevision:[\s\S]*applicationState == UIApplicationStateActive &&\s+application\.isProtectedDataAvailable/,
+  );
   assert.match(native, /RCT_EXPORT_MODULE\(ConversationBubbleCopyView\)/);
   assert.match(react, /const name = 'ConversationBubbleCopyView'/);
 });

@@ -1,4 +1,9 @@
-import { fireEvent, screen, within } from '@testing-library/react-native';
+import {
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react-native';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import * as sessionOptions from '../../../aiFeatures/integration/conversationSessionOptions';
 
@@ -44,7 +49,7 @@ export async function exerciseDailyHistorySource(
   await fireEvent.press(screen.getByTestId('conversation-composer-history'));
   const historyID = 'conversation-read-only-transcript';
   const history = await screen.findByTestId(historyID);
-  expect(await within(history).findByText(title)).toBeVisible();
+  await waitFor(() => expect(within(history).getByText(title)).toBeVisible());
   await fireEvent.press(
     within(history).getByRole('button', { name: /건강 기록/u }),
   );

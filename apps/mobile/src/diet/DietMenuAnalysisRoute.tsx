@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 import { subscribeToAppStateChanges } from '../appEntry/appForeground';
+import { createNativeProtectedDataWitness } from '../storage/nativeProtectedData';
 import { t } from '../i18n';
 import { AdaptiveColumns } from '../layout/AdaptiveColumns';
 import { AppText as Text } from '../layout/AppText';
@@ -17,13 +18,9 @@ import type { DietRouteActions } from './dietRouteActions';
 import { useDietRepository, useDietSession } from './dietSession';
 import type { MealMenuRecognitionRun } from './mealMenuRecognition';
 
-/**
- * 메뉴 찾기 (SPEC 4, DESIGN_SPEC 2-4): the consent step when this account and model have not
- * agreed yet, then one request per saved meal with a progress ring. The meals are already
- * stored. "건너뛰기", `<`, the app lock and going to the background all stop the requests;
- * menus already filled stay. The end (saved alert, detail notice or Settings) runs once,
- * also when the screen was closed first.
- */
+/** Each saved meal gets one request, after consent for this account and model.
+ * Skip, Back, lock or leaving the app cancel active requests. Saved menus stay.
+ * The completion action runs once, even if the screen closed first. */
 export function DietMenuAnalysisRoute({
   actions,
 }: {
@@ -43,7 +40,9 @@ export function DietMenuAnalysisRoute({
   const [finished, setFinished] = useState(0);
   const [photoCounts, setPhotoCounts] = useState<readonly number[]>([]);
   const mounted = useRef(false);
-  const controller = useRef(new AbortController());
+  const controller = useRef<AbortController | null>(null);
+  const [protection] = useState(createNativeProtectedDataWitness);
+  const locked = useRef(false);
   const [declining, setDeclining] = useState(false);
   const deciding = useRef(false);
   const started = useRef(false);
@@ -71,28 +70,28 @@ export function DietMenuAnalysisRoute({
   );
 
   const start = useCallback(() => {
-    if (!request || started.current) return;
+    if (!request || started.current || session.getState().analysis !== request)
+      return;
     started.current = true;
-    if (request.mealIds.length === 0 || controller.current.signal.aborted)
-      return finish(null);
+    const { signal } = (controller.current ??= new AbortController());
+    if (request.mealIds.length === 0 || signal.aborted) return finish(null);
     ports
       .run({
         mealIds: request.mealIds,
         photoInput: request.gate.input,
-        signal: controller.current.signal,
+        signal,
         onProgress: count => {
           if (mounted.current) setFinished(count);
         },
       })
       .then(finish, () => finish(null));
-  }, [finish, ports, request]);
+  }, [finish, ports, request, session]);
 
   useEffect(() => {
     mounted.current = true;
-    const requests = controller.current;
     return () => {
       mounted.current = false;
-      requests.abort();
+      controller.current?.abort();
       // Closing settles this screen even when a cancelled provider resolves later.
       finish(null);
     };
@@ -103,12 +102,25 @@ export function DietMenuAnalysisRoute({
   }, [phase, start]);
 
   useEffect(() => {
-    // The app lock and the background stop the requests; nothing is resent on return.
+    // A cancelled request never owns the next consent tap.
+    const cancel = () => controller.current?.abort();
+    const stop = protection?.subscribeToLoss(
+      () => {
+        locked.current = true;
+        cancel();
+      },
+      () => {
+        locked.current = false;
+      },
+    );
     const subscription = subscribeToAppStateChanges(next => {
-      if (next !== 'active') controller.current.abort();
+      if (next !== 'active') cancel();
     });
-    return () => subscription.remove();
-  }, []);
+    return () => {
+      subscription.remove();
+      stop?.();
+    };
+  }, [protection]);
 
   useEffect(() => {
     if (!request || request.mealIds.length === 0) return;
@@ -136,20 +148,42 @@ export function DietMenuAnalysisRoute({
   // Keep the batch screen until the saved alert is acknowledged.
   const skip = () => {
     if (leaving.current || ended.current) return;
-    controller.current.abort();
+    controller.current?.abort();
     if (request?.next === 'saved') return finish(null);
     leaving.current = true;
     actions.onBack().catch(() => undefined);
   };
 
   const agree = async () => {
-    if (!request || deciding.current || leaving.current) return;
+    if (
+      !request ||
+      deciding.current ||
+      leaving.current ||
+      locked.current ||
+      session.getState().analysis !== request ||
+      (protection && !protection.isForeground())
+    )
+      return;
+    const decision = new AbortController();
+    controller.current = decision;
     deciding.current = true;
     setAgreeing(true);
     setFailed(false);
-    const agreed = await ports.agree(request.gate.input).catch(() => false);
+    const available = !protection || (await protection.confirmAvailable());
+    const current = () =>
+      mounted.current &&
+      !decision.signal.aborted &&
+      session.getState().analysis === request;
+    const agreed =
+      available &&
+      current() &&
+      (await ports.agree(request.gate.input).catch(() => false));
     if (!mounted.current) return;
     setAgreeing(false);
+    if (!current()) {
+      deciding.current = false;
+      return;
+    }
     if (agreed) setPhase('progress');
     else {
       deciding.current = false;

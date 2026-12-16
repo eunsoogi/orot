@@ -6,8 +6,10 @@ type Readiness = 'ready' | 'pending' | 'denied';
 /** Exercise the same native module and event names as installed consumer code. */
 export function installOverviewNativeSceneFixture({
   encounterProtectedDataGeneration,
+  protectedDataAvailable,
 }: {
   encounterProtectedDataGeneration?: () => Promise<unknown>;
+  protectedDataAvailable?: () => Promise<boolean>;
 } = {}) {
   const old = NativeModules.ConversationExecutionModule;
   let status: Readiness = 'ready';
@@ -16,8 +18,10 @@ export function installOverviewNativeSceneFixture({
   let active = 1;
   const emit = (event: { kind: string; available?: boolean }) =>
     DeviceEventEmitter.emit('ConversationExecutionChanged', event);
-  const restoreExecution = installNativeModule('ConversationExecutionModule', {
+  const removeListeners = jest.fn();
+  const bridge = {
     ...old,
+    ...(protectedDataAvailable && { protectedDataAvailable }),
     ...(encounterProtectedDataGeneration && {
       encounterProtectedDataGeneration,
     }),
@@ -31,9 +35,17 @@ export function installOverviewNativeSceneFixture({
           }
         : null,
     addListener: jest.fn(),
-    removeListeners: jest.fn(),
-  });
+    removeListeners,
+  };
+  const restoreExecution = installNativeModule(
+    'ConversationExecutionModule',
+    bridge,
+  );
   return {
+    removeListeners,
+    dailyReportProbe(probe: () => Promise<unknown>) {
+      bridge.dailyReportPresentationState = probe;
+    },
     status(next: Readiness) {
       if (status !== 'ready' && next === 'ready') active++;
       status = next;
@@ -43,6 +55,9 @@ export function installOverviewNativeSceneFixture({
     lock() {
       lock++;
       emit({ kind: 'protectedData', available: false });
+    },
+    unlock() {
+      emit({ kind: 'protectedData', available: true });
     },
     restore() {
       restoreExecution();

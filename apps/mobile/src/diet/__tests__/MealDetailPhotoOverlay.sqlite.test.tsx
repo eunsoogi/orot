@@ -1,5 +1,6 @@
 import '../../../test-support/mocks/navigationLeaveRegistration';
 import '../testSupport/mockMealPhotoNative';
+import { installDisplayTransitions } from '../../../test-support/displayTransitions';
 import {
   act,
   fireEvent,
@@ -18,6 +19,8 @@ import {
   dietScreenFixture,
 } from '../testSupport/dietScreenSupport';
 import { preparedPhoto } from '../testSupport/dietTestSupport';
+
+const transitions = installDisplayTransitions();
 
 test('the photo uses the saved meal stamp without a separate caption and a page change retires removal', async () => {
   const fixture = await dietScreenFixture();
@@ -74,6 +77,18 @@ test('the photo uses the saved meal stamp without a separate caption and a page 
     );
     const remove = screen.getByTestId('diet-meal-remove-photo');
     expect(remove).toHaveAccessibleName('이 사진 빼기');
+    const pager = screen.getByTestId('diet-meal-photo-pager');
+    const shownPhoto = screen.getByTestId('diet-meal-photo-open-' + first.id);
+    await transitions(() => {
+      expect(screen.getByTestId('diet-meal-photo-pager')).toBe(pager);
+      expect(screen.getByTestId('diet-meal-photo-open-' + first.id)).toBe(
+        shownPhoto,
+      );
+      expect(remove).toBeEnabled();
+      expect(screen.getByTestId('diet-meal-time-value')).toHaveTextContent(
+        formatMealTimestamp(adjusted, edited.utcOffsetMinutes),
+      );
+    });
     await fireEvent.press(remove);
     const accept = alert.mock.calls
       .at(-1)?.[2]

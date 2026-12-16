@@ -37,7 +37,7 @@ type SourceActions = Pick<
 type Props = {
   sourceActions: SourceActions;
   localDraftOwner?: ContextType<typeof ConversationA2UILocalDraftOwner>;
-  isEntryCurrent?: () => boolean;
+  isEntryCurrent?: import('./reportBookmarkOwnership').ReportBookmarkVisibility;
   session: ConversationSession;
   children: ReactNode;
   composer?: ReactNode;
@@ -58,6 +58,8 @@ export function ConversationWorkspace(props: Props) {
     trailingLane,
   } = useConversationWorkspaceBounds(props.routeKey);
   const dockComposer = useConversationVoiceOverDock();
+  const ownsPhotoDraft =
+    props.isEntryCurrent?.routeOwnsDraft ?? props.isEntryCurrent;
   return (
     <View
       ref={ref}
@@ -107,8 +109,8 @@ export function ConversationWorkspace(props: Props) {
                     sessionId={props.session.id}
                     ownerKey={props.photoOwnerKey}
                     routeCurrent={() =>
-                      (props.photoPresentationAllowed?.() ?? true) &&
-                      (props.isEntryCurrent?.() ?? true)
+                      props.photoPresentationAllowed?.() !== false &&
+                      ownsPhotoDraft?.() !== false
                     }
                     available={
                       !conversationComposerDisabled(props.session) &&

@@ -34,7 +34,12 @@ export function useRecordingTitleEligibility(
       settled = false;
       const request = ++revision;
       setProof(undefined);
-      if (AppState.currentState !== 'active' || !owner.isCurrent()) return;
+      if (
+        protectionLost ||
+        AppState.currentState !== 'active' ||
+        !owner.isCurrent()
+      )
+        return;
       const selected = providerSelectionStore.liveWitness();
       if (!selected) return;
       const current = () =>
@@ -70,15 +75,12 @@ export function useRecordingTitleEligibility(
     const stopProtection = createNativeProtectedDataWitness()?.subscribeToLoss(
       () => {
         protectionLost = true;
-        revision++;
-        settled = false;
-        setProof(undefined);
+        if (!settled) revision++;
       },
-      false,
       () => {
         if (!protectionLost) return;
         protectionLost = false;
-        if (AppState.currentState === 'active') refresh();
+        if (!settled && AppState.currentState === 'active') refresh();
       },
     );
     // An ordinary phase change only interrupts an unfinished read.

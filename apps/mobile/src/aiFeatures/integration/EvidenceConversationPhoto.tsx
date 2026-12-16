@@ -3,6 +3,7 @@ import { Image, StyleSheet } from 'react-native';
 import { subscribeToAppStateChanges } from '../../appEntry/appForeground';
 import { t } from '../../i18n';
 import { createNativeProtectedDataWitness } from '../../storage/nativeProtectedData';
+import { pendingPresentationRead } from '../../storage/pendingPresentationRead';
 import { AppText } from '../../layout/AppText';
 import type { EvidenceSourceDocument } from './evidenceSourceDocument';
 
@@ -29,79 +30,61 @@ export function EvidenceConversationPhoto({
   }, [loaded, photo]);
   useEffect(() => {
     if (!photo) return;
-    const controller = new AbortController();
     const protection = createNativeProtectedDataWitness();
-    let pending = true;
-    let painted = false;
-    let stopProtection: (() => void) | undefined;
-    const settle = () => {
-      pending = false;
-      stopProtection?.();
-      stopProtection = undefined;
-    };
+    let retired = false;
+    let painted: AbortSignal | undefined;
+    const current = () => !retired && photo.current();
+    const stopRead = pendingPresentationRead(
+      async signal => {
+        if (painted || !protection) return;
+        const pending = () =>
+          !signal.aborted && current() && protection.isForeground();
+        if (!pending()) return;
+        const image = await photo.read(signal);
+        if (
+          !image ||
+          !pending() ||
+          !(await protection.confirmAvailable()) ||
+          !pending()
+        )
+          return;
+        // The JPEG can finish before its outer archive proof and React commit.
+        // Keep the first-paint guard until layout, even after the file closes.
+        await new Promise<void>(resolve => {
+          const finish = () => {
+            signal.removeEventListener('abort', finish);
+            resolve();
+          };
+          signal.addEventListener('abort', finish);
+          setLoaded({
+            owner: photo,
+            image,
+            mayPaint: () =>
+              painted ? painted === signal && current() : pending(),
+            didPaint() {
+              painted = signal;
+              finish();
+            },
+          });
+        });
+      },
+      // A missing photo still leaves the saved description available.
+      () => {},
+      true,
+    );
     const retire = () => {
-      controller.abort();
-      settle();
+      retired = true;
+      stopRead();
       setLoaded({ owner: photo });
     };
-    const keepPending = () =>
-      pending &&
-      !controller.signal.aborted &&
-      photo.current() &&
-      protection?.isForeground() === true;
-    const mayPaint = () =>
-      (painted && !controller.signal.aborted && photo.current()) ||
-      keepPending();
     const unsubscribe = photo.subscribe(retire);
     const phase = subscribeToAppStateChanges(() => {
       if (!photo.current()) retire();
     });
-    const load = async () => {
-      if (!protection) return settle();
-      // Hold a separate first-paint fence beyond the native reader's scope.
-      // Outer report and archive reproof may still be awaiting after it exits.
-      stopProtection = protection.subscribeToLoss(() => {
-        if (!pending) return;
-        controller.abort();
-        settle();
-        // A cancelled first paint still leaves the saved source description.
-        setLoaded(undefined);
-      });
-      if (!pending) return settle();
-      try {
-        if (
-          !keepPending() ||
-          !(await protection.confirmAvailable()) ||
-          !keepPending()
-        )
-          return settle();
-        const image = await photo.read(controller.signal);
-        if (
-          !image ||
-          !keepPending() ||
-          !(await protection.confirmAvailable()) ||
-          !keepPending()
-        )
-          return settle();
-        setLoaded({
-          owner: photo,
-          image,
-          mayPaint,
-          didPaint() {
-            // Ordinary lock or background must not clear an already shown photo.
-            painted = true;
-            settle();
-          },
-        });
-      } catch {
-        settle();
-      }
-    };
-    if (photo.current()) load();
-    else retire();
+    if (!photo.current()) retire();
     return () => {
-      controller.abort();
-      settle();
+      retired = true;
+      stopRead();
       unsubscribe();
       phase.remove();
     };

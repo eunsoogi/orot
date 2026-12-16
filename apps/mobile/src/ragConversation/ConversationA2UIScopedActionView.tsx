@@ -41,6 +41,7 @@ export function ConversationA2UIScopedActionProvider({
   readonly surface: string | undefined;
   readonly isCurrent: () => boolean;
   readonly owner?: {
+    readonly canAct?: () => boolean;
     readonly subscribe?: (listener: () => void) => () => void;
     readonly dispatchAction?: (
       root: ConversationA2UINode,
@@ -49,6 +50,7 @@ export function ConversationA2UIScopedActionProvider({
   };
   readonly children: ReactNode;
 }) {
+  const canAct = owner?.canAct;
   const subscribe = owner?.subscribe;
   const dispatchAction = owner?.dispatchAction;
   const actions = conversationA2UIScopedActionsFor(root);
@@ -90,6 +92,7 @@ export function ConversationA2UIScopedActionProvider({
     };
     instance = {
       dispatch(spec) {
+        if (canAct?.() === false) return;
         if (retired || active.current !== instance || !isCurrent()) {
           retire();
           return;
@@ -119,7 +122,7 @@ export function ConversationA2UIScopedActionProvider({
       stop?.();
       retire();
     };
-  }, [actions, dispatchAction, isCurrent, root, subscribe, surface]);
+  }, [actions, canAct, dispatchAction, isCurrent, root, subscribe, surface]);
 
   return (
     <ConversationA2UIScopedActionHost.Provider value={host}>

@@ -5,7 +5,11 @@ import {
   subscribeLocalDataClear,
   subscribeLocalSourceDeletion,
 } from '../../storage/localDataClearEvents';
-import { beginSourceOpenTiming } from '../../providers/sourceOpenDiagnostic';
+import { pendingPresentationRead } from '../../storage/pendingPresentationRead';
+import {
+  beginSourceOpenTiming,
+  forwardSourceOpenTiming,
+} from '../../providers/sourceOpenDiagnostic';
 import { waitForSourcePresentation } from '../../ragConversation/publicSourcePresentation';
 import type { ColdConversationSourceOwner } from './coldConversationSourceResolvers';
 import type { EvidenceSourceReadResult } from './evidenceRegistry';
@@ -73,8 +77,10 @@ export function useEvidenceSourceDetailRead({
       });
     };
     const archived = Boolean(sourceOwner?.archiveCitation);
-    const clear = archived ? subscribeLocalDataClear(lost) : undefined;
-    const remove = archived ? subscribeLocalSourceDeletion(lost) : undefined;
+    const clear = subscribeLocalDataClear(lost);
+    const remove = subscribeLocalSourceDeletion((_, ids) => {
+      if (archived || !ids || ids.has(reference.sourceId)) lost();
+    });
     // A replaced database owner is a real owner change even when no clear or
     // deletion was announced. Compare the settled source's owner identity
     // synchronously on return; this neither re-reads nor shows loading.
@@ -93,41 +99,38 @@ export function useEvidenceSourceDetailRead({
       ? undefined
       : waitForSourcePresentation(controller.signal, localHeaderFallbackMs);
     if (readable) reveal.current = readable.shown;
-    const load = async () => {
-      try {
-        if ((readable && !(await readable.ready)) || !active()) return;
-        // The fallback also admits this mounted scaffold; retries and source
-        // switches do not wait for a layout event that may never repeat.
-        firstPresentationAdmitted.current = true;
-        const state = sourceOwner
-          ? await (readColdSource?.(
-              sourceOwner,
-              reference,
-              controller.signal,
-            ) ??
-              Promise.resolve<EvidenceSourceReadResult>({
-                status: 'unavailable',
-              }))
-          : await readSource(reference, controller.signal);
-        if (!active()) return;
-        if (state.status === 'available') {
-          if (state.retainedSourceCurrent?.() === false) return lost();
-          observation?.mark('source_open_detail_proof');
-        }
-        settled = state;
-        setResult({ reference, sourceOwner, attempt, reader, state });
-      } catch {
-        if (active())
-          setResult({
-            reference,
-            sourceOwner,
-            attempt,
-            reader,
-            state: { status: 'unavailable' },
-          });
+    const load = async (signal: AbortSignal) => {
+      if ((readable && !(await readable.ready)) || !active() || signal.aborted)
+        return;
+      forwardSourceOpenTiming(controller.signal, signal);
+      // The fallback also admits this mounted scaffold; retries and source
+      // switches do not wait for a layout event that may never repeat.
+      firstPresentationAdmitted.current = true;
+      const state = sourceOwner
+        ? await (readColdSource?.(sourceOwner, reference, signal) ??
+            Promise.resolve<EvidenceSourceReadResult>({
+              status: 'unavailable',
+            }))
+        : await readSource(reference, signal);
+      if (!active() || signal.aborted) return;
+      if (state.status === 'available') {
+        if (state.retainedSourceCurrent?.() === false) return lost();
+        observation?.mark('source_open_detail_proof');
       }
+      settled = state;
+      setResult({ reference, sourceOwner, attempt, reader, state });
     };
-    load();
+    const stop = pendingPresentationRead(load, () => {
+      if (active())
+        setResult({
+          reference,
+          sourceOwner,
+          attempt,
+          reader,
+          state: { status: 'unavailable' },
+        });
+    });
+    controller.signal.addEventListener('abort', stop, { once: true });
     return () => {
       controller.abort();
       clear?.();

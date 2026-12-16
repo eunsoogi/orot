@@ -50,68 +50,45 @@ export function OverviewDailyReportNativeBody({
     'dailyReportSources' | 'sendRagMessage'
   >;
 }) {
-  const [admitted, setAdmitted] = useState<{
-    readonly lease: typeof lease;
-    readonly proof: typeof confirmProtection;
-    readonly sessionId: number;
-  }>();
+  // The shell already admitted this exact publication before the push.
+  // Route and phase changes renew action tickets, never the displayed body.
   const active = useRef<AbortController | undefined>(undefined);
-  const [actionStamp, setActionStamp] = useState<object>();
+  const [actionStamp, setActionStamp] = useState<AbortController>();
   const pending = useRef<AbortController | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const [, refresh] = useReducer((n: number) => n + 1, 0);
   useLayoutEffect(() => {
-    let current = true;
+    let suspended = false;
     const parkActions = () => {
       pending.current?.abort();
       active.current?.abort();
       active.current = undefined;
       setActionStamp(undefined);
     };
-    const revoke = () => {
+    const wake = () => {
       parkActions();
-      setAdmitted(undefined);
-      lease.retire();
-    };
-    const wake = async () => {
-      parkActions();
-      if (AppState.currentState !== 'active' || !lease.current()) return;
+      if (suspended || AppState.currentState !== 'active' || !lease.current()) {
+        refresh();
+        return;
+      }
       const attempt = new AbortController();
       active.current = attempt;
-      try {
-        const confirmed = await confirmProtection(
-          attempt.signal,
-          () => current && active.current === attempt,
-        );
-        if (
-          !current ||
-          active.current !== attempt ||
-          AppState.currentState !== 'active'
-        )
-          return;
-        if (!confirmed || !lease.current()) revoke();
-        else {
-          setAdmitted({ lease, proof: confirmProtection, sessionId });
-          setActionStamp(attempt);
-        }
-      } catch {
-        if (current && active.current === attempt) revoke();
-      }
+      setActionStamp(attempt);
     };
     const removed = lease.subscribe(wake);
     const stopScene = sharedPublication.subscribeScene(phase => {
-      if (phase === 'suspended') parkActions();
-      else wake();
+      suspended = phase === 'suspended';
+      wake();
     });
     const epoch = sharedPublication.epoch();
     const publicationChanged = sharedPublication.subscribe(() => {
-      if (sharedPublication.epoch() !== epoch) revoke();
-      else refresh();
+      if (sharedPublication.epoch() !== epoch) lease.retire();
+      refresh();
     });
     const phase = subscribeToAppStateChanges(wake);
     wake();
     return () => {
-      current = false;
+      active.current?.abort();
       pending.current?.abort();
       active.current = undefined;
       removed();
@@ -119,12 +96,8 @@ export function OverviewDailyReportNativeBody({
       stopScene();
       phase.remove();
     };
-  }, [confirmProtection, lease, sessionId, sharedPublication]);
-  const renderAdmitted =
-    admitted?.lease === lease &&
-    admitted.proof === confirmProtection &&
-    admitted.sessionId === sessionId;
-  const publication = renderAdmitted ? lease.current() : undefined;
+  }, [lease, sessionId, sharedPublication]);
+  const publication = lease.current();
   const candidate = publication?.value;
   const saved =
     candidate?.context.identity.key === todayIdentity()?.key
@@ -139,8 +112,20 @@ export function OverviewDailyReportNativeBody({
     currentAction() &&
     store.getSnapshot().activeId === sessionId &&
     saved?.context.identity.key === todayIdentity()?.key;
-  const regenerate = () => {
-    if (!canAct() || pending.current || !publication) return;
+  const confirmAction = async () =>
+    !!actionStamp &&
+    canAct() &&
+    (await confirmProtection(actionStamp.signal, canAct).catch(() => false)) &&
+    canAct();
+  const regenerate = async () => {
+    if (
+      !publication ||
+      pending.current ||
+      !(await confirmAction()) ||
+      pending.current ||
+      !canAct()
+    )
+      return;
     const update = lease.beginUpdate();
     if (!update) return;
     const epoch = sharedPublication.epoch();
@@ -199,7 +184,11 @@ export function OverviewDailyReportNativeBody({
     >
       {saved && report ? (
         <>
-          <OverviewReportRemoval body={saved.report} current={canAct} />
+          <OverviewReportRemoval
+            body={saved.report}
+            current={canAct}
+            presented={currentAction}
+          />
           <OverviewDailyReportContent
             report={{ ...report, introduction: undefined }}
             savedSources={saved.context.sourceSnapshot?.records}
@@ -212,6 +201,7 @@ export function OverviewDailyReportNativeBody({
                 revision={saved.revision}
                 resolve={services.dailyReportSources}
                 allowAction={canAct}
+                confirmAction={confirmAction}
                 allowPresentation={currentAction}
                 controlsDisabled={busy}
                 onOpen={source => {

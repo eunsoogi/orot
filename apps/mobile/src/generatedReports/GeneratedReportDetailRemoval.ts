@@ -16,6 +16,7 @@ export function useGeneratedReportDetailRemoval(input: {
   revision?: number;
   visible: boolean;
   current: () => boolean;
+  presented?: () => boolean;
   routeCurrent: () => boolean;
   onDeleted?: () => Promise<boolean>;
 }) {
@@ -84,7 +85,7 @@ export function useGeneratedReportDetailRemoval(input: {
             accessibilityLabel: label,
             systemImageName: 'trash',
             destructive: true,
-            disabled: !admitted(),
+            disabled: !(input.presented ?? admitted)(),
             onPress: () => remove(row),
           },
         ]

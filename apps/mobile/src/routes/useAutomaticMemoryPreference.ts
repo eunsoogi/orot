@@ -144,7 +144,8 @@ export function useAutomaticMemoryPreference(
       if (current()) scope.refresh();
     };
     const sync = () => {
-      const next = ownership.isCurrent() && AppState.currentState === 'active';
+      const next =
+        !locked && ownership.isCurrent() && AppState.currentState === 'active';
       if (ownership.isRetained?.() === false) {
         active = false;
         invalidate();
@@ -161,14 +162,14 @@ export function useAutomaticMemoryPreference(
     const clear = subscribeLocalDataClear(invalidate);
     const stopProtection = createNativeProtectedDataWitness()?.subscribeToLoss(
       () => {
+        // Keep the preference and retire only the old read or write ticket.
         locked = true;
-        invalidate();
+        sync();
       },
-      false,
       () => {
         if (!locked) return;
         locked = false;
-        scope.refresh();
+        sync();
       },
     );
     sync();

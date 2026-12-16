@@ -1,3 +1,4 @@
+import { installDisplayTransitions } from '../../../test-support/displayTransitions';
 import { act, render, screen } from '@testing-library/react-native';
 import { Text } from 'react-native';
 import { useEffect } from 'react';
@@ -8,6 +9,7 @@ import { AppRetainedConversationTab } from '../AppRetainedConversationTab';
 import { useRootTabPresentation } from '../RetainedRootTabPresentation';
 import type { AppNavigationRoute } from '../appNavigationRoute';
 
+const transitions = installDisplayTransitions();
 jest.mock('../AppConversationScene', () => ({ isAppAiRoute: () => false }));
 
 test('retained Records mounts once and revokes hidden actions', async () => {
@@ -51,6 +53,13 @@ test('retained Records mounts once and revokes hidden actions', async () => {
   await view.rerender(renderTab('records'));
   expect(screen.getByText('Records visible')).toBeVisible();
   expect(mounted).toHaveBeenCalledTimes(1);
+  const ready = screen.getByText('Records visible');
+  await transitions(() => {
+    expect(screen.getByText('Records visible')).toBe(ready);
+    expect(ready).toBeVisible();
+    expect(mounted).toHaveBeenCalledTimes(1);
+    expect(push).not.toHaveBeenCalled();
+  });
   const staleCall = action;
   owns = false;
   await act(async () => staleCall());

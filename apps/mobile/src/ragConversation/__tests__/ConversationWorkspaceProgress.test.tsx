@@ -6,6 +6,8 @@ import {
   screen,
   within,
 } from '@testing-library/react-native';
+import { installDisplayTransitions } from '../../../test-support/displayTransitions';
+import { NavigationMotionContext } from '../../navigation/NavigationMotionContext';
 import { ConversationWorkspace } from '../ConversationWorkspace';
 import { ConversationHistory } from '../ConversationHistory';
 import type { ConversationSession } from '../conversationSessionTypes';
@@ -33,6 +35,7 @@ jest.mock('../../assistantAppearance/AssistantHeader', () => ({
 let hostWidth = 390;
 
 const originalWindow = Dimensions.get('window');
+const transitions = installDisplayTransitions();
 beforeEach(() => {
   hostWidth = 390;
   jest
@@ -64,16 +67,18 @@ const session: ConversationSession = {
 };
 function workspace(value: ConversationSession) {
   return (
-    <ConversationWorkspace session={value} sourceActions={actions}>
-      <ConversationHistory
-        {...actions}
-        messages={value.messages}
-        pendingMessage={value.pendingMessage}
-        requestSessionId={value.id}
-        requestActivity={value.requestActivity}
-        error={value.error}
-      />
-    </ConversationWorkspace>
+    <NavigationMotionContext.Provider value>
+      <ConversationWorkspace session={value} sourceActions={actions}>
+        <ConversationHistory
+          {...actions}
+          messages={value.messages}
+          pendingMessage={value.pendingMessage}
+          requestSessionId={value.id}
+          requestActivity={value.requestActivity}
+          error={value.error}
+        />
+      </ConversationWorkspace>
+    </NavigationMotionContext.Provider>
   );
 }
 const dots = () =>
@@ -133,7 +138,12 @@ test('retains progress when expanded streaming text is hidden and clears at comp
     }),
   );
   expect(dots()).toHaveLength(0);
-  expect(screen.getByText('완료 답변')).toBeTruthy();
+  const completed = screen.getByText('완료 답변');
+  await transitions(() => {
+    expect(screen.getByText('완료 답변')).toBe(completed);
+    expect(completed).toBeVisible();
+    expect(dots()).toHaveLength(0);
+  });
 });
 
 test('restored pages leave activity empty while retaining answers through reflow', async () => {
@@ -181,6 +191,13 @@ test('restored pages leave activity empty while retaining answers through reflow
         screen.queryByTestId('conversation-retained-tool-sources'),
       ).toBeNull();
   }
+  const answers = screen.getAllByText('Retained answer');
+  await transitions(() => {
+    const current = screen.getAllByText('Retained answer');
+    expect(current).toHaveLength(answers.length);
+    current.forEach((answer, index) => expect(answer).toBe(answers[index]));
+    expect(dots()).toHaveLength(0);
+  });
 });
 
 test('a new request exposes live events without reviving restored statuses', async () => {

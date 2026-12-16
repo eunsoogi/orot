@@ -36,6 +36,7 @@ export function DailyReportSourceLinks({
   revision,
   resolve,
   allowAction,
+  confirmAction,
   allowPresentation = allowAction,
   controlsDisabled = false,
   onOpen,
@@ -50,6 +51,7 @@ export function DailyReportSourceLinks({
   revision: number;
   resolve?: AiFeatureServices['dailyReportSources'];
   allowAction?: () => boolean;
+  confirmAction?: () => Promise<boolean>;
   allowPresentation?: () => boolean;
   controlsDisabled?: boolean;
   onOpen: (source: EvidenceReference) => void;
@@ -102,6 +104,11 @@ export function DailyReportSourceLinks({
     setBusy(true);
     setError(false);
     try {
+      // A refused gesture must not collapse previously resolved groups.
+      if (confirmAction && (!(await confirmAction()) || !ownsReply())) {
+        if (ownsReply()) setError(true);
+        return;
+      }
       const result = await resolve(
         identity,
         runId,

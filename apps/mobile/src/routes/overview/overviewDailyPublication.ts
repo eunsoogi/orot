@@ -1,5 +1,4 @@
 import { AppState } from 'react-native';
-import { subscribeToAppStateChanges } from '../../appEntry/appForeground';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServices';
 import type { NavigationRouteOwnership } from '../../navigation/navigationRouteContracts';
@@ -104,17 +103,25 @@ export function createOverviewDailyPublication() {
         inspect();
       });
     },
-    beginRead(routeCurrent: () => boolean) {
+    beginRead(routeCurrent: () => boolean, attempt: AbortSignal) {
       const identity = new AbortController();
       const sequence = ++reads;
       staged?.abort();
       staged = identity;
-      const fail = () => {
+      // A suspended attempt is not an empty/deleted report. The same read
+      // resumes (or only its admission resumes) without retiring the last body.
+      const cancel = () => {
+        if (staged !== identity) return;
+        identity.abort();
+        staged = undefined;
+      };
+      attempt.addEventListener('abort', cancel, { once: true });
+      const fail = (withdraw = false) => {
         if (staged !== identity) return;
         identity.abort();
         staged = undefined;
         completed = sequence;
-        shown = undefined;
+        if (withdraw) shown = undefined;
         notify();
       };
       try {
@@ -122,17 +129,7 @@ export function createOverviewDailyPublication() {
           scene = bindDailyReportSceneAdmission(retire);
           if (!scene) return { fail, publish: async () => fail() };
           const admission = scene;
-          const phase = subscribeToAppStateChanges(state => {
-            if (state !== 'active' && state !== 'unknown' && staged) {
-              staged.abort();
-              staged = undefined;
-              notify();
-            }
-          });
-          stop = () => {
-            admission.dispose();
-            phase.remove();
-          };
+          stop = admission.dispose;
         }
       } catch {
         fail();
@@ -171,7 +168,10 @@ export function createOverviewDailyPublication() {
             staged = undefined;
             notify();
           } finally {
-            fail();
+            fail(
+              report.status === 'empty' ||
+                report.presentationOwner?.() === false,
+            );
           }
         },
       };

@@ -53,19 +53,19 @@ export async function createHarness() {
   };
   const selected = { current: 'diet' as AppRootTab };
   let available = true;
-  let loss = () => {};
-  let restored = () => {};
+  const losses = new Set<() => void>();
+  const restored = new Set<() => void>();
   const confirmAvailable = jest.fn(async () => available);
   jest.mocked(createNativeProtectedDataWitness).mockReturnValue({
     isForeground: () => AppState.currentState === 'active',
     readAvailability: async () => available,
     confirmAvailable,
-    subscribeToLoss(onLoss, _, onAvailable) {
-      loss = onLoss;
-      restored = onAvailable ?? (() => {});
+    subscribeToLoss(onLoss, onAvailable) {
+      losses.add(onLoss);
+      if (onAvailable) restored.add(onAvailable);
       return () => {
-        loss = () => {};
-        restored = () => {};
+        losses.delete(onLoss);
+        if (onAvailable) restored.delete(onAvailable);
       };
     },
   });
@@ -115,11 +115,11 @@ export async function createHarness() {
     photo,
     lock() {
       available = false;
-      loss();
+      for (const event of [...losses]) event();
     },
     unlock() {
       available = true;
-      restored();
+      for (const event of [...restored]) event();
     },
   };
 }

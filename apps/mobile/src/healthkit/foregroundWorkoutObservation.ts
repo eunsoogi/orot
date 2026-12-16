@@ -86,7 +86,7 @@ export function observeForegroundWorkoutChanges() {
   const lost = protection.subscribeToLoss(() => {
     commitAuthority.retire();
     owner.retire();
-  }, false);
+  });
   const clear = subscribeLocalDataClear(() => {
     selection = undefined;
     commitAuthority.retire();

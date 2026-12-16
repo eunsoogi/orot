@@ -11,6 +11,8 @@ import { healthContextFixture } from '../../aiFeatures/integration/testSupport/h
 import { answer } from '../../ragConversation/testSupport/structuredPossibilityReportFixture';
 import { installOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import { captureOverviewAppState } from './testSupport/overviewHeartForegroundFixture';
+import { monitorOverviewCreate } from './testSupport/overviewCreateContinuity';
+import { OverviewReportDetailContext } from './OverviewReportNavigation';
 import {
   installProtection,
   now,
@@ -18,7 +20,12 @@ import {
   stockSender,
 } from './testSupport/overviewPossibilityFixture';
 
-test('the selected typed Possibility body reuses its guarded read after ordinary foreground return', async () => {
+test.each([false, true])(
+  'Possibility action and body retain their appearance without another read (detail %s)',
+  checkPossibility,
+);
+
+async function checkPossibility(detail: boolean) {
   const f = await healthContextFixture();
   const originalPhase = AppState.currentState;
   AppState.currentState = 'active';
@@ -32,16 +39,27 @@ test('the selected typed Possibility body reuses its guarded read after ordinary
   const store = newStore();
   await store.attachExisting('selected', 0, now);
   const ownership = { isCurrent: () => true, subscribe: () => () => {} };
+  const action = monitorOverviewCreate(app, protection, scene);
   const mounted = await render(
-    <Screen store={store} send={send} ownership={ownership} />,
+    <OverviewReportDetailContext.Provider value={detail}>
+      <Screen store={store} send={send} ownership={ownership} />
+    </OverviewReportDetailContext.Provider>,
+    { wrapper: action.wrapper },
   );
   const hidden = { includeHiddenElements: true };
 
   try {
     expect(screen.queryByText(answer.observations, hidden)).toBeNull();
     await act(async () => scene.status('ready'));
-    const create = screen.getByTestId('overview-create-possibility');
+    const id = 'overview-create-possibility';
+    const create = screen.getByTestId(id);
     await waitFor(() => expect(create).toBeEnabled());
+    const initialReads = tx.mock.calls.length;
+    const initialChecks = protection.probe.mock.calls.length;
+    await action.check(id);
+    expect(tx).toHaveBeenCalledTimes(initialReads);
+    expect(protection.probe).toHaveBeenCalledTimes(initialChecks);
+    expect(generate).not.toHaveBeenCalled();
     await fireEvent.press(create);
     const displayed = await screen.findByText(answer.observations);
     expect(displayed).toBeVisible();
@@ -54,6 +72,10 @@ test('the selected typed Possibility body reuses its guarded read after ordinary
     const protectionChecks = protection.probe.mock.calls.length;
     expect(opened).toBeGreaterThan(0);
     expect(transactions).toBeGreaterThan(0);
+    await action.check(id, () => {
+      expect(screen.getByText(answer.observations)).toBe(displayed);
+      expect(displayed).toBeVisible();
+    });
     await act(async () => {
       scene.status('pending');
       app.move('background');
@@ -100,4 +122,4 @@ test('the selected typed Possibility body reuses its guarded read after ordinary
     AppState.currentState = originalPhase;
     f.close();
   }
-});
+}

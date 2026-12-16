@@ -1,3 +1,7 @@
+import {
+  loadReportPresentation,
+  readReportPage,
+} from './loadReportPresentation';
 import { reopenCatalogRow } from './retainedReportTap';
 import { GeneratedReportBookmarkAction } from './GeneratedReportBookmarkAction';
 import { GeneratedReportContent } from './GeneratedReportContent';
@@ -80,9 +84,8 @@ export function GeneratedReportBrowser({
       removal.current?.abort();
       const controller = new AbortController();
       request.current = controller;
-      const current = () =>
+      const owns = () =>
         request.current === controller &&
-        !controller.signal.aborted &&
         ownsRoute() &&
         (!last || catalogRowOwner(last)?.() !== false);
       if (append) {
@@ -94,29 +97,23 @@ export function GeneratedReportBrowser({
         setPagination('idle');
         setState('loading');
       }
-      try {
-        const reader = await open();
-        if (!current()) return;
-        if (reader.catalogOwnerCurrent?.() === false)
-          throw new Error('Catalog access unavailable.');
-        if (!current()) return;
-        const cursor = last && { createdAt: last.createdAt, key: last.key };
-        const page = await (reader.catalogOwnerCurrent
-          ? reader.list(cursor, current)
-          : reader.list(cursor));
-        if (!current()) return;
-        if (!admit(reader.catalogOwnerCurrent))
-          throw new Error('Catalog owner changed.');
-        setRows(previous => (append ? [...previous, ...page] : page));
-        setPagination(
-          page.length === 20 ? 'ready' : append ? 'complete' : 'idle',
-        );
-        if (!append) setState('ready');
-      } catch {
-        if (!current()) return;
-        if (append) setPagination('failed');
-        else setState('failed');
-      }
+      return loadReportPresentation(
+        controller.signal,
+        owns,
+        async current => {
+          const page = await readReportPage(open, current, admit, last);
+          if (!page || !current()) return;
+          setRows(previous => (append ? [...previous, ...page] : page));
+          setPagination(
+            page.length === 20 ? 'ready' : append ? 'complete' : 'idle',
+          );
+          if (!append) setState('ready');
+        },
+        () => {
+          if (append) setPagination('failed');
+          else setState('failed');
+        },
+      );
     },
     [admit, canAccess, open, ownsRoute, rows],
   );
@@ -143,26 +140,28 @@ export function GeneratedReportBrowser({
     abort();
     const controller = new AbortController();
     request.current = controller;
-    const selectedGeneration = ++generation.current;
+    const version = ++generation.current;
     setSelected(row);
     setDetail(null);
     setState('loading');
-    try {
+    const failed = () => setState('failed');
+    const load = async (current: () => boolean) => {
       const reader = await open();
-      if (controller.signal.aborted || !canAccess()) return;
-      const result = await reader.read(row, controller.signal, invalidate);
-      if (controller.signal.aborted || !canAccess()) return;
+      if (!current()) return;
+      const result = await reader.read(row, controller.signal, () => {
+        if (current()) invalidate();
+      });
+      if (!current()) return;
       // The listed row's database must still own the read it opened.
       if (catalogRowOwner(row)?.() === false) return invalidate();
       setDetail(
         result
-          ? { value: result, owner: controller, generation: selectedGeneration }
+          ? { value: result, owner: controller, generation: version }
           : null,
       );
       setState(result ? 'ready' : 'unavailable');
-    } catch {
-      if (!controller.signal.aborted && canAccess()) setState('failed');
-    }
+    };
+    return loadReportPresentation(controller.signal, canAccess, load, failed);
   }
   if (!onOpenDestination && (!active || ownership?.isCurrent() === false))
     return null;

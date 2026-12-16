@@ -56,7 +56,8 @@ export function SettingsReplyNotificationSection() {
         }
         setStatus(authorized ? null : 'denied');
       } catch {
-        if (revision === request.current) setStatus('error');
+        // A failed OS probe on return says nothing about a saved preference.
+        if (initialize && revision === request.current) setStatus('error');
       } finally {
         if (initialize) initializationPending = false;
       }

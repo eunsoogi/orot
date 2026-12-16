@@ -1,9 +1,12 @@
 import { appointment, now } from '../testSupport/appointmentSelection';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { installDisplayTransitions } from '../../../test-support/displayTransitions';
 import { Alert } from 'react-native';
 import AppointmentsScreen from '../AppointmentsScreen';
 import { withAppointmentChangeEvents } from '../appointmentChangeEvents';
 import { createAppointmentStore } from '../../../test-support/appointmentStore';
+
+const transitions = installDisplayTransitions();
 
 beforeEach(() => {
   jest.useFakeTimers();
@@ -88,6 +91,18 @@ test('keeps an explicitly selected appointment after cancellation', async () => 
     screen.getByTestId('appointment-time-input'),
     '12:03',
   );
+  const input = screen.getByTestId('appointment-clinic-input');
+  await transitions(() => {
+    expect(screen.getByTestId('appointment-clinic-input')).toBe(input);
+    expect(input).toHaveDisplayValue('new visit');
+    expect(screen.getByTestId('appointment-date-input')).toHaveDisplayValue(
+      '2026-10-20',
+    );
+    expect(screen.getByTestId('appointment-time-input')).toHaveDisplayValue(
+      '12:03',
+    );
+    expect(screen.getByTestId('appointment-save')).toBeEnabled();
+  });
   await fireEvent.press(screen.getByTestId('appointment-save'));
 
   expect(await screen.findByTestId('appointment-select-manual-1')).toBeTruthy();
