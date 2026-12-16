@@ -1,3 +1,7 @@
+import {
+  expectSharedBackEnabled,
+  requestSharedBack,
+} from '../../../test-support/requestSharedBack';
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/safeArea';
 import {
@@ -30,10 +34,9 @@ const scene = registerOverviewNativeSceneFixture();
 const shared = 'overview-analysis-daily-summary';
 const legacy = 'overview-daily-report-detail';
 
-const back = () => screen.getByTestId('navigation-back');
 const goBack = async () => {
-  await waitFor(() => expect(back()).toBeEnabled());
-  await fireEvent.press(back());
+  await waitFor(() => expectSharedBackEnabled());
+  await requestSharedBack();
 };
 jest.mock('@op-engineering/op-sqlite', () => ({
   IOS_LIBRARY_PATH: 'synthetic',

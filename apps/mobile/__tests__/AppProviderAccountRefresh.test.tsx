@@ -1,4 +1,5 @@
 import { systemChoices } from '../src/layout/testSupport/systemSelectionTestSupport';
+import { requestSharedBack } from '../test-support/requestSharedBack';
 import '../test-support/mocks/backupReady';
 import '../test-support/mocks/bloodPressureImport';
 import '../test-support/mocks/observationImport';
@@ -74,9 +75,9 @@ test('refreshes provider state after connected accounts sign in and sign out', a
     await screen.findByTestId('chatgpt-account-setup');
   };
   const returnToSettings = async (label: string) => {
-    await fireEvent.press(screen.getByTestId('navigation-back'));
+    await requestSharedBack();
     await screen.findByRole('button', { name: label });
-    await fireEvent.press(screen.getByTestId('navigation-back'));
+    await requestSharedBack();
     await screen.findByTestId('settings-title');
   };
   const openModelsAfterCredentialChange = async () => {
@@ -112,7 +113,7 @@ test('refreshes provider state after connected accounts sign in and sign out', a
   );
   expect(services.listModels).toHaveBeenCalledWith(account.issuedClientID);
 
-  await fireEvent.press(screen.getByTestId('navigation-back'));
+  await requestSharedBack();
   await openChatGPTDetail();
   await waitFor(() =>
     expect(screen.getByTestId('chatgpt-account-sign-out')).toBeEnabled(),

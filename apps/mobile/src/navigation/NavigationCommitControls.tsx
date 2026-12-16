@@ -19,15 +19,21 @@ export function NavigationCommitControls({
   save,
   cancel,
   disabled,
-  sideInset,
+  railSide,
+  railWidth,
 }: {
   reason?: string | null;
   save?: Control;
   cancel?: Control;
   disabled?: boolean;
-  sideInset?: { marginLeft?: number; marginRight?: number };
+  railSide?: 'left' | 'right';
+  railWidth?: number;
 }) {
   if (!reason && !save && !cancel) return null;
+  const sideInset =
+    railSide === 'left'
+      ? { marginLeft: railWidth }
+      : { marginRight: railWidth };
   return (
     <View
       style={[styles.footer, sideInset]}

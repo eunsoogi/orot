@@ -1,3 +1,4 @@
+import { requestSharedBack } from '../../../../test-support/requestSharedBack';
 import { openSavedWebSettingsFixture } from '../../../providers/selection/testSupport/SavedWebSearchRoundTrip.fixture';
 import {
   chooseSystemOption,
@@ -125,13 +126,13 @@ test.each([
           await fireEvent.changeText(await view.findByTestId(rootId), prompt);
         }
         await open();
-        await fireEvent.press(view.getByTestId('navigation-back'));
+        await requestSharedBack();
         const originalSettings = await view.findByTestId('settings-title');
         await fireEvent.press(view.getByTestId('settings-open-accounts'));
         expect(
           await view.findByTestId('settings-accounts-screen'),
         ).toBeTruthy();
-        await fireEvent.press(view.getByTestId('navigation-back'));
+        await requestSharedBack();
         expect(await view.findByTestId('settings-title')).toBe(
           originalSettings,
         );
@@ -195,7 +196,7 @@ test.each([
         );
         expect(view.queryByTestId('provider-selection-confirm')).toBeNull();
         expect(view.queryByTestId('inference-disclosure-sheet')).toBeNull();
-        await fireEvent.press(view.getByTestId('navigation-back'));
+        await requestSharedBack();
         await view.findByTestId('settings-title');
         if (conversation)
           await fireEvent.press(view.getByTestId('navigation-tab-overview'));

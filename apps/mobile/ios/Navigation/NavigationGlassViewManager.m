@@ -233,8 +233,8 @@ RCT_EXPORT_VIEW_PROPERTY(large, BOOL)
 RCT_EXPORT_VIEW_PROPERTY(color, UIColor)
 @end
 
-// UIKit owns the complete button, including native Glass highlighting and disabled accessibility.
 @interface RCT_EXTERN_MODULE (GlassIconButtonManager, RCTViewManager)
+RCT_EXPORT_VIEW_PROPERTY(navigationAction, NSDictionary)
 RCT_EXPORT_VIEW_PROPERTY(visualScale, CGFloat)
 RCT_EXPORT_VIEW_PROPERTY(symbolName, NSString)
 RCT_EXPORT_VIEW_PROPERTY(actionLabel, NSString)
@@ -242,7 +242,7 @@ RCT_EXPORT_VIEW_PROPERTY(actionHint, NSString)
 RCT_EXPORT_VIEW_PROPERTY(actionTestID, NSString)
 RCT_EXPORT_VIEW_PROPERTY(disabled, BOOL)
 RCT_EXPORT_VIEW_PROPERTY(busy, BOOL)
-// Native event names share one registry; do not collide with navigation's bubbling onAction.
+RCT_EXPORT_VIEW_PROPERTY(actionSelected, BOOL)
 RCT_EXPORT_VIEW_PROPERTY(onGlassIconPress, RCTDirectEventBlock)
 RCT_EXPORT_VIEW_PROPERTY(selector, NSDictionary)
 RCT_EXPORT_VIEW_PROPERTY(onMenuChoice, RCTDirectEventBlock)

@@ -7,6 +7,10 @@ import {
   NativeRemovalViewContext,
 } from './navigationNativeRemovalView';
 import { NavigationViewport } from './NavigationViewport';
+import {
+  useCompactRouteChrome,
+  readNavigationLeaveDisabled,
+} from './useCompactRouteChrome';
 import { NavigationActionBar } from './NavigationActionBar';
 import type {
   NavigationController,
@@ -30,7 +34,7 @@ import { useNavigationPrimaryActionHost } from './useNavigationPrimaryAction';
 import { NativeRouteStack } from './NativeRouteStack';
 import { NavigationRouteScene } from './NavigationRouteScene';
 import { navigationRouteAdapterStyles as styles } from './navigationRouteAdapterStyles';
-import { observeNavigationTest } from './navigationTestObservation';
+import { canNativeCompactRouteGoBack } from './navigationCompactBack';
 import { NavigationGeometryProvider } from './NavigationGeometryProvider';
 import {
   DockedKeyboardContext,
@@ -44,6 +48,7 @@ import type { NavigationRouteLayoutPolicy } from './appContentLayoutPolicy';
 
 export interface NavigationRouteAdapterProps<Name extends string> {
   readonly controller: NavigationController<Name>;
+  readonly compactChrome?: boolean;
   readonly leaveState?: NavigationLeaveStateSource<Name>;
   readonly children: (actions: NavigationRouteActions<Name>) => ReactNode;
   readonly scrollable?: boolean | ((route: NavigationRoute<Name>) => boolean);
@@ -57,9 +62,9 @@ export interface NavigationRouteAdapterProps<Name extends string> {
     | ((route: NavigationRoute<Name>) => NavigationRootTabs | undefined);
   readonly onNativeRouteRemovalComplete?: (routeKey: string) => void;
 }
-/** Shares route guards and Reduce Motion state with the native stack and action bar. */
 export function NavigationRouteAdapter<Name extends string>({
   controller,
+  compactChrome = false,
   leaveState,
   children,
   scrollable = false,
@@ -89,42 +94,33 @@ export function NavigationRouteAdapter<Name extends string>({
     snapshot.currentRoute.key,
     getLeaveStateSource,
   );
-  const canNativeGoBack = (routeKey: string) => {
-    if (snapshot.isTransitioning) {
-      observeNavigationTest('native-guard-transitioning', { routeKey });
-      return false;
-    }
-    try {
-      const state = getLeaveStateSource(routeKey)?.readState();
-      observeNavigationTest('native-guard-state', {
-        routeKey,
-        hasState: !!state,
-        canLeave: state?.canLeave !== false,
-        dirty: !!state?.hasUnsavedChanges,
-        recording: !!state?.isRecording,
-        ongoing: !!state?.hasOngoingOperation,
-      });
-      return (
-        !!state &&
-        state.canLeave !== false &&
-        !state.hasUnsavedChanges &&
-        !state.isRecording &&
-        !state.hasOngoingOperation
-      );
-    } catch {
-      observeNavigationTest('native-guard-read-failed', { routeKey });
-      return false;
-    }
-  };
-  const activeLeaveDisabled = (() => {
-    const source = getLeaveStateSource(snapshot.currentRoute.key);
-    if (snapshot.isTransitioning || !source) return true;
-    try {
-      return source.readState().canLeave === false;
-    } catch {
-      return true;
-    }
-  })();
+  const activeLeaveDisabled = readNavigationLeaveDisabled(
+    snapshot.isTransitioning,
+    getLeaveStateSource(snapshot.currentRoute.key),
+  );
+  const readLeaveDisabled = useCallback(() => {
+    const current = controller.getSnapshot();
+    return readNavigationLeaveDisabled(
+      current.isTransitioning,
+      getLeaveStateSource(current.currentRoute.key),
+    );
+  }, [controller, getLeaveStateSource]);
+  const chrome = useCompactRouteChrome({
+    controller,
+    snapshot,
+    enabled: compactChrome,
+    primary,
+    primaryAction,
+    leaveDisabled: activeLeaveDisabled,
+    readLeaveDisabled,
+  });
+  const canNativeGoBack = (routeKey: string) =>
+    canNativeCompactRouteGoBack(
+      routeKey,
+      snapshot,
+      chrome.ownsRouteBack,
+      getLeaveStateSource,
+    );
   const renderRoute = useCallback(
     (route: NavigationRoute<Name>) => {
       const active = route.key === snapshot.currentRoute.key;
@@ -140,11 +136,10 @@ export function NavigationRouteAdapter<Name extends string>({
         typeof contentLayoutOwner === 'function'
           ? contentLayoutOwner(route, routeRootTabs)
           : contentLayoutOwner;
-      // Keep the rail inside its native route while the stack spans the window.
-      // Route-owned Back follows the active rail; retained routes stay inert.
       return (
         <NavigationViewport
           active={active}
+          compact={active ? chrome.forTabs(routeRootTabs) : undefined}
           childHandlesSafeArea
           actionBar={
             active ? (
@@ -167,6 +162,9 @@ export function NavigationRouteAdapter<Name extends string>({
             snapshot={snapshot}
             childHandlesSafeArea={routeHandlesSafeArea}
             controller={controller}
+            escape={active ? chrome.escape : undefined}
+            routeGesture={active ? chrome.routeGesture : undefined}
+            escapeDisabled={activeLeaveDisabled}
             getLeaveStateSource={getLeaveStateSource}
             leaveStateOwner={getLeaveStateOwner(route.key)}
             key={route.key}
@@ -184,6 +182,7 @@ export function NavigationRouteAdapter<Name extends string>({
     },
     [
       children,
+      chrome,
       contentSafeAreaHandledByChild,
       contentLayoutOwner,
       controller,
@@ -220,6 +219,7 @@ export function NavigationRouteAdapter<Name extends string>({
                 <NativeRouteStack
                   controller={controller}
                   canNativeGoBack={canNativeGoBack}
+                  requestBack={chrome.requestBack}
                   isTransitioning={snapshot.isTransitioning}
                   reduceMotion={reduceMotion}
                   renderRoute={renderRoute}

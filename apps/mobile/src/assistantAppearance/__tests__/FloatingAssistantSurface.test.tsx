@@ -110,7 +110,7 @@ test('removes only decorative top padding for a safely reserved top indicator', 
   expect(screen.getAllByTestId('transcript')).toHaveLength(1);
 });
 
-test.each([320, 720])(
+test.each([320, 860])(
   'keeps a passive reply after the profile and outside the scroll reservation at width %s',
   async width => {
     const working = {
@@ -142,7 +142,19 @@ test.each([320, 720])(
     const accessory = screen.getByTestId('assistant-floating-reply-accessory');
     expect(overlay.children).toEqual([profile, accessory]);
     const label = screen.getByTestId('assistant-profile-label');
-    expect(profile).toContainElement(label);
+    const column = screen.getByTestId('assistant-profile-content-column');
+    expect(profile).toContainElement(column);
+    expect(column).toHaveStyle({
+      alignSelf: 'center',
+      width: '100%',
+      maxWidth: 720,
+    });
+    expect(column).toContainElement(label);
+    expect(column).not.toContainElement(
+      screen.getByTestId('assistant-floating-profile-material-frame', {
+        includeHiddenElements: true,
+      }),
+    );
     expect(label).toContainElement(
       screen.getByTestId('assistant-current-activity'),
     );
