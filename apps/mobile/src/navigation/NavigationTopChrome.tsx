@@ -13,11 +13,17 @@ export interface NavigationCompactChrome {
   readonly pages: readonly NavigationRouteAction[];
   readonly hasBack: boolean;
   readonly width: number;
-  readonly renderTop: (directCount: number, columns: number) => ReactNode;
+  readonly renderTop: (
+    directCount: number,
+    columns: number,
+    settingsOffset: number,
+  ) => ReactNode;
 }
 
-const target = 44;
-const gap = appSpacing.sm;
+export const floatingSettingsTarget = 44;
+export const floatingSettingsGap = appSpacing.sm;
+const target = floatingSettingsTarget;
+const gap = floatingSettingsGap;
 export const NavigationCompactChromeContext = createContext({
   moveSettings: false,
   directCount: null as number | null,
@@ -33,7 +39,7 @@ export function navigationTopChromePlan(
     1,
     Math.floor((width - 2 * gap + gap) / (target + gap)),
   );
-  const rows = Math.ceil((actions + Number(settings)) / columns);
+  const rows = actions ? Math.ceil((actions + Number(settings)) / columns) : 0;
   return {
     columns,
     height: rows === 0 ? 0 : rows * target + (rows + 1) * gap,
@@ -45,6 +51,7 @@ export function NavigationTopChrome({
   actions,
   settings,
   onSettings,
+  settingsOffset,
   columns,
   disabled,
   isCurrent,
@@ -52,6 +59,7 @@ export function NavigationTopChrome({
   readonly actions: readonly NavigationRouteAction[];
   readonly settings?: NavigationGlassAction;
   readonly onSettings: () => void;
+  readonly settingsOffset: number;
   readonly columns: number;
   readonly disabled: boolean;
   readonly isCurrent: () => boolean;
@@ -80,24 +88,12 @@ export function NavigationTopChrome({
       />
     );
   });
-  if (settings) {
+  if (settings && items.length) {
+    // Gear alone never participates in the content-height allocation.
     items.splice(
       Math.min(columns - 1, items.length),
       0,
-      <GlassIconButton
-        key={settings.id}
-        accessibilityRole="button"
-        accessibilityLabel={settings.accessibilityLabel}
-        accessibilityState={{
-          disabled: settings.disabled,
-          selected: settings.selected,
-        }}
-        disabled={settings.disabled}
-        onPress={onSettings}
-        style={styles.control}
-        symbolName={settings.systemImageName ?? 'gearshape'}
-        testID={settings.testID}
-      />,
+      <View key="settings-slot" pointerEvents="none" style={styles.control} />,
     );
   }
   const rows = [];
@@ -111,10 +107,32 @@ export function NavigationTopChrome({
   return (
     <View
       pointerEvents="box-none"
-      style={styles.stack}
-      testID="navigation-top-chrome"
+      style={[styles.stack, settings && styles.accessoryHost]}
+      testID={rows.length ? 'navigation-top-chrome' : undefined}
     >
       {rows}
+      {settings ? (
+        <View
+          pointerEvents="box-none"
+          style={[styles.floating, { end: gap + settingsOffset }]}
+          testID="navigation-floating-settings"
+        >
+          <GlassIconButton
+            navigationAction={{ ...settings, neutralSelection: true }}
+            accessibilityRole="button"
+            accessibilityLabel={settings.accessibilityLabel}
+            accessibilityState={{
+              disabled: settings.disabled,
+              selected: settings.selected,
+            }}
+            disabled={settings.disabled}
+            onPress={onSettings}
+            style={styles.control}
+            symbolName={settings.systemImageName ?? 'gearshape'}
+            testID={settings.testID}
+          />
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -123,4 +141,6 @@ const styles = StyleSheet.create({
   control: { width: target, height: target },
   row: { flexDirection: 'row', justifyContent: 'flex-end', gap },
   stack: { padding: gap, gap },
+  accessoryHost: { minHeight: target + 2 * gap },
+  floating: { position: 'absolute', top: gap, width: target, height: target },
 });

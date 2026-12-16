@@ -1,7 +1,8 @@
 import '../../../test-support/mocks/focusedRoute';
+import { FloatingSettingsInsetContext } from '../../layout/floatingSettingsInset';
 import { useFloatingIdentityInset } from '../FloatingIdentityInset';
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { OverviewFloatingProfileReply } from '../../routes/overview/OverviewFloatingProfileReply';
 import { FloatingAssistantSurface } from '../FloatingAssistantSurface';
 import {
@@ -207,3 +208,43 @@ test('reports exact reply space after measured surface, full profile and dock', 
   await app.rerender(surface(180));
   expect(onReplyViewport).toHaveBeenLastCalledWith(30);
 });
+
+test.each([
+  [320, 80],
+  [860, 0],
+] as const)(
+  'only the profile hit lane yields beside a floating gear at width %s',
+  async (width, expected) => {
+    const geometry = createNavigationGeometrySnapshot({
+      windowBounds: { x: 0, y: 0, width, height: 680 },
+      safeAreaInsets: { top: 0, left: 0, right: 0, bottom: 0 },
+      reservedRegionsSupported: true,
+      reservedRegions: [],
+    });
+    const frame = resolveNavigationContentFrame(
+      geometry,
+      resolveNavigationRootLayout(geometry),
+    );
+    await render(
+      <NavigationContentFrameContext.Provider value={frame}>
+        <FloatingSettingsInsetContext.Provider value={60}>
+          <FloatingAssistantSurface session={session}>
+            <Transcript />
+          </FloatingAssistantSurface>
+        </FloatingSettingsInsetContext.Provider>
+      </NavigationContentFrameContext.Provider>,
+    );
+    await fireEvent(
+      screen.getByTestId('assistant-floating-profile-frame'),
+      'layout',
+      {
+        nativeEvent: { layout: { height: 68 } },
+      },
+    );
+    const column = screen.getByTestId('assistant-profile-content-column');
+    const style = StyleSheet.flatten(column.props.style);
+    expect(style.paddingEnd ?? 0).toBe(expected);
+    expect(screen.getByTestId('assistant-profile-label')).toBeVisible();
+    expect(screen.getByTestId('transcript')).toHaveStyle({ paddingTop: 68 });
+  },
+);

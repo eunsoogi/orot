@@ -10,6 +10,8 @@ import { navigationRailPresentation } from './navigationRailPresentation';
 import type { NavigationRootLayout } from './navigationRootLayout';
 import {
   navigationTopChromePlan,
+  floatingSettingsTarget,
+  floatingSettingsGap,
   type NavigationCompactChrome,
 } from './NavigationTopChrome';
 import { DockedKeyboardContext } from './useDockedKeyboardPadding';
@@ -43,8 +45,16 @@ export function useCompactChromeGeometry(
   );
   const extra =
     physical && geometry ? compactTopExtra(physical, plan.height, geometry) : 0;
+  const settingsOffset =
+    compact?.settings && physical && geometry
+      ? floatingSettingsOffset({ ...physical, y: physical.y + extra }, geometry)
+      : 0;
   return {
     clearance: plan.height + extra,
+    settingsOffset,
+    floatingInset: compact?.settings
+      ? floatingSettingsTarget + 2 * floatingSettingsGap + settingsOffset
+      : 0,
     chrome: {
       moveSettings: Boolean(compact),
       directCount: compact ? directCount : null,
@@ -123,4 +133,31 @@ export function compactTopExtra(
       start = frame.y + frame.height;
   }
   return start - lane.y;
+}
+
+/** Seek laterally in the admitted safe/rail lane, not down into the title. */
+export function floatingSettingsOffset(
+  lane: NavigationGeometryRect,
+  geometry: NavigationGeometrySnapshot,
+) {
+  const gap = floatingSettingsGap;
+  const right = lane.x + lane.width - gap;
+  const top = lane.y + gap;
+  let edge = right;
+  for (const { frame } of geometry.reservedRegions
+    .filter(r => r.kind === 'occlusion' && r.isActive)
+    .sort((a, b) => b.frame.x - a.frame.x)) {
+    if (
+      frame.y < top + floatingSettingsTarget &&
+      frame.y + frame.height > top &&
+      frame.x < edge &&
+      frame.x + frame.width > edge - floatingSettingsTarget
+    ) {
+      edge = frame.x - gap;
+    }
+  }
+  return Math.min(
+    Math.max(0, right - lane.x - gap - floatingSettingsTarget),
+    right - edge,
+  );
 }
