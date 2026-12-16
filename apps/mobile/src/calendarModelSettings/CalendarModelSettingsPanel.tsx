@@ -4,15 +4,13 @@ import type { CalendarModelSettingsPanelProps } from './CalendarModelSettingsPan
 import { refreshCalendarModels } from './refreshCalendarModels';
 import { useCalendarModelConfirmation } from './useCalendarModelConfirmation';
 import { useEffect, useRef, useState } from 'react';
+import { useFeatureModelCommit } from '../providers/selection/FeatureModelCommitSurface';
 import { useCalendarModelActions } from './useCalendarModelActions';
 import { View } from 'react-native';
 
 import { AppText as Text } from '../layout/AppText';
 import { t } from '../i18n';
-import type {
-  ProviderSelection,
-  ProviderSelectionOption,
-} from '../providers/selection/types';
+import type { ProviderSelection, ProviderSelectionOption } from '../providers/selection/types';
 import { CalendarModelCatalog } from './CalendarModelCatalog';
 import ProviderSelectionConfirmation from '../providers/selection/ProviderSelectionConfirmation';
 import { resolveProviderSelection } from '../providers/selection/providerSelection';
@@ -34,9 +32,7 @@ export function CalendarModelSettingsPanel({
   const [saved, setSaved] = useState<ProviderSelection | null>(null);
   const [pending, setPending] = useState<ProviderSelectionOption | null>(null);
   const [apiOptions, setApiOptions] = useState<ProviderSelectionOption[]>([]);
-  const [displayedApiOptions, setDisplayedApiOptions] = useState<
-    ProviderSelectionOption[]
-  >([]);
+  const [displayedApiOptions, setDisplayedApiOptions] = useState<ProviderSelectionOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -62,7 +58,7 @@ export function CalendarModelSettingsPanel({
     setMessage('');
     calendarModelStore
       .load()
-      .then(value => {
+      .then((value) => {
         if (active) setSaved(value);
       })
       .catch(() => {
@@ -106,9 +102,7 @@ export function CalendarModelSettingsPanel({
       setRefreshing(false);
       setApiOptions([]);
       setDisplayedApiOptions([]);
-      setPending(value =>
-        value?.provider.id === calendarApiProvider ? null : value,
-      );
+      setPending((value) => (value?.provider.id === calendarApiProvider ? null : value));
     });
     const invalidate = () => {
       generation.current += 1;
@@ -123,16 +117,11 @@ export function CalendarModelSettingsPanel({
   }, [services, calendarModelStore, voiceSettingsStore]);
   useEffect(() => {
     onBusyChange(pending !== null || saving);
-    onStateChange?.(
-      { hasPendingSelection: pending !== null, isSavingSelection: saving },
-      true,
-    );
+    onStateChange?.({ hasPendingSelection: pending !== null, isSavingSelection: saving }, true);
   }, [pending, saving, onBusyChange, onStateChange]);
   const all = [...options, ...apiOptions];
   const current = all.find(
-    option =>
-      option.provider.id === pending?.provider.id &&
-      option.modelId === pending.modelId,
+    (option) => option.provider.id === pending?.provider.id && option.modelId === pending.modelId,
   );
   const resolution = pending
     ? resolveProviderSelection(
@@ -168,18 +157,30 @@ export function CalendarModelSettingsPanel({
     setPending,
     setMessage,
   });
+  const canConfirm = resolution?.ok === true && !loadError;
+  const featureCommit = useFeatureModelCommit(
+    featureSection?.active && pending
+      ? {
+          label: t('modelSettings.confirmLanguage'),
+          testID: 'provider-selection-confirm',
+          blocked: !canConfirm,
+          busy: saving,
+          reason: canConfirm ? null : t('modelSettings.accountReadFailed'),
+          onSave: confirm,
+          onCancel: () => setPending(null),
+        }
+      : undefined,
+  );
   const hasDock = useCalendarModelActions(
     pending !== null,
     saving,
     resolution?.ok === true && !loadError,
     confirm,
     () => setPending(null),
-    featureSection?.active ?? true,
+    !featureCommit && (featureSection?.active ?? true),
   );
   const savedOption = all.find(
-    option =>
-      option.provider.id === saved?.providerId &&
-      option.modelId === saved.modelId,
+    (option) => option.provider.id === saved?.providerId && option.modelId === saved.modelId,
   );
   // A saved API-key choice stays visible read-only while its catalog is unavailable.
   const savedReadOnly = savedOption
@@ -214,12 +215,10 @@ export function CalendarModelSettingsPanel({
         <ProviderSelectionConfirmation
           inlineConsent={false}
           summaryAbove
-          hasActionDock={hasDock}
+          hasActionDock={featureCommit || hasDock}
           option={current ?? pending}
-          blockedMessage={
-            resolution?.ok ? null : t('modelSettings.accountReadFailed')
-          }
-          canConfirm={resolution?.ok === true}
+          blockedMessage={featureCommit || canConfirm ? null : t('modelSettings.accountReadFailed')}
+          canConfirm={canConfirm}
           saving={saving}
           onConfirm={confirm}
           onCancel={() => setPending(null)}

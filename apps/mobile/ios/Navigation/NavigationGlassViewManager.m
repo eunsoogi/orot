@@ -146,7 +146,6 @@ RCT_EXPORT_VIEW_PROPERTY(onMaterialSwipeReveal, RCTDirectEventBlock)
     return [MaterialSwipeSurface new];
 }
 @end
-
 // React owns history text; the native table emits selection and deletion identities.
 @interface RCT_EXTERN_MODULE (ConversationHistoryViewManager, RCTViewManager)
 RCT_EXPORT_VIEW_PROPERTY(rows, NSArray)
@@ -154,7 +153,6 @@ RCT_EXPORT_VIEW_PROPERTY(onSelectSession, RCTDirectEventBlock)
 RCT_EXPORT_VIEW_PROPERTY(onDeleteSession, RCTDirectEventBlock)
 RCT_EXPORT_VIEW_PROPERTY(onContentHeightChange, RCTDirectEventBlock)
 @end
-
 // The composer owns input and actions in React; this view supplies only native material.
 @interface RCT_EXTERN_MODULE (ComposerGlassViewManager, RCTViewManager)
 RCT_EXPORT_VIEW_PROPERTY(rectangularMaterial, BOOL)
@@ -162,7 +160,6 @@ RCT_EXPORT_VIEW_PROPERTY(taperedMaterialHeight, CGFloat)
 RCT_EXPORT_VIEW_PROPERTY(solidTaperBottomInset, CGFloat)
 RCT_EXPORT_VIEW_PROPERTY(canvasColor, UIColor)
 @end
-
 // Inner section selection is independent of composer input and the app navigation rail.
 @interface RCT_EXTERN_MODULE (SectionSelectionGlassViewManager, RCTViewManager)
 RCT_EXPORT_VIEW_PROPERTY(selectionTarget, NSDictionary)
@@ -247,4 +244,6 @@ RCT_EXPORT_VIEW_PROPERTY(disabled, BOOL)
 RCT_EXPORT_VIEW_PROPERTY(busy, BOOL)
 // Native event names share one registry; do not collide with navigation's bubbling onAction.
 RCT_EXPORT_VIEW_PROPERTY(onGlassIconPress, RCTDirectEventBlock)
+RCT_EXPORT_VIEW_PROPERTY(selector, NSDictionary)
+RCT_EXPORT_VIEW_PROPERTY(onMenuChoice, RCTDirectEventBlock)
 @end

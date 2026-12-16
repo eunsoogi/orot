@@ -17,10 +17,8 @@ import {
   resolutionMessage,
 } from './providerSelectionScreenPresentation';
 import { providerSelectionText } from './text';
-import type {
-  ProviderSelectionOption,
-  ProviderSelectionResolution,
-} from './types';
+import type { ProviderSelectionOption, ProviderSelectionResolution } from './types';
+import { useFeatureModelCommit } from './FeatureModelCommitSurface';
 import { useNavigationRouteActions } from '../../navigation/useNavigationRouteActions';
 
 /** Keeps selection, disclosure and final actions in the parent page's continuous scroll flow. */
@@ -64,6 +62,29 @@ export function ProviderSelectionFooter({
   readonly onConfirm: () => void;
   readonly onCancel: () => void;
 }) {
+  const canConfirm = resolution?.ok === true && searchReviewStatus === 'ready';
+  const reason =
+    searchReviewStatus === 'ready'
+      ? (resolutionMessage(resolution) ??
+        (canConfirm ? null : providerSelectionText.unavailableProvider))
+      : t(
+          searchReviewStatus === 'unreadable'
+            ? 'modelSettings.searchConsentUnavailable'
+            : 'modelSettings.searchConsentLoading',
+        );
+  const featureCommit = useFeatureModelCommit(
+    featureLayout && registerActions && option
+      ? {
+          label: t('modelSettings.confirmLanguage'),
+          testID: 'provider-selection-confirm',
+          blocked: !canConfirm,
+          busy: saving,
+          reason,
+          onSave: onConfirm,
+          onCancel,
+        }
+      : undefined,
+  );
   const hasDock = useNavigationRouteActions(
     [
       {
@@ -72,11 +93,7 @@ export function ProviderSelectionFooter({
         accessibilityLabel: t('modelSettings.confirmLanguage'),
         testID: 'provider-selection-confirm',
         systemImageName: 'checkmark',
-        disabled:
-          saving ||
-          !option ||
-          resolution?.ok !== true ||
-          searchReviewStatus !== 'ready',
+        disabled: saving || !option || resolution?.ok !== true || searchReviewStatus !== 'ready',
         busy: saving,
         onPress: onConfirm,
       },
@@ -94,20 +111,13 @@ export function ProviderSelectionFooter({
           ]
         : []),
     ],
-    registerActions,
+    registerActions && !featureCommit,
   );
   const inlineIdleAction = !hasDock && !featureLayout;
   const remotePrivacy = inlineConsent && remoteAvailable;
   // The focused route may register its check without a visible footer. Keeping
   // an empty child here would add a second group gap before the next heading.
-  if (
-    !option &&
-    !saveError &&
-    !remotePrivacy &&
-    !showSummary &&
-    !inlineIdleAction
-  )
-    return null;
+  if (!option && !saveError && !remotePrivacy && !showSummary && !inlineIdleAction) return null;
   return (
     <View style={styles.footer} testID="provider-selection-footer">
       {saveError ? (
@@ -115,12 +125,8 @@ export function ProviderSelectionFooter({
           {providerSelectionText.storageSaveError}
         </Text>
       ) : null}
-      {option && searchReviewStatus !== 'ready' ? (
-        <Text
-          accessibilityRole={
-            searchReviewStatus === 'unreadable' ? 'alert' : 'progressbar'
-          }
-        >
+      {option && !featureCommit && searchReviewStatus !== 'ready' ? (
+        <Text accessibilityRole={searchReviewStatus === 'unreadable' ? 'alert' : 'progressbar'}>
           {t(
             searchReviewStatus === 'unreadable'
               ? 'modelSettings.searchConsentUnavailable'
@@ -136,8 +142,7 @@ export function ProviderSelectionFooter({
           retainLocalPrivacy={featureLayout}
           consentChoices={
             <>
-              {mealChoice &&
-              option.privacyBoundary === 'selected-context-remote' ? (
+              {mealChoice && option.privacyBoundary === 'selected-context-remote' ? (
                 <SettingsConsentSwitch
                   name="mealRecords"
                   copy={t('modelSettings.consentMealRecords')}
@@ -164,24 +169,18 @@ export function ProviderSelectionFooter({
               ) : null}
             </>
           }
-          blockedMessage={resolutionMessage(resolution)}
+          blockedMessage={featureCommit ? null : resolutionMessage(resolution)}
           canConfirm={resolution?.ok === true && searchReviewStatus === 'ready'}
           saving={saving}
-          hasActionDock={hasDock || (featureLayout && !registerActions)}
+          hasActionDock={featureCommit || hasDock || (featureLayout && !registerActions)}
           onConfirm={onConfirm}
           onCancel={onCancel}
         />
       ) : (
         <>
-          {remotePrivacy ? (
-            <Text>{providerSelectionText.remotePrivacy}</Text>
-          ) : null}
-          {showSummary ? (
-            <ProviderSelectionCurrentSummary message={message} />
-          ) : null}
-          {inlineIdleAction ? (
-            <Button disabled title={t('modelSettings.confirmLanguage')} />
-          ) : null}
+          {remotePrivacy ? <Text>{providerSelectionText.remotePrivacy}</Text> : null}
+          {showSummary ? <ProviderSelectionCurrentSummary message={message} /> : null}
+          {inlineIdleAction ? <Button disabled title={t('modelSettings.confirmLanguage')} /> : null}
         </>
       )}
     </View>
@@ -200,16 +199,8 @@ export function ProviderSelectionCurrentSummary({
   const selected = message.startsWith(prefix);
   return (
     <ModelSelectionSummary
-      label={
-        draft
-          ? t('modelSettings.selectedAiPrefix')
-          : selected
-            ? prefix
-            : undefined
-      }
-      value={
-        draft ?? (selected ? message.slice(prefix.length).trimStart() : message)
-      }
+      label={draft ? t('modelSettings.selectedAiPrefix') : selected ? prefix : undefined}
+      value={draft ?? (selected ? message.slice(prefix.length).trimStart() : message)}
       testID="provider-selection-current"
     />
   );

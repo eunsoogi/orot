@@ -1,15 +1,18 @@
-import { AppButton } from '../../layout/AppButton';
+import { Pressable } from 'react-native';
+import { AppSymbol } from '../../layout/AppSymbol';
+import { appColors } from '../../layout/appColors';
+import { providerSettingsStyles as shared } from '../../layout/providerSettingsPresentation';
 import { t } from '../../i18n';
 import { apiKeyProviders } from '../apiKey/apiKeyProviderRegistry';
 import type { ApiKeyCatalogControls } from '../apiKey/useApiKeySelectionOptions';
 
 export const connectedFeatureCatalogs = (catalog?: ApiKeyCatalogControls) =>
   apiKeyProviders
-    .filter(item => {
+    .filter((item) => {
       const state = catalog?.states?.[item.id];
       return state && state.status !== 'disconnected';
     })
-    .map(item => ({ id: item.id, label: item.displayName }));
+    .map((item) => ({ id: item.id, label: item.displayName }));
 
 export function SettingsFeatureCatalogAction({
   catalog,
@@ -18,16 +21,45 @@ export function SettingsFeatureCatalogAction({
   readonly catalog?: ApiKeyCatalogControls;
   readonly family: string;
 }) {
-  const item = connectedFeatureCatalogs(catalog).find(
-    choice => choice.id === family,
-  );
+  const item = connectedFeatureCatalogs(catalog).find((choice) => choice.id === family);
   return item && catalog ? (
-    <AppButton
-      size="compact"
-      variant="text"
-      title={t('modelSettings.refreshProviderModels', { provider: item.label })}
-      disabled={catalog.refreshing}
-      onPress={catalog.refresh}
+    <FeatureCatalogRefreshButton
+      provider={item.label}
+      busy={catalog.refreshing}
+      onRefresh={catalog.refresh}
     />
   ) : null;
+}
+
+/** Same compact 44pt action beside each model selector. */
+export function FeatureCatalogRefreshButton({
+  provider,
+  busy,
+  disabled,
+  onRefresh,
+  testID,
+}: {
+  readonly provider: string;
+  readonly busy: boolean;
+  readonly disabled?: boolean;
+  readonly onRefresh: () => void | Promise<void>;
+  readonly testID?: string;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={t('modelSettings.refreshProviderModels', { provider })}
+      accessibilityState={{ busy, disabled: busy || disabled }}
+      disabled={busy || disabled}
+      onPress={onRefresh}
+      style={shared.action}
+      testID={testID}
+    >
+      <AppSymbol
+        name="arrow.triangle.2.circlepath"
+        size={18}
+        color={busy || disabled ? appColors.secondary : appColors.primary}
+      />
+    </Pressable>
+  );
 }

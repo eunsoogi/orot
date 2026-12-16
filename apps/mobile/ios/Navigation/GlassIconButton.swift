@@ -34,21 +34,61 @@ final class GlassIconButton: UIButton {
     }
 
     @objc var disabled = false {
-        didSet { isEnabled = !disabled }
+        didSet { isEnabled = !disabled && (selector == nil || menu != nil) }
     }
 
     @objc var busy = false {
-        didSet { accessibilityValue = busy ? NSLocalizedString("action.busy", tableName: "NativeInterfaceCopy", comment: "Accessible busy state") : nil }
+        didSet { accessibilityValue = (selector?["value"] as? String) ?? (busy ? NSLocalizedString("action.busy", tableName: "NativeInterfaceCopy", comment: "Accessible busy state") : nil) }
     }
 
     @objc var onGlassIconPress: RCTDirectEventBlock?
+    @objc var onMenuChoice: RCTDirectEventBlock?
+    @objc var selector: NSDictionary? {
+        didSet {
+            guard selector != oldValue else { return }
+            selectionRevision &+= 1
+            updateSelectionMenu()
+            configure()
+        }
+    }
+    private var selectionRevision = 0
+
+    /// This UIKit control anchors the system popup over the visible React row.
+    /// A changed descriptor or retired control cannot select a stale menu item.
+    private func updateSelectionMenu() {
+        guard let selector else {
+            menu = nil
+            showsMenuAsPrimaryAction = false
+            return
+        }
+        let revision = selectionRevision
+        let choices = selector["choices"] as? [[String: Any]] ?? []
+        let actions = choices.compactMap { choice -> UIAction? in
+            guard let id = choice["id"] as? String,
+                  let title = choice["label"] as? String else { return nil }
+            let blocked = choice["disabled"] as? Bool == true
+            return UIAction(
+                title: title,
+                attributes: blocked ? .disabled : [],
+                state: choice["checked"] as? Bool == true ? .on : .off
+            ) { [weak self] _ in
+                guard let self, !blocked, isEnabled,
+                      window?.windowScene?.activationState == .foregroundActive,
+                      revision == selectionRevision else { return }
+                onMenuChoice?(["id": id])
+            }
+        }
+        menu = actions.isEmpty ? nil : UIMenu(children: actions)
+        showsMenuAsPrimaryAction = menu != nil
+        accessibilityValue = selector["value"] as? String
+    }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
         // A directly initialized UIButton subclass must expose its own accessible action.
         isAccessibilityElement = true
         addAction(UIAction { [weak self] _ in
-            guard let self, isEnabled else { return }
+            guard let self, isEnabled, selector == nil else { return }
             onGlassIconPress?([:])
         }, for: .touchUpInside)
         configure()
@@ -67,6 +107,11 @@ final class GlassIconButton: UIButton {
     /// A filled system fallback is intentionally opaque when transparency is disabled or unavailable.
     @objc private func configure() {
         configuredSize = bounds.size
+        if selector != nil {
+            configuration = .plain()
+            isEnabled = !disabled && menu != nil
+            return
+        }
         let scale = visualScale.isFinite ? max(0.5, min(1, visualScale)) : 1
         var config: UIButton.Configuration
         if #available(iOS 26.0, *), !UIAccessibility.isReduceTransparencyEnabled {

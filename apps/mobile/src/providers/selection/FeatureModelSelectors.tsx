@@ -1,5 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import type { ReactNode } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { t } from '../../i18n';
 import { AppSymbol } from '../../layout/AppSymbol';
 import { AppText } from '../../layout/AppText';
@@ -8,9 +8,9 @@ import { appSpacing } from '../../layout/appSpacing';
 import { appTypography } from '../../layout/appTypography';
 import { settingsListSurface } from '../../routes/settingsListColors';
 import { SettingsListRowFrame } from '../../routes/SettingsListRowFrame';
-import { CompactSelectOption } from '../../layout/CompactSelectOption';
+import { SystemSelectionMenu, type SystemSelectionChoice } from '../../layout/GlassIconButton';
 
-type Choice = Readonly<{ id: string; label: string; disabled?: boolean }>;
+type Choice = SystemSelectionChoice;
 type Field = 'provider' | 'model' | 'tool';
 type ModelField = Readonly<{
   selected?: Choice;
@@ -27,11 +27,12 @@ export function FeatureModelSelectors({
   providers,
   models,
   disabled,
-  active = true,
   onProvider,
   onModel,
   onEngage,
   catalogAction,
+  catalogStatus,
+  details,
   tool,
 }: {
   readonly testID: string;
@@ -45,13 +46,10 @@ export function FeatureModelSelectors({
   readonly onModel: (id: string) => void;
   readonly onEngage: () => void;
   readonly catalogAction?: ReactNode;
+  readonly catalogStatus?: ReactNode;
+  readonly details?: ReactNode;
   readonly tool?: ModelField;
 }) {
-  const [expanded, setExpanded] = useState<Field>();
-  useEffect(() => {
-    if (disabled || !active || (expanded === 'tool' && tool?.disabled))
-      setExpanded(undefined);
-  }, [disabled, active, expanded, tool?.disabled]);
   const row = (
     field: Field,
     selected: Choice | undefined,
@@ -67,58 +65,34 @@ export function FeatureModelSelectors({
           : 'modelSettings.featureModel',
     );
     const value = selected?.label ?? t('modelSettings.featureNotSelected');
-    const canExpand =
-      options.length > 0 || (field === 'model' && Boolean(catalogAction));
-    const blocked = disabled || fieldDisabled || !canExpand;
+    const refresh = field === 'model' ? catalogAction : null;
     return (
-      <View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={label}
-          accessibilityValue={{ text: value }}
-          accessibilityState={{
-            disabled: blocked,
-            expanded: expanded === field,
-          }}
-          disabled={blocked}
-          style={styles.row}
-          testID={testID + '-' + field}
-          onPress={() => {
-            onEngage();
-            setExpanded(current => (current === field ? undefined : field));
-          }}
-        >
-          <SettingsListRowFrame last={field === (tool ? 'tool' : 'model')}>
-            <AppText style={styles.label}>{label}</AppText>
-            <AppText style={styles.value}>{value}</AppText>
-            <AppSymbol
-              name="chevron.up.chevron.down"
-              size={12}
-              color={appColors.secondary}
-            />
-          </SettingsListRowFrame>
-        </Pressable>
-        {active && !blocked && expanded === field ? (
-          <View
-            style={styles.choices}
-            testID={testID + '-' + field + '-choices'}
+      <View style={styles.fieldRow}>
+        <View style={styles.fieldControl}>
+          <SystemSelectionMenu
+            label={label}
+            value={value}
+            selected={selected?.id}
+            choices={options}
+            disabled={disabled || fieldDisabled}
+            testID={testID + '-' + field}
+            onSelect={(id) => {
+              onEngage();
+              select(id);
+            }}
           >
-            <View accessibilityRole="radiogroup">
-              {options.map((option, index) => (
-                <CompactSelectOption
-                  key={option.id}
-                  label={option.label}
-                  testID={testID + '-' + field + '-choice-' + index}
-                  selected={selected?.id === option.id}
-                  disabled={option.disabled === true}
-                  onPress={() => {
-                    setExpanded(undefined);
-                    select(option.id);
-                  }}
-                />
-              ))}
+            <View style={styles.row}>
+              <SettingsListRowFrame last={field === (tool ? 'tool' : 'model')}>
+                <AppText style={styles.label}>{label}</AppText>
+                <AppText style={styles.value}>{value}</AppText>
+                <AppSymbol name="chevron.up.chevron.down" size={12} color={appColors.secondary} />
+              </SettingsListRowFrame>
             </View>
-            {field === 'model' ? catalogAction : null}
+          </SystemSelectionMenu>
+        </View>
+        {refresh ? (
+          <View style={styles.refresh} testID={testID + '-model-refresh-lane'}>
+            {refresh}
           </View>
         ) : null}
       </View>
@@ -128,9 +102,9 @@ export function FeatureModelSelectors({
     <View style={settingsListSurface} testID={testID}>
       {row('provider', provider, providers, onProvider)}
       {row('model', model, models, onModel)}
-      {tool
-        ? row('tool', tool.selected, tool.options, tool.onSelect, tool.disabled)
-        : null}
+      {tool ? row('tool', tool.selected, tool.options, tool.onSelect, tool.disabled) : null}
+      {catalogStatus}
+      {details}
     </View>
   );
 }
@@ -164,8 +138,7 @@ const styles = StyleSheet.create({
     color: appColors.text,
     textAlign: 'right',
   },
-  choices: {
-    paddingHorizontal: appSpacing.lg,
-    paddingBottom: appSpacing.md,
-  },
+  fieldRow: { flexDirection: 'row', alignItems: 'center' },
+  fieldControl: { flex: 1, minWidth: 0 },
+  refresh: { flexShrink: 0, paddingRight: appSpacing.sm },
 });

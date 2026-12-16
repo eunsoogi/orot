@@ -25,27 +25,24 @@ export function VoiceSettingsSaveSection({
   useEffect(() => {
     // iOS does not implement accessibilityLiveRegion; announce once.
     if (declined && Platform.OS === 'ios')
-      AccessibilityInfo.announceForAccessibility(
-        t('modelSettings.voicePairReviewDeclined'),
-      );
+      AccessibilityInfo.announceForAccessibility(t('modelSettings.voicePairReviewDeclined'));
   }, [declined]);
   if (!inline && !declined && !message) return null;
   return (
     <View style={styles.section}>
       {inline ? (
-        <Button
-          title={label}
-          testID="voice-settings-save"
-          disabled={disabled}
-          onPress={onSave}
-        />
+        <Button title={label} testID="voice-settings-save" disabled={disabled} onPress={onSave} />
       ) : null}
       {declined ? (
         <Text accessibilityRole="text" testID="voice-pair-review-declined">
           {t('modelSettings.voicePairReviewDeclined')}
         </Text>
       ) : null}
-      {message ? <Text accessibilityRole="alert">{message}</Text> : null}
+      {message ? (
+        <View style={styles.catalogContent}>
+          <Text accessibilityRole="alert">{message}</Text>
+        </View>
+      ) : null}
     </View>
   );
 }
