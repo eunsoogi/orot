@@ -3,22 +3,18 @@ import * as splashScreen from '../src/appEntry/StartupLoadingScreen';
 import * as reports from '../src/routes/overview/OverviewReportNavigation';
 import * as artifactWidget from '../src/routes/overview/OverviewArtifactWidget';
 import * as possibilityRead from '../src/generatedReports/readLatestOwnedPossibility';
-import * as summaryRead from '../src/routes/overview/overviewHealthSummaryRead';
 
 /** `task` numbers the synchronous JavaScript run that logged the event:
  * events of one run share it, so no frame can be drawn between them. */
 export type TimelineEvent = { at: number; event: string; task: number };
-export type Card = 'summary' | 'possibility' | 'daily' | 'visit';
+export type Card = 'possibility' | 'daily' | 'visit';
 type Restorable = { mockRestore(): void };
 export type SavedReadDelays = {
-  /** Delay (ms) of the first saved read of each card, during startup. */
-  readonly startupSummaryMs?: number;
+  /** Delay (ms) of the first saved Possibility read, during startup. */
   readonly startupPossibilityMs?: number;
-  /** The first (startup) saved read of this card fails. */
-  readonly failStartup?: 'summary' | 'possibility';
-  /** Delay (ms) of the live Summary storage open and of each later
-   * Possibility read, after first display. */
-  readonly liveSummaryOpenMs?: number;
+  /** The first (startup) saved Possibility read fails. */
+  readonly failStartup?: 'possibility';
+  /** Delay (ms) of each later Possibility read, after first display. */
   readonly livePossibilityMs?: number;
 };
 
@@ -76,7 +72,6 @@ export function observeStartupScreens(log: (event: string) => void) {
     reports,
     'OverviewReportLauncher',
     (props: React.ComponentProps<typeof reports.OverviewReportLauncher>) => {
-      const name = props.kind === 'health-summary' ? 'summary' : 'possibility';
       const state =
         props.receipt === 'verified-empty'
           ? 'empty'
@@ -85,7 +80,7 @@ export function observeStartupScreens(log: (event: string) => void) {
             : props.receipt === 'ready'
               ? 'shown'
               : 'loading';
-      return `card ${name} ${phase(props.startupPreview)} ${state}`;
+      return `card possibility ${phase(props.startupPreview)} ${state}`;
     },
   );
   observe(
@@ -105,57 +100,31 @@ export function observeStartupScreens(log: (event: string) => void) {
   return spies;
 }
 
-/** Record (and optionally slow or fail) the saved Summary and Possibility
- * reads. The first read of each card is the startup read. */
+/** Record (and optionally slow or fail) the saved Possibility reads. The
+ * first read is the startup read. */
 export function observeSavedReads(
   log: (event: string) => void,
   delays: SavedReadDelays,
 ) {
-  const reads = { summary: 0, possibility: 0 };
-  const slowRead =
-    <A extends unknown[], R>(
-      card: 'summary' | 'possibility',
-      actual: (...args: A) => Promise<R>,
-    ) =>
-    async (...args: A) => {
-      const first = reads[card]++ === 0;
-      log(`${card} saved read started`);
-      try {
-        await wait(
-          first
-            ? card === 'summary'
-              ? delays.startupSummaryMs
-              : delays.startupPossibilityMs
-            : card === 'possibility'
-              ? delays.livePossibilityMs
-              : 0,
-        );
-        if (first && delays.failStartup === card)
-          throw new Error('Synthetic saved read failure');
-        return await actual(...args);
-      } finally {
-        log(`${card} saved read completed`);
-      }
-    };
-  // Capture the actual reads before the spies replace them.
-  const summary = slowRead('summary', summaryRead.readOverviewHealthSummary);
-  const possibility = slowRead(
-    'possibility',
-    possibilityRead.readLatestOwnedPossibility,
-  );
-  const open = summaryRead.openOverviewHealthSummaryStorage;
+  let reads = 0;
+  // Capture the actual read before the spy replaces it.
+  const actual = possibilityRead.readLatestOwnedPossibility;
   return [
     jest
-      .spyOn(summaryRead, 'readOverviewHealthSummary')
-      .mockImplementation(summary),
-    jest
       .spyOn(possibilityRead, 'readLatestOwnedPossibility')
-      .mockImplementation(possibility),
-    jest
-      .spyOn(summaryRead, 'openOverviewHealthSummaryStorage')
       .mockImplementation(async (...args) => {
-        await wait(delays.liveSummaryOpenMs);
-        return open(...args);
+        const first = reads++ === 0;
+        log('possibility saved read started');
+        try {
+          await wait(
+            first ? delays.startupPossibilityMs : delays.livePossibilityMs,
+          );
+          if (first && delays.failStartup === 'possibility')
+            throw new Error('Synthetic saved read failure');
+          return await actual(...args);
+        } finally {
+          log('possibility saved read completed');
+        }
       }),
   ];
 }

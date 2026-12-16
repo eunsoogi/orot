@@ -9,15 +9,10 @@ import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evi
 import { loadSavedVisitQuestionState } from '../../aiFeatures/integration/savedVisitQuestions';
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { createLocalHealthEvidenceRepository } from '../../healthEvidence/localEvidenceRepository';
-import { createConversationSessions } from '../../ragConversation/conversationSessions';
 import { answer } from '../../ragConversation/testSupport/structuredPossibilityReportFixture';
-import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { attachReadableRecordList } from '../../storage/readableRecordList';
 import { noteOverviewSchemaVersion } from '../../storage/overviewReadTrace';
-import { agentMemoryDatabaseFacade } from '../../storage/agentMemoryDatabaseFacade';
 import { failingDatabase } from './testSupport/overviewTraceScene';
-import { overviewHealthSummaryFixture } from './testSupport/overviewHealthSummaryFixture';
-import { useOverviewHealthSummaryArtifact } from './useOverviewHealthSummaryArtifact';
 import {
   installProtection,
   now,
@@ -114,85 +109,6 @@ test.each(['sql', 'decode'] as const)('Visit questions: %s', async mode => {
     f.close();
   }
 });
-
-test.each(['sql', 'sql_logic', 'open', 'decode'] as const)(
-  'Health Summary: %s',
-  async mode => {
-    const f = await overviewHealthSummaryFixture();
-    installProtection(true);
-    let failing = false;
-    // As the app opens it: the owner's facade, which the read reports.
-    const facade = agentMemoryDatabaseFacade(
-      failingDatabase(
-        f.database,
-        /symptom_summary_runs/,
-        () => failing,
-        mode === 'sql_logic' ? 'no such column: result_json' : undefined,
-      ),
-    );
-    const storage = Object.assign(createConversationArtifactStorage(facade), {
-      databaseOwner: facade,
-    });
-    const store = createConversationSessions(
-      f.services.conversationSessionOptions!(),
-    );
-    const openStorage = async () => {
-      if (failing && mode === 'open')
-        throw new Error('The encrypted database is not open.');
-      return storage;
-    };
-    const Card = () =>
-      useOverviewHealthSummaryArtifact({
-        active: true,
-        store,
-        services: f.services,
-        openStorage,
-        onOpenSource: jest.fn(),
-        onLinkError: jest.fn(),
-      }) ?? null;
-    let view: Awaited<ReturnType<typeof render>> | undefined;
-    try {
-      await store.synchronizeModel();
-      const seed = await render(<Card />);
-      await fireEvent.press(
-        await screen.findByTestId('overview-artifact-health-summary-create'),
-      );
-      expect(await screen.findByTestId('health-summary-card')).toBeVisible();
-      await seed.unmount();
-      sink.report.mockReset();
-      if (mode !== 'decode') failing = true;
-      else
-        await f.database.execute(
-          "UPDATE symptom_summary_runs SET result_json = '{}'",
-        );
-      view = await render(<Card />);
-      expect(
-        await screen.findByTestId('overview-artifact-health-summary-retry'),
-      ).toBeVisible();
-      // A read that failed after acquiring its owner names that owner's
-      // version; one that never acquired an owner, none (#3150 QA).
-      const log = await traced(
-        'health_summary',
-        mode,
-        mode === 'open' ? 'unavailable' : String(CURRENT_SCHEMA_VERSION),
-      );
-      if (mode === 'sql' || mode === 'sql_logic')
-        expect(log).toMatch(
-          new RegExp(
-            ` p=execute q=[a-z_.]+ r=failed c=error e=${mode === 'sql' ? 10 : 1}\\b`,
-          ),
-        );
-      else if (mode === 'open') expect(log).toMatch(/ p=open r=failed /);
-      else expect(log).toMatch(/ p=decode r=(reject|failed)\b/);
-      expect(log).toMatch(/ p=commit r=(error|unavailable)\b/);
-    } finally {
-      failing = false;
-      await view?.unmount();
-      store.dispose();
-      f.close();
-    }
-  },
-);
 
 test.each(['sql', 'decode'] as const)('Possibility: %s', async mode => {
   const fixture = await healthContextFixture();

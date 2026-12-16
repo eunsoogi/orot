@@ -12,11 +12,7 @@ import { createSymptomSummaryStorage } from '../../../storage/symptomSummaryStor
 import { conversationExecutionNative } from '../../../ragConversation/conversationExecutionNative';
 import { possibilityReportTemplate } from '../../../ragConversation/conversationReportTemplate';
 import { answer } from '../../../ragConversation/testSupport/structuredPossibilityReportFixture';
-import {
-  requestEvidence,
-  summaryFixtureReady,
-  selectedSummaryFixtureReply,
-} from '../testSupport/healthSummarySelectionReply';
+import { requestEvidence } from '../testSupport/requestEvidenceAlias';
 import { syntheticPossibilityReportWorkflow } from '../testSupport/possibilityReportWorkflow';
 import { createAiFeatureServices } from '../featureServices';
 import { localData } from '../testSupport/featureServiceFixtures';
@@ -39,12 +35,6 @@ const reports = [
     '오늘 있었던 건강 기록을 한눈에 볼 보고서로 만들어 줘',
     '오늘의 핵심',
     'daily-report-request',
-  ],
-  [
-    'health-summary',
-    '최근 건만 말고 내 건강 기록의 중요한 내용을 정리해 줘',
-    '건강 정보 요약',
-    'conversation-open-health-summary',
   ],
   [
     'possibilities',
@@ -81,41 +71,18 @@ test.each(
       request => {
         if (intent === 'possibilities') return possibility.workflow(request);
         const { messages, tools } = request;
-        if (intent === 'health-summary') {
-          // ChatGPT Plan gets the readiness directive as plain system text,
-          // not a response format or a JSON-schema prompt.
-          const decision = messages[0];
-          const ready =
-            summaryFixtureReady(request) ??
-            (decision?.role === 'system' &&
-            typeof decision.content === 'string' &&
-            decision.content.endsWith(
-              'Otherwise return only {"decision":"ready_to_finalize"}; do not author an answer.',
-            )
-              ? { decision: 'ready_to_finalize' }
-              : undefined);
-          const response = ready ?? selectedSummaryFixtureReply(request);
-          if (response) {
-            if (!ready) final++;
-            return {
-              ...complete(JSON.stringify(response)),
-              structuredOutput: response,
-            };
-          }
-        } else {
-          const source = requestEvidence(messages);
-          if (source) {
-            final++;
-            const response: JsonObject = {
-              type: 'result',
-              value: { answerKind: 'grounded', answer },
-              citations: [source],
-            };
-            return {
-              ...complete(JSON.stringify(response)),
-              structuredOutput: response,
-            };
-          }
+        const source = requestEvidence(messages);
+        if (source) {
+          final++;
+          const response: JsonObject = {
+            type: 'result',
+            value: { answerKind: 'grounded', answer },
+            citations: [source],
+          };
+          return {
+            ...complete(JSON.stringify(response)),
+            structuredOutput: response,
+          };
         }
         const daily = messages.some(message => {
           if (
@@ -212,9 +179,7 @@ test.each(
       } else {
         await fireEvent.press(screen.getByTestId(shortcut));
       }
-      if (intent === 'health-summary')
-        expect(await screen.findByTestId('health-summary-card')).toBeVisible();
-      else expect(await screen.findByText(title)).toBeVisible();
+      expect(await screen.findByText(title)).toBeVisible();
       expect(transport.proposals).toEqual(method === 'typed' ? [prompt] : []);
       expect(intent === 'possibilities' ? possibility.finals() : final).toBe(1);
       const storage = feature.storage();
@@ -229,9 +194,7 @@ test.each(
         );
         expect(saved?.answer).toContain(answer.observations);
       } else {
-        expect(
-          saved?.[intent === 'daily-report' ? 'dailyReport' : 'healthSummary'],
-        ).toBeDefined();
+        expect(saved?.dailyReport).toBeDefined();
       }
     } finally {
       await feature.close();

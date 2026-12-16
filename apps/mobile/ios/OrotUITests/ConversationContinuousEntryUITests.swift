@@ -35,7 +35,7 @@ final class ConversationContinuousEntryUITests: OrotFailFastTestCase {
         XCTAssertTrue(UITestConditions.exists(divider) && headings.count == 1 && divider.frame.contains(headings.element.frame))
         XCTAssertGreaterThan(divider.frame.width, 200)
         XCTAssertLessThanOrEqual(restored.frame.maxY, divider.frame.minY)
-        for identifier in ["conversation-open-possibilities", "conversation-open-visit-questions", "conversation-open-health-summary", "daily-report-request"] {
+        for identifier in ["conversation-open-possibilities", "conversation-open-visit-questions", "daily-report-request"] {
             let action = app.buttons[identifier]
             XCTAssertTrue(UITestConditions.exists(action), identifier)
             FormUITestConditions.reveal(action, in: app, scroll: history)
@@ -43,6 +43,8 @@ final class ConversationContinuousEntryUITests: OrotFailFastTestCase {
             XCTAssertGreaterThanOrEqual(action.frame.height, 44)
             XCTAssertGreaterThanOrEqual(action.frame.minY, divider.frame.maxY)
         }
+        // Health Record Summary was removed and is never offered again.
+        XCTAssertFalse(app.buttons["conversation-open-health-summary"].exists)
         FormUITestConditions.reveal(choices, in: app, scroll: history, requireHittable: false)
         let screenshot = XCTAttachment(screenshot: app.screenshot())
         screenshot.name = "continuous-restored-choice-boundary"

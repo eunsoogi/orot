@@ -13,15 +13,10 @@ import { t } from '../src/i18n';
 
 jest.setTimeout(60_000);
 
-const loading = [
-  t('overview.widget.summary.loading'),
-  '저장한 질병 가능성 보고서를 확인하고 있어요.',
-];
-const failed = [
-  t('overview.widget.summary.error'),
-  '저장한 질병 가능성 보고서를 불러오지 못했어요.',
-];
+const loading = ['저장한 질병 가능성 보고서를 확인하고 있어요.'];
+const failed = ['저장한 질병 가능성 보고서를 불러오지 못했어요.'];
 const patternLauncher = 'overview-open-analysis-health-summary';
+// The removed Health Record Summary create action must never come back.
 const legacyCreate = 'overview-artifact-health-summary-create';
 const possibilityLauncher = 'overview-open-analysis-possibilities';
 const possibilityCreate = 'overview-create-possibility';
@@ -56,10 +51,7 @@ test('zero data keeps the pattern route idle and Disease Possibility usable afte
   });
   const settled = async () => {
     await waitFor(
-      () => {
-        expect(last(timeline.events, 'summary')).toBe('live empty');
-        expect(last(timeline.events, 'possibility')).toBe('live empty');
-      },
+      () => expect(last(timeline.events, 'possibility')).toBe('live empty'),
       { timeout: 10_000, interval: 50 },
     );
     const hidden = { includeHiddenElements: true };

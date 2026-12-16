@@ -5,7 +5,6 @@ import { GeneratedReportContent } from '../GeneratedReportContent';
 import type { GeneratedReportDetail } from '../types';
 import { OverviewPossibilityArtifact } from '../../routes/overview/OverviewPossibilityArtifact';
 import { OverviewDailyReportContent } from '../../routes/overview/OverviewDailyReportDetail';
-import { OverviewSummaryArtifact } from '../../routes/overview/OverviewDocumentNotices';
 import { OverviewReportDetailContext } from '../../routes/overview/OverviewReportNavigation';
 import { VisitDayQuestionsContent } from '../../routes/VisitDayQuestionsContent';
 import { possibilityReportTemplate } from '../../ragConversation/conversationReportTemplate';
@@ -119,7 +118,9 @@ test('the same stored Daily report uses the same reading body; actions stay outs
   expect(onRegenerate).not.toHaveBeenCalled();
 });
 
-test('a saved Health Summary uses the same section reading body in both details', async () => {
+// Health Record Summary was removed from At a Glance; a saved one still opens
+// with its full text in Records.
+test('a saved Health Summary keeps its section reading body in Records', async () => {
   const analysis = {
     presentation: 'symptom_summary' as const,
     hypotheses: [
@@ -145,33 +146,8 @@ test('a saved Health Summary uses the same section reading body in both details'
       savedReader
     />,
   );
-  const style = within(saved.getByTestId(surface)).getByText(text).props.style;
-  await saved.unmount();
-  const ui = await render(
-    <OverviewReportDetailContext.Provider value>
-      <OverviewSummaryArtifact
-        summary={{
-          result: {
-            reference: {
-              summaryId: 'synthetic',
-              window: {
-                fromInclusive: '2034-12-29T00:00:00Z',
-                toExclusive: at,
-                timeZone: 'UTC',
-              },
-            },
-            analysis,
-          },
-          onOpenSource: jest.fn(),
-          onLinkError: jest.fn(),
-        }}
-        testID="synthetic-analysis-summary"
-      />
-    </OverviewReportDetailContext.Provider>,
-  );
-  expect(within(ui.getByTestId(surface)).getByText(text).props.style).toEqual(
-    style,
-  );
+  expect(within(saved.getByTestId(surface)).getByText(text)).toBeVisible();
+  expect(saved.queryByTestId('regenerate-summary')).toBeNull();
 });
 
 test('a saved Visit widget shares the Records body and uses its own bullet presentation', async () => {

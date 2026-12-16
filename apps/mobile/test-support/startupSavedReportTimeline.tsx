@@ -140,19 +140,16 @@ export async function recordStartupTimeline(scenario: StartupTimelineScenario) {
   );
   return {
     events,
-    /** Wait until both report cards show a settled live result. */
+    /** Wait until the Possibility card shows a settled live result. */
     async settle(timeout = 20_000) {
       await waitFor(
         () => {
           expect(screen.queryByTestId('startup-surface')).toBeNull();
-          for (const card of ['summary', 'possibility'])
-            expect(
-              events.some(({ event }) =>
-                new RegExp(
-                  `^card ${card} live (shown|empty|error) shown$`,
-                ).test(event),
-              ),
-            ).toBe(true);
+          expect(
+            events.some(({ event }) =>
+              /^card possibility live (shown|empty|error) shown$/.test(event),
+            ),
+          ).toBe(true);
         },
         { timeout, interval: 50 },
       );

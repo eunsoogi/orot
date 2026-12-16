@@ -138,7 +138,6 @@ test('an unsaved or failed summary keeps its plain text without the reading layo
         result={summary({ savedSummary: { status } })}
         onOpenSource={jest.fn()}
         onLinkError={jest.fn()}
-        onRetry={jest.fn()}
       />,
     );
     expect(screen.queryAllByTestId(reportA2UISurfaceTestID)).toHaveLength(0);
@@ -146,9 +145,9 @@ test('an unsaved or failed summary keeps its plain text without the reading layo
       0,
     );
     expect(screen.getByText(longParagraph)).toBeVisible();
-    expect(
-      screen.getByRole('button', { name: '저장 다시 시도' }),
-    ).toBeVisible();
+    // A stored summary that failed to save is shown as read-only text; a new
+    // save attempt would be summary generation, which was retired.
+    expect(screen.queryByRole('button', { name: /다시 시도/ })).toBeNull();
     await view.unmount();
   }
 });

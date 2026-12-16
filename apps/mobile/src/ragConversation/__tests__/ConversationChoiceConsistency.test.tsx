@@ -10,15 +10,13 @@ import type { RagConversationOutcome } from '../service';
 const labels = [
   '질병 가능성 요청하기',
   '진료 질문 준비하기',
-  '건강 기록 요약하기',
   '일일 요약 요청하기',
 ];
 
-/** The same four actions survive entry selection, pending work and a remounted presentation. */
+/** The same three actions survive entry selection, pending work and a remounted presentation. */
 test.each([
   'conversation-open-possibilities',
   'conversation-open-visit-questions',
-  'conversation-open-health-summary',
 ])(
   'keeps choice order and removes prompt-copy controls after %s',
   async choice => {
@@ -42,7 +40,6 @@ test.each([
           retainedActions={{
             possibilities: actions.onOpenDiseaseHypotheses,
             visitQuestions: actions.onOpenVisitQuestions,
-            healthSummary: actions.onOpenHealthSummary,
           }}
         />
       );
@@ -63,6 +60,11 @@ test.each([
       expect(
         screen.queryByTestId('conversation-intent-use-suggestion'),
       ).toBeNull();
+      // Health Record Summary was removed and is never offered again.
+      expect(
+        screen.queryByTestId('conversation-open-health-summary'),
+      ).toBeNull();
+      expect(screen.queryByLabelText('건강 기록 요약하기')).toBeNull();
       return choices;
     };
     expectChoices();
