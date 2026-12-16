@@ -21,6 +21,7 @@ export function RecordingLibraryRowFace({
   title,
   at,
   durationMs,
+  dateLabel,
   review,
   reviewBadge,
   reviewText,
@@ -35,6 +36,7 @@ export function RecordingLibraryRowFace({
   readonly id: string;
   readonly title: string;
   readonly at: string;
+  readonly dateLabel?: string;
   readonly durationMs: number | null;
   readonly review?: string;
   readonly reviewBadge?: StyleProp<ViewStyle>;
@@ -50,7 +52,7 @@ export function RecordingLibraryRowFace({
     'accessibilityActions' | 'onAccessibilityAction'
   >;
 }) {
-  const recordedAt = formatRecordedAt(at);
+  const recordedAt = dateLabel ?? formatRecordedAt(at);
   const duration =
     durationMs === null
       ? t('recording.library.durationUnavailable')

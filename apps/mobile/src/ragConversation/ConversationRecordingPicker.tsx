@@ -8,7 +8,11 @@ import { MaterialLibraryFace } from '../layout/MaterialLibrarySwipeRow';
 import { RecordingLibraryHeading } from '../recording/RecordingLibraryHeading';
 import { RecordingLibraryRowFace } from '../recording/RecordingLibraryRowFace';
 import { recordingLibraryStyles } from '../recording/RecordingLibraryPanel.styles';
-import { recordingLabel } from './savedAttachmentLabel';
+import { formatRecordedAt } from '../recording/formatRecordedAt';
+import {
+  ambiguousPickerDateRows,
+  recordingLabel,
+} from './savedAttachmentLabel';
 import { t } from '../i18n';
 import type { useConversationRecordingAttachment } from './useConversationRecordingAttachment';
 import { appSpacing } from '../layout/appSpacing';
@@ -20,6 +24,10 @@ export function ConversationRecordingPicker({
   readonly attachment: ReturnType<typeof useConversationRecordingAttachment>;
 }) {
   const { rows, failed, more, loading } = attachment.page;
+  const ambiguousDates = ambiguousPickerDateRows(rows, row => [
+    row.title ?? t('ragConversation.recording.unnamed'),
+    formatRecordedAt(row.createdAt),
+  ]);
   return (
     <ConversationReferencePickerSheet
       cancel={{
@@ -43,7 +51,7 @@ export function ConversationRecordingPicker({
           />
         }
         renderRow={(row, index) => {
-          const { title, name } = recordingLabel(row, index);
+          const { title, name, summary } = recordingLabel(row, index);
           return (
             <MaterialLibraryFace
               divider={index + 1 < rows.length}
@@ -62,6 +70,7 @@ export function ConversationRecordingPicker({
                   durationMs={row.recordingDurationMs ?? null}
                   disabled={false}
                   label={name}
+                  dateLabel={ambiguousDates.has(index) ? summary : undefined}
                   onOpen={() => {
                     attachment.pick(row).catch(() => {});
                   }}
@@ -75,7 +84,7 @@ export function ConversationRecordingPicker({
             <AppText style={styles.notice}>
               {t('ragConversation.recording.empty')}
             </AppText>
-          ) : null
+          ) : undefined
         }
         ListFooterComponent={
           loading ? (
@@ -106,7 +115,7 @@ export function ConversationRecordingPicker({
                 />
               ) : null}
             </View>
-          ) : null
+          ) : undefined
         }
       />
     </ConversationReferencePickerSheet>

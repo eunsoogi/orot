@@ -1,4 +1,9 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import {
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native';
 import { Alert } from 'react-native';
 import type { ConversationScreenProps } from '../ConversationScreenProps';
 import { openSource } from '../testSupport/openConversationReferencePicker';
@@ -54,7 +59,6 @@ jest.mock('../conversationExecutionNative', () =>
     true,
   ),
 );
-
 import { act } from '@testing-library/react-native';
 jest.mock('../useConversationDirectPhoto', () => ({
   useConversationDirectPhoto: () => ({
@@ -94,8 +98,8 @@ it('opens both protected lists on one draft and blocks unsupported material send
       const name = names[index]!;
       const summary = name.slice('진료 질문, '.length);
       expect(summary).toContain(':' + seconds);
-      expect(screen.getByText(summary)).toBeTruthy();
-      await fireEvent.press(screen.getByRole('button', { name }));
+      expect(within(rows[index]!).getByText(summary)).toBeTruthy();
+      await fireEvent.press(rows[index]!);
       expect(screen.getByText('진료 질문 ' + summary)).toBeTruthy();
       expect(
         screen.getByRole('button', {
@@ -150,7 +154,6 @@ it('passes the exact selection to the stock sender only after a send tap', async
     await view.unmount();
   }
 });
-
 async function renderDraft(send: ConversationScreenProps['onSend']) {
   return render(
     <ConversationScreen
@@ -161,7 +164,6 @@ async function renderDraft(send: ConversationScreenProps['onSend']) {
     />,
   );
 }
-
 it.each([1, 2, 3])(
   'keeps the exact visible recording through confirmation for row %i',
   async index => {
@@ -196,13 +198,16 @@ it.each([1, 2, 3])(
       const names = rows.map(row => row.props.accessibilityLabel as string);
       expect(new Set(names).size).toBe(4);
       expect(names.join('')).not.toContain('private-');
-      const name = names[index]!;
+      const row = rows[index]!;
+      const name = names[index]!.replace(/, 길이 확인 불가$/, '');
       const summary = name.slice('Synthetic recording, '.length);
       expect(summary).toContain(
         index === 3 ? ':00 4번' : ':37 ' + (index + 1) + '번',
       );
-      expect(screen.getByText(summary)).toBeTruthy();
-      await fireEvent.press(rows[index]!);
+      const visibleDate = index === 2 ? '2090년 1월 1일 00:01' : summary;
+      expect(within(row).getByText(visibleDate)).toBeTruthy();
+      expect(within(row).getByText('길이 확인 불가')).toBeTruthy();
+      await fireEvent.press(row);
       expect(screen.getByLabelText(name)).toBeTruthy();
       expect(screen.getByText(name)).toBeTruthy();
       expect(send).not.toHaveBeenCalled();
@@ -220,7 +225,6 @@ it.each([1, 2, 3])(
     }
   },
 );
-
 it.each([true, false])(
   'announces a genuinely empty catalog only with access %s',
   async available => {
