@@ -18,4 +18,22 @@ enum NavigationRailActionPlacement {
         views.append(contentsOf: rest.compactMap { buttons[$0.id] })
         return views
     }
+    /// The shared pitch applies between real actions. A spacer at one outer edge is
+    /// elastic clearance only; charging a fixed gap there makes a two-button rail
+    /// over-constrained at its exact 108pt admission boundary. Keep the normal gaps
+    /// on both sides when the spacer deliberately separates two groups.
+    static func updateOuterSpacing(in stack: UIStackView, spacer: UIView) {
+        let views = stack.arrangedSubviews
+        let isRail = stack.axis == .vertical
+        let edge: UIView? = if isRail, views.first === spacer {
+            spacer
+        } else if isRail, views.last === spacer, views.count > 1 {
+            views[views.count - 2]
+        } else {
+            nil
+        }
+        for view in views {
+            stack.setCustomSpacing(view === edge ? 0 : UIStackView.spacingUseDefault, after: view)
+        }
+    }
 }

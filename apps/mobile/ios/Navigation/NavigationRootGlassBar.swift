@@ -231,7 +231,6 @@ extension NavigationGlassSurfaceView {
             NavigationRailConstraints.updateFixedWidth(for: action, button: button, usesRightRail: layoutMode != "bottom", constraints: &contextualButtonFixedWidthConstraints)
             NavigationGlassButton.setHeight(bottomHeight, for: action, button: button, usesRightRail: layoutMode != "bottom")
         }
-
         let orderedViews = NavigationRailActionPlacement.orderedViews(
             back: back, actions: actions, spacer: innerActionsSpacer, buttons: contextualButtons,
         )
@@ -246,5 +245,6 @@ extension NavigationGlassSurfaceView {
             }
             innerActions.insertArrangedSubview(view, at: index)
         }
+        NavigationRailActionPlacement.updateOuterSpacing(in: innerActions, spacer: innerActionsSpacer)
     }
 }
