@@ -57,10 +57,28 @@ test.each(appleVisitPeriodCases)(
       finishReason: 'tool_calls',
     });
     const native = new FakeNativeBridge();
-    let sent = 0;
+    let nextOutput = 0;
+    let readiness = 0;
     const generate = jest.fn(
-      async (_request: Parameters<FakeNativeBridge['generate']>[0]) =>
-        modelResponseFixture(outputs[sent++] ?? ''),
+      async (request: Parameters<FakeNativeBridge['generate']>[0]) => {
+        const decides = request.messages.some(
+          message =>
+            message.role === 'system' &&
+            typeof message.content === 'string' &&
+            message.content.includes('"decision":"ready_to_finalize"'),
+        );
+        if (decides) {
+          readiness += 1;
+          return modelResponseFixture(
+            JSON.stringify({
+              text: JSON.stringify({ decision: 'ready_to_finalize' }),
+              toolCalls: [],
+              finishReason: 'complete',
+            }),
+          );
+        }
+        return modelResponseFixture(outputs[nextOutput++] ?? '');
+      },
     );
     native.generate = generate;
     const ordinary = makeProvider(outputs);
@@ -162,23 +180,40 @@ test.each(appleVisitPeriodCases)(
     if (!parsedPeriod) {
       expect(result.status).toBe('rejected_output');
       expect(search).not.toHaveBeenCalled();
-      expect(apple ? sent : ordinary.requests.length).toBe(1);
+      expect(readiness).toBe(0);
+      expect(
+        apple ? generate.mock.calls.length : ordinary.requests.length,
+      ).toBe(1);
       return;
     }
     expect(result.status).toBe('ready');
     if (apple) {
-      expect(sent).toBe(2);
+      expect(nextOutput).toBe(2);
+      expect(readiness).toBeLessThanOrEqual(1);
+      expect(generate).toHaveBeenCalledTimes(2 + readiness);
       const continuation = serializeAppleRequest(generate.mock.calls[1]![0]);
-      expect(continuation.nativeToolCalls).toEqual([
-        {
-          id: 'synthetic-period-callback',
-          name: 'local-health-context',
-          arguments: { ...args, topics: ['sleep'], detail: 'weekly' },
-        },
-      ]);
-      expect(continuation.nativeToolResults).toEqual([
-        expect.objectContaining({ toolCallId: 'synthetic-period-callback' }),
-      ]);
+      if (readiness) {
+        const final = serializeAppleRequest(generate.mock.calls[2]![0]);
+        expect(final.nativeTools).toEqual([]);
+        expect(final.nativeToolCalls).toEqual([]);
+        expect(final.nativeToolResults).toEqual([]);
+      }
+      // A portable readiness-only stage deliberately excludes completed callbacks.
+      if (readiness && continuation.nativeTools.length === 0) {
+        expect(continuation.nativeToolCalls).toEqual([]);
+        expect(continuation.nativeToolResults).toEqual([]);
+      } else {
+        expect(continuation.nativeToolCalls).toEqual([
+          {
+            id: 'synthetic-period-callback',
+            name: 'local-health-context',
+            arguments: { ...args, topics: ['sleep'], detail: 'weekly' },
+          },
+        ]);
+        expect(continuation.nativeToolResults).toEqual([
+          expect.objectContaining({ toolCallId: 'synthetic-period-callback' }),
+        ]);
+      }
     } else {
       expect(ordinary.requests).toHaveLength(2);
     }
