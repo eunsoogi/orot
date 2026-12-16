@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Alert } from 'react-native';
 import type { ConversationScreenProps } from '../ConversationScreenProps';
+import { openSource } from '../testSupport/openConversationReferencePicker';
 import { ConversationScreen } from '../ConversationScreen';
 
 const mockRecheck = jest.fn(async () => true);
@@ -65,16 +66,6 @@ jest.mock('../useConversationDirectPhoto', () => ({
 jest.mock('../../voiceConversation/ConversationVoiceEntry', () => ({
   ConversationVoiceEntry: () => null,
 }));
-async function openSource(name: string) {
-  await fireEvent.press(screen.getByRole('button', { name: '첨부 항목 선택' }));
-  const sheet = screen.getByTestId('conversation-attachment-sheet');
-  const dismiss = sheet.props.onDismiss;
-  await fireEvent.press(screen.getByRole('button', { name }));
-  await act(async () => {
-    await dismiss();
-    await dismiss();
-  });
-}
 it('opens both protected lists on one draft and blocks unsupported material sends', async () => {
   const send = jest.fn();
   const view = await renderDraft(send);
@@ -82,6 +73,10 @@ it('opens both protected lists on one draft and blocks unsupported material send
     const input = () => screen.getByTestId('rag-conversation-input');
     await fireEvent.changeText(input(), 'Unsent draft');
     expect(screen.queryByTestId('conversation-recording-choose')).toBeNull();
+    await openSource('녹음', true);
+    await openSource('생성된 자료', true);
+    expect(input()).toHaveProp('value', 'Unsent draft');
+    expect(send).not.toHaveBeenCalled();
     await openSource('녹음');
     await fireEvent.press(
       await screen.findByRole('button', { name: /^Synthetic recording/ }),
