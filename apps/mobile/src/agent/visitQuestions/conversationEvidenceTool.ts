@@ -71,7 +71,11 @@ export function visitConversationToolReach(
   };
 }
 
-const DATE_FIELD: JsonObject = { type: 'string', pattern: DATE.source };
+// The schema is portable; parseRange and window still enforce the admitted local dates.
+const DATE_FIELD: JsonObject = {
+  type: 'string',
+  description: 'Local calendar date in YYYY-MM-DD format.',
+};
 
 /**
  * Period tool for new visit questions. Photo observations come from the
