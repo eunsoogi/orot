@@ -2,6 +2,11 @@ import { apiKeyProvidersKo } from './apiKeyProviders';
 
 /** Korean catalog entries for provider selection and account management. */
 export const providerAccountsKo = {
+  'provider.accounts.status.checking': '확인 중',
+  'provider.accounts.status.connected': '연결됨',
+  'provider.accounts.status.disconnected': '연결 안 됨',
+  'provider.accounts.status.unavailable': '확인할 수 없음',
+  'provider.accounts.rowLabel': '{name}, {status}',
   ...apiKeyProvidersKo,
   'provider.pcc.unsupportedOS': 'PCC는 iOS 27 이상에서 사용할 수 있어요.',
   'provider.pcc.entitlementRequired': '사용 승인을 받지 못했어요.',

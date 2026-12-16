@@ -8,6 +8,10 @@ import {
   type LanguageModelResponse,
 } from '@orot/model-runtime';
 import { ragConversationTask, type GroundedRagAnswer } from '../task';
+import { restoreConversationTask } from '../conversationTaskVersions';
+import type { ApiKeyProviderId } from '../../providers/apiKey/apiKeyProviderTypes';
+import { orderedAdapter } from './orderedEvidenceAdapters';
+import { stableJson } from '../../aiFeatures/integration/evidenceUtils';
 
 export const candidate = 'synthetic-private-candidate';
 export const validAnswer = '어떤 점이 궁금하신가요?';
@@ -28,15 +32,40 @@ export const modes = [
   'before decision',
   'correction',
   'required evidence',
+  'grounded',
+  'reversed',
 ] as const;
 type Mode = (typeof modes)[number];
 
 export function verifiedColdDecisionHarness(
-  providerId: string,
+  providerId: ApiKeyProviderId,
   mode: Mode,
   part: 'initial' | 'reopened',
   pause: (request: LanguageModelRequest) => void = () => {},
 ) {
+  if (mode === 'grounded' || mode === 'reversed') {
+    const f = orderedAdapter(providerId, mode);
+    const options: MultiAgentWorkflowOptions<GroundedRagAnswer> = {
+      ...f.run,
+      // The durable cache canonicalizes evidence range keys. Keep the same
+      // exact range ordering in the synthetic execution identity on both runs.
+      execution: JSON.parse(stableJson(f.run.execution)),
+      task:
+        part === 'initial' ? f.run.task : restoreConversationTask(f.run.task)!,
+      consent: {
+        async authorize({ payload }) {
+          pause(payload);
+          return 'authorized';
+        },
+      },
+    };
+    return {
+      options,
+      requests: f.requests,
+      search: f.search,
+      cancelled: f.cancelled,
+    };
+  }
   const search = jest.fn(async () => ({
     items: [],
     conflicts: [],
@@ -129,5 +158,5 @@ export function verifiedColdDecisionHarness(
     },
     revalidateEvidence: async () => true,
   };
-  return { options, generate, search };
+  return { options, requests: generate.mock.calls, search, cancelled: [] };
 }

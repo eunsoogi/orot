@@ -73,10 +73,9 @@ test('brandless direct entry stays ahead of results and persists real unknowns t
     expect((await readMeal(database, id))?.meal.menuItems).toEqual([]);
 
     await fireEvent.press(direct());
-    await fireEvent.press(screen.getByRole('button', { name: '저장' }));
     expect(screen.getByRole('button', { name: '2명' })).toBeSelected();
     await fireEvent.press(screen.getByRole('button', { name: '혼자' }));
-    await fireEvent.press(screen.getByRole('button', { name: '0.5인분' }));
+    await fireEvent.changeText(screen.getByLabelText('기준량'), '0.5');
     const item = await editor.saveAndRefresh();
     expect(item).toMatchObject({
       name: '합성 집밥',

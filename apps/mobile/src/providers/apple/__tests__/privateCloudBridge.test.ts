@@ -1,5 +1,6 @@
 import type { AppleNativeRequest } from '../schema-types';
-import { NativeModules } from 'react-native';
+import { AppleFoundationModelsProvider } from '@orot/provider-apple';
+import { installNativeModule } from '../../../../test-support/installNativeModule';
 
 /** A synthetic native module observes routing; this does not execute the PCC service. */
 it('routes PCC sends explicitly and keeps local and recap sends local', async () => {
@@ -23,8 +24,7 @@ it('routes PCC sends explicitly and keeps local and recap sends local', async ()
     startStream: jest.fn(),
     cancel: jest.fn(),
   };
-  const original = NativeModules.AppleFoundationModelsModule;
-  NativeModules.AppleFoundationModelsModule = native;
+  const restore = installNativeModule('AppleFoundationModelsModule', native);
   try {
     await jest.isolateModulesAsync(async () => {
       const {
@@ -99,10 +99,35 @@ it('routes PCC sends explicitly and keeps local and recap sends local', async ()
       native.dailyProtectionEpoch.mockReturnValue('3');
       await expect(local.generate(retired, 'retired')).rejects.toThrow();
       expect(native.generate).toHaveBeenCalledTimes(4);
+      const { DeviceEventEmitter } =
+        require('react-native') as typeof import('react-native');
+      native.startStream.mockImplementation((_wire, requestId) =>
+        DeviceEventEmitter.emit('AppleFoundationModelsEvent', {
+          requestId,
+          packet: { type: 'snapshot', text: 'synthetic prefix' },
+        }),
+      );
+      const provider = new AppleFoundationModelsProvider(
+        pcc,
+        'private-cloud-compute',
+      );
+      const stream = provider.stream(request)[Symbol.asyncIterator]();
+      expect((await stream.next()).value).toMatchObject({
+        ok: true,
+        value: { type: 'text_delta', text: 'synthetic prefix' },
+      });
+      await stream.return?.();
+      expect(native.startStream).toHaveBeenCalledWith(
+        expect.objectContaining({ modelRoute: 'private-cloud-compute' }),
+        expect.any(String),
+      );
+      expect(native.cancel.mock.calls).toEqual([
+        [native.startStream.mock.calls[0][1]],
+      ]);
       pcc.cancel('pcc-request');
       expect(native.cancel).toHaveBeenCalledWith('pcc-request');
     });
   } finally {
-    NativeModules.AppleFoundationModelsModule = original;
+    restore();
   }
 });

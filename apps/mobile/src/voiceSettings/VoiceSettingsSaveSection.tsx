@@ -29,6 +29,7 @@ export function VoiceSettingsSaveSection({
         t('modelSettings.voicePairReviewDeclined'),
       );
   }, [declined]);
+  if (!inline && !declined && !message) return null;
   return (
     <View style={styles.section}>
       {inline ? (

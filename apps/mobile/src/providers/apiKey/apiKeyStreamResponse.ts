@@ -105,8 +105,12 @@ export function streamApiKeyResponse(
               );
             for (const delta of decoder.push(json)) {
               if (signal?.aborted) throw new ApiConnectionError('cancelled');
-              // Partial JSON is neither a displayable answer nor a validated tool input.
-              if (delta && !request.responseFormat) {
+              // The buffered runtime can stop a request while the discriminator
+              // is arriving. Other consumers still see only validated JSON.
+              if (
+                delta &&
+                (!request.responseFormat || execution?.privateStructuredDeltas)
+              ) {
                 markStarted();
                 yield providerSuccess({ type: 'text_delta', text: delta });
               }

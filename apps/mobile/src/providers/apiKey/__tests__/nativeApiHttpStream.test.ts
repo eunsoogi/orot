@@ -1,4 +1,4 @@
-import { DeviceEventEmitter, NativeModules } from 'react-native';
+import { deliverPacket, observeBridge } from '../testSupport/httpStreamBridge';
 import type { ApiHttpRequest } from '../apiKeyProviderTypes';
 import { nativeApiHttpStreamTransport } from '../nativeApiHttpStream';
 
@@ -8,25 +8,6 @@ const outbound: ApiHttpRequest = {
   body: '{}',
   headers: { authorization: 'Bearer synthetic-key' },
 };
-const packetEvent = 'HttpEventStreamPacket';
-const previousNativeModule = NativeModules.HttpEventStreamModule;
-
-function observeBridge() {
-  const native = {
-    addListener: jest.fn(),
-    removeListeners: jest.fn(),
-    start: jest.fn(),
-    cancel: jest.fn(),
-  };
-  NativeModules.HttpEventStreamModule = native;
-  return native;
-}
-
-afterEach(() => {
-  if (previousNativeModule === undefined)
-    delete NativeModules.HttpEventStreamModule;
-  else NativeModules.HttpEventStreamModule = previousNativeModule;
-});
 
 it('cancels a pending native read and ignores packets that arrive afterward', async () => {
   const native = observeBridge();
@@ -43,8 +24,7 @@ it('cancels a pending native read and ignores packets that arrive afterward', as
     outbound.body,
   );
   controller.abort();
-  DeviceEventEmitter.emit(packetEvent, {
-    id,
+  deliverPacket(id, {
     type: 'lines',
     lines: ['late packet'],
   });
@@ -63,13 +43,11 @@ it('isolates simultaneous streams and closes both listeners on completion', asyn
   const firstId = native.start.mock.calls[0]![0] as string;
   const secondId = native.start.mock.calls[1]![0] as string;
   expect(firstId).not.toBe(secondId);
-  DeviceEventEmitter.emit(packetEvent, {
-    id: secondId,
+  deliverPacket(secondId, {
     type: 'lines',
     lines: ['second'],
   });
-  DeviceEventEmitter.emit(packetEvent, {
-    id: firstId,
+  deliverPacket(firstId, {
     type: 'lines',
     lines: ['first'],
   });

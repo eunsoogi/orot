@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react-native';
+import { render, screen } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 import { View } from 'react-native';
 import SettingsAccountsPanels from '../SettingsAccountsPanels';
@@ -7,9 +7,15 @@ import { ProviderSelectionChoices } from '../ProviderSelectionChoices';
 import { ApiCatalogAccount } from '../ApiCatalogAccount';
 import { VoiceCatalogAccount } from '../../../voiceSettings/VoiceCatalogAccount';
 import { openAIApiKeyCardProvider } from '../../../voiceSettings/openAIApiKeyCardProvider';
-import { apiKeyProviders } from '../../apiKey/apiKeyProviderRegistry';
+import {
+  SettingsAccountsRoute,
+  SettingsApiAccountRoute,
+} from '../../../routes/SettingsAccountsRoute';
 import type { ChatGPTAccountSetup } from '../types';
-import { expectOnlyKeyTiles } from '../../../../test-support/providerKeyTiles';
+import {
+  expectNoProviderArtwork,
+  expectOnlyKeyTiles,
+} from '../../../../test-support/providerKeyTiles';
 
 // #3359: providers are shown by name and the key icon, never a company logo
 // (using a logo needs that company's permission). Synthetic fixtures only.
@@ -39,11 +45,21 @@ const setup: ChatGPTAccountSetup = {
 };
 
 const surfaces: readonly [string, () => ReactElement, number][] = [
-  // ChatGPT subscription row, the OpenAI API key card and every registry card.
+  ['ChatGPT account detail', () => <SettingsAccountsPanels setup={setup} />, 1],
   [
-    'Settings accounts',
-    () => <SettingsAccountsPanels setup={setup} />,
-    2 + apiKeyProviders.length,
+    'OpenAI API account detail',
+    () => <SettingsApiAccountRoute route="settings-account-openai-api" />,
+    1,
+  ],
+  [
+    'Claude API account detail',
+    () => <SettingsApiAccountRoute route="settings-account-anthropic-api" />,
+    1,
+  ],
+  [
+    'Gemini API account detail',
+    () => <SettingsApiAccountRoute route="settings-account-gemini-api" />,
+    1,
   ],
   [
     'ChatGPT model-tab header',
@@ -108,4 +124,10 @@ test('the real ChatGPT choices panel shows only the decorative key tile', async 
     />,
   );
   expectOnlyKeyTiles('provider-selection-connected-panel', 1);
+});
+
+test('external provider list uses system symbols and no vendor artwork', async () => {
+  await render(<SettingsAccountsRoute active={false} onOpen={jest.fn()} />);
+  expect(screen.getAllByRole('button')).toHaveLength(4);
+  expectNoProviderArtwork('settings-external-provider-list');
 });

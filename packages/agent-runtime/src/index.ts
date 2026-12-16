@@ -4,6 +4,7 @@ export {
   type ConversationTemplatePrelude,
   type ConversationTemplateProposal,
 } from './multiAgent/conversationTemplateProposal';
+export type { StreamedEvidenceLookup } from './multiAgent/initialToolResponseContract';
 export { createInitialReplyDeadline } from './multiAgent/initialReplyDeadline';
 export { generateContextualInitialReply } from './multiAgent/contextualInitialReply';
 import { Annotation, END, START, StateGraph } from '@langchain/langgraph/web';

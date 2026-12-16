@@ -13,6 +13,12 @@ import { processDiagnosticWitnessEnabled } from '../providers/processDiagnosticW
 import { ProcessDiagnosticWitnessSection } from './ProcessDiagnosticWitnessSection';
 import { appSpacing } from '../layout/appSpacing';
 import { readNativeAppVersion } from '../native/appMetadata';
+import { AppText } from '../layout/AppText';
+import { appTypography } from '../layout/appTypography';
+import { AvatarArtwork } from '../assistantAppearance/AvatarArtwork';
+import { defaultAssistantName } from '../assistantAppearance/appearance';
+import { useAssistantAppearance } from '../assistantAppearance/AssistantAppearanceProvider';
+import { SettingsListRowFrame } from './SettingsListRowFrame';
 
 interface SettingsRouteProps {
   readonly selectedProvider: string;
@@ -51,6 +57,7 @@ export function SettingsRoute({
     inputRevision: 0,
   });
   const version = readNativeAppVersion();
+  const appearance = useAssistantAppearance()?.value;
   return (
     <View style={styles.container}>
       <AdaptiveColumns
@@ -59,21 +66,56 @@ export function SettingsRoute({
             <PageHeading testID="settings-title">
               {t('settings.title')}
             </PageHeading>
-            <View style={styles.list} testID="settings-destinations">
+            <View style={styles.list} testID="settings-assistant-group">
+              {/* This is the saved identity, not a second appearance editor. */}
+              <View style={styles.assistant} testID="settings-assistant-header">
+                <AvatarArtwork
+                  avatar={appearance?.avatar ?? 'neutral'}
+                  size={40}
+                />
+                <SettingsListRowFrame last={false}>
+                  <AppText
+                    accessibilityRole="header"
+                    style={appTypography.title2}
+                  >
+                    {appearance?.name ?? defaultAssistantName}
+                  </AppText>
+                </SettingsListRowFrame>
+              </View>
               <SettingsRouteRow
-                symbol="sparkles"
+                symbol="point.3.connected.trianglepath.dotted"
                 tone="purple"
-                title={t('settings.provider')}
-                onPress={onOpenProviderSettings}
-                testID="settings-open-provider"
+                title={t('settings.externalProviders')}
+                onPress={onOpenAccounts}
+                testID="settings-open-accounts"
               />
               <SettingsRouteRow
                 symbol="person.crop.circle"
                 tone="purple"
-                title={t('settings.accounts')}
-                onPress={onOpenAccounts}
-                testID="settings-open-accounts"
+                title={t('settings.featureModels')}
+                onPress={onOpenProviderSettings}
+                testID="settings-open-provider"
               />
+              <SettingsRouteRow
+                symbol="bookmark.fill"
+                tone="purple"
+                title={t('settings.memory')}
+                onPress={onOpenMemory}
+                testID="settings-open-memory"
+                last={!onOpenAiTools}
+              />
+              {onOpenAiTools ? (
+                <SettingsRouteRow
+                  symbol="wrench.and.screwdriver"
+                  tone="purple"
+                  title={t('settings.assistantTools')}
+                  onPress={onOpenAiTools}
+                  testID="settings-open-ai-tools"
+                  last
+                />
+              ) : null}
+            </View>
+            <View style={styles.list} testID="settings-destinations">
               <SettingsRouteRow
                 symbol="circle.lefthalf.filled"
                 title={t('settings.displayMode')}
@@ -87,22 +129,6 @@ export function SettingsRoute({
                 onPress={onOpenNotifications}
                 testID="settings-open-notifications"
               />
-              <SettingsRouteRow
-                symbol="bookmark.fill"
-                tone="purple"
-                title={t('settings.memory')}
-                onPress={onOpenMemory}
-                testID="settings-open-memory"
-              />
-              {onOpenAiTools ? (
-                <SettingsRouteRow
-                  symbol="wrench.and.screwdriver"
-                  tone="purple"
-                  title={t('settings.aiTools')}
-                  onPress={onOpenAiTools}
-                  testID="settings-open-ai-tools"
-                />
-              ) : null}
               <SettingsBackupRow onPress={onOpenPrivacy} />
               <SettingsRouteRow
                 symbol="hand.raised.fill"
@@ -152,4 +178,11 @@ const styles = StyleSheet.create({
     paddingBottom: 28 - NAVIGATION_CONTENT_GAP,
   },
   list: settingsListSurface,
+  assistant: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    minHeight: 64,
+    gap: appSpacing.md,
+    paddingHorizontal: appSpacing.lg,
+  },
 });

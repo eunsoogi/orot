@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
-import { AppRegistry } from 'react-native';
+import { AppRegistry, NativeModules, Text } from 'react-native';
+import ProviderSelectionScreen from '../src/providers/selection/ProviderSelectionScreen';
 import { providerSuccess } from '@orot/model-runtime';
 import type { AiFeatureServiceDependencies } from '../src/aiFeatures/integration/featureServices';
 import { SettingsRoute } from '../src/routes/SettingsRoute';
@@ -110,7 +111,13 @@ function ProviderReactRail(props: NavigationGlassSurfaceProps) {
 }
 
 // Host the real Settings provider route under the production adapter and geometry policy.
-function SettingsProviderLayoutProbe({ reactRail }: { reactRail: boolean }) {
+function SettingsProviderLayoutProbe({
+  reactRail,
+  legacyVoiceCatalog = false,
+}: {
+  reactRail: boolean;
+  legacyVoiceCatalog?: boolean;
+}) {
   const controller = useMemo(
     () => createNavigationController<AppNavigationRoute>('root'),
     [],
@@ -140,7 +147,14 @@ function SettingsProviderLayoutProbe({ reactRail }: { reactRail: boolean }) {
       scrollable={route => route.name === 'root'}
       surface={reactRail ? ProviderReactRail : undefined}
     >
-      {actions => renderRoute(actions, selectedProvider, onSelectionCommitted)}
+      {actions =>
+        renderRoute(
+          actions,
+          selectedProvider,
+          onSelectionCommitted,
+          legacyVoiceCatalog,
+        )
+      }
     </NavigationRouteAdapter>
   );
 }
@@ -152,8 +166,20 @@ function renderRoute(
     selection: ProviderSelection,
     provider: { readonly displayName: string },
   ) => void,
+  legacyVoiceCatalog: boolean,
 ) {
   if (actions.route.name === 'settings-provider') {
+    // Test the retained legacy safeguards with the same in-memory fixture.
+    // Never use the account-selection flow or its credential fallback here.
+    if (legacyVoiceCatalog)
+      return (
+        <ProviderSelectionScreen
+          presentation="settings-provider"
+          options={[]}
+          requirements={{ inputTypes: ['text'] }}
+          selectionStore={selectionStore}
+        />
+      );
     return (
       <SettingsProviderRoute
         actions={actions}
@@ -181,11 +207,30 @@ function renderRoute(
 
 function SettingsVoiceCatalogProbe() {
   const services = useModelSettingsServices();
+  // Only the explicitly selected synthetic voice scenario reads this flag.
+  const settings = NativeModules.SettingsManager;
+  const launch = settings?.settings ?? settings?.getConstants?.().settings;
+  const legacy = launch?.OROT_TEST_LEGACY_VOICE_CATALOG === 'synthetic';
+  const [refreshes, setRefreshes] = useState(0);
+  const voice = useMemo<ModelSettingsServices['voice']>(
+    () => ({
+      ...cachedVoice,
+      discoverModels: async signal => {
+        setRefreshes(count => count + 1);
+        return cachedVoice.discoverModels(signal);
+      },
+    }),
+    [],
+  );
   return (
-    <ModelSettingsServicesContext.Provider
-      value={{ ...services, voice: cachedVoice }}
-    >
-      <SettingsProviderLayoutProbe reactRail={false} />
+    <ModelSettingsServicesContext.Provider value={{ ...services, voice }}>
+      {legacy ? null : (
+        <Text testID="synthetic-voice-catalog-refresh-count">{refreshes}</Text>
+      )}
+      <SettingsProviderLayoutProbe
+        reactRail={false}
+        legacyVoiceCatalog={legacy}
+      />
     </ModelSettingsServicesContext.Provider>
   );
 }

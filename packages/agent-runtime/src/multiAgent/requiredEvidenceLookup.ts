@@ -1,6 +1,6 @@
 import { executionLimit } from './executionLimits';
 import { withNativeTools } from './nativeTools';
-import type { LanguageModelRequest } from '@orot/model-runtime';
+import { canStreamOrderedResult, type LanguageModelRequest } from '@orot/model-runtime';
 import type { TaskResponderInput } from './contracts';
 import type { RuntimeContext } from './runtimeContext';
 import type { WorkflowState } from './state';
@@ -49,12 +49,12 @@ export function prepareEvidenceRetry<TResult>(
   request: LanguageModelRequest,
   input: TaskResponderInput,
 ) {
-  const { task, execution, provider } = context.options;
+  const { task, provider } = context.options;
   if (
     !task.requiresEvidenceFromStream ||
-    !provider.capabilities.orderedStructuredStream ||
-    execution.remoteProcessing ||
-    !request.responseFormat ||
+    !canStreamOrderedResult(provider) ||
+    // A text-only adapter receives the result schema in the messages.
+    (provider.capabilities.structuredOutput && !request.responseFormat) ||
     state.modelCalls + 2 > executionLimit(state.budget, 'maxModelCalls') ||
     state.evidenceReferences.length ||
     context.nativeToolMessages?.length ||
