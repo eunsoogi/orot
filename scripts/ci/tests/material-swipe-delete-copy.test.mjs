@@ -25,3 +25,22 @@ test('native History and RN shared actions use the same localized short deletion
     /t\('ragConversation\.history\.deleteAction'\)/,
   );
 });
+
+test('only a painted icon-only tile hides the visual caption and both actions keep their spoken labels', () => {
+  const source = read('apps/mobile/ios/Navigation/NavigationGlassViewManager.m');
+  const artwork = read('apps/mobile/ios/Navigation/MaterialSwipeActionArtwork.h');
+  assert.match(
+    source,
+    /action\.backgroundColor = UIColor\.systemBlueColor;\s+OrotApplyMaterialSwipeArtwork\(/,
+  );
+  assert.match(artwork, /BOOL iconOnly = \[descriptor\[@"iconOnly"\] boolValue\];/);
+  assert.match(
+    artwork,
+    /if \(artwork\) \{\s+if \(iconOnly\) \{\s+action\.title = nil;\s+action\.accessibilityLabel = descriptor\[@"label"\];/,
+  );
+  assert.match(artwork, /destructive \? UIColor\.systemRedColor : UIColor\.systemBlueColor/);
+  assert.match(
+    artwork,
+    /action\.image = artwork;\s+action\.backgroundColor = UIColor\.clearColor;/,
+  );
+});

@@ -136,6 +136,9 @@ export function createAiFeatureServices(
     });
     const workflow = {
       ...execution,
+      ...(evidence.refreshExternalToolOffers
+        ? { refreshExternalToolOffers: evidence.refreshExternalToolOffers }
+        : {}),
       execution: {
         ...execution.execution,
         budget: budgetAfterPublicSearch(

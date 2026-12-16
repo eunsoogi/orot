@@ -27,8 +27,8 @@ final class SavedMemoryShareAnchor: UIView {
         let hostID = "saved-memory-share-host-" + attachment
         guard let delegate = app.delegate as? AppDelegate,
               let protection = delegate.currentEncounterProtectionGeneration(in: app),
-              let host = ProtectedExportShare.strictlyVisibleView(hostID),
-              let entry = ProtectedExportShare.strictlyVisibleView(entryID),
+              let host = WindowPresentationAnchor.strictlyVisibleView(hostID),
+              let entry = WindowPresentationAnchor.strictlyVisibleView(entryID),
               let window = host.window, window === delegate.window,
               let browser = containingBrowser(for: host),
               entry.isDescendant(of: host)

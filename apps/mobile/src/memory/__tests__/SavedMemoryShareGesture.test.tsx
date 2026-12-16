@@ -157,6 +157,7 @@ test.each([320, 834])(
       onOpen: jest.fn(),
       onDelete: jest.fn(),
       onShare: jest.fn(),
+      onReveal: jest.fn(),
     });
     const memory = owner();
     const audio = owner();
@@ -171,7 +172,7 @@ test.each([320, 834])(
           materialRow
           onShare={shareable ? audio.onShare : undefined}
           onPlay={jest.fn()}
-          onRevealedChange={jest.fn()}
+          onRevealedChange={audio.onReveal}
           summary={{
             source,
             durationMs: 2000,
@@ -184,7 +185,6 @@ test.each([320, 834])(
           row={row}
           share={shareable ? target : undefined}
           onAccessibleDelete={jest.fn()}
-          onReveal={jest.fn()}
         />
       </MaterialLibraryScreen>
     );
@@ -198,12 +198,14 @@ test.each([320, 834])(
     ] as const;
     for (const [id, details, callbacks, share, remove] of pairs) {
       const host = screen.getByTestId(id);
+      expect(host.props.materialFaceRadius).toBe(20);
       const actions = host.props.materialActions;
       expect(actions).toMatchObject([
         { symbol: 'square.and.arrow.up', tone: 'primary', iconOnly: true },
         { symbol: 'trash', tone: 'destructive', iconOnly: true },
       ]);
       expect(actions[0].label).toBe(share);
+      expect(actions[1].label).toBe(id === surface ? remove : '삭제');
       expect(actions[1].caption).toBe('삭제');
       expect(screen.getByTestId(details).props.accessibilityActions).toEqual([
         { name: 'share', label: share },
@@ -214,6 +216,7 @@ test.each([320, 834])(
           nativeEvent: { revealed },
         });
       }
+      expect(callbacks.onReveal.mock.calls).toEqual([[true], [false]]);
       expect(callbacks.onShare).not.toHaveBeenCalled();
       expect(callbacks.onDelete).not.toHaveBeenCalled();
       expect(callbacks.onOpen).not.toHaveBeenCalled();

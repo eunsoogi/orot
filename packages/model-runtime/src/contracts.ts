@@ -1,6 +1,6 @@
 import type { LanguageModelDeclarations } from './languageModelGuidance';
 import type { LanguageModelExecutionOptions } from './execution-options';
-export type { LanguageModelExecutionOptions } from './execution-options';
+export type { LanguageModelExecutionOptions, NativeRequestHandoffFence } from './execution-options';
 import type { PublicWebSearch } from './publicWebSearch';
 
 export type ProviderId = string;

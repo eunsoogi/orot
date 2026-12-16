@@ -1,4 +1,5 @@
 #import "CanonicalEncounterStore.h"
+#import "ConversationMaterialQuery.h"
 #import <React/RCTBridgeModule.h>
 #ifndef OP_SQLITE_USE_SQLCIPHER
 #define OP_SQLITE_USE_SQLCIPHER 1
@@ -135,6 +136,18 @@ bool ownsStoredPhotoReply(sqlite3 *db, NSString *reply, NSString *session, NSInt
     return _owner->withProtectedReadFence([&](sqlite3 *db) {
         auto value = snapshot(db, source, offset);
         return value && _owner->isOpen() && inspect(value);
+    });
+}
+
+- (BOOL)withConversationMaterial:(NSString *)identifier
+                         inspect:(BOOL(NS_NOESCAPE ^)(NSString *))inspect {
+    if (!_owner || !identifier.length || !inspect)
+        return NO;
+    // The original driver holds its live connection and excludes competing writes
+    // until the synchronous presentation or item handoff returns.
+    return _owner->withProtectedReadFence([&](sqlite3 *db) {
+        auto rows = texts(db, OrotConversationMaterialQuery(), identifier);
+        return rows.count == 1 && _owner->isOpen() && inspect(rows[0]);
     });
 }
 

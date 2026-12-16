@@ -2,9 +2,10 @@
 
 #import <UIKit/UIKit.h>
 
-// Supply only artwork; UIKit still owns the action's bounds, caption, and touch handling.
-// A square image keeps each disc independent of the height of the owning row.
-static UIImage *OrotMaterialActionArtwork(UIImage *symbol, UIColor *fill, CGFloat available) {
+// UIKit owns action bounds, spacing and gestures. Both icons use the same square
+// canvas, including when the caller requests no visible caption.
+static UIImage *OrotMaterialActionArtwork(UIImage *symbol, UITraitCollection *traits,
+                                          CGFloat available, UIColor *color) {
     if (!symbol || symbol.size.width <= 0 || symbol.size.height <= 0)
         return nil;
     const CGFloat diameter = MIN(48, available);
@@ -12,6 +13,7 @@ static UIImage *OrotMaterialActionArtwork(UIImage *symbol, UIColor *fill, CGFloa
         return nil;
     const CGFloat glyphSize = MIN(20, diameter / 2);
     CGRect circle = CGRectMake(0, 0, diameter, diameter);
+    UIColor *fill = [color resolvedColorWithTraitCollection:traits];
     UIImage *glyph = [symbol imageWithTintColor:UIColor.whiteColor
                                   renderingMode:UIImageRenderingModeAlwaysOriginal];
     if (!glyph || glyph.size.width <= 0 || glyph.size.height <= 0)
@@ -47,8 +49,10 @@ static void OrotApplyMaterialSwipeArtwork(UIContextualAction *action, NSDictiona
     if ([descriptor[@"appearance"] isEqual:@"full-size-delete"] && rowHeight < 48 + 32)
         return;
     UIColor *color = destructive ? UIColor.systemRedColor : UIColor.systemBlueColor;
-    UIColor *fill = [color resolvedColorWithTraitCollection:table.superview.traitCollection];
-    UIImage *artwork = OrotMaterialActionArtwork(icon, fill, rowHeight - (iconOnly ? 8 : 32));
+    // Keep the stock caption allowance for a single Delete. Paired discs only need insets.
+    CGFloat available = rowHeight - (iconOnly ? 8 : 32);
+    UIImage *artwork =
+        OrotMaterialActionArtwork(icon, table.superview.traitCollection, available, color);
     if (artwork) {
         if (iconOnly) {
             action.title = nil;

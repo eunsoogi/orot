@@ -7,6 +7,7 @@ import {
   type NativeSyntheticEvent,
   type ViewProps,
 } from 'react-native';
+import { appRadii } from './appRadii';
 import {
   swipeActionCaption,
   type SwipeActionIconTile,
@@ -23,6 +24,7 @@ interface NativeProps extends ViewProps {
     readonly appearance?: NativeMaterialDeleteAppearance;
   })[];
   readonly materialDisabled: boolean;
+  readonly materialFaceRadius: number;
   readonly materialRevealed: boolean;
   readonly onMaterialSwipeAction: (
     event: NativeSyntheticEvent<{ index: number; actionID: string }>,
@@ -90,6 +92,7 @@ export function NativeMaterialSwipe({
             : {}),
         }))}
         materialDisabled={disabled}
+        materialFaceRadius={appRadii.xl}
         materialRevealed={revealed}
         onMaterialSwipeReveal={event => {
           const next = event.nativeEvent.revealed;

@@ -1,0 +1,47 @@
+#pragma once
+
+// The canonical driver supplies the connection. Both change counters are needed:
+// data_version covers other connections and total_changes covers the app's own.
+// The only content column crossing the native read fence is the saved answer.
+static inline const char *OrotConversationMaterialQuery(void) {
+    return "SELECT json_object('id',a.id,'session',s.id,'version',s.version,"
+           "'generation',s.generation,'createdAt',a.created_at,"
+           "'schema',(SELECT schema_version FROM pragma_schema_version),"
+           "'external',(SELECT data_version FROM pragma_data_version),"
+           "'local',total_changes(),'answer',json_extract(a.result_json,'$.answer'),"
+           "'kind',CASE WHEN json_extract(a.result_json,'$.entryIntent')='possibilities'"
+           " AND json_type(a.result_json,'$.healthPattern') IS NULL THEN 'possibilities'"
+           " WHEN json_type(a.result_json,'$.entryIntent') IS NULL"
+           " AND json_type(a.result_json,'$.possibilityOriginal') IS NULL"
+           " AND json_type(a.result_json,'$.possibilityOverviewOriginal') IS NULL"
+           " AND json_extract(a.result_json,'$.healthPattern.status')"
+           " IN ('ready','no-meaningful-difference') THEN 'health_pattern' END)"
+           " FROM main.conversation_artifacts a"
+           " JOIN main.conversation_artifact_sessions s ON s.id=a.session_id AND s.hidden=0"
+           " JOIN main.conversation_artifact_generation g ON g.singleton=1"
+           " AND g.generation=s.generation"
+           " JOIN main.conversation_requests r ON r.id=a.id AND r.session_id=s.id"
+           " AND r.session_version=s.version AND r.created_at=a.created_at"
+           " JOIN main.conversation_completions c ON c.request_id=r.id"
+           " AND c.session_id=s.id AND c.message_id=a.id"
+           " WHERE a.id=?1 AND r.status='completed' AND r.input_json IS NULL"
+           " AND r.interruption_reason IS NULL AND r.local_outcome_json IS NULL"
+           " AND json_valid(a.result_json) AND json_extract(a.result_json,'$.id')=a.id"
+           " AND json_extract(a.result_json,'$.sessionId')=s.id"
+           " AND json_extract(a.result_json,'$.createdAt')=a.created_at"
+           " AND json_extract(a.result_json,'$.question')=r.question"
+           " AND json_extract(a.result_json,'$.status')='complete'"
+           " AND json_type(a.result_json,'$.answer')='text'"
+           " AND json_type(a.result_json,'$.submittedInput') IS NULL"
+           " AND json_type(a.result_json,'$.possibilityPhotoSources') IS NULL"
+           " AND json_type(a.result_json,'$.treatmentContext') IS NULL"
+           " AND json_type(a.result_json,'$.dailyReport') IS NULL"
+           " AND json_type(a.result_json,'$.healthSummary') IS NULL"
+           " AND json_type(a.result_json,'$.visitQuestions') IS NULL"
+           " AND NOT EXISTS (SELECT 1 FROM main.conversation_artifact_removed_sessions x"
+           " WHERE x.id=s.id)"
+           " AND NOT EXISTS (SELECT 1 FROM main.conversation_deleted_artifacts x WHERE x.id=a.id)"
+           " AND NOT EXISTS (SELECT 1 FROM main.conversation_invalid_parents x WHERE x.id=a.id)"
+           " AND NOT EXISTS (SELECT 1 FROM main.conversation_request_sources x WHERE "
+           "x.request_id=r.id)";
+}

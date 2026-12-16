@@ -1,3 +1,4 @@
+import { prepareModelToolOffers } from './modelToolOffers';
 import { liveModelSteering } from './liveModelSteering';
 import type { LanguageModelRequest, LanguageModelStreamEvent } from '@orot/model-runtime';
 import type { ExecutionConsentPort } from './contracts';
@@ -50,19 +51,36 @@ export async function journaledModelCall<TResult>(
   // A preview verdict is not execution of a queued user instruction. Preserve the
   // exact classifier payload and leave steering acknowledgment to the real task call.
   const steering = context.modelCallPurpose === 'preview_review' ? undefined : journal?.steering;
-  let request = initialRequest;
+  const offer = options.refreshExternalToolOffers
+    ? await prepareModelToolOffers(options, initialRequest, signal)
+    : { request: initialRequest, current: undefined, accepts: undefined };
+  if (!offer)
+    return signal.aborted
+      ? { status: 'cancelled', providerStop: 'not_started' }
+      : { status: 'unavailable', errorCode: 'required_tool_missing' };
+  let { request } = offer;
+  const checked = async (outcome: ModelCallOutcome): Promise<ModelCallOutcome> => {
+    if (outcome.status !== 'response') return outcome;
+    if (offer.accepts && !(await offer.accepts(outcome.response)))
+      return { status: 'unavailable', errorCode: 'invalid_request' };
+    return offer.current?.() === false ? { status: 'consent_required' } : outcome;
+  };
+
   if (!journal || !operation) {
     const prepared = prepare ? await prepare(signal, request) : 'ready';
     if (prepared !== 'ready') return prepared;
-    return callModel(
-      options.provider,
-      request,
-      options.execution,
-      consent,
-      signal,
-      undefined,
-      onTextEvent,
-      options.onModelStage,
+    return checked(
+      await callModel(
+        options.provider,
+        request,
+        options.execution,
+        consent,
+        signal,
+        undefined,
+        onTextEvent,
+        options.onModelStage,
+        offer.current,
+      ),
     );
   }
   const operationId = `${operation.operationKey}:call-${++operation.callIndex}`;
@@ -90,10 +108,13 @@ export async function journaledModelCall<TResult>(
     }
     await steering?.acknowledge(operationId);
     // The adapter and caller source fence both revalidate evidence before completed values are used.
-    return (
+    return checked(
       (options.journalVerifiedModelDecisions
         ? restoreVerifiedModelDecision(record.result)
-        : restoredOutcome(record.result)) ?? { status: 'unavailable', errorCode: 'invalid_request' }
+        : restoredOutcome(record.result)) ?? {
+        status: 'unavailable',
+        errorCode: 'invalid_request',
+      },
     );
   }
   if (record.status !== 'ready') return { status: 'unavailable', errorCode: 'invalid_request' };
@@ -144,9 +165,11 @@ export async function journaledModelCall<TResult>(
       return grant;
     }
     if (signal.aborted) return { status: 'cancelled', providerStop: 'not_started' };
+    if (offer.current?.() === false) return { status: 'consent_required' };
     const claimed = await journal.begin({ ...identity, revision: record.revision });
     if (claimed.status !== 'claimed')
       return { status: 'unavailable', errorCode: 'invalid_request' };
+    if (offer.current?.() === false) return { status: 'consent_required' };
     const live = liveModelSteering(context, operationId, request, consent, prepare);
     let outcome: ModelCallOutcome;
     try {
@@ -162,10 +185,12 @@ export async function journaledModelCall<TResult>(
         // The approval child has finished: native tool callbacks must remain
         // fenced by the exact graph owner across its separately granted calls.
         signal,
+        offer.current,
       );
     } finally {
       await live.close();
     }
+    outcome = await checked(outcome);
     if (outcome.status === 'response') {
       const keepDecision = options.journalVerifiedModelDecisions;
       const decision = outcome.resumeWithRequiredEvidence

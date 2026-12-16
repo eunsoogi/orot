@@ -1,0 +1,109 @@
+import { parseJsonOutput } from './protocol';
+import type { LanguageModelRequest, LanguageModelResponse } from '@orot/model-runtime';
+import type { MultiAgentWorkflowOptions } from './contracts';
+
+/** The last scout system message advertises selectable tools too. This
+ * reconstruction is transient; only the final wire enters the journal. */
+const scouts = new WeakMap<
+  LanguageModelRequest,
+  {
+    names: readonly string[];
+    render: (names: readonly string[]) => string;
+  }
+>();
+
+export function bindModelToolOfferMessage(
+  request: LanguageModelRequest,
+  names: readonly string[],
+  render: (names: readonly string[]) => string,
+): void {
+  scouts.set(request, { names, render });
+}
+
+/** Only narrow external reads already present. Dispatch retains its own
+ * real query authorizer. A witness loss during model approval cancels this
+ * exact wire rather than rewriting payload or journal identity. */
+export function modelRequestWithoutScoutInventory(request: LanguageModelRequest) {
+  return scouts.has(request) ? request.messages.slice(0, -1) : request.messages;
+}
+
+export async function prepareModelToolOffers<T>(
+  options: MultiAgentWorkflowOptions<T>,
+  request: LanguageModelRequest,
+  signal: AbortSignal,
+): Promise<
+  | {
+      request: LanguageModelRequest;
+      current?: () => boolean;
+      accepts?: (response: LanguageModelResponse) => Promise<boolean>;
+    }
+  | undefined
+> {
+  const scout = scouts.get(request);
+  const names = new Set([
+    ...(request.tools?.map((tool) => tool.name) ?? []),
+    ...(scout?.names ?? []),
+  ]);
+  const external = new Set(
+    options.tools.filter((tool) => tool.execution === 'external_read_only').map((tool) => tool.id),
+  );
+  const checked = [...names].filter((name) => external.has(name));
+  const accepts = (allowed: ReadonlySet<string>) => async (response: LanguageModelResponse) => {
+    if (response.toolCalls.some((call) => external.has(call.name) && !allowed.has(call.name)))
+      return false;
+    if (scout) {
+      try {
+        const choice = await parseJsonOutput(response);
+        if (
+          choice &&
+          typeof choice === 'object' &&
+          'tool' in choice &&
+          typeof choice.tool === 'string' &&
+          external.has(choice.tool) &&
+          !allowed.has(choice.tool)
+        )
+          return false;
+      } catch {
+        /* The existing scout parser rejects malformed output. */
+      }
+    }
+    return true;
+  };
+  if (!checked.length) return { request, accepts: accepts(new Set()) };
+  const admitted = await options
+    .refreshExternalToolOffers?.(checked, signal)
+    .catch(() => undefined);
+  if (signal.aborted) return;
+  const live = (id: string) => {
+    try {
+      return admitted?.get(id)?.() === true;
+    } catch {
+      return false;
+    }
+  };
+  const retained = checked.filter(live);
+  const current = () => !signal.aborted && retained.every(live);
+  const denied = new Set(checked.filter((id) => !retained.includes(id)));
+  if (!denied.size) return { request, current, accepts: accepts(new Set(retained)) };
+  const tools = request.tools?.filter((tool) => !denied.has(tool.name));
+  if (request.toolChoice === 'required' && !tools?.length) return;
+  return {
+    current,
+    accepts: accepts(new Set(retained)),
+    request: {
+      ...request,
+      ...(tools ? { tools } : {}),
+      ...(scout
+        ? {
+            messages: [
+              ...request.messages.slice(0, -1),
+              {
+                role: 'system' as const,
+                content: scout.render(scout.names.filter((name) => !denied.has(name))),
+              },
+            ],
+          }
+        : {}),
+    },
+  };
+}

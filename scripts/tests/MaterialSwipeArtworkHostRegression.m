@@ -1,4 +1,5 @@
 #import "MaterialSwipeActionArtwork.h"
+#import "MaterialSwipeTableGeometry.h"
 #import <stdio.h>
 #import <stdlib.h>
 
@@ -17,6 +18,19 @@ static void requireArtwork(BOOL condition, const char *reason) {
         fprintf(stderr, "Material swipe artwork: %s\n", reason);
         exit(1);
     }
+}
+
+// A cancelled swipe must leave the next narrow or expanded layout grouped.
+static void verifyClip(CGFloat width) {
+    UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault
+                                                   reuseIdentifier:nil];
+    cell.frame = CGRectMake(0, 0, width, 80);
+    OrotClipMaterialSwipeFace(cell, 20);
+    requireArtwork(cell.contentView.layer.cornerRadius == 20 && cell.contentView.clipsToBounds,
+                   "the moving face was not clipped");
+    OrotClipMaterialSwipeFace(cell, 0);
+    requireArtwork(cell.contentView.layer.cornerRadius == 0 && !cell.contentView.clipsToBounds,
+                   "closing did not restore the grouped face");
 }
 
 static UIContextualAction *paint(UITableView *table, NSString *label, BOOL deleting, BOOL paired,
@@ -62,6 +76,7 @@ int main(void) {
         UITableView *table = [MeasuredSwipeTable new];
         [host addSubview:table];
         for (NSNumber *width in @[ @320, @834 ]) {
+            verifyClip(width.doubleValue);
             for (NSNumber *height in @[ @44, @80 ]) {
                 table.frame = CGRectMake(0, 0, width.doubleValue, height.doubleValue);
                 CGFloat diameter = height.integerValue == 44 ? 36 : 48;
@@ -87,8 +102,7 @@ int main(void) {
             table.frame = CGRectMake(0, 0, width.doubleValue, 80);
             paint(table, @"기억 공유", NO, YES, @"unavailable.synthetic.symbol", 0);
         }
-        puts("Material swipe artwork: matching UIKit images, spoken names and fallback captions "
-             "passed");
+        puts("Material swipe artwork: matched images, names, fallback titles and clip restoration");
     }
     return 0;
 }
