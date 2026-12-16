@@ -3,6 +3,10 @@ import { ProviderModelChoiceRow } from '../providers/selection/ProviderModelChoi
 import { savedChatGPTModelLabel } from '../providers/selection/knownChatGPTModelLabel';
 import type { LiveResponsesBackend } from './liveResponsesSettingsIdentity';
 
+export function voiceToolModelTitle(model: LiveResponsesBackend): string {
+  return savedChatGPTModelLabel(model) ?? t('modelSettings.modelNameUnknown');
+}
+
 /** Share Conversation's title and ID presentation without changing Voice eligibility. */
 export function OpenAiVoiceToolOptions({
   models,
@@ -18,8 +22,7 @@ export function OpenAiVoiceToolOptions({
   return (
     <>
       {models.map(model => {
-        const title =
-          savedChatGPTModelLabel(model) ?? t('modelSettings.modelNameUnknown');
+        const title = voiceToolModelTitle(model);
         return (
           <ProviderModelChoiceRow
             key={model}

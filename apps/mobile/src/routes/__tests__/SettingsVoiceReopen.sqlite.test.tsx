@@ -3,7 +3,13 @@ import '../../../test-support/mocks/deviceKeychain';
 import '../../../test-support/mocks/focusedRoute';
 import '../../../test-support/mocks/memoryDatabase';
 import '../../../test-support/mocks/liveVoiceRuntime';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native';
 import { setGenericPassword } from 'react-native-keychain';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createAppleSelectionOption } from '../../providers/selection/options';
@@ -19,7 +25,6 @@ import {
   key,
   publishSavedPair,
 } from '../testSupport/settingsVoiceReopenFixture';
-
 // Keep the real Voice store and inject the host SQLite reader in place of the
 // native module's lazy import, which the standard Jest runner cannot load.
 jest.mock('../../voiceSettings/voiceSettingsStore', () => {
@@ -47,7 +52,6 @@ jest.mock('../../voiceSettings/voiceSettingsStore', () => {
     }),
   };
 });
-
 jest.mock('../../navigation', () => ({
   useNavigationLeaveStateRegistration: () => undefined,
 }));
@@ -57,7 +61,6 @@ jest.mock('../../storage/settingsConsentAuthority', () => ({
 jest.mock('../../storage/settingsConsentRepository', () => ({
   settingsConsentRepository: jest.fn(),
 }));
-
 async function openVoiceModelSettings() {
   const view = await render(
     <SettingsProviderRoute
@@ -94,7 +97,6 @@ async function openVoiceModelSettings() {
   await openFeatureModelChoices('voice', 'OpenAI API');
   return view;
 }
-
 test.each([
   ['complete catalog', [liveVoiceModelId, 'gpt-6-sol', 'gpt-6-luna'], key],
   [
@@ -133,7 +135,6 @@ test.each([
       );
       fetch.mockClear();
       jest.mocked(setGenericPassword).mockClear();
-
       let reopened = await openVoiceModelSettings();
       const language = await screen.findByTestId('live-voice-language');
       const voice = screen.getByTestId('live-voice-voice');
@@ -149,16 +150,12 @@ test.each([
         'accessibilityState',
         expect.objectContaining({ selected: true, disabled: true }),
       );
-      const toolsModel = screen.getByTestId('voice-tool-model-gpt-6-sol');
-      expect(toolsModel).toHaveTextContent('GPT-6 Solgpt-6-sol');
-      expect(toolsModel).toHaveProp(
-        'accessibilityState',
-        expect.objectContaining({ selected: true, disabled: true }),
-      );
-      if (ids.some(id => id === 'gpt-6-luna'))
-        expect(
-          screen.getByTestId('voice-tool-model-gpt-6-luna'),
-        ).toBeDisabled();
+      const tools = screen.getByTestId('voice-feature-model-tool');
+      expect(tools).toHaveProp('accessibilityValue', { text: 'GPT-6 Sol' });
+      expect(tools).toBeDisabled();
+      expect(
+        screen.queryByTestId('voice-feature-model-tool-choices'),
+      ).toBeNull();
       const save = screen.getByTestId('voice-settings-save');
       expect(language).toBeDisabled();
       expect(voice).toBeDisabled();
@@ -178,7 +175,6 @@ test.each([
       await fireEvent.press(screen.getByTestId('voice-model-refresh'));
       expect(screen.getByTestId('live-voice-voice')).toBeDisabled();
       expect(screen.getByTestId('voice-settings-save')).toBeDisabled();
-
       if (catalog === 'catalog missing saved tool') {
         fetch.mockResolvedValueOnce({
           url: 'https://api.openai.com/v1/models',
@@ -186,11 +182,16 @@ test.each([
           json: async () => ({ data: ids.map(id => ({ id })) }),
         } as Response);
         await fireEvent.press(screen.getByTestId('voice-model-refresh'));
-        expect(screen.queryByTestId('voice-tool-model-gpt-6-sol')).toBeNull();
-        expect(screen.getByTestId('voice-tool-model-gpt-6-luna')).toBeEnabled();
+        await fireEvent.press(screen.getByTestId('voice-feature-model-tool'));
+        const choices = within(
+          await screen.findByTestId('voice-feature-model-tool-choices'),
+        );
+        expect(choices.queryByRole('radio', { name: 'GPT-6 Sol' })).toBeNull();
+        expect(
+          choices.getByRole('radio', { name: 'GPT-6 Luna' }),
+        ).toBeEnabled();
         expect(screen.getByTestId('voice-settings-save')).toBeDisabled();
       }
-
       if (catalog === 'complete catalog') {
         await reopened.unmount();
         // A different protected configuration under the same credential
@@ -200,12 +201,13 @@ test.each([
           backendModel: 'gpt-6-luna',
         });
         const mismatch = await openVoiceModelSettings();
-        expect(
-          await screen.findByTestId('voice-tool-model-gpt-6-luna'),
-        ).toHaveProp(
-          'accessibilityState',
-          expect.objectContaining({ selected: false, disabled: true }),
+        const unverified = await screen.findByTestId(
+          'voice-feature-model-tool',
         );
+        expect(unverified).toBeDisabled();
+        expect(unverified).not.toHaveProp('accessibilityValue', {
+          text: 'GPT-6 Luna',
+        });
         expect(screen.queryByTestId('live-voice-language')).toBeNull();
         expect(screen.getByTestId('voice-settings-save')).toBeDisabled();
         await mismatch.unmount();
@@ -213,15 +215,19 @@ test.each([
         reopened = await openVoiceModelSettings();
         await screen.findByTestId('live-voice-language');
       }
-
       await act(() => voiceSettingsStore.setAccountKey(replacement));
       expect(screen.queryByTestId('live-voice-language')).toBeNull();
-      expect(screen.queryByTestId('voice-tool-model-gpt-6-sol')).toBeNull();
+      expect(screen.getByTestId('voice-feature-model-tool')).not.toHaveProp(
+        'accessibilityValue',
+        { text: 'GPT-6 Sol' },
+      );
       await reopened.unmount();
       const newOwner = await openVoiceModelSettings();
       expect(screen.queryByTestId('live-voice-voice')).toBeNull();
-      expect(screen.queryByTestId('voice-model-gpt-live-1.1')).toBeNull();
-      expect(screen.queryByTestId('voice-tool-model-gpt-6-sol')).toBeNull();
+      expect(screen.getByTestId('voice-feature-model-tool')).not.toHaveProp(
+        'accessibilityValue',
+        { text: 'GPT-6 Sol' },
+      );
       expect(screen.getByTestId('voice-settings-save')).toBeDisabled();
       expect(await voiceSettingsStore.consentAccountEpoch()).not.toBe(
         pair.credentialEpoch,
