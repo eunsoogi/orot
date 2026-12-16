@@ -1,10 +1,8 @@
 import { readMeal } from '@orot/storage';
 import { resolveFeaturePhotoInput } from '../../aiFeatures/integration/featurePhotoInput';
 import { appleImageInputFixture } from '../../providers/apple/testSupport/appleImageInputFixture';
-import {
-  createNutritionReferenceSearch,
-  type NutritionReferenceSqlValue,
-} from '../../nutritionReference/nutritionReferenceSearch';
+import { createNutritionReferenceSearch } from '../../nutritionReference/nutritionReferenceSearch';
+import type { NutritionReferenceSqlValue } from '../../nutritionReference/nutritionReferenceQuery';
 import { foodSearchName } from '../../nutritionReference/foodSearchName';
 import { createMealMenuCatalogResolver } from '../mealMenuCatalog';
 import { productLabelHintSeparator } from '../mealMenuCatalogLabel';
