@@ -5,7 +5,7 @@ import {
   screen,
   within,
 } from '@testing-library/react-native';
-import { Dimensions, Text } from 'react-native';
+import { Dimensions, Text, View } from 'react-native';
 import { NavigationOcclusionContext } from '../../navigation/useNavigationContentInset';
 import { ConversationComposer } from '../../ragConversation/ConversationComposer';
 import { getRagConversationCopy } from '../../ragConversation/copy';
@@ -141,3 +141,65 @@ test('expanded Overview reserves the measured home edge once, below its last wid
   });
   expect(within(scroll).getByTestId('last-widget')).toBeVisible();
 });
+
+test.each([390, 480, 860])(
+  'centers only the composer in a content lane with %i points',
+  async width => {
+    const onSend = jest.fn();
+    const app = await render(
+      <View style={{ width }} testID="synthetic-overview-content-lane">
+        <OverviewConversationSurface
+          session={session}
+          composer={
+            <ConversationComposer
+              value="Retained draft"
+              busy={false}
+              onChangeText={jest.fn()}
+              onSend={onSend}
+              onCancel={jest.fn()}
+            />
+          }
+        >
+          <Text testID="dashboard-outside-composer">
+            Synthetic overview item
+          </Text>
+        </OverviewConversationSurface>
+      </View>,
+    );
+    try {
+      const lane = screen.getByTestId('synthetic-overview-content-lane');
+      const dock = within(lane).getByTestId(
+        'conversation-floating-composer-overlay',
+      );
+      const column = within(dock).getByTestId(
+        'conversation-composer-content-column',
+      );
+      expect(dock).toHaveStyle({
+        position: 'absolute',
+        left: 0,
+        right: 0,
+        bottom: 0,
+      });
+      expect(column).toHaveStyle({
+        width: '100%',
+        alignSelf: 'center',
+        maxWidth: 720,
+      });
+      expect(
+        within(column).getByTestId('rag-conversation-input'),
+      ).toHaveDisplayValue('Retained draft');
+      expect(
+        within(column).queryByTestId('dashboard-outside-composer'),
+      ).toBeNull();
+      expect(
+        within(lane).getByTestId('dashboard-outside-composer'),
+      ).toBeVisible();
+      await fireEvent.press(
+        within(column).getByLabelText(getRagConversationCopy().send),
+      );
+      expect(onSend).toHaveBeenCalledTimes(1);
+    } finally {
+      await app.unmount();
+    }
+  },
+);
