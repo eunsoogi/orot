@@ -1,5 +1,5 @@
 import { formatDateTime, t } from '../i18n';
-import { useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { AppText } from '../layout/AppText';
 import { PageHeading } from '../layout/PageHeading';
@@ -13,6 +13,8 @@ import {
 import { generatedReportCopy as copy } from './text';
 import type { GeneratedReportRow } from './types';
 import { GeneratedReportCatalogRemoval } from './GeneratedReportCatalogRemoval';
+import type { CatalogShare } from './catalogBrowserActions';
+import { catalogPresentationKey } from './recentConversationTapRevision';
 import { generatedReportBrowserStyles as styles } from './generatedReportBrowserStyles';
 
 export type GeneratedReportPagination =
@@ -21,20 +23,38 @@ export type GeneratedReportPagination =
 /** The list publishes metadata only; opening a row is the protected content read. */
 export function GeneratedReportRows({
   rows,
+  active = true,
   blocked = false,
   pagination,
   onOpen,
   onMore,
   onRemove,
+  onShare,
 }: {
   readonly rows: readonly GeneratedReportRow[];
+  readonly active?: boolean;
   readonly blocked?: boolean;
   readonly pagination: GeneratedReportPagination;
   readonly onOpen: (row: GeneratedReportRow) => void;
   readonly onRemove?: (row: GeneratedReportRow) => void;
+  readonly onShare?: CatalogShare;
   readonly onMore: () => void;
 }) {
-  const [openKey, setOpenKey] = useState<string>();
+  const [openRow, setOpenRow] = useState<GeneratedReportRow>();
+  const sharing = useRef<(() => void) | undefined>(undefined);
+  const cancelShare = () => {
+    sharing.current?.();
+    sharing.current = undefined;
+  };
+  const shareAvailable = Boolean(onShare);
+  useLayoutEffect(() => cancelShare, [rows, blocked, active, shareAvailable]);
+  const share: CatalogShare | undefined = onShare
+    ? (row, anchor) => {
+        const retire = onShare(row, anchor);
+        if (retire) sharing.current = retire;
+        return retire;
+      }
+    : undefined;
   return (
     <>
       {rows.length === 0 ? (
@@ -43,19 +63,27 @@ export function GeneratedReportRows({
         <MaterialLibraryRows rowOwnedPaint testID="generated-report-rows">
           {rows.map((row, index) => (
             <GeneratedReportCatalogRemoval
-              key={row.key}
+              key={catalogPresentationKey(row)}
               row={row}
               divider={index + 1 < rows.length}
-              remove={onRemove}
+              remove={
+                onRemove &&
+                (item => {
+                  cancelShare();
+                  onRemove(item);
+                })
+              }
+              share={share}
               disabled={blocked}
-              revealed={openKey === row.key}
+              revealed={openRow === row}
               onReveal={open => {
-                setOpenKey(current =>
-                  open ? row.key : current === row.key ? undefined : current,
+                if (open) cancelShare();
+                setOpenRow(current =>
+                  open ? row : current === row ? undefined : current,
                 );
               }}
             >
-              {(insideSwipeFace, requestRemove) => (
+              {(insideSwipeFace, requestRemove, requestShare) => (
                 <MaterialLibraryRow
                   insideSwipeFace={insideSwipeFace}
                   disabled={blocked}
@@ -64,6 +92,14 @@ export function GeneratedReportRows({
                   accessibilityActions={
                     requestRemove
                       ? [
+                          ...(requestShare
+                            ? [
+                                {
+                                  name: 'share-catalog-material',
+                                  label: copy.catalogShare,
+                                },
+                              ]
+                            : []),
                           {
                             name: 'remove-catalog-material',
                             label: copy.catalogRemove,
@@ -76,6 +112,11 @@ export function GeneratedReportRows({
                       ? event => {
                           if (
                             event.nativeEvent.actionName ===
+                            'share-catalog-material'
+                          )
+                            requestShare?.();
+                          if (
+                            event.nativeEvent.actionName ===
                             'remove-catalog-material'
                           )
                             requestRemove();
@@ -85,7 +126,8 @@ export function GeneratedReportRows({
                   title={copy[row.kind]}
                   summary={`${formatDateTime(new Date(row.createdAt))}${row.unavailable ? ' ' + copy.unavailable : ''}`}
                   onPress={() => {
-                    setOpenKey(undefined);
+                    cancelShare();
+                    setOpenRow(undefined);
                     onOpen(row);
                   }}
                 />

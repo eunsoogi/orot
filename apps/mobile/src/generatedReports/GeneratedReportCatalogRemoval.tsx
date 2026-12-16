@@ -1,15 +1,19 @@
-import type { ReactNode } from 'react';
-import { Alert } from 'react-native';
+import { useId, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { Alert, View } from 'react-native';
+import { canShareConversationReport } from './protectedConversationShare';
+import type { CatalogShare } from './catalogBrowserActions';
 import { MaterialLibrarySwipeRow } from '../layout/MaterialLibrarySwipeRow';
 import type { GeneratedReportReader, GeneratedReportRow } from './types';
 import { generatedReportCopy as copy } from './text';
 import { canRemoveCatalogRow } from './otherCatalogExclusions';
 
-/** Swipe and accessibility actions share the same protected deletion prompt. */
+/** The native chooser must stay with this mounted row, even if the same
+ * persistent ID appears again after navigation. VoiceOver uses the same actions. */
 export function GeneratedReportCatalogRemoval({
   row,
   disabled = false,
   remove,
+  share,
   revealed,
   onReveal,
   children,
@@ -17,21 +21,51 @@ export function GeneratedReportCatalogRemoval({
 }: {
   readonly row: GeneratedReportRow;
   readonly remove?: (row: GeneratedReportRow) => void;
+  readonly share?: CatalogShare;
   readonly revealed: boolean;
   readonly onReveal: (next: boolean) => void;
   readonly children: (
     insideSwipeFace: boolean,
     closedRowRemove?: () => void,
+    closedRowShare?: () => void,
   ) => ReactNode;
   readonly divider: boolean;
   readonly disabled?: boolean;
 }) {
+  const instance = useId();
+  const owner = useRef<object | null>(null);
+  const render = {};
+  useLayoutEffect(() => {
+    owner.current = render;
+    return () => {
+      owner.current = null;
+    };
+  });
   if (!remove || !canRemoveCatalogRow(row)) return children(false);
+  const anchor = `generated-report-owner-${instance}-${row.key}`;
+  const requestShare =
+    share && canShareConversationReport(row)
+      ? () => {
+          if (disabled || owner.current !== render) return;
+          onReveal(false);
+          share(row, anchor);
+        }
+      : undefined;
   const requestRemove = () => {
+    if (disabled || owner.current !== render) return;
     onReveal(false);
-    if (!disabled) remove(row);
+    remove(row);
   };
-  return (
+  const deletion = {
+    testID: `generated-report-remove-${row.key}`,
+    label: copy.catalogRemove,
+    symbol: 'trash',
+    tone: 'destructive' as const,
+    onPress: () => {
+      if (!requestShare || revealed) requestRemove();
+    },
+  };
+  const surface = (
     <MaterialLibrarySwipeRow
       disabled={disabled}
       nativeDeleteAppearance="full-size-delete"
@@ -40,18 +74,36 @@ export function GeneratedReportCatalogRemoval({
       onRevealedChange={onReveal}
       testID={`generated-report-swipe-${row.key}`}
       faceTestID={`generated-report-${row.key}-face`}
-      actions={[
-        {
-          testID: `generated-report-remove-${row.key}`,
-          label: copy.catalogRemove,
-          symbol: 'trash',
-          tone: 'destructive',
-          onPress: requestRemove,
-        },
-      ]}
+      actions={
+        requestShare
+          ? [
+              {
+                testID: `generated-report-share-${instance}-${row.key}`,
+                label: copy.catalogShare,
+                caption: copy.catalogShare,
+                symbol: 'square.and.arrow.up',
+                tone: 'primary',
+                iconOnly: true,
+                onPress: () => {
+                  if (revealed) requestShare();
+                },
+              },
+              { ...deletion, iconOnly: true },
+            ]
+          : [deletion]
+      }
     >
-      {children(true, revealed || disabled ? undefined : requestRemove)}
+      {revealed || disabled
+        ? children(true)
+        : children(true, requestRemove, requestShare)}
     </MaterialLibrarySwipeRow>
+  );
+  return requestShare ? (
+    <View collapsable={false} testID={anchor}>
+      {surface}
+    </View>
+  ) : (
+    surface
   );
 }
 

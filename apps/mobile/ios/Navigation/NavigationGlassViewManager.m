@@ -96,7 +96,7 @@
                          usingBlock:^(NSDictionary *descriptor, NSUInteger index, BOOL *stop) {
                            NSString *label = descriptor[@"label"];
                            BOOL destructive = [descriptor[@"tone"] isEqual:@"destructive"];
-                           NSString *title = destructive ? descriptor[@"caption"] : label;
+                           NSString *title = OrotMaterialActionTitle(descriptor);
                            __weak MaterialSwipeSurface *weakSelf = self;
                            UIContextualAction *action = [UIContextualAction
                                contextualActionWithStyle:destructive
@@ -118,11 +118,10 @@
                                                        });
                                                    complete(YES);
                                                  }];
-                           OrotApplyMaterialSwipeArtwork(action, descriptor, tableView, indexPath);
-                           if (destructive)
-                               action.accessibilityLabel = label;
-                           else
+                           action.accessibilityLabel = label;
+                           if (!destructive)
                                action.backgroundColor = UIColor.systemBlueColor;
+                           OrotApplyMaterialSwipeArtwork(action, descriptor, tableView, indexPath);
                            [actions addObject:action];
                          }];
     // Material actions require an explicit tap and retain their existing confirmation.

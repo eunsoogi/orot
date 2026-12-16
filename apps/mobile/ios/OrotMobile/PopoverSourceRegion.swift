@@ -49,3 +49,30 @@ final class PopoverSourceRegion: NSObject {
         MainActor.assumeIsolated { item.removeFromSuperview() }
     }
 }
+
+/// Protected actions cannot fall back to another window or a same-named sibling.
+extension WindowPresentationAnchor {
+    static func strictlyVisibleView(_ identifier: String) -> UIView? {
+        let windows: [UIView] = UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .filter { $0.activationState == .foregroundActive }
+            .flatMap(\.windows)
+            .filter(\.isKeyWindow)
+        return strictlyVisibleView(identifier, in: windows)
+    }
+
+    static func strictlyVisibleView(_ identifier: String, in roots: [UIView]) -> UIView? {
+        var pending = roots
+        var match: UIView?
+        while let view = pending.popLast() {
+            // A covered retained route may keep the exact native child mounted.
+            guard !view.isHidden, view.alpha > 0 else { continue }
+            if view.accessibilityIdentifier == identifier, !view.bounds.isEmpty {
+                guard match == nil else { return nil }
+                match = view
+            }
+            pending.append(contentsOf: view.subviews)
+        }
+        return match
+    }
+}

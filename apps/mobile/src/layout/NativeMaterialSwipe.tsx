@@ -17,7 +17,7 @@ export type NativeMaterialDeleteAppearance = 'full-size-delete';
 interface NativeProps extends ViewProps {
   readonly materialActions: readonly (Pick<
     SwipeActionIconTile,
-    'label' | 'symbol' | 'tone' | 'testID'
+    'label' | 'symbol' | 'tone' | 'testID' | 'iconOnly'
   > & {
     readonly caption: string;
     readonly appearance?: NativeMaterialDeleteAppearance;
@@ -84,6 +84,7 @@ export function NativeMaterialSwipe({
           symbol: action.symbol,
           tone: action.tone,
           testID: action.testID,
+          ...(action.iconOnly && { iconOnly: true }),
           ...(deleteAppearance && action.tone === 'destructive'
             ? { appearance: deleteAppearance }
             : {}),

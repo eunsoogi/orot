@@ -174,6 +174,14 @@ xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-mac
   -o "$orot_host_root/live-native-tool-registry"
 "$orot_host_root/live-native-tool-registry"
 
+# Run the app's committed-material query and delivery guards without a device.
+xcrun swiftc -parse-as-library \
+  -import-objc-header "$live_native_sources/ConversationMaterialQuery.h" \
+  "$live_native_sources/ConversationMaterialGrant.swift" \
+  "$repository_root/scripts/tests/ConversationMaterialShareHostRegression.swift" \
+  -o "$orot_host_root/conversation-material-share"
+"$orot_host_root/conversation-material-share"
+
 # Shipping Conversation file validation, local scoped read, and draft isolation.
 xcrun swiftc -parse-as-library \
   "$repository_root/apps/mobile/ios/OrotMobile/ConversationFileValidation.swift" \

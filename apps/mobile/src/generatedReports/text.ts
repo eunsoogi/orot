@@ -22,6 +22,8 @@ export const generatedReportCopy = {
   moreComplete: '저장한 결과를 모두 불러왔어요.',
   back: '목록으로',
   close: '닫기',
+  catalogShare: '공유',
+  catalogShareFailed: '자료나 출처를 확인할 수 없어 공유하지 못했어요.',
   catalogRemove: '삭제',
   catalogRemoveConfirmation: '이 자료와 앱에 저장된 관련 사본을 영구 삭제해요.',
   catalogRemoveFailed: '자료를 삭제하지 못했어요.',
