@@ -2,9 +2,8 @@ import { ownGeneratedMaterialPickerScope } from './generatedMaterialPickerScope'
 import { sendSelectedMaterial } from './sendSelectedMaterial';
 import type { ConversationScreenProps } from './ConversationScreenProps';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
-import { FlatList } from 'react-native';
-import { GeneratedMaterialPickerSurface } from './GeneratedMaterialPickerSurface';
-import { generatedMaterialTitle, savedLabel } from './savedAttachmentLabel';
+import { GeneratedMaterialPickerBody } from './GeneratedMaterialPickerBody';
+import { generatedMaterialTitle } from './savedAttachmentLabel';
 import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
 import { AppText } from '../layout/AppText';
@@ -193,38 +192,13 @@ export function useGeneratedMaterialPicker(
       return true;
     },
     surface: page ? (
-      <GeneratedMaterialPickerSurface close={clear}>
-        {typeof page === 'string' || !page.rows.length ? (
-          <AppText accessibilityRole="alert">
-            {t(
-              page === 'loading'
-                ? 'ragConversation.loading'
-                : page === 'failed'
-                  ? 'ragConversation.material.unavailable'
-                  : 'ragConversation.material.empty',
-            )}
-          </AppText>
-        ) : (
-          <FlatList
-            accessibilityLabel={t('ragConversation.material.select')}
-            data={page.rows}
-            keyExtractor={(_, i) => String(i)}
-            renderItem={({ item, index }) => {
-              const summary = savedLabel(item.savedAt, index);
-              return (
-                <AppButton
-                  variant="list"
-                  title={generatedMaterialTitle(item.kind)}
-                  summary={summary}
-                  onPress={() => {
-                    pick(item, summary).catch(clear);
-                  }}
-                />
-              );
-            }}
-          />
-        )}
-      </GeneratedMaterialPickerSurface>
+      <GeneratedMaterialPickerBody
+        page={page}
+        close={clear}
+        select={(item, summary) => {
+          pick(item, summary).catch(clear);
+        }}
+      />
     ) : selected ? (
       <>
         <AppButton

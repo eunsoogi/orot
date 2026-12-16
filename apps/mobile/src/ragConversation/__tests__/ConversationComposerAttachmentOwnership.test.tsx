@@ -1,8 +1,11 @@
+import '../../../test-support/mocks/safeArea';
 import '../testSupport/mockDirectPhotoPorts';
 import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { syntheticDirectJPEG } from '../../aiFeatures/integration/testSupport/directPhotoSendFixture';
 import { t } from '../../i18n';
+import { formatRecordingDuration } from '../../recording/recordingTypes';
+import { expectPickerRailPlacement } from '../testSupport/expectPickerRailPlacement';
 import { ConversationRecordingComposer } from '../ConversationRecordingComposer';
 import { conversationDirectPhotoPorts as ports } from '../conversationDirectPhotoPorts';
 import {
@@ -19,7 +22,9 @@ jest.mock('../useConversationRecordingAttachment', () => {
     id: 'fixture-recording',
     title: 'Synthetic recording',
     createdAt: '2026-02-01T00:00:00.000Z',
+    recordingDurationMs: 45000,
   };
+  const another = { ...row, id: 'fixture-rival', key: 'fixture-rival' };
   return {
     useConversationRecordingAttachment: () => {
       const [open, setOpen] = useState(false);
@@ -28,12 +33,18 @@ jest.mock('../useConversationRecordingAttachment', () => {
         enabled: true,
         open,
         selected,
-        page: { rows: [row], loading: false, failed: false, more: false },
+        page: {
+          rows: [row, another],
+          loading: false,
+          failed: false,
+          more: false,
+        },
         openPicker: () => setOpen(true),
         close: () => setOpen(false),
-        pick: async () => {
+        pick: async (choice: typeof row) => {
+          if (choice !== another) return;
           setOpen(false);
-          setSelected(row);
+          setSelected(choice);
         },
         clear: () => setSelected(null),
         dispatch: jest.fn(() => false),
@@ -72,8 +83,28 @@ test('only one attachment owns the composer and removing it restores other actio
     expect(recording()).toBeEnabled();
     await fireEvent.press(recording());
     expect(photo()).toBeDisabled();
+    expect(screen.getByRole('header', { name: '저장된 녹음' })).toBeVisible();
+    expect(screen.getByTestId('recording-library-list')).toBeVisible();
+    expect(
+      screen.getByTestId('recording-row-duration-fixture-recording'),
+    ).toHaveTextContent(formatRecordingDuration(45000));
+    expect(
+      screen.getByTestId('recording-row-chevron-fixture-recording'),
+    ).toBeVisible();
+    expect(
+      screen.queryByTestId('recording-playback-list-button-fixture-recording'),
+    ).toBeNull();
+    expect(
+      screen.queryByTestId('recording-delete-fixture-recording'),
+    ).toBeNull();
+    expect(send).not.toHaveBeenCalled();
+    await expectPickerRailPlacement(
+      'conversation-recording-picker-sheet',
+      'conversation-recording-actions',
+    );
+    expect(screen.getAllByText('Synthetic recording')).toHaveLength(2);
     await fireEvent.press(
-      screen.getByRole('button', { name: /^Synthetic recording/ }),
+      screen.getByTestId('recording-details-fixture-rival'),
     );
     expect(screen.getByTestId('conversation-recording-selection')).toBeTruthy();
     expect(photo()).toBeDisabled();
