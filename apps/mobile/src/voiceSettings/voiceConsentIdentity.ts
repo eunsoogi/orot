@@ -25,11 +25,15 @@ export function createVoiceConsentIdentity<
   enqueue: (work: () => Promise<void>) => Promise<void>;
 }) {
   return {
-    async consentAccountEpoch(initialize = false): Promise<string | null> {
+    async consentAccountEpoch(
+      initialize = false,
+      current: () => boolean = () => true,
+    ): Promise<string | null> {
       let epoch: string | null = null;
       await input.enqueue(async () => {
+        if (!current()) return;
         const value = await input.read();
-        if (!value.apiKey) return;
+        if (!current() || !value.apiKey) return;
         if (value.credentialEpoch) {
           epoch = value.credentialEpoch;
           return;
@@ -37,7 +41,7 @@ export function createVoiceConsentIdentity<
         if (!initialize) return;
         const next = createConsentGeneration();
         await input.write({ ...value, credentialEpoch: next });
-        epoch = next;
+        if (current()) epoch = next;
       });
       return epoch;
     },

@@ -20,26 +20,12 @@ jest.mock('../../storage/settingsConsentRepository', () => ({
 
 const importAction = () => screen.getByTestId('medical-appointment-import');
 
-test('opens model selection from the displayed classification model', async () => {
-  const { onOpenProviderSelection } = await renderScreen([[]], repository());
-  await fireEvent.press(
-    screen.getByTestId('medical-appointment-select-provider'),
-  );
-  expect(onOpenProviderSelection).toHaveBeenCalledTimes(1);
-});
-
-test('keeps the unselected model action concise without enabling classification', async () => {
-  const { onOpenProviderSelection } = await renderScreen(
-    [[]],
-    repository(),
-    null,
-  );
-  const selector = screen.getByTestId('medical-appointment-select-provider');
-  expect(selector).toHaveTextContent('AI 선택');
-  expect(selector).not.toHaveTextContent(copy.noProvider);
+test('stays unconfigured without a header model chooser', async () => {
+  await renderScreen([[]], repository(), null);
+  expect(
+    screen.queryByTestId('medical-appointment-select-provider'),
+  ).toBeNull();
   expect(importAction()).toBeDisabled();
-  await fireEvent.press(selector);
-  expect(onOpenProviderSelection).toHaveBeenCalledTimes(1);
 });
 
 test.each(['approved', 'missing', 'revoked', 'wrong-recipient'] as const)(
@@ -153,7 +139,9 @@ test('does not save unclassified events when no AI has been selected', async () 
     null,
   );
   await fireEvent.press(importAction());
-  expect(await screen.findByText(copy.chooseProvider)).toBeTruthy();
+  expect(
+    screen.queryByTestId('medical-appointment-select-provider'),
+  ).toBeNull();
   expect(importAction()).toBeDisabled();
   expect(appointments.confirmCalendarEvent).not.toHaveBeenCalled();
   expect(screen.queryByText('진료')).toBeNull();

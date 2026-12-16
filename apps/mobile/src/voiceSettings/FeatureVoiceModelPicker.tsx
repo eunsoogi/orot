@@ -108,7 +108,7 @@ export function FeatureVoiceModelPicker({
       }
       catalogStatus={
         selected?.id === 'openai-api' ? (
-          <OpenAiVoiceCatalogStatus catalog={catalog} />
+          <OpenAiVoiceCatalogStatus catalog={catalog} feature />
         ) : null
       }
       details={details}

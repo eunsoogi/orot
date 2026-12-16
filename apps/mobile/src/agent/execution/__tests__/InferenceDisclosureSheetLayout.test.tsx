@@ -4,6 +4,7 @@ import {
   screen,
   within,
 } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import type { OutboundProcessingRequest } from '@orot/agent-runtime';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import InferenceDisclosureSheet from '../InferenceDisclosureSheet';
@@ -69,7 +70,26 @@ test('reflows from measured modal geometry while keeping the consent summary and
   expect(
     within(scopeCard).getByTestId('inference-disclosure-scope'),
   ).toBeTruthy();
-  expect(within(footer).getAllByRole('button')).toHaveLength(2);
+  const buttons = within(footer).getAllByRole('button');
+  expect(buttons).toHaveLength(2);
+  for (const card of [recipientCard, scopeCard]) {
+    expect(StyleSheet.flatten(card.props.style)?.borderWidth ?? 0).toBe(0);
+  }
+  const assertColumn = (gutter: number, gap: number) => {
+    expect(
+      StyleSheet.flatten(content.props.contentContainerStyle),
+    ).toMatchObject({ paddingHorizontal: gutter });
+    expect(footer).toHaveStyle({ alignItems: 'stretch', gap });
+    expect(StyleSheet.flatten(footer.props.style)?.paddingHorizontal ?? 0).toBe(
+      0,
+    );
+    for (const action of buttons) {
+      const frame = StyleSheet.flatten(action.props.style);
+      expect(frame?.width).toBeUndefined();
+      expect(frame?.marginHorizontal ?? 0).toBe(0);
+      expect(action).toBeEnabled();
+    }
+  };
   expect(
     within(content).getByTestId('inference-disclosure-footer'),
   ).toBeTruthy();
@@ -96,21 +116,21 @@ test('reflows from measured modal geometry while keeping the consent summary and
   expect(summary).toHaveStyle({ gap: 12 });
   expect(recipientCard).toHaveStyle({ padding: 14 });
   expect(scopeCard).toHaveStyle({ padding: 14 });
-  expect(footer).toHaveStyle({ paddingHorizontal: 14, gap: 8 });
+  assertColumn(14, 8);
   expect(grabber).toHaveStyle({ marginTop: 6, marginBottom: 8 });
 
   await fireEvent(window, 'layout', {
     nativeEvent: { layout: { x: 0, y: 0, width: 430, height: 500 } },
   });
-  expect(footer).toHaveStyle({ paddingHorizontal: 14, gap: 8 });
+  assertColumn(14, 8);
 
   await fireEvent(window, 'layout', {
-    nativeEvent: { layout: { x: 0, y: 0, width: 430, height: 800 } },
+    nativeEvent: { layout: { x: 0, y: 0, width: 850, height: 800 } },
   });
   expect(summary).toHaveStyle({ gap: 14 });
   expect(recipientCard).toHaveStyle({ padding: 20 });
   expect(scopeCard).toHaveStyle({ padding: 20 });
-  expect(footer).toHaveStyle({ paddingHorizontal: 20, gap: 10 });
+  assertColumn(20, 10);
   expect(grabber).toHaveStyle({ marginTop: 8, marginBottom: 14 });
 });
 

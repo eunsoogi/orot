@@ -198,7 +198,7 @@ it('allows Back without manual entry while the saved AI lookup is pending', asyn
   await act(async () => failSelection(new Error('AI selection unavailable')));
 });
 
-it('offers model selection rather than manual fallback when saved provider lookup fails', async () => {
+it('disables classification without an inline model picker when saved provider lookup fails', async () => {
   const store = selectionStore(async () => {
     throw new Error('Saved provider unavailable');
   });
@@ -224,8 +224,8 @@ it('offers model selection rather than manual fallback when saved provider looku
   );
   expect(screen.queryByTestId('medical-appointment-manual')).toBeNull();
   expect(
-    screen.getByTestId('medical-appointment-select-provider'),
-  ).toBeEnabled();
+    screen.queryByTestId('medical-appointment-select-provider'),
+  ).toBeNull();
   expect(screen.getByTestId('medical-appointment-import')).toBeDisabled();
   expectSharedBackEnabled();
   await requestSharedBack();

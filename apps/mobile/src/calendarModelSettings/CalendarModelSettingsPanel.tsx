@@ -67,10 +67,7 @@ export function CalendarModelSettingsPanel({
         if (active) setSaved(value);
       })
       .catch(() => {
-        if (active) {
-          setLoadError(true);
-          setMessage(t('modelSettings.accountReadFailed'));
-        }
+        if (active) setLoadError(true);
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -175,13 +172,10 @@ export function CalendarModelSettingsPanel({
       ? {
           label: t('modelSettings.confirmLanguage'),
           id: 'confirm-calendar-model',
-          cancelID: 'cancel-calendar-model',
           testID: 'provider-selection-confirm',
           blocked: !canConfirm,
           busy: saving,
-          reason: canConfirm ? null : t('modelSettings.accountReadFailed'),
           onSave: confirm,
-          onCancel: () => setPending(null),
         }
       : undefined,
   );
@@ -192,6 +186,7 @@ export function CalendarModelSettingsPanel({
     confirm,
     () => setPending(null),
     !featureCommit && (featureSection?.active ?? true),
+    !featureSection,
   );
   const savedOption = all.find(
     option =>
@@ -202,6 +197,10 @@ export function CalendarModelSettingsPanel({
   const savedReadOnly = savedOption
     ? undefined
     : savedApiKeySelectionOption(saved, apiKeyCatalog?.states);
+  const footer =
+    !featureSection && loadError
+      ? t('modelSettings.accountReadFailed')
+      : message;
   return (
     <View testID="calendar-model-settings">
       <CalendarModelCatalog
@@ -226,10 +225,11 @@ export function CalendarModelSettingsPanel({
         choose={setPending}
       />
       {disclosureSheet}
-      {message ? <Text accessibilityRole="alert">{message}</Text> : null}
+      {footer ? <Text accessibilityRole="alert">{footer}</Text> : null}
       {pending ? (
         <ProviderSelectionConfirmation
           inlineConsent={false}
+          hideHelperCopy={Boolean(featureSection)}
           summaryAbove
           hasActionDock={featureCommit || hasDock}
           option={current ?? pending}
@@ -242,6 +242,7 @@ export function CalendarModelSettingsPanel({
           saving={saving}
           onConfirm={confirm}
           onCancel={() => setPending(null)}
+          allowInlineCancel={!featureSection}
         />
       ) : null}
     </View>

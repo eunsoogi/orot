@@ -1,7 +1,11 @@
 import '../../../test-support/mocks/liveVoiceRuntime';
-import { fireEvent, render } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+import { act, fireEvent, render, within } from '@testing-library/react-native';
+import { Dimensions, StyleSheet } from 'react-native';
 import { providerCatalogContentInset } from '../../layout/providerSettingsPresentation';
+import {
+  chooseSystemOption,
+  systemChoices,
+} from '../../layout/testSupport/systemSelectionTestSupport';
 import { createLiveVoicePreferenceStore } from '../liveVoicePreferenceStore';
 import { VoiceSettingsPanel } from '../VoiceSettingsPanel';
 import { voiceSettingsStore } from '../voiceSettingsStore';
@@ -116,3 +120,86 @@ test('saved Live shows the saved catalog preference, with the adjacent option co
   expect(view.queryByRole('radiogroup')).toBeNull();
   expect(StyleSheet.flatten(group.props.style).paddingBottom).toBe(8);
 });
+
+test.each([390, 840])(
+  'feature Voice at width %i uses the model rows and native selection without saving',
+  async width => {
+    const dimensions = {
+      window: Dimensions.get('window'),
+      screen: Dimensions.get('screen'),
+    };
+    jest.mocked(voiceSettingsStore.load).mockResolvedValue({
+      mode: 'openai-api',
+      model: 'gpt-live-1.1',
+      hasApiKey: true,
+    });
+    const { props, write } = preferences();
+    await act(() =>
+      Dimensions.set({
+        window: { ...dimensions.window, width },
+        screen: { ...dimensions.screen, width },
+      }),
+    );
+    try {
+      const view = await render(
+        <VoiceSettingsPanel
+          featureSection={{
+            active: true,
+            disabled: false,
+            onEngage: jest.fn(),
+          }}
+          livePreferences={props}
+        />,
+      );
+      await fireEvent.press(await view.findByTestId('voice-model-refresh'));
+      const card = within(await view.findByTestId('voice-feature-model'));
+      const fields = [
+        'voice-feature-model-provider',
+        'voice-feature-model-model',
+        'live-voice-language',
+        'live-voice-voice',
+      ];
+      for (const id of fields)
+        expect(
+          card.getByTestId(id).props.selector.choices.length,
+        ).toBeGreaterThan(0);
+      const row = (id: string) => card.getByTestId(id + '-row');
+      const rowStyle = (id: string) => StyleSheet.flatten(row(id).props.style);
+      expect(rowStyle('live-voice-language')).toEqual(
+        rowStyle('voice-feature-model-provider'),
+      );
+      expect(rowStyle('live-voice-voice')).toEqual(
+        rowStyle('voice-feature-model-model'),
+      );
+      expect(rowStyle('live-voice-language').minHeight).toBe(44);
+      expect(
+        StyleSheet.flatten(
+          card.getByTestId('live-voice-preferences').props.style,
+        ),
+      ).toBeUndefined();
+      const dividers = (id: string) =>
+        within(row(id).parent!).queryAllByTestId('settings-row-divider', {
+          includeHiddenElements: true,
+        });
+      expect(dividers('live-voice-language')).toHaveLength(1);
+      expect(dividers('live-voice-voice')).toHaveLength(0);
+      await chooseSystemOption('live-voice-language', '영어');
+      expect(
+        systemChoices('live-voice-voice').map(choice => choice.id),
+      ).toContain('quartz');
+      expect(
+        systemChoices('live-voice-voice').map(choice => choice.id),
+      ).not.toContain('noeul');
+      await chooseSystemOption('live-voice-voice', 'Quartz (호주 영어)');
+      expect(card.getByTestId('live-voice-voice')).toHaveProp(
+        'accessibilityValue',
+        { text: 'Quartz (호주 영어)' },
+      );
+      expect(write).not.toHaveBeenCalled();
+      expect(voiceSettingsStore.save).not.toHaveBeenCalled();
+      await view.unmount();
+    } finally {
+      await act(() => Dimensions.set(dimensions));
+    }
+  },
+);

@@ -16,16 +16,16 @@ import {
   waitFor,
   within,
 } from '@testing-library/react-native';
+import { t } from '../../i18n';
+import { providerSelectionText } from '../../providers/selection/text';
 import { providerFailure, providerSuccess } from '@orot/model-runtime';
 import { voiceSettingsStore } from '../../voiceSettings/voiceSettingsStore';
 import { calendarModelStore } from '../../calendarModelSettings/calendarModelStore';
 import { settingsCatalogFixture } from '../testSupport/settingsCatalogFixture';
-
 const conversationModel = 'conversation-feature-model-model';
 const calendarModel = 'calendar-feature-model-model';
 const voiceModel = 'voice-feature-model-model';
 const voiceTool = 'voice-feature-model-tool';
-
 function expectValue(
   queries: Pick<typeof screen, 'getByTestId'>,
   testID: string,
@@ -35,11 +35,9 @@ function expectValue(
     text,
   });
 }
-
 function choice(testID: string, label: string) {
   return systemChoices(testID).find(item => item.label === label);
 }
-
 function expectMenuOption(
   testID: string,
   fields: { label?: string; checked?: boolean; disabled?: boolean },
@@ -48,9 +46,7 @@ function expectMenuOption(
     expect.arrayContaining([expect.objectContaining(fields)]),
   );
 }
-
 beforeEach(() => jest.clearAllMocks());
-
 test('reopens all three tabs with owner-scoped saved choices and read-only catalogs', async () => {
   const { files, listModels, selectionStore, route, replaceCredential } =
     settingsCatalogFixture();
@@ -65,7 +61,7 @@ test('reopens all three tabs with owner-scoped saved choices and read-only catal
     expectMenuOption(conversationModel, { label: 'Synthetic saved model' }),
   );
   await waitFor(() => expect(files.size).toBeGreaterThan(0));
-  await openFeatureModelChoices('calendar', 'OpenAI API');
+  await openFeatureModelChoices('calendar', 'OpenAI API - Decisions');
   await waitFor(() =>
     expect(screen.getByTestId('calendar-model-refresh')).toBeEnabled(),
   );
@@ -94,10 +90,13 @@ test('reopens all three tabs with owner-scoped saved choices and read-only catal
     }),
   );
   await fireEvent.press(screen.getByTestId('settings-provider-load-models'));
+  expect(
+    await screen.findByText(providerSelectionText.chatGPTModelsUnavailable),
+  ).toBeVisible();
   expectValue(screen, conversationModel, 'Synthetic saved model');
   expect(selectionStore.save).not.toHaveBeenCalled();
 
-  await openFeatureModelChoices('calendar', 'OpenAI API');
+  await openFeatureModelChoices('calendar', 'OpenAI API - Decisions');
   await waitFor(() =>
     expectMenuOption(calendarModel, {
       label: 'GPT-6 Luna',
@@ -119,7 +118,7 @@ test('reopens all three tabs with owner-scoped saved choices and read-only catal
   expectMenuOption(voiceModel, { checked: true, disabled: true });
   const voiceCard = within(screen.getByTestId('voice-feature-model'));
   expect(
-    voiceCard.getByTestId('voice-feature-model-model-refresh-lane'),
+    voiceCard.getByTestId('voice-feature-model-provider-refresh-lane'),
   ).toContainElement(voiceCard.getByTestId('voice-model-refresh'));
   expect(voiceCard.queryByRole('radiogroup')).toBeNull();
   expectValue(voiceCard, 'live-voice-language', '한국어');
@@ -130,17 +129,24 @@ test('reopens all three tabs with owner-scoped saved choices and read-only catal
     .mocked(voiceSettingsStore.discoverModels)
     .mockRejectedValueOnce(new Error('network'));
   await fireEvent.press(screen.getByTestId('voice-model-refresh'));
+  expect(
+    await screen.findByText(t('modelSettings.networkError')),
+  ).toBeVisible();
   expect(screen.getByTestId(voiceTool)).toBeDisabled();
   expect(screen.getByTestId('voice-settings-save')).toBeDisabled();
   await act(async () => replaceCredential());
-  await waitFor(() =>
-    expect(screen.queryByTestId('live-voice-language')).toBeNull(),
-  );
+  await waitFor(() => {
+    for (const id of ['live-voice-language', 'live-voice-voice']) {
+      expect(screen.getByTestId(id)).toBeDisabled();
+      expectValue(screen, id, t('modelSettings.featureNotSelected'));
+      expect(systemChoices(id)).toEqual([]);
+    }
+  });
   expect(
     systemChoices(voiceTool).find(item => item.id === 'gpt-6-sol'),
   ).toBeUndefined();
   expect(screen.getByTestId('voice-settings-save')).toBeDisabled();
-  await openFeatureModelChoices('calendar', 'OpenAI API');
+  await openFeatureModelChoices('calendar', 'OpenAI API - Decisions');
   await waitFor(() =>
     expect(choice(calendarModel, 'GPT-6 Luna')).toBeUndefined(),
   );
@@ -211,7 +217,7 @@ test('starts without cached choices and does not restore an unsaved voice draft'
   expect(systemChoices(conversationModel).every(row => !row.checked)).toBe(
     true,
   );
-  await openFeatureModelChoices('calendar', 'OpenAI API');
+  await openFeatureModelChoices('calendar', 'OpenAI API - Decisions');
   await waitFor(() =>
     expect(screen.getByTestId('calendar-model-refresh')).toBeEnabled(),
   );

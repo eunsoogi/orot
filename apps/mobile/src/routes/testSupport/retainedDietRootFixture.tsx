@@ -5,6 +5,7 @@ import {
   DietRepositoryContext,
   DietSessionContext,
 } from '../../diet/dietSession';
+import { withMealPhotoStamps } from '../../diet/stampedDietRepository';
 import { mealPhotoNative } from '../../diet/mealPhotoNative';
 import { dietScreenFixture } from '../../diet/testSupport/dietScreenSupport';
 import { preparedPhoto } from '../../diet/testSupport/dietTestSupport';
@@ -19,7 +20,7 @@ import {
 import type { AppNavigationRoute } from '../appNavigationRoute';
 import { useRootTabPresentation } from '../RetainedRootTabPresentation';
 
-export async function createHarness() {
+export async function createHarness(stampedPhotos = false) {
   const fixture = await dietScreenFixture();
   const initialPhase = AppState.currentState;
   const phaseListeners = new Set<(phase: AppStateStatus) => void>();
@@ -37,7 +38,13 @@ export async function createHarness() {
   jest.mocked(mealPhotoNative).mockReturnValue(fixture.native);
   const photo = preparedPhoto('a', '2026-12-07T03:34:10.000Z');
   fixture.store(photo.id);
-  const drafts = [{ key: photo.id, photos: [photo] }];
+  const photos = [photo];
+  if (stampedPhotos) {
+    const second = preparedPhoto('b', '2026-12-07T03:34:11.000Z');
+    fixture.store(second.id);
+    photos.push(second);
+  }
+  const drafts = [{ key: photo.id, photos }];
   await fixture.repository.saveDrafts(
     drafts,
     mealIdsFor(drafts),
@@ -69,7 +76,10 @@ export async function createHarness() {
       };
     },
   });
-  const repository = () => fixture.repository;
+  const renderedRepository = stampedPhotos
+    ? withMealPhotoStamps(fixture.repository, fixture.native)
+    : fixture.repository;
+  const repository = () => renderedRepository;
   function Diet() {
     const scene = useRootTabPresentation(actions);
     return <DietHomeRoute actions={scene.actions} active={scene.visible} />;
@@ -113,6 +123,7 @@ export async function createHarness() {
     days,
     files,
     photo,
+    photoIds: photos.map(item => item.id),
     lock() {
       available = false;
       for (const event of [...losses]) event();

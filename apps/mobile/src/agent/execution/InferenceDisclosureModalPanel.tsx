@@ -131,15 +131,12 @@ export default function InferenceDisclosureModalPanel({
               ) : null}
             </View>
             {!copy.publicSearch ? (
-              <>
-                <View style={styles.separator} />
-                <View style={styles.row}>
-                  <Text style={styles.label}>
-                    {t('medicalAppointments.inferenceDisclosure.selectedModel')}
-                  </Text>
-                  <Text style={styles.value}>{model}</Text>
-                </View>
-              </>
+              <View style={styles.row}>
+                <Text style={styles.label}>
+                  {t('medicalAppointments.inferenceDisclosure.selectedModel')}
+                </Text>
+                <Text style={styles.value}>{model}</Text>
+              </View>
             ) : null}
           </View>
           <View

@@ -25,6 +25,13 @@ const PRINTED_VARIANT =
 
 /** Keep an apparent factual label as identity, not a recipe or marketing hint. */
 export function keepPrintedMenuVariants(line: string): string {
+  const shrimp = /^(?:농심\s*)?새우깡\s*(?=[[（(–—-])/u.test(line);
+  const potato =
+    /^(?:농심\s*)?포테(?:토칩|도치|토치|도칩)\s*(?=[[（(–—-])/u.test(line);
+  const printed = (word: string) =>
+    PRINTED_VARIANT.test(word) ||
+    (shrimp && /^(?:매운|매운맛)$/u.test(word)) ||
+    (potato && /^(?:오리지널|오리지날|original)$/iu.test(word));
   return line
     .replace(
       /\(([^()]+)\)|（([^（）]+)）|\[([^[\]]+)\]/gu,
@@ -35,10 +42,10 @@ export function keepPrintedMenuVariants(line: string): string {
         square: string | undefined,
       ) => {
         const word = (round ?? wide ?? square ?? '').trim();
-        return PRINTED_VARIANT.test(word) ? ` ${word} ` : label;
+        return printed(word) ? ` ${word} ` : label;
       },
     )
     .replace(/\s+[-–—]\s+([^:]+)$/u, (label, ending: string) =>
-      PRINTED_VARIANT.test(ending.trim()) ? ` ${ending.trim()}` : label,
+      printed(ending.trim()) ? ` ${ending.trim()}` : label,
     );
 }

@@ -58,6 +58,7 @@ export const appContentLayoutOwner: NavigationRouteLayoutPolicy<string> = (
     route.name === 'recording' ||
     // The recording review route already measures playback, transcript, and review panels together.
     route.name === 'recording-review' ||
+    route.name === 'settings-diet' ||
     route.name === 'settings-privacy' ||
     route.name === 'settings-privacy-policy' ||
     route.name === 'settings-data-sources' ||

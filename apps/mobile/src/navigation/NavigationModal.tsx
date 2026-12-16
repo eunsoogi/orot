@@ -1,8 +1,22 @@
 import { useEffect, useState } from 'react';
-import { AccessibilityInfo, Modal, type ModalProps } from 'react-native';
+import {
+  AccessibilityInfo,
+  Modal,
+  StyleSheet,
+  View,
+  type ColorValue,
+  type ModalProps,
+} from 'react-native';
 
 /** UIKit owns sheet motion, focus and dismissal; no glass-containing ancestor is faded. */
-export function NavigationModal(props: Omit<ModalProps, 'animationType'>) {
+export function NavigationModal({
+  children,
+  contentBackgroundColor,
+  ...props
+}: Omit<ModalProps, 'animationType'> & {
+  /** A fixed grabber and the scrolling body can share one native canvas. */
+  readonly contentBackgroundColor?: ColorValue;
+}) {
   const [reduceMotion, setReduceMotion] = useState<boolean | null>(null);
   useEffect(() => {
     let mounted = true;
@@ -42,6 +56,23 @@ export function NavigationModal(props: Omit<ModalProps, 'animationType'>) {
       {...props}
       visible={reduceMotion !== null && props.visible !== false}
       animationType={reduceMotion === false ? 'slide' : 'none'}
-    />
+    >
+      {contentBackgroundColor === undefined ? (
+        children
+      ) : (
+        <View
+          style={[
+            styles.contentCanvas,
+            { backgroundColor: contentBackgroundColor },
+          ]}
+        >
+          {children}
+        </View>
+      )}
+    </Modal>
   );
 }
+
+const styles = StyleSheet.create({
+  contentCanvas: { flex: 1 },
+});

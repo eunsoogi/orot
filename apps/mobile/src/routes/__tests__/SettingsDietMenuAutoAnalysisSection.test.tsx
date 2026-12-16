@@ -41,19 +41,19 @@ async function renderSection(
 }
 
 const toggle = () => screen.getByTestId('settings-diet-menu-auto-toggle');
+const noPassiveStatus = () =>
+  expect(screen.queryByTestId('settings-diet-menu-auto-status')).toBeNull();
 const status = () => screen.getByTestId('settings-diet-menu-auto-status');
 
 beforeEach(() => session.update({ analysis: null }));
 
-test('on names the recipient and model; turning it off never asks', async () => {
+test('on has no passive provider copy; turning it off never asks', async () => {
   const { ports, onOpenConsent } = await renderSection(
     passedGate('ready'),
     true,
   );
   expect(toggle().props.value).toBe(true);
-  expect(status()).toHaveTextContent(
-    '켜짐. 등록할 때 Synthetic provider(Synthetic model)로 자동 분석해요.',
-  );
+  noPassiveStatus();
   ports.automatic.mockResolvedValue(false);
   await fireEvent(toggle(), 'valueChange', false);
   await waitFor(() => expect(ports.decline).toHaveBeenCalledTimes(1));
@@ -66,7 +66,7 @@ test('turning it on with a receipt switches on directly', async () => {
     passedGate('ready'),
     false,
   );
-  expect(status()).toHaveTextContent(/^꺼짐/);
+  noPassiveStatus();
   ports.automatic.mockResolvedValue(true);
   await fireEvent(toggle(), 'valueChange', true);
   await waitFor(() => expect(ports.agree).toHaveBeenCalledTimes(1));
@@ -115,13 +115,13 @@ test('an old receipt does not label a new recipient as enabled and can be switch
   expect(toggle().props.value).toBe(false);
   ports.automatic.mockResolvedValue(false);
   await fireEvent.press(screen.getByTestId('settings-diet-menu-disable'));
-  await waitFor(() => expect(status()).toHaveTextContent(/^꺼짐/));
+  await waitFor(noPassiveStatus);
   expect(ports.decline).toHaveBeenCalledTimes(1);
   expect(ports.agree).not.toHaveBeenCalled();
 });
 
 test.each([
-  ['supported', 'settings.dietMenuAuto.offOnDevice'],
+  ['supported', null],
   ['unsupportedOS', 'settings.dietMenuAuto.unavailable'],
   ['modelUnsupported', 'settings.dietMenuAuto.unsupported'],
 ] as const)(
@@ -135,8 +135,10 @@ test.each([
         : (input as MealMenuRecognitionGate),
       false,
     );
-    expect(status()).toHaveTextContent(t(copy));
-    expect(status()).not.toHaveTextContent(/외부 전송/);
+    if (copy) {
+      expect(status()).toHaveTextContent(t(copy));
+      expect(status()).not.toHaveTextContent(/외부 전송/);
+    } else noPassiveStatus();
     if (support === 'unsupportedOS')
       expect(status()).not.toHaveTextContent(/모델로 바꿀/);
     if (support === 'supported') {

@@ -87,6 +87,7 @@ export function AppRouteContent(routeProps: AppRouteContentProps) {
             onOpenDisplayMode={() => actions.push('settings-display-mode')}
             onOpenNotifications={() => actions.push('settings-notifications')}
             onOpenMemory={() => actions.push('settings-memory')}
+            onOpenDiet={() => actions.push('settings-diet')}
             onOpenPrivacy={() => actions.push('settings-privacy')}
             onOpenPrivacyPolicy={() => actions.push('settings-privacy-policy')}
             onOpenAiTools={() => actions.push('settings-ai-tools')}
@@ -191,6 +192,7 @@ export function AppRouteContent(routeProps: AppRouteContentProps) {
     case 'settings-account-chatgpt':
     case 'settings-account-openai-api':
     case 'settings-provider':
+    case 'settings-diet':
     case 'settings-privacy':
     case 'settings-privacy-policy':
     case 'settings-data-sources':

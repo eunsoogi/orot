@@ -10,6 +10,11 @@ export function photoSelection(
   id: ApiKeyProviderId,
   reply: ApiHttpResponse | 'offline',
   supported = true,
+  options: {
+    readonly structured?: boolean;
+    readonly requestKey?: () => Promise<string>;
+    readonly credentialCurrent?: () => boolean;
+  } = {},
 ) {
   const descriptor = apiKeyProviderDescriptor(id)!;
   const catalog = descriptor.wire.parseModels(
@@ -18,7 +23,10 @@ export function photoSelection(
           data: [
             {
               id: 'synthetic-photo-model',
-              capabilities: { image_input: { supported } },
+              capabilities: {
+                image_input: { supported },
+                structured_outputs: { supported: options.structured === true },
+              },
             },
           ],
         }
@@ -40,7 +48,10 @@ export function photoSelection(
     catalogModel: model,
     modelId: model.id,
     modelDisplayName: model.displayName,
-    requestKey: async () => 'synthetic-key',
+    requestKey: options.requestKey ?? (async () => 'synthetic-key'),
+    ...(options.credentialCurrent
+      ? { credentialCurrent: options.credentialCurrent }
+      : {}),
     transport: http.transport,
   });
   const { input } = setupPhotoSend();

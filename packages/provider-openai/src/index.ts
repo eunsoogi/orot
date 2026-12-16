@@ -30,3 +30,4 @@ export type {
 } from './calendarDecisions';
 export { protectedEncounterPageWire } from './protected-encounter-page';
 export type { ProtectedEncounterPageWire } from './protected-encounter-page';
+export { prepareMealPhotoDecisions } from './mealPhotoDecisions';

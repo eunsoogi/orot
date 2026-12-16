@@ -117,7 +117,7 @@ test('a correction or deletion while matching removes stale history at the write
     expect(f.match).toHaveBeenCalledTimes(1);
     expect((await readMeal(f.database, 'target'))!.meal.menuItems).toEqual([
       expect.objectContaining({
-        name: '김밥류',
+        name: f.ordinary.name,
         foodRef: expect.objectContaining({ code: f.ordinary.code }),
       }),
     ]);
@@ -214,7 +214,7 @@ test.each([
       else expect(f.match).toHaveBeenCalledTimes(1);
       expect((await readMeal(f.database, 'target'))!.meal.menuItems).toEqual([
         expect.objectContaining({
-          name: far ? f.known.name : '김밥류',
+          name: far ? f.known.name : f.ordinary.name,
           foodRef: expect.objectContaining({
             code: far ? f.known.code : f.ordinary.code,
           }),
