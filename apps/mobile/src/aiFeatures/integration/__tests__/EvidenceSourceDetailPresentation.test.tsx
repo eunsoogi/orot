@@ -7,7 +7,7 @@ import type { EvidenceSourceReadResult } from '../evidenceRegistry';
 import {
   expectInside,
   expectSharedPageHeading,
-} from '../../../layout/pageHeadingTestSupport';
+} from '../../../layout/testSupport/pageHeadingTestSupport';
 
 const reference: EvidenceReference = {
   sourceKind: 'personal_record',

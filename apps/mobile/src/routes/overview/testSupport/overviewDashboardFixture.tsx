@@ -1,7 +1,8 @@
+import { openMigratedConnection } from '../../../../test-support/withMigratedDatabase';
 import { bindFixturePhase } from './overviewHeartForegroundFixture';
 import { AppState } from 'react-native';
-import { runMigrations, type Appointment } from '@orot/storage';
-import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/localEvidenceTestSupport';
+import { type Appointment } from '@orot/storage';
+import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { ConversationScreen } from '../../../ragConversation/ConversationScreen';
 import { useConversationSessions } from '../../../ragConversation/ConversationSessionsContext';
 import type { ConversationExecutionEvent } from '../../../ragConversation/conversationExecutionLease';
@@ -19,8 +20,10 @@ import type { AppNavigationRoute } from '../../appNavigationRoute';
 
 /** Mounts the canonical Overview inside the owned conversation surface with an empty migrated database. */
 export async function setupOverviewDashboard() {
-  const sqlite = createHealthEvidenceTestDatabase();
-  await runMigrations(sqlite.database);
+  const sqlite = await openMigratedConnection(
+    createHealthEvidenceTestDatabase(),
+  );
+
   const { store, close } = await directPhotoComposerFixture({ hold: true });
   const protectedEvents = new Set<
     (event: ConversationExecutionEvent) => void

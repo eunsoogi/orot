@@ -1,3 +1,4 @@
+import '../../test-support/mocks/safeArea';
 import {
   fireEvent,
   render,
@@ -13,11 +14,6 @@ import {
 
 // Node already supplies crypto; the React Native bridge polyfill is not needed here.
 jest.mock('react-native-get-random-values', () => ({}));
-
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 // The production entry reads this native launch flag while its module loads.
 const previousSettings = NativeModules.SettingsManager;

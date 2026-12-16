@@ -1,6 +1,6 @@
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { restoreSymptomSummary } from '../symptomSummarySources';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 
 test('restores a missing generated parent as an unavailable alias', async () => {
   const parent = {

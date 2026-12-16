@@ -15,7 +15,7 @@ import type { ICloudBackupSnapshot } from '../../backup/iCloudBackupController';
 import {
   committedRun,
   heldRun,
-} from '../../backup/iCloudBackupControllerTestSupport';
+} from '../../backup/testSupport/iCloudBackupControllerTestSupport';
 import { SettingsBackupRoute } from '../SettingsBackupRoute';
 
 const mockController = {

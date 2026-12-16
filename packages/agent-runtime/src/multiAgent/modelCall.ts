@@ -1,3 +1,4 @@
+import { observeEvidenceDecision } from './streamedEvidenceDecision';
 import { nativeAnalysisWindow } from './analysisContextBudget';
 import { observeChatGPTPromptCache } from './chatGPTPromptCacheObservation';
 import { guardProviderAuthorization } from './authorizedProvider';
@@ -26,7 +27,7 @@ export type ModelCallOutcome =
   | {
       readonly status: 'response';
       readonly response: LanguageModelResponse;
-      /** Set locally when replaying a checked decision, never by the provider adapter. */
+      /** A checked local decision, live or replayed, never supplied by a provider. */
       readonly resumeWithRequiredEvidence?: true;
       /** Live grant remains local while response evidence is checked. */
       readonly confirmAuthorization?: () => boolean;
@@ -47,6 +48,7 @@ type LanguageModelTextEvent = Extract<
 >;
 
 export type ModelTextObserver = ((event: LanguageModelTextEvent) => void) & {
+  readonly requiresEvidenceFromStream?: (raw: string) => boolean;
   readonly projectOwnedTransport?: (event: LanguageModelTextEvent) => void;
 };
 
@@ -59,8 +61,9 @@ async function collectStream(
   analysisContextWindow?: number,
 ): Promise<ProviderCallOutcome> {
   let providerStop: ProviderStopObservation = 'underlying_call_unconfirmed';
+  const control = observeEvidenceDecision(provider, onTextEvent?.requiresEvidenceFromStream);
   const operation = invokeProductionRequest(
-    provider,
+    control?.provider ?? provider,
     request,
     signal,
     true,
@@ -78,6 +81,8 @@ async function collectStream(
     analysisContextWindow,
   );
   const result = await observeAdapter(operation, signal);
+  if (control && result.status === 'response' && result.response === control.decision.response)
+    return control.decision;
   return result.status === 'cancelled' ? { ...result, providerStop } : result;
 }
 

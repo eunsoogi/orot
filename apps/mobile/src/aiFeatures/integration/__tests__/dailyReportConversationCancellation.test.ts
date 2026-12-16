@@ -2,7 +2,11 @@ import { createDailyReportIdentity } from '@orot/domain';
 import { finishRagConversation } from '../finishRagConversation';
 import { createRagConversationService } from '../ragConversationService';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { apple, consent, localData } from '../featureServiceFixtures';
+import {
+  apple,
+  consent,
+  localData,
+} from '../testSupport/featureServiceFixtures';
 import type { RagConversationServiceDependencies } from '../ragConversationServiceDependencies';
 
 test('cancelling a selected report prevents provider work', async () => {

@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import { installOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import {
   fireEvent,
@@ -9,13 +10,11 @@ import {
 import { AppState } from 'react-native';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import { createConversationSessions } from '../../ragConversation/conversationSessions';
-import { overviewHealthSummaryFixture } from './overviewHealthSummaryFixture';
+import { overviewHealthSummaryFixture } from './testSupport/overviewHealthSummaryFixture';
 import {
   useOverviewHealthSummaryArtifact,
   type OverviewHealthSummaryOwner,
 } from './useOverviewHealthSummaryArtifact';
-
-jest.mock('../../ragConversation/conversationExecutionNative');
 
 function Mounted(props: OverviewHealthSummaryOwner) {
   return useOverviewHealthSummaryArtifact(props) ?? null;

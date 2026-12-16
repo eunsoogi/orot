@@ -1,29 +1,22 @@
-import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import '../../../../test-support/mocks/safeArea';
 import {
-  createRecordRepository,
-  createManualHistoryRepository,
-} from '@orot/storage';
+  reportRoundTripData,
+  seedReportObservation,
+  reportRoundTripDependencies,
+} from '../testSupport/dailyReportRoundTripData';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { createMountedShortcutRoundTrip } from '../testSupport/mountedShortcutRoundTrip';
 import { createAiFeatureServices } from '../featureServices';
-import { apple, localData, selectionStore } from '../featureServiceFixtures';
+import { apple } from '../testSupport/featureServiceFixtures';
 import { openDailyReportDatabase } from '../openDailyReportDatabase';
-
-import { reportObservation } from '../testSupport/dailyReportFailureStageFixtures';
+import * as dailySnapshot from '../../../healthEvidence/healthContext/dailyReportSnapshot';
 import { dailyConversationReportHeadings } from '../../../ragConversation/dailyConversationReportTemplate';
-import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
-import { createSummaryArtifactDiscovery } from '../summaryArtifactDiscovery';
-import { createSymptomSummaryStorage } from '../../../storage/symptomSummaryStorage';
 import {
   providerSuccess,
   type LanguageModelExecutionOptions,
   type LanguageModelRequest,
 } from '@orot/model-runtime';
-import type { AiFeatureLocalData } from '../localData';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 jest.mock('../openDailyReportDatabase');
 
 function held() {
@@ -34,7 +27,7 @@ function held() {
   return { done, release };
 }
 
-test('real Daily shortcut separates lookup, dispatch, verified receipt and visible Read before durable reopen', async () => {
+test('real Daily shortcut keeps verified receipt and durable reopen after a transient freshness read failure', async () => {
   const lookup = held();
   const completion = held();
   const milestones: { stage: string; elapsed: number }[] = [];
@@ -76,47 +69,17 @@ test('real Daily shortcut separates lookup, dispatch, verified receipt and visib
   const provider = { ...apple.provider, generate, stream: undefined };
   const consent = { authorize: jest.fn(async () => 'authorized' as const) };
   const feature = await createMountedShortcutRoundTrip(async database => {
-    const repository = createRecordRepository(database);
-    const now = new Date(Date.now() - 1000).toISOString();
-    if (!(await repository.get('health_observation', reportObservation.id)))
-      await repository.put('health_observation', {
-        ...reportObservation,
-        effectiveAt: now,
-        recordedAt: now,
-        ingestedAt: now,
-      });
+    const repository = await seedReportObservation(database);
     jest.mocked(openDailyReportDatabase).mockResolvedValue(database);
-    const selection = { providerId: provider.id, modelId: apple.modelId };
-    const data: AiFeatureLocalData = {
-      ...localData([]).data,
-      repository: {
-        ...localData([]).data.repository,
-        readRecord: repository.get.bind(repository),
-      },
-      manualHistory: createManualHistoryRepository(database),
-      openConversationArtifactStorage: async () =>
-        createConversationArtifactStorage(database),
-      summaryArtifactDiscovery: async registry =>
-        createSummaryArtifactDiscovery({
-          database,
-          storage: createSymptomSummaryStorage(database),
-          registry,
-          data,
-        }),
-    };
-    const dependencies = {
-      selectedAi: {
-        selectionStore: selectionStore(selection),
-        loadAppleOption: async () => ({ ...apple, provider }),
-      },
-      loadLocalData: async () => data,
-    };
+    const data = reportRoundTripData(database, repository);
+    const dependencies = reportRoundTripDependencies(provider, data);
     return {
       services: createAiFeatureServices(consent, dependencies),
       dependencies,
       consent,
     };
   });
+  const proof = jest.spyOn(dailySnapshot, 'readDailyReportSnapshot');
   try {
     await feature.mount();
 
@@ -154,10 +117,13 @@ test('real Daily shortcut separates lookup, dispatch, verified receipt and visib
     const heading = '오늘의 핵심';
     expect(screen.queryByText(heading)).toBeNull();
     expect(stages()).not.toContain('final-output');
+    proof.mockClear();
+    proof.mockRejectedValueOnce(new Error('Local freshness read unavailable.'));
     await act(async () => completion.release());
 
     expect(await screen.findByText(heading)).toBeVisible();
     expect(screen.queryByText('오늘 기록의 흐름')).toBeNull();
+    expect(proof).toHaveBeenCalledTimes(1);
 
     await waitFor(async () =>
       expect(await feature.storage().listCompletionIdentities()).toHaveLength(
@@ -199,6 +165,7 @@ test('real Daily shortcut separates lookup, dispatch, verified receipt and visib
       ),
     ).toBe(true);
   } finally {
+    proof.mockRestore();
     lookup.release();
     completion.release();
     await feature.close();

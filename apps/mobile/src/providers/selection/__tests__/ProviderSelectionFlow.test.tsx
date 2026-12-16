@@ -1,11 +1,14 @@
+import '../../../../test-support/mocks/safeArea';
+import '../testSupport/mockOpenAIAccounts';
+import '../testSupport/mockAppleOption';
+import { makeAppleOption } from '../testSupport/appleOption';
 import {
   fireEvent,
   render,
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import { providerFailure, providerSuccess } from '@orot/model-runtime';
-import type { LanguageModelProvider } from '@orot/model-runtime';
+import { providerFailure } from '@orot/model-runtime';
 import {
   listOpenAIAccounts,
   listOpenAIPlanModels,
@@ -15,30 +18,9 @@ import ProviderSelectionFlow from '../ProviderSelectionFlow';
 import { loadAppleSelectionOption } from '../options';
 import { providerSelectionText } from '../text';
 import type { ChatGPTSelectionServices } from '../chatGPTServices';
-import type {
-  ProviderSelection,
-  ProviderSelectionOption,
-  ProviderSelectionStore,
-} from '../types';
+import type { ProviderSelection, ProviderSelectionStore } from '../types';
 
 // Unit tests have no native window; Detox covers real device insets and hit targets.
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
-
-jest.mock('../../openai', () => ({
-  cancelOpenAISignIn: jest.fn(),
-  listOpenAIAccounts: jest.fn(),
-  listOpenAIPlanModels: jest.fn(),
-  signOutFromOpenAI: jest.fn(),
-  signInToOpenAI: jest.fn(),
-}));
-
-jest.mock('../options', () => ({
-  ...jest.requireActual('../options'),
-  loadAppleSelectionOption: jest.fn(),
-}));
 
 describe('ProviderSelectionFlow', () => {
   it('keeps a saved ChatGPT selection blocked when its remote model catalog fails', async () => {
@@ -208,29 +190,6 @@ describe('ProviderSelectionFlow', () => {
     await reopenedAction;
   });
 });
-
-function makeAppleOption(): ProviderSelectionOption {
-  const provider: LanguageModelProvider = {
-    kind: 'language-model',
-    id: 'apple-foundation-models',
-    displayName: 'Apple Intelligence',
-    capabilities: {
-      inputTypes: ['text'],
-      streaming: true,
-      structuredOutput: true,
-      toolCalling: true,
-    },
-    generate: async () =>
-      providerSuccess({ text: '', toolCalls: [], finishReason: 'complete' }),
-  };
-  return {
-    provider,
-    modelId: 'system-default',
-    displayName: 'Apple Intelligence',
-    privacyBoundary: 'on-device',
-    availability: { status: 'available' },
-  };
-}
 
 function makeSelectionStore(
   savedSelection: ProviderSelection | null,

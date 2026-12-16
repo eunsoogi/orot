@@ -8,7 +8,7 @@ import {
   consent,
   localData,
   selectionStore,
-} from '../featureServiceFixtures';
+} from '../testSupport/featureServiceFixtures';
 import type { runDiseaseHypothesisAnalysis } from '../../../diseaseHypotheses/task';
 
 test('routes a summary entry through the validated summary runner without public search', async () => {

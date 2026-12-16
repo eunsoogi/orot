@@ -1,3 +1,6 @@
+import '../../../test-support/mocks/navigationLeaveRegistration';
+import '../testSupport/mockMealPhotoNative';
+import '../testSupport/mockMealSessionDate';
 import {
   act,
   fireEvent,
@@ -14,19 +17,8 @@ import {
 } from '../testSupport/dietScreenSupport';
 
 /** SPEC 4.2-4.6, DESIGN_SPEC 5-6: 식단 목록 selection and export. Synthetic meals only. */
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
-}));
 jest.mock('../dietExportAcknowledgement', () => ({
   acknowledgeMealExport: jest.fn(async () => true),
-}));
-jest.mock('../dietSession', () => ({
-  ...jest.requireActual('../dietSession'),
-  localDateKey: () => '2026-12-07',
-}));
-jest.mock('../mealPhotoNative', () => ({
-  ...jest.requireActual('../mealPhotoNative'),
-  mealPhotoNative: jest.fn(),
 }));
 
 let fixture: Awaited<ReturnType<typeof dietScreenFixture>>;

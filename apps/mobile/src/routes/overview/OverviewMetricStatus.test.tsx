@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/unfocusedNavigator';
 import { act, render, screen, within } from '@testing-library/react-native';
 import { ChartPlot } from '../../ui/charts';
 import {
@@ -10,15 +11,11 @@ import { projectOverviewBloodPressure } from './overviewBloodPressure';
 import {
   bloodPressureReport,
   syntheticPressure as pressure,
-} from './overviewBloodPressureFixture';
+} from './testSupport/overviewBloodPressureFixture';
 import type { OverviewMetricProjection } from './metricProjection';
 
 jest.mock('../../ui/charts', () => ({
   ChartPlot: jest.fn(() => null),
-}));
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'),
-  useIsFocused: () => false,
 }));
 const chartPlot = jest.mocked(ChartPlot);
 beforeEach(() => chartPlot.mockClear());

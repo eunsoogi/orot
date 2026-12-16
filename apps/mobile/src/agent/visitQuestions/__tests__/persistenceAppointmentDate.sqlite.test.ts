@@ -10,7 +10,7 @@ import {
   input,
   repository,
   sourceRecord,
-} from '../testing/persistenceFixtures';
+} from '../testSupport/persistenceFixtures';
 
 const first = { ...candidate, identity: { id: 'question-a' } };
 const second = {

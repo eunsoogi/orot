@@ -1,20 +1,18 @@
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import {
   calendarFixture,
   calendarReportService,
   calendarTestObservation,
   calendarTestRequest,
 } from '../testSupport/dailyReportCalendarTestFixture';
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { conversationDailyReportText } from '../conversationDailyReportText';
 import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
 
 test('generated synthesis uses the exact consented payload and retained sources, not live provider data', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
   const native = calendarFixture();
   native.revoke();
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const repository = createRecordRepository(connection.database);
     await repository.put('health_observation', {
       ...calendarTestObservation,
@@ -144,17 +142,13 @@ test('generated synthesis uses the exact consented payload and retained sources,
     expect((await storage.lookup(result.context.identity)).status).toBe(
       'deleted',
     );
-  } finally {
-    connection.close();
-  }
+  });
 });
 
 test('a severe interval pressure keeps reviewed urgent guidance and never displays unsolicited generated reassurance', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
   const native = calendarFixture();
   native.revoke();
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     await createRecordRepository(connection.database).put(
       'health_observation',
       {
@@ -207,7 +201,5 @@ test('a severe interval pressure keeps reviewed urgent guidance and never displa
       recordId: 'synthetic',
     });
     expect(JSON.stringify(saved.report)).not.toContain('합성 잘못된 안심');
-  } finally {
-    connection.close();
-  }
+  });
 });

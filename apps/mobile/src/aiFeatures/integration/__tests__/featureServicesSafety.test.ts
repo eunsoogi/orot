@@ -11,7 +11,7 @@ import {
   consent,
   localData,
   selectionStore,
-} from '../featureServiceFixtures';
+} from '../testSupport/featureServiceFixtures';
 
 describe('createAiFeatureServices selection and coverage boundaries', () => {
   it('requires an explicit saved AI before opening local records', async () => {

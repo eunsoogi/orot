@@ -1,7 +1,7 @@
 import { act, fireEvent, render } from '@testing-library/react-native';
 import { Dimensions, VirtualizedList } from 'react-native';
 import CalendarLinkingScreen from '../CalendarLinkingScreen';
-import { bridge, repository } from '../calendarLinkingTestFixtures';
+import { bridge, repository } from '../testSupport/calendarLinkingTestFixtures';
 import {
   schedulePinchAnchor,
   scheduleTodayKey,

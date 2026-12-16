@@ -4,13 +4,9 @@ import { fixture, response } from './conversationEnvelopeFixtures';
 import type { EvidenceItem } from '@orot/agent-runtime';
 import { answer, input, record } from './structuredPossibilityReportFixture';
 
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalStorage: async () => ({
-    listDeletedSourceReferenceIds: async () => [],
-    get: async () => null,
-    hasStoredRecordId: async () => true,
-  }),
-}));
+jest.mock('../../storage/secureDatabase', () =>
+  require('../../../test-support/secureDatabaseMock').sourcePresenceMock(),
+);
 
 export const metadata: EvidenceItem = {
   ...record,

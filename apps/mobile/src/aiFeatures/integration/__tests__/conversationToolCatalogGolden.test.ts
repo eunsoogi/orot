@@ -8,17 +8,16 @@ import {
   widestLiveCommonPolicy,
 } from '../../../voiceSettings/liveResponsesSettingsIdentity';
 
-// Golden output of main 222f8b0f9 (#3895 AC7, AC9). These literals are the
-// one stated place that restates the current tools: a change here is a
-// user-visible or Live registration change and needs its own review.
+// Heart-rate reads now use local-health-context. This catalog includes
+// visit-question bookmarks and marks missing voice offers as pending.
+// Review changes here against both Settings and the Live registration.
 // prettier-ignore
 const golden = [
   ['health', 'local-health-context', 'health', 'read', 'available', 'available'],
-  ['health', 'local-typed-heart-rate', 'heartRate', 'read', 'available', 'text-only'],
   ['records', 'local-personal-records', 'records', 'read', 'available', 'available'],
   ['records', 'local-medical-documents', 'documents', 'read', 'available', 'available'],
   ['records', 'artifact-personal-source', 'recordSource', 'read', 'available', 'available'],
-  ['records', 'local-saved-recording-transcript', 'recordingTranscript', 'read', 'available', 'text-only'],
+  ['records', 'local-saved-recording-transcript', 'recordingTranscript', 'read', 'available', 'pending'],
   ['memory', 'local-reviewed-memory', 'memory', 'read', 'available', 'available'],
   ['memory', 'artifact-reviewed-memory-source', 'memorySource', 'read', 'available', 'available'],
   ['saved', 'local-generated-artifacts', 'summaries', 'read', 'available', 'available'],
@@ -26,14 +25,16 @@ const golden = [
   ['saved', 'local-research-artifacts', 'research', 'read', 'available', 'available'],
   ['search', 'public-web-search', 'web', 'read', 'with-search-consent', 'with-search-consent'],
   ['search', 'europe-pmc-publication-search', 'literature', 'read', 'with-search-consent', 'with-search-consent'],
-  ['save', 'save-ordinary-conversation-memory', 'ordinaryMemory', 'action', 'available', 'text-only'],
+  ['save', 'save-ordinary-conversation-memory', 'ordinaryMemory', 'action', 'available', 'pending'],
   ['save', 'save-past-health-history', 'statedMemory', 'action', 'available', 'pending'],
-  ['save', 'remember-prior-user-statement', 'priorStatement', 'action', 'available', 'text-only'],
-  ['save', 'remember-current-user-statement', 'currentStatement', 'action', 'available', 'text-only'],
-  ['save', 'remember-conversation-answer', 'answer', 'action', 'available', 'text-only'],
-  ['save', 'remember-daily-report', 'dailyReport', 'action', 'available', 'text-only'],
-  ['save', 'remember-possibilities-report', 'possibilities', 'action', 'available', 'text-only'],
-  ['save', 'remember-health-summary', 'healthSummary', 'action', 'available', 'text-only'],
+  ['save', 'remember-prior-user-statement', 'priorStatement', 'action', 'available', 'pending'],
+  ['save', 'remember-current-user-statement', 'currentStatement', 'action', 'available', 'pending'],
+  ['save', 'remember-conversation-answer', 'answer', 'action', 'available', 'pending'],
+  ['save', 'remember-daily-report', 'dailyReport', 'action', 'available', 'pending'],
+  ['save', 'remember-possibilities-report', 'possibilities', 'action', 'available', 'pending'],
+  ['save', 'remember-health-summary', 'healthSummary', 'action', 'available', 'pending'],
+  // #3938: the visit questions save is declared; prepared for Live until #3941.
+  ['save', 'remember-visit-questions', 'visitQuestions', 'action', 'available', 'pending'],
 ] as const;
 
 const v4Tools = [
@@ -49,7 +50,7 @@ const v4Tools = [
 ];
 const searches = ['public-web-search', 'europe-pmc-publication-search'];
 
-test('projects the same catalog and gap sentence as before', () => {
+test('projects the same catalog and gap sentence as before, plus one row', () => {
   const catalog = conversationToolCatalog();
   const rows = catalog.groups.flatMap(({ group, tools }) =>
     tools.map(tool => [
@@ -65,9 +66,15 @@ test('projects the same catalog and gap sentence as before', () => {
   expect(catalog.groups.map(group => group.group)).toEqual([
     ...new Set(golden.map(row => row[0])),
   ]);
-  const gap = `${t('settings.aiTools.liveGap', { count: catalog.liveUnavailable })} ${t('settings.aiTools.livePending', { count: catalog.livePending })}`;
-  expect(gap).toBe(
-    '음성 통화에서는 도구 10개를 쓰지 않고 글 대화에서 써요. 각 도구의 상태는 아래 목록에 있어요. 이 중 1개는 음성 통화에서도 쓸 수 있도록 준비 중이에요.',
+  // The counts follow the rows; another PR can remove a row without
+  // touching this sentence.
+  const count = (...states: string[]) =>
+    golden.filter(row => states.includes(row[5])).length;
+  expect(catalog.livePending).toBe(count('pending'));
+  expect(
+    t('settings.aiTools.livePending', { count: catalog.livePending }),
+  ).toBe(
+    `도구 ${count('pending')}개는 음성 통화에서도 쓸 수 있도록 준비 중이에요. 지금은 글 대화에서 써요.`,
   );
 });
 

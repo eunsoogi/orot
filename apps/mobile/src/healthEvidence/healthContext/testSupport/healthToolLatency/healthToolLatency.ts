@@ -1,9 +1,14 @@
+import type { EvidenceSearchRequest } from '@orot/agent-runtime';
 import { openSqliteTestDatabase } from '../../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { bindHealthContextTool } from '../../../../aiFeatures/integration/bindHealthContextTool';
 import { LocalEvidenceReferenceRegistry } from '../../../../aiFeatures/integration/evidenceRegistry';
 import { createLocalEvidenceData } from '../../../localEvidenceData';
 import { HEALTH_CONTEXT_TOPICS } from '../../types';
-import { installHealthToolProbe, now } from './healthToolProbe';
+import {
+  installHealthToolProbe,
+  now,
+  type HealthToolProbe,
+} from './healthToolProbe';
 import {
   healthToolCallTimeline,
   type HealthToolCallTimeline,
@@ -85,6 +90,54 @@ export async function withSyntheticHealthDatabase<T>(
   }
 }
 
+/** Bind once per call to a new registry but keep the same production reader.
+ * The benchmark and boundary tests observe the same search and counters. */
+export function createHealthToolCaller(probe: HealthToolProbe) {
+  const data = createLocalEvidenceData(probe.database);
+  const resolveWindow = data.resolveHealthContextWindow!;
+  return async (
+    endAt: string,
+    input: EvidenceSearchRequest['input'] = {},
+    timeZone = SYNTHETIC_HEALTH_TIME_ZONE,
+    signal?: AbortSignal,
+  ) => {
+    const registry = new LocalEvidenceReferenceRegistry();
+    const tool = bindHealthContextTool(
+      {
+        readHealthContext: data.readHealthContext,
+        // Production passes the current instant and device zone. Fix both
+        // so every run reads the same synthetic history and calendar.
+        resolveHealthContextWindow: callerSignal =>
+          resolveWindow(callerSignal, endAt, timeZone),
+      },
+      registry,
+      'rag',
+    )!;
+    probe.reset();
+    const start = now();
+    const batch = await tool.search({
+      input,
+      executionLimits: 'unbounded',
+      operationRunId: 'synthetic-latency',
+      operationKey: 'health-context',
+      allowedScope: { sourceKinds: ['personal_record'] },
+      resultLimit: 8,
+      maxPayloadBytes: 65_536,
+      signal: signal ?? new AbortController().signal,
+    });
+    const end = now();
+    if ('status' in batch) throw new Error('Expected a health context batch.');
+    const timeline = healthToolCallTimeline(
+      probe.events,
+      start,
+      end,
+      HEALTH_CONTEXT_TOPICS,
+      probe.calendarEnumerations(),
+    );
+    return { batch, registry, timeline };
+  };
+}
+
 /** One cold production composition: the app's local evidence data owner,
  * the Conversation-bound tool and evidence registration, default input. A
  * second identical call follows in the same process with unchanged data. */
@@ -93,43 +146,9 @@ export async function runHealthToolCalls(
 ): Promise<HealthToolRun> {
   const probe = installHealthToolProbe(raw);
   try {
-    const data = createLocalEvidenceData(probe.database);
-    const resolveWindow = data.resolveHealthContextWindow!;
+    const measure = createHealthToolCaller(probe);
     const call = async (endAt: string): Promise<HealthToolCallResult> => {
-      const registry = new LocalEvidenceReferenceRegistry();
-      const tool = bindHealthContextTool(
-        {
-          readHealthContext: data.readHealthContext,
-          // Production passes the current instant and device zone. Fix both
-          // so every run reads the same synthetic history and calendar.
-          resolveHealthContextWindow: signal =>
-            resolveWindow(signal, endAt, SYNTHETIC_HEALTH_TIME_ZONE),
-        },
-        registry,
-        'rag',
-      )!;
-      probe.reset();
-      const start = now();
-      const batch = await tool.search({
-        input: {},
-        executionLimits: 'unbounded',
-        operationRunId: 'synthetic-latency',
-        operationKey: 'health-context',
-        allowedScope: { sourceKinds: ['personal_record'] },
-        resultLimit: 8,
-        maxPayloadBytes: 65_536,
-        signal: new AbortController().signal,
-      });
-      const end = now();
-      if ('status' in batch)
-        throw new Error('Expected a health context batch.');
-      const timeline = healthToolCallTimeline(
-        probe.events,
-        start,
-        end,
-        HEALTH_CONTEXT_TOPICS,
-        probe.calendarEnumerations(),
-      );
+      const { batch, timeline } = await measure(endAt);
       return {
         ...timeline,
         itemCount: batch.items.length,

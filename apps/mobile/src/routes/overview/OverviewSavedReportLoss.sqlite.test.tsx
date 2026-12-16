@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import {
   notifyLocalDataCleared,
   notifyLocalSourceDeleted,
@@ -18,7 +19,7 @@ import { createConversationSessions } from '../../ragConversation/conversationSe
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { ensureConversationArtifactSchema } from '../../storage/conversationArtifactSchemaAdmission';
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
-import { overviewHealthSummaryFixture } from './overviewHealthSummaryFixture';
+import { overviewHealthSummaryFixture } from './testSupport/overviewHealthSummaryFixture';
 import { createOverviewHealthSummaryStorage } from './overviewHealthSummaryRead';
 import {
   installProtection,
@@ -31,7 +32,6 @@ import {
   type OverviewHealthSummaryOwner,
 } from './useOverviewHealthSummaryArtifact';
 
-jest.mock('../../ragConversation/conversationExecutionNative');
 registerOverviewNativeSceneFixture();
 
 function Summary(props: OverviewHealthSummaryOwner) {

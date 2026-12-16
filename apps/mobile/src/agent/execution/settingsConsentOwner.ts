@@ -1,4 +1,8 @@
 import {
+  analysisPhotoUse,
+  canDiscloseAnalysisPhoto,
+} from './analysisPhotoScope';
+import {
   canDiscloseDirectPhoto,
   directPhotoConsentScope,
 } from './directPhotoConsentScope';
@@ -100,6 +104,10 @@ export async function resolveSettingsConsentTarget(
     if (
       value.status !== 'ready' ||
       (!value.remoteProcessing && domain !== 'medical-search') ||
+      (analysisPhotoUse(purpose) &&
+        (slot !== 'conversation' ||
+          domain !== 'model' ||
+          !canDiscloseAnalysisPhoto(value.option))) ||
       (purpose === directPhotoConsentScope.purpose &&
         (slot !== 'conversation' ||
           domain !== 'model' ||

@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/hiddenSymbols';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import {
   notifyLocalDataCleared,
@@ -20,8 +21,6 @@ function phase(state: 'active' | 'background') {
   for (const [, listener] of jest.mocked(AppState.addEventListener).mock.calls)
     listener(state);
 }
-
-jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
 
 const memory = {
   id: 'synthetic',

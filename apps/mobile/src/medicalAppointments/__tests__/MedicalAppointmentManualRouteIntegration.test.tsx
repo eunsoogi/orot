@@ -1,8 +1,11 @@
+import '../../../test-support/mocks/focusedNavigator';
+import { dividedAppointmentGeometry } from '../testSupport/dividedGeometry';
+import { mockMeasureInWindow } from '../../../test-support/measureInWindow';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Alert, StyleSheet, View } from 'react-native';
 import type { StyleProp, ViewStyle } from 'react-native';
 import type { ReactNode } from 'react';
-import { createAppointmentStore } from '../../../test-helpers/appointmentStore';
+import { createAppointmentStore } from '../../../test-support/appointmentStore';
 import type { CalendarAutoSyncState } from '../../calendar/calendarAutoSync';
 import type { CalendarBridge } from '../../calendar/types';
 import { appContentLayoutOwner } from '../../navigation/appContentLayoutPolicy';
@@ -21,11 +24,6 @@ async function pressAppointmentAction(testID: string, label: string) {
       label,
     );
 }
-
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'),
-  useIsFocused: () => true,
-}));
 
 jest.mock('react-native-safe-area-context', () => {
   const React = jest.requireActual('react') as typeof import('react');
@@ -63,27 +61,7 @@ jest.mock('react-native-safe-area-context', () => {
 });
 
 const noInsets = { top: 0, right: 0, bottom: 0, left: 0 };
-const dividedGeometry: NavigationGeometryPayload = {
-  windowBounds: { x: 0, y: 0, width: 1080, height: 800 },
-  safeAreaInsets: noInsets,
-  reservedRegionsSupported: true,
-  reservedRegions: [
-    {
-      id: 'display-division',
-      kind: 'division',
-      frame: { x: 500, y: 0, width: 20, height: 800 },
-      margins: noInsets,
-      isActive: true,
-    },
-    {
-      id: 'navigation-rail',
-      kind: 'occlusion',
-      frame: { x: 1020, y: 0, width: 60, height: 800 },
-      margins: noInsets,
-      isActive: true,
-    },
-  ],
-};
+const dividedGeometry = dividedAppointmentGeometry(noInsets);
 const narrowGeometry: NavigationGeometryPayload = {
   windowBounds: { x: 0, y: 0, width: 360, height: 800 },
   safeAreaInsets: noInsets,
@@ -91,29 +69,20 @@ const narrowGeometry: NavigationGeometryPayload = {
   reservedRegions: [],
 };
 
-const measurableView = View as unknown as {
-  prototype: {
-    measureInWindow: (
-      callback: (x: number, y: number, width: number, height: number) => void,
-    ) => void;
-  };
-};
 let appointmentsHostWidth = 1020;
 
 beforeEach(() => {
   appointmentsHostWidth = 1020;
-  jest
-    .spyOn(measurableView.prototype, 'measureInWindow')
-    .mockImplementation(function (
-      this: { readonly props: { readonly testID?: string } },
-      callback,
-    ) {
-      if (this.props.testID === 'medical-appointment-status-columns-host') {
-        callback(0, 0, 1020, 800);
-      } else if (this.props.testID === 'appointments-columns-frame-host') {
-        callback(0, 0, appointmentsHostWidth, 800);
-      }
-    });
+  mockMeasureInWindow(function (
+    this: { readonly props: { readonly testID?: string } },
+    callback,
+  ) {
+    if (this.props.testID === 'medical-appointment-status-columns-host') {
+      callback(0, 0, 1020, 800);
+    } else if (this.props.testID === 'appointments-columns-frame-host') {
+      callback(0, 0, appointmentsHostWidth, 800);
+    }
+  });
 });
 
 afterEach(() => jest.restoreAllMocks());

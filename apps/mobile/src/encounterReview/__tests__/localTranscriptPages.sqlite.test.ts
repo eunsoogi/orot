@@ -1,7 +1,7 @@
 import { createRecordRepository } from '@orot/storage';
 import type { SqlDatabase } from '@orot/storage';
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
-import { sqliteReviewFixture, sourceId } from '../__fixtures__/sqliteReview';
+import { sqliteReviewFixture, sourceId } from '../testSupport/sqliteReview';
 import { openLocalTranscriptPages } from '../localTranscriptPages';
 
 const fixture = sqliteReviewFixture();

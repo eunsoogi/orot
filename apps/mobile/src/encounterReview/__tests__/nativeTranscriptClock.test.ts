@@ -1,5 +1,5 @@
 import { seedSyntheticEncounter } from '../../agent/encounter/syntheticFixture';
-import { sqliteReviewFixture, sourceId } from '../__fixtures__/sqliteReview';
+import { sqliteReviewFixture, sourceId } from '../testSupport/sqliteReview';
 
 const fixture = sqliteReviewFixture();
 const correctionTime = '2026-11-14T08:00:01.000Z';

@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/hiddenSymbols';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import {
   AppState,
@@ -51,7 +52,6 @@ jest.mock('../../backup/nativeBackupMigration', () => ({
   isDatabaseKeyBackupEligible: jest.fn(async () => false),
   migrateDatabaseKeyForBackup: jest.fn(async () => {}),
 }));
-jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
 jest.mock(
   '../../layout/SafeAreaLayout',
   () =>

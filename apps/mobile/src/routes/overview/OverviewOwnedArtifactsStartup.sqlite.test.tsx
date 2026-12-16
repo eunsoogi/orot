@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import { registerOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { AppState, type AppStateStatus } from 'react-native';
@@ -6,7 +7,7 @@ import { useConversationVisibility } from '../../aiFeatures/integration/useConve
 import { createDailyReportFeature } from '../../aiFeatures/integration/dailyReportFeature';
 import { createAiFeatureServices } from '../../aiFeatures/integration/featureServices';
 import { reportObservation } from '../../aiFeatures/integration/testSupport/dailyReportFailureStageFixtures';
-import { consent } from '../../aiFeatures/integration/featureServiceFixtures';
+import { consent } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import {
   openDailyReportDatabase,
   openDailyReportPresentationOwner,
@@ -25,9 +26,8 @@ import { useOverviewOwnedTemplates } from './OverviewOwnedArtifacts';
 import {
   dailyArtifactFixture,
   identity,
-} from './overviewDailyArtifactTestFixture';
+} from './testSupport/overviewDailyArtifactTestFixture';
 
-jest.mock('../../ragConversation/conversationExecutionNative');
 registerOverviewNativeSceneFixture();
 jest.mock('../../aiFeatures/integration/openDailyReportDatabase');
 

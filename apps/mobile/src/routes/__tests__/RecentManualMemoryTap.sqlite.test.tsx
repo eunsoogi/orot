@@ -1,3 +1,8 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/ownedRepositories';
+import '../../../test-support/mocks/safeArea';
+import { installNativeModule } from '../../../test-support/installNativeModule';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import {
   openLocalStorage,
   openLocalAgentMemoryDatabase,
@@ -20,11 +25,10 @@ import {
   render,
   screen,
 } from '@testing-library/react-native';
-import { AccessibilityInfo, AppState, NativeModules } from 'react-native';
+import { AccessibilityInfo, AppState } from 'react-native';
 import {
   createManualHistoryRepository,
   createRecordRepository,
-  runMigrations,
 } from '@orot/storage';
 import { createNavigationController } from '../../navigation/navigationController';
 import type { AppRootTab } from '../../navigation/rootTabs';
@@ -42,19 +46,6 @@ import { openInterleavableRecentSourceDatabase } from '../../storage/testSupport
 import { medicalDocumentImportService } from '../../medicalDocuments/medicalDocumentImportService';
 import { unifySavedMemories } from '../../memory/unifiedSavedMemories';
 import { recordingService } from '../../recording/recordingService';
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalStorage: jest.fn(),
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalRecordRepository: jest.fn(),
-}));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
 jest.mock('../../generatedReports/recentMaterialReader', () => ({
   loadRecentMaterial: jest.fn(),
 }));
@@ -80,13 +71,16 @@ test.each(['cold', 'return', 'corrected', 'recreated', 'denied'] as const)(
   'Records opens only the exact protected manual note: %s',
   async mode => {
     const previous = AppState.currentState;
-    const previousBridge = NativeModules.ConversationExecutionModule;
+
     const native = jest.fn<Promise<string | undefined>, []>(
       async () => '00000000-0000-4000-8000-000000000001',
     );
-    NativeModules.ConversationExecutionModule = {
-      encounterProtectedDataGeneration: native,
-    };
+    const restoreExecution = installNativeModule(
+      'ConversationExecutionModule',
+      {
+        encounterProtectedDataGeneration: native,
+      },
+    );
     AppState.currentState = 'active';
     jest
       .spyOn(AccessibilityInfo, 'isReduceMotionEnabled')
@@ -132,7 +126,7 @@ test.each(['cold', 'return', 'corrected', 'recreated', 'denied'] as const)(
         })),
       );
     try {
-      await runMigrations(database);
+      await prepareBorrowedDatabase(database);
       await completeCanonicalLocalStorageSetup(database, repo, () => true);
       await seedIndexedRecentSources(
         repo,
@@ -238,7 +232,7 @@ test.each(['cold', 'return', 'corrected', 'recreated', 'denied'] as const)(
       expect(play).not.toHaveBeenCalled();
     } finally {
       await cleanup();
-      NativeModules.ConversationExecutionModule = previousBridge;
+      restoreExecution();
       AppState.currentState = previous;
       f.close();
       jest.restoreAllMocks();

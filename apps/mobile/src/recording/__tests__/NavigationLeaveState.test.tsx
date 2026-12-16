@@ -1,3 +1,4 @@
+import '../testSupport/mockRecordingBridge';
 import {
   act,
   fireEvent,
@@ -51,13 +52,6 @@ jest.mock('react-native-safe-area-context', () => {
     }) => React.createElement(NativeView, { testID }, children),
   };
 });
-
-jest.mock('../nativeRecordingBridge', () => ({
-  nativeRecordingBridge: {},
-  isSyntheticRecordingProbeAvailable: jest.fn(() => false),
-  prepareSyntheticRecordingProbe: jest.fn(),
-  simulateRecordingInterruption: jest.fn(),
-}));
 
 beforeEach(() => {
   jest.clearAllMocks();

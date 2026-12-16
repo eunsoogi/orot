@@ -1,4 +1,5 @@
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { openOpSqliteFileQueue } from '../../../../test-support/opSqliteFileQueueFixture';
 import { readCurrentEvidenceChunks } from '../../../healthEvidence/currentEvidenceChunks';
 import {
@@ -11,7 +12,7 @@ test('reading an exact batched snapshot does not retire a concurrent protected r
   const f = openOpSqliteFileQueue();
   const database = guardedNativeDatabase(f.database);
   try {
-    await runMigrations(database);
+    await prepareBorrowedDatabase(database);
     await database.execute('PRAGMA temp_store = MEMORY');
     const writer = createRecordRepository(database);
     for (const id of ['second', 'first']) {

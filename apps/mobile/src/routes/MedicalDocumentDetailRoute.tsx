@@ -14,6 +14,7 @@ import {
   type SavedMedicalDocument,
 } from '../medicalDocuments/medicalDocumentImportService';
 import {
+  sourceDeletionDetailsInDispatch,
   subscribeLocalDataClear,
   subscribeLocalSourceDeletion,
 } from '../storage/localDataClearEvents';
@@ -139,7 +140,10 @@ export function MedicalDocumentDetailRoute({
       setLoading(false);
       setMessage(t('medicalDocument.source.notFound'));
     };
-    const stopSource = subscribeLocalSourceDeletion(invalidate);
+    const stopSource = subscribeLocalSourceDeletion((_origin, ids) => {
+      const removed = sourceDeletionDetailsInDispatch()?.sourceRecordIds ?? ids;
+      if (!removed || (sourceId && removed.has(sourceId))) invalidate();
+    });
     const stopAll = subscribeLocalDataClear(invalidate);
     const appState = subscribeToAppStateChanges(value => {
       if (value === 'active' || !pending.current?.manual) return;
@@ -153,7 +157,7 @@ export function MedicalDocumentDetailRoute({
       stopSource();
       stopAll();
     };
-  }, [ownership, reload, retireRead]);
+  }, [ownership, reload, retireRead, sourceId]);
   useNavigationLeaveStateRegistration({
     canLeave: !deleting,
     hasUnsavedChanges: false,
@@ -177,11 +181,32 @@ export function MedicalDocumentDetailRoute({
       sourceOwner?.() !== false,
     [ownership, service, sourceId, sourceOwner],
   );
+  const subscribeOriginalOwner = useCallback(
+    (listener: (withdraw?: boolean) => void) => {
+      if (!ownership?.isRetained) return () => undefined;
+      const observeRoute = ownership.subscribe(() => listener());
+      const observeClear = subscribeLocalDataClear(() => listener(true));
+      const observeRemoval = subscribeLocalSourceDeletion((_origin, ids) => {
+        const removed =
+          sourceDeletionDetailsInDispatch()?.sourceRecordIds ?? ids;
+        if (!removed || (sourceId && removed.has(sourceId))) listener(true);
+      });
+      return () => {
+        observeRoute();
+        observeClear();
+        observeRemoval();
+      };
+    },
+    [ownership, sourceId],
+  );
   if (document && document.id === sourceId && sourceOwner?.() !== false)
     return (
       <MedicalDocumentSourceView
         document={document}
         originalCurrent={sourceOwner ? ownsOriginal : undefined}
+        subscribeOriginalOwner={
+          ownership?.isRetained ? subscribeOriginalOwner : undefined
+        }
         onBack={() => {
           if (!deleting) onBack().catch(() => undefined);
         }}

@@ -141,6 +141,7 @@ export function scopedSummarySources(
   properties: unknown,
   owns: (item: EvidenceItem) => boolean,
   ownsDocument?: (item: EvidenceItem) => boolean,
+  compact = false,
 ): readonly LanguageModelMessage[] | undefined {
   if (
     !object(properties) ||
@@ -167,6 +168,29 @@ export function scopedSummarySources(
             .topic,
         };
   });
+  if (compact) {
+    // Fixed tuple arity carries the same ordered IDs and topic/title/date.
+    // A null document date still means unknown; never substitute import time.
+    return [
+      {
+        role: 'user',
+        content: JSON.stringify({
+          request: input.request,
+          fields: 'Health [ID,topic]; imported document [ID,title,exam date].',
+          completedSources: completedSources.map(row =>
+            'title' in row
+              ? [row.id, row.title, row.examDate]
+              : [row.id, row.topic],
+          ),
+          ...(input.evidence.coverage.some(row => row.truncated)
+            ? { documentRead: 'Result-limited.' }
+            : {}),
+          decision:
+            'Read requested material not listed here; unlisted sources are unread.',
+        }),
+      },
+    ];
+  }
   return [
     {
       role: 'user',

@@ -1,5 +1,9 @@
 import { symptomSummaryTask } from '../symptomSummaryTask';
-import { evidence, hypothesis, reference } from '../taskTestSupport';
+import {
+  evidence,
+  hypothesis,
+  reference,
+} from '../testSupport/taskTestSupport';
 
 test('an omitted section containing a correct anchor cannot authorize a different retained value', () => {
   const content =

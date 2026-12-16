@@ -1,3 +1,6 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/focusedNavigator';
+import '../../../test-support/mocks/overviewDatabase';
 import { act, render, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
@@ -5,19 +8,6 @@ import { readIsolatedOverview } from '../../storage/secureDatabase';
 import { OverviewMetrics } from './OverviewMetrics';
 import { captureOverviewAppState } from './testSupport/overviewHeartForegroundFixture';
 import { setup } from './testSupport/overviewWorkoutCardHarness';
-
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'),
-  useIsFocused: () => true,
-}));
-jest.mock('../../storage/secureDatabase', () => ({
-  readIsolatedOverview: jest.fn(),
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
 
 test.each(['active', 'lock'] as const)(
   'first workout read waits for a positive cold phase, not a protection sample [%s]',

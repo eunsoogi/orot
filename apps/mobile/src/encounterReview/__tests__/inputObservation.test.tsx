@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { NativeModules } from 'react-native';
 import { CandidatePanel } from '../CandidatePanel';
-import { pending } from '../__fixtures__/pending';
+import { pending } from '../testSupport/pending';
 
 const run = 'a17ce200-1234-4321-abcd-123456789012';
 const privateText = 'private-health-text-😀';

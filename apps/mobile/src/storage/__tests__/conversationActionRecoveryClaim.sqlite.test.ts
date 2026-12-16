@@ -1,21 +1,20 @@
-import { NativeModules } from 'react-native';
+import { mockNativeModulePerTest } from '../../../test-support/installNativeModule';
 import { readConversationProcessIdentity } from '../../ragConversation/conversationProcessIdentity';
 import { conversationActionRecoveryFixture } from '../testSupport/conversationActionRecoveryFixture';
 import { saveConversationHealthHistory } from '../conversationHealthHistory';
 import { createConversationActionRecoveryClaim } from '../conversationActionRecoveryClaim';
 
+const setExecution = mockNativeModulePerTest('ConversationExecutionModule');
+
 const signal = new AbortController().signal;
-const previous = NativeModules.ConversationExecutionModule;
-afterEach(() => {
-  NativeModules.ConversationExecutionModule = previous;
-});
+
 async function fixture(owner = { attempt: 0, claimed: 0 as 0 | 1 }) {
   const f = await conversationActionRecoveryFixture(owner);
   await saveConversationHealthHistory(f.db, f.input, signal);
   const store = createConversationActionRecoveryClaim(f.db);
-  NativeModules.ConversationExecutionModule = {
+  setExecution({
     processIdentity: async () => '22222222-2222-4222-8222-222222222222',
-  };
+  });
   const current = (await readConversationProcessIdentity(signal))!;
   return { ...f, store, current };
 }
@@ -71,9 +70,9 @@ test.each(['active', 'interrupted'] as const)(
 test('same native process and forged tokens cannot take over even an interrupted owner', async () => {
   const f = await fixture();
   try {
-    NativeModules.ConversationExecutionModule = {
+    setExecution({
       processIdentity: async () => f.stage.ownerProcessId,
-    };
+    });
     const same = (await readConversationProcessIdentity(signal))!;
     expect(await f.store.open(f.stage.manifest, same, signal)).toBeUndefined();
     expect(

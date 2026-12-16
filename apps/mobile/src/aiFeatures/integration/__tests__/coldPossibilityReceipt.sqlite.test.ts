@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/conversationExecution';
 import { response } from '../../../ragConversation/testSupport/conversationEnvelopeFixtures';
 import { AppState } from 'react-native';
 import { createRecordRepository } from '@orot/storage';
@@ -23,8 +24,6 @@ import { answer } from '../../../ragConversation/testSupport/structuredPossibili
 import { createConversationTurnRetention } from '../../../ragConversation/conversationTurnRetention';
 import { resumeColdRagConversation } from '../resumeColdRagConversation';
 import { createConversationColdResumeStorage } from '../../../storage/conversationColdResumeStorage';
-
-jest.mock('../../../ragConversation/conversationExecutionNative');
 
 test.each([
   'validated shortcut',

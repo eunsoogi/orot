@@ -1,11 +1,8 @@
 // Synthetic root wiring: no provider dispatch or protected database access.
+import '../../../../test-support/mocks/safeArea';
 jest.mock('../continuousSessionOption', () => ({
   continuousSessionOption: () => ({}),
 }));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 import { render } from '@testing-library/react-native';
 import { Text } from 'react-native';
 import * as inferenceConsent from '../../../agent/execution/useInferenceConsent';

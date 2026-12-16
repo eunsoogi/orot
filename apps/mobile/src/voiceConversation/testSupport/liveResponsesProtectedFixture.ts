@@ -2,7 +2,7 @@ import type { reviewLiveRegisteredRead } from '../../voiceSettings/liveRegistere
 import { createRecordRepository, runMigrations } from '@orot/storage';
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
-import { localData } from '../../aiFeatures/integration/featureServiceFixtures';
+import { localData } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
 import { createLiveHealthProofLease } from '../../healthEvidence/healthContext/liveHealthProofLease';
 import { createHealthContextReader } from '../../healthEvidence/healthContext/reader';

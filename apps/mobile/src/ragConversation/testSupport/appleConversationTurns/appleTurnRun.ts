@@ -4,7 +4,7 @@ import { createAiFeatureServices } from '../../../aiFeatures/integration/feature
 import {
   localData,
   selectionStore,
-} from '../../../aiFeatures/integration/featureServiceFixtures';
+} from '../../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import type { AiFeatureLocalData } from '../../../aiFeatures/integration/localData';
 import { createLocalEvidenceData } from '../../../healthEvidence/localEvidenceData';
 import {

@@ -1,3 +1,4 @@
+import '../testSupport/mockKeyboardSafeArea';
 import { act, renderHook } from '@testing-library/react-native';
 import { LayoutAnimation } from 'react-native';
 import {
@@ -12,17 +13,11 @@ import {
   rootPadding,
   setInputFocused,
   waitForMissedHideGrace,
-} from '../__fixtures__/keyboardReturnHarness';
+} from '../testSupport/keyboardReturnHarness';
 import {
   missedKeyboardHideGraceMs,
   useDockedKeyboardPadding,
 } from '../useDockedKeyboardPadding';
-
-jest.mock('react-native-safe-area-context', () =>
-  (
-    require('../__fixtures__/safeAreaEdgesMock') as typeof import('../__fixtures__/safeAreaEdgesMock')
-  ).safeAreaEdgesMock(),
-);
 
 describe('stale keyboard inset release animation', () => {
   beforeEach(installKeyboardReturnHarness);

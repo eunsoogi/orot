@@ -32,13 +32,13 @@ jest.mock('../../routes/recentSourceReader', () => ({
 jest.mock('../recordingTranscriptPin', () =>
   require('../testSupport/recordingPinFixture'),
 );
-jest.mock('../conversationExecutionNative', () => ({
-  conversationExecutionNative: () => ({
-    bridgeAvailable: true,
-    protectedDataAvailable: async () => true,
-    subscribe: () => () => {},
-  }),
-}));
+jest.mock('../conversationExecutionNative', () =>
+  require('../../../test-support/conversationExecutionNativeMock').protectedExecutionMock(
+    () => async () => true,
+    undefined,
+    true,
+  ),
+);
 // Consume the same callbacks as a dismissed shared sheet, without mounting
 // another source's picker or treating the trailing slot as a production entry.
 jest.mock('../../voiceConversation/ConversationVoiceEntry', () => {

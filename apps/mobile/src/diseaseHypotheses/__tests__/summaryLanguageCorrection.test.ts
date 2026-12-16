@@ -9,7 +9,7 @@ import {
   hypothesis,
   reference,
   workflowOptionsFor,
-} from '../taskTestSupport';
+} from '../testSupport/taskTestSupport';
 
 test('corrects an untranslated uncertainty without dropping facts, citations or requesting another search', async () => {
   const section = hypothesis({

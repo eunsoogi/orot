@@ -1,4 +1,4 @@
-import { runMigrations } from '@orot/storage';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import {
@@ -29,7 +29,7 @@ const artifact = {
 async function fixture() {
   const sqlite = openSqliteTestDatabase(':memory:');
   try {
-    await runMigrations(sqlite.database);
+    await prepareBorrowedDatabase(sqlite.database);
     const retained = createConversationArtifactStorage(sqlite.database);
     await retained.createSession(sessionId, await retained.currentGeneration());
     return {

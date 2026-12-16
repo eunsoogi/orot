@@ -7,7 +7,7 @@ import type { OverviewDailyReportState } from './readOverviewDailyReport';
 import { reportA2UISurfaceTestID } from '../../ragConversation/ReportA2UISection';
 import type { HealthSummaryResult } from '../../ragConversation/healthSummary';
 import { possibilityReportTemplate } from '../../ragConversation/conversationReportTemplate';
-import { reference } from '../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../diseaseHypotheses/testSupport/taskTestSupport';
 import { savedHealthSummary } from '../../ragConversation/testSupport/reportA2UIFixtures';
 
 const summary: HealthSummaryResult = {

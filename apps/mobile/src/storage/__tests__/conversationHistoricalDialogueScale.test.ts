@@ -2,7 +2,7 @@ import type { JsonObject } from '@orot/model-runtime';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { createColdPromptDialogueGuard } from '../../aiFeatures/integration/coldPromptDialogue';
 import { readColdRagCompletion } from '../../aiFeatures/integration/coldRagCompletion';
-import { localData } from '../../aiFeatures/integration/featureServiceFixtures';
+import { localData } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import type { ConversationArtifact } from '../conversationArtifactTypes';

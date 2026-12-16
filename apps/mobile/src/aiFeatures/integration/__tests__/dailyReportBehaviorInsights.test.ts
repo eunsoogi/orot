@@ -1,3 +1,4 @@
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import {
   calendarTestObservation,
   calendarFixture,
@@ -7,8 +8,7 @@ import {
 import { DoseEventSchema, HealthObservationSchema } from '@orot/domain';
 import type { LocalHealthEvidenceRecord } from '../../../healthEvidence/localEvidenceQueries';
 import { dailyReportBehaviorInsights } from '../dailyReportBehaviorInsights';
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
 
 const dose = (
@@ -100,11 +100,9 @@ test('history reports only observed workout days and retains actual urgent guida
 });
 
 test('real SQLite history enters exact consent and is hidden on source deletion', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
   const native = calendarFixture();
   native.revoke();
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const repository = createRecordRepository(connection.database);
     for (const item of [
       dose('today', '2035-01-01', 'taken'),
@@ -128,7 +126,5 @@ test('real SQLite history enters exact consent and is hidden on source deletion'
     expect((await store.lookup(result.context.identity)).status).toBe(
       'deleted',
     );
-  } finally {
-    connection.close();
-  }
+  });
 });

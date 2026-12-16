@@ -9,15 +9,12 @@ import {
 import { acceptConversationA2UIFrameSequence } from '../conversationA2UIFrameSequence';
 
 let mockFontScale = 1;
-jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
-  __esModule: true,
-  default: () => ({
-    width: 390,
-    height: 844,
-    scale: 3,
-    fontScale: mockFontScale,
-  }),
-}));
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () =>
+  require('../testSupport/a2uiWindowDimensions').a2uiWindowDimensions(
+    390,
+    () => mockFontScale,
+  ),
+);
 
 const surfaceId = 'orot:response:draft';
 const answer = '요약\n세부 사항';

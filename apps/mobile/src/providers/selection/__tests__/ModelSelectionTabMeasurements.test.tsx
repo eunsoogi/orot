@@ -1,5 +1,6 @@
+import { mockMeasureInWindow } from '../../../../test-support/measureInWindow';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { Animated, StyleSheet, View } from 'react-native';
+import { Animated, StyleSheet } from 'react-native';
 import { createAppleSelectionOption } from '../options';
 import { ProviderSelectionChoices } from '../ProviderSelectionChoices';
 import { NavigationMotionContext } from '../../../navigation/NavigationMotionContext';
@@ -39,9 +40,7 @@ jest.mock('../../../voiceSettings/voiceSettingsStore', () => ({
 const apple = createAppleSelectionOption('available');
 
 type Capture = (x: number, y: number, width: number, height: number) => void;
-const nativeView = View as unknown as {
-  prototype: { measureInWindow: (callback: Capture) => void };
-};
+
 const viewport = 'model-tab-content-viewport';
 const animatedHost = 'settings-provider-panels-host';
 
@@ -52,15 +51,16 @@ test.each([false, true])(
     let bounds = { x: 20, width: 345 };
     let hold = false;
     const callbacks: Capture[] = [];
-    const measure = jest
-      .spyOn(nativeView.prototype, 'measureInWindow')
-      .mockImplementation(function (this: { props: { testID?: string } }, cb) {
-        if (this.props.testID === animatedHost) cb(346, 0, 345, 600);
-        if (this.props.testID === viewport) {
-          if (hold) callbacks.push(cb);
-          else cb(bounds.x, 0, bounds.width, 600);
-        }
-      });
+    const measure = mockMeasureInWindow(function (
+      this: { props: { testID?: string } },
+      cb,
+    ) {
+      if (this.props.testID === animatedHost) cb(346, 0, 345, 600);
+      if (this.props.testID === viewport) {
+        if (hold) callbacks.push(cb);
+        else cb(bounds.x, 0, bounds.width, 600);
+      }
+    });
     const animation = { start: jest.fn(), stop: jest.fn(), reset: jest.fn() };
     const animate = jest.spyOn(Animated, 'timing').mockReturnValue(animation);
     const width = () =>

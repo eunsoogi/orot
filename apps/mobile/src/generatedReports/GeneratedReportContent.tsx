@@ -1,3 +1,4 @@
+import { SavedHealthPatternMessage } from '../ragConversation/SavedHealthPatternMessage';
 import { t } from '../i18n';
 import { SavedDailyReportBody } from './SavedDailyReportBody';
 import { reportReadingLayout } from '../layout/reportReadingLayout';
@@ -14,6 +15,7 @@ import type {
   GeneratedReportDetail,
 } from './types';
 import { SavedSummaryReviewWarnings } from '../diseaseHypotheses/SavedSummaryReviewWarnings';
+import { ConversationPhotosUsed } from '../diseaseHypotheses/ConversationPhotosUsed';
 import { ConversationReportText } from '../ragConversation/ConversationReportText';
 import { ConversationSources } from '../ragConversation/ConversationSources';
 import { SavedPossibilityNarrative } from '../ragConversation/SavedPossibilityNarrative';
@@ -110,6 +112,8 @@ export function GeneratedReportContent({
         }
         selectable
       />
+    ) : detail.healthPattern ? (
+      <SavedHealthPatternMessage result={detail.healthPattern} />
     ) : detail.visitQuestions ? (
       <GeneratedVisitQuestions questions={detail.visitQuestions} />
     ) : (
@@ -146,6 +150,12 @@ export function GeneratedReportContent({
       ) : (
         body
       )}
+      <ConversationPhotosUsed
+        analysis={detail.analysis}
+        archived={detail.archivedPossibilityPhotos}
+        disabled={controlsDisabled}
+        lines={detail.analysis?.conversationPhotos}
+      />
       {(detail.analysis || detail.dailyReport) && !sources ? (
         <AppText>{copy.sourceNavigationUnavailable}</AppText>
       ) : null}

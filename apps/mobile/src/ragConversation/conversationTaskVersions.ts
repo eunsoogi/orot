@@ -1,4 +1,7 @@
+import { restoreGuidedLookup } from './guidedLookupTask';
 import {
+  compactEvidenceLookupTask,
+  ordinaryEvidenceLookupTask,
   compactOrdinaryConversationTask,
   freshCompactOrdinaryConversationTask,
 } from './compactOrdinaryConversation';
@@ -49,7 +52,13 @@ export function restoreConversationTask(
   exactInput?: string,
 ): typeof ragConversationTask | undefined {
   if (identity.taskType !== ragConversationTask.taskType) return undefined;
+  const guided = restoreGuidedLookup(identity.taskVersion);
+  if (guided) return guided;
   if (identity.taskVersion === currentTask.taskVersion) return currentTask;
+  if (identity.taskVersion === ordinaryEvidenceLookupTask.taskVersion)
+    return ordinaryEvidenceLookupTask;
+  if (identity.taskVersion === compactEvidenceLookupTask.taskVersion)
+    return compactEvidenceLookupTask;
   if (identity.taskVersion === freshPossibilityMeasuredEvidenceTask.taskVersion)
     return freshPossibilityMeasuredEvidenceTask;
   if (identity.taskVersion === freshPossibilityEvidenceProseTask.taskVersion)

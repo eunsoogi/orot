@@ -1,3 +1,4 @@
+import '../../test-support/mocks/localAndMemoryStorage';
 import type { AgentMemoryService } from '@orot/agent-memory';
 import type { SqlExecutor } from '@orot/storage';
 import { createLocalE5RagService } from '../rag/localE5RagService';
@@ -6,11 +7,6 @@ import {
   openLocalStorage,
 } from '../storage/secureDatabase';
 import { removeLocalSourceWithMemory } from './removeSourceWithMemory';
-
-jest.mock('../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  openLocalStorage: jest.fn(),
-}));
 
 jest.mock('../rag/localE5RagService', () => ({
   createLocalE5RagService: jest.fn(),
@@ -110,7 +106,15 @@ describe('removeLocalSourceWithMemory', () => {
       'source-delete',
       'rag-delete',
     ]);
-    expect(deleteSource).toHaveBeenCalledWith(sourceId, expect.any(Function));
+    expect(deleteSource).toHaveBeenCalledWith(
+      sourceId,
+      expect.any(Function),
+      undefined,
+      expect.objectContaining({
+        before: expect.any(Function),
+        after: expect.any(Function),
+      }),
+    );
     expect(deleteChunks).toHaveBeenCalledWith([], [sourceId], transaction);
   });
 
@@ -138,10 +142,17 @@ describe('removeLocalSourceWithMemory', () => {
       expect.any(Function),
       ['synthetic-source', 'transcript:0:r1', 'evidence-span'],
       undefined,
+      undefined,
+      expect.any(Function),
     );
     expect(deleteSource).toHaveBeenCalledWith(
       'synthetic-source',
       expect.any(Function),
+      undefined,
+      expect.objectContaining({
+        before: expect.any(Function),
+        after: expect.any(Function),
+      }),
     );
     expect(deleteChunks).toHaveBeenCalledWith(
       [],

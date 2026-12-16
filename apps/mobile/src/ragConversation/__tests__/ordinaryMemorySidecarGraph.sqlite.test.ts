@@ -1,4 +1,5 @@
-import { readManualHistoryEntry, runMigrations } from '@orot/storage';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
+import { readManualHistoryEntry } from '@orot/storage';
 import { createConversationRetentionBridge } from '../../aiFeatures/integration/conversationRetentionBridge';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
@@ -22,7 +23,6 @@ import {
 
 const preference = 'For future replies, I prefer concise answers.';
 const at = '2026-11-26T00:00:00.000Z';
-
 const modes = [
   'nominated',
   'omitted',
@@ -44,7 +44,7 @@ test.each(routes.flatMap(route => modes.map(mode => ({ route, mode }))))(
       release = resolve;
     });
     try {
-      await runMigrations(f.database);
+      await prepareBorrowedDatabase(f.database);
       const storage = createConversationArtifactStorage(f.database);
       const sessionId = 'composed-quick-choice';
       const tool = 'save-ordinary-conversation-memory';

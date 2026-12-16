@@ -1,5 +1,5 @@
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { ensureHealthContextGeneration } from '../../healthEvidence/healthContext/generation';
 import { buildHealthRecordsMonthChart } from '../../healthkit/healthRecordsMonthChart';
 import { projectOverviewMetricSnapshot } from './metricLoader';
@@ -10,11 +10,9 @@ test.each([
 ] as const)(
   'both surfaces select the latest kg reading when %s precedes %s',
   async (earlier, later) => {
-    const { database, close } = openSqliteTestDatabase(':memory:');
     const time = (hour: number) => new Date(2035, 0, 13, hour).toISOString();
     const window = { fromInclusive: time(0), toInclusive: time(13) };
-    try {
-      await runMigrations(database);
+    await withMigratedDatabase(async ({ database }) => {
       await ensureHealthContextGeneration(database);
       const repository = createRecordRepository(database);
       for (const [concept, unit, hour, amount, source] of [
@@ -130,8 +128,6 @@ test.each([
           }),
         ]),
       );
-    } finally {
-      close();
-    }
+    });
   },
 );

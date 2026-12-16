@@ -1,10 +1,10 @@
+import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
 import {
   installReceiptFixturePlatform,
   repointFixtureConversation,
   submitFixtureConversation,
 } from '../testSupport/conversationReceiptFixturePlatform';
 import { chatGPTCredentialMutation } from '../../../providers/chatGPTConsentIdentity';
-import { runMigrations } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { createConversationSessions } from '../../../ragConversation/conversationSessions';
@@ -46,7 +46,7 @@ test.each([
     let releaseCredential: (() => void) | undefined;
     let store: ReturnType<typeof createConversationSessions> | undefined;
     try {
-      await runMigrations(db.database);
+      await prepareBorrowedDatabase(db.database);
       const artifactStorage = createConversationArtifactStorage(db.database);
       const normalModelSelection = jest.spyOn(
         artifactStorage,

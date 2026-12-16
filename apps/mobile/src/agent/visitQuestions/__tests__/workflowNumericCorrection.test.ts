@@ -4,12 +4,12 @@ import {
   output,
   supported,
   unsupported,
-} from '../testing/numericCorrectionFixtures';
+} from '../testSupport/numericCorrectionFixtures';
 import {
   makeProvider,
   preparedContext,
   selectedOption,
-} from '../testing/workflowFixtures';
+} from '../testSupport/workflowFixtures';
 import { unsupportedDateOrValueKind } from '../questionFacts';
 
 test('corrects one unsupported unit with the cited unit before publication', async () => {

@@ -1,3 +1,4 @@
+import { periodChoice } from '../../conversationTools/guidedHealthPeriod';
 import { healthContextToolDescription } from '../../conversationTools/healthContextToolDefinition';
 import type { JsonObject } from '@orot/model-runtime';
 import type { EvidenceSearchTool } from '@orot/agent-runtime';
@@ -36,19 +37,6 @@ function exactFields(
   );
 }
 
-function periodChoice(
-  mode: string,
-  field: string,
-  payload: JsonObject[string],
-) {
-  return {
-    type: 'object',
-    additionalProperties: false,
-    required: ['mode', field],
-    properties: { mode: { type: 'string', enum: [mode] }, [field]: payload },
-  };
-}
-
 /** Give guided native schemas one tagged selector. Validate the exact
  * shape in the existing parser before admitting any local read. */
 export function taggedVisitPeriodTool(
@@ -62,7 +50,7 @@ export function taggedVisitPeriodTool(
     Array.isArray(properties)
   )
     return undefined;
-  const { days, window, topics, detail } = properties as JsonObject;
+  const { days, window, topics, detail, numeric } = properties as JsonObject;
   if (!days || !window || !topics || !detail) return undefined;
   const windowSchema = objectRecord(window);
   const fields = objectRecord(windowSchema?.properties);
@@ -84,7 +72,9 @@ export function taggedVisitPeriodTool(
     if (
       !input ||
       Object.keys(input).some(
-        key => !['period', 'topics', 'detail'].includes(key),
+        key =>
+          !['period', 'topics', 'detail'].includes(key) &&
+          (key !== 'numeric' || !numeric),
       )
     )
       return undefined;
@@ -147,6 +137,7 @@ export function taggedVisitPeriodTool(
         },
         topics,
         detail,
+        ...(numeric ? { numeric } : {}),
       },
     },
     // LangChain and protected replay both reparse the normalized input.

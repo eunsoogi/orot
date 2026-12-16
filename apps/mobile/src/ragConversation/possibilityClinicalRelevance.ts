@@ -19,6 +19,7 @@ export const possibilityAdministrativeCitation =
 export const possibilityUnverifiedIntake = 'possibility_unverified_intake';
 type Task = TaskResponderContract<GroundedRagAnswer>;
 const originalTasks = new WeakMap<Task, Task>();
+const mixedVersions = ['73', '75', '77', '78', '84', '86', '88'];
 
 const administrativeObservationStatuses: ReadonlySet<unknown> = new Set([
   'not_interacted',
@@ -121,7 +122,7 @@ export function withPossibilityClinicalRelevance(
   resolve?: LocalEvidenceIdentityResolver,
   taskVersion = '73',
 ): Task {
-  const mixedClinicalPolicy = ['73', '75', '77', '78'].includes(taskVersion);
+  const mixedPolicy = mixedVersions.includes(taskVersion);
   const task: Task = {
     ...base,
     taskVersion,
@@ -153,8 +154,7 @@ export function withPossibilityClinicalRelevance(
         presence === 'all' ? [item] : [],
       );
       const hasMixedAdministrativeAlias =
-        mixedClinicalPolicy &&
-        classified.some(({ presence }) => presence === 'some');
+        mixedPolicy && classified.some(({ presence }) => presence === 'some');
       if (
         administrative.length &&
         administrative.length === input.evidence.items.length
@@ -189,7 +189,7 @@ export function withPossibilityClinicalRelevance(
           message: possibilityAdministrativeCitation,
         };
       if (
-        mixedClinicalPolicy &&
+        mixedPolicy &&
         isObject(value.answer) &&
         !('literature' in value) &&
         !('localClaims' in value)
@@ -229,22 +229,22 @@ export function bindPossibilityClinicalRelevance(
   resolve?: LocalEvidenceIdentityResolver,
 ): Task {
   const base = originalTasks.get(task);
-  return base && resolve
-    ? withPossibilityClinicalRelevance(base, resolve, task.taskVersion)
-    : task;
+  if (!base || !resolve) return task;
+  return withPossibilityClinicalRelevance(base, resolve, task.taskVersion);
 }
 
 /** Fresh copy has a distinct execution identity; keep the same clinical owner gate. */
 export function withVersionedConversationPrompt(
   task: Task,
   systemPrompt: string,
-  taskVersion: '75' | '77' | '78',
+  taskVersion: '75' | '77' | '78' | '84' | '86' | '88',
+  lookup?: Pick<
+    Task,
+    'requiresEvidenceFromStream' | 'requiredEvidenceLookupMessages'
+  >,
 ): Task {
   const base = originalTasks.get(task);
   if (!base) throw new Error('Expected a versioned Conversation task.');
-  return withPossibilityClinicalRelevance(
-    { ...base, systemPrompt },
-    undefined,
-    taskVersion,
-  );
+  const updated = { ...base, systemPrompt, ...lookup };
+  return withPossibilityClinicalRelevance(updated, undefined, taskVersion);
 }

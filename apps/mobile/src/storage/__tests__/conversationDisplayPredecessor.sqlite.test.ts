@@ -1,11 +1,8 @@
-import { runMigrations, type SqlDatabase } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import {
-  join,
-  mkdtempSync,
-  rmSync,
-  tmpdir,
-} from '../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
+  withMigratedDatabase,
+  withReopenableDatabase,
+} from '../../../test-support/withMigratedDatabase';
+import { type SqlDatabase } from '@orot/storage';
 import { conversationSavedHistoryDisplayOption } from '../../aiFeatures/integration/conversationSavedHistoryDisplayOption';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import { continuousConversationStorage } from '../continuousConversationStorage';
@@ -58,11 +55,7 @@ async function saveTurn(
 }
 
 test('cold-reopens the exact previous owner, not the latest unrelated archived turn', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'orot-previous-display-'));
-  const path = join(dir, 'synthetic.sqlite');
-  let file = openSqliteTestDatabase(path);
-  try {
-    await runMigrations(file.database);
+  await withReopenableDatabase(async file => {
     const storage = ownedStorage(file.database);
     const a = await storage.continuousSession(modelA, 'first', at, signal());
     const opening = await saveTurn(storage, a.id, 'first-turn', at);
@@ -75,8 +68,7 @@ test('cold-reopens the exact previous owner, not the latest unrelated archived t
       '2026-11-17T00:00:00.000Z',
     );
     const b = await storage.continuousSession(modelB, 'second', at, signal());
-    file.close();
-    file = openSqliteTestDatabase(path);
+    file.reopen();
     const reopened = ownedStorage(file.database);
     expect(
       await reopened.continuousSession(modelB, 'unused', at, signal()),
@@ -110,18 +102,13 @@ test('cold-reopens the exact previous owner, not the latest unrelated archived t
     ])
       expect(await readPrior(stale, signal())).toBeNull();
     expect(await readPrior(authority, AbortSignal.abort())).toBeNull();
-  } finally {
-    file.close();
-    rmSync(dir, { recursive: true, force: true });
-  }
+  });
 });
 
 test.each(['hide-undo', 'delete', 'clear', 'hide-active'] as const)(
   'retires the persisted predecessor when its exact owner changes: %s',
   async reason => {
-    const file = openSqliteTestDatabase(':memory:');
-    try {
-      await runMigrations(file.database);
+    await withMigratedDatabase(async file => {
       const storage = ownedStorage(file.database);
       const a = await storage.continuousSession(modelA, 'first', at, signal());
       const b = await storage.continuousSession(modelB, 'second', at, signal());
@@ -157,16 +144,12 @@ test.each(['hide-undo', 'delete', 'clear', 'hide-active'] as const)(
           )
         ).rows,
       ).toEqual([]);
-    } finally {
-      file.close();
-    }
+    });
   },
 );
 
 test('initial legacy adoption does not invent a predecessor, and hidden pointer is not borrowed', async () => {
-  const file = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(file.database);
+  await withMigratedDatabase(async file => {
     const storage = ownedStorage(file.database);
     const generation = await storage.currentGeneration();
     await storage.createSession('legacy', generation);
@@ -187,15 +170,11 @@ test('initial legacy adoption does not invent a predecessor, and hidden pointer 
         signal(),
       ),
     ).toBeNull();
-  } finally {
-    file.close();
-  }
+  });
 });
 
 test('aborting after the real pointer write rolls the new edge and session back together', async () => {
-  const file = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(file.database);
+  await withMigratedDatabase(async file => {
     const storage = ownedStorage(file.database);
     const a = await storage.continuousSession(modelA, 'first', at, signal());
     const b = await storage.continuousSession(modelB, 'second', at, signal());
@@ -241,7 +220,5 @@ test('aborting after the real pointer write rolls the new edge and session back 
         signal(),
       ),
     ).toMatchObject({ id: a.id });
-  } finally {
-    file.close();
-  }
+  });
 });

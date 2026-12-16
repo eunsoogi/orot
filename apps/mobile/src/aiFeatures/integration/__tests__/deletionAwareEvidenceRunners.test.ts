@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/localAndMemoryStorage';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import { runMultiAgentWorkflow } from '@orot/agent-runtime';
 import { chunkStructuredRecord, chunkTranscriptSegment } from '@orot/rag';
@@ -34,10 +35,6 @@ import {
 
 jest.mock('@orot/agent-runtime', () => ({
   runMultiAgentWorkflow: jest.fn(),
-}));
-jest.mock('../../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  openLocalStorage: jest.fn(),
 }));
 
 describe.each<RunnerKind>(['disease', 'rag'])(

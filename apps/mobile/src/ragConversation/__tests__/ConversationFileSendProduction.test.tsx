@@ -1,3 +1,5 @@
+import '../testSupport/mockSelectedFileAuthorization';
+import '../testSupport/mockConversationFilePicker';
 import {
   act,
   fireEvent,
@@ -13,23 +15,6 @@ import { ConversationRecordingComposer } from '../ConversationRecordingComposer'
 import * as fileNative from '../conversationFileNativeModule';
 import { conversationSelectedFilePorts } from '../conversationSelectedFileAuthorization';
 import { createConversationSessions } from '../conversationSessions';
-
-jest.mock('../conversationFileNativeModule', () => ({
-  hasConversationFilePicker: jest.fn(() => true),
-  pickConversationFile: jest.fn(),
-  removeConversationFile: jest.fn(async () => {}),
-  invalidateConversationFileDraft: jest.fn(async () => {}),
-  consumeVerifiedConversationFile: jest.fn(async () => null),
-  conversationFileErrorCode: jest.fn(() => 'UNAVAILABLE'),
-}));
-
-jest.mock('../conversationSelectedFileAuthorization', () => ({
-  conversationSelectedFilePorts: {
-    authorization: jest.fn(),
-    grant: jest.fn(),
-    confirm: jest.fn(),
-  },
-}));
 
 type ReadySelection = Extract<SelectedAiResolution, { status: 'ready' }>;
 

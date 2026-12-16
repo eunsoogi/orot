@@ -1,10 +1,6 @@
 // View-only boundary; actual grant persistence and revocation use dedicated SQLite service tests.
-jest.mock('../../../agent/execution/saveModelSettingsConsent', () => ({
-  saveModelSettingsConsent: async (input: {
-    store: { save(value: unknown): Promise<void> };
-    selection: unknown;
-  }) => input.store.save(input.selection),
-}));
+import '../../../../test-support/mocks/modelSettingsSave';
+import { mockMeasureInWindow } from '../../../../test-support/measureInWindow';
 import {
   act,
   fireEvent,
@@ -28,13 +24,7 @@ const hostBounds = new Map<
   string,
   { readonly x: number; readonly width: number }
 >();
-const measurableView = View as unknown as {
-  prototype: {
-    measureInWindow: (
-      callback: (x: number, y: number, width: number, height: number) => void,
-    ) => void;
-  };
-};
+
 const featurePanelsID = 'provider-selection-feature-panels';
 const hostID = `${featurePanelsID}-host`;
 const noInsets = { top: 0, right: 0, bottom: 0, left: 0 };
@@ -67,15 +57,13 @@ const requirements = { inputTypes: ['text'] as const, toolCalling: true };
 
 beforeEach(() => {
   hostBounds.clear();
-  jest
-    .spyOn(measurableView.prototype, 'measureInWindow')
-    .mockImplementation(function (
-      this: { readonly props: { readonly testID?: string } },
-      callback,
-    ) {
-      const bounds = hostBounds.get(this.props.testID ?? '');
-      if (bounds) callback(bounds.x, 0, bounds.width, 800);
-    });
+  mockMeasureInWindow(function (
+    this: { readonly props: { readonly testID?: string } },
+    callback,
+  ) {
+    const bounds = hostBounds.get(this.props.testID ?? '');
+    if (bounds) callback(bounds.x, 0, bounds.width, 800);
+  });
 });
 
 afterEach(async () => {

@@ -1,16 +1,16 @@
 // In the conversation source sheet, a cited document's long label wraps so its
 // exam date and page stay visible. Synthetic data only.
+import '../../../test-support/mocks/conversationExecution';
 import { AccessibilityInfo, AppState, Platform } from 'react-native';
 import { createDailyReportIdentity } from '@orot/domain';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { DailyReportSourceResolverContext } from '../../aiFeatures/integration/DailyReportSourceLinks';
 import { DailyReportSourceSheetScopeProvider } from '../../aiFeatures/integration/DailyReportSourceSheetScope';
-import { reference } from '../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../diseaseHypotheses/testSupport/taskTestSupport';
 import { createNavigationController } from '../../navigation/navigationController';
 import { ConversationMessage } from '../ConversationMessage';
 import { conversationExecutionNative } from '../conversationExecutionNative';
 
-jest.mock('../conversationExecutionNative');
 const originalPhase = AppState.currentState;
 const originalPlatform = Platform.OS;
 

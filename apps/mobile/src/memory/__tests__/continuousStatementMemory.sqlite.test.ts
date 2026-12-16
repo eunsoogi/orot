@@ -2,7 +2,7 @@ import { createAgentMemory, listSavedMemories } from '@orot/agent-memory';
 import { SqlCipherAgentMemoryStorage } from '../../storage/agentMemoryStorage';
 import { processStatementMemoryJobs } from '../userStatementMemoryProcessing';
 import { runMigrations } from '@orot/storage';
-import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import type { ConversationArtifact } from '../../storage/conversationArtifactTypes';
 import { ensureStatementMemoryJobs } from '../../storage/userStatementMemoryJobs';

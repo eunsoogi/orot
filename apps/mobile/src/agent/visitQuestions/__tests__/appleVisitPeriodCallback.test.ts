@@ -4,14 +4,14 @@ import { FakeNativeBridge } from '../../../../../../packages/provider-apple/__te
 import { parseHealthContextToolInput } from '../../../conversationTools/healthContextTool';
 import { healthContextToolDefinition } from '../../../conversationTools/healthContextToolDefinition';
 import { serializeAppleRequest } from '../../../providers/apple/serializeRequest';
-import { appleVisitPeriodCases } from '../testing/appleVisitPeriodCases';
-import { modelResponseFixture } from '../testing/modelResponseFixture';
+import { appleVisitPeriodCases } from '../testSupport/appleVisitPeriodCases';
+import { modelResponseFixture } from '../testSupport/modelResponseFixture';
 import {
   makeProvider,
   preparedContext,
   selectedOption,
   successfulOutputs,
-} from '../testing/workflowFixtures';
+} from '../testSupport/workflowFixtures';
 import { runVisitQuestionWorkflow } from '../workflow';
 
 test.each(appleVisitPeriodCases)(
@@ -95,6 +95,7 @@ test.each(appleVisitPeriodCases)(
         'period',
         'topics',
         'detail',
+        'numeric',
       ]);
       const period = parameters.properties[0];
       expect(period?.optional).toBe(true);

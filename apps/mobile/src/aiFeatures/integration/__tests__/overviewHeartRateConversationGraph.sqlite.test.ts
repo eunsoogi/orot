@@ -1,6 +1,7 @@
+import { mockLoadChoice } from '../testSupport/mockLiveSelection';
 import { createLocalEvidenceData } from '../../../healthEvidence/localEvidenceData';
 import { guardedNativeDatabase } from '../../../storage/protectedReadEpoch';
-import { NativeModules } from 'react-native';
+import { installConsentFingerprint } from '../../../../test-support/consentFingerprint';
 import { prepareOverviewHeartRateFact } from '../overviewHeartRateFact';
 import { readSelectedOverviewHeartRate } from '../../../routes/overview/selectedOverviewHeartRate';
 import { HealthObservationSchema } from '@orot/domain';
@@ -14,28 +15,12 @@ import { actualSendRetentionFixture } from '../testSupport/actualSendRetentionFi
 import { publicEvidenceFixture } from '../testSupport/publicWebEvidenceTestSupport';
 import { runRagConversationTurn } from '../../../ragConversation/service';
 
-const mockLoadChoice = jest.fn();
-jest.mock('../../../providers/selection/keychainSelectionStore', () => ({
-  ...jest.requireActual('../../../providers/selection/keychainSelectionStore'),
-  providerSelectionStore: {
-    load: () => mockLoadChoice(),
-    liveWitness: () => () => true,
-  },
-}));
-jest.mock('../../../providers/chatGPTConsentIdentity', () => ({
-  ...jest.requireActual('../../../providers/chatGPTConsentIdentity'),
-  readChatGPTConsentCredential: async () => ({
-    epoch: 'synthetic',
-    isCurrent: () => true,
-  }),
-}));
 const mockProtectedData = jest.fn(async () => true);
-jest.mock('../../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: () => ({
-    bridgeAvailable: true,
-    protectedDataAvailable: mockProtectedData,
-  }),
-}));
+jest.mock('../../../ragConversation/conversationExecutionNative', () =>
+  require('../../../../test-support/conversationExecutionNativeMock').protectedExecutionMock(
+    () => mockProtectedData,
+  ),
+);
 
 // This instant belongs to October 1 in Los Angeles and October 2 in Seoul.
 const at = '2026-10-02T06:55:00Z';
@@ -48,6 +33,14 @@ const scope = {
   category: 'walking_heart_rate_average' as const,
   fromInclusive: start.toISOString(),
   toExclusive: end.toISOString(),
+};
+const toolArguments = {
+  window: {
+    fromInclusive: scope.fromInclusive,
+    toExclusive: scope.toExclusive,
+    timeZone: 'UTC',
+    heartRate: scope.category,
+  },
   view: 'overview_heart_rate',
 };
 const metric = HealthObservationSchema.parse({
@@ -84,18 +77,14 @@ function reply(
 
 const groundedAnswer = '합성 걷기 평균 심박수는 137 BPM이에요.';
 
-test.each(['approved', 'deleted', 'cancelled'] as const)(
-  'Overview source registered in public conversation remains current through synthesis (%s)',
+test.each(['current', 'deleted', 'cancelled'] as const)(
+  'Overview heart rate read through local-health-context remains current through synthesis (%s)',
   async mode => {
     const { f, data } = await actualSendRetentionFixture('one');
     const database = guardedNativeDatabase(f.database);
     const local = createLocalEvidenceData(database);
     const operation = new AbortController();
-    const originalFingerprint = NativeModules.OrotConsentFingerprint;
-    NativeModules.OrotConsentFingerprint = {
-      sha256: async (value: string) =>
-        require('node:crypto').createHash('sha256').update(value).digest('hex'),
-    };
+    const restoreFingerprint = installConsentFingerprint();
     const registry = new LocalEvidenceReferenceRegistry();
     const fake = publicEvidenceFixture();
     mockLoadChoice.mockResolvedValue(fake.selected.selection);
@@ -117,7 +106,6 @@ test.each(['approved', 'deleted', 'cancelled'] as const)(
     );
     Object.assign(data, {
       readHealthContext: local.readHealthContext,
-      acquireHeartRateSourceEpoch: local.acquireHeartRateSourceEpoch,
       readOverviewHeartRateSource: readOverview,
     });
     let following = false;
@@ -135,8 +123,8 @@ test.each(['approved', 'deleted', 'cancelled'] as const)(
           toolCalls: [
             {
               id: 'overview-proposal',
-              name: 'local-typed-heart-rate',
-              arguments: scope,
+              name: 'local-health-context',
+              arguments: toolArguments,
             },
           ],
           finishReason: 'tool_calls' as const,
@@ -197,14 +185,12 @@ test.each(['approved', 'deleted', 'cancelled'] as const)(
     });
     try {
       await f.repository.put('health_observation', metric);
-      const confirm = jest.fn(async () => true);
       const retain = jest.fn<Promise<void>, []>().mockResolvedValue(undefined);
       const retentionFailed = jest.fn();
       const sessionVersion = (await f.storage.activeSessionVersion('session'))!;
       const observer: NonNullable<Parameters<typeof send>[3]> = {
         inputOrigin: 'composer',
         suppressContextualOpening: true,
-        confirmTypedHeartRate: confirm,
         retentionSession: { id: 'session', version: sessionVersion },
         onRetentionCandidate: retain,
         onRetentionFailure: retentionFailed,
@@ -212,8 +198,7 @@ test.each(['approved', 'deleted', 'cancelled'] as const)(
       const question = 'Overview의 걷기 평균 심박수를 알려 주세요.';
       const result = await send(question, [], operation.signal, observer);
       expect(observedBatch).toBe(true);
-      expect(confirm).toHaveBeenCalledTimes(1);
-      if (mode === 'approved') {
+      if (mode === 'current') {
         expect(result).toMatchObject({
           status: 'answer',
           answer: expect.stringContaining(groundedAnswer),
@@ -237,10 +222,9 @@ test.each(['approved', 'deleted', 'cancelled'] as const)(
       );
       expect(next.status).toBe('answer');
       expect(JSON.stringify(next)).not.toContain(groundedAnswer);
-      expect(confirm).toHaveBeenCalledTimes(1);
       expect(readOverview).toHaveBeenCalledTimes(1);
     } finally {
-      NativeModules.OrotConsentFingerprint = originalFingerprint;
+      restoreFingerprint();
       f.close();
     }
   },

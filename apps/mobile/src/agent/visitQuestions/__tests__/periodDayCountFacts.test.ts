@@ -1,8 +1,8 @@
-import { visitHealthFixture } from '../testing/healthContextFixture';
+import { visitHealthFixture } from '../testSupport/healthContextFixture';
 import { hasUnsupportedDateOrValue } from '../questionFacts';
 import { periodQuestionQuantityFacts } from '../periodQuestionFacts';
 import { runVisitQuestionWorkflow } from '../workflow';
-import { makeProvider, selectedOption } from '../testing/workflowFixtures';
+import { makeProvider, selectedOption } from '../testSupport/workflowFixtures';
 import { restoreVisitQuestionHealthContext } from '../../../aiFeatures/integration/savedVisitQuestionHealthContext';
 import { LocalEvidenceReferenceRegistry } from '../../../aiFeatures/integration/evidenceRegistry';
 

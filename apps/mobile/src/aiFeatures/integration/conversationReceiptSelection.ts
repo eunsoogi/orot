@@ -7,20 +7,27 @@ import type { RagConversationObserver } from '../../ragConversation/conversation
 import { conversationBackgroundProvider } from './conversationBackgroundProvider';
 import { conversationReceiptProvider } from './conversationReceiptProvider';
 import { observeConversationProviderExecution } from './observeConversationProviderExecution';
+import { observedSelection } from './analysisInputOwner';
+
+type ReceiptObserver = Pick<
+  RagConversationObserver,
+  | 'onProviderReceipt'
+  | 'expectedConversationModel'
+  | 'onExecutionState'
+  | 'onProviderExecution'
+>;
 
 /** Both direct calls and workflow selection must use the same request-local observer.
  * Selection never emits a receipt, requests OS work or grants consent.
  * Receipt and execution observations start only at their existing provider boundaries. */
 export function conversationReceiptSelection<T extends SelectedAiResolution>(
   selected: T,
-  observer?: Pick<
-    RagConversationObserver,
-    | 'onProviderReceipt'
-    | 'expectedConversationModel'
-    | 'onExecutionState'
-    | 'onProviderExecution'
-  >,
-): T {
+  observer?: ReceiptObserver,
+): T;
+export function conversationReceiptSelection(
+  selected: SelectedAiResolution,
+  observer?: ReceiptObserver,
+): SelectedAiResolution {
   const expected = observer?.expectedConversationModel;
   if (
     selected.status === 'ready' &&
@@ -35,7 +42,8 @@ export function conversationReceiptSelection<T extends SelectedAiResolution>(
     (!observer?.onProviderReceipt &&
       !observer?.onExecutionState &&
       !observer?.onProviderExecution &&
-      !expected?.isCurrent)
+      !expected?.isCurrent &&
+      !expected?.isDurablyCurrent)
   )
     return selected;
   const guarded = warmConversationProviderGuard(
@@ -58,9 +66,5 @@ export function conversationReceiptSelection<T extends SelectedAiResolution>(
       ? extend => observer.onExecutionState?.(extend ? 'working' : 'local')
       : undefined,
   );
-  return {
-    ...selected,
-    provider,
-    option: { ...selected.option, provider },
-  };
+  return observedSelection(selected, provider, expected);
 }

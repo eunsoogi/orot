@@ -1,4 +1,4 @@
-import { appointment } from '../../agent/visitQuestions/testing/persistenceFixtures';
+import { appointment } from '../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { render, screen } from '@testing-library/react-native';
 import { View } from 'react-native';
 import { ConversationMessage } from '../ConversationMessage';

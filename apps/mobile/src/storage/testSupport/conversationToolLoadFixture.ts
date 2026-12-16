@@ -1,9 +1,6 @@
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import type { DB } from '@op-engineering/op-sqlite';
-import {
-  createRecordRepository,
-  runMigrations,
-  type SqlDatabase,
-} from '@orot/storage';
+import { createRecordRepository, type SqlDatabase } from '@orot/storage';
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
@@ -64,7 +61,7 @@ export async function openConversationToolLoadStore() {
     () => {},
   ) as unknown as SqlDatabase & DB;
   await raw.execute('PRAGMA journal_mode = WAL');
-  await runMigrations(database);
+  await prepareBorrowedDatabase(database);
   await ensureHealthContextGeneration(database);
   const records = createRecordRepository(database);
   await records.put('health_observation', syntheticObservation);

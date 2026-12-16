@@ -1,4 +1,4 @@
-import { visitHealthFixture } from '../testing/healthContextFixture';
+import { visitHealthFixture } from '../testSupport/healthContextFixture';
 import { providerDiagnostic } from '../../../providers/diagnostics';
 import { observeVisitEvidencePhase } from '../evidencePhaseDiagnostics';
 import { createVisitQuestionEvidenceRevalidator } from '../evidenceRevalidation';
@@ -6,7 +6,11 @@ import {
   mapMemoryHitToVisitQuestionEvidence,
   visitQuestionCitationKey,
 } from '../evidence';
-import { appointment, now, ports } from '../testing/evidenceServiceFixtures';
+import {
+  appointment,
+  now,
+  ports,
+} from '../testSupport/evidenceServiceFixtures';
 
 jest.mock('../../../providers/diagnostics', () => ({
   ...jest.requireActual('../../../providers/diagnostics'),

@@ -1,3 +1,8 @@
+import '../test-support/mocks/backupReady';
+import '../test-support/mocks/conversationExecution';
+import '../test-support/mocks/ownedMemoryDatabase';
+import '../test-support/mocks/safeArea';
+import { installPossibilityServices } from '../src/routes/overview/testSupport/overviewPossibilityServices';
 import {
   act,
   fireEvent,
@@ -10,10 +15,6 @@ import { useLayoutEffect } from 'react';
 import * as possibilityCard from '../src/routes/overview/OverviewPossibilityArtifact';
 import { AppState } from 'react-native';
 import App from '../App';
-import * as AppAi from '../src/routes/AppConversationScene';
-import { conversationSavedHistoryDisplayOption } from '../src/aiFeatures/integration/conversationSavedHistoryDisplayOption';
-import { createAiFeatureServices } from '../src/aiFeatures/integration/featureServices';
-import { consent } from '../src/aiFeatures/integration/featureServiceFixtures';
 import { healthContextFixture } from '../src/aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { answer } from '../src/ragConversation/testSupport/structuredPossibilityReportFixture';
 import {
@@ -22,24 +23,6 @@ import {
   stockSender,
 } from '../src/routes/overview/testSupport/overviewPossibilityFixture';
 import { registerOverviewNativeSceneFixture } from '../src/routes/overview/testSupport/overviewNativeSceneFixture';
-import {
-  isCurrentLocalAgentMemoryDatabase,
-  openLocalAgentMemoryDatabase,
-} from '../src/storage/secureDatabase';
-import * as possibility from '../src/generatedReports/readLatestOwnedPossibility';
-
-jest.mock('../src/ragConversation/conversationExecutionNative');
-jest.mock('../src/backup/backupSupport', () => ({
-  prepareBackupSupport: jest.fn(async () => 'ready'),
-}));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
-jest.mock('../src/storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-}));
 
 registerOverviewNativeSceneFixture();
 
@@ -50,28 +33,7 @@ test('stock Overview keeps its generated possibility report on sibling tab retur
   const protection = installProtection(true);
   const data = await openFixture(fixture);
   const { send, generate } = stockSender(fixture);
-  const actual = AppAi.useAppAiServices;
-  const services = {
-    ...createAiFeatureServices(consent, {}),
-    sendRagMessage: send,
-    conversationSessionOptions: () => ({
-      ...data.sessionOptions(true),
-      readSavedHistoryDisplay: conversationSavedHistoryDisplayOption(
-        async () => data.storage,
-      ),
-    }),
-  };
-  const supplied = jest
-    .spyOn(AppAi, 'useAppAiServices')
-    .mockImplementation(dependencies => ({
-      ...actual(dependencies),
-      services,
-    }));
-  jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue(data.database);
-  jest
-    .mocked(isCurrentLocalAgentMemoryDatabase)
-    .mockImplementation(candidate => candidate === data.database);
-  const read = jest.spyOn(possibility, 'readLatestOwnedPossibility');
+  const { supplied, read } = installPossibilityServices(data, send);
   const OriginalPossibilityCard = possibilityCard.OverviewPossibilityArtifact;
   const committedStates: string[] = [];
   const card = jest

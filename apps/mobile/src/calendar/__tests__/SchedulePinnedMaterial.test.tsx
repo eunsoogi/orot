@@ -5,7 +5,7 @@ import {
   type NavigationContentFrame,
 } from '../../navigation/navigationContentFrame';
 import CalendarLinkingScreen from '../CalendarLinkingScreen';
-import { bridge, repository } from '../calendarLinkingTestFixtures';
+import { bridge, repository } from '../testSupport/calendarLinkingTestFixtures';
 
 test('keeps one positioned calendar beneath a measured native blur and crisp pinned header', async () => {
   const view = await render(

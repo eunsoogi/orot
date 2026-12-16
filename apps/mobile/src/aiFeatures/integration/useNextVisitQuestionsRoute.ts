@@ -141,6 +141,10 @@ export function useNextVisitQuestionsRoute(
               status: 'ready' as const,
               questions: result.questions,
               caveats: result.caveats,
+              // App-written photo and meal lines stay through review and save.
+              ...(result.localNotices?.length
+                ? { localNotices: result.localNotices }
+                : {}),
             };
           }
           if (result.status === 'refresh_required')

@@ -1,7 +1,11 @@
+import { installSendProfile } from '../testSupport/actualSendProfile';
 import * as authority from '../boundCaptureAuthority';
-import { NativeModules } from 'react-native';
 import { createAiFeatureServices } from '../featureServices';
-import { apple, selectionStore, consent } from '../featureServiceFixtures';
+import {
+  apple,
+  selectionStore,
+  consent,
+} from '../testSupport/featureServiceFixtures';
 import { actualSendRetentionFixture } from '../testSupport/actualSendRetentionFixture';
 /** Shipping send admission includes old direct sources, not only restored tool aliases. */
 test.each([
@@ -29,24 +33,16 @@ test.each([
   const marks: Record<string, number> = {};
   let phase = 'preparation';
   const counts = new Map<string, Map<string, number>>();
-  const phaseDiagnostics: Record<string, Record<string, number>> = {};
-  const previousDiagnostic = NativeModules.OrotProviderDiagnostics;
-  const report = jest.fn((_provider, stage, outcome) => {
-    if (stage.startsWith('conversation_'))
-      marks[`${stage}:${outcome}`] = performance.now() - started;
-    if (
-      stage === 'conversation_final_history_validation' &&
-      outcome === 'started'
-    )
-      phase = 'final-history';
-    if (stage === 'conversation_retention_capture' && outcome === 'started')
-      phase = 'retention';
-    if (outcome === 'completed' && stage.startsWith('report_sql_')) {
-      const group = (phaseDiagnostics[phase] ??= {});
-      group[stage] = (group[stage] ?? 0) + 1;
-    }
-  });
-  NativeModules.OrotProviderDiagnostics = { enabled: true, report };
+  const { report, restoreDiagnostics, phaseDiagnostics, save } =
+    installSendProfile({
+      f,
+      started,
+      marks,
+      currentPhase: () => phase,
+      setPhase: next => {
+        phase = next;
+      },
+    });
   const transaction = f.database.transaction.bind(f.database);
   f.database.transaction = work =>
     transaction(async tx => {
@@ -62,21 +58,7 @@ test.each([
       };
       await work(tx);
     });
-  const save = jest.fn(
-    async (
-      candidate: import('../../../ragConversation/conversationRetention').ConversationRetentionCandidate,
-    ) => {
-      marks.save = performance.now() - started;
-      phase = 'save';
-      await f.storage.append({
-        ...candidate,
-        id: 'saved-answer',
-        sessionId: 'session',
-        createdAt: '2026-11-02T00:00:00.000Z',
-        status: 'complete',
-      });
-    },
-  );
+
   const failure = jest.fn();
   const runner: typeof import('../../../ragConversation/service').runRagConversationTurn =
     async options => {
@@ -179,7 +161,7 @@ test.each([
     await expect(f.storage.read('saved-answer')).resolves.toBeNull();
   } finally {
     baseline?.mockRestore();
-    NativeModules.OrotProviderDiagnostics = previousDiagnostic;
+    restoreDiagnostics();
     f.database.transaction = transaction;
     f.close();
   }

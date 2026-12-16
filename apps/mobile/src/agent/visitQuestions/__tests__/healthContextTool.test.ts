@@ -1,7 +1,7 @@
 import { createLocalEvidenceData } from '../../../healthEvidence/localEvidenceData';
 import type { EvidenceSearchRequest } from '@orot/agent-runtime';
 import { createVisitHealthContext } from '../healthContext';
-import { visitHealthFixture } from '../testing/healthContextFixture';
+import { visitHealthFixture } from '../testSupport/healthContextFixture';
 import { visitQuestionCitationKey } from '../evidence';
 
 test('reads bounded period facts only after selection and preserves scope, cancellation and metadata', async () => {

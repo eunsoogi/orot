@@ -3,6 +3,10 @@ import Foundation
 
 /// Owns the protected recording compartment in `Application Support/Recordings`.
 ///
+/// During capture, only the open file uses `.completeUnlessOpen` so a device lock
+/// does not prevent further writes. It lives outside the saved folder and both backups.
+/// Stop restores `.complete` before publication, waiting for unlock if necessary.
+///
 /// It does not use the shared `ProtectedFileDirectory` or `StagedProtectedFiles` on
 /// purpose, because its contract is stricter than the shared one and moving it would
 /// change behavior:

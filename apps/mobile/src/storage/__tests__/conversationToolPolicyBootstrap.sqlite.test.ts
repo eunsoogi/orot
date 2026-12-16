@@ -1,4 +1,5 @@
-import { runMigrations, type SqlDatabase } from '@orot/storage';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
+import { type SqlDatabase } from '@orot/storage';
 import type { ConversationToolEvent } from '@orot/agent-runtime';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import {
@@ -62,7 +63,7 @@ test('tool policy bootstraps atomically, retries and still fences the reopened c
       )
     ).rows.map(item => item.name);
   try {
-    await runMigrations(sqlite.database);
+    await prepareBorrowedDatabase(sqlite.database);
     expect(await schema()).toEqual([]);
     let storage = createConversationArtifactStorage(wrapped());
     await expect(storage.currentGeneration()).rejects.toThrow(

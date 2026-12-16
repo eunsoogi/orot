@@ -5,7 +5,7 @@ import type { HealthSummaryGenerationInput } from './healthSummaryGenerationInpu
 import type { JsonObject, LanguageModelRequest } from '@orot/model-runtime';
 import { AppleFoundationModelsProvider } from '@orot/provider-apple';
 import { FakeNativeBridge } from '../../../../../../packages/provider-apple/__tests__/providerTestSupport';
-import { apple, selectionStore } from '../featureServiceFixtures';
+import { apple, selectionStore } from './featureServiceFixtures';
 import { requireSelectedAi, resolveSelectedAiProvider } from '../provider';
 import { createChatGPTSelectionOptions } from '../../../providers/selection/options';
 

@@ -1,7 +1,7 @@
-import { createManualHistoryRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
+import { createManualHistoryRepository } from '@orot/storage';
 import { createSymptomSummaryStorage } from '../../../storage/symptomSummaryStorage';
-import { reference } from '../../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../../diseaseHypotheses/testSupport/taskTestSupport';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { createSummaryArtifactDiscovery } from '../summaryArtifactDiscovery';
 import { createSummaryArtifactTool } from '../../../conversationTools/summaryArtifactTool';
@@ -11,9 +11,7 @@ import { createSymptomSummaryPersistence } from '../symptomSummaryPersistence';
 import { restoreSymptomSummary } from '../symptomSummarySources';
 
 test('a legacy summary cannot send deleted uncited input through discovery', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const history = createManualHistoryRepository(connection.database);
     const cited = await history.create({
       kind: 'note',
@@ -164,7 +162,5 @@ test('a legacy summary cannot send deleted uncited input through discovery', asy
         ['legacy'],
       ),
     ).toEqual(before);
-  } finally {
-    connection.close();
-  }
+  });
 });

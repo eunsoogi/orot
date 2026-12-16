@@ -24,6 +24,11 @@ import type {
 import type { HealthContextReader } from '../../healthEvidence/healthContext/reader';
 import { parseHealthContextScope } from '../../healthEvidence/healthContext/scope';
 import { createVisitHealthContext } from './healthContext';
+import {
+  conversationMetadata,
+  parseConversationLocator,
+  type VisitConversationSourcePort,
+} from './conversationEvidence';
 import { reloadPersonalVisitEvidence } from './reloadPersonalEvidence';
 import { visitQuestionCitationKey } from './evidence';
 import {
@@ -83,6 +88,8 @@ export async function prepareVisitQuestionContext(input: {
     metadata: VisitQuestionEvidenceMetadata,
   ) => Promise<boolean>;
   readonly signal?: AbortSignal;
+  /** Conversation photos and meals: a current check and a reload for save. */
+  readonly conversation?: VisitConversationSourcePort;
 }): Promise<VisitQuestionContextResult> {
   if (!Number.isFinite(Date.parse(input.now))) {
     throw new Error(
@@ -194,6 +201,7 @@ export async function prepareVisitQuestionContext(input: {
     currentTime: input.currentTime ?? (() => new Date().toISOString()),
     validateHealthContext: healthContext?.validate,
     validateGeneratedArtifact: input.validateGeneratedArtifact,
+    validateConversationSource: input.conversation?.validate,
   });
   return {
     status: 'ready',
@@ -208,6 +216,16 @@ export async function prepareVisitQuestionContext(input: {
     async reloadPersonalEvidence(reference) {
       if (parseHealthContextScope(reference.locator))
         return healthContext?.reload(reference);
+      const conversation = parseConversationLocator(reference.locator);
+      if (conversation) {
+        const item = await input.conversation?.reload(conversation);
+        if (item)
+          metadataByCitation.set(
+            visitQuestionCitationKey(item),
+            conversationMetadata(conversation),
+          );
+        return item;
+      }
       const mapped = await reloadPersonalVisitEvidence(
         input.repository,
         buildChunks,

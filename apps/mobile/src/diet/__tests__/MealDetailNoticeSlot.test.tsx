@@ -1,3 +1,6 @@
+import '../../../test-support/mocks/navigationLeaveRegistration';
+import '../testSupport/mockMealPhotoNative';
+import '../testSupport/mockAlbumSelection';
 import {
   act,
   fireEvent,
@@ -21,19 +24,8 @@ import { storedResult } from '../testSupport/dietTestSupport';
  * banner first, then the export notice, then the detail notice. A finished export or its notice
  * clears the detail notice; an edit starting clears the export one. Synthetic meals only.
  */
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
-}));
 jest.mock('../dietExportAcknowledgement', () => ({
   acknowledgeMealExport: jest.fn(async () => true),
-}));
-jest.mock('../dietPrompts', () => ({
-  ...jest.requireActual('../dietPrompts'),
-  chooseAddPhotoSource: jest.fn(async () => 'album'),
-}));
-jest.mock('../mealPhotoNative', () => ({
-  ...jest.requireActual('../mealPhotoNative'),
-  mealPhotoNative: jest.fn(),
 }));
 
 let fixture: Awaited<ReturnType<typeof dietScreenFixture>>;

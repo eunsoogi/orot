@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/hiddenSymbols';
 import { AppState } from 'react-native';
 import { providerDiagnostic } from '../../providers/diagnostics';
 jest.mock('../../providers/diagnostics', () => ({
@@ -30,7 +31,6 @@ jest.mock('../../manualHistory/ManualHistoryEntryDetails', () => {
   return { __esModule: true, default: jest.fn(props => <Actual {...props} />) };
 });
 
-jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
 function setup() {
   const repository = {
     list: jest.fn(),

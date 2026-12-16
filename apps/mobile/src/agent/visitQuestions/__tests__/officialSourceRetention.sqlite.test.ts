@@ -3,7 +3,7 @@ import {
   createVisitQuestionRecordRepository,
   readVisitQuestionRevision,
 } from '@orot/storage';
-import { visitHealthFixture } from '../testing/healthContextFixture';
+import { visitHealthFixture } from '../testSupport/healthContextFixture';
 import { setupVisitQuestionGeneratedSourceGuards } from '../../../storage/visitQuestionGeneratedSources';
 import {
   mkdtempSync,

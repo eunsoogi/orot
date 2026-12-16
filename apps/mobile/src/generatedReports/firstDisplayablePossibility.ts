@@ -83,11 +83,14 @@ export function presentPossibility(
   current: () => boolean,
   generation: unknown,
   newDocumentAvailable = false,
+  archivedPossibilityPhotos?: ReturnType<
+    typeof projectConversationPossibility
+  >['archivedPossibilityPhotos'],
 ) {
   const display = report
     ? projectConversationPossibility(original, lease.version, report, current)
     : savedPossibilityText(original, lease.version, current);
-  const detail = newDocumentAvailable
+  const notified = newDocumentAvailable
     ? {
         ...display,
         documentNotices: [
@@ -96,6 +99,9 @@ export function presentPossibility(
         ],
       }
     : display;
+  const detail = archivedPossibilityPhotos
+    ? { ...notified, archivedPossibilityPhotos }
+    : notified;
   if (typeof generation === 'number')
     rememberSavedReport(detail, {
       database,

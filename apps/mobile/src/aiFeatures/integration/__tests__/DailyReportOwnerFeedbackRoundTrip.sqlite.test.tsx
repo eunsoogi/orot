@@ -1,3 +1,4 @@
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { render, screen } from '@testing-library/react-native';
 import {
   type Appointment,
@@ -8,8 +9,7 @@ import {
   DoseEventSchema,
   HealthObservationSchema,
 } from '@orot/domain';
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
 import { DailyReportSavedSection } from '../DailyReportSavedSection';
 import { conversationDailyReportText } from '../conversationDailyReportText';
@@ -87,11 +87,9 @@ const days = {
 test.each(Object.keys(days) as (keyof typeof days)[])(
   'owner pattern leads with the judgement and ties actions to records (%s)',
   async day => {
-    const connection = openSqliteTestDatabase(':memory:');
     const native = calendarFixture();
     native.revoke();
-    try {
-      await runMigrations(connection.database);
+    await withMigratedDatabase(async connection => {
       const repository = createRecordRepository(connection.database);
       for (const record of days[day] as readonly (
         Appointment | DoseEvent | HealthObservation
@@ -196,8 +194,6 @@ test.each(Object.keys(days) as (keyof typeof days)[])(
       } finally {
         await view.unmount();
       }
-    } finally {
-      connection.close();
-    }
+    });
   },
 );

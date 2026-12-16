@@ -1,3 +1,6 @@
+import '../testSupport/mockRecordingReviewPorts';
+import '../../../test-support/mocks/navigationLeaveRegistration';
+import '../../../test-support/mocks/focusedNavigator';
 import {
   act,
   fireEvent,
@@ -7,44 +10,16 @@ import {
   within,
 } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
-import type { ReactNode } from 'react';
+
 import { appContentLayoutOwner } from '../../navigation/appContentLayoutPolicy';
 import { NavigationRouteAdapter } from '../../navigation/NavigationRouteAdapter';
 import { createNavigationController } from '../../navigation/navigationController';
 import { RecordingReviewRoute } from '../../routes/RecordingReviewRoute';
 import { encounterReviewService } from '../service';
 import { useNavigationLeaveStateRegistration } from '../../navigation';
-import { pending } from '../__fixtures__/pending';
+import { pending } from '../testSupport/pending';
 import { reviewCopy } from '../strings';
 
-// Native playback/transcript/export have their own integration suites; render the actual route and review controller here.
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'),
-  useIsFocused: () => true,
-}));
-jest.mock('../../navigation/NavigationRouteScrollView', () => ({
-  NavigationRouteScrollView: ({ children }: { children: ReactNode }) =>
-    children,
-}));
-jest.mock('react-native-safe-area-context', () => {
-  const ReactRuntime = require('react') as typeof import('react');
-  return {
-    SafeAreaInsetsContext: ReactRuntime.createContext({
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: 34,
-    }),
-    useSafeAreaInsets: () => ({ top: 0, left: 0, right: 0, bottom: 34 }),
-    SafeAreaProvider: ({ children }: { children?: ReactNode }) =>
-      ReactRuntime.createElement(ReactRuntime.Fragment, null, children),
-    SafeAreaView: ({ children }: { children?: ReactNode }) =>
-      ReactRuntime.createElement(ReactRuntime.Fragment, null, children),
-  };
-});
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
-}));
 jest.mock('../../recording/RecordingSelectionContext', () => ({
   useRecordingSelection: () => ({
     selection: {
@@ -53,22 +28,7 @@ jest.mock('../../recording/RecordingSelectionContext', () => ({
     },
   }),
 }));
-jest.mock('../../recording/useAutomaticRecordingTranscription', () => ({
-  useAutomaticRecordingTranscription: () => ({}),
-}));
-jest.mock('../../recording/recordingService', () => ({ recordingService: {} }));
-jest.mock('../../transcription/transcriptEvidenceService', () => ({
-  transcriptEvidenceService: {},
-}));
-jest.mock('../../recording/RecordingPlaybackControls', () => () => null);
-jest.mock('../../recording/RecordingExportPanel', () => () => null);
-jest.mock('../../transcription/TranscriptEvidencePanel', () => () => null);
-jest.mock('../../agent/execution/useInferenceConsent', () => ({
-  useInferenceConsent: () => ({
-    consent: { authorize: jest.fn(async () => 'authorized') },
-    disclosureSheet: null,
-  }),
-}));
+
 jest.mock('../service', () => ({
   encounterReviewService: {
     restore: jest.fn(),

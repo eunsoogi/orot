@@ -1,22 +1,12 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/focusedNavigator';
+import '../../../test-support/mocks/overviewDatabase';
 import { act, render, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { readIsolatedOverview } from '../../storage/secureDatabase';
 import OverviewRoute from '../OverviewRoute';
 import { captureOverviewAppState } from './testSupport/overviewHeartForegroundFixture';
 import { resultFor, setup } from './testSupport/overviewWorkoutCardHarness';
-
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'),
-  useIsFocused: () => true,
-}));
-jest.mock('../../storage/secureDatabase', () => ({
-  readIsolatedOverview: jest.fn(),
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
 
 test('two app switches preserve the settled workout without starting a replacement', async () => {
   const lane = await setup();

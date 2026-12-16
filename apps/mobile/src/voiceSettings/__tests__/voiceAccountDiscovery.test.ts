@@ -1,10 +1,6 @@
+import '../../../test-support/mocks/deviceKeychain';
 import { getGenericPassword, setGenericPassword } from 'react-native-keychain';
 import { voiceSettingsStore } from '../voiceSettingsStore';
-jest.mock('react-native-keychain', () => ({
-  ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'device-only' },
-  getGenericPassword: jest.fn(),
-  setGenericPassword: jest.fn(),
-}));
 let saved: string;
 const originalFetch = globalThis.fetch;
 const fetchMock = jest.fn();

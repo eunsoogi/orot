@@ -1,3 +1,4 @@
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import {
   calendarFixture,
   calendarTestObservation as observation,
@@ -15,9 +16,7 @@ import { readDailyReportArtifact } from '../dailyReportArtifactDiscovery';
 import { captureConversationSources } from '../captureConversationSources';
 import type { AiFeatureLocalData } from '../localData';
 import { DailyReportContextSchema } from '@orot/domain';
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
-
+import { createRecordRepository } from '@orot/storage';
 import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
 import { createDailyReportCalendarWindow } from '../../../healthEvidence/healthContext/dailyReportWindow';
 import {
@@ -58,10 +57,8 @@ test('projects plans without titles or canceled activity, and disposes native st
 });
 
 test('real SQLite retains separate calendar provenance and keeps the saved report after revoked access', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
   const native = calendarFixture();
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     await createRecordRepository(connection.database).put(
       'health_observation',
       observation,
@@ -179,16 +176,12 @@ test('real SQLite retains separate calendar provenance and keeps the saved repor
     expect((await store.lookup(result.context.identity)).status).toBe('saved');
     expect(await run(request())).toMatchObject({ status: 'reused' });
     expect(native.listeners.size).toBe(0);
-  } finally {
-    connection.close();
-  }
+  });
 });
 
 test('calendar changes during exact consent prevent provider execution and persistence', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
   const native = calendarFixture();
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     await createRecordRepository(connection.database).put(
       'health_observation',
       observation,
@@ -211,9 +204,7 @@ test('calendar changes during exact consent prevent provider execution and persi
         .rows,
     ).toHaveLength(0);
     expect(native.listeners.size).toBe(0);
-  } finally {
-    connection.close();
-  }
+  });
 });
 
 test('title matching does not assert personal purpose and excludes English substrings', async () => {

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { ConversationMessage } from '../ConversationMessage';
 import { ConversationSources } from '../ConversationSources';
-import { reference } from '../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../diseaseHypotheses/testSupport/taskTestSupport';
 
 // Repeated source content must still identify one native button, without changing its spoken label.
 test('deduplicates the same Health Summary source within its answer, not across answers', async () => {

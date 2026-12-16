@@ -21,7 +21,7 @@ import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
 import {
   periodWindow,
   visitHealthFixture,
-} from '../../agent/visitQuestions/testing/healthContextFixture';
+} from '../../agent/visitQuestions/testSupport/healthContextFixture';
 import { healthContextRevision } from '../../healthEvidence/healthContext/scope';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import { assertRetainedRecordsCurrent } from '../../storage/retainedRecordFreshness';

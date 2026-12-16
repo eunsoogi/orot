@@ -1,3 +1,4 @@
+import '../test-support/mocks/safeArea';
 import {
   act,
   fireEvent,
@@ -12,10 +13,6 @@ import { saveModelSettingsConsent } from '../src/agent/execution/saveModelSettin
 import { searchConsentedMedicalEvidence } from '../src/externalMedicalEvidence/searchConsentedMedicalEvidence';
 
 // Provide native modal insets without replacing its disclosure controls.
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 // Real settings component/hook and search admission; persistence is a controlled
 // boundary here. Existing SQLite suites separately prove grant commit/revocation.

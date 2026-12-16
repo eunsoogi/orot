@@ -1,24 +1,10 @@
+import '../../../test-support/mocks/chartRenderers';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { Dimensions } from 'react-native';
 import { HealthRecordsLineChart } from '../HealthRecordsLineChart';
 import { mapBloodPressureCorrelation } from '../bloodPressure/mapper';
 import { correlation } from '../bloodPressure/testSupport';
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
-
-jest.mock('react-native-chart-kit/v2', () => {
-  const { View } = require('react-native');
-  return {
-    ChartKitProvider: ({ children }: { children: React.ReactNode }) => children,
-    LineChart: (props: object) => <View {...props} testID="line-renderer" />,
-    BarChart: (props: object) => <View {...props} testID="bar-renderer" />,
-  };
-});
-
-beforeEach(() => {
-  Dimensions.set({
-    window: { width: 390, height: 844, scale: 3, fontScale: 1 },
-  });
-});
 
 test.each([
   ['blood_pressure', 'blood pressure systolic', '120 mmHg'],

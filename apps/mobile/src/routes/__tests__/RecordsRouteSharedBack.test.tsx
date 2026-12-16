@@ -1,3 +1,4 @@
+import { savedDocumentDetail } from '../testSupport/savedDocumentDetail';
 import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
 import { deleteMedicalDocument } from '../../medicalDocuments/medicalDocumentDeletion';
 jest.mock('../../medicalDocuments/medicalDocumentDeletion', () => ({
@@ -11,38 +12,16 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { AccessibilityInfo, Alert, ScrollView, View } from 'react-native';
-import type { ReactNode } from 'react';
 import type { NavigationSurfaceProps } from '../../navigation/NavigationActionBar';
 import { createNavigationController } from '../../navigation/navigationController';
 import { NavigationRouteAdapter } from '../../navigation/NavigationRouteAdapter';
 import { RecordsHubSection } from '../RecordsHubSection';
 import { RecordsRoute } from '../RecordsRoute';
-import { expectSharedPageHeading } from '../../layout/pageHeadingTestSupport';
+import { expectSharedPageHeading } from '../../layout/testSupport/pageHeadingTestSupport';
 
-jest.mock('react-native-safe-area-context', () => {
-  const React = require('react') as typeof import('react');
-  const { View: NativeView } =
-    require('react-native') as typeof import('react-native');
-  const insets = { top: 0, right: 0, bottom: 0, left: 0 };
-
-  return {
-    SafeAreaInsetsContext: React.createContext(insets),
-    useSafeAreaInsets: () => insets,
-    SafeAreaProvider: ({ children }: { children?: ReactNode }) =>
-      React.createElement(React.Fragment, null, children),
-    SafeAreaView: ({
-      children,
-      style,
-      testID,
-    }: {
-      children?: ReactNode;
-      style?: import('react-native').StyleProp<
-        import('react-native').ViewStyle
-      >;
-      testID?: string;
-    }) => React.createElement(NativeView, { style, testID }, children),
-  };
-});
+jest.mock('react-native-safe-area-context', () =>
+  require('../../../test-support/safeAreaMock').fixedSafeAreaMock(0, true),
+);
 
 function FallbackSurface({ children, style, testID }: NavigationSurfaceProps) {
   return (
@@ -61,37 +40,7 @@ test('saved medical source returns through the shared Back action without losing
     .spyOn(AccessibilityInfo, 'isReduceMotionEnabled')
     .mockResolvedValue(true);
 
-  const source = {
-    id: 'document-saved',
-    sourceKind: 'medical_document' as const,
-    title: 'Synthetic saved source.pdf',
-    ingestedAt: '2026-10-01T10:00:00.000Z',
-    provenance: { origin: 'imported' as const, sourceRecordIds: [] },
-    reviewState: { status: 'unreviewed' as const },
-  };
-  const detail = {
-    ...source,
-    evidenceSpans: [
-      {
-        id: 'saved-span',
-        sourceRecordId: source.id,
-        text: 'Synthetic saved page text',
-        pageNumber: 2,
-        ingestedAt: source.ingestedAt,
-        provenance: {
-          origin: 'imported' as const,
-          sourceRecordIds: [source.id],
-        },
-        reviewState: source.reviewState,
-        locator: {
-          kind: 'document_range' as const,
-          pageNumber: 2,
-          startOffset: 0,
-          endOffset: 25,
-        },
-      },
-    ],
-  };
+  const { source, detail } = savedDocumentDetail();
   const service = {
     listDocuments: jest.fn().mockResolvedValue([source]),
     getDocument: jest.fn().mockResolvedValue(detail),

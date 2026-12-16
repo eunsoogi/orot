@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import {
   act,
   fireEvent,
@@ -16,8 +17,6 @@ import {
   openFixture,
   stockSender,
 } from './testSupport/overviewPossibilityFixture';
-
-jest.mock('../../ragConversation/conversationExecutionNative');
 
 test('the selected typed Possibility body reuses its guarded read after ordinary foreground return', async () => {
   const f = await healthContextFixture();

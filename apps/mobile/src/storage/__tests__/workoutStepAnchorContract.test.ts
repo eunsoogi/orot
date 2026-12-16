@@ -1,9 +1,10 @@
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { syncCommonObservationChanges } from '../../healthkit/commonObservations/sync';
 import {
   healthKit,
   page,
-} from '../../healthkit/commonObservations/testSyncSupport';
+} from '../../healthkit/commonObservations/testSupport/sync';
 import { healthKitSample } from '../../healthkit/commonObservations/testSupport';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import {
@@ -29,8 +30,8 @@ test('the cursor capability admits only an exact guarded stock store; generic re
     };
     const owner = guardedNativeDatabase(adapter);
     const foreign = guardedNativeDatabase(other.database);
-    await runMigrations(owner);
-    await runMigrations(foreign);
+    await prepareBorrowedDatabase(owner);
+    await prepareBorrowedDatabase(foreign);
     const records = createRecordRepository(owner);
     const raw = createRecordRepository(other.database);
     expect(tryAdvanceStepAnchor(records, null, 'next', now)).toBeUndefined();
@@ -95,7 +96,7 @@ test('a step anchor combined with source records remains a generic protected wri
   const f = openOpSqliteFileQueue();
   const owner = guardedNativeDatabase(f.database);
   try {
-    await runMigrations(owner);
+    await prepareBorrowedDatabase(owner);
     const records = bindProtectedLocalRepositories(
       createRecordRepository(owner),
       owner,
@@ -141,7 +142,7 @@ test('a proved, scoped dispatch with an uncertain native settlement poisons futu
     },
   });
   try {
-    await runMigrations(owner);
+    await prepareBorrowedDatabase(owner);
     const records = bindProtectedLocalRepositories(
       createRecordRepository(owner),
       owner,
@@ -201,7 +202,7 @@ test('statement-local RETURNING receipt, not connection-global changes, determin
     },
   });
   try {
-    await runMigrations(owner);
+    await prepareBorrowedDatabase(owner);
     const records = bindProtectedLocalRepositories(
       createRecordRepository(owner),
       owner,
@@ -225,7 +226,7 @@ test('an altered schema and a retired guarded store cannot claim a scoped write'
   const owner = guardedNativeDatabase(f.database);
   let current = true;
   try {
-    await runMigrations(owner);
+    await prepareBorrowedDatabase(owner);
     const records = bindProtectedLocalRepositories(
       createRecordRepository(owner),
       owner,

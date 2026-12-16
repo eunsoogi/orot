@@ -1,30 +1,24 @@
+import '../testSupport/hideConversationSavedRecaps';
+import { templateDispatchEndpoints } from '../testSupport/templateDispatchEndpoints';
 import { act, render, screen } from '@testing-library/react-native';
 import { ConversationScreen } from '../ConversationScreen';
 import {
   ConversationSessionsProvider,
   useConversationSessions,
 } from '../ConversationSessionsContext';
-import type { ConversationExecutionAdapter } from '../conversationExecutionLease';
 import type { ConversationScreenProps } from '../ConversationScreenProps';
-import { setup } from '../testSupport/continuousSessionFixture';
+import {
+  activeSessionExecution,
+  setup,
+} from '../testSupport/continuousSessionFixture';
 import {
   countVisitFixtureCompletions,
   renderMountedVisitTemplate,
   submitVisitFixturePrompt,
 } from '../testSupport/mountedVisitTemplateFixture';
-import { providerSelectionStore } from '../../providers/selection/keychainSelectionStore';
-import { nativeChatGPTSelectionServices } from '../../providers/selection/chatGPTServices';
-import { appointment } from '../../agent/visitQuestions/testing/persistenceFixtures';
 import { continuousSessionOption } from '../../aiFeatures/integration/continuousSessionOption';
-import { createConversationSummaryIntegration } from '../../aiFeatures/integration/conversationSummaryIntegration';
-import { createConversationDailyReport } from '../../aiFeatures/integration/conversationDailyReport';
-import { createConversationHealthSummary } from '../../aiFeatures/integration/conversationHealthSummary';
-import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { syntheticTemplateTransport } from '../../aiFeatures/integration/testSupport/conversationTemplateTransportFixture';
 
-jest.mock('../ConversationSavedRecaps', () => ({
-  ConversationSavedRecaps: () => null,
-}));
 jest.mock('../../aiFeatures/integration/conversationDailyReport');
 jest.mock('../../aiFeatures/integration/conversationHealthSummary');
 
@@ -59,15 +53,7 @@ test.each([
     };
     // Mock only the operating-system lease and selected Plan's transport. Use
     // SQLite's actual current request proof rather than injecting an observer.
-    const execution: ConversationExecutionAdapter = {
-      bridgeAvailable: true,
-      currentPhase: () => 'active',
-      protectedDataAvailable: async () => true,
-      begin: async () => true,
-      isActive: async () => true,
-      end: jest.fn(),
-      subscribe: () => () => {},
-    };
+    const execution = activeSessionExecution();
     const options = {
       ...f.options,
       ...continuousSessionOption(
@@ -101,66 +87,16 @@ test.each([
       );
       return { status: 'answer', answer, citations: [] };
     };
-    const visit = jest.fn<
-      ReturnType<NonNullable<ConversationScreenProps['prepareVisitQuestions']>>,
-      Parameters<NonNullable<ConversationScreenProps['prepareVisitQuestions']>>
-    >(async (...args) => ({
-      ...(await finish(...args)),
-      status: 'answer',
-      answer,
-      citations: [],
-      visitQuestions: {
-        appointment,
-        review: {
-          ownerKey: 'synthetic',
-          items: [],
-          caveats: [],
-          expectedSavedQuestions: [],
-        },
-        validateSource: async () => true,
-      },
-    }));
-    const rag = jest.fn(finish);
-    // Other actions are endpoint spies: this test checks routing, not health analysis.
-    const daily = jest.fn<
-      ReturnType<ReturnType<typeof createConversationDailyReport>>,
-      Parameters<ReturnType<typeof createConversationDailyReport>>
-    >((question, _today, signal, observer) =>
-      finish(question, [], signal, observer),
-    );
-    const summary = jest.fn<
-      ReturnType<ReturnType<typeof createConversationHealthSummary>>,
-      Parameters<ReturnType<typeof createConversationHealthSummary>>
-    >(({ question }, signal, observer) =>
-      finish(question, [], signal, observer),
-    );
-    jest.mocked(createConversationDailyReport).mockReturnValue(daily);
-    jest.mocked(createConversationHealthSummary).mockReturnValue(summary);
-    const authorize = jest.fn(async () => 'authorized' as const);
-    const integration = createConversationSummaryIntegration({
-      dailyReport: {} as never,
-      dailyReportSources: {} as never,
-      consent: { authorize },
-      dependencies: {},
-      loadData: async () => {
-        throw new Error('Proposal cannot access contextual health data');
-      },
-      selectedAi: async () => selected,
-      registry: new LocalEvidenceReferenceRegistry(),
-      diseaseRunner: jest.fn(),
-      sendRagMessage: rag,
-      loadSavedVisitQuestions: jest.fn(),
-    });
-    const loadSelection = jest
-      .spyOn(providerSelectionStore, 'load')
-      .mockResolvedValue(selection);
-    const loadAccount = jest
-      .spyOn(nativeChatGPTSelectionServices, 'loadAccountSummary')
-      .mockResolvedValue({
-        issuedClientID: 'synthetic',
-        requiresSignIn: false,
-        hasDirectPlanAccess: true,
-      });
+    const {
+      visit,
+      rag,
+      daily,
+      summary,
+      authorize,
+      integration,
+      loadSelection,
+      loadAccount,
+    } = templateDispatchEndpoints(selected, answer, finish);
     let sessions: ReturnType<typeof useConversationSessions> | undefined;
     function Composer() {
       sessions = useConversationSessions();

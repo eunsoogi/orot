@@ -1,5 +1,8 @@
+import {
+  prepareBorrowedDatabase,
+  withMigratedDatabase,
+} from '../../../test-support/withMigratedDatabase';
 import { createDailyReportIdentity } from '@orot/domain';
-import { runMigrations } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { createConversationSessionRetention } from '../conversationSessionRetention';
@@ -14,7 +17,7 @@ test('a saved task is discovered and restored without switching the current draf
   let connection = openSqliteTestDatabase(path);
   const identity = createDailyReportIdentity('2026-11-10', 'Asia/Seoul');
   try {
-    await runMigrations(connection.database);
+    await prepareBorrowedDatabase(connection.database);
     let storage = createConversationArtifactStorage(connection.database);
     const makeStore = () => {
       const retention = createConversationSessionRetention({
@@ -109,9 +112,7 @@ test('clearing conversation state while history discovery waits cannot attach th
 });
 
 test('an uncertain committed task write can be retried without duplicating its card', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const storage = createConversationArtifactStorage(connection.database);
     const retention = createConversationSessionRetention({
       openStorage: async () => storage,
@@ -157,15 +158,11 @@ test('an uncertain committed task write can be retried without duplicating its c
       task: updated,
     });
     sessions.dispose();
-  } finally {
-    connection.close();
-  }
+  });
 });
 
 test('cancellation while adopting a committed treatment card cannot report success', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const storage = createConversationArtifactStorage(connection.database);
     const generation = await storage.currentGeneration();
     await storage.createSession('session', generation);
@@ -223,7 +220,5 @@ test('cancellation while adopting a committed treatment card cannot report succe
     controller.abort();
     release();
     await expect(pending).rejects.toThrow('cancelled');
-  } finally {
-    connection.close();
-  }
+  });
 });

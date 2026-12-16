@@ -13,7 +13,11 @@ import { submitVisitFixturePrompt } from '../../../ragConversation/testSupport/m
 import { providerSelectionStore } from '../../../providers/selection/keychainSelectionStore';
 import { continuousSessionOption } from '../continuousSessionOption';
 import { createAiFeatureServices } from '../featureServices';
-import { apple, localData, selectionStore } from '../featureServiceFixtures';
+import {
+  apple,
+  localData,
+  selectionStore,
+} from '../testSupport/featureServiceFixtures';
 import { installReceiptFixturePlatform } from '../testSupport/conversationReceiptFixturePlatform';
 
 const opening = '최근 기록의 흐름을 살펴볼게요.';

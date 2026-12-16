@@ -13,7 +13,7 @@ import {
   sample,
   sleepRecordId,
   storedSample,
-} from '../sleepImporterFixtures';
+} from '../testSupport/sleepImporterFixtures';
 
 const onDeletion = jest.fn();
 let unsubscribe: () => void;

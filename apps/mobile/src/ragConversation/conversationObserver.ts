@@ -67,12 +67,6 @@ export type RagConversationObserver = Pick<
     text: string,
     signal: AbortSignal,
   ) => Promise<boolean>;
-  /** Express approval of this selected metric and period, not broad health access. */
-  readonly confirmTypedHeartRate?: (
-    scope: import('../aiFeatures/integration/conversationHeartRateRequest').ConversationHeartRateRequest,
-    recipient: import('../aiFeatures/integration/conversationHeartRateModelOwner').TypedHeartRateRecipient,
-    signal: AbortSignal,
-  ) => Promise<boolean>;
   /** Opt-in is from the composer dispatch, never inferred from typed route or model output. */
   /** Exact standing local enrollment for a fresh human composer, not model policy. */
   readonly authorizeStandingAuthoredMemory?: (
@@ -90,6 +84,8 @@ export type RagConversationObserver = Pick<
     operationRunId: string,
     owner: NonNullable<RagConversationObserver['templateProposalOwner']>,
   ) => import('@orot/agent-runtime').LocalActionTool | undefined;
+  /** Whether `bindOrdinaryMemorySidecar` can bind now, without binding. */
+  readonly ordinaryMemorySidecarReady?: () => boolean;
   /** Exact durable text request and its actual native continued grant; scope grants no model or source authority. */
   readonly continuedText?: { current(): boolean; confirm(): Promise<boolean> };
   readonly inputOrigin?: 'composer' | 'shortcut';

@@ -13,7 +13,7 @@ import {
 } from '../autoSyncCheckpoint';
 import { healthKitSampleChangesCheckpointKey } from '../sampleChangesCheckpoint';
 import { getHealthKitSyncProgress } from '../syncProgress';
-import { observedAt, page } from '../commonObservations/testSyncSupport';
+import { observedAt, page } from '../commonObservations/testSupport/sync';
 import { deferred } from '../unifiedImport/testSupport';
 import type { HealthKitSampleChangesResult } from '../types';
 

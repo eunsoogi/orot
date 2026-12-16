@@ -5,7 +5,7 @@ import {
   preparedContext,
   selectedOption,
   successfulOutputs,
-} from '../testing/workflowFixtures';
+} from '../testSupport/workflowFixtures';
 
 test('executes a model-selected longitudinal tool and restores its citations without raw-record fallback', async () => {
   const original = preparedContext();

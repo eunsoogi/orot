@@ -1,5 +1,5 @@
 import { createAiFeatureServices } from '../featureServices';
-import { consent } from '../featureServiceFixtures';
+import { consent } from '../testSupport/featureServiceFixtures';
 import { createConversationLocalAccess } from '../conversationLocalAccess';
 import { createConversationSessionStorage } from '../conversationSessionStorage';
 import { sharedAncestryProfileFixture } from '../testSupport/sharedAncestryProfileFixture';

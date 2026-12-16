@@ -1,4 +1,4 @@
-import { NativeModules } from 'react-native';
+import { installNativeModule } from '../../../test-support/installNativeModule';
 import type { AppleNativeRequest } from '../../providers/apple/schema';
 import {
   createAppleTurnNativeModule,
@@ -89,8 +89,10 @@ test('a hand-written request never reaches the host', async () => {
 test('the serialized combined opening requires independent review', async () => {
   const { transport, payloads, setReviewVerdict } = scriptedTransport();
   const native = createAppleTurnNativeModule(transport);
-  const previous = NativeModules.AppleFoundationModelsModule;
-  NativeModules.AppleFoundationModelsModule = native.module;
+  const restore = installNativeModule(
+    'AppleFoundationModelsModule',
+    native.module,
+  );
   try {
     // The shipping bridge reads the native module when it loads, so load it now.
     const { appleTurnServices, runAppleTurn } =
@@ -165,7 +167,7 @@ test('the serialized combined opening requires independent review', async () => 
     });
     expect(native.rejected()).toEqual([]);
   } finally {
-    NativeModules.AppleFoundationModelsModule = previous;
+    restore();
   }
 });
 test('the report gives per-turn medians and per-request token parts', () => {

@@ -1,33 +1,11 @@
 import { act, render, screen } from '@testing-library/react-native';
-import type { ReactNode } from 'react';
+
 import { createNavigationController } from '../navigationController';
 import { NavigationActionBar } from '../NavigationActionBar';
 
-jest.mock('react-native-safe-area-context', () => {
-  const React = require('react') as typeof import('react');
-  const { View: NativeView } =
-    require('react-native') as typeof import('react-native');
-
-  return {
-    SafeAreaInsetsContext: React.createContext(null),
-    SafeAreaView: ({
-      children,
-      edges,
-      style,
-      testID,
-    }: {
-      children?: ReactNode;
-      edges?: readonly string[];
-      style?: object;
-      testID?: string;
-    }) =>
-      React.createElement(
-        NativeView,
-        { accessibilityHint: edges?.join(','), style, testID },
-        children,
-      ),
-  };
-});
+jest.mock('react-native-safe-area-context', () =>
+  require('../../../test-support/safeAreaMock').edgeSafeAreaMock(),
+);
 
 describe('measured bottom navigation', () => {
   it('reserves measured height even on a root screen without page actions', async () => {

@@ -1,3 +1,5 @@
+import '../testSupport/dailyReminderPickerMock';
+import { native } from '../testSupport/settingsDailyReminderNativeFixture';
 import {
   fireEvent,
   render,
@@ -9,69 +11,8 @@ import {
   dailyReminderPickerDate,
   formatDailyReminderTime,
 } from '../../dailyReminders/dailyReminderPresentation';
-import type { DailyReminderNativeModule } from '../../dailyReminders/nativeDailyReminder';
-import { dailyReminderNative } from '../../dailyReminders/nativeDailyReminder';
 import { t } from '../../i18n';
 import { SettingsDailyReminderSection } from '../SettingsDailyReminderSection';
-
-jest.mock('../../dailyReminders/nativeDailyReminder', () => ({
-  dailyReminderNative: jest.fn(),
-}));
-
-jest.mock('@react-native-community/datetimepicker', () => {
-  const React = jest.requireActual('react');
-  const { Pressable, Text } = jest.requireActual('react-native');
-  return {
-    __esModule: true,
-    default: ({
-      onChange,
-      value,
-    }: {
-      onChange: (event: { type: string }, value?: Date) => void;
-      value: Date;
-    }) =>
-      React.createElement(
-        Pressable,
-        {
-          onPress: () => {
-            const selected = new Date(value);
-            selected.setHours(20, 15, 0, 0);
-            onChange({ type: 'set' }, selected);
-          },
-          testID: 'mock-daily-reminder-time-change',
-        },
-        React.createElement(Text, null, 'Choose time'),
-      ),
-  };
-});
-
-const native = {
-  read: jest.fn(),
-  reconcile: jest.fn(),
-  save: jest.fn(),
-};
-const dailyReminderNativeMock = jest.mocked(dailyReminderNative);
-
-beforeEach(() => {
-  jest.clearAllMocks();
-  native.read.mockResolvedValue(null);
-  native.reconcile.mockResolvedValue({
-    status: 'disabled',
-    requestIdentifiers: [],
-  });
-  native.save.mockImplementation(async preference =>
-    preference.enabled
-      ? {
-          status: 'scheduled',
-          authorization: 'authorized',
-          requestIdentifiers: ['com.orot.daily-report'],
-        }
-      : { status: 'disabled', requestIdentifiers: [] },
-  );
-  dailyReminderNativeMock.mockReturnValue(
-    native as unknown as DailyReminderNativeModule,
-  );
-});
 
 function expectReminderSwitchState(enabled: boolean) {
   const target = screen.getByTestId('settings-daily-reminder-switch');

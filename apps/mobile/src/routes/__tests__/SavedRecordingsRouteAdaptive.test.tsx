@@ -1,3 +1,6 @@
+import '../../../test-support/mocks/bottomSafeArea';
+import '../testSupport/mockIdleTranscription';
+import { mockMeasureInWindow } from '../../../test-support/measureInWindow';
 import {
   act,
   fireEvent,
@@ -6,9 +9,8 @@ import {
   waitFor,
   within,
 } from '@testing-library/react-native';
-import { expectPageHeadingInside } from '../../layout/pageHeadingTestSupport';
-import type { ReactNode } from 'react';
-import { Dimensions, Pressable, StyleSheet, Text, View } from 'react-native';
+import { expectPageHeadingInside } from '../../layout/testSupport/pageHeadingTestSupport';
+import { Dimensions, Pressable, StyleSheet, Text } from 'react-native';
 import { appContentLayoutOwner } from '../../navigation/appContentLayoutPolicy';
 import { createNavigationController } from '../../navigation/navigationController';
 import { NavigationRouteAdapter } from '../../navigation/NavigationRouteAdapter';
@@ -29,40 +31,7 @@ import {
   source,
 } from '../testSupport/savedRecordingsRouteAdaptiveTestSupport';
 
-jest.mock('../../recording/useAutomaticRecordingTranscription', () => ({
-  useAutomaticRecordingTranscription: () => ({
-    cancel: jest.fn(),
-    state: null,
-  }),
-}));
-
-const measurableView = View as unknown as {
-  prototype: {
-    measureInWindow: (
-      callback: (x: number, y: number, width: number, height: number) => void,
-    ) => void;
-  };
-};
-jest
-  .spyOn(measurableView.prototype, 'measureInWindow')
-  .mockImplementation(() => {});
-
-jest.mock('react-native-safe-area-context', () => {
-  const React = require('react') as typeof import('react');
-  return {
-    SafeAreaInsetsContext: React.createContext({
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: 34,
-    }),
-    useSafeAreaInsets: () => ({ top: 0, left: 0, right: 0, bottom: 34 }),
-    SafeAreaProvider: ({ children }: { children?: ReactNode }) =>
-      React.createElement(React.Fragment, null, children),
-    SafeAreaView: ({ children }: { children?: ReactNode }) =>
-      React.createElement(React.Fragment, null, children),
-  };
-});
+mockMeasureInWindow();
 
 const originalWindow = Dimensions.get('window');
 const originalScreen = Dimensions.get('screen');

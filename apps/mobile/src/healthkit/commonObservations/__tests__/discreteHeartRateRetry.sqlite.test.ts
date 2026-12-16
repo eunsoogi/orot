@@ -8,7 +8,7 @@ import {
 import { commonObservationRecordId } from '../mapper';
 import { syncCommonObservationChanges } from '../sync';
 import { healthKitSample } from '../testSupport';
-import { healthKit, page } from '../testSyncSupport';
+import { healthKit, page } from '../testSupport/sync';
 
 const feature = 'restingHeartRate' as const;
 const summary = { count: 4, minimum: 50, maximum: 81, mean: 61.25 };

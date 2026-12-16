@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/safeArea';
 import {
   act,
   fireEvent,
@@ -26,11 +27,6 @@ function SelectAndReturn() {
     </Pressable>
   );
 }
-
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 test('an edited summary entry is consumed on its first turn, while follow-up stays conversation', async () => {
   const services = createAiFeatureServices({ authorize: jest.fn() });

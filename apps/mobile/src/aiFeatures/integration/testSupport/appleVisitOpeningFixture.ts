@@ -2,7 +2,7 @@ import type { LanguageModelRequest } from '@orot/model-runtime';
 import { createVisitHealthContext } from '../../../agent/visitQuestions/healthContext';
 import { serializeAppleRequest } from '../../../providers/apple/serializeRequest';
 import { createAiFeatureServices } from '../featureServices';
-import { localData } from '../featureServiceFixtures';
+import { localData } from './featureServiceFixtures';
 
 export function gate() {
   let open!: () => void;
@@ -46,6 +46,7 @@ export function expectAppleVisitNativeTools(request: LanguageModelRequest) {
     'period',
     'topics',
     'detail',
+    'numeric',
   ]);
   expect(parameters.properties[0]).toMatchObject({
     name: 'period',

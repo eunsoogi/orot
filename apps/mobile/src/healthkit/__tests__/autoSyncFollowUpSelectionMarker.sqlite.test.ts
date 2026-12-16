@@ -10,7 +10,7 @@ import {
   saveHealthKitAutoSyncSelection,
 } from '../autoSyncCheckpoint';
 import { makeMarkerUnknown } from '../testSupport/autoSyncSelectionMarkerFixture';
-import { observedAt, page } from '../commonObservations/testSyncSupport';
+import { observedAt, page } from '../commonObservations/testSupport/sync';
 import { healthKitSampleChangesCheckpointKey } from '../sampleChangesCheckpoint';
 import { getHealthKitSyncProgress } from '../syncProgress';
 import type { HealthKitSampleChangesQuery } from '../types';

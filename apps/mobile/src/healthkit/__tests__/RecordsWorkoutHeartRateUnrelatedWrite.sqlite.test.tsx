@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/ownedMemoryDatabase';
 import { AppState } from 'react-native';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import type { HealthObservationPageLoader } from '@orot/storage';
@@ -7,14 +9,6 @@ import {
   resultFor,
   setup,
 } from '../../routes/overview/testSupport/overviewWorkoutCardHarness';
-
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
 
 // A Conversation tool commits an unrelated row while the Workout heart rate is
 // read. The value stays; only a replaced database retires the read.

@@ -1,5 +1,5 @@
 import { hasUnsupportedDateOrValue } from '../questionFacts';
-import { preparedContext } from '../testing/workflowFixtures';
+import { preparedContext } from '../testSupport/workflowFixtures';
 
 const content =
   'health_context: ' +

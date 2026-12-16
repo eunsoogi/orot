@@ -1,7 +1,6 @@
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { createConversationTurnRetention } from '../../../ragConversation/conversationTurnRetention';
-import { runMigrations } from '@orot/storage';
 import type { LanguageModelProvider } from '@orot/model-runtime';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { coldRagFactoryFixture } from '../testSupport/coldRagFactoryFixture';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { runContinuableConversationWorkflow } from '../../../ragConversation/conversationWorkflowContinuation';
@@ -23,9 +22,7 @@ const identity = {
 
 /** Real app cold endpoint + SQLite + LangGraph, with a synthetic provider only. */
 test('queued steering survives a real graph pause and cold reconstruction without duplicate dispatch', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const f = await coldRagFactoryFixture();
     const { generate } = makeProvider([
       JSON.stringify({
@@ -141,7 +138,5 @@ test('queued steering survives a real graph pause and cold reconstruction withou
     ).toEqual([{ status: 'applied' }]);
     await expect(resume()).rejects.toThrow();
     expect(generate).toHaveBeenCalledTimes(1);
-  } finally {
-    connection.close();
-  }
+  });
 });

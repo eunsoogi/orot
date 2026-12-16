@@ -1,10 +1,9 @@
 // Preserve the legacy explicit-session restore/parent lineage contract independently of app continuity.
-import { runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { createConversationSessions } from '../../../ragConversation/conversationSessions';
 import { referenceOnly } from '../../../diseaseHypotheses/resultValidation';
-import { reference } from '../../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../../diseaseHypotheses/testSupport/taskTestSupport';
 import type { runRagConversationTurn } from '../../../ragConversation/service';
 import { createConversationArtifactDiscovery } from '../conversationArtifactDiscovery';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
@@ -14,12 +13,10 @@ import {
   consent,
   localData,
   selectionStore,
-} from '../featureServiceFixtures';
+} from '../testSupport/featureServiceFixtures';
 
 test('a new conversation can retain a prior generated answer and follows its deletion', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const storage = createConversationArtifactStorage(connection.database);
     await storage.createSession(
       'parent-session',
@@ -147,7 +144,5 @@ test('a new conversation can retain a prior generated answer and follows its del
       ).rows,
     ).toEqual([]);
     sessions.dispose();
-  } finally {
-    connection.close();
-  }
+  });
 });

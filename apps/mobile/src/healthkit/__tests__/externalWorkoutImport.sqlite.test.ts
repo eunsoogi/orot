@@ -4,7 +4,7 @@ import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFi
 import type { NativeSettledTransaction } from '../../storage/nativeTransactionSettlement';
 import { openLocalStorage } from '../../storage/secureDatabase';
 import { healthKitSample } from '../commonObservations/testSupport';
-import { page } from '../commonObservations/testSyncSupport';
+import { page } from '../commonObservations/testSupport/sync';
 import { listLocalHealthObservationPage } from '../healthObservationLibrary';
 import type { HealthKitNativeModule } from '../types';
 
@@ -23,11 +23,11 @@ jest.mock('../healthObservationLibrary', () =>
     require('../../../test-support/loadLocalEntryPoint') as typeof import('../../../test-support/loadLocalEntryPoint')
   ).loadLocalEntryPoint('src/healthkit/healthObservationLibrary'),
 );
-jest.mock('@op-engineering/op-sqlite', () => ({
-  IOS_LIBRARY_PATH: 'synthetic-library',
-  isSQLCipher: () => true,
-  open: jest.fn(),
-}));
+jest.mock('@op-engineering/op-sqlite', () =>
+  require('../../../test-support/opSqliteMock').opSqliteMock(
+    'synthetic-library',
+  ),
+);
 jest.mock('react-native-keychain', () => ({
   ACCESSIBLE: {
     WHEN_UNLOCKED: 'unlocked',

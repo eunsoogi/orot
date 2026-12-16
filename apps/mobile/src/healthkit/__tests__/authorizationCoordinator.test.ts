@@ -1,13 +1,6 @@
+import { deferred } from '../../../test-support/deferred';
 import type { HealthKitNativeModule } from '../types';
 import { requestHealthKitBatchAuthorization } from '../authorizationCoordinator';
-
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>(accept => {
-    resolve = accept;
-  });
-  return { promise, resolve };
-}
 
 describe('HealthKit batch authorization coordinator', () => {
   it('shares one pending request for the same normalized selection', async () => {

@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/focusedRoute';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { open } from '@op-engineering/op-sqlite';
@@ -11,19 +13,17 @@ import {
 } from './metricLoader';
 import { useOverviewMetrics } from './useOverviewMetrics';
 
-jest.mock('@react-navigation/native', () => ({ useIsFocused: () => true }));
 jest.mock('@op-engineering/op-sqlite', () => ({
   open: jest.fn(),
   isSQLCipher: () => true,
   IOS_LIBRARY_PATH: 'synthetic-library',
 }));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
-jest.mock('../../storage/secureDatabase', () => ({
-  readIsolatedOverview: jest.fn(),
-  openLocalAgentMemoryDatabase: jest.fn(),
-}));
+jest.mock('../../storage/secureDatabase', () =>
+  require('../../../test-support/secureDatabaseMock').secureDatabaseMock(
+    'readIsolatedOverview',
+    'openLocalAgentMemoryDatabase',
+  ),
+);
 jest.mock('./metricLoader', () => ({
   loadOverviewMetrics: jest.fn(),
   projectOverviewMetricSnapshot: jest.fn(),

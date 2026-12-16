@@ -15,7 +15,7 @@ import { confirmAuthoredMemoryTerminal } from '../../../storage/conversationAuth
 import { saveConversationHealthHistory } from '../../../storage/conversationHealthHistory';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { executionOptions } from '../featureServiceExecution';
-import { apple, localData } from '../featureServiceFixtures';
+import { apple, localData } from '../testSupport/featureServiceFixtures';
 import { prepareConversationMutation } from '../prepareConversationMutation';
 import { healthContextFixture } from '../testSupport/healthContextPersistenceFixture';
 import { standingAuthoredRoutineGraphFixture } from '../testSupport/standingAuthoredRoutineGraphFixture';

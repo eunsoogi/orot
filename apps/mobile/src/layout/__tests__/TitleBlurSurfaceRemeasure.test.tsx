@@ -1,3 +1,4 @@
+import { mockMeasureInWindow } from '../../../test-support/measureInWindow';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
@@ -8,9 +9,7 @@ const hidden = { includeHiddenElements: true };
 type Measure = (
   callback: (x: number, y: number, width: number, height: number) => void,
 ) => void;
-const measurable = View as unknown as {
-  prototype: { measureInWindow: Measure };
-};
+
 afterEach(() => jest.restoreAllMocks());
 
 // 1044pt window, 960pt lane at y=24, 84pt right rail (synthetic).
@@ -49,9 +48,7 @@ function Scene() {
 
 beforeEach(() => {
   sample.y = 24;
-  jest
-    .spyOn(measurable.prototype, 'measureInWindow')
-    .mockImplementation(callback => callback(0, sample.y, 960, 66));
+  mockMeasureInWindow(callback => callback(0, sample.y, 960, 66));
 });
 
 const material = () => screen.getByTestId('material', hidden);
@@ -97,9 +94,7 @@ test.each([
   ['a full-width title at the content top', 0, 0, 960, 0, -24],
 ])('%s spans the window width', async (_case, dx, dy, width, start, top) => {
   sample.y = lane.y + dy;
-  jest
-    .spyOn(measurable.prototype, 'measureInWindow')
-    .mockImplementation(callback => callback(lane.x + dx, sample.y, width, 66));
+  mockMeasureInWindow(callback => callback(lane.x + dx, sample.y, width, 66));
   await render(
     <NavigationContentFrameContext.Provider value={frame}>
       <TitleBlurSurface
@@ -127,11 +122,9 @@ test.each([
 
 test('a delayed sample keeps the upward reach until the title is proven at the top', async () => {
   const pending: Parameters<Measure>[0][] = [];
-  jest
-    .spyOn(measurable.prototype, 'measureInWindow')
-    .mockImplementation(callback => {
-      pending.push(callback);
-    });
+  mockMeasureInWindow(callback => {
+    pending.push(callback);
+  });
   const settle = (y: number) =>
     act(() => {
       pending.splice(0).forEach(callback => callback(0, y, 960, 66));

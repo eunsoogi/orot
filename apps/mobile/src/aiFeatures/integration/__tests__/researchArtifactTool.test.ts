@@ -1,5 +1,5 @@
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { createResearchArtifactStorage } from '../../../storage/researchArtifactStorage';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { createSymptomSummaryStorage } from '../../../storage/symptomSummaryStorage';
@@ -9,7 +9,7 @@ import { createSummaryArtifactDiscovery } from '../summaryArtifactDiscovery';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { captureConversationSources } from '../captureConversationSources';
 import { captureEvidenceSources } from '../captureEvidenceSources';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import { saveReviewedVisitQuestions } from '../../../agent/visitQuestions/persistence';
 import {
   localEvidenceFingerprint,
@@ -19,12 +19,10 @@ import {
   appointment,
   candidate,
   now,
-} from '../../../agent/visitQuestions/testing/persistenceFixtures';
+} from '../../../agent/visitQuestions/testSupport/persistenceFixtures';
 
 test('a separate research snapshot is discoverable, readable and invalidates dependent artifacts on deletion', async () => {
-  const db = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(db.database);
+  await withMigratedDatabase(async db => {
     const research = createResearchArtifactStorage(db.database);
     await research.append(
       [
@@ -198,7 +196,5 @@ test('a separate research snapshot is discoverable, readable and invalidates dep
     expect(
       await records.get('visit_question', 'synthetic-question-1'),
     ).toBeNull();
-  } finally {
-    db.close();
-  }
+  });
 });

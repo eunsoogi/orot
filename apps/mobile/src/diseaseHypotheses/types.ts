@@ -1,3 +1,4 @@
+import type { PossibilityPhotoSources } from './possibilityPhotoSources';
 import type { MultiAgentRunResult } from '@orot/agent-runtime';
 import type { EvidenceReference } from '@orot/agent-runtime';
 
@@ -31,6 +32,11 @@ export interface DiseaseHypothesisAnalysis {
       }
     | { readonly status: 'failed' | 'source_unavailable' };
   readonly presentation?: 'symptom_summary';
+  /** App-written list of the Conversation photos a new possibility run used
+   * as non-citable context: one line per attachment label with its count.
+   * The model never writes or cites it. */
+  readonly conversationPhotos?: readonly string[];
+  readonly possibilityPhotoSources?: PossibilityPhotoSources;
   readonly hypotheses: readonly DiseaseHypothesis[];
 }
 

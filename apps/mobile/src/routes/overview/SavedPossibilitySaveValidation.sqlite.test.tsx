@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import {
   fireEvent,
   render,
@@ -17,8 +18,6 @@ import {
   openFixture,
   stockSender,
 } from './testSupport/overviewPossibilityFixture';
-
-jest.mock('../../ragConversation/conversationExecutionNative');
 
 /** Validation stays at the save boundary. A report whose cited period still
  * matches what generation read is saved; one whose period changed after the

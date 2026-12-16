@@ -1,3 +1,5 @@
+import '../testSupport/mockReportReader';
+import '../../../test-support/mocks/conversationExecution';
 import { act, render } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { NavigationMotionContext } from '../../navigation/NavigationMotionContext';
@@ -10,14 +12,6 @@ import {
   recentSummary as recent,
   standaloneHealthSummaryFixture as fixture,
 } from '../testSupport/standaloneHealthSummaryFixture';
-
-jest.mock('../readers', () => ({
-  ...jest.requireActual('../readers'),
-  openGeneratedReportReader: jest.fn(),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
 
 beforeEach(() => {
   nativeProtection();

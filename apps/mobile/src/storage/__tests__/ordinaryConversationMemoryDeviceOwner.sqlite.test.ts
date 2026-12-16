@@ -1,9 +1,12 @@
+import '../../../test-support/mocks/memoryDatabase';
+import '../../../test-support/mocks/typedDeviceKeychain';
+import { withMigratedConnection } from '../../../test-support/withMigratedDatabase';
 import {
   getGenericPassword,
   setGenericPassword,
   STORAGE_TYPE,
 } from 'react-native-keychain';
-import { createManualHistoryRepository, runMigrations } from '@orot/storage';
+import { createManualHistoryRepository } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import {
   captureOrdinaryConversationMemoryAdmission,
@@ -11,16 +14,6 @@ import {
   readOrdinaryConversationMemorySettings,
 } from '../ordinaryConversationMemoryDeviceOwner';
 import { openLocalAgentMemoryDatabase } from '../secureDatabase';
-
-jest.mock('react-native-keychain', () => ({
-  ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'device-only' },
-  STORAGE_TYPE: { AES_GCM_NO_AUTH: 'KeystoreAESGCM_NoAuth' },
-  getGenericPassword: jest.fn(),
-  setGenericPassword: jest.fn(),
-}));
-jest.mock('../secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-}));
 
 const service = 'com.orot.mobile.ordinary-conversation-memory-authority.v1';
 const account = 'ordinary-conversation-memory-authority';
@@ -199,8 +192,7 @@ test('a restored receipt cannot create notes until resetting and explicitly enab
     return result;
   });
   openMemoryDatabase.mockResolvedValue(sqlite.database);
-  try {
-    await runMigrations(sqlite.database);
+  await withMigratedConnection(sqlite, async () => {
     const history = createManualHistoryRepository(sqlite.database, {
       createId: () => 'conversation-local-memory:auto:synthetic-restored',
     });
@@ -239,7 +231,5 @@ test('a restored receipt cannot create notes until resetting and explicitly enab
     expect(current.deviceEpoch).not.toBe(old.deviceEpoch);
     expect(old.isCurrent()).toBe(false);
     expect(await history.list()).toEqual([prior]);
-  } finally {
-    sqlite.close();
-  }
+  });
 });

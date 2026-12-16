@@ -1,3 +1,7 @@
+import '../test-support/mocks/backupReady';
+import '../test-support/mocks/bloodPressureImport';
+import '../test-support/mocks/observationImport';
+import '../test-support/mocks/safeArea';
 import '../src/routes/testSupport/activeSettingsSyncProtection';
 import {
   fireEvent,
@@ -8,22 +12,7 @@ import {
 } from '@testing-library/react-native';
 import { Alert, Linking } from 'react-native';
 import App from '../App';
-import { createAppointmentStore } from '../test-helpers/appointmentStore';
-
-jest.mock('../src/healthkit/commonObservations/importLocal', () => ({
-  importLocalCommonObservations: jest.fn(),
-}));
-jest.mock('../src/healthkit/bloodPressure/importLocal', () => ({
-  importLocalBloodPressure: jest.fn(),
-  listLocalBloodPressureObservations: jest.fn(),
-}));
-jest.mock('../src/backup/backupSupport', () => ({
-  prepareBackupSupport: jest.fn(async () => 'ready'),
-}));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
+import { createAppointmentStore } from '../test-support/appointmentStore';
 
 test('shows concrete permission guidance and opens the iOS app settings page', async () => {
   const openSettings = jest

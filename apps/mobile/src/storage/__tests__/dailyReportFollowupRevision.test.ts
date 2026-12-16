@@ -1,12 +1,9 @@
-import { HealthObservationSchema } from '@orot/domain';
-import { createRecordRepository, runMigrations } from '@orot/storage';
 import {
-  join,
-  mkdtempSync,
-  rmSync,
-  tmpdir,
-} from '../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+  prepareBorrowedDatabase,
+  withReopenableDatabase,
+} from '../../../test-support/withMigratedDatabase';
+import { HealthObservationSchema } from '@orot/domain';
+import { createRecordRepository } from '@orot/storage';
 import { createDailyReportContext } from '../../healthEvidence/healthContext/dailyReportContext';
 import { createDailyReportCalendarWindow } from '../../healthEvidence/healthContext/dailyReportWindow';
 import { readHealthContextGeneration } from '../../healthEvidence/healthContext/generation';
@@ -14,16 +11,12 @@ import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import { createConversationSessionOptions } from '../../aiFeatures/integration/conversationSessionOptions';
 import { createConversationArtifactDiscovery } from '../../aiFeatures/integration/conversationArtifactDiscovery';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
-import { localData } from '../../aiFeatures/integration/featureServiceFixtures';
+import { localData } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import { createDailyReportStorage } from '../dailyReportStorage';
 
 test('rejects an old report-bound answer after revision while original evidence stays current', async () => {
-  const directory = mkdtempSync(join(tmpdir(), 'orot-report-followup-red-'));
-  const path = join(directory, 'records.sqlite');
-  let connection = openSqliteTestDatabase(path);
-  try {
-    await runMigrations(connection.database);
+  await withReopenableDatabase(async connection => {
     const repository = createRecordRepository(connection.database);
     const reports = createDailyReportStorage(connection.database);
     const calendar = createDailyReportCalendarWindow({
@@ -179,10 +172,8 @@ test('rejects an old report-bound answer after revision while original evidence 
       appendAccepted = false;
     }
     const unchanged = await repository.get('health_observation', cited.id);
-    connection.close();
-
-    connection = openSqliteTestDatabase(path);
-    await runMigrations(connection.database);
+    connection.reopen();
+    await prepareBorrowedDatabase(connection.database);
     const reopenedStorage = createConversationArtifactStorage(
       connection.database,
     );
@@ -226,8 +217,5 @@ test('rejects an old report-bound answer after revision while original evidence 
       activeReportRunId: 'daily-report-two',
       originalEvidenceUnchanged: true,
     });
-  } finally {
-    connection.close();
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 });

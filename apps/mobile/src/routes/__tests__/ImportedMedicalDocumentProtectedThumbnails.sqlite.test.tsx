@@ -1,3 +1,7 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/safeArea';
+import { mockNativeModulePerTest } from '../../../test-support/installNativeModule';
+import { withMigratedConnection } from '../../../test-support/withMigratedDatabase';
 import { StackActions, useNavigation } from '@react-navigation/native';
 import {
   act,
@@ -6,8 +10,8 @@ import {
   waitFor,
   within,
 } from '@testing-library/react-native';
-import { AppState, Dimensions, NativeModules, Pressable } from 'react-native';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { AppState, Dimensions, Pressable } from 'react-native';
+import { createRecordRepository } from '@orot/storage';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import { medicalDocumentNativeBridge } from '../../medicalDocuments/medicalDocumentNativeBridge';
 import { createNavigationController } from '../../navigation/navigationController';
@@ -23,13 +27,6 @@ import {
   renderRecords,
 } from '../testSupport/recentRecordsRouteTestSupport';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
 jest.mock('../../medicalDocuments/MedicalDocumentThumbnailHost', () => ({
   MedicalDocumentThumbnailHost: jest.fn((props: Record<string, string>) => {
     const { View } = require('react-native');
@@ -40,9 +37,11 @@ jest.mock('../../medicalDocuments/MedicalDocumentThumbnailHost', () => ({
 import { MedicalDocumentThumbnailHost } from '../../medicalDocuments/MedicalDocumentThumbnailHost';
 import { captureOverviewAppState } from '../overview/testSupport/overviewHeartForegroundFixture';
 
+const setExecution = mockNativeModulePerTest('ConversationExecutionModule');
+
 const window = Dimensions.get('window');
 const display = Dimensions.get('screen');
-const priorBridge = NativeModules.ConversationExecutionModule;
+
 const phase = AppState.currentState;
 const firstGeneration = '11223344-0000-4000-8000-000000000001';
 const fartherPhoto = '33553355-0000-4000-8000-000000000001';
@@ -60,13 +59,13 @@ function NativeDetailBack() {
 
 afterEach(() => {
   AppState.currentState = phase;
-  NativeModules.ConversationExecutionModule = priorBridge;
+  setExecution.restore();
   Dimensions.set({ window, screen: display });
   jest.restoreAllMocks();
   jest.clearAllMocks();
 });
 
-test('only exact visible saved photo owners issue native views and Back retains the scroller without reproof', async () => {
+test('only exact visible saved originals issue native views and Back retains the scroller without reproof', async () => {
   AppState.currentState = 'active';
   const app = captureOverviewAppState();
   const dimensions = { ...window, width: 390, scale: 2, fontScale: 1 };
@@ -75,15 +74,14 @@ test('only exact visible saved photo owners issue native views and Back retains 
   let unlocked: boolean | null = true;
   const emit = protection(() => unlocked);
   const witness = jest.fn(async () => (unlocked ? generation : null));
-  NativeModules.ConversationExecutionModule = {
+  setExecution({
     encounterProtectedDataGeneration: witness,
-  };
+  });
   const originalRead = jest
     .spyOn(medicalDocumentNativeBridge, 'loadOriginalPhoto')
     .mockRejectedValue(new Error('Fixture has metadata only.'));
-  const db = openOpSqliteFileQueue();
-  try {
-    await runMigrations(db.database);
+
+  await withMigratedConnection(openOpSqliteFileQueue(), async db => {
     const { service } = await seedImportedMedicalDocuments(db.database);
     const records = createRecordRepository(db.database);
     const old = await records.sourceRecords.get(photoId);
@@ -136,40 +134,47 @@ test('only exact visible saved photo owners issue native views and Back retains 
     await measureScroll();
     const host = (id: string) =>
       screen.queryByTestId('synthetic-preview-' + id);
+    const admitted = (id: string) =>
+      jest
+        .mocked(MedicalDocumentThumbnailHost)
+        .mock.calls.slice()
+        .reverse()
+        .find(([props]) => props.sourceId === id)?.[0];
     await waitFor(() => expect(host(photoId)).toBeVisible());
     expect(host(fartherPhoto)).toBeNull();
-    expect(
-      jest.mocked(MedicalDocumentThumbnailHost).mock.lastCall?.[0],
-    ).toMatchObject({
+    expect(admitted(photoId)).toMatchObject({
       sourceId: photoId,
       expectedContentHash: old.contentHash,
       ownerRevision: expect.any(Number),
     });
-    const firstRevision = jest.mocked(MedicalDocumentThumbnailHost).mock
-      .lastCall?.[0].ownerRevision;
+    const pdfId = '55000000-0000-4000-8000-000000000004';
+    expect(host(pdfId)).toBeVisible();
+    expect(admitted(pdfId)).toMatchObject({
+      sourceId: pdfId,
+      expectedContentHash: 'sha256:' + '4'.repeat(64),
+      ownerRevision: expect.any(Number),
+    });
+    const firstRevision = admitted(photoId)?.ownerRevision;
     const firstHost = host(photoId);
     await act(() => app.move('inactive'));
     await act(() => app.move('background'));
     expect(host(photoId)).toBe(firstHost);
-    expect(
-      jest.mocked(MedicalDocumentThumbnailHost).mock.lastCall?.[0],
-    ).toMatchObject({
+    expect(admitted(photoId)).toMatchObject({
       ownerRevision: firstRevision,
       allowRead: false,
     });
     unlocked = null;
     await act(() => app.move('active'));
     expect(host(photoId)).toBe(firstHost);
-    expect(
-      jest.mocked(MedicalDocumentThumbnailHost).mock.lastCall?.[0],
-    ).toMatchObject({ ownerRevision: firstRevision, allowRead: true });
+    expect(admitted(photoId)).toMatchObject({
+      ownerRevision: firstRevision,
+      allowRead: true,
+    });
     await act(() => app.move('inactive'));
     unlocked = true;
     await act(() => app.move('active'));
     expect(host(photoId)).toBe(firstHost);
-    expect(
-      jest.mocked(MedicalDocumentThumbnailHost).mock.lastCall?.[0],
-    ).toMatchObject({
+    expect(admitted(photoId)).toMatchObject({
       ownerRevision: firstRevision,
       allowRead: true,
     });
@@ -200,8 +205,7 @@ test('only exact visible saved photo owners issue native views and Back retains 
     await act(() => gate.release());
     await waitFor(() => expect(host(fartherPhoto)).toBeVisible());
     expect(host(photoId)).toBeNull();
-    const renewed = jest.mocked(MedicalDocumentThumbnailHost).mock
-      .lastCall?.[0];
+    const renewed = admitted(fartherPhoto);
     expect(renewed?.ownerRevision).toBe(firstRevision);
     expect(renewed).not.toHaveProperty('protectionGeneration');
     unlocked = false;
@@ -210,7 +214,5 @@ test('only exact visible saved photo owners issue native views and Back retains 
     // No app-side protection generation is ever asked for thumbnails.
     expect(witness).not.toHaveBeenCalled();
     await view.unmount();
-  } finally {
-    await db.close();
-  }
+  });
 });

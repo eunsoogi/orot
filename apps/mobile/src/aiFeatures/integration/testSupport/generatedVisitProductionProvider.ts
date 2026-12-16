@@ -14,7 +14,7 @@ import { createVisitQuestionEvidenceAliases } from '../../../agent/visitQuestion
 import {
   makeProvider,
   preparedContext,
-} from '../../../agent/visitQuestions/testing/workflowFixtures';
+} from '../../../agent/visitQuestions/testSupport/workflowFixtures';
 
 export function prepareGeneratedVisitProductionProvider(
   database: SqlDatabase,

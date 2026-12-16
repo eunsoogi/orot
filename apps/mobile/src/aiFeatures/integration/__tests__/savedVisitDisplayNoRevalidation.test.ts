@@ -1,4 +1,4 @@
-import { visitHealthFixture } from '../../../agent/visitQuestions/testing/healthContextFixture';
+import { visitHealthFixture } from '../../../agent/visitQuestions/testSupport/healthContextFixture';
 import { healthObservation } from '../../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { createLocalHealthEvidenceRepository } from '../../../healthEvidence/localEvidenceRepository';

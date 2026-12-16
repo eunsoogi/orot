@@ -1,3 +1,5 @@
+import '../test-support/mocks/backupReady';
+import '../test-support/mocks/safeArea';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AccessibilityInfo, AppState, ScrollView } from 'react-native';
 import App from '../App';
@@ -7,14 +9,6 @@ import { ConversationHistory } from '../src/ragConversation/ConversationHistory'
 import { NavigationMotionContext } from '../src/navigation/NavigationMotionContext';
 import { setup } from '../src/ragConversation/testSupport/continuousSessionFixture';
 import * as readingPosition from '../src/ragConversation/openConversationReadingPosition';
-
-jest.mock('../src/backup/backupSupport', () => ({
-  prepareBackupSupport: jest.fn(async () => 'ready'),
-}));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 beforeEach(() => {
   jest

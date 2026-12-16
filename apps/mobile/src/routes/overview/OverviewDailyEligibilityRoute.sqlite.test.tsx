@@ -11,7 +11,7 @@ import {
   dietScreenFixture,
 } from '../../diet/testSupport/dietScreenSupport';
 import { localDateKey } from '../../diet/dietSession';
-import { consent } from '../../aiFeatures/integration/featureServiceFixtures';
+import { consent } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { createAiFeatureServices } from '../../aiFeatures/integration/featureServices';
 import { initializeMemoryOnlyTempStore } from '../../storage/memoryOnlyTempStore';
 import { readDailyOverviewEligibility } from '../../aiFeatures/integration/dailyReportOverviewEligibility';
@@ -26,7 +26,7 @@ import { OverviewOwnedArtifacts } from './OverviewOwnedArtifacts';
 import {
   dailyArtifactFixture,
   identity,
-} from './overviewDailyArtifactTestFixture';
+} from './testSupport/overviewDailyArtifactTestFixture';
 import { captureOverviewAppState } from './testSupport/overviewHeartForegroundFixture';
 
 jest.mock('../../ragConversation/ConversationSessionsContext', () => ({

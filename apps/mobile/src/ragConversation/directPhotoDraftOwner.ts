@@ -4,7 +4,7 @@ import { createConversationListeners } from './conversationListeners';
 import { conversationExecutionNative } from './conversationExecutionNative';
 
 /** One app session store owns at most one settled, unsent group in memory.
- * Presentation unmounts do not retire it; actual protection and ownership do. */
+ * A protection change suspends new work without retiring the visible draft. */
 export function createDirectPhotoDraftOwner(activeId: () => number | false) {
   type Draft = Readonly<{ id: number; images: readonly string[] }>;
   let selectedId = activeId();
@@ -17,6 +17,7 @@ export function createDirectPhotoDraftOwner(activeId: () => number | false) {
   let disposed = false;
   const changes = createConversationListeners();
   const interruption = createConversationListeners();
+  const suspension = createConversationListeners();
 
   const clear = (id?: number) => {
     if (!draft || (id !== undefined && draft.id !== id)) return;
@@ -33,19 +34,17 @@ export function createDirectPhotoDraftOwner(activeId: () => number | false) {
   const connect = () => {
     if (stop || disposed) return;
     const native = conversationExecutionNative();
-    const retireProtection = () => {
+    const suspendProtection = () => {
       ++epoch;
       locked = true;
       paused = true;
-      clear();
-      interruption.emit();
+      suspension.emit();
     };
     const transition = (phase: typeof AppState.currentState) => {
       if (phase !== 'active') {
         ++epoch;
         paused = true;
-        if (!native?.bridgeAvailable) clear();
-        interruption.emit();
+        suspension.emit();
         return;
       }
       if (!paused) return;
@@ -62,7 +61,7 @@ export function createDirectPhotoDraftOwner(activeId: () => number | false) {
         )
           return;
         if (!available) {
-          retireProtection();
+          suspendProtection();
           return;
         }
         locked = false;
@@ -79,7 +78,7 @@ export function createDirectPhotoDraftOwner(activeId: () => number | false) {
     };
     const protection = native?.subscribe(event => {
       if (event.kind !== 'protectedData') return;
-      if (!event.available) retireProtection();
+      if (!event.available) suspendProtection();
       else if (locked && AppState.currentState === 'active')
         transition('active');
     });
@@ -117,7 +116,15 @@ export function createDirectPhotoDraftOwner(activeId: () => number | false) {
       changes.emit();
     },
     subscribe: changes.subscribe,
-    interrupt: interruption.subscribe,
+    onRetire: interruption.subscribe,
+    interrupt(onRetire: () => void, suspend = onRetire) {
+      const stopRetire = interruption.subscribe(onRetire);
+      const stopSuspend = suspension.subscribe(suspend);
+      return () => {
+        stopRetire();
+        stopSuspend();
+      };
+    },
     dispose() {
       disposed = true;
       ++epoch;
@@ -127,6 +134,7 @@ export function createDirectPhotoDraftOwner(activeId: () => number | false) {
       draft = undefined;
       changes.dispose();
       interruption.dispose();
+      suspension.dispose();
     },
   };
 }

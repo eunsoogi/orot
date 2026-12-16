@@ -3,7 +3,7 @@ import { createNavigationGeometrySnapshot } from '../../navigation/navigationGeo
 import {
   dividedGeometry,
   openGeometry,
-} from '../../navigation/__fixtures__/navigationOpenGeometry';
+} from '../../navigation/testSupport/navigationOpenGeometry';
 
 test('keeps sources and chat on opposite sides of the active seam in window coordinates', () => {
   const geometry = createNavigationGeometrySnapshot({

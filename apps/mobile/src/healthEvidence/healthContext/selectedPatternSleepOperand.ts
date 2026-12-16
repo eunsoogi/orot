@@ -197,6 +197,9 @@ export function projectSelectedPatternSleepOperand(
   operand: SleepOperand,
   scope: Scope,
   referencesByRecordId: ReadonlyMap<string, EvidenceReference>,
+  exactEpisodeReference?: (
+    episode: SelectedEpisode,
+  ) => EvidenceReference | undefined,
 ): HealthPatternSeries | undefined {
   if (operand.scope !== scope) return;
   const { metric, sourceKey } = operand;
@@ -207,13 +210,15 @@ export function projectSelectedPatternSleepOperand(
       return reference ? [reference] : [];
     });
     if (episode.members.length !== references.length) return;
+    const grouped = exactEpisodeReference?.(episode);
+    if (exactEpisodeReference && !grouped) return;
     observations.push({
       from: episode.from,
       through: episode.through,
       count: references.length,
       sourceKey,
       ...(episode.seconds === undefined ? {} : { value: episode.seconds }),
-      references,
+      references: grouped ? [grouped] : references,
     });
   }
   return {

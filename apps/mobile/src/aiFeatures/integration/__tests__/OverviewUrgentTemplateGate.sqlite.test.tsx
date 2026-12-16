@@ -1,11 +1,14 @@
+import '../../../../test-support/mocks/conversationExecution';
+import '../../../../test-support/mocks/safeArea';
+import { submitOverviewPrompt as submit } from '../testSupport/submitOverviewPrompt';
 import { registerOverviewNativeSceneFixture } from '../../../routes/overview/testSupport/overviewNativeSceneFixture';
 import { withUnownedBookmarkCatalogFixture } from '../../../storage/testSupport/unownedBookmarkCatalogFixture';
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { screen, waitFor } from '@testing-library/react-native';
 import { createRecordRepository } from '@orot/storage';
-import { appointment } from '../../../agent/visitQuestions/testing/persistenceFixtures';
+import { appointment } from '../../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { createMountedShortcutRoundTrip } from '../testSupport/mountedShortcutRoundTrip';
 import { createAiFeatureServices } from '../featureServices';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import {
   conversationTemplateAdapters,
   stockConversationTemplateTransport,
@@ -38,19 +41,12 @@ import {
   routedVisitRequests,
   urgentKindVisitRequests,
 } from '../testSupport/urgentTemplateKindRequests';
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
-jest.mock('../../../ragConversation/conversationExecutionNative');
 jest.mock('../../../memory/openSavedGeneratedReportReferences');
-jest.mock('../visitQuestionsRouteOperations', () => ({
-  defaultVisitQuestionRouteOperations: {
-    loadAppointment: jest.fn(),
-    generate: jest.fn(),
-    save: jest.fn(),
-  },
-}));
+jest.mock('../visitQuestionsRouteOperations', () =>
+  require('../../../../test-support/visitQuestionOperationsMock').visitQuestionOperationsMock(
+    { withSave: true },
+  ),
+);
 jest.setTimeout(60_000);
 registerOverviewNativeSceneFixture();
 const visit = { ...appointment, effectiveAt: '2035-11-01T00:00:00Z' };
@@ -65,13 +61,7 @@ const urgent = [
   ...urgentKindVisitRequests,
 ] as const;
 const questionText = '검사 전에 준비할 것이 있나요?';
-async function submit(prompt: string) {
-  await fireEvent.changeText(
-    screen.getByTestId('rag-conversation-input'),
-    prompt,
-  );
-  await fireEvent(screen.getByTestId('rag-conversation-send'), 'composerPress');
-}
+
 /** Mounts At a Glance and makes any admitted native router choose Visit Questions. */
 async function mountForcedVisitRoute(
   adapter:

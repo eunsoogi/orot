@@ -1,13 +1,17 @@
 import type { SqlExecutor } from '@orot/storage';
 import { conversationParentMutationTriggers } from '../storage/conversationParentMutationTriggers';
 import { savedReportAccessWithdrawn } from '../storage/savedReportDisplayAccess';
-import { conversationCatalogArtifactPredicate } from './conversationCatalogExclusions';
+import {
+  conversationMaterialKind,
+  isConversationMaterialKind,
+} from './conversationMaterialKind';
 import type { RecentMaterialRow } from './catalog';
 import type { GeneratedReportRow } from './types';
 
 type Locator = Readonly<{
   id: string;
   key: string;
+  kind: GeneratedReportRow['kind'];
   createdAt: string;
 }>;
 export type RecentConversationTapRevision = Readonly<{
@@ -69,11 +73,15 @@ export async function readRecentConversationTapRevisions(
        AND a.created_at=json_extract(picked.value,'$.createdAt')
      JOIN main.conversation_artifact_sessions s ON s.id=a.session_id AND s.hidden=0
      JOIN main.conversation_artifact_generation g ON g.singleton=1 AND s.generation=g.generation
-     WHERE (${conversationCatalogArtifactPredicate})
+     WHERE (${conversationMaterialKind()})=json_extract(picked.value,'$.kind')
        AND NOT EXISTS (SELECT 1 FROM main.conversation_artifact_removed_sessions x WHERE x.id=s.id)
        AND NOT EXISTS (SELECT 1 FROM main.conversation_invalid_parents x WHERE x.id=a.id)
        AND NOT EXISTS (SELECT 1 FROM main.conversation_deleted_artifacts x WHERE x.id=a.id)`,
-    [JSON.stringify(selected.map(({ id, createdAt }) => ({ id, createdAt })))],
+    [
+      JSON.stringify(
+        selected.map(({ id, createdAt, kind }) => ({ id, createdAt, kind })),
+      ),
+    ],
   );
   if (!current()) return revisions;
   for (const { id, session, version, generation } of rows) {
@@ -102,7 +110,7 @@ export async function verifyRecentConversationTapRevision(
   if (
     !current() ||
     row.origin !== 'conversation' ||
-    row.kind !== 'possibilities' ||
+    !isConversationMaterialKind(row.kind) ||
     row.unavailable
   )
     return false;
@@ -134,7 +142,8 @@ export async function stampRecentConversationRows(
   current: () => boolean,
 ) {
   const candidates = rows.filter(
-    row => row.origin === 'conversation' && row.kind === 'possibilities',
+    (row): row is GeneratedReportRow =>
+      row.origin === 'conversation' && isConversationMaterialKind(row.kind),
   );
   if (!candidates.length || !current()) return;
   try {

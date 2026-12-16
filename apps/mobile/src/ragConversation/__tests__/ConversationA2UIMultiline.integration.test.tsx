@@ -1,6 +1,7 @@
+import { textFieldFixture } from '../testSupport/a2uiTextFieldFixture';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { ConversationA2UISurface } from '../ConversationA2UISurface';
-import { conversationA2UICatalog } from '../conversationA2UI';
+
 import { storeConversationA2UILayout } from '../conversationA2UIArchive';
 import { ConversationA2UILocalDraftOwner } from '../conversationA2UILocalDraftOwner';
 import { restoreConversationTask } from '../conversationTaskVersions';
@@ -15,36 +16,7 @@ const input = {
   evidence: { items: [], coverage: [], conflicts: [] },
 } as Parameters<typeof ragConversationTask.validateResult>[1];
 
-function proposal(
-  variant = 'longText',
-  extra: Record<string, unknown> = {},
-  dataModel?: Record<string, unknown>,
-  tail: string[] = [],
-) {
-  return {
-    answerKind: 'conversation',
-    answer,
-    a2uiFrames: [
-      frame('createSurface', {
-        catalogId: conversationA2UICatalog,
-        ...(dataModel ? { dataModel } : {}),
-        components: [
-          { id: 'root', component: 'Column', children: ['intro', 'draft'] },
-          { id: 'intro', component: 'Text', text: answer },
-          {
-            id: 'draft',
-            component: 'TextField',
-            variant,
-            label,
-            value: { '@path': '/form/notes' },
-            ...extra,
-          },
-        ],
-      }),
-      ...tail,
-    ],
-  };
-}
+const { proposal, prose } = textFieldFixture(answer, label, 'longText');
 
 test('the current reply mounts native multiline input only for its exact owner', async () => {
   const result = ragConversationTask.validateResult(proposal(), input);
@@ -115,10 +87,6 @@ test('registered v56 retains short text only and its original prompt', () => {
     JSON.stringify(ragConversationTask.createResultSchema?.(input, true)),
   ).toContain('longText');
 });
-
-function prose() {
-  return { status: 'valid', value: { answerKind: 'conversation', answer } };
-}
 
 test.each([
   proposal('obscured'),

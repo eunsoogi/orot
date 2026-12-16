@@ -1,10 +1,9 @@
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { HealthObservationSchema } from '@orot/domain';
 import {
   createManualHistoryRepository,
   createRecordRepository,
-  runMigrations,
 } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
 import { createSymptomSummaryStorage } from '../../../storage/symptomSummaryStorage';
 import { createDailyReportCalendarWindow } from '../../../healthEvidence/healthContext/dailyReportWindow';
@@ -16,9 +15,7 @@ import { fingerprint } from '../evidenceUtils';
 import type { AiFeatureLocalData } from '../localData';
 
 test('an unrelated later import does not invalidate a saved daily report or its search reference', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const store = createDailyReportStorage(connection.database);
     const calendar = createDailyReportCalendarWindow({
       localDate: '2035-01-01',
@@ -134,7 +131,5 @@ test('an unrelated later import does not invalidate a saved daily report or its 
         new AbortController().signal,
       ),
     ).toBe(true);
-  } finally {
-    connection.close();
-  }
+  });
 });

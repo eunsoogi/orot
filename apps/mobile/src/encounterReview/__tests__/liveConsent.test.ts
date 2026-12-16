@@ -1,15 +1,13 @@
+import '../testSupport/mockSelectedProvider';
 import {
   sqliteEncounterFixture,
   sourceId,
-} from '../../agent/encounter/__fixtures__/sqliteFixture';
+} from '../../agent/encounter/testSupport/sqliteFixture';
 import { syntheticEncounterModel } from '../../agent/encounter/syntheticFixture';
 import { openLocalStorage } from '../../storage/secureDatabase';
 import { createEncounterReviewService } from '../service';
 import type { SelectedAiResolution } from '../../aiFeatures/integration/provider';
 
-jest.mock('../../aiFeatures/integration/provider', () => ({
-  resolveSelectedAiProvider: jest.fn(),
-}));
 const fixture = sqliteEncounterFixture();
 beforeEach(() => {
   jest.mocked(openLocalStorage).mockResolvedValue(fixture.repository());

@@ -1,5 +1,5 @@
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { createLocalEvidenceData } from '../../../healthEvidence/localEvidenceData';
 import { createLocalHealthEvidenceRepository } from '../../../healthEvidence/localEvidenceRepository';
 import type { runRagConversationTurn } from '../../../ragConversation/service';
@@ -8,13 +8,11 @@ import {
   consent,
   localData,
   selectionStore,
-} from '../featureServiceFixtures';
+} from '../testSupport/featureServiceFixtures';
 import { createAiFeatureServices } from '../featureServices';
 
 test('passes the intended current visit as revalidated evidence and never substitutes another', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const records = createRecordRepository(connection.database);
     const appointment = {
       id: 'target-private',
@@ -120,7 +118,5 @@ test('passes the intended current visit as revalidated evidence and never substi
     ).resolves.toEqual({ status: 'failure', kind: 'stale_evidence' });
     expect(runner).toHaveBeenCalledTimes(1);
     expect(jest.mocked(consent.authorize)).toHaveBeenCalledTimes(consentCalls);
-  } finally {
-    connection.close();
-  }
+  });
 });

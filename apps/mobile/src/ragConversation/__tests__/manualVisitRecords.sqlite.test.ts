@@ -1,19 +1,9 @@
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withReopenableDatabase } from '../../../test-support/withMigratedDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { createManualVisitRecords } from '../manualVisitRecordService';
-import {
-  mkdtempSync,
-  rmSync,
-  tmpdir,
-  join,
-} from '../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
 
 test('reads prepared questions without confirming them and reopens saved edits in SQLite', async () => {
-  const directory = mkdtempSync(join(tmpdir(), 'manual-visit-records-'));
-  const path = join(directory, 'records.sqlite');
-  let db = openSqliteTestDatabase(path);
-  try {
-    await runMigrations(db.database);
+  await withReopenableDatabase(async db => {
     const records = createRecordRepository(db.database);
     const time = '2026-11-06T00:00:00Z';
     const metadata = {
@@ -65,14 +55,10 @@ test('reads prepared questions without confirming them and reopens saved edits i
         answer: '오래된 답변',
       }),
     ).rejects.toThrow();
-    db.close();
-    db = openSqliteTestDatabase(path);
+    db.reopen();
     const reopened = createManualVisitRecords(db.database);
     expect((await reopened.load('visit-1'))[0].records).toEqual([edited]);
     await createRecordRepository(db.database).delete('visit_question', 'q-1');
     expect(await reopened.load('visit-1')).toEqual([]);
-  } finally {
-    db.close();
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 });

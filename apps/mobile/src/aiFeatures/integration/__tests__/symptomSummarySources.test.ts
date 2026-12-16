@@ -11,7 +11,7 @@ import {
   repository,
   noStaleEvidence,
 } from '../testSupport/personalEvidenceTestSupport';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import type { DiseaseHypothesisAnalysis } from '../../../diseaseHypotheses/types';
 import { referenceOnly } from '../../../diseaseHypotheses/resultValidation';
 import { captureEvidenceSources } from '../captureEvidenceSources';

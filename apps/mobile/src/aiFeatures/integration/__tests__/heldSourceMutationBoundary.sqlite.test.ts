@@ -1,6 +1,7 @@
+import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { providerSuccess } from '@orot/model-runtime';
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/localEvidenceTestSupport';
+import { createRecordRepository } from '@orot/storage';
+import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { createLocalEvidenceData } from '../../../healthEvidence/localEvidenceData';
 import { createLocalHealthEvidenceRepository } from '../../../healthEvidence/localEvidenceRepository';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
@@ -34,7 +35,7 @@ test.each([
     const dispatched = hold();
     const response = hold();
     try {
-      await runMigrations(database);
+      await prepareBorrowedDatabase(database);
       const writer = createRecordRepository(database);
       const at = '2026-10-18T00:00:00.000Z';
       const row = (id: string) => ({

@@ -1,18 +1,12 @@
-import { NativeModules } from 'react-native';
+import { mockNativeModulePerTest } from '../../../../test-support/installNativeModule';
 import { RetainedSourceInvalidError } from '../retainedSourceError';
 import { observeToolSourceBinding } from '../toolSourceBindingDiagnostic';
 
-let prior: unknown;
-beforeEach(() => {
-  prior = NativeModules.OrotProviderDiagnostics;
-});
-afterEach(() => {
-  NativeModules.OrotProviderDiagnostics = prior;
-});
+const setDiagnostics = mockNativeModulePerTest('OrotProviderDiagnostics');
 
 test('classifies only app-owned stages and bounded outcomes without sending results or exceptions', async () => {
   const report = jest.fn<void, [string, string, string]>();
-  NativeModules.OrotProviderDiagnostics = { enabled: true, report };
+  setDiagnostics({ enabled: true, report });
   const privateValue = { payload: 'SYNTHETIC_PRIVATE_IDENTIFIER' };
   const stale = new RetainedSourceInvalidError('SYNTHETIC_PRIVATE_REASON');
   const failed = new Error('SYNTHETIC_PRIVATE_SQL');
@@ -45,14 +39,15 @@ test('disabled or unusable diagnostic sinks cannot suppress a result or replace 
     throw new Error('Synthetic sink error');
   });
   const work = jest.fn(async () => ({ value: 'unchanged' }));
-  NativeModules.OrotProviderDiagnostics = { enabled: false, report };
+  const sink = { enabled: false, report };
+  setDiagnostics(sink);
   const unobserved = work();
   work.mockReturnValueOnce(unobserved);
   expect(observeToolSourceBinding('tool_event_bind_owner', work)).toBe(
     unobserved,
   );
   expect(report).not.toHaveBeenCalled();
-  NativeModules.OrotProviderDiagnostics.enabled = true;
+  sink.enabled = true;
   await expect(
     observeToolSourceBinding('tool_event_bind_restore', work),
   ).resolves.toEqual({ value: 'unchanged' });

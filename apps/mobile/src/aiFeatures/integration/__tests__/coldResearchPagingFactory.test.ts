@@ -1,5 +1,4 @@
-import { runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { createResearchArtifactStorage } from '../../../storage/researchArtifactStorage';
 import { createResearchArtifactDiscovery } from '../researchArtifactDiscovery';
 import { coldRagFactoryFixture } from '../testSupport/coldRagFactoryFixture';
@@ -10,9 +9,7 @@ import { restoreColdRagConversationFactory } from '../restoreColdRagConversation
 test.each(['continue', 'deleted', 'foreign'] as const)(
   'cold research paging preserves exact original cursor (%s)',
   async mode => {
-    const db = openSqliteTestDatabase(':memory:');
-    try {
-      await runMigrations(db.database);
+    return withMigratedDatabase(async db => {
       const storage = createResearchArtifactStorage(db.database);
       await storage.append(
         [1, 2].map(index => ({
@@ -115,8 +112,6 @@ test.each(['continue', 'deleted', 'foreign'] as const)(
       );
       expect(f.search).not.toHaveBeenCalled();
       expect(f.authorize).not.toHaveBeenCalled();
-    } finally {
-      db.close();
-    }
+    });
   },
 );

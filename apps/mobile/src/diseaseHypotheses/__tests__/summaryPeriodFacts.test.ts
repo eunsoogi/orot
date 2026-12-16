@@ -5,7 +5,7 @@ import type {
   HealthContextReport,
   HealthContextTopic,
 } from '../../healthEvidence/healthContext/types';
-import { reference, hypothesis } from '../taskTestSupport';
+import { reference, hypothesis } from '../testSupport/taskTestSupport';
 import {
   applySummaryCoverageNotes,
   SUMMARY_SYMPTOM_COVERAGE_NOTE,

@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/conversationExecution';
+import './testSupport/mockContextualOpening';
 import { visitCard } from './testSupport/overviewVisitCardAssertions';
 import {
   fireEvent,
@@ -7,11 +9,11 @@ import {
 } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { createAppointmentRepository } from '@orot/storage';
-import { visitHealthFixture } from '../../agent/visitQuestions/testing/healthContextFixture';
-import { now } from '../../agent/visitQuestions/testing/persistenceFixtures';
+import { visitHealthFixture } from '../../agent/visitQuestions/testSupport/healthContextFixture';
+import { now } from '../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { createConversationVisitTurn } from '../../aiFeatures/integration/conversationVisitTurn';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
-import { localData } from '../../aiFeatures/integration/featureServiceFixtures';
+import { localData } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { loadSavedVisitQuestionState } from '../../aiFeatures/integration/savedVisitQuestions';
 import type { ConversationScreenProps } from '../../ragConversation/ConversationScreenProps';
 import { defaultVisitQuestionRouteOperations } from '../../aiFeatures/integration/visitQuestionsRouteOperations';
@@ -29,19 +31,11 @@ import { createConversationArtifactStorage } from '../../storage/conversationArt
 import { useOverviewSavedVisitPreview } from './useOverviewSavedVisitPreview';
 import { useOverviewVisitQuestionsArtifact } from './useOverviewVisitQuestionsArtifact';
 
-jest.mock('../../ragConversation/conversationExecutionNative');
-jest.mock('../../aiFeatures/integration/contextualConversationOpening', () => ({
-  startContextualConversationOpening: () => ({
-    done: Promise.resolve(),
-    dispose: jest.fn(),
-  }),
-}));
-jest.mock('../../aiFeatures/integration/visitQuestionsRouteOperations', () => ({
-  defaultVisitQuestionRouteOperations: {
-    loadAppointment: jest.fn(),
-    generate: jest.fn(),
-  },
-}));
+jest.mock('../../aiFeatures/integration/visitQuestionsRouteOperations', () =>
+  require('../../../test-support/visitQuestionOperationsMock').visitQuestionOperationsMock(
+    { withSave: false },
+  ),
+);
 
 test.each([
   'saved success',

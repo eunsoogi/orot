@@ -1,8 +1,6 @@
+import { conversationMaterialKind } from './conversationMaterialKind';
 import type { SqlExecutor } from '@orot/storage';
-import {
-  conversationCatalogArtifactPredicate,
-  conversationCatalogExclusions,
-} from './conversationCatalogExclusions';
+import { conversationCatalogExclusions } from './conversationCatalogExclusions';
 type Lease = Readonly<{ id: string; version: number }>;
 
 /** Only consider persisted typed completions from the exact attached session,
@@ -60,7 +58,7 @@ export async function selectPossibilityCandidates(
        AND NOT EXISTS (SELECT 1 FROM conversation_deleted_artifacts x WHERE x.id=a.id)
        AND NOT EXISTS (SELECT 1 FROM conversation_invalid_parents x WHERE x.id=a.id)
        AND CASE WHEN json_valid(a.result_json) THEN
-         (${conversationCatalogArtifactPredicate})
+         (${conversationMaterialKind()})='possibilities'
          AND json_type(a.result_json, '$.possibilityOriginal') IS NULL
          AND json_type(a.result_json, '$.possibilityOverviewOriginal') IS NULL
        ELSE 0 END ${visible}

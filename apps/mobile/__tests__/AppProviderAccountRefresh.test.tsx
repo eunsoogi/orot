@@ -1,3 +1,8 @@
+import '../test-support/mocks/backupReady';
+import '../test-support/mocks/bloodPressureImport';
+import '../test-support/mocks/observationImport';
+import '../test-support/mocks/safeArea';
+import '../test-support/mocks/availableAppleOption';
 import { Alert } from 'react-native';
 import {
   act,
@@ -13,35 +18,11 @@ import {
   localData,
   memoryRecord,
   selectionStore,
-} from '../src/aiFeatures/integration/featureServiceFixtures';
+} from '../src/aiFeatures/integration/testSupport/featureServiceFixtures';
 import type { AiFeatureServiceDependencies } from '../src/aiFeatures/integration/featureServices';
 import type { ChatGPTSelectionServices } from '../src/providers/selection/chatGPTServices';
 import type { OpenAIAccountSummary } from '../src/providers/openai';
-import { createAppointmentStore } from '../test-helpers/appointmentStore';
-
-jest.mock('../src/healthkit/commonObservations/importLocal', () => ({
-  importLocalCommonObservations: jest.fn(),
-}));
-jest.mock('../src/healthkit/bloodPressure/importLocal', () => ({
-  importLocalBloodPressure: jest.fn(),
-  listLocalBloodPressureObservations: jest.fn(),
-}));
-jest.mock('../src/backup/backupSupport', () => ({
-  prepareBackupSupport: jest.fn(async () => 'ready'),
-}));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
-jest.mock('../src/providers/selection/options', () => {
-  const actual = jest.requireActual('../src/providers/selection/options');
-  return {
-    ...actual,
-    loadAppleSelectionOption: jest.fn(async () =>
-      actual.createAppleSelectionOption('available'),
-    ),
-  };
-});
+import { createAppointmentStore } from '../test-support/appointmentStore';
 
 afterEach(() => jest.restoreAllMocks());
 

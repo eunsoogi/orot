@@ -1,3 +1,6 @@
+import '../../../test-support/mocks/localAndMemoryStorage';
+import '../testSupport/mockSelectedProvider';
+import '../../../test-support/mocks/conversationExecution';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import type { OutboundProcessingRequest } from '@orot/agent-runtime';
 import {
@@ -5,7 +8,7 @@ import {
   harness,
   recordingId,
   assertPlanPages,
-} from '../__fixtures__/longReviewHarness';
+} from '../testSupport/longReviewHarness';
 import { EncounterReviewPanel } from '../EncounterReviewPanel';
 import { reviewCopy } from '../strings';
 import { t } from '../../i18n';
@@ -15,8 +18,8 @@ import {
 } from '../../agent/execution/useInferenceConsent';
 import { settingsConsentCredential } from '../../agent/execution/settingsConsentCredential';
 import { resolveSettingsConsentTarget } from '../../agent/execution/settingsConsentOwner';
-import { installSelectedPlanPageBridge } from '../__fixtures__/selectedPlanPageBridge';
-import * as pages from '../__fixtures__/remotePageAssertions';
+import { installSelectedPlanPageBridge } from '../testSupport/selectedPlanPageBridge';
+import * as pages from '../testSupport/remotePageAssertions';
 
 jest.mock('../../agent/execution/useInferenceConsent', () => ({
   isSettingsOnlyExecutionConsent: jest.fn(),
@@ -27,17 +30,6 @@ jest.mock('../../agent/execution/settingsConsentCredential', () => ({
 }));
 jest.mock('../../agent/execution/settingsConsentOwner', () => ({
   resolveSettingsConsentTarget: jest.fn(),
-}));
-
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalStorage: jest.fn(),
-  openLocalAgentMemoryDatabase: jest.fn(),
-}));
-jest.mock('../../aiFeatures/integration/provider', () => ({
-  resolveSelectedAiProvider: jest.fn(),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
 }));
 
 describe.each(['pcc', 'plan', 'api-0', 'api-1'] as const)('%s', lane => {

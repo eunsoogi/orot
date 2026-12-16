@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/conversationExecution';
 import { fireEvent, screen } from '@testing-library/react-native';
 import { AppState, Platform } from 'react-native';
 import {
@@ -5,7 +6,6 @@ import {
   sheetID,
 } from '../testSupport/savedDailyReportSourceSheetFixture';
 
-jest.mock('../../../ragConversation/conversationExecutionNative');
 const phase = AppState.currentState;
 const platform = Platform.OS;
 afterEach(() => {

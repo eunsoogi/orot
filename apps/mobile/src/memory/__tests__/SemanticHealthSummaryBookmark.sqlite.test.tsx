@@ -18,7 +18,7 @@ import { createRagConversationService } from '../../aiFeatures/integration/ragCo
 import {
   apple,
   localData,
-} from '../../aiFeatures/integration/featureServiceFixtures';
+} from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { installReceiptFixturePlatform } from '../../aiFeatures/integration/testSupport/conversationReceiptFixturePlatform';
 import { ConversationScreen } from '../../ragConversation/ConversationScreen';

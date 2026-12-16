@@ -12,7 +12,7 @@ import MedicalAppointmentClassificationScreen from '../MedicalAppointmentClassif
 import {
   calendarSyncState,
   selectedProvider,
-} from '../MedicalAppointmentClassificationScreenTestFixtures';
+} from '../testSupport/MedicalAppointmentClassificationScreenTestFixtures';
 import {
   native,
   provider,

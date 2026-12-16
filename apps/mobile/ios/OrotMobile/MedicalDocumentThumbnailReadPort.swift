@@ -1,5 +1,22 @@
 import UIKit
 
+struct MedicalDocumentThumbnailSource: Equatable {
+    let id: String
+    let hash: String
+    let owner: UInt64
+    init?(_ value: NSDictionary?) {
+        guard let value, value.count == 3,
+              let id = value["sourceId"] as? String, UUID(uuidString: id)?.uuidString.lowercased() == id,
+              let hash = value["expectedContentHash"] as? String, hash.utf8.count == 71,
+              let revision = value["ownerRevision"] as? String,
+              let owner = UInt64(revision), owner > 0, String(owner) == revision
+        else { return nil }
+        self.id = id
+        self.hash = hash
+        self.owner = owner
+    }
+}
+
 /// Private local read port. Its eventual caller must mint this lease from the
 /// active, independently validated visible row and retire it on any change.
 @MainActor
@@ -135,23 +152,65 @@ enum MedicalDocumentThumbnailReadPort {
         }
     }
 
+    /// Keep loss and resume listeners attached to the exact presentation window.
+    static func observeWindow(
+        _ window: UIWindow, lost: @escaping @MainActor () -> Void,
+        phase: @escaping @MainActor (Bool) -> Void,
+        becameReadable: @escaping @MainActor () -> Void, lostRead: @escaping @MainActor () -> Void,
+        capacityChanged: @escaping @MainActor () -> Void,
+    ) -> [NSObjectProtocol] {
+        let windowLoss = observePresentationLoss(in: window, lost)
+        let presentation = observePresentationPhase(in: window.windowScene, phase)
+        let events: [(Notification.Name, @MainActor () -> Void)] = [
+            (capacityAvailable, capacityChanged),
+            (UIApplication.protectedDataDidBecomeAvailableNotification, becameReadable),
+            (UIApplication.protectedDataWillBecomeUnavailableNotification, lostRead),
+        ]
+        let protection = events.map { event, changed in
+            NotificationCenter.default.addObserver(forName: event, object: nil, queue: .main) { _ in
+                MainActor.assumeIsolated { changed() }
+            }
+        }
+        return windowLoss + presentation + protection
+    }
+
     /// A cancelled or interrupted read may be retried on the next activation;
     /// only a real file read failure is terminal for the row.
-    enum Outcome {
-        case read(MedicalDocumentPhotoThumbnail.Result)
+    enum Outcome<Value: Sendable> {
+        case read(Value)
         case interrupted
         case failed
     }
 
-    static func read(_ source: VisibleSource) async -> Outcome {
+    static func read(_ source: VisibleSource) async -> Outcome<MedicalDocumentPhotoThumbnail.Result> {
+        await read(source) { root, id, hash, current in
+            MedicalDocumentPhotoThumbnail.decode(root: root, sourceID: id, expectedHash: hash, current: current)
+        }
+    }
+
+    static func readViewer(_ source: VisibleSource) async -> Outcome<MedicalDocumentViewerOriginal> {
+        await read(source) { root, id, hash, current in
+            MedicalDocumentPhotoThumbnail.readOriginal(root: root, sourceID: id, expectedHash: hash, current: current) {
+                bytes, fileExtension, hold in
+                MedicalDocumentViewerOriginal(bytes: bytes, fileExtension: fileExtension, file: hold)
+            }
+        }
+    }
+
+    private static func read<Value: Sendable>(
+        _ source: VisibleSource,
+        decode: @escaping @Sendable (URL, String, String, () -> Bool) -> Value?,
+    ) async -> Outcome<Value> {
         guard pending < capacity, available(source), !Task.isCancelled else { return .interrupted }
         guard let root = try? MedicalDocumentFileStore().originalDirectoryLocation() else { return .failed }
         let id = source.sourceID, hash = source.expectedHash, current = source.workerCurrent
         let fence = Fence()
         let center = NotificationCenter.default
-        let losses = [UIApplication.willResignActiveNotification]
-        // A background ABA cannot re-admit work still waiting on the worker.
-        // A lock notification is not a loss; a real file read failure still fails.
+        let losses = [
+            UIApplication.willResignActiveNotification,
+            UIApplication.protectedDataWillBecomeUnavailableNotification,
+        ]
+        // An app-phase or protected-data ABA must not re-admit queued work.
         let tokens = losses.map { event in
             center.addObserver(forName: event, object: nil, queue: nil) { _ in fence.retire() }
         }
@@ -168,23 +227,22 @@ enum MedicalDocumentThumbnailReadPort {
             }
         }
         guard available(source) else { return .interrupted }
-        let thumbnail = await withTaskCancellationHandler {
+        let value = await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
                 worker.async {
-                    continuation.resume(returning: MedicalDocumentPhotoThumbnail.decode(
-                        root: root, sourceID: id, expectedHash: hash, current: { fence.current() && current() },
-                    ))
+                    continuation.resume(returning: decode(root, id, hash) { fence.current() && current() })
                 }
             }
         } onCancel: {
             fence.retire()
         }
         guard fence.current(), available(source), !Task.isCancelled else { return .interrupted }
-        guard let thumbnail else { return .failed }
-        return .read(thumbnail)
+        guard let value else { return .failed }
+        return .read(value)
     }
 
     private static func available(_ source: VisibleSource) -> Bool {
-        UIApplication.shared.applicationState == .active && source.current() && source.workerCurrent()
+        UIApplication.shared.applicationState == .active &&
+            UIApplication.shared.isProtectedDataAvailable && source.current() && source.workerCurrent()
     }
 }

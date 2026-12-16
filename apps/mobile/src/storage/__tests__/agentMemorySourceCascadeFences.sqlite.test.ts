@@ -94,7 +94,7 @@ test('mutating the submitted intent after admission cannot widen the transaction
     });
     await expect(
       f.storage.commitSourceCascade(input, '["owner-a"]'),
-    ).resolves.toEqual(['to-delete']);
+    ).resolves.toEqual({ deletedMemoryIds: ['to-delete'] });
     expect(await f.ids()).toEqual(['unrelated']);
     expect(await f.storage.listRemovedSourceIds()).not.toContain(separateId);
   } finally {

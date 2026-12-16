@@ -2,10 +2,13 @@
 // records exist but cannot be compared, and stay silent when there are no
 // step records. Synthetic HealthKit samples go through the product mapper into
 // a file-backed SQLite database, then through the real display state.
+import '../testSupport/mockChartKit';
+import '../../../test-support/mocks/unfocusedNavigator';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 import { render, screen, waitFor, within } from '@testing-library/react-native';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { ensureHealthContextGeneration } from '../../healthEvidence/healthContext/generation';
 import { healthKitSample } from '../../healthkit/commonObservations/testSupport';
@@ -29,18 +32,9 @@ const { tmpdir } = require('node:os') as { tmpdir(): string };
 const { join } = require('node:path') as { join(...parts: string[]): string };
 
 jest.mock('./useOverviewMetrics', () => ({ useOverviewMetrics: jest.fn() }));
-jest.mock('../../storage/secureDatabase', () => ({
-  readIsolatedOverview: { readDisplaySteps: jest.fn() },
-}));
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'),
-  useIsFocused: () => false,
-}));
-jest.mock('react-native-chart-kit/v2', () => ({
-  ChartKitProvider: ({ children }: { children: React.ReactNode }) => children,
-  LineChart: () => null,
-  BarChart: () => null,
-}));
+jest.mock('../../storage/secureDatabase', () =>
+  require('../../../test-support/secureDatabaseMock').overviewStepsMock(),
+);
 jest.setTimeout(120_000);
 
 const notice = '걸음수는 비교할 수 있는 기록이 충분하지 않아요.';
@@ -82,7 +76,7 @@ test.each([
       ).toISOString();
     let unmount: (() => unknown) | undefined;
     try {
-      await runMigrations(database);
+      await prepareBorrowedDatabase(database);
       await ensureHealthContextGeneration(database);
       const repository = createRecordRepository(database);
       const put = async (

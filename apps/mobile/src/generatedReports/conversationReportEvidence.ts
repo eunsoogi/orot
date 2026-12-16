@@ -1,3 +1,8 @@
+import {
+  readConversationMaterialLease,
+  isConversationMaterialKind,
+} from './conversationMaterialKind';
+import { readSavedPatternDetail } from './readSavedPatternDetail';
 import { t } from '../i18n';
 import type { SqlDatabase } from '@orot/storage';
 import { stableJson } from '../aiFeatures/integration/evidenceUtils';
@@ -32,11 +37,12 @@ import {
   holdSelectedPossibilityAdmission,
   type SelectedPossibilityAdmission,
 } from './selectedPossibilityAdmission';
+import { savedConversationPossibilityPhotos } from './savedConversationPossibilityPhotos';
 import { retainedDisplayOwner } from './retainedConversationReportOwner';
 import { savedReportPublicCitationUrl } from './savedReportPublicCitation';
 
 /** Bind the already selected answer to its exact durable lease. No source
- * lookup or provider work is started by projecting compact pill metadata. */
+ * lookup starts by projecting compact pill metadata. */
 export async function readConversationReportEvidence(
   database: SqlDatabase,
   row: GeneratedReportRow,
@@ -49,7 +55,8 @@ export async function readConversationReportEvidence(
     selected?.() !== false &&
     (!admission || admission.isCurrentDatabase(database));
   if (
-    row.kind !== 'possibilities' ||
+    row.origin !== 'conversation' ||
+    !isConversationMaterialKind(row.kind) ||
     row.key !== `conversation:${row.id}` ||
     row.unavailable ||
     !current()
@@ -61,26 +68,17 @@ export async function readConversationReportEvidence(
   );
   await storage.currentGeneration();
   if (!current()) return null;
-  const lease = await database.execute(
-    `SELECT a.session_id, s.version,
-       CASE WHEN json_valid(a.result_json) THEN json_type(a.result_json, '$.possibilityOriginal') END AS typed_original
-       FROM conversation_artifacts a
-       JOIN conversation_artifact_sessions s ON s.id = a.session_id AND s.hidden = 0
-       JOIN conversation_artifact_generation g ON g.singleton = 1 AND s.generation = g.generation
-       WHERE a.id = ? AND a.created_at = ?`,
-    [row.id, row.createdAt],
-  );
-  const sessionId = lease.rows[0]?.session_id;
-  const sessionVersion = lease.rows[0]?.version;
-  if (
-    typeof sessionId !== 'string' ||
-    typeof sessionVersion !== 'number' ||
-    !Number.isSafeInteger(sessionVersion) ||
-    sessionVersion < 0 ||
-    !current()
-  )
-    return null;
-  const typed = lease.rows[0]?.typed_original != null;
+  const lease = await readConversationMaterialLease(database, row);
+  if (!lease || !current()) return null;
+  const { sessionId, sessionVersion, typed } = lease;
+  if (row.kind === 'health_pattern')
+    return readSavedPatternDetail(
+      storage,
+      row,
+      sessionId,
+      sessionVersion,
+      current,
+    );
   const proof = typed
     ? (retainedDisplayOwner(database, signal, admission) ??
       holdSelectedPossibilityAdmission(database, signal, admission))
@@ -104,7 +102,6 @@ export async function readConversationReportEvidence(
         ? [exact ? (exact.savedArtifact ?? null) : null]
         : await storage.readSessionMany(sessionId, sessionVersion, [row.id]);
     } catch (error) {
-      // A hide/clear/undo cannot rebind to whichever version happens to be active now.
       if (!current()) return null;
       if ((await storage.activeSessionVersion(sessionId)) !== sessionVersion)
         return null;
@@ -147,15 +144,26 @@ export async function readConversationReportEvidence(
       report,
       proof?.renderCurrent,
     );
+    const shown =
+      proof && exact
+        ? savedConversationPossibilityPhotos(
+            detail,
+            saved,
+            storage,
+            proof,
+            current,
+            sessionVersion,
+          )
+        : detail;
     return exact?.newDocumentAvailable
       ? {
-          ...detail,
+          ...shown,
           documentNotices: [
             ...(detail.documentNotices ?? []),
             t('medicalDocument.examDate.newReportDocument'),
           ],
         }
-      : detail;
+      : shown;
   } finally {
     if (!keep) proof?.dispose();
   }
@@ -201,10 +209,8 @@ export function projectSavedPossibilitySources(
   ConversationGeneratedReportDetail,
   'documentNotices' | 'conversationSources'
 > {
-  // Document names and notices were fixed when the report was saved.
   const documents = parseSavedMedicalDocumentContext(saved.medicalDocuments);
   const documentNotices = savedMedicalDocumentNotices(documents);
-  // Only one exact non-photo match may be offered to the archived selector.
   const matches = new Map<string, number>();
   for (const source of saved.sources) {
     if (isConversationPhotoSource(source)) continue;

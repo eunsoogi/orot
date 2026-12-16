@@ -3,7 +3,11 @@ import {
   SUMMARY_FACT_REASONS,
   summaryFactCorrection,
 } from '../summaryFactValidation';
-import { evidence, hypothesis, reference } from '../taskTestSupport';
+import {
+  evidence,
+  hypothesis,
+  reference,
+} from '../testSupport/taskTestSupport';
 
 const content =
   'health_overview: {"topic":"sleep","records":[{"kind":"health_observation","sourceSemantics":{"sleepStage":"코어 수면","intervalScope":"single_sample_not_nightly_total","intervalDurationSeconds":1795.361}},{"kind":"health_observation","sourceSemantics":{"sleepStage":"렘 수면","intervalScope":"single_sample_not_nightly_total","intervalDurationSeconds":1555.986}}]}';

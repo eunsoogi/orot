@@ -1,5 +1,49 @@
 /** Source display copy preserves review status and generated-content limitations. */
 export const evidenceSourceKo = {
+  'evidenceSource.meal': '식단 기록 · {time} · {slot}',
+  'evidenceSource.mealPermission':
+    '식단 기록 {count}건은 전송 동의가 없어 반영하지 않았어요. 설정의 모델 설정에서 대화 모델을 선택하고 식단 기록 전송을 허용할 수 있어요.',
+  'evidenceSource.mealLimit':
+    '식단 기록 {count}건은 분석할 수 있는 분량을 초과해 반영하지 못했어요.',
+  'evidenceSource.mealNotUsed':
+    '식단 기록 {count}건은 질환 가능성 검토에 사용하지 않았어요.',
+  'evidenceSource.excludedMeals':
+    '식단 기록 {count}건을 반영하지 못했어요. {items}',
+  'evidenceSource.mealReason': '{time} {slot}({reason})',
+  'evidenceSource.meal.empty': '기록된 메뉴 없음',
+  'evidenceSource.meal.running': '메뉴 확인 중',
+  'evidenceSource.meal.offline': '인터넷 연결 안 됨',
+  'evidenceSource.meal.auth': 'AI 계정 인증 실패',
+  'evidenceSource.meal.quota': 'AI 사용 한도 초과',
+  'evidenceSource.meal.not_found': '메뉴를 찾지 못함',
+  'evidenceSource.meal.invalid_response': '메뉴 응답을 읽을 수 없음',
+  'evidenceSource.meal.timeout': '메뉴 확인 시간 초과',
+  'evidenceSource.conversationImage': '대화 사진 · 첨부일 {date}',
+  'evidenceSource.conversationPhoto': '대화 사진',
+  'evidenceSource.usedConversationPhoto': '{label} {count}장',
+  'evidenceSource.usedConversationPhotos': '이 결과에 참고한 사진: {line}',
+  'evidenceSource.usedConversationPhotosHeading': '참고한 대화 사진',
+  'evidenceSource.usedConversationPhotosNote':
+    '사진은 보이는 모습만 참고했고 진단 근거로 쓰지 않았어요.',
+  'evidenceSource.conversationPhotoNotice':
+    '사진에서 보이는 모습을 짧게 적은 내용이에요. 진단이나 검사 결과가 아니에요.',
+  'evidenceSource.mealRecord': '식단 기록',
+  'evidenceSource.mealTime': '식사 시간',
+  'evidenceSource.mealSlot': '끼니',
+  'evidenceSource.photoOmitted.missing': '전송한 사진 파일을 찾을 수 없음',
+  'evidenceSource.photoOmitted.permission':
+    '선택한 모델에 이 분석용 사진을 보낼 권한이 없음',
+  'evidenceSource.photoOmitted.unsupported':
+    '선택한 모델이 이미지 입력을 지원하지 않음',
+  'evidenceSource.photoOmitted.unavailable':
+    '선택한 모델에서 사진을 처리할 수 없음',
+  'evidenceSource.photoOmitted.budget': '분석할 수 있는 분량을 초과함',
+  'evidenceSource.photoOmitted.unreadable':
+    '사진에서 필요한 내용을 확인할 수 없음',
+  'evidenceSource.conversationPhotos':
+    '사진 {count}장(첨부 날짜 {dates})을 반영하지 못했어요. {reason}',
+  'evidenceSource.conversationAttachments':
+    '사진 첨부 {count}건(첨부 날짜 {dates})을 반영하지 못했어요. {reason}',
   'evidenceSource.doseStatus': '복용 상태',
   'evidenceSource.source': '출처',
   'evidenceSource.appointment': '예약 기록',

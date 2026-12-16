@@ -1,3 +1,4 @@
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import {
   join,
   mkdtempSync,
@@ -6,7 +7,6 @@ import {
 } from '../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
 import { useSyncExternalStore } from 'react';
 import { act, render, within } from '@testing-library/react-native';
-import { runMigrations } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { t } from '../../i18n';
 import { createAppleSelectionOption } from '../../providers/selection/options';
@@ -87,7 +87,7 @@ test.each(['committed', 'write-failed'] as const)(
       throw new Error('Display invoked strict history');
     });
     try {
-      await runMigrations(db.database);
+      await prepareBorrowedDatabase(db.database);
       const createStore = (
         storage: ReturnType<typeof createConversationArtifactStorage>,
       ) => {

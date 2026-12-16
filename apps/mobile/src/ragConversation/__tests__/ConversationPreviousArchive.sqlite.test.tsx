@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import {
   act,
   fireEvent,
@@ -19,7 +20,7 @@ import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evi
 import {
   apple,
   localData,
-} from '../../aiFeatures/integration/featureServiceFixtures';
+} from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
 import { notifyLocalDataCleared } from '../../storage/localDataClearEvents';
@@ -37,7 +38,6 @@ import { conversationExecutionNative } from '../conversationExecutionNative';
 import type { ConversationExecutionEvent } from '../conversationExecutionLease';
 import type { ConversationScreenProps } from '../ConversationScreenProps';
 
-jest.mock('../conversationExecutionNative');
 const first = 'Synthetic already reviewed first reply';
 const route = Object.assign(() => true, {
   route: { isCurrent: () => true, subscribe: () => () => {} },

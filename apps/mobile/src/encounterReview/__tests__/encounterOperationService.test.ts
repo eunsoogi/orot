@@ -1,16 +1,11 @@
+import '../testSupport/mockSelectedProvider';
+import '../../../test-support/mocks/conversationExecution';
 import type { ConversationExecutionAdapter } from '../../ragConversation/conversationExecutionLease';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import { resolveSelectedAiProvider } from '../../aiFeatures/integration/provider';
 import { syntheticEncounterModel } from '../../agent/encounter/syntheticFixture';
-import { sqliteReviewFixture, sourceId } from '../__fixtures__/sqliteReview';
+import { sqliteReviewFixture, sourceId } from '../testSupport/sqliteReview';
 import { createEncounterReviewService } from '../service';
-
-jest.mock('../../aiFeatures/integration/provider', () => ({
-  resolveSelectedAiProvider: jest.fn(),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
 
 const fixture = sqliteReviewFixture();
 

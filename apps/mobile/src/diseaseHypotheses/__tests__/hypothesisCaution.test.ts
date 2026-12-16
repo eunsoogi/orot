@@ -1,5 +1,5 @@
 import { diseaseHypothesisTask } from '../task';
-import { evidence, hypothesis } from '../taskTestSupport';
+import { evidence, hypothesis } from '../testSupport/taskTestSupport';
 import { canPreviewDiseaseHypothesisSummary } from '../clinicalClaimGuard';
 
 test.each([

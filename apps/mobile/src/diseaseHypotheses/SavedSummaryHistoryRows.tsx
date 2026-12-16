@@ -21,7 +21,7 @@ export function SavedSummaryHistoryRows({
         <View key={row.id}>
           <AppButton
             variant="secondary"
-            title={`${formatLocaleDateTime(new Date(row.createdAt), 'ko-KR')} · ${row.modelName}`}
+            title={`${formatLocaleDateTime(new Date(row.createdAt), 'ko-KR')} ${row.modelName}`}
             disabled={
               disabled ||
               row.inputLineage === 'unknown' ||

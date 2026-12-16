@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/memoryDatabase';
 import { NativeModules } from 'react-native';
 import { runMigrations, type SqlDatabase } from '@orot/storage';
 import { openOpSqliteWorker } from '../../../test-support/opSqliteWorkerFixture';
@@ -8,9 +9,6 @@ import {
 import { createLocalE5RagService } from '../localE5RagService';
 
 jest.mock('../localE5NativeBackend', () => ({ localE5NativeBackend: {} }));
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-}));
 
 const source = (id: string) => `source-${id}`;
 const page = ['a', 'b', 'c'].map(id => chunk(id, source(id)));

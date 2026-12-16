@@ -2,7 +2,7 @@ import type { TaskResponderInput } from '@orot/agent-runtime';
 import type { JsonObject } from '@orot/model-runtime';
 import { partitionedSymptomSummaryTask as task } from '../partitionedSymptomSummaryTask';
 import { symptomSummaryTask } from '../symptomSummaryTask';
-import { reference } from '../taskTestSupport';
+import { reference } from '../testSupport/taskTestSupport';
 
 function input(topic: JsonObject): TaskResponderInput {
   return {

@@ -5,7 +5,7 @@ import { runPreviouslyRequestedHealthKit } from '../autoSync';
 import { saveHealthKitAutoSyncSelection } from '../autoSyncCheckpoint';
 import { createHealthKitClient } from '../client';
 import { healthKitSample } from '../commonObservations/testSupport';
-import { observedAt, page } from '../commonObservations/testSyncSupport';
+import { observedAt, page } from '../commonObservations/testSupport/sync';
 import { healthKitSampleChangesCheckpointKey } from '../sampleChangesCheckpoint';
 import type { HealthKitNativeModule } from '../types';
 

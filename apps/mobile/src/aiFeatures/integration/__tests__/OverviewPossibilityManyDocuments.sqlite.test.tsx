@@ -3,21 +3,14 @@
 // is read before any document's later pages, and documents that still could
 // not be read are named in the saved notice. Deterministic synthetic model
 // responses; real model wording is not verified. Synthetic data only.
+import '../../../../test-support/mocks/conversationExecution';
+import '../../../../test-support/mocks/ownedLocalStorage';
+import '../../../../test-support/mocks/safeArea';
 import { registerOverviewNativeSceneFixture } from '../../../routes/overview/testSupport/overviewNativeSceneFixture';
 import type { StagedMedicalDocument } from '../../../medicalDocuments/medicalDocumentNativeBridge';
 import { syntheticCheckupDocument } from '../../../medicalDocuments/testSupport/syntheticCheckupDocument';
 import { broadPossibilityDocumentReport as broadReport } from '../testSupport/mountedPossibilityDocumentReport';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
-jest.mock('../../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-  openLocalStorage: jest.fn(),
-}));
-jest.mock('../../../ragConversation/conversationExecutionNative');
 registerOverviewNativeSceneFixture();
 
 type Seed = {

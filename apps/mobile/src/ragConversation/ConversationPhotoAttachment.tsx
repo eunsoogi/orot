@@ -32,6 +32,9 @@ export interface ConversationPhotoAttachmentProps {
   readonly disabled?: boolean;
   readonly compact?: boolean;
   readonly pickerDisabled?: boolean;
+  readonly pickerAnchor?: React.ComponentProps<
+    typeof ComposerInlineAction
+  >['anchorRef'];
   readonly pickerCopy?: { label: string; hint?: string };
   readonly sendingInTranscript?: boolean;
   readonly onSelect: () => void;
@@ -56,6 +59,7 @@ export function ConversationPhotoAttachment({
   disabled = false,
   compact = false,
   pickerDisabled = false,
+  pickerAnchor,
   pickerCopy = {
     label: t('ragConversation.photo.select'),
     hint: t('ragConversation.photo.selectHint'),
@@ -178,13 +182,14 @@ export function ConversationPhotoAttachment({
       ) : null}
       <View style={composerStyles.composerRow}>
         <ComposerInlineAction
+          anchorRef={pickerAnchor}
           accessibilityRole="button"
           accessibilityLabel={pickerCopy.label}
           accessibilityHint={pickerCopy.hint}
           accessibilityState={{ disabled: selectDisabled }}
           disabled={selectDisabled}
           onPress={onSelect}
-          style={styles.action}
+          style={[composerStyles.composerSendSlot, composerStyles.send]}
           symbolName="plus"
         />
         {children}
@@ -229,13 +234,6 @@ const styles = StyleSheet.create({
     height: 22,
     borderRadius: appRadii.full,
     backgroundColor: appColors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  action: {
-    width: 44,
-    height: 44,
-    flexShrink: 0,
     alignItems: 'center',
     justifyContent: 'center',
   },

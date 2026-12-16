@@ -8,7 +8,7 @@ const { join, resolve } = require('node:path') as {
 };
 declare const __dirname: string;
 import type { SavedPeriodSummarySource } from '../../diseaseHypotheses/savedSummaries';
-import { reference } from '../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../diseaseHypotheses/testSupport/taskTestSupport';
 import { assertPeriodNotRemoved } from '../conversationPeriodRemoval';
 
 /** Keep the native exact allowlist in sync with static source SQL, never bindings

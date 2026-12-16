@@ -1,3 +1,6 @@
+import '../../../test-support/mocks/safeArea';
+import '../../../test-support/mocks/modelSettingsSave';
+import '../testSupport/mockVoiceSettingsStore';
 import { saveReviewedOpenAiVoicePair } from '../saveReviewedOpenAiVoicePair';
 import * as voiceConsentView from '../testSupport/voiceSettingsAlerts';
 import { waitForRefreshEnabled } from '../testSupport/voiceSettingsViewFixture';
@@ -16,26 +19,7 @@ jest.mock('../saveReviewedOpenAiVoicePair', () => ({
   saveReviewedOpenAiVoicePair: jest.fn(async () => () => true),
 }));
 // Native account/grant coordination has SQLite service tests; retain this view's original persistence assertions.
-jest.mock('../../agent/execution/saveModelSettingsConsent', () => ({
-  saveModelSettingsConsent: async (input: {
-    store: { save(value: unknown): Promise<void> };
-    selection: unknown;
-  }) => input.store.save(input.selection),
-}));
-jest.mock('../voiceSettingsStore', () => ({
-  voiceSettingsStore: {
-    load: jest.fn(),
-    save: jest.fn(),
-    accountStatus: jest.fn(),
-    accountRevisionMatches: jest.fn(() => true),
-    discoverModels: jest.fn(),
-    subscribe: jest.fn(() => () => {}),
-  },
-}));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
+
 jest.mock('../voiceRuntimeCapability', () => ({
   hasLiveVoiceRuntime: jest.fn(() => false),
   hasLiveResponsesRuntime: () => true,

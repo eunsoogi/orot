@@ -1,3 +1,4 @@
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { AccessibilityInfo, Alert } from 'react-native';
 import {
   act,
@@ -6,7 +7,6 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import { runMigrations } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { ConversationScreen } from '../ConversationScreen';
@@ -39,7 +39,7 @@ test.each([
             .spyOn(AccessibilityInfo, 'isReduceMotionEnabled')
             .mockResolvedValue(true)
         : undefined;
-    await runMigrations(connection.database);
+    await prepareBorrowedDatabase(connection.database);
     const storage = createConversationArtifactStorage(connection.database);
     let receive!: (event: ConversationExecutionEvent) => void;
     let leaseId = '';

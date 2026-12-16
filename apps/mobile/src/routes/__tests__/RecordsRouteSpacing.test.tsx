@@ -1,14 +1,11 @@
+import '../../../test-support/mocks/navigationLeaveRegistration';
+import '../../../test-support/mocks/hiddenSymbols';
 import { render, screen } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 import { RecordsRoute } from '../RecordsRoute';
 import { hubSpacing } from '../../layout/hubSpacing';
 import { NavigationRouteScrollView } from '../../navigation/NavigationRouteScrollView';
 import { NavigationOcclusionContext } from '../../navigation/useNavigationContentInset';
-
-jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
-}));
 
 test('reserves the navigation overlap and the Records end gutter only once', async () => {
   await render(

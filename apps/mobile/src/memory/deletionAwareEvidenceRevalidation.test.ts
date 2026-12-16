@@ -1,3 +1,4 @@
+import '../../test-support/mocks/localAndMemoryStorage';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import type { SqlDatabase } from '@orot/storage';
 import { openEncryptedStorage } from '@orot/storage';
@@ -15,12 +16,7 @@ import {
   openLocalAgentMemoryDatabase,
   openLocalStorage,
 } from '../storage/secureDatabase';
-import { createDeletionResume } from './__fixtures__/deletionAwareEvidenceTestSupport';
-
-jest.mock('../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  openLocalStorage: jest.fn(),
-}));
+import { createDeletionResume } from './testSupport/deletionAwareEvidenceTestSupport';
 
 describe('deleted evidence checkpoint revalidation', () => {
   it('connects live references, deletion tombstones, and a reopened database to runtime resume', async () => {

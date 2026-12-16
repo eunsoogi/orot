@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import { createDailyReportIdentity } from '@orot/domain';
 import { fireEvent, render } from '@testing-library/react-native';
 import { AppState } from 'react-native';
@@ -15,7 +16,6 @@ import { ConversationMessage } from '../ConversationMessage';
 import { dailyConversationReportHeadings } from '../dailyConversationReportTemplate';
 import { savedHistoryTranscript } from '../conversationSavedHistoryDisplay';
 
-jest.mock('../conversationExecutionNative');
 test('persisted daily metadata uses the canonical report and its exact tap-only source action', async () => {
   const f = await setup();
   const original = AppState.currentState;

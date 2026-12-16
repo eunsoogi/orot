@@ -1,3 +1,4 @@
+import '../testSupport/mockReportReader';
 import { expectSelectedMaterial } from '../../ragConversation/testSupport/expectSelectedMaterial';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
@@ -21,11 +22,6 @@ import {
   createGeneratedReportReader,
   openGeneratedReportReader,
 } from '../readers';
-
-jest.mock('../readers', () => ({
-  ...jest.requireActual('../readers'),
-  openGeneratedReportReader: jest.fn(),
-}));
 
 const action = '원본 질병 가능성을 기억에 보관하기';
 const narrative = 'Synthetic comparison of supported possibilities.';

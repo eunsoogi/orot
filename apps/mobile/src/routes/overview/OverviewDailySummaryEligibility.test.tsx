@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/safeArea';
 import { formatDateTime } from '../../i18n';
 import {
   fireEvent,
@@ -161,11 +162,6 @@ test('Daily shows only the inline takeaway and opens the saved A2UI details', as
     await view.unmount();
   }
 });
-
-jest.mock(
-  'react-native-safe-area-context',
-  () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
-);
 
 test('completed generation failure explains the failure without offering a saved-head retry', async () => {
   const retry = jest.fn();

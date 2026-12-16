@@ -6,7 +6,7 @@ import { createConversationToolBundle } from '../../../conversationTools/convers
 import { conversationHistoryAction } from '../conversationHistoryAction';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { executionOptions } from '../featureServiceExecution';
-import { localData } from '../featureServiceFixtures';
+import { localData } from './featureServiceFixtures';
 import { createResearchInputTracker } from '../researchInputTracker';
 import { publicEvidenceFixture } from './publicWebEvidenceTestSupport';
 

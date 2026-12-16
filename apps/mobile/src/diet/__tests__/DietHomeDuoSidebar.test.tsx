@@ -1,3 +1,7 @@
+import '../../../test-support/mocks/navigationLeaveRegistration';
+import '../testSupport/mockMealPhotoNative';
+import '../testSupport/mockMealPrompts';
+import '../testSupport/mockMealSessionDate';
 import { AccessibilityInfo } from 'react-native';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import type { NavigationRootLayout } from '../../navigation/navigationRootLayout';
@@ -17,25 +21,8 @@ import {
 import { dietScreenFixture } from '../testSupport/dietScreenSupport';
 
 /** #3246: Duo 식단 목록 keeps "+" and undo on the measured side rail. */
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
-}));
 jest.mock('../../navigation/useNavigationActionPlacement', () => ({
   useNavigationActionPlacement: jest.fn(() => 'contextual'),
-}));
-jest.mock('../dietPrompts', () => ({
-  chooseAddPhotoSource: jest.fn(async () => 'album'),
-  askForAnotherShot: jest.fn(async () => false),
-  explainCameraDenied: jest.fn(async () => false),
-  confirmMealDeletion: jest.fn(async () => true),
-}));
-jest.mock('../dietSession', () => ({
-  ...jest.requireActual('../dietSession'),
-  localDateKey: () => '2026-12-07',
-}));
-jest.mock('../mealPhotoNative', () => ({
-  ...jest.requireActual('../mealPhotoNative'),
-  mealPhotoNative: jest.fn(),
 }));
 
 let fixture: Awaited<ReturnType<typeof dietScreenFixture>>;

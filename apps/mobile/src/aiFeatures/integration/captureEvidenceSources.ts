@@ -57,7 +57,10 @@ export async function captureEvidenceSources(
       );
     if (read.status !== 'available')
       throw new Error('The cited source changed before saving.');
-    if (read.document.sourceKind === 'conversation_photo')
+    if (
+      read.document.sourceKind === 'conversation_photo' ||
+      read.document.sourceKind === 'conversation_evidence'
+    )
       throw new RetainedSourceInvalidError(
         'Conversation photos require their request owner.',
       );

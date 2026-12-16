@@ -1,19 +1,18 @@
-import { NativeModules } from 'react-native';
+import { mockNativeModulePerTest } from '../../../test-support/installNativeModule';
 import {
   readConversationProcessIdentity,
   isDifferentConversationProcess,
 } from '../conversationProcessIdentity';
-const original = NativeModules.ConversationExecutionModule;
+
+const setExecution = mockNativeModulePerTest('ConversationExecutionModule');
+
 const first = '12345678-1234-4234-8234-123456789abc';
 const second = '22345678-1234-4234-8234-123456789abc';
-afterEach(() => {
-  NativeModules.ConversationExecutionModule = original;
-});
 
 test('only a new verified native process identity proves a different owner', async () => {
-  NativeModules.ConversationExecutionModule = {
+  setExecution({
     processIdentity: async () => first,
-  };
+  });
   const signal = new AbortController().signal;
   const current = await readConversationProcessIdentity(signal);
   expect(current).toBeDefined();
@@ -29,9 +28,9 @@ test('only a new verified native process identity proves a different owner', asy
 test.each([null, undefined, '', 'pid:123', 'invalid-uuid'])(
   'missing, locked or malformed native identity fails closed: %s',
   async value => {
-    NativeModules.ConversationExecutionModule = {
+    setExecution({
       processIdentity: async () => value,
-    };
+    });
     expect(
       await readConversationProcessIdentity(new AbortController().signal),
     ).toBeUndefined();
@@ -40,19 +39,19 @@ test.each([null, undefined, '', 'pid:123', 'invalid-uuid'])(
 
 test('bridge absence, rejection and late abort cannot prove owner death', async () => {
   const control = new AbortController();
-  NativeModules.ConversationExecutionModule = undefined;
+  setExecution(undefined);
   expect(await readConversationProcessIdentity(control.signal)).toBeUndefined();
-  NativeModules.ConversationExecutionModule = {
+  setExecution({
     processIdentity: async () => {
       throw new Error('unavailable');
     },
-  };
+  });
   expect(await readConversationProcessIdentity(control.signal)).toBeUndefined();
-  NativeModules.ConversationExecutionModule = {
+  setExecution({
     processIdentity: async () => {
       control.abort();
       return first;
     },
-  };
+  });
   expect(await readConversationProcessIdentity(control.signal)).toBeUndefined();
 });

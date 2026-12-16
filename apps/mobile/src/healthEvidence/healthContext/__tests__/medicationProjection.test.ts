@@ -9,7 +9,7 @@ import { createVisitQuestionEvidenceAliases } from '../../../agent/visitQuestion
 import {
   visitHealthFixture,
   periodWindow,
-} from '../../../agent/visitQuestions/testing/healthContextFixture';
+} from '../../../agent/visitQuestions/testSupport/healthContextFixture';
 import { importedDoseEvent } from '../../../../../../packages/storage/__tests__/localQueryTestSupport';
 
 const medication: HealthMedicationProfile = {

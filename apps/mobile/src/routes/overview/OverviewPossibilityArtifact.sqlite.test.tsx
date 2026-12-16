@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
 import { registerOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import {
@@ -20,7 +21,6 @@ import {
   stockSender,
 } from './testSupport/overviewPossibilityFixture';
 
-jest.mock('../../ragConversation/conversationExecutionNative');
 registerOverviewNativeSceneFixture();
 
 test.each(['typed', 'identical legacy', 'inherited public evidence'] as const)(

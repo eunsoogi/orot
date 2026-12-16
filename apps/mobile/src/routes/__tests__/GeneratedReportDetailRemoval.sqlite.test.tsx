@@ -1,7 +1,5 @@
-import {
-  ownedPossibilityFixture,
-  savedAnswer,
-} from '../../generatedReports/testSupport/ownedPossibilityFixture';
+import '../testSupport/mockEmptyRecordings';
+import { ownedConversationMaterialFixture } from '../../generatedReports/testSupport/ownedPossibilityFixture';
 import { installReportProtection } from '../testSupport/reportProtection';
 import {
   act,
@@ -18,7 +16,7 @@ import {
 } from '../../generatedReports/catalog';
 import { generatedReportCopy } from '../../generatedReports/text';
 import { createNavigationGeometrySnapshot } from '../../navigation/navigationGeometry';
-import { openGeometry } from '../../navigation/__fixtures__/navigationOpenGeometry';
+import { openGeometry } from '../../navigation/testSupport/navigationOpenGeometry';
 import { readProtectedRecentMaterialPage } from '../../generatedReports/certifiedRecentMaterialPage';
 import { openGeneratedReportReader } from '../../generatedReports/readers';
 import { loadRecentMaterial } from '../../generatedReports/recentMaterialReader';
@@ -30,21 +28,19 @@ import { conversationExecutionNative } from '../../ragConversation/conversationE
 import { recentTestExecution } from '../testSupport/recentRecordsRouteTestSupport';
 import { renderRecordsRouteTest } from '../testSupport/renderRecordsRouteTest';
 
+jest.mock('../../ragConversation/conversationExecutionNative', () =>
+  require('../../../test-support/conversationExecutionNativeMock').conversationExecutionNativeMock(),
+);
+jest.mock('react-native-safe-area-context', () =>
+  require('../../../test-support/safeAreaMock').safeAreaMock(),
+);
+
 let mockGeometry: ReturnType<typeof createNavigationGeometrySnapshot>;
 jest.mock('../../navigation/NavigationGeometryProvider', () => ({
   ...jest.requireActual('../../navigation/NavigationGeometryProvider'),
   useNavigationGeometry: () => mockGeometry,
 }));
-jest.mock('../testSupport/recordsRouteTestProps', () => {
-  const actual = jest.requireActual('../testSupport/recordsRouteTestProps');
-  return {
-    ...actual,
-    recordsRouteTestProps: () => ({
-      ...actual.recordsRouteTestProps(),
-      recordings: [],
-    }),
-  };
-});
+
 jest.mock('../../generatedReports/readers', () => ({
   ...jest.requireActual('../../generatedReports/readers'),
   openGeneratedReportReader: jest.fn(),
@@ -52,26 +48,15 @@ jest.mock('../../generatedReports/readers', () => ({
 jest.mock('../../generatedReports/recentMaterialReader', () => ({
   loadRecentMaterial: jest.fn(),
 }));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
-describe.each(['Summary', 'Possibility'])('%s', kind => {
+describe.each(['Summary', 'Possibility', 'Pattern'])('%s', kind => {
+  const outcomes = ['commit', 'retire', 'lock', 'foreign', 'stale'];
+  if (kind === 'Pattern') outcomes.push('append');
   test.each([
-    ['catalog', 'commit'],
-    ['recent', 'commit'],
-    ['catalog', 'retire'],
-    ['recent', 'retire'],
-    ['catalog', 'lock'],
-    ['recent', 'lock'],
-    ['catalog', 'foreign'],
-    ['recent', 'foreign'],
-    ['catalog', 'stale'],
-    ['recent', 'stale'],
+    ...outcomes.flatMap(outcome => [
+      ['catalog', outcome] as const,
+      ['recent', outcome] as const,
+    ]),
     ...(kind === 'Possibility'
       ? ([
           ['recent', 'linked'],
@@ -91,7 +76,7 @@ describe.each(['Summary', 'Possibility'])('%s', kind => {
       const f =
         kind === 'Summary'
           ? await standaloneHealthSummaryFixture()
-          : await ownedPossibilityFixture();
+          : await ownedConversationMaterialFixture(kind === 'Pattern');
       const { generation, restore } = installReportProtection();
       try {
         jest
@@ -127,7 +112,7 @@ describe.each(['Summary', 'Possibility'])('%s', kind => {
         await waitFor(() =>
           expect(
             screen.getByText(
-              kind === 'Summary' ? historicalSummaryText : savedAnswer,
+              'expectedText' in f ? f.expectedText : historicalSummaryText,
             ),
           ).toBeVisible(),
         );
@@ -181,10 +166,13 @@ describe.each(['Summary', 'Possibility'])('%s', kind => {
           );
           return;
         }
-        if (outcome === 'lock' || outcome === 'stale') {
-          if (outcome === 'stale')
+        if (outcome === 'lock' || outcome === 'stale' || outcome === 'append') {
+          if (outcome === 'append') {
+            if (!('save' in f)) throw Error('Expected a conversation');
+            await f.save('added', { question: 'Another synthetic question' });
+          } else if (outcome === 'stale')
             await f.database.execute(
-              kind === 'Possibility'
+              kind !== 'Summary'
                 ? 'UPDATE conversation_artifact_sessions SET version=version+1 WHERE id=(SELECT session_id FROM conversation_artifacts WHERE id=?)'
                 : "UPDATE symptom_summary_runs SET model_name='changed' WHERE id=?",
               [f.row.id],
@@ -195,6 +183,9 @@ describe.each(['Summary', 'Possibility'])('%s', kind => {
             );
           await act(async () => confirm?.());
           await waitFor(() => expect(alert).toHaveBeenCalledTimes(3));
+          expect(alert.mock.calls[2]?.[0]).toBe(
+            generatedReportCopy.catalogRemoveFailed,
+          );
           expect(await f.body()).toEqual(original);
           expect(nav.getSnapshot().currentRoute.name).toBe(
             'generated-report-detail',

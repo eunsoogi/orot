@@ -8,7 +8,7 @@ import {
   evidenceSpan as evidenceSpanFixture,
   now,
   sourceRecord as sourceRecordFixture,
-} from '../../../agent/visitQuestions/testing/persistenceFixtures';
+} from '../../../agent/visitQuestions/testSupport/persistenceFixtures';
 import type { AiFeatureLocalData } from '../localData';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { createVisitQuestionSourceService } from '../visitQuestionSourceRegistration';

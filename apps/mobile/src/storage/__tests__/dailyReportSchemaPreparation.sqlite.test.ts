@@ -1,5 +1,9 @@
+import {
+  prepareBorrowedDatabase,
+  withMigratedDatabase,
+} from '../../../test-support/withMigratedDatabase';
 import { createDailyReportIdentity } from '@orot/domain';
-import { runMigrations, type SqlDatabase } from '@orot/storage';
+import { type SqlDatabase } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createDailyReportStorage } from '../dailyReportStorage';
 import {
@@ -15,7 +19,7 @@ async function seededReportStore(injectFailure?: () => void) {
   const sqlite = openSqliteTestDatabase(':memory:');
   const queries: string[] = [];
   try {
-    await runMigrations(sqlite.database);
+    await prepareBorrowedDatabase(sqlite.database);
     const traced =
       (execute: SqlDatabase['execute']): SqlDatabase['execute'] =>
       async (sql, values) => {
@@ -109,9 +113,7 @@ test('one failed initialization is shared but does not poison the next caller', 
 
 test('a newly opened Overview does not retire the chart when today and tomorrow have no Daily Report heads', async () => {
   for (let i = 0; i < 2; i++) {
-    const sqlite = openSqliteTestDatabase(':memory:');
-    try {
-      await runMigrations(sqlite.database);
+    await withMigratedDatabase(async sqlite => {
       const owner = guardedNativeDatabase(sqlite.database);
       await createSymptomSummaryStorage(owner).list();
       const database = agentMemoryDatabaseFacade(owner);
@@ -139,9 +141,7 @@ test('a newly opened Overview does not retire the chart when today and tomorrow 
       } finally {
         epoch.dispose();
       }
-    } finally {
-      sqlite.close();
-    }
+    });
   }
 });
 
@@ -153,10 +153,8 @@ test.each([
 ] as const)(
   'the Overview probe returns the head state it read, with no strict lookup or reread, when a write overlaps (%s)',
   async mode => {
-    const sqlite = openSqliteTestDatabase(':memory:');
     const controller = new AbortController();
-    try {
-      await runMigrations(sqlite.database);
+    await withMigratedDatabase(async sqlite => {
       if (mode !== 'concurrent head') {
         await sqlite.database.execute(
           'INSERT INTO daily_report_heads(identity_key, active_run_id, revision, deleted) VALUES (?, NULL, 1, 1)',
@@ -219,8 +217,6 @@ test.each([
           cancelled: 'error',
         }[mode],
       );
-    } finally {
-      sqlite.close();
-    }
+    });
   },
 );

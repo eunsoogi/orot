@@ -10,7 +10,7 @@ export async function openDailyReportDatabase(
 /** Bind a Daily operation to the exact encrypted connection without reopening it. */
 export async function openDailyReportPresentationOwner() {
   const { openLocalAgentMemoryDatabase, isCurrentLocalAgentMemoryDatabase } =
-    await import('../../storage/secureDatabase');
+    require('../../storage/secureDatabase') as typeof import('../../storage/secureDatabase');
   const database = await openLocalAgentMemoryDatabase();
   return {
     database,

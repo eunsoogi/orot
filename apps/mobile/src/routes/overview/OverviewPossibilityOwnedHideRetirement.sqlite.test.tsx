@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import { AppState } from 'react-native';
 import {
   act,
@@ -17,7 +18,6 @@ import {
 } from './testSupport/overviewPossibilityFixture';
 import { registerOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 
-jest.mock('../../ragConversation/conversationExecutionNative');
 registerOverviewNativeSceneFixture();
 
 test.each(['pending', 'committed'] as const)(

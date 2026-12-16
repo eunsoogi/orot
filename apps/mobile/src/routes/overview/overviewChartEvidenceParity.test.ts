@@ -1,8 +1,5 @@
-import {
-  createRecordRepository,
-  runMigrations,
-  type SqlDatabase,
-} from '@orot/storage';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
+import { createRecordRepository, type SqlDatabase } from '@orot/storage';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
 import * as reports from '../../healthEvidence/healthContext/healthContextReport';
@@ -28,7 +25,7 @@ test('Overview charts skip the AI workout-overlap enrichment while only Workout 
       ),
   });
   try {
-    await runMigrations(fixture.database);
+    await prepareBorrowedDatabase(fixture.database);
     const repo = createRecordRepository(fixture.database);
     // Unequal raw values still produce one same-sensor daily range and sample mean.
     for (const [minute, amount] of [

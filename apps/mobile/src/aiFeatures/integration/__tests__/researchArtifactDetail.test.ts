@@ -1,17 +1,14 @@
-import { runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { createResearchArtifactStorage } from '../../../storage/researchArtifactStorage';
 import { createResearchArtifactDiscovery } from '../researchArtifactDiscovery';
 import { createResearchArtifactTool } from '../researchArtifactTool';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import { retainLiteratureResults } from '../researchRetention';
 import { presentEvidenceSource } from '../evidenceSourcePresentation';
 
 test('publication detail preserves the public snapshot without inventing an abstract', async () => {
-  const db = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(db.database);
+  await withMigratedDatabase(async db => {
     const research = createResearchArtifactStorage(db.database);
     const data = Object.assign(localData([]).data, {
       openResearchArtifactStorage: async () => research,
@@ -73,15 +70,11 @@ test('publication detail preserves the public snapshot without inventing an abst
     expect(JSON.stringify(presentEvidenceSource(detail.document))).toContain(
       '초록 원문은 저장되지 않았습니다',
     );
-  } finally {
-    db.close();
-  }
+  });
 });
 
 test('bounded research search pages older results and rejects a changed source', async () => {
-  const db = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(db.database);
+  await withMigratedDatabase(async db => {
     const storage = createResearchArtifactStorage(db.database);
     const snapshot = {
       createdAt: '2026-10-05T00:00:00.000Z',
@@ -156,7 +149,5 @@ test('bounded research search pages older results and rejects a changed source',
     expect(
       (await registry.readSource(first.items[0]!, request.signal)).status,
     ).toBe('missing');
-  } finally {
-    db.close();
-  }
+  });
 });

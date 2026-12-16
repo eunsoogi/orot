@@ -2,7 +2,7 @@ import { AppState } from 'react-native';
 import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
 import { act, renderHook } from '@testing-library/react-native';
 import type { Appointment } from '@orot/storage';
-import { createAppointmentStore } from '../../../test-helpers/appointmentStore';
+import { createAppointmentStore } from '../../../test-support/appointmentStore';
 import { useAppOverviewData } from '../useAppOverviewData';
 import { savedSource } from '../../recording/recordingScreenSupport';
 

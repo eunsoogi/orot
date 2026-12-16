@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/safeArea';
+import '../../../test-support/mocks/liveVoiceRuntime';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import { t } from '../../i18n';
 import { assertVerifiedVoicePairRows } from '../testSupport/voicePairMountedAssertions';
@@ -7,20 +9,13 @@ import { createLiveVoicePreferenceStore } from '../liveVoicePreferenceStore';
 import { voiceSettingsStore } from '../voiceSettingsStore';
 import { saveReviewedOpenAiVoicePair } from '../saveReviewedOpenAiVoicePair';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 jest.mock('../liveResponsesSettings', () => ({
   loadLiveResponsesSettings: jest.fn(async () => ({ kind: 'off' })),
 }));
 jest.mock('../saveReviewedOpenAiVoicePair', () => ({
   saveReviewedOpenAiVoicePair: jest.fn(),
 }));
-jest.mock('../voiceRuntimeCapability', () => ({
-  hasLiveVoiceRuntime: () => true,
-  hasLiveResponsesRuntime: () => true,
-}));
+
 jest.mock('../voiceSettingsStore', () => ({
   voiceSettingsStore: {
     load: jest.fn(),

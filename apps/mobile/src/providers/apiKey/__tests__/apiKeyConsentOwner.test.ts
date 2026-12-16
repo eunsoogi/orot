@@ -1,3 +1,4 @@
+import { mockKeychain } from '../testSupport/mockApiKeychain';
 import type { OutboundProcessingRequest } from '@orot/agent-runtime';
 import { resolveSettingsConsentOwner } from '../../../agent/execution/settingsConsentOwner';
 import { resolveSelectedAiProvider } from '../../../aiFeatures/integration/provider';
@@ -9,24 +10,7 @@ import {
 import { createCredentialMutationOwner } from '../../../agent/execution/credentialMutation';
 import { apiKeyProviders } from '../apiKeyProviderRegistry';
 import { apiKeyCredentialStore } from '../apiKeyCredentialStore';
-import { syntheticKeychain } from '../testSupport/syntheticApiHttp';
 
-const mockKeychain = syntheticKeychain();
-jest.mock('react-native-keychain', () => ({
-  ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'device-only' },
-  getGenericPassword: (...args: never[]) =>
-    (mockKeychain.module.getGenericPassword as (...a: never[]) => unknown)(
-      ...args,
-    ),
-  setGenericPassword: (...args: never[]) =>
-    (mockKeychain.module.setGenericPassword as (...a: never[]) => unknown)(
-      ...args,
-    ),
-  resetGenericPassword: (...args: never[]) =>
-    (mockKeychain.module.resetGenericPassword as (...a: never[]) => unknown)(
-      ...args,
-    ),
-}));
 const mockSelection = createCredentialMutationOwner();
 jest.mock('../../selection/keychainSelectionStore', () => ({
   providerSelectionStore: {

@@ -2,7 +2,7 @@ import { healthContextFixture } from '../../aiFeatures/integration/testSupport/h
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import { createManualHistoryRepository } from '@orot/storage';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
-import { reference } from '../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../diseaseHypotheses/testSupport/taskTestSupport';
 import { audioSource } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
 
 test('deleting an unrelated recording sharing a health observation ID preserves its conversation', async () => {

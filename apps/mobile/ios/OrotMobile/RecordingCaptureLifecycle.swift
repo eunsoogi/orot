@@ -22,7 +22,7 @@ extension RecordingModule {
     ) throws {
         let identifier = UUID().uuidString.lowercased()
         let url = try RecordingStartDiagnostic.run(.fileLocation) {
-            try RecordingFileSecurity.fileURL(id: identifier, extension: "m4a")
+            try RecordingCaptureFiles.shared.reserve(id: identifier, extension: "m4a")
         }
         pendingRecordingURL = url
         guard let token = captureAudioToken else { throw AudioSessionOwnership.Failure.stale }
@@ -46,7 +46,7 @@ extension RecordingModule {
         try RecordingStartDiagnostic.run(.recorderPreparation) {
             guard recorder.prepareToRecord() else { throw RecordingModuleError.prepareFailed }
         }
-        _ = try RecordingStartDiagnostic.run(.fileProtection) { try RecordingFileSecurity.protect(url) }
+        try RecordingStartDiagnostic.run(.fileProtection) { try RecordingCaptureFiles.shared.protectOpen(url) }
         try RecordingStartDiagnostic.run(.recorderStart) {
             guard recorder.record() else { throw RecordingModuleError.startFailed }
         }
@@ -66,11 +66,7 @@ extension RecordingModule {
                 syntheticStartFailurePoint = nil
                 throw RecordingModuleError.syntheticStartFailure
             }
-            let url = try RecordingFileSecurity.fileURL(
-                id: identifier,
-                extension: "caf",
-                allowUnverifiedProtectionForSimulator: true,
-            )
+            let url = try RecordingCaptureFiles.shared.reserve(id: identifier, extension: "caf")
             pendingRecordingURL = url
             let capture = try RecordingSyntheticCapture(url: url)
             syntheticCapture = capture
@@ -78,11 +74,46 @@ extension RecordingModule {
                 syntheticStartFailurePoint = nil
                 throw RecordingModuleError.syntheticStartFailure
             }
-            _ = try RecordingFileSecurity.protect(url, allowUnverifiedProtectionForSimulator: true)
+            try RecordingCaptureFiles.shared.protectOpen(url, synthetic: true)
             beginSession(identifier: identifier, url: url)
             resolve(snapshot())
         }
     #endif
+
+    func registerPendingStop() {
+        RecordingCaptureFiles.shared.whenAvailable { [weak self] in
+            self?.workQueue.async { [weak self] in self?.restorePendingStop() }
+        }
+    }
+
+    func restorePendingStop() {
+        guard status == .idle, !startInProgress, let take = RecordingCaptureFiles.shared.takePendingStop() else { return }
+        recordingID = take.url.deletingPathExtension().lastPathComponent
+        recordingURL = take.url
+        startedAt = take.stop.startedAt
+        lastDurationMs = take.stop.durationMs
+        pendingStop = take.stop
+        consentAcknowledged = false
+        status = .paused
+        emitState()
+    }
+
+    func publishWhenUnlocked(_ publish: @escaping () throws -> Void, fail: @escaping () -> Void) {
+        let files = RecordingCaptureFiles.shared
+        files.whenAvailable {
+            self.workQueue.async {
+                do {
+                    try publish()
+                } catch {
+                    if files.isAvailable {
+                        fail()
+                    } else {
+                        self.publishWhenUnlocked(publish, fail: fail)
+                    }
+                }
+            }
+        }
+    }
 
     func beginSession(identifier: String, url: URL) {
         recordingID = identifier

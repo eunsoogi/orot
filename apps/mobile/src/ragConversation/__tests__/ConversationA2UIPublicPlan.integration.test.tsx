@@ -1,7 +1,8 @@
+import { installProviderDiagnosticsBridge } from '../../../test-support/providerDiagnosticsBridge';
 import { providerSuccess } from '@orot/model-runtime';
 import { publicResponse } from '../../aiFeatures/integration/testSupport/publicWebEvidenceTestSupport';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { AccessibilityInfo, AppState, NativeModules } from 'react-native';
+import { AccessibilityInfo, AppState } from 'react-native';
 import { t } from '../../i18n';
 import { createConversationSessions } from '../conversationSessions';
 import {
@@ -22,9 +23,9 @@ test.each(scenarios)(
   'stock consented web search and ChatGPT Plan terminal result: %s',
   async mode => {
     const oldPhase = AppState.currentState;
-    const oldDiagnostic = NativeModules.OrotProviderDiagnostics;
+
     const report = jest.fn();
-    NativeModules.OrotProviderDiagnostics = { enabled: true, report };
+    const restoreDiagnostics = installProviderDiagnosticsBridge(report);
     AppState.currentState = 'active';
     const motion = jest
       .spyOn(AccessibilityInfo, 'isReduceMotionEnabled')
@@ -122,7 +123,7 @@ test.each(scenarios)(
       store.dispose();
       motion.mockRestore();
       AppState.currentState = oldPhase;
-      NativeModules.OrotProviderDiagnostics = oldDiagnostic;
+      restoreDiagnostics();
     }
   },
 );

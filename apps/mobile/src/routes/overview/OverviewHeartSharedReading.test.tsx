@@ -1,13 +1,9 @@
+import '../../../test-support/mocks/focusedNavigator';
 import { render, screen, within } from '@testing-library/react-native';
 import { OverviewHeartPanel } from './OverviewHeartPanel';
 import type { WorkoutPeriodResult } from '../../healthkit/workoutPeriodNativeRead';
 import { t } from '../../i18n';
 import { StartupOverviewViewReceipts } from '../../appEntry/StartupOverviewViewReceipts';
-
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'),
-  useIsFocused: () => true,
-}));
 
 const readings = [
   'heartRate',

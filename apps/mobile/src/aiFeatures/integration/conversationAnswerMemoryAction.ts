@@ -9,6 +9,7 @@ import type {
   AnswerMemoryTerminalOperation,
 } from '../../storage/conversationAnswerMemoryTerminalReceipt';
 import { t } from '../../i18n';
+import { answerMemoryAvailable } from './conversationSaveAvailability';
 import type { RagConversationObserver } from '../../ragConversation/service';
 import type { AiFeatureLocalData } from './localData';
 import {
@@ -38,8 +39,7 @@ export function conversationAnswerMemoryAction(input: {
   const { data, observer, terminalRunId } = input;
   const owner = observer?.retentionSession;
   const currentRequestId = observer?.retentionRequestId;
-  const { archived, target, providerOwner, eligible } =
-    answerMemorySelection(input);
+  const { archived, target, providerOwner } = answerMemorySelection(input);
   const confirm = observer?.confirmHistorySave;
   let receipt: 'not_attempted' | 'not_saved' | AnswerMemoryBookmarkDisposition =
     'not_attempted';
@@ -101,16 +101,13 @@ export function conversationAnswerMemoryAction(input: {
       pending.guard.dispose();
     }
   };
-  const available =
-    observer?.inputOrigin === 'composer' &&
-    !observer.photoInput &&
-    !observer.selectedRecordingTranscript &&
-    owner &&
-    currentRequestId &&
-    confirm &&
-    data.openConversationArtifactStorage &&
-    eligible;
-  if (!available || !owner || !currentRequestId || !target || !confirm) {
+  if (
+    !answerMemoryAvailable(input) ||
+    !owner ||
+    !currentRequestId ||
+    !target ||
+    !confirm
+  ) {
     return {
       actions: [] as LocalActionTool[],
       receipt: () => 'not_attempted' as const,

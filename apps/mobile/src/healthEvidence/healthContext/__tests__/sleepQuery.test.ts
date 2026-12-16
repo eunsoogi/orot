@@ -1,6 +1,6 @@
 import { createRecordRepository, runMigrations } from '@orot/storage';
 import { healthObservation } from '../../../../../../packages/storage/__tests__/localQueryTestSupport';
-import { createHealthEvidenceTestDatabase } from '../../localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../testSupport/localEvidenceTestSupport';
 import { readHealthSleepContext } from '../sleepQuery';
 import { healthContextContent } from '../../../aiFeatures/integration/healthContextEvidence';
 import { createHealthContextReader } from '../reader';

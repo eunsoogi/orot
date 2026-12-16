@@ -1,3 +1,4 @@
+import '../testSupport/mockChartKit';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Dimensions } from 'react-native';
 import { normalizeBloodPressureValue } from '../../healthkit/bloodPressure/units';
@@ -7,13 +8,7 @@ import { projectOverviewBloodPressure } from './overviewBloodPressure';
 import {
   bloodPressureReport,
   syntheticPressure,
-} from './overviewBloodPressureFixture';
-
-jest.mock('react-native-chart-kit/v2', () => ({
-  ChartKitProvider: ({ children }: { children: React.ReactNode }) => children,
-  LineChart: () => null,
-  BarChart: () => null,
-}));
+} from './testSupport/overviewBloodPressureFixture';
 
 beforeEach(() => {
   Dimensions.set({

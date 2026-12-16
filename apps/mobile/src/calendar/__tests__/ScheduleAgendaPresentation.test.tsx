@@ -2,7 +2,7 @@ import { fireEvent, render, within } from '@testing-library/react-native';
 import { useWindowDimensions } from 'react-native';
 import { CalendarMonthView } from '../CalendarMonthView';
 import { CalendarSelectionSummary } from '../CalendarSelectionSummary';
-import { appointmentFor, event } from '../calendarTestUtils';
+import { appointmentFor, event } from '../testSupport/calendarTestUtils';
 import {
   formatCalendarEventRange,
   formatCalendarEventStart,

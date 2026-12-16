@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/safeArea';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { Alert, Button } from 'react-native';
@@ -16,11 +17,6 @@ import type {
   EuropePmcMedicalEvidenceService,
   EuropePmcSearchResult,
 } from '../europePmc';
-
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 afterEach(() => jest.restoreAllMocks());
 

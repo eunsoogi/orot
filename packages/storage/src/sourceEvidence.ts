@@ -19,7 +19,7 @@ import {
 } from './recordPersistence';
 import type { RecordMap } from './contracts';
 import type { SqlDatabase, SqlExecutor } from './sql';
-import { deleteSourceEvidence } from './sourceEvidenceDeletion';
+import { deleteSourceEvidence, type SourceDeletionCapture } from './sourceEvidenceDeletion';
 import type { SourceDeletionTimingPhase } from './sourceEvidenceDeletion';
 import type { SqlTimingObserver } from './ownedSqlTiming';
 import { sourceDeletionGroupReader } from './sourceDeletionMembership';
@@ -38,6 +38,7 @@ export interface SourceRecordRepository {
     id: string,
     withinDeletionTransaction?: (transaction: SqlExecutor) => Promise<void>,
     observe?: SqlTimingObserver<SourceDeletionTimingPhase>,
+    capture?: SourceDeletionCapture,
   ): Promise<boolean>;
 }
 
@@ -145,8 +146,14 @@ export function createSourceEvidenceRepositories(database: SqlDatabase): {
       });
       noteDatabaseEvidenceMutation(database);
     },
-    async delete(id, withinDeletionTransaction, observe) {
-      const deleted = await deleteSourceEvidence(database, id, withinDeletionTransaction, observe);
+    async delete(id, withinDeletionTransaction, observe, capture) {
+      const deleted = await deleteSourceEvidence(
+        database,
+        id,
+        withinDeletionTransaction,
+        observe,
+        capture,
+      );
       if (deleted) noteDatabaseEvidenceMutation(database);
       return deleted;
     },

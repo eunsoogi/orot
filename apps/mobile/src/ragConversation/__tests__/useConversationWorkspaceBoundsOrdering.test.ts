@@ -1,5 +1,5 @@
+import { measuredHost } from '../../../test-support/measureInWindow';
 import { act, renderHook } from '@testing-library/react-native';
-import type { HostInstance } from 'react-native';
 import { useConversationWorkspaceBounds } from '../useConversationWorkspaceBounds';
 
 jest.mock('../../navigation/NavigationGeometryProvider', () => ({
@@ -15,11 +15,10 @@ test('an older measurement cannot overwrite the latest completed host bounds', a
     height: number,
   ) => void)[] = [];
   const { result } = await renderHook(() => useConversationWorkspaceBounds());
-  result.current.ref.current = {
-    measureInWindow: (
-      callback: (x: number, y: number, width: number, height: number) => void,
-    ) => callbacks.push(callback),
-  } as unknown as HostInstance;
+  result.current.ref.current = measuredHost(
+    (callback: (x: number, y: number, width: number, height: number) => void) =>
+      callbacks.push(callback),
+  );
   await act(() => {
     result.current.measure();
     result.current.measure();

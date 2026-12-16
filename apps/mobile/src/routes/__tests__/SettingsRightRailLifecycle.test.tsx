@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/safeArea';
 import {
   act,
   fireEvent,
@@ -15,20 +16,16 @@ import {
 import {
   openGeometry,
   rotatedGeometry,
-} from '../../navigation/__fixtures__/navigationOpenGeometry';
+} from '../../navigation/testSupport/navigationOpenGeometry';
 import type { NavigationGeometryPayload } from '../../navigation/navigationGeometry';
 import { createNavigationGeometrySnapshot } from '../../navigation/navigationGeometry';
 import { resolveNavigationRootLayout } from '../../navigation/navigationRootLayout';
 import { createAppleSelectionOption } from '../../providers/selection/options';
-import { selectionStore } from '../../aiFeatures/integration/featureServiceFixtures';
+import { selectionStore } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { AppRouteContent } from '../AppRouteContent';
 import type { AppNavigationRoute } from '../appNavigationRoute';
 import { recordsRouteTestProps } from '../testSupport/recordsRouteTestProps';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 jest.mock('../../storage/settingsConsentRepository', () => ({
   settingsConsentRepository: jest.fn(async () => {
     throw new Error('Synthetic settings fixture has no persistent consent');

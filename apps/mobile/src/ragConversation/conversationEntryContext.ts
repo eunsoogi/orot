@@ -1,3 +1,4 @@
+import { conversationPhotoContextLines } from '../healthEvidence/conversationEvidenceText';
 import { possibilityTemplateInstruction } from './conversationReportTemplate';
 import type { JsonValue } from '@orot/model-runtime';
 import type { EvidenceItem } from '@orot/agent-runtime';
@@ -22,6 +23,10 @@ export function conversationTaskInput(
     !Array.isArray(context) &&
     (context as Readonly<Record<string, JsonValue>>).photoAttachment === true;
   const entryContext = conversationEntryContext(context, evidence);
+  const photoContext =
+    !photo && entryContext?.intent === 'possibilities'
+      ? conversationPhotoContextLines(context)
+      : undefined;
   const answerTemplate = possibilityTemplateInstruction(
     question,
     entryContext?.intent,
@@ -31,6 +36,12 @@ export function conversationTaskInput(
     entryContext,
     ...(answerTemplate ? { answerTemplate } : {}),
     displayTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    ...(photoContext
+      ? {
+          // Dated, untrusted lines without evidence IDs: never citable.
+          conversationPhotoContext: photoContext,
+        }
+      : {}),
     ...(photo
       ? {
           attachmentIntent:

@@ -176,14 +176,18 @@ test('Settings selected-file consent is catalog-registered and separate from pho
   const withoutFile = settingsPermissionsForFeature(
     'conversation',
     'anthropic-api',
-    true,
-    false,
+    {
+      directPhoto: true,
+      selectedFile: false,
+    },
   );
   const withFile = settingsPermissionsForFeature(
     'conversation',
     'anthropic-api',
-    true,
-    true,
+    {
+      directPhoto: true,
+      selectedFile: true,
+    },
   );
   expect(
     withoutFile.some(p => p.purpose === selectedFilePermission.purpose),

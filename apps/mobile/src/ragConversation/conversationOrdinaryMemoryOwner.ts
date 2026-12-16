@@ -107,6 +107,7 @@ export function createConversationOrdinaryMemoryOwner(
           return {
             ...observer,
             bindOrdinaryMemorySidecar: task.bindSidecar,
+            ordinaryMemorySidecarReady: task.sidecarReady,
             hasStandingAuthoredNote: task.hasStandingAuthoredNote,
             authorizeStandingAuthoredMemory:
               task.authorizeStandingAuthoredMemory,

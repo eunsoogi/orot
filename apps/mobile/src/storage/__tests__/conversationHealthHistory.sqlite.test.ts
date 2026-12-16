@@ -1,10 +1,11 @@
+import { openMigratedConnection } from '../../../test-support/withMigratedDatabase';
 import { createLocalEvidenceData } from '../../healthEvidence/localEvidenceData';
 import { createLocalHealthEvidenceRepository } from '../../healthEvidence/localEvidenceRepository';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { toolsFor } from '../../aiFeatures/integration/featureServiceExecution';
 import type { AiFeatureLocalData } from '../../aiFeatures/integration/localData';
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
+import { createRecordRepository } from '@orot/storage';
+import { createHealthEvidenceTestDatabase } from '../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { saveConversationHealthHistory } from '../conversationHealthHistory';
 import { conversationHistoryIntent } from '../../manualHistory/conversationHistoryIntent';
 
@@ -17,8 +18,8 @@ const input = {
 };
 
 async function fixture() {
-  const db = createHealthEvidenceTestDatabase();
-  await runMigrations(db.database);
+  const db = await openMigratedConnection(createHealthEvidenceTestDatabase());
+
   await db.database.execute(
     'CREATE TABLE conversation_artifact_sessions (id TEXT PRIMARY KEY, version INTEGER, hidden INTEGER)',
   );

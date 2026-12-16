@@ -126,13 +126,20 @@ test('requires each required branch-protection job exactly once and completed su
       index === 1 ? { ...job, conclusion: 'skipped' } : job,
     ),
     validContext().ciJobs.slice(1),
+    // A reusable job must come from the selected Code Quality run.
+    validContext().ciJobs.filter((job) => job.name !== 'duplication / Duplication report'),
+    validContext().ciJobs.map((job) =>
+      job.name === 'duplication / Duplication report'
+        ? { ...job, workflow_path: '.github/workflows/duplication-report.yml' }
+        : job,
+    ),
     [...validContext().ciJobs, validContext().ciJobs[0]],
   ]) {
     const result = validateCandidate(validContext({ ciJobs: jobs }));
     assert.equal(result.valid, false);
     assert.equal(result.publicationAllowed, false);
   }
-  assert.equal(REQUIRED_CI_JOBS.length, 17);
+  assert.equal(REQUIRED_CI_JOBS.length, 18);
 });
 
 test('a newer failed dispatch run supersedes an older successful push run', () => {

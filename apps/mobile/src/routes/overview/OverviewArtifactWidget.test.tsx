@@ -17,7 +17,7 @@ import {
   theme,
 } from '../../nextVisitQuestions/testSupport/fixtures';
 import type { HealthSummaryResult } from '../../ragConversation/healthSummary';
-import { reference } from '../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../diseaseHypotheses/testSupport/taskTestSupport';
 
 test.each([
   ['visit-questions', '진료 질문 만들기'],

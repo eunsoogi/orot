@@ -3,7 +3,7 @@ import { DeviceEventEmitter, NativeModules, Platform } from 'react-native';
 import {
   localData,
   memoryTransportFixture,
-} from '../../aiFeatures/integration/featureServiceFixtures';
+} from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import {
   createLiveCommonHealthPort,
   canonicalLiveCommonRegistration,

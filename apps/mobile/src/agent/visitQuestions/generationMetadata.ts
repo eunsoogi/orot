@@ -11,6 +11,7 @@ import type { VisitQuestionCandidate } from './taskContract';
 export async function captureQuestionGeneration(
   question: VisitQuestionCandidate,
   caveats: readonly VisitQuestionCaveat[],
+  notices: readonly string[] = [],
 ): Promise<VisitQuestionGeneration> {
   const sources = await Promise.all(
     [...question.citations, ...(question.generatedArtifactContext ?? [])].map(
@@ -35,5 +36,35 @@ export async function captureQuestionGeneration(
     version: 1,
     caveats: [...new Set(caveats)],
     sources,
+    ...(notices.length ? { notices: [...new Set(notices)].slice(0, 4) } : {}),
   });
+}
+
+/** Capture metadata only for this generation's new candidates. Saved rows and
+ * edits of a saved list keep what they had: they are not a new generation. */
+export function prepareQuestionGenerations(input: {
+  readonly questions: readonly VisitQuestionCandidate[];
+  readonly expectedSavedQuestions: readonly { readonly id: string }[];
+  readonly generationCaveats?: readonly VisitQuestionCaveat[];
+  readonly generationQuestionIds?: readonly string[];
+  readonly generationNotices?: readonly string[];
+}) {
+  return Promise.all(
+    input.questions.map(question => {
+      if (
+        input.generationCaveats === undefined ||
+        input.expectedSavedQuestions.some(
+          row => row.id === question.identity?.id,
+        ) ||
+        (input.generationQuestionIds &&
+          !input.generationQuestionIds.includes(question.identity!.id))
+      )
+        return undefined;
+      return captureQuestionGeneration(
+        question,
+        input.generationCaveats,
+        input.generationNotices,
+      );
+    }),
+  );
 }

@@ -1,6 +1,7 @@
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import '../../../../test-support/mocks/localStorage';
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
+import { createRecordRepository } from '@orot/storage';
 import type { EvidenceReference } from '@orot/agent-runtime';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createLocalEvidenceData } from '../../../healthEvidence/localEvidenceData';
 import { createLocalHealthEvidenceRepository } from '../../../healthEvidence/localEvidenceRepository';
 import { runRagConversationTurn } from '../../../ragConversation/service';
@@ -10,17 +11,11 @@ import {
 } from '../../../ragConversation/testSupport/conversationEnvelopeFixtures';
 import { openLocalStorage } from '../../../storage/secureDatabase';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import { prepareConversationVisitTarget } from '../conversationVisitTarget';
 
-jest.mock('../../../storage/secureDatabase', () => ({
-  openLocalStorage: jest.fn(),
-}));
-
 test('the real workflow admits only the current selected visit after consent', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const records = createRecordRepository(connection.database);
     jest.mocked(openLocalStorage).mockResolvedValue(records);
     const appointment = {
@@ -113,7 +108,5 @@ test('the real workflow admits only the current selected visit after consent', a
       kind: 'stale_evidence',
     });
     expect(f.generate).not.toHaveBeenCalled();
-  } finally {
-    connection.close();
-  }
+  });
 });

@@ -12,7 +12,7 @@ import {
   healthKit,
   observedAt,
   page,
-} from '../../healthkit/commonObservations/testSyncSupport';
+} from '../../healthkit/commonObservations/testSupport/sync';
 import { AppState } from 'react-native';
 import {
   act,

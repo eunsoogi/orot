@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/deviceKeychain';
 import { getGenericPassword, setGenericPassword } from 'react-native-keychain';
 import {
   voiceSettingsStore,
@@ -6,11 +7,6 @@ import {
 import { canActivateVoiceModel } from '../voiceActivation';
 import { Alert } from 'react-native';
 
-jest.mock('react-native-keychain', () => ({
-  ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'device-only' },
-  getGenericPassword: jest.fn(),
-  setGenericPassword: jest.fn(),
-}));
 const read = jest.mocked(getGenericPassword);
 const write = jest.mocked(setGenericPassword);
 const api = { mode: 'openai-api' as const, model: 'gpt-realtime-2.1' };
