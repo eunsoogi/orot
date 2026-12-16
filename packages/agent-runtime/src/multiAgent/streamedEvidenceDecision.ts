@@ -1,4 +1,8 @@
-import { providerSuccess, type LanguageModelProvider } from '@orot/model-runtime';
+import {
+  canStreamOrderedResult,
+  providerSuccess,
+  type LanguageModelProvider,
+} from '@orot/model-runtime';
 import type { ModelTextObserver } from './modelCall';
 import { requiredEvidenceDecision } from './verifiedModelReplay';
 
@@ -46,4 +50,21 @@ export function observeEvidenceDecision(
     },
   };
   return { provider: observed, decision };
+}
+
+/** Choose how a guided request (schema or tools) may stream. An adapter that
+ * declares `structuredOutputStreaming: false` keeps every guided request on
+ * its complete path, except the Conversation early-stop decision when it also
+ * declares an ordered stream. That private stream feeds only the decision:
+ * the display observer sees nothing until the validated result. Undefined
+ * means the request uses the complete path. */
+export function guidedStreamObserver(
+  provider: LanguageModelProvider,
+  onTextEvent?: ModelTextObserver,
+): { readonly observer?: ModelTextObserver } | undefined {
+  const display = provider.capabilities.structuredOutputStreaming;
+  if (display !== false && (display !== true || onTextEvent !== undefined))
+    return { observer: onTextEvent };
+  if (!onTextEvent?.requiresEvidenceFromStream || !canStreamOrderedResult(provider)) return;
+  return { observer: Object.assign(() => undefined, { ...onTextEvent }) };
 }

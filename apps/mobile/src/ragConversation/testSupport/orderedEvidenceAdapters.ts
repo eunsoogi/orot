@@ -16,6 +16,7 @@ import {
   streamKey,
   streamFrame,
   textFrames,
+  textReply,
   toolReply,
 } from '../../providers/apiKey/testSupport/syntheticApiKeyStream';
 import {
@@ -129,9 +130,17 @@ function api(id: ApiKeyProviderId, mode: EvidenceMode, seen: Observation) {
     modelId: 'synthetic-model',
     modelDisplayName: 'Synthetic',
     requestKey: async () => streamKey,
+    // Guided requests outside the early-stop decision use the complete
+    // endpoint: the required lookup, then the answer after its tool result.
     transport: async request => {
+      const body = request.body!;
+      seen.bodies.push(JSON.parse(body));
+      if (/"tool_result"|"functionResponse"/u.test(body))
+        return {
+          status: 200,
+          json: textReply(id, reply('grounded', ['evidence']).text),
+        };
       seen.events.push('required');
-      seen.bodies.push(JSON.parse(request.body!));
       return { status: 200, json: tool.json };
     },
   });

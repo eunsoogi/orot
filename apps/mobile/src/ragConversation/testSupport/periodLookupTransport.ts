@@ -28,6 +28,7 @@ import {
 import {
   streamFrame,
   textFrames,
+  textReply,
   toolReply,
 } from '../../providers/apiKey/testSupport/syntheticApiKeyStream';
 import { serializeAppleRequest } from '../../providers/apple/serializeRequest';
@@ -156,7 +157,7 @@ export function periodLookupTransport(
       const call = next(request);
       return {
         status: 200,
-        json: call ? toolReply(id, call).json : completedText(claude),
+        json: call ? toolReply(id, call).json : textReply(id, answer.text),
       };
     },
     async *streamTransport(request): AsyncGenerator<ApiHttpStreamPacket> {
@@ -181,17 +182,4 @@ export function periodLookupTransport(
     },
   });
   return { provider, wires: () => sent, cancelled };
-}
-
-function completedText(claude: boolean) {
-  if (claude)
-    return {
-      type: 'message',
-      stop_reason: 'end_turn',
-      content: [{ type: 'text', text: answer.text }],
-    };
-  const parts = [{ text: answer.text }];
-  return {
-    candidates: [{ finishReason: 'STOP', content: { role: 'model', parts } }],
-  };
 }

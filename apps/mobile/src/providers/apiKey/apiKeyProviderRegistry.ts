@@ -8,13 +8,14 @@ import type {
 } from './apiKeyProviderTypes';
 
 /** General messages remain text-only. Separate photo and public-search
- * ports are opt-in per catalog model. Only the private runtime can request
- * schema deltas. Results and tools still require terminal validation. */
+ * ports are opt-in per catalog model. Guided output is never shown in part:
+ * only the Conversation early-stop decision reads schema deltas privately.
+ * Results and tools still require terminal validation. */
 const sharedCapabilities: LanguageModelCapabilities = {
   inputTypes: ['text'],
   streaming: true,
   structuredOutput: true,
-  structuredOutputStreaming: true,
+  structuredOutputStreaming: false,
   orderedStructuredStream: true,
   toolCalling: true,
   requestControls: ['maxOutputTokens', 'temperature'],

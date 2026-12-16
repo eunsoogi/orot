@@ -1,4 +1,4 @@
-import { observeEvidenceDecision } from './streamedEvidenceDecision';
+import { guidedStreamObserver, observeEvidenceDecision } from './streamedEvidenceDecision';
 import { nativeAnalysisWindow } from './analysisContextBudget';
 import { observeChatGPTPromptCache } from './chatGPTPromptCacheObservation';
 import { guardProviderAuthorization } from './authorizedProvider';
@@ -195,14 +195,8 @@ export async function dispatchAuthorizedModelCall(
       provider.capabilities.contextWindowTokens,
     );
     const guided = request.responseFormat !== undefined || Boolean(request.tools?.length);
-    const canStreamGuidedResponse =
-      provider.capabilities.structuredOutputStreaming !== false &&
-      (provider.capabilities.structuredOutputStreaming !== true || onTextEvent !== undefined);
-    if (
-      provider.capabilities.streaming &&
-      provider.stream &&
-      (!guided || canStreamGuidedResponse)
-    ) {
+    const stream = guided ? guidedStreamObserver(provider, onTextEvent) : { observer: onTextEvent };
+    if (provider.capabilities.streaming && provider.stream && stream) {
       const startedAt = Date.now();
       let result: ProviderCallOutcome;
       try {
@@ -210,7 +204,7 @@ export async function dispatchAuthorizedModelCall(
           guarded.provider,
           request,
           executionSignal,
-          onTextEvent,
+          stream.observer,
           analysisContextWindow,
         );
       } catch {

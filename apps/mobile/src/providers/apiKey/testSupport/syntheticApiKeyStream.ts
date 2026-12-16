@@ -167,6 +167,21 @@ export function textFrames(
   ];
 }
 
+/** A completed text answer, as the non-streaming endpoint returns it. */
+export function textReply(id: ApiKeyProviderId, text: string) {
+  if (id === 'gemini-api')
+    return {
+      candidates: [
+        { finishReason: 'STOP', content: { role: 'model', parts: [{ text }] } },
+      ],
+    };
+  return {
+    type: 'message',
+    stop_reason: 'end_turn',
+    content: [{ type: 'text', text }],
+  };
+}
+
 /** The same tool selection can arrive as a completed request or an SSE turn. */
 export function toolReply(id: ApiKeyProviderId, call: ToolCall) {
   const { name, id: callId, arguments: input } = call;

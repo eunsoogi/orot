@@ -22,13 +22,14 @@ export interface LanguageModelDeclarations extends LanguageModelGuidance, Proces
   readonly lookupAnswerWatchdog?: true;
 }
 
-/** A disabled or missing stream must keep its ordinary completion path. */
+/** A disabled or missing stream must keep its ordinary completion path.
+ * `structuredOutputStreaming: false` only hides partial output from display;
+ * an ordered stream can still feed the private early-stop decision. */
 export function canStreamOrderedResult(provider?: LanguageModelProvider): boolean {
   const capabilities = provider?.capabilities;
   return Boolean(
     capabilities?.orderedStructuredStream &&
     capabilities.streaming &&
-    capabilities.structuredOutputStreaming !== false &&
     capabilities.toolCalling &&
     typeof provider?.stream === 'function',
   );

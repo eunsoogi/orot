@@ -44,7 +44,7 @@ describe.each(
       inputTypes: ['text'],
       streaming: true,
       structuredOutput: true,
-      structuredOutputStreaming: true,
+      structuredOutputStreaming: false,
       orderedStructuredStream: true,
       toolCalling: true,
       // Anthropic API version 2026-10-21 removes `temperature`.
