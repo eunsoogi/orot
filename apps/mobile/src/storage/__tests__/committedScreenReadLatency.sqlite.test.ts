@@ -35,6 +35,7 @@ describe.each<JournalMode>(['DELETE', 'WAL'])('journal %s', journal => {
   test('screen reads do not wait for a held HealthKit page', async () => {
     await context.open(journal, { threaded });
     const result: Record<string, unknown> = {};
+    const waitedRounds: Record<string, number> = {};
     for (const screen of screenReads) {
       const idle: number[] = [];
       const expected = await screen.read(context.store);
@@ -74,16 +75,21 @@ describe.each<JournalMode>(['DELETE', 'WAL'])('journal %s', journal => {
         const committedAt = page.committedAt();
         if (committedAt !== undefined && end >= committedAt) waitedForCommit++;
       }
-      expect(waitedForCommit).toBe(0);
+      waitedRounds[screen.name] = waitedForCommit;
+      const duringMs = median(during);
       result[screen.name] = {
         items: expected,
         idleMedianMs: round(median(idle)),
-        duringHeldPageMedianMs: round(median(during)),
+        duringHeldPageMedianMs: round(duringMs),
         idleAfterCommitMedianMs: round(median(afterCommit)),
-        ratio: round(median(during) / Math.max(0.01, median(idle))),
         ratioToIdleAfterCommit: round(
-          median(during) / Math.max(0.01, median(afterCommit)),
+          duringMs / Math.max(0.01, median(afterCommit)),
         ),
+        aboveIdleMs: round(duringMs - median(idle)),
+        // Criterion 2: at most twice the idle read right after a commit, and
+        // at most 2 ms above back-to-back idle reads.
+        meetsCriterion2:
+          duringMs <= 2 * median(afterCommit) && duringMs <= median(idle) + 2,
         readsFinishedAfterCommit: `${waitedForCommit}/${rounds}`,
       };
     }
@@ -99,6 +105,10 @@ describe.each<JournalMode>(['DELETE', 'WAL'])('journal %s', journal => {
       load: loadavg().map(round),
       result,
     });
+    // Reported first, so a failing run still lists every read.
+    expect(waitedRounds).toEqual(
+      Object.fromEntries(screenReads.map(screen => [screen.name, 0])),
+    );
   }, 300_000);
 
   // Criterion 8: A/B in one process and file. Each round measures one page
@@ -125,8 +135,9 @@ describe.each<JournalMode>(['DELETE', 'WAL'])('journal %s', journal => {
         if (condition.startsWith('reader'))
           context.reader = installScreenReader(context.store, { threaded });
         let reading = condition.endsWith('Reading');
+        // Bounded, and every read awaits a worker reply, so it yields.
         const loop = (async () => {
-          while (reading)
+          for (let pass = 0; reading && pass < 10_000; pass++)
             for (const screen of screenReads) {
               await screen.read(context.store);
               reads.set(condition, reads.get(condition)! + 1);
