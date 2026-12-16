@@ -6,6 +6,8 @@ import { healthKitSample } from '../../healthkit/commonObservations/testSupport'
 import { page } from '../../healthkit/commonObservations/testSupport/sync';
 import type { HealthKitNativeModule } from '../../healthkit/types';
 import { readonlyOpen } from '../../routes/overview/testSupport/overviewReadOnlySnapshotFixture';
+import { openSqliteThreadConnection } from '../../../test-support/sqliteThreadConnection';
+import { localDatabaseCommitWaitSql } from '../localDatabaseCommitWait';
 import {
   configureScreenReads,
   observeScreenReads,
@@ -128,9 +130,12 @@ export { sleep };
  */
 export function installScreenReader(
   store: ScreenReadStore,
-  options: { failOpen?: () => boolean } = {},
+  options: { failOpen?: () => boolean; threaded?: boolean } = {},
 ) {
   const counts = { opened: 0, closed: 0, open: 0 };
+  // node:sqlite runs reader SQL on this JS thread (native runs it on the
+  // reader's own thread); measurements report it separately.
+  const sqlOnJsThread = { ms: 0 };
   let writer: object | null = store.database;
   configureScreenReads({
     currentWriter: () => writer,
@@ -140,13 +145,36 @@ export function installScreenReader(
       if (options.failOpen?.()) throw new Error('synthetic reader failure');
       counts.opened++;
       counts.open++;
+      if (options.threaded) {
+        // Its own thread with the app reader's 120 ms wait, as on device.
+        const thread = openSqliteThreadConnection(store.f.filename, {
+          readOnly: true,
+          setup: [localDatabaseCommitWaitSql],
+        });
+        return {
+          execute: (sql, bindings) => thread.execute(sql, bindings),
+          interrupt: () => {},
+          close: async () => {
+            counts.closed++;
+            counts.open--;
+            await thread.close();
+          },
+        };
+      }
       const reader = readonlyOpen(store.f.filename, () => {});
       return {
         // Like a native worker, each statement answers on a later turn.
         execute: async (sql, bindings) => {
           await new Promise(resolve => nextTurn(resolve));
-          return reader.execute(sql, bindings);
+          const started = now();
+          try {
+            return await reader.execute(sql, bindings);
+          } finally {
+            sqlOnJsThread.ms += now() - started;
+          }
         },
+        // node:sqlite runs each statement at once; nothing to interrupt.
+        interrupt: () => {},
         close: () => {
           counts.closed++;
           counts.open--;
@@ -157,6 +185,7 @@ export function installScreenReader(
   });
   return {
     counts,
+    sqlOnJsThread,
     retireWriter() {
       writer = null;
     },
@@ -183,7 +212,9 @@ export function screenReaderStorePerTest() {
       journal: JournalMode = 'DELETE',
       options?: Parameters<typeof installScreenReader>[1],
     ) {
-      context.store = await openScreenReadStore(journal);
+      context.store = await openScreenReadStore(journal, {
+        threaded: options?.threaded === true,
+      });
       context.reader = installScreenReader(context.store, options);
       context.served.length = 0;
       observeScreenReads(by => context.served.push(by));

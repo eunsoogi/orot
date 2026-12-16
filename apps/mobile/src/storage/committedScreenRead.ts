@@ -1,16 +1,7 @@
-import type {
-  SqlDatabase,
-  SqlExecutor,
-  SqlTransaction,
-  SqlValue,
-} from '@orot/storage';
-import { protectedSqlRead } from './guardedMutationBoundary';
+import type { SqlDatabase } from '@orot/storage';
+import { attempt, settled, type ScreenReaderHandle } from './screenReadAttempt';
 
-/** A read-only connection to the existing encrypted file. `close` resolves
- * only after the native handle is released. */
-export type ScreenReaderHandle = SqlExecutor & {
-  close(): void | Promise<void>;
-};
+export { type ScreenReaderHandle } from './screenReadAttempt';
 
 export type ScreenReadSource = {
   /** True when `owner` is a facade of the current, fully opened writer. */
@@ -38,9 +29,6 @@ export function observeScreenReads(
   observer = listener;
 }
 const maxAttempts = 3;
-const version = (rows: Array<Record<string, SqlValue>>) =>
-  rows[0]?.data_version;
-
 /** Installs the production reader. Without one every read stays on the writer. */
 export function configureScreenReads(next: ScreenReadSource | undefined) {
   source = next;
@@ -107,95 +95,21 @@ function acquire(writer: object, from: ScreenReadSource) {
   return reader;
 }
 
-class ReaderFailure extends Error {}
-
-/** A source check that throws (for example without a native driver) means
- * no reader: the read stays on the writer, exactly as before #4065. */
-function settled<T>(check: () => T): T | null {
-  try {
-    return check();
-  } catch {
-    return null;
-  }
-}
 const ownerIsCurrent = (from: ScreenReadSource, owner: SqlDatabase) =>
   settled(() => from.isCurrentOwner(owner)) === true;
-
-/** Every statement must be a read and runs on its own, so the reader never
- * holds a SQLite lock across JavaScript work and never delays a writer's
- * COMMIT beyond one native statement. Nested transactions only join. */
-function statementDatabase(
-  handle: ScreenReaderHandle,
-  failed: () => void,
-): SqlDatabase {
-  const execute: SqlExecutor['execute'] = async (sql, bindings) => {
-    if (!protectedSqlRead(sql)) {
-      failed();
-      throw new ReaderFailure('A screen read cannot write.');
-    }
-    try {
-      return await handle.execute(sql, bindings);
-    } catch (error) {
-      failed();
-      throw error;
-    }
-  };
-  const joined: SqlTransaction = {
-    execute,
-    commit: () => ({ rows: [] }),
-    rollback: () => ({ rows: [] }),
-  };
-  return { execute, transaction: work => work(joined) };
-}
-
-type Outcome<T> = { value: T } | 'retry' | 'failed' | 'writer';
-
-async function attempt<T>(
-  current: Reader,
-  read: (database: SqlDatabase) => Promise<T>,
-): Promise<Outcome<T>> {
-  let handle: ScreenReaderHandle;
-  try {
-    handle = await current.handle;
-  } catch {
-    return 'failed';
-  }
-  let failed = false;
-  let before: SqlValue | undefined;
-  let value: T;
-  try {
-    before = version((await handle.execute('PRAGMA data_version')).rows);
-  } catch {
-    return 'failed';
-  }
-  try {
-    value = await read(statementDatabase(handle, () => (failed = true)));
-  } catch {
-    // A projection error gets the writer's own answer, as before; only a
-    // failed reader statement, open or close retires the reader.
-    return failed ? 'failed' : 'writer';
-  }
-  if (failed) return 'failed';
-  try {
-    // `data_version` changes exactly when another connection committed in
-    // between. Unchanged, every statement saw the same committed state; if a
-    // commit (a save or a deletion) landed, the result is discarded.
-    const after = version((await handle.execute('PRAGMA data_version')).rows);
-    return after === before ? { value } : 'retry';
-  } catch {
-    return 'failed';
-  }
-}
 
 /**
  * Reads one committed state for a screen on the shared read-only connection,
  * without waiting behind writer transactions. Falls back to `read(owner)` on
  * the writer, as before, when no reader is available, the owner is not
  * current, reads are suspended, the reader fails or keeps seeing commits.
+ * `statements: 'one'` marks a read of one SQL statement; if it issues more,
+ * it is read again with version checks.
  */
 export async function readCommittedScreen<T>(
   owner: SqlDatabase,
   read: (database: SqlDatabase) => Promise<T>,
+  statements: 'one' | 'many' = 'many',
 ): Promise<T> {
   const from = source;
   const writer = from && settled(() => from.currentWriter());
@@ -204,12 +118,20 @@ export async function readCommittedScreen<T>(
     return read(owner);
   }
   const current = acquire(writer, from);
+  let single = statements === 'one';
   for (let i = 0; i < maxAttempts; i++) {
     if (suspended || reader !== current || !ownerIsCurrent(from, owner)) break;
-    const run = attempt(current, read).catch(() => 'failed' as const);
+    const run = attempt(current.handle, read, single).catch(
+      () => 'failed' as const,
+    );
     current.inFlight.add(run);
     const outcome = await run.finally(() => current.inFlight.delete(run));
     if (outcome === 'writer') break;
+    if (outcome === 'multi') {
+      // The read was not one statement: read it again with version checks.
+      single = false;
+      continue;
+    }
     if (outcome === 'failed') {
       // A busy, locked or unavailable reader is closed and reopened later;
       // this read gets the writer's own recovery.

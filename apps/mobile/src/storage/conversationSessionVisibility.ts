@@ -72,8 +72,10 @@ export function createConversationSessionVisibility(
       limit = 50,
     ) {
       await ensure();
-      return readCommittedScreen(database, reader =>
-        listConversationSessionPage(reader, cursor, limit),
+      return readCommittedScreen(
+        database,
+        reader => listConversationSessionPage(reader, cursor, limit),
+        'one',
       );
     },
     hideSession: createHideOwnedConversationSession(database, ensure),

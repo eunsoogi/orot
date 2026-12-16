@@ -226,15 +226,18 @@ export function createConversationArtifactStorage(
       ids?: readonly string[],
     ) {
       await ensure();
-      return readCommittedScreen(database, reader =>
-        listConversationArtifactPage(
-          reader,
-          sessionId,
-          cursor,
-          limit,
-          kind,
-          ids,
-        ),
+      return readCommittedScreen(
+        database,
+        reader =>
+          listConversationArtifactPage(
+            reader,
+            sessionId,
+            cursor,
+            limit,
+            kind,
+            ids,
+          ),
+        'one',
       );
     },
   };

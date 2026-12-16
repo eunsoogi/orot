@@ -68,8 +68,11 @@ async function saveTurn(
  * SQL runs on Node's JS thread: numbers show queueing and admission, not
  * SQLCipher or device speed.
  */
-export async function openScreenReadStore(journal: JournalMode) {
-  const f = openOpSqliteFileQueue();
+export async function openScreenReadStore(
+  journal: JournalMode,
+  options: { threaded?: boolean } = {},
+) {
+  const f = openOpSqliteFileQueue(options);
   const raw = f.database;
   const transactionWithSettlement: NativeSettledTransaction = async (
     operation,

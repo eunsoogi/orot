@@ -1,0 +1,95 @@
+/**
+ * A screen reader statement holds SQLite's shared lock while it runs, and the
+ * writer's COMMIT waits at most 120 ms for it (`localDatabaseCommitWaitSql`)
+ * before it fails. Just before a commit the gate stops new reader statements
+ * and lets the running one finish (or, for a synchronous COMMIT that cannot
+ * wait, interrupts it so the writer answers that read). Writes that do not
+ * commit never wait for a reader.
+ */
+type Running = { done: Promise<unknown>; interrupt(): void };
+
+const running = new Set<Running>();
+let closed = 0;
+let reopened: Promise<void> = Promise.resolve();
+let reopen: () => void = () => undefined;
+
+function close() {
+  if (closed++ === 0)
+    reopened = new Promise<void>(resolve => {
+      reopen = resolve;
+    });
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    if (--closed === 0) reopen();
+  };
+}
+
+/** Runs one reader statement once no commit is about to start. */
+export async function screenReadStatement<T>(
+  run: () => Promise<T>,
+  interrupt: () => void,
+): Promise<T> {
+  while (closed > 0) await reopened;
+  const done = run();
+  const entry = { done, interrupt };
+  running.add(entry);
+  try {
+    return await done;
+  } finally {
+    running.delete(entry);
+  }
+}
+
+/** Before an awaited COMMIT: stops new reader statements at once and reports
+ * the running ones to wait for (none: no wait, no extra turn). Call `reopen`
+ * after the COMMIT settled. */
+export function pauseScreenReadsForCommit(): {
+  reopen(): void;
+  running?: Promise<unknown>;
+} {
+  const reopen = close();
+  if (running.size === 0) return { reopen };
+  return {
+    reopen,
+    running: Promise.allSettled([...running].map(entry => entry.done)),
+  };
+}
+
+/** An autocommit write commits when it ends, so it runs like a COMMIT. */
+export function commitAfterScreenReads<T>(write: () => Promise<T>): Promise<T> {
+  const gate = pauseScreenReadsForCommit();
+  const done = gate.running ? gate.running.then(write) : write();
+  return done.finally(gate.reopen);
+}
+
+/** Around a synchronous COMMIT, which cannot wait: running reader statements
+ * are interrupted and answered by the writer instead. */
+export function aroundSynchronousCommit<T>(commit: () => T): T {
+  const release = close();
+  let result: T;
+  try {
+    for (const entry of running) {
+      try {
+        entry.interrupt();
+      } catch {
+        // A closing reader has no statement left to stop.
+      }
+    }
+    result = commit();
+  } catch (error) {
+    release();
+    throw error;
+  }
+  if (
+    result &&
+    typeof (result as unknown as PromiseLike<unknown>).then === 'function'
+  )
+    Promise.resolve(result).then(release, release);
+  else release();
+  return result;
+}
+
+/** Test hook: how many reader statements are running now. */
+export const runningScreenReadStatements = () => running.size;

@@ -61,7 +61,9 @@ export async function readCommittedRecentSourcePage(
   ownerCurrent: () => boolean = () => true,
 ): Promise<readonly RecentSourceRow[]> {
   if (signal?.aborted || !ownerCurrent()) return [];
-  return readCommittedScreen(database, reader =>
-    readPage(reader, before, signal, ownerCurrent),
+  return readCommittedScreen(
+    database,
+    reader => readPage(reader, before, signal, ownerCurrent),
+    'one',
   );
 }

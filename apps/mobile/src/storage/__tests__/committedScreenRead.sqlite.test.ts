@@ -60,30 +60,35 @@ describe('committed state', () => {
   });
 
   // Criterion 3: a commit between two statements of one read is discarded.
-  test('a commit during a multi-statement read is retried, never mixed', async () => {
-    await open();
-    let committed = false;
-    const counts = await readCommittedScreen(
-      context.store.database,
-      async db => {
-        const first = await db.execute(
-          'SELECT count(*) AS n FROM conversation_artifact_sessions WHERE hidden = 0',
-        );
-        if (!committed) {
-          committed = true;
-          await context.store.database.execute(
-            "UPDATE conversation_artifact_sessions SET hidden = 1 WHERE id = 'synthetic-session-5'",
+  // A read marked as one statement that issues two is read again with checks.
+  test.each(['many', 'one'] as const)(
+    'a commit during a multi-statement read is retried, never mixed (%s)',
+    async statements => {
+      await open();
+      let committed = false;
+      const counts = await readCommittedScreen(
+        context.store.database,
+        async db => {
+          const first = await db.execute(
+            'SELECT count(*) AS n FROM conversation_artifact_sessions WHERE hidden = 0',
           );
-        }
-        const second = await db.execute(
-          'SELECT count(*) AS n FROM conversation_artifact_sessions WHERE hidden = 0',
-        );
-        return [first.rows[0]!.n, second.rows[0]!.n];
-      },
-    );
-    expect(counts[0]).toBe(counts[1]);
-    expect(context.served).toEqual(['reader']);
-  });
+          if (!committed) {
+            committed = true;
+            await context.store.database.execute(
+              "UPDATE conversation_artifact_sessions SET hidden = 1 WHERE id = 'synthetic-session-5'",
+            );
+          }
+          const second = await db.execute(
+            'SELECT count(*) AS n FROM conversation_artifact_sessions WHERE hidden = 0',
+          );
+          return [first.rows[0]!.n, second.rows[0]!.n];
+        },
+        statements,
+      );
+      expect(counts[0]).toBe(counts[1]);
+      expect(context.served).toEqual(['reader']);
+    },
+  );
 });
 
 // Criterion 4: the next read after a returned save or deletion reflects it.

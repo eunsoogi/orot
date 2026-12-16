@@ -40,8 +40,10 @@ export function createSelectedMealDeletion(
       date: string,
       range: { from: string; to: string },
     ) {
-      const day = await readCommittedScreen(database, reader =>
-        readMealDay(reader, date, range.from, range.to),
+      const day = await readCommittedScreen(
+        database,
+        reader => readMealDay(reader, date, range.from, range.to),
+        'one',
       );
       if (authority) recordDietDayOwner(day, () => authority.current(database));
       for (const meal of day.meals) owners.set(meal, database);
