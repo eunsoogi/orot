@@ -5,6 +5,7 @@ import { createRecursiveArtifactChain } from '../../storage/testSupport/generate
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import type { AiFeatureLocalData } from '../../aiFeatures/integration/localData';
+import { localData } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { currentCanonicalEvidenceOwner } from '../../storage/canonicalEvidenceOwner';
 import { isCurrentLocalRecordRepository } from '../../storage/secureDatabase';
 import { loadSavedVisitQuestionState } from '../../aiFeatures/integration/savedVisitQuestions';
@@ -100,10 +101,11 @@ test('generated Visit body reopens without a viewer and keeps its saved wording 
           },
         }) as Discovery,
     );
-    const data = {
+    const data: AiFeatureLocalData = {
+      ...localData([]).data,
       isCurrentDatabase: () => owned,
       conversationArtifactDiscovery: discover,
-    } as AiFeatureLocalData;
+    };
     const openViewer = jest.fn(async () => data);
     const row = {
       kind: 'visit_questions',
@@ -155,20 +157,21 @@ test('generated Visit body reopens without a viewer and keeps its saved wording 
     ).toMatchObject({
       status: 'available',
     });
-    expect(openViewer).toHaveBeenCalledTimes(1);
+    // A linked-source tap reads and then independently revalidates its evidence.
+    expect(openViewer).toHaveBeenCalledTimes(2);
 
     await connection.database.execute(
       "UPDATE conversation_artifacts SET result_json=json_set(result_json,'$.answer','Updated synthetic parent') WHERE id='parent-turn'",
     );
     expect(await conversations.read('parent-turn')).not.toEqual(parent);
     expect(await read(signal)).toEqual(detail);
-    expect(openViewer).toHaveBeenCalledTimes(1);
+    expect(openViewer).toHaveBeenCalledTimes(2);
     owned = false;
     expect(await read(signal)).toBeNull();
     expect(await registry.readSource(source, signal, 'saved-source')).toEqual({
       status: 'unavailable',
     });
-    expect(openViewer).toHaveBeenCalledTimes(1);
+    expect(openViewer).toHaveBeenCalledTimes(2);
     owned = true;
 
     await connection.database.execute(
