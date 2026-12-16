@@ -128,6 +128,12 @@ describe('removeAllLocalDataWithMemory', () => {
     const memory = makeMemory();
     const notify = jest.fn(() => events.push('notify-clear'));
     const unsubscribe = subscribeLocalDataClear(notify);
+    const runtime = globalThis as {
+      __orotForgetDerivedDatabaseKeys?: () => void;
+    };
+    runtime.__orotForgetDerivedDatabaseKeys = () => {
+      events.push('forget-derived-keys');
+    };
 
     await expect(deleteAllWithAudio(memory)).resolves.toEqual({
       ...deleted,
@@ -136,6 +142,7 @@ describe('removeAllLocalDataWithMemory', () => {
       medicalDocumentCleanupPending: false,
     });
     unsubscribe();
+    delete runtime.__orotForgetDerivedDatabaseKeys;
     expect(notify).toHaveBeenCalledTimes(1);
 
     expect(events).toEqual([
@@ -146,6 +153,7 @@ describe('removeAllLocalDataWithMemory', () => {
       'memory-forget-all',
       'local-delete',
       'rag-clear',
+      'forget-derived-keys',
       'notify-clear',
       'audio-commit:synthetic-source-1',
       'audio-commit:synthetic-source-2',
