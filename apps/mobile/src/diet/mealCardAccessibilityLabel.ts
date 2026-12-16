@@ -1,7 +1,7 @@
 import type { StoredMeal } from '@orot/storage';
 import { MEAL_LIMITS } from '@orot/domain';
 import { t } from '../i18n';
-import { formatMealClock, partyLabel, slotLabel } from './dietFormat';
+import { formatMealClock, slotLabel } from './dietFormat';
 import { displayedMealPartySize } from './mealEdits';
 import { mealCardMenuAccessibilityLabel } from './MealCardMenuPills';
 

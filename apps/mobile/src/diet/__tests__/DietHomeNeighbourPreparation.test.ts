@@ -11,11 +11,11 @@ it('does not start a neighbour before idle and does not continue after visible o
   const scheduled = jest.fn();
   const stop = prepareDietNeighbours(
     ['2026-12-15', '2026-12-17'],
-    (next) => {
+    next => {
       idle = next;
       return scheduled;
     },
-    (load) => {
+    load => {
       run = load(native.signal);
       return () => native.abort();
     },
@@ -39,7 +39,7 @@ it('ignores an idle callback that was queued before the day was retired', () => 
   const start = jest.fn();
   const stop = prepareDietNeighbours(
     ['2026-12-15'],
-    (callback) => {
+    callback => {
       pending = callback;
       return () => {};
     },

@@ -49,7 +49,7 @@ export function useMealCardStampViewport(current: () => boolean) {
           top < bottom &&
           top + h > y;
         visibleRef.current = next;
-        setMeasurement((previous) =>
+        setMeasurement(previous =>
           previous?.geometry === geometry && previous.visible === next
             ? previous
             : { geometry, visible: next },

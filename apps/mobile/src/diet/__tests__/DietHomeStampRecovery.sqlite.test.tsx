@@ -38,11 +38,9 @@ test('saved stamped photos do not wait for unrelated recognition recovery', asyn
   );
   const stored = (await fixture.repository.readMeal(id))!;
   const photo = stored.photos[0]!;
-  const measure = mockMeasureInWindow((callback) =>
-    callback(20, 100, 300, 225),
-  );
+  const measure = mockMeasureInWindow(callback => callback(20, 100, 300, 225));
   let complete!: () => void;
-  const recognition = new Promise<void>((resolve) => {
+  const recognition = new Promise<void>(resolve => {
     complete = resolve;
   });
   jest.mocked(recoverMealMenuRecognitionOnce).mockReturnValueOnce(recognition);

@@ -51,7 +51,7 @@ export function MealCardPhotos({
       style={styles.photoArea}
       testID="diet-meal-card-photo-area"
       scrollTestID="diet-meal-card-pager"
-      renderPhoto={(photo) => (
+      renderPhoto={photo => (
         <MealPhotoView
           onDecoded={() => onDecoded?.(photo.id)}
           decodedCard={

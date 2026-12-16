@@ -68,7 +68,7 @@ export function useMealCardStamp(
     batch({
       request: exact,
       current: owns,
-      deliver: (result) => {
+      deliver: result => {
         retention?.putStamp(key, result);
         setSettled({ repository, key, revision, result });
       },

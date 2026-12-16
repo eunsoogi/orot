@@ -108,6 +108,10 @@ export const reviewedScreenObservers = {
   'src/diet/MealPhotoView.tsx': 'pending',
   'src/diet/dietDayHandoff.ts': 'lock phase',
   'src/diet/useDietDay.ts': 'pending',
+  // Restrict new speculative reads and pending decoding; do not discard the rendered card.
+  'ios/OrotMobile/MealPhotoCardDecodedImages.swift': 'lock scene',
+  'src/diet/useDietNeighbourPreparation.ts': 'pending',
+  'src/diet/useRecentDietDays.ts': 'app',
   'src/ragConversation/useStoredConversationPhoto.ts': 'pending',
   'src/routes/RetainedDietRoot.tsx': 'lock phase',
   // Resume actual commit notifications or unfinished pagination; retain the loaded page.

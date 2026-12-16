@@ -131,13 +131,13 @@ function SavedMealCardPhotos({
         selected={selected}
         animateLoading={viewport.visible}
         decodedScope={stampRetention?.scope}
-        onDecoded={(id) => {
+        onDecoded={id => {
           if (id === photoId) setDecoded(requestedDecode ?? undefined);
         }}
         onDragStart={onDragStart}
-        stampForPhoto={(id) => {
+        stampForPhoto={id => {
           if (id === photoId) return currentStamp;
-          const photo = stored.photos.find((candidate) => candidate.id === id);
+          const photo = stored.photos.find(candidate => candidate.id === id);
           return photo
             ? mealPhotoPresentationStamp(
                 photo,

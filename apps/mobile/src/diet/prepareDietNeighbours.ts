@@ -14,7 +14,7 @@ export function prepareDietNeighbours(
   let stop: (() => void) | undefined;
   const cancelSchedule = schedule(() => {
     if (retired || !current()) return;
-    stop = foreground(async (signal) => {
+    stop = foreground(async signal => {
       for (const date of dates) {
         if (retired || signal.aborted || !current()) return;
         try {

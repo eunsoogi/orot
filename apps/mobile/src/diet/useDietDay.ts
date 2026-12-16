@@ -92,7 +92,7 @@ export function useDietDay(
     if (admission?.current()) matching?.admission?.didPresent();
     else if (admission) {
       admission.end();
-      setSettled((previous) =>
+      setSettled(previous =>
         previous && (previous.admission ?? previous.presentation) === admission
           ? {
               repository: previous.repository,
@@ -152,7 +152,7 @@ export function useDietDay(
       presentation?.end();
     };
     const stop = pendingPresentationRead(
-      async (signal) => {
+      async signal => {
         source =
           offer && prepareDietDayOffer(offer, repository, date, revision);
         presentation =
@@ -219,7 +219,7 @@ export function useDietDay(
   const retry = useCallback(() => {
     recent?.drop(date);
     setSettled(undefined);
-    setAttempt((value) => value + 1);
+    setAttempt(value => value + 1);
   }, [recent, date]);
   return {
     state,

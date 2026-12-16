@@ -69,7 +69,7 @@ export function DietHomeRoute({
   const meals = day.status === 'ready' ? day.day.meals : [];
   const files = useMealPhotoFiles(
     input.repository,
-    meals.flatMap((stored) => stored.photos.map((photo) => photo.id)),
+    meals.flatMap(stored => stored.photos.map(photo => photo.id)),
     photoRecoverySettled,
     retained
       ? { revision: input.state.revision, enabled: active, current: dayCanAct }
@@ -117,12 +117,7 @@ export function DietHomeRoute({
   });
   const openMeal = guard((mealId: string) => {
     if (recoverySettled && admission.current && dayCurrent())
-      openMealDetail(
-        session,
-        (name) => actions.push(name),
-        mealId,
-        meals.length,
-      );
+      openMealDetail(session, name => actions.push(name), mealId, meals.length);
   });
   const onAdd = guard(() => startAdd().catch(() => undefined));
   useDietOverviewAddEffect(session, active, canAct, leaving, onAdd);
@@ -170,7 +165,7 @@ export function DietHomeRoute({
       <DietDateHeader
         date={input.state.date}
         datesWithMeals={day.status === 'ready' ? day.day.datesWithMeals : []}
-        onChange={guard((date) => session.update({ date }))}
+        onChange={guard(date => session.update({ date }))}
         today={localDateKey()}
       />
       {recoverySettled && (active || retained) ? (
@@ -207,7 +202,7 @@ export function DietHomeRoute({
             totals={dayNutritionTotals(meals.map(({ meal }) => meal))}
           />
           <DietMealGrid>
-            {meals.map((stored) => {
+            {meals.map(stored => {
               const card = exporting.cardProps(stored, () =>
                 openMeal(stored.meal.id),
               );
