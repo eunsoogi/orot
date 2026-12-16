@@ -94,30 +94,12 @@ test('full integration execution preserves profile observations and every regist
   // The ticketed voice continuation completion case is in the core schedule once.
   // Daily reminder, Records history, and the native workout chart each add an observation.
   assert.equal(scheduled.length, 327);
-  assert.equal(
-    scheduled.filter(
-      (identifier) =>
-        identifier ===
-        'OrotUITests/HealthImportUITests/testWorkoutHeartRateChartReportsLinkedRangesSingletonsAndMissingDays',
-    ).length,
-    1,
-  );
-  assert.equal(
-    scheduled.filter(
-      (identifier) =>
-        identifier ===
-        'OrotUITests/HealthImportUITests/testRecordsWorkoutNativeDeadlineRequiresExplicitRetry',
-    ).length,
-    1,
-  );
-  assert.equal(
-    scheduled.filter(
-      (identifier) =>
-        identifier ===
-        'OrotIntegrationTests/HealthIntegrationTests/testWorkoutReadScopeAndDurationStayExplicit',
-    ).length,
-    1,
-  );
+  for (const identifier of [
+    'OrotUITests/HealthImportUITests/testWorkoutHeartRateChartReportsLinkedRangesSingletonsAndMissingDays',
+    'OrotUITests/HealthImportUITests/testRecordsWorkoutNativeDeadlineRequiresExplicitRetry',
+    'OrotIntegrationTests/HealthIntegrationTests/testWorkoutReadScopeAndDurationStayExplicit',
+  ])
+    assert.equal(scheduled.filter((value) => value === identifier).length, 1);
   const identifiers = new Set(scheduled);
   assert.equal(identifiers.size, 320);
   const frequencies = new Map();
