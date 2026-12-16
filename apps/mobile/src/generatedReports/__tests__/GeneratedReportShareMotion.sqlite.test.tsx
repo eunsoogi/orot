@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import * as layout from '../../layout/MaterialLibrarySwipeRow';
 import RecordingLibrarySummaryRow from '../../recording/RecordingLibrarySummaryRow';
@@ -16,11 +17,111 @@ const style = (id: string) =>
 const lane = () => style(item + '-action-clip');
 const offset = () => style(item + '-content').transform[0].translateX;
 
+function RecordingReference({
+  divider = false,
+  onAction = jest.fn(),
+}: {
+  divider?: boolean;
+  onAction?: () => void;
+}) {
+  const [revealed, setRevealed] = useState(false);
+  if (recording.sourceKind !== 'audio_recording')
+    throw Error('Invalid fixture');
+  return (
+    <RecordingLibrarySummaryRow
+      summary={{
+        source: recording,
+        durationMs: 2000,
+        transcriptReviewState: 'unreviewed',
+      }}
+      materialRow
+      disabled={false}
+      divider={divider}
+      revealed={revealed}
+      onOpen={onAction}
+      onPlay={onAction}
+      onShare={onAction}
+      onDelete={onAction}
+      onRevealedChange={setRevealed}
+    />
+  );
+}
+
+test.each([320, 1024])(
+  'native editing rounds the moving report and recording faces at %i pt until cancellation or close',
+  async width => {
+    const f = await conversationShareFixture();
+    const recordingAction = jest.fn();
+    const share = jest.fn();
+    const remove = jest.fn();
+    try {
+      await f.save('second', {
+        entryIntent: 'possibilities',
+        answer: 'Synthetic adjacent answer',
+      });
+      const second = (await f.reader.list()).find(row => row.id === 'second')!;
+      const view = await render(
+        <View style={{ width }}>
+          <RecordingReference divider onAction={recordingAction} />
+          <GeneratedReportRows
+            rows={[f.row, second]}
+            pagination="idle"
+            onOpen={jest.fn()}
+            onMore={jest.fn()}
+            onShare={share}
+            onRemove={remove}
+          />
+        </View>,
+      );
+      for (const [surface, face] of [
+        [item, 'generated-report-' + key + '-face'],
+        [
+          'recording-library-item-' + recording.id,
+          'recording-row-content-' + recording.id,
+        ],
+      ] as const) {
+        const row = () => screen.getByTestId(surface);
+        const editing = (revealed: boolean) =>
+          fireEvent(row(), 'materialSwipeReveal', {
+            nativeEvent: { revealed },
+          });
+        const divider = () => style(face + '-divider');
+        const grouped = () => {
+          // The clip radius must reach UIKit before a gesture can start.
+          expect(row().props.materialFaceRadius).toBe(20);
+          expect(row().props.materialRevealed).toBe(false);
+          expect(style(face).borderRadius ?? 0).toBe(0);
+          expect(divider().opacity ?? 1).toBe(1);
+        };
+        grouped();
+        await editing(true);
+        expect(style(face).borderRadius).toBe(20);
+        expect(divider().opacity).toBe(0);
+        expect(style(face).paddingBottom).toBe(StyleSheet.hairlineWidth);
+        expect(
+          style('generated-report-conversation:second-face').borderRadius ?? 0,
+        ).toBe(0);
+        await editing(false);
+        grouped();
+        await editing(true);
+        expect(row().props.materialRevealed).toBe(true);
+        expect(style(face).borderRadius).toBe(20);
+        await editing(false);
+        grouped();
+      }
+      expect(recordingAction).not.toHaveBeenCalled();
+      expect(share).not.toHaveBeenCalled();
+      expect(remove).not.toHaveBeenCalled();
+      await view.unmount();
+    } finally {
+      f.close();
+    }
+  },
+);
+
 test.each([320, 1024])(
   'shared progressive fallback clips both generated icons during a %i pt drag',
   async width => {
-    if (recording.sourceKind !== 'audio_recording')
-      throw Error('Invalid fixture');
     const f = await conversationShareFixture();
     const share = jest.fn();
     const remove = jest.fn();
@@ -34,22 +135,7 @@ test.each([320, 1024])(
     try {
       const ui = await render(
         <View style={{ width }}>
-          <RecordingLibrarySummaryRow
-            summary={{
-              source: recording,
-              durationMs: 2000,
-              transcriptReviewState: 'unreviewed',
-            }}
-            materialRow
-            disabled={false}
-            divider={false}
-            revealed={false}
-            onOpen={jest.fn()}
-            onPlay={jest.fn()}
-            onShare={jest.fn()}
-            onDelete={jest.fn()}
-            onRevealedChange={jest.fn()}
-          />
+          <RecordingReference />
           <GeneratedReportRows
             rows={[f.row]}
             pagination="idle"

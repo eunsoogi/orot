@@ -13,6 +13,7 @@
 @property(nonatomic, strong) UITableViewCell *cell;
 @property(nonatomic, copy) NSArray<NSDictionary *> *materialActions;
 @property(nonatomic) BOOL materialDisabled;
+@property(nonatomic) CGFloat materialFaceRadius;
 @property(nonatomic) BOOL materialRevealed;
 @property(nonatomic) BOOL materialSwipeActive;
 @property(nonatomic, copy) RCTDirectEventBlock onMaterialSwipeAction;
@@ -25,10 +26,6 @@
         _table = [[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStyleInsetGrouped];
         _table.dataSource = self;
         _table.delegate = self;
-        _table.scrollEnabled = NO;
-        _table.separatorStyle = UITableViewCellSeparatorStyleNone;
-        _table.backgroundColor = UIColor.clearColor;
-        _table.semanticContentAttribute = UISemanticContentAttributeForceLeftToRight;
         OrotUseMeasuredMaterialSwipeRow(_table);
         _cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault
                                        reuseIdentifier:nil];
@@ -64,12 +61,14 @@
 
 - (void)tableView:(UITableView *)tableView willBeginEditingRowAtIndexPath:(NSIndexPath *)indexPath {
     self.materialSwipeActive = YES;
+    OrotClipMaterialSwipeFace(self.cell, self.materialFaceRadius);
     if (self.onMaterialSwipeReveal)
         self.onMaterialSwipeReveal(@{@"revealed" : @YES});
 }
 
 - (void)tableView:(UITableView *)tableView didEndEditingRowAtIndexPath:(NSIndexPath *)indexPath {
     self.materialSwipeActive = NO;
+    OrotClipMaterialSwipeFace(self.cell, 0);
     [self setNeedsLayout];
     if (self.onMaterialSwipeReveal)
         self.onMaterialSwipeReveal(@{@"revealed" : @NO});
@@ -136,6 +135,7 @@
 RCT_EXPORT_MODULE(MaterialSwipeSurface)
 RCT_EXPORT_VIEW_PROPERTY(materialActions, NSArray)
 RCT_EXPORT_VIEW_PROPERTY(materialDisabled, BOOL)
+RCT_EXPORT_VIEW_PROPERTY(materialFaceRadius, CGFloat)
 RCT_EXPORT_VIEW_PROPERTY(materialRevealed, BOOL)
 RCT_EXPORT_VIEW_PROPERTY(onMaterialSwipeAction, RCTDirectEventBlock)
 RCT_EXPORT_VIEW_PROPERTY(onMaterialSwipeReveal, RCTDirectEventBlock)
