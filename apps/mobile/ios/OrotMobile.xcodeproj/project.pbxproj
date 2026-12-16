@@ -419,7 +419,12 @@
 		0E83A54F7C834AD6BEEF5507 /* ReactNativeDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E83A54F7C834AD6BEEF5517 /* ReactNativeDelegate.swift */; };
 		0E83A54F7C834AD6BEEF5506 /* CanonicalDatabaseFactory.mm in Sources */ = {isa = PBXBuildFile; fileRef = 0E83A54F7C834AD6BEEF5516 /* CanonicalDatabaseFactory.mm */; };
 		0E83A54F7C834AD6BEEF5505 /* SelectedEncounterPageSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E83A54F7C834AD6BEEF5515 /* SelectedEncounterPageSession.swift */; };
+		C09D2CDF47939A35CF00376A /* SavedMemoryShareModule.m in Sources */ = {isa = PBXBuildFile; fileRef = 835EF5E83466F28D6DF3BA4C /* SavedMemoryShareModule.m */; };
 		0E83A54F7C834AD6BEEF5504 /* SelectedEncounterPageModule.m in Sources */ = {isa = PBXBuildFile; fileRef = 0E83A54F7C834AD6BEEF5514 /* SelectedEncounterPageModule.m */; };
+		AA99A2A83059D3C8D9AAB3DA /* SavedMemoryShareAccess.swift in Sources */ = {isa = PBXBuildFile; fileRef = 120D0C12BB02E55CD6DC9F0E /* SavedMemoryShareAccess.swift */; };
+		4F56C54150E9AE71039D31AB /* SavedMemoryShareAnchor.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9A3BB179418FA0B0ADC04CB /* SavedMemoryShareAnchor.swift */; };
+		D10D6E8DE173B17329F27843 /* SavedMemoryShareSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E4A3848F426DFD69E1D4CDF /* SavedMemoryShareSheet.swift */; };
+		FB5969F13B22A345A0A38076 /* SavedMemoryShareModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = ADC5806505AC39B1AE366094 /* SavedMemoryShareModule.swift */; };
 		0E83A54F7C834AD6BEEF5503 /* SelectedEncounterPageModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E83A54F7C834AD6BEEF5513 /* SelectedEncounterPageModule.swift */; };
 		A63F00000000000000000002 /* OpenAIProviderModule.m in Sources */ = {isa = PBXBuildFile; fileRef = B63F00000000000000000002 /* OpenAIProviderModule.m */; };
 		A63F00000000000000000003 /* OpenAIProvider in Frameworks */ = {isa = PBXBuildFile; productRef = D63F00000000000000000001 /* OpenAIProvider */; };
@@ -1071,7 +1076,12 @@
 		0E83A54F7C834AD6BEEF5517 /* ReactNativeDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ReactNativeDelegate.swift; path = OrotMobile/ReactNativeDelegate.swift; sourceTree = "<group>"; };
 		0E83A54F7C834AD6BEEF5516 /* CanonicalDatabaseFactory.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = CanonicalDatabaseFactory.mm; path = OrotMobile/CanonicalDatabaseFactory.mm; sourceTree = "<group>"; };
 		0E83A54F7C834AD6BEEF5515 /* SelectedEncounterPageSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SelectedEncounterPageSession.swift; path = OrotMobile/SelectedEncounterPageSession.swift; sourceTree = "<group>"; };
+		835EF5E83466F28D6DF3BA4C /* SavedMemoryShareModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = SavedMemoryShareModule.m; path = OrotMobile/SavedMemoryShareModule.m; sourceTree = "<group>"; };
 		0E83A54F7C834AD6BEEF5514 /* SelectedEncounterPageModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = SelectedEncounterPageModule.m; path = OrotMobile/SelectedEncounterPageModule.m; sourceTree = "<group>"; };
+		120D0C12BB02E55CD6DC9F0E /* SavedMemoryShareAccess.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SavedMemoryShareAccess.swift; path = OrotMobile/SavedMemoryShareAccess.swift; sourceTree = "<group>"; };
+		E9A3BB179418FA0B0ADC04CB /* SavedMemoryShareAnchor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SavedMemoryShareAnchor.swift; path = OrotMobile/SavedMemoryShareAnchor.swift; sourceTree = "<group>"; };
+		9E4A3848F426DFD69E1D4CDF /* SavedMemoryShareSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SavedMemoryShareSheet.swift; path = OrotMobile/SavedMemoryShareSheet.swift; sourceTree = "<group>"; };
+		ADC5806505AC39B1AE366094 /* SavedMemoryShareModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SavedMemoryShareModule.swift; path = OrotMobile/SavedMemoryShareModule.swift; sourceTree = "<group>"; };
 		0E83A54F7C834AD6BEEF5513 /* SelectedEncounterPageModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SelectedEncounterPageModule.swift; path = OrotMobile/SelectedEncounterPageModule.swift; sourceTree = "<group>"; };
 		B63F00000000000000000002 /* OpenAIProviderModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = OpenAIProviderModule.m; path = OrotMobile/OpenAIProviderModule.m; sourceTree = "<group>"; };
 		B63F00000000000000000003 /* OpenAIProviderErrorDetails.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OpenAIProviderErrorDetails.swift; path = OrotMobile/OpenAIProviderErrorDetails.swift; sourceTree = "<group>"; };
@@ -1366,7 +1376,12 @@
 				0E83A54F7C834AD6BEEF5517 /* ReactNativeDelegate.swift */,
 				0E83A54F7C834AD6BEEF5516 /* CanonicalDatabaseFactory.mm */,
 				0E83A54F7C834AD6BEEF5515 /* SelectedEncounterPageSession.swift */,
+				835EF5E83466F28D6DF3BA4C /* SavedMemoryShareModule.m */,
 				0E83A54F7C834AD6BEEF5514 /* SelectedEncounterPageModule.m */,
+				120D0C12BB02E55CD6DC9F0E /* SavedMemoryShareAccess.swift */,
+				E9A3BB179418FA0B0ADC04CB /* SavedMemoryShareAnchor.swift */,
+				9E4A3848F426DFD69E1D4CDF /* SavedMemoryShareSheet.swift */,
+				ADC5806505AC39B1AE366094 /* SavedMemoryShareModule.swift */,
 				0E83A54F7C834AD6BEEF5513 /* SelectedEncounterPageModule.swift */,
 				B63F00000000000000000002 /* OpenAIProviderModule.m */,
 				E12A00000000000000000011 /* OpenAIProviderAuthCoordinator.swift */,
@@ -2408,7 +2423,12 @@
 				0E83A54F7C834AD6BEEF5507 /* ReactNativeDelegate.swift in Sources */,
 				0E83A54F7C834AD6BEEF5506 /* CanonicalDatabaseFactory.mm in Sources */,
 				0E83A54F7C834AD6BEEF5505 /* SelectedEncounterPageSession.swift in Sources */,
+				C09D2CDF47939A35CF00376A /* SavedMemoryShareModule.m in Sources */,
 				0E83A54F7C834AD6BEEF5504 /* SelectedEncounterPageModule.m in Sources */,
+				AA99A2A83059D3C8D9AAB3DA /* SavedMemoryShareAccess.swift in Sources */,
+				4F56C54150E9AE71039D31AB /* SavedMemoryShareAnchor.swift in Sources */,
+				D10D6E8DE173B17329F27843 /* SavedMemoryShareSheet.swift in Sources */,
+				FB5969F13B22A345A0A38076 /* SavedMemoryShareModule.swift in Sources */,
 				0E83A54F7C834AD6BEEF5503 /* SelectedEncounterPageModule.swift in Sources */,
 				A63F00000000000000000002 /* OpenAIProviderModule.m in Sources */,
 				E12A00000000000000000001 /* OpenAIProviderAuthCoordinator.swift in Sources */,

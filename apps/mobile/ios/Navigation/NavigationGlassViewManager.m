@@ -118,11 +118,11 @@
                                                        });
                                                    complete(YES);
                                                  }];
-                           OrotApplyMaterialSwipeArtwork(action, descriptor, tableView, indexPath);
                            if (destructive)
                                action.accessibilityLabel = label;
                            else
                                action.backgroundColor = UIColor.systemBlueColor;
+                           OrotApplyMaterialSwipeArtwork(action, descriptor, tableView, indexPath);
                            [actions addObject:action];
                          }];
     // Material actions require an explicit tap and retain their existing confirmation.

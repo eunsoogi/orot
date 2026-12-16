@@ -153,7 +153,7 @@ enum ProtectedExportShare {
     }
 
     @MainActor
-    private static func strictlyVisibleView(_ identifier: String) -> UIView? {
+    static func strictlyVisibleView(_ identifier: String) -> UIView? {
         var pending: [UIView] = UIApplication.shared.connectedScenes
             .compactMap { $0 as? UIWindowScene }
             .filter { $0.activationState == .foregroundActive }

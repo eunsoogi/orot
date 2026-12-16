@@ -8,6 +8,11 @@ NS_ASSUME_NONNULL_BEGIN
 @interface OrotCanonicalEncounterStore : NSObject
 - (nullable instancetype)initWithModuleRegistry:(id)moduleRegistry;
 @property(nonatomic, readonly, getter=isOpen) BOOL open;
+// Never export an arbitrary query or a JS-supplied string as share content.
+- (BOOL)withSavedMemory:(NSString *)identifier
+               revision:(NSString *)revision
+                inspect:(BOOL(NS_NOESCAPE ^)(NSString *))inspect
+    NS_SWIFT_NAME(withSavedMemory(id:revision:inspect:));
 - (BOOL)withSource:(NSString *)source
             offset:(NSInteger)offset
            inspect:(BOOL(NS_NOESCAPE ^)(NSDictionary<NSString *, id> *))inspect

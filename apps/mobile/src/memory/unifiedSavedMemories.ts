@@ -1,4 +1,5 @@
 import { bindSavedMemoryDatabase } from './savedMemoryReturn';
+import { beginSavedMemoryList } from './savedMemoryShare';
 import { bindSavedBookmarkRemoval } from './savedBookmarkRemovalTarget';
 import { t } from '../i18n';
 import type { AgentMemoryHit } from '@orot/agent-memory';
@@ -94,6 +95,7 @@ export function unifySavedMemories(
 /** A protected local read only: no projection migration, provider dispatch or record rewrite. */
 export async function loadUnifiedLocalMemories(
   selected = () => true,
+  shareList = false,
 ): Promise<SavedMemory[]> {
   if (!selected()) throw new Error('Saved memory list owner retired.');
   const secure = await import('../storage/secureDatabase');
@@ -174,6 +176,10 @@ export async function loadUnifiedLocalMemories(
     return result;
   });
   requireCurrent();
+  const bindShare = shareList
+    ? await beginSavedMemoryList(database, repository).catch(() => undefined)
+    : undefined;
+  requireCurrent();
   const history = await repository.list();
   requireCurrent();
   const rows = [
@@ -192,5 +198,6 @@ export async function loadUnifiedLocalMemories(
     }),
   ].sort((a, b) => b.createdAt - a.createdAt || a.id.localeCompare(b.id));
   bindSavedMemoryDatabase(rows, current);
+  bindShare?.(rows);
   return rows;
 }

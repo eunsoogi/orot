@@ -65,6 +65,17 @@ SWIFT
 # Limit compiler processes, not the concurrency exercised inside each test.
 xcrun swift test --jobs 1 --package-path "$orot_host_root"
 
+# Verify the native Saved Memory read and lazy handoff using only synthetic input.
+memory_sources="$repository_root/apps/mobile/ios/OrotMobile"
+xcrun clang++ -std=c++20 -fobjc-arc -framework Foundation -lsqlite3 -I "$memory_sources" \
+  "$repository_root/scripts/tests/SavedMemoryShareReadHostRegression.mm" \
+  -o "$orot_host_root/memory-read"
+"$orot_host_root/memory-read"
+xcrun swiftc -parse-as-library "$memory_sources/SavedMemoryShareAccess.swift" \
+  "$repository_root/scripts/tests/SavedMemoryShareAccessHostRegression.swift" \
+  -o "$orot_host_root/memory-access"
+"$orot_host_root/memory-access"
+
 # Recording export copies with the shared protected-file guard: on a host that cannot
 # create or read protected files those cases are skipped with a reason; the rest still run.
 TMPDIR="$orot_host_root" "$repository_root/scripts/tests/recording-export-files-host.sh"

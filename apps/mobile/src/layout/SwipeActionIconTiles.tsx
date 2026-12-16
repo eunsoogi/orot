@@ -22,6 +22,7 @@ export function swipeActionIconTileLaneWidth(count: 1 | 2) {
 export type SwipeActionIconTile = {
   readonly label: string;
   readonly hint?: string;
+  readonly iconOnly?: true;
   readonly symbol: string;
   readonly onPress: () => void;
   readonly testID: string;
@@ -78,15 +79,17 @@ export function SwipeActionIconTiles({
                 size={20}
               />
             </View>
-            <AppText
-              accessibilityElementsHidden
-              importantForAccessibility="no"
-              numberOfLines={1}
-              style={styles.caption}
-              testID={`${actionId}-caption`}
-            >
-              {swipeActionCaption(action)}
-            </AppText>
+            {!action.iconOnly && (
+              <AppText
+                accessibilityElementsHidden
+                importantForAccessibility="no"
+                numberOfLines={1}
+                style={styles.caption}
+                testID={`${actionId}-caption`}
+              >
+                {swipeActionCaption(action)}
+              </AppText>
+            )}
           </Pressable>
         );
       })}

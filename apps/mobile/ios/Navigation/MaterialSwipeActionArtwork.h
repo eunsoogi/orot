@@ -3,18 +3,15 @@
 #import <UIKit/UIKit.h>
 
 // Supply only artwork; UIKit still owns the action's bounds, caption, and touch handling.
-// A square image keeps the red disc independent of the height of the owning row.
-static UIImage *OrotMaterialDeleteArtwork(UIImage *symbol, UITraitCollection *traits,
-                                          CGFloat rowHeight) {
+// A square image keeps each disc independent of the height of the owning row.
+static UIImage *OrotMaterialActionArtwork(UIImage *symbol, UIColor *fill, CGFloat available) {
     if (!symbol || symbol.size.width <= 0 || symbol.size.height <= 0)
         return nil;
-    // Leave space for UIKit's caption and insets on compact material rows.
-    const CGFloat diameter = MIN(48, rowHeight - 32);
+    const CGFloat diameter = MIN(48, available);
     if (diameter < 28)
         return nil;
     const CGFloat glyphSize = MIN(20, diameter / 2);
     CGRect circle = CGRectMake(0, 0, diameter, diameter);
-    UIColor *fill = [UIColor.systemRedColor resolvedColorWithTraitCollection:traits];
     UIImage *glyph = [symbol imageWithTintColor:UIColor.whiteColor
                                   renderingMode:UIImageRenderingModeAlwaysOriginal];
     CGFloat factor = glyphSize / MAX(glyph.size.width, glyph.size.height);
@@ -37,14 +34,22 @@ static void OrotApplyMaterialSwipeArtwork(UIContextualAction *action, NSDictiona
     NSString *symbol = descriptor[@"symbol"];
     UIImage *icon = [UIImage systemImageNamed:symbol];
     action.image = icon;
-    if (action.style != UIContextualActionStyleDestructive)
+    BOOL destructive = action.style == UIContextualActionStyleDestructive;
+    BOOL iconOnly = [descriptor[@"iconOnly"] boolValue];
+    if (!destructive && !iconOnly)
         return;
+    if (iconOnly && icon) {
+        action.title = nil;
+        action.accessibilityLabel = descriptor[@"label"];
+    }
     CGFloat rowHeight = CGRectGetHeight([table rectForRowAtIndexPath:indexPath]);
     // Generated materials reserve enough host height for the 48 pt disc and stock caption.
     // All unmarked callers retain the same size-aware UIKit artwork as before the fixed-size pass.
     if ([descriptor[@"appearance"] isEqual:@"full-size-delete"] && rowHeight < 48 + 32)
         return;
-    UIImage *artwork = OrotMaterialDeleteArtwork(icon, table.superview.traitCollection, rowHeight);
+    UIColor *color = destructive ? UIColor.systemRedColor : UIColor.systemBlueColor;
+    UIColor *fill = [color resolvedColorWithTraitCollection:table.superview.traitCollection];
+    UIImage *artwork = OrotMaterialActionArtwork(icon, fill, rowHeight - (iconOnly ? 8 : 32));
     if (artwork) {
         action.image = artwork;
         action.backgroundColor = UIColor.clearColor;
