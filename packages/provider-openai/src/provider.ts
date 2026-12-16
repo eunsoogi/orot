@@ -79,6 +79,9 @@ export function createChatGPTPlanProvider(
       toolCalling: true,
       // Text, reasoning and function-argument deltas are progress.
       lookupAnswerWatchdog: REMOTE_LOOKUP_ANSWER_WATCHDOG,
+      orderedConversationPrefix: true,
+      toolChoiceNone: true,
+      reportsCacheReadStatus: true,
       ...(supportsMidTurnSteering(options) ? { midTurnSteering: true } : {}),
     },
     ...(options.bridge.startPublicWebSearch

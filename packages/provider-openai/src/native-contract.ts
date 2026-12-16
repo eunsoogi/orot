@@ -45,7 +45,7 @@ export interface ChatGPTPlanRequest {
   readonly model: string;
   readonly messages: readonly ChatGPTPlanInputMessage[];
   readonly tools?: readonly ChatGPTPlanToolDefinition[];
-  readonly toolChoice?: 'required';
+  readonly toolChoice?: 'required' | 'none';
 }
 
 /** One private image request. There is deliberately no tool, history, URL or shared transport field. */

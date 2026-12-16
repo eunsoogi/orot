@@ -20,14 +20,11 @@ type AutoAnalysisState =
 /**
  * "식사를 등록할 때 메뉴 자동 분석" (DESIGN_SPEC 7, SPEC 6.2). Turning it on without a receipt
  * for the selected account and model opens the consent step first; skipping there keeps it
- * off. Turning it off never asks. Revoking the receipt below reads as off here.
+ * off. Turning it off never asks. Revoking the receipt in Privacy reads as off here.
  */
 export function SettingsDietMenuAutoAnalysisSection({
-  refreshKey,
   onOpenConsent,
 }: {
-  /** Changes when the consent list below may have revoked a receipt. */
-  readonly refreshKey?: unknown;
   /** Opens the analysis screen at its consent step; absent where navigation is not owned. */
   readonly onOpenConsent?: () => void;
 }) {
@@ -72,7 +69,7 @@ export function SettingsDietMenuAutoAnalysisSection({
     return () => {
       current = false;
     };
-  }, [analysis, checks, ports, refreshKey]);
+  }, [analysis, checks, ports]);
   useEffect(
     () => ports.subscribeModel(() => setChecks(count => count + 1)),
     [ports],
@@ -136,16 +133,7 @@ export function SettingsDietMenuAutoAnalysisSection({
                   ? 'settings.dietMenuAuto.pendingOnDevice'
                   : 'settings.dietMenuAuto.pending',
               )
-            : on
-              ? t('settings.dietMenuAuto.on', {
-                  provider: state.input.providerName,
-                  model: state.input.modelName,
-                })
-              : t(
-                  onDevice
-                    ? 'settings.dietMenuAuto.offOnDevice'
-                    : 'settings.dietMenuAuto.off',
-                );
+            : undefined;
   // Off can always be chosen; on needs a model that accepts photos.
   const disabled =
     changing ||
@@ -167,7 +155,7 @@ export function SettingsDietMenuAutoAnalysisSection({
         value={state.status === 'checking' ? undefined : on}
         disabled={disabled}
         error={Boolean(error)}
-        status={error ?? status ?? undefined}
+        status={error ?? status}
         onValueChange={next => {
           change(next).catch(() => undefined);
         }}

@@ -20,7 +20,7 @@ export const possibilityAdministrativeCitation =
 export const possibilityUnverifiedIntake = 'possibility_unverified_intake';
 type Task = TaskResponderContract<GroundedRagAnswer>;
 const originalTasks = new WeakMap<Task, Task>();
-// Ordered (early stop) and p1 (period guidance) replay as separate identities.
+// Ordered (early stop), p1 (period) and -prefix (layout) replay separately.
 const earlier = ['73', '75', '77', '78', '84', '86', '88', '86p1'] as const;
 const later = ['88p1', '84-ordered', '88-ordered', '88-ordered-p1'] as const;
 const mixed = [...earlier, ...later] as const;
@@ -125,7 +125,7 @@ export function withPossibilityClinicalRelevance(
   resolve?: LocalEvidenceIdentityResolver,
   taskVersion = '73',
 ): Task {
-  const mixedPolicy = mixed.some(version => version === taskVersion);
+  const mixedPolicy = mixed.some(v => v === taskVersion.split('-prefix')[0]);
   const task: Task = {
     ...base,
     taskVersion,
@@ -240,7 +240,7 @@ export function bindPossibilityClinicalRelevance(
 export function withVersionedConversationPrompt(
   task: Task,
   systemPrompt: string,
-  taskVersion: (typeof mixed)[number],
+  taskVersion: (typeof mixed)[number] | `${(typeof mixed)[number]}-prefix`,
   lookup?: StreamedEvidenceLookup,
 ): Task {
   const base = originalTasks.get(task);

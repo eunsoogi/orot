@@ -24,7 +24,7 @@ enum ChatGPTResponsesRequestBuilder {
 
     static let endpoint = URL(string: "\(ChatGPTOAuthConstants.resource)/responses")!
 
-    static func build(_ input: ChatGPTResponsesRequest, accessToken: String) throws -> URLRequest {
+    static func build(_ input: ChatGPTResponsesRequest, accessToken: String, webSocket: Bool = false) throws -> URLRequest {
         guard !input.model.isEmpty,
               input.model == input.model.trimmingCharacters(in: .whitespacesAndNewlines),
               !input.messages.isEmpty || input.publicWebQuery != nil,
@@ -83,26 +83,30 @@ enum ChatGPTResponsesRequestBuilder {
             }
         }
 
+        var prefix: [String: Any] = ["model": input.model]
         var body: [String: Any] = [
-            "model": input.model,
             "input": messages,
             "include": ["reasoning.encrypted_content"],
             "store": false,
-            "stream": true,
         ]
+        if webSocket {
+            body["type"] = "response.create"
+        } else {
+            body["stream"] = true
+        }
         if input.publicWebQuery != nil {
-            body["tools"] = [["type": "web_search", "search_context_size": "low"]]
+            prefix["tools"] = [["type": "web_search", "search_context_size": "low"]]
             body["tool_choice"] = "required"
         }
-        // Preserve explicit first-search selection across the native HTTP boundary.
+        // A budget-only stop keeps authorized declarations but prohibits execution.
         if let choice = input.toolChoice {
-            guard choice == "required", !input.tools.isEmpty else { throw ResponsesRequestValidationDiagnostics.failure(.toolChoice) }
+            guard ["required", "none"].contains(choice), !input.tools.isEmpty else { throw ResponsesRequestValidationDiagnostics.failure(.toolChoice) }
             body["tool_choice"] = choice
         }
         if !input.tools.isEmpty {
             // The runtime accepts one tool call per turn, including continuations without a required choice.
             body["parallel_tool_calls"] = false
-            body["tools"] = try input.tools.map { tool -> [String: Any] in
+            prefix["tools"] = try input.tools.map { tool -> [String: Any] in
                 guard !tool.name.isEmpty,
                       let parameters = Self.jsonObject(tool.parametersJSON),
                       !tool.strict
@@ -122,9 +126,16 @@ enum ChatGPTResponsesRequestBuilder {
             }
         }
         if !instructions.isEmpty {
-            body["instructions"] = instructions.joined(separator: "\n\n")
+            prefix["instructions"] = instructions.joined(separator: "\n\n")
         }
-        let encoded = try JSONSerialization.data(withJSONObject: body)
+        // Sorting the whole dictionary would put input ahead of instructions. Join
+        // two nonempty JSON objects at their outer braces, retaining sorted nested
+        // schemas and ordered tool arrays on both HTTP and WebSocket transports.
+        var encoded = try JSONSerialization.data(withJSONObject: prefix, options: [.sortedKeys])
+        let suffix = try JSONSerialization.data(withJSONObject: body, options: [.sortedKeys])
+        encoded.removeLast()
+        encoded.append(UInt8(ascii: ","))
+        encoded.append(contentsOf: suffix.dropFirst())
         // Do not impose an application byte ceiling on valid outgoing context.
         // Provider acceptance and inbound parser/resource protections remain separate.
 

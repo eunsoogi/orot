@@ -10,6 +10,7 @@ import {
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { deferred } from '../../../test-support/deferred';
 import { t } from '../../i18n';
+import { appColors } from '../../layout/appColors';
 
 let mockWidth = 466;
 
@@ -96,6 +97,13 @@ test.each([320, 466])(
       animationType: 'slide',
     });
     expect(grip.props.pointerEvents).toBe('none');
+    const scroll = view.getByTestId('assistant-appearance-scroll');
+    expect(scroll).toHaveStyle({ backgroundColor: appColors.background });
+    expect(grip.parent).toHaveStyle({
+      flex: 1,
+      backgroundColor: appColors.background,
+    });
+    expect(grip.parent).toContainElement(scroll);
     expect(
       view.getByRole('header', { name: t('assistantAppearance.title') }),
     ).toHaveStyle({ textAlign: 'left' });

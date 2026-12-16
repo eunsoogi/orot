@@ -222,6 +222,7 @@ export function AppearanceEditor({
     <NavigationModal
       visible
       presentationStyle="pageSheet"
+      contentBackgroundColor={appColors.background}
       allowSwipeDismissal={!busy}
       onRequestClose={dismiss}
       testID="assistant-appearance-sheet"

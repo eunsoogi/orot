@@ -24,6 +24,9 @@ const chatGPTAdapter: ProviderConformanceAdapter = {
     orderedStructuredStream: true,
     lookupAnswerWatchdog: { firstProgressMs: 120_000, progressGapMs: 30_000 },
     toolCalling: true,
+    orderedConversationPrefix: true,
+    toolChoiceNone: true,
+    reportsCacheReadStatus: true,
   },
   createCase(scenario: ProviderConformanceScenario) {
     const bridge = new FakeBridge(async (requestID, target) => {

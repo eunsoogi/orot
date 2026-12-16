@@ -52,7 +52,12 @@ export function useModelConsentSave(
         ...(reviewed.selectedFile
           ? { reviewedSelectedFileOption: option }
           : {}),
-        ...(reviewed.mealRecords ? { reviewedMealRecords: true } : {}),
+        ...(reviewed.mealRecords
+          ? {
+              reviewedMealRecords: true,
+              mealGeneration: reviewed.mealGeneration,
+            }
+          : {}),
         store,
         remote,
         recipient: recipient ?? '',

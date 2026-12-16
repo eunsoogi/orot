@@ -69,6 +69,9 @@ describe('ChatGPT plan model adapter', () => {
       orderedStructuredStream: true,
       lookupAnswerWatchdog: { firstProgressMs: 120_000, progressGapMs: 30_000 },
       toolCalling: true,
+      orderedConversationPrefix: true,
+      toolChoiceNone: true,
+      reportsCacheReadStatus: true,
     });
     await expect(provider.generate(baseRequest)).resolves.toEqual({
       ok: true,

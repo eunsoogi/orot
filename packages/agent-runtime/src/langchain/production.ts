@@ -150,6 +150,8 @@ function restoreEmptyCollections(
 ): LanguageModelRequest {
   return {
     ...wire,
+    // This boundary belongs to the approved app request, never the model or a message string.
+    ...(approved.conversationPrefix ? { conversationPrefix: approved.conversationPrefix } : {}),
     ...(approved.tools?.length === 0 && wire.tools === undefined ? { tools: [] } : {}),
     messages: wire.messages.map((message, index) => {
       const original = approved.messages[index];
@@ -169,6 +171,7 @@ function assertSameRequest(approved: LanguageModelRequest, wire: LanguageModelRe
     'messages',
     'tools',
     'toolChoice',
+    'conversationPrefix',
     'responseFormat',
     'maxOutputTokens',
     'temperature',

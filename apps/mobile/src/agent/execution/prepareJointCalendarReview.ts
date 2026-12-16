@@ -112,7 +112,8 @@ export async function prepareJointCalendarReview(
         isCurrent: initial,
       }),
     async commit(reviewed = {}) {
-      if (!initial()) throw new Error('Joint permission owner changed');
+      if (!initial() || (changesSelection && reviewed.mealGeneration))
+        throw new Error('Joint permission owner changed');
       // First-time legacy epochs may be created only after the explicit joint review.
       const calendarCredential = await settingsConsentCredential(
         calendar.provider.id,
@@ -130,6 +131,7 @@ export async function prepareJointCalendarReview(
           {
             slot: 'conversation',
             authority: settingsConsentAuthority('conversation'),
+            expectedGeneration: reviewed.mealGeneration,
             ownerCurrent: () =>
               conversationOwner() &&
               conversationSelection() &&

@@ -21,6 +21,8 @@ const sharedCapabilities: LanguageModelCapabilities = {
   structuredOutputStreaming: false,
   orderedStructuredStream: true,
   toolCalling: true,
+  orderedConversationPrefix: true,
+  toolChoiceNone: true,
   requestControls: ['maxOutputTokens', 'temperature'],
   // Text, thinking and tool-argument frames are progress; pings are not.
   lookupAnswerWatchdog: REMOTE_LOOKUP_ANSWER_WATCHDOG,
