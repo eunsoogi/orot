@@ -4,6 +4,7 @@ import {
   readRetentionCatalog,
 } from '../canonicalRetentionCatalog';
 import { setupConversationOperationJournal } from '../conversationOperationJournalSchema';
+import { setupConversationReadingPositionSchema } from '../conversationReadingPositionSchema';
 import { workflowResumeTableSql } from '../conversationWorkflowCatalogSql';
 
 test.each([
@@ -82,3 +83,44 @@ test('stock journal migrates existing purpose-less rows without changing their b
     connection.close();
   }
 });
+
+test.each(['exact', 'impostor', 'unrelated', 'retired-guard'] as const)(
+  'SQLite catalog certifies only established reading-position definitions: %s',
+  async variant => {
+    const connection = openSqliteTestDatabase(':memory:', 'deferred');
+    const { database } = connection;
+    try {
+      for (const table of [
+        'conversation_artifact_generation',
+        'conversation_artifact_sessions',
+        'conversation_artifacts',
+        'conversation_tool_events',
+        'conversation_requests',
+      ]) {
+        await database.execute(`CREATE TABLE ${table} (id TEXT PRIMARY KEY)`);
+      }
+      await database.execute(
+        'CREATE TRIGGER prior_fence AFTER INSERT ON conversation_artifacts BEGIN SELECT 1; END',
+      );
+      const before = await readRetentionCatalog(database);
+      if (variant === 'impostor')
+        await database.execute(
+          'CREATE TRIGGER conversation_reading_conversation_requests_removed AFTER DELETE ON conversation_requests BEGIN SELECT 1; END',
+        );
+      await setupConversationReadingPositionSchema(database);
+      if (variant === 'unrelated')
+        await database.execute('CREATE TABLE other_new_table (id TEXT)');
+      if (variant === 'retired-guard')
+        await database.execute('DROP TRIGGER prior_fence');
+      const after = await readRetentionCatalog(database);
+      if (!before || !after) throw new Error('Missing synthetic catalog');
+      const delta = after.schemaVersion - before.schemaVersion;
+      if (variant === 'exact') expect(delta).toBe(7);
+      expect(preservesRetentionCatalog(before, after, delta)).toBe(
+        variant === 'exact',
+      );
+    } finally {
+      connection.close();
+    }
+  },
+);

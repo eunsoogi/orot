@@ -1,4 +1,5 @@
 import type { SqlDatabase } from '@orot/storage';
+import { setupConversationReadingPositionSchema } from './conversationReadingPositionSchema';
 import { createConversationArtifactStorage } from './conversationArtifactStorage';
 
 export type ConversationReadingPosition = {
@@ -32,26 +33,7 @@ export function createConversationReadingPositionStorage(
     (ready ??= (async () => {
       // Schema preparation must precede our transaction, never nest a global database operation.
       await artifacts.currentGeneration();
-      await database.transaction(async tx => {
-        await tx.execute(`CREATE TABLE IF NOT EXISTS conversation_reading_positions (
-        session_id TEXT PRIMARY KEY NOT NULL, version INTEGER NOT NULL, generation INTEGER NOT NULL,
-        turn_id TEXT NOT NULL, role TEXT NOT NULL, offset REAL NOT NULL, bottom INTEGER NOT NULL)`);
-        await tx.execute(`CREATE TRIGGER IF NOT EXISTS conversation_reading_clear AFTER UPDATE OF generation ON conversation_artifact_generation
-        BEGIN DELETE FROM conversation_reading_positions; END`);
-        for (const event of ['DELETE', 'UPDATE']) {
-          await tx.execute(`CREATE TRIGGER IF NOT EXISTS conversation_reading_session_${event.toLowerCase()} AFTER ${event} ON conversation_artifact_sessions
-          BEGIN DELETE FROM conversation_reading_positions WHERE session_id = OLD.id; END`);
-        }
-        // Drop the anchor conservatively when any retained representation is removed.
-        for (const [table, id] of [
-          ['conversation_artifacts', 'id'],
-          ['conversation_tool_events', 'message_id'],
-          ['conversation_requests', 'id'],
-        ]) {
-          await tx.execute(`CREATE TRIGGER IF NOT EXISTS conversation_reading_${table}_removed AFTER DELETE ON ${table}
-          BEGIN DELETE FROM conversation_reading_positions WHERE session_id = OLD.session_id AND turn_id = OLD.${id}; END`);
-        }
-      });
+      await database.transaction(setupConversationReadingPositionSchema);
     })().catch(error => {
       ready = undefined;
       throw error;

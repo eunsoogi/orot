@@ -1,5 +1,9 @@
 import type { SqlExecutor } from '@orot/storage';
 import {
+  conversationReadingPositionTable,
+  readingPositionCatalogDefinitions,
+} from './conversationReadingPositionSchema';
+import {
   fixedWorkflowDefinitions,
   journalSourceInvalidationSql,
   journalSourceTables,
@@ -95,11 +99,30 @@ const workflowDefinitions = new Set(
   fixedWorkflowDefinitions.map(storedDefinition),
 );
 
-function isWorkflowAddition(
+function isKnownAddition(
   added: Definition,
   current: RetentionCatalog['definitions'],
   previous: RetentionCatalog['definitions'],
 ) {
+  const position = readingPositionCatalogDefinitions.get(added.name);
+  if (position)
+    return (
+      added.type === position.type &&
+      added.table === position.table &&
+      added.sql === position.sql &&
+      (added.type === 'table' || previous.get(added.table)?.type === 'table')
+    );
+  if (
+    added.type === 'index' &&
+    added.table === conversationReadingPositionTable
+  )
+    return (
+      added.sql === null &&
+      added.name === `sqlite_autoindex_${added.table}_1` &&
+      !previous.has(added.table) &&
+      current.get(added.table)?.sql ===
+        readingPositionCatalogDefinitions.get(added.table)?.sql
+    );
   const exact = added.sql !== null && workflowDefinitions.has(added.sql);
   if (added.type === 'table')
     return exact && added.name === added.table && workflowTable.has(added.name);
@@ -126,7 +149,7 @@ function isWorkflowAddition(
   );
 }
 
-/** Only fresh, additive workflow infrastructure may preserve this certificate.
+/** Only exact, additive lazy infrastructure may preserve this certificate.
  * Real upgrades, overwritten triggers, drops and unrelated DDL use the full installer. */
 export function preservesRetentionCatalog(
   previous: RetentionCatalog,
@@ -148,7 +171,7 @@ export function preservesRetentionCatalog(
   }
   for (const [name, added] of next.definitions) {
     if (previous.definitions.has(name)) continue;
-    if (!isWorkflowAddition(added, next.definitions, previous.definitions))
+    if (!isKnownAddition(added, next.definitions, previous.definitions))
       return false;
     // SQLite creates implicit primary-key indexes together with their tables.
     if (added.type !== 'index') additions += 1;
