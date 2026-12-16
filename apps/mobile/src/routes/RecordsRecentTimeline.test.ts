@@ -1,3 +1,8 @@
+import { describeRecentFeed } from './recentFeedPresentation';
+import {
+  mergeRecentVisibleRows,
+  recentRecordIdentity,
+} from './useRecentVisibleMerge';
 import {
   buildRecentRecordEntries,
   groupRecentRecords,
@@ -92,3 +97,73 @@ test('globally compares source and material instants and uses binary Unicode id 
     'memory:older',
   ]);
 });
+
+test.each(['reports', 'media'] as const)(
+  'shows %s while the other first page waits, then preserves its committed rows below the stock prefix',
+  first => {
+    const streamRow = (second: number) => ({
+      key: 'item-' + second,
+      id: 'item-' + second,
+      createdAt: new Date(Date.UTC(2026, 10, 22, 12, 0, second)).toISOString(),
+    });
+    const media = Array.from({ length: 5 }, (_, i) => ({
+      ...streamRow(i + (first === 'media' ? 1 : 10)),
+      kind: 'audio_recording' as const,
+    })).reverse();
+    const reports = Array.from({ length: 5 }, (_, i) => ({
+      ...streamRow(i + (first === 'reports' ? 1 : 10)),
+      origin: 'memory' as const,
+    })).reverse();
+    const pending = { state: 'loading' as const, more: true, rows: [] };
+    const ready = (rows: typeof media | typeof reports) => ({
+      state: 'ready' as const,
+      more: false,
+      rows,
+    });
+    const single = buildRecentRecordEntries(
+      [],
+      [],
+      first === 'reports' ? reports : [],
+      first === 'media' ? media : [],
+    );
+    const options = {
+      legacyRecordingFailed: false,
+      legacyDocumentFailed: false,
+      documentsError: null,
+    };
+    const preview = describeRecentFeed(single, {
+      ...options,
+      reports: first === 'reports' ? ready(reports) : pending,
+      media: first === 'media' ? ready(media) : pending,
+    });
+    expect(preview.certified).toEqual([]);
+    expect(preview.preview).toEqual(single);
+    const exposed = new Set(single.map(recentRecordIdentity));
+    const both = buildRecentRecordEntries([], [], reports, media);
+    const settled = describeRecentFeed(both, {
+      ...options,
+      reports: ready(reports),
+      media: ready(media),
+    });
+    expect(settled.preview).toEqual([]);
+    expect(
+      mergeRecentVisibleRows(
+        both,
+        settled.certified,
+        settled.preview,
+        new Set(),
+      ),
+    ).toEqual(both.slice(0, 5));
+    expect(
+      mergeRecentVisibleRows(both, settled.certified, settled.preview, exposed),
+    ).toEqual(both);
+    expect(
+      mergeRecentVisibleRows(
+        both.slice(0, -1),
+        settled.certified,
+        settled.preview,
+        exposed,
+      ),
+    ).toEqual(both.slice(0, -1));
+  },
+);
