@@ -16,7 +16,9 @@ final class GlassIconButton: UIButton {
         }
     }
 
-    private var neutralSelection: Bool { navigationAction?["neutralSelection"] as? Bool == true }
+    private var neutralSelection: Bool {
+        navigationAction?["neutralSelection"] as? Bool == true
+    }
 
     /// UIKit's selected configuration can add a tint even without an explicit tintColor.
     private func updateSelection() {
