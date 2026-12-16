@@ -21,6 +21,8 @@ export function run({
   silent = false,
   consentAt,
   recipientChangeAt,
+  preview = false,
+  partial,
 }: {
   codes?: ProviderErrorCode[];
   stopAt?: number;
@@ -36,13 +38,25 @@ export function run({
   consentAt?: number;
   /** Select another recipient before this model call. */
   recipientChangeAt?: number;
+  /** Show streamed text: the task projects it and the caller observes it. */
+  preview?: boolean;
+  /** Text a silent watched reply sends before it goes quiet. */
+  partial?: string;
 } = {}) {
   const flow = boundedSearchFixture(true);
   const { provider: base, task, execution } = flow.options;
   const watched: LanguageModelRequest[] = [];
   const control = new AbortController();
-  const onProgress = jest.fn();
+  /** Display events and progress phases in the order the caller saw them. */
+  const timeline: string[] = [];
+  const onProgress = jest.fn((event: { type: string; phase?: string }) => {
+    if (event.type === 'model_started') timeline.push(`progress:${event.phase}`);
+  });
+  const onTaskStreamEvent = (event: { type: string; text?: string }) =>
+    timeline.push(`${event.type}:${event.text ?? ''}`);
   const signals: AbortSignal[] = [];
+  /** Text of each watched answer that completed. */
+  const answers: string[] = [];
   let current = true;
   let calls = 0;
   let selected = 'selected-account';
@@ -63,6 +77,7 @@ export function run({
         if (watched.length === stopAt) control.abort();
         if (silent && watched.length <= codes.length) {
           signals.push(options.callSignal!);
+          if (partial) yield providerSuccess({ type: 'text_delta', text: partial });
           // Never settles: only the shared limit and the call signal end it.
           await new Promise<void>(() => {});
         }
@@ -88,6 +103,7 @@ export function run({
       }
       const result = await base.generate(request, options);
       if (!result.ok) throw new Error('Broken fixture');
+      if (options?.watchLookupAnswer) answers.push(result.value.text);
       for (const toolCall of result.value.toolCalls)
         yield providerSuccess({ type: 'tool_call', toolCall });
       yield providerSuccess({ type: 'completed', response: result.value });
@@ -97,7 +113,11 @@ export function run({
     {
       ...flow.options,
       provider,
-      task: { ...task, nativeToolResultMode: 'evidence_references' },
+      task: {
+        ...task,
+        nativeToolResultMode: 'evidence_references',
+        ...(preview ? { projectStreamedText: (raw: string) => raw } : {}),
+      },
       ...(watch ? { watchLookupAnswer: true } : {}),
       execution: {
         ...execution,
@@ -119,7 +139,16 @@ export function run({
         }),
       },
     },
-    { signal: control.signal, onProgress },
+    { signal: control.signal, onProgress, ...(preview ? { onTaskStreamEvent } : {}) },
   );
-  return { result, watched, onProgress, signals, control, search: flow.search };
+  return {
+    result,
+    watched,
+    answers,
+    onProgress,
+    timeline,
+    signals,
+    control,
+    search: flow.search,
+  };
 }
