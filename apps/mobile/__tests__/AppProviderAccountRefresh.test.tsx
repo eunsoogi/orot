@@ -1,3 +1,4 @@
+import { requestSharedBack } from '../test-support/requestSharedBack';
 import '../test-support/mocks/backupReady';
 import '../test-support/mocks/bloodPressureImport';
 import '../test-support/mocks/observationImport';
@@ -81,7 +82,7 @@ test('refreshes provider state after connected accounts sign in and sign out', a
   await screen.findByTestId('chatgpt-account-0');
 
   const beforeSignInReturn = listAccounts.mock.calls.length;
-  await fireEvent.press(screen.getByTestId('navigation-back'));
+  await requestSharedBack();
   await screen.findByTestId('settings-provider-screen');
   await waitFor(() =>
     expect(listAccounts).toHaveBeenCalledTimes(beforeSignInReturn + 1),
@@ -115,7 +116,7 @@ test('refreshes provider state after connected accounts sign in and sign out', a
   );
 
   const beforeSignOutReturn = listAccounts.mock.calls.length;
-  await fireEvent.press(screen.getByTestId('navigation-back'));
+  await requestSharedBack();
   await screen.findByTestId('settings-provider-screen');
   await waitFor(() =>
     expect(listAccounts).toHaveBeenCalledTimes(beforeSignOutReturn + 1),

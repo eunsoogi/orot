@@ -1,3 +1,4 @@
+import { requestSharedBack } from '../test-support/requestSharedBack';
 import '../test-support/mocks/backupReady';
 import '../test-support/mocks/bloodPressureImport';
 import '../test-support/mocks/observationImport';
@@ -48,7 +49,7 @@ test('opens connected accounts as a Settings detail and returns to the Settings 
   expect(await screen.findByText('연결된 계정')).toBeTruthy();
   expect(screen.getByTestId('chatgpt-account-setup')).toBeTruthy();
   expect(screen.queryByTestId('provider-option-0')).toBeNull();
-  await fireEvent.press(screen.getByTestId('navigation-back'));
+  await requestSharedBack();
   await waitFor(() =>
     expect(screen.getByTestId('settings-title')).toBeTruthy(),
   );
@@ -161,7 +162,7 @@ test('keeps sign-in on the Settings account detail until shared Back is confirme
     expect(screen.getByTestId('chatgpt-cancel-sign-in')).toBeTruthy(),
   );
 
-  await fireEvent.press(screen.getByTestId('navigation-back'));
+  await requestSharedBack();
   await waitFor(() => expect(alert).toHaveBeenCalledTimes(1));
   expect(alert.mock.calls[0]?.[0]).toBe(
     navigationText.leaveAccountConnection.title,
@@ -170,7 +171,7 @@ test('keeps sign-in on the Settings account detail until shared Back is confirme
   expect(screen.getByTestId('chatgpt-cancel-sign-in')).toBeTruthy();
   expect(cancelSignIn).not.toHaveBeenCalled();
 
-  await fireEvent.press(screen.getByTestId('navigation-back'));
+  await requestSharedBack();
   await waitFor(() => expect(alert).toHaveBeenCalledTimes(2));
   await pressAlertButton(alert, 1);
   await waitFor(() =>

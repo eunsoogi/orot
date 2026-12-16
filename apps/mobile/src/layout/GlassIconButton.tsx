@@ -17,6 +17,7 @@ interface NativeProps extends ViewProps {
   actionLabel: string;
   actionHint: string;
   actionTestID: string;
+  actionSelected: boolean;
   disabled: boolean;
   busy: boolean;
   onGlassIconPress: () => void;
@@ -43,7 +44,11 @@ export function GlassIconButton({
   readonly accessibilityLabel: string;
   readonly accessibilityHint?: string;
   readonly accessibilityRole?: 'button';
-  readonly accessibilityState?: { disabled?: boolean; busy?: boolean };
+  readonly accessibilityState?: {
+    disabled?: boolean;
+    busy?: boolean;
+    selected?: boolean;
+  };
   readonly disabled?: boolean;
   readonly onPress?: () => void;
   readonly style?: StyleProp<ViewStyle>;
@@ -63,6 +68,7 @@ export function GlassIconButton({
       actionLabel={accessibilityLabel}
       actionHint={accessibilityHint}
       actionTestID={testID}
+      actionSelected={accessibilityState?.selected ?? false}
       disabled={disabled}
       busy={accessibilityState?.busy ?? false}
       onGlassIconPress={invoke}

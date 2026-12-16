@@ -1,3 +1,7 @@
+import {
+  expectSharedBackEnabled,
+  getSharedBack,
+} from '../test-support/requestSharedBack';
 import '../test-support/mocks/backupReady';
 import '../test-support/mocks/observationImport';
 import '../test-support/mocks/safeArea';
@@ -46,9 +50,7 @@ async function openHealthRecords() {
 
 // The chart and its separate list keep the shared Back and Home actions available.
 async function waitForNavigationBackEnabled() {
-  await waitFor(() =>
-    expect(screen.getByTestId('navigation-back')).toBeEnabled(),
-  );
+  await waitFor(() => expectSharedBackEnabled());
 }
 
 test('opens the chart-first health library without a manual blood-pressure import', async () => {
@@ -115,7 +117,8 @@ test('keeps the health library in its own scroller beside shared navigation', as
   const routeContents = within(routeRoot);
   expect(routeContents.getByTestId('health-records-scroll')).toBeVisible();
   expect(screen.queryByTestId('navigation-route-scroll')).toBeNull();
-  expect(screen.getByTestId('navigation-back')).toBeVisible();
+  expect(screen.queryByTestId('navigation-back')).toBeNull();
+  expect(getSharedBack().kind).toBe('gesture');
   expect(screen.queryByTestId('navigation-home')).toBeNull();
   expect(screen.queryByTestId('blood-pressure-import')).toBeNull();
 });

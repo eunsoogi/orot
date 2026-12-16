@@ -1,0 +1,135 @@
+import { Platform, useWindowDimensions } from 'react-native';
+import { useMemo } from 'react';
+import type { NavigationPrimaryAction } from './NavigationActionBar';
+import type {
+  NavigationController,
+  NavigationSnapshot,
+} from './navigationController';
+import { resetBackAfterEscape } from './navigationCompactBack';
+import {
+  NavigationTopChrome,
+  type NavigationCompactChrome,
+} from './NavigationTopChrome';
+import {
+  createNativeNavigationBindings,
+  settleNavigationRequest,
+} from './nativeNavigationActions';
+import type { NavigationRootTabs } from './rootTabs';
+import type {
+  NavigationRouteAction,
+  NavigationRouteBackAction,
+} from './useNavigationPrimaryAction';
+
+export function useCompactRouteChrome<Name extends string>({
+  controller,
+  snapshot,
+  enabled: requested,
+  primary,
+  primaryAction,
+  leaveDisabled,
+}: {
+  controller: NavigationController<Name>;
+  snapshot: NavigationSnapshot<Name>;
+  enabled: boolean;
+  primary: {
+    actions: readonly NavigationRouteAction[];
+    routeBackAction?: NavigationRouteBackAction;
+  };
+  primaryAction?: NavigationPrimaryAction;
+  leaveDisabled: boolean;
+}) {
+  const { width } = useWindowDimensions();
+  const enabled = requested && Platform.OS === 'ios' && !Platform.isPad;
+  const { actions, routeBackAction } = primary;
+  return useMemo(() => {
+    const isCurrent = () => {
+      const current = controller.getSnapshot();
+      return (
+        !current.isTransitioning &&
+        current.currentRoute.key === snapshot.currentRoute.key
+      );
+    };
+    const requestBack = async () => {
+      if (!enabled || !routeBackAction) return controller.requestBack();
+      if (!isCurrent() || leaveDisabled) return false;
+      await routeBackAction.onPress();
+      return true;
+    };
+    return {
+      requestBack,
+      ownsRouteBack: enabled && Boolean(routeBackAction),
+      escape:
+        enabled && (snapshot.canGoBack || routeBackAction)
+          ? () => resetBackAfterEscape(requestBack, isCurrent, leaveDisabled)
+          : undefined,
+      forTabs(
+        rootTabs: NavigationRootTabs | undefined,
+      ): NavigationCompactChrome | undefined {
+        if (!enabled) return;
+        const pages = actions.length
+          ? actions
+          : primaryAction
+            ? [{ ...primaryAction, id: 'primary' }]
+            : [];
+        const bindings = createNativeNavigationBindings({
+          controller,
+          snapshot,
+          rootTabs,
+          backDisabled: snapshot.isTransitioning || leaveDisabled,
+        });
+        const settings = bindings.actions.find(
+          action => action.id === 'tab-settings',
+        );
+        return {
+          settings: Boolean(settings),
+          pages,
+          hasBack: snapshot.canGoBack || Boolean(routeBackAction),
+          width,
+          renderTop: (directCount, columns) => (
+            <NavigationTopChrome
+              actions={pages.slice(directCount)}
+              settings={settings}
+              columns={columns}
+              disabled={snapshot.isTransitioning}
+              isCurrent={isCurrent}
+              onSettings={() => {
+                if (
+                  !settings?.disabled &&
+                  isCurrent() &&
+                  rootTabs &&
+                  rootTabs.activeTab !== 'settings'
+                )
+                  settleNavigationRequest(
+                    controller.requestTabSwitch(() =>
+                      rootTabs.onSelect('settings'),
+                    ),
+                  );
+              }}
+            />
+          ),
+        };
+      },
+    };
+  }, [
+    actions,
+    controller,
+    enabled,
+    leaveDisabled,
+    primaryAction,
+    routeBackAction,
+    snapshot,
+    width,
+  ]);
+}
+
+export function readNavigationLeaveDisabled(
+  transitioning: boolean,
+  source?: { readState(): { canLeave?: boolean } },
+) {
+  if (transitioning || !source) return true;
+  try {
+    return source.readState().canLeave === false;
+  } catch {
+    return true;
+  }
+}

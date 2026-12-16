@@ -1,3 +1,4 @@
+import { requestSharedBack } from '../test-support/requestSharedBack';
 import '../test-support/startupSavedReportAppMocks';
 import {
   fireEvent,
@@ -169,7 +170,7 @@ test.each(['ready', 'late'] as const)(
         screen.queryByTestId('overview-artifact-health-summary-create', hidden),
       ).toBeNull();
       expect(screen.queryByTestId('overview-analysis-back')).toBeNull();
-      await fireEvent.press(screen.getByTestId('navigation-back'));
+      await requestSharedBack();
       await fireEvent.press(
         screen.getByTestId('overview-open-analysis-possibilities'),
       );

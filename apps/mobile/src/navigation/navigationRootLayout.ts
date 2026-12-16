@@ -16,13 +16,11 @@ export const NAVIGATION_ROOT_RAIL_GUTTER = 12;
 /** Compact decoration only; native safe areas and occlusions remain fully reserved. */
 export const NAVIGATION_RAIL_VERTICAL_GAP = 4;
 export const NAVIGATION_MINIMUM_COLUMN_WIDTH = 320;
-// Match native 52pt targets and compact 2pt gaps using the canonical destination count.
 export const NAVIGATION_ROOT_RAIL_HEIGHT =
   rootTabItems.length * 52 + Math.max(0, rootTabItems.length - 1) * 2;
 // Mirror fixed control heights and stack spacing from NavigationGlassButton and NavigationGlassView.
 export const NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT = 48;
 export const NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING = 12;
-// Contextual Back sits above the unchanged root-tab surface with a 4pt gap.
 export const NAVIGATION_ROOT_BACK_GROUP_HEIGHT =
   NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT + 4;
 
@@ -46,18 +44,19 @@ export function fitsNavigationRailSegment(
   );
 }
 
-/** Checks the fixed native root-tab stack against its full usable vertical segment. */
 export function fitsNavigationRootRail(
   availableHeight: number,
   topInset: number,
   bottomInset: number,
   hasContextualBack = false,
+  compact = false,
 ): boolean {
   return fitsNavigationRailSegment(
     availableHeight,
     topInset,
     bottomInset,
-    NAVIGATION_ROOT_RAIL_HEIGHT +
+    NAVIGATION_ROOT_RAIL_HEIGHT -
+      (compact ? 54 : 0) +
       (hasContextualBack ? NAVIGATION_ROOT_BACK_GROUP_HEIGHT : 0),
   );
 }
@@ -111,6 +110,7 @@ export function navigationSideLane(
 /** Resolves controls and content in window coordinates, consuming each native edge once. */
 export function resolveNavigationRootLayout(
   geometry: NavigationGeometrySnapshot | null,
+  compact = false,
 ): NavigationRootLayout {
   if (
     !geometry ||
@@ -215,7 +215,9 @@ export function resolveNavigationRootLayout(
         region.x <= railLeft + 0.5 &&
         region.x + region.width >= railRight - 0.5 &&
         region.height >=
-          NAVIGATION_ROOT_RAIL_HEIGHT + 2 * NAVIGATION_RAIL_VERTICAL_GAP,
+          NAVIGATION_ROOT_RAIL_HEIGHT -
+            (compact ? 54 : 0) +
+            2 * NAVIGATION_RAIL_VERTICAL_GAP,
     )
     .sort(
       (first, second) => second.height - first.height || first.y - second.y,

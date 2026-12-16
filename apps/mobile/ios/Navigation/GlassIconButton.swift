@@ -37,6 +37,17 @@ final class GlassIconButton: UIButton {
         didSet { isEnabled = !disabled }
     }
 
+    @objc var actionSelected = false {
+        didSet {
+            isSelected = actionSelected
+            if actionSelected {
+                accessibilityTraits.insert(.selected)
+            } else {
+                accessibilityTraits.remove(.selected)
+            }
+        }
+    }
+
     @objc var busy = false {
         didSet { accessibilityValue = busy ? NSLocalizedString("action.busy", tableName: "NativeInterfaceCopy", comment: "Accessible busy state") : nil }
     }

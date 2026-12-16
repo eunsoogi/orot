@@ -6,11 +6,7 @@ import {
   type ReactNode,
 } from 'react';
 import { StyleSheet, View } from 'react-native';
-import {
-  SafeAreaInsetsContext,
-  SafeAreaProvider,
-  SafeAreaView,
-} from 'react-native-safe-area-context';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { NavigationOcclusionContext } from './useNavigationContentInset';
 import { useNavigationGeometry } from './NavigationGeometryProvider';
 import {
@@ -28,6 +24,15 @@ import {
 } from './navigationContentFrame';
 import { observeNavigationTest } from './navigationTestObservation';
 import type { NavigationGeometryRect } from './navigationGeometry';
+import {
+  NavigationCompactChromeContext,
+  type NavigationCompactChrome,
+} from './NavigationTopChrome';
+import {
+  useCompactChromeGeometry,
+  withNavigationTopClearance,
+} from './useCompactChromeGeometry';
+import { NavigationViewportContent } from './NavigationViewportContent';
 import { NavigationOverlayLayoutContext } from './navigationOverlayLayout';
 import { useNavigationFrameDiagnostic } from './navigationVisibilityDiagnostics';
 import {
@@ -40,11 +45,13 @@ export function NavigationViewport({
   actionBar,
   childHandlesSafeArea,
   active = true,
+  compact,
 }: {
   readonly children: ReactNode;
   readonly actionBar: ReactNode;
   readonly childHandlesSafeArea: boolean;
   readonly active?: boolean;
+  readonly compact?: NavigationCompactChrome;
 }) {
   const [contentFrame, setContentFrame] =
     useState<NavigationGeometryRect | null>(null);
@@ -56,8 +63,8 @@ export function NavigationViewport({
     geometry?.windowBounds,
   );
   const layout = useMemo(
-    () => resolveNavigationRootLayout(geometry),
-    [geometry],
+    () => resolveNavigationRootLayout(geometry, Boolean(compact)),
+    [geometry, compact],
   );
   const sharedFrame = useMemo(
     () =>
@@ -78,17 +85,6 @@ export function NavigationViewport({
         true,
       ),
     [geometry, layout, viewportBounds],
-  );
-  useEffect(() => {
-    if (active && sharedFrame)
-      observeNavigationTest('navigation-content-frame', {
-        frame: JSON.stringify(sharedFrame),
-      });
-  }, [active, sharedFrame]);
-  useNavigationFrameDiagnostic(
-    active,
-    sharedFrame?.availableContentFrame,
-    contentFrame,
   );
   const safeAreaInsets = useContext(SafeAreaInsetsContext);
   const visibleSide =
@@ -153,87 +149,91 @@ export function NavigationViewport({
   };
   // The measured parent shrinks with KeyboardAvoidingView. Derive its edge clearance once,
   // rather than deducting the full-window home area again above an already visible keyboard.
+  const { chrome, frame, plan, clearance } = useCompactChromeGeometry(
+    compact,
+    layout,
+    geometry,
+    available,
+    viewportBounds?.width,
+    consumed,
+    safeAreaInsets,
+  );
+  const presentationFrame = withNavigationTopClearance(sharedFrame, clearance);
+  useEffect(() => {
+    if (active && presentationFrame)
+      observeNavigationTest('navigation-content-frame', {
+        frame: JSON.stringify(presentationFrame),
+      });
+  }, [active, presentationFrame]);
+  useNavigationFrameDiagnostic(
+    active,
+    presentationFrame?.availableContentFrame,
+    contentFrame,
+  );
   const contentRegionStyle = consumed
     ? [
         styles.fill,
         {
           position: 'absolute' as const,
           ...consumed,
+          top: consumed.top + clearance,
         },
       ]
-    : styles.fill;
+    : [styles.fill, { marginTop: clearance }];
   return (
-    <NavigationRootLayoutContext.Provider value={layout}>
-      <NavigationContentFrameContext.Provider value={sharedFrame}>
-        <NavigationOcclusionContext.Provider value={occlusion}>
-          <View
-            style={styles.fill}
-            onLayout={({ nativeEvent: { layout: bounds } }) =>
-              measureViewport(bounds)
-            }
-            testID="navigation-visible-viewport"
-          >
+    <NavigationCompactChromeContext.Provider value={chrome}>
+      <NavigationRootLayoutContext.Provider value={layout}>
+        <NavigationContentFrameContext.Provider value={presentationFrame}>
+          <NavigationOcclusionContext.Provider value={occlusion}>
             <View
+              style={styles.fill}
               onLayout={({ nativeEvent: { layout: bounds } }) =>
-                setContentFrame(previous =>
-                  previous && sameFrame(previous, bounds) ? previous : bounds,
-                )
+                measureViewport(bounds)
               }
-              style={contentRegionStyle}
-              testID="navigation-content-region"
+              testID="navigation-visible-viewport"
             >
-              {/* The contracted native provider reports only edges not already consumed by this frame. */}
-              <SafeAreaProvider
-                style={styles.fill}
-                initialMetrics={{
-                  frame: sharedFrame?.availableContentFrame ?? {
-                    x: 0,
-                    y: 0,
-                    width: 0,
-                    height: 0,
-                  },
-                  insets: consumed
-                    ? { top: 0, right: 0, bottom: 0, left: 0 }
-                    : (safeAreaInsets ?? {
-                        top: 0,
-                        right: 0,
-                        bottom: 0,
-                        left: 0,
-                      }),
-                }}
+              <View
+                onLayout={({ nativeEvent: { layout: bounds } }) =>
+                  setContentFrame(previous =>
+                    previous && sameFrame(previous, bounds) ? previous : bounds,
+                  )
+                }
+                style={contentRegionStyle}
+                testID="navigation-content-region"
               >
-                {childHandlesSafeArea ? (
-                  <View style={styles.fill}>{children}</View>
-                ) : (
-                  <SafeAreaView
-                    // The nested provider reports only unconsumed edges; never repeat the shell reservation.
-                    edges={['top', 'right', 'left']}
-                    style={styles.fill}
-                    testID="navigation-safe-area-content"
-                  >
-                    {children}
-                  </SafeAreaView>
-                )}
-              </SafeAreaProvider>
+                <NavigationViewportContent
+                  consumed={Boolean(consumed)}
+                  safeAreaInsets={safeAreaInsets}
+                  frame={presentationFrame?.availableContentFrame}
+                  childHandlesSafeArea={childHandlesSafeArea}
+                >
+                  {children}
+                </NavigationViewportContent>
+              </View>
+              <View
+                pointerEvents="box-none"
+                style={styles.overlay}
+                testID="navigation-action-bar-overlay"
+                onLayout={({ nativeEvent: { layout: bounds } }) =>
+                  setActionFrame(previous =>
+                    previous && sameFrame(previous, bounds) ? previous : bounds,
+                  )
+                }
+              >
+                <NavigationOverlayLayoutContext.Provider value={actionFrame}>
+                  {actionBar}
+                </NavigationOverlayLayoutContext.Provider>
+              </View>
+              {compact && plan.height > 0 ? (
+                <View pointerEvents="box-none" style={frame}>
+                  {compact.renderTop(chrome.directCount ?? 0, plan.columns)}
+                </View>
+              ) : null}
             </View>
-            <View
-              pointerEvents="box-none"
-              style={styles.overlay}
-              testID="navigation-action-bar-overlay"
-              onLayout={({ nativeEvent: { layout: bounds } }) =>
-                setActionFrame(previous =>
-                  previous && sameFrame(previous, bounds) ? previous : bounds,
-                )
-              }
-            >
-              <NavigationOverlayLayoutContext.Provider value={actionFrame}>
-                {actionBar}
-              </NavigationOverlayLayoutContext.Provider>
-            </View>
-          </View>
-        </NavigationOcclusionContext.Provider>
-      </NavigationContentFrameContext.Provider>
-    </NavigationRootLayoutContext.Provider>
+          </NavigationOcclusionContext.Provider>
+        </NavigationContentFrameContext.Provider>
+      </NavigationRootLayoutContext.Provider>
+    </NavigationCompactChromeContext.Provider>
   );
 }
 const styles = StyleSheet.create({

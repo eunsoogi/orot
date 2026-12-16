@@ -1,3 +1,4 @@
+import { requestSharedBack } from '../../../../test-support/requestSharedBack';
 import { openSavedWebSettingsFixture } from '../../../providers/selection/testSupport/SavedWebSearchRoundTrip.fixture';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import { AccessibilityInfo } from 'react-native';
@@ -124,7 +125,7 @@ test.each([
         expect(
           await view.findByTestId('settings-accounts-screen'),
         ).toBeTruthy();
-        await fireEvent.press(view.getByTestId('navigation-back'));
+        await requestSharedBack();
         expect(await view.findByTestId('settings-provider-screen')).toBe(
           originalSettings,
         );
@@ -180,7 +181,7 @@ test.each([
         await waitFor(() => expect(savedRow).toBeSelected());
         expect(view.getByTestId('provider-selection-confirm')).toBeDisabled();
         expect(view.queryByTestId('inference-disclosure-sheet')).toBeNull();
-        await fireEvent.press(view.getByTestId('navigation-back'));
+        await requestSharedBack();
         await view.findByTestId('settings-title');
         if (conversation)
           await fireEvent.press(view.getByTestId('navigation-tab-overview'));
