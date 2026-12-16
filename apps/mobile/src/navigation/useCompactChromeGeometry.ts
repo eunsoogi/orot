@@ -1,10 +1,7 @@
 import type { NavigationContentFrame } from './navigationContentFrame';
 import { useContext } from 'react';
 import type { EdgeInsets } from 'react-native-safe-area-context';
-import {
-  hasNavigationDuoGeometry,
-  navigationActionPlacement,
-} from './navigationDuoGeometry';
+import { navigationActionPlacement } from './navigationDuoGeometry';
 import type {
   NavigationGeometryRect,
   NavigationGeometrySnapshot,
@@ -135,7 +132,7 @@ export function useCompactChromeGeometry(
       moveSettings: Boolean(compact),
       directCount: compactPageOwner ? directCount : null,
       commit,
-      hideBack: Boolean(compact && !hasNavigationDuoGeometry(geometry)),
+      hideBack: Boolean(compactPageOwner),
     },
     frame: {
       position: 'absolute' as const,

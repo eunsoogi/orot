@@ -1,4 +1,8 @@
 import {
+  hasNavigationDuoGeometry,
+  navigationActionPlacement,
+} from '../navigationDuoGeometry';
+import {
   createNavigationGeometrySnapshot,
   type NavigationGeometryPayload,
 } from '../navigationGeometry';
@@ -130,4 +134,42 @@ test.each([
       reservedRegions: [],
     }),
   ).toBeNull();
+});
+
+test('waits for actual hinge evidence and keeps compact Duo contextual', () => {
+  const geometry = {
+    windowBounds: bounds,
+    safeAreaInsets: noInsets,
+    reservedRegionsSupported: true,
+    reservedRegions: [],
+  };
+  const sample = (extra: Partial<NavigationGeometryPayload>) =>
+    createNavigationGeometrySnapshot({ ...geometry, ...extra });
+  expect(navigationActionPlacement(null)).toBe('contextual');
+  expect(
+    navigationActionPlacement(sample({ hingeObservationPending: true })),
+  ).toBe('contextual');
+  expect(navigationActionPlacement(sample({ hasHinge: true }))).toBe(
+    'contextual',
+  );
+  expect(navigationActionPlacement(sample({ hasHinge: false }))).toBe('header');
+  expect(
+    navigationActionPlacement(sample({ reservedRegionsSupported: false })),
+  ).toBe('header');
+  expect(
+    hasNavigationDuoGeometry(
+      sample({
+        hasHinge: false,
+        reservedRegions: [
+          {
+            id: 'division',
+            kind: 'division',
+            isActive: true,
+            frame: { x: 192, y: 0, width: 16, height: 800 },
+            margins: noInsets,
+          },
+        ],
+      }),
+    ),
+  ).toBe(true);
 });

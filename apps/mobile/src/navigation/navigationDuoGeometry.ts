@@ -36,14 +36,18 @@ export function hasNavigationDuoGeometry(
     window.height <= 0
   )
     return false;
-  return geometry.hasHinge ?? navigationDuoDivisions(geometry).length > 0;
+  return (
+    geometry.hasHinge === true || navigationDuoDivisions(geometry).length > 0
+  );
 }
 
 /** Startup without a native sample does not prove an ordinary phone. */
 export function navigationActionPlacement(
   geometry: NavigationGeometrySnapshot | null,
 ) {
-  return geometry && !hasNavigationDuoGeometry(geometry)
+  return geometry &&
+    !geometry.hingeObservationPending &&
+    !hasNavigationDuoGeometry(geometry)
     ? 'header'
     : 'contextual';
 }

@@ -8,7 +8,8 @@ final class NavigationGeometryView: UIView {
     }
 
     private var lastSnapshotData: Data?
-    private var hasHinge = false
+    private var hasHinge: Bool?
+    private var hingeProbe: UIInteraction?
 
     private let keyboard: NavigationDockedKeyboard
 
@@ -19,11 +20,6 @@ final class NavigationGeometryView: UIView {
         keyboard.changed = { [weak self] in self?.publishGeometryIfNeeded() }
         if #available(iOS 27.1, *) {
             registerForTraitChanges(UITraitCollection.systemTraitsAffectingVerticalBarEdge, action: #selector(setNeedsLayout))
-            addInteraction(UIHingeInteraction { [weak self] _, update in
-                guard let self else { return }
-                hasHinge = update.hinge != nil
-                publishGeometryIfNeeded()
-            })
         }
     }
 
@@ -61,10 +57,28 @@ final class NavigationGeometryView: UIView {
     override func didMoveToWindow() {
         super.didMoveToWindow()
         lastSnapshotData = nil
+        observeHingeInWindow()
         keyboard.attach(to: window)
         setNeedsUpdateConstraints()
         setNeedsLayout()
         publishGeometryIfNeeded()
+    }
+
+    private func observeHingeInWindow() {
+        guard #available(iOS 27.1, *) else { return }
+        let oldProbe = hingeProbe
+        hingeProbe = nil
+        hasHinge = nil
+        if let oldProbe { removeInteraction(oldProbe) }
+        guard let window else { return }
+        let probe = UIHingeInteraction { [weak self, weak window] interaction, update in
+            guard let self, let window, self.window === window,
+                  self.hingeProbe === interaction, interaction.view === self else { return }
+            self.hasHinge = update.hinge != nil
+            self.publishGeometryIfNeeded()
+        }
+        hingeProbe = probe
+        addInteraction(probe)
     }
 
     override func safeAreaInsetsDidChange() {
@@ -123,7 +137,6 @@ final class NavigationGeometryView: UIView {
         }
 
         var payload: [String: Any] = [
-            "hasHinge": hasHinge,
             // Keep the physical window domain distinct from a nested or safe-area-contracted sensor.
             "windowBounds": rectPayload(window.bounds),
             "viewportBounds": rectPayload(convert(bounds, to: window)),
@@ -131,6 +144,10 @@ final class NavigationGeometryView: UIView {
             "reservedRegionsSupported": reservedRegionsSupported,
             "reservedRegions": reservedRegionEntries,
         ]
+        if reservedRegionsSupported {
+            if let hasHinge { payload["hasHinge"] = hasHinge }
+            else { payload["hingeObservationPending"] = true }
+        }
         if let frame = keyboard.frame(in: window) {
             payload["dockedKeyboardFrame"] = rectPayload(frame)
         }
