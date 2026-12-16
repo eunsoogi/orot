@@ -21,6 +21,10 @@ export function useRecentMergeAnchor(
   const content = useNavigationContentFrame()?.availableContentFrame;
   const scope = useRef<ComponentRef<typeof View> | null>(null);
   const rows = useRef(new Map<string, Row>());
+  const sampledRecords = useRef(records);
+  useLayoutEffect(() => {
+    sampledRecords.current = records;
+  }, [records]);
   const refs = useRef(new Map<string, (node: Row | null) => void>());
   const ready = useRef<{
     visible: readonly VisibleRow[];
@@ -43,16 +47,16 @@ export function useRecentMergeAnchor(
       ready.current = null;
       if (!anchor || scope.current !== anchor.scope) return;
       const owns = () => current() && scope.current === anchor.scope;
-      const mounted = anchor.visible.filter(
-        row => rows.current.get(row.id) === row.node,
-      );
-      if (!mounted.length) return;
-      const tagged = mounted.flatMap(row => {
-        const tag = findNodeHandle(row.node);
-        return tag === null ? [] : [{ ...row, tag }];
-      });
       const frame = requestAnimationFrame(() => {
         if (!owns()) return;
+        const mounted = anchor.visible.filter(
+          row => rows.current.get(row.id) === row.node,
+        );
+        if (!mounted.length) return;
+        const tagged = mounted.flatMap(row => {
+          const tag = findNodeHandle(row.node);
+          return tag === null ? [] : [{ ...row, tag }];
+        });
         const scopeTag = anchor.scope ? findNodeHandle(anchor.scope) : null;
         void focusedRecentRecordOrdinal(
           scopeTag,
@@ -80,10 +84,13 @@ export function useRecentMergeAnchor(
       const batch = ++sample;
       const place = scroll.capture(true);
       const capturedScope = scope.current;
+      // Sample the last committed rows. A later harmless React render must
+      // not retire the one native focus request for a completed merge.
+      const sampled = sampledRecords.current;
       const visible: VisibleRow[] = [];
       const scan = (index: number) => {
         if (!current() || batch !== sample) return;
-        const row = records[index];
+        const row = sampled[index];
         if (!row) {
           ready.current = visible.length
             ? { visible, scope: capturedScope, place }
@@ -123,7 +130,6 @@ export function useRecentMergeAnchor(
     content?.x,
     content?.y,
     provisional,
-    records,
     scroll,
   ]);
   return {
