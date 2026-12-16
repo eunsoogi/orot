@@ -14,7 +14,7 @@ export function projectDisplayTextUpdate(
 }
 
 type ReadResult =
-  | { readonly status: 'found'; readonly text: string }
+  | { readonly status: 'found'; readonly text: string; readonly complete: boolean }
   | { readonly status: 'missing' | 'incomplete' };
 
 interface ParsedString {
@@ -26,11 +26,15 @@ interface ParsedString {
 export function extractPartialJsonStringAtPath(
   source: string,
   path: readonly JsonPathPart[],
+  mode: 'prefix' | 'complete' = 'prefix',
 ): string | undefined {
   if (!source || !path.length) return undefined;
   const reader = new PartialJsonStringPathReader(source);
   const result = reader.read(path);
-  return result.status === 'found' ? result.text : undefined;
+  // A display prefix is not a decision. An enum must have its closing quote.
+  return result.status === 'found' && (mode === 'prefix' || result.complete)
+    ? result.text
+    : undefined;
 }
 
 class PartialJsonStringPathReader {
@@ -51,7 +55,7 @@ class PartialJsonStringPathReader {
     if (character === '"') {
       if (!capture || path.length) return this.skipValue();
       const parsed = this.readString(true);
-      return { status: 'found', text: parsed.value };
+      return { status: 'found', text: parsed.value, complete: parsed.complete };
     }
     return this.skipValue();
   }

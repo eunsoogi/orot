@@ -117,9 +117,10 @@ export class AppleFoundationModelsProvider implements LanguageModelProvider {
     try {
       finishTools = this.toolLifetime.begin(request, options.signal);
       const watch = options.watchLookupAnswer && this.capabilities.lookupAnswerWatchdog;
-      const args: [number?, 'fresh'?] = watch
-        ? [options.analysisContextWindow, 'fresh']
-        : analysisArguments(options);
+      const args: [number?, 'fresh'?, (() => void)?] =
+        this.capabilities.orderedStructuredStream || watch
+          ? [options.analysisContextWindow, watch ? 'fresh' : undefined, cancel]
+          : analysisArguments(options);
       const started = await runAppleNativeHandoff(options, () => {
         startedNative = true;
         return beganAppleNativeStream(this.native.stream(request, requestId, ...args));

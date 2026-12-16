@@ -8,17 +8,22 @@ export type VerifiedModelReplay = (
   response: LanguageModelResponse,
 ) => Promise<VerifiedModelDecision | undefined>;
 
+/** The only result of an interrupted read is a request for evidence.
+ * No partial model text is retained or treated as an answer. */
+export function requiredEvidenceDecision() {
+  return {
+    status: 'response',
+    response: { text: '', finishReason: 'complete', toolCalls: [] },
+    resumeWithRequiredEvidence: true,
+  } as const;
+}
+
 /** Only an explicitly understood decision may continue a completed protected call.
  * A terminal response is retained separately after validation, never replayed here. */
 export function restoreVerifiedModelDecision(raw: string): ModelCallOutcome | undefined {
   try {
     const { verifiedModelDecision } = JSON.parse(raw);
-    if (verifiedModelDecision === 'require_evidence')
-      return {
-        status: 'response',
-        response: { text: '', finishReason: 'complete', toolCalls: [] },
-        resumeWithRequiredEvidence: true,
-      };
+    if (verifiedModelDecision === 'require_evidence') return requiredEvidenceDecision();
     if (verifiedModelDecision === 'repair_citation_envelope')
       return {
         status: 'response',

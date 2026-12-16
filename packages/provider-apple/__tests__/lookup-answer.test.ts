@@ -34,9 +34,9 @@ afterEach(() => {
 });
 
 test.each([
-  [true, false, ['fresh']],
+  [true, false, ['fresh', expect.any(Function)]],
   [true, true, []],
-  [false, false, []],
+  [false, false, [undefined, expect.any(Function)]],
 ] as const)(
   'selects the live local handoff only for watched replies (%s, cloud %s)',
   async (watch, cloud, marker) => {

@@ -61,6 +61,8 @@ export interface AppleFoundationModelsNativeBridge {
     requestId: string,
     analysisWindow?: number,
     lookupSession?: 'fresh',
+    /** Only the session flag is serialized. The iterator and watchdog share this JS-only stop. */
+    cancelGeneration?: () => void,
   ): AsyncIterable<AppleNativeStreamPacket>;
   cancel(requestId: string): void;
 }

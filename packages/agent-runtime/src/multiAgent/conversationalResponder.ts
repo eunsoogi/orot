@@ -1,6 +1,6 @@
 import { recoverInitialNativeRead } from './recoverInitialNativeRead';
 import { buildOverflowPortableResult } from './overflowPortableResult';
-import { compactRequiredEvidenceLookup } from './requiredEvidenceLookup';
+import { compactRequiredEvidenceLookup, prepareEvidenceRetry } from './requiredEvidenceLookup';
 import { executionLimit } from './executionLimits';
 import type { JsonValue, LanguageModelRequest, LanguageModelResponse } from '@orot/model-runtime';
 import type { TaskResponderInput } from './contracts';
@@ -53,10 +53,20 @@ export async function callConversationalResponder<TResult>(
     : await buildOverflowPortableResult(context, state, offered, input);
   if (!lookup && !compact && isLocalLookupAnswer(context, offered))
     return callLookupAnswer(context, state, offered, request, replay);
+  const retry =
+    !lookup && !compact && !offered.toolChoice && canRequireEvidence(context, state, input)
+      ? prepareEvidenceRetry(context, state, request, input)
+      : undefined;
+  // The decision uses private transport snapshots even when there is no UI observer.
+  const observer = retry
+    ? Object.assign((event: Parameters<NonNullable<typeof onTaskText>>[0]) => onTaskText?.(event), {
+        requiresEvidenceFromStream: context.options.task.requiresEvidenceFromStream,
+      })
+    : onTaskText;
   const outcome = await callModelWithEvidenceFreshness(
     context,
     lookup ?? compact ?? offered,
-    lookup ? undefined : onTaskText,
+    lookup ? undefined : observer,
     lookup ? undefined : replay,
   );
   if (context.midTurnSteeringBudget?.used) state = { ...state, modelCalls: state.modelCalls + 1 };
@@ -85,12 +95,19 @@ export async function callConversationalResponder<TResult>(
   reportProgress(context, { type: 'model_started', phase: 'revised_response' });
   const requiredOutcome = await callModelWithEvidenceFreshness(
     context,
-    withNativeTools(context, nextState, request, true),
+    retry ?? withNativeTools(context, nextState, request, true),
     // The mandatory tool-selection call has no displayable final answer. Its tokens
     // must not concatenate a second JSON envelope into the first stream observer.
     undefined,
   );
-  if (requiredOutcome?.status === 'response' && !requiredOutcome.response.toolCalls.length) {
+  if (
+    requiredOutcome?.status === 'response' &&
+    (!requiredOutcome.response.toolCalls.length ||
+      (retry &&
+        requiredOutcome.response.toolCalls.some(
+          (call) => !retry.tools?.some((tool) => tool.name === call.name),
+        )))
+  ) {
     stop(context, 'The model did not perform the required evidence lookup.', 'invalid_output');
     return { outcome: undefined, state: nextState };
   }
