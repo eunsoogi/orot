@@ -85,6 +85,46 @@ test('execution subscriptions stay visible through local adapter bindings', () =
   assert.equal(observerSignature(screen, factory + listener.repeat(2)), 'execution execution');
 });
 
+test('a ref holding a native execution adapter still owns its subscriptions', () => {
+  const setup = 'const events = useRef(conversationExecutionNative());';
+  for (const code of [
+    `${setup} useEffect(() => { return events.current?.subscribe(() => setItems([])); }, []);`,
+    "const events = React.useRef(conversationExecutionNative()); events['current']?.['subscribe'](reset)",
+    'const adapter = conversationExecutionNative(); const events = useRef(adapter); const source = events.current; source?.subscribe(clear)',
+    'import { useRef as keep } from "react"; const events = keep(conversationExecutionNative()); const other = events; other.current!.subscribe(clear)',
+    `${setup} const { current: source } = events; source?.subscribe(hide);`,
+    `${setup} const { subscribe: listen } = events.current!; listen(clear);`,
+    `${setup} useSyncExternalStore(events.current!.subscribe, read);`,
+    'const events = useRef(null); events.current = conversationExecutionNative(); events.current?.subscribe(clear);',
+  ]) {
+    assert.equal(observerSignature(screen, code), 'execution', code);
+  }
+  const listener = 'events.current?.subscribe(hide);';
+  assert.equal(observerSignature(screen, setup + listener.repeat(2)), 'execution execution');
+  for (const code of [
+    'events.current?.isProtectedDataAvailable()',
+    'const store = useRef(otherStore); store.current?.subscribe(refresh)',
+    'const other = useRef(null); other.current = store; other.current?.subscribe(refresh)',
+    'const view = useRef(null); view.current?.focus();',
+  ]) {
+    assert.equal(observerSignature(screen, setup + code), '', code);
+  }
+});
+
+test('local ref declarations in different screens keep distinct owners', () => {
+  const read =
+    'function Read() { const events = useRef(conversationExecutionNative()); return events.current?.isProtectedDataAvailable(); }';
+  const other =
+    'function Other() { const events = useRef(store); events.current?.subscribe(refresh); }';
+  assert.equal(observerSignature(screen, read + other), '');
+  const lazy =
+    'const events = useRef(null); events.current ??= conversationExecutionNative(); events.current?.subscribe(clear);';
+  assert.equal(observerSignature(screen, lazy), 'execution');
+  const later =
+    'const events = useRef(null); const alias = events; alias.current = conversationExecutionNative(); events.current?.subscribe(clear);';
+  assert.equal(observerSignature(screen, later), 'execution');
+});
+
 test('reading the phase on tap is fine; adding another handler to a known screen is not', () => {
   assert.equal(observerSignature(screen, 'if (AppState.currentState === "active") submit()'), '');
   assert.equal(observerSignature(screen, '// AppState.addEventListener("change", hide)'), '');

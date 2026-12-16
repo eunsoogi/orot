@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import ts from 'typescript';
+import { executionBindings, property } from './execution-observer-bindings.mjs';
 import { isJestTestOnlyPath } from './runtime-test-paths.mjs';
 
 // Include feature hooks and non-component helpers. Core TypeScript is already
@@ -28,56 +29,6 @@ const candidate = new RegExp(
   [...hooks.keys(), 'AppState', 'appStateDidChange', execution.source].join('|'),
 );
 
-const property = (node) => node.name?.text ?? node.argumentExpression?.text ?? node.text;
-
-// A local variable can carry the adapter, its factory or its subscriber.
-// Only the subscription is an observer. Asking the adapter for access is not.
-function executionBindings() {
-  const factories = new Set(['conversationExecutionNative']);
-  const adapters = new Set();
-  const subscribers = new Set();
-  const isAdapter = (value) => {
-    const node = ts.skipOuterExpressions(value);
-    if (ts.isConditionalExpression(node))
-      return isAdapter(node.whenTrue) || isAdapter(node.whenFalse);
-    if (
-      ts.isBinaryExpression(node) &&
-      [
-        ts.SyntaxKind.QuestionQuestionToken,
-        ts.SyntaxKind.BarBarToken,
-        ts.SyntaxKind.AmpersandAmpersandToken,
-      ].includes(node.operatorToken.kind)
-    )
-      return isAdapter(node.left) || isAdapter(node.right);
-    if (!ts.isCallExpression(node)) return ts.isIdentifier(node) && adapters.has(node.text);
-    const method = property(ts.skipOuterExpressions(node.expression));
-    if (factories.has(method)) return true;
-    if (method !== 'useMemo' || !node.arguments.length) return false;
-    const make = ts.skipOuterExpressions(node.arguments[0]);
-    return factories.has(property(make)) || (ts.isArrowFunction(make) && isAdapter(make.body));
-  };
-  const isSubscriber = (value) => {
-    const node = ts.skipOuterExpressions(value);
-    if (ts.isIdentifier(node)) return subscribers.has(node.text);
-    return property(node) === 'subscribe' && !!node.expression && isAdapter(node.expression);
-  };
-  const bind = (name, value) => {
-    const source = ts.skipOuterExpressions(value);
-    if (ts.isObjectBindingPattern(name)) {
-      for (const part of name.elements) {
-        const key = (part.propertyName ?? part.name).text;
-        if (factories.has(key)) factories.add(part.name.text);
-        if (key === 'subscribe' && isAdapter(source)) subscribers.add(part.name.text);
-      }
-    } else if (ts.isIdentifier(name)) {
-      if (factories.has(property(source))) factories.add(name.text);
-      if (isAdapter(source)) adapters.add(name.text);
-      if (isSubscriber(source)) subscribers.add(name.text);
-    }
-  };
-  return { bind, isSubscriber };
-}
-
 function mobileSignals(path, source) {
   if (!candidate.test(source)) return [];
   const tree = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true);
@@ -97,13 +48,22 @@ function mobileSignals(path, source) {
       names.set(node.name.text, names.get(node.propertyName.text));
     }
     if (ts.isTypeNode(node)) return;
+    if (ts.isVariableDeclaration(node) || ts.isParameter(node)) bindings.declare(node.name);
     if (ts.isVariableDeclaration(node) && node.initializer) {
       bindings.bind(node.name, node.initializer);
       const original = property(node.initializer);
       if (ts.isIdentifier(node.name) && names.has(original))
         names.set(node.name.text, names.get(original));
     }
-    if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
+    if (
+      ts.isBinaryExpression(node) &&
+      [
+        ts.SyntaxKind.EqualsToken,
+        ts.SyntaxKind.QuestionQuestionEqualsToken,
+        ts.SyntaxKind.BarBarEqualsToken,
+        ts.SyntaxKind.AmpersandAmpersandEqualsToken,
+      ].includes(node.operatorToken.kind)
+    ) {
       bindings.bind(node.left, node.right);
     }
     if (ts.isCallExpression(node)) {
