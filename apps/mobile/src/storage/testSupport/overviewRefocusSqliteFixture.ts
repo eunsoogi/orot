@@ -40,6 +40,7 @@ export async function fixture() {
   }
   const queries: string[] = [];
   let heldChart: Promise<void> | undefined;
+  let heldSleep: { started: () => void; wait: Promise<void> } | undefined;
   let failSteps = false;
 
   jest.mocked(open).mockImplementation(() => {
@@ -54,6 +55,10 @@ export async function fixture() {
             async execute(sql, arguments_) {
               queries.push(sql);
               if (sql.includes('quantity_sources')) await heldChart;
+              else if (sql.includes('ranked_sleep') && heldSleep) {
+                heldSleep.started();
+                await heldSleep.wait;
+              }
               if (failSteps && sql.includes('prior_overlap AS MATERIALIZED'))
                 throw new Error('Synthetic Steps projection failure');
               return tx.execute(sql, arguments_);
@@ -104,6 +109,18 @@ export async function fixture() {
       async () => 'synthetic-key',
       'synthetic.db',
     ),
+    holdSleep() {
+      const entered = Promise.withResolvers<void>();
+      const hold = Promise.withResolvers<void>();
+      heldSleep = { started: entered.resolve, wait: hold.promise };
+      return {
+        started: entered.promise,
+        release() {
+          heldSleep = undefined;
+          hold.resolve();
+        },
+      };
+    },
     holdGeneration() {
       let release!: () => void;
       pendingGeneration = new Promise<void>(resolve => {

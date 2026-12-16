@@ -1,3 +1,5 @@
+import { captureOverviewSleepCommit } from '../../routes/overview/overviewSleepCommits';
+import { currentCanonicalEvidenceOwner } from '../../storage/canonicalEvidenceOwner';
 import type { RecordRepository } from '@orot/storage';
 import type {
   HealthKitAuthorizationResult,
@@ -51,6 +53,16 @@ export function createUnifiedFeatureImporter(options: {
       });
       return commonOutcome(result);
     }
+    const sleepCommit =
+      feature === 'sleep'
+        ? captureOverviewSleepCommit(() => {
+            const { isCurrentLocalRecordRepository } =
+              require('../../storage/secureDatabase') as typeof import('../../storage/secureDatabase');
+            return isCurrentLocalRecordRepository(repository)
+              ? currentCanonicalEvidenceOwner()
+              : undefined;
+          })
+        : undefined;
     const healthKitClient = instrumentHealthKit(
       options.healthKit,
       instrumentation,
@@ -71,6 +83,7 @@ export function createUnifiedFeatureImporter(options: {
     }
     if (feature === 'sleep') {
       const result = await syncHealthKitSleep({
+        onOverviewCommit: sleepCommit,
         healthKit: healthKitClient,
         repository: instrumentedRepository,
         now,

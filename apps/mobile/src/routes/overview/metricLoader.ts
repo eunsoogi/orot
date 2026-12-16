@@ -1,6 +1,6 @@
 import { makeOverviewStepReadPlan } from './overviewStepReadPlan';
 import { overviewMetricSourceNames } from './overviewMetricSourceNames';
-import { workoutDurationSqlAmount } from '../../healthkit/workoutDurationAggregation';
+import { readOverviewMetricSourceNames } from './readOverviewMetricSourceNames';
 import { overviewAsleepIntervalCondition } from './overviewAsleepInterval';
 import { overviewMetricWindow } from './overviewMetricWindow';
 import { readOverviewSleepEpisode } from './readOverviewSleepEpisode';
@@ -50,12 +50,13 @@ export async function projectOverviewMetricSnapshot(
   selection: readonly OverviewMetric[] = [],
   chartReport?: Awaited<ReturnType<typeof readOverviewChartHealthContext>>,
   presentation?: 'overview-display',
+  sleepOnly = false,
 ) {
   const window = overviewMetricWindow(now);
   const results: Partial<Record<OverviewMetric, OverviewMetricProjection>> = {};
   const report =
     chartReport ??
-    (await readOverviewChartHealthContext(tx, window, presentation));
+    (await readOverviewChartHealthContext(tx, window, presentation, sleepOnly));
   const quantityTruncated = report.limitations.includes(
     'quantity_sensor_series_limit_reached',
   );
@@ -63,48 +64,8 @@ export async function projectOverviewMetricSnapshot(
   const end = localQueryTimestampKeyExpression(
     "json_extract(r.payload_json, '$.endedAt')",
   );
-  const sourceFields = `lower(json_extract(r.payload_json, '$.concept')) AS concept,
-    json_extract(r.payload_json, '$.value.unit') AS unit,
-    COALESCE(json_extract(r.payload_json, '$.provenance.source.sourceIdentifier'), json_extract(r.payload_json, '$.provenance.origin')) || ':' ||
-      COALESCE(json_extract(r.payload_json, '$.provenance.source.productType'), json_extract(r.payload_json, '$.provenance.source.device.model'), '') AS sensor,
-    json_extract(r.payload_json, '$.provenance.source.sourceName') AS name,
-    json_extract(r.payload_json, '$.provenance.source.sourceIdentifier') AS identifier`;
   const current = currentEvidenceCondition('health_observation');
-  const names = await tx.execute(
-    `SELECT * FROM (
-    WITH quantity_sources AS (
-      SELECT DISTINCT ${sourceFields}
-      FROM health_observations r WHERE ${current}
-        AND json_extract(r.payload_json, '$.concept') IN ('heart_rate', 'body_mass', 'weight', 'step_count', 'workout_duration')
-        AND ${at} >= ? AND ${at} < ?
-        AND json_extract(r.payload_json, '$.value.kind') = 'quantity'
-        AND (json_extract(r.payload_json, '$.concept') <> 'heart_rate'
-          OR json_extract(r.payload_json, '$.observationKind') = 'measurement')
-        AND json_type(r.payload_json, '$.value.amount') IN ('integer', 'real')
-        AND (
-          lower(json_extract(r.payload_json, '$.concept')) <> 'workout_duration' OR
-          (json_extract(r.payload_json, '$.observationKind') NOT IN ('diagnosis', 'allergy', 'procedure')
-            AND ${workoutDurationSqlAmount("json_extract(r.payload_json, '$.value.amount')")})
-        )
-    ), sleep_candidates AS (
-      SELECT ${sourceFields}, r.effective_at AS measured_at, ${at} AS at_key
-      FROM health_observations r WHERE ${current}
-        AND ${overviewAsleepIntervalCondition}
-        AND ${at} < ? AND ${end} > ?
-    ), ranked_sleep AS (
-      SELECT *, row_number() OVER (PARTITION BY concept, unit, sensor, name, identifier ORDER BY at_key DESC) AS rank
-      FROM sleep_candidates
-    )
-    SELECT concept, unit, sensor, name, identifier, measured_at FROM ranked_sleep WHERE rank = 1
-    UNION ALL
-    SELECT concept, unit, sensor, name, identifier, NULL AS measured_at FROM quantity_sources)`,
-    [
-      localQueryTimestampKey(window.fromInclusive),
-      localQueryTimestampKey(window.toExclusive),
-      localQueryTimestampKey(window.toExclusive),
-      localQueryTimestampKey(window.fromInclusive),
-    ],
-  );
+  const names = await readOverviewMetricSourceNames(tx, window, sleepOnly);
   const complete = report.days.filter(day => !day.partial);
   const previous = complete.slice(-14, -7);
   const recent = complete.slice(-7);
@@ -148,7 +109,7 @@ export async function projectOverviewMetricSnapshot(
       !before.includes('') &&
       JSON.stringify(before) === JSON.stringify(after);
   }
-  for (const metric of overviewMetrics) {
+  for (const metric of sleepOnly ? (['sleep'] as const) : overviewMetrics) {
     if (isOverviewDerivedHeartRate(metric)) {
       if (selection.includes(metric)) {
         const derived = await projectOverviewDerivedHeartRate(

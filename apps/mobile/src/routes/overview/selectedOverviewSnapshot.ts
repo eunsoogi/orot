@@ -1,3 +1,8 @@
+import type { OverviewSleepCommitReceipt } from './overviewSleepCommits';
+import {
+  captureDefaultOverviewClock,
+  type OverviewClockWitness,
+} from './overviewDefaultClockWitness';
 import { projectOverviewDisplaySteps } from './overviewDisplaySteps';
 import {
   createRecordRepository,
@@ -21,6 +26,8 @@ export type SelectedOverviewSnapshot = {
   selection: OverviewMetricChoice[];
   widgets?: OverviewWidgetChoice[];
   workoutChoiceWitness?: string | null;
+  clock?: OverviewClockWitness;
+  sleepCommits?: OverviewSleepCommitReceipt | undefined;
   stepsScope?: string;
   settledSteps?: 'partial-empty' | 'unavailable';
   chart: Awaited<ReturnType<typeof projectOverviewMetricSnapshot>>;
@@ -78,8 +85,10 @@ export async function readSelectedOverviewProjection(
     undefined,
     'overview-display',
   );
+  const clock = await captureDefaultOverviewClock(tx, now, selection);
   const snapshot = {
     selection,
+    ...(clock ? { clock } : {}),
     ...(widgets ? { widgets } : {}),
     workoutChoiceWitness: witness,
     chart,

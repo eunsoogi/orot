@@ -127,6 +127,15 @@ export function useOverviewDisplayState(
     },
     [],
   );
+  const publishSleep = useCallback(
+    (sleep: OverviewMetricProjection | undefined) => {
+      setChart(previous => ({
+        ...previous,
+        metrics: { ...previous.metrics, sleep },
+      }));
+    },
+    [],
+  );
   const publishWorkout = useCallback(
     (snapshot: OverviewHeartWorkoutSnapshot) => {
       heartReceipt.current = snapshot;
@@ -213,6 +222,7 @@ export function useOverviewDisplayState(
     selectionGeneration,
     hasSnapshot,
     publishChart,
+    publishSleep,
     clearSnapshot,
     discardOrdinaryChart,
     retireWorkout,
