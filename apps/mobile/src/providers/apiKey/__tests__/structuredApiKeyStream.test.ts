@@ -1,126 +1,130 @@
 import { createApiKeyLanguageModelProvider } from '../apiKeyLanguageModelProvider';
 import { apiKeyProviderDescriptor } from '../apiKeyProviderRegistry';
-import type { ApiHttpRequest, ApiKeyProviderId } from '../apiKeyProviderTypes';
+import type { ApiHttpRequest } from '../apiKeyProviderTypes';
 import {
   streamCases,
   streamFrame,
   streamKey,
   streamRequest,
+  textFrames,
 } from '../testSupport/syntheticApiKeyStream';
 import { jsonBody } from '../testSupport/syntheticApiHttp';
 
-// Split inside the answer value so neither fragment is valid JSON by itself.
-function fragments(id: ApiKeyProviderId, tail: string, limited: boolean) {
-  const chunks = ['{"answer":', tail];
-  return id === 'anthropic-api'
-    ? [
-        { type: 'message_start', message: { type: 'message' } },
-        {
-          type: 'content_block_start',
-          index: 0,
-          content_block: { type: 'text', text: '' },
+describe.each(streamCases)(
+  'structured streaming for $id',
+  ({ id, truncated }) => {
+    const descriptor = apiKeyProviderDescriptor(id)!;
+    const schema = {
+      type: 'object',
+      properties: { answer: { type: 'string' } },
+      required: ['answer'],
+      additionalProperties: false,
+    };
+    async function run(
+      tail: string,
+      limited = false,
+      observe = false,
+      frames?: readonly unknown[],
+    ) {
+      const sent: ApiHttpRequest[] = [];
+      const provider = createApiKeyLanguageModelProvider({
+        descriptor,
+        modelId: 'synthetic-model',
+        modelDisplayName: 'Synthetic',
+        requestKey: async () => streamKey,
+        streamTransport: async function* (request) {
+          sent.push(request);
+          for (const part of frames ??
+            textFrames(
+              id,
+              ['{"answer":', tail],
+              limited ? 'limited' : 'complete',
+            ))
+            yield streamFrame(part);
+          yield { type: 'end' };
         },
-        ...chunks.map(text => ({
-          type: 'content_block_delta',
-          index: 0,
-          delta: { type: 'text_delta', text },
-        })),
-        { type: 'content_block_stop', index: 0 },
+      });
+      const events = [];
+      for await (const event of provider.stream!(
         {
-          type: 'message_delta',
-          delta: { stop_reason: limited ? 'max_tokens' : 'end_turn' },
+          ...streamRequest,
+          responseFormat: { name: 'answer', schema },
         },
-        { type: 'message_stop' },
-      ]
-    : [
-        ...chunks.map(text => ({
-          candidates: [{ content: { parts: [{ text }] } }],
-        })),
-        { candidates: [{ finishReason: limited ? 'MAX_TOKENS' : 'STOP' }] },
-      ];
-}
+        observe ? { privateStructuredDeltas: true } : {},
+      ))
+        events.push(event);
+      return { events, body: jsonBody(sent[0]!) };
+    }
 
-describe.each(streamCases)('structured streaming for $id', ({ id }) => {
-  const descriptor = apiKeyProviderDescriptor(id)!;
-  const schema = {
-    type: 'object',
-    properties: { answer: { type: 'string' } },
-    required: ['answer'],
-    additionalProperties: false,
-  };
-  async function run(tail: string, limited = false) {
-    const sent: ApiHttpRequest[] = [];
-    const provider = createApiKeyLanguageModelProvider({
-      descriptor: {
-        ...descriptor,
-        capabilities: {
-          ...descriptor.capabilities,
-          streaming: true,
-          structuredOutputStreaming: true,
-        },
-      },
-      modelId: 'synthetic-model',
-      modelDisplayName: 'Synthetic',
-      requestKey: async () => streamKey,
-      streamTransport: async function* (request) {
-        sent.push(request);
-        for (const part of fragments(id, tail, limited))
-          yield streamFrame(part);
-        yield { type: 'end' };
-      },
+    it('delivers split JSON privately but rejects a complete schema violation', async () => {
+      const { events } = await run('42}', false, true);
+      expect(events).toMatchObject([
+        { ok: true, value: { type: 'text_delta', text: '{"answer":' } },
+        { ok: true, value: { type: 'text_delta', text: '42}' } },
+        { ok: false, error: { code: 'malformed_response' } },
+      ]);
     });
-    const events = [];
-    for await (const event of provider.stream!({
-      messages: streamRequest.messages,
-      responseFormat: { name: 'answer', schema },
-    }))
-      events.push(event);
-    return { events, body: jsonBody(sent[0]!) };
-  }
 
-  it('passes the schema to the wire and emits only the validated terminal object', async () => {
-    const { events, body } = await run('"verified"}');
-    expect(body).toMatchObject(
-      id === 'anthropic-api'
-        ? {
-            stream: true,
-            output_config: { format: { type: 'json_schema', schema } },
-          }
-        : {
-            generationConfig: {
-              responseMimeType: 'application/json',
-              responseJsonSchema: schema,
-            },
-          },
-    );
-    expect(events).toEqual([
-      {
-        ok: true,
-        value: {
-          type: 'completed',
-          response: expect.objectContaining({
-            structuredOutput: { answer: 'verified' },
-          }),
-        },
+    it.each(['answer', 'tool'] as const)(
+      'does not accept a %s when the vendor stream is interrupted',
+      async kind => {
+        const frames =
+          kind === 'tool'
+            ? truncated
+            : textFrames(id, ['{"answer":', '"seems complete"}'], 'pending');
+        const { events } = await run('', false, true, frames);
+        expect(events).toMatchObject([
+          { ok: true, value: { type: 'text_delta' } },
+          { ok: true, value: { type: 'text_delta' } },
+          { ok: false, error: { code: 'provider_unavailable' } },
+        ]);
       },
-    ]);
-  });
+    );
 
-  it.each([
-    ['invalid JSON', '"unfinished', false],
-    ['wrong type', '42}', false],
-    ['token limit', '"unfinished"}', true],
-  ] as const)(
-    'rejects %s without releasing raw content',
-    async (_, tail, limited) => {
-      const { events } = await run(tail, limited);
+    it('passes the schema to the wire and emits only the validated terminal object', async () => {
+      const { events, body } = await run('"verified"}');
+      expect(body).toMatchObject(
+        id === 'anthropic-api'
+          ? {
+              stream: true,
+              output_config: { format: { type: 'json_schema', schema } },
+            }
+          : {
+              generationConfig: {
+                responseMimeType: 'application/json',
+                responseJsonSchema: schema,
+              },
+            },
+      );
       expect(events).toEqual([
         {
-          ok: false,
-          error: expect.objectContaining({ code: 'malformed_response' }),
+          ok: true,
+          value: {
+            type: 'completed',
+            response: expect.objectContaining({
+              structuredOutput: { answer: 'verified' },
+            }),
+          },
         },
       ]);
-      expect(JSON.stringify(events)).not.toContain('unfinished');
-    },
-  );
-});
+    });
+
+    it.each([
+      ['invalid JSON', '"unfinished', false],
+      ['wrong type', '42}', false],
+      ['token limit', '"unfinished"}', true],
+    ] as const)(
+      'rejects %s without releasing raw content',
+      async (_, tail, limited) => {
+        const { events } = await run(tail, limited);
+        expect(events).toEqual([
+          {
+            ok: false,
+            error: expect.objectContaining({ code: 'malformed_response' }),
+          },
+        ]);
+        expect(JSON.stringify(events)).not.toContain('unfinished');
+      },
+    );
+  },
+);

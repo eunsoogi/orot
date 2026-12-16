@@ -37,8 +37,13 @@ export function NavigationActionButton({
   clearChrome = false,
   testID,
 }: NavigationActionButtonProps) {
-  // Danger tone always wins over the brand fill (DESIGN_SPEC #3246 2.2).
+  // Danger wins over primary. Clear chrome distinguishes actions by glyph only.
   const primary = primaryProp && !destructive;
+  const chromeGlyph = destructive
+    ? appColors.danger
+    : primary
+      ? appColors.primaryText
+      : appColors.text;
   return (
     <Pressable
       accessibilityHint={accessibilityHint}
@@ -70,16 +75,16 @@ export function NavigationActionButton({
         name={symbol}
         size={20}
         color={
-          destructive
-            ? appColors.danger
-            : primary
-              ? clearChrome
-                ? appColors.primaryText
-                : appColors.onPrimary
-              : isDarkAppearance
-                ? // eslint-disable-next-line orot-design/no-raw-color-literals -- Non-glass navigation fallback keeps its own rail palette (#191f28 / #f7f8fa, 15.6:1) switched by useColorScheme; moving it to appColors is a visual change.
-                  '#f7f8fa'
-                : appColors.primaryText
+          clearChrome
+            ? chromeGlyph
+            : destructive
+              ? appColors.danger
+              : primary
+                ? appColors.onPrimary
+                : isDarkAppearance
+                  ? // eslint-disable-next-line orot-design/no-raw-color-literals -- Non-glass navigation fallback keeps its own rail palette (#191f28 / #f7f8fa, 15.6:1) switched by useColorScheme; moving it to appColors is a visual change.
+                    '#f7f8fa'
+                  : appColors.primaryText
         }
       />
     </Pressable>

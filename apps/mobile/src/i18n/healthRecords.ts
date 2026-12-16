@@ -1,6 +1,8 @@
 import { healthMetricNamesKo } from './healthMetricNamesKo';
 
 export const healthRecordsKo = {
+  'records.recent.loadingMore': '기록을 더 불러오는 중…',
+  'records.recent.moreNotLoaded': '아직 불러오지 않은 기록이 있어요.',
   'healthRecords.workout.walking': '걷기',
   'healthRecords.workout.running': '달리기',
   'healthRecords.workout.cycling': '사이클',

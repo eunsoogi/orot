@@ -128,30 +128,33 @@ test('a destructive action merged into More stays marked destructive', async () 
   dismiss.mockRestore();
 });
 
-test('the bottom fallback keeps save, delete and export clear with semantic glyph colors', async () => {
-  function Surface({ children, testID }: NavigationSurfaceProps) {
-    return <View testID={testID}>{children}</View>;
-  }
-  await render(
-    <NavigationBottomPageActions
-      actions={[action('save'), exportAction, deleteAction]}
-      disabled={false}
-      height={60}
-      includeMore={false}
-      isDarkAppearance={false}
-      onMore={jest.fn()}
-      surface={Surface}
-    />,
-  );
-  for (const [id, color] of [
-    ['save', appColors.primaryText],
-    ['delete', appColors.danger],
-    ['export', appColors.primaryText],
-  ] as const) {
-    const button = screen.getByTestId(id);
-    const style = StyleSheet.flatten(button.props.style);
-    expect(style.backgroundColor).toBeUndefined();
-    expect(style.borderColor).toBe(appColors.border);
-    expect(button.children[0]).toHaveProp('tintColor', color);
-  }
-});
+test.each([false, true])(
+  'the bottom fallback keeps save, delete and export clear with distinct glyphs (dark: %s)',
+  async isDarkAppearance => {
+    function Surface({ children, testID }: NavigationSurfaceProps) {
+      return <View testID={testID}>{children}</View>;
+    }
+    await render(
+      <NavigationBottomPageActions
+        actions={[action('save'), exportAction, deleteAction]}
+        disabled={false}
+        height={60}
+        includeMore={false}
+        isDarkAppearance={isDarkAppearance}
+        onMore={jest.fn()}
+        surface={Surface}
+      />,
+    );
+    for (const [id, color] of [
+      ['save', appColors.primaryText],
+      ['delete', appColors.danger],
+      ['export', appColors.text],
+    ] as const) {
+      const button = screen.getByTestId(id);
+      const style = StyleSheet.flatten(button.props.style);
+      expect(style.backgroundColor).toBeUndefined();
+      if (!isDarkAppearance) expect(style.borderColor).toBe(appColors.border);
+      expect(button.children[0]).toHaveProp('tintColor', color);
+    }
+  },
+);

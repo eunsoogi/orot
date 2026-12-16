@@ -29,3 +29,26 @@ export async function pinRecordingChoice(
   const pin = await pinRecordingTranscript(row).catch(() => undefined);
   return pin && { ...pin, name };
 }
+
+type GeneratedMaterialKind = NonNullable<
+  Awaited<
+    ReturnType<
+      typeof import('./generatedMaterialSelection').generatedMaterialSelection
+    >
+  >
+>['rows'][number]['kind'];
+
+export function generatedMaterialTitle(kind: GeneratedMaterialKind) {
+  switch (kind) {
+    case 'daily':
+      return t('ragConversation.material.daily');
+    case 'health_summary':
+      return t('ragConversation.material.summary');
+    case 'visit_questions':
+      return t('ragConversation.material.questions');
+    case 'health_pattern':
+      return t('healthPatterns.title');
+    default:
+      return t('ragConversation.material.possibilities');
+  }
+}

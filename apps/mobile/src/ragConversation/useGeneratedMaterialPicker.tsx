@@ -1,10 +1,10 @@
-import { ownsAttachment } from './conversationAttachmentRoute';
+import { ownGeneratedMaterialPickerScope } from './generatedMaterialPickerScope';
 import { sendSelectedMaterial } from './sendSelectedMaterial';
 import type { ConversationScreenProps } from './ConversationScreenProps';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { FlatList } from 'react-native';
 import { GeneratedMaterialPickerSurface } from './GeneratedMaterialPickerSurface';
-import { savedLabel } from './savedAttachmentLabel';
+import { generatedMaterialTitle, savedLabel } from './savedAttachmentLabel';
 import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
 import { AppText } from '../layout/AppText';
@@ -24,36 +24,28 @@ type Catalog = NonNullable<
 type Row = Catalog['rows'][number];
 type Selection = NonNullable<Awaited<ReturnType<Catalog['pick']>>>;
 type Ticket = {
+  modelRevision?: number;
+  retired?: true;
   sending?: AbortController;
   catalog?: Catalog;
   selection?: Selection;
   picking?: symbol;
 };
-function label(row: Row) {
-  switch (row.kind) {
-    case 'daily':
-      return t('ragConversation.material.daily');
-    case 'health_summary':
-      return t('ragConversation.material.summary');
-    case 'visit_questions':
-      return t('ragConversation.material.questions');
-    default:
-      return t('ragConversation.material.possibilities');
-  }
-}
-
 /** One draft owns the picker, including any in-flight read after dismissal. */
 export function useGeneratedMaterialPicker(
   store: ConversationSessions,
   id: number,
   enabled: boolean,
   isEntryCurrent?: () => boolean,
+  modelRevision?: number,
 ) {
   const [page, setPage] = useState<Catalog | 'loading' | 'failed'>();
   const [selected, setSelected] = useState<{ preview: Row; summary: string }>();
   const active = useRef<Ticket | null>(null);
   const entry = useRef(isEntryCurrent);
   entry.current = isEntryCurrent;
+  const revision = useRef(modelRevision);
+  revision.current = modelRevision;
   const root = useRootConversationVisibilitySubscription();
   const clear = useCallback(() => {
     active.current?.sending?.abort();
@@ -63,34 +55,41 @@ export function useGeneratedMaterialPicker(
     setPage(undefined);
   }, []);
   const current = useCallback(
-    (purpose?: 'display') => {
-      const snapshot = store.getSnapshot();
-      const session = snapshot.sessions.find(s => s.id === id);
-      return (
-        enabled &&
-        snapshot.activeId === id &&
-        !!session &&
-        !session.restoreFailed &&
-        !session.quarantined &&
-        !session.leaseRefreshRequired &&
-        (!!active.current?.sending ||
-          (!session.busy && !session.preparingSend)) &&
-        !session.modelSelectionPending &&
-        !session.modelSelectionFailed &&
-        !session.dailyReport &&
-        !session.entryIntent &&
-        !store.directPhotoDrafts.read(id) &&
-        store.photoDrafts.get(id).status === 'empty' &&
-        ownsAttachment(store.directPhotoDrafts, entry.current, purpose)
-      );
-    },
+    (purpose?: 'display', ignoreModel = false) =>
+      ownGeneratedMaterialPickerScope({
+        store,
+        id,
+        enabled,
+        entry: entry.current,
+        modelRevision: revision.current,
+        ticket: active.current,
+        purpose,
+        ignoreModel,
+      }),
     [enabled, store, id],
   );
+  const observe = useCallback(
+    (committedDeletion = false) => {
+      const ticket = active.current;
+      if (!ticket) return;
+      if (!current('display', true)) return clear();
+      if (ticket.retired || (!committedDeletion && current('display'))) return;
+      if (!ticket.selection) {
+        clear();
+        return;
+      }
+      // Preserve only the removable label. Clearing the whole ticket here would
+      // make the same Send fall through to the ordinary composer route.
+      active.current = { retired: true };
+      ticket.sending?.abort();
+      ticket.catalog?.remove();
+      setPage(undefined);
+    },
+    [current, clear],
+  );
+  useLayoutEffect(() => observe(), [modelRevision, observe]);
   useLayoutEffect(() => {
     if (!enabled) return;
-    const observe = () => {
-      if (active.current && !current('display')) clear();
-    };
     const stops = [
       store.subscribe(observe),
       store.directPhotoDrafts.interrupt(clear, () => {
@@ -105,7 +104,7 @@ export function useGeneratedMaterialPicker(
       store.directPhotoDrafts.subscribe(observe),
       store.photoDrafts.subscribe(observe),
       subscribeLocalDataClear(clear),
-      subscribeLocalSourceDeletion(clear),
+      subscribeLocalSourceDeletion(() => observe(true)),
       root?.(visible => {
         if (!visible) clear();
       }),
@@ -114,10 +113,10 @@ export function useGeneratedMaterialPicker(
       stops.forEach(stop => stop?.());
       clear();
     };
-  }, [store, current, enabled, clear, root]);
+  }, [store, observe, enabled, clear, root]);
   const open = async () => {
     if (!current() || active.current) return;
-    const ticket: Ticket = {};
+    const ticket: Ticket = { modelRevision: revision.current };
     active.current = ticket;
     setPage('loading');
     try {
@@ -186,7 +185,7 @@ export function useGeneratedMaterialPicker(
         onSend,
         ticket,
         choice,
-        label(choice.preview) + ' ' + selected.summary,
+        generatedMaterialTitle(choice.preview.kind) + ' ' + selected.summary,
         () => active.current === ticket,
         current,
         clear,
@@ -215,7 +214,7 @@ export function useGeneratedMaterialPicker(
               return (
                 <AppButton
                   variant="list"
-                  title={label(item)}
+                  title={generatedMaterialTitle(item.kind)}
                   summary={summary}
                   onPress={() => {
                     pick(item, summary).catch(clear);
@@ -230,7 +229,11 @@ export function useGeneratedMaterialPicker(
       <>
         <AppButton
           title={t('ragConversation.material.remove')}
-          summary={label(selected.preview) + ' ' + selected.summary}
+          summary={
+            generatedMaterialTitle(selected.preview.kind) +
+            ' ' +
+            selected.summary
+          }
           variant="list"
           onPress={clear}
         />

@@ -7,6 +7,7 @@ import { TitleBlurSurface } from '../layout/TitleBlurSurface';
 import { FloatingIdentityInset } from './FloatingIdentityInset';
 import { AssistantHeader } from './AssistantHeader';
 import { appSpacing } from '../layout/appSpacing';
+import { focusedContentColumn } from '../layout/reportReadingLayout';
 
 // The title blur feathers into the transcript; its Reduce Transparency
 // fallback ends at the profile edge and never covers the reply or rows.
@@ -94,12 +95,19 @@ export function FloatingAssistantSurface({
             solidBottomInset={profileMaterialReach}
             onLayout={event => setHeight(event.nativeEvent.layout.height)}
           >
-            <AssistantHeader
-              session={session}
-              status={profileStatus}
-              showStatusText={showProfileStatusText}
-              visualLift={profileVisualLift}
-            />
+            {/* Constrain interactive content, not the passive window-edge blur. */}
+            <View
+              pointerEvents="box-none"
+              style={styles.profileColumn}
+              testID="assistant-profile-content-column"
+            >
+              <AssistantHeader
+                session={session}
+                status={profileStatus}
+                showStatusText={showProfileStatusText}
+                visualLift={profileVisualLift}
+              />
+            </View>
           </TitleBlurSurface>
           {reply ? (
             <View
@@ -141,5 +149,6 @@ const styles = StyleSheet.create({
     marginHorizontal: appSpacing.lg,
     alignItems: 'center',
   },
+  profileColumn: { ...focusedContentColumn, alignItems: 'center' },
   profileAtSystemTop: { paddingTop: 0 },
 });

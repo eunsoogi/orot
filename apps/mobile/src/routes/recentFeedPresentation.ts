@@ -19,6 +19,15 @@ interface RecentFeedStream {
   readonly rows: readonly RecentPageRow[];
 }
 
+function waitingForFirstPage(stream: RecentFeedStream | undefined) {
+  return (
+    stream &&
+    (stream.state === 'idle' || stream.state === 'loading') &&
+    stream.more &&
+    stream.rows.length === 0
+  );
+}
+
 function missingFailedFrontier(stream: RecentFeedStream | undefined) {
   return stream?.state === 'failed' && stream.more && stream.rows.length === 0;
 }
@@ -43,16 +52,29 @@ export function describeRecentFeed(
 ) {
   const reportsMissing = missingFailedFrontier(reports);
   const mediaMissing = missingFailedFrontier(media);
+  const reportsWaiting = waitingForFirstPage(reports);
+  const mediaWaiting = waitingForFirstPage(media);
+  const reportFrontier =
+    reports && !reportsMissing
+      ? recentStreamFrontier(reports, 'material')
+      : undefined;
+  const mediaFrontier =
+    media && !mediaMissing ? recentStreamFrontier(media, 'source') : undefined;
   return {
     partial: reportsMissing || mediaMissing,
     certified: certifiedRecentPrefix(records, [
-      ...(reports && !reportsMissing
-        ? [recentStreamFrontier(reports, 'material')]
-        : []),
-      ...(media && !mediaMissing
-        ? [recentStreamFrontier(media, 'source')]
-        : []),
+      ...(reportFrontier ? [reportFrontier] : []),
+      ...(mediaFrontier ? [mediaFrontier] : []),
     ]),
+    preview:
+      reportsWaiting && !mediaWaiting
+        ? certifiedRecentPrefix(records, mediaFrontier ? [mediaFrontier] : [])
+        : mediaWaiting && !reportsWaiting
+          ? certifiedRecentPrefix(
+              records,
+              reportFrontier ? [reportFrontier] : [],
+            )
+          : [],
     loadErrors: [
       reports && recentStreamHasError(reports.state)
         ? t('records.recent.savedMaterialLoadError')

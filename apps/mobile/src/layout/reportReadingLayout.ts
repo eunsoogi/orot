@@ -2,14 +2,19 @@ import { StyleSheet } from 'react-native';
 import { appSpacing } from './appSpacing';
 import { pageHeadingHorizontalInset } from './pageHeadingPresentation';
 
+/** Shared focused column: fill narrow lanes, but never stretch across a wide pane. */
+export const focusedContentColumn = {
+  alignSelf: 'center',
+  width: '100%',
+  maxWidth: 720,
+  minWidth: 0,
+} as const;
+
 /** The route owns the reading column; embedded reports only use its section
  * rhythm so transcript bubbles, dashboard cards and actions keep their chrome. */
 export const reportReadingLayout = StyleSheet.create({
   column: {
-    alignSelf: 'center',
-    width: '100%',
-    maxWidth: 720,
-    minWidth: 0,
+    ...focusedContentColumn,
     paddingHorizontal: pageHeadingHorizontalInset,
   },
   sections: {

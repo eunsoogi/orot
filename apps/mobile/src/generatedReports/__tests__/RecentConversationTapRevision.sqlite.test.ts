@@ -9,6 +9,7 @@ import {
 import { setup } from '../../storage/testSupport/conversationHistoryDisplayFixture';
 import { conversationParentMutationTriggers } from '../../storage/conversationParentMutationTriggers';
 import { listGeneratedReports } from '../catalog';
+import { ensureConversationWorkflowResumeSchema } from '../../storage/conversationWorkflowResumeSchema';
 import {
   readRecentConversationTapRevisions,
   verifyRecentConversationTapRevision,
@@ -80,6 +81,7 @@ test.each([
   'artifact delete',
   'missing guard',
   'restored schema',
+  'valid later workflow schema',
 ] as const)('retained Conversation proof refuses %s', async change => {
   const { f, verify, capture } = await fixture();
   try {
@@ -117,6 +119,9 @@ test.each([
       await f.db.execute(
         "DELETE FROM conversation_artifacts WHERE id='target'",
       );
+    } else if (change === 'valid later workflow schema') {
+      await ensureConversationWorkflowResumeSchema(f.db);
+      expect(await capture()).toBeDefined();
     } else {
       await f.db.execute('DROP TRIGGER conversation_parent_update');
       if (change === 'restored schema') {
