@@ -19,11 +19,10 @@ export function AutoGrowingQuestionInput({
 
   return (
     <View
-      style={{
-        flex: flattened?.flex,
-        minHeight: flattened?.minHeight,
-        minWidth: 0,
-      }}
+      style={[
+        styles.container,
+        { flex: flattened?.flex, minHeight: flattened?.minHeight },
+      ]}
     >
       <PillTextInputShell
         tone={pillTone}
@@ -66,6 +65,7 @@ export function AutoGrowingQuestionInput({
 }
 
 const styles = StyleSheet.create({
+  container: { minWidth: 0 },
   content: { flex: 1, minWidth: 0 },
   measurement: { position: 'absolute', left: 0, right: 0, opacity: 0 },
 });
