@@ -62,6 +62,10 @@ export function prepareConversationRequest(
     question,
     userMessageId,
     liveFinalResponseId: responseId,
+    // A retry owns the original input source even when a later edit owns the draft.
+    inputOrigin:
+      previous?.lookupRetry?.origin ??
+      (prompt === undefined ? 'composer' : 'shortcut'),
     restorePromptToComposer,
     saving: false,
     committed: false,

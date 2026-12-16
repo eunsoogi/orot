@@ -40,7 +40,7 @@ export function conversationFailureReporter(
         false,
         request.restorePromptToComposer &&
           (find(id).draftEditRevision ?? 0) === draftRevision,
-        request.restorePromptToComposer ? 'composer' : 'shortcut',
+        request.inputOrigin,
       );
     }
     if (interruptedVisit) {

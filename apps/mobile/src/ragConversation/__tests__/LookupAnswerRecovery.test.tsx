@@ -1,5 +1,6 @@
 import { act, fireEvent, render } from '@testing-library/react-native';
 import { t } from '../../i18n';
+import { ConversationHealthPatternCapture } from '../ConversationComposerFocus';
 import { ConversationScreen } from '../ConversationScreen';
 import { createEmptyConversation } from '../conversationEmptySession';
 import { prepareConversationRequest } from '../conversationRequestStart';
@@ -10,10 +11,12 @@ import {
 import type { ConversationSessions } from '../conversationSessionTypes';
 import type { ConversationScreenProps } from '../ConversationScreenProps';
 import { getRagConversationFailureCopy } from '../copy';
+import type { HealthPatternComposerTurn } from '../healthPatternComposerTurn';
 import type { RagConversationOutcome } from '../outcome';
 
 const question = '지난 2주 수면 기록을 알려 주세요.';
-const failure = getRagConversationFailureCopy('provider_answer_stalled');
+const stalled = { status: 'failure', kind: 'provider_answer_stalled' } as const;
+const failure = getRagConversationFailureCopy(stalled.kind);
 
 const nextDraft = '  다음 질문 초안  ';
 test.each(
@@ -26,10 +29,29 @@ test.each(
     { overview, explicit: true, draft: '', erased: false },
     { overview, explicit: true, draft: nextDraft, erased: false },
     { overview, explicit: true, draft: question, erased: false },
+    ...[false, true].flatMap(explicit => {
+      const scenario = { overview, explicit, draft: nextDraft, erased: false };
+      return (['kept', 'replaced', 'withdrawn'] as const).map(repeat => ({
+        ...scenario,
+        repeat,
+      }));
+    }),
   ]),
 )(
-  'Retry submits only the failed question, overview=$overview explicit=$explicit erased=$erased draft="$draft"',
-  async ({ overview, explicit, draft, erased }) => {
+  'Retry submits only the failed question, overview=$overview explicit=$explicit erased=$erased draft="$draft" offer=$repeat',
+  async row => {
+    const { overview, explicit, draft, erased } = row;
+    const repeat = 'repeat' in row ? row.repeat : undefined;
+    const offer: HealthPatternComposerTurn = {
+      weeks: 2,
+      planIds: ['current'],
+      select: jest.fn(),
+      isCurrent: () => true,
+    };
+    const capture = {
+      current: (): HealthPatternComposerTurn | undefined => offer,
+    };
+    const visible = overview && repeat ? capture : undefined;
     let store!: ConversationSessions;
     let settle!: (value: RagConversationOutcome) => void;
     const send = jest
@@ -52,12 +74,13 @@ test.each(
             settle = resolve;
           });
         },
-      )
-      .mockResolvedValueOnce({
-        status: 'answer',
-        answer: '확인한 답변',
-        citations: [],
-      });
+      );
+    if (repeat) send.mockResolvedValueOnce(stalled);
+    send.mockResolvedValueOnce({
+      status: 'answer',
+      answer: '확인한 답변',
+      citations: [],
+    });
     function Entry() {
       store = useConversationSessions();
       return (
@@ -71,7 +94,9 @@ test.each(
     }
     const view = await render(
       <ConversationSessionsProvider>
-        <Entry />
+        <ConversationHealthPatternCapture.Provider value={visible}>
+          <Entry />
+        </ConversationHealthPatternCapture.Provider>
       </ConversationSessionsProvider>,
     );
     const current = () =>
@@ -80,6 +105,10 @@ test.each(
         .sessions.find(s => s.id === store.getSnapshot().activeId)!;
     try {
       const input = () => view.getByTestId('rag-conversation-input');
+      const retry = () =>
+        fireEvent.press(
+          view.getByRole('button', { name: t('assistantAppearance.retry') }),
+        );
       if (explicit) {
         await act(async () => {
           store.sendPrompt(current().id, question, send);
@@ -96,7 +125,7 @@ test.each(
       if (!draft)
         expect(view.getByTestId('rag-conversation-cancel')).toBeTruthy();
       await act(async () => {
-        settle({ status: 'failure', kind: 'provider_answer_stalled' });
+        settle(stalled);
       });
       expect(current().pendingMessage).toBeNull();
       expect(current().messages).toEqual([
@@ -111,14 +140,34 @@ test.each(
       );
       expect(view.getAllByText(failure)).toHaveLength(1);
       expect(failure).toContain('시간이 너무 오래');
-      await fireEvent.press(
-        view.getByRole('button', { name: t('assistantAppearance.retry') }),
-      );
+      await retry();
       expect(send).toHaveBeenCalledTimes(2);
-      expect(send.mock.calls[1]?.slice(0, 2)).toEqual([question, []]);
-      expect(send.mock.calls[1]?.[3]?.inputOrigin).toBe(
-        explicit ? 'shortcut' : 'composer',
-      );
+      const first = send.mock.calls[1]!;
+      expect(first.slice(0, 2)).toEqual([question, []]);
+      expect(first[3]?.inputOrigin).toBe(explicit ? 'shortcut' : 'composer');
+      if (repeat) {
+        expect(input().props.value).toBe(draft);
+        expect(view.getAllByText(failure)).toHaveLength(1);
+        const expected = overview && !explicit;
+        expect(first[3]?.healthPatternComposerTurn).toBe(
+          expected ? offer : undefined,
+        );
+        const offers = {
+          kept: offer,
+          withdrawn: undefined,
+          replaced: { ...offer, weeks: 4 as const },
+        };
+        const next = offers[repeat];
+        capture.current = () => next;
+        await retry();
+        expect(send).toHaveBeenCalledTimes(3);
+        const call = send.mock.calls[2]!;
+        expect(call.slice(0, 2)).toEqual([question, []]);
+        expect(call[3]?.healthPatternComposerTurn).toBe(
+          expected ? next : undefined,
+        );
+        expect(call[3]?.inputOrigin).toBe(explicit ? 'shortcut' : 'composer');
+      }
       expect(current().messages.map(m => m.content)).toEqual([
         question,
         '확인한 답변',
