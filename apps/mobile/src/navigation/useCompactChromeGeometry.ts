@@ -12,10 +12,12 @@ import type { NavigationRootLayout } from './navigationRootLayout';
 import {
   floatingSettingsGap,
   floatingSettingsTarget,
+  floatingSettingsTrailingGutter,
   minimumNavigationTopControlWidth,
   navigationTopChromePlan,
   type NavigationCompactChrome,
 } from './NavigationTopChrome';
+import { useFloatingSettingsTitle } from './useFloatingSettingsTitle';
 import { DockedKeyboardContext } from './useDockedKeyboardPadding';
 
 export function useCompactChromeGeometry(
@@ -80,16 +82,46 @@ export function useCompactChromeGeometry(
   const topPages = commit ? inline.filter(commit.includes) : inline;
   const { plan, extra } =
     topPages.length === inline.length ? proposed : layoutTop(topPages.length);
+  const frameTop = (consumed?.top ?? safeArea?.top ?? 0) + extra;
+  const title = useFloatingSettingsTitle(
+    compact?.settings ? (compact.settingsPageKey ?? 'root') : undefined,
+    physical,
+    frameTop,
+  );
+  const settingsTop =
+    title.center === undefined
+      ? floatingSettingsGap
+      : Math.max(0, title.center - frameTop - floatingSettingsTarget / 2);
+  const lane = physical && { ...physical, y: physical.y + extra };
+  const bounds = compact?.settings && lane && geometry;
   const settingsOffset =
-    compact?.settings && physical && geometry
-      ? floatingSettingsOffset({ ...physical, y: physical.y + extra }, geometry)
-      : 0;
+    bounds && lane ? floatingSettingsOffset(lane, bounds, settingsTop) : 0;
+  const insetOffset =
+    bounds && lane
+      ? Math.max(settingsOffset, floatingSettingsOffset(lane, bounds))
+      : settingsOffset;
   return {
     clearance: plan.height + extra,
-    settingsOffset,
-    floatingInset: compact?.settings
-      ? floatingSettingsTarget + 2 * floatingSettingsGap + settingsOffset
-      : 0,
+    settingsPlacement: { offset: settingsOffset, top: settingsTop },
+    floatingSettings: {
+      viewport: title.viewport,
+      measureTitle: title.measureTitle,
+      clearBelow: compact?.settings
+        ? Math.max(
+            0,
+            settingsTop +
+              floatingSettingsTarget +
+              floatingSettingsGap -
+              plan.height,
+          )
+        : undefined,
+      inset: compact?.settings
+        ? floatingSettingsTarget +
+          floatingSettingsGap +
+          floatingSettingsTrailingGutter +
+          insetOffset
+        : 0,
+    },
     topPages,
     chrome: {
       moveSettings: Boolean(compact),
@@ -100,7 +132,7 @@ export function useCompactChromeGeometry(
     frame: {
       position: 'absolute' as const,
       zIndex: 2,
-      top: (consumed?.top ?? safeArea?.top ?? 0) + extra,
+      top: frameTop,
       left: consumed?.left ?? safeArea?.left ?? 0,
       right: consumed?.right ?? safeArea?.right ?? 0,
     },
@@ -176,10 +208,11 @@ export function compactTopExtra(
 export function floatingSettingsOffset(
   lane: NavigationGeometryRect,
   geometry: NavigationGeometrySnapshot,
+  gearTop: number = floatingSettingsGap,
 ) {
   const gap = floatingSettingsGap;
-  const right = lane.x + lane.width - gap;
-  const top = lane.y + gap;
+  const right = lane.x + lane.width - floatingSettingsTrailingGutter;
+  const top = lane.y + gearTop;
   let edge = right;
   for (const { frame } of geometry.reservedRegions
     .filter(r => r.kind === 'occlusion' && r.isActive)

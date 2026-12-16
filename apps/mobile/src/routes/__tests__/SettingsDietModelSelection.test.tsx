@@ -25,6 +25,7 @@ import {
 } from '../../diet/dietClassificationModel';
 import { createAppleSelectionOption } from '../../providers/selection/options';
 import { loadPrivateCloudComputeOption } from '../../providers/selection/privateCloudCompute';
+import { verifyDietDecisionsSelection } from '../testSupport/verifyDietDecisionsSelection';
 import { SettingsProviderRoute } from '../SettingsProviderRoute';
 
 jest.mock(
@@ -64,11 +65,7 @@ function exactOption(id: string, model: string, title: string) {
   };
 }
 
-const legacy = exactOption(
-  'apple-synthetic-legacy',
-  'legacy-id',
-  '기존 일정 모델',
-);
+const legacy = base;
 const next = exactOption('apple-synthetic-new', 'new-id', '새 식단 모델');
 const selectionOf = (option: typeof legacy) => ({
   providerId: option.provider.id,
@@ -109,11 +106,11 @@ function Fixture() {
 test('inherits the existing day-classifier choice until a confirmed different slot survives Settings reopen', async () => {
   jest.mocked(loadPrivateCloudComputeOption).mockResolvedValue(next);
   await calendarModelStore.save(selectionOf(legacy));
-  const view = await render(<Fixture />);
+  let view = await render(<Fixture />);
   const model = () => screen.getByTestId('diet-feature-model-model');
   await waitFor(() =>
     expect(model()).toHaveProp('accessibilityValue', {
-      text: '기존 일정 모델',
+      text: 'Apple Intelligence',
     }),
   );
   expect(await dietClassificationModelStore.loadStrict()).toBeNull();
@@ -122,8 +119,14 @@ test('inherits the existing day-classifier choice until a confirmed different sl
   const footer = () => within(screen.getByTestId('feature-model-commit'));
   await choose();
   expect(await dietClassificationModelStore.loadStrict()).toBeNull();
-  await fireEvent.press(footer().getByTestId('provider-selection-cancel'));
-  expect(screen.queryByTestId('feature-model-commit')).toBeNull();
+  expect(footer().queryByTestId('provider-selection-cancel')).toBeNull();
+  await view.unmount();
+  view = await render(<Fixture />);
+  await waitFor(() =>
+    expect(model()).toHaveProp('accessibilityValue', {
+      text: 'Apple Intelligence',
+    }),
+  );
   expect(await dietClassificationModelStore.loadStrict()).toBeNull();
   await choose();
   await fireEvent.press(footer().getByTestId('provider-selection-confirm'));
@@ -143,7 +146,9 @@ test('inherits the existing day-classifier choice until a confirmed different sl
   );
   expect(screen.getByTestId('calendar-feature-model-model')).toHaveProp(
     'accessibilityValue',
-    { text: '기존 일정 모델' },
+    {
+      text: 'Apple Intelligence',
+    },
   );
 });
 
@@ -187,7 +192,7 @@ test.each(['calendar', 'diet'] as const)(
       const picker = feature + '-feature-model-model';
       await waitFor(() =>
         expect(screen.getByTestId(picker)).toHaveProp('accessibilityValue', {
-          text: '기존 일정 모델',
+          text: 'Apple Intelligence',
         }),
       );
       await chooseSystemOption(picker, '새 식단 모델');
@@ -215,8 +220,8 @@ test.each(['calendar', 'diet'] as const)(
         expect.objectContaining(selectionOf(legacy)),
       );
       expect(await dietClassificationModelStore.loadStrict()).toBeNull();
-      await fireEvent.press(screen.getByTestId('provider-selection-cancel'));
-      expect(screen.queryByTestId('feature-model-commit')).toBeNull();
+      expect(screen.queryByTestId('provider-selection-cancel')).toBeNull();
+      expect(screen.getByTestId('provider-selection-confirm')).toBeVisible();
       expect(await dietClassificationModelStore.loadStrict()).toBeNull();
     } finally {
       failDiet.mockRestore();
@@ -224,3 +229,12 @@ test.each(['calendar', 'diet'] as const)(
     }
   },
 );
+test('opens Diet-only Decisions and needs a separate photo receipt to dispatch', async () => {
+  await dietClassificationModelStore.clear();
+  await calendarModelStore.save(selectionOf(legacy));
+  jest.mocked(loadPrivateCloudComputeOption).mockResolvedValue(next);
+  await verifyDietDecisionsSelection(() => render(<Fixture />));
+  expect(await calendarModelStore.loadStrict()).toEqual(
+    expect.objectContaining(selectionOf(legacy)),
+  );
+});

@@ -8,6 +8,7 @@ import {
   dayPhotoScope,
 } from '../mealMenuRecognitionConsent';
 import type { DayPhoto } from '../mealPhotoNative';
+import { CALENDAR_DECISIONS_PROVIDER_ID } from '../../providers/calendarDecisions/calendarDecisionsIdentity';
 import { deferred } from '../testSupport/dayClassificationSupport';
 import { hashOf } from '../testSupport/dietTestSupport';
 import {
@@ -153,3 +154,47 @@ test('classifyDay stops remaining batches on partial failure and mid-run library
     f.close();
   }
 });
+
+test.each([
+  [4, 3],
+  [2, 2],
+])(
+  'keeps a Calendar slot when Diet Decisions requests %i workers',
+  async (requested, admitted) => {
+    const f = await lookupFixture();
+    const gate = deferred<{ status: 'text'; text: string }>();
+    const result = { status: 'text', text: '["food","other","food"]' } as const;
+    try {
+      const consent = createMealMenuRecognitionConsent({
+        receipts: f.receipts,
+        digest: sha256,
+        scope: dayPhotoScope,
+        credentialEpoch: async () => 'a'.repeat(64),
+      });
+      const { input, send } = fakePhotoInput(() => gate.promise, {
+        providerId: CALENDAR_DECISIONS_PROVIDER_ID,
+      });
+      await consent.grant(input);
+      const run = classifyDay(
+        makePhotos(12),
+        input,
+        new AbortController().signal,
+        jest.fn(),
+        async () => input,
+        consent,
+        undefined,
+        requested,
+      );
+      try {
+        await tick();
+        expect(send).toHaveBeenCalledTimes(admitted);
+      } finally {
+        gate.resolve(result);
+        expect(await run).toMatchObject({ reason: 'complete' });
+      }
+      expect(send).toHaveBeenCalledTimes(4);
+    } finally {
+      f.close();
+    }
+  },
+);

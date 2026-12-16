@@ -1,3 +1,4 @@
+import { t } from '../../i18n';
 import { systemChoices } from '../../layout/testSupport/systemSelectionTestSupport';
 import { openFeatureModelChoices } from '../testSupport/openFeatureModelChoices';
 import '../../../test-support/mocks/deviceKeychain';
@@ -28,6 +29,14 @@ import {
   key,
   publishSavedPair,
 } from '../testSupport/settingsVoiceReopenFixture';
+function expectUnavailablePreference(id: string) {
+  expect(screen.getByTestId(id)).toBeDisabled();
+  expect(screen.getByTestId(id)).toHaveProp('accessibilityValue', {
+    text: t('modelSettings.featureNotSelected'),
+  });
+  expect(systemChoices(id)).toEqual([]);
+}
+
 async function openVoiceModelSettings() {
   const view = await render(featureSettingsRoute());
   await openFeatureModelChoices('voice', 'OpenAI API');
@@ -152,7 +161,7 @@ test.each([
         expect(unverified).not.toHaveProp('accessibilityValue', {
           text: 'GPT-6 Luna',
         });
-        expect(screen.queryByTestId('live-voice-language')).toBeNull();
+        expectUnavailablePreference('live-voice-language');
         expect(screen.getByTestId('voice-settings-save')).toBeDisabled();
         await mismatch.unmount();
         await writeSettingsVoicePairSelection(db.database, pair);
@@ -160,7 +169,7 @@ test.each([
         await screen.findByTestId('live-voice-language');
       }
       await act(() => voiceSettingsStore.setAccountKey(replacement));
-      expect(screen.queryByTestId('live-voice-language')).toBeNull();
+      expectUnavailablePreference('live-voice-language');
       expect(screen.getByTestId('voice-feature-model-tool')).not.toHaveProp(
         'accessibilityValue',
         {
@@ -169,7 +178,7 @@ test.each([
       );
       await reopened.unmount();
       const newOwner = await openVoiceModelSettings();
-      expect(screen.queryByTestId('live-voice-voice')).toBeNull();
+      expectUnavailablePreference('live-voice-voice');
       expect(screen.getByTestId('voice-feature-model-tool')).not.toHaveProp(
         'accessibilityValue',
         {

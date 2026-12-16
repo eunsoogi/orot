@@ -1,3 +1,6 @@
+import { FeatureMenuModelPanel } from './FeatureMenuModelPanel';
+import { StyleSheet, View } from 'react-native';
+import { appSpacing } from '../../layout/appSpacing';
 import {
   useCallback,
   useState,
@@ -12,7 +15,7 @@ import { FeatureModelGroup } from './FeatureModelSelectors';
 import type { FeatureSectionState } from './FeatureSectionState';
 import type { ProviderSelectionScreenNavigationState } from './providerSelectionNavigationState';
 
-type Section = 'conversation' | 'calendar' | 'diet' | 'voice';
+type Section = 'conversation' | 'calendar' | 'diet' | 'menu' | 'voice';
 type State = Pick<
   ProviderSelectionScreenNavigationState,
   'hasPendingSelection' | 'isSavingSelection'
@@ -39,8 +42,10 @@ export function FeatureModelSettingsSections({
   const [active, setActive] = useState<Section>('conversation');
   const [calendarBusy, setCalendarBusy] = useState(false);
   const [dietBusy, setDietBusy] = useState(false);
+  const [menuBusy, setMenuBusy] = useState(false);
   const [voiceBusy, setVoiceBusy] = useState(false);
-  const locked = conversationLocked || calendarBusy || dietBusy || voiceBusy;
+  const locked =
+    conversationLocked || calendarBusy || dietBusy || menuBusy || voiceBusy;
   const section = (id: Section): FeatureSectionState => ({
     active: id === active,
     disabled: id !== active && locked,
@@ -51,6 +56,7 @@ export function FeatureModelSettingsSections({
   const track = useCallback(
     (id: Section, pending: boolean, saving: boolean) => {
       if (id === 'diet') setDietBusy(pending || saving);
+      if (id === 'menu') setMenuBusy(pending || saving);
       if (id === 'voice') setVoiceBusy(pending || saving);
       if (active === id)
         onState(
@@ -66,6 +72,10 @@ export function FeatureModelSettingsSections({
     },
     [track],
   );
+  const trackMenu = useCallback(
+    (pending: boolean, saving: boolean) => track('menu', pending, saving),
+    [track],
+  );
   const trackVoice = useCallback(
     (pending: boolean, saving: boolean) => {
       track('voice', pending, saving);
@@ -79,7 +89,7 @@ export function FeatureModelSettingsSections({
     [active, onState],
   );
   return (
-    <>
+    <View style={styles.sections}>
       <FeatureModelGroup
         title={t('modelSettings.featureConversation')}
         testID="feature-model-section-conversation"
@@ -108,6 +118,16 @@ export function FeatureModelSettingsSections({
         />
       </FeatureModelGroup>
       <FeatureModelGroup
+        title={t('modelSettings.featureMenu')}
+        testID="feature-model-section-menu"
+      >
+        <FeatureMenuModelPanel
+          {...diet}
+          section={section('menu')}
+          onBusy={trackMenu}
+        />
+      </FeatureModelGroup>
+      <FeatureModelGroup
         title={t('modelSettings.featureVoice')}
         testID="feature-model-section-voice"
       >
@@ -117,6 +137,8 @@ export function FeatureModelSettingsSections({
           onFeatureBusy={trackVoice}
         />
       </FeatureModelGroup>
-    </>
+    </View>
   );
 }
+
+const styles = StyleSheet.create({ sections: { gap: appSpacing.sm } });

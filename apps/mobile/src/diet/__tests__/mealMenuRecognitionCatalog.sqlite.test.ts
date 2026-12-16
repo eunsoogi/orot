@@ -109,7 +109,7 @@ test('photo menus link the best valid catalog reference while unrelated results 
     nutrientsPerServing: { energyKcal: 12 },
   });
   expect(items[3]).toMatchObject({
-    name: '샐러드',
+    name: '샐러드 (소스별도)',
     nameSource: 'ai',
     nutritionSource: 'official_db',
     nutrientsPerServing: { energyKcal: 30 },

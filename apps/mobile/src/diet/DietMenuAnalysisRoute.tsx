@@ -177,7 +177,7 @@ export function DietMenuAnalysisRoute({
     const agreed =
       available &&
       current() &&
-      (await ports.agree(request.gate.input).catch(() => false));
+      (await ports.agree(request.gate.input, current).catch(() => false));
     if (!mounted.current) return;
     setAgreeing(false);
     if (!current()) {
@@ -226,7 +226,6 @@ export function DietMenuAnalysisRoute({
     body = (
       <DietMenuAnalysisProgress
         finished={finished}
-        input={request.gate.input}
         onSkip={skip}
         photoCount={photoCounts[Math.min(finished, total - 1)] ?? null}
         total={total}

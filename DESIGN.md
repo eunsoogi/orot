@@ -233,7 +233,10 @@ Equal contextual rail actions in one group use 48pt targets with a 12pt
 (`appSpacing.md`) inter-button gap, for a 60pt center-to-center pitch. The
 same fit and gap apply to route controls, photo viewers and confirmation
 sheets on either physical rail edge. This matches the existing UIKit
-contextual stack. The separate root destination capsule keeps its existing
+contextual stack. A flexible spacer only adds a fixed interval when it splits
+real groups; it adds none at the outer edges of a single group. Native and
+fallback page actions use the same measured anchor and 18pt glyph scale. The
+separate root destination capsule keeps its existing
 52pt targets and 2pt gap; Back, between-group spacing, and compact and bottom
 controls retain their existing treatment.
 

@@ -1,15 +1,35 @@
 import {
   ClassificationProgressRing,
   classificationProgressLabel,
+  type ClassificationProgressRingProps,
 } from './ClassificationProgressRing';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { AppText } from '../layout/AppText';
 import {
   classificationCircleGeometry,
+  type classificationDockGeometry,
   ClassificationCircleSlot,
 } from './ClassificationCircle';
 import { appFontSizes } from '../layout/appTypography';
+
+export type Stage = 'confirmation' | 'progress' | 'results';
+type ProgressRing = Pick<
+  ClassificationProgressRingProps,
+  'accessibilityLabel' | 'mode' | 'testIDPrefix'
+>;
+export interface ClassificationMovingProgressProps {
+  readonly stage: Stage;
+  readonly classified: number;
+  readonly total: number;
+  readonly saving: boolean | 'checking';
+  readonly onRestart?: () => void;
+  readonly progressRing?: ProgressRing;
+  readonly children?: (
+    dock: ReturnType<typeof classificationDockGeometry>,
+    interactive: boolean,
+  ) => ReactNode;
+}
 
 /** Counts validated classifications, never time or predicted model completion. */
 export function ClassificationProgress({
