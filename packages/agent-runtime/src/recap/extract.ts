@@ -1,13 +1,7 @@
 import { isExecutionConsentCurrent } from '../multiAgent/consentCurrentness';
-import {
-  RecapInputSchema,
-  RecapResultSchema,
-  recapModelJsonSchema,
-  recapReferenceJsonSchema,
-} from '@orot/domain';
+import { RecapInputSchema, RecapResultSchema } from '@orot/domain';
 import type { RecapInput, RecapQuestionResult, RecapResult } from '@orot/domain';
 import type {
-  JsonObject,
   LanguageModelProvider,
   LanguageModelRequest,
   ProviderErrorCode,
@@ -19,13 +13,13 @@ import type {
 } from '../multiAgent/contracts';
 import { conversationToolDefinitionsForProvider } from '../multiAgent/guidedSchema';
 import { recapToolTurn, type RecapToolTurn } from './toolTurn';
+import { recapChunkRequest } from './chunkRequest';
 import { v4 as createUuid } from '@langchain/core/utils/uuid';
 import { callModel, observeUntilAbort } from '../multiAgent/modelCall';
 import { recapChunks, RecapChunkBudgetError } from './chunks';
 import { mergeRecapQuestions, validateRecapChunk } from './validation';
 import { recapUnits, recapUnitChunks, type RecapUnit } from './units';
 import { validateReferenceChunk } from './referenceValidation';
-import { instructions, referenceInstructions } from './instructions';
 
 export type RecapExtractionOutcome =
   | { status: 'result'; value: RecapResult }
@@ -121,8 +115,6 @@ export async function extractTranscriptRecap(
     const chunk = chunks[chunkIndex];
     const unitChunk = unitChunks[chunkIndex];
     const requestRef = `${requestRunId}:${chunkIndex}`;
-    const schema =
-      options.evidenceMode === 'references' ? recapReferenceJsonSchema : recapModelJsonSchema;
     // A continuation needs one more model call; a bounded run offers tools
     // only while that call and every later chunk still fit its budget.
     const remainingChunks = chunkCount - chunkIndex - 1;
@@ -137,74 +129,18 @@ export async function extractTranscriptRecap(
           ? Infinity
           : execution.budget.maxModelCalls - modelCalls - remainingChunks,
     });
-    const request: LanguageModelRequest = {
-      // Providers that do not expose this control retain their own output limit.
-      ...(execution.budget.executionLimits !== 'unbounded' &&
-      provider.capabilities.requestControls?.includes('maxOutputTokens')
-        ? { maxOutputTokens: execution.budget.maxOutputTokens }
-        : {}),
-      messages: [
-        {
-          role: 'system',
-          content: options.evidenceMode === 'references' ? referenceInstructions : instructions,
-        },
-        {
-          role: 'user',
-          content: JSON.stringify({
-            ...(options.evidenceMode === 'references'
-              ? {
-                  requestRef,
-                  questions: input.questions.map((question, index) => ({
-                    preparedQuestionRef: `q${index}`,
-                    questionText: question.questionText,
-                  })),
-                }
-              : {
-                  recordingSourceId: input.recordingSourceId,
-                  appointmentId: input.appointmentId,
-                  chunkIndex,
-                  questions: input.questions,
-                }),
-            transcript:
-              options.evidenceMode === 'references'
-                ? unitChunk.map(({ ref, text }) => ({ speechRef: ref, text }))
-                : chunk,
-            priorQuestionEvidence: questions.map((question) => ({
-              ...(options.evidenceMode === 'references'
-                ? {
-                    preparedQuestionRef: `q${input.questions.findIndex((item) => item.id === question.questionId)}`,
-                  }
-                : { questionId: question.questionId }),
-              evidence:
-                options.evidenceMode === 'references'
-                  ? allUnits
-                      .filter((unit) =>
-                        question.questionEvidence.some(
-                          (item) =>
-                            item.segmentId === unit.segmentId &&
-                            item.revision === unit.revision &&
-                            item.startOffset === unit.startOffset &&
-                            item.endOffset === unit.endOffset &&
-                            item.quote === unit.text,
-                        ),
-                      )
-                      .map(({ ref, text }) => ({ speechRef: ref, text }))
-                  : question.questionEvidence,
-            })),
-            // JSON prompting remains actual selected-model inference when native guided output is unavailable.
-            ...(!provider.capabilities.structuredOutput ? { outputSchema: schema } : {}),
-          }),
-        },
-      ],
-      ...(provider.capabilities.structuredOutput
-        ? {
-            responseFormat: {
-              name: 'transcript_recap',
-              schema: schema as JsonObject,
-            },
-          }
-        : {}),
-    };
+    const request = recapChunkRequest({
+      input,
+      provider,
+      execution,
+      evidenceMode: options.evidenceMode,
+      chunkIndex,
+      chunk,
+      unitChunk,
+      allUnits,
+      requestRef,
+      questions,
+    });
     const dispatch = (wire: LanguageModelRequest) => {
       modelCalls += 1;
       return callModel(

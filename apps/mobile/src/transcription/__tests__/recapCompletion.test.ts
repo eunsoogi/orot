@@ -210,6 +210,7 @@ it.each(['load', 'selection'] as const)(
 
 it('gives the automatic recap the shared reads only, without asking for anything', async () => {
   const input = recapInput();
+  const signal = new AbortController().signal;
   const authorize = jest.fn(async () => 'authorized' as const);
   jest
     .mocked(extractTranscriptRecap)
@@ -227,21 +228,17 @@ it('gives the automatic recap the shared reads only, without asking for anything
     },
     onOutcome: async () => undefined,
   });
-  await completion(
-    input.recordingSourceId,
-    input.segments,
-    new AbortController().signal,
-  );
+  await completion(input.recordingSourceId, input.segments, signal);
   const { conversationToolDeclarations } = jest.requireActual<
     typeof import('../../conversationTools/conversationToolDeclarations')
   >('../../conversationTools/conversationToolDeclarations');
-  const reads = Object.values(conversationToolDeclarations)
+  const reads: string[] = Object.values(conversationToolDeclarations)
     .filter(tool => tool.kind === 'read')
     .map(tool => tool.id);
   const options = jest.mocked(extractTranscriptRecap).mock.calls[0][0];
   const ids = (options.tools ?? []).map(tool => tool.id);
   expect(ids).toContain(conversationToolDeclarations.recordingTranscript.id);
-  // Reads only: a save needs a finalized user request, so none is offered.
+  // Reads only: a save needs a finalized user request.
   expect(ids.every(id => reads.includes(id))).toBe(true);
   expect(options.execution.allowedScope).toEqual({
     sourceKinds: ['personal_record'],

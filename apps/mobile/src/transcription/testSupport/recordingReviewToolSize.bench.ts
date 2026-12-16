@@ -8,10 +8,10 @@
  */
 import { extractTranscriptRecap } from '@orot/agent-runtime';
 import type { RecapInput } from '@orot/domain';
-import {
-  type ContextTokenPiece,
-  type LanguageModelProvider,
-  type LanguageModelRequest,
+import type {
+  ContextTokenPiece,
+  LanguageModelProvider,
+  LanguageModelRequest,
 } from '@orot/model-runtime';
 import { APPLE_PROVIDER_CAPABILITIES } from '@orot/provider-apple';
 import { extractEncounterCandidates } from '../../agent/encounter/extraction';
@@ -22,10 +22,15 @@ import { appleRequestPieces } from '../../providers/apple/contextTokenCounter';
 import { spawnAppleTurnHost } from '../../ragConversation/testSupport/appleConversationTurns/appleTurnTransport';
 import { EVIDENCE_WORKFLOW_BUDGET } from '../../agent/evidenceWorkflowBudget';
 
-const WINDOW = 8192;
-const RESPONSE_RESERVE = 1024;
-const FRAMING_RESERVE = 256;
-const ROUNDS = 3;
+declare const process: {
+  readonly env: Readonly<Record<string, string | undefined>>;
+  readonly stdout: { write(text: string): void };
+};
+
+// Window, response and framing reserves as in #3938, and count rounds.
+const [WINDOW, RESPONSE_RESERVE, FRAMING_RESERVE, ROUNDS] = [
+  8192, 1024, 256, 3,
+];
 
 // One synthetic sentence of about 370 characters. Sixteen of them fill the
 // largest on-device recap chunk (16 units, at most 6,000 characters).
@@ -109,6 +114,18 @@ function capture(capabilities: LanguageModelProvider['capabilities']) {
 }
 
 const consent = { authorize: async () => 'authorized' as const };
+const execution = (operationRunId: string, providerId: string) => ({
+  operationRunId,
+  providerId,
+  modelId: 'system-default',
+  recipient: 'on-device',
+  remoteProcessing: false,
+  allowedScope: {
+    sourceKinds: ['personal_record' as const],
+    sourceIds: ['recording-1'],
+  },
+  budget: EVIDENCE_WORKFLOW_BUDGET,
+});
 
 async function recapRequest(toolCalling: boolean) {
   const { provider, requests } = capture({
@@ -137,25 +154,14 @@ async function recapRequest(toolCalling: boolean) {
         isCurrent: async () => true,
       },
     }).tools,
-    execution: {
-      operationRunId: 'recap-size',
-      providerId: provider.id,
-      modelId: 'system-default',
-      recipient: 'on-device',
-      remoteProcessing: false,
-      allowedScope: {
-        sourceKinds: ['personal_record'],
-        sourceIds: ['recording-1'],
-      },
-      budget: EVIDENCE_WORKFLOW_BUDGET,
-    },
+    execution: execution('recap-size', provider.id),
   });
   if (!requests[0])
     throw new Error('No recap request: ' + JSON.stringify(outcome));
   return requests[0];
 }
 
-async function encounterRequest(toolCalling: boolean, count: number) {
+async function encounterRequest(toolCalling: boolean) {
   const { provider, requests } = capture({
     ...APPLE_PROVIDER_CAPABILITIES,
     streaming: false,
@@ -164,7 +170,7 @@ async function encounterRequest(toolCalling: boolean, count: number) {
   await extractEncounterCandidates({
     transcript: {
       sourceId: 'recording-1',
-      segments: segments(count).map(segment => ({
+      segments: segments(16).map(segment => ({
         id: segment.id,
         transcriptId: segment.transcriptId,
         revision: segment.revision,
@@ -177,18 +183,7 @@ async function encounterRequest(toolCalling: boolean, count: number) {
       provider,
       consent,
       localData: async () => data(),
-      execution: {
-        operationRunId: 'encounter-size',
-        providerId: provider.id,
-        modelId: 'system-default',
-        recipient: 'on-device',
-        remoteProcessing: false,
-        allowedScope: {
-          sourceKinds: ['personal_record'],
-          sourceIds: ['recording-1'],
-        },
-        budget: EVIDENCE_WORKFLOW_BUDGET,
-      },
+      execution: execution('encounter-size', provider.id),
     },
     isCurrent: async () => true,
     signal: new AbortController().signal,
@@ -214,14 +209,7 @@ run(
       const rows = [];
       for (const [name, build] of [
         ['recap chunk (16 units, references)', recapRequest],
-        [
-          'candidates page (16 segments)',
-          (tools: boolean) => encounterRequest(tools, 16),
-        ],
-        [
-          'candidates page (8 segments)',
-          (tools: boolean) => encounterRequest(tools, 8),
-        ],
+        ['candidates page (16 segments)', encounterRequest],
       ] as const) {
         for (const tools of [false, true]) {
           const request = await build(tools);
