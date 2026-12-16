@@ -28,6 +28,7 @@ export function SettingsSubsection({
 }
 
 export const settingsSubsectionStyles = StyleSheet.create({
+  stack: { gap: appSpacing.xl },
   section: { gap: appSpacing.md, minWidth: 0 },
   heading: {
     color: appColors.text,
