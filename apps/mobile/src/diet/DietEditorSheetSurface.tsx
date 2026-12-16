@@ -7,7 +7,10 @@ import {
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
 import { appColors } from '../layout/appColors';
-import { hasNavigationDuoGeometry } from '../navigation/navigationDuoGeometry';
+import {
+  hasNavigationDuoGeometry,
+  navigationActionPlacement,
+} from '../navigation/navigationDuoGeometry';
 import {
   NavigationGeometryProvider,
   useNavigationGeometry,
@@ -40,15 +43,25 @@ type Props = {
 
 /** Use a single sheet background and a bounded action header inside the modal. */
 export function DietEditorSheetSurface(props: Props) {
-  const presenterDuo = hasNavigationDuoGeometry(useNavigationGeometry());
+  const geometry = useNavigationGeometry();
+  const presenterDuo = hasNavigationDuoGeometry(geometry);
+  const presenterPhone = navigationActionPlacement(geometry) === 'header';
   return (
     <SafeAreaProvider>
       {props.glassClose ? (
         <NavigationGeometryProvider>
-          <DietEditorSheetStage {...props} presenterDuo={presenterDuo} />
+          <DietEditorSheetStage
+            {...props}
+            presenterDuo={presenterDuo}
+            presenterPhone={presenterPhone}
+          />
         </NavigationGeometryProvider>
       ) : (
-        <DietEditorSheetStage {...props} presenterDuo={presenterDuo} />
+        <DietEditorSheetStage
+          {...props}
+          presenterDuo={presenterDuo}
+          presenterPhone={presenterPhone}
+        />
       )}
     </SafeAreaProvider>
   );
@@ -70,9 +83,11 @@ function DietEditorSheetStage({
   compactModalCommit,
   activeCommitId,
   presenterDuo,
+  presenterPhone,
   children,
-}: Props & { presenterDuo: boolean }) {
-  const modalDuo = hasNavigationDuoGeometry(useNavigationGeometry());
+}: Props & { presenterDuo: boolean; presenterPhone: boolean }) {
+  const modalGeometry = useNavigationGeometry();
+  const modalDuo = hasNavigationDuoGeometry(modalGeometry);
   const { width, fontScale } = useWindowDimensions();
   const [measuredWidth, setMeasuredWidth] = useState<number>();
   const [frame, setFrame] = useState<{ width: number; height: number }>();
@@ -91,12 +106,15 @@ function DietEditorSheetStage({
     ? actions.filter(action => action.id === activeCommitId)
     : actions;
   const railActions = editRail && rail ? visibleActions : undefined;
-  // A measured physical Duo remains rail-owned; an unfit transient pane
-  // keeps the legacy in-content escape, not a new ordinary-iPhone overlay.
-  const observeDuo = presenterDuo || modalDuo;
+  // An unresolved hinge is not an ordinary phone. Keep the existing
+  // in-content escape and single Save until the modal or presenter proves it.
+  const confirmedPhone =
+    !presenterDuo &&
+    !modalDuo &&
+    (presenterPhone || navigationActionPlacement(modalGeometry) === 'header');
   const compactHost =
-    compactModalCommit && !rail && !observeDuo && glassClose && !hideHeader;
-  const legacyEscape = compactModalCommit && !rail && observeDuo;
+    compactModalCommit && !rail && confirmedPhone && glassClose && !hideHeader;
+  const legacyEscape = compactModalCommit && !rail && !confirmedPhone;
   const leftInset = Math.max(
     insets.left,
     rail?.side === 'left' ? rail.laneWidth : 0,

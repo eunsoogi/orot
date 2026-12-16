@@ -73,9 +73,9 @@ test.each(cases)(
     try {
       await openSnapshot();
       expect(screen.queryByTestId('diet-food-editor-back-surface')).toBeNull();
-      const top = within(screen.getByTestId('floating-modal-action-overlay'));
-      expect(top.getByTestId('diet-food-editor-back')).toBeEnabled();
-      expect(top.getByTestId('diet-food-nutrition-rail-save')).toBeEnabled();
+      expect(screen.queryByTestId('floating-modal-action-overlay')).toBeNull();
+      expect(screen.getByTestId('diet-food-editor-back')).toBeEnabled();
+      expect(form().getByRole('button', { name: '저장' })).toBeEnabled();
       expect(form().queryByLabelText('기준량 이름')).toBeNull();
       expect(form().queryByText(/더 보기|접기|영양 정보 수정/u)).toBeNull();
       expect(form().getByText('당류 (g)')).toBeVisible();

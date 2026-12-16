@@ -106,6 +106,25 @@ test.each([['compact', null, null] as const, ...cases])(
           screen.queryByTestId('floating-modal-action-overlay'),
         ).toBeNull();
       } else {
+        const phoneFrame = {
+          windowBounds: { x: 0, y: 0, width: 390, height: 760 },
+          safeAreaInsets: { top: 59, left: 0, right: 0, bottom: 34 },
+          reservedRegionsSupported: true,
+          reservedRegions: [],
+        };
+        const fallbackStillOwns = () => {
+          expect(
+            screen.queryByTestId('floating-modal-action-overlay'),
+          ).toBeNull();
+          expect(screen.getByTestId('diet-food-editor-back')).toBeEnabled();
+          expect(
+            form.getByRole('button', { name: t('diet.food.save') }),
+          ).toBeEnabled();
+        };
+        fallbackStillOwns();
+        await measurePortion({ ...phoneFrame, hingeObservationPending: true });
+        fallbackStillOwns();
+        await measurePortion({ ...phoneFrame, hasHinge: false });
         const top = within(screen.getByTestId('floating-modal-action-overlay'));
         expect(top.getByTestId('diet-food-editor-back')).toBeEnabled();
         expect(top.getByTestId('diet-food-nutrition-rail-save')).toBeEnabled();
