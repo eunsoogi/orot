@@ -209,9 +209,12 @@ test('lists only freshly discovered supported tool choices and explains empty an
     await screen.findByTestId('voice-tool-model-gpt-6-sol'),
   );
   expect(screen.queryAllByTestId(/^voice-tool-model-/)).toHaveLength(1);
-  expect(screen.getByTestId('voice-settings-save')).toBeDisabled();
-  await fireEvent.press(screen.getByTestId('voice-model-gpt-live-1.1'));
+  expect(row('gpt-6-sol')).toBeEnabled();
+  // The same fresh catalog verifies the saved legacy speech. Only the tool
+  // changed; completing this draft still has not invoked the pair writer.
   expect(screen.getByTestId('voice-settings-save')).toBeEnabled();
+  expect(saveReviewedOpenAiVoicePair).not.toHaveBeenCalled();
+  expect(createRealtimeSettingsPermission).not.toHaveBeenCalled();
 
   let fail!: (reason: Error) => void;
   jest.mocked(voiceSettingsStore.discoverModels).mockReturnValueOnce(

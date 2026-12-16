@@ -78,7 +78,7 @@ it('shares tab and section presentation and routes voice confirmation only while
   ).toHaveProp('pointerEvents', 'none');
   await fireEvent.press(view.getByTestId('model-tab-voice'));
   await waitFor(() =>
-    expect(view.getByTestId('dock-confirm-voice-model')).toBeEnabled(),
+    expect(view.getByTestId('dock-confirm-voice-model')).toBeDisabled(),
   );
   expect(view.queryByTestId('voice-settings-save')).toBeNull();
   expect(view.getByTestId('voice-model-group-local').parent).toBe(
@@ -107,6 +107,7 @@ it('shares tab and section presentation and routes voice confirmation only while
   ).toBe(true);
   expect(view.getByTestId('dock-confirm-voice-model')).toBeDisabled();
   await fireEvent.press(view.getByTestId('voice-tool-model-gpt-6-luna'));
+  expect(view.getByTestId('dock-confirm-voice-model')).toBeEnabled();
   await fireEvent.press(view.getByTestId('dock-confirm-voice-model'));
   await view.findByTestId('inference-disclosure-allow');
   await fireEvent.press(view.getByTestId('model-tab-language'));

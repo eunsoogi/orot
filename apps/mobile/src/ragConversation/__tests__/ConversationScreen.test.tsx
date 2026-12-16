@@ -40,17 +40,19 @@ test('keeps the composer outside the conversation scroll and bounds long drafts'
   const history = screen.getByTestId('rag-conversation-history');
   const composer = screen.getByTestId('rag-conversation-composer');
   expect(within(history).queryByTestId('rag-conversation-composer')).toBeNull();
-  // Both controls belong to the stable transcript pane, but only messages
-  // belong to the scroll owner. Folding must not remount the composer.
+  // The composer stays in the transcript pane, outside its scroll owner.
   const transcript = screen.getByTestId('conversation-transcript-pane');
-  expect(within(transcript).getByTestId('rag-conversation-history')).toBe(
-    history,
-  );
-  expect(within(transcript).getByTestId('rag-conversation-composer')).toBe(
-    composer,
-  );
+  expect(
+    within(transcript).queryByTestId('rag-conversation-history') === history,
+  ).toBe(true);
+  expect(
+    within(transcript).queryByTestId('rag-conversation-composer') === composer,
+  ).toBe(true);
   const overlay = screen.getByTestId('conversation-floating-composer-overlay');
-  expect(composer.parent).toBe(overlay);
+  const column = within(overlay).getByTestId(
+    'conversation-composer-content-column',
+  );
+  expect(composer.parent === column).toBe(true);
   expect(StyleSheet.flatten(overlay.props.style)).toMatchObject({
     position: 'absolute',
     bottom: 0,
@@ -68,7 +70,6 @@ test('keeps the composer outside the conversation scroll and bounds long drafts'
   expect(StyleSheet.flatten(input.props.style).maxHeight).toBeGreaterThan(44);
   expect(input.props.scrollEnabled).toBe(true);
 });
-
 test('cancel releases the composer and discards a late answer', async () => {
   let finish!: (value: RagConversationOutcome) => void;
   let signal: AbortSignal | undefined;
@@ -97,7 +98,6 @@ test('cancel releases the composer and discards a late answer', async () => {
   finish({ status: 'answer', answer: '늦은 답변', citations: [reference] });
   await waitFor(() => expect(screen.queryByText('늦은 답변')).toBeNull());
 });
-
 test('keeps the composer editable while a response is pending', async () => {
   let finish!: (value: RagConversationOutcome) => void;
   await render(

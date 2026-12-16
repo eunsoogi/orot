@@ -25,6 +25,8 @@ export interface NavigationRouteAction extends NavigationPrimaryAction {
   readonly accessibilityHint?: string;
   readonly systemImageName?: string;
   readonly busy?: boolean;
+  /** This decision must be directly usable, not hidden in an overflow menu. */
+  readonly directCommit?: { kind: 'save' | 'cancel'; reason?: string | null };
 }
 /** Overrides stack Back for a detail that opens and closes within one route. */
 export interface NavigationRouteBackAction {
@@ -155,14 +157,14 @@ export function useNavigationPrimaryAction(
 
 /** Lets an in-route detail replace only the shared Back handler while it is mounted. */
 export function useNavigationBackAction(
-  onPress: () => void | Promise<unknown>,
+  onPress: (() => void | Promise<unknown>) | undefined,
 ): boolean {
   const host = useContext(NavigationPrimaryActionContext);
   const ownerKey = useRef(host?.routeKey);
   ownerKey.current ??= host?.routeKey;
   const onPressRef = useRef(onPress);
   onPressRef.current = onPress;
-  const registerBackAction = host?.registerBackAction;
+  const registerBackAction = onPress ? host?.registerBackAction : undefined;
   useLayoutEffect(() => {
     if (!registerBackAction || !ownerKey.current) return;
     let active = true;
@@ -170,7 +172,7 @@ export function useNavigationBackAction(
       ownerKey: ownerKey.current,
       token: Symbol('route-back-action'),
       action: {
-        onPress: () => (active ? onPressRef.current() : undefined),
+        onPress: () => (active ? onPressRef.current?.() : undefined),
       },
     });
     return () => {

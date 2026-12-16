@@ -1,5 +1,11 @@
-import { openFeatureModelChoices } from '../../../routes/testSupport/openFeatureModelChoices';
+import { requestSharedBack } from '../../../../test-support/requestSharedBack';
 import { openSavedWebSettingsFixture } from '../../../providers/selection/testSupport/SavedWebSearchRoundTrip.fixture';
+import {
+  chooseSystemOption,
+  systemChoices,
+} from '../../../layout/testSupport/systemSelectionTestSupport';
+import { saveFeatureModel } from '../../../routes/testSupport/featureModelPersistence';
+import { openFeatureModelChoices } from '../../../routes/testSupport/openFeatureModelChoices';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import { AccessibilityInfo } from 'react-native';
 import App from '../../../../App';
@@ -98,21 +104,17 @@ test.each([
           ).toBeVisible();
           expect(view.queryByRole('tab', { name: '언어' })).toBeNull();
         };
-        const currentModel = async () => {
+        const modelMenu = 'conversation-feature-model-model';
+        const openModelMenu = async () => {
           await openFeatureModelChoices(
             'conversation',
             local ? 'Apple' : 'ChatGPT',
           );
-          return view.findByRole('radio', { name: option.displayName });
         };
         const choose = async () => {
-          await fireEvent.press(await currentModel());
-          await waitFor(() =>
-            expect(
-              view.getByTestId('provider-selection-confirm'),
-            ).toBeEnabled(),
-          );
-          await fireEvent.press(view.getByTestId('provider-selection-confirm'));
+          await openModelMenu();
+          await chooseSystemOption(modelMenu, option.displayName);
+          await saveFeatureModel();
         };
         await fireEvent.press(
           await view.findByTestId('navigation-tab-' + entry),
@@ -124,13 +126,13 @@ test.each([
           await fireEvent.changeText(await view.findByTestId(rootId), prompt);
         }
         await open();
-        await fireEvent.press(view.getByTestId('navigation-back'));
+        await requestSharedBack();
         const originalSettings = await view.findByTestId('settings-title');
         await fireEvent.press(view.getByTestId('settings-open-accounts'));
         expect(
           await view.findByTestId('settings-accounts-screen'),
         ).toBeTruthy();
-        await fireEvent.press(view.getByTestId('navigation-back'));
+        await requestSharedBack();
         expect(await view.findByTestId('settings-title')).toBe(
           originalSettings,
         );
@@ -154,7 +156,7 @@ test.each([
           await f.reloaded.read('conversation', 'medical-search'),
         ).toBeNull();
         expect(view.getByTestId('settings-provider-screen')).toBeTruthy();
-        await fireEvent.press(view.getByTestId('provider-selection-confirm'));
+        await saveFeatureModel();
         await fireEvent.press(
           await view.findByTestId('inference-disclosure-allow'),
         );
@@ -183,11 +185,18 @@ test.each([
             permissions: [{ purpose: 'public_web_search' }],
           });
         await open();
-        const savedRow = await currentModel();
-        await waitFor(() => expect(savedRow).toBeSelected());
-        expect(view.getByTestId('provider-selection-confirm')).toBeDisabled();
+        await openModelMenu();
+        await waitFor(() =>
+          expect(systemChoices(modelMenu)).toContainEqual(
+            expect.objectContaining({
+              label: option.displayName,
+              checked: true,
+            }),
+          ),
+        );
+        expect(view.queryByTestId('provider-selection-confirm')).toBeNull();
         expect(view.queryByTestId('inference-disclosure-sheet')).toBeNull();
-        await fireEvent.press(view.getByTestId('navigation-back'));
+        await requestSharedBack();
         await view.findByTestId('settings-title');
         if (conversation)
           await fireEvent.press(view.getByTestId('navigation-tab-overview'));

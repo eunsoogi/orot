@@ -91,11 +91,44 @@ export function reply(vendor: Vendor, text: string = answer): ApiHttpResponse {
   };
 }
 
+/** The first data the request sends: the whole envelope, or on an ordered
+ * Conversation request its history, reassembled from the append-only blocks
+ * (one header, then one per exchange) into the full lists. */
 export function postText(request: ApiHttpRequest) {
   const body = JSON.parse(request.body!);
   const segments = body.messages?.[0]?.content ?? body.contents?.[0]?.parts;
-  const text = typeof segments === 'string' ? segments : segments?.[0]?.text;
-  return JSON.parse(text);
+  if (typeof segments === 'string') return JSON.parse(segments);
+  const texts: string[] = (
+    body.messages?.[0]?.content ??
+    (body.contents ?? []).flatMap(
+      (content: { parts: unknown[] }) => content.parts,
+    )
+  ).map((segment: { text?: string }) => segment.text ?? '');
+  const first = JSON.parse(texts[0]!);
+  if (typeof first.historyLayout !== 'string') return first;
+  const header = { ...first };
+  delete header.historyLayout;
+  const previousConversation: unknown[] = [];
+  const priorDialogue: unknown[] = [];
+  for (const text of texts.slice(1)) {
+    let block: Record<string, { messages?: unknown[]; entries?: unknown[] }>;
+    try {
+      block = JSON.parse(text);
+    } catch {
+      break;
+    }
+    const keys = Object.keys(block);
+    if (
+      !keys.length ||
+      keys.some(
+        key => key !== 'previousConversation' && key !== 'priorDialogue',
+      )
+    )
+      break;
+    previousConversation.push(...(block.previousConversation?.messages ?? []));
+    priorDialogue.push(...(block.priorDialogue?.entries ?? []));
+  }
+  return { ...header, previousConversation, priorDialogue };
 }
 
 export function syntheticConversation(

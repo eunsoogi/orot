@@ -43,6 +43,7 @@ export async function saveModelSettingsConsent(input: {
   reviewedAnalysisPhotoOption?: DirectPhotoOption;
   reviewedSelectedFileOption?: SelectedFileOption;
   reviewedMealRecords?: true;
+  mealGeneration?: string;
   selection: ProviderSelection;
   recipient: string;
   remote: boolean;
@@ -88,6 +89,11 @@ export async function saveModelSettingsConsent(input: {
     canDiscloseSelectedFile(selectedFile);
   const authority = settingsConsentAuthority(input.slot);
   const prior = await input.store.load();
+  if (
+    input.mealGeneration &&
+    (!recipientMatches || !same(prior, input.selection))
+  )
+    throw new Error('Saved meal permission owner changed');
   if (input.signal.aborted || !input.isCurrent())
     throw new Error('Settings decision cancelled');
   if (
@@ -129,6 +135,7 @@ export async function saveModelSettingsConsent(input: {
   const grants = await settingsConsentRepository();
   await commitSettingsConsent({
     slot: input.slot,
+    expectedGeneration: input.mealGeneration,
     authority,
     grants,
     makeGrant: generation => ({

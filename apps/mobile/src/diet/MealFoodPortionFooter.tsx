@@ -20,7 +20,7 @@ export function MealFoodPortionFooter({
   spoken: string;
   invalid: boolean;
   saving: boolean;
-  onSave(): void;
+  onSave?(): void;
 }) {
   return (
     <View style={portionStyles.card} testID="diet-food-portion-action">
@@ -37,7 +37,10 @@ export function MealFoodPortionFooter({
           <Text style={appTypography.headline}>
             {t('diet.food.amountToSave')}
           </Text>
-          <Text style={styles.value} testID="diet-food-personal-amount">
+          <Text
+            style={portionStyles.amountValue}
+            testID="diet-food-personal-amount"
+          >
             {personal}
           </Text>
         </View>
@@ -47,12 +50,14 @@ export function MealFoodPortionFooter({
           {t('diet.food.portionInvalid')}
         </Text>
       ) : null}
-      <AppButton
-        busy={saving}
-        onPress={onSave}
-        title={t('diet.food.save')}
-        style={styles.save}
-      />
+      {onSave ? (
+        <AppButton
+          busy={saving}
+          onPress={onSave}
+          title={t('diet.food.save')}
+          style={styles.save}
+        />
+      ) : null}
     </View>
   );
 }
@@ -84,12 +89,8 @@ export function MealFoodPortionNutritionPreview({
 
 const styles = StyleSheet.create({
   save: { alignSelf: 'stretch' },
-  value: { ...appTypography.body, flexShrink: 1, textAlign: 'right' },
   summary: {
-    alignItems: 'baseline',
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: appSpacing.md,
-    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    gap: appSpacing.xs,
   },
 });

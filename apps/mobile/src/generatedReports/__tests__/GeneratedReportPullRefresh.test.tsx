@@ -7,7 +7,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react-native';
-import { AppState } from 'react-native';
+import { AppState, StyleSheet } from 'react-native';
 import { createNavigationController } from '../../navigation/navigationController';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import type { ConversationExecutionAdapter } from '../../ragConversation/conversationExecutionLease';
@@ -163,18 +163,29 @@ test('pull restarts held initialization; a late canceled result does not replace
   expect(screen.queryByText('Canceled previous result')).toBeNull();
 });
 
-test('a transient saved report read failure stays manually retryable without opening a different row', async () => {
-  const f = setup();
-  f.read.mockRejectedValueOnce(new Error('Synthetic local read failure'));
-  f.read.mockResolvedValueOnce(result('Synthetic recovered report'));
-  await f.open();
-  expect(await screen.findByText('이 자료를 불러오지 못했어요.')).toBeVisible();
-  expect(screen.getByTestId('generated-report-detail-retry')).toBeVisible();
-  await f.pull();
-  await waitFor(() =>
-    expect(screen.getByText('Synthetic recovered report')).toBeVisible(),
-  );
-  expect(f.read.mock.calls.map(([selected]) => selected)).toEqual([row, row]);
+test('a large-text saved report can retry inside the unobstructed Back viewport', async () => {
+  const dimensions = jest
+    .spyOn(require('react-native'), 'useWindowDimensions')
+    .mockReturnValue({ width: 320, height: 568, scale: 2, fontScale: 2.8 });
+  try {
+    const f = setup();
+    f.read.mockRejectedValueOnce(new Error('Synthetic local read failure'));
+    f.read.mockResolvedValueOnce(result('Synthetic recovered report'));
+    await f.open();
+    const viewport = f.detail().getByTestId('navigation-saved-report-viewport');
+    expect(
+      StyleSheet.flatten(viewport.props.style).marginBottom,
+    ).toBeGreaterThan(0);
+    await fireEvent.press(
+      within(viewport).getByTestId('generated-report-detail-retry'),
+    );
+    await waitFor(() =>
+      expect(screen.getByText('Synthetic recovered report')).toBeVisible(),
+    );
+    expect(f.read.mock.calls.map(([selected]) => selected)).toEqual([row, row]);
+  } finally {
+    dimensions.mockRestore();
+  }
 });
 
 test.each(['native lock', 'native witness denied without an event'] as const)(

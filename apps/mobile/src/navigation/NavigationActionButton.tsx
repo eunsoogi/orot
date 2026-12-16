@@ -2,6 +2,7 @@ import { Pressable, StyleSheet } from 'react-native';
 import { AppSymbol } from '../layout/AppSymbol';
 import { appColors } from '../layout/appColors';
 import { NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT as railSize } from './navigationRootLayout';
+import { COMPACT_APP_SYMBOL_POINT_SIZE } from '../layout/iconSizing';
 import { appRadii } from '../layout/appRadii';
 import { appSpacing } from '../layout/appSpacing';
 
@@ -17,6 +18,7 @@ interface NavigationActionButtonProps {
   readonly destructive?: boolean;
   readonly circular?: boolean;
   readonly rail?: boolean;
+  readonly clearChrome?: boolean;
   readonly testID?: string;
 }
 
@@ -33,10 +35,16 @@ export function NavigationActionButton({
   destructive = false,
   circular = false,
   rail = false,
+  clearChrome = false,
   testID,
 }: NavigationActionButtonProps) {
-  // Danger tone always wins over the brand fill (DESIGN_SPEC #3246 2.2).
+  // Danger wins over primary. Clear chrome distinguishes actions by glyph only.
   const primary = primaryProp && !destructive;
+  const chromeGlyph = destructive
+    ? appColors.danger
+    : primary
+      ? appColors.primaryText
+      : appColors.text;
   return (
     <Pressable
       accessibilityHint={accessibilityHint}
@@ -49,12 +57,15 @@ export function NavigationActionButton({
         styles.action,
         circular && styles.circular,
         rail && styles.rail,
-        // The clear rail panel no longer backs this control: keep its surface.
-        rail && !primary && styles.railSurface,
+        !clearChrome && rail && !primary && styles.railSurface,
         isDarkAppearance && !primary && styles.darkAction,
-        rail && !primary && isDarkAppearance && styles.darkRailSurface,
-        primary && styles.primaryAction,
-        destructive && styles.destructiveAction,
+        !clearChrome &&
+          rail &&
+          !primary &&
+          isDarkAppearance &&
+          styles.darkRailSurface,
+        !clearChrome && primary && styles.primaryAction,
+        !clearChrome && destructive && styles.destructiveAction,
         // Filled inline fallbacks match the native capsule; fixed icon rails keep their geometry.
         !rail && !circular && (primary || destructive) && styles.filled,
         disabled && styles.disabled,
@@ -63,16 +74,18 @@ export function NavigationActionButton({
     >
       <AppSymbol
         name={symbol}
-        size={20}
+        size={rail ? COMPACT_APP_SYMBOL_POINT_SIZE : 20}
         color={
-          destructive
-            ? appColors.danger
-            : primary
-              ? appColors.onPrimary
-              : isDarkAppearance
-                ? // eslint-disable-next-line orot-design/no-raw-color-literals -- Non-glass navigation fallback keeps its own rail palette (#191f28 / #f7f8fa, 15.6:1) switched by useColorScheme; moving it to appColors is a visual change.
-                  '#f7f8fa'
-                : appColors.primaryText
+          clearChrome
+            ? chromeGlyph
+            : destructive
+              ? appColors.danger
+              : primary
+                ? appColors.onPrimary
+                : isDarkAppearance
+                  ? // eslint-disable-next-line orot-design/no-raw-color-literals -- Non-glass navigation fallback keeps its own rail palette (#191f28 / #f7f8fa, 15.6:1) switched by useColorScheme; moving it to appColors is a visual change.
+                    '#f7f8fa'
+                  : appColors.primaryText
         }
       />
     </Pressable>

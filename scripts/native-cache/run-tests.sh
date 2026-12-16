@@ -92,7 +92,13 @@ if [[ "$focused" == false ]]; then
       "$work/sqlcipher.o" "${codec_link[@]}" "${sections[@]}" -o "$work/$suite"
     "$work/$suite"
   done
-  printf 'Native storage host suites: 8 passed (5 system SQLite, 2 installed SQLCipher, 1 canonical retirement)\n'
+  # Per-process reuse of the passphrase key derivation, on synthetic files only.
+  mkdir "$work/derived-key"
+  "${CC:-cc}" -O1 -Wall -Wextra -Werror -DSQLITE_HAS_CODEC -I "$codec" \
+    scripts/native-cache/derivedKeyMemo.test.c "$work/sqlcipher.o" "${codec_link[@]}" \
+    -o "$work/derived-key-memo"
+  "$work/derived-key-memo" "$work/derived-key"
+  printf 'Native storage host suites: 9 passed (5 system SQLite, 3 installed SQLCipher, 1 canonical retirement)\n'
 fi
 if [[ "$platform" == Darwin ]]; then
   # Link the application factory with the pinned driver's real JSI bridge.

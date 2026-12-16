@@ -24,9 +24,14 @@ test.each(routes)(
       question,
       true,
     );
-    // Only the on-device adapter declares the compact dialogue layout.
+    // Only the on-device adapter declares the compact dialogue layout, and
+    // only the API-key and ChatGPT wires declare the ordered request layout.
     expect(run.task.taskVersion).toBe(
-      route === 'Apple Intelligence' ? '89-ordered-p1' : '88-ordered-p1',
+      route === 'Apple Intelligence'
+        ? '89-ordered-p1'
+        : route === 'Private Cloud Compute'
+          ? '88-ordered-p1'
+          : '88-ordered-p1-prefix',
     );
     const result = await runMultiAgentWorkflow(run);
     expect(result).toMatchObject({
@@ -59,23 +64,25 @@ test.each(routes)(
   },
 );
 
-test.each(['88-ordered-p1', '89-ordered-p1'])(
-  'a run saved as %s reopens with both policies',
-  version => {
-    const { run } = periodLookupWorkflow('ChatGPT', calls, question, true);
-    const saved = restoreConversationTask({
-      taskType: run.task.taskType,
-      taskVersion: version,
-    })!;
-    expect(saved.taskVersion).toBe(version);
-    expect(restoreConversationTask(saved)).toBe(saved);
-    expect(saved.systemPrompt).toContain('answerKind before answer');
-    expect(saved.systemPrompt).toContain('positive integer count and unit');
-    expect(saved.requiresEvidenceFromStream).toBeDefined();
-    const [health] = guidedLookupTools(saved, run.tools ?? [], true);
-    expect(health?.nativeArgumentCorrection).toBeDefined();
-  },
-);
+test.each([
+  '88-ordered-p1',
+  '89-ordered-p1',
+  '88-ordered-p1-prefix',
+  '89-ordered-p1-prefix',
+])('a run saved as %s reopens with both policies', version => {
+  const { run } = periodLookupWorkflow('ChatGPT', calls, question, true);
+  const saved = restoreConversationTask({
+    taskType: run.task.taskType,
+    taskVersion: version,
+  })!;
+  expect(saved.taskVersion).toBe(version);
+  expect(restoreConversationTask(saved)).toBe(saved);
+  expect(saved.systemPrompt).toContain('answerKind before answer');
+  expect(saved.systemPrompt).toContain('positive integer count and unit');
+  expect(saved.requiresEvidenceFromStream).toBeDefined();
+  const [health] = guidedLookupTools(saved, run.tools ?? [], true);
+  expect(health?.nativeArgumentCorrection).toBeDefined();
+});
 
 test.each([
   ['88-ordered', true, false],

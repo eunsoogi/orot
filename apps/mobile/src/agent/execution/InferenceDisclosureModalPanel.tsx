@@ -7,6 +7,7 @@ import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import type { OutboundProcessingRequest } from '@orot/agent-runtime';
 import { AppText as Text } from '../../layout/AppText';
 import { AppButton } from '../../layout/AppButton';
+import { NavigationSheetGrabber } from '../../navigation/NavigationSheetGrabber';
 import { AppSymbol } from '../../layout/AppSymbol';
 import { appColors } from '../../layout/appColors';
 import { t } from '../../i18n';
@@ -83,14 +84,9 @@ export default function InferenceDisclosureModalPanel({
       style={styles.panel}
       testID="inference-disclosure-sheet"
     >
-      {/* Keep the pull-down cue fixed while reviewing long input. UIKit owns the gesture. */}
-      <View
+      <NavigationSheetGrabber
+        compact={compact}
         testID="inference-disclosure-grabber"
-        style={[styles.grabber, compact && styles.compactGrabber]}
-        pointerEvents="none"
-        accessible={false}
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
       />
       {/* Consent details and decisions share one scroll owner at large text sizes. */}
       <ScrollView
@@ -135,15 +131,12 @@ export default function InferenceDisclosureModalPanel({
               ) : null}
             </View>
             {!copy.publicSearch ? (
-              <>
-                <View style={styles.separator} />
-                <View style={styles.row}>
-                  <Text style={styles.label}>
-                    {t('medicalAppointments.inferenceDisclosure.selectedModel')}
-                  </Text>
-                  <Text style={styles.value}>{model}</Text>
-                </View>
-              </>
+              <View style={styles.row}>
+                <Text style={styles.label}>
+                  {t('medicalAppointments.inferenceDisclosure.selectedModel')}
+                </Text>
+                <Text style={styles.value}>{model}</Text>
+              </View>
             ) : null}
           </View>
           <View

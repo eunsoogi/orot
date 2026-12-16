@@ -1,4 +1,5 @@
 import type { LanguageModelResponse, ToolCall } from '@orot/model-runtime';
+import { reportedCacheTokens } from '@orot/model-runtime';
 import type { ChatGPTPlanNativeEvent } from './native-contract';
 
 /** Assemble the terminal response only after its optional usage has passed validation. */
@@ -31,12 +32,7 @@ function nativeUsage(value: unknown): Pick<LanguageModelResponse, 'usage'> {
       outputTokens: usage.outputTokens as number,
       totalTokens: usage.totalTokens as number,
       // Optional diagnostics cannot turn a valid answer into a transport failure.
-      ...(typeof usage.cachedInputTokens === 'number' &&
-      Number.isSafeInteger(usage.cachedInputTokens) &&
-      usage.cachedInputTokens >= 0 &&
-      usage.cachedInputTokens <= (usage.inputTokens as number)
-        ? { cachedInputTokens: usage.cachedInputTokens }
-        : {}),
+      ...reportedCacheTokens(usage.inputTokens as number, usage.cachedInputTokens),
     },
   };
 }

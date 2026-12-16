@@ -48,7 +48,9 @@ export function createConversationSessions(
       epoch.selection++;
       possibilityRollback?.retireSession?.(snapshot.activeId).catch(() => {});
     }
+    const opened = next.activeId !== snapshot.activeId;
     snapshot = next;
+    if (opened && !disposed) listed?.open(next.activeId);
     photoSurface.directPhotoDrafts.revalidate();
     listeners.emit();
   };
@@ -86,7 +88,7 @@ export function createConversationSessions(
     options.ordinaryMemory,
     selectionEpoch,
   );
-  const { restoration, attachExisting, loadHistory, retrySave } =
+  const { restoration, attachExisting, history, listed, retrySave } =
     createConversationSessionReadPorts({
       options,
       find,
@@ -151,7 +153,7 @@ export function createConversationSessions(
     steer: requests.steer,
     ...photoSurface.retain(find, update, requests.reserveUserMessageId),
     attachExisting,
-    loadHistory,
+    ...history,
     loadOlderHistory: restoration.loadOlder,
     subscribe: listeners.subscribe,
     getSnapshot: () => snapshot,
@@ -183,7 +185,7 @@ export function createConversationSessions(
       empty,
       disposed: () => disposed,
     }),
-    remove: bindHistoryRemove(removal.remove, id => {
+    remove: bindHistoryRemove(listed.removeWith(removal.remove), id => {
       photoSurface.directPhotoDrafts.retire(id);
       taskState.invalidateVoiceEnd(id);
       dispatch.cancelBeforeSend(id);
@@ -200,7 +202,6 @@ export function createConversationSessions(
       deferReloadId?: number,
     ) {
       if (disposed) return;
-      const retryIds = invalidateTasks(snapshot, taskState, taskRefresh);
       refreshConversationSources({
         snapshot,
         event,
@@ -209,7 +210,8 @@ export function createConversationSessions(
         requests,
         restoration,
         refreshTasks: taskRefresh.start,
-        retryTaskIds: retryIds,
+        retryTaskIds: invalidateTasks(snapshot, taskState, taskRefresh),
+        refreshTitles: listed.refreshTitles,
         update,
         apply: change => apply({ ...snapshot, ...change }),
       });

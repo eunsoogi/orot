@@ -3,7 +3,7 @@ import '../../../test-support/mocks/safeArea';
 import '../testSupport/mockDocumentReader';
 import '../testSupport/mockRecentSourceReader';
 import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
-import { act, screen } from '@testing-library/react-native';
+import { act, screen, within } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { createRecordRepository } from '@orot/storage';
 import { readCommittedRecentSourcePage } from '../../storage/committedRecentSourcePage';
@@ -38,7 +38,7 @@ beforeEach(() => {
   jest.mocked(conversationExecutionNative).mockReturnValue(recentTestExecution);
 });
 
-test('built-in Records exposes only the certified summary', async () => {
+test('built-in Records keeps the first committed photo when later reports move above it', async () => {
   const f = openInterleavableRecentSourceDatabase();
   const reports = holdRecentTestPage<RecentMaterialRow[]>();
   const olderReports = holdRecentTestPage<RecentMaterialRow[]>();
@@ -98,11 +98,28 @@ test('built-in Records exposes only the certified summary', async () => {
       await page.mock.results[0]?.value;
     });
     expect(page).toHaveBeenCalled();
+    const photo = await screen.findByRole('button', {
+      name: /Synthetic imported photo/,
+    });
+    expect(photo).toBeVisible();
+    expect(screen.getByTestId('records-recent-sources-loading')).toBeVisible();
+    expect(screen.queryByTestId('records-recent-source-visit:30')).toBeNull();
+
     await act(async () => reports.resolve(reportPages.slice(0, 20)));
-    expect(
-      await screen.findByTestId('records-recent-source-visit:30'),
-    ).toBeTruthy();
-    expect(screen.queryByText('Synthetic imported photo')).toBeNull();
+    await screen.findByTestId('records-recent-source-visit:30');
+    await act(async () => olderReports.resolve(reportPages.slice(20)));
+    const timeline = within(screen.getByTestId('records-recent-sources'));
+    const visible = timeline.getAllByRole('button');
+    const retained = timeline.getAllByRole('button', {
+      name: /Synthetic imported photo/,
+    });
+    expect(retained).toHaveLength(1);
+    expect(retained[0]).toBe(photo);
+    const firstReport = visible.findIndex(
+      row => row.props.testID === 'records-recent-source-visit:30',
+    );
+    expect(firstReport).toBeGreaterThanOrEqual(0);
+    expect(firstReport).toBeLessThan(visible.indexOf(photo));
     expect(screen.queryByTestId('records-recent-view-all')).toBeNull();
   } finally {
     await act(async () => {

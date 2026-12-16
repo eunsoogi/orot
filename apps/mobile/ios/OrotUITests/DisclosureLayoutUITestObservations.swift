@@ -71,7 +71,7 @@ enum ClassificationConsentUITestSupport {
     }
 
     static func openSettingsChoice(_ app: XCUIApplication, testCase: AppointmentConsentUITests) {
-        testCase.tap(app, "medical-appointment-select-provider")
+        testCase.tap(app, "classification-probe-open-settings")
         guard let (page, scroll) = settingsScroll(app) else { return }
         for identifier in ["calendar-model-refresh", "provider-option-0"] {
             let matches = scroll.descendants(matching: .any).matching(identifier: identifier)

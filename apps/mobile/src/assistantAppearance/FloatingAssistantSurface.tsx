@@ -1,12 +1,25 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import {
+  StyleSheet,
+  View,
+  useWindowDimensions,
+  type LayoutChangeEvent,
+} from 'react-native';
 import { useNavigationContentFrame } from '../navigation/navigationContentFrame';
 import type { ConversationSession } from '../ragConversation/conversationSessionTypes';
 import { useAssistantAppearance } from './AssistantAppearanceProvider';
+import { useFloatingSettingsLayout } from '../layout/floatingSettingsInset';
 import { TitleBlurSurface } from '../layout/TitleBlurSurface';
 import { FloatingIdentityInset } from './FloatingIdentityInset';
+import {
+  assistantProfileMaximumWidth,
+  assistantProfileMinimumWidth,
+  centeredProfileBelowGear,
+  clearMeasuredProfileOcclusion,
+} from './assistantProfileGeometry';
 import { AssistantHeader } from './AssistantHeader';
 import { appSpacing } from '../layout/appSpacing';
+import { focusedContentColumn } from '../layout/reportReadingLayout';
 
 // The title blur feathers into the transcript; its Reduce Transparency
 // fallback ends at the profile edge and never covers the reply or rows.
@@ -41,11 +54,62 @@ export function FloatingAssistantSurface({
   onReplyViewport?: (height: number | null) => void;
   interactiveReply?: boolean;
 }) {
-  const [height, setHeight] = useState(0);
+  const [titleHeight, setTitleHeight] = useState(0);
+  const [profileSize, setProfileSize] = useState<{
+    width: number;
+    height: number;
+  }>();
+  const measureProfile = useCallback(
+    ({ nativeEvent: { layout } }: LayoutChangeEvent) => {
+      const { width, height } = layout;
+      setProfileSize(previous =>
+        previous?.width === width && previous.height === height
+          ? previous
+          : { width, height },
+      );
+    },
+    [],
+  );
   const [surfaceHeight, setSurfaceHeight] = useState(0);
   const appearance = useAssistantAppearance();
-  const topIndicator = useNavigationContentFrame()?.systemIndicatorAtTop;
-  const reservedHeight = !hideIdentity && appearance?.ready ? height : 0;
+  const frame = useNavigationContentFrame();
+  const gear = useFloatingSettingsLayout();
+  const topIndicator = frame?.systemIndicatorAtTop;
+  const { width } = useWindowDimensions();
+  const contentWidth = frame?.availableContentFrame.width ?? width;
+  const identityLane = Math.min(contentWidth, identityWidth ?? contentWidth);
+  // The profile and reply share the same center. If the gear is close,
+  // shorten both sides of the interactive lane instead of shifting its axis.
+  const profileWidth = Math.min(assistantProfileMaximumWidth, identityLane);
+  const existingTrailing =
+    contentWidth - identityLane + (identityLane - profileWidth) / 2;
+  const profileShortfall = Math.max(0, gear.inset - existingTrailing);
+  const centeredProfileWidth = Math.max(0, profileWidth - 2 * profileShortfall);
+  const lift = Math.max(0, profileVisualLift);
+  const fallback =
+    profileShortfall > 0 &&
+    centeredProfileWidth < assistantProfileMinimumWidth &&
+    gear.clearBelow !== undefined
+      ? centeredProfileBelowGear(
+          identityWidth === undefined ? frame : null,
+          profileWidth,
+          Math.max(
+            topIndicator ? 0 : appSpacing.sm,
+            gear.clearBelow > 0 ? gear.clearBelow + lift : 0,
+          ),
+          lift,
+        )
+      : undefined;
+  // Use the identity's own bounds, not the title frame which includes this padding.
+  const profileTop = fallback
+    ? clearMeasuredProfileOcclusion(
+        identityWidth === undefined ? frame : null,
+        fallback,
+        profileSize,
+        lift,
+      )
+    : undefined;
+  const reservedHeight = !hideIdentity && appearance?.ready ? titleHeight : 0;
   useEffect(() => {
     onReplyViewport?.(
       surfaceHeight > 0 && reservedHeight > 0 && replyBottomClearance != null
@@ -85,21 +149,38 @@ export function FloatingAssistantSurface({
           testID="assistant-floating-overlay"
         >
           <TitleBlurSurface
-            style={[styles.profile, topIndicator && styles.profileAtSystemTop]}
+            style={[
+              styles.profile,
+              topIndicator && styles.profileAtSystemTop,
+              profileTop !== undefined && { paddingTop: profileTop },
+            ]}
             testID="assistant-floating-profile-frame"
             materialFrameTestID="assistant-floating-profile-material-frame"
             materialTestID="assistant-floating-profile-material"
             initialHeight={0}
             reach={profileMaterialReach}
             solidBottomInset={profileMaterialReach}
-            onLayout={event => setHeight(event.nativeEvent.layout.height)}
+            onLayout={event => setTitleHeight(event.nativeEvent.layout.height)}
           >
-            <AssistantHeader
-              session={session}
-              status={profileStatus}
-              showStatusText={showProfileStatusText}
-              visualLift={profileVisualLift}
-            />
+            {/* Constrain interactive content, not the passive window-edge blur. */}
+            <View
+              pointerEvents="box-none"
+              style={[
+                styles.profileColumn,
+                profileShortfall > 0 && {
+                  maxWidth: fallback?.width ?? centeredProfileWidth,
+                },
+              ]}
+              testID="assistant-profile-content-column"
+            >
+              <AssistantHeader
+                session={session}
+                status={profileStatus}
+                showStatusText={showProfileStatusText}
+                visualLift={profileVisualLift}
+                onLayout={measureProfile}
+              />
+            </View>
           </TitleBlurSurface>
           {reply ? (
             <View
@@ -141,5 +222,6 @@ const styles = StyleSheet.create({
     marginHorizontal: appSpacing.lg,
     alignItems: 'center',
   },
+  profileColumn: { ...focusedContentColumn, alignItems: 'center' },
   profileAtSystemTop: { paddingTop: 0 },
 });

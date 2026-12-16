@@ -11,10 +11,11 @@ export type ModelStage =
   | 'tool_search_wait'
   | 'tool_result_evidence_check'
   | PromptCacheStage;
-export type ModelStageObserver = (
-  stage: ModelStage,
-  event: 'started' | 'completed',
-) => void | Promise<void>;
+export interface ModelStageObserver {
+  (stage: ModelStage, event: 'started' | 'completed'): void | Promise<void>;
+  /** Only validated counts may cross this optional path. Absence is never reported as zero. */
+  cacheUsage?(read?: number, creation?: number): void | Promise<void>;
+}
 
 export function reportModelStage(
   observer: ModelStageObserver | undefined,

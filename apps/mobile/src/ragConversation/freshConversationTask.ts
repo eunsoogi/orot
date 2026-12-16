@@ -8,6 +8,7 @@ import {
 } from '../agent/execution/observedRecordAnswerPolicy';
 import { withVersionedConversationPrompt } from './possibilityClinicalRelevance';
 import { ragConversationTask as historicalTask } from './task';
+import { splitConversationTurn } from './conversationRequestHistory';
 
 /** Fresh sends use the current copy; replays keep the exact prompt of their saved version. */
 export const freshConversationTask = withVersionedConversationPrompt(
@@ -16,6 +17,14 @@ export const freshConversationTask = withVersionedConversationPrompt(
     .replace(historicalRecordFirstResponsePrompt, recordFirstResponsePrompt)
     .replace(historicalObservedRecordAnswerPolicy, observedRecordAnswerPolicy),
   '75',
+);
+
+/** The text stays identical to v75. New request ordering has its own replay identity. */
+export const orderedConversationTask = withVersionedConversationPrompt(
+  freshConversationTask,
+  freshConversationTask.systemPrompt,
+  '75-prefix',
+  { splitConversationTurn },
 );
 
 /** Alias admission is limited to fresh app-routed Disease Possibility reports. */

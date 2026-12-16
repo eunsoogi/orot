@@ -1,3 +1,4 @@
+import type { PersonalSourceLease } from '../../ragConversation/personalToolSourceRoute';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import type { ComparableHealthPattern } from './healthPatternScreenTypes';
 import {
@@ -98,3 +99,66 @@ test.each([1, 2])(
     }
   },
 );
+
+test('the mounted Pattern citation retains only its own source read after the sheet takes actions', async () => {
+  const f = ownedPatternScreenFixture();
+  let selected = true;
+  let ownsRoute = true;
+  let sheet: PersonalSourceLease | undefined;
+  try {
+    await f.mount('dense', 1, {
+      ownsRoute: () => ownsRoute,
+      isSelected: () => selected,
+      open(lease) {
+        sheet = lease;
+        selected = false;
+        return true;
+      },
+    });
+    await waitFor(() => expect(rows().length).toBeGreaterThanOrEqual(3));
+    await fireEvent.press(rows()[0]!);
+    const pill = await screen.findByTestId('health-pattern-source-0');
+    const result = await act(async () => f.launch.mock.results[0]!.value);
+    if (
+      result.status !== 'ready' &&
+      result.status !== 'no-meaningful-difference'
+    )
+      throw Error('Pattern comparison did not settle');
+    await fireEvent.press(pill);
+    const admitted = sheet?.prepare?.();
+    if (!admitted) throw Error('No source admitted by the tap');
+    expect(admitted.reference).toBe(result.references[0]);
+    const signal = new AbortController().signal;
+    expect(selected).toBe(false);
+    await expect(admitted.read(signal)).resolves.toMatchObject({
+      status: 'available',
+      document: { sourceKind: 'personal_record' },
+    });
+    const owner = f.activeOwner!;
+    await expect(
+      owner.readSource(result, { ...admitted.reference }, () => true, signal),
+    ).resolves.toMatchObject({ status: 'changed' });
+    await act(async () => f.lock());
+    await act(async () => f.unlock());
+    expect(sheet?.current()).toBe(true);
+    await expect(admitted.read(signal)).resolves.toMatchObject({
+      status: 'changed',
+    });
+    sheet?.retire();
+    expect(sheet?.prepare?.()).toBeUndefined();
+    selected = true;
+    await fireEvent.press(pill);
+    const other = sheet?.prepare?.();
+    if (!other) throw Error('No new source admitted by the tap');
+    await expect(other.read(signal)).resolves.toMatchObject({
+      status: 'available',
+    });
+    ownsRoute = false;
+    await expect(other.read(signal)).resolves.toMatchObject({
+      status: 'changed',
+    });
+    sheet?.retire();
+  } finally {
+    await f.close();
+  }
+});

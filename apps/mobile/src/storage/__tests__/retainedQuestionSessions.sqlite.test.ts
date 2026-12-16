@@ -14,6 +14,8 @@ import { createConversationArtifactStorage } from '../conversationArtifactStorag
 import { date, setup } from '../testSupport/conversationHistoryDisplayFixture';
 
 const question = '  Synthetic question?\nSecond line  ';
+// The retained question still titles its conversation in History.
+const title = { kind: 'question', text: question.slice(0, 36) } as const;
 
 async function removeReport(
   f: Awaited<ReturnType<typeof setup>>,
@@ -59,7 +61,7 @@ test.each([false, true])(
         const store = createConversationArtifactStorage(connection.database);
         const { items } = await store.listSessions();
         expect(items).toEqual([
-          { id: 'selected', updatedAt: date, version: 0 },
+          { id: 'selected', updatedAt: date, version: 0, title },
         ]);
         // Check discovery first so a direct pointer lookup cannot mask a missing list row.
         expect((await selectSession(store)).id).toBe('selected');
@@ -98,7 +100,7 @@ test('retained questions follow session visibility, undo, generation and deletio
     expect(await sessions()).toEqual([]);
     const version = await f.storage.undoHiddenSession('selected', undo!);
     expect(await sessions()).toEqual([
-      { id: 'selected', updatedAt: date, version },
+      { id: 'selected', updatedAt: date, version, title },
     ]);
     // Simulate an obsolete question beside a current session with the same ID.
     await f.db.execute(

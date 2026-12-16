@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { iosTestSelectionProfile } from './ios-test-config.mjs';
 import { runIosSimulatorCommand, verifyIosTestSimulator } from './ios-test-simulator.mjs';
 
 export const photoDocumentJourney =
@@ -12,7 +13,8 @@ export const photoCatalogRotationJourney =
 const catalogJourneys = [photoCatalogJourney, photoCatalogRotationJourney];
 const syntheticDocument = 'scripts/ci/fixtures/synthetic-medical-document.png';
 
-/** Admit the catalog only as an isolated Core case; fixture sessions still seed their own asset. */
+/** Admit the catalog only as an isolated Core case; fixture sessions still seed their own asset.
+ * Compact and wide follow Core's admission while seeding only their own verified destination. */
 export function prepareSelectedMedicalDocumentPhoto(
   profile,
   owner,
@@ -26,7 +28,7 @@ export function prepareSelectedMedicalDocumentPhoto(
     }
     if (
       !explicitSelection ||
-      profile !== 'core' ||
+      iosTestSelectionProfile(profile) !== 'core' ||
       tests.length !== 1 ||
       tests[0] !== photoCatalogRotationJourney
     ) {
@@ -58,7 +60,7 @@ export function prepareSelectedMedicalDocumentPhoto(
   }
   const catalog = tests.find((test) => catalogJourneys.includes(test));
   if (catalog) {
-    if (profile !== 'core' || tests.length !== 1)
+    if (iosTestSelectionProfile(profile) !== 'core' || tests.length !== 1)
       throw new Error('The populated document catalog requires its own Core run');
     prepareMedicalDocumentPhoto(profile, owner, catalog);
   } else if (profile === 'duo' && duoPhotoValidation) {
@@ -78,7 +80,7 @@ export function prepareMedicalDocumentPhoto(
 ) {
   if (
     identifier !== photoDocumentJourney &&
-    !(profile === 'core' && catalogJourneys.includes(identifier))
+    !(iosTestSelectionProfile(profile) === 'core' && catalogJourneys.includes(identifier))
   )
     return;
   if (verify(owner, profile).state !== 'Booted') {

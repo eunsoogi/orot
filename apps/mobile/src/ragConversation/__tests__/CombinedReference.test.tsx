@@ -1,8 +1,19 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native';
 import { Alert } from 'react-native';
+import { formatDateTime } from '../../i18n';
 import type { ConversationScreenProps } from '../ConversationScreenProps';
+import { openSource } from '../testSupport/openConversationReferencePicker';
 import { ConversationScreen } from '../ConversationScreen';
-
+import {
+  expectGeneratedMaterialAttachment,
+  expectRecordingAttachment,
+} from '../testSupport/expectComposerAttachment';
 const mockRecheck = jest.fn(async () => true);
 let mockSupported = false;
 const mockRead = jest.fn();
@@ -53,8 +64,6 @@ jest.mock('../conversationExecutionNative', () =>
     true,
   ),
 );
-
-import { act } from '@testing-library/react-native';
 jest.mock('../useConversationDirectPhoto', () => ({
   useConversationDirectPhoto: () => ({
     available: true,
@@ -65,16 +74,6 @@ jest.mock('../useConversationDirectPhoto', () => ({
 jest.mock('../../voiceConversation/ConversationVoiceEntry', () => ({
   ConversationVoiceEntry: () => null,
 }));
-async function openSource(name: string) {
-  await fireEvent.press(screen.getByRole('button', { name: '첨부 항목 선택' }));
-  const sheet = screen.getByTestId('conversation-attachment-sheet');
-  const dismiss = sheet.props.onDismiss;
-  await fireEvent.press(screen.getByRole('button', { name }));
-  await act(async () => {
-    await dismiss();
-    await dismiss();
-  });
-}
 it('opens both protected lists on one draft and blocks unsupported material sends', async () => {
   const send = jest.fn();
   const view = await renderDraft(send);
@@ -82,6 +81,10 @@ it('opens both protected lists on one draft and blocks unsupported material send
     const input = () => screen.getByTestId('rag-conversation-input');
     await fireEvent.changeText(input(), 'Unsent draft');
     expect(screen.queryByTestId('conversation-recording-choose')).toBeNull();
+    await openSource('녹음', true);
+    await openSource('생성된 자료', true);
+    expect(input()).toHaveProp('value', 'Unsent draft');
+    expect(send).not.toHaveBeenCalled();
     await openSource('녹음');
     await fireEvent.press(
       await screen.findByRole('button', { name: /^Synthetic recording/ }),
@@ -99,14 +102,9 @@ it('opens both protected lists on one draft and blocks unsupported material send
       const name = names[index]!;
       const summary = name.slice('진료 질문, '.length);
       expect(summary).toContain(':' + seconds);
-      expect(screen.getByText(summary)).toBeTruthy();
-      await fireEvent.press(screen.getByRole('button', { name }));
-      expect(screen.getByText('진료 질문 ' + summary)).toBeTruthy();
-      expect(
-        screen.getByRole('button', {
-          name: '선택한 생성 자료 제거, 진료 질문 ' + summary,
-        }),
-      ).toBeTruthy();
+      expect(within(rows[index]!).getByText(summary)).toBeTruthy();
+      await fireEvent.press(rows[index]!);
+      expectGeneratedMaterialAttachment('진료 질문', summary);
       expect(await screen.findByText(/생성 자료는 아직 전송/)).toBeTruthy();
       expect(send).not.toHaveBeenCalled();
       await fireEvent.press(screen.getByTestId('rag-conversation-send'));
@@ -155,7 +153,6 @@ it('passes the exact selection to the stock sender only after a send tap', async
     await view.unmount();
   }
 });
-
 async function renderDraft(send: ConversationScreenProps['onSend']) {
   return render(
     <ConversationScreen
@@ -166,7 +163,6 @@ async function renderDraft(send: ConversationScreenProps['onSend']) {
     />,
   );
 }
-
 it.each([1, 2, 3])(
   'keeps the exact visible recording through confirmation for row %i',
   async index => {
@@ -201,15 +197,18 @@ it.each([1, 2, 3])(
       const names = rows.map(row => row.props.accessibilityLabel as string);
       expect(new Set(names).size).toBe(4);
       expect(names.join('')).not.toContain('private-');
-      const name = names[index]!;
+      const row = rows[index]!;
+      const name = names[index]!.replace(/, 길이 확인 불가$/, '');
       const summary = name.slice('Synthetic recording, '.length);
       expect(summary).toContain(
         index === 3 ? ':00 4번' : ':37 ' + (index + 1) + '번',
       );
-      expect(screen.getByText(summary)).toBeTruthy();
-      await fireEvent.press(rows[index]!);
-      expect(screen.getByLabelText(name)).toBeTruthy();
-      expect(screen.getByText(name)).toBeTruthy();
+      const otherMinute = new Date('2090-01-01T00:01:37Z');
+      const visibleDate = index === 2 ? formatDateTime(otherMinute) : summary;
+      expect(within(row).getByText(visibleDate)).toBeTruthy();
+      expect(within(row).getByText('길이 확인 불가')).toBeTruthy();
+      await fireEvent.press(row);
+      expectRecordingAttachment(name);
       expect(send).not.toHaveBeenCalled();
       await fireEvent.press(screen.getByTestId('rag-conversation-send'));
       expect(alert.mock.calls[0]?.[0]).toContain(name);
@@ -225,7 +224,6 @@ it.each([1, 2, 3])(
     }
   },
 );
-
 it.each([true, false])(
   'announces a genuinely empty catalog only with access %s',
   async available => {

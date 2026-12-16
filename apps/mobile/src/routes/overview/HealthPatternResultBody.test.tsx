@@ -4,7 +4,10 @@ import {
   screen,
   within,
 } from '@testing-library/react-native';
-import { HEALTH_PATTERN_CATALOG } from '../../healthEvidence/healthContext/healthPatternCatalog';
+import {
+  HEALTH_PATTERN_CATALOG,
+  recordedSleepPlan,
+} from '../../healthEvidence/healthContext/healthPatternCatalog';
 import { t } from '../../i18n';
 import { SavedHealthPatternMessage } from '../../ragConversation/SavedHealthPatternMessage';
 import { savedHealthPattern as saved } from '../../storage/testSupport/savedHealthPatternFixture';
@@ -102,4 +105,24 @@ test('unavailable archived content renders no answer card', async () => {
   );
   expect(screen.getByText(t('healthPatterns.savedUnavailable'))).toBeVisible();
   expect(screen.queryByTestId(surface)).toBeNull();
+});
+
+test('an archived one-series sleep mean appears once on the shared card', async () => {
+  await render(
+    <SavedHealthPatternMessage
+      result={{
+        version: 2,
+        planId: recordedSleepPlan.id,
+        window: saved.window,
+        status: 'ready',
+        presentation: 'observed-average',
+        observed: { mean: 25_200, count: 7 },
+      }}
+    />,
+  );
+  expect(
+    within(screen.getByTestId('saved-health-pattern-result')).getAllByText(
+      /420분/u,
+    ),
+  ).toHaveLength(1);
 });

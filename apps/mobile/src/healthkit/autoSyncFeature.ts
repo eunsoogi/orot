@@ -1,3 +1,4 @@
+import type { PublishOverviewSleepCommit } from '../routes/overview/overviewSleepCommits';
 import { reportHealthImportDiagnostic } from './healthImportDiagnostic';
 import {
   beginHealthSyncPhaseTiming,
@@ -20,6 +21,7 @@ export interface RunHealthKitAutoSyncOptions {
       Pick<HealthKitNativeModule, 'queryMedicationDefinitions' | 'querySamples'>
     >;
   readonly now: () => string;
+  readonly sleepImportCommit?: PublishOverviewSleepCommit | undefined;
   /** Retires only this owner’s Settings progress presentation. */
   readonly progressOwnerCurrent?: () => boolean;
   /** Positive, exact writer ownership for automatic medication wakeups only. */
@@ -106,6 +108,7 @@ async function syncFeature(
   }
   if (feature === 'sleep') {
     const result = await syncHealthKitSleep({
+      onOverviewCommit: options.sleepImportCommit,
       healthKit: counted,
       repository: options.repository,
       now: options.now,

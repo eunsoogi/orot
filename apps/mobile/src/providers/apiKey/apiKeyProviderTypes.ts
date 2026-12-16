@@ -3,6 +3,7 @@ import type {
   LanguageModelRequest,
   LanguageModelResponse,
   ProviderResult,
+  StructuredOutputFormat,
 } from '@orot/model-runtime';
 import type { TranslationKey } from '../../i18n';
 
@@ -49,6 +50,7 @@ export interface ApiModelSummary {
   readonly id: string;
   readonly displayName: string;
   readonly directPhoto?: true;
+  readonly structuredPhoto?: true;
   readonly publicSearch?: true;
 }
 
@@ -121,6 +123,7 @@ export interface ApiKeyWireFormat {
     model: string,
     text: string,
     photos: readonly string[],
+    responseFormat?: StructuredOutputFormat,
   ) => ApiHttpRequest;
   /** Separate approval-only document transport for verified PDF or UTF-8 TXT originals. */
   readonly documentRequest?: (

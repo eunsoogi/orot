@@ -15,7 +15,6 @@ import {
 } from './settingsListColors';
 import { SettingsPermissionRow } from './SettingsPermissionRow';
 import { InferenceConsentSettings } from '../agent/execution/InferenceConsentSettings';
-import { SettingsDietMenuAutoAnalysisSection } from './SettingsDietMenuAutoAnalysisSection';
 import { appSpacing } from '../layout/appSpacing';
 import { appRadii } from '../layout/appRadii';
 import { appFontSizes, appLineHeights } from '../layout/appTypography';
@@ -23,10 +22,8 @@ import { appFontSizes, appLineHeights } from '../layout/appTypography';
 /** Measures privacy panels while keeping OS-owned permissions and consent scope explicit. */
 export function SettingsPrivacyRoute({
   policy = false,
-  onOpenMenuAnalysis,
 }: {
   readonly policy?: boolean;
-  readonly onOpenMenuAnalysis?: () => void;
 } = {}) {
   const navigationInset = settingsPageInsets(useNavigationContentInset());
   // This page owns the scroll viewport; the panels retain their readable inset.
@@ -86,12 +83,6 @@ export function SettingsPrivacyRoute({
                   <Text style={styles.policyBody}>
                     {t('provider.selection.remotePrivacy')}
                   </Text>
-                </View>
-                <View style={styles.switchSection}>
-                  <SettingsDietMenuAutoAnalysisSection
-                    refreshKey={isClearingConsent}
-                    onOpenConsent={onOpenMenuAnalysis}
-                  />
                 </View>
                 <View
                   style={styles.externalSection}
@@ -196,10 +187,6 @@ const styles = StyleSheet.create({
     gap: appSpacing.sm,
     paddingHorizontal: appSpacing.lg,
     paddingVertical: appSpacing.md,
-  },
-  switchSection: {
-    backgroundColor: settingsListColors.row,
-    borderRadius: appRadii.card,
   },
   policyTitle: {
     color: appColors.text,

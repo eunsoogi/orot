@@ -1,3 +1,8 @@
+import {
+  ConversationAttachmentTray,
+  conversationAttachmentTrayHeight,
+  type ComposerDocumentAttachment,
+} from './ConversationAttachmentTray';
 import { useContext } from 'react';
 import type { ReactNode } from 'react';
 import { View, type ViewProps } from 'react-native';
@@ -14,7 +19,6 @@ import { ComposerField, ComposerFrame } from './ComposerField';
 import { ConversationGlassAction } from './ConversationGlassAction';
 import {
   ConversationPhotoAttachment,
-  conversationPhotoTrayHeight,
   type ConversationPhotoAttachmentProps,
 } from './ConversationPhotoAttachment';
 import { styles } from './ConversationScreen.styles';
@@ -41,6 +45,7 @@ export function ConversationComposer({
   photo,
   trailingAction,
   status = '',
+  documents,
   preflightError = '',
   retryAnswer,
   cancelling = false,
@@ -68,6 +73,7 @@ export function ConversationComposer({
   /** A separately owned action shares the trailing row without owning the surface. */
   readonly trailingAction?: ReactNode;
   readonly status?: string;
+  readonly documents?: readonly ComposerDocumentAttachment[];
   readonly preflightError?: string;
   readonly retryAnswer?: () => void;
   readonly photo?: Omit<
@@ -96,7 +102,10 @@ export function ConversationComposer({
     (photo?.status === 'ready' ||
       photo?.status === 'transferring' ||
       Boolean(photo?.previewData));
-  const trayHeight = hasPhoto ? conversationPhotoTrayHeight(compact) : 0;
+  const trayHeight =
+    hasPhoto || documents?.length
+      ? conversationAttachmentTrayHeight(compact)
+      : 0;
   const controls = (
     <>
       <ConversationComposerInput
@@ -199,12 +208,19 @@ export function ConversationComposer({
           <ConversationPhotoAttachment
             {...photo}
             compact={compact}
+            documents={documents}
             disabled={disabled || busy}
           >
             {controls}
           </ConversationPhotoAttachment>
         ) : (
-          <View style={styles.composerRow}>{controls}</View>
+          <>
+            <ConversationAttachmentTray
+              compact={compact}
+              documents={documents}
+            />
+            <View style={styles.composerRow}>{controls}</View>
+          </>
         )}
       </ComposerField>
       {!compact && !omitFooter ? (

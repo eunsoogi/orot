@@ -24,17 +24,6 @@ export const disclosureStyles = StyleSheet.create({
     backgroundColor: appColors.background,
     overflow: 'hidden',
   },
-  grabber: {
-    // Reserve the previous 26pt top inset outside the scroller so text cannot cover the cue.
-    marginTop: appSpacing.sm,
-    marginBottom: appSpacing.cozy,
-    alignSelf: 'center',
-    width: 36,
-    height: 5,
-    borderRadius: appRadii.full,
-    backgroundColor: appColors.secondary,
-  },
-  compactGrabber: { marginTop: appSpacing.tight, marginBottom: appSpacing.sm },
   content: {
     paddingHorizontal: appSpacing.xl,
     paddingBottom: appSpacing.xl,
@@ -72,8 +61,6 @@ export const disclosureStyles = StyleSheet.create({
     backgroundColor: appColors.surface,
     borderRadius: appRadii.card,
     gap: appSpacing.compact,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: appColors.border,
   },
   compactCard: { padding: appSpacing.cozy },
   row: { gap: appSpacing.xs },
@@ -87,10 +74,6 @@ export const disclosureStyles = StyleSheet.create({
     fontSize: appFontSizes.body,
     lineHeight: appLineHeights.body,
     fontWeight: '600',
-  },
-  separator: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: appColors.border,
   },
   expand: {
     minHeight: 56,
@@ -122,12 +105,12 @@ export const disclosureStyles = StyleSheet.create({
     lineHeight: appLineHeights.callout,
   },
   footer: {
-    paddingHorizontal: appSpacing.xl,
+    // The scroll content already owns the shared horizontal gutters.
+    alignItems: 'stretch',
     paddingTop: appSpacing.md,
     gap: appSpacing.compact,
   },
   compactFooter: {
-    paddingHorizontal: appSpacing.cozy,
     paddingTop: appSpacing.sm,
     gap: appSpacing.sm,
   },

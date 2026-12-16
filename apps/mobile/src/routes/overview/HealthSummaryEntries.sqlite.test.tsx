@@ -1,3 +1,4 @@
+import { requestSharedBack } from '../../../test-support/requestSharedBack';
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/safeArea';
 import '../testSupport/mockFeatureConsent';
@@ -100,7 +101,6 @@ test.each([320, 768])(
       expect(await screen.findByTestId('health-summary-card')).toBeVisible();
       const [saved] = await f.storage.list();
       const id = saved!.id;
-      const back = () => fireEvent.press(screen.getByTestId('navigation-back'));
       const check = async (testID: string) => {
         const root = () => screen.getByTestId(testID);
         await waitFor(() =>
@@ -126,11 +126,11 @@ test.each([320, 768])(
         expect(
           await screen.findByTestId('ai-feature-source-content'),
         ).toBeVisible();
-        await back();
+        await requestSharedBack();
       };
       await source('overview-artifact-health-summary-section-0-citation-0');
       expect(await check(overview)).toEqual(expected);
-      await back();
+      await requestSharedBack();
       await fireEvent.press(screen.getByTestId('navigation-tab-records'));
       const layouts = [];
       for (const prefix of ['records-recent-source-', 'generated-report-']) {
@@ -146,7 +146,7 @@ test.each([320, 768])(
         layouts.push(layout);
         await source('generated-report-source-citation-0');
         expect(await check(detail)).toEqual(layout);
-        await back();
+        await requestSharedBack();
         expect(
           await screen.findByTestId(prefix + 'summary:' + id),
         ).toBeVisible();

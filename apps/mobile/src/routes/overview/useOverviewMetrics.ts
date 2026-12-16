@@ -1,7 +1,11 @@
+import { createOverviewTabClockRefresh } from './overviewTabClockRefresh';
+import {
+  overviewDisplayFacet,
+  overviewMetricReaders,
+} from './overviewTabReadFacets';
 import { createCompatibilityWorkoutGate } from './overviewHeartGeneration';
 import {
   createScopedOverviewReadRetry,
-  loadOverviewCompatibilityProjection,
   settleOverviewRead,
   useOverviewPresentationInvalidators,
   overviewTabPublicationGate,
@@ -34,6 +38,7 @@ export function useOverviewMetrics() {
     selectionGeneration,
     hasSnapshot,
     publishChart,
+    publishLocalMetric,
     clearSnapshot,
     discardOrdinaryChart,
     retireWorkout,
@@ -99,6 +104,14 @@ export function useOverviewMetrics() {
       },
       invalidateSnapshot,
     );
+    const clock = createOverviewTabClockRefresh(
+      controller.signal,
+      () => visible.current && selectionCurrent(),
+      (snapshot, proof, trace) =>
+        publishChart(snapshot, selectionStart, proof, trace),
+      publishLocalMetric,
+    );
+    const settled = () => clock.onReturn(mayPublish, invalidateSnapshot);
     const gate = createCompatibilityWorkoutGate(controller.signal);
     const { interruption, heartRead, workoutChart, finish } =
       createOverviewInterruptedWorkout({
@@ -123,7 +136,8 @@ export function useOverviewMetrics() {
       const canKeep = quiet && selectionCurrent();
       const retain = accept(snapshot, proof, selectionStart, canKeep);
       startupProtection.current.clear();
-      tabRead.current = mayPublish;
+      clock.accept(snapshot, proof);
+      tabRead.current = settled;
       publishChart(snapshot, selectionStart, proof, trace, retain);
       const selected = snapshot.selection.includes('heartRate');
       interruption.accept(selected, proof);
@@ -144,13 +158,13 @@ export function useOverviewMetrics() {
       if (!visible.current) return retry();
       readRefs.reads.current++;
       try {
-        const { readIsolatedOverview: read, openLocalAgentMemoryDatabase } =
-          require('../../storage/secureDatabase') as typeof import('../../storage/secureDatabase');
+        const { read, compatibility } = overviewMetricReaders(
+          intent.current.first,
+          quiet,
+        );
         const result = await readStartupOrCanonicalOverview(
           warm,
-          (intent.current.first
-            ? read?.readInitial
-            : quiet && read?.readCommitted) || read,
+          read,
           heartRead.now,
           controller.signal,
           publish,
@@ -165,13 +179,7 @@ export function useOverviewMetrics() {
         if (result === 'discarded' || discardRetries > 0)
           return retries.discard(discardRetries);
         if (!mayPublish()) return;
-        publish(
-          await loadOverviewCompatibilityProjection(
-            openLocalAgentMemoryDatabase,
-            heartRead.now,
-            controller.signal,
-          ),
-        );
+        publish(await compatibility(heartRead.now, controller.signal));
         await finish();
       } catch {
         if (current()) fail();
@@ -180,7 +188,7 @@ export function useOverviewMetrics() {
           if (status.terminalFailure) {
             tabRead.current = () => true;
           } else if (
-            tabRead.current !== mayPublish ||
+            tabRead.current !== settled ||
             !current() ||
             status.withheld
           )
@@ -221,6 +229,7 @@ export function useOverviewMetrics() {
     visible,
     retry,
     publishChart,
+    publishLocalMetric,
     clearSnapshot,
     setHeart,
     setState,
@@ -231,20 +240,5 @@ export function useOverviewMetrics() {
     discardOrdinaryChart,
     invalidateSnapshot,
   ]);
-  return {
-    selection: display.selection,
-    ...(display.widgets ? { widgets: display.widgets } : {}),
-    metrics: display.metrics,
-    ...(display.traceAttempt ? { traceAttempt: display.traceAttempt } : {}),
-    ...(display.stepsStatus ? { stepsStatus: display.stepsStatus } : {}),
-    quantityTruncated: display.quantityTruncated,
-    ...(display.bloodPressureEmpty
-      ? { bloodPressureEmpty: display.bloodPressureEmpty }
-      : {}),
-    state: display.state,
-    ...(display.heart ? { heart: display.heart } : {}),
-    retry,
-    save: display.save,
-    ...display.workoutRecovery,
-  };
+  return { ...overviewDisplayFacet(display), retry };
 }

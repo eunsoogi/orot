@@ -1,10 +1,13 @@
 import {
+  FlatList,
   StyleSheet,
   useWindowDimensions,
   View,
   type ViewProps,
+  type FlatListProps,
   type PressableProps,
 } from 'react-native';
+import type { ReactNode } from 'react';
 import { AppButton } from './AppButton';
 import { AppSymbol } from './AppSymbol';
 import { appColors } from './appColors';
@@ -48,6 +51,11 @@ export const materialLibraryStyles = StyleSheet.create({
     paddingHorizontal: 0,
     paddingVertical: materialLibraryFacePadding,
   },
+  virtualScreen: { flex: 1 },
+  virtualHeader: { gap: appSpacing.md, marginBottom: appSpacing.md },
+  virtualFooter: { marginTop: appSpacing.md },
+  middleStart: { borderTopLeftRadius: 0, borderTopRightRadius: 0 },
+  middleEnd: { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
   divider: {
     borderBottomColor: appColors.border,
     borderBottomWidth: StyleSheet.hairlineWidth,
@@ -104,6 +112,51 @@ export function MaterialLibraryRows({
     >
       {children}
     </View>
+  );
+}
+
+/** A paged picker uses the same clipped group contour without mounting every
+ * loaded row. The header/footer scroll with the only measured list owner. */
+export function VirtualMaterialLibraryRows<Row>({
+  rows,
+  renderRow,
+  groupTestID,
+  ListHeaderComponentStyle,
+  ListFooterComponentStyle,
+  ...props
+}: Omit<FlatListProps<Row>, 'data' | 'renderItem'> & {
+  readonly rows: readonly Row[];
+  readonly groupTestID: string;
+  readonly renderRow: (item: Row, index: number) => ReactNode;
+}) {
+  return (
+    <MaterialLibraryScreen style={materialLibraryStyles.virtualScreen}>
+      <FlatList
+        {...props}
+        data={rows}
+        keyboardShouldPersistTaps="handled"
+        ListHeaderComponentStyle={[
+          materialLibraryStyles.virtualHeader,
+          ListHeaderComponentStyle,
+        ]}
+        ListFooterComponentStyle={[
+          materialLibraryStyles.virtualFooter,
+          ListFooterComponentStyle,
+        ]}
+        renderItem={({ item, index }) => (
+          <MaterialLibraryRows
+            rowOwnedPaint
+            testID={index === 0 ? groupTestID : undefined}
+            style={[
+              index > 0 && materialLibraryStyles.middleStart,
+              index + 1 < rows.length && materialLibraryStyles.middleEnd,
+            ]}
+          >
+            {renderRow(item, index)}
+          </MaterialLibraryRows>
+        )}
+      />
+    </MaterialLibraryScreen>
   );
 }
 

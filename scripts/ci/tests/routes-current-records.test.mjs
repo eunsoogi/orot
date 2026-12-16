@@ -105,12 +105,19 @@ test('current Routes checks every real saved kind and keeps the retired Overview
   assert.doesNotMatch(body, /navigation-tab-schedule|openTab\(app, "schedule"/);
   assert.match(source, /records-open-schedule/);
   assert.match(source, /schedule\.isEnabled && schedule\.isHittable/);
-  for (const id of [
-    'open-medical-appointments',
-    'medical-appointment-select-provider',
-    'settings-provider-screen',
-  ])
-    assert.ok(body.includes(id));
+  assert.match(body, /node\(app, "open-medical-appointments"\)/);
+  assert.match(
+    body,
+    /XCTAssertTrue\(UITestConditions\.exists\(node\(app, "medical-appointment-confirmation"\)\)\)/,
+  );
+  assert.match(
+    body,
+    /XCTAssertFalse\(node\(app, "medical-appointment-select-provider"\)\.exists\)/,
+  );
+  assert.match(
+    body,
+    /tapNavigation\(app, "navigation-tab-settings"\)[\s\S]*node\(app, "settings-open-provider"\)[\s\S]*modelSettings\.tap\(\)[\s\S]*XCTAssertTrue\(UITestConditions\.exists\(node\(app, "settings-provider-screen"\)\)\)/,
+  );
 });
 
 test('fixture stays opt-in and mounted only after awaited production writes', () => {

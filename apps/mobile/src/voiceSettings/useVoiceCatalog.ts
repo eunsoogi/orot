@@ -22,7 +22,10 @@ export function useVoiceCatalog() {
   const [connected, setConnected] = useState(false);
   const [ids, setIds] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState(t('modelSettings.checkingAccount'));
+  const [statusCopy, setStatusCopy] = useState<{
+    message: string;
+    actionRequired?: true;
+  }>({ message: t('modelSettings.checkingAccount') });
   const [fresh, setFresh] = useState(false);
   const owner = useRef(voiceSettingsStore);
   const revision = useRef<number | null>(null);
@@ -48,11 +51,11 @@ export function useVoiceCatalog() {
           revision.current = status.revision;
           setIds([]);
           setFresh(false);
-          setMessage(
-            status.connected
+          setStatusCopy({
+            message: status.connected
               ? t('modelSettings.refreshAccountModels')
               : t('modelSettings.registerApiKey'),
-          );
+          });
           if (status.connected && voiceSettingsStore.loadDisplayModelCatalog) {
             // The active account owner supplies display hints, never refresh authority.
             const saved = await voiceSettingsStore
@@ -70,10 +73,12 @@ export function useVoiceCatalog() {
         }
       } catch {
         if (!alive || request !== generation.current) return;
+        revision.current = null;
         setConnected(false);
         setIds([]);
         setFresh(false);
-        setMessage(t('modelSettings.accountReadFailed'));
+        // A passive owner read is not a catalogue refresh result.
+        setStatusCopy({ message: t('modelSettings.accountReadFailed') });
       }
     };
     load();
@@ -87,7 +92,7 @@ export function useVoiceCatalog() {
         setConnected(false);
         setIds([]);
         setFresh(false);
-        setMessage(t('modelSettings.checkingAccount'));
+        setStatusCopy({ message: t('modelSettings.checkingAccount') });
       }
       load();
     });
@@ -117,14 +122,14 @@ export function useVoiceCatalog() {
     controller.current = abort;
     setBusy(true);
     setFresh(false);
-    setMessage(t('modelSettings.loadingModels'));
+    setStatusCopy({ message: t('modelSettings.loadingModels') });
     const timeout = setTimeout(() => {
       if (request !== generation.current) return;
       // Expire this refresh even if the account service ignores cancellation.
       generation.current += 1;
       abort.abort();
       setBusy(false);
-      setMessage(errors.network);
+      setStatusCopy({ message: errors.network, actionRequired: true });
     }, 15000);
     try {
       const result = await (voiceSettingsStore === productionVoiceStore &&
@@ -138,17 +143,22 @@ export function useVoiceCatalog() {
       const supported = supportedVoiceModelIds(result.ids);
       setIds(supported);
       setFresh(true);
-      setMessage(
+      setStatusCopy(
         supported.some(isSpeechModel)
-          ? t('modelSettings.modelListNotice')
-          : t('modelSettings.noSupportedVoice'),
+          ? { message: t('modelSettings.modelListNotice') }
+          : {
+              message: t('modelSettings.noSupportedVoice'),
+              actionRequired: true,
+            },
       );
     } catch (error) {
       if (request !== generation.current) return;
-      setMessage(
-        errors[error instanceof Error ? error.message : ''] ??
+      setStatusCopy({
+        message:
+          errors[error instanceof Error ? error.message : ''] ??
           t('modelSettings.modelLoadFailed'),
-      );
+        actionRequired: true,
+      });
     } finally {
       clearTimeout(timeout);
       if (request === generation.current) setBusy(false);
@@ -161,7 +171,11 @@ export function useVoiceCatalog() {
     toolIds: currentOwner ? ids.filter(isLiveResponsesBackend) : [],
     busy,
     fresh: currentOwner && fresh,
-    message,
+    message: statusCopy.message,
+    issue:
+      currentOwner && statusCopy.actionRequired
+        ? statusCopy.message
+        : undefined,
     refresh,
     revision: currentOwner ? revision.current : null,
   };

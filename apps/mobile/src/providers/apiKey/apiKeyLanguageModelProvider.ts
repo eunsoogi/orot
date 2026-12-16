@@ -27,6 +27,7 @@ export interface ApiKeyProviderOptions {
   readonly modelDisplayName: string;
   /** Returns the current key for one request, or `null` after disconnect or change. */
   readonly requestKey: () => Promise<string | null>;
+  readonly credentialCurrent?: () => boolean;
   readonly transport?: ApiHttpTransport;
   readonly streamTransport?: ApiHttpStreamTransport;
 }
