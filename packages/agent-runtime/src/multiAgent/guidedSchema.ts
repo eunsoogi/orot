@@ -78,7 +78,7 @@ export function conversationToolDefinitionsForProvider(
 ) {
   return tools.map((tool) =>
     nativeToolDefinitionWithGuidance(
-      capabilities.processing === 'on-device' && tool.nativeToolInputSchema
+      tool.nativeToolInputSchema
         ? { id: tool.id, description: tool.description, inputSchema: tool.nativeToolInputSchema }
         : tool,
       capabilities.nativeToolIntegerMinimum === true && tool.nativeToolIntegerMinimum === true,
