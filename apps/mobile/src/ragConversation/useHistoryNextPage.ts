@@ -7,6 +7,10 @@ import type { ConversationSessions } from './conversationSessions';
  * (protected data unavailable) is not reported; it repeats once the app is
  * active again. A real failure is reported, and any later successful page
  * read clears the report. */
+// Only a known away state defers; an unknown startup state reads as before.
+const isAway = (state: string | null | undefined) =>
+  state === 'background' || state === 'inactive';
+
 export function useHistoryNextPage(
   store: ConversationSessions,
   setLoadFailed: (failed: boolean) => void,
@@ -15,13 +19,13 @@ export function useHistoryNextPage(
   const mounted = useRef(true);
   const load = useCallback(() => {
     if (!store.historyHasMore?.() || !store.loadMoreHistory) return;
-    if (AppState.currentState !== 'active') {
+    if (isAway(AppState.currentState)) {
       retry.current = true;
       return;
     }
     let away = false;
     const watch = AppState.addEventListener('change', state => {
-      if (state !== 'active') away = true;
+      if (isAway(state)) away = true;
     });
     store
       .loadMoreHistory()
@@ -30,11 +34,11 @@ export function useHistoryNextPage(
           if (mounted.current) setLoadFailed(false);
         },
         () => {
-          if (away || AppState.currentState !== 'active') retry.current = true;
+          if (away || isAway(AppState.currentState)) retry.current = true;
           else if (mounted.current) setLoadFailed(true);
         },
       )
-      .finally(() => watch.remove());
+      .finally(() => watch?.remove());
   }, [store, setLoadFailed]);
   useEffect(() => {
     mounted.current = true;
@@ -45,7 +49,7 @@ export function useHistoryNextPage(
     });
     return () => {
       mounted.current = false;
-      subscription.remove();
+      subscription?.remove();
     };
   }, [load]);
   return load;
