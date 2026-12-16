@@ -146,11 +146,11 @@ export async function consumeNativeToolCall<TResult>(
         state,
         response,
         tool,
-        // The provider consumed the previous handoff before proposing this read.
-        // Keep checked evidence in the base request without delivering that result twice.
+        // Re-evaluate the offer without copying private task messages or the
+        // previous handoff into a correction. Auxiliary calls cannot retry.
         originalRequest &&
           (() =>
-            withNativeTools({ ...context, nativeToolMessages: [] }, state, originalRequest, true)),
+            withNativeTools({ ...context, nativeToolMessages: [] }, state, { messages: [] }, true)),
         (next, answer, accept) =>
           consumeNativeToolCall(context, next, answer, true, undefined, accept),
       );

@@ -51,21 +51,15 @@ function unpack(value: unknown): unknown {
   return undefined;
 }
 
-/** Guide the on-device Conversation model away from mutually exclusive
- * arguments. No dates or topic are inferred. The existing read checks still
- * own consent, scope, invalid periods and evidence validation. */
-export function guidedConversationPeriod(
-  tool: EvidenceSearchTool,
-): EvidenceSearchTool {
+function periodFields(tool: EvidenceSearchTool) {
   if (
     tool.id !== appDataReads.health ||
     tool.sourceKind !== 'personal_record' ||
-    tool.execution !== 'local_read_only' ||
-    tool.nativeToolIntegerMinimum !== true
+    tool.execution !== 'local_read_only'
   )
-    return tool;
+    return;
   const properties = tool.inputSchema.properties;
-  if (!record(properties)) return tool;
+  if (!record(properties)) return;
   const { days, window, ...other } = properties;
   if (
     !record(days) ||
@@ -73,9 +67,26 @@ export function guidedConversationPeriod(
     !record(window) ||
     window.type !== 'object'
   )
-    return tool;
+    return;
+  return { window, other };
+}
+
+export function supportsGuidedPeriod(tool: EvidenceSearchTool) {
+  return periodFields(tool) !== undefined;
+}
+
+/** All text adapters see the same choices. Only their wire conversion
+ * decides whether to keep the hint. The reader owns all admission checks. */
+export function guidedConversationPeriod(
+  tool: EvidenceSearchTool,
+  legacy = false,
+): EvidenceSearchTool {
+  const fields = periodFields(tool);
+  if (!fields) return tool;
+  const { window, other } = fields;
   return {
     ...tool,
+    nativeToolIntegerMinimum: true,
     description: healthContextToolDescription(
       'rag',
       'duration',
@@ -108,6 +119,15 @@ export function guidedConversationPeriod(
           ],
         },
         ...other,
+        // A misspelled presentation choice must reach the common parser even
+        // on transports that reject an enum mismatch before tool admission.
+        // The domain enum is unchanged. Invalid detail can never reach search.
+        ...(!legacy && {
+          detail: {
+            type: 'string',
+            description: 'Use only summary (default), weekly or daily.',
+          },
+        }),
       },
     },
     parseInput: value => tool.parseInput(unpack(value)),

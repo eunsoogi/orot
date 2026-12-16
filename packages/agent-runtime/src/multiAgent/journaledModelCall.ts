@@ -48,9 +48,12 @@ export async function journaledModelCall<TResult>(
 ): Promise<ModelCallOutcome | undefined> {
   const { options, signal, activeModelOperation: operation } = context;
   const journal = options.operationJournal;
-  // A preview verdict is not execution of a queued user instruction. Preserve the
-  // exact classifier payload and leave steering acknowledgment to the real task call.
-  const steering = context.modelCallPurpose === 'preview_review' ? undefined : journal?.steering;
+  // Keep auxiliary requests closed. Only an ordinary task call may consume
+  // a queued instruction or acknowledge it to the user.
+  const steering =
+    context.modelCallPurpose === 'preview_review' || context.correctingNativeRead
+      ? undefined
+      : journal?.steering;
   const offer = options.refreshExternalToolOffers
     ? await prepareModelToolOffers(options, initialRequest, signal)
     : { request: initialRequest, current: undefined, accepts: undefined };

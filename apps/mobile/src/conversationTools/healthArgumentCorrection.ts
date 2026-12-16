@@ -93,13 +93,11 @@ export function healthArgumentCorrection(
   reportReadRejection(reason);
   // Only presentation detail may change. Let the offered reader resolve its
   // own defaults, including measurement-only heart rate and medication history.
-  const scope =
-    object(flat) && reason !== 'unknown_field'
-      ? tool.parseInput({ ...flat, detail: 'summary' })
-      : undefined;
+  if (reason !== 'detail_invalid' || !object(flat)) return;
+  const scope = tool.parseInput({ ...flat, detail: 'summary' });
+  if (!scope) return;
   return (parsed: JsonObject) => {
     const same =
-      scope !== undefined &&
       stableJson(parsed) === stableJson({ ...scope, detail: parsed.detail });
     if (!same) reportReadRejection('scope_changed');
     return same;

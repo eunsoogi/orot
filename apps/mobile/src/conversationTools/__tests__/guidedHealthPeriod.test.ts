@@ -65,7 +65,7 @@ test('a single guided period keeps the reader, canonical schema and exact scope'
   });
   expect(guided.parseInput({})).toEqual(apple.parseInput({}));
   expect(apple.parseInput(relative)).toBeUndefined();
-  expect(guidedConversationPeriod(domain)).toBe(domain);
+  expect(guidedConversationPeriod(domain).parseInput(relative)).toEqual(flat);
   expect(guided.search).not.toHaveBeenCalled();
 });
 
@@ -139,11 +139,9 @@ test('correcting a detail cannot add, discard or change a requested comparison o
       })!,
     ),
   ).toBe(false);
-  expect(canRepair({ numeric: 'invalid' })(plain)).toBe(false);
-  expect(canRepair({ source: 'unavailable' })(plain)).toBe(false);
-  expect(
-    guided.nativeArgumentCorrection!({ topics: null })!(guided.parseInput({})!),
-  ).toBe(false);
+  expect(canRepair({ numeric: 'invalid' })).toBeUndefined();
+  expect(canRepair({ source: 'unavailable' })).toBeUndefined();
+  expect(guided.nativeArgumentCorrection!({ topics: null })).toBeUndefined();
 });
 
 test('a repair can change invalid detail but never scope and only emits closed reasons', () => {
@@ -161,13 +159,11 @@ test('a repair can change invalid detail but never scope and only emits closed r
     false,
   );
   expect(
-    guided.nativeArgumentCorrection!({ ...relative, days: 14 })!(parsed),
-  ).toBe(false);
+    guided.nativeArgumentCorrection!({ ...relative, days: 14 }),
+  ).toBeUndefined();
   expect(
-    guided.nativeArgumentCorrection!({ period: duration(-1, 'weeks') })!(
-      parsed,
-    ),
-  ).toBe(false);
+    guided.nativeArgumentCorrection!({ period: duration(-1, 'weeks') }),
+  ).toBeUndefined();
   guided.nativeArgumentCorrection!({ 'private-field': 'private-value' });
   expect(report.mock.calls.map(row => row[2])).toEqual([
     'detail_invalid',
@@ -175,9 +171,7 @@ test('a repair can change invalid detail but never scope and only emits closed r
     'scope_changed',
     'scope_changed',
     'exclusive_period',
-    'scope_changed',
     'period_shape',
-    'scope_changed',
     'unknown_field',
   ]);
   expect(JSON.stringify(report.mock.calls)).not.toMatch(/sensitive|private/);
@@ -194,18 +188,18 @@ function options(remote = false, guidedProvider = true) {
           nativeToolIntegerMinimum: guidedProvider,
         },
       },
-      tools: [apple],
+      tools: [guidedProvider ? apple : domain],
     },
     entryIntent: 'conversation',
     authoredCurrentRequest: true,
   } as unknown as RagConversationRunOptions;
 }
 
-test('only new on-device turns opt in and replay keeps each historical contract', () => {
+test('fresh text shares guidance and replay keeps each historical contract', () => {
   const current = options();
   const compact = freshGuidedLookup(current);
   const full = freshGuidedLookup({ ...current, authoredCurrentRequest: false });
-  expect([full.taskVersion, compact.taskVersion]).toEqual(['86', '87']);
+  expect([full.taskVersion, compact.taskVersion]).toEqual(['86p1', '87p1']);
   for (const task of [compact, full]) {
     expect(task.systemPrompt).toContain('mode:"duration"');
     expect(task.systemPrompt).not.toContain(
@@ -216,10 +210,9 @@ test('only new on-device turns opt in and replay keeps each historical contract'
       guidedLookupTools(task, current.workflow.tools)[0]?.nativeToolInputSchema,
     ).toEqual(guided.nativeToolInputSchema);
   }
-  expect(freshGuidedLookup(options(true))).toBe(freshConversationTask);
-  expect(freshGuidedLookup(options(false, false))).toBe(
-    freshCompactOrdinaryConversationTask,
-  );
+  expect(freshGuidedLookup(options(true))).toBe(full);
+  expect(freshGuidedLookup(options(true, false))).toBe(full);
+  expect(freshGuidedLookup(options(false, false))).toBe(compact);
   for (const task of [
     freshConversationTask,
     freshCompactOrdinaryConversationTask,
