@@ -1,5 +1,6 @@
 import { navigationKeyboardRailActions } from './navigationKeyboardRailActions';
 import { useContext } from 'react';
+import { NavigationCompactChromeContext } from './NavigationTopChrome';
 import { Platform, type StyleProp, type ViewStyle } from 'react-native';
 import { NavigationGlassSurface } from './NavigationGlassSurface';
 import { navigationActionBarStyles as styles } from './navigationActionBarStyles';
@@ -21,7 +22,6 @@ import {
 import { useNavigationAllocationObservation } from './useNavigationAllocationObservation';
 import type { NavigationActionBarPresentationProps } from './NavigationActionBarPresentationProps';
 
-/** Keeps one native host mounted while the content lane, rail, and bottom action change size. */
 export function NavigationActionBarPresentation({
   actions,
   bottomActions,
@@ -40,6 +40,7 @@ export function NavigationActionBarPresentation({
   availableWidthOverride,
 }: NavigationActionBarPresentationProps) {
   const layout = useContext(NavigationRootLayoutContext);
+  const { moveSettings } = useContext(NavigationCompactChromeContext);
   const taskActions = primaryAction
     ? [
         ...pageActions,
@@ -72,6 +73,7 @@ export function NavigationActionBarPresentation({
     taskActions.length,
     hasContextualBack,
     taskActions,
+    moveSettings,
   );
   const isRightRail = rightLayout !== undefined;
   const laneActions = actions.some(action => action.id === 'primary')
@@ -142,13 +144,10 @@ export function NavigationActionBarPresentation({
     keyboardSuspended ? undefined : pageLayout?.navigationTopInset,
     showRailBack,
   );
-  const nativeSurfaceStyle: StyleProp<ViewStyle> = isRightRail
-    ? styles.railSurface
-    : undefined;
+  const nativeSurfaceStyle = isRightRail ? styles.railSurface : undefined;
   const hostStyle: StyleProp<ViewStyle> = isRightRail
     ? [styles.railHost, railFrameStyle]
     : styles.safeArea;
-  // Keep transiently occluded controls out of native hit testing and VoiceOver.
   const pageDock = keyboardSuspended ? null : managedBottom ? (
     singleRow && (row.directPage.length > 0 || row.includePageMore) ? (
       <NavigationBottomPageActions
@@ -201,6 +200,7 @@ export function NavigationActionBarPresentation({
       }
     >
       <Surface
+        clearChrome
         actions={displayedNavigation}
         onAction={event =>
           event.nativeEvent.id === 'navigation-overflow'

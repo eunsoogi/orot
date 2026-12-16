@@ -7,6 +7,8 @@ import { appColors } from '../../layout/appColors';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { providerSelectionText } from './text';
 import type { ChatGPTAccountSetup } from './types';
+import { t } from '../../i18n';
+import { ProviderAccountHelp } from '../ProviderAccountHelp';
 import { appSpacing } from '../../layout/appSpacing';
 
 /** Each card contains sibling selection and auth targets, never nested pressables. */
@@ -96,6 +98,21 @@ export default function SettingsAccountsPanels({
                 </View>
               ) : null}
             </View>
+            <ProviderAccountHelp
+              provider="OpenAI"
+              lines={[
+                {
+                  key: 'privacy',
+                  text: providerSelectionText.remotePrivacy,
+                  testID: 'chatgpt-account-privacy',
+                },
+              ]}
+              link={{
+                url: 'https://openai.com/policies/privacy-policy/',
+                label: t('settings.privacyPolicy'),
+                testID: 'chatgpt-account-privacy-policy',
+              }}
+            />
           </View>
         }
         testID="settings-accounts-panels"
@@ -112,7 +129,7 @@ const styles = StyleSheet.create({
   content: { flex: 1, minWidth: 0, gap: appSpacing.md },
   accountCopy: { flex: 1, minWidth: 0, gap: appSpacing.xs },
   panel: { gap: appSpacing.compact, minWidth: 0 },
-  pageSections: { gap: appSpacing.lg },
+  pageSections: { gap: appSpacing.md },
   error: { color: appColors.danger },
   account: {
     flexDirection: 'row',

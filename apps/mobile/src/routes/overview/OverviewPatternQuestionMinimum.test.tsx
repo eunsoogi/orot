@@ -152,7 +152,7 @@ test.each([0, 1, 2, 3, 4, 5, 7])(
         expect(buttons()[index]).toHaveTextContent(healthPatternQuestion(plan));
       }
     }
-    expect(screen.getByText(t('healthPatterns.composer'))).toBeVisible();
+    expect(screen.queryByText('직접 물어보기')).toBeNull();
     expect(f.recommended).not.toHaveBeenCalled();
     expect(f.launch).not.toHaveBeenCalled();
     if (count > 0) {

@@ -6,6 +6,7 @@ import { appSpacing } from '../layout/appSpacing';
 /** Shares the same React surface with fixtures that exercise fallback on iOS. */
 export function NavigationGlassFallbackSurface({
   actions = [],
+  clearChrome,
   children,
   layoutMode,
   style,
@@ -23,6 +24,7 @@ export function NavigationGlassFallbackSurface({
       style={[
         styles.fallback,
         isDarkAppearance && styles.darkFallback,
+        clearChrome && styles.railFallback,
         hasRootTabs && styles.rootTabFallback,
         sideRail && styles.railFallback,
         style,

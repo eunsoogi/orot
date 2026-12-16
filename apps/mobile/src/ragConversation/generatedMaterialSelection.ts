@@ -10,8 +10,12 @@ import {
 } from '../storage/savedBookmarkIncarnations';
 import { currentRecordingProtection } from './conversationRecordingPickerPage';
 import { selectedReferenceRecheck } from './selectedReferenceRecheck';
+import { listSavedPatternAttachments } from '../storage/savedPatternAttachment';
+import { pickSavedPatternAttachment } from './pickSavedPatternAttachment';
 
-type Preview = Readonly<Pick<SavedBookmarkStamp, 'kind' | 'savedAt'>>;
+type PatternPreview = Readonly<{ kind: 'health_pattern'; savedAt: string }>;
+type Preview =
+  Readonly<Pick<SavedBookmarkStamp, 'kind' | 'savedAt'>> | PatternPreview;
 
 // Only the existing protected list can nominate rows. The caller owns the
 // draft lifetime (including dismissal and lock); no raw artifact ID is a pick.
@@ -159,13 +163,36 @@ export async function generatedMaterialSelection(
       parent,
     };
   }
+  const patterns = new Map<PatternPreview, string>();
+  await database.transaction(async tx => {
+    for (const { id, savedAt } of await listSavedPatternAttachments(
+      tx,
+      () => current() && catalog.current(),
+    ))
+      patterns.set(Object.freeze({ kind: 'health_pattern', savedAt }), id);
+  });
+  if (!(await available()) || !catalog.current()) return;
   let attempt = 0;
   return {
-    rows: [...choices.keys()],
+    rows: [...choices.keys(), ...patterns.keys()].sort((a, b) =>
+      b.savedAt.localeCompare(a.savedAt),
+    ),
     remove() {
       attempt++;
     },
     async pick(row: Preview) {
+      if (row.kind === 'health_pattern') {
+        const id = patterns.get(row);
+        if (!id || !catalog.current()) return;
+        const ticket = ++attempt;
+        return pickSavedPatternAttachment({
+          database,
+          id,
+          preview: row,
+          available,
+          current: () => ticket === attempt && current(),
+        }).catch(() => undefined);
+      }
       const stamp = choices.get(row);
       if (!stamp || !catalog.current()) return;
       const ticket = ++attempt;

@@ -37,6 +37,7 @@ type Props = {
   readonly onCancel: () => void;
   readonly dockTestID: string;
   readonly windowTestID: string;
+  readonly railWithinSheet?: boolean;
 } & (
   | {
       readonly confirm: ConfirmActionSheetAction;
@@ -69,9 +70,10 @@ function ConfirmActionSheetBody({
   onConfirm,
   dockTestID,
   windowTestID,
+  railWithinSheet,
 }: Props) {
   const insets = useSafeAreaInsets();
-  const measured = usePhotoViewerRail(insets, true);
+  const measured = usePhotoViewerRail(insets, true, railWithinSheet);
   const rail =
     measured &&
     fitsNavigationRailSegment(

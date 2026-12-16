@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useMemo } from 'react';
+import { useCallback, useContext, useLayoutEffect, useMemo } from 'react';
 import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -16,6 +16,11 @@ import type {
   NavigationSnapshot,
   NavigationRoute,
 } from './navigationController';
+import {
+  EdgeSwipeBackRegion,
+  type EdgeSwipeRouteBack,
+} from './EdgeSwipeBackRegion';
+import { NavigationCompactChromeContext } from './NavigationTopChrome';
 import { NavigationContentTransition } from './NavigationContentTransition';
 import type {
   NavigationLeaveStateSource,
@@ -29,6 +34,9 @@ export interface NavigationRouteSceneProps<Name extends string> {
   readonly snapshot: NavigationSnapshot<Name>;
   readonly scrollable: boolean;
   readonly childHandlesSafeArea: boolean;
+  readonly escape?: () => void;
+  readonly escapeDisabled?: boolean;
+  readonly routeGesture?: EdgeSwipeRouteBack;
   readonly contentLayoutOwner: 'scene' | 'screen';
   readonly rootTabs?: NavigationRootTabs;
   readonly primaryActionHost: NavigationPrimaryActionHost | null;
@@ -50,6 +58,9 @@ export function NavigationRouteScene<Name extends string>({
   snapshot,
   scrollable,
   childHandlesSafeArea,
+  escape,
+  escapeDisabled,
+  routeGesture,
   contentLayoutOwner,
   rootTabs,
   primaryActionHost,
@@ -191,15 +202,31 @@ export function NavigationRouteScene<Name extends string>({
     <View style={styles.fill}>{adaptiveContent}</View>
   );
 
+  const { hideBack } = useContext(NavigationCompactChromeContext);
   const scene = (
-    <View style={styles.fill} testID={`navigation-route-scene-${route.key}`}>
-      {childHandlesSafeArea ? (
-        body
-      ) : (
-        <SafeAreaView edges={['top', 'right', 'left']} style={styles.fill}>
-          {body}
-        </SafeAreaView>
-      )}
+    <View
+      style={styles.fill}
+      onAccessibilityEscape={escape}
+      testID={`navigation-route-scene-${route.key}`}
+    >
+      <EdgeSwipeBackRegion
+        routeBack={hideBack ? routeGesture : undefined}
+        testID={
+          hideBack && escape
+            ? escapeDisabled
+              ? 'navigation-compact-back-gesture-region-disabled'
+              : 'navigation-compact-back-gesture-region'
+            : undefined
+        }
+      >
+        {childHandlesSafeArea ? (
+          body
+        ) : (
+          <SafeAreaView edges={['top', 'right', 'left']} style={styles.fill}>
+            {body}
+          </SafeAreaView>
+        )}
+      </EdgeSwipeBackRegion>
     </View>
   );
 

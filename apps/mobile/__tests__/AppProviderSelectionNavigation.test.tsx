@@ -1,3 +1,7 @@
+import {
+  getSharedBack,
+  requestSharedBack,
+} from '../test-support/requestSharedBack';
 import { openFeatureModelChoices } from '../src/routes/testSupport/openFeatureModelChoices';
 import { pressAlertButton } from '../test-support/pressAlertButton';
 // Native authority persistence is isolated; the real suspend/selection sequence remains.
@@ -78,8 +82,8 @@ test('routes Settings provider controls through shared Back', async () => {
   ).toBeTruthy();
   expect(screen.queryByTestId('chatgpt-account-action')).toBeNull();
   expect(screen.queryByTestId('chatgpt-account-sign-out')).toBeNull();
-  expect(screen.getByTestId('navigation-back')).toBeTruthy();
-  await fireEvent.press(screen.getByTestId('navigation-back'));
+  expect(getSharedBack().kind).toBe('gesture');
+  await requestSharedBack();
   await waitFor(() =>
     expect(screen.getByTestId('settings-title')).toBeTruthy(),
   );
@@ -88,7 +92,7 @@ test('routes Settings provider controls through shared Back', async () => {
   await waitFor(() =>
     expect(screen.getByTestId('settings-provider-screen')).toBeTruthy(),
   );
-  await fireEvent.press(screen.getByTestId('navigation-back'));
+  await requestSharedBack();
   await waitFor(() =>
     expect(screen.getByTestId('settings-title')).toBeTruthy(),
   );
@@ -148,14 +152,14 @@ test('guards a pending provider choice through shared Back', async () => {
   await waitFor(() =>
     expect(screen.getByTestId('provider-selection-confirm')).toBeTruthy(),
   );
-  await fireEvent.press(screen.getByTestId('navigation-back'));
+  await requestSharedBack();
   await waitFor(() => expect(alert).toHaveBeenCalledTimes(1));
   expect(alert.mock.calls[0]?.[0]).toBe(navigationText.leaveUnsaved.title);
   await pressAlertButton(alert, 0);
   expect(screen.getByTestId('settings-provider-screen')).toBeTruthy();
   expect(store.save).not.toHaveBeenCalled();
 
-  await fireEvent.press(screen.getByTestId('navigation-back'));
+  await requestSharedBack();
   await waitFor(() => expect(alert).toHaveBeenCalledTimes(2));
   await pressAlertButton(alert, 1);
   await waitFor(() =>

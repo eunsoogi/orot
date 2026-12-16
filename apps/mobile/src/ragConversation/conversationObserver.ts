@@ -9,6 +9,7 @@ import type {
 export type SelectedMaterialIdentity = Readonly<{
   sourceId: string;
   revision: string;
+  view?: 'selected_health_pattern';
   type:
     | 'daily_report'
     | 'conversation_turn'

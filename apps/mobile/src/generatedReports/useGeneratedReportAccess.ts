@@ -6,6 +6,7 @@ import type { NavigationRouteOwnership } from '../navigation/navigationRouteCont
 import {
   subscribeLocalDataClear,
   subscribeLocalSourceDeletion,
+  sourceDeletionDetailsInDispatch,
 } from '../storage/localDataClearEvents';
 
 /** Observe ownership directly: controller Back can end access before focus rerenders. */
@@ -17,6 +18,7 @@ export function useGeneratedReportAccess(
   retainOnBlur: boolean,
   suspend: () => void,
   onOrdinaryCover?: () => void,
+  onHealthSourceChange?: () => void,
 ) {
   const live = useRef({ active, ownership });
   live.current = { active, ownership };
@@ -60,7 +62,11 @@ export function useGeneratedReportAccess(
       sync();
     });
     const clear = subscribeLocalDataClear(invalidate);
-    const deleted = subscribeLocalSourceDeletion(invalidate);
+    const deleted = subscribeLocalSourceDeletion(origin => {
+      if (origin !== 'healthkit') return invalidate();
+      if (sourceDeletionDetailsInDispatch()?.recentCatalogUnchanged) return;
+      (onHealthSourceChange ?? invalidate)();
+    });
     const appState = subscribeToAppStateChanges(value => {
       foreground.current = value === 'active';
       sync(true);
@@ -92,6 +98,7 @@ export function useGeneratedReportAccess(
     retainOnBlur,
     suspend,
     onOrdinaryCover,
+    onHealthSourceChange,
   ]);
 
   return { accessVersion, canAccess };

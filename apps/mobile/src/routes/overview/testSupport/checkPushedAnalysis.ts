@@ -1,3 +1,4 @@
+import { requestSharedBack } from '../../../../test-support/requestSharedBack';
 import {
   act,
   fireEvent,
@@ -72,13 +73,13 @@ export async function checkPushedAnalysis<A extends unknown[], R>(
     expectRunning();
     // A retained conversation outlives the popped screen, but neither the
     // dashboard nor a sibling report owns this in-flight acknowledgement.
-    await fireEvent.press(screen.getByTestId('navigation-back'));
+    await requestSharedBack();
     expect(screen.queryByTestId('overview-assistant-reply')).toBeNull();
     await fireEvent.press(launcher(other));
     expect(await screen.findByTestId(siblingDetail)).toBeVisible();
     expect(screen.queryByTestId('overview-assistant-reply')).toBeNull();
     expect(screen.queryByText('분석 중')).toBeNull();
-    await fireEvent.press(screen.getByTestId('navigation-back'));
+    await requestSharedBack();
     await fireEvent.press(launcher(kind));
     await waitFor(() => expect(screen.getByTestId(action)).toBeDisabled());
     expectRunning();
@@ -93,7 +94,7 @@ export async function checkPushedAnalysis<A extends unknown[], R>(
   expect(await within(detail()).findByText(body)).toBeVisible();
   expect(screen.queryByTestId('overview-assistant-reply')).toBeNull();
   // The compact detail exposes Back. Root tabs are available on return.
-  await fireEvent.press(screen.getByTestId('navigation-back'));
+  await requestSharedBack();
   expect(screen.getByTestId('navigation-route-scroll')).toBe(root);
   await waitFor(() =>
     expect(launcher(kind).props.accessibilityHint).not.toBe(before),

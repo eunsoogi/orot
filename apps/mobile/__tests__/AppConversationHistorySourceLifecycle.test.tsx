@@ -1,3 +1,4 @@
+import { requestSharedBack } from '../test-support/requestSharedBack';
 import '../test-support/mocks/backupReady';
 import '../test-support/mocks/safeArea';
 import {
@@ -156,7 +157,7 @@ test.each(['retain', 'revoke', 'late-layout'] as const)(
         );
         return;
       }
-      await fireEvent.press(screen.getByTestId('navigation-back'));
+      await requestSharedBack();
       await waitFor(() =>
         expect(screen.queryByTestId('ai-feature-source-detail')).toBeNull(),
       );

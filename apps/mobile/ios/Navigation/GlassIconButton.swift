@@ -8,6 +8,28 @@ final class GlassIconButton: UIButton {
         didSet { configure() }
     }
 
+    /// Opt-in only: generic glass controls and the native selector keep their existing styling.
+    @objc var navigationAction: NSDictionary? {
+        didSet {
+            updateSelection()
+            configure()
+        }
+    }
+
+    private var neutralSelection: Bool {
+        navigationAction?["neutralSelection"] as? Bool == true
+    }
+
+    /// UIKit's selected configuration can add a tint even without an explicit tintColor.
+    private func updateSelection() {
+        isSelected = actionSelected && !neutralSelection
+        if actionSelected {
+            accessibilityTraits.insert(.selected)
+        } else {
+            accessibilityTraits.remove(.selected)
+        }
+    }
+
     private var configuredSize = CGSize.zero
 
     override func layoutSubviews() {
@@ -37,6 +59,10 @@ final class GlassIconButton: UIButton {
         didSet { isEnabled = !disabled }
     }
 
+    @objc var actionSelected = false {
+        didSet { updateSelection() }
+    }
+
     @objc var busy = false {
         didSet { accessibilityValue = busy ? NSLocalizedString("action.busy", tableName: "NativeInterfaceCopy", comment: "Accessible busy state") : nil }
     }
@@ -64,12 +90,19 @@ final class GlassIconButton: UIButton {
     deinit { NotificationCenter.default.removeObserver(self) }
 
     /// Use system configuration rather than a passive effect below a separately implemented button.
-    /// A filled system fallback is intentionally opaque when transparency is disabled or unavailable.
+    /// Generic controls keep their existing system fallback; navigation opts into a clear one.
     @objc private func configure() {
         configuredSize = bounds.size
         let scale = visualScale.isFinite ? max(0.5, min(1, visualScale)) : 1
+        let action = neutralSelection ? nil : navigationAction.flatMap { NavigationActionDescriptor($0) }
+        var canUseGlass = false
+        if #available(iOS 26.0, *) {
+            canUseGlass = !UIAccessibility.isReduceTransparencyEnabled
+        }
         var config: UIButton.Configuration
-        if #available(iOS 26.0, *), !UIAccessibility.isReduceTransparencyEnabled {
+        if action != nil {
+            config = NavigationActionTone.configuration(for: canUseGlass ? .glass : .plain)
+        } else if #available(iOS 26.0, *), canUseGlass {
             config = .glass()
         } else {
             config = .filled()
@@ -81,7 +114,9 @@ final class GlassIconButton: UIButton {
         )
         config.cornerStyle = .capsule
         config.contentInsets = .zero
-        config.baseForegroundColor = .label
+        config.baseForegroundColor = action.map { NavigationActionTone.foregroundColor(for: $0, clearChrome: true) } ?? .label
+        // Settings must stay neutral without imposing tint on semantic navigation glyphs.
+        tintColor = neutralSelection ? .label : nil
         config.image = UIImage(systemName: symbolName, withConfiguration: AppSymbolSizing.configuration(pointSize: AppSymbolSizing.compactPointSize * scale))
         configuration = config
         isEnabled = !disabled
