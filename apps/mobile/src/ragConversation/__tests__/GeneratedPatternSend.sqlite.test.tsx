@@ -72,33 +72,34 @@ test.each([
       ...data,
       isCurrentDatabase: () => currentCanonicalEvidenceOwner() === db,
     };
-    const send = jest.fn(
-      createRagConversationService({
-        consent: {
-          ...fake.consent,
-          isAuthorizationCurrent: () => true,
-          subscribeAuthorizationInvalidation: () => () => {},
-        },
-        queryConsent: { authorize: async () => 'authorized' },
-        externalEvidence: { search: jest.fn() },
-        loadLocalData: async () => localData,
-        selectedAi: async () => ({
-          ...fake.selected,
-          recipient,
-          provider: {
-            ...fake.selected.provider,
-            generate: lookup,
-            capabilities: {
-              ...fake.selected.provider.capabilities,
-              toolCalling: true,
-              streaming: false,
-              structuredOutput: false,
-            },
+    const invoke = createRagConversationService({
+      consent: {
+        ...fake.consent,
+        isAuthorizationCurrent: () => true,
+        subscribeAuthorizationInvalidation: () => () => {},
+      },
+      queryConsent: { authorize: async () => 'authorized' },
+      externalEvidence: { search: jest.fn() },
+      loadLocalData: async () => localData,
+      selectedAi: async () => ({
+        ...fake.selected,
+        recipient,
+        provider: {
+          ...fake.selected.provider,
+          generate: lookup,
+          capabilities: {
+            ...fake.selected.provider.capabilities,
+            toolCalling: true,
+            streaming: false,
+            structuredOutput: false,
           },
-        }),
-        registry: new LocalEvidenceReferenceRegistry(),
-        ragRunner: runRagConversationTurn,
+        },
       }),
+      registry: new LocalEvidenceReferenceRegistry(),
+      ragRunner: runRagConversationTurn,
+    });
+    const send = jest.fn((...args: Parameters<typeof invoke>) =>
+      invoke(...args),
     );
     let view: Awaited<ReturnType<typeof render>> | undefined;
     try {

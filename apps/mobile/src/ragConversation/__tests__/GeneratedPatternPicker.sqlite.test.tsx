@@ -31,7 +31,9 @@ test.each(['rows', 'empty', 'unavailable'] as const)(
       .mockResolvedValue({
         openLocalAgentMemoryDatabase: open,
         isCurrentLocalAgentMemoryDatabase: owns,
-      } as Awaited<ReturnType<typeof storage.loadRecentSourceStorage>>);
+      } as unknown as Awaited<
+        ReturnType<typeof storage.loadRecentSourceStorage>
+      >);
     const gate = jest
       .spyOn(protection, 'currentRecordingProtection')
       .mockResolvedValue(mode !== 'unavailable');
