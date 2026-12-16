@@ -27,9 +27,12 @@ import { setupConversationSteering } from '../../storage/conversationSteeringSch
 import { ensureConversationWorkflowResumeSchema } from '../../storage/conversationWorkflowResumeSchema';
 import { setupConversationOperationJournal } from '../../storage/conversationOperationJournalSchema';
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
-import { tmpdir } from 'node:os';
+import {
+  join,
+  mkdtempSync,
+  rmSync,
+  tmpdir,
+} from '../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
 import {
   restoreHistoricalPatternRows,
   withCheckpointWriterHeld,
