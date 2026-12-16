@@ -1,0 +1,157 @@
+{
+  "writerCommit": "8ea87355860ab9eaaa481afae285cabdeb665329",
+  "confirmedEquivalentWriterCommit": "cdc0c4efaea808c1d8b39afaa11dcfbb7a374eac",
+  "sourceSqliteSha256": "c440e09bcb322834dda88f9e5e154521ea8656f7052c2331c9a0b7e11fb9848a",
+  "originalUserVersion": 22,
+  "tables": [
+    {
+      "table": "health_observations",
+      "columns": [
+        "id",
+        "effective_at",
+        "recorded_at",
+        "ingested_at",
+        "payload_json"
+      ],
+      "rows": [
+        [
+          "inside",
+          "2026-10-01T01:00:00Z",
+          "2026-10-01T01:00:00Z",
+          "2026-10-02T00:00:00.000Z",
+          "{\"id\":\"inside\",\"effectiveAt\":\"2026-10-01T01:00:00Z\",\"recordedAt\":\"2026-10-01T01:00:00Z\",\"ingestedAt\":\"2026-10-02T00:00:00.000Z\",\"provenance\":{\"origin\":\"imported\",\"sourceRecordIds\":[\"source-healthkit\"],\"source\":{\"system\":\"healthkit\",\"sourceIdentifier\":\"com.example.synthetic\"}},\"reviewState\":{\"status\":\"unreviewed\"},\"observationKind\":\"measurement\",\"concept\":\"heart_rate\",\"value\":{\"kind\":\"quantity\",\"amount\":72,\"unit\":\"count/min\"}}"
+        ]
+      ],
+      "createSql": "CREATE TABLE health_observations (id TEXT PRIMARY KEY NOT NULL, effective_at TEXT NOT NULL, recorded_at TEXT, ingested_at TEXT NOT NULL, payload_json TEXT NOT NULL CHECK (json_valid(payload_json)))"
+    },
+    {
+      "table": "conversation_artifact_sessions",
+      "columns": ["id", "generation", "hidden", "version"],
+      "rows": [
+        ["selected", 0, 0, 0],
+        ["foreign", 0, 0, 0]
+      ],
+      "createSql": "CREATE TABLE conversation_artifact_sessions (id TEXT PRIMARY KEY NOT NULL, generation INTEGER NOT NULL, hidden INTEGER NOT NULL DEFAULT 0, version INTEGER NOT NULL DEFAULT 0)"
+    },
+    {
+      "table": "conversation_requests",
+      "columns": [
+        "id",
+        "session_id",
+        "session_version",
+        "question",
+        "created_at",
+        "status",
+        "input_json",
+        "interruption_reason",
+        "local_outcome_json",
+        "reviewed_opening_json",
+        "preview_boundary"
+      ],
+      "rows": [
+        [
+          "old-ready",
+          "selected",
+          0,
+          "Synthetic significant comparison",
+          "2026-12-15T16:05:00.000Z",
+          "completed",
+          null,
+          null,
+          null,
+          null,
+          0
+        ],
+        [
+          "old-no-difference",
+          "selected",
+          0,
+          "Synthetic near-equal comparison",
+          "2026-12-15T16:05:00.000Z",
+          "completed",
+          null,
+          null,
+          null,
+          null,
+          0
+        ],
+        [
+          "old-other",
+          "selected",
+          0,
+          "Synthetic prior possibility",
+          "2026-12-15T16:05:00.000Z",
+          "completed",
+          null,
+          null,
+          null,
+          null,
+          0
+        ]
+      ],
+      "createSql": "CREATE TABLE conversation_requests (id TEXT PRIMARY KEY NOT NULL, session_id TEXT NOT NULL, session_version INTEGER NOT NULL, question TEXT NOT NULL, created_at TEXT NOT NULL, status TEXT NOT NULL CHECK (status IN ('active', 'interrupted', 'cancelled', 'completed')), input_json TEXT, interruption_reason TEXT, local_outcome_json TEXT, reviewed_opening_json TEXT, preview_boundary INTEGER NOT NULL DEFAULT 0)"
+    },
+    {
+      "table": "conversation_request_identities",
+      "columns": ["id"],
+      "rows": [["old-ready"], ["old-no-difference"], ["old-other"]],
+      "createSql": "CREATE TABLE conversation_request_identities (id TEXT PRIMARY KEY NOT NULL)"
+    },
+    {
+      "table": "conversation_artifacts",
+      "columns": ["id", "session_id", "created_at", "result_json"],
+      "rows": [
+        [
+          "old-ready",
+          "selected",
+          "2026-12-15T16:05:00.000Z",
+          "{\"id\":\"old-ready\",\"sessionId\":\"selected\",\"createdAt\":\"2026-12-15T16:05:00.000Z\",\"question\":\"Synthetic significant comparison\",\"answer\":\"Previously committed synthetic answer\",\"providerId\":\"synthetic-provider\",\"modelId\":\"synthetic-model\",\"status\":\"complete\",\"sources\":[{\"reference\":{\"sourceKind\":\"personal_record\",\"sourceId\":\"inside\",\"evidenceId\":\"inside\",\"sourceRevision\":\"1efab2089717c04\",\"evidenceRevision\":\"1efab2089717c04\",\"reviewState\":\"unreviewed\",\"locator\":null,\"effectiveTime\":null},\"records\":[{\"kind\":\"health_observation\",\"id\":\"inside\",\"revision\":\"1efab2089717c04\"}]}],\"citations\":[{\"sourceKind\":\"personal_record\",\"sourceId\":\"inside\",\"evidenceId\":\"inside\",\"sourceRevision\":\"1efab2089717c04\",\"evidenceRevision\":\"1efab2089717c04\",\"reviewState\":\"unreviewed\",\"locator\":null,\"effectiveTime\":null}],\"healthPattern\":{\"version\":1,\"planId\":\"same_civil_day:body-mass:systolic-pressure:lower_vs_upper_observed\",\"window\":{\"fromInclusive\":\"2026-09-01T00:00:00Z\",\"toExclusive\":\"2026-09-29T00:00:00Z\",\"timeZone\":\"UTC\"},\"status\":\"ready\",\"presentation\":\"difference-first\",\"outcomeDifference\":20,\"worthwhileDifference\":5,\"exposureSplit\":70,\"lower\":{\"mean\":120,\"count\":4},\"upper\":{\"mean\":140,\"count\":4}}}"
+        ],
+        [
+          "old-no-difference",
+          "selected",
+          "2026-12-15T16:05:00.000Z",
+          "{\"id\":\"old-no-difference\",\"sessionId\":\"selected\",\"createdAt\":\"2026-12-15T16:05:00.000Z\",\"question\":\"Synthetic near-equal comparison\",\"answer\":\"Previously committed synthetic answer\",\"providerId\":\"synthetic-provider\",\"modelId\":\"synthetic-model\",\"status\":\"complete\",\"sources\":[{\"reference\":{\"sourceKind\":\"personal_record\",\"sourceId\":\"inside\",\"evidenceId\":\"inside\",\"sourceRevision\":\"1efab2089717c04\",\"evidenceRevision\":\"1efab2089717c04\",\"reviewState\":\"unreviewed\",\"locator\":null,\"effectiveTime\":null},\"records\":[{\"kind\":\"health_observation\",\"id\":\"inside\",\"revision\":\"1efab2089717c04\"}]}],\"citations\":[{\"sourceKind\":\"personal_record\",\"sourceId\":\"inside\",\"evidenceId\":\"inside\",\"sourceRevision\":\"1efab2089717c04\",\"evidenceRevision\":\"1efab2089717c04\",\"reviewState\":\"unreviewed\",\"locator\":null,\"effectiveTime\":null}],\"healthPattern\":{\"version\":1,\"planId\":\"same_civil_day:body-mass:systolic-pressure:lower_vs_upper_observed\",\"window\":{\"fromInclusive\":\"2026-09-01T00:00:00Z\",\"toExclusive\":\"2026-09-29T00:00:00Z\",\"timeZone\":\"UTC\"},\"status\":\"no-meaningful-difference\",\"presentation\":\"no-meaningful-difference\",\"outcomeDifference\":2,\"worthwhileDifference\":5,\"exposureSplit\":70,\"lower\":{\"mean\":120,\"count\":4},\"upper\":{\"mean\":122,\"count\":4}}}"
+        ],
+        [
+          "old-other",
+          "selected",
+          "2026-12-15T16:05:00.000Z",
+          "{\"id\":\"old-other\",\"sessionId\":\"selected\",\"createdAt\":\"2026-12-15T16:05:00.000Z\",\"question\":\"Synthetic prior possibility\",\"answer\":\"Previously committed synthetic answer\",\"providerId\":\"synthetic-provider\",\"modelId\":\"synthetic-model\",\"status\":\"complete\",\"sources\":[],\"citations\":[],\"entryIntent\":\"possibilities\"}"
+        ]
+      ],
+      "createSql": "CREATE TABLE conversation_artifacts (id TEXT PRIMARY KEY NOT NULL, session_id TEXT NOT NULL, created_at TEXT NOT NULL, result_json TEXT NOT NULL)"
+    },
+    {
+      "table": "conversation_completions",
+      "columns": ["request_id", "session_id", "message_id"],
+      "rows": [
+        ["old-ready", "selected", "old-ready"],
+        ["old-no-difference", "selected", "old-no-difference"],
+        ["old-other", "selected", "old-other"]
+      ],
+      "createSql": "CREATE TABLE conversation_completions (request_id TEXT PRIMARY KEY NOT NULL, session_id TEXT NOT NULL, message_id TEXT NOT NULL)"
+    },
+    {
+      "table": "conversation_artifact_sources",
+      "columns": ["artifact_id", "record_kind", "record_id"],
+      "rows": [
+        ["old-ready", "identity", "inside"],
+        ["old-ready", "health_observation", "inside"],
+        ["old-no-difference", "identity", "inside"],
+        ["old-no-difference", "health_observation", "inside"]
+      ],
+      "createSql": "CREATE TABLE conversation_artifact_sources (artifact_id TEXT NOT NULL, record_kind TEXT NOT NULL, record_id TEXT NOT NULL, PRIMARY KEY (artifact_id, record_kind, record_id))"
+    },
+    {
+      "table": "agent_memory_records",
+      "columns": [],
+      "rows": [],
+      "createSql": "CREATE TABLE agent_memory_records (id TEXT PRIMARY KEY NOT NULL, record_json TEXT NOT NULL, recent_metadata_version INTEGER, recent_created_at_ms INTEGER\n    CHECK ((recent_metadata_version IS NULL AND recent_created_at_ms IS NULL) OR\n      (recent_metadata_version IS NOT NULL AND recent_metadata_version > 0 AND\n       recent_created_at_ms IS NOT NULL AND typeof(recent_created_at_ms) = 'integer')), recent_legacy_pending INTEGER\n    NOT NULL DEFAULT 1 CHECK (recent_legacy_pending IN (0, 1)))"
+    }
+  ],
+  "indexes": [
+    "CREATE INDEX agent_memory_legacy_pending_idx ON agent_memory_records\n    (id COLLATE BINARY) WHERE recent_legacy_pending = 1",
+    "CREATE INDEX agent_memory_recent_metadata_idx ON agent_memory_records\n    (recent_metadata_version, recent_created_at_ms DESC, id COLLATE BINARY DESC)\n    WHERE recent_metadata_version IS NOT NULL"
+  ]
+}
