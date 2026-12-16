@@ -22,6 +22,8 @@ export function MealCardPhotos({
   onDragStart,
   stampForPhoto,
   animateLoading = true,
+  decodedScope,
+  onDecoded,
 }: {
   readonly meal?: {
     readonly occurredAt: string;
@@ -33,6 +35,8 @@ export function MealCardPhotos({
   readonly selected?: boolean;
   readonly onDragStart?: () => void;
   readonly animateLoading?: boolean;
+  readonly decodedScope?: string;
+  readonly onDecoded?: (id: string) => void;
   readonly stampForPhoto?: (id: string) => MealPhotoDisplayStamp | undefined;
 }) {
   return (
@@ -47,8 +51,12 @@ export function MealCardPhotos({
       style={styles.photoArea}
       testID="diet-meal-card-photo-area"
       scrollTestID="diet-meal-card-pager"
-      renderPhoto={photo => (
+      renderPhoto={(photo) => (
         <MealPhotoView
+          onDecoded={() => onDecoded?.(photo.id)}
+          decodedCard={
+            decodedScope ? { id: photo.id, scope: decodedScope } : undefined
+          }
           files={files === null ? null : files[photo.id]}
           style={styles.photoArea}
           stamp={stampForPhoto?.(photo.id)}

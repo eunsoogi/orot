@@ -7,6 +7,7 @@ import type {
   MealPhotoStampResult,
 } from './mealPhotoNative';
 import type { StampedDietRepository } from './stampedDietRepository';
+import type { createRecentDietDays } from './useRecentDietDays';
 import type { MealPhotoStamps } from './useMealPhotoStamps';
 
 const batches = new WeakMap<
@@ -20,10 +21,12 @@ export function useMealCardStamp(
     request,
     enabled,
     current,
+    retention,
   }: {
     request?: MealPhotoStampRequest;
     enabled: boolean;
     current: () => boolean;
+    retention?: ReturnType<typeof createRecentDietDays>;
   },
 ): MealPhotoStamps {
   const [{ revision }] = useDietSession();
@@ -37,12 +40,14 @@ export function useMealCardStamp(
   }>();
   const stamp = (repository as Partial<StampedDietRepository>)
     .stampedCardPhotos;
+  const cached = key ? retention?.stamp(key) : undefined;
   const match =
-    settled?.repository === repository &&
+    cached ??
+    (settled?.repository === repository &&
     settled.key === key &&
     settled.revision === revision
       ? settled.result
-      : undefined;
+      : undefined);
   const live = useRef({ current, request, repository, revision });
   live.current = { current, request, repository, revision };
   useEffect(() => {
@@ -63,12 +68,15 @@ export function useMealCardStamp(
     batch({
       request: exact,
       current: owns,
-      deliver: result => setSettled({ repository, key, revision, result }),
+      deliver: (result) => {
+        retention?.putStamp(key, result);
+        setSettled({ repository, key, revision, result });
+      },
     });
     return () => {
       active = false;
     };
-  }, [enabled, key, match, repository, revision, stamp]);
+  }, [enabled, key, match, repository, retention, revision, stamp]);
   return {
     results: id && match ? { [id]: match } : null,
     pending: enabled && !!stamp && !match,

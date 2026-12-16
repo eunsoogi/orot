@@ -7,29 +7,19 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { pendingPresentationRead } from '../storage/pendingPresentationRead';
-import type { DietSession } from './dietSession';
-import {
-  prepareDietDayOffer,
-  takeDietDay,
-  type DietDayAdmission,
-} from './dietDayHandoff';
-import type { DietDay, DietRepository } from './dietRepository';
-import {
-  prepareDietDayPresentation,
-  type DietDayPresentation,
-} from './dietDayPresentation';
+import type {
+  DietDayOptions,
+  DietDayState,
+  SettledDietDay,
+} from './dietDayState';
+import { prepareDietDayOffer, takeDietDay } from './dietDayHandoff';
+import type { DietRepository } from './dietRepository';
+import { prepareDietDayPresentation } from './dietDayPresentation';
+import { useRecentDietDays } from './useRecentDietDays';
 import { weekOf } from './dietFormat';
 import { recoverMealMenuRecognitionOnce } from './mealMenuRecognitionStore';
 
-export type DietDayState =
-  | { readonly status: 'loading' }
-  | { readonly status: 'error' }
-  | {
-      readonly status: 'ready';
-      readonly day: DietDay;
-      readonly date: string;
-    };
-
+export type { DietDayState } from './dietDayState';
 const loadingDay: DietDayState = { status: 'loading' };
 const refusedDay: DietDayState = { status: 'error' };
 const defaultSubscribe = () => () => {};
@@ -74,25 +64,18 @@ export function useDietDay(
     adopt,
     canPresent,
     protectReady = false,
-  }: {
-    offer?: DietSession;
-    adopt?: DietSession;
-    canPresent?: () => boolean;
-    protectReady?: boolean;
-  } = {},
+    remember = false,
+  }: DietDayOptions = {},
 ) {
-  const [settled, setSettled] = useState<{
-    repository: DietRepository;
-    date: string;
-    state: DietDayState;
-    revision: number;
-    admission?: DietDayAdmission;
-    presentation?: DietDayPresentation;
-  }>();
+  const recent = useRecentDietDays(repository, revision, remember);
+  const [settled, setSettled] = useState<SettledDietDay>();
   const matching =
-    settled?.repository === repository && settled.date === date
+    settled?.repository === repository &&
+    settled.date === date &&
+    (!remember || settled.revision === revision)
       ? settled
       : undefined;
+  const cached = matching ? undefined : recent?.get(date);
   const admission = matching?.admission ?? matching?.presentation;
   const admitted = useSyncExternalStore(
     admission?.subscribe ?? defaultSubscribe,
@@ -102,12 +85,14 @@ export function useDietDay(
   // Verify at the render boundary too. A concurrent sibling layout can
   // retire this receipt after enqueue and before the next visible frame.
   const state =
-    admission && !admitted ? refusedDay : (matching?.state ?? loadingDay);
+    admission && !admitted
+      ? refusedDay
+      : (cached ?? matching?.state ?? loadingDay);
   useLayoutEffect(() => {
     if (admission?.current()) matching?.admission?.didPresent();
     else if (admission) {
       admission.end();
-      setSettled(previous =>
+      setSettled((previous) =>
         previous && (previous.admission ?? previous.presentation) === admission
           ? {
               repository: previous.repository,
@@ -122,6 +107,14 @@ export function useDietDay(
   // The committed receipt belongs to the screen. Superseding a read must
   // not withdraw it while the replacement is still pending.
   useLayoutEffect(() => () => admission?.end(), [admission]);
+  useLayoutEffect(() => {
+    if (
+      matching?.revision === revision &&
+      matching.state.status === 'ready' &&
+      admission?.current() !== false
+    )
+      recent?.put(matching.state);
+  }, [recent, matching, admission, revision]);
   const live = useRef(canPresent);
   live.current = canPresent;
   const [photosRecovered, setPhotosRecovered] = useState<DietRepository>();
@@ -145,6 +138,12 @@ export function useDietDay(
       });
       return;
     }
+    const warmed = recent?.get(date);
+    if (warmed && live.current?.() !== false) {
+      const presentation = prepareDietDayPresentation().bind(warmed.day);
+      setSettled({ repository, date, revision, state: warmed, presentation });
+      return;
+    }
     let source: ReturnType<typeof prepareDietDayOffer>;
     let presentation: ReturnType<typeof prepareDietDayPresentation> | undefined;
     const week = weekOf(date);
@@ -153,11 +152,13 @@ export function useDietDay(
       presentation?.end();
     };
     const stop = pendingPresentationRead(
-      async signal => {
+      async (signal) => {
         source =
           offer && prepareDietDayOffer(offer, repository, date, revision);
         presentation =
-          protectReady || adopt ? prepareDietDayPresentation() : undefined;
+          protectReady || adopt || remember
+            ? prepareDietDayPresentation()
+            : undefined;
         signal.addEventListener('abort', finish, { once: true });
         const day = await repository.loadDay(date, {
           from: week[0]!,
@@ -189,7 +190,17 @@ export function useDietDay(
       },
     );
     return stop;
-  }, [repository, date, revision, attempt, adopt, offer, protectReady]);
+  }, [
+    repository,
+    date,
+    revision,
+    attempt,
+    adopt,
+    offer,
+    protectReady,
+    remember,
+    recent,
+  ]);
   // Enqueue the first visible read before launch cleanup can take the same
   // writer. Neither effect waits for the other to finish.
   useEffect(() => {
@@ -206,13 +217,19 @@ export function useDietDay(
     };
   }, [repository]);
   const retry = useCallback(() => {
+    recent?.drop(date);
     setSettled(undefined);
-    setAttempt(value => value + 1);
-  }, []);
+    setAttempt((value) => value + 1);
+  }, [recent, date]);
   return {
     state,
+    recent,
     settledRevision:
-      state.status === 'loading' ? undefined : matching?.revision,
+      state.status === 'loading'
+        ? undefined
+        : cached
+          ? revision
+          : matching?.revision,
     dayCurrent: admission?.current ?? defaultCurrent,
     retry,
     photoRecoverySettled: photosRecovered === repository,

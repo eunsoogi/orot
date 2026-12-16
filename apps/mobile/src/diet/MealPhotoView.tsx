@@ -1,19 +1,15 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import {
-  Image,
-  StyleSheet,
-  View,
-  type StyleProp,
-  type ViewStyle,
-} from 'react-native';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { t } from '../i18n';
 import { pendingPresentationRead } from '../storage/pendingPresentationRead';
 import { AppText as Text } from '../layout/AppText';
 import { PulsingSkeleton } from '../layout/PulsingSkeleton';
 import { appColors } from '../layout/appColors';
 import type { DietRepository } from './dietRepository';
+import { MealPhotoDecodedAsset } from './MealPhotoCardImage';
 import { useDietSession } from './dietSession';
 import type { MealPhotoFiles } from './mealPhotoNative';
+import type { createRecentDietDays } from './useRecentDietDays';
 import { appSpacing } from '../layout/appSpacing';
 import { appFontSizes } from '../layout/appTypography';
 
@@ -31,6 +27,10 @@ export function useMealPhotoFiles(
     readonly enabled: boolean;
     readonly current: () => boolean;
   },
+  recent?: {
+    readonly day: string;
+    readonly cache: ReturnType<typeof createRecentDietDays>;
+  },
 ): Record<string, MealPhotoFiles> | null {
   const [found, setFound] = useState<{
     repository: DietRepository;
@@ -46,8 +46,9 @@ export function useMealPhotoFiles(
   const last = useRef(found);
   last.current = found;
   const key = ids.join(',');
+  const cached = recent?.cache.files(recent.day);
   useEffect(() => {
-    if (!allowed) return;
+    if (!allowed || cached) return;
     const previous = last.current;
     // Resume a dispatch deferred while covered, but never reread a settled
     // map simply because the same retained day becomes visible again.
@@ -65,15 +66,24 @@ export function useMealPhotoFiles(
       async signal => {
         if (currentOwner.current?.() === false) return;
         const files = await repository.photoFiles(key ? key.split(',') : []);
-        if (!signal.aborted) finish(files);
+        if (!signal.aborted && currentOwner.current?.() !== false) {
+          recent?.cache.putFiles(recent.day, files);
+          finish(files);
+        }
       },
       () => finish({}),
       true,
     );
-  }, [repository, key, revision, allowed]);
-  return enabled && found?.repository === repository && found.key === key
-    ? found.files
-    : null;
+  }, [repository, key, revision, allowed, cached, recent?.cache, recent?.day]);
+  if (!enabled) return null;
+  return (
+    cached ??
+    (found?.repository === repository &&
+    found.key === key &&
+    (!recent || found.revision === revision)
+      ? found.files
+      : null)
+  );
 }
 
 export type MealPhotoDisplayStamp =
@@ -93,6 +103,8 @@ type MealPhotoViewProps = {
   /** null while loading; undefined when the file is missing. */
   readonly files: MealPhotoFiles | null | undefined;
   readonly variant?: 'thumbnail' | 'display';
+  readonly decodedCard?: { readonly id: string; readonly scope: string };
+  readonly onDecoded?: () => void;
   readonly stamp?: MealPhotoDisplayStamp;
   readonly animateLoading?: boolean;
   readonly resizeMode?: 'cover' | 'contain';
@@ -135,6 +147,8 @@ function MealPhotoDecodeAttempt({
   files,
   stamp,
   animateLoading,
+  decodedCard,
+  onDecoded,
   resizeMode = 'cover',
   onError,
   style,
@@ -185,18 +199,21 @@ function MealPhotoDecodeAttempt({
     );
   return (
     <View style={[styles.frame, style]} testID={testID}>
-      <Image
-        testID={testID ? `${testID}-image` : undefined}
-        accessibilityIgnoresInvertColors
-        onError={() => {
+      <MealPhotoDecodedAsset
+        card={decodedCard}
+        stamped={stamp?.status === 'ready' ? stamp.version : undefined}
+        uri={uri}
+        reload={Boolean(stamp)}
+        resizeMode={resizeMode}
+        testID={testID ? testID + '-image' : undefined}
+        ready={onDecoded}
+        failed={() => {
           if (!active.current) return;
           active.current = false;
           setFailed(true);
+          onDecoded?.();
           onError?.();
         }}
-        resizeMode={resizeMode}
-        source={stamp ? { uri, cache: 'reload' } : { uri }}
-        style={StyleSheet.absoluteFill}
       />
     </View>
   );

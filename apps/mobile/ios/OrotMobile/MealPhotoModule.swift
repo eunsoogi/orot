@@ -143,6 +143,7 @@ public final class MealPhotoModule: RCTEventEmitter {
         rejecter reject: @escaping RCTPromiseRejectBlock,
     ) {
         perform(resolve, reject) {
+            MealPhotoCardDecodedImages.shared.invalidate()
             for id in ids {
                 try self.store.discard(id)
             }
@@ -153,6 +154,7 @@ public final class MealPhotoModule: RCTEventEmitter {
     @objc(stagePhotoDeletion:resolver:rejecter:)
     public func stagePhotoDeletion(_ ids: [String], resolver resolve: @escaping RCTPromiseResolveBlock, rejecter reject: @escaping RCTPromiseRejectBlock) {
         perform(resolve, reject) {
+            MealPhotoCardDecodedImages.shared.invalidate()
             for id in ids {
                 try self.store.stage(id)
             }
@@ -184,6 +186,7 @@ public final class MealPhotoModule: RCTEventEmitter {
     @objc(reconcilePhotoFiles:resolver:rejecter:)
     public func reconcilePhotoFiles(_ retainedIDs: [String], resolver resolve: @escaping RCTPromiseResolveBlock, rejecter reject: @escaping RCTPromiseRejectBlock) {
         perform(resolve, reject) {
+            MealPhotoCardDecodedImages.shared.invalidate()
             try self.store.reconcile(retainedIDs: retainedIDs)
             return NSNull()
         }
