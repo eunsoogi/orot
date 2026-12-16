@@ -19,9 +19,7 @@ export function sendReviewedDirectPhotoGroup(input: {
   readonly atNativeStart: () => boolean;
   readonly backgroundCurrent?: () => boolean;
   /** The typed turn's tools; used only by a port that has tool turns. */
-  readonly tools?: Parameters<
-    typeof createConversationPhotoImageSend
-  >[0]['tools'];
+  readonly mediaTools?: import('./directPhotoSessionOptions').DirectPhotoSessionOptions['mediaTools'];
 }) {
   const {
     authorization,
@@ -33,7 +31,7 @@ export function sendReviewedDirectPhotoGroup(input: {
     prepare,
     atNativeStart,
     backgroundCurrent,
-    tools,
+    mediaTools,
   } = input;
   const protection =
     images.length > 1 ? conversationExecutionNative() : undefined;
@@ -61,7 +59,10 @@ export function sendReviewedDirectPhotoGroup(input: {
     selected: authorization.selected,
     jpegBase64s: images,
     prompt,
-    ...(tools ? { tools } : {}),
+    ...(mediaTools && {
+      tools: (signal: AbortSignal, toolTurns: boolean) =>
+        mediaTools({ selected: authorization.selected, signal, toolTurns }),
+    }),
     signal: controller.signal,
     isCurrent: () => admitted() && (active() || backgroundCurrent?.() === true),
     // Transfer the scene owner only at the synchronous handoff to the

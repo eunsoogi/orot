@@ -9,7 +9,7 @@ import type {
   ToolDefinition,
 } from '@orot/model-runtime';
 import { createConversationToolBundle } from '../../../conversationTools/conversationToolBundle';
-import { createConversationMediaToolSource } from '../conversationMediaToolTurn';
+import { createConversationMediaToolSource } from '../conversationMediaToolSource';
 import { createResearchInputTracker } from '../researchInputTracker';
 import { createPersonalSearchFixture } from './personalSearchFixture';
 import { publicEvidenceFixture } from './publicWebEvidenceTestSupport';

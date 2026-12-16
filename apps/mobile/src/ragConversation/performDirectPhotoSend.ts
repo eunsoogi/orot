@@ -124,18 +124,8 @@ export async function performDirectPhotoSend(input: {
       (transfer
         ? transfer.current() && lease?.current() === true
         : ownsPrompt());
-    const mediaTools = store.mediaTools;
     const result = await sendReviewedDirectPhotoGroup({
-      ...(mediaTools
-        ? {
-            tools: (signal: AbortSignal, toolTurns: boolean) =>
-              mediaTools({
-                selected: authorization.selected,
-                signal,
-                toolTurns,
-              }),
-          }
-        : {}),
+      mediaTools: store.mediaTools,
       authorization,
       grant,
       images,

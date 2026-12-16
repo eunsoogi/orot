@@ -6,9 +6,10 @@ import { captureDirectPhotoGroup } from '@orot/model-runtime';
 import { conversationPhotoDelivery } from './conversationModelPhotoInput';
 import { sendPhotosThroughModel } from './photoModelSend';
 import {
-  runConversationMediaToolTurn,
-  type ConversationMediaTools,
-} from './conversationMediaToolTurn';
+  mediaToolAnswer,
+  runOfferedMediaTools,
+} from './conversationMediaTurnDispatch';
+import type { ConversationMediaTools } from './conversationMediaToolSource';
 import type { SelectedAiResolution } from './provider';
 
 type PhotoSelection = Extract<SelectedAiResolution, { status: 'ready' }>;
@@ -137,44 +138,32 @@ export function createConversationPhotoImageSend(input: {
             ? await input.tools(signal, Boolean(turns))
             : null;
           if (!current()) return { status: 'cancelled' };
-          const request = {
+          // The photos travel once, in `start`; later rounds carry only tool
+          // results. Without tool turns the request stays the plain one.
+          const toolTurn = runOfferedMediaTools(turns, media, {
+            text: prompt,
+            jpegBase64s,
+            signal,
+            isCurrent: current,
+            beforeNativeStart,
+          });
+          if (toolTurn) {
+            const reply = await toolTurn;
+            return reply.status === 'answer' ? mediaToolAnswer(reply) : reply;
+          }
+          // Only the adapter knows the synchronous point after credential lookup
+          // at which the scene owner can safely hand off the outgoing row.
+          // The plain request carries the offer, which is empty here.
+          const plain = {
             prompt,
             jpegBase64s,
             signal,
             isCurrent: current,
             tools: media?.tools ?? [],
           };
-          if (turns && media && request.tools.length) {
-            // The photos travel once, in `start`; later rounds carry only
-            // tool results, never the photos again.
-            const reply = await runConversationMediaToolTurn({
-              media,
-              signal,
-              isCurrent: current,
-              start: tools =>
-                turns.start({
-                  text: request.prompt,
-                  jpegBase64s,
-                  tools,
-                  signal,
-                  isCurrent: current,
-                  beforeNativeStart,
-                }),
-            });
-            if (reply.status !== 'answer') return { status: reply.status };
-            return reply.citations.length
-              ? {
-                  status: 'answer',
-                  text: reply.text,
-                  citations: reply.citations,
-                }
-              : { status: 'answer', text: reply.text };
-          }
-          // Only the adapter knows the synchronous point after credential lookup
-          // at which the scene owner can safely hand off the outgoing row.
           const reply = await sendPhotosThroughModel(
             route.port,
-            request,
+            plain,
             beforeNativeStart,
           );
           if (reply.status === 'text')

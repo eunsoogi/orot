@@ -1,43 +1,19 @@
-import type { EvidenceReference } from '@orot/agent-runtime';
 import { canDiscloseSelectedFile } from '../../agent/execution/selectedFileConsentScope';
 import { directFilePort } from '../../providers/directFilePort';
 import type { SelectedApiDocument } from '../../providers/apiKey/apiKeyProviderTypes';
 import { evaluateConversationFileTransfer } from '../../ragConversation/conversationFileTransferPolicy';
 import type { SelectedAiResolution } from './provider';
 import {
-  runConversationMediaToolTurn,
-  type ConversationMediaTools,
-} from './conversationMediaToolTurn';
+  mediaToolAnswer,
+  sendMediaTurn,
+} from './conversationMediaTurnDispatch';
+import type { ConversationMediaTools } from './conversationMediaToolSource';
 
 type FileSelection = Extract<SelectedAiResolution, { status: 'ready' }>;
 
-export type ConversationSelectedFileDecision = Readonly<{
-  providerName: string;
-  modelName: string;
-  recipient: string;
-  mediaType: 'application/pdf' | 'text/plain';
-  byteCount: number;
-  includesPrompt: boolean;
-  transfer: 'document';
-}>;
+import type * as Types from './conversationSelectedFileTypes';
 
-export type ConversationSelectedFileOutcome =
-  | {
-      readonly status: 'answer';
-      readonly text: string;
-      /** Sources a tool returned; absent for a turn without tool results. */
-      readonly citations?: readonly EvidenceReference[];
-    }
-  | {
-      readonly status:
-        | 'unsupported_model'
-        | 'unsupported_format'
-        | 'size_exceeded'
-        | 'refused'
-        | 'route_changed'
-        | 'cancelled'
-        | 'unavailable';
-    };
+export type * from './conversationSelectedFileTypes';
 
 /**
  * Dispatches one explicitly selected, locally validated PDF or UTF-8 TXT file through
@@ -60,7 +36,7 @@ export function createConversationSelectedFileSend(input: {
   readonly readVerifiedOriginal: () => Promise<SelectedApiDocument | null>;
   readonly subscribeInvalidation: (listener: () => void) => () => void;
   readonly confirm: (
-    decision: ConversationSelectedFileDecision,
+    decision: Types.ConversationSelectedFileDecision,
     signal: AbortSignal,
   ) => Promise<boolean>;
   /** The typed turn's tools for this exact selection. Used only when the
@@ -69,7 +45,7 @@ export function createConversationSelectedFileSend(input: {
     signal: AbortSignal,
     toolTurns: boolean,
   ) => Promise<ConversationMediaTools | null>;
-}): () => Promise<ConversationSelectedFileOutcome> {
+}): () => Promise<Types.ConversationSelectedFileOutcome> {
   const {
     selected,
     fileExtension,
@@ -161,7 +137,7 @@ export function createConversationSelectedFileSend(input: {
     };
     // Once consumption starts the original is gone, so a moved route is unavailable.
     let reading = false;
-    const stopped = (): ConversationSelectedFileOutcome => ({
+    const stopped = (): Types.ConversationSelectedFileOutcome => ({
       status: !routeLost()
         ? 'cancelled'
         : reading
@@ -194,7 +170,7 @@ export function createConversationSelectedFileSend(input: {
       if (!port || prompt.length > 4000) return { status: 'unavailable' };
       unsubscribe = subscribeInvalidation(stop);
       if (!current()) return { status: 'cancelled' };
-      const decision: ConversationSelectedFileDecision = Object.freeze({
+      const decision: Types.ConversationSelectedFileDecision = Object.freeze({
         providerName: provider.displayName,
         modelName: selected.option.displayName,
         recipient,
@@ -221,13 +197,8 @@ export function createConversationSelectedFileSend(input: {
       if (!current()) return stopped();
       if (!approved) return { status: 'refused' };
       if (!routeOwned()) return { status: 'route_changed' };
-      // Build the tool list before the one-time read of the original.
-      // A port without tool turns counts as a model that cannot call tools,
-      // so its offer is empty and the request stays the plain one.
-      const turns = port.toolTurns;
-      const media = input.tools
-        ? await input.tools(signal, Boolean(turns))
-        : null;
+      // Tools come before the one-time read; a port without tool turns gets none.
+      const media = await input.tools?.(signal, Boolean(port.toolTurns));
       if (!current()) return stopped();
       if (!routeOwned()) return { status: 'route_changed' };
       reading = true;
@@ -253,39 +224,17 @@ export function createConversationSelectedFileSend(input: {
         ),
       });
       if (!finalCheck.allowed || !document) return { status: 'unavailable' };
-      const live = () => current() && routeOwned();
-      const request = {
+      // The document travels once; later rounds carry only tool results.
+      const reply = await sendMediaTurn(port, media, {
         document,
         text: prompt,
         signal,
-        isCurrent: live,
-        tools: media?.tools ?? [],
-      };
-      if (turns && media && request.tools.length) {
-        // The document travels once, in `start`; later rounds carry only
-        // tool results, never the document again.
-        const reply = await runConversationMediaToolTurn({
-          media,
-          signal,
-          isCurrent: live,
-          start: tools =>
-            turns.start({
-              document,
-              text: request.text,
-              tools,
-              signal,
-              isCurrent: live,
-            }),
-        });
-        if (!current()) return stopped();
-        if (reply.status !== 'answer') return { status: 'unavailable' };
-        return reply.citations.length
-          ? { status: 'answer', text: reply.text, citations: reply.citations }
-          : { status: 'answer', text: reply.text };
-      }
-      const text = await port.send(request);
+        isCurrent: () => current() && routeOwned(),
+      });
       if (!current()) return stopped();
-      return text ? { status: 'answer', text } : { status: 'unavailable' };
+      return reply.status === 'answer'
+        ? mediaToolAnswer(reply)
+        : { status: 'unavailable' };
     } catch {
       return current() ? { status: 'unavailable' } : stopped();
     } finally {
