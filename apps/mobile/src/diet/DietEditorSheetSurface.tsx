@@ -7,7 +7,14 @@ import {
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
 import { appColors } from '../layout/appColors';
-import { NavigationGeometryProvider } from '../navigation/NavigationGeometryProvider';
+import {
+  hasNavigationDuoGeometry,
+  navigationActionPlacement,
+} from '../navigation/navigationDuoGeometry';
+import {
+  NavigationGeometryProvider,
+  useNavigationGeometry,
+} from '../navigation/NavigationGeometryProvider';
 import { useDietFoodSearchRail } from './useDietFoodSearchRail';
 import { DietEditorScrollInsetsContext } from './DietEditorEdgeScrollView';
 import { DietFoodSearchClose } from './DietFoodSearchClose';
@@ -29,19 +36,32 @@ type Props = {
   readonly glassClose?: boolean;
   readonly edgeScrollIndicators?: boolean;
   readonly editRail?: 'portion' | 'snapshot' | 'custom';
+  readonly compactModalCommit?: boolean;
+  readonly activeCommitId?: string;
   readonly children: ReactNode;
 };
 
 /** Use a single sheet background and a bounded action header inside the modal. */
 export function DietEditorSheetSurface(props: Props) {
+  const geometry = useNavigationGeometry();
+  const presenterDuo = hasNavigationDuoGeometry(geometry);
+  const presenterPhone = navigationActionPlacement(geometry) === 'header';
   return (
     <SafeAreaProvider>
       {props.glassClose ? (
         <NavigationGeometryProvider>
-          <DietEditorSheetStage {...props} />
+          <DietEditorSheetStage
+            {...props}
+            presenterDuo={presenterDuo}
+            presenterPhone={presenterPhone}
+          />
         </NavigationGeometryProvider>
       ) : (
-        <DietEditorSheetStage {...props} />
+        <DietEditorSheetStage
+          {...props}
+          presenterDuo={presenterDuo}
+          presenterPhone={presenterPhone}
+        />
       )}
     </SafeAreaProvider>
   );
@@ -60,8 +80,14 @@ function DietEditorSheetStage({
   glassBack = false,
   edgeScrollIndicators = false,
   editRail,
+  compactModalCommit,
+  activeCommitId,
+  presenterDuo,
+  presenterPhone,
   children,
-}: Props) {
+}: Props & { presenterDuo: boolean; presenterPhone: boolean }) {
+  const modalGeometry = useNavigationGeometry();
+  const modalDuo = hasNavigationDuoGeometry(modalGeometry);
   const { width, fontScale } = useWindowDimensions();
   const [measuredWidth, setMeasuredWidth] = useState<number>();
   const [frame, setFrame] = useState<{ width: number; height: number }>();
@@ -75,7 +101,22 @@ function DietEditorSheetStage({
   const { host, actions } = useNavigationPrimaryActionHost(
     'diet-food-editor-modal',
   );
-  const railActions = editRail && rail ? actions : undefined;
+  // The render can change route before the old host registration cleans up.
+  const visibleActions = activeCommitId
+    ? actions.filter(action => action.id === activeCommitId)
+    : actions;
+  const railActions = editRail && rail ? visibleActions : undefined;
+  // The modal owns its first hinge observation. Only an absent modal
+  // snapshot may borrow the presenter's confirmed phone placement.
+  const confirmedPhone =
+    !presenterDuo &&
+    !modalDuo &&
+    (modalGeometry
+      ? navigationActionPlacement(modalGeometry) === 'header'
+      : presenterPhone);
+  const compactHost =
+    compactModalCommit && !rail && confirmedPhone && glassClose && !hideHeader;
+  const legacyEscape = compactModalCommit && !rail && !confirmedPhone;
   const leftInset = Math.max(
     insets.left,
     rail?.side === 'left' ? rail.laneWidth : 0,
@@ -156,7 +197,8 @@ function DietEditorSheetStage({
                 <DietEditorModalHeader
                   title={title}
                   stacked={stacked}
-                  glassClose={glassClose}
+                  glassClose={glassClose && !legacyEscape}
+                  compactSave={compactHost ? visibleActions[0] : undefined}
                   glassBack={glassBack}
                   rail={Boolean(rail)}
                   trailingAction={trailingAction}
@@ -168,7 +210,7 @@ function DietEditorSheetStage({
               <DietEditorScrollInsetsContext.Provider value={scrollInsets}>
                 {editRail ? (
                   <NavigationPrimaryActionContext.Provider
-                    value={rail ? host : null}
+                    value={rail || compactHost ? host : null}
                   >
                     {children}
                   </NavigationPrimaryActionContext.Provider>

@@ -7,6 +7,9 @@ import { AppText } from '../layout/AppText';
 import { FloatingModalActionHeader } from '../layout/FloatingModalActionHeader';
 import { appColors } from '../layout/appColors';
 import { appFontSizes } from '../layout/appTypography';
+import { pageActionDescriptor } from '../navigation/navigationActionDescriptor';
+import { settleNavigationRequest } from '../navigation/nativeNavigationActions';
+import type { NavigationRouteAction } from '../navigation/useNavigationPrimaryAction';
 import { appSpacing } from '../layout/appSpacing';
 
 export function DietEditorModalHeader({
@@ -16,6 +19,7 @@ export function DietEditorModalHeader({
   glassBack,
   rail,
   trailingAction,
+  compactSave,
   onCancel,
   cancelDisabled,
   cancelTestID,
@@ -26,6 +30,7 @@ export function DietEditorModalHeader({
   readonly glassBack: boolean;
   readonly rail: boolean;
   readonly trailingAction?: ReactNode;
+  readonly compactSave?: NavigationRouteAction;
   readonly onCancel: () => void;
   readonly cancelDisabled?: boolean;
   readonly cancelTestID: string;
@@ -44,7 +49,7 @@ export function DietEditorModalHeader({
       onPress={onCancel}
       size="compact"
       testID={cancelTestID}
-      title={t('diet.cancel')}
+      title={glassBack ? navigationText.back.label : t('diet.cancel')}
       variant="cancel"
     />
   );
@@ -61,6 +66,29 @@ export function DietEditorModalHeader({
           disabled={cancelDisabled}
           gutter={0}
           testID={cancelTestID}
+          companion={
+            compactSave
+              ? {
+                  action: {
+                    ...pageActionDescriptor(
+                      compactSave,
+                      Boolean(cancelDisabled),
+                    ),
+                    neutralSelection: true,
+                  },
+                  onPress: () => {
+                    if (
+                      !cancelDisabled &&
+                      !compactSave.disabled &&
+                      !compactSave.busy
+                    )
+                      settleNavigationRequest(
+                        Promise.resolve(compactSave.onPress()),
+                      );
+                  },
+                }
+              : undefined
+          }
         >
           {heading}
           {trailingAction}
