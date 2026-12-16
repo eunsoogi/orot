@@ -1,4 +1,4 @@
-import { useContext, useState, type ReactNode } from 'react';
+import { useContext, useMemo, useState, type ReactNode } from 'react';
 import { NavigationGlassFallbackSurface } from './NavigationGlassFallbackSurface';
 import { useNavigationGeometry } from './NavigationGeometryProvider';
 import type { NavigationGeometryRect } from './navigationGeometry';
@@ -101,6 +101,8 @@ const NativeNavigationGlassSurface =
     ? requireNativeComponent<NavigationGlassNativeProps>('NavigationGlassView')
     : null;
 
+const emptyActions: readonly NavigationGlassAction[] = [];
+
 const coordinates = ({ x, y, width, height }: NavigationGeometryRect) => [
   x,
   y,
@@ -109,7 +111,7 @@ const coordinates = ({ x, y, width, height }: NavigationGeometryRect) => [
 ];
 
 export function NavigationGlassSurface({
-  actions = [],
+  actions = emptyActions,
   clearChrome,
   children,
   layoutMode,
@@ -166,6 +168,14 @@ export function NavigationGlassSurface({
   const ownRequest =
     isBottom && !pageMetricsRequest ? { revision, actions } : undefined;
 
+  const nativeActions = useMemo(
+    () =>
+      clearChrome
+        ? actions.map(action => ({ ...action, clearChrome: true }))
+        : actions,
+    [actions, clearChrome],
+  );
+
   if (NativeNavigationGlassSurface) {
     return (
       <NativeNavigationGlassSurface
@@ -192,11 +202,7 @@ export function NavigationGlassSurface({
                 );
               }
         }
-        actions={
-          clearChrome
-            ? actions.map(action => ({ ...action, clearChrome: true }))
-            : actions
-        }
+        actions={nativeActions}
         layoutMode={layoutMode}
         onAction={onAction}
         railBottomInset={railBottomInset}

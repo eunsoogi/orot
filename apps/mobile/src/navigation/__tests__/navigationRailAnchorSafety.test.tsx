@@ -128,7 +128,7 @@ test('a destructive action merged into More stays marked destructive', async () 
   dismiss.mockRestore();
 });
 
-test('the bottom fallback renders destructive in danger tone and secondary without the brand fill', async () => {
+test('the bottom fallback keeps save, delete and export clear with semantic glyph colors', async () => {
   function Surface({ children, testID }: NavigationSurfaceProps) {
     return <View testID={testID}>{children}</View>;
   }
@@ -143,10 +143,15 @@ test('the bottom fallback renders destructive in danger tone and secondary witho
       surface={Surface}
     />,
   );
-  const style = (id: string) =>
-    StyleSheet.flatten(screen.getByTestId(id).props.style);
-  expect(style('save').backgroundColor).toBe(appColors.primaryAction);
-  expect(style('delete').backgroundColor).toBe(appColors.dangerSurface);
-  expect(style('delete').borderColor).toBe(appColors.danger);
-  expect(style('export').backgroundColor).not.toBe(appColors.primaryAction);
+  for (const [id, color] of [
+    ['save', appColors.primaryText],
+    ['delete', appColors.danger],
+    ['export', appColors.primaryText],
+  ]) {
+    const button = screen.getByTestId(id);
+    const style = StyleSheet.flatten(button.props.style);
+    expect(style.backgroundColor).toBeUndefined();
+    expect(style.borderColor).toBe(appColors.border);
+    expect(button.children[0]).toHaveProp('tintColor', color);
+  }
 });
