@@ -155,14 +155,14 @@ export function useNavigationPrimaryAction(
 
 /** Lets an in-route detail replace only the shared Back handler while it is mounted. */
 export function useNavigationBackAction(
-  onPress: () => void | Promise<unknown>,
+  onPress: (() => void | Promise<unknown>) | undefined,
 ): boolean {
   const host = useContext(NavigationPrimaryActionContext);
   const ownerKey = useRef(host?.routeKey);
   ownerKey.current ??= host?.routeKey;
   const onPressRef = useRef(onPress);
   onPressRef.current = onPress;
-  const registerBackAction = host?.registerBackAction;
+  const registerBackAction = onPress ? host?.registerBackAction : undefined;
   useLayoutEffect(() => {
     if (!registerBackAction || !ownerKey.current) return;
     let active = true;
@@ -170,7 +170,7 @@ export function useNavigationBackAction(
       ownerKey: ownerKey.current,
       token: Symbol('route-back-action'),
       action: {
-        onPress: () => (active ? onPressRef.current() : undefined),
+        onPress: () => (active ? onPressRef.current?.() : undefined),
       },
     });
     return () => {
