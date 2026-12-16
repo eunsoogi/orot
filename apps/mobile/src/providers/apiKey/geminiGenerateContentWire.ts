@@ -213,6 +213,7 @@ export const geminiGenerateContentWire: ApiKeyWireFormat = {
           json.usageMetadata.promptTokenCount,
           json.usageMetadata.candidatesTokenCount,
           json.usageMetadata.totalTokenCount,
+          json.usageMetadata.cachedContentTokenCount,
         )
       : undefined;
     return completeResponse(

@@ -15,6 +15,7 @@ type ProviderDiagnosticsBridge = {
   readonly conversationKeyboardEnabled?: boolean;
   readonly healthSyncPhaseTimingEnabled?: boolean;
   report(feature: string, stage: string, outcome: string): void;
+  reportPromptCache?(read: number | null, creation: number | null): void;
   reportRecentAttempt?(
     stage: string,
     outcome: string,

@@ -30,7 +30,7 @@ test.each([
     const provider: LanguageModelProvider = {
       ...base,
       id: 'chatgpt-plan:synthetic-account:test-model',
-      capabilities: { ...base.capabilities, streaming },
+      capabilities: { ...base.capabilities, streaming, reportsCacheReadStatus: true },
       ...(streaming
         ? {
             async *stream() {
@@ -79,6 +79,10 @@ test.each(['revocation', 'cancellation', 'different-provider'] as const)(
     });
     const provider = {
       ...base,
+      capabilities: {
+        ...base.capabilities,
+        ...(mode !== 'different-provider' ? { reportsCacheReadStatus: true as const } : {}),
+      },
       id:
         mode === 'different-provider'
           ? 'synthetic-other'

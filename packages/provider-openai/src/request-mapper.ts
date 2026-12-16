@@ -36,7 +36,7 @@ export function prepareRequest(
 
   const tools = mapTools(request.tools);
   if (!tools.ok) return tools;
-  if (request.toolChoice === 'required' && !tools.value.length)
+  if (request.toolChoice && !tools.value.length)
     return invalidRequest('Required tool selection needs tools.');
 
   const messages: ChatGPTPlanInputMessage[] = [];
@@ -91,8 +91,8 @@ export function prepareRequest(
 
   const value: ChatGPTPlanRequest = {
     model,
-    messages,
     ...(tools.value.length ? { tools: tools.value } : {}),
+    messages,
     ...(request.toolChoice ? { toolChoice: request.toolChoice } : {}),
   };
   return {

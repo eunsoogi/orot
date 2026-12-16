@@ -11,6 +11,7 @@ import {
   providerDiagnostic,
 } from '../../providers/diagnostics';
 import type { Stage } from '../../providers/diagnosticTypes';
+import { conversationModelDiagnostics } from '../../providers/conversationModelDiagnostics';
 import type { ConversationEntryContext } from './conversationIntent';
 import type { RagConversationMessage } from '../../ragConversation/task';
 import type { LanguageModelProvider } from '@orot/model-runtime';
@@ -228,14 +229,9 @@ export function observeConversationMain(
           ...options,
           workflow: {
             ...options.workflow,
-            onModelStage(stage, event) {
-              try {
-                providerDiagnostic('rag', stage, event);
-              } catch {
-                // An optional diagnostic cannot suppress the caller's observer.
-              }
-              return options.workflow.onModelStage?.(stage, event);
-            },
+            onModelStage: conversationModelDiagnostics(
+              options.workflow.onModelStage,
+            ),
           },
         },
         invocation,
