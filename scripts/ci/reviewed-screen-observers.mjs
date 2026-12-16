@@ -140,6 +140,8 @@ export const reviewedScreenObservers = {
   'src/ragConversation/useConversationPresentationSnapshot.ts': 'phase',
   'src/ragConversation/useConversationReadingPosition.ts': 'phase',
   'src/ragConversation/useReplyScroll.ts': 'phase',
+  // Defer History's next-page read while away; keep shown rows and retry on return.
+  'src/ragConversation/useHistoryNextPage.ts': 'phase phase',
   // Suspend work on attachment drafts; keep the preview and menu until explicit removal.
   'src/ragConversation/directPhotoDraftOwner.ts': 'execution phase',
   // Authorize memory operations, protect settings, recover only pending reads or writes.

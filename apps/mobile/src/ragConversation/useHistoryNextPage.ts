@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
+import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import type { ConversationSessions } from './conversationSessions';
 
 /** Read History's next page without letting the app leaving, locking or
@@ -24,7 +25,7 @@ export function useHistoryNextPage(
       return;
     }
     let away = false;
-    const watch = AppState.addEventListener('change', state => {
+    const watch = subscribeToAppStateChanges(state => {
       if (isAway(state)) away = true;
     });
     store
@@ -42,7 +43,7 @@ export function useHistoryNextPage(
   }, [store, setLoadFailed]);
   useEffect(() => {
     mounted.current = true;
-    const subscription = AppState.addEventListener('change', state => {
+    const subscription = subscribeToAppStateChanges(state => {
       if (state !== 'active' || !retry.current) return;
       retry.current = false;
       load();
