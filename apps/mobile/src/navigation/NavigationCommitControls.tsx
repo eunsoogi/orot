@@ -1,9 +1,11 @@
 import { StyleSheet, View } from 'react-native';
-import { AppButton } from '../layout/AppButton';
 import { AppText } from '../layout/AppText';
+import { GlassIconButton } from '../layout/GlassIconButton';
 import { appColors } from '../layout/appColors';
 import { appSpacing } from '../layout/appSpacing';
 import { providerCatalogContentInset } from '../layout/providerSettingsPresentation';
+import { pageActionDescriptor } from './navigationActionDescriptor';
+import { settleNavigationRequest } from './nativeNavigationActions';
 
 type Control = Readonly<{
   label: string;
@@ -12,6 +14,43 @@ type Control = Readonly<{
   busy?: boolean;
   onPress: () => void | Promise<unknown>;
 }>;
+
+function CommitControl({
+  control,
+  kind,
+  disabled,
+}: {
+  control: Control;
+  kind: 'save' | 'cancel';
+  disabled?: boolean;
+}) {
+  const symbol = kind === 'save' ? 'checkmark' : 'xmark';
+  const blocked = Boolean(disabled || control.disabled || control.busy);
+  const descriptor = pageActionDescriptor(
+    {
+      ...control,
+      id: `fallback-commit-${kind}`,
+      accessibilityLabel: control.label,
+      emphasis: kind === 'save' ? 'primary' : 'secondary',
+      systemImageName: symbol,
+    },
+    blocked,
+  );
+  return (
+    <GlassIconButton
+      navigationAction={descriptor}
+      symbolName={symbol}
+      accessibilityLabel={control.label}
+      accessibilityState={{ disabled: blocked, busy: control.busy }}
+      disabled={blocked}
+      onPress={() =>
+        settleNavigationRequest(Promise.resolve(control.onPress()))
+      }
+      style={styles.button}
+      testID={control.testID}
+    />
+  );
+}
 
 /** A decision stays reachable when the shared native host cannot expose its checkmark. */
 export function NavigationCommitControls({
@@ -47,24 +86,10 @@ export function NavigationCommitControls({
       {save || cancel ? (
         <View style={styles.controls}>
           {cancel ? (
-            <AppButton
-              style={styles.button}
-              title={cancel.label}
-              testID={cancel.testID}
-              variant="neutral"
-              disabled={disabled || cancel.disabled}
-              onPress={cancel.onPress}
-            />
+            <CommitControl control={cancel} kind="cancel" disabled={disabled} />
           ) : null}
           {save ? (
-            <AppButton
-              style={styles.button}
-              title={save.label}
-              testID={save.testID}
-              disabled={disabled || save.disabled}
-              busy={save.busy}
-              onPress={save.onPress}
-            />
+            <CommitControl control={save} kind="save" disabled={disabled} />
           ) : null}
         </View>
       ) : null}
@@ -72,14 +97,23 @@ export function NavigationCommitControls({
   );
 }
 
+const touchTarget = 44;
 const styles = StyleSheet.create({
-  footer: {
-    backgroundColor: appColors.surface,
+  footer: { paddingVertical: appSpacing.xs, gap: appSpacing.sm },
+  message: {
+    color: appColors.secondary,
     paddingHorizontal: providerCatalogContentInset,
-    paddingVertical: appSpacing.sm,
+  },
+  controls: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'flex-end',
     gap: appSpacing.sm,
   },
-  message: { color: appColors.secondary },
-  controls: { flexDirection: 'row', flexWrap: 'wrap', gap: appSpacing.sm },
-  button: { flexGrow: 1, minWidth: 112 },
+  button: {
+    width: touchTarget,
+    height: touchTarget,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
 });

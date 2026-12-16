@@ -209,7 +209,11 @@ export function FeatureDietModelPanel({
       />
       {loadError || saveError ? (
         <AppText accessibilityRole="alert">
-          {t('modelSettings.accountReadFailed')}
+          {t(
+            saveError
+              ? 'provider.selection.storageSaveError'
+              : 'modelSettings.accountReadFailed',
+          )}
         </AppText>
       ) : null}
       {section.active && pending && !featureCommit && !hasDock ? (

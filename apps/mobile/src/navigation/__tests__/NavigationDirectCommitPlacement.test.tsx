@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 import { NavigationGlassSurface } from '../NavigationGlassSurface';
 import { NavigationActionBarPresentation } from '../NavigationActionBarPresentation';
 import {
@@ -80,6 +81,37 @@ function tree(
   );
 }
 
+function expectFallbackChrome(side?: 'left' | 'right') {
+  const footer = screen.getByTestId('feature-model-commit');
+  const edge = StyleSheet.flatten(footer.props.style);
+  expect(edge.backgroundColor).toBeUndefined();
+  if (side === 'left') {
+    expect(edge.marginLeft).toBeGreaterThan(0);
+    expect(edge.marginRight).toBeUndefined();
+  } else if (side === 'right') {
+    expect(edge.marginRight).toBeGreaterThan(0);
+    expect(edge.marginLeft).toBeUndefined();
+  }
+  for (const [key, glyph, label, primary] of [
+    ['confirm', 'checkmark', 'Save test model', true],
+    ['cancel', 'xmark', 'Cancel test model', false],
+  ] as const) {
+    const button = screen.getByTestId(`provider-selection-${key}`);
+    expect(button).toHaveProp('accessibilityLabel', label);
+    expect(button).toHaveProp('symbolName', glyph);
+    expect(button).toHaveProp(
+      'navigationAction',
+      expect.objectContaining({ primary, destructive: false }),
+    );
+    expect(StyleSheet.flatten(button.props.style)).toEqual(
+      expect.objectContaining({ width: 44, height: 44 }),
+    );
+    expect(
+      StyleSheet.flatten(button.props.style).backgroundColor,
+    ).toBeUndefined();
+  }
+}
+
 function assertOne(native: boolean) {
   expect(screen.getAllByTestId('provider-selection-confirm')).toHaveLength(1);
   expect(Boolean(screen.queryByTestId('feature-model-commit'))).toBe(!native);
@@ -104,6 +136,7 @@ test('transfers from unmeasured compact to the verified native checkmark without
   try {
     await render(tree({ width: 390 }));
     assertOne(false);
+    expectFallbackChrome();
     for (let i = 0; i < 2; i++) {
       const dock = screen.getByTestId('navigation-bar-native-surface', {
         includeHiddenElements: true,
@@ -126,19 +159,24 @@ test('transfers from unmeasured compact to the verified native checkmark without
   }
 });
 
-test('moves a keyboard-occluded Duo action to a guarded fallback then returns to the rail', async () => {
-  save.mockClear();
-  const view = await render(tree({ rail }));
-  assertOne(true);
-  await view.rerender(tree({ rail, keyboard: 857, disabled: true }));
-  assertOne(false);
-  expect(screen.getByTestId('provider-selection-confirm')).toBeDisabled();
-  await fireEvent.press(screen.getByTestId('provider-selection-confirm'));
-  expect(save).not.toHaveBeenCalled();
-  await view.rerender(tree({ rail, keyboard: 857 }));
-  assertOne(false);
-  await fireEvent.press(screen.getByTestId('provider-selection-confirm'));
-  expect(save).toHaveBeenCalledTimes(1);
-  await view.rerender(tree({ rail }));
-  assertOne(true);
-});
+test.each(['left', 'right'] as const)(
+  'uses shared chrome while keyboard occludes the admitted %s Duo rail',
+  async side => {
+    const split = { ...rail, railSide: side };
+    save.mockClear();
+    const view = await render(tree({ rail: split }));
+    assertOne(true);
+    await view.rerender(tree({ rail: split, keyboard: 857, disabled: true }));
+    assertOne(false);
+    expectFallbackChrome(side);
+    expect(screen.getByTestId('provider-selection-confirm')).toBeDisabled();
+    await fireEvent.press(screen.getByTestId('provider-selection-confirm'));
+    expect(save).not.toHaveBeenCalled();
+    await view.rerender(tree({ rail: split, keyboard: 857 }));
+    assertOne(false);
+    await fireEvent.press(screen.getByTestId('provider-selection-confirm'));
+    expect(save).toHaveBeenCalledTimes(1);
+    await view.rerender(tree({ rail: split }));
+    assertOne(true);
+  },
+);
