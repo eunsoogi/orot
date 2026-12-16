@@ -19,6 +19,8 @@ export function useRecentMergeAnchor(
 ) {
   const scroll = useNavigationRouteScrollPosition();
   const content = useNavigationContentFrame()?.availableContentFrame;
+  const top = content?.y;
+  const bottom = content ? content.y + content.height : undefined;
   const scope = useRef<ComponentRef<typeof View> | null>(null);
   const rows = useRef(new Map<string, Row>());
   const sampledRecords = useRef(records);
@@ -32,12 +34,9 @@ export function useRecentMergeAnchor(
     place: ReturnType<NonNullable<typeof scroll>['capture']>;
   } | null>(null);
   const take = useRef(() => {});
-  const phase = useRef(0);
   useLayoutEffect(() => {
-    const generation = ++phase.current;
-    const current = () => generation === phase.current;
-    const top = content?.y;
-    const bottom = content ? content.y + content.height : undefined;
+    let live = true;
+    const current = () => live;
     if (!active || !scroll || top === undefined || bottom === undefined) {
       ready.current = null;
       return;
@@ -58,7 +57,7 @@ export function useRecentMergeAnchor(
           return tag === null ? [] : [{ ...row, tag }];
         });
         const scopeTag = anchor.scope ? findNodeHandle(anchor.scope) : null;
-        void focusedRecentRecordOrdinal(
+        focusedRecentRecordOrdinal(
           scopeTag,
           tagged.map(row => row.tag),
         ).then(ordinal => {
@@ -74,7 +73,7 @@ export function useRecentMergeAnchor(
         });
       });
       return () => {
-        phase.current++;
+        live = false;
         cancelAnimationFrame(frame);
       };
     }
@@ -119,19 +118,11 @@ export function useRecentMergeAnchor(
     const unobserve = scroll.observeViewportScroll(capture);
     capture();
     return () => {
-      phase.current++;
+      live = false;
       take.current = () => {};
       unobserve();
     };
-  }, [
-    active,
-    content?.height,
-    content?.width,
-    content?.x,
-    content?.y,
-    provisional,
-    scroll,
-  ]);
+  }, [active, bottom, content?.width, content?.x, top, provisional, scroll]);
   return {
     scope,
     refFor(record: RecentRecordEntry) {
