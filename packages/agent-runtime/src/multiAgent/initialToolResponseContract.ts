@@ -1,12 +1,13 @@
 import type { JsonValue, LanguageModelMessage } from '@orot/model-runtime';
 
-/** Optional provisional reply policy, separate from grounded final-result validation. */
-export interface InitialToolResponseContract {
-  /** Opt-in bounded lookup-or-finalize in portable report continuations. */
-  readonly allowPortableRevisionFinalization?: true;
+/** Only tasks that supply a read contract can opt into prefix inspection. */
+export interface StreamedEvidenceLookup {
   /** A closed result discriminator can require a read before the answer is generated.
    * The runtime still checks the scope and reserves the lookup and final response. */
   requiresEvidenceFromStream?(raw: string): boolean;
+  /** Reserve the compact wire for actual interruptions. If ordering was
+   * unreadable, use the normal terminal decision and original full retry. */
+  readonly fullLookupAfterCompletion?: true;
   /** Optional content for a required first read-only tool choice with no checked evidence. */
   requiredEvidenceLookupMessages?(input: {
     readonly request: string;
@@ -14,6 +15,12 @@ export interface InitialToolResponseContract {
     /** Only the reads actually offered after scope and budget checks. */
     readonly toolNames?: readonly string[];
   }): readonly LanguageModelMessage[];
+}
+
+/** Optional provisional reply policy, separate from grounded final-result validation. */
+export interface InitialToolResponseContract extends StreamedEvidenceLookup {
+  /** Opt-in bounded lookup-or-finalize in portable report continuations. */
+  readonly allowPortableRevisionFinalization?: true;
   /** Optional content-free reply on the first validated native tool selection, never final output. */
   initialToolResponse?(text: string, request?: string): string | undefined;
   /** Review provisional prose with the selected provider before display, within the existing budget.

@@ -8,13 +8,14 @@ import type {
 } from './apiKeyProviderTypes';
 
 /** General messages remain text-only. Separate photo and public-search
- * ports are opt-in per catalog model. Streaming emits plain text deltas and
- * validates structured or tool outputs only on terminal vendor completion. */
+ * ports are opt-in per catalog model. Only the private runtime can request
+ * schema deltas. Results and tools still require terminal validation. */
 const sharedCapabilities: LanguageModelCapabilities = {
   inputTypes: ['text'],
   streaming: true,
   structuredOutput: true,
-  structuredOutputStreaming: false,
+  structuredOutputStreaming: true,
+  orderedStructuredStream: true,
   toolCalling: true,
   requestControls: ['maxOutputTokens', 'temperature'],
 };

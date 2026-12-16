@@ -1,4 +1,5 @@
 import type {
+  LanguageModelProvider,
   LanguageModelRequest,
   LanguageModelResponse,
 } from '@orot/model-runtime';
@@ -11,8 +12,9 @@ import { boundedSearchFixture } from '../../../../../packages/agent-runtime/__te
 import { FakeNativeBridge } from '../../../../../packages/provider-apple/__tests__/providerTestSupport';
 import { conversationTaskForRequest } from '../compactOrdinaryConversation';
 import { fixture } from './conversationEnvelopeFixtures';
+import { conversationWorkflowContext } from '../conversationWorkflowContext';
 
-const lookup = {
+export const lookup = {
   id: 'read-synthetic',
   name: 'search_records',
   arguments: { query: 'synthetic' },
@@ -22,10 +24,28 @@ const selection: LanguageModelResponse = {
   toolCalls: [lookup],
   finishReason: 'tool_calls',
 };
-function reply(kind: 'conversation' | 'grounded', citations: string[]) {
+export type EvidenceMode =
+  | 'grounded'
+  | 'kind-only'
+  | 'conversation'
+  | 'direct'
+  | 'reversed'
+  | 'unreadable';
+export const discarded = 'discarded-prefix';
+export function reply(
+  kind: 'conversation' | 'grounded',
+  citations: string[],
+  reversed = false,
+) {
+  const answer =
+    kind === 'grounded' && !citations.length
+      ? discarded + '-end'
+      : '합성 답변이에요.';
   const output = {
     type: 'result',
-    value: { answerKind: kind, answer: '합성 답변이에요.', a2uiFrames: [] },
+    value: reversed
+      ? { answer, answerKind: kind, a2uiFrames: [] }
+      : { answerKind: kind, answer, a2uiFrames: [] },
     citations,
   };
   return {
@@ -36,19 +56,39 @@ function reply(kind: 'conversation' | 'grounded', citations: string[]) {
   } satisfies LanguageModelResponse;
 }
 
+/** A split closing quote distinguishes a prefix from a decision. The
+ * invalid-to-inspect case is valid JSON beyond the bounded lookahead. */
+export function firstEvidenceAnswer(mode: Exclude<EvidenceMode, 'direct'>) {
+  const kind = mode === 'conversation' ? mode : 'grounded';
+  const response = reply(kind, [], mode === 'reversed');
+  const text = (mode === 'unreadable' ? ' '.repeat(1025) : '') + response.text;
+  const before = text.indexOf(
+    '"',
+    text.indexOf('"answerKind":"') + '"answerKind":"'.length,
+  );
+  const after =
+    mode === 'grounded'
+      ? text.indexOf(discarded) + discarded.length
+      : before + 1;
+  const chunks = [
+    text.slice(0, before),
+    text.slice(before, after),
+    text.slice(after),
+  ];
+  return { chunks, response: { ...response, text } };
+}
+
 // The generator advances only when the adapter requests another packet. Its
 // next read would write the answer, so cancellation order needs no wall clock.
 export function streamedEvidenceFixture(
-  mode: 'grounded' | 'conversation' | 'direct' = 'grounded',
+  mode: EvidenceMode = 'grounded',
   remote = false,
   afterKind?: () => void,
 ) {
-  const question =
-    mode === 'conversation' ? '안녕하세요.' : '기록을 확인해 주세요.';
-  const { options, search } = boundedSearchFixture(true);
   const native = new FakeNativeBridge();
   const requests: LanguageModelRequest[] = [];
   const events: string[] = [];
+  const streamIds: string[] = [];
   const bridge: AppleFoundationModelsNativeBridge = {
     getAvailability: () => native.getAvailability(),
     cancel(id) {
@@ -70,6 +110,7 @@ export function streamedEvidenceFixture(
       _session,
       cancel,
     ): AsyncGenerator<AppleNativeStreamPacket> {
+      streamIds.push(id);
       requests.push(request);
       if (requests.length > 1) {
         yield { type: 'completed', response: reply('grounded', ['evidence']) };
@@ -79,15 +120,14 @@ export function streamedEvidenceFixture(
         yield { type: 'completed', response: selection };
         return;
       }
-      const prefix = '{"type":"result","value":{"answerKind":"';
+      const { chunks, response } = firstEvidenceAnswer(mode);
       let terminal = false;
       try {
-        yield { type: 'snapshot', text: prefix + 'grounded' };
+        yield { type: 'snapshot', text: chunks[0]! };
         events.push('kind');
         afterKind?.();
-        yield { type: 'snapshot', text: prefix + mode + '"' };
+        yield { type: 'snapshot', text: chunks.slice(0, 2).join('') };
         events.push('answer');
-        const response = reply(mode, []);
         yield { type: 'snapshot', text: response.text };
         terminal = true;
         yield { type: 'completed', response };
@@ -101,6 +141,25 @@ export function streamedEvidenceFixture(
     bridge,
     remote ? 'private-cloud-compute' : 'on-device',
   );
+  return {
+    ...evidenceWorkflow(provider, mode, remote),
+    bridge,
+    events,
+    streamIds,
+    requests,
+    native,
+  };
+}
+
+/** Every adapter sees the same scoped records and the real task selector. */
+export function evidenceWorkflow(
+  provider: LanguageModelProvider,
+  mode: EvidenceMode,
+  remote: boolean,
+) {
+  const question =
+    mode === 'conversation' ? '안녕하세요.' : '기록을 확인해 주세요.';
+  const { options, search } = boundedSearchFixture(true);
   const execution = {
     ...options.execution,
     providerId: provider.id,
@@ -119,14 +178,12 @@ export function streamedEvidenceFixture(
     ...workflow,
     task,
     request: question,
+    // Use the same context-dependent schema as the ordinary composer.
+    context: conversationWorkflowContext(fresh),
     initialEvidence: options.initialEvidence,
   };
   return {
     run,
-    bridge,
-    events,
-    requests,
-    native,
     search,
     fresh,
     lookup,

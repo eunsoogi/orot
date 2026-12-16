@@ -108,14 +108,11 @@ test('does not cancel when no read tool is available', async () => {
   expect(search).not.toHaveBeenCalled();
 });
 
-test.each(['remote', 'saved'] as const)(
-  'retains the full response and retry for %s runs',
-  async mode => {
-    const { run, events, requests } = setup('grounded', mode === 'remote');
-    const task =
-      mode === 'saved'
-        ? restoreConversationTask(freshConversationTask)!
-        : run.task;
+test.each([false, true])(
+  'retains the full response and retry for saved runs (remote %s)',
+  async remote => {
+    const { run, events, requests } = setup('grounded', remote);
+    const task = restoreConversationTask(freshConversationTask)!;
     expect(task).toBe(freshConversationTask);
     const result = await runMultiAgentWorkflow(
       { ...run, task },
@@ -151,7 +148,8 @@ test('fresh ordinary routes select replayable versions without rewriting saved p
     [compact, freshCompactOrdinaryConversationTask],
   ] as const) {
     expect(current.taskVersion).not.toBe(previous.taskVersion);
-    expect(current.systemPrompt).toBe(previous.systemPrompt);
+    expect(current.systemPrompt).toContain(previous.systemPrompt);
+    expect(current.systemPrompt).toContain('answerKind before answer');
     expect(restoreConversationTask(previous)).toBe(previous);
     expect(restoreConversationTask(current)).toBe(current);
     expect(previous.requiredEvidenceLookupMessages).toBeUndefined();
@@ -183,6 +181,8 @@ test('only a closed grounded value in the result envelope selects a read', () =>
     '{"type":"request_evidence","value":{"answerKind":"grounded"',
     '{"type":"result","other":{"answerKind":"grounded"',
     '{"type":"result","value":{"answer":"grounded"',
+    '{"type":"result","value":{"answer":"first","answerKind":"grounded"',
+    '{"type":"result","value":{"answer":{},"answerKind":"grounded"',
   ])
     expect(check(raw)).toBe(false);
   expect(check('{"type":"result", "value": {"answerKind": "grounded"')).toBe(

@@ -11,8 +11,8 @@ import { bindPossibilityClinicalRelevance } from '../possibilityClinicalRelevanc
 import { streamedEvidenceFixture } from '../testSupport/streamedEvidenceFixture';
 
 test.each([
-  [undefined, '86', '88'],
-  ['conversation', '87', '89'],
+  [undefined, '86', '88-ordered'],
+  ['conversation', '87', '89-ordered'],
 ] as const)(
   'keeps guided periods across cancellation (entry %s, saved %s, fresh %s)',
   async (entryIntent, savedVersion, freshVersion) => {
@@ -32,7 +32,8 @@ test.each([
       taskVersion: savedVersion,
     })!;
     expect(saved.systemPrompt).toContain('mode:"duration"');
-    expect(selected.systemPrompt).toBe(saved.systemPrompt);
+    expect(selected.systemPrompt).toContain(saved.systemPrompt);
+    expect(selected.systemPrompt).toContain('answerKind before answer');
     expect(saved.requiresEvidenceFromStream).toBeUndefined();
     expect(saved.requiredEvidenceLookupMessages).toBeUndefined();
 

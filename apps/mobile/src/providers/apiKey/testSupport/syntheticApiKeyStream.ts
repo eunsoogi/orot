@@ -1,5 +1,8 @@
-import type { LanguageModelRequest } from '@orot/model-runtime';
-import type { ApiHttpStreamPacket } from '../apiKeyProviderTypes';
+import type { LanguageModelRequest, ToolCall } from '@orot/model-runtime';
+import type {
+  ApiHttpStreamPacket,
+  ApiKeyProviderId,
+} from '../apiKeyProviderTypes';
 
 export const streamKey = 'synthetic-stream-key';
 export const streamRequest: LanguageModelRequest = {
@@ -26,13 +29,14 @@ const claudeFinish = {
   delta: { stop_reason: 'tool_use' },
   usage: { output_tokens: 3 },
 };
+const claudeTextStart = {
+  type: 'content_block_start',
+  index: 0,
+  content_block: { type: 'text', text: '' },
+};
 const claudeText = [
   claudeStart,
-  {
-    type: 'content_block_start',
-    index: 0,
-    content_block: { type: 'text', text: '' },
-  },
+  claudeTextStart,
   { type: 'future_event' },
   {
     type: 'content_block_delta',
@@ -116,6 +120,70 @@ export function streamFrame(json: unknown): ApiHttpStreamPacket {
       'event: message',
       `data: ${JSON.stringify(json)}`,
       '',
+    ],
+  };
+}
+
+/** Native frames for a split structured response. A withheld terminal lets
+ * the test prove cancellation before any subsequent output is available. */
+export function textFrames(
+  id: ApiKeyProviderId,
+  chunks: readonly string[],
+  finish: 'complete' | 'limited' | 'pending' = 'complete',
+) {
+  const limited = finish === 'limited';
+  const pending = finish === 'pending';
+  if (id === 'gemini-api')
+    return [
+      ...chunks.map(text => ({
+        candidates: [{ content: { parts: [{ text }] } }],
+      })),
+      ...(pending
+        ? []
+        : [
+            limited
+              ? { candidates: [{ finishReason: 'MAX_TOKENS' }] }
+              : geminiFinish,
+          ]),
+    ];
+  return [
+    claudeStart,
+    claudeTextStart,
+    ...chunks.map(text => ({
+      type: 'content_block_delta',
+      index: 0,
+      delta: { type: 'text_delta', text },
+    })),
+    ...(pending
+      ? []
+      : [
+          { type: 'content_block_stop', index: 0 },
+          {
+            type: 'message_delta',
+            delta: { stop_reason: limited ? 'max_tokens' : 'end_turn' },
+          },
+          claudeStop,
+        ]),
+  ];
+}
+
+/** The same tool selection can arrive as a completed request or an SSE turn. */
+export function toolReply(id: ApiKeyProviderId, call: ToolCall) {
+  const { name, id: callId, arguments: input } = call;
+  if (id === 'gemini-api') {
+    const parts = [{ functionCall: { id: callId, name, args: input } }];
+    const json = { candidates: [{ content: { parts }, finishReason: 'STOP' }] };
+    return { json, frames: [json] };
+  }
+  const tool = { type: 'tool_use', id: callId, name, input };
+  return {
+    json: { type: 'message', stop_reason: 'tool_use', content: [tool] },
+    frames: [
+      claudeStart,
+      { type: 'content_block_start', index: 0, content_block: tool },
+      { type: 'content_block_stop', index: 0 },
+      claudeFinish,
+      claudeStop,
     ],
   };
 }

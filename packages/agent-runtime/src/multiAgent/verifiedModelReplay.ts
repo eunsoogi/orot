@@ -2,7 +2,8 @@ import type { LanguageModelResponse } from '@orot/model-runtime';
 import type { ModelCallOutcome } from './modelCall';
 import { decodeTaskResponse } from './taskResponseDecoding';
 
-type VerifiedModelDecision = 'require_evidence' | 'repair_citation_envelope';
+type VerifiedModelDecision =
+  'require_evidence' | 'require_full_lookup' | 'repair_citation_envelope';
 
 export type VerifiedModelReplay = (
   response: LanguageModelResponse,
@@ -24,6 +25,10 @@ export function restoreVerifiedModelDecision(raw: string): ModelCallOutcome | un
   try {
     const { verifiedModelDecision } = JSON.parse(raw);
     if (verifiedModelDecision === 'require_evidence') return requiredEvidenceDecision();
+    // An unreadable prefix completed normally. Reconstruct that same retry
+    // without persisting a discarded response or re-running its generation.
+    if (verifiedModelDecision === 'require_full_lookup')
+      return { ...requiredEvidenceDecision(), resumeWithRequiredEvidence: 'full' };
     if (verifiedModelDecision === 'repair_citation_envelope')
       return {
         status: 'response',

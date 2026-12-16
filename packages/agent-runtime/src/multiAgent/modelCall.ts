@@ -28,7 +28,7 @@ export type ModelCallOutcome =
       readonly status: 'response';
       readonly response: LanguageModelResponse;
       /** A checked local decision, live or replayed, never supplied by a provider. */
-      readonly resumeWithRequiredEvidence?: true;
+      readonly resumeWithRequiredEvidence?: true | 'full';
       /** Live grant remains local while response evidence is checked. */
       readonly confirmAuthorization?: () => boolean;
     }
@@ -47,7 +47,7 @@ type LanguageModelTextEvent = Extract<
 >;
 export type ModelTextObserver = ((event: LanguageModelTextEvent) => void) & {
   readonly watchLookupAnswer?: true;
-  readonly requiresEvidenceFromStream?: (raw: string) => boolean;
+  readonly requiresEvidenceFromStream?: (raw: string, wire: LanguageModelRequest) => boolean;
   readonly projectOwnedTransport?: (event: LanguageModelTextEvent) => void;
 };
 // Returning an iterator is only a stop request; providers expose no stronger cancellation proof.

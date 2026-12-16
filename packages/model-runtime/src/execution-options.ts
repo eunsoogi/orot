@@ -11,6 +11,9 @@ export interface LanguageModelExecutionOptions {
   readonly analysisContextWindow?: number;
   /** Ephemeral observation only. Never included in the request or its identity. */
   readonly watchLookupAnswer?: true;
+  /** Only a buffered runtime consumer may inspect unvalidated schema text.
+   * It cannot authorize a result, a tool call or a user-visible preview. */
+  readonly privateStructuredDeltas?: true;
   /** Actual provider response processing observed, not dispatch, headers, or local readiness. */
   readonly onResponseStarted?: () => void;
   readonly midTurnSteering?: {

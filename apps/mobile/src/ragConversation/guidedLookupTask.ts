@@ -9,11 +9,11 @@ import type { RagConversationRunOptions } from './service';
 import { freshConversationTask } from './freshConversationTask';
 import { withVersionedConversationPrompt } from './possibilityClinicalRelevance';
 import {
-  compactEvidenceLookupTask,
+  orderedCompactEvidenceLookupTask,
   compactOrdinaryTask,
   conversationTaskForRequest,
   freshCompactOrdinaryConversationTask,
-  ordinaryEvidenceLookupTask,
+  orderedEvidenceLookupTask,
   withStreamedEvidenceLookup,
 } from './compactOrdinaryConversation';
 
@@ -34,10 +34,19 @@ const standard = withVersionedConversationPrompt(
 const compact = compactOrdinaryTask(standard, '87');
 const streamed = withStreamedEvidenceLookup(standard, '88');
 const streamedCompact = compactOrdinaryTask(streamed, '89');
+const ordered = withStreamedEvidenceLookup(standard, '88-ordered');
+const orderedCompact = compactOrdinaryTask(ordered, '89-ordered');
+
+/** Period guidance and stream ordering have independent replay identities. */
 export function restoreGuidedLookup(version: string) {
-  return [standard, compact, streamed, streamedCompact].find(
-    task => task.taskVersion === version,
-  );
+  return [
+    standard,
+    compact,
+    streamed,
+    streamedCompact,
+    ordered,
+    orderedCompact,
+  ].find(task => task.taskVersion === version);
 }
 
 export function guidedLookupTools(
@@ -65,8 +74,8 @@ export function freshGuidedLookup(options: RagConversationRunOptions) {
     )
   )
     return original;
-  if (original === ordinaryEvidenceLookupTask) return streamed;
-  if (original === compactEvidenceLookupTask) return streamedCompact;
+  if (original === orderedEvidenceLookupTask) return ordered;
+  if (original === orderedCompactEvidenceLookupTask) return orderedCompact;
   if (original === freshConversationTask) return standard;
   return original === freshCompactOrdinaryConversationTask ? compact : original;
 }
