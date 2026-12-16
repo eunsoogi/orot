@@ -9,6 +9,7 @@ import {
 import { t } from '../i18n';
 import { DietEditorEdgeScrollView } from './DietEditorEdgeScrollView';
 import { AppButton } from '../layout/AppButton';
+import { useNavigationRouteActions } from '../navigation/useNavigationRouteActions';
 import { AppText as Text } from '../layout/AppText';
 import { portionStyles } from './mealFoodPortionStyles';
 import { appTypography } from '../layout/appTypography';
@@ -47,12 +48,14 @@ export function MealFoodPortionPanel({
   onSave,
   onEditNutrition,
   saving,
+  allowModalSave = false,
 }: {
   item: MealMenuItem;
   partySize: number | null;
-  onSave(item: MealMenuItem): void;
+  onSave(item: MealMenuItem): void | Promise<void>;
   onEditNutrition?(): void;
   saving: boolean;
+  allowModalSave?: boolean;
 }) {
   const { fontScale } = useWindowDimensions();
   const [amount, setAmount] = useState(() => initialMealFoodAmount(item));
@@ -124,6 +127,28 @@ export function MealFoodPortionPanel({
   ]
     .filter(Boolean)
     .join(' ');
+  const save = () => {
+    setAttempted(true);
+    setPeople(people);
+    if (next) return onSave(next);
+  };
+  const saveLabel = t('diet.food.save');
+  const railSave = useNavigationRouteActions(
+    [
+      {
+        id: 'page:save-food-portion',
+        label: saveLabel,
+        accessibilityLabel: saveLabel,
+        testID: 'diet-food-portion-rail-save',
+        systemImageName: 'checkmark',
+        railAnchor: 'top',
+        disabled: saving,
+        busy: saving,
+        onPress: save,
+      },
+    ],
+    allowModalSave,
+  );
   return (
     <KeyboardAvoidingView
       style={portionStyles.surface}
@@ -212,11 +237,7 @@ export function MealFoodPortionPanel({
           spoken={preview}
           invalid={!next && attempted}
           saving={saving}
-          onSave={() => {
-            setAttempted(true);
-            setPeople(people);
-            if (next) onSave(next);
-          }}
+          onSave={railSave ? undefined : save}
         />
       </DietEditorEdgeScrollView>
     </KeyboardAvoidingView>

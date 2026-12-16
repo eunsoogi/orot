@@ -20,7 +20,7 @@ export function MealFoodPortionFooter({
   spoken: string;
   invalid: boolean;
   saving: boolean;
-  onSave(): void;
+  onSave?(): void;
 }) {
   return (
     <View style={portionStyles.card} testID="diet-food-portion-action">
@@ -47,12 +47,14 @@ export function MealFoodPortionFooter({
           {t('diet.food.portionInvalid')}
         </Text>
       ) : null}
-      <AppButton
-        busy={saving}
-        onPress={onSave}
-        title={t('diet.food.save')}
-        style={styles.save}
-      />
+      {onSave ? (
+        <AppButton
+          busy={saving}
+          onPress={onSave}
+          title={t('diet.food.save')}
+          style={styles.save}
+        />
+      ) : null}
     </View>
   );
 }
