@@ -5,7 +5,7 @@ import {
 } from './SettingsFeatureCatalogAction';
 import type { ApiKeyCatalogControls } from '../apiKey/useApiKeySelectionOptions';
 import { useState, type ReactNode } from 'react';
-import { ProviderCatalogAccount } from './ProviderCatalogAccount';
+import { FeatureModelCatalogIssue } from './FeatureModelCatalogIssue';
 import { t } from '../../i18n';
 import { apiKeyProviderDescriptor } from '../apiKey/apiKeyProviderRegistry';
 import { isCalendarDecisionsProvider } from '../calendarDecisions/calendarDecisionsIdentity';
@@ -166,11 +166,8 @@ export function FeatureLanguageModelPicker({
       }}
       catalogAction={catalogAction}
       catalogStatus={
-        plan ? (
-          <ProviderCatalogAccount
-            setup={{ ...plan, onOpenAccounts: undefined }}
-            showAction={false}
-          />
+        plan?.statusIsError && plan.statusMessage ? (
+          <FeatureModelCatalogIssue message={plan.statusMessage} />
         ) : null
       }
     />

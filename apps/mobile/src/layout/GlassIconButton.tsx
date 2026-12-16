@@ -169,12 +169,48 @@ export function SystemSelectionMenu({
   readonly choices: readonly SystemSelectionChoice[];
   readonly disabled?: boolean;
   readonly onSelect: (id: string) => void;
-  readonly children: ReactNode;
+  readonly children: ReactNode | ((control: ReactNode) => ReactNode);
   readonly testID: string;
 }) {
   const blocked = disabled || choices.length === 0;
   const live = useRef({ choices, onSelect, blocked });
   live.current = { choices, onSelect, blocked };
+  const control = NativeButton ? (
+    <NativeButton
+      actionLabel={label}
+      actionHint=""
+      actionSelected={false}
+      actionTestID={testID}
+      symbolName=""
+      visualScale={1}
+      disabled={Boolean(blocked)}
+      busy={false}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityValue={{ text: value }}
+      accessibilityState={{ disabled: Boolean(blocked) }}
+      selector={{
+        value,
+        choices: choices.map(choice => ({
+          ...choice,
+          checked: selected === choice.id,
+        })),
+      }}
+      onGlassIconPress={() => {}}
+      onMenuChoice={({ nativeEvent: { id } }) => {
+        const current = live.current;
+        if (
+          !current.blocked &&
+          current.choices.some(choice => choice.id === id && !choice.disabled)
+        )
+          current.onSelect(id);
+      }}
+      style={StyleSheet.absoluteFill}
+    />
+  ) : null;
+  // A shared list row may place a second accessible action above this full-row
+  // native hit target while keeping that action in its natural layout.
+  if (typeof children === 'function') return <>{children(control)}</>;
   return (
     <View>
       <View
@@ -184,41 +220,7 @@ export function SystemSelectionMenu({
       >
         {children}
       </View>
-      {NativeButton ? (
-        <NativeButton
-          actionLabel={label}
-          actionHint=""
-          actionSelected={false}
-          actionTestID={testID}
-          symbolName=""
-          visualScale={1}
-          disabled={Boolean(blocked)}
-          busy={false}
-          accessibilityRole="button"
-          accessibilityLabel={label}
-          accessibilityValue={{ text: value }}
-          accessibilityState={{ disabled: Boolean(blocked) }}
-          selector={{
-            value,
-            choices: choices.map(choice => ({
-              ...choice,
-              checked: selected === choice.id,
-            })),
-          }}
-          onGlassIconPress={() => {}}
-          onMenuChoice={({ nativeEvent: { id } }) => {
-            const current = live.current;
-            if (
-              !current.blocked &&
-              current.choices.some(
-                choice => choice.id === id && !choice.disabled,
-              )
-            )
-              current.onSelect(id);
-          }}
-          style={StyleSheet.absoluteFill}
-        />
-      ) : null}
+      {control}
     </View>
   );
 }

@@ -100,6 +100,7 @@ export function buildVoiceSettingsOptions({
         saved={saved}
         editable={apiSelectable && !!(livePreferences || canEditPreferences)}
         cached={!catalog.fresh}
+        featureRows={compact}
         busy={busy || pairedSave.busy}
         override={livePreferences}
         status={

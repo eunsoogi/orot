@@ -14,6 +14,7 @@ export function VoicePairPreferences({
   saved,
   cached,
   editable,
+  featureRows,
   busy,
   override,
   status,
@@ -24,6 +25,7 @@ export function VoicePairPreferences({
   readonly saved?: RestorableLiveResponsesSettings;
   readonly cached: boolean;
   readonly editable: boolean;
+  readonly featureRows: boolean;
   readonly busy: boolean;
   readonly override?: ComponentProps<typeof LiveVoicePreferencesPanel>;
   /** Live tools consent state, below language and voice in both branches. */
@@ -36,7 +38,7 @@ export function VoicePairPreferences({
   );
   const preferences = !editable ? (
     cached ? (
-      <SavedLiveVoicePreferences settings={saved} />
+      <SavedLiveVoicePreferences settings={saved} featureRows={featureRows} />
     ) : null
   ) : (
     <LiveVoicePreferencesPanel
@@ -48,6 +50,7 @@ export function VoicePairPreferences({
         store: reader,
         authorityRevision: revision,
       })}
+      featureRows={featureRows}
       saveRevision={saveRevision ?? override?.saveRevision}
     />
   );

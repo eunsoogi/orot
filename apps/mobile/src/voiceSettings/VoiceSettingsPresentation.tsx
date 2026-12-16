@@ -1,17 +1,13 @@
 import type { ComponentProps, ReactNode } from 'react';
 import { View } from 'react-native';
-import { t } from '../i18n';
-import { AppText as Text } from '../layout/AppText';
 import type { FeatureSectionState } from '../providers/selection/FeatureSectionState';
 import { FeatureVoiceModelPicker } from './FeatureVoiceModelPicker';
 import { VoiceModelGroups } from './VoiceModelGroups';
-import { providerSettingsStyles as shared } from '../layout/providerSettingsPresentation';
 import { VoiceSettingsSaveSection } from './VoiceSettingsSaveSection';
 
 export function VoiceSettingsPresentation({
   section,
   active,
-  unavailable,
   overlay,
   compact,
   compactDetails,
@@ -20,7 +16,6 @@ export function VoiceSettingsPresentation({
 }: {
   readonly section?: FeatureSectionState;
   readonly active: boolean;
-  readonly unavailable: boolean;
   readonly overlay: ReactNode;
   readonly compact: Omit<
     ComponentProps<typeof FeatureVoiceModelPicker>,
@@ -32,13 +27,6 @@ export function VoiceSettingsPresentation({
 }) {
   return (
     <View testID="voice-settings-panel">
-      {unavailable ? (
-        <View style={shared.catalogContent}>
-          <Text accessibilityRole="alert">
-            {t('modelSettings.liveVoicePairRecovery')}
-          </Text>
-        </View>
-      ) : null}
       {active ? overlay : null}
       {section ? (
         <FeatureVoiceModelPicker

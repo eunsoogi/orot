@@ -175,13 +175,11 @@ export function CalendarModelSettingsPanel({
       ? {
           label: t('modelSettings.confirmLanguage'),
           id: 'confirm-calendar-model',
-          cancelID: 'cancel-calendar-model',
           testID: 'provider-selection-confirm',
           blocked: !canConfirm,
           busy: saving,
           reason: canConfirm ? null : t('modelSettings.accountReadFailed'),
           onSave: confirm,
-          onCancel: () => setPending(null),
         }
       : undefined,
   );
@@ -192,6 +190,7 @@ export function CalendarModelSettingsPanel({
     confirm,
     () => setPending(null),
     !featureCommit && (featureSection?.active ?? true),
+    !featureSection,
   );
   const savedOption = all.find(
     option =>
@@ -230,6 +229,7 @@ export function CalendarModelSettingsPanel({
       {pending ? (
         <ProviderSelectionConfirmation
           inlineConsent={false}
+          hideHelperCopy={Boolean(featureSection)}
           summaryAbove
           hasActionDock={featureCommit || hasDock}
           option={current ?? pending}
@@ -242,6 +242,7 @@ export function CalendarModelSettingsPanel({
           saving={saving}
           onConfirm={confirm}
           onCancel={() => setPending(null)}
+          allowInlineCancel={!featureSection}
         />
       ) : null}
     </View>
