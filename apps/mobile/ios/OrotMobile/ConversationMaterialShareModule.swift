@@ -4,37 +4,6 @@ import UIKit
 
 extension OrotCanonicalEncounterStore: ConversationMaterialReading {}
 
-/// An empty placeholder is safe for activity discovery. Only a concrete
-/// destination may request the checked answer after presentation completes.
-@MainActor
-final class ConversationMaterialItem: NSObject, UIActivityItemSource {
-    let grant: ConversationMaterialGrant
-    let ownsPresentation: (UIActivityViewController) -> Bool
-
-    init(grant: ConversationMaterialGrant, ownsPresentation: @escaping (UIActivityViewController) -> Bool) {
-        self.grant = grant
-        self.ownsPresentation = ownsPresentation
-    }
-
-    nonisolated func activityViewControllerPlaceholderItem(_: UIActivityViewController) -> Any {
-        "" as NSString
-    }
-
-    nonisolated func activityViewController(
-        _ activity: UIActivityViewController,
-        itemForActivityType type: UIActivity.ActivityType?,
-    ) -> Any? {
-        guard Thread.isMainThread, type != nil else { return nil }
-        return MainActor.assumeIsolated {
-            var result: NSString?
-            let accepted = grant.deliver(current: { self.ownsPresentation(activity) }) { answer in
-                result = answer as NSString
-            }
-            return accepted ? result : nil
-        }
-    }
-}
-
 @MainActor
 private final class ConversationMaterialPresentation {
     let token = UUID().uuidString.lowercased()

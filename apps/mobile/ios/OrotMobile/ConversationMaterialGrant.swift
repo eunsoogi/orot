@@ -1,5 +1,8 @@
 import CryptoKit
 import Foundation
+#if canImport(UIKit)
+    import UIKit
+#endif
 
 /// The app's canonical connection is the only production reader. It runs the
 /// callback synchronously with competing writers excluded, including at delivery.
@@ -139,3 +142,65 @@ final class ConversationMaterialGrant {
         return true
     }
 }
+
+#if canImport(UIKit)
+    #if OROT_TESTS && (targetEnvironment(simulator) || targetEnvironment(macCatalyst))
+        private extension ConversationMaterialGrant {
+            var awaitingFirstItem: Bool {
+                phase == .presented && !delivered
+            }
+        }
+    #endif
+
+    /// An empty placeholder is safe for activity discovery. Only a concrete
+    /// destination may request the checked answer after presentation completes.
+    @MainActor
+    final class ConversationMaterialItem: NSObject, UIActivityItemSource {
+        #if OROT_TESTS && (targetEnvironment(simulator) || targetEnvironment(macCatalyst))
+            static let willProvideItem = Notification.Name("OrotConversationMaterialWillProvideItem")
+            static let didProvideItem = Notification.Name("OrotConversationMaterialDidProvideItem")
+            private var observedRequest = false
+        #endif
+
+        let grant: ConversationMaterialGrant
+        let ownsPresentation: (UIActivityViewController) -> Bool
+
+        init(grant: ConversationMaterialGrant, ownsPresentation: @escaping (UIActivityViewController) -> Bool) {
+            self.grant = grant
+            self.ownsPresentation = ownsPresentation
+        }
+
+        nonisolated func activityViewControllerPlaceholderItem(_: UIActivityViewController) -> Any {
+            "" as NSString
+        }
+
+        nonisolated func activityViewController(
+            _ activity: UIActivityViewController,
+            itemForActivityType type: UIActivity.ActivityType?,
+        ) -> Any? {
+            guard Thread.isMainThread, type != nil else { return nil }
+            return MainActor.assumeIsolated {
+                #if OROT_TESTS && (targetEnvironment(simulator) || targetEnvironment(macCatalyst))
+                    // Synchronous, controller-scoped fixture changes land after a concrete
+                    // request but before the original reader and owner are checked again.
+                    let observe = !observedRequest && grant.awaitingFirstItem && ownsPresentation(activity)
+                    if observe, let type {
+                        observedRequest = true
+                        NotificationCenter.default.post(name: Self.willProvideItem, object: activity, userInfo: ["activityType": type.rawValue])
+                    }
+                #endif
+                var result: NSString?
+                let accepted = grant.deliver(current: { self.ownsPresentation(activity) }) { answer in
+                    result = answer as NSString
+                }
+                #if OROT_TESTS && (targetEnvironment(simulator) || targetEnvironment(macCatalyst))
+                    // Report only the decision. The observer never receives the answer.
+                    if observe {
+                        NotificationCenter.default.post(name: Self.didProvideItem, object: activity, userInfo: ["provided": accepted && result != nil])
+                    }
+                #endif
+                return accepted ? result : nil
+            }
+        }
+    }
+#endif

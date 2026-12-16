@@ -4,10 +4,11 @@ import SQLite3
 
 /// Exercise the shipping query with synthetic records on host SQLite.
 /// The production SQLCipher connection and UIKit presentation are separate checks.
-private final class MaterialStore: ConversationMaterialReading {
+final class MaterialStore: ConversationMaterialReading {
     let db: OpaquePointer
     var open = true
     var inspecting = false
+    private(set) var reads = 0
     let selection: ConversationMaterialSelection
 
     init(pattern: Bool = false, path: String = ":memory:") {
@@ -58,6 +59,7 @@ private final class MaterialStore: ConversationMaterialReading {
 
     func withConversationMaterial(id: String, inspect: (String) -> Bool) -> Bool {
         guard open, !inspecting else { return false }
+        reads += 1
         change("BEGIN IMMEDIATE")
         defer { change("ROLLBACK") }
         var statement: OpaquePointer?
@@ -82,11 +84,11 @@ private final class MaterialStore: ConversationMaterialReading {
 enum ConversationMaterialShareHostRegression {
     private static let digest = SHA256.hash(data: Data("저장한 답변".utf8)).map { String(format: "%02x", $0) }.joined()
 
-    private static func issue(_ store: MaterialStore) -> ConversationMaterialGrant {
+    static func issue(_ store: MaterialStore) -> ConversationMaterialGrant {
         ConversationMaterialGrant(selection: store.selection, store: store, current: { true })!
     }
 
-    private static func present(_ grant: ConversationMaterialGrant, _ store: MaterialStore) {
+    static func present(_ grant: ConversationMaterialGrant, _ store: MaterialStore, beforeConfirmation: () -> Void = {}) {
         var shown = 0
         precondition(grant.present(approvedDigest: digest, current: { true }) {
             precondition(store.inspecting)
@@ -94,6 +96,7 @@ enum ConversationMaterialShareHostRegression {
         })
         precondition(shown == 1)
         precondition(!grant.deliver(current: { true }) { _ in fatalError("Premature content") })
+        beforeConfirmation()
         precondition(grant.confirmPresentation())
     }
 
@@ -206,6 +209,9 @@ enum ConversationMaterialShareHostRegression {
         validateRevisions()
         validateRefusals()
         try validateExternalChange()
+        #if OROT_TESTS && targetEnvironment(macCatalyst)
+            validateDestinationRequests()
+        #endif
         print("Conversation material query, revision and delivery checks passed")
     }
 }
