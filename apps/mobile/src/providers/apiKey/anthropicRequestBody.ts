@@ -75,22 +75,32 @@ export function anthropicRequestBody(
   const first = messages[0];
   // Every request that reaches this wire already passed the provider's
   // existing permission check. An ordered Conversation request with tools gets
-  // one marker after tools + system and one after real history, by default.
-  // No top-level auto marker, explicit TTL or marker on the current turn.
+  // one marker after tools + system and, with history, markers on its last two
+  // history blocks, by default (at most 3 of the 4 allowed). History is one
+  // block per earlier exchange in append order, so the last block of turn N is
+  // the second-to-last of turn N+1: the next turn reads turn N's history at the
+  // same boundary and writes its own. A continuation in the same turn repeats
+  // every block. No top-level auto marker, explicit TTL or marker on the
+  // current turn.
   // https://platform.claude.com/docs/en/build-with-claude/prompt-caching
+  const prefix = request.conversationPrefix;
   const cache =
-    request.conversationPrefix &&
+    prefix &&
     request.tools?.length &&
     system &&
     first?.role === 'user' &&
     first.content[0]?.type === 'text';
   const cache_control = { type: 'ephemeral' };
+  const history = prefix?.hasHistory ? (prefix.historyBlocks ?? 1) : 0;
+  // Only text blocks that precede the current turn can be marked.
   if (
     cache &&
-    request.conversationPrefix?.hasHistory &&
-    first.content.length > 1
+    history > 0 &&
+    first.content.length > history &&
+    first.content.slice(0, history).every(block => block.type === 'text')
   )
-    first.content[0] = { ...first.content[0], cache_control };
+    for (const at of [history - 2, history - 1].filter(index => index >= 0))
+      first.content[at] = { ...first.content[at]!, cache_control };
   const strict = (request.tools?.length ?? 0) <= anthropicStrictToolLimit;
   return {
     model: modelId,

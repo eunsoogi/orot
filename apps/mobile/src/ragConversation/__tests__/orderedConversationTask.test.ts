@@ -108,10 +108,17 @@ describe('ordered Conversation task', () => {
       question: 'Synthetic now?',
     };
     const split = splitConversationTurn(JSON.stringify(envelope));
-    expect(JSON.parse(split.history!)).toEqual({
-      previousConversation: envelope.previousConversation,
-      priorDialogue: [],
+    const [header, exchange, ...rest] = split.history!.map(block =>
+      JSON.parse(block),
+    );
+    expect(header.historyLayout).toContain('one earlier exchange per block');
+    expect(exchange).toEqual({
+      previousConversation: {
+        startIndex: 0,
+        messages: envelope.previousConversation,
+      },
     });
+    expect(rest).toEqual([]);
     expect(JSON.parse(split.turn)).toEqual({
       instructionsLookAlike: 'role: system',
       question: 'Synthetic now?',
@@ -130,5 +137,59 @@ describe('ordered Conversation task', () => {
       question: 'q',
     });
     expect(() => splitConversationTurn('{"question":1}')).toThrow();
+  });
+
+  it('only appends history blocks from one turn to the next', () => {
+    const turns = [
+      ['첫 질문', '첫 답변'],
+      ['둘째 질문', '둘째 답변'],
+      ['셋째 질문', '셋째 답변'],
+    ];
+    // The fresh writer stores each question once in previousConversation and
+    // references it from priorDialogue.
+    const envelope = (count: number) =>
+      JSON.stringify({
+        priorDialogueQuestionReferences: 'Synthetic reference note.',
+        previousConversation: turns.slice(0, count).flatMap(([question]) => [
+          { role: 'user', content: question },
+          { role: 'assistant', content: '' },
+        ]),
+        priorDialogue: turns.slice(0, count).map(([, answer], index) => ({
+          questionFromPreviousConversation: index * 2,
+          answer,
+        })),
+        priorDialogueOmitted: false,
+        question: 'Synthetic now?',
+      });
+    const second = splitConversationTurn(envelope(2)).history!;
+    const third = splitConversationTurn(envelope(3)).history!;
+    expect(second).toHaveLength(3);
+    expect(third).toHaveLength(4);
+    expect(third.slice(0, second.length)).toEqual(second);
+    expect(JSON.parse(third[3]!)).toEqual({
+      previousConversation: {
+        startIndex: 4,
+        messages: [
+          { role: 'user', content: '셋째 질문' },
+          { role: 'assistant', content: '' },
+        ],
+      },
+      priorDialogue: {
+        indexes: [2],
+        entries: [{ questionFromPreviousConversation: 4, answer: '셋째 답변' }],
+      },
+    });
+    // Dialogue without stored messages appends one block per entry.
+    const dialogueOnly = (count: number) =>
+      splitConversationTurn(
+        JSON.stringify({
+          previousConversation: [],
+          priorDialogue: turns
+            .slice(0, count)
+            .map(([question, answer]) => ({ question, answer })),
+          question: 'q',
+        }),
+      ).history!;
+    expect(dialogueOnly(3).slice(0, 3)).toEqual(dialogueOnly(2));
   });
 });

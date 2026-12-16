@@ -90,4 +90,30 @@ describe('Claude cache markers', () => {
     expect(markers(anthropicRequestBody('claude-synthetic', request))).toBe(0);
     for (const wire of wires(request)) expect(markers(wire)).toBe(0);
   });
+
+  it('marks only the last two of several history blocks', () => {
+    const [shared, history, ...rest] = second.messages;
+    const request: LanguageModelRequest = {
+      ...second,
+      messages: [
+        shared!,
+        { role: 'user', content: 'Synthetic history header.' },
+        { role: 'user', content: 'Synthetic first exchange.' },
+        history!,
+        ...rest,
+      ],
+      conversationPrefix: { hasHistory: true, historyBlocks: 3 },
+    };
+    const body = anthropicRequestBody('claude-synthetic', request);
+    const blocks = body.messages[0].content as Record<string, unknown>[];
+    expect(blocks.map(block => 'cache_control' in block)).toEqual([
+      false,
+      true,
+      true,
+      false,
+      false,
+    ]);
+    expect(markers(body)).toBe(3);
+    for (const wire of wires(request)) expect(markers(wire)).toBe(3);
+  });
 });

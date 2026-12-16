@@ -83,7 +83,8 @@ describe.each([
 
     // Ordered requests are marked by default; the one-time correction keeps
     // its earlier layout and has none. Never above the vendor limit of four.
-    const historyMarks = withHistory ? 2 : 1;
+    // With history: a header block and one exchange block, both marked.
+    const historyMarks = withHistory ? 3 : 1;
     expect(markers(opening)).toBe(historyMarks);
     expect(markers(required)).toBe(1);
     expect(markers(correction)).toBe(0);
@@ -101,7 +102,9 @@ describe.each([
     expect(typeof correction.system).toBe('string');
     if (withHistory) {
       for (const wire of [opening, final]) {
-        const [marked, ...rest] = wire.messages[0]!.content;
+        const [header, marked, ...rest] = wire.messages[0]!.content;
+        expect(header?.cache_control).toEqual({ type: 'ephemeral' });
+        expect(header?.text).toContain('historyLayout');
         expect(marked?.cache_control).toEqual({ type: 'ephemeral' });
         expect(marked?.text).toContain('지난주 기록을 확인했어요.');
         expect(marked?.text).not.toContain(question);
@@ -143,9 +146,9 @@ describe('Claude 75-prefix Conversation', () => {
     const [first, last] = wires as [Wire, Wire];
     expect(last.tool_choice).toEqual({ type: 'none' });
     for (const wire of wires) {
-      expect(markers(wire)).toBe(2);
+      expect(markers(wire)).toBe(3);
       expect(stable(wire)).toBe(stable(first));
-      expect(wire.messages[0]!.content[0]?.text).toContain(
+      expect(wire.messages[0]!.content[1]?.text).toContain(
         'previousConversation',
       );
     }

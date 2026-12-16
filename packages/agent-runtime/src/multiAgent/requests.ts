@@ -204,7 +204,8 @@ export async function buildTaskRequest<TResult>(
       systemPrompt,
       split
         ? [
-            ...(split.history ? [{ role: 'user' as const, content: split.history }] : []),
+            // One user message per history block keeps each earlier exchange a separate block.
+            ...(split.history ?? []).map((content) => ({ role: 'user' as const, content })),
             ...(research ? [{ role: 'user' as const, content: capacity }] : []),
             ...bodyMessages.slice(1),
             { role: 'user', content: split.turn },
@@ -220,7 +221,13 @@ export async function buildTaskRequest<TResult>(
     if (!supportsMessages) return { status: 'unsupported_input' };
     const request: LanguageModelRequest = {
       messages,
-      ...(split ? { conversationPrefix: { hasHistory: Boolean(split.history) } } : {}),
+      ...(split
+        ? {
+            conversationPrefix: split.history?.length
+              ? { hasHistory: true, historyBlocks: split.history.length }
+              : { hasHistory: false },
+          }
+        : {}),
       ...requestControls(provider, budget, 0.2),
     };
     const completedRequest = nativeResponseFormat

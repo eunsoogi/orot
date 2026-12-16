@@ -3,7 +3,8 @@ import { priorDialogue } from './priorDialogue';
 import { isObject, priorMessages } from './taskHistory';
 
 /** Split the task's own JSON envelope, never role labels or delimiters in user text.
- * History remains one untrusted data block with its existing reference indexes. */
+ * History stays untrusted data with its existing reference indexes, sent as
+ * blocks in append order (see `historyBlocks`). */
 export function splitConversationTurn(content: string) {
   const payload: unknown = JSON.parse(content);
   if (
@@ -33,10 +34,82 @@ export function splitConversationTurn(content: string) {
   };
   return previousConversation.length || dialogue.length || priorDialogueSummary
     ? {
-        history: JSON.stringify(history),
+        history: historyBlocks(
+          {
+            priorDialogueSummary,
+            priorDialogueSummaryScope,
+            priorDialogueQuestionReferences,
+            priorDialogueOmitted,
+          },
+          previousConversation,
+          dialogue,
+        ),
         turn: JSON.stringify({ ...turn, question }),
       }
     : { turn: JSON.stringify({ ...history, ...turn, question }) };
+}
+
+const historyLayout =
+  'History continues in the following blocks in order, one earlier exchange per block. previousConversation.startIndex is the zero-based position of the first message of a block in the full previousConversation list, and priorDialogue.indexes are the zero-based positions of its entries in the full priorDialogue list. questionFromPreviousConversation keeps indexing the full previousConversation.';
+
+/** One header block, then one block per earlier exchange. A new turn only
+ * appends an exchange, so every earlier block keeps its exact bytes and a
+ * cache boundary at the end of turn N's history is still a block boundary in
+ * turn N+1. Compaction, a new summary or a trimmed window changes the header
+ * or the first blocks, which is expected to lose the cached history.
+ *
+ * An exchange starts at a user message of previousConversation. A
+ * priorDialogue entry joins the exchange of the message it references. Entries
+ * without a reference follow in order: alone when there is no
+ * previousConversation, otherwise after every exchange. */
+function historyBlocks(
+  header: Record<string, unknown>,
+  messages: readonly unknown[],
+  dialogue: readonly unknown[],
+): string[] {
+  const starts = messages.flatMap((message, index) =>
+    index === 0 || (isObject(message) && message.role === 'user')
+      ? [index]
+      : [],
+  );
+  const exchangeOf = (index: number) =>
+    starts.reduce((found, start, at) => (start <= index ? at : found), 0);
+  const attached = new Map<number, number[]>();
+  const loose: number[] = [];
+  dialogue.forEach((entry, index) => {
+    const ref = isObject(entry)
+      ? entry.questionFromPreviousConversation
+      : undefined;
+    if (typeof ref === 'number' && ref >= 0 && ref < messages.length) {
+      const at = exchangeOf(ref);
+      attached.set(at, [...(attached.get(at) ?? []), index]);
+    } else loose.push(index);
+  });
+  const block = (from: number, to: number, entries: readonly number[]) =>
+    JSON.stringify({
+      ...(to > from
+        ? {
+            previousConversation: {
+              startIndex: from,
+              messages: messages.slice(from, to),
+            },
+          }
+        : {}),
+      ...(entries.length
+        ? {
+            priorDialogue: {
+              indexes: entries,
+              entries: entries.map(index => dialogue[index]),
+            },
+          }
+        : {}),
+    });
+  const exchanges = starts.map((start, at) =>
+    block(start, starts[at + 1] ?? messages.length, attached.get(at) ?? []),
+  );
+  // Each loose entry is its own block so appending one keeps earlier bytes.
+  const rest = loose.map(index => block(0, 0, [index]));
+  return [JSON.stringify({ ...header, historyLayout }), ...exchanges, ...rest];
 }
 
 /** Compact only the request projection, after the existing source validation.

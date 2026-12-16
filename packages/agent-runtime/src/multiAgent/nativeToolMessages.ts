@@ -47,7 +47,9 @@ export function toolPromptMessages(
       ...(required ? [{ role: 'system' as const, content: required }] : []),
       ...continuation,
     ];
-  const boundary = request.conversationPrefix.hasHistory ? 2 : 1;
+  // System message, then every history block. Guidance follows the history.
+  const { hasHistory, historyBlocks } = request.conversationPrefix;
+  const boundary = 1 + (hasHistory ? (historyBlocks ?? 1) : 0);
   const guidance = available ? required : exhausted;
   return [
     ...request.messages.slice(0, 1),
