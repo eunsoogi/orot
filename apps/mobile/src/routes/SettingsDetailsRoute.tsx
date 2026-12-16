@@ -1,3 +1,4 @@
+import { isRegistryApiKeyAccountRoute } from '../providers/apiKey/apiKeyAccountNavigation';
 import type {
   ProviderSelection,
   ProviderSelectionOption,
@@ -69,8 +70,6 @@ export function SettingsDetailsRoute({
         />
       );
     case 'settings-account-openai-api':
-    case 'settings-account-anthropic-api':
-    case 'settings-account-gemini-api':
       return <SettingsApiAccountRoute route={route} />;
     case 'settings-health-data': // Older route callers use the combined destination.
     case 'settings-privacy':
@@ -102,6 +101,8 @@ export function SettingsDetailsRoute({
     case 'settings-backup':
       return <SettingsBackupRoute />;
     default:
-      return null;
+      return isRegistryApiKeyAccountRoute(route) ? (
+        <SettingsApiAccountRoute route={route} />
+      ) : null;
   }
 }

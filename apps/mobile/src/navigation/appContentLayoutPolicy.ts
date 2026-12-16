@@ -1,3 +1,4 @@
+import { isRegistryApiKeyAccountRoute } from '../providers/apiKey/apiKeyAccountNavigation';
 import type { NavigationRoute } from './navigationController';
 import type { NavigationRootTabs } from './rootTabs';
 
@@ -29,8 +30,7 @@ export const appContentLayoutOwner: NavigationRouteLayoutPolicy<string> = (
     route.name === 'settings-accounts' ||
     route.name === 'settings-account-chatgpt' ||
     route.name === 'settings-account-openai-api' ||
-    route.name === 'settings-account-anthropic-api' ||
-    route.name === 'settings-account-gemini-api' ||
+    isRegistryApiKeyAccountRoute(route.name) ||
     route.name === 'appointments' ||
     // Menu analysis centers its progress ring in the usable lane; consent scrolls inside it.
     route.name === 'diet-menu-analysis' ||

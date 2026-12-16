@@ -9,12 +9,13 @@ import { appSpacing } from '../layout/appSpacing';
 import { settingsPageStyles } from '../layout/settingsPagePresentation';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import { NavigationRouteScrollView } from '../navigation/NavigationRouteScrollView';
-import { nativeChatGPTSelectionServices } from '../providers/selection/chatGPTServices';
+import { readExternalChatGPTConnection } from '../providers/selection/externalAccountConnection';
 import { apiKeyProviders } from '../providers/apiKey/apiKeyProviderRegistry';
 import { apiKeyCredentialStore } from '../providers/apiKey/apiKeyCredentialStore';
 import { OpenAIApiKeyAccountCard } from '../voiceSettings/OpenAIApiKeyAccountCard';
 import { RegistryApiKeyAccountCard } from '../providers/apiKey/RegistryApiKeyAccountCard';
 import { openAIApiKeyAccountAdapter } from '../voiceSettings/openAIApiKeyAccount';
+import { apiKeyAccountSymbol } from '../providers/apiKey/apiKeyAccountNavigation';
 import type { ApiKeyProviderId } from '../providers/apiKey/apiKeyProviderTypes';
 import type { AiFeatureServiceDependencies } from '../aiFeatures/integration/featureServices';
 import { SettingsRouteRow } from './SettingsRouteRows';
@@ -34,20 +35,14 @@ const providers = [
   ...apiKeyProviders.map(descriptor => ({
     id: descriptor.id,
     name: descriptor.displayName,
-    symbol: descriptor.id === 'anthropic-api' ? 'sparkle' : 'sparkles',
+    symbol: apiKeyAccountSymbol(descriptor.id),
     tone: 'purple' as const,
   })),
 ] as const;
 
-async function readConnection(
-  id: ProviderId,
-  chatGPT: ChatGPTServices,
+async function readLocalApiStatus(
+  id: Exclude<ProviderId, 'chatgpt'>,
 ): Promise<boolean> {
-  if (id === 'chatgpt') {
-    return (await chatGPT.listAccounts()).some(
-      account => !account.requiresSignIn && account.hasDirectPlanAccess,
-    );
-  }
   if (id === 'openai-api')
     return (await openAIApiKeyAccountAdapter.status()).connected;
   const descriptor = apiKeyProviders.find(candidate => candidate.id === id);
@@ -93,16 +88,18 @@ function AccountPage({
 /** The list owns only plain connection states; credential forms mount on their own routes. */
 export function SettingsAccountsRoute({
   active,
-  chatGPTServices = nativeChatGPTSelectionServices,
+  chatGPTServices,
   onOpen,
+  readApiStatus = readLocalApiStatus,
 }: {
   readonly active: boolean;
   readonly chatGPTServices?: ChatGPTServices;
   readonly onOpen: (route: SettingsAccountDetailRoute) => void;
+  readonly readApiStatus?: typeof readLocalApiStatus;
 }) {
   useAccountPageNavigation();
   const [states, setStates] = useState<{
-    owner: ChatGPTServices;
+    owner?: ChatGPTServices;
     values: Partial<Record<ProviderId, ConnectionState>>;
   }>(() => ({ owner: chatGPTServices, values: {} }));
   useEffect(() => {
@@ -119,15 +116,21 @@ export function SettingsAccountsRoute({
           },
         }));
       }
-      readConnection(id, chatGPTServices).then(
-        connected => publish(connected ? 'connected' : 'disconnected'),
-        () => publish('unavailable'),
-      );
+      Promise.resolve()
+        .then(() =>
+          id === 'chatgpt'
+            ? readExternalChatGPTConnection(chatGPTServices)
+            : readApiStatus(id),
+        )
+        .then(
+          connected => publish(connected ? 'connected' : 'disconnected'),
+          () => publish('unavailable'),
+        );
     }
     return () => {
       current = false;
     };
-  }, [active, chatGPTServices]);
+  }, [active, chatGPTServices, readApiStatus]);
 
   return (
     <AccountPage

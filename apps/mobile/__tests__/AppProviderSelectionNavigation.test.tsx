@@ -1,3 +1,4 @@
+import { openFeatureModelChoices } from '../src/routes/testSupport/openFeatureModelChoices';
 import { pressAlertButton } from '../test-support/pressAlertButton';
 // Native authority persistence is isolated; the real suspend/selection sequence remains.
 import '../test-support/mocks/backupReady';
@@ -71,7 +72,10 @@ test('routes Settings provider controls through shared Back', async () => {
   await waitFor(() =>
     expect(screen.getByTestId('settings-provider-screen')).toBeTruthy(),
   );
-  expect(await screen.findByTestId('provider-option-0')).toBeTruthy();
+  await openFeatureModelChoices('conversation', 'Apple');
+  expect(
+    await screen.findByRole('radio', { name: 'Apple Intelligence' }),
+  ).toBeTruthy();
   expect(screen.queryByTestId('chatgpt-account-action')).toBeNull();
   expect(screen.queryByTestId('chatgpt-account-sign-out')).toBeNull();
   expect(screen.getByTestId('navigation-back')).toBeTruthy();
@@ -102,10 +106,10 @@ test('retains a committed selection without a model subtitle on Settings', async
     });
 
     await openProviderSettings();
-    await waitFor(() =>
-      expect(screen.getByTestId('provider-option-0')).toBeTruthy(),
+    await openFeatureModelChoices('conversation', 'Apple');
+    await fireEvent.press(
+      await screen.findByRole('radio', { name: 'Apple Intelligence' }),
     );
-    await fireEvent.press(screen.getByTestId('provider-option-0'));
     await fireEvent.press(screen.getByTestId('provider-selection-confirm'));
 
     expect(
@@ -120,12 +124,10 @@ test('retains a committed selection without a model subtitle on Settings', async
       modelId: apple.modelId,
     });
     await fireEvent.press(screen.getByTestId('settings-open-provider'));
-    await waitFor(() =>
-      expect(
-        screen.getByTestId('provider-option-0').props.accessibilityState
-          .selected,
-      ).toBe(true),
-    );
+    await openFeatureModelChoices('conversation', 'Apple');
+    expect(
+      await screen.findByRole('radio', { name: 'Apple Intelligence' }),
+    ).toBeSelected();
   } finally {
     sqlite.close();
   }
@@ -139,10 +141,10 @@ test('guards a pending provider choice through shared Back', async () => {
   });
 
   await openProviderSettings();
-  await waitFor(() =>
-    expect(screen.getByTestId('provider-option-0')).toBeTruthy(),
+  await openFeatureModelChoices('conversation', 'Apple');
+  await fireEvent.press(
+    await screen.findByRole('radio', { name: 'Apple Intelligence' }),
   );
-  await fireEvent.press(screen.getByTestId('provider-option-0'));
   await waitFor(() =>
     expect(screen.getByTestId('provider-selection-confirm')).toBeTruthy(),
   );

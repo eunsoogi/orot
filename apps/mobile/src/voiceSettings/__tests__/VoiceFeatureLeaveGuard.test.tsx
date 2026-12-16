@@ -11,6 +11,7 @@ import {
 import { VoiceSettingsDockFixture } from '../testSupport/VoiceSettingsDockFixture';
 import { voiceSettingsStore } from '../voiceSettingsStore';
 import { createLiveVoicePreferenceStore } from '../liveVoicePreferenceStore';
+import { t } from '../../i18n';
 import { loadLiveResponsesSettings } from '../liveResponsesSettings';
 import { useVoiceConsentSave } from '../useVoiceConsentSave';
 
@@ -135,4 +136,38 @@ test('the shared Save reports the held local write without mistaking initial loa
   });
   expect(onFeatureBusy).toHaveBeenLastCalledWith(false, false);
   expect(confirm).toBeEnabled();
+});
+
+test('the compact OpenAI catalog shows its real failure without changing the active local model', async () => {
+  jest.mocked(voiceSettingsStore.load).mockResolvedValue({
+    mode: 'local',
+    model: 'apple-system-speech',
+    hasApiKey: true,
+  });
+  jest
+    .mocked(voiceSettingsStore.discoverModels)
+    .mockRejectedValueOnce(new Error('network'));
+  const onFeatureBusy = jest.fn();
+  await render(
+    <VoiceSettingsDockFixture
+      featureSection={featureSection}
+      onFeatureBusy={onFeatureBusy}
+    />,
+  );
+  const provider = await screen.findByTestId('voice-feature-model-provider');
+  await waitFor(() => expect(provider).toBeEnabled());
+  await fireEvent.press(provider);
+  await fireEvent.press(
+    await screen.findByRole('radio', { name: 'OpenAI API' }),
+  );
+  await fireEvent.press(screen.getByTestId('voice-feature-model-model'));
+  await fireEvent.press(await screen.findByTestId('voice-model-refresh'));
+  const status = t('modelSettings.networkError');
+  expect(await screen.findByText(status)).toBeVisible();
+  expect(screen.getAllByText(status)).toHaveLength(1);
+  expect(onFeatureBusy).toHaveBeenLastCalledWith(false, false);
+  expect(voiceSettingsStore.save).not.toHaveBeenCalled();
+  await fireEvent.press(provider);
+  await fireEvent.press(await screen.findByRole('radio', { name: 'Apple' }));
+  expect(screen.queryByText(status)).toBeNull();
 });

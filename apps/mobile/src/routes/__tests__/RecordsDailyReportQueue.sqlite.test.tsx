@@ -186,7 +186,7 @@ test('mounted Records waits only for the Daily transaction, not detached source 
     await act(() => {
       controller.push('settings-provider');
     });
-    expect(await screen.findByTestId('model-tab-voice')).toBeTruthy();
+    expect(await screen.findByTestId('voice-feature-model')).toBeTruthy();
     await act(async () => {
       await controller.requestBack();
     });
@@ -194,7 +194,7 @@ test('mounted Records waits only for the Daily transaction, not detached source 
     await act(() => {
       controller.push('settings-provider');
     });
-    expect(await screen.findByTestId('model-tab-voice')).toBeTruthy();
+    expect(await screen.findByTestId('voice-feature-model')).toBeTruthy();
     protectedData = false;
     await act(async () => {
       await controller.requestBack();

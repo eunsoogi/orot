@@ -2,6 +2,7 @@ import { useState, type ComponentProps } from 'react';
 import { FeatureModelSelectors } from '../providers/selection/FeatureModelSelectors';
 import { AppButton } from '../layout/AppButton';
 import { t } from '../i18n';
+import { OpenAiVoiceCatalogStatus } from './OpenAiVoiceCatalogStatus';
 import { voiceModels } from './voiceModels';
 import type { FeatureSectionState } from '../providers/selection/FeatureSectionState';
 import type { useVoiceCatalog } from './useVoiceCatalog';
@@ -71,15 +72,20 @@ export function FeatureVoiceModelPicker({
       onEngage={section.onEngage}
       disabled={busy || section.disabled}
       catalogAction={
-        selected?.id === 'openai-api' && catalog.connected ? (
-          <AppButton
-            title={t('modelSettings.refreshProviderModels', {
-              provider: 'OpenAI API',
-            })}
-            disabled={catalog.busy}
-            testID="voice-model-refresh"
-            onPress={catalog.refresh}
-          />
+        selected?.id === 'openai-api' ? (
+          <>
+            {catalog.connected ? (
+              <AppButton
+                title={t('modelSettings.refreshProviderModels', {
+                  provider: 'OpenAI API',
+                })}
+                disabled={catalog.busy}
+                testID="voice-model-refresh"
+                onPress={catalog.refresh}
+              />
+            ) : null}
+            <OpenAiVoiceCatalogStatus catalog={catalog} />
+          </>
         ) : null
       }
     />

@@ -154,6 +154,8 @@ export function FeatureDietModelPanel({
             {
               id: 'cancel-diet-model',
               label: t('provider.selection.cancel'),
+              accessibilityLabel: t('provider.selection.cancel'),
+              testID: 'provider-selection-cancel',
               systemImageName: 'xmark',
               disabled: saving,
               onPress: () => setPending(null),
