@@ -117,9 +117,12 @@ export class AppleFoundationModelsProvider implements LanguageModelProvider {
       finishTools = this.toolLifetime.begin(request, options.signal);
       const started = await runAppleNativeHandoff(options, () => {
         startedNative = true;
-        return beganAppleNativeStream(
-          this.native.stream(request, requestId, ...analysisArguments(options)),
-        );
+        // Both iterators close on a local early exit. Share the once-only request
+        // stop so the bridge and the provider cannot cancel it independently.
+        const stream = this.capabilities.orderedStructuredStream
+          ? this.native.stream(request, requestId, options.analysisContextWindow, cancel)
+          : this.native.stream(request, requestId, ...analysisArguments(options));
+        return beganAppleNativeStream(stream);
       });
       if (!started) {
         yield refusedAppleHandoff();

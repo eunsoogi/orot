@@ -97,18 +97,16 @@ export const appleFoundationModelsNativeBridge: AppleFoundationModelsNativeBridg
       }
       return nativeModule.generate(wire, requestId);
     },
-    stream(request, requestId, analysisContextWindow) {
+    stream(request, requestId, analysisContextWindow, cancelGeneration) {
       try {
         if (isDailyAppleRequest(request)) throw bridgeUnavailable();
         const wire = serializeAppleRequest(request, analysisContextWindow);
-        return createNativeStream(wire, requestId);
+        return createNativeStream(wire, requestId, cancelGeneration);
       } catch (error) {
         return singleError(error);
       }
     },
-    cancel(requestId) {
-      nativeModule?.cancel(requestId);
-    },
+    cancel: requestId => nativeModule?.cancel(requestId),
   };
 
 /** A distinct bridge binds every request to PCC; no network fallback changes consent. */
@@ -168,6 +166,7 @@ export const appleRecapNativeBridge: AppleFoundationModelsNativeBridge = {
 async function* createNativeStream(
   request: AppleNativeRequest,
   requestId: string,
+  cancelGeneration = () => nativeModule?.cancel(requestId),
 ): AsyncIterable<AppleNativeStreamPacket> {
   if (!nativeModule || !emitter) {
     yield {
@@ -211,7 +210,7 @@ async function* createNativeStream(
     }
   } finally {
     subscription.remove();
-    if (!terminal) nativeModule.cancel(requestId);
+    if (!terminal) cancelGeneration();
   }
 }
 
