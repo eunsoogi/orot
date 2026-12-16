@@ -8,6 +8,7 @@ import { validateHealthContextWindow } from '../../healthEvidence/healthContext/
 import { createHealthPatternResultReceipts } from './healthPatternResultReceipts';
 import { createLinkedAbortController } from './linkedAbortController';
 import { runHealthPatternPresentation } from './healthPatternAnswerTask';
+import type { HealthPatternToolSource } from './healthPatternSharedTools';
 export type {
   HealthPatternQuestionOwner,
   SelectedHealthPatternOutcome,
@@ -32,10 +33,13 @@ const noComparison = { status: 'non-comparable' } as const;
 export function createSelectedHealthPatternService({
   selectedAi,
   consent,
+  tools,
   requireOnDeviceSelectionWitness = false,
 }: {
   selectedAi(): Promise<Ready>;
   consent: MultiAgentWorkflowOptions['consent'];
+  /** The shared tool list of the answer step, bound to the question period. */
+  tools: HealthPatternToolSource;
   requireOnDeviceSelectionWitness?: boolean;
 }) {
   const prepared = new WeakMap<
@@ -183,6 +187,8 @@ export function createSelectedHealthPatternService({
           result,
           registry,
           references,
+          window: owner.window,
+          tools,
           signal: launchSignal,
           actionCurrent,
           selectedCurrent: async () =>

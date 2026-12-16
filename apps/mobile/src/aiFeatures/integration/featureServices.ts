@@ -35,6 +35,7 @@ import { readCurrentDailyOverviewEligibility } from './dailyReportOverviewEligib
 import { createDailyReportFeature } from './dailyReportFeature';
 import { createDailyReportSourceRouting } from './dailyReportSources';
 import { createHealthPatternFeatures } from './healthPatternFeatures';
+import { createHealthPatternToolSource } from './healthPatternSharedTools';
 import type { AiFeatureServices } from './featureServiceTypes';
 export type { AiFeatureServiceDependencies, AiFeatureServices };
 /** Connects selected AI, durable conversation sessions and revalidated local citations to feature screens. */
@@ -207,7 +208,11 @@ export function createAiFeatureServices(
     overviewDailyEligibility: readCurrentDailyOverviewEligibility,
     dailyReport,
     dailyReportSources,
-    ...createHealthPatternFeatures(consent, selectedAi),
+    ...createHealthPatternFeatures(
+      consent,
+      selectedAi,
+      createHealthPatternToolSource(privateLocalData),
+    ),
     ...createArchivedCitationRouting(privateLocalData, coldResume),
     ...createConversationSummaryIntegration({
       consent,

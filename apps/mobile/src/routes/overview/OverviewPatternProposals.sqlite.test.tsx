@@ -118,7 +118,7 @@ test('unusable or failed retries keep the last grounded wording, including after
       f.generate.mockResolvedValueOnce(modelResult({ plans }));
       await ask();
       await other();
-      expect(f.generate).toHaveBeenCalledTimes(++calls);
+      calls = f.suggestionCallsSince(calls);
       expect(rows().map(row => row.props.accessibilityLabel)).toEqual(prior);
     }
     await act(async () => f.lock());
@@ -128,7 +128,7 @@ test('unusable or failed retries keep the last grounded wording, including after
     f.generate.mockRejectedValueOnce(new Error('Synthetic network failure'));
     await ask();
     await other();
-    expect(f.generate).toHaveBeenCalledTimes(calls + 1);
+    f.suggestionCallsSince(calls);
     expect(rows().map(row => row.props.accessibilityLabel)).toEqual(prior);
     expect(f.launch).not.toHaveBeenCalled();
     expect(await storage.listCompletionIdentities()).toEqual([]);
