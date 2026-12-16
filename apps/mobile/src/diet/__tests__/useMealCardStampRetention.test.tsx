@@ -32,9 +32,11 @@ test.each([false, true])(
       current: () => mayRead,
       retainSettled: () => mayRetain,
     });
-    const render = (props: ReturnType<typeof input>) =>
+    const useStampUnderTest = (props: ReturnType<typeof input>) =>
       useMealCardStamp(repository, props);
-    const view = await renderHook(render, { initialProps: input('date-a') });
+    const view = await renderHook(useStampUnderTest, {
+      initialProps: input('date-a'),
+    });
     try {
       await act(async () => frames.shift()?.(0));
       expect(prepare).toHaveBeenCalledTimes(1);
