@@ -96,7 +96,8 @@ function SavedMealCardPhotos({
   const stampVersion =
     currentStamp?.status === 'ready' ? currentStamp.version : undefined;
   const requestedDecode =
-    stampVersion ?? (photoId && !currentStamp && files?.[photoId]?.thumbnail);
+    stampVersion ??
+    (photoId && !currentStamp ? files?.[photoId]?.thumbnail : undefined);
   // Only a measured, non-visible card may be ignored. Newly visible photos
   // cancel optional adjacent work until their own decode settles.
   const settled =
@@ -132,7 +133,7 @@ function SavedMealCardPhotos({
         animateLoading={viewport.visible}
         decodedScope={stampRetention?.scope}
         onDecoded={id => {
-          if (id === photoId) setDecoded(requestedDecode ?? undefined);
+          if (id === photoId) setDecoded(requestedDecode);
         }}
         onDragStart={onDragStart}
         stampForPhoto={id => {
