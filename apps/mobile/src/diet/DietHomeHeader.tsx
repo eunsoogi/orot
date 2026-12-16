@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { t } from '../i18n';
 import { GlassIconButton } from '../layout/GlassIconButton';
+import { useFloatingSettingsInset } from '../layout/floatingSettingsInset';
 import { PageHeading } from '../layout/PageHeading';
 import { pageHeadingHorizontalInset } from '../layout/pageHeadingPresentation';
 import { appFontSizes } from '../layout/appTypography';
@@ -41,21 +42,36 @@ export function DietHomeHeader({
   const contentWidth =
     (frame?.availableContentFrame.width ?? width) -
     2 * pageHeadingHorizontalInset;
-  const laneWidth = Math.min(contentWidth, measuredWidth ?? contentWidth);
-  const inlineActions = showsAdd || showsExport || !!selectionActions?.length;
-  // Use full heading width only when large, full-width title glyphs no
-  // longer fit beside the stable normal/export reservation.
+  const trailing = useFloatingSettingsInset();
+  const laneWidth = Math.max(
+    0,
+    Math.min(contentWidth, measuredWidth ?? contentWidth) - trailing,
+  );
+  const actionCount =
+    Number(showsAdd) + Number(showsExport) + (selectionActions?.length ?? 0);
+  const inlineActions = actionCount > 0;
+  const titleWidth =
+    Array.from(title).length * appFontSizes.pageTitle * fontScale;
+  // Preserve the stable normal/export reservation, but reclaim unused slots
+  // when the actual title needs them next to the floating accessory.
+  const actionReserve =
+    trailing && laneWidth - inlineReserve < titleWidth
+      ? actionCount * (actionSize + appSpacing.sm)
+      : inlineReserve;
   const stacked =
     inlineActions &&
-    fontScale >= 2 &&
-    laneWidth - inlineReserve <
-      Array.from(title).length * appFontSizes.pageTitle * fontScale;
+    (fontScale >= 2 || trailing > 0) &&
+    laneWidth - actionReserve < titleWidth;
   return (
     <View
       style={[
         styles.header,
         inlineActions && !stacked && styles.inline,
         stacked && styles.stacked,
+        trailing > 0 && {
+          paddingEnd:
+            trailing + (inlineActions && !stacked ? actionReserve : 0),
+        },
       ]}
       testID="diet-home-title-row"
       onLayout={({ nativeEvent: { layout } }) => {
@@ -64,6 +80,7 @@ export function DietHomeHeader({
       }}
     >
       <PageHeading
+        handlesFloatingSettings
         accessibilityFocusKey={focusKey}
         style={styles.title}
         testID="diet-title"
@@ -74,6 +91,7 @@ export function DietHomeHeader({
         style={[
           styles.actions,
           stacked ? styles.stackedActions : styles.inlineActions,
+          trailing > 0 && !stacked && { end: trailing },
         ]}
         testID="diet-home-title-actions"
       >

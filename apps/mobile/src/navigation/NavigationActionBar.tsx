@@ -159,7 +159,7 @@ export function NavigationActionBar<Name extends string>({
       {/* Keep contextual Back first, ahead of persistent root tabs in the rail. */}
       {!chrome.hideBack &&
       (routeBackAction || (snapshot.canGoBack && !rootTabs)) ? (
-        <NavigationActionButton {...fallbackBack} />
+        <NavigationActionButton clearChrome {...fallbackBack} />
       ) : null}
       {rootTabs ? (
         <RootTabActions
@@ -178,7 +178,9 @@ export function NavigationActionBar<Name extends string>({
     <NavigationActionBarPresentation
       actions={visible}
       bottomActions={actions}
-      fallbackRailBack={<NavigationActionButton {...fallbackBack} rail />}
+      fallbackRailBack={
+        <NavigationActionButton clearChrome {...fallbackBack} rail />
+      }
       isDarkAppearance={isDarkAppearance}
       keyboardHeight={isKeyboardVisible ? keyboardHeight : 0}
       keyboardVisible={isKeyboardVisible}

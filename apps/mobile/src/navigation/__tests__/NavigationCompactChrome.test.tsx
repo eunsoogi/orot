@@ -172,13 +172,15 @@ test('iPhone root keeps one gear, detail puts real actions at the top and Escape
     </SafeAreaInsetsContext.Provider>,
   );
   expect(await screen.findByTestId('navigation-tab-settings')).toBeTruthy();
-  expect(screen.getByTestId('navigation-top-chrome').parent).toHaveStyle({
+  expect(
+    screen.getByTestId('navigation-floating-settings').parent?.parent,
+  ).toHaveStyle({
     top: 59,
     left: 0,
     right: 0,
   });
   const settings = within(
-    screen.getByTestId('navigation-top-chrome'),
+    screen.getByTestId('navigation-floating-settings'),
   ).getByTestId('navigation-tab-settings');
   const settingsScale = settings.props.visualScale;
   await fireEvent.press(settings);

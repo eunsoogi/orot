@@ -7,6 +7,7 @@ import {
 } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+import { FloatingSettingsInsetContext } from '../layout/floatingSettingsInset';
 import { NavigationOcclusionContext } from './useNavigationContentInset';
 import { useNavigationGeometry } from './NavigationGeometryProvider';
 import {
@@ -132,8 +133,7 @@ export function NavigationViewport({
     ...occlusionInput,
     measuredBottomActionOcclusion,
   });
-  // Every route shares one bottom edge. Keep fixed controls and final items clear without
-  // clipping every intermediate item at that edge or reserving it above a keyboard.
+  // Share one bottom edge without clipping items above the keyboard.
   const safeArea = geometry?.safeAreaFrame;
   const scrollSafeBottom = measureNavigationSafeBottom(viewport, safeArea) ?? 0;
   const occlusion = {
@@ -147,9 +147,15 @@ export function NavigationViewport({
       ),
     },
   };
-  // The measured parent shrinks with KeyboardAvoidingView. Derive its edge clearance once,
-  // rather than deducting the full-window home area again above an already visible keyboard.
-  const { chrome, frame, plan, clearance, topPages } = useCompactChromeGeometry(
+  const {
+    chrome,
+    frame,
+    plan,
+    clearance,
+    settingsOffset,
+    floatingInset,
+    topPages,
+  } = useCompactChromeGeometry(
     compact,
     layout,
     geometry,
@@ -207,7 +213,9 @@ export function NavigationViewport({
                   frame={presentationFrame?.availableContentFrame}
                   childHandlesSafeArea={childHandlesSafeArea}
                 >
-                  {children}
+                  <FloatingSettingsInsetContext.Provider value={floatingInset}>
+                    {children}
+                  </FloatingSettingsInsetContext.Provider>
                 </NavigationViewportContent>
               </View>
               <View
@@ -224,9 +232,9 @@ export function NavigationViewport({
                   {actionBar}
                 </NavigationOverlayLayoutContext.Provider>
               </View>
-              {compact && plan.height > 0 ? (
+              {compact && (plan.height > 0 || compact.settings) ? (
                 <View pointerEvents="box-none" style={frame}>
-                  {compact.renderTop(topPages, plan.columns)}
+                  {compact.renderTop(topPages, plan.columns, settingsOffset)}
                 </View>
               ) : null}
             </View>

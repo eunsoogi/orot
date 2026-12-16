@@ -2,6 +2,25 @@ import { formatDateTime, formatNumber, t } from '../i18n';
 import type { RecentMediaRow } from '../routes/recentSourceReader';
 import { pinRecordingTranscript } from './recordingTranscriptPin';
 
+/** A minute-only date is enough unless visible title/date would collide. */
+export function ambiguousPickerDateRows<Row>(
+  rows: readonly Row[],
+  visibleKey: (row: Row) => readonly [title: string, date: string],
+): ReadonlySet<number> {
+  const first = new Map<string, number>();
+  const ambiguous = new Set<number>();
+  rows.forEach((row, index) => {
+    const key = JSON.stringify(visibleKey(row));
+    const prior = first.get(key);
+    if (prior === undefined) first.set(key, index);
+    else {
+      ambiguous.add(prior);
+      ambiguous.add(index);
+    }
+  });
+  return ambiguous;
+}
+
 // Positions belong only to this visible catalog. Never display an artifact ID.
 export function savedLabel(timestamp: string, index: number) {
   const saved = new Date(timestamp);

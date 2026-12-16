@@ -10,6 +10,8 @@ import { navigationDirectCommitPlan } from './navigationDirectCommitPlan';
 import { navigationRailPresentation } from './navigationRailPresentation';
 import type { NavigationRootLayout } from './navigationRootLayout';
 import {
+  floatingSettingsGap,
+  floatingSettingsTarget,
   minimumNavigationTopControlWidth,
   navigationTopChromePlan,
   type NavigationCompactChrome,
@@ -78,8 +80,16 @@ export function useCompactChromeGeometry(
   const topPages = commit ? inline.filter(commit.includes) : inline;
   const { plan, extra } =
     topPages.length === inline.length ? proposed : layoutTop(topPages.length);
+  const settingsOffset =
+    compact?.settings && physical && geometry
+      ? floatingSettingsOffset({ ...physical, y: physical.y + extra }, geometry)
+      : 0;
   return {
     clearance: plan.height + extra,
+    settingsOffset,
+    floatingInset: compact?.settings
+      ? floatingSettingsTarget + 2 * floatingSettingsGap + settingsOffset
+      : 0,
     topPages,
     chrome: {
       moveSettings: Boolean(compact),
@@ -160,4 +170,31 @@ export function compactTopExtra(
       start = frame.y + frame.height;
   }
   return start - lane.y;
+}
+
+/** Seek laterally in the admitted safe/rail lane, not down into the title. */
+export function floatingSettingsOffset(
+  lane: NavigationGeometryRect,
+  geometry: NavigationGeometrySnapshot,
+) {
+  const gap = floatingSettingsGap;
+  const right = lane.x + lane.width - gap;
+  const top = lane.y + gap;
+  let edge = right;
+  for (const { frame } of geometry.reservedRegions
+    .filter(r => r.kind === 'occlusion' && r.isActive)
+    .sort((a, b) => b.frame.x - a.frame.x)) {
+    if (
+      frame.y < top + floatingSettingsTarget &&
+      frame.y + frame.height > top &&
+      frame.x < edge &&
+      frame.x + frame.width > edge - floatingSettingsTarget
+    ) {
+      edge = frame.x - gap;
+    }
+  }
+  return Math.min(
+    Math.max(0, right - lane.x - gap - floatingSettingsTarget),
+    right - edge,
+  );
 }

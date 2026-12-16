@@ -95,10 +95,11 @@ export function useCompactRouteChrome<Name extends string>({
           pages,
           hasBack: snapshot.canGoBack || Boolean(routeBackAction),
           width,
-          renderTop: (topPages, columns) => (
+          renderTop: (topPages, columns, settingsOffset) => (
             <NavigationTopChrome
               actions={topPages}
               settings={settings}
+              settingsOffset={settingsOffset}
               columns={columns}
               disabled={snapshot.isTransitioning}
               isCurrent={isCurrent}

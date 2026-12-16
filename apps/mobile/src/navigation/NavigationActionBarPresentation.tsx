@@ -132,9 +132,7 @@ export function NavigationActionBarPresentation({
     onNavigation: onAction,
   });
   const singleRow = managedBottom && row.status === 'ready';
-  const navWidth = row.plan?.navWidth ?? 0;
-  const pageWidth = row.plan?.pageWidth ?? 0;
-  const pageLeft = row.plan?.pageLeft ?? 0;
+  const { navWidth = 0, pageWidth = 0, pageLeft = 0 } = row.plan ?? {};
   const displayedNavigation = keyboardSuspended
     ? compactRail.actions
     : singleRow
@@ -193,6 +191,7 @@ export function NavigationActionBarPresentation({
       }
     >
       <Surface
+        clearChrome
         actions={displayedNavigation}
         onAction={event =>
           event.nativeEvent.id === 'navigation-overflow'
