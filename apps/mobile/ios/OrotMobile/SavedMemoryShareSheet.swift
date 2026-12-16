@@ -11,10 +11,16 @@ final class SavedMemoryShareSheet: NSObject, UIActivityItemSource {
     private var access: SavedMemoryShareAccess?
     private var anchor: WindowPresentationAnchor?
     private weak var activity: UIActivityViewController?
+    private var presentationConfirmed = false
     private var completion: ((String) -> Void)?
 
     var awaitingPresentation: Bool {
-        access == nil
+        access == nil && completion == nil
+    }
+
+    private var ownsPresentation: Bool {
+        guard let anchor, let activity, !activity.isBeingDismissed else { return false }
+        return anchor.presentationRelationshipMatches(activity) && anchor.presentedControllerSharesWindow(activity)
     }
 
     init(ticket: String, attachment: SavedMemoryShareAnchor, lifetime: SavedMemoryShareLifetime,
@@ -27,16 +33,18 @@ final class SavedMemoryShareSheet: NSObject, UIActivityItemSource {
     }
 
     func present(digest: String, completion: @escaping (String) -> Void) {
-        guard access == nil else {
+        guard awaitingPresentation else {
             completion("unavailable")
             return
         }
         self.completion = completion
         let access = SavedMemoryShareAccess(
             lifetime: lifetime, token: ticket, digest: digest,
-            current: { [weak attachment] in attachment?.isAttached == true }, read: read,
+            current: { [weak self] in
+                guard let self, attachment.isAttached else { return false }
+                return !presentationConfirmed || ownsPresentation
+            }, read: read,
         )
-        self.access = access
         let presentation = ActivityPresentation(items: [self])
         let controller = presentation.controller
         activity = controller
@@ -54,15 +62,20 @@ final class SavedMemoryShareSheet: NSObject, UIActivityItemSource {
         guard access.present({
             guard anchor.isCurrent else { return false }
             anchor.present(presentation) { [weak self] presented in
-                if !presented {
-                    self?.retire()
+                guard let self, self.completion != nil else { return }
+                guard presented, ownsPresentation, attachment.isAttached, lifetime.whileCurrent(ticket, { true }) else {
+                    retire()
+                    return
                 }
+                presentationConfirmed = true
             }
             return true
         }) else {
             retire()
             return
         }
+        // A synchronous item request must never re-enter the primary read above.
+        self.access = access
     }
 
     nonisolated func activityViewControllerPlaceholderItem(_: UIActivityViewController) -> Any {
@@ -79,11 +92,10 @@ final class SavedMemoryShareSheet: NSObject, UIActivityItemSource {
     }
 
     private func selectedItem(for controller: UIActivityViewController) -> String? {
-        guard controller === activity else { return nil }
-        guard let anchor, anchor.presentationRelationshipMatches(controller),
-              anchor.presentedControllerSharesWindow(controller), !controller.isBeingDismissed,
-              let value = access?.item()
-        else {
+        // UIKit can probe even a concrete activity such as Copy before the
+        // chooser is visible. Decline discovery without retiring this tap.
+        guard controller === activity, presentationConfirmed, let access else { return nil }
+        guard let value = access.item() else {
             lifetime.end(ticket)
             DispatchQueue.main.async { [weak self] in self?.retire() }
             return nil
@@ -102,6 +114,8 @@ final class SavedMemoryShareSheet: NSObject, UIActivityItemSource {
 
     private func finish(_ status: String) {
         lifetime.end(ticket)
+        activity?.completionWithItemsHandler = nil
+        activity = nil
         attachment.removeFromSuperview()
         anchor = nil
         let notify = completion

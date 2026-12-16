@@ -111,6 +111,16 @@ xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-mac
 "$orot_host_root/date-selection-calendar" -AppleLanguages '(en)' -AppleLocale en_US
 "$orot_host_root/date-selection-calendar" -AppleLanguages '(ko)' -AppleLocale ko_KR
 
+# Exercise typed discovery before confirmation and actual Memory item requests
+# on a UIKit controller without showing the chooser or sending anything.
+xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-macabi \
+  -Fsystem "$macos_sdk/System/iOSSupport/System/Library/Frameworks" \
+  -I "$macos_sdk/System/iOSSupport/usr/lib/swift" -L "$macos_sdk/System/iOSSupport/usr/lib/swift" \
+  "$memory_sources/PopoverSourceRegion.swift" "$memory_sources/SavedMemoryShareAccess.swift" \
+  "$memory_sources/SavedMemoryShareSheet.swift" "$repository_root/scripts/tests/SavedMemoryShareSheetHostRegression.swift" \
+  -o "$orot_host_root/memory-sheet"
+"$orot_host_root/memory-sheet"
+
 # UIKit renders both rows' action images offscreen. A short row or an absent
 # symbol must leave the original title available to the system.
 xcrun --sdk macosx clang -target arm64-apple-ios15.1-macabi -fobjc-arc -Werror \
