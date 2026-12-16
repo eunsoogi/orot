@@ -96,6 +96,9 @@ private final class MemoryAttempt {
                 precondition(request(.copyToPasteboard) == nil && live && reads == 1)
             }
         }
+        // Before start no controller belongs to this attempt.
+        let early = UIActivityViewController(activityItems: [""], applicationActivities: nil)
+        precondition(request(.copyToPasteboard, sender: early) == nil && reads == 0 && live)
         sheet.present(digest: digest) { [unowned self] in results.append($0) }
         precondition(!sheet.awaitingPresentation && presentation.controller != nil)
         precondition(sheet.activityViewControllerPlaceholderItem(presentation.controller) as? String == "")
@@ -125,7 +128,11 @@ private final class MemoryAttempt {
     }
 
     func complete(_ completed: Bool, expecting result: String) {
-        presentation.controller.completionWithItemsHandler?(nil, completed, nil, nil)
+        let handler = presentation.controller.completionWithItemsHandler
+        handler?(nil, completed, nil, nil)
+        // A repeated UIKit completion or late confirmation never finishes twice.
+        handler?(nil, !completed, nil, nil)
+        presentation.confirmation?(true)
         precondition(results == [result] && !live && !row.isAttached)
         precondition(request(.copyToPasteboard) == nil)
     }
@@ -138,8 +145,15 @@ enum SavedMemoryShareSheetHostRegression {
         let first = MemoryAttempt()
         first.begin()
         first.confirm()
+        // A second confirmation is ignored; a request re-entering the primary
+        // read is declined without consuming the presented attempt.
+        first.presentation.confirmation?(true)
+        first.duringRead = { [unowned first] in
+            precondition(first.request(.copyToPasteboard) == nil)
+        }
         first.receive()
-        precondition(first.receipts == [MemoryAttempt.latest] && first.reads == 2)
+        first.duringRead = nil
+        precondition(first.receipts == [MemoryAttempt.latest] && first.reads == 2 && first.live)
         first.complete(true, expecting: "completed")
         print("Memory item request: early discovery declined, exact receipts=1")
 

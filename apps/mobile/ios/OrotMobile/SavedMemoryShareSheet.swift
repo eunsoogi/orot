@@ -11,7 +11,6 @@ final class SavedMemoryShareSheet: NSObject, UIActivityItemSource {
     private var access: SavedMemoryShareAccess?
     private var anchor: WindowPresentationAnchor?
     private weak var activity: UIActivityViewController?
-    private var presentationConfirmed = false
     private var completion: ((String) -> Void)?
 
     var awaitingPresentation: Bool {
@@ -42,9 +41,12 @@ final class SavedMemoryShareSheet: NSObject, UIActivityItemSource {
             lifetime: lifetime, token: ticket, digest: digest,
             current: { [weak self] in
                 guard let self, attachment.isAttached else { return false }
-                return !presentationConfirmed || ownsPresentation
+                // Before UIKit confirms, the relationship does not exist yet.
+                return self.access?.isPresented != true || ownsPresentation
             }, read: read,
         )
+        // Access itself declines a request that re-enters its primary read.
+        self.access = access
         let presentation = ActivityPresentation(items: [self])
         let controller = presentation.controller
         activity = controller
@@ -62,20 +64,20 @@ final class SavedMemoryShareSheet: NSObject, UIActivityItemSource {
         guard access.present({
             guard anchor.isCurrent else { return false }
             anchor.present(presentation) { [weak self] presented in
-                guard let self, self.completion != nil else { return }
-                guard presented, ownsPresentation, attachment.isAttached, lifetime.whileCurrent(ticket, { true }) else {
+                // A finished attempt or a repeated completion changes nothing.
+                guard let self, self.completion != nil, !access.isPresented else { return }
+                // Only UIKit's successful completion for this controller, still
+                // owned by the attached row, promotes the attempt to presented.
+                guard presented, ownsPresentation, attachment.isAttached, access.confirmPresentation() else {
                     retire()
                     return
                 }
-                presentationConfirmed = true
             }
             return true
         }) else {
             retire()
             return
         }
-        // A synchronous item request must never re-enter the primary read above.
-        self.access = access
     }
 
     nonisolated func activityViewControllerPlaceholderItem(_: UIActivityViewController) -> Any {
@@ -94,16 +96,20 @@ final class SavedMemoryShareSheet: NSObject, UIActivityItemSource {
     private func selectedItem(for controller: UIActivityViewController) -> String? {
         // UIKit can probe even a concrete activity such as Copy before the
         // chooser is visible. Decline discovery without retiring this tap.
-        guard controller === activity, presentationConfirmed, let access else { return nil }
+        guard controller === activity, let access, access.isPresented else { return nil }
         guard let value = access.item() else {
-            lifetime.end(ticket)
-            DispatchQueue.main.async { [weak self] in self?.retire() }
+            // A re-entrant request leaves the attempt presented; a failed
+            // revalidation has already retired it and ended the ticket.
+            if !access.isPresented {
+                DispatchQueue.main.async { [weak self] in self?.retire() }
+            }
             return nil
         }
         return value
     }
 
     func retire() {
+        access?.retire()
         lifetime.end(ticket)
         if let activity, anchor?.presentationRelationshipMatches(activity) == true {
             activity.completionWithItemsHandler = nil
