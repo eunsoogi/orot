@@ -1,3 +1,4 @@
+import type { EdgeInsets } from 'react-native-safe-area-context';
 import { useMemo, useState } from 'react';
 import type { NavigationGeometryRect } from './navigationGeometry';
 
@@ -38,4 +39,17 @@ export function useNavigationViewportMeasurement(
     }
   }
   return { viewportBounds, measureViewport };
+}
+
+export function navigationContentRegionStyle(
+  consumed: EdgeInsets | null,
+  clearance: number,
+) {
+  return consumed
+    ? {
+        position: 'absolute' as const,
+        ...consumed,
+        top: consumed.top + clearance,
+      }
+    : { marginTop: clearance };
 }
