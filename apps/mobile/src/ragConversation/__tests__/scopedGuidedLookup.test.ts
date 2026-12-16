@@ -33,10 +33,13 @@ const options = (
     workflow: {
       provider: {
         id: APPLE_PROVIDER_ID,
+        ...(orderedStructuredStream ? { stream: jest.fn() } : {}),
         capabilities: {
           toolCalling: true,
           nativeToolIntegerMinimum: guided,
           orderedStructuredStream,
+          streaming: orderedStructuredStream,
+          compactConversationPrompt: orderedStructuredStream && authoredCurrentRequest === true,
           processing: remoteProcessing ? 'remote' : 'on-device',
         },
       },
@@ -120,10 +123,10 @@ test('an unrelated or inherited version identity must not opt into the transform
 });
 
 test.each([
-  [undefined, false, '84'],
-  [true, false, '85'],
-  [undefined, true, '88p1'],
-  [true, true, '89p1'],
+  [undefined, false, '84-ordered'],
+  [true, false, '85-ordered'],
+  [undefined, true, '88-ordered-p1'],
+  [true, true, '89-ordered-p1'],
 ] as const)(
   'scoped stream keeps baseline early cutoff and cold replay, version %s %s %s',
   (authored, guided, version) => {
@@ -146,6 +149,10 @@ test.each([
     const grounded = '{"type":"result","value":{"answerKind":"grounded"';
     expect(restored.requiresEvidenceFromStream?.(partial)).toBe(false);
     expect(restored.requiresEvidenceFromStream?.(grounded)).toBe(true);
+    expect(restored.fullLookupAfterCompletion).toBe(true);
+    expect(restored.requiresEvidenceFromStream?.(
+      '{"type":"result","value":{"answer":"late","answerKind":"grounded",',
+    )).toBe(false);
     const restoredTools = guidedLookupTools(restored, request.workflow.tools);
     expect(restoredTools[0]?.nativeToolInputSchema).toEqual(
       guidedLookupTools(stock, request.workflow.tools)[0]
@@ -155,7 +162,7 @@ test.each([
   },
 );
 
-test.each(['86p1', '87p1', '88p1', '89p1'])(
+test.each(['86p1', '87p1', '88p1', '89p1', '88-ordered-p1', '89-ordered-p1'])(
   'scoped %s strips the p1 period prompt if no record source is allowed',
   version => {
     const restored = restoreConversationTask({

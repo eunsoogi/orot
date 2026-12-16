@@ -129,7 +129,14 @@ test.each([false, true])(
       ],
     ] as const;
     const normalize = (wire: string | undefined) => wire?.replace(/\s+/gu, ' ');
-    const planWire = normalize(planInstructions(matched.requests[0]!));
+    const orderedWire =
+      'For a result, write type first, then value with answerKind before answer.';
+    const planWire = normalize(planInstructions(matched.requests[0]!))!;
+    // This sentence is stock stream framing, not part of the scoped blocks.
+    // Exclude only that known protocol difference from the cross-wire check.
+    const common = (text: string) =>
+      text.replace(orderedWire, '').replace(/\s+/gu, ' ');
+    expect(planWire).toContain(orderedWire);
     expect(planWire).toContain('Choose answerKind=conversation');
     expect(planWire).toContain('Resolve relative times');
     for (const [id, remoteProcessing, instructions] of serialize) {
@@ -149,7 +156,8 @@ test.each([false, true])(
       if (system?.role !== 'system' || typeof system.content !== 'string')
         throw Error('Expected task instructions.');
       const text = normalize(system.content)!;
-      expect(planWire).toContain(text);
+      expect(text).not.toContain(orderedWire);
+      expect(common(planWire)).toContain(common(text));
       expect(normalize(instructions(request))).toContain(text);
       if (health) expect(text).toContain('Missing days are unknown, not zero');
       else expect(text).not.toContain('Missing days are unknown, not zero');
