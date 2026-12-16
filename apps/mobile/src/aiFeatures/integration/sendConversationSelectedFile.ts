@@ -1,8 +1,13 @@
+import type { EvidenceReference } from '@orot/agent-runtime';
 import { canDiscloseSelectedFile } from '../../agent/execution/selectedFileConsentScope';
 import { directFilePort } from '../../providers/directFilePort';
 import type { SelectedApiDocument } from '../../providers/apiKey/apiKeyProviderTypes';
 import { evaluateConversationFileTransfer } from '../../ragConversation/conversationFileTransferPolicy';
 import type { SelectedAiResolution } from './provider';
+import {
+  runConversationMediaToolTurn,
+  type ConversationMediaTools,
+} from './conversationMediaToolTurn';
 
 type FileSelection = Extract<SelectedAiResolution, { status: 'ready' }>;
 
@@ -17,7 +22,12 @@ export type ConversationSelectedFileDecision = Readonly<{
 }>;
 
 export type ConversationSelectedFileOutcome =
-  | { readonly status: 'answer'; readonly text: string }
+  | {
+      readonly status: 'answer';
+      readonly text: string;
+      /** Sources a tool returned; absent for a turn without tool results. */
+      readonly citations?: readonly EvidenceReference[];
+    }
   | {
       readonly status:
         | 'unsupported_model'
@@ -53,6 +63,12 @@ export function createConversationSelectedFileSend(input: {
     decision: ConversationSelectedFileDecision,
     signal: AbortSignal,
   ) => Promise<boolean>;
+  /** The typed turn's tools for this exact selection. Used only when the
+   * selected file port can continue a turn without sending the file again. */
+  readonly tools?: (
+    signal: AbortSignal,
+    toolTurns: boolean,
+  ) => Promise<ConversationMediaTools | null>;
 }): () => Promise<ConversationSelectedFileOutcome> {
   const {
     selected,
@@ -205,6 +221,15 @@ export function createConversationSelectedFileSend(input: {
       if (!current()) return stopped();
       if (!approved) return { status: 'refused' };
       if (!routeOwned()) return { status: 'route_changed' };
+      // Build the tool list before the one-time read of the original.
+      // A port without tool turns counts as a model that cannot call tools,
+      // so its offer is empty and the request stays the plain one.
+      const turns = port.toolTurns;
+      const media = input.tools
+        ? await input.tools(signal, Boolean(turns))
+        : null;
+      if (!current()) return stopped();
+      if (!routeOwned()) return { status: 'route_changed' };
       reading = true;
       const document = await readVerifiedOriginal();
       if (!current()) return stopped();
@@ -228,12 +253,37 @@ export function createConversationSelectedFileSend(input: {
         ),
       });
       if (!finalCheck.allowed || !document) return { status: 'unavailable' };
-      const text = await port.send({
+      const live = () => current() && routeOwned();
+      const request = {
         document,
         text: prompt,
         signal,
-        isCurrent: () => current() && routeOwned(),
-      });
+        isCurrent: live,
+        tools: media?.tools ?? [],
+      };
+      if (turns && media && request.tools.length) {
+        // The document travels once, in `start`; later rounds carry only
+        // tool results, never the document again.
+        const reply = await runConversationMediaToolTurn({
+          media,
+          signal,
+          isCurrent: live,
+          start: tools =>
+            turns.start({
+              document,
+              text: request.text,
+              tools,
+              signal,
+              isCurrent: live,
+            }),
+        });
+        if (!current()) return stopped();
+        if (reply.status !== 'answer') return { status: 'unavailable' };
+        return reply.citations.length
+          ? { status: 'answer', text: reply.text, citations: reply.citations }
+          : { status: 'answer', text: reply.text };
+      }
+      const text = await port.send(request);
       if (!current()) return stopped();
       return text ? { status: 'answer', text } : { status: 'unavailable' };
     } catch {

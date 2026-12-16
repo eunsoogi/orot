@@ -19,6 +19,7 @@ import { openSummaryStorage } from './symptomSummaryPersistence';
 import { restoreHealthSummary } from './restoreHealthSummary';
 import { operationRunId } from './featureRunIdentity';
 import { appOrdinaryConversationMemory } from './appOrdinaryConversationMemory';
+import { createConversationMediaToolSource } from './conversationMediaToolTurn';
 
 type DailyReportInput = Parameters<typeof createConversationDailyReport>[0];
 /** Wire only an explicit summary turn to its own generation, storage and retry operation. */
@@ -72,6 +73,12 @@ export function createConversationSummaryIntegration(input: {
             input.dependencies.selectedAi,
           ),
         loadSavedVisitQuestions: input.loadSavedVisitQuestions,
+        mediaTools: createConversationMediaToolSource({
+          loadLocalData: input.loadData,
+          registry: input.registry,
+          consent: input.consent,
+          createOperationRunId: input.dependencies.createOperationRunId,
+        }),
         restoreHealthSummary: async reference =>
           restoreHealthSummary({
             reference,

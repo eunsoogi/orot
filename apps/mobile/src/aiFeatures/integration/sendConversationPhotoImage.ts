@@ -1,7 +1,14 @@
-import { runImageAnalysisWorkflow } from '@orot/agent-runtime';
+import {
+  runImageAnalysisWorkflow,
+  type EvidenceReference,
+} from '@orot/agent-runtime';
 import { captureDirectPhotoGroup } from '@orot/model-runtime';
 import { conversationPhotoDelivery } from './conversationModelPhotoInput';
 import { sendPhotosThroughModel } from './photoModelSend';
+import {
+  runConversationMediaToolTurn,
+  type ConversationMediaTools,
+} from './conversationMediaToolTurn';
 import type { SelectedAiResolution } from './provider';
 
 type PhotoSelection = Extract<SelectedAiResolution, { status: 'ready' }>;
@@ -13,7 +20,12 @@ export type ConversationPhotoImageDecision = Readonly<{
   transfer: 'image';
 }>;
 type Outcome =
-  | { status: 'answer'; text: string }
+  | {
+      status: 'answer';
+      text: string;
+      /** Sources a tool returned; absent for a turn without tool results. */
+      citations?: readonly EvidenceReference[];
+    }
   | { status: 'refused'; reason?: 'provider' }
   | { status: 'unsupported' | 'invalid' | 'cancelled' | 'unavailable' };
 
@@ -35,6 +47,12 @@ export function createConversationPhotoImageSend(input: {
     decision: ConversationPhotoImageDecision,
     signal: AbortSignal,
   ) => Promise<boolean>;
+  /** The typed turn's tools for this exact selection. Used only when the
+   * selected photo port can continue a turn without sending the photos again. */
+  readonly tools?: (
+    signal: AbortSignal,
+    toolTurns: boolean,
+  ) => Promise<ConversationMediaTools | null>;
 }): () => Promise<Outcome> {
   const {
     selected,
@@ -112,11 +130,51 @@ export function createConversationPhotoImageSend(input: {
           }
         },
         async analyze(jpegBase64s) {
+          const turns = route.port.toolTurns;
+          // A port without tool turns counts as a model that cannot call
+          // tools, so its offer is empty and the request stays the plain one.
+          const media = input.tools
+            ? await input.tools(signal, Boolean(turns))
+            : null;
+          if (!current()) return { status: 'cancelled' };
+          const request = {
+            prompt,
+            jpegBase64s,
+            signal,
+            isCurrent: current,
+            tools: media?.tools ?? [],
+          };
+          if (turns && media && request.tools.length) {
+            // The photos travel once, in `start`; later rounds carry only
+            // tool results, never the photos again.
+            const reply = await runConversationMediaToolTurn({
+              media,
+              signal,
+              isCurrent: current,
+              start: tools =>
+                turns.start({
+                  text: request.prompt,
+                  jpegBase64s,
+                  tools,
+                  signal,
+                  isCurrent: current,
+                  beforeNativeStart,
+                }),
+            });
+            if (reply.status !== 'answer') return { status: reply.status };
+            return reply.citations.length
+              ? {
+                  status: 'answer',
+                  text: reply.text,
+                  citations: reply.citations,
+                }
+              : { status: 'answer', text: reply.text };
+          }
           // Only the adapter knows the synchronous point after credential lookup
           // at which the scene owner can safely hand off the outgoing row.
           const reply = await sendPhotosThroughModel(
             route.port,
-            { prompt, jpegBase64s, signal, isCurrent: current },
+            request,
             beforeNativeStart,
           );
           if (reply.status === 'text')

@@ -37,6 +37,7 @@ export function createConversationSessionOptions(
     writeDirectPhotoReply: async (...args) =>
       (await openStorage()).writeDirectPhotoReply(...args),
     storeDirectPhoto: storedPhotos.store,
+    ...(input.mediaTools ? { mediaTools: input.mediaTools } : {}),
     readPreviousDisplay: conversationPreviousDisplayOption(openStorage),
     readSavedHistoryDisplay: conversationSavedHistoryDisplayOption(openStorage),
     readPlainContextPage: async (...args) =>

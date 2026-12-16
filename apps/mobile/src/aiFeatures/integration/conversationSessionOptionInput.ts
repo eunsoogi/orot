@@ -22,4 +22,5 @@ export interface ConversationSessionOptionInput {
     import('../../ragConversation/healthSummary').HealthSummaryResult | null
   >;
   readonly loadSavedVisitQuestions?: AiFeatureServices['loadSavedVisitQuestions'];
+  readonly mediaTools?: ConversationSessionOptions['mediaTools'];
 }
