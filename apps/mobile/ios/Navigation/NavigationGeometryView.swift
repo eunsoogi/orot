@@ -69,13 +69,17 @@ final class NavigationGeometryView: UIView {
         let oldProbe = hingeProbe
         hingeProbe = nil
         hasHinge = nil
-        if let oldProbe { removeInteraction(oldProbe) }
-        guard let window else { return }
+        if let oldProbe {
+            removeInteraction(oldProbe)
+        }
+        guard let window else {
+            return
+        }
         let probe = UIHingeInteraction { [weak self, weak window] interaction, update in
             guard let self, let window, self.window === window,
-                  self.hingeProbe === interaction, interaction.view === self else { return }
-            self.hasHinge = update.hinge != nil
-            self.publishGeometryIfNeeded()
+                  hingeProbe === interaction, interaction.view === self else { return }
+            hasHinge = update.hinge != nil
+            publishGeometryIfNeeded()
         }
         hingeProbe = probe
         addInteraction(probe)
@@ -145,8 +149,11 @@ final class NavigationGeometryView: UIView {
             "reservedRegions": reservedRegionEntries,
         ]
         if reservedRegionsSupported {
-            if let hasHinge { payload["hasHinge"] = hasHinge }
-            else { payload["hingeObservationPending"] = true }
+            if let hasHinge {
+                payload["hasHinge"] = hasHinge
+            } else {
+                payload["hingeObservationPending"] = true
+            }
         }
         if let frame = keyboard.frame(in: window) {
             payload["dockedKeyboardFrame"] = rectPayload(frame)
