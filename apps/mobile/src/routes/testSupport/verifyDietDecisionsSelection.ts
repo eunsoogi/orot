@@ -59,8 +59,16 @@ export async function verifyDietDecisionsSelection(
         expect(screen.getByTestId(control)).toBeEnabled();
         const labels = systemChoices(control).map(option => option.label);
         expect(labels).toContain('Apple');
-        expect(labels).not.toContain('OpenAI API - Decisions');
-        expect(labels).not.toContain('OpenAI API - Responses');
+        for (const [owner, label] of [
+          ['diet', 'OpenAI API - Decisions'],
+          ['menu', 'OpenAI API - Responses'],
+        ]) {
+          if (feature === owner)
+            expect(systemChoices(control)).toContainEqual(
+              expect.objectContaining({ label, disabled: true }),
+            );
+          else expect(labels).not.toContain(label);
+        }
       });
     }
     expect(discover).not.toHaveBeenCalled();

@@ -1,3 +1,4 @@
+import type { StructuredOutputFormat } from '@orot/model-runtime';
 import { isSendablePhotoJPEG } from '../aiFeatures/integration/conversationModelPhotoInput';
 import {
   captureMealMenuConsentValidity,
@@ -15,7 +16,26 @@ export async function dayModel() {
   return resolveDietClassificationPhoto();
 }
 export const dayConsent = () => localMealMenuRecognitionConsent(dayPhotoScope);
-export type Verdict = 'food' | 'other' | 'unsure';
+const dayVerdicts = ['food', 'other', 'unsure'] as const;
+export type Verdict = (typeof dayVerdicts)[number];
+function dayPhotoFormat(count: number): StructuredOutputFormat {
+  return {
+    name: 'meal_photo_classification',
+    schema: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['decisions'],
+      properties: {
+        decisions: {
+          type: 'array',
+          minItems: count,
+          maxItems: count,
+          items: { type: 'string', enum: [...dayVerdicts] },
+        },
+      },
+    },
+  };
+}
 export type Verdicts = Map<string, Verdict>;
 function classificationPrompt(count: number): string {
   return [
@@ -126,6 +146,7 @@ export async function classifyDay(
         input.modelId !== target.modelId ||
         input.recipient !== target.recipient ||
         input.destination !== target.destination ||
+        input.structuredOutput !== target.structuredOutput ||
         !batch.every(item => isSendablePhotoJPEG(item.jpeg)) ||
         !(await consent.has(input)) ||
         !current()
@@ -138,6 +159,9 @@ export async function classifyDay(
           input.send({
             jpegBase64s: batch.map(item => item.jpeg),
             prompt: classificationPrompt(batch.length),
+            ...(target.structuredOutput
+              ? { responseFormat: dayPhotoFormat(batch.length) }
+              : {}),
             signal: runAbort.signal,
             isCurrent: current,
           }),

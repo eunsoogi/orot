@@ -213,3 +213,34 @@ test('OpenAI Responses offers only metadata-discovered eligible Menu models and 
     refresh.mockRestore();
   }
 });
+
+test('photo provider menus name disconnected families without offering a new model or Save', async () => {
+  await voiceSettingsStore.setAccountKey('');
+  await dietClassificationModelStore.clear();
+  await mealMenuClassificationModelStore.clear();
+  await providerSelectionStore.clear();
+  await renderSettings();
+
+  for (const [kind, route, excluded] of [
+    ['diet', 'Decisions', 'Responses'],
+    ['menu', 'Responses', 'Decisions'],
+  ]) {
+    const provider = kind + '-feature-model-provider';
+    await waitFor(() => expect(screen.getByTestId(provider)).toBeEnabled());
+    const choices = systemChoices(provider);
+    for (const label of [
+      'ChatGPT',
+      'Claude API',
+      'Gemini API',
+      'OpenAI API - ' + route,
+    ])
+      expect(choices).toContainEqual(
+        expect.objectContaining({ label, disabled: true }),
+      );
+    expect(choices).not.toContainEqual(
+      expect.objectContaining({ label: 'OpenAI API - ' + excluded }),
+    );
+    expect(systemChoices(kind + '-feature-model-model')).toEqual([]);
+  }
+  expect(screen.queryByTestId('provider-selection-confirm')).toBeNull();
+});
