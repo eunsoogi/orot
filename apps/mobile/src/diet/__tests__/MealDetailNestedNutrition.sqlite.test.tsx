@@ -40,7 +40,22 @@ test.each([['compact', null, null] as const, ...cases])(
       within(screen.getByTestId('diet-food-quantity-controls')).getByLabelText(
         t('diet.food.portion'),
       );
+    const phoneFrame = {
+      windowBounds: { x: 0, y: 0, width: 390, height: 760 },
+      safeAreaInsets: { top: 59, left: 0, right: 0, bottom: 34 },
+      reservedRegionsSupported: true,
+      reservedRegions: [],
+    };
     try {
+      if (!side) {
+        await fireEvent(
+          screen.getByTestId('navigation-window-geometry-sensor', {
+            includeHiddenElements: true,
+          }),
+          'geometryChange',
+          { nativeEvent: { ...phoneFrame, hasHinge: false } },
+        );
+      }
       await openPortion();
       if (side && base) {
         const { width, height } = base.windowBounds;
@@ -106,12 +121,6 @@ test.each([['compact', null, null] as const, ...cases])(
           screen.queryByTestId('floating-modal-action-overlay'),
         ).toBeNull();
       } else {
-        const phoneFrame = {
-          windowBounds: { x: 0, y: 0, width: 390, height: 760 },
-          safeAreaInsets: { top: 59, left: 0, right: 0, bottom: 34 },
-          reservedRegionsSupported: true,
-          reservedRegions: [],
-        };
         const fallbackStillOwns = () => {
           expect(
             screen.queryByTestId('floating-modal-action-overlay'),
@@ -121,9 +130,15 @@ test.each([['compact', null, null] as const, ...cases])(
             form.getByRole('button', { name: t('diet.food.save') }),
           ).toBeEnabled();
         };
-        fallbackStillOwns();
+        expect(
+          screen.getByTestId('floating-modal-action-overlay'),
+        ).toBeVisible();
         await measurePortion({ ...phoneFrame, hingeObservationPending: true });
         fallbackStillOwns();
+        expect(screen.getAllByTestId('diet-food-editor-back')).toHaveLength(1);
+        expect(
+          screen.getAllByRole('button', { name: t('diet.food.save') }),
+        ).toHaveLength(1);
         await measurePortion({ ...phoneFrame, hasHinge: false });
         const top = within(screen.getByTestId('floating-modal-action-overlay'));
         expect(top.getByTestId('diet-food-editor-back')).toBeEnabled();

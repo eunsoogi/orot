@@ -106,12 +106,14 @@ function DietEditorSheetStage({
     ? actions.filter(action => action.id === activeCommitId)
     : actions;
   const railActions = editRail && rail ? visibleActions : undefined;
-  // An unresolved hinge is not an ordinary phone. Keep the existing
-  // in-content escape and single Save until the modal or presenter proves it.
+  // The modal owns its first hinge observation. Only an absent modal
+  // snapshot may borrow the presenter's confirmed phone placement.
   const confirmedPhone =
     !presenterDuo &&
     !modalDuo &&
-    (presenterPhone || navigationActionPlacement(modalGeometry) === 'header');
+    (modalGeometry
+      ? navigationActionPlacement(modalGeometry) === 'header'
+      : presenterPhone);
   const compactHost =
     compactModalCommit && !rail && confirmedPhone && glassClose && !hideHeader;
   const legacyEscape = compactModalCommit && !rail && !confirmedPhone;
