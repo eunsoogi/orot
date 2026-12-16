@@ -47,7 +47,12 @@ test('reopens a saved conversation with fresh source aliases and rejects it afte
     connection.reopen();
     storage = createConversationArtifactStorage(connection.database);
     expect((await storage.listSessions()).items).toEqual([
-      { id: 'session', updatedAt: '2026-10-05T00:00:00.000Z', version: 0 },
+      {
+        id: 'session',
+        updatedAt: '2026-10-05T00:00:00.000Z',
+        version: 0,
+        title: { kind: 'question', text: 'question' },
+      },
     ]);
     const registry = new LocalEvidenceReferenceRegistry();
     const data = localData([record]).data;
