@@ -22,6 +22,7 @@ const unavailable: MealPhotoStampResult = {
 export function createMealCardStampBatch(prepare: Prepare) {
   let queued: Pending[] = [];
   let scheduled = false;
+  const inFlight = new Map<string, Pending[]>();
   const flush = () => {
     scheduled = false;
     const snapshot = queued;
@@ -37,12 +38,25 @@ export function createMealCardStampBatch(prepare: Prepare) {
           : [item],
       );
     }
-    const entries = [...byID.entries()];
+    const entries = [...byID.entries()].filter(([id, targets]) => {
+      const active = inFlight.get(id);
+      if (
+        active &&
+        active[0]?.request.key === targets[0]?.request.key &&
+        active.some(target => target.current())
+      ) {
+        active.push(...targets);
+        return false;
+      }
+      inFlight.set(id, targets);
+      return true;
+    });
     for (let start = 0; start < entries.length; start += 64) {
       const group = new Map(entries.slice(start, start + 64));
       const receive = (id: string, result: MealPhotoStampResult) => {
         const targets = group.get(id);
         group.delete(id);
+        if (inFlight.get(id) === targets) inFlight.delete(id);
         for (const target of targets ?? [])
           if (target.current()) target.deliver(result);
       };
