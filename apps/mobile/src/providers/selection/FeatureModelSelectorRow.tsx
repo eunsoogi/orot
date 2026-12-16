@@ -101,5 +101,5 @@ const styles = StyleSheet.create({
     color: appColors.text,
     textAlign: 'right',
   },
-  action: { zIndex: 1, flexShrink: 0 },
+  action: { zIndex: 1, flexShrink: 0, marginLeft: appSpacing.micro },
 });

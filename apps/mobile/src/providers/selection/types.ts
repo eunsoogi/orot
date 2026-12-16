@@ -94,6 +94,7 @@ export interface ChatGPTAccountSetup {
   readonly selectedAccountID: string | null;
   readonly statusMessage: string;
   readonly statusIsError: boolean;
+  readonly catalogRefreshIssue?: string;
   readonly actionTitle: string;
   readonly busy: boolean;
   readonly signingIn: boolean;

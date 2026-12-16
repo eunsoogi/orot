@@ -37,6 +37,7 @@ import { NavigationViewportContent } from './NavigationViewportContent';
 import { NavigationOverlayLayoutContext } from './navigationOverlayLayout';
 import { useNavigationFrameDiagnostic } from './navigationVisibilityDiagnostics';
 import {
+  navigationContentRegionStyle,
   sameFrame,
   useNavigationViewportMeasurement,
 } from './navigationViewportMeasurement';
@@ -152,8 +153,8 @@ export function NavigationViewport({
     frame,
     plan,
     clearance,
-    settingsOffset,
-    floatingInset,
+    settingsPlacement,
+    floatingSettings,
     topPages,
   } = useCompactChromeGeometry(
     compact,
@@ -176,22 +177,14 @@ export function NavigationViewport({
     presentationFrame?.availableContentFrame,
     contentFrame,
   );
-  const contentRegionStyle = consumed
-    ? [
-        styles.fill,
-        {
-          position: 'absolute' as const,
-          ...consumed,
-          top: consumed.top + clearance,
-        },
-      ]
-    : [styles.fill, { marginTop: clearance }];
   return (
     <NavigationCompactChromeContext.Provider value={chrome}>
       <NavigationRootLayoutContext.Provider value={layout}>
         <NavigationContentFrameContext.Provider value={presentationFrame}>
           <NavigationOcclusionContext.Provider value={occlusion}>
             <View
+              ref={floatingSettings.viewport}
+              collapsable={false}
               style={styles.fill}
               onLayout={({ nativeEvent: { layout: bounds } }) =>
                 measureViewport(bounds)
@@ -204,7 +197,10 @@ export function NavigationViewport({
                     previous && sameFrame(previous, bounds) ? previous : bounds,
                   )
                 }
-                style={contentRegionStyle}
+                style={[
+                  styles.fill,
+                  navigationContentRegionStyle(consumed, clearance),
+                ]}
                 testID="navigation-content-region"
               >
                 <NavigationViewportContent
@@ -213,7 +209,9 @@ export function NavigationViewport({
                   frame={presentationFrame?.availableContentFrame}
                   childHandlesSafeArea={childHandlesSafeArea}
                 >
-                  <FloatingSettingsInsetContext.Provider value={floatingInset}>
+                  <FloatingSettingsInsetContext.Provider
+                    value={floatingSettings}
+                  >
                     {children}
                   </FloatingSettingsInsetContext.Provider>
                 </NavigationViewportContent>
@@ -234,7 +232,7 @@ export function NavigationViewport({
               </View>
               {compact && (plan.height > 0 || compact.settings) ? (
                 <View pointerEvents="box-none" style={frame}>
-                  {compact.renderTop(topPages, plan.columns, settingsOffset)}
+                  {compact.renderTop(topPages, plan.columns, settingsPlacement)}
                 </View>
               ) : null}
             </View>

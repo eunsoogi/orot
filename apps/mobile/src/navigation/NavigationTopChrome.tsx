@@ -3,6 +3,7 @@ import { createContext } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { GlassIconButton } from '../layout/GlassIconButton';
 import { appSpacing } from '../layout/appSpacing';
+import { pageHeadingHorizontalInset } from '../layout/pageHeadingPresentation';
 import type { navigationDirectCommitPlan } from './navigationDirectCommitPlan';
 import { pageActionDescriptor } from './navigationActionDescriptor';
 import type { NavigationGlassAction } from './NavigationGlassSurface';
@@ -11,18 +12,20 @@ import type { NavigationRouteAction } from './useNavigationPrimaryAction';
 
 export interface NavigationCompactChrome {
   readonly settings: boolean;
+  readonly settingsPageKey?: string;
   readonly pages: readonly NavigationRouteAction[];
   readonly hasBack: boolean;
   readonly width: number;
   readonly renderTop: (
     pages: readonly NavigationRouteAction[],
     columns: number,
-    settingsOffset: number,
+    settingsPlacement: { offset: number; top: number },
   ) => ReactNode;
 }
 
 export const floatingSettingsTarget = 44;
 export const floatingSettingsGap = appSpacing.sm;
+export const floatingSettingsTrailingGutter = pageHeadingHorizontalInset;
 const target = floatingSettingsTarget;
 const gap = floatingSettingsGap;
 export const minimumNavigationTopControlWidth = target + 2 * gap;
@@ -54,7 +57,7 @@ export function NavigationTopChrome({
   actions,
   settings,
   onSettings,
-  settingsOffset,
+  settingsPlacement,
   columns,
   disabled,
   isCurrent,
@@ -62,7 +65,7 @@ export function NavigationTopChrome({
   readonly actions: readonly NavigationRouteAction[];
   readonly settings?: NavigationGlassAction;
   readonly onSettings: () => void;
-  readonly settingsOffset: number;
+  readonly settingsPlacement: { offset: number; top: number };
   readonly columns: number;
   readonly disabled: boolean;
   readonly isCurrent: () => boolean;
@@ -110,14 +113,25 @@ export function NavigationTopChrome({
   return (
     <View
       pointerEvents="box-none"
-      style={[styles.stack, settings && styles.accessoryHost]}
+      style={[
+        styles.stack,
+        settings && {
+          minHeight: Math.max(target + 2 * gap, settingsPlacement.top + target),
+        },
+      ]}
       testID={rows.length ? 'navigation-top-chrome' : undefined}
     >
       {rows}
       {settings ? (
         <View
           pointerEvents="box-none"
-          style={[styles.floating, { end: gap + settingsOffset }]}
+          style={[
+            styles.floating,
+            {
+              right: floatingSettingsTrailingGutter + settingsPlacement.offset,
+              top: settingsPlacement.top,
+            },
+          ]}
           testID="navigation-floating-settings"
         >
           <GlassIconButton
@@ -144,6 +158,5 @@ const styles = StyleSheet.create({
   control: { width: target, height: target },
   row: { flexDirection: 'row', justifyContent: 'flex-end', gap },
   stack: { padding: gap, gap },
-  accessoryHost: { minHeight: target + 2 * gap },
-  floating: { position: 'absolute', top: gap, width: target, height: target },
+  floating: { position: 'absolute', width: target, height: target },
 });

@@ -166,8 +166,8 @@ export function FeatureLanguageModelPicker({
       }}
       catalogAction={catalogAction}
       catalogStatus={
-        plan?.statusIsError && plan.statusMessage ? (
-          <FeatureModelCatalogIssue message={plan.statusMessage} />
+        plan?.catalogRefreshIssue ? (
+          <FeatureModelCatalogIssue message={plan.catalogRefreshIssue} />
         ) : null
       }
     />

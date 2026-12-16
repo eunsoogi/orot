@@ -229,7 +229,8 @@ export function VoiceSettingsPanel({
         inline,
         disabled: saveDisabled,
         declined: pairedSave.declined,
-        message: pairedSave.error || message,
+        message:
+          pairedSave.error || (featureSection && failedLoad ? '' : message),
         onSave: requestSave,
       }}
     />

@@ -1,5 +1,9 @@
 import type { SqlExecutor } from '@orot/storage';
 import {
+  conversationReadingPositionTable,
+  readingPositionCatalogDefinitions,
+} from './conversationReadingPositionSchema';
+import {
   fixedWorkflowDefinitions,
   journalSourceInvalidationSql,
   journalSourceTables,
@@ -95,11 +99,61 @@ const workflowDefinitions = new Set(
   fixedWorkflowDefinitions.map(storedDefinition),
 );
 
-function isWorkflowAddition(
+const positionIndexName = `sqlite_autoindex_${conversationReadingPositionTable}_1`;
+
+function isPositionFamilyAddition(added: Definition) {
+  return (
+    readingPositionCatalogDefinitions.has(added.name) ||
+    (added.type === 'index' && added.table === conversationReadingPositionTable)
+  );
+}
+
+/** A trigger may be created even when the table its body references is absent.
+ * The real installer is atomic: attest the full final family, not just the additions. */
+function hasCompletePositionSchema(current: RetentionCatalog['definitions']) {
+  const index = current.get(positionIndexName);
+  const table = current.get(conversationReadingPositionTable);
+  if (
+    !index ||
+    !table ||
+    index.type !== 'index' ||
+    index.table !== conversationReadingPositionTable ||
+    index.sql !== null ||
+    index.rootPage <= 0 ||
+    table.rootPage <= 0 ||
+    index.rootPage === table.rootPage
+  )
+    return false;
+  for (const [name, expected] of readingPositionCatalogDefinitions) {
+    const entry = current.get(name);
+    if (
+      !entry ||
+      entry.type !== expected.type ||
+      entry.table !== expected.table ||
+      entry.sql !== expected.sql ||
+      (entry.type === 'trigger' &&
+        (entry.rootPage !== 0 || current.get(entry.table)?.type !== 'table'))
+    )
+      return false;
+  }
+  return true;
+}
+
+function isKnownAddition(
   added: Definition,
   current: RetentionCatalog['definitions'],
   previous: RetentionCatalog['definitions'],
+  completePositionSchema: () => boolean,
 ) {
+  if (isPositionFamilyAddition(added)) {
+    if (!completePositionSchema()) return false;
+    // The full family verifies the exact known members and its one implicit index.
+    if (added.type === 'index')
+      return added.name === positionIndexName && !previous.has(added.table);
+    return (
+      added.type === 'table' || previous.get(added.table)?.type === 'table'
+    );
+  }
   const exact = added.sql !== null && workflowDefinitions.has(added.sql);
   if (added.type === 'table')
     return exact && added.name === added.table && workflowTable.has(added.name);
@@ -126,7 +180,7 @@ function isWorkflowAddition(
   );
 }
 
-/** Only fresh, additive workflow infrastructure may preserve this certificate.
+/** Only exact, additive lazy infrastructure may preserve this certificate.
  * Real upgrades, overwritten triggers, drops and unrelated DDL use the full installer. */
 export function preservesRetentionCatalog(
   previous: RetentionCatalog,
@@ -146,9 +200,19 @@ export function preservesRetentionCatalog(
     )
       return false;
   }
+  let completePosition: boolean | undefined;
+  const completePositionSchema = () =>
+    (completePosition ??= hasCompletePositionSchema(next.definitions));
   for (const [name, added] of next.definitions) {
     if (previous.definitions.has(name)) continue;
-    if (!isWorkflowAddition(added, next.definitions, previous.definitions))
+    if (
+      !isKnownAddition(
+        added,
+        next.definitions,
+        previous.definitions,
+        completePositionSchema,
+      )
+    )
       return false;
     // SQLite creates implicit primary-key indexes together with their tables.
     if (added.type !== 'index') additions += 1;
