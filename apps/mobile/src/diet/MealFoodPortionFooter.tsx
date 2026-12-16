@@ -37,7 +37,10 @@ export function MealFoodPortionFooter({
           <Text style={appTypography.headline}>
             {t('diet.food.amountToSave')}
           </Text>
-          <Text style={styles.value} testID="diet-food-personal-amount">
+          <Text
+            style={portionStyles.amountValue}
+            testID="diet-food-personal-amount"
+          >
             {personal}
           </Text>
         </View>
@@ -86,12 +89,8 @@ export function MealFoodPortionNutritionPreview({
 
 const styles = StyleSheet.create({
   save: { alignSelf: 'stretch' },
-  value: { ...appTypography.body, flexShrink: 1, textAlign: 'right' },
   summary: {
-    alignItems: 'baseline',
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: appSpacing.md,
-    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    gap: appSpacing.xs,
   },
 });

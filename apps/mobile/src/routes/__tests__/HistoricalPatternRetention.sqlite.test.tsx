@@ -26,6 +26,7 @@ import { agentMemoryDatabaseFacade } from '../../storage/agentMemoryDatabaseFaca
 import { setupConversationSteering } from '../../storage/conversationSteeringSchema';
 import { ensureConversationWorkflowResumeSchema } from '../../storage/conversationWorkflowResumeSchema';
 import { setupConversationOperationJournal } from '../../storage/conversationOperationJournalSchema';
+import { createConversationReadingPositionStorage } from '../../storage/conversationReadingPositionStorage';
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
 import {
   join,
@@ -56,9 +57,14 @@ const same = {
   upper: { mean: 122, count: 4 },
 };
 
-test.each(['recent', 'catalog'] as const)(
-  'reopens earlier-format health patterns from Records %s during a normal checkpoint write',
-  async entry => {
+test.each([
+  ['recent', false],
+  ['catalog', false],
+  ['recent', true],
+  ['catalog', true],
+] as const)(
+  'reopens earlier-format patterns from Records %s during a held checkpoint write (scroll bootstrap %p)',
+  async (entry, positionSetup) => {
     const scratch = mkdtempSync(join(tmpdir(), 'orot-historical-pattern-'));
     const path = join(scratch, 'protected.sqlite');
     const phase = AppState.currentState;
@@ -87,6 +93,16 @@ test.each(['recent', 'catalog'] as const)(
         await ensureConversationWorkflowResumeSchema(database);
         await setupConversationOperationJournal(database);
         await setupConversationSteering(database);
+        if (positionSetup) {
+          // Stock Conversation entry restores its anchor before the user opens a materials list.
+          const positions = createConversationReadingPositionStorage(database);
+          await expect(positions.read('selected', () => true)).resolves.toEqual(
+            {
+              version: 0,
+              position: null,
+            },
+          );
+        }
         expect(await database.execute('PRAGMA schema_version')).not.toEqual(
           initialCookie,
         );

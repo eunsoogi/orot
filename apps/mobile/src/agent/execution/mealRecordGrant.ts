@@ -68,7 +68,12 @@ export async function readMealRecordGrant(
     const permissions = mealRecordPermissions.filter(row =>
       saved.has(settingsPermissionKey(row)),
     );
-    return { recipient, isCurrent, permissions };
+    return {
+      recipient,
+      isCurrent,
+      permissions,
+      generation: identity.authorityGeneration,
+    };
   } catch {
     // A missing or unreadable optional receipt cannot block the original feature.
     return null;

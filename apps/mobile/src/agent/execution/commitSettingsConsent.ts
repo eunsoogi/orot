@@ -11,6 +11,7 @@ import type {
  * ownership are rechecked after commit. The caller supplies a shared, slot-owned authority. */
 export async function commitSettingsConsent(input: {
   readonly slot: SettingsConsentSlot;
+  readonly expectedGeneration?: string;
   readonly authority: ReturnType<typeof createConsentAuthority>;
   readonly grants: ReturnType<typeof createSettingsConsentStorage>;
   readonly makeGrant: (generation: string) => SettingsConsentGrant;
@@ -28,9 +29,17 @@ export async function commitSettingsConsent(input: {
   const requestCurrent = () =>
     !input.signal.aborted && input.isRequestCurrent();
   if (!requestCurrent()) throw new Error('Settings decision cancelled');
-  const prior = await input.authority.current();
-  if (!requestCurrent()) throw new Error('Settings decision cancelled');
-  const suspended = await input.authority.suspend();
+  const { prior, next: suspended } =
+    input.expectedGeneration === undefined
+      ? await (async () => {
+          const prior = await input.authority.current();
+          if (!requestCurrent()) throw new Error('Settings decision cancelled');
+          return { prior, next: await input.authority.suspend() };
+        })()
+      : await input.authority.suspendForJointReplacement(
+          requestCurrent,
+          input.expectedGeneration,
+        );
   const token = suspended.generation;
   let activationAttempted = false;
   const staged: { token: string; domain: SettingsConsentDomain }[] = [];

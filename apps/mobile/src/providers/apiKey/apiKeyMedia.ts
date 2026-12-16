@@ -39,16 +39,22 @@ export function bindApiPhoto(
     requestKey,
     transport = fetchApiHttpTransport,
   } = options;
+  const structuredOutput =
+    options.catalogModel?.id === modelId &&
+    options.catalogModel.structuredPhoto === true &&
+    descriptor.capabilities.structuredOutput === true;
   const send: ImageInputPort['send'] = async ({
     jpegBase64s,
     text,
+    responseFormat,
     signal,
     isCurrent,
     beforeNativeStart,
     onFailure,
   }) => {
     const photos = captureDirectPhotoGroup(jpegBase64s);
-    const current = () => !signal.aborted && isCurrent();
+    const current = () =>
+      !signal.aborted && isCurrent() && options.credentialCurrent?.() !== false;
     const report = (error: ProviderError) => {
       if (!current()) return;
       try {
@@ -58,6 +64,14 @@ export function bindApiPhoto(
       }
     };
     if (!photos || text.length > 4000 || !current()) return null;
+    if (responseFormat && !structuredOutput) {
+      report({
+        code: 'unsupported_capability',
+        message: 'Structured photo output is unavailable.',
+        retryable: false,
+      });
+      return null;
+    }
     try {
       const key = await requestKey();
       if (!key) {
@@ -69,7 +83,7 @@ export function bindApiPhoto(
         return null;
       }
       if (!current()) return null;
-      const request = build(key, modelId, text, photos);
+      const request = build(key, modelId, text, photos, responseFormat);
       if (!current() || beforeNativeStart?.() === false || !current())
         return null;
       const response = await transport(request, signal);
@@ -104,6 +118,7 @@ export function bindApiPhoto(
   const port = bindImageInputPort(provider, {
     model: modelId,
     destination: 'remote',
+    ...(structuredOutput ? { structuredOutput: true as const } : {}),
     send,
   });
   ports.set(

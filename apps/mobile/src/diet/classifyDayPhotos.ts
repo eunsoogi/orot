@@ -1,3 +1,4 @@
+import type { StructuredOutputFormat } from '@orot/model-runtime';
 import { isSendablePhotoJPEG } from '../aiFeatures/integration/conversationModelPhotoInput';
 import {
   captureMealMenuConsentValidity,
@@ -7,6 +8,7 @@ import {
 import type { SupportedPhotoInput } from './mealMenuRecognitionGate';
 import { sendUntilAborted } from './mealMenuRecognitionSend';
 import type { DayPhoto } from './mealPhotoNative';
+import { isCalendarDecisionsProvider } from '../providers/calendarDecisions/calendarDecisionsIdentity';
 import { resolveDietClassificationPhoto } from './dietClassificationModel';
 
 // The photo adapter is shared, but the selected destination and grant are independent.
@@ -14,7 +16,26 @@ export async function dayModel() {
   return resolveDietClassificationPhoto();
 }
 export const dayConsent = () => localMealMenuRecognitionConsent(dayPhotoScope);
-export type Verdict = 'food' | 'other' | 'unsure';
+const dayVerdicts = ['food', 'other', 'unsure'] as const;
+export type Verdict = (typeof dayVerdicts)[number];
+function dayPhotoFormat(count: number): StructuredOutputFormat {
+  return {
+    name: 'meal_photo_classification',
+    schema: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['decisions'],
+      properties: {
+        decisions: {
+          type: 'array',
+          minItems: count,
+          maxItems: count,
+          items: { type: 'string', enum: [...dayVerdicts] },
+        },
+      },
+    },
+  };
+}
 export type Verdicts = Map<string, Verdict>;
 function classificationPrompt(count: number): string {
   return [
@@ -125,6 +146,7 @@ export async function classifyDay(
         input.modelId !== target.modelId ||
         input.recipient !== target.recipient ||
         input.destination !== target.destination ||
+        input.structuredOutput !== target.structuredOutput ||
         !batch.every(item => isSendablePhotoJPEG(item.jpeg)) ||
         !(await consent.has(input)) ||
         !current()
@@ -137,6 +159,9 @@ export async function classifyDay(
           input.send({
             jpegBase64s: batch.map(item => item.jpeg),
             prompt: classificationPrompt(batch.length),
+            ...(target.structuredOutput
+              ? { responseFormat: dayPhotoFormat(batch.length) }
+              : {}),
             signal: runAbort.signal,
             isCurrent: current,
           }),
@@ -166,10 +191,12 @@ export async function classifyDay(
       progress(completedCount);
     }
   };
-  const workerCount = Math.max(
-    1,
-    Math.min(Math.trunc(concurrency) || 1, batches.length),
-  );
+  // Match the native Diet lane and keep one shared Decisions slot available to Calendar.
+  const maxWorkers = Math.max(1, Math.trunc(concurrency) || 1);
+  const transportLimit = isCalendarDecisionsProvider(target.providerId)
+    ? 3
+    : maxWorkers;
+  const workerCount = Math.min(maxWorkers, transportLimit, batches.length);
   try {
     await Promise.all(Array.from({ length: workerCount }, () => runWorker()));
   } catch {

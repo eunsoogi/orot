@@ -22,6 +22,7 @@ import {
   type SupportedPhotoInput,
 } from './mealMenuRecognitionGate';
 import type { MealMenuRecognitionPhotoSource } from './mealMenuRecognitionPhotos';
+import type { captureMealMenuModel } from './mealMenuClassificationModel';
 import type { MealMenuRecognitionStore } from './mealMenuRecognitionStore';
 
 export interface DietMenuAnalysisRunInput {
@@ -35,18 +36,22 @@ export interface DietMenuAnalysisRunInput {
 export interface DietMenuAnalysisPorts {
   check(trigger: MealMenuRecognitionTrigger): Promise<MealMenuRecognitionGate>;
   /** "동의하고 메뉴 찾기": records the receipt and turns automatic analysis on. */
-  agree(input: SupportedPhotoInput): Promise<boolean>;
+  agree(
+    input: SupportedPhotoInput,
+    routeCurrent?: () => boolean,
+  ): Promise<boolean>;
   /** "건너뛰기" on the consent step, or switching off in Settings. */
   decline(): Promise<void>;
   run(input: DietMenuAnalysisRunInput): Promise<MealMenuRecognitionRun>;
   /** The stored automatic analysis switch for Settings; `unasked` reads as off. */
   automatic(): Promise<boolean>;
-  /** Calls back when the selected conversation model changes; returns the unsubscribe. */
+  /** Calls back when the effective menu model changes; returns the unsubscribe. */
   subscribeModel(listener: () => void): () => void;
 }
 
 export interface DietMenuAnalysisDependencies {
   readonly resolveSelected: () => Promise<SelectedAiResolution>;
+  readonly captureModel?: typeof captureMealMenuModel;
   readonly setting: MealMenuAutoAnalysisStore;
   readonly consent: MealMenuRecognitionConsent;
   readonly store: MealMenuRecognitionStore;
@@ -67,21 +72,27 @@ export function createDietMenuAnalysisPorts(
   const fences = new WeakMap<SupportedPhotoInput, () => boolean>();
   return {
     async check(trigger) {
-      const fence = deps.fence();
+      const credentialFence = deps.fence();
+      const model = deps.captureModel?.();
+      const fence = () => credentialFence() && (model?.current() ?? true);
       const gate = await checkMealMenuRecognition({
         trigger,
-        resolveSelected: deps.resolveSelected,
+        resolveSelected: model?.resolveSelected ?? deps.resolveSelected,
         setting: deps.setting,
         consent: deps.consent,
       });
-      if ('input' in gate) fences.set(gate.input, fence);
+      if ('input' in gate) {
+        if (!fence()) return { status: 'unavailable' };
+        fences.set(gate.input, fence);
+      }
       return gate;
     },
-    agree: input =>
+    agree: (input, routeCurrent = () => true) =>
       agreeToMealMenuAutoAnalysis({
         store: deps.setting,
         consent: deps.consent,
         target: recognitionTarget(input),
+        current: () => routeCurrent() && fences.get(input)?.() === true,
       }).catch(() => false),
     decline: () => declineMealMenuAutoAnalysis(deps.setting),
     run: ({ mealIds, photoInput, signal, onProgress }) =>
@@ -112,16 +123,10 @@ let local: DietMenuAnalysisPorts | null = null;
 /** The app's ports, loaded on first use so tests never touch Keychain or native modules. */
 export function localDietMenuAnalysisPorts(): DietMenuAnalysisPorts {
   if (local) return local;
-  const {
-    capturePhotoModelCredentialFence,
-    resolveSelectedAiProvider,
-    subscribePhotoModelCredentials,
-  } = (() => ({
-    ...(require('../aiFeatures/integration/provider') as typeof import('../aiFeatures/integration/provider')),
-    ...(require('../aiFeatures/integration/conversationModelPhotoInput') as typeof import('../aiFeatures/integration/conversationModelPhotoInput')),
-  }))();
-  const { providerSelectionStore } =
-    require('../providers/selection/keychainSelectionStore') as typeof import('../providers/selection/keychainSelectionStore');
+  const { capturePhotoModelCredentialFence, subscribePhotoModelCredentials } =
+    require('../aiFeatures/integration/conversationModelPhotoInput') as typeof import('../aiFeatures/integration/conversationModelPhotoInput');
+  const { captureMealMenuModel, subscribeMealMenuSelection } =
+    require('./mealMenuClassificationModel') as typeof import('./mealMenuClassificationModel');
   const { mealMenuAutoAnalysisStore } =
     require('./mealMenuAutoAnalysisSetting') as typeof import('./mealMenuAutoAnalysisSetting');
   const { localMealMenuRecognitionConsent } =
@@ -131,7 +136,8 @@ export function localDietMenuAnalysisPorts(): DietMenuAnalysisPorts {
   const { nativeMealMenuRecognitionPhotos } =
     require('./mealMenuRecognitionPhotos') as typeof import('./mealMenuRecognitionPhotos');
   local = createDietMenuAnalysisPorts({
-    resolveSelected: () => resolveSelectedAiProvider(),
+    resolveSelected: () => captureMealMenuModel().resolveSelected(),
+    captureModel: captureMealMenuModel,
     setting: mealMenuAutoAnalysisStore,
     consent: localMealMenuRecognitionConsent(),
     store: localMealMenuRecognitionStore(),
@@ -141,17 +147,13 @@ export function localDietMenuAnalysisPorts(): DietMenuAnalysisPorts {
       ).openBundledNutritionReference(),
     ),
     photos: nativeMealMenuRecognitionPhotos,
-    fence: () => {
-      const selection = providerSelectionStore.liveWitness();
-      const credential = capturePhotoModelCredentialFence();
-      return () => selection?.() === true && credential();
-    },
+    fence: capturePhotoModelCredentialFence,
     subscribeModel: listener => {
-      const stop = providerSelectionStore.subscribeChanges(listener);
+      const stopMenu = subscribeMealMenuSelection(listener);
       const stopAccount = subscribePhotoModelCredentials(listener);
       return () => {
         stopAccount();
-        stop();
+        stopMenu();
       };
     },
   });

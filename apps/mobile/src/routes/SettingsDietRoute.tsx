@@ -8,13 +8,16 @@ import { useNavigationLeaveStateRegistration } from '../navigation';
 import { NavigationRouteScrollView } from '../navigation/NavigationRouteScrollView';
 import { NAVIGATION_CONTENT_GAP } from '../navigation/navigationLayout';
 import { SettingsDietMenuAutoAnalysisSection } from './SettingsDietMenuAutoAnalysisSection';
+import { SettingsDietRecordSharingSection } from './SettingsDietRecordSharingSection';
 import { settingsListSurface } from './settingsListColors';
 
 /** The Diet page moves the existing registration preference, not its consent owner. */
 export function SettingsDietRoute({
   onOpenMenuAnalysis,
+  onOpenPrivacyPolicy,
 }: {
   readonly onOpenMenuAnalysis: () => void;
+  readonly onOpenPrivacyPolicy: () => void;
 }) {
   useNavigationLeaveStateRegistration({
     canLeave: true,
@@ -38,6 +41,9 @@ export function SettingsDietRoute({
             <View style={settingsListSurface}>
               <SettingsDietMenuAutoAnalysisSection
                 onOpenConsent={onOpenMenuAnalysis}
+              />
+              <SettingsDietRecordSharingSection
+                onOpenPrivacyPolicy={onOpenPrivacyPolicy}
               />
             </View>
           </View>

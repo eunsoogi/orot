@@ -1,3 +1,4 @@
+import { t } from '../../../i18n';
 import { ImageInputChatModel } from '@orot/agent-runtime';
 import {
   createChatGPTPlanProvider,
@@ -52,7 +53,7 @@ function selection(
     status: 'ready',
     provider,
     modelId: slug,
-    recipient: 'Synthetic recipient',
+    recipient: t('nextVisit.recipient.chatgpt'),
     remoteProcessing: true,
     option: {
       provider,
@@ -106,7 +107,7 @@ test('answers one question: can the selected conversation model receive photos',
     status: 'supported',
     providerId: 'chatgpt-plan:synthetic-account:gpt-6.2-sol',
     modelId: 'gpt-6.2-sol',
-    recipient: 'Synthetic recipient',
+    recipient: t('nextVisit.recipient.chatgpt'),
     modelName: 'Synthetic model',
   });
 });

@@ -1,7 +1,4 @@
-import {
-  SettingsConsentSwitch,
-  SettingsSearchConsentChoices,
-} from '../../agent/execution/SettingsSearchConsentChoices';
+import { SettingsSearchConsentChoices } from '../../agent/execution/SettingsSearchConsentChoices';
 import type { SettingsSearchChoices } from '../../agent/execution/settingsSearchGrants';
 import { t } from '../../i18n';
 import { ModelSelectionSummary } from '../../layout/ModelSelectionSummary';
@@ -34,7 +31,6 @@ export function ProviderSelectionFooter({
   onConfirm,
   onCancel,
   searchChoices,
-  mealChoice,
   searchReviewStatus = 'ready',
   inlineConsent = true,
   showSummary = true,
@@ -50,7 +46,6 @@ export function ProviderSelectionFooter({
   readonly saveError: boolean;
   readonly remoteAvailable: boolean;
   readonly searchChoices?: SettingsSearchChoices;
-  readonly mealChoice?: { value: boolean; onChange(checked: boolean): void };
   readonly searchReviewStatus?: 'ready' | 'loading' | 'unreadable';
   readonly inlineConsent?: boolean;
   readonly showSummary?: boolean;
@@ -127,17 +122,7 @@ export function ProviderSelectionFooter({
     option && !featureCommit && searchReviewStatus !== 'ready';
   const blockedMessage = featureCommit ? null : resolutionMessage(resolution);
   const searchControl =
-    option &&
-    mealChoice &&
-    option.privacyBoundary === 'selected-context-remote' ? (
-      <SettingsConsentSwitch
-        name="mealRecords"
-        copy={t('modelSettings.consentMealRecords')}
-        value={mealChoice.value}
-        onChange={mealChoice.onChange}
-        disabled={saving || searchReviewStatus !== 'ready'}
-      />
-    ) : option && searchChoices && onSearchChoices ? (
+    option && searchChoices && onSearchChoices ? (
       <SettingsSearchConsentChoices
         value={searchChoices}
         onChange={onSearchChoices}
