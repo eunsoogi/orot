@@ -111,6 +111,16 @@ xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-mac
 "$orot_host_root/date-selection-calendar" -AppleLanguages '(en)' -AppleLocale en_US
 "$orot_host_root/date-selection-calendar" -AppleLanguages '(ko)' -AppleLocale ko_KR
 
+# UIKit renders both rows' action images offscreen. A short row or an absent
+# symbol must leave the original title available to the system.
+xcrun --sdk macosx clang -target arm64-apple-ios15.1-macabi -fobjc-arc -Werror \
+  -isysroot "$macos_sdk" -iframework "$macos_sdk/System/iOSSupport/System/Library/Frameworks" \
+  -framework UIKit -framework Foundation -framework CoreGraphics \
+  -I "$repository_root/apps/mobile/ios/Navigation" \
+  "$repository_root/scripts/tests/MaterialSwipeArtworkHostRegression.m" \
+  -o "$orot_host_root/material-swipe-artwork"
+"$orot_host_root/material-swipe-artwork"
+
 # Shipping navigation action tone with real UIKit through Mac Catalyst: secondary
 # page actions keep neutral Glass on the clear rail, destructive wins over primary,
 # and only root tabs and the shared overflow stay plain.

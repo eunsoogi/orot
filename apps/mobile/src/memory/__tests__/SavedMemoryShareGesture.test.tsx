@@ -10,13 +10,21 @@ import {
 import { MaterialLibraryScreen } from '../../layout/MaterialLibraryRows';
 import { hubSpacing } from '../../layout/hubSpacing';
 import { swipeActionIconTileLaneWidth } from '../../layout/SwipeActionIconTiles';
+import RecordingLibrarySummaryRow from '../../recording/RecordingLibrarySummaryRow';
+import { source } from '../../routes/testSupport/savedRecordingsRouteAdaptiveTestSupport';
 import { SavedMemorySwipeRow } from '../SavedMemorySwipeRow';
 import type { HistorySavedMemory } from '../unifiedSavedMemories';
 
 let mockWidth = 320;
+let mockScale = 1;
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   __esModule: true,
-  default: () => ({ width: mockWidth, height: 758, scale: 2, fontScale: 1 }),
+  default: () => ({
+    width: mockWidth,
+    height: 758,
+    scale: 2,
+    fontScale: mockScale,
+  }),
 }));
 
 const row: HistorySavedMemory = {
@@ -39,6 +47,7 @@ const surface = 'saved-memory-swipe-' + row.id;
 const action = (name: string) => 'saved-memory-' + name + '-' + row.id;
 
 afterEach(() => {
+  mockScale = 1;
   jest.restoreAllMocks();
   jest.useRealTimers();
 });
@@ -114,7 +123,10 @@ test.each([320, 834])(
       ['share', 'systemBlue'],
       ['delete', 'systemRed'],
     ] as const) {
-      expect(screen.queryByTestId(action(name) + '-caption')).toBeNull();
+      const hidden = { includeHiddenElements: true };
+      expect(
+        screen.queryByTestId(action(name) + '-caption', hidden),
+      ).toBeNull();
       expect(screen.getByTestId(action(name) + '-icon')).toHaveStyle({
         width: 48,
         height: 48,
@@ -128,5 +140,106 @@ test.each([320, 834])(
     expect(remove).toHaveBeenCalledTimes(1);
     expect(share).toHaveBeenCalledTimes(1);
     expect(open).not.toHaveBeenCalled();
+  },
+);
+
+// Compare the instructions on both mounted iOS surfaces. UIKit draws the final images.
+test.each([320, 834])(
+  'Memory and Recordings at %i pt and font scale 2 use matching icons only when Share is available',
+  async width => {
+    mockWidth = width;
+    mockScale = 2;
+    jest.replaceProperty(Platform, 'OS', 'ios');
+    const owner = () => ({
+      disabled: false,
+      divider: false,
+      revealed: false,
+      onOpen: jest.fn(),
+      onDelete: jest.fn(),
+      onShare: jest.fn(),
+    });
+    const memory = owner();
+    const audio = owner();
+    const target = { row, attachment: 'paired', share: jest.fn() };
+    const recordingID = 'recording-library-item-' + source.id;
+    const recordingDetails = 'recording-details-' + source.id;
+    const memoryDetails = 'saved-memory-entry-' + row.id;
+    const rows = (shareable: boolean) => (
+      <MaterialLibraryScreen style={{ width }} testID="pair">
+        <RecordingLibrarySummaryRow
+          {...audio}
+          materialRow
+          onShare={shareable ? audio.onShare : undefined}
+          onPlay={jest.fn()}
+          onRevealedChange={jest.fn()}
+          summary={{
+            source,
+            durationMs: 2000,
+            transcriptReviewState: 'unreviewed',
+          }}
+        />
+        <SavedMemorySwipeRow
+          {...memory}
+          enabled
+          row={row}
+          share={shareable ? target : undefined}
+          onAccessibleDelete={jest.fn()}
+          onReveal={jest.fn()}
+        />
+      </MaterialLibraryScreen>
+    );
+    const view = await render(rows(true));
+    expect(screen.getByTestId('pair')).toHaveStyle({
+      paddingHorizontal: width === 320 ? 0 : hubSpacing.horizontal,
+    });
+    const pairs = [
+      [recordingID, recordingDetails, audio, '공유', '녹음 삭제'],
+      [surface, memoryDetails, memory, '기억 공유', '기억 삭제'],
+    ] as const;
+    for (const [id, details, callbacks, share, remove] of pairs) {
+      const host = screen.getByTestId(id);
+      const actions = host.props.materialActions;
+      expect(actions).toMatchObject([
+        { symbol: 'square.and.arrow.up', tone: 'primary', iconOnly: true },
+        { symbol: 'trash', tone: 'destructive', iconOnly: true },
+      ]);
+      expect(actions[0].label).toBe(share);
+      expect(actions[1].caption).toBe('삭제');
+      expect(screen.getByTestId(details).props.accessibilityActions).toEqual([
+        { name: 'share', label: share },
+        { name: 'delete', label: remove },
+      ]);
+      for (const revealed of [true, false]) {
+        await fireEvent(host, 'materialSwipeReveal', {
+          nativeEvent: { revealed },
+        });
+      }
+      expect(callbacks.onShare).not.toHaveBeenCalled();
+      expect(callbacks.onDelete).not.toHaveBeenCalled();
+      expect(callbacks.onOpen).not.toHaveBeenCalled();
+      const press = (index: number) =>
+        fireEvent(host, 'materialSwipeAction', {
+          nativeEvent: { index, actionID: actions[index].testID },
+        });
+      await press(0);
+      expect(callbacks.onShare).toHaveBeenCalledTimes(1);
+      expect(callbacks.onDelete).not.toHaveBeenCalled();
+      await press(1);
+      expect(callbacks.onDelete).toHaveBeenCalledTimes(1);
+      expect(callbacks.onOpen).not.toHaveBeenCalled();
+      await fireEvent.press(screen.getByTestId(details));
+      expect(callbacks.onOpen).toHaveBeenCalledTimes(1);
+      expect(callbacks.onShare).toHaveBeenCalledTimes(1);
+    }
+    expect(memory.onShare).toHaveBeenCalledWith(target);
+    await view.rerender(rows(false));
+    for (const [id, details, , , remove] of pairs) {
+      const actions = screen.getByTestId(id).props.materialActions;
+      expect(actions).toMatchObject([{ symbol: 'trash', caption: '삭제' }]);
+      expect(actions[0]).not.toHaveProperty('iconOnly');
+      expect(screen.getByTestId(details).props.accessibilityActions).toEqual([
+        { name: 'delete', label: remove },
+      ]);
+    }
   },
 );

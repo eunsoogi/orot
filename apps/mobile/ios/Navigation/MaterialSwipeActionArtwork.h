@@ -14,6 +14,8 @@ static UIImage *OrotMaterialActionArtwork(UIImage *symbol, UIColor *fill, CGFloa
     CGRect circle = CGRectMake(0, 0, diameter, diameter);
     UIImage *glyph = [symbol imageWithTintColor:UIColor.whiteColor
                                   renderingMode:UIImageRenderingModeAlwaysOriginal];
+    if (!glyph || glyph.size.width <= 0 || glyph.size.height <= 0)
+        return nil;
     CGFloat factor = glyphSize / MAX(glyph.size.width, glyph.size.height);
     CGSize glyphBounds = CGSizeMake(glyph.size.width * factor, glyph.size.height * factor);
     CGRect glyphRect =
@@ -28,7 +30,8 @@ static UIImage *OrotMaterialActionArtwork(UIImage *symbol, UIColor *fill, CGFloa
     return [artwork imageWithRenderingMode:UIImageRenderingModeAlwaysOriginal];
 }
 
-/// Only the painted icon and backdrop change; the original UIKit action stays interactive.
+/// A valid SF Symbol alone does not guarantee enough room for a disc. Preserve
+/// UIKit's localized title and backdrop until the custom image is ready.
 static void OrotApplyMaterialSwipeArtwork(UIContextualAction *action, NSDictionary *descriptor,
                                           UITableView *table, NSIndexPath *indexPath) {
     NSString *symbol = descriptor[@"symbol"];
@@ -38,10 +41,6 @@ static void OrotApplyMaterialSwipeArtwork(UIContextualAction *action, NSDictiona
     BOOL iconOnly = [descriptor[@"iconOnly"] boolValue];
     if (!destructive && !iconOnly)
         return;
-    if (iconOnly && icon) {
-        action.title = nil;
-        action.accessibilityLabel = descriptor[@"label"];
-    }
     CGFloat rowHeight = CGRectGetHeight([table rectForRowAtIndexPath:indexPath]);
     // Generated materials reserve enough host height for the 48 pt disc and stock caption.
     // All unmarked callers retain the same size-aware UIKit artwork as before the fixed-size pass.
@@ -51,6 +50,10 @@ static void OrotApplyMaterialSwipeArtwork(UIContextualAction *action, NSDictiona
     UIColor *fill = [color resolvedColorWithTraitCollection:table.superview.traitCollection];
     UIImage *artwork = OrotMaterialActionArtwork(icon, fill, rowHeight - (iconOnly ? 8 : 32));
     if (artwork) {
+        if (iconOnly) {
+            action.title = nil;
+            action.accessibilityLabel = descriptor[@"label"];
+        }
         action.image = artwork;
         action.backgroundColor = UIColor.clearColor;
     }

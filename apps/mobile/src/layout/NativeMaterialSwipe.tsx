@@ -81,10 +81,10 @@ export function NativeMaterialSwipe({
         materialActions={actions.map(action => ({
           caption: swipeActionCaption(action),
           label: action.label,
-          ...(action.iconOnly ? { iconOnly: true as const } : {}),
           symbol: action.symbol,
           tone: action.tone,
           testID: action.testID,
+          ...(action.iconOnly && { iconOnly: true }),
           ...(deleteAppearance && action.tone === 'destructive'
             ? { appearance: deleteAppearance }
             : {}),

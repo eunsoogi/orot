@@ -22,7 +22,7 @@ export function swipeActionIconTileLaneWidth(count: 1 | 2) {
 export type SwipeActionIconTile = {
   readonly label: string;
   readonly hint?: string;
-  readonly iconOnly?: true;
+  readonly iconOnly?: boolean;
   readonly symbol: string;
   readonly onPress: () => void;
   readonly testID: string;
@@ -36,6 +36,31 @@ export function swipeActionCaption(action: SwipeActionIconTile) {
   return action.tone === 'destructive'
     ? t('ragConversation.history.deleteAction')
     : action.caption;
+}
+
+type LibraryAction = Pick<
+  SwipeActionIconTile,
+  'label' | 'hint' | 'onPress' | 'testID'
+>;
+
+/** Owners supply only authorized callbacks and spoken names. Keep a caption for
+ * Delete alone and supply UIKit with titles in case either disc cannot be drawn. */
+export function materialShareDeleteActions(
+  remove: LibraryAction,
+  share?: LibraryAction,
+) {
+  const deletion = { ...remove, symbol: 'trash', tone: 'destructive' } as const;
+  if (!share) return [deletion] as const;
+  return [
+    {
+      ...share,
+      caption: share.label,
+      symbol: 'square.and.arrow.up',
+      tone: 'primary',
+      iconOnly: true,
+    },
+    { ...deletion, iconOnly: true },
+  ] as const;
 }
 
 /** Matches the compact circle and caption of native History without inheriting

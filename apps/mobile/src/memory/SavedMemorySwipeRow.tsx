@@ -2,7 +2,7 @@ import { View } from 'react-native';
 import { formatDateTime, t } from '../i18n';
 import { MaterialLibraryRow } from '../layout/MaterialLibraryRows';
 import { MaterialLibrarySwipeRow } from '../layout/MaterialLibrarySwipeRow';
-import type { SwipeActionIconTile } from '../layout/SwipeActionIconTiles';
+import { materialShareDeleteActions } from '../layout/SwipeActionIconTiles';
 import type { SavedMemoryShareTarget } from './savedMemoryShare';
 import {
   manualHistoryEffectiveDateLabel,
@@ -42,22 +42,16 @@ export function SavedMemorySwipeRow({
     swipable && history && onOpen && onShare && share?.row === row
       ? share
       : undefined;
-  const shareTile: SwipeActionIconTile | undefined = selected && {
+  // Only the exact attached target can add Share to the shared presentation.
+  const shareTile = selected && {
     label: t('savedMemory.share'),
-    caption: t('savedMemory.share'),
-    iconOnly: true,
     onPress: () => onShare?.(selected),
-    symbol: 'square.and.arrow.up',
-    tone: 'primary',
     testID: `saved-memory-share-${row.id}`,
   };
-  const deleteTile: SwipeActionIconTile = {
+  const deleteTile = {
     label: t('savedMemory.delete'),
     onPress: onDelete,
-    symbol: 'trash',
-    tone: 'destructive',
     testID: `saved-memory-delete-${row.id}`,
-    ...(shareTile ? { iconOnly: true as const } : {}),
   };
   const accessible = [
     ...(shareTile && !disabled
@@ -105,7 +99,7 @@ export function SavedMemorySwipeRow({
       onRevealedChange={onReveal}
       testID={`saved-memory-swipe-${row.id}`}
       faceTestID={`saved-memory-entry-${row.id}-face`}
-      actions={shareTile ? [shareTile, deleteTile] : [deleteTile]}
+      actions={materialShareDeleteActions(deleteTile, shareTile)}
     >
       {entry}
     </MaterialLibrarySwipeRow>
