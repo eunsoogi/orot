@@ -15,7 +15,8 @@ import {
  * features with the same facts get the same tools (#3937).
  */
 export interface ConversationToolRequest {
-  readonly feature: 'conversation' | 'voice-call' | 'disease-possibility';
+  readonly feature:
+    'conversation' | 'voice-call' | 'disease-possibility' | 'health-pattern';
   /** What the selected model can do. */
   readonly model: {
     readonly toolCalling: boolean;
