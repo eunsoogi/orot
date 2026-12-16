@@ -50,11 +50,7 @@ function declareTriggers(index: RecentCatalogIndex) {
       const baseOwner = owner.table === source && !owner.triggerKey;
       const remove = `DELETE FROM ${table} WHERE ${targetPredicate(match.column, 'OLD')};`;
       const compact = owner.updateCached;
-      const updateCached = (
-        row: 'NEW' | 'OLD',
-        distinct = false,
-        deny = false,
-      ) =>
+      const updateCached = (row: 'NEW' | 'OLD', distinct = false, deny = false) =>
         `UPDATE ${table} SET ${compact!.field}=${deny ? '0' : row === 'NEW' ? (compact!.newExpression ?? compact!.expression) : compact!.expression}
          WHERE ${targetPredicate(match.column, row)}${distinct ? ' AND OLD.' + owner.id + ' IS NOT NEW.' + owner.id : ''};`;
       const body = compact
@@ -84,14 +80,9 @@ export function recentCatalogTriggerNames(index: RecentCatalogIndex) {
 
 /** Empty schema is created on the canonical startup owner, before tap cookie
  * capture. Only protected post-adoption maintenance may classify old bodies. */
-export async function installRecentCatalogIndex(
-  tx: SqlExecutor,
-  index: RecentCatalogIndex,
-) {
+export async function installRecentCatalogIndex(tx: SqlExecutor, index: RecentCatalogIndex) {
   const { table, fill, definition } = index;
-  await tx.execute(
-    `CREATE TABLE IF NOT EXISTS ${table} (${definition}) WITHOUT ROWID`,
-  );
+  await tx.execute(`CREATE TABLE IF NOT EXISTS ${table} (${definition}) WITHOUT ROWID`);
   await tx.execute(
     `CREATE INDEX IF NOT EXISTS ${table}_order ON ${table} (${index.order ?? 'rank DESC,id COLLATE BINARY DESC'})`,
   );
@@ -127,9 +118,7 @@ export async function advanceRecentCatalogIndex(
     if (!current()) throw new Error('Recent catalog index owner changed.');
   };
   check();
-  const state = (
-    await tx.execute(`SELECT after_id,ready FROM ${fill} WHERE singleton=1`)
-  ).rows[0];
+  const state = (await tx.execute(`SELECT after_id,ready FROM ${fill} WHERE singleton=1`)).rows[0];
   if (state?.ready === 1) return true;
   const after = state?.after_id;
   if (after !== null && typeof after !== 'string')
@@ -142,8 +131,7 @@ export async function advanceRecentCatalogIndex(
   );
   check();
   const ids = rows.map((row) => {
-    if (typeof row.id !== 'string')
-      throw new Error('Recent catalog index ID is invalid.');
+    if (typeof row.id !== 'string') throw new Error('Recent catalog index ID is invalid.');
     return row.id;
   });
   if (ids.length)
