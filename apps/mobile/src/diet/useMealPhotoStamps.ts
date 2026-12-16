@@ -25,11 +25,13 @@ export function useMealPhotoStamps(
     enabled = true,
     photoId,
     current,
+    retainSettled,
     revision,
   }: {
     enabled?: boolean;
     photoId?: string;
     current?(): boolean;
+    retainSettled?(): boolean;
     revision?: number;
   } = {},
 ): MealPhotoStamps {
@@ -117,14 +119,17 @@ export function useMealPhotoStamps(
       clearTimeout(timer);
     };
   }, [repository, canStamp, request, eligible, photoId]);
-  const matched =
-    eligible && state.request === request && state.repository === repository;
-  const pending = eligible && canStamp && (!matched || !state.done);
+  const sameRequest =
+    state.request === request && state.repository === repository;
+  // Losing read authority does not revoke a settled presentation of the same source.
+  const retained = state.done && retainSettled?.() === true;
+  const matched = sameRequest && (eligible || retained);
+  const pending = eligible && canStamp && (!sameRequest || !state.done);
   return {
     results: matched ? state.results : null,
     slow: matched && state.slow,
     pending,
     failed:
-      eligible && (!canStamp || (matched && state.done && !state.results)),
+      (eligible && !canStamp) || (matched && state.done && !state.results),
   };
 }
