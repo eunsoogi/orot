@@ -5,6 +5,7 @@ import { AppText as Text } from '../layout/AppText';
 import {
   LiveVoiceCatalogSelect,
   legacyVoicePreferenceGroup,
+  UnavailableLiveVoicePreferences,
 } from './LiveVoiceCatalogSelect';
 import {
   catalogVoiceLanguage,
@@ -165,6 +166,8 @@ export function LiveVoicePreferencesPanel({
         draft.voice !== currentLoad.preferences.voice,
     });
   }, [currentLoad, draft, compatible]);
+  if (featureRows && (!ready || currentLoad?.kind !== 'ready' || !draft))
+    return <UnavailableLiveVoicePreferences />;
   if (!ready) return null;
   if (!currentLoad)
     return (
@@ -220,7 +223,7 @@ export function LiveVoicePreferencesPanel({
             setDraft({ ...draft, language, voice });
           }}
         />
-        {language && !compatible ? (
+        {!featureRows && language && !compatible ? (
           <Text>
             {t('modelSettings.liveVoiceSavedLabel', {
               voice: voiceLabel(draft.voice),

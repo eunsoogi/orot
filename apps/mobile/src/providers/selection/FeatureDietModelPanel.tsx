@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { type ComponentProps, useEffect, useRef, useState } from 'react';
 import { useIsFocused } from '@react-navigation/native';
 import { t } from '../../i18n';
 import { AppButton } from '../../layout/AppButton';
@@ -34,7 +34,7 @@ export function FeatureDietModelPanel({
   readonly cached: readonly ProviderSelectionOption[];
   readonly chatGPTSetup?: ChatGPTAccountSetup;
   readonly onBusy: Busy;
-  readonly apiKeyCatalog?: React.ComponentProps<
+  readonly apiKeyCatalog?: ComponentProps<
     typeof FeatureLanguageModelPicker
   >['apiKeyCatalog'];
 }) {
@@ -149,8 +149,6 @@ export function FeatureDietModelPanel({
           testID: 'provider-selection-confirm',
           blocked: disabled,
           busy: saving,
-          reason:
-            disabled && !saving ? t('modelSettings.accountReadFailed') : null,
           onSave: save,
         }
       : undefined,
@@ -189,13 +187,9 @@ export function FeatureDietModelPanel({
         onEngage={section.onEngage}
         apiKeyCatalog={apiKeyCatalog}
       />
-      {loadError || saveError ? (
+      {saveError ? (
         <AppText accessibilityRole="alert">
-          {t(
-            saveError
-              ? 'provider.selection.storageSaveError'
-              : 'modelSettings.accountReadFailed',
-          )}
+          {t('provider.selection.storageSaveError')}
         </AppText>
       ) : null}
       {section.active && pending && !featureCommit && !hasDock ? (

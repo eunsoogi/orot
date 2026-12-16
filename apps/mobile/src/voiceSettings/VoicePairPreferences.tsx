@@ -3,6 +3,7 @@ import {
   LiveVoicePreferencesPanel,
   type LiveVoicePreferencesDraft,
 } from './LiveVoicePreferencesPanel';
+import { UnavailableLiveVoicePreferences } from './LiveVoiceCatalogSelect';
 import { SavedLiveVoicePreferences } from './SavedLiveVoicePreferences';
 import type { RestorableLiveResponsesSettings } from './liveResponsesSettingsState';
 import { openAiVoicePreferencesDraftReader } from './openAiVoiceFormRead';
@@ -39,6 +40,8 @@ export function VoicePairPreferences({
   const preferences = !editable ? (
     cached ? (
       <SavedLiveVoicePreferences settings={saved} featureRows={featureRows} />
+    ) : featureRows ? (
+      <UnavailableLiveVoicePreferences />
     ) : null
   ) : (
     <LiveVoicePreferencesPanel
