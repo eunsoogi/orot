@@ -82,18 +82,18 @@ export function MealFoodEditor({
     const { newCustomFoodId } =
       require('./localMealFoodWrites') as typeof import('./localMealFoodWrites');
     Keyboard.dismiss();
-    show({ kind: 'direct', name, id: newCustomFoodId() });
+    show({ kind: 'new', mealId: meal.id, name, id: newCustomFoodId() });
   }
 
   const editorSheet = panel ? (
     <MealFoodEditorSheet
       panel={panel}
+      mealId={meal.id}
       partySize={meal.partySize}
       error={error}
       saving={saving}
       manage={manage}
       persist={persist}
-      show={show}
       editNutrition={(item, target) =>
         show(mealFoodNutritionPanel(item, target, meal))
       }

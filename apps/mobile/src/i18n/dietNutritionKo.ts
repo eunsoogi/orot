@@ -68,6 +68,12 @@ export const dietNutritionKo = {
   'diet.food.customLimit':
     '내 음식은 2,000개까지 저장할 수 있어요. 오래 안 쓴 음식을 지운 뒤 다시 시도해 주세요.',
   'diet.food.name': '음식 이름',
+  'diet.food.basis': '기준량',
+  'diet.food.optionalNutrition': '영양 정보 (선택)',
+  'diet.food.nutritionBasisHint':
+    '위에 입력한 양 전체의 영양 정보를 적어 주세요.',
+  'diet.food.nutritionBasisPrecision':
+    '{nutrient} 값을 1인분 기준으로 정확히 저장할 수 없어요. 이 항목을 비워 두거나, 알고 있는 g 또는 mL 기준으로 입력해 주세요.',
   'diet.food.servingLabel': '기준량 이름',
   'diet.food.servingWeight': '기준량 무게 또는 부피',
   'diet.food.servingDefault': '1인분',
