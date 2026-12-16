@@ -14,6 +14,7 @@ import { createConversationWorkflowContinuationStore } from '../../storage/conve
 import { saveConversationColdBoundary } from '../../storage/saveConversationColdBoundary';
 import { runContinuableConversationWorkflow } from '../conversationWorkflowContinuation';
 import { runColdConversationWorkflow } from '../runColdConversationWorkflow';
+import { discarded } from '../testSupport/streamedEvidenceFixture';
 import type { GroundedRagAnswer } from '../task';
 import {
   candidate,
@@ -92,6 +93,7 @@ test.each(
         {
           signal: abort.signal,
           onModelApprovalWait: () => 'checkpoint-only',
+          onTaskStreamEvent: jest.fn(),
         },
         {
           persisted: {
@@ -132,7 +134,8 @@ test.each(
       } else {
         expect(await running).toMatchObject({ status: 'paused' });
       }
-      expect(first.generate).toHaveBeenCalledTimes(1);
+      expect(first.requests).toHaveLength(1);
+      expect(first.cancelled).toHaveLength(mode === 'grounded' ? 1 : 0);
       connection.close();
       connection = openSqliteTestDatabase(path);
 
@@ -142,6 +145,11 @@ test.each(
         )
       ).rows;
       expect(JSON.stringify(rows)).not.toContain(candidate);
+      expect(JSON.stringify(rows)).not.toContain(discarded);
+      if (mode === 'grounded' || mode === 'reversed')
+        expect(JSON.stringify(rows)).toContain(
+          mode === 'grounded' ? 'require_evidence' : 'require_full_lookup',
+        );
       await createConversationArtifactStorage(
         connection.database,
       ).interruptRecoveredRequests();
@@ -158,7 +166,7 @@ test.each(
         expect(stopped.rows).toEqual([
           { status: 'interrupted', interruption_reason: 'process-interrupted' },
         ]);
-        expect(second.generate).not.toHaveBeenCalled();
+        expect(second.requests).toHaveLength(0);
         return;
       }
       expect(cold).toBeDefined();
@@ -166,32 +174,26 @@ test.each(
         database: connection.database,
         descriptor: cold!,
         options: second.options,
-        invocation: {},
+        invocation: { onTaskStreamEvent: jest.fn() },
         validateSelection: async () => {},
         capture: async () => ({}),
       });
+      const ordered = mode === 'grounded' || mode === 'reversed';
+      const lookup = ordered || mode === 'required evidence';
       expect(result).toMatchObject({
         status: 'result',
-        value: { answer: validAnswer },
+        value: { answer: ordered ? '합성 답변이에요.' : validAnswer },
       });
-      expect(second.generate).toHaveBeenCalledTimes(
-        mode === 'required evidence' ? 2 : 1,
+      expect(second.requests).toHaveLength(lookup ? 2 : 1);
+      expect(second.search).toHaveBeenCalledTimes(lookup ? 1 : 0);
+      expect(JSON.stringify(second.requests)).not.toContain(candidate);
+      expect(JSON.stringify(second.requests)).not.toContain(discarded);
+      expect(second.cancelled).toHaveLength(0);
+      const after = await connection.database.execute(
+        'SELECT input, result FROM conversation_operation_journal',
       );
-      expect(second.search).toHaveBeenCalledTimes(
-        mode === 'required evidence' ? 1 : 0,
-      );
-      expect(JSON.stringify(second.generate.mock.calls)).not.toContain(
-        candidate,
-      );
-      expect(
-        JSON.stringify(
-          (
-            await connection.database.execute(
-              'SELECT input, result FROM conversation_operation_journal',
-            )
-          ).rows,
-        ),
-      ).not.toContain(candidate);
+      expect(JSON.stringify(after.rows)).not.toContain(candidate);
+      expect(JSON.stringify(after.rows)).not.toContain(discarded);
     } finally {
       abort.abort();
       finishDecision.open();

@@ -2,6 +2,11 @@ import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { protectedDatabaseOwnerIdentity } from './protectedReadEpoch';
 import { setupConversationArtifactSchema } from './conversationArtifactSchema';
 import { setupSummaryRetentionSchema } from './summaryRetentionSchema';
+import {
+  preservesRetentionCatalog,
+  readRetentionCatalog,
+  type RetentionCatalog,
+} from './canonicalRetentionCatalog';
 
 type Preparation = () => Promise<void>;
 
@@ -36,11 +41,13 @@ export function enrollCanonicalRetentionSchema(
   database: SqlDatabase,
   current: () => boolean,
   publishReadOnlyCookie?: (cookie: () => number | undefined) => void,
+  prepareRecentCatalog?: (transaction: SqlExecutor) => Promise<void>,
 ) {
   const owner = protectedDatabaseOwnerIdentity(database);
   if (!owner || owners.has(owner))
     throw new Error('The canonical retention owner is not available.');
   let committed: number | undefined;
+  let catalog: RetentionCatalog | undefined;
   let pending: Promise<void> | undefined;
   const assertCurrent = () => {
     if (!current() || protectedDatabaseOwnerIdentity(database) !== owner)
@@ -64,22 +71,47 @@ export function enrollCanonicalRetentionSchema(
     () =>
       (pending ??= Promise.resolve()
         .then(async () => {
-          if (
-            committed !== undefined &&
-            (await observed(database)) === committed
-          )
-            return;
+          if (committed !== undefined) {
+            const nextCookie = await observed(database);
+            if (nextCookie === committed) return;
+            if (catalog) {
+              const nextCatalog = await readRetentionCatalog(database).catch(
+                () => undefined,
+              );
+              if (
+                nextCatalog?.schemaVersion === nextCookie &&
+                preservesRetentionCatalog(
+                  catalog,
+                  nextCatalog,
+                  nextCookie - committed,
+                ) &&
+                (await observed(database)) === nextCookie
+              ) {
+                committed = nextCookie;
+                catalog = nextCatalog;
+                return;
+              }
+            }
+          }
           committed = undefined;
+          catalog = undefined;
           assertCurrent();
           // Both own period checks can sort private values on this primary.
           await database.execute('PRAGMA temp_store = MEMORY');
           assertCurrent();
           let installed: number | undefined;
+          let installedCatalog: RetentionCatalog | undefined;
           await database.transaction(async tx => {
             assertCurrent();
             await setupSummaryRetentionSchema(tx);
             assertCurrent();
             await setupConversationArtifactSchema(tx);
+            assertCurrent();
+            // Recent metadata and retained reads share this acknowledged cookie.
+            await prepareRecentCatalog?.(tx);
+            installedCatalog = await readRetentionCatalog(tx).catch(
+              () => undefined,
+            );
             installed = await observed(tx);
           });
           // Do not certify a later schema, a rolled-back install, or a retired owner.
@@ -91,6 +123,10 @@ export function enrollCanonicalRetentionSchema(
               'The canonical retention schema changed during setup.',
             );
           committed = installed;
+          catalog =
+            installedCatalog?.schemaVersion === installed
+              ? installedCatalog
+              : undefined;
         })
         .finally(() => {
           pending = undefined;

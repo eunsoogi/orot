@@ -55,7 +55,6 @@ export const overviewKo = {
     '{outcome}의 기록은 {comparison} 비슷했나요?',
   'healthPatterns.otherQuestions': '다른 질문 보기',
   'healthPatterns.questions': '패턴을 찾아볼 질문',
-  'healthPatterns.composer': '직접 물어보기',
   'healthPatterns.savedPeriod': '분석 기간 {weeks}주',
   'healthPatterns.savedPeriodDays': '분석 기간 {days}일',
   'healthPatterns.savedUnavailable': '저장된 비교를 표시할 수 없어요.',

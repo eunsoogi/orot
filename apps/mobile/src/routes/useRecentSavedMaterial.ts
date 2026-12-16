@@ -126,6 +126,10 @@ export function useRecentSavedMaterial<Row extends RecentPageRow>(
     invalidate();
     setState('refused');
   }, [invalidate]);
+  const refreshCommittedHealthChange = useCallback(() => {
+    abort();
+    setState('idle');
+  }, [abort]);
   const { accessVersion, canAccess } = useGeneratedReportAccess(
     active && enabled,
     ownership,
@@ -134,6 +138,7 @@ export function useRecentSavedMaterial<Row extends RecentPageRow>(
     keepPages,
     cursor.suspend,
     metadataOnly ? abort : settledOwner ? cover : undefined,
+    refreshCommittedHealthChange,
   );
   const previousScopedLoader = useRef(subscribeOwnedChanges ? load : undefined);
   useLayoutEffect(() => {

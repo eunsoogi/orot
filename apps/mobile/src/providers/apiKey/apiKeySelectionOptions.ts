@@ -99,6 +99,7 @@ function apiKeyOption(
     catalogModel: model,
     modelDisplayName: model.displayName,
     requestKey: () => store.requestKey(credential.epoch),
+    credentialCurrent: () => credential.isCurrent(),
     transport,
   });
   owners.set(provider, credential);

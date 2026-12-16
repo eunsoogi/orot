@@ -1,4 +1,5 @@
-import { StyleSheet, View } from 'react-native';
+import { useEffect, useRef } from 'react';
+import { AccessibilityInfo, Platform, StyleSheet, View } from 'react-native';
 import { AppProgress } from '../layout/AppProgress';
 import { AppButton } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
@@ -11,6 +12,8 @@ interface RecordsRecentSourceStateProps {
   readonly state: 'loading' | 'failed' | 'empty';
   readonly errorMessage?: string | null;
   readonly showDocumentLibraryEmpty?: boolean;
+  readonly waitingForPage?: boolean;
+  readonly announceLoading?: boolean;
   readonly onRetry: () => void;
 }
 
@@ -20,17 +23,41 @@ export function RecordsRecentSourceState({
   errorMessage,
   showDocumentLibraryEmpty = false,
   onRetry,
+  waitingForPage = true,
+  announceLoading = false,
 }: RecordsRecentSourceStateProps) {
+  const didAnnounce = useRef(false);
+  const loading = state === 'loading' && waitingForPage;
+  const loadingLabel = t('records.recent.loadingMore');
+  useEffect(() => {
+    if (
+      Platform.OS !== 'ios' ||
+      !loading ||
+      !announceLoading ||
+      didAnnounce.current
+    )
+      return;
+    didAnnounce.current = true;
+    // The native announcement leaves VoiceOver on its current record.
+    AccessibilityInfo.announceForAccessibilityWithOptions(loadingLabel, {
+      queue: true,
+    });
+  }, [announceLoading, loading, loadingLabel]);
   if (state === 'loading') {
     return (
       <View style={styles.state} testID="records-recent-sources-loading">
-        <AppProgress
-          accessibilityElementsHidden
-          color={appColors.secondary}
-          size="small"
-        />
-        <Text accessibilityLiveRegion="polite">
-          {t('records.recent.loading')}
+        {waitingForPage ? (
+          <AppProgress
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+            color={appColors.secondary}
+            size="small"
+          />
+        ) : null}
+        <Text
+          accessibilityLiveRegion={Platform.OS === 'ios' ? undefined : 'polite'}
+        >
+          {waitingForPage ? loadingLabel : t('records.recent.moreNotLoaded')}
         </Text>
       </View>
     );

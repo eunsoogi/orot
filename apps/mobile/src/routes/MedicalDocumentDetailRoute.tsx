@@ -203,6 +203,7 @@ export function MedicalDocumentDetailRoute({
     return (
       <MedicalDocumentSourceView
         document={document}
+        usesStackBack
         originalCurrent={sourceOwner ? ownsOriginal : undefined}
         subscribeOriginalOwner={
           ownership?.isRetained ? subscribeOriginalOwner : undefined

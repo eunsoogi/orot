@@ -28,7 +28,6 @@ export function NavigationPageActionDock({
   disabled,
   isDarkAppearance,
   isRail,
-  splitRail = false,
   navigationActions = [],
   onRowMetrics,
   routeKey,
@@ -42,7 +41,6 @@ export function NavigationPageActionDock({
   disabled: boolean;
   isDarkAppearance: boolean;
   isRail: boolean;
-  splitRail?: boolean;
   navigationActions?: readonly NavigationGlassAction[];
   onRowMetrics?: (metrics: {
     navigationWidths: number[];
@@ -195,7 +193,7 @@ export function NavigationPageActionDock({
     side === 'left' || side === 'right'
       ? {
           top: surfaceProps.railTopInset,
-          bottom: splitRail ? surfaceProps.railBottomInset : undefined,
+          bottom: surfaceProps.railBottomInset,
           ...(side === 'left'
             ? { left: surfaceProps.railRightInset }
             : { right: surfaceProps.railRightInset }),
@@ -206,6 +204,7 @@ export function NavigationPageActionDock({
   return (
     <Surface
       {...surfaceProps}
+      clearChrome
       actions={descriptors}
       isPageDock
       pageMetricsRequest={

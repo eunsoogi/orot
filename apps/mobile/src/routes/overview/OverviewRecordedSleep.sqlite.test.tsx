@@ -65,6 +65,11 @@ test.each([1, 2])(
           /upperMean|lowerMean|threshold|outcomeDifference|sleep-\d+|synthetic\.watch|member_ids/,
         );
         expect(answer.statement).toContain('420분');
+        expect(
+          within(screen.getByTestId('health-pattern-result')).getAllByText(
+            /420분/u,
+          ),
+        ).toHaveLength(1);
         expect(answer.comparison).not.toMatch(/\d+일분/u);
         expect(answer.retainedAnswer).not.toMatch(/\d+일분/u);
         expect(answer.references.length).toBeGreaterThan(0);

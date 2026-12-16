@@ -34,9 +34,11 @@ export async function callConversationalResponder<TResult>(
     ? async (response) => {
         if (await checkRequiredEvidence(response)) {
           const reserved = context.midTurnSteeringBudget?.used ? 1 : 0;
-          return state.modelCalls + reserved + 2 <= executionLimit(state.budget, 'maxModelCalls')
-            ? 'require_evidence'
-            : undefined;
+          if (state.modelCalls + reserved + 2 > executionLimit(state.budget, 'maxModelCalls'))
+            return;
+          return context.options.task.fullLookupAfterCompletion
+            ? 'require_full_lookup'
+            : 'require_evidence';
         }
         if (
           context.options.task.correctionInstructionForInvalidEnvelope &&
@@ -60,7 +62,17 @@ export async function callConversationalResponder<TResult>(
   // The decision uses private transport snapshots even when there is no UI observer.
   const observer = retry
     ? Object.assign((event: Parameters<NonNullable<typeof onTaskText>>[0]) => onTaskText?.(event), {
-        requiresEvidenceFromStream: context.options.task.requiresEvidenceFromStream,
+        // Preserve the existing, content-free layout projection for normal replies.
+        ...onTaskText,
+        requiresEvidenceFromStream(raw: string, wire: LanguageModelRequest) {
+          // Steering can consume a reserved slot and external offers can narrow
+          // after planning. Never interrupt for a read we can no longer make.
+          return (
+            !context.midTurnSteeringBudget?.used &&
+            !!wire.tools?.some(({ name }) => retry.tools?.some((tool) => tool.name === name)) &&
+            context.options.task.requiresEvidenceFromStream!(raw)
+          );
+        },
       })
     : onTaskText;
   const outcome = await callModelWithEvidenceFreshness(
@@ -93,9 +105,13 @@ export async function callConversationalResponder<TResult>(
     return { outcome, state };
   const nextState = { ...state, modelCalls: state.modelCalls + 1 };
   reportProgress(context, { type: 'model_started', phase: 'revised_response' });
+  // A terminal fallback must reproduce the full request on replay. Previous
+  // versions also used their compact lookup after a completed generation.
+  const interrupted = outcome.resumeWithRequiredEvidence === true;
+  const useCompact = interrupted || !context.options.task.fullLookupAfterCompletion;
   const requiredOutcome = await callModelWithEvidenceFreshness(
     context,
-    retry ?? withNativeTools(context, nextState, request, true),
+    (useCompact && retry) || withNativeTools(context, nextState, request, true),
     // The mandatory tool-selection call has no displayable final answer. Its tokens
     // must not concatenate a second JSON envelope into the first stream observer.
     undefined,

@@ -15,7 +15,7 @@ export function assertFeatureModelSelectLayout(phase: 'idle' | 'pending') {
   const conversation = within(
     screen.getByTestId('feature-model-section-conversation'),
   );
-  expect(conversation.queryByText('이 AI 사용')).toBeNull();
+  expect(conversation.queryByText('저장')).toBeNull();
   if (phase === 'idle')
     expect(conversation.queryByTestId('provider-selection-footer')).toBeNull();
   if (phase === 'pending')

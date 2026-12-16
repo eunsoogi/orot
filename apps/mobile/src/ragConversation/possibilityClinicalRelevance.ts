@@ -1,5 +1,6 @@
 import { compoundEvidenceReferences } from '../aiFeatures/integration/compoundEvidenceReferences';
 import type { EvidenceItem, TaskResponderContract } from '@orot/agent-runtime';
+import type { StreamedEvidenceLookup } from '@orot/agent-runtime';
 import type { LocalEvidenceIdentityResolver } from '../aiFeatures/integration/deletionAwareEvidence';
 import { parseHealthContextScope } from '../healthEvidence/healthContext/scope';
 import { unsupportedIntake } from './possibilityIntakeEvidence';
@@ -19,8 +20,10 @@ export const possibilityAdministrativeCitation =
 export const possibilityUnverifiedIntake = 'possibility_unverified_intake';
 type Task = TaskResponderContract<GroundedRagAnswer>;
 const originalTasks = new WeakMap<Task, Task>();
-const mixedTasks = ['73', '75', '77', '78', '84', '86', '88', '86p1', '88p1'];
-
+// Ordered (early stop) and p1 (period guidance) replay as separate identities.
+const earlier = ['73', '75', '77', '78', '84', '86', '88', '86p1'] as const;
+const later = ['88p1', '84-ordered', '88-ordered', '88-ordered-p1'] as const;
+const mixed = [...earlier, ...later] as const;
 const administrativeObservationStatuses: ReadonlySet<unknown> = new Set([
   'not_interacted',
   'notification_not_sent',
@@ -122,7 +125,7 @@ export function withPossibilityClinicalRelevance(
   resolve?: LocalEvidenceIdentityResolver,
   taskVersion = '73',
 ): Task {
-  const mixedPolicy = mixedTasks.includes(taskVersion);
+  const mixedPolicy = mixed.some(version => version === taskVersion);
   const task: Task = {
     ...base,
     taskVersion,
@@ -237,11 +240,8 @@ export function bindPossibilityClinicalRelevance(
 export function withVersionedConversationPrompt(
   task: Task,
   systemPrompt: string,
-  taskVersion: '75' | '77' | '78' | '84' | '86' | '88' | '86p1' | '88p1',
-  lookup?: Pick<
-    Task,
-    'requiresEvidenceFromStream' | 'requiredEvidenceLookupMessages'
-  >,
+  taskVersion: (typeof mixed)[number],
+  lookup?: StreamedEvidenceLookup,
 ): Task {
   const base = originalTasks.get(task);
   if (!base) throw new Error('Expected a versioned Conversation task.');

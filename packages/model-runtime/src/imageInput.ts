@@ -1,4 +1,4 @@
-import type { LanguageModelProvider, ProviderError } from './contracts';
+import type { LanguageModelProvider, ProviderError, StructuredOutputFormat } from './contracts';
 
 /**
  * Provider-neutral image input contract shared by every feature that sends photos
@@ -24,6 +24,8 @@ export type ImageInputSupport = 'supported' | 'model-unsupported' | 'unavailable
 export interface ImageInputRequest {
   /** An instruction or caption of at most 4000 characters, without history. */
   readonly text: string;
+  /** An optional feature-owned JSON format, only sent to an exact model that supports it. */
+  readonly responseFormat?: StructuredOutputFormat;
   /** One to three bounded inline JPEGs, already normalized and free of metadata. */
   readonly jpegBase64s: readonly string[];
   readonly signal: AbortSignal;
@@ -39,6 +41,7 @@ export interface ImageInputRequest {
 export interface ImageInputPort {
   /** The exact model this port sends to; a different selected model never matches. */
   readonly model: string;
+  readonly structuredOutput?: true;
   /** Whether photo bytes stay on this device or go to the disclosed recipient. */
   readonly destination: ImageInputDestination;
   /** Optional runtime check of the exact model, OS and transport. Absent means

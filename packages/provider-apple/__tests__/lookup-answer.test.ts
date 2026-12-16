@@ -35,7 +35,10 @@ afterEach(() => {
 
 test.each([
   [true, false, ['fresh', expect.any(Function)]],
-  [true, true, []],
+  // Both routes supply the one-shot cancellation callback, but only the
+  // watched local lookup receives a fresh-session marker.
+  [true, true, [undefined, expect.any(Function)]],
+  [false, true, [undefined, expect.any(Function)]],
   [false, false, [undefined, expect.any(Function)]],
 ] as const)(
   'selects the live local handoff only for watched replies (%s, cloud %s)',

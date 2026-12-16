@@ -23,7 +23,6 @@ function fixture(initialOutcome?: ComparableHealthPattern) {
   const listeners = new Set<() => void>();
   type Launch = HealthPatternScreenOwner['launchSelected'];
   const launchSelected = jest.fn<ReturnType<Launch>, Parameters<Launch>>();
-  const openComposer = jest.fn();
   const owner: HealthPatternScreenOwner = {
     windows: [{ weeks: 4, questions: [prepared] }],
     ownsData: () => owned,
@@ -35,14 +34,12 @@ function fixture(initialOutcome?: ComparableHealthPattern) {
       };
     },
     launchSelected,
-    openComposer,
     openSource: jest.fn(),
     initialOutcome,
   };
   return {
     owner,
     launchSelected,
-    openComposer,
     retire() {
       owned = false;
       listeners.forEach(callback => callback());
@@ -51,7 +48,7 @@ function fixture(initialOutcome?: ComparableHealthPattern) {
 }
 
 test('navigation presentation starts no analysis; one selected prepared plan sends once', async () => {
-  const { owner, launchSelected, openComposer } = fixture();
+  const { owner, launchSelected } = fixture();
   launchSelected.mockResolvedValue(prior);
   await render(<OverviewHealthPatternContent owner={owner} />);
   expect(screen.getByText(t('healthPatterns.questions'))).toBeVisible();
@@ -59,9 +56,9 @@ test('navigation presentation starts no analysis; one selected prepared plan sen
     screen.getByText(t('healthPatterns.period', { weeks: 4 })),
   ).toBeVisible();
   expect(launchSelected).not.toHaveBeenCalled();
-  await fireEvent.press(screen.getByText(t('healthPatterns.composer')));
-  expect(openComposer).toHaveBeenCalledTimes(1);
-  expect(launchSelected).not.toHaveBeenCalled();
+  // Free-form questions go through the bottom conversation composer, so the
+  // screen itself must not offer a separate direct-ask button.
+  expect(screen.queryByText('직접 물어보기')).toBeNull();
   await fireEvent.press(screen.getByTestId('health-pattern-question-0'));
   expect(await screen.findByText(prior.statement)).toBeVisible();
   expect(launchSelected).toHaveBeenCalledTimes(1);
@@ -184,6 +181,6 @@ test('period tabs switch the local list independently of the questions and never
     disabled: false,
   });
   expect(screen.queryByTestId('health-pattern-question-0')).toBeNull();
-  expect(screen.getByText(t('healthPatterns.composer'))).toBeVisible();
+  expect(screen.queryByText('직접 물어보기')).toBeNull();
   expect(host.launchSelected).not.toHaveBeenCalled();
 });

@@ -1,7 +1,8 @@
 import '../../../test-support/mocks/focusedRoute';
+import { FloatingSettingsInsetContext } from '../../layout/floatingSettingsInset';
 import { useFloatingIdentityInset } from '../FloatingIdentityInset';
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { OverviewFloatingProfileReply } from '../../routes/overview/OverviewFloatingProfileReply';
 import { FloatingAssistantSurface } from '../FloatingAssistantSurface';
 import {
@@ -110,7 +111,7 @@ test('removes only decorative top padding for a safely reserved top indicator', 
   expect(screen.getAllByTestId('transcript')).toHaveLength(1);
 });
 
-test.each([320, 720])(
+test.each([320, 860])(
   'keeps a passive reply after the profile and outside the scroll reservation at width %s',
   async width => {
     const working = {
@@ -142,7 +143,19 @@ test.each([320, 720])(
     const accessory = screen.getByTestId('assistant-floating-reply-accessory');
     expect(overlay.children).toEqual([profile, accessory]);
     const label = screen.getByTestId('assistant-profile-label');
-    expect(profile).toContainElement(label);
+    const column = screen.getByTestId('assistant-profile-content-column');
+    expect(profile).toContainElement(column);
+    expect(column).toHaveStyle({
+      alignSelf: 'center',
+      width: '100%',
+      maxWidth: 720,
+    });
+    expect(column).toContainElement(label);
+    expect(column).not.toContainElement(
+      screen.getByTestId('assistant-floating-profile-material-frame', {
+        includeHiddenElements: true,
+      }),
+    );
     expect(label).toContainElement(
       screen.getByTestId('assistant-current-activity'),
     );
@@ -167,7 +180,6 @@ test.each([320, 720])(
     expect(screen.getByTestId('transcript')).toBe(transcript);
   },
 );
-
 test('reports exact reply space after measured surface, full profile and dock', async () => {
   const onReplyViewport = jest.fn();
   const surface = (dock: number) => (
@@ -195,3 +207,44 @@ test('reports exact reply space after measured surface, full profile and dock', 
   await app.rerender(surface(180));
   expect(onReplyViewport).toHaveBeenLastCalledWith(30);
 });
+test.each([
+  [320, 200],
+  [860, 720],
+] as const)(
+  'only the profile hit lane yields beside a floating gear at width %s',
+  async (width, expected) => {
+    const geometry = createNavigationGeometrySnapshot({
+      windowBounds: { x: 0, y: 0, width, height: 680 },
+      safeAreaInsets: { top: 0, left: 0, right: 0, bottom: 0 },
+      reservedRegionsSupported: true,
+      reservedRegions: [],
+    });
+    const frame = resolveNavigationContentFrame(
+      geometry,
+      resolveNavigationRootLayout(geometry),
+    );
+    await render(
+      <NavigationContentFrameContext.Provider value={frame}>
+        <FloatingSettingsInsetContext.Provider value={60}>
+          <FloatingAssistantSurface session={session}>
+            <Transcript />
+          </FloatingAssistantSurface>
+        </FloatingSettingsInsetContext.Provider>
+      </NavigationContentFrameContext.Provider>,
+    );
+    await fireEvent(
+      screen.getByTestId('assistant-floating-profile-frame'),
+      'layout',
+      {
+        nativeEvent: { layout: { height: 68 } },
+      },
+    );
+    const column = screen.getByTestId('assistant-profile-content-column');
+    const style = StyleSheet.flatten(column.props.style);
+    expect(style.maxWidth).toBe(expected);
+    expect(style.paddingEnd).toBeUndefined();
+    expect(style.paddingStart).toBeUndefined();
+    expect(screen.getByTestId('assistant-profile-label')).toBeVisible();
+    expect(screen.getByTestId('transcript')).toHaveStyle({ paddingTop: 68 });
+  },
+);

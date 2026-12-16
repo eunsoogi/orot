@@ -17,6 +17,7 @@ type Props = {
   pager: ReturnType<typeof useMealPhotoPager>;
   selected?: boolean;
   current: (() => boolean) | undefined;
+  retainSettled?: () => boolean;
   onDragStart: () => void;
   onPhotoLoading: (loading: boolean) => void;
 };
@@ -49,6 +50,7 @@ function SavedMealCardPhotos({
   pager,
   selected,
   current,
+  retainSettled,
   onDragStart,
   onPhotoLoading,
 }: {
@@ -58,6 +60,7 @@ function SavedMealCardPhotos({
   pager: ReturnType<typeof useMealPhotoPager>;
   selected?: boolean;
   current: () => boolean;
+  retainSettled?: () => boolean;
   onDragStart: () => void;
   onPhotoLoading: (loading: boolean) => void;
 }) {
@@ -74,6 +77,7 @@ function SavedMealCardPhotos({
       viewport.visible,
     ),
     current: viewport.isCurrent,
+    retainSettled,
   });
   const currentStamp = currentPhoto
     ? mealPhotoPresentationStamp(

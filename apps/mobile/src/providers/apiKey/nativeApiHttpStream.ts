@@ -73,13 +73,14 @@ export const nativeApiHttpStreamTransport: ApiHttpStreamTransport =
           });
           continue;
         }
-        yield packet;
-        if (
+        // The native delegate has already removed a terminal session. Mark
+        // that before yielding, as a consumer may return at that exact packet.
+        stopped =
           packet.type === 'end' ||
           packet.type === 'failure' ||
-          packet.type === 'httpError'
-        )
-          return;
+          packet.type === 'httpError';
+        yield packet;
+        if (stopped) return;
       }
       throw new ApiConnectionError('cancelled');
     } finally {

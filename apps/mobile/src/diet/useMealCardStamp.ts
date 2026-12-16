@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { DietRepository } from './dietRepository';
 import { useDietSession } from './dietSession';
 import { createMealCardStampBatch } from './mealCardStampBatch';
@@ -20,10 +20,12 @@ export function useMealCardStamp(
     request,
     enabled,
     current,
+    retainSettled,
   }: {
     request?: MealPhotoStampRequest;
     enabled: boolean;
     current: () => boolean;
+    retainSettled?: () => boolean;
   },
 ): MealPhotoStamps {
   const [{ revision }] = useDietSession();
@@ -43,14 +45,27 @@ export function useMealCardStamp(
     settled.revision === revision
       ? settled.result
       : undefined;
-  const live = useRef({ current, request, repository, revision });
-  live.current = { current, request, repository, revision };
+  const eligible = enabled && current();
+  const canRetain = retainSettled?.() === true;
+  const committed = useRef<typeof settled>(undefined);
+  const live = useRef({ current, request, repository, revision, eligible });
+  live.current = { current, request, repository, revision, eligible };
+  useLayoutEffect(() => {
+    // A ready callback received on the same React commit as loss of visibility
+    // is not a previously presented image.
+    if (!match || !canRetain || retainSettled?.() !== true) {
+      committed.current = undefined;
+    } else if (eligible && current()) {
+      committed.current = settled;
+    }
+  });
   useEffect(() => {
     const exact = live.current.request;
-    if (!exact || !enabled || !key || match || !stamp) return;
+    if (!exact || !eligible || !key || match || !stamp) return;
     let active = true;
     const owns = () =>
       active &&
+      live.current.eligible &&
       live.current.repository === repository &&
       live.current.request?.key === key &&
       live.current.revision === revision &&
@@ -68,11 +83,12 @@ export function useMealCardStamp(
     return () => {
       active = false;
     };
-  }, [enabled, key, match, repository, revision, stamp]);
+  }, [eligible, key, match, repository, revision, stamp]);
+  const retained = canRetain && committed.current === settled;
   return {
-    results: id && match ? { [id]: match } : null,
-    pending: enabled && !!stamp && !match,
+    results: id && match && (eligible || retained) ? { [id]: match } : null,
+    pending: eligible && !!stamp && !match,
     slow: false,
-    failed: enabled && !stamp,
+    failed: eligible && !stamp,
   };
 }

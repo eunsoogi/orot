@@ -2,11 +2,13 @@ import { loadRecentMaterial } from '../generatedReports/recentMaterialReader';
 import { subscribeRecentSourceSaved } from '../storage/recentSourceEvents';
 import { subscribeRecentMaterialChanges } from '../storage/agentMemoryVisibilityEvents';
 import type { RecordsRecentSourcesProps } from './RecordsRecentSources';
+import { useRecentVisibleMerge } from './useRecentVisibleMerge';
 import { groupRecentRecords } from './RecordsRecentTimeline';
 import { loadRecentSourceMaterial } from './recentSourceReader';
 import { bindRecentRecordOpen } from './openRecentRecord';
 import { useRecentRecordEntries } from './useRecentRecordEntries';
 import { useRecentSavedMaterial } from './useRecentSavedMaterial';
+import { useNavigationRouteRefresh } from '../navigation/navigationRouteRefresh';
 import { useRecordsRecentRefresh } from './useRecordsRecentRefresh';
 import {
   describeRecentFeed,
@@ -59,21 +61,26 @@ export function useRecordsRecentFeed(props: RecordsRecentSourcesProps) {
     ...(onOpenReport ? [reports] : []),
     ...(pagedAudio || pagedDocuments ? [media] : []),
   ];
+  const { certified, preview, partial, loadErrors } = describeRecentFeed(
+    records,
+    {
+      reports: onOpenReport ? reports : undefined,
+      media: pagedAudio || pagedDocuments ? media : undefined,
+      legacyRecordingFailed: !pagedAudio && recordingState === 'failed',
+      legacyDocumentFailed: !pagedDocuments && documentsState === 'failed',
+      documentsError,
+    },
+  );
+  const { visible, reset } = useRecentVisibleMerge(records, certified, preview);
   const { refresh, refreshInFlight, retryRefresh } = useRecordsRecentRefresh(
     streams,
     reports.isRouteCurrent,
-    () => {},
+    reset,
   );
+  useNavigationRouteRefresh(active && streams.length > 0, refresh);
   const legacyRecordingState = pagedAudio ? 'ready' : recordingState;
   const legacyDocumentState = pagedDocuments ? 'ready' : documentsState;
-  const { certified, loadErrors } = describeRecentFeed(records, {
-    reports: onOpenReport ? reports : undefined,
-    media: pagedAudio || pagedDocuments ? media : undefined,
-    legacyRecordingFailed: legacyRecordingState === 'failed',
-    legacyDocumentFailed: legacyDocumentState === 'failed',
-    documentsError,
-  });
-  const groups = groupRecentRecords(certified, new Date(), 5);
+  const groups = groupRecentRecords(visible, new Date(), null);
   function retrySources() {
     if (!reports.isRouteCurrent() || refreshInFlight.current) return;
     if (retryRefresh.current) {
@@ -87,7 +94,11 @@ export function useRecordsRecentFeed(props: RecordsRecentSourcesProps) {
     if (legacyDocumentState === 'failed') onRetryDocuments();
   }
   return {
-    records: certified,
+    records: visible,
+    provisional: preview.length > 0,
+    uncoveredRetained:
+      preview.length === 0 && visible.some(row => !certified.includes(row)),
+    partial,
     groups,
     retrySources,
     openRecord: bindRecentRecordOpen(props, reports, media),

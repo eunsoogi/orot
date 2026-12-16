@@ -1,13 +1,16 @@
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 
-/** Trace one connection, including SQL executed inside its transactions. */
+/** Trace one connection, including SQL executed inside its transactions.
+ * `calls` keeps the bindings too, so a test can replay or plan the same statement. */
 export function recording(database: SqlDatabase) {
   const statements: string[] = [];
+  const calls: { sql: string; parameters: unknown[] }[] = [];
   let transactions = 0;
   const wrap = (executor: SqlExecutor): SqlExecutor => ({
     ...executor,
     execute: (sql, parameters) => {
       statements.push(sql);
+      calls.push({ sql, parameters: [...(parameters ?? [])] });
       return executor.execute(sql, parameters);
     },
   });
@@ -21,6 +24,7 @@ export function recording(database: SqlDatabase) {
   };
   return {
     facade,
+    calls,
     take() {
       const taken = { statements: statements.splice(0), transactions };
       transactions = 0;

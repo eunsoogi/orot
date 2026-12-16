@@ -1,4 +1,5 @@
 import { selectedVisitView } from './rebindConversationVisitCandidates';
+import { readSelectedPatternDocument } from './readSelectedPatternDocument';
 import type { EvidenceSourceReadResult } from './evidenceSourceDocument';
 import type { EvidenceSearchTool } from '@orot/agent-runtime';
 import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
@@ -54,11 +55,12 @@ export function selectedMaterialTool(
       ))
         registry.registerSensitiveIdentifier(identifier);
       if (!(await valid(signal))) throw Error('Selected material changed.');
-      const { sourceId, revision, type } = selection.identity();
+      const { sourceId, revision, type, view } = selection.identity();
       if (
         saved.sourceId !== sourceId ||
         saved.revision !== revision ||
-        saved.type !== type
+        saved.type !== type ||
+        saved.view !== view
       )
         throw Error('Selected source was replaced.');
       const readSource = selectedMaterialReader(
@@ -82,7 +84,7 @@ export function selectedMaterialTool(
             kind: 'generated_artifact',
             type,
             ...(type === 'conversation_turn'
-              ? { view: selectedVisitView }
+              ? { view: view ?? selectedVisitView }
               : {}),
           },
           effectiveTime: null,
@@ -123,13 +125,22 @@ function selectedMaterialReader(
   selection: NonNullable<RagConversationObserver['selectedMaterial']>,
   valid: (signal: AbortSignal) => Promise<boolean>,
 ) {
-  const { sourceId, revision, type } = selection.identity();
+  const { sourceId, revision, type, view } = selection.identity();
   // Resolve only the canonical ID of the displayed bookmark. Never feed the
   // full parent, sibling turns, or its source records into the model.
   const readSource = async (
     demand: AbortSignal,
   ): Promise<EvidenceSourceReadResult> => {
     if (!(await valid(demand))) return { status: 'changed' };
+    if (type === 'conversation_turn' && view) {
+      const result = await readSelectedPatternDocument(
+        data,
+        sourceId,
+        revision,
+        demand,
+      );
+      return (await valid(demand)) ? result : { status: 'changed' };
+    }
     if (type === 'conversation_turn') {
       const owner = await data.conversationArtifactDiscovery?.(registry);
       const detail = await owner?.read(sourceId, demand, true);
