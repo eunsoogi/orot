@@ -1,7 +1,8 @@
 import { visibleSummary } from '../storage/symptomSummaryQuarantine';
 import { summaryCatalogRevisions } from '../storage/summaryCatalogRevisions';
 
-export const summaryPresentation = "json_extract(r.result_json,'$.analysis.presentation')";
+export const summaryPresentation =
+  "json_extract(r.result_json,'$.analysis.presentation')";
 export const summaryBody = `(
   json_type(r.result_json,'$.analysis.hypotheses')='array'
   AND json_extract(r.result_json,'$.id')=r.id
@@ -36,8 +37,12 @@ export function summaryCatalogProjection(
     'agent_memory_records',
     'symptom_summary_periods',
     'symptom_entries',
-  ].every((table) => tables.has(table));
-  const summaryVisibility = !feed ? '1' : summaryGuardTables ? visibleSummary : '0';
+  ].every(table => tables.has(table));
+  const summaryVisibility = !feed
+    ? '1'
+    : summaryGuardTables
+      ? visibleSummary
+      : '0';
   const currentDaily = currentDailySummary(tables, feed);
   const invalid = tables.has('conversation_invalid_summaries')
     ? 'EXISTS(SELECT 1 FROM conversation_invalid_summaries i WHERE i.id=r.id)'
@@ -89,7 +94,10 @@ export function summaryCatalogProjection(
 }
 
 /** Permanent list membership rules shared by materialization and read-time defense. */
-export function currentDailySummary(tables: ReadonlySet<unknown>, feed: boolean) {
+export function currentDailySummary(
+  tables: ReadonlySet<unknown>,
+  feed: boolean,
+) {
   const daily = tables.has('daily_report_revisions');
   return !feed || !daily
     ? '1'

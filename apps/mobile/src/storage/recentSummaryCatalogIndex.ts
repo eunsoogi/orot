@@ -4,7 +4,10 @@ import {
   recentCatalogTriggerNames,
   type RecentCatalogIndex,
 } from './recentCatalogIndex';
-import { localQueryTimestampKeyExpression, type SqlExecutor } from '@orot/storage';
+import {
+  localQueryTimestampKeyExpression,
+  type SqlExecutor,
+} from '@orot/storage';
 import { recentMaterialTimestampExpression } from '../generatedReports/recentMaterialTimestamp';
 import {
   matchingSummarySymptomPeriod,
@@ -23,10 +26,13 @@ import {
 
 export const recentSummaryTable = 'recent_summary_catalog_v4';
 export const recentSummaryFill = 'recent_summary_catalog_fill_v4';
-const columns = 'id,created_at,rank,presentation,body_ok,history_ok,reviewed_ok';
+const columns =
+  'id,created_at,rank,presentation,body_ok,history_ok,reviewed_ok';
 const validClock =
   "julianday(r.created_at) IS NOT NULL AND r.created_at GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T*'";
-const rank = localQueryTimestampKeyExpression(recentMaterialTimestampExpression('r.created_at'));
+const rank = localQueryTimestampKeyExpression(
+  recentMaterialTimestampExpression('r.created_at'),
+);
 
 // Direct and period denials omit exact index rows. Reviewed-memory denials
 // use a leading sort key so a shared withdrawn memory cannot force a long
@@ -47,7 +53,10 @@ const provenance = (row: string, field: string) =>
 const reviewColumn = 'reviewed_ok';
 const cachedReview = {
   field: reviewColumn,
-  expression: indexedReviewedSummarySources.replaceAll('r.id', recentSummaryTable + '.id'),
+  expression: indexedReviewedSummarySources.replaceAll(
+    'r.id',
+    recentSummaryTable + '.id',
+  ),
 };
 const newMemoryBody = safeReviewedMemoryBody('NEW.record_json');
 const indexedMemoryWitness = {
@@ -60,7 +69,9 @@ const indexedMemoryWitness = {
       WHERE ${reviewedMemoryFollowsSymptom(newMemoryBody, 'd.id')}
     ) THEN 0 ELSE (${cachedReview.expression}) END`,
 };
-const reviewedBySymptom = (symptom: string) => `SELECT s.summary_id FROM symptom_summary_sources s
+const reviewedBySymptom = (
+  symptom: string,
+) => `SELECT s.summary_id FROM symptom_summary_sources s
   WHERE s.record_kind='reviewed_memory' AND s.record_id IN (
     SELECT m.id FROM agent_memory_records m
     WHERE m.id IN (SELECT record_id FROM symptom_summary_sources WHERE record_kind='reviewed_memory')
@@ -90,7 +101,10 @@ const index: RecentCatalogIndex = {
       target: {
         column: 'id',
         source: 'r.id',
-        relatedIds: (symptom, row) => `SELECT summary_id FROM symptom_summary_periods p
+        relatedIds: (
+          symptom,
+          row,
+        ) => `SELECT summary_id FROM symptom_summary_periods p
           WHERE EXISTS (SELECT 1 FROM legacy_symptom_deleted d WHERE d.id=${symptom})
             AND (${matchingSummarySymptomPeriod(row)})`,
       },
@@ -104,7 +118,7 @@ const index: RecentCatalogIndex = {
       target: {
         column: 'id',
         source: 'r.id',
-        relatedIds: (memory) => `SELECT summary_id FROM symptom_summary_sources
+        relatedIds: memory => `SELECT summary_id FROM symptom_summary_sources
           WHERE record_kind='reviewed_memory' AND record_id=${memory}`,
       },
     },
@@ -117,7 +131,7 @@ const index: RecentCatalogIndex = {
       target: {
         column: 'id',
         source: 'r.id',
-        relatedIds: (symptom) => `SELECT summary_id FROM symptom_summary_sources
+        relatedIds: symptom => `SELECT summary_id FROM symptom_summary_sources
           WHERE record_kind='symptom_entry' AND record_id=${symptom}
           UNION SELECT p.summary_id FROM symptom_summary_periods p
           JOIN symptom_entries h ON h.id=${symptom}
@@ -140,5 +154,7 @@ export async function installRecentSummaryIndex(tx: SqlExecutor) {
   );
   if (rows.length === 9) await installRecentCatalogIndex(tx, index);
 }
-export const advanceRecentSummaryIndex = (tx: SqlExecutor, current: () => boolean) =>
-  advanceRecentCatalogIndex(tx, index, current);
+export const advanceRecentSummaryIndex = (
+  tx: SqlExecutor,
+  current: () => boolean,
+) => advanceRecentCatalogIndex(tx, index, current);
