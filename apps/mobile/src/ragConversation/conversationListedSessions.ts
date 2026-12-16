@@ -100,5 +100,24 @@ export function createConversationListedSessions(input: {
       .start(id, durableId, undefined, stillAttached)
       .catch(() => {});
   };
-  return { list, adopt, open };
+  /** An unopened row owns its saved conversation only for its removal. */
+  const removeWith =
+    <Owner, Result>(
+      remove: (id: number, owner?: Owner) => Result | undefined,
+    ) =>
+    (id: number, owner?: Owner) => {
+      if (
+        !snapshot().sessions.find(item => item.id === id)?.listed ||
+        adopt(id)
+      )
+        return remove(id, owner);
+      // The same conversation is already open in another row.
+      const current = snapshot();
+      input.apply({
+        ...current,
+        sessions: current.sessions.filter(item => item.id !== id),
+      });
+      return undefined;
+    };
+  return { list, adopt, open, removeWith };
 }

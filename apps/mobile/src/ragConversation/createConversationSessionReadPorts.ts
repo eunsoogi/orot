@@ -84,10 +84,12 @@ export function createConversationSessionReadPorts(input: {
   return {
     restoration,
     attachExisting,
-    loadHistory: history.first,
-    loadMoreHistory: history.more,
-    historyHasMore: history.hasMore,
-    historyUnlisted: history.unlisted,
+    history: {
+      loadHistory: history.first,
+      loadMoreHistory: history.more,
+      historyHasMore: history.hasMore,
+      historyUnlisted: history.unlisted,
+    },
     listed,
     retrySave,
   };

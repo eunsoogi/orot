@@ -4,6 +4,18 @@ import type {
 } from './conversationSessionTypes';
 
 type SessionCursor = { readonly updatedAt: string; readonly id: string };
+
+/** One History page of durable identities; it contains no private text. */
+export type ListConversationSessions = (cursor?: SessionCursor) => Promise<{
+  readonly items: readonly {
+    readonly id: string;
+    readonly updatedAt: string;
+    readonly version: number;
+  }[];
+  readonly nextCursor: SessionCursor | null;
+  /** First page only: every saved conversation History lists. */
+  readonly total?: number;
+}>;
 type ListedItem = {
   readonly id: string;
   readonly version: number;

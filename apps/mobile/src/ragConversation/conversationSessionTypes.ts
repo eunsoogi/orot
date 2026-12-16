@@ -73,22 +73,7 @@ export interface ConversationSessionOptions {
     typeof import('../aiFeatures/integration/conversationPhotoPreparation').createConversationPhotoPreparation
   >;
   readonly execution?: import('./conversationExecutionLease').ConversationExecutionAdapter;
-  readonly listSessions?: (cursor?: {
-    readonly updatedAt: string;
-    readonly id: string;
-  }) => Promise<{
-    readonly items: readonly {
-      readonly id: string;
-      readonly updatedAt: string;
-      readonly version: number;
-    }[];
-    readonly nextCursor: {
-      readonly updatedAt: string;
-      readonly id: string;
-    } | null;
-    /** First page only: every saved conversation History lists. */
-    readonly total?: number;
-  }>;
+  readonly listSessions?: import('./conversationHistoryLoader').ListConversationSessions;
   readonly restoreTasks?: (
     id: string,
     signal: AbortSignal,
@@ -226,8 +211,7 @@ export interface ConversationSession {
   readonly restoreFailed?: boolean;
   readonly historyRetryPending?: boolean;
   readonly restoring?: boolean;
-  /** A saved conversation listed in History but not opened yet. Its content
-   * is read only when it becomes active (#4058). */
+  /** A saved conversation listed in History; it restores only once active. */
   readonly listed?: { readonly id: string; readonly version: number };
   readonly savedHistoryDisplay?: readonly import('./conversationSavedHistoryDisplay').SavedHistoryDisplayItem[];
   readonly historyHasMore?: boolean;
