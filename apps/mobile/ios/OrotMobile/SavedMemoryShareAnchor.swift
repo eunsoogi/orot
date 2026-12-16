@@ -15,6 +15,12 @@ final class SavedMemoryShareAnchor: UIView {
     private var protection = ""
     private var windowGeneration: UUID?
 
+    private static func containingBrowser(for host: UIView) -> UIView? {
+        sequence(first: host, next: { $0.superview }).first { view in
+            view.accessibilityIdentifier == "saved-memory-browser"
+        }
+    }
+
     static func capture(id: String, attachment: String) -> SavedMemoryShareAnchor? {
         let app = UIApplication.shared
         let entryID = "saved-memory-entry-manual-history:" + id
@@ -24,8 +30,7 @@ final class SavedMemoryShareAnchor: UIView {
               let host = ProtectedExportShare.strictlyVisibleView(hostID),
               let entry = ProtectedExportShare.strictlyVisibleView(entryID),
               let window = host.window, window === delegate.window,
-              let browser = sequence(first: host, next: { $0.superview })
-                  .first(where: { $0.accessibilityIdentifier == "saved-memory-browser" }),
+              let browser = containingBrowser(for: host),
               entry.isDescendant(of: host)
         else { return nil }
 
