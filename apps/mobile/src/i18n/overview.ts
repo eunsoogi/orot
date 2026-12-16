@@ -27,6 +27,12 @@ export const overviewKo = {
   'healthPatterns.metric.bodyMass': '체중',
   'healthPatterns.metric.systolic': '수축기 혈압',
   'healthPatterns.metric.diastolic': '이완기 혈압',
+  'healthPatterns.question.recordedSleep':
+    '기록이 있는 밤의 평균 수면 시간은 얼마였나요?',
+  'healthPatterns.observed.mean': '기록이 있는 밤에는 평균 {value} 잤어요.',
+  'healthPatterns.observed.nights': '수면 기록 {count}일분',
+  'healthPatterns.observed.rule':
+    '이 기간에 잠들어 다음 날 깬 기록만 골라 실제로 잔 시간의 평균을 구했어요.',
   'healthPatterns.question.weekpart':
     '평일과 주말의 {outcome}, 차이가 있었나요?',
   'healthPatterns.question.sameDay':

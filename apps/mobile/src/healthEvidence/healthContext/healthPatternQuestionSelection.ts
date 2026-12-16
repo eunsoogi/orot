@@ -33,13 +33,13 @@ export function healthPatternQuestionCategory(plan: HealthPatternPlan): string {
   return a < b ? `${a}:${b}` : `${b}:${a}`;
 }
 
-const minimumLocalCategories = 3;
-const maximumCategories = 5;
+export const minimumQuestionCategories = 3;
+export const maximumQuestionCategories = 5;
 
 /** Keep up to three local topic choices when adding suggestions. In each
  * chosen category, use its strongest eligible plan regardless of origin.
  * If a proposal wins a separate category, leave space to show it alongside
- * local suggestions. Never make up questions to reach three. */
+ * local suggestions. Keep the display minimum outside eligibility. */
 export function selectHealthPatternQuestions<T extends HealthPatternPlan>(
   local: readonly T[],
   ranked: readonly T[] = local,
@@ -48,7 +48,7 @@ export function selectHealthPatternQuestions<T extends HealthPatternPlan>(
   const selected = new Set<string>();
   for (const plan of local) {
     selected.add(healthPatternQuestionCategory(plan));
-    if (selected.size === minimumLocalCategories) break;
+    if (selected.size === minimumQuestionCategories) break;
   }
   const strongest = new Map<string, T>();
   for (const plan of ranked) {
@@ -61,7 +61,7 @@ export function selectHealthPatternQuestions<T extends HealthPatternPlan>(
   );
   if (proposed) selected.add(proposed[0]);
   for (const category of strongest.keys()) {
-    if (selected.size === maximumCategories) break;
+    if (selected.size === maximumQuestionCategories) break;
     selected.add(category);
   }
   return [...strongest].flatMap(([category, plan]) =>

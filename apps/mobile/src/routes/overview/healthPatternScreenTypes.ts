@@ -13,6 +13,8 @@ export type HealthPatternWindowWeeks = 2 | 4 | 8;
 export type PreparedHealthPatternQuestion = Readonly<{
   plan: HealthPatternPlan;
   question: string;
+  /** Supported topic without a current certificate for answer generation. */
+  insufficientData?: true;
 }>;
 
 export type ComparableHealthPattern = Readonly<{

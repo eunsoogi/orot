@@ -1,24 +1,28 @@
-import { installNativeModule } from '../../../../test-support/installNativeModule';
+import { installOverviewNativeSceneFixture } from './overviewNativeSceneFixture';
 import { appStateHarness } from './overviewHealthPatternAppStateFixtures';
 import { createRecordRepository } from '@orot/storage';
 import { healthObservation } from '../../../../../../packages/storage/__tests__/localQueryTestSupport';
 
+export type PatternRecords = 'weight' | 'pressure' | 'weekdays' | 'dense';
 export async function seedDensePatternObservations(
   repository: ReturnType<typeof createRecordRepository>,
   now: Date,
   segments: number,
+  records: PatternRecords,
 ) {
-  const measured = 56;
+  const dense = records === 'dense';
+  const measured = dense ? 56 : 12;
   for (let day = 1; day <= measured; day++) {
     const sample = new Date(now);
     sample.setDate(now.getDate() - day);
     sample.setHours(12, 0, 0, 0);
     const at = sample.toISOString();
     for (const [kind, concept, unit, amount] of [
-      ['weight', 'body_mass', 'kg', 65 + day / 10],
-      ['systolic', 'blood pressure systolic', 'mmHg', 100 + day],
-      ['diastolic', 'blood pressure diastolic', 'mmHg', 60 + day],
+      ['weight', 'body_mass', 'kg', dense ? 65 + day / 10 : 70],
+      ['systolic', 'blood pressure systolic', 'mmHg', dense ? 100 + day : 120],
+      ['diastolic', 'blood pressure diastolic', 'mmHg', dense ? 60 + day : 75],
     ] as const) {
+      if (records === 'weight' && kind !== 'weight') continue;
       const point = healthObservation(kind + '-' + day, concept, at);
       await repository.put('health_observation', {
         ...point,
@@ -36,10 +40,16 @@ export async function seedDensePatternObservations(
         ingestedAt: at,
       });
     }
+    if (records === 'weight' || records === 'pressure') continue;
     const bedtime = new Date(sample);
     bedtime.setDate(bedtime.getDate() - 1);
     bedtime.setHours(22, 0, 0, 0);
-    const hours = sample.getDay() === 0 || sample.getDay() === 6 ? 8 : 6;
+    if (!dense && ![2, 3, 4].includes(bedtime.getDay())) continue;
+    const hours = !dense
+      ? 7
+      : sample.getDay() === 0 || sample.getDay() === 6
+        ? 8
+        : 6;
     for (let index = 0; index < segments; index++) {
       const from = new Date(
         bedtime.getTime() + (index * hours * 3_600_000) / segments,
@@ -79,19 +89,20 @@ export async function seedDensePatternObservations(
 export function installDensePatternProtectedScene() {
   const appState = appStateHarness();
   let available = true;
-  const restoreNative = installNativeModule('ConversationExecutionModule', {
+  const native = installOverviewNativeSceneFixture({
     protectedDataAvailable: async () => available,
     encounterProtectedDataGeneration: async () =>
       available ? 'a1b2c3d4-a1b2-a1b2-a1b2-123456789abc' : null,
-    addListener: jest.fn(),
-    removeListeners: jest.fn(),
   });
   return {
+    setPhase: appState.set,
+    lock: native.lock,
+    unlock: native.unlock,
     setProtection(value: boolean) {
       available = value;
     },
     restoreScene() {
-      restoreNative();
+      native.restore();
       appState.restore();
     },
   };

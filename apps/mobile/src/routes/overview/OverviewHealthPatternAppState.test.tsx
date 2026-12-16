@@ -6,6 +6,7 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { notifyChatGPTAccountChanged } from '../../providers/selection/chatGPTServices';
+import { deferred } from '../../../test-support/deferred';
 import { t } from '../../i18n';
 import type { HealthPatternScreenOutcome } from './healthPatternScreenTypes';
 import {
@@ -15,6 +16,51 @@ import {
   answer,
   output,
 } from './testSupport/overviewHealthPatternAppStateFixtures';
+
+test.each([
+  'unavailable',
+  'cancelled',
+  'failure',
+  'wrong window',
+  'no owner',
+] as const)(
+  'pending and %s summaries never receive the authorized display minimum',
+  async kind => {
+    const os = appStateHarness();
+    const f = setup();
+    const pending = deferred();
+    if (kind === 'no owner') f.acquire.mockResolvedValueOnce(undefined);
+    f.read.mockImplementationOnce(async ({ window }) => {
+      await pending.promise;
+      if (kind === 'failure') throw new Error('Synthetic read failure');
+      if (kind === 'wrong window')
+        return {
+          status: 'ready',
+          window: { ...window, fromInclusive: '2001-01-01T00:00:00.000Z' },
+          availability: [],
+        };
+      return { status: kind === 'cancelled' ? 'cancelled' : 'unavailable' };
+    });
+    try {
+      await render(f.ui);
+      if (kind !== 'no owner') {
+        await waitFor(() => expect(f.read).toHaveBeenCalledTimes(1));
+        expect(screen.getByText(t('healthPatterns.preparing'))).toBeVisible();
+        expect(screen.queryByTestId('health-pattern-question-0')).toBeNull();
+      }
+      await act(async () => pending.resolve());
+      expect(await screen.findByText(t('healthPatterns.denied'))).toBeVisible();
+      expect(screen.queryByTestId('health-pattern-question-0')).toBeNull();
+      expect(screen.queryByTestId('health-pattern-other-questions')).toBeNull();
+      expect(screen.queryByText(t('healthPatterns.noQuestions'))).toBeNull();
+      expect(f.launch).not.toHaveBeenCalled();
+      if (kind === 'no owner') expect(f.read).not.toHaveBeenCalled();
+    } finally {
+      pending.resolve();
+      os.restore();
+    }
+  },
+);
 
 test('keeps a settled answer and question across app phases, without automatic reads or launches', async () => {
   const os = appStateHarness();

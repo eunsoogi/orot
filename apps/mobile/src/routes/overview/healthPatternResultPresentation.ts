@@ -19,13 +19,15 @@ import type {
 type ObservedGroup = Readonly<{ mean: number; count: number }>;
 export type OwnedHealthPatternComparison = Readonly<{
   status: ComparableHealthPattern['status'];
-  comparison: {
-    planId: string;
-    exposureSplit: number | null;
-    outcomeDifference: number;
-    lower: ObservedGroup;
-    upper: ObservedGroup;
-  };
+  comparison:
+    | { planId: string; observed: ObservedGroup }
+    | {
+        planId: string;
+        exposureSplit: number | null;
+        outcomeDifference: number;
+        lower: ObservedGroup;
+        upper: ObservedGroup;
+      };
   references: readonly EvidenceReference[];
 }>;
 
@@ -134,6 +136,33 @@ function presentHealthPattern(
   result: OwnedHealthPatternComparison,
 ): ComparableHealthPattern | undefined {
   const { exposure, outcome, id, group, alignment } = selected.plan;
+  if ('observed' in result.comparison) {
+    const { observed, planId } = result.comparison;
+    if (
+      planId !== id ||
+      group !== 'observed_nights' ||
+      result.status !== 'ready' ||
+      !Number.isFinite(observed.mean) ||
+      observed.mean <= 0 ||
+      !Number.isSafeInteger(observed.count) ||
+      observed.count <= 0
+    )
+      return;
+    return {
+      status: result.status,
+      question: selected.question,
+      period,
+      statement: t('healthPatterns.observed.mean', {
+        value: formatValue(outcome, observed.mean),
+      }),
+      comparison: t('healthPatterns.observed.nights', {
+        count: observed.count,
+      }),
+      rule: t('healthPatterns.observed.rule'),
+      references: result.references,
+    };
+  }
+  if (group === 'observed_nights') return;
   const { planId, exposureSplit, outcomeDifference, lower, upper } =
     result.comparison;
   const weekpart = group === 'weekday_vs_weekend_observed';

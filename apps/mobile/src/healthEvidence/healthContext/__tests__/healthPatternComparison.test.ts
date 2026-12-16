@@ -3,6 +3,7 @@ import { dayFormatter, dayStart, shiftDate } from '../calendarDate';
 import {
   HEALTH_PATTERN_METRICS,
   healthPatternPlanFor,
+  recordedSleepPlan,
   type HealthPatternMetric,
 } from '../healthPatternCatalog';
 import { compareHealthPattern } from '../healthPatternComparison';
@@ -70,6 +71,30 @@ const sameDayPlan = healthPatternPlanFor(
   'same_civil_day',
   'lower_vs_upper_observed',
 )!;
+
+test('a recorded mean requires a single intact series and never invents a second cohort', () => {
+  const nights = metricSeries('asleep-duration', [21_600, 28_800]);
+  expect(compareHealthPattern(recordedSleepPlan, nights, nights)).toMatchObject(
+    {
+      status: 'observed',
+      observed: { mean: 25_200 },
+    },
+  );
+  expect(
+    compareHealthPattern(recordedSleepPlan, nights, { ...nights }),
+  ).toEqual({ status: 'non_comparable' });
+  const duplicate = {
+    ...nights,
+    observations: [...nights.observations, nights.observations[0]!],
+  };
+  expect(compareHealthPattern(recordedSleepPlan, duplicate, duplicate)).toEqual(
+    { status: 'non_comparable' },
+  );
+  const missing = metricSeries('asleep-duration', []);
+  expect(compareHealthPattern(recordedSleepPlan, missing, missing)).toEqual({
+    status: 'needs_data',
+  });
+});
 
 test('following-day sleep cohort respects the DST fold and retains both exact references', () => {
   const sleep = metricSeries(
