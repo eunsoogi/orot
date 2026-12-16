@@ -8,6 +8,7 @@ import {
 } from '@testing-library/react-native';
 import { useState } from 'react';
 import { Alert, View } from 'react-native';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { createNavigationController } from '../navigationController';
 import { createNavigationRootTabs } from '../rootTabs';
 import { NavigationRouteAdapter } from '../NavigationRouteAdapter';
@@ -105,6 +106,7 @@ test('a real active upper occlusion moves the whole packed strip below it; inact
 test('iPhone root keeps one gear, detail puts real actions at the top and Escape obeys leave guard', async () => {
   const controller = createNavigationController<'root' | 'detail'>('root');
   const press = jest.fn();
+  const remove = jest.fn();
   const confirm = jest
     .spyOn(Alert, 'alert')
     .mockImplementation(() => undefined);
@@ -129,6 +131,16 @@ test('iPhone root keeps one gear, detail puts real actions at the top and Escape
               onPress: press,
               systemImageName: 'checkmark',
             },
+            {
+              id: 'delete',
+              label: '삭제',
+              accessibilityLabel: '삭제',
+              testID: 'fixture-delete',
+              onPress: remove,
+              emphasis: 'primary',
+              destructive: true,
+              systemImageName: 'trash',
+            },
           ],
     );
     return <View />;
@@ -152,11 +164,23 @@ test('iPhone root keeps one gear, detail puts real actions at the top and Escape
       </NavigationRouteAdapter>
     );
   }
-  await render(<Harness />);
+  await render(
+    <SafeAreaInsetsContext.Provider
+      value={{ top: 59, left: 0, right: 0, bottom: 34 }}
+    >
+      <Harness />
+    </SafeAreaInsetsContext.Provider>,
+  );
   expect(await screen.findByTestId('navigation-tab-settings')).toBeTruthy();
+  expect(screen.getByTestId('navigation-top-chrome').parent).toHaveStyle({
+    top: 59,
+    left: 0,
+    right: 0,
+  });
   const settings = within(
     screen.getByTestId('navigation-top-chrome'),
   ).getByTestId('navigation-tab-settings');
+  const settingsScale = settings.props.visualScale;
   await fireEvent.press(settings);
   await waitFor(() =>
     expect(settings.props.accessibilityState.selected).toBe(true),
@@ -165,8 +189,21 @@ test('iPhone root keeps one gear, detail puts real actions at the top and Escape
     controller.push('detail');
   });
   const top = await screen.findByTestId('navigation-top-chrome');
-  await fireEvent.press(within(top).getByTestId('fixture-save'));
+  const save = within(top).getByTestId('fixture-save');
+  const deletion = within(top).getByTestId('fixture-delete');
+  expect(save.props.navigationAction).toMatchObject({
+    primary: true,
+    destructive: false,
+  });
+  expect(deletion.props.navigationAction).toMatchObject({
+    primary: false,
+    destructive: true,
+  });
+  expect(save.props.visualScale).toBe(settingsScale);
+  expect(deletion.props.visualScale).toBe(settingsScale);
+  await fireEvent.press(save);
   expect(press).toHaveBeenCalledTimes(1);
+  expect(remove).not.toHaveBeenCalled();
   expect(screen.queryByTestId('navigation-back')).toBeNull();
   expect(screen.queryByTestId('navigation-tab-settings')).toBeNull();
   const routeKey = controller.getSnapshot().currentRoute.key;

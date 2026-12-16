@@ -98,6 +98,13 @@ export function NavigationRouteAdapter<Name extends string>({
     snapshot.isTransitioning,
     getLeaveStateSource(snapshot.currentRoute.key),
   );
+  const readLeaveDisabled = useCallback(() => {
+    const current = controller.getSnapshot();
+    return readNavigationLeaveDisabled(
+      current.isTransitioning,
+      getLeaveStateSource(current.currentRoute.key),
+    );
+  }, [controller, getLeaveStateSource]);
   const chrome = useCompactRouteChrome({
     controller,
     snapshot,
@@ -105,6 +112,7 @@ export function NavigationRouteAdapter<Name extends string>({
     primary,
     primaryAction,
     leaveDisabled: activeLeaveDisabled,
+    readLeaveDisabled,
   });
   const canNativeGoBack = (routeKey: string) =>
     canNativeCompactRouteGoBack(
@@ -155,6 +163,7 @@ export function NavigationRouteAdapter<Name extends string>({
             childHandlesSafeArea={routeHandlesSafeArea}
             controller={controller}
             escape={active ? chrome.escape : undefined}
+            routeGesture={active ? chrome.routeGesture : undefined}
             escapeDisabled={activeLeaveDisabled}
             getLeaveStateSource={getLeaveStateSource}
             leaveStateOwner={getLeaveStateOwner(route.key)}

@@ -3,6 +3,7 @@ import { createContext } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { GlassIconButton } from '../layout/GlassIconButton';
 import { appSpacing } from '../layout/appSpacing';
+import { pageActionDescriptor } from './navigationActionDescriptor';
 import type { NavigationGlassAction } from './NavigationGlassSurface';
 import { settleNavigationRequest } from './nativeNavigationActions';
 import type { NavigationRouteAction } from './useNavigationPrimaryAction';
@@ -55,27 +56,30 @@ export function NavigationTopChrome({
   readonly disabled: boolean;
   readonly isCurrent: () => boolean;
 }) {
-  const items: ReactNode[] = actions.map(action => (
-    <GlassIconButton
-      key={action.id}
-      accessibilityRole="button"
-      accessibilityHint={action.accessibilityHint}
-      accessibilityLabel={action.accessibilityLabel}
-      accessibilityState={{
-        disabled: disabled || action.disabled,
-        busy: action.busy,
-      }}
-      disabled={disabled || action.disabled}
-      onPress={() => {
-        if (isCurrent() && !action.disabled)
-          settleNavigationRequest(Promise.resolve(action.onPress()));
-      }}
-      style={styles.control}
-      symbolName={action.systemImageName ?? 'checkmark'}
-      testID={action.testID}
-      visualScale={0.9}
-    />
-  ));
+  const items: ReactNode[] = actions.map(action => {
+    const descriptor = pageActionDescriptor(action, disabled);
+    return (
+      <GlassIconButton
+        key={descriptor.id}
+        navigationAction={descriptor}
+        accessibilityRole="button"
+        accessibilityHint={descriptor.accessibilityHint}
+        accessibilityLabel={descriptor.accessibilityLabel}
+        accessibilityState={{
+          disabled: descriptor.disabled,
+          busy: descriptor.busy,
+        }}
+        disabled={descriptor.disabled}
+        onPress={() => {
+          if (isCurrent() && !descriptor.disabled && !descriptor.busy)
+            settleNavigationRequest(Promise.resolve(action.onPress()));
+        }}
+        style={styles.control}
+        symbolName={descriptor.systemImageName ?? 'ellipsis'}
+        testID={descriptor.testID}
+      />
+    );
+  });
   if (settings) {
     items.splice(
       Math.min(columns - 1, items.length),

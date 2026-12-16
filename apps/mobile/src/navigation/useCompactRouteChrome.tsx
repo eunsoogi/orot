@@ -27,6 +27,7 @@ export function useCompactRouteChrome<Name extends string>({
   primary,
   primaryAction,
   leaveDisabled,
+  readLeaveDisabled,
 }: {
   controller: NavigationController<Name>;
   snapshot: NavigationSnapshot<Name>;
@@ -37,6 +38,7 @@ export function useCompactRouteChrome<Name extends string>({
   };
   primaryAction?: NavigationPrimaryAction;
   leaveDisabled: boolean;
+  readLeaveDisabled: () => boolean;
 }) {
   const { width } = useWindowDimensions();
   const enabled = requested && Platform.OS === 'ios' && !Platform.isPad;
@@ -51,13 +53,21 @@ export function useCompactRouteChrome<Name extends string>({
     };
     const requestBack = async () => {
       if (!enabled || !routeBackAction) return controller.requestBack();
-      if (!isCurrent() || leaveDisabled) return false;
+      if (!isCurrent() || readLeaveDisabled()) return false;
       await routeBackAction.onPress();
       return true;
     };
     return {
       requestBack,
       ownsRouteBack: enabled && Boolean(routeBackAction),
+      routeGesture:
+        enabled && routeBackAction
+          ? {
+              owner: routeBackAction,
+              available: () => isCurrent() && !readLeaveDisabled(),
+              request: requestBack,
+            }
+          : undefined,
       escape:
         enabled && (snapshot.canGoBack || routeBackAction)
           ? () => resetBackAfterEscape(requestBack, isCurrent, leaveDisabled)
@@ -116,6 +126,7 @@ export function useCompactRouteChrome<Name extends string>({
     enabled,
     leaveDisabled,
     primaryAction,
+    readLeaveDisabled,
     routeBackAction,
     snapshot,
     width,

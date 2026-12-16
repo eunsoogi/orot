@@ -236,8 +236,8 @@ RCT_EXPORT_VIEW_PROPERTY(large, BOOL)
 RCT_EXPORT_VIEW_PROPERTY(color, UIColor)
 @end
 
-// UIKit owns the complete button, including native Glass highlighting and disabled accessibility.
 @interface RCT_EXTERN_MODULE (GlassIconButtonManager, RCTViewManager)
+RCT_EXPORT_VIEW_PROPERTY(navigationAction, NSDictionary)
 RCT_EXPORT_VIEW_PROPERTY(visualScale, CGFloat)
 RCT_EXPORT_VIEW_PROPERTY(symbolName, NSString)
 RCT_EXPORT_VIEW_PROPERTY(actionLabel, NSString)

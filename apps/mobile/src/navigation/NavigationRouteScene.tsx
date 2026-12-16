@@ -16,6 +16,10 @@ import type {
   NavigationSnapshot,
   NavigationRoute,
 } from './navigationController';
+import {
+  EdgeSwipeBackRegion,
+  type EdgeSwipeRouteBack,
+} from './EdgeSwipeBackRegion';
 import { NavigationCompactChromeContext } from './NavigationTopChrome';
 import { NavigationContentTransition } from './NavigationContentTransition';
 import type {
@@ -32,6 +36,7 @@ export interface NavigationRouteSceneProps<Name extends string> {
   readonly childHandlesSafeArea: boolean;
   readonly escape?: () => void;
   readonly escapeDisabled?: boolean;
+  readonly routeGesture?: EdgeSwipeRouteBack;
   readonly contentLayoutOwner: 'scene' | 'screen';
   readonly rootTabs?: NavigationRootTabs;
   readonly primaryActionHost: NavigationPrimaryActionHost | null;
@@ -55,6 +60,7 @@ export function NavigationRouteScene<Name extends string>({
   childHandlesSafeArea,
   escape,
   escapeDisabled,
+  routeGesture,
   contentLayoutOwner,
   rootTabs,
   primaryActionHost,
@@ -203,8 +209,8 @@ export function NavigationRouteScene<Name extends string>({
       onAccessibilityEscape={escape}
       testID={`navigation-route-scene-${route.key}`}
     >
-      <View
-        style={styles.fill}
+      <EdgeSwipeBackRegion
+        routeBack={hideBack ? routeGesture : undefined}
         testID={
           hideBack && escape
             ? escapeDisabled
@@ -220,7 +226,7 @@ export function NavigationRouteScene<Name extends string>({
             {body}
           </SafeAreaView>
         )}
-      </View>
+      </EdgeSwipeBackRegion>
     </View>
   );
 

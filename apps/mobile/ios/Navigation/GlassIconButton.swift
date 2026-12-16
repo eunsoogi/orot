@@ -8,6 +8,11 @@ final class GlassIconButton: UIButton {
         didSet { configure() }
     }
 
+    /// Opt-in only: generic glass controls and the native selector keep their existing styling.
+    @objc var navigationAction: NSDictionary? {
+        didSet { configure() }
+    }
+
     private var configuredSize = CGSize.zero
 
     override func layoutSubviews() {
@@ -79,8 +84,16 @@ final class GlassIconButton: UIButton {
     @objc private func configure() {
         configuredSize = bounds.size
         let scale = visualScale.isFinite ? max(0.5, min(1, visualScale)) : 1
+        let action = navigationAction.flatMap { NavigationActionDescriptor($0) }
+        var canUseGlass = false
+        if #available(iOS 26.0, *) {
+            canUseGlass = !UIAccessibility.isReduceTransparencyEnabled
+        }
+        let surface = action.map { NavigationActionTone.surface(for: $0, glassAvailable: canUseGlass) }
         var config: UIButton.Configuration
-        if #available(iOS 26.0, *), !UIAccessibility.isReduceTransparencyEnabled {
+        if let surface, surface != .plain {
+            config = NavigationActionTone.configuration(for: surface)
+        } else if #available(iOS 26.0, *), canUseGlass {
             config = .glass()
         } else {
             config = .filled()
@@ -92,7 +105,8 @@ final class GlassIconButton: UIButton {
         )
         config.cornerStyle = .capsule
         config.contentInsets = .zero
-        config.baseForegroundColor = .label
+        config.baseForegroundColor = action.map(NavigationActionTone.foregroundColor) ?? .label
+        tintColor = action.map(NavigationActionTone.tintColor)
         config.image = UIImage(systemName: symbolName, withConfiguration: AppSymbolSizing.configuration(pointSize: AppSymbolSizing.compactPointSize * scale))
         configuration = config
         isEnabled = !disabled
