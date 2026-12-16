@@ -96,7 +96,7 @@
                          usingBlock:^(NSDictionary *descriptor, NSUInteger index, BOOL *stop) {
                            NSString *label = descriptor[@"label"];
                            BOOL destructive = [descriptor[@"tone"] isEqual:@"destructive"];
-                           NSString *title = OrotMaterialActionTitle(descriptor);
+                           NSString *title = destructive ? descriptor[@"caption"] : label;
                            __weak MaterialSwipeSurface *weakSelf = self;
                            UIContextualAction *action = [UIContextualAction
                                contextualActionWithStyle:destructive
@@ -118,8 +118,9 @@
                                                        });
                                                    complete(YES);
                                                  }];
-                           action.accessibilityLabel = label;
-                           if (!destructive)
+                           if (destructive)
+                               action.accessibilityLabel = label;
+                           else
                                action.backgroundColor = UIColor.systemBlueColor;
                            OrotApplyMaterialSwipeArtwork(action, descriptor, tableView, indexPath);
                            [actions addObject:action];

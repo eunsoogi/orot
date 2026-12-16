@@ -2,14 +2,6 @@
 
 #import <UIKit/UIKit.h>
 
-// VoiceOver still receives the full label when only icons are painted.
-static NSString *OrotMaterialActionTitle(NSDictionary *descriptor) {
-    if ([descriptor[@"iconOnly"] boolValue])
-        return nil;
-    return [descriptor[@"tone"] isEqual:@"destructive"] ? descriptor[@"caption"]
-                                                        : descriptor[@"label"];
-}
-
 // UIKit owns action bounds, spacing and gestures. Both icons use the same square
 // canvas, including when the caller requests no visible caption.
 static UIImage *OrotMaterialActionArtwork(UIImage *symbol, UITraitCollection *traits,
@@ -39,14 +31,16 @@ static UIImage *OrotMaterialActionArtwork(UIImage *symbol, UITraitCollection *tr
     return [artwork imageWithRenderingMode:UIImageRenderingModeAlwaysOriginal];
 }
 
-/// Only the painted icon and backdrop change; the original UIKit action stays interactive.
+/// Adapt only the artwork of the existing interactive UIKit action. Preserve
+/// the default caption and background when a custom symbol cannot be drawn.
 static void OrotApplyMaterialSwipeArtwork(UIContextualAction *action, NSDictionary *descriptor,
                                           UITableView *table, NSIndexPath *indexPath) {
     NSString *symbol = descriptor[@"symbol"];
     UIImage *icon = [UIImage systemImageNamed:symbol];
     action.image = icon;
     BOOL destructive = action.style == UIContextualActionStyleDestructive;
-    if (!destructive && ![descriptor[@"iconOnly"] boolValue])
+    BOOL iconOnly = [descriptor[@"iconOnly"] boolValue];
+    if (!destructive && !iconOnly)
         return;
     CGFloat rowHeight = CGRectGetHeight([table rectForRowAtIndexPath:indexPath]);
     // Generated materials reserve enough host height for the 48 pt disc and stock caption.
@@ -57,6 +51,10 @@ static void OrotApplyMaterialSwipeArtwork(UIContextualAction *action, NSDictiona
     UIImage *artwork =
         OrotMaterialActionArtwork(icon, table.superview.traitCollection, rowHeight, color);
     if (artwork) {
+        if (iconOnly) {
+            action.title = nil;
+            action.accessibilityLabel = descriptor[@"label"];
+        }
         action.image = artwork;
         action.backgroundColor = UIColor.clearColor;
     }
