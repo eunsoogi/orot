@@ -76,7 +76,8 @@ test.each([
     expect(copy).toHaveStyle({ flexWrap: 'wrap' });
     const pill = within(copy).getByTestId('diet-meal-menu-name-pill-0');
     const name = within(pill).getByTestId('diet-meal-menu-item-0');
-    expect(within(pill).getByLabelText(t('diet.detail.menuEditName'))).toBe(name);
+    const label = t('diet.detail.menuEditName');
+    expect(within(pill).getByLabelText(label)).toBe(name);
     expect(name.props.editable).not.toBe(false);
     expect(name.props.allowFontScaling).not.toBe(false);
     expect(within(row).getAllByText('147 kcal')).toHaveLength(1);
