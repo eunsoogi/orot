@@ -106,6 +106,15 @@ export function useCompactChromeGeometry(
     floatingSettings: {
       viewport: title.viewport,
       measureTitle: title.measureTitle,
+      clearBelow: compact?.settings
+        ? Math.max(
+            0,
+            settingsTop +
+              floatingSettingsTarget +
+              floatingSettingsGap -
+              plan.height,
+          )
+        : undefined,
       inset: compact?.settings
         ? floatingSettingsTarget +
           floatingSettingsGap +
