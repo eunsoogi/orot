@@ -1,6 +1,6 @@
 import '../testSupport/mockSelectedFileAuthorization';
 import '../testSupport/mockConversationFilePicker';
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
 import {
   captureDisplayTransitions,
   captureEnabledButton,
@@ -86,13 +86,13 @@ test('keeps an unsent TXT and its exact draft on every transition until explicit
     const selection = screen.getByTestId(chip);
     const checkRemove = captureEnabledButton(remove);
     const checkSend = captureEnabledButton(sendButton);
-    const label = screen.getByLabelText('TXT 파일 11 B');
+    const label = within(selection).getByText('TXT 파일 11 B');
     const owner = f.store.directPhotoDrafts;
     const editor = input();
     const unchanged = () => {
       expect(screen.getByTestId(chip)).toBe(selection);
       expect(selection).toBeVisible();
-      expect(screen.getByLabelText('TXT 파일 11 B')).toBe(label);
+      expect(within(selection).getByText('TXT 파일 11 B')).toBe(label);
       expect(label).toBeVisible();
       expect(label).toHaveTextContent('TXT 파일 11 B');
       checkRemove();

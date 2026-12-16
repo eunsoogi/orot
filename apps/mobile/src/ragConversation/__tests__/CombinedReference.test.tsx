@@ -100,9 +100,12 @@ it('opens both protected lists on one draft and blocks unsupported material send
       expect(summary).toContain(':' + seconds);
       expect(within(rows[index]!).getByText(summary)).toBeTruthy();
       await fireEvent.press(rows[index]!);
-      expect(screen.getByText('진료 질문 ' + summary)).toBeTruthy();
+      const card = within(
+        screen.getByTestId('conversation-material-selection'),
+      );
+      expect(card.getByText('진료 질문')).toBeVisible();
       expect(
-        screen.getByRole('button', {
+        card.getByRole('button', {
           name: '선택한 생성 자료 제거, 진료 질문 ' + summary,
         }),
       ).toBeTruthy();
@@ -209,8 +212,11 @@ it.each([1, 2, 3])(
       expect(within(row).getByText(visibleDate)).toBeTruthy();
       expect(within(row).getByText('길이 확인 불가')).toBeTruthy();
       await fireEvent.press(row);
-      expect(screen.getByLabelText(name)).toBeTruthy();
-      expect(screen.getByText(name)).toBeTruthy();
+      const card = screen.getByTestId('conversation-recording-selection');
+      expect(within(card).getByText(name)).toBeVisible();
+      expect(
+        within(card).getByRole('button', { name: '선택한 녹음 제거' }),
+      ).toBeEnabled();
       expect(send).not.toHaveBeenCalled();
       await fireEvent.press(screen.getByTestId('rag-conversation-send'));
       expect(alert.mock.calls[0]?.[0]).toContain(name);

@@ -137,7 +137,7 @@ test.each([
       );
       view = await render(ui(1));
       await selectPatternFromComposer(mode === 'ready' ? date : undefined);
-      await screen.findByText('선택한 생성 자료 제거');
+      await screen.findByRole('button', { name: /^선택한 생성 자료 제거,/ });
       expect(lookup).not.toHaveBeenCalled();
       expect(fake.authorize).not.toHaveBeenCalled();
       if (mode === 'revision')
@@ -168,9 +168,14 @@ test.each([
         expect(boundary.confirm).not.toHaveBeenCalled();
         expect(await f.storage.read('pattern-send-2')).toBeNull();
         if (mode === 'recipient' || mode === 'notified-deletion') {
-          expect(screen.getByText('선택한 생성 자료 제거')).toBeVisible();
-          await fireEvent.press(screen.getByText('선택한 생성 자료 제거'));
-          expect(screen.queryByText('선택한 생성 자료 제거')).toBeNull();
+          const remove = screen.getByRole('button', {
+            name: /^선택한 생성 자료 제거,/,
+          });
+          expect(remove).toBeVisible();
+          await fireEvent.press(remove);
+          expect(
+            screen.queryByTestId('conversation-material-selection'),
+          ).toBeNull();
           expect(
             screen.getByRole('button', { name: '첨부 항목 선택' }),
           ).toBeEnabled();
