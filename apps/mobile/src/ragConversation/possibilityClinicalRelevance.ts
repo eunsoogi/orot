@@ -19,7 +19,7 @@ export const possibilityAdministrativeCitation =
 export const possibilityUnverifiedIntake = 'possibility_unverified_intake';
 type Task = TaskResponderContract<GroundedRagAnswer>;
 const originalTasks = new WeakMap<Task, Task>();
-const mixedVersions = ['73', '75', '77', '78', '84', '86', '88'];
+const mixedTasks = ['73', '75', '77', '78', '84', '86', '88', '86p1', '88p1'];
 
 const administrativeObservationStatuses: ReadonlySet<unknown> = new Set([
   'not_interacted',
@@ -122,7 +122,7 @@ export function withPossibilityClinicalRelevance(
   resolve?: LocalEvidenceIdentityResolver,
   taskVersion = '73',
 ): Task {
-  const mixedPolicy = mixedVersions.includes(taskVersion);
+  const mixedPolicy = mixedTasks.includes(taskVersion);
   const task: Task = {
     ...base,
     taskVersion,
@@ -237,7 +237,7 @@ export function bindPossibilityClinicalRelevance(
 export function withVersionedConversationPrompt(
   task: Task,
   systemPrompt: string,
-  taskVersion: '75' | '77' | '78' | '84' | '86' | '88',
+  taskVersion: '75' | '77' | '78' | '84' | '86' | '88' | '86p1' | '88p1',
   lookup?: Pick<
     Task,
     'requiresEvidenceFromStream' | 'requiredEvidenceLookupMessages'

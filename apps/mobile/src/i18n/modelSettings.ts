@@ -1,5 +1,8 @@
 /** App-owned model settings copy; privacy and billing notices retain their original meaning. */
 export const modelSettingsKo = {
+  'settings.externalProviders': '외부 제공자',
+  'settings.featureModels': '기능별 모델',
+  'settings.assistantTools': '도구',
   'modelSettings.apiCatalogFailed':
     '모델 목록을 불러오지 못했어요. 새로고침해 주세요.',
   'modelSettings.apiCatalogReconnect':
@@ -121,6 +124,14 @@ export const modelSettingsKo = {
     '이 앱에서 OpenAI API 분류 모델을 사용할 수 없어요.',
   'modelSettings.photoSupported': '사진 분류 가능',
   'modelSettings.calendarOnly': '일정만',
+  'modelSettings.featureConversation': '대화',
+  'modelSettings.featureCalendar': '일정 분류',
+  'modelSettings.featureDiet': '식단 분류',
+  'modelSettings.featureVoice': '음성',
+  'modelSettings.featureProvider': '제공자',
+  'modelSettings.featureModel': '모델',
+  'modelSettings.featureNotSelected': '선택 안 함',
+  'modelSettings.applePccChoice': 'Apple Intelligence (Private Cloud Compute)',
   'modelSettings.calendarTab': '분류 모델',
   'modelSettings.calendarPurpose':
     '캘린더 일정과 식단 사진을 분류할 모델이에요. 대화 모델은 바뀌지 않아요.',

@@ -1,5 +1,12 @@
 import '../../../test-support/mocks/safeArea';
-import { act, render, screen, waitFor } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react-native';
 import { AppState, type AppStateStatus } from 'react-native';
 import { chatGPTCredentialMutation } from '../../providers/chatGPTConsentIdentity';
 import { loadApiKeySelectionOptions } from '../../providers/apiKey/apiKeySelectionOptions';
@@ -98,7 +105,37 @@ test('retains settled model options with zero rereads on unchanged focus and app
   );
 
   const view = await render(element());
+  expect(screen.queryByTestId('model-tab-language')).toBeNull();
+  for (const [key, name] of [
+    ['conversation', '대화'],
+    ['calendar', '일정 분류'],
+    ['diet', '식단 분류'],
+    ['voice', '음성'],
+  ]) {
+    expect(
+      within(screen.getByTestId('feature-model-section-' + key)).getByRole(
+        'header',
+      ),
+    ).toHaveTextContent(name);
+    expect(screen.getByTestId(key + '-feature-model-provider')).toBeTruthy();
+    expect(screen.getByTestId(key + '-feature-model-model')).toBeTruthy();
+  }
+  await waitFor(() =>
+    expect(
+      screen.getByTestId('conversation-feature-model-provider'),
+    ).toBeEnabled(),
+  );
+  await fireEvent.press(
+    screen.getByTestId('conversation-feature-model-provider'),
+  );
+  await fireEvent.press(
+    await within(
+      screen.getByTestId('conversation-feature-model-provider-choices'),
+    ).findByText('ChatGPT'),
+  );
+  await fireEvent.press(screen.getByTestId('conversation-feature-model-model'));
   const loadButton = await screen.findByTestId('settings-provider-load-models');
+  expect(chatGPTServices.signIn).not.toHaveBeenCalled();
   await waitFor(() => expect(loadButton).toBeEnabled());
   expect(listAccounts).toHaveBeenCalledTimes(1);
   expect(loadAppleOption).toHaveBeenCalledTimes(1);

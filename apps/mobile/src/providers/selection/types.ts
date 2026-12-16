@@ -100,6 +100,7 @@ export interface ChatGPTAccountSetup {
   readonly signingOut: boolean;
   readonly actionDisabled: boolean;
   readonly onAccountSelected: (issuedClientID: string) => void;
+  readonly onRefreshCatalog?: () => void | Promise<void>;
   readonly onAction: () => void;
   readonly onSignOut: (issuedClientID: string) => void;
   readonly onCancelSignIn: () => void;

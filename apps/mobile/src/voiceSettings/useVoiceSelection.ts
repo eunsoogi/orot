@@ -20,6 +20,7 @@ export function useVoiceSelection(catalog: ReturnType<typeof useVoiceCatalog>) {
   );
   const [pairAwaitingActivation, setPairAwaitingActivation] = useState(false);
   const [busy, setBusy] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [failedLoad, setFailedLoad] = useState(false);
   const [message, setMessage] = useState('');
   const mounted = useRef(false);
@@ -29,6 +30,7 @@ export function useVoiceSelection(catalog: ReturnType<typeof useVoiceCatalog>) {
     mounted.current = true;
     const version = ++owner.current;
     setBusy(true);
+    setSaving(false);
     setFailedLoad(false);
     setSaved(null);
     setPairAwaitingActivation(false);
@@ -71,6 +73,7 @@ export function useVoiceSelection(catalog: ReturnType<typeof useVoiceCatalog>) {
     const current = () =>
       mounted.current && version === owner.current && isCurrentDraft();
     setBusy(true);
+    setSaving(true);
     setMessage('');
     try {
       await saveConsent(mode, model, current);
@@ -84,7 +87,10 @@ export function useVoiceSelection(catalog: ReturnType<typeof useVoiceCatalog>) {
       return false;
     } finally {
       locked.current = false;
-      if (mounted.current && version === owner.current) setBusy(false);
+      if (mounted.current && version === owner.current) {
+        setSaving(false);
+        setBusy(false);
+      }
     }
   };
   return {
@@ -93,6 +99,7 @@ export function useVoiceSelection(catalog: ReturnType<typeof useVoiceCatalog>) {
     savedModel: saved?.model ?? null,
     savedMode: saved?.mode,
     busy,
+    saving,
     failedLoad,
     pairAwaitingActivation,
     message,

@@ -33,7 +33,7 @@ test('Linux aggregation retains all first-attempt observations from each compati
     ['release-core', 224],
     ['release-ui', 56],
     ['speech', 9],
-    ['debug', 36],
+    ['debug', 37],
   ])
     assert.equal(verifyIosTestCohortResults(report(cohort), cohort, context).length, count);
 });

@@ -6,7 +6,7 @@ import { MaterialLibrarySwipeRow } from '../layout/MaterialLibrarySwipeRow';
 import { AppText as Text } from '../layout/AppText';
 import { t } from '../i18n';
 import { TrailingSwipeAction } from '../layout/TrailingSwipeAction';
-import type { SwipeActionIconTile } from '../layout/SwipeActionIconTiles';
+import { materialShareDeleteActions } from '../layout/SwipeActionIconTiles';
 import { formatRecordedAt } from './formatRecordedAt';
 import { formatRecordingDuration } from './recordingTypes';
 import { recordingLibraryStyles as styles } from './RecordingLibraryPanel.styles';
@@ -62,7 +62,7 @@ function reviewTextStyle(summary: RecordingLibrarySummary) {
   return styles.reviewUnavailableText;
 }
 
-/** Keeps metadata with the row while offering separate open, play, and delete actions. */
+/** The owning route decides whether to offer audio sharing alongside Delete. */
 export default function RecordingLibrarySummaryRow({
   summary,
   disabled,
@@ -177,12 +177,16 @@ export default function RecordingLibrarySummaryRow({
   );
 
   if (materialRow) {
-    const deleteTile: SwipeActionIconTile = {
+    const deleteTile = {
       label: swipeDeleteLabel,
-      symbol: 'trash',
-      tone: 'destructive',
       onPress: onDelete,
       testID: `recording-delete-${source.id}`,
+    };
+    const shareTile = onShare && {
+      label: t('recording.library.share'),
+      hint: t('recording.export.audioHint'),
+      onPress: onShare,
+      testID: `recording-share-${source.id}`,
     };
     return (
       <MaterialLibrarySwipeRow
@@ -191,22 +195,7 @@ export default function RecordingLibrarySummaryRow({
         divider={divider}
         faceTestID={faceID}
         tileTestID={laneID}
-        actions={
-          onShare
-            ? [
-                {
-                  label: t('recording.library.share'),
-                  caption: t('recording.library.share'),
-                  hint: t('recording.export.audioHint'),
-                  symbol: 'square.and.arrow.up',
-                  tone: 'primary',
-                  onPress: onShare,
-                  testID: `recording-share-${source.id}`,
-                },
-                deleteTile,
-              ]
-            : [deleteTile]
-        }
+        actions={materialShareDeleteActions(deleteTile, shareTile)}
       >
         <View style={[styles.summaryActionRow, styles.materialContent]}>
           {content}

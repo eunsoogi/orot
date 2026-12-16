@@ -1,3 +1,4 @@
+import { openFeatureModelChoices } from '../testSupport/openFeatureModelChoices';
 import '../../../test-support/mocks/deviceKeychain';
 import '../../../test-support/mocks/focusedRoute';
 import '../../../test-support/mocks/memoryDatabase';
@@ -90,7 +91,7 @@ async function openVoiceModelSettings() {
       }
     />,
   );
-  await fireEvent.press(screen.getByTestId('model-tab-voice'));
+  await openFeatureModelChoices('voice', 'OpenAI API');
   return view;
 }
 
@@ -138,17 +139,22 @@ test.each([
       const voice = screen.getByTestId('live-voice-voice');
       expect(language).toHaveProp('accessibilityValue', { text: '한국어' });
       expect(voice).toHaveProp('accessibilityValue', { text: '노을 (한국어)' });
-      for (const [rowId, name, modelId] of [
-        ['voice-model-gpt-live-1.1', 'GPT-Live-1.1', 'gpt-live-1.1'],
-        ['voice-tool-model-gpt-6-sol', 'GPT-6 Sol', 'gpt-6-sol'],
-      ]) {
-        const row = screen.getByTestId(rowId);
-        expect(row).toHaveTextContent(name + modelId);
-        expect(row).toHaveProp(
-          'accessibilityState',
-          expect.objectContaining({ selected: true, disabled: true }),
-        );
-      }
+      expect(screen.getByTestId('voice-feature-model-model')).toHaveProp(
+        'accessibilityValue',
+        { text: 'GPT-Live-1.1' },
+      );
+      const speech = screen.getByTestId('voice-feature-model-model-choice-0');
+      expect(speech).toHaveTextContent('GPT-Live-1.1');
+      expect(speech).toHaveProp(
+        'accessibilityState',
+        expect.objectContaining({ selected: true, disabled: true }),
+      );
+      const toolsModel = screen.getByTestId('voice-tool-model-gpt-6-sol');
+      expect(toolsModel).toHaveTextContent('GPT-6 Solgpt-6-sol');
+      expect(toolsModel).toHaveProp(
+        'accessibilityState',
+        expect.objectContaining({ selected: true, disabled: true }),
+      );
       if (ids.some(id => id === 'gpt-6-luna'))
         expect(
           screen.getByTestId('voice-tool-model-gpt-6-luna'),

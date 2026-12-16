@@ -10,14 +10,22 @@ import { useApiKeyAccount } from './useApiKeyAccount';
 export function RegistryApiKeyAccountCard({
   store,
   transport,
+  hideHeading,
 }: {
   readonly store: ApiKeyCredentialStore;
   readonly transport?: ApiHttpTransport;
+  readonly hideHeading?: boolean;
 }) {
   const provider = useMemo(
     () => apiKeyCardProvider(store.descriptor),
     [store.descriptor],
   );
   const account = useApiKeyAccount(store, transport);
-  return <ApiKeyAccountCard provider={provider} account={account} />;
+  return (
+    <ApiKeyAccountCard
+      provider={provider}
+      account={account}
+      hideHeading={hideHeading}
+    />
+  );
 }

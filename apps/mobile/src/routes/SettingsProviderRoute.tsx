@@ -86,8 +86,8 @@ export function SettingsProviderRoute({
         setReturnAfterSelection(true);
       }}
       safeAreaHandledByParent
-      screenIntroduction={t('settings.providerSummary')}
-      screenTitle={t('settings.provider')}
+      screenTitle={t('settings.featureModels')}
+      featureSections
     />
   );
 }

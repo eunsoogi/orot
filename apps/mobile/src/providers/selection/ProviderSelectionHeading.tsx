@@ -10,11 +10,13 @@ import { providerSelectionText } from './text';
 export function ProviderSelectionHeading({
   isSettings,
   introduction,
+  hideIntroduction,
   title,
   onBack,
 }: {
   readonly isSettings: boolean;
   readonly introduction?: string;
+  readonly hideIntroduction?: boolean;
   readonly title?: string;
   readonly onBack?: () => void;
 }) {
@@ -35,11 +37,13 @@ export function ProviderSelectionHeading({
           {t('modelSettings.languageTitle')}
         </Text>
       )}
-      <Text style={styles.introduction}>
-        {isSettings
-          ? (introduction ?? providerSelectionText.introduction)
-          : t('modelSettings.languagePrompt')}
-      </Text>
+      {!hideIntroduction ? (
+        <Text style={styles.introduction}>
+          {isSettings
+            ? (introduction ?? providerSelectionText.introduction)
+            : t('modelSettings.languagePrompt')}
+        </Text>
+      ) : null}
     </>
   );
 }
