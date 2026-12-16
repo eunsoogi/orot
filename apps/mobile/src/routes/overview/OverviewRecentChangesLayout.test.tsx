@@ -118,9 +118,12 @@ test('all three cards reflow at maximum type inside compact, expanded and split 
         expect(style.maxHeight).toBeUndefined();
         expect(style.overflow).not.toBe('hidden');
         const body = within(card);
-        expect(
-          body.getByTestId(/^overview-recent-change-heading-[^-]+$/),
-        ).toHaveStyle({ flexWrap: 'wrap' });
+        const heading = body.getByTestId(
+          /^overview-recent-change-heading-[^-]+$/,
+        );
+        expect(heading).toHaveStyle({ flexWrap: 'wrap' });
+        expect(within(heading).queryByTestId(/-icon$/)).toBeNull();
+        expect(heading.children).toHaveLength(1);
         const sentence = body.getByTestId(/^overview-recent-change-sentence-/);
         expect(sentence.props.numberOfLines).toBeUndefined();
         expect(sentence.props.allowFontScaling).not.toBe(false);

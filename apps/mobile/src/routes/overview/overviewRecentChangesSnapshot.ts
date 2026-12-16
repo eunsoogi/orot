@@ -31,7 +31,6 @@ export function comparisonFor(
   })[0];
 }
 
-type Period = readonly [start: string, end: string];
 type Finding = {
   readonly metric: OverviewMetric;
   readonly sentence: string;
@@ -44,57 +43,67 @@ export type RecentChangesSnapshot =
       readonly findings: readonly Finding[];
     };
 
-/** Only already-published comparable facts enter the detail. Periods never mix. */
+function detailPeriod(metric: OverviewMetricProjection) {
+  const steps = metric.metric === 'steps' ? metric.sameTimeSteps : undefined;
+  if (steps)
+    return JSON.stringify(['same-clock', steps.previousDate, steps.recentDate]);
+  const change = metric.comparison;
+  // A partial aggregate cannot become a whole-period finding.
+  if (
+    !change?.previousDates.length ||
+    !change.recentDates.length ||
+    change.previousCoverage !== change.previousDates.length ||
+    change.recentCoverage !== change.recentDates.length
+  )
+    return;
+  return JSON.stringify([
+    'whole-period',
+    change.previousDates,
+    change.recentDates,
+  ]);
+}
+
+/** Keep the largest cohort of distinct eligible findings. Preserve the input
+ * order within a cohort and use its first appearance to break ties. */
 export function recentChangesSnapshot(
   rows: readonly NonNullable<ReturnType<typeof comparisonFor>>[],
   available: boolean,
 ): RecentChangesSnapshot {
   if (!available) return { kind: 'unavailable' };
-  let period:
-    { readonly previous: Period; readonly recent: Period } | undefined;
-  const findings: Finding[] = [];
+  const cohorts = new Map<string, Map<OverviewMetric, Finding>>();
+  const add = (
+    metric: OverviewMetricProjection,
+    text: ReturnType<typeof overviewCompactChangeText>,
+  ) => {
+    if (!text?.changed) return;
+    const period = detailPeriod(metric);
+    if (!period) return;
+    const cohort = cohorts.get(period) ?? new Map<OverviewMetric, Finding>();
+    if (!cohort.has(metric.metric))
+      cohort.set(metric.metric, {
+        metric: metric.metric,
+        sentence: text.sentence,
+        spans: text.spans,
+      });
+    cohorts.set(period, cohort);
+  };
   for (const { metric, text } of rows) {
+    add(metric, text);
+    // Keep the same-clock preview intact, while allowing Steps to join its
+    // already-calculated weekly peers when that distinct cohort is larger.
     if (
-      !text.changed ||
-      findings.some(finding => finding.metric === metric.metric)
-    )
-      continue;
-    const steps = metric.metric === 'steps' ? metric.sameTimeSteps : undefined;
-    const change = metric.comparison;
-    const previous: Period | undefined = steps
-      ? [steps.previousDate, steps.previousDate]
-      : change?.previousDates[0] && change.previousDates.at(-1)
-        ? [change.previousDates[0], change.previousDates.at(-1)!]
-        : undefined;
-    const recent: Period | undefined = steps
-      ? [steps.recentDate, steps.recentDate]
-      : change?.recentDates[0] && change.recentDates.at(-1)
-        ? [change.recentDates[0], change.recentDates.at(-1)!]
-        : undefined;
-    if (!previous || !recent) continue;
-    // Partial weekly aggregates aren't a whole-period finding here.
-    if (
-      !steps &&
-      (!change ||
-        change.previousCoverage !== change.previousDates.length ||
-        change.recentCoverage !== change.recentDates.length)
-    )
-      continue;
-    period ??= { previous, recent };
-    if (
-      period.previous[0] !== previous[0] ||
-      period.previous[1] !== previous[1] ||
-      period.recent[0] !== recent[0] ||
-      period.recent[1] !== recent[1]
-    )
-      continue;
-    // Date bounds and the dashboard's longer spoken detail stay out of the route.
-    findings.push({
-      metric: metric.metric,
-      sentence: text.sentence,
-      spans: text.spans,
-    });
-    if (findings.length === 3) break;
+      metric.metric === 'steps' &&
+      metric.sameTimeSteps &&
+      metric.comparison
+    ) {
+      const weekly = { ...metric, sameTimeSteps: undefined };
+      add(weekly, overviewCompactChangeText(weekly));
+    }
   }
-  return period ? { kind: 'ready', findings } : { kind: 'empty' };
+  let leading: ReadonlyMap<OverviewMetric, Finding> | undefined;
+  for (const cohort of cohorts.values())
+    if (cohort.size > (leading?.size ?? 0)) leading = cohort;
+  return leading
+    ? { kind: 'ready', findings: [...leading.values()] }
+    : { kind: 'empty' };
 }
