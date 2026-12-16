@@ -2,9 +2,12 @@
  * A screen reader statement holds SQLite's shared lock while it runs, and the
  * writer's COMMIT waits at most 120 ms for it (`localDatabaseCommitWaitSql`)
  * before it fails. Just before a commit the gate stops new reader statements
- * and lets the running one finish (or, for a synchronous COMMIT that cannot
- * wait, interrupts it so the writer answers that read). Writes that do not
- * commit never wait for a reader.
+ * and lets the ones already handed to the reader finish (or, for a
+ * synchronous COMMIT that cannot wait, interrupts them so the writer answers
+ * those reads). The pinned driver's interrupt also stops a statement that was
+ * handed over but has not started yet (`OrotStatementInterrupt.hpp`), which
+ * sqlite3_interrupt alone does not. Writes that do not commit never wait for
+ * a reader.
  */
 type Running = { done: Promise<unknown>; interrupt(): void };
 
@@ -64,8 +67,9 @@ export function commitAfterScreenReads<T>(write: () => Promise<T>): Promise<T> {
   return done.finally(gate.reopen);
 }
 
-/** Around a synchronous COMMIT, which cannot wait: running reader statements
- * are interrupted and answered by the writer instead. */
+/** Around a synchronous COMMIT, which cannot wait: reader statements already
+ * handed to the reader, running or queued, are interrupted and answered by
+ * the writer instead. */
 export function aroundSynchronousCommit<T>(commit: () => T): T {
   const release = close();
   let result: T;

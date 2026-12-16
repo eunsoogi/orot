@@ -1,4 +1,3 @@
-import type { SqlDatabase } from '@orot/storage';
 import {
   configureScreenReads,
   observeScreenReads,
@@ -6,7 +5,11 @@ import {
 } from '../committedScreenRead';
 import { guardedNativeDatabase } from '../protectedReadEpoch';
 import { runningScreenReadStatements } from '../screenReadCommitGate';
-import { screenReadLockFixture } from '../testSupport/screenReadLockWorkers';
+import {
+  holdingSignal,
+  installLockFixtureReader as install,
+  screenReadLockFixture,
+} from '../testSupport/screenReadLockWorkers';
 
 jest.mock('@op-engineering/op-sqlite', () => ({}));
 
@@ -15,28 +18,6 @@ jest.mock('@op-engineering/op-sqlite', () => ({}));
  * wait must not fail a save. */
 const slowRead = 'SELECT v FROM t';
 const changed = 'SELECT v FROM t WHERE v > 1000';
-
-function install(
-  fixture: ReturnType<typeof screenReadLockFixture>,
-  owner: SqlDatabase,
-  onHolding: () => void,
-) {
-  const served: string[] = [];
-  configureScreenReads({
-    currentWriter: () => owner,
-    isCurrentOwner: candidate => candidate === owner,
-    readKey: async () => 'synthetic-key',
-    open: () => fixture.handle(onHolding),
-  });
-  observeScreenReads(by => served.push(by));
-  return served;
-}
-
-function holdingSignal() {
-  let signal!: () => void;
-  const holding = new Promise<void>(resolve => (signal = resolve));
-  return { holding, signal };
-}
 
 afterEach(() => {
   configureScreenReads(undefined);
