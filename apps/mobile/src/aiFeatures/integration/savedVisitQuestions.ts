@@ -6,7 +6,6 @@ import * as savedGeneration from './savedVisitQuestionGeneration';
 import type { EvidenceCaveat } from '../../nextVisitQuestions/types';
 import { savedVisitQuestionNotice } from './savedVisitQuestionNotice';
 import type { EvidenceItem } from '@orot/agent-runtime';
-import type { RecordRepository } from '@orot/storage';
 import {
   savedVisitSourcePorts,
   type SavedVisitQuestionReadInput,

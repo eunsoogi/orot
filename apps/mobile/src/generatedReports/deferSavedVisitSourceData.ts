@@ -29,7 +29,7 @@ export function deferSavedVisitSourceData({
   };
   return {
     current: owns,
-    async run(signal, use) {
+    async run(signal, withData) {
       const requireCurrent = (data?: AiFeatureLocalData) => {
         if (!owns(signal) || (data && data.isCurrentDatabase?.() !== true))
           throw new Error('Saved Visit source viewer unavailable');
@@ -37,7 +37,7 @@ export function deferSavedVisitSourceData({
       requireCurrent();
       const data = await open();
       requireCurrent(data);
-      const value = await use(data);
+      const value = await withData(data);
       requireCurrent(data);
       return value;
     },
