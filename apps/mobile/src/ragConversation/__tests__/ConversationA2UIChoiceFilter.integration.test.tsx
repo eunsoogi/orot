@@ -1,3 +1,5 @@
+import { appRadii } from '../../layout/appRadii';
+import { appColors } from '../../layout/appColors';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { ConversationA2UISurface } from '../ConversationA2UISurface';
 import { conversationA2UICatalog } from '../conversationA2UI';
@@ -73,6 +75,10 @@ test('filtering visible options never replaces the exact mounted choice selectio
     </ConversationA2UILocalDraftOwner.Provider>,
   );
   const query = () => screen.getByLabelText('Plans 검색');
+  expect(screen.getByTestId('a2ui-choice-filter-pill')).toHaveStyle({
+    borderRadius: appRadii.full,
+    backgroundColor: appColors.surface,
+  });
   const option = (name: string) => screen.getByRole('checkbox', { name });
   const absent = (name: string) => screen.queryByRole('checkbox', { name });
   const owner = (next: boolean) =>

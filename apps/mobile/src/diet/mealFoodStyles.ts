@@ -18,14 +18,6 @@ export const mealFoodStyles = StyleSheet.create({
     paddingBottom: appSpacing.xxxl,
     gap: appSpacing.lg,
   },
-  input: {
-    backgroundColor: appColors.surface,
-    borderRadius: appRadii.control,
-    color: appColors.text,
-    minHeight: 44,
-    padding: appSpacing.md,
-    ...appTypography.body,
-  },
   menuActions: { alignItems: 'flex-start' },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: appSpacing.sm },
   result: {
