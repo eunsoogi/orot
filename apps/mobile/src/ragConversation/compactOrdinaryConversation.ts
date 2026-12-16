@@ -70,7 +70,7 @@ const compactFrameDescription =
 
 export function compactOrdinaryTask(
   base: TaskResponderContract<GroundedRagAnswer>,
-  taskVersion: '74' | '76' | '85' | '87' | '89',
+  taskVersion: '74' | '76' | '85' | '87' | '89' | '87p1' | '89p1',
 ): TaskResponderContract<GroundedRagAnswer> {
   return {
     ...base,

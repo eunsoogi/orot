@@ -90,8 +90,17 @@ export function patternRecommendationTask(summary: ReadySummary):
         raw.alignment,
         raw.group,
       );
-      if (!plan || !admittedIds.has(plan.id) || plans.has(plan.id)) continue;
+      if (!plan || !admittedIds.has(plan.id)) continue;
       const questionAst = admittedQuestion(raw.questionAst);
+      // Invalid wording cannot promote a tuple. A later valid structure may
+      // refine a duplicate bare plan, without creating a second question.
+      if (
+        'questionAst' in raw &&
+        (!questionAst || plan.group === 'observed_nights')
+      )
+        continue;
+      const prior = plans.get(plan.id);
+      if (prior && (prior.questionAst || !questionAst)) continue;
       plans.set(
         plan.id,
         questionAst ? Object.freeze({ ...plan, questionAst }) : plan,
@@ -106,7 +115,7 @@ export function patternRecommendationTask(summary: ReadySummary):
       taskType: 'health_pattern_recommendation',
       taskVersion: '2',
       systemPrompt:
-        'Suggest up to six question plans by combining available observation metrics, alignment and grouping. Optionally compose a questionAst with comparison and outcome in your chosen order, followed by difference or similarity. The app fills in the exact metrics, time and grouping. No other prose, names, numerical findings, clinical advice, diagnosis or causal claims. Use no tools and cite nothing. Empty plans is valid if none apply.',
+        'Suggest up to six question plans by combining available observation metrics, alignment and grouping. Prefer diverse topics. For comparisons, compose a questionAst with comparison and outcome in either order, then difference or similarity. Omit questionAst for observed_nights, a recorded sleep average only. The app fills in the exact metrics, time and grouping. No other prose, names, numerical findings, clinical advice, diagnosis or causal claims. Use no tools and cite nothing. Empty plans is valid if none apply.',
       resultSchema: {
         type: 'object',
         additionalProperties: false,

@@ -146,6 +146,8 @@ export function createOwnedHealthPatternRoute(
             !active()
           )
             return cancelled;
+          // A display minimum grants no detail, provider or retention authority.
+          if (selected.insufficientData) return { status: 'non-comparable' };
           const question = Object.freeze({ ...selected });
           if (
             !service.prepare({

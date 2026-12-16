@@ -20,8 +20,7 @@ import {
 } from './nativeToolAdmissionDiagnostic';
 import { correctNativeRead } from './nativeReadCorrection';
 import { hasToolCallIdentity, toolPromptMessages } from './nativeToolMessages';
-import { evidenceToolInScope } from './researchAvailability';
-import { validLocalActions } from './actionContracts';
+import { scopedToolOffers } from './scopedToolOffers';
 export {
   appendNativeToolResultMessage,
   nativeToolMessagesForRequest,
@@ -40,22 +39,8 @@ export function withNativeTools<TResult>(
   )
     return request;
   const requiredKind = missingNativeEvidenceKind(context);
-  const { execution, provider, actions } = context.options;
-  const reads = availableEvidenceTools(context.options, state).filter(
-    (tool) =>
-      (!requiredKind || tool.sourceKind === requiredKind) &&
-      (!request.conversationPrefix || evidenceToolInScope(execution.allowedScope, tool)),
-  );
-  const mutations =
-    requiredKind ||
-    (request.conversationPrefix &&
-      !validLocalActions(
-        actions,
-        execution.allowedScope,
-        context.options.confirmTerminalLocalAction,
-      ))
-      ? []
-      : (actions ?? []);
+  const { provider } = context.options;
+  const { reads, mutations } = scopedToolOffers(context, state, request, requiredKind);
   const offeredTools = [
     ...reads.filter((tool) => canReserveToolModelCall(tool, state)),
     ...mutations,
@@ -157,11 +142,11 @@ export async function consumeNativeToolCall<TResult>(
         state,
         response,
         tool,
-        // The provider consumed the previous handoff before proposing this read.
-        // Keep checked evidence in the base request without delivering that result twice.
+        // Re-evaluate the offer without copying private task messages or the
+        // previous handoff into a correction. Auxiliary calls cannot retry.
         originalRequest &&
           (() =>
-            withNativeTools({ ...context, nativeToolMessages: [] }, state, originalRequest, true)),
+            withNativeTools({ ...context, nativeToolMessages: [] }, state, { messages: [] }, true)),
         (next, answer, accept) =>
           consumeNativeToolCall(context, next, answer, true, undefined, accept),
       );

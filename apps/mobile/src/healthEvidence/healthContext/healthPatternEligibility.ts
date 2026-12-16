@@ -13,15 +13,22 @@ export const MAX_SELECTED_HEALTH_PATTERN_REFERENCES = 64;
 
 /** Pre-aggregated, protected summary witness. Counts are app-only eligibility,
  * never copied from a model response or sent to a provider. */
-export type HealthPatternAvailability = Readonly<{
-  planId: string;
-  comparablePairs: number;
-  /** Count of distinct selected references in the qualifying groups. */
-  selectedReferenceCount?: number;
-  lowerCount: number;
-  upperCount: number;
-  coverage: 'comparable' | 'non_comparable';
-}>;
+export type HealthPatternAvailability =
+  | Readonly<{
+      coverage: 'observed';
+      planId: string;
+      observationCount: number;
+      selectedReferenceCount: number;
+    }>
+  | Readonly<{
+      planId: string;
+      comparablePairs: number;
+      /** Count of distinct selected references in the qualifying groups. */
+      selectedReferenceCount?: number;
+      lowerCount: number;
+      upperCount: number;
+      coverage: 'comparable' | 'non_comparable';
+    }>;
 export type HealthPatternRecommendationSummary =
   | Readonly<{
       status: 'ready';
@@ -30,7 +37,7 @@ export type HealthPatternRecommendationSummary =
     }>
   | Readonly<{ status: 'unavailable' | 'cancelled' }>;
 
-function daysOffered(window: HealthContextWindow) {
+export function completePatternDays(window: HealthContextWindow) {
   try {
     const { from, to, formatter } = validateHealthContextWindow(window);
     let first = dateKey(formatter, from);
@@ -48,6 +55,16 @@ function fitsSelectedHealthPatternReferences(
   plan: HealthPatternPlan,
   item: HealthPatternAvailability,
 ) {
+  if (item.coverage === 'observed')
+    return (
+      plan.group === 'observed_nights' &&
+      Number.isSafeInteger(item.observationCount) &&
+      item.observationCount >= plan.minimumComparablePairs &&
+      Number.isSafeInteger(item.selectedReferenceCount) &&
+      item.selectedReferenceCount >= item.observationCount &&
+      item.selectedReferenceCount <= MAX_SELECTED_HEALTH_PATTERN_REFERENCES
+    );
+  if (plan.group === 'observed_nights') return false;
   // Exact singleton point pairs and Steps' single grouped alias per day.
   const oneReferencePerSide =
     plan.alignment === 'same_civil_day' &&
@@ -78,9 +95,10 @@ function fitsSelectedHealthPatternReferences(
 export function eligibleHealthPatternPlans(
   summary: HealthPatternRecommendationSummary,
   additionalPlans: readonly HealthPatternPlan[] = [],
+  preferred: ReadonlySet<string> = new Set(),
 ): readonly HealthPatternPlan[] {
   if (summary.status !== 'ready') return [];
-  const maximumDays = daysOffered(summary.window);
+  const maximumDays = completePatternDays(summary.window);
   const plans = new Map(HEALTH_PATTERN_CATALOG.map(plan => [plan.id, plan]));
   for (const proposal of additionalPlans) {
     const known = healthPatternPlanFor(
@@ -99,6 +117,13 @@ export function eligibleHealthPatternPlans(
   return [...plans.values()]
     .flatMap(plan => {
       const item = claims.get(plan.id);
+      // A complete night spans two calendar days. This is only a witness
+      // for the recorded mean, never for two comparable cohorts.
+      if (item?.coverage === 'observed')
+        return fitsSelectedHealthPatternReferences(plan, item) &&
+          item.observationCount < maximumDays
+          ? [{ plan, balance: 0, count: item.observationCount }]
+          : [];
       const maximumPairs =
         maximumDays - (plan.alignment === 'same_civil_day' ? 0 : 1);
       if (
@@ -125,6 +150,10 @@ export function eligibleHealthPatternPlans(
       (left, right) =>
         right.balance - left.balance ||
         right.count - left.count ||
+        // Only break equal evidence ties after an explicit request. Otherwise
+        // alphabetical IDs would always hide e.g. a proposed systolic reading.
+        Number(preferred.has(right.plan.id)) -
+          Number(preferred.has(left.plan.id)) ||
         (left.plan.id < right.plan.id
           ? -1
           : left.plan.id > right.plan.id

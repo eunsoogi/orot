@@ -1,84 +1,17 @@
-import type {
-  LanguageModelMessage,
-  LanguageModelRequest,
-} from '@orot/model-runtime';
+import type { LanguageModelRequest } from '@orot/model-runtime';
 import { anthropicMessagesWire } from '../anthropicMessagesWire';
-import { anthropicRequestBody } from '../anthropicRequestBody';
 import { geminiGenerateContentWire } from '../geminiGenerateContentWire';
 import {
   syntheticAnthropicKey,
   syntheticGeminiKey,
 } from '../testSupport/syntheticApiHttp';
 
-// Synthetic requests in the layout produced by the ordered Conversation writer:
-// invariant system policy and authorized tools, then history, per-call guidance
-// and the new turn. No real key, account or model is used.
-const system: LanguageModelMessage[] = [
-  { role: 'system', content: 'Synthetic shared policy.' },
-  { role: 'system', content: 'Synthetic tool policy.' },
-];
-const tools: LanguageModelRequest['tools'] = [
-  {
-    name: 'read_records',
-    description: 'Synthetic read-only tool.',
-    inputSchema: { type: 'object', properties: { day: { type: 'string' } } },
-  },
-];
-const capacity = (left: number): LanguageModelMessage => ({
-  role: 'user',
-  content: `Synthetic capacity ${left}`,
-});
-const turn = (text: string): LanguageModelMessage => ({
-  role: 'user',
-  content: text,
-});
-const lookup: LanguageModelMessage[] = [
-  {
-    role: 'assistant',
-    content: '',
-    toolCalls: [{ id: 'call_1', name: 'read_records', arguments: {} }],
-  },
-  { role: 'tool', toolCallId: 'call_1', result: { count: 1 } },
-];
-
-const first: LanguageModelRequest = {
-  messages: [...system, capacity(2), turn('First synthetic question.')],
-  tools,
-  toolChoice: 'required',
-  conversationPrefix: { hasHistory: false },
-};
-const continued: LanguageModelRequest = {
-  messages: [
-    ...system,
-    capacity(1),
-    turn('First synthetic question.'),
-    ...lookup,
-  ],
-  tools,
-  conversationPrefix: { hasHistory: false },
-};
-const exhausted: LanguageModelRequest = {
-  messages: [
-    ...system,
-    { role: 'user', content: 'Synthetic budget exhausted.' },
-    capacity(0),
-    turn('First synthetic question.'),
-    ...lookup,
-  ],
-  tools,
-  toolChoice: 'none',
-  conversationPrefix: { hasHistory: false },
-};
-const second: LanguageModelRequest = {
-  messages: [
-    ...system,
-    { role: 'user', content: 'Synthetic history block.' },
-    capacity(2),
-    turn('Second synthetic question.'),
-  ],
-  tools,
-  conversationPrefix: { hasHistory: true },
-};
+import {
+  continued,
+  exhausted,
+  first,
+  second,
+} from '../testSupport/orderedConversationRequests';
 
 function prefixBefore(body: string, key: string) {
   const index = body.indexOf(`"${key}":`);
@@ -212,72 +145,5 @@ describe('budget-only stop', () => {
       exhausted,
     );
     expect(gemini.ok).toBe(false);
-  });
-});
-
-describe('Claude cache markers', () => {
-  const markers = (body: unknown) =>
-    JSON.stringify(body).split('"cache_control"').length - 1;
-
-  it('sends no marker on the production wire', () => {
-    for (const request of [first, continued, exhausted, second]) {
-      expect(markers(anthropicRequestBody('claude-synthetic', request))).toBe(
-        0,
-      );
-      for (const body of [
-        anthropicMessagesWire.generateRequest(
-          syntheticAnthropicKey,
-          'claude-synthetic',
-          request,
-        ).body,
-        anthropicMessagesWire.stream!.request(
-          syntheticAnthropicKey,
-          'claude-synthetic',
-          request,
-        ).body,
-      ])
-        expect(body).not.toContain('cache_control');
-    }
-  });
-
-  it('places stable and history-end markers only in a synthetic authorized serialization', () => {
-    const withHistory = anthropicRequestBody(
-      'claude-synthetic',
-      second,
-      'authorized',
-    );
-    expect(markers(withHistory)).toBe(2);
-    expect(withHistory.system).toEqual([
-      {
-        type: 'text',
-        text: 'Synthetic shared policy.\n\nSynthetic tool policy.',
-        cache_control: { type: 'ephemeral' },
-      },
-    ]);
-    const [opening] = withHistory.messages;
-    expect(opening.content[0]).toEqual({
-      type: 'text',
-      text: 'Synthetic history block.',
-      cache_control: { type: 'ephemeral' },
-    });
-    // The default five-minute lifetime: no explicit TTL, no current-turn marker.
-    expect(JSON.stringify(withHistory)).not.toContain('ttl');
-    expect(
-      opening.content
-        .slice(1)
-        .some((block: object) => 'cache_control' in block),
-    ).toBe(false);
-    expect(
-      markers(anthropicRequestBody('claude-synthetic', first, 'authorized')),
-    ).toBe(1);
-  });
-
-  it.each([
-    ['no tools', { ...second, tools: undefined }],
-    ['no ordered boundary', { ...second, conversationPrefix: undefined }],
-  ])('sends no marker with %s', (_case, request) => {
-    expect(
-      markers(anthropicRequestBody('claude-synthetic', request, 'authorized')),
-    ).toBe(0);
   });
 });

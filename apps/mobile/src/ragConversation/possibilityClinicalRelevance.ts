@@ -12,6 +12,7 @@ import {
   readBoundPossibilityProjection,
 } from './possibilityBoundMedicationNarrative';
 import { withPossibilityEvidenceIdentifierProse } from './possibilityEvidenceIdentifierProse';
+import * as promptVersions from './conversationPromptVersions';
 
 export const possibilityAdministrativeOnly = 'possibility_administrative_only';
 export const possibilityAdministrativeCitation =
@@ -19,7 +20,7 @@ export const possibilityAdministrativeCitation =
 export const possibilityUnverifiedIntake = 'possibility_unverified_intake';
 type Task = TaskResponderContract<GroundedRagAnswer>;
 const originalTasks = new WeakMap<Task, Task>();
-const mixedVersions = ['73', '75', '75-prefix', '77', '78', '84', '86', '88'];
+const mixedTasks = promptVersions.mixedConversationTasks;
 
 const administrativeObservationStatuses: ReadonlySet<unknown> = new Set([
   'not_interacted',
@@ -122,7 +123,7 @@ export function withPossibilityClinicalRelevance(
   resolve?: LocalEvidenceIdentityResolver,
   taskVersion = '73',
 ): Task {
-  const mixedPolicy = mixedVersions.includes(taskVersion);
+  const mixedPolicy = mixedTasks.includes(taskVersion);
   const task: Task = {
     ...base,
     taskVersion,
@@ -237,13 +238,8 @@ export function bindPossibilityClinicalRelevance(
 export function withVersionedConversationPrompt(
   task: Task,
   systemPrompt: string,
-  taskVersion: '75' | '75-prefix' | '77' | '78' | '84' | '86' | '88',
-  lookup?: Pick<
-    Task,
-    | 'requiresEvidenceFromStream'
-    | 'requiredEvidenceLookupMessages'
-    | 'splitConversationTurn'
-  >,
+  taskVersion: promptVersions.ConversationPromptVersion,
+  lookup?: Pick<Task, promptVersions.ConversationPromptHook>,
 ): Task {
   const base = originalTasks.get(task);
   if (!base) throw new Error('Expected a versioned Conversation task.');
