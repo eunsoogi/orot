@@ -1,5 +1,8 @@
 import type { SqlDatabase, SqlResult, SqlTransaction } from '@orot/storage';
+import { openSqliteThreadConnection } from '../../../test-support/sqliteThreadConnection';
 import { localDatabaseCommitWaitSql } from '../localDatabaseCommitWait';
+
+declare const __dirname: string;
 
 /**
  * Two SQLite connections on their own threads, like op-sqlite's one native
@@ -10,19 +13,13 @@ import { localDatabaseCommitWaitSql } from '../localDatabaseCommitWait';
  */
 type Message = { kind: string; [key: string]: unknown };
 interface FixtureWorker {
-  postMessage(message: unknown, transfer?: unknown[]): void;
+  postMessage(message: unknown): void;
   on(event: 'message', listener: (message: Message) => void): void;
   terminate(): Promise<number>;
 }
-const { Worker, MessageChannel, receiveMessageOnPort } =
-  require('node:worker_threads') as {
-    Worker: new (
-      source: string,
-      options: { eval: true; workerData: unknown; transferList?: unknown[] },
-    ) => FixtureWorker;
-    MessageChannel: new () => { port1: unknown; port2: unknown };
-    receiveMessageOnPort(port: unknown): { message: Message } | undefined;
-  };
+const { Worker } = require('node:worker_threads') as {
+  Worker: new (file: string, options: { workerData: unknown }) => FixtureWorker;
+};
 const { DatabaseSync } = require('node:sqlite');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -30,50 +27,10 @@ const { tmpdir } = require('node:os');
 
 /** Steps one row every 5 ms, holding SQLite's shared lock until the
  * statement ends or the interrupt flag (sqlite3_interrupt) is set. */
-const slowReader = `
-const { parentPort, workerData } = require('node:worker_threads');
-const { DatabaseSync } = require('node:sqlite');
-const db = new DatabaseSync(workerData.file, { readOnly: true });
-const flag = new Int32Array(workerData.flag);
-parentPort.on('message', ({ sql }) => {
-  const rows = [];
-  Atomics.store(flag, 0, 0);
-  try {
-    const it = db.prepare(sql).iterate();
-    let started = false;
-    for (const row of it) {
-      if (!started) { started = true; parentPort.postMessage({ kind: 'holding' }); }
-      if (Atomics.load(flag, 0)) { it.return(); throw new Error('interrupted'); }
-      rows.push({ ...row });
-      Atomics.wait(flag, 0, 0, 5);
-    }
-    parentPort.postMessage({ kind: 'rows', rows });
-  } catch (error) {
-    parentPort.postMessage({ kind: 'error', message: String(error.message) });
-  }
-});
-`;
-
-/** The writer with the app's 120 ms commit wait. */
-const writer = `
-const { parentPort, workerData } = require('node:worker_threads');
-const { DatabaseSync } = require('node:sqlite');
-const db = new DatabaseSync(workerData.file);
-db.exec(workerData.wait);
-const signal = new Int32Array(workerData.signal);
-parentPort.on('message', ({ sql }) => {
-  const started = Date.now();
-  let reply;
-  try {
-    reply = { kind: 'ok', rows: db.prepare(sql).all().map(row => ({ ...row })), ms: Date.now() - started };
-  } catch (error) {
-    reply = { kind: 'failed', message: String(error.message), ms: Date.now() - started };
-  }
-  workerData.port.postMessage(reply);
-  Atomics.store(signal, 0, 1);
-  Atomics.notify(signal, 0);
-});
-`;
+const slowReaderFile = path.join(
+  __dirname,
+  '../../../test-support/slowSqliteReaderWorker.js',
+);
 
 export function screenReadLockFixture() {
   const directory = fs.mkdtempSync(path.join(tmpdir(), 'screen-read-lock-'));
@@ -84,32 +41,25 @@ export function screenReadLockFixture() {
   );
   seed.close();
   const flag = new SharedArrayBuffer(4);
-  const reader = new Worker(slowReader, {
-    eval: true,
-    workerData: { file, flag },
-  });
+  const reader = new Worker(slowReaderFile, { workerData: { file, flag } });
   let onReader: ((message: Message) => void) | undefined;
   reader.on('message', message => onReader?.(message));
-  const signal = new SharedArrayBuffer(4);
-  const { port1, port2 } = new MessageChannel();
-  const write = new Worker(writer, {
-    eval: true,
-    workerData: { file, wait: localDatabaseCommitWaitSql, signal, port: port2 },
-    transferList: [port2],
+  // The writer with the app's 120 ms commit wait, on its own thread.
+  const writer = openSqliteThreadConnection(file, {
+    setup: [localDatabaseCommitWaitSql],
   });
-  const writerLog: Array<{ sql: string; kind: string; ms: number }> = [];
+  const writerLog: Array<{ sql: string; kind: string }> = [];
 
   /** Runs one writer statement and blocks until it answers. */
   function writeSync(sql: string): SqlResult {
-    const state = new Int32Array(signal);
-    Atomics.store(state, 0, 0);
-    write.postMessage({ sql });
-    Atomics.wait(state, 0, 0, 10_000);
-    const reply = receiveMessageOnPort(port1)?.message;
-    if (!reply) throw new Error('The writer did not answer.');
-    writerLog.push({ sql, kind: reply.kind, ms: Number(reply.ms) });
-    if (reply.kind !== 'ok') throw new Error(String(reply.message));
-    return { rows: reply.rows as never };
+    try {
+      const result = writer.executeSync(sql);
+      writerLog.push({ sql, kind: 'ok' });
+      return result;
+    } catch (error) {
+      writerLog.push({ sql, kind: 'failed' });
+      throw error;
+    }
   }
 
   /** An op-sqlite shaped writer: `commit` inside the callback is synchronous,
@@ -185,7 +135,7 @@ export function screenReadLockFixture() {
     },
     async close() {
       await reader.terminate();
-      await write.terminate();
+      await writer.close();
       fs.rmSync(directory, { recursive: true, force: true });
     },
   };

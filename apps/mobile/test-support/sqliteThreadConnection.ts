@@ -1,5 +1,7 @@
 import type { SqlResult, SqlValue } from '@orot/storage';
 
+declare const __dirname: string;
+
 /**
  * One SQLite connection on its own worker thread, like op-sqlite's one native
  * thread per connection, so a writer and a reader in a measurement do not
@@ -27,35 +29,16 @@ const { Worker, MessageChannel, receiveMessageOnPort } =
   require('node:worker_threads') as {
     Worker: new (
       source: string,
-      options: { eval: true; workerData: unknown; transferList: unknown[] },
+      options: { workerData: unknown; transferList: unknown[] },
     ) => ThreadWorker;
     MessageChannel: new () => { port1: Port; port2: Port };
     receiveMessageOnPort(port: Port): { message: Reply } | undefined;
   };
 
-const thread = `
-const { workerData, parentPort } = require('node:worker_threads');
-const { DatabaseSync } = require('node:sqlite');
-const db = new DatabaseSync(workerData.filename, { readOnly: workerData.readOnly });
-for (const sql of workerData.setup) db.exec(sql);
-const signal = new Int32Array(workerData.signal);
-parentPort.on('message', ({ id, sql, bindings, sync }) => {
-  const started = performance.now();
-  let reply;
-  try {
-    const statement = db.prepare(sql);
-    if (statement.columns().length)
-      reply = { id, rows: statement.all(...bindings).map(row => ({ ...row })) };
-    else
-      reply = { id, rows: [], rowsAffected: Number(statement.run(...bindings).changes) };
-  } catch (error) {
-    reply = { id, error: String(error && error.message) };
-  }
-  reply.ms = performance.now() - started;
-  (sync ? workerData.syncPort : workerData.asyncPort).postMessage(reply);
-  if (sync) { Atomics.store(signal, 0, 1); Atomics.notify(signal, 0); }
-});
-`;
+const workerFile = require('node:path').join(
+  __dirname,
+  'sqliteThreadWorker.js',
+);
 
 export function openSqliteThreadConnection(
   filename: string,
@@ -64,8 +47,7 @@ export function openSqliteThreadConnection(
   const signal = new SharedArrayBuffer(4);
   const syncChannel = new MessageChannel();
   const asyncChannel = new MessageChannel();
-  const worker = new Worker(thread, {
-    eval: true,
+  const worker = new Worker(workerFile, {
     workerData: {
       filename,
       readOnly: options.readOnly === true,
