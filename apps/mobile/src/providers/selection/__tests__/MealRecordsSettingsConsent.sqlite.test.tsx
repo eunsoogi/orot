@@ -39,7 +39,9 @@ test('Diet owns explicit meal review, durable switch and revocation, with no mod
     expect(view.queryByTestId(toggle)).toBeNull();
     const showDiet = async () => {
       await view.rerender(<SettingsDietRecordSharingSection />);
-      await waitFor(() => expect(view.getByTestId(toggle)).toBeEnabled());
+      await waitFor(() =>
+        expect(view.getByTestId(toggle)).toHaveProp('disabled', false),
+      );
     };
     await showDiet();
     const set = (next: boolean) =>
@@ -84,7 +86,9 @@ test('Diet owns explicit meal review, durable switch and revocation, with no mod
     await waitFor(() =>
       expect(view.getByTestId(toggle)).toHaveProp('value', false),
     );
-    await waitFor(() => expect(view.getByTestId(toggle)).toBeEnabled());
+    await waitFor(() =>
+      expect(view.getByTestId(toggle)).toHaveProp('disabled', false),
+    );
     expect(witnessed?.isCurrent()).toBe(false);
     expect((await reloaded.read('conversation'))?.permissions).toEqual(
       old?.permissions,
@@ -98,7 +102,9 @@ test('Diet owns explicit meal review, durable switch and revocation, with no mod
       providerSelectionStore.save({ ...selection, modelId: 'different' }),
     );
     expect(view.queryByTestId('inference-disclosure-sheet')).toBeNull();
-    expect(view.getByTestId(toggle)).toBeDisabled();
+    expect(view.getByTestId(toggle)).toHaveProp('disabled', true);
+    await set(true);
+    expect(view.queryByTestId('inference-disclosure-sheet')).toBeNull();
     expect((await reloaded.read('conversation'))?.permissions).toEqual(
       old?.permissions,
     );

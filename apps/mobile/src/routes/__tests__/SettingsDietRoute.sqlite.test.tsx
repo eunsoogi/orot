@@ -125,7 +125,9 @@ test.each(['compact', 'measured Duo'] as const)(
       expect(screen.getAllByTestId(toggle)).toHaveLength(1);
       const mealRecords = screen.getAllByTestId('settings-consent-mealRecords');
       expect(mealRecords).toHaveLength(1);
-      expect(mealRecords[0]).toBeDisabled();
+      expect(mealRecords[0]).toHaveProp('disabled', true);
+      await fireEvent(mealRecords[0]!, 'valueChange', true);
+      expect(screen.queryByTestId('inference-disclosure-sheet')).toBeNull();
       expect(screen.queryByTestId('settings-diet-menu-auto-status')).toBeNull();
       expect(await fixture.setting.read()).toEqual({ state: 'unasked' });
       await fireEvent(screen.getByTestId(toggle), 'valueChange', true);
