@@ -11,18 +11,15 @@ import type { NavigationRouteAction } from '../../navigation/useNavigationPrimar
 import { NavigationPrimaryActionContext } from '../../navigation/useNavigationPrimaryAction';
 import { useNavigationRouteActions } from '../../navigation/useNavigationRouteActions';
 import { NavigationCommitControls } from '../../navigation/NavigationCommitControls';
-import { t } from '../../i18n';
 
 type Commit = Readonly<{
   id?: string;
-  cancelID?: string;
   label: string;
   testID: string;
   blocked: boolean;
   busy: boolean;
   reason?: string | null;
   onSave: () => void | Promise<unknown>;
-  onCancel: () => void;
 }>;
 
 type Registration = { readonly token: symbol; readonly action: Commit };
@@ -69,16 +66,6 @@ export function useFeatureModelCommit(action: Commit | undefined) {
           directCommit: { kind: 'save', reason: action.reason },
           onPress: action.onSave,
         },
-        {
-          id: action.cancelID ?? 'cancel-feature-model',
-          label: t('provider.selection.cancel'),
-          accessibilityLabel: t('provider.selection.cancel'),
-          testID: 'provider-selection-cancel',
-          systemImageName: 'xmark',
-          disabled: action.busy,
-          directCommit: { kind: 'cancel' },
-          onPress: action.onCancel,
-        },
       ]
     : [];
   useNavigationRouteActions(actions, Boolean(publish && routeHost && action));
@@ -100,10 +87,6 @@ export function useFeatureModelCommit(action: Commit | undefined) {
           const next = current.current;
           if (alive && next && !next.blocked && !next.busy)
             return next.onSave();
-        },
-        onCancel: () => {
-          if (alive && current.current && !current.current.busy)
-            current.current.onCancel();
         },
       },
     });
@@ -127,12 +110,6 @@ export function FeatureModelCommitSurface() {
         disabled: action.blocked,
         busy: action.busy,
         onPress: action.onSave,
-      }}
-      cancel={{
-        label: t('provider.selection.cancel'),
-        testID: 'provider-selection-cancel',
-        disabled: action.busy,
-        onPress: action.onCancel,
       }}
     />
   );

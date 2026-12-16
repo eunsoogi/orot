@@ -20,26 +20,22 @@ export function useVoiceSettingsSavePresentation({
   active,
   featureSection,
   saveDisabled,
-  busy,
   failedLoad,
+  blockedField,
   apiDraft,
-  pairReady,
   saving,
   selection,
   pairedSave,
-  cancelDraft,
 }: {
   active: boolean;
   featureSection?: FeatureSectionState;
   saveDisabled: boolean;
-  busy: boolean;
   failedLoad: boolean;
+  blockedField?: 'speech' | 'tool';
   apiDraft: boolean;
-  pairReady: boolean;
   saving: boolean;
   selection: Pick<ReturnType<typeof useVoiceSelection>, 'save'>;
   pairedSave: Pick<ReturnType<typeof useOpenAiVoicePairSave>, 'save' | 'busy'>;
-  cancelDraft: () => void;
 }) {
   const saveLabel = t('modelSettings.confirmVoice');
   const requestSave = (): void => {
@@ -52,17 +48,19 @@ export function useVoiceSettingsSavePresentation({
       ? {
           label: saveLabel,
           id: 'confirm-voice-model',
-          cancelID: 'cancel-voice-model',
           testID: 'voice-settings-save',
           blocked: saveDisabled,
           busy: saving,
           reason: failedLoad
-            ? t('modelSettings.voiceReadFailed')
-            : apiDraft && !pairReady && !busy
-              ? t('modelSettings.liveVoicePairRecovery')
+            ? null
+            : blockedField
+              ? t(
+                  blockedField === 'speech'
+                    ? 'modelSettings.voiceChooseSpeechToSave'
+                    : 'modelSettings.voiceChooseToolToSave',
+                )
               : null,
           onSave: requestSave,
-          onCancel: cancelDraft,
         }
       : undefined,
   );
@@ -70,7 +68,7 @@ export function useVoiceSettingsSavePresentation({
     active: active && !featureCommit,
     label: saveLabel,
     disabled: saveDisabled,
-    busy: busy || pairedSave.busy,
+    busy: saving,
     onPress: requestSave,
   });
   return { saveLabel, requestSave, inline: !featureCommit && !hasDock };

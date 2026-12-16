@@ -83,6 +83,18 @@ function toGeminiContents(
   return contents;
 }
 
+/** Shared native JSON format for text and independently authorized photo requests. */
+export function geminiResponseConfig(
+  format?: LanguageModelRequest['responseFormat'],
+) {
+  return format
+    ? {
+        responseMimeType: 'application/json',
+        responseJsonSchema: format.schema,
+      }
+    : {};
+}
+
 export function geminiRequestBody(request: LanguageModelRequest) {
   const system = systemText(request.messages);
   const generationConfig = {
@@ -92,12 +104,7 @@ export function geminiRequestBody(request: LanguageModelRequest) {
     ...(request.temperature === undefined
       ? {}
       : { temperature: request.temperature }),
-    ...(request.responseFormat
-      ? {
-          responseMimeType: 'application/json',
-          responseJsonSchema: request.responseFormat.schema,
-        }
-      : {}),
+    ...geminiResponseConfig(request.responseFormat),
   };
   return {
     ...(system ? { systemInstruction: { parts: [{ text: system }] } } : {}),

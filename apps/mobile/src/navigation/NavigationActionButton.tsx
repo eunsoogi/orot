@@ -2,6 +2,7 @@ import { Pressable, StyleSheet } from 'react-native';
 import { AppSymbol } from '../layout/AppSymbol';
 import { appColors } from '../layout/appColors';
 import { NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT as railSize } from './navigationRootLayout';
+import { COMPACT_APP_SYMBOL_POINT_SIZE } from '../layout/iconSizing';
 import { appRadii } from '../layout/appRadii';
 import { appSpacing } from '../layout/appSpacing';
 
@@ -73,7 +74,7 @@ export function NavigationActionButton({
     >
       <AppSymbol
         name={symbol}
-        size={20}
+        size={rail ? COMPACT_APP_SYMBOL_POINT_SIZE : 20}
         color={
           clearChrome
             ? chromeGlyph

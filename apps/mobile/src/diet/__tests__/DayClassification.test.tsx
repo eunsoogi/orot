@@ -1,11 +1,6 @@
 import '../testSupport/mockMealPhotoNative';
 import '../testSupport/mockDayClassificationSelection';
 import '../../../test-support/mocks/memoryDatabase';
-jest.mock(
-  'react-native-keychain',
-  () =>
-    require('../../../test-support/keychainMock').syntheticKeychain().module,
-);
 import { installDisplayTransitions } from '../../../test-support/displayTransitions';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import {
@@ -21,16 +16,6 @@ jest.mock('../mealMenuRecognitionConsent', () => ({
   ...jest.requireActual('../mealMenuRecognitionConsent'),
   localMealMenuRecognitionConsent: jest.fn(),
 }));
-jest.mock('../../calendarModelSettings/resolveCalendarModel', () => ({
-  resolveCalendarModel: jest.fn(),
-}));
-jest.mock('../../aiFeatures/integration/conversationModelPhotoInput', () => ({
-  ...jest.requireActual(
-    '../../aiFeatures/integration/conversationModelPhotoInput',
-  ),
-  conversationModelPhotoInput: jest.fn(),
-}));
-
 const transitions = installDisplayTransitions();
 let cleanup: (() => void) | undefined;
 afterEach(() => {

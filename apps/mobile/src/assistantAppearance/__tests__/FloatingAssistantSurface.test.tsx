@@ -180,7 +180,6 @@ test.each([320, 860])(
     expect(screen.getByTestId('transcript')).toBe(transcript);
   },
 );
-
 test('reports exact reply space after measured surface, full profile and dock', async () => {
   const onReplyViewport = jest.fn();
   const surface = (dock: number) => (
@@ -208,10 +207,9 @@ test('reports exact reply space after measured surface, full profile and dock', 
   await app.rerender(surface(180));
   expect(onReplyViewport).toHaveBeenLastCalledWith(30);
 });
-
 test.each([
-  [320, 80],
-  [860, 0],
+  [320, 200],
+  [860, 720],
 ] as const)(
   'only the profile hit lane yields beside a floating gear at width %s',
   async (width, expected) => {
@@ -243,7 +241,9 @@ test.each([
     );
     const column = screen.getByTestId('assistant-profile-content-column');
     const style = StyleSheet.flatten(column.props.style);
-    expect(style.paddingEnd ?? 0).toBe(expected);
+    expect(style.maxWidth).toBe(expected);
+    expect(style.paddingEnd).toBeUndefined();
+    expect(style.paddingStart).toBeUndefined();
     expect(screen.getByTestId('assistant-profile-label')).toBeVisible();
     expect(screen.getByTestId('transcript')).toHaveStyle({ paddingTop: 68 });
   },

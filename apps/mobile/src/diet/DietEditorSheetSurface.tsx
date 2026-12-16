@@ -15,6 +15,10 @@ import { useDietFoodSearchRail } from './useDietFoodSearchRail';
 import { DietEditorScrollInsetsContext } from './DietEditorEdgeScrollView';
 import { DietFoodSearchClose } from './DietFoodSearchClose';
 import { appFontSizes } from '../layout/appTypography';
+import {
+  NavigationPrimaryActionContext,
+  useNavigationPrimaryActionHost,
+} from '../navigation/useNavigationPrimaryAction';
 
 type Props = {
   readonly title?: string;
@@ -28,6 +32,7 @@ type Props = {
   readonly trailingAction?: ReactNode;
   readonly glassClose?: boolean;
   readonly edgeScrollIndicators?: boolean;
+  readonly editRail?: 'portion' | 'snapshot' | 'custom';
   readonly children: ReactNode;
 };
 
@@ -58,14 +63,23 @@ function DietEditorSheetStage({
   glassClose = false,
   glassBack = false,
   edgeScrollIndicators = false,
+  editRail,
   children,
 }: Props) {
   const { width, fontScale } = useWindowDimensions();
   const [measuredWidth, setMeasuredWidth] = useState<number>();
   const [frame, setFrame] = useState<{ width: number; height: number }>();
   const insets = useSafeAreaInsets();
-  const observedRail = useDietFoodSearchRail(frame, insets);
-  const rail = glassClose && !hideHeader ? observedRail : undefined;
+  const rail = useDietFoodSearchRail(
+    frame,
+    insets,
+    editRail === 'custom' ? 3 : editRail ? 2 : undefined,
+    glassClose && !hideHeader,
+  );
+  const { host, actions } = useNavigationPrimaryActionHost(
+    'diet-food-editor-modal',
+  );
+  const railActions = editRail && rail ? actions : undefined;
   const leftInset = Math.max(
     insets.left,
     rail?.side === 'left' ? rail.laneWidth : 0,
@@ -86,7 +100,8 @@ function DietEditorSheetStage({
 
   const close = glassClose ? (
     <DietFoodSearchClose
-      back={glassBack}
+      back={glassBack || Boolean(rail && editRail === 'portion')}
+      railActions={railActions}
       close={onCancel}
       disabled={cancelDisabled}
       testID={cancelTestID}
@@ -177,7 +192,15 @@ function DietEditorSheetStage({
                 </View>
               )}
               <DietEditorScrollInsetsContext.Provider value={scrollInsets}>
-                {children}
+                {editRail ? (
+                  <NavigationPrimaryActionContext.Provider
+                    value={rail ? host : null}
+                  >
+                    {children}
+                  </NavigationPrimaryActionContext.Provider>
+                ) : (
+                  children
+                )}
               </DietEditorScrollInsetsContext.Provider>
             </View>
           </View>

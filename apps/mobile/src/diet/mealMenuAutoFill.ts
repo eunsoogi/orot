@@ -2,6 +2,15 @@ import { MEAL_LIMITS, type MealEntry, type MealMenuItem } from '@orot/domain';
 import { manualMenuItem } from './mealEdits';
 import { menuNameKey } from './mealMenuRecognitionResponse';
 
+function referenceKey(item: MealMenuItem): string | undefined {
+  const ref = item.foodRef;
+  return ref
+    ? ref.kind === 'official_db'
+      ? JSON.stringify([ref.kind, ref.code, ref.dataVersion])
+      : JSON.stringify([ref.kind, ref.id])
+    : undefined;
+}
+
 export interface MealMenuAutoFill {
   readonly meal: MealEntry;
   /** Names added to the meal, in reply order. */
@@ -26,21 +35,34 @@ export function fillRecognizedMenu(
   catalog?: ReadonlyMap<string, MealMenuItem>,
 ): MealMenuAutoFill {
   const known = new Set(meal.menuItems.map(item => menuNameKey(item.name)));
+  const knownRefs = new Set(meal.menuItems.map(item => referenceKey(item)));
   const items = [...meal.menuItems];
   const added: string[] = [];
   let overflow = 0;
   for (const raw of names) {
-    const name = raw.trim();
-    const key = menuNameKey(name);
-    if (!name || name.length > MEAL_LIMITS.menuNameLength || known.has(key))
+    const observed = raw.trim();
+    const observedKey = menuNameKey(observed);
+    const matched = catalog?.get(observedKey);
+    const name = matched?.name ?? observed;
+    const canonicalKey = menuNameKey(name);
+    const reference = matched && referenceKey(matched);
+    if (
+      !observed ||
+      observed.length > MEAL_LIMITS.menuNameLength ||
+      known.has(observedKey) ||
+      known.has(canonicalKey) ||
+      (reference && knownRefs.has(reference))
+    )
       continue;
-    known.add(key);
+    known.add(observedKey);
+    known.add(canonicalKey);
+    if (reference) knownRefs.add(reference);
     if (items.length >= MEAL_LIMITS.menuItemsPerMeal) {
       overflow += 1;
       continue;
     }
     items.push({
-      ...(catalog?.get(key) ?? manualMenuItem(name)),
+      ...(matched ?? manualMenuItem(name)),
       name,
       nameSource: 'ai',
     });

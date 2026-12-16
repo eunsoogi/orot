@@ -19,7 +19,12 @@ import { openGeometry } from '../testSupport/navigationOpenGeometry';
 import { leftSplitGeometry } from '../testSupport/navigationSplitGeometry';
 import { createNavigationGeometrySnapshot } from '../navigationGeometry';
 import { floatingSettingsOffset } from '../useCompactChromeGeometry';
-import { navigationTopChromePlan } from '../NavigationTopChrome';
+import {
+  floatingSettingsGap,
+  floatingSettingsTarget,
+  floatingSettingsTrailingGutter,
+  navigationTopChromePlan,
+} from '../NavigationTopChrome';
 import { useNavigationLeaveStateRegistration } from '../useNavigationLeaveStateRegistration';
 
 function RouteBody({ tab }: { readonly tab: 'overview' | 'settings' }) {
@@ -95,9 +100,13 @@ test.each([
       position: 'absolute',
       width: 44,
       height: 44,
+      right: floatingSettingsTrailingGutter,
     });
     expect(screen.getByTestId('fixture-heading')).toHaveStyle({
-      paddingEnd: 60,
+      paddingEnd:
+        floatingSettingsTarget +
+        floatingSettingsGap +
+        floatingSettingsTrailingGutter,
     });
     expect(screen.getByTestId('fixture-first-content')).toBeVisible();
     expect(screen.getAllByTestId('navigation-tab-settings')).toHaveLength(1);
@@ -136,7 +145,10 @@ test('a camera in the gear lane moves it left; contextual actions keep their str
     ],
   })!;
   const lane = { x: 0, y: 0, width: 390, height: 700 };
-  expect(floatingSettingsOffset(lane, geometry)).toBe(45);
+  expect(floatingSettingsOffset(lane, geometry)).toBe(
+    45 + floatingSettingsGap - floatingSettingsTrailingGutter,
+  );
+  expect(floatingSettingsOffset(lane, geometry, 56)).toBe(0);
   expect(navigationTopChromePlan(390, 0, true).height).toBe(0);
   expect(navigationTopChromePlan(390, 1, true).height).toBe(60);
 });

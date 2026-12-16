@@ -88,10 +88,10 @@ test.each([
     expect(headerActions()).toHaveStyle(
       stacked
         ? { flexWrap: 'wrap', alignSelf: 'flex-end' }
-        : { position: 'absolute', end: 60 },
+        : { position: 'absolute', end: 72 },
     );
     expect(screen.getByTestId('diet-home-title-row')).toHaveStyle({
-      paddingEnd: stacked ? 60 : 216,
+      paddingEnd: stacked ? 72 : 228,
     });
     expectReachable('diet-add');
     expectReachable('diet-export-select');

@@ -1,3 +1,4 @@
+import { FeatureModelCatalogIssue } from '../providers/selection/FeatureModelCatalogIssue';
 import { StyleSheet } from 'react-native';
 import { t } from '../i18n';
 import { AppText as Text } from '../layout/AppText';
@@ -11,8 +12,10 @@ import { appSpacing } from '../layout/appSpacing';
 
 export function OpenAiVoiceCatalogStatus({
   catalog,
+  feature = false,
 }: {
   catalog: ReturnType<typeof useVoiceCatalog>;
+  feature?: boolean;
 }) {
   const emptyTools =
     catalog.fresh &&
@@ -21,6 +24,12 @@ export function OpenAiVoiceCatalogStatus({
   const message = emptyTools
     ? t('modelSettings.liveResponsesCatalogEmpty')
     : catalog.message;
+  if (feature) {
+    const issue = catalog.issue ?? (emptyTools ? message : undefined);
+    return !catalog.busy && issue ? (
+      <FeatureModelCatalogIssue message={issue} />
+    ) : null;
+  }
   // Cached rows stay visible and disabled. Keep the explicit refresh button and
   // its real progress/error messages, without a second refresh instruction.
   return message && message !== t('modelSettings.refreshAccountModels') ? (

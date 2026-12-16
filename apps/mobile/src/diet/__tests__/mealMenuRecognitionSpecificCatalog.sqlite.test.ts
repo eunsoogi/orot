@@ -102,9 +102,9 @@ test('distinct dishes and legible products link after the authorized photo respo
     ]),
   ).toEqual([
     ['된장국', null],
-    ['오뚜기밥', 'rice'],
-    ['오징어젓갈', 'squid'],
-    ['Pepsi Extra Fizz', 'pepsi-fizz'],
+    ['맛있는 오뚜기밥', 'rice'],
+    ['양념 오징어젓', 'squid'],
+    ['펩시엑스트라피즈', 'pepsi-fizz'],
     ['가상브랜드 플레인 요거트', 'yogurt'],
     ['펩시 제로 체리', null],
   ]);
@@ -155,7 +155,7 @@ test('raw model text may not forge a local product hint', () => {
   });
 });
 
-test('a single printed product keeps its observed label without consulting an older vote', async () => {
+test('a printed product links its canonical label without consulting an older vote', async () => {
   await f.addMeal('printed-product');
   await f.addMeal('ordinary-food');
   const printed = fakePhotoInput(() =>
@@ -188,7 +188,7 @@ test('a single printed product keeps its observed label without consulting an ol
   ).resolves.toMatchObject({ outcomes: [{ status: 'found', added: 1 }] });
   expect(example).not.toHaveBeenCalled();
   expect((await stored('printed-product')).meal.menuItems[0]).toMatchObject({
-    name: 'Pepsi Extra Fizz',
+    name: '펩시엑스트라피즈',
     nameSource: 'ai',
     foodRef: { code: 'current-fizz' },
     servingAmount: 200,

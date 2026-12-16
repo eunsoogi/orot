@@ -6,7 +6,10 @@ import {
   type TextStyle,
   useWindowDimensions,
 } from 'react-native';
-import { useFloatingSettingsInset } from './floatingSettingsInset';
+import {
+  useFloatingSettingsInset,
+  useReportFloatingSettingsTitle,
+} from './floatingSettingsInset';
 import { AppText } from './AppText';
 import { useAccessibilityFocus } from './useAccessibilityFocus';
 import { pageHeadingStyles } from './pageHeadingPresentation';
@@ -40,6 +43,7 @@ export function PageHeading({
   const ref = useAccessibilityFocus<ComponentRef<typeof Text>>(
     accessibilityFocusKey,
   );
+  const reportTitle = useReportFloatingSettingsTitle(ref);
   const title =
     Platform.OS === 'ios' && fontScale === 1
       ? styles.defaultTitle
@@ -49,6 +53,7 @@ export function PageHeading({
       accessibilityLabel={accessibilityLabel}
       accessibilityRole="header"
       ref={ref}
+      onLayout={reportTitle}
       style={
         trailing && !handlesFloatingSettings
           ? [title, style, { paddingEnd: trailing }]

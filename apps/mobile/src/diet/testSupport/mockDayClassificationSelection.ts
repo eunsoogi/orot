@@ -4,4 +4,14 @@ jest.mock(
   () =>
     require('../../../test-support/keychainMock').syntheticKeychain().module,
 );
+jest.mock('../../aiFeatures/integration/provider', () => ({
+  ...jest.requireActual('../../aiFeatures/integration/provider'),
+  resolveSelectedAiProvider: jest.fn(),
+}));
+jest.mock('../../aiFeatures/integration/conversationModelPhotoInput', () => ({
+  ...jest.requireActual(
+    '../../aiFeatures/integration/conversationModelPhotoInput',
+  ),
+  conversationModelPhotoInput: jest.fn(),
+}));
 export {};

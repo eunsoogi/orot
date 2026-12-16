@@ -1,4 +1,5 @@
 import { ModalGlassCloseAction } from '../layout/ModalGlassCloseAction';
+import type { NavigationRouteAction } from '../navigation/useNavigationPrimaryAction';
 import type { DietFoodSearchRail } from './useDietFoodSearchRail';
 
 export function DietFoodSearchClose({
@@ -6,12 +7,14 @@ export function DietFoodSearchClose({
   disabled,
   testID,
   rail,
+  railActions,
   back = false,
 }: {
   close: () => void;
   disabled?: boolean;
   testID: string;
   rail?: DietFoodSearchRail;
+  railActions?: readonly NavigationRouteAction[];
   back?: boolean;
 }) {
   return (
@@ -21,6 +24,7 @@ export function DietFoodSearchClose({
       close={close}
       disabled={disabled}
       rail={rail}
+      railActions={railActions}
       testID={testID}
     />
   );
