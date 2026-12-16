@@ -4,6 +4,19 @@ export const iosXcodeVersion = '27.2';
 export const iosSimulatorSdk = '27.2';
 export const iosXcodeDeveloperDirectory = '/Applications/Xcode_27.2.app/Contents/Developer';
 
+// Viewport profiles run the Core inventory on the narrowest and widest supported iPhones.
+// They own only their destination; product, inventory and selection rules stay Core's.
+const coreViewportDevices = {
+  compact: 'com.apple.CoreSimulator.SimDeviceType.iPhone-SE-3rd-generation',
+  wide: 'com.apple.CoreSimulator.SimDeviceType.iPhone-17-Pro-Max',
+};
+export const iosCoreViewportProfiles = Object.freeze(Object.keys(coreViewportDevices));
+
+/** Name the profile whose inventory and selection checks apply; destinations stay per profile. */
+export function iosTestSelectionProfile(profile) {
+  return iosCoreViewportProfiles.includes(profile) ? 'core' : profile;
+}
+
 export function iosTestConfig(profile) {
   const common = {
     scheme: 'OrotTests',
@@ -42,6 +55,17 @@ export function iosTestConfig(profile) {
       runtime: 'com.apple.CoreSimulator.SimRuntime.iOS-27-0',
       runtimeBuild: null,
       device: 'com.apple.CoreSimulator.SimDeviceType.iPhone-18-Pro',
+    };
+  }
+  if (iosCoreViewportProfiles.includes(profile)) {
+    // Same runtime and Release product as Core; only the device type differs.
+    return {
+      ...common,
+      profile,
+      configuration: 'Release',
+      runtime: 'com.apple.CoreSimulator.SimRuntime.iOS-27-0',
+      runtimeBuild: null,
+      device: coreViewportDevices[profile],
     };
   }
   if (profile === 'speech') {
@@ -90,7 +114,7 @@ export function iosTestBuildSpec(profile) {
       profile === 'duo'
         ? ['duo']
         : execution.configuration === 'Release'
-          ? ['core', 'speech', 'backup', 'fixtures', 'local-model']
+          ? ['core', 'speech', 'backup', 'fixtures', 'local-model', ...iosCoreViewportProfiles]
           : ['provider-data', 'health-import', 'microphone', 'provider-selection'],
   };
 }

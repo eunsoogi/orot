@@ -1,5 +1,6 @@
 import {
   iosTestConfig,
+  iosTestSelectionProfile,
   representativeSpeechTests,
   speechJourneyTests,
 } from './ios-test-config.mjs';
@@ -169,6 +170,9 @@ export const fixtureTests = [
 /** Execution and result verification consume the same exact list, so unselected tests cannot silently disappear. */
 export function iosTestInventory(profile, suite = 'all') {
   const spec = iosTestConfig(profile);
+  // Compact and wide destinations run exactly the Core list, so they cannot drift from it.
+  if (iosTestSelectionProfile(profile) !== profile)
+    return iosTestInventory(iosTestSelectionProfile(profile), suite);
   if (suite === 'encounter-review-persistence' && profile === 'core')
     return encounterReviewPersistenceTests.slice();
   if (
