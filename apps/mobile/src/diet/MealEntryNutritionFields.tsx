@@ -103,13 +103,9 @@ export function MealEntryNutrientFields({
             key={key}
             style={[styles.nutrient, fontScale >= 1.5 && styles.fullWidth]}
           >
-            <AppText style={appTypography.subhead}>{label}</AppText>
-            <TextInput
-              accessibilityLabel={label}
-              editable={!disabled}
-              keyboardType="decimal-pad"
-              maxLength={12}
-              style={mealFoodStyles.input}
+            <MealEntryNutrientInput
+              label={label}
+              disabled={disabled}
               value={values[key] ?? ''}
               onChangeText={text => onChange(key, text)}
             />
@@ -117,6 +113,34 @@ export function MealEntryNutrientFields({
         );
       })}
     </View>
+  );
+}
+
+/** Keep numeric entry, limits and assistive labels shared with the saved-food form. */
+export function MealEntryNutrientInput({
+  label,
+  disabled,
+  value,
+  onChangeText,
+}: {
+  label: string;
+  disabled: boolean;
+  value: string;
+  onChangeText(value: string): void;
+}) {
+  return (
+    <>
+      <AppText style={appTypography.subhead}>{label}</AppText>
+      <TextInput
+        accessibilityLabel={label}
+        editable={!disabled}
+        keyboardType="decimal-pad"
+        maxLength={12}
+        style={mealFoodStyles.input}
+        value={value}
+        onChangeText={onChangeText}
+      />
+    </>
   );
 }
 

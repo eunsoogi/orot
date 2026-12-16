@@ -7,7 +7,11 @@ import {
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
 import { appColors } from '../layout/appColors';
-import { NavigationGeometryProvider } from '../navigation/NavigationGeometryProvider';
+import { hasNavigationDuoGeometry } from '../navigation/navigationDuoGeometry';
+import {
+  NavigationGeometryProvider,
+  useNavigationGeometry,
+} from '../navigation/NavigationGeometryProvider';
 import { useDietFoodSearchRail } from './useDietFoodSearchRail';
 import { DietEditorScrollInsetsContext } from './DietEditorEdgeScrollView';
 import { DietFoodSearchClose } from './DietFoodSearchClose';
@@ -29,19 +33,22 @@ type Props = {
   readonly glassClose?: boolean;
   readonly edgeScrollIndicators?: boolean;
   readonly editRail?: 'portion' | 'snapshot' | 'custom';
+  readonly compactModalCommit?: boolean;
+  readonly activeCommitId?: string;
   readonly children: ReactNode;
 };
 
 /** Use a single sheet background and a bounded action header inside the modal. */
 export function DietEditorSheetSurface(props: Props) {
+  const presenterDuo = hasNavigationDuoGeometry(useNavigationGeometry());
   return (
     <SafeAreaProvider>
       {props.glassClose ? (
         <NavigationGeometryProvider>
-          <DietEditorSheetStage {...props} />
+          <DietEditorSheetStage {...props} presenterDuo={presenterDuo} />
         </NavigationGeometryProvider>
       ) : (
-        <DietEditorSheetStage {...props} />
+        <DietEditorSheetStage {...props} presenterDuo={presenterDuo} />
       )}
     </SafeAreaProvider>
   );
@@ -60,8 +67,12 @@ function DietEditorSheetStage({
   glassBack = false,
   edgeScrollIndicators = false,
   editRail,
+  compactModalCommit,
+  activeCommitId,
+  presenterDuo,
   children,
-}: Props) {
+}: Props & { presenterDuo: boolean }) {
+  const modalDuo = hasNavigationDuoGeometry(useNavigationGeometry());
   const { width, fontScale } = useWindowDimensions();
   const [measuredWidth, setMeasuredWidth] = useState<number>();
   const [frame, setFrame] = useState<{ width: number; height: number }>();
@@ -75,7 +86,17 @@ function DietEditorSheetStage({
   const { host, actions } = useNavigationPrimaryActionHost(
     'diet-food-editor-modal',
   );
-  const railActions = editRail && rail ? actions : undefined;
+  // The render can change route before the old host registration cleans up.
+  const visibleActions = activeCommitId
+    ? actions.filter(action => action.id === activeCommitId)
+    : actions;
+  const railActions = editRail && rail ? visibleActions : undefined;
+  // A measured physical Duo remains rail-owned; an unfit transient pane
+  // keeps the legacy in-content escape, not a new ordinary-iPhone overlay.
+  const observeDuo = presenterDuo || modalDuo;
+  const compactHost =
+    compactModalCommit && !rail && !observeDuo && glassClose && !hideHeader;
+  const legacyEscape = compactModalCommit && !rail && observeDuo;
   const leftInset = Math.max(
     insets.left,
     rail?.side === 'left' ? rail.laneWidth : 0,
@@ -156,7 +177,8 @@ function DietEditorSheetStage({
                 <DietEditorModalHeader
                   title={title}
                   stacked={stacked}
-                  glassClose={glassClose}
+                  glassClose={glassClose && !legacyEscape}
+                  compactSave={compactHost ? visibleActions[0] : undefined}
                   glassBack={glassBack}
                   rail={Boolean(rail)}
                   trailingAction={trailingAction}
@@ -168,7 +190,7 @@ function DietEditorSheetStage({
               <DietEditorScrollInsetsContext.Provider value={scrollInsets}>
                 {editRail ? (
                   <NavigationPrimaryActionContext.Provider
-                    value={rail ? host : null}
+                    value={rail || compactHost ? host : null}
                   >
                     {children}
                   </NavigationPrimaryActionContext.Provider>
