@@ -37,7 +37,7 @@ struct NavigationPageIconShapeHostRegression {
         let add = action("page:diet-add", primary: true)
         let undo = action("page:diet-undo-delete", systemImageName: "arrow.uturn.backward")
         let delete = action("page:diet-meal-delete", primary: true, destructive: true, systemImageName: "trash")
-        let surfaces: [NavigationActionTone.Surface] = [.glass, .prominentGlass, .filled, .destructiveFilled, .plain]
+        let surfaces: [NavigationActionTone.Surface] = [.glass, .plain]
         for descriptor in [add, undo, delete] {
             precondition(descriptor.isIconOnlyPageAction, "\(descriptor.id): must be an icon-only page action")
             for surface in surfaces {

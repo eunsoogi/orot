@@ -68,7 +68,7 @@ enum NavigationContextualActionContent {
             title.font = NavigationTextMetrics.font(for: action, traits: button.traitCollection)
             title.adjustsFontForContentSizeCategory = true
             title.textAlignment = .center
-            title.textColor = foregroundColor
+            title.textColor = .label
             title.numberOfLines = action.layoutWidth == nil ? 1 : 0
             title.lineBreakMode = action.layoutWidth == nil ? .byTruncatingTail : .byWordWrapping
             if let width = action.layoutWidth {

@@ -1,7 +1,6 @@
 import UIKit
 
-/// Maps a contextual action to its prominent, neutral or destructive appearance.
-/// Destructive always wins over primary so a delete never renders as the brand task.
+/// Uses untinted system Glass and places action emphasis in the foreground only.
 enum NavigationActionTone {
     /// Mirrors `appColors.danger` (#8a1c1c / #ffb4ab).
     static let destructiveTint = UIColor { traits in
@@ -10,39 +9,21 @@ enum NavigationActionTone {
             : NavigationGlassPalette.rgbColor(red: 138, green: 28, blue: 28)
     }
 
-    /// Mirrors `appColors.dangerSurface` (#fde8e8 / #48211f) for the non-Glass fallback.
-    static let destructiveSurface = UIColor { traits in
-        traits.userInterfaceStyle == .dark
-            ? NavigationGlassPalette.rgbColor(red: 72, green: 33, blue: 31)
-            : NavigationGlassPalette.rgbColor(red: 253, green: 232, blue: 232)
-    }
-
     static func isProminent(_ action: NavigationActionDescriptor) -> Bool {
         action.primary && !action.destructive
     }
 
     /// The button surface before UIKit configuration, kept pure so host tests can pin it.
     enum Surface: Equatable {
-        case plain, glass, prominentGlass, filled, destructiveFilled
+        case plain, glass
     }
 
     /// Page actions and Back/Home keep a visible capsule on the clear rail container;
-    /// only the shared overflow ("더 보기") and root tabs stay plain.
+    /// neutral overflow ("더 보기") and root tabs stay plain.
     static func surface(for action: NavigationActionDescriptor, glassAvailable: Bool) -> Surface {
-        if action.rootTab {
-            return .plain
-        }
+        guard glassAvailable, !action.rootTab else { return .plain }
         let pageAction = action.id.hasPrefix("page:") && action.id != "page:overflow"
-        if glassAvailable {
-            if isProminent(action) {
-                return .prominentGlass
-            }
-            return action.destructive || pageAction || action.id == "back" || action.id == "home" ? .glass : .plain
-        }
-        if action.destructive {
-            return .destructiveFilled
-        }
-        return isProminent(action) ? .filled : .plain
+        return action.destructive || isProminent(action) || pageAction || action.id == "back" || action.id == "home" ? .glass : .plain
     }
 
     static func configuration(for action: NavigationActionDescriptor) -> UIButton.Configuration {
@@ -57,17 +38,9 @@ enum NavigationActionTone {
         switch surface {
         case .plain:
             return .plain()
-        case .filled:
-            return .filled()
-        case .destructiveFilled:
-            var configuration = UIButton.Configuration.filled()
-            configuration.background.backgroundColor = destructiveSurface
-            configuration.background.strokeColor = destructiveTint
-            configuration.background.strokeWidth = 1
-            return configuration
-        case .glass, .prominentGlass:
+        case .glass:
             if #available(iOS 26.0, *) {
-                return surface == .prominentGlass ? .prominentGlass() : .glass()
+                return .glass()
             }
             return .plain()
         }
@@ -78,17 +51,7 @@ enum NavigationActionTone {
             return destructiveTint
         }
         if isProminent(action) {
-            return .white
-        }
-        return action.rootTab && action.selected ? NavigationGlassPalette.selectedRootTabForeground : .label
-    }
-
-    static func tintColor(for action: NavigationActionDescriptor) -> UIColor {
-        if action.destructive {
-            return destructiveTint
-        }
-        if isProminent(action) {
-            return NavigationGlassPalette.primaryTint
+            return NavigationGlassPalette.selectedRootTabForeground
         }
         return action.rootTab && action.selected ? NavigationGlassPalette.selectedRootTabForeground : .label
     }
@@ -104,13 +67,6 @@ enum NavigationGlassPalette {
             blue: CGFloat(blue) / 255,
             alpha: 1,
         )
-    }
-
-    static let primaryTint = UIColor { traits in
-        // Darken the brand tint in higher-contrast settings while retaining its hue.
-        traits.accessibilityContrast == .high
-            ? rgbColor(red: 31, green: 93, blue: 184)
-            : rgbColor(red: 49, green: 130, blue: 246)
     }
 
     static let selectedRootTabBackground = UIColor.secondarySystemFill

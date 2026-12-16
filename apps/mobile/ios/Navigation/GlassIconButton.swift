@@ -80,7 +80,7 @@ final class GlassIconButton: UIButton {
     deinit { NotificationCenter.default.removeObserver(self) }
 
     /// Use system configuration rather than a passive effect below a separately implemented button.
-    /// A filled system fallback is intentionally opaque when transparency is disabled or unavailable.
+    /// Generic controls keep their existing system fallback; navigation opts into a clear one.
     @objc private func configure() {
         configuredSize = bounds.size
         let scale = visualScale.isFinite ? max(0.5, min(1, visualScale)) : 1
@@ -89,12 +89,9 @@ final class GlassIconButton: UIButton {
         if #available(iOS 26.0, *) {
             canUseGlass = !UIAccessibility.isReduceTransparencyEnabled
         }
-        let surface = action.map { NavigationActionTone.surface(for: $0, glassAvailable: canUseGlass) }
         var config: UIButton.Configuration
-        if action?.destructive == true {
+        if action != nil {
             config = NavigationActionTone.configuration(for: canUseGlass ? .glass : .plain)
-        } else if let surface, surface != .plain {
-            config = NavigationActionTone.configuration(for: surface)
         } else if #available(iOS 26.0, *), canUseGlass {
             config = .glass()
         } else {
@@ -108,7 +105,6 @@ final class GlassIconButton: UIButton {
         config.cornerStyle = .capsule
         config.contentInsets = .zero
         config.baseForegroundColor = action.map(NavigationActionTone.foregroundColor) ?? .label
-        tintColor = action?.destructive == true ? nil : action.map(NavigationActionTone.tintColor)
         config.image = UIImage(systemName: symbolName, withConfiguration: AppSymbolSizing.configuration(pointSize: AppSymbolSizing.compactPointSize * scale))
         configuration = config
         isEnabled = !disabled
