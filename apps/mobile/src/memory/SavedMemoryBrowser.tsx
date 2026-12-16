@@ -16,6 +16,10 @@ import { PageHeading } from '../layout/PageHeading';
 import { t } from '../i18n';
 import { SavedMemorySwipeRow } from './SavedMemorySwipeRow';
 import { useSavedMemorySwipeActions } from './useSavedMemorySwipeActions';
+import {
+  savedMemoryPageSize,
+  useSavedMemoryShareRows,
+} from './useSavedMemoryShareRows';
 import { useSavedMemories, type SavedMemory } from './useSavedMemories';
 import {
   MaterialLibraryRows,
@@ -38,7 +42,7 @@ export function SavedMemoryBrowser({
   const titleInset = useMaterialLibraryTitleInset();
   const { rows, state, refresh, refreshReadOnly, blocked, readyRead } =
     useSavedMemories(load, active, ownership, 'list');
-  const [visible, setVisible] = useState(20);
+  const [visible, setVisible] = useState(savedMemoryPageSize);
   const position = useNavigationRouteScrollPosition();
   const viewport = useRef({ active, ownership, read: readyRead });
   useLayoutEffect(() => {
@@ -51,11 +55,17 @@ export function SavedMemoryBrowser({
     frame?: symbol;
   }>(null);
   const [revealed, setRevealed] = useState<string>();
-  const { busy, error, requestDelete } = useSavedMemorySwipeActions({
-    read: readyRead,
-    owner: ownership,
-    refresh: refreshReadOnly,
-  });
+  const shares = useSavedMemoryShareRows(
+    ownership && onOpenMemory ? readyRead : null,
+    visible,
+  );
+  const { busy, error, requestDelete, requestShare, retireShare } =
+    useSavedMemorySwipeActions({
+      read: readyRead,
+      owner: ownership,
+      refresh: refreshReadOnly,
+      blocked,
+    });
   useEffect(() => setRevealed(undefined), [readyRead]);
   // An admitted row owns its checkpoint, not the component or a future
   // route. Check native focus and the current read again inside the frame:
@@ -93,7 +103,8 @@ export function SavedMemoryBrowser({
     return ownership?.subscribe(restoreViewport);
   }, [active, ownership, restoreViewport, state]);
   useAppForegroundTransitions(restoreViewport, () => {
-    // Process visibility retires a queued scroll only, never the rows.
+    // Retire the operation and queued scroll, never the displayed rows.
+    retireShare();
     if (pendingViewport.current) pendingViewport.current.frame = undefined;
   });
   // Retain the page bound while a native detail owns focus, so Back restores the same list position.
@@ -156,6 +167,11 @@ export function SavedMemoryBrowser({
                     )
                   }
                   divider={index + 1 < Math.min(visible, rows.length)}
+                  share={shares?.get(row)}
+                  onShare={target => {
+                    setRevealed(undefined);
+                    requestShare(target);
+                  }}
                   onDelete={() => {
                     setRevealed(undefined);
                     requestDelete(row);
@@ -169,6 +185,7 @@ export function SavedMemoryBrowser({
                     onOpenMemory &&
                     (() => {
                       if (!readyRead?.isCurrent()) return;
+                      retireShare();
                       setRevealed(undefined);
                       if (position)
                         pendingViewport.current = {
@@ -188,7 +205,7 @@ export function SavedMemoryBrowser({
             <AppButton
               variant="neutral"
               title={t('savedMemory.more')}
-              onPress={() => setVisible(value => value + 20)}
+              onPress={() => setVisible(value => value + savedMemoryPageSize)}
             />
           )}
         </>

@@ -114,7 +114,10 @@ export function useSavedMemories(
           (!quiet || quietToken.current === token);
         const rows =
           load === loadUnifiedLocalMemories
-            ? await loadUnifiedLocalMemories(pendingRead)
+            ? await loadUnifiedLocalMemories(
+                pendingRead,
+                historicalDetailId === undefined,
+              )
             : await load();
         if (quiet) {
           if (
