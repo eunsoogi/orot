@@ -12,8 +12,10 @@ import { createSymptomSummaryStorage } from '../../../storage/symptomSummaryStor
 import { conversationExecutionNative } from '../../../ragConversation/conversationExecutionNative';
 import { possibilityReportTemplate } from '../../../ragConversation/conversationReportTemplate';
 import { answer } from '../../../ragConversation/testSupport/structuredPossibilityReportFixture';
-import { requestEvidence } from '../testSupport/requestEvidenceAlias';
-import { syntheticPossibilityReportWorkflow } from '../testSupport/possibilityReportWorkflow';
+import {
+  requestEvidence,
+  syntheticPossibilityReportWorkflow,
+} from '../testSupport/possibilityReportWorkflow';
 import { createAiFeatureServices } from '../featureServices';
 import { localData } from '../testSupport/featureServiceFixtures';
 import type { AiFeatureLocalData } from '../localData';

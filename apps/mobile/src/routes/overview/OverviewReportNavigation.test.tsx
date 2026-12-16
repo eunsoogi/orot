@@ -9,11 +9,10 @@ import { OverviewArtifactStatus } from './OverviewArtifactStatus';
 import { StartupOverviewViewReceipts } from '../../appEntry/StartupOverviewViewReceipts';
 import {
   OverviewAllHistoryEligibility,
-  OverviewHealthPatternLauncher,
   OverviewReportDetail,
   OverviewReportLauncher,
-  type OverviewReportKind,
 } from './OverviewReportNavigation';
+import { OverviewHealthPatternLauncher } from './OverviewHealthPatternLauncher';
 
 const kinds = ['possibilities'] as const;
 const inlineLabel = 'Synthetic shared capsule';
@@ -37,7 +36,7 @@ function Fixture({
   retry: () => void;
   openSource: () => void;
 }) {
-  const [kind, setKind] = useState<OverviewReportKind>();
+  const [kind, setKind] = useState<(typeof kinds)[number]>();
   return kind ? (
     <>
       <OverviewReportDetail kind={kind} onBack={() => setKind(undefined)}>

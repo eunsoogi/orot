@@ -68,24 +68,6 @@ const reportKinds = {
   'daily-summary': 'daily_report',
 } as const;
 
-/** Health Record Summary was removed. Its At a Glance slot keeps the
- * `health-summary` route kind but opens Health Pattern Finder, which reads no
- * saved summary and commits no startup report receipt. */
-export function OverviewHealthPatternLauncher({
-  onOpen,
-}: {
-  readonly onOpen: () => void;
-}) {
-  return (
-    <AnalysisLauncher
-      kind="health-summary"
-      title={t('healthPatterns.title')}
-      supporting={t('overview.analysis.open')}
-      onOpen={onOpen}
-    />
-  );
-}
-
 export function OverviewReportLauncher({
   kind,
   savedDate,
@@ -127,7 +109,8 @@ export function OverviewReportLauncher({
   );
 }
 
-function AnalysisLauncher({
+/** Shared launcher row for the analysis views pushed from At a Glance. */
+export function AnalysisLauncher({
   kind,
   title,
   supporting,

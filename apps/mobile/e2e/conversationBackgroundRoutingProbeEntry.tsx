@@ -139,9 +139,6 @@ const integration = createConversationSummaryIntegration({
   loadData: openAiFeatureLocalData,
   selectedAi,
   registry,
-  diseaseRunner: async () => {
-    throw new Error('Unexpected disease request');
-  },
   sendRagMessage: ordinary,
   loadSavedVisitQuestions: async () => {
     throw new Error('Unexpected visit request');

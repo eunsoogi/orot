@@ -9,7 +9,7 @@ import { readSelectedOverviewProjection } from './selectedOverviewSnapshot';
 import { useOverviewMetrics } from './useOverviewMetrics';
 import { OverviewMetrics } from './OverviewMetrics';
 import { OverviewArtifactWidget } from './OverviewArtifactWidget';
-import { OverviewHealthPatternLauncher } from './OverviewReportNavigation';
+import { OverviewHealthPatternLauncher } from './OverviewHealthPatternLauncher';
 import { OverviewPossibilityArtifact } from './OverviewPossibilityArtifact';
 
 jest.mock('./useOverviewMetrics');

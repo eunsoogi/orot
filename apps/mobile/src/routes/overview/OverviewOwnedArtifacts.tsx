@@ -14,8 +14,8 @@ import type { OverviewSourceNavigation } from './overviewSourceNavigation';
 import { useOverviewOwnedHealthWidgets } from './OverviewOwnedHealthWidgets';
 import type { Appointment } from '@orot/domain';
 import { useColorScheme } from 'react-native';
+import { OverviewHealthPatternLauncher } from './OverviewHealthPatternLauncher';
 import {
-  OverviewHealthPatternLauncher,
   OverviewReportDetail,
   OverviewReportLauncher,
   OverviewRetainedDashboard,

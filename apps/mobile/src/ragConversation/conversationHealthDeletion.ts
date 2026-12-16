@@ -128,12 +128,9 @@ export function answerUsesDeletedHealthEvidence(
   answer: Extract<RagConversationOutcome, { status: 'answer' }>,
   deletedIds?: ReadonlySet<string>,
 ): boolean {
-  return Boolean(
-    answer.healthSummary ||
-    (answer.visitQuestions
-      ? visitQuestionsUseDeletion(answer.visitQuestions, deletedIds)
-      : matchesDeletion(displayedHealthSources(answer), deletedIds)),
-  );
+  return answer.visitQuestions
+    ? visitQuestionsUseDeletion(answer.visitQuestions, deletedIds)
+    : matchesDeletion(displayedHealthSources(answer), deletedIds);
 }
 
 /** Discard affected prose and source links without dropping independent turns or user input. */

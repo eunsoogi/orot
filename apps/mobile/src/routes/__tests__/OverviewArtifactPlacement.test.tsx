@@ -13,7 +13,7 @@ import {
   OverviewArtifactWidget,
   type OverviewArtifactIntent,
 } from '../overview/OverviewArtifactWidget';
-import { OverviewHealthPatternLauncher } from '../overview/OverviewReportNavigation';
+import { OverviewHealthPatternLauncher } from '../overview/OverviewHealthPatternLauncher';
 import { appointment } from '../../agent/visitQuestions/testSupport/persistenceFixtures';
 
 jest.mock('../OverviewPreparedVisits', () => ({
