@@ -16,6 +16,8 @@ import {
   compactOrdinaryTask,
   conversationTaskForRequest,
   freshCompactOrdinaryConversationTask,
+  orderedCompactEvidenceLookupTask,
+  orderedEvidenceLookupTask,
   ordinaryEvidenceLookupTask,
   withStreamedEvidenceLookup,
 } from './compactOrdinaryConversation';
@@ -44,7 +46,17 @@ const standard = withVersionedConversationPrompt(
 const compact = compactOrdinaryTask(standard, '87');
 const streamed = withStreamedEvidenceLookup(standard, '88');
 const streamedCompact = compactOrdinaryTask(streamed, '89');
-const historical = [standard, compact, streamed, streamedCompact];
+const ordered = withStreamedEvidenceLookup(standard, '88-ordered');
+const orderedCompact = compactOrdinaryTask(ordered, '89-ordered');
+// Saved before the shared period correction, so these replay the old tools.
+const historical = [
+  standard,
+  compact,
+  streamed,
+  streamedCompact,
+  ordered,
+  orderedCompact,
+];
 
 // Version the period contract independently of the answer and stream layout.
 // Reuse each layout's hooks, including its own mandatory lookup instructions.
@@ -53,14 +65,34 @@ const sharedLookupFragment = (fragment: string) =>
     'copy the user’s quantity and unit directly',
     'copy the positive integer count and unit from the question',
   );
-const prompt = sharedLookupFragment(standard.systemPrompt);
-const shared = withVersionedConversationPrompt(standard, prompt, '86p1');
-const sharedStream = withVersionedConversationPrompt(streamed, prompt, '88p1');
+const periodPrompt = (task: Task) => sharedLookupFragment(task.systemPrompt);
+const shared = withVersionedConversationPrompt(
+  standard,
+  periodPrompt(standard),
+  '86p1',
+);
+const sharedStream = withVersionedConversationPrompt(
+  streamed,
+  periodPrompt(standard),
+  '88p1',
+);
+// An ordered stream that also needs the period correction gets its own
+// identity, so neither earlier version changes what it replays.
+const orderedShared = withVersionedConversationPrompt(
+  ordered,
+  periodPrompt(ordered),
+  '88-ordered-p1',
+);
 const fresh = new Map<Task, Task>([
   [freshConversationTask, shared],
   [freshCompactOrdinaryConversationTask, compactOrdinaryTask(shared, '87p1')],
   [ordinaryEvidenceLookupTask, sharedStream],
   [compactEvidenceLookupTask, compactOrdinaryTask(sharedStream, '89p1')],
+  [orderedEvidenceLookupTask, orderedShared],
+  [
+    orderedCompactEvidenceLookupTask,
+    compactOrdinaryTask(orderedShared, '89-ordered-p1'),
+  ],
 ]);
 export function restoreGuidedLookup(version: string) {
   return [...historical, ...fresh.values()].find(

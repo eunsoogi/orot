@@ -13,6 +13,8 @@ import {
   compactEvidenceLookupTask,
   freshCompactOrdinaryConversationTask,
   ordinaryEvidenceLookupTask,
+  orderedCompactEvidenceLookupTask,
+  orderedEvidenceLookupTask,
 } from './compactOrdinaryConversation';
 import { bindPossibilityClinicalRelevance } from './possibilityClinicalRelevance';
 import type { LocalEvidenceIdentityResolver } from '../aiFeatures/integration/deletionAwareEvidence';
@@ -41,6 +43,8 @@ const bases: Readonly<Record<string, Task>> = {
   '76': freshCompactOrdinaryConversationTask,
   '84': ordinaryEvidenceLookupTask,
   '85': compactEvidenceLookupTask,
+  '84-ordered': orderedEvidenceLookupTask,
+  '85-ordered': orderedCompactEvidenceLookupTask,
 };
 const literatureSourceId = 'europe-pmc';
 const scopedOwners = new WeakMap<

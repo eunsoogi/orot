@@ -6,27 +6,26 @@ import { useCalendarModelConfirmation } from './useCalendarModelConfirmation';
 import { useEffect, useRef, useState } from 'react';
 import { useCalendarModelActions } from './useCalendarModelActions';
 import { View } from 'react-native';
+
 import { AppText as Text } from '../layout/AppText';
 import { t } from '../i18n';
 import type {
   ProviderSelection,
   ProviderSelectionOption,
 } from '../providers/selection/types';
-import { ProviderSelectionChoices } from '../providers/selection/ProviderSelectionChoices';
+import { CalendarModelCatalog } from './CalendarModelCatalog';
 import ProviderSelectionConfirmation from '../providers/selection/ProviderSelectionConfirmation';
 import { resolveProviderSelection } from '../providers/selection/providerSelection';
 import { useModelSettingsServices } from '../agent/execution/ModelSettingsServices';
 import { savedApiKeySelectionOption } from '../providers/apiKey/apiKeySelectionOptions';
-import {
-  CalendarApiCatalogChoices,
-  calendarModelRequirements as requirements,
-} from './CalendarApiCatalogChoices';
+import { calendarModelRequirements as requirements } from './CalendarApiCatalogChoices';
 /** All three destinations share a separate selection, never the conversation store. */
 export function CalendarModelSettingsPanel({
   options,
   chatGPTSetup,
   apiKeyCatalog,
   onBusyChange,
+  featureSection,
   onStateChange,
 }: CalendarModelSettingsPanelProps) {
   const services = useModelSettingsServices();
@@ -175,6 +174,7 @@ export function CalendarModelSettingsPanel({
     resolution?.ok === true && !loadError,
     confirm,
     () => setPending(null),
+    featureSection?.active ?? true,
   );
   const savedOption = all.find(
     option =>
@@ -185,48 +185,29 @@ export function CalendarModelSettingsPanel({
   const savedReadOnly = savedOption
     ? undefined
     : savedApiKeySelectionOption(saved, apiKeyCatalog?.states);
-  const apiFirst = saved?.providerId === calendarApiProvider;
-  const standardChoices = (
-    <ProviderSelectionChoices
-      key="calendar-standard-catalog"
-      preferredProviderId={saved?.providerId}
-      options={options}
-      cachedOptions={savedReadOnly ? [savedReadOnly] : []}
-      chatGPTSetup={chatGPTSetup}
-      apiKeyCatalog={apiKeyCatalog}
-      loading={loading || loadError}
-      saving={saving}
-      pendingOption={pending}
-      requirements={requirements}
-      presentation="settings-provider"
-      selectedOption={savedOption ?? savedReadOnly}
-      onChoose={setPending}
-    />
-  );
-  const api = (
-    <CalendarApiCatalogChoices
-      key="calendar-api-catalog"
-      connected={connected}
-      busy={refreshing || saving}
-      disabled={saving || loading || loadError || refreshing}
-      rowStart={options.length}
-      displayed={displayedApiOptions}
-      fresh={apiOptions}
-      selected={
-        pending
-          ? { providerId: pending.provider.id, modelId: pending.modelId }
-          : saved
-      }
-      refresh={refresh}
-      choose={setPending}
-      onOpenAccounts={saving ? undefined : chatGPTSetup?.onOpenAccounts}
-    />
-  );
   return (
     <View testID="calendar-model-settings">
-      <Text>{t('modelSettings.calendarPurpose')}</Text>
-      {apiFirst ? api : standardChoices}
-      {apiFirst ? standardChoices : api}
+      <CalendarModelCatalog
+        data={{
+          options,
+          all,
+          chatGPTSetup,
+          apiKeyCatalog,
+          loading: loading || loadError,
+          saving,
+          displayedApiOptions,
+          savedReadOnly,
+          savedOption,
+          pending,
+          saved,
+          connected,
+          apiOptions,
+          refreshing,
+        }}
+        section={featureSection}
+        refresh={refresh}
+        choose={setPending}
+      />
       {disclosureSheet}
       {message ? <Text accessibilityRole="alert">{message}</Text> : null}
       {pending ? (

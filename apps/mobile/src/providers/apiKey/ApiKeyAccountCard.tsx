@@ -23,9 +23,11 @@ import type { ApiKeyAccountState } from './useApiKeyAccount';
 export function ApiKeyAccountCard({
   provider,
   account,
+  hideHeading = false,
 }: {
   readonly provider: ApiKeyCardProvider;
   readonly account: ApiKeyAccountState;
+  readonly hideHeading?: boolean;
 }) {
   const [editing, setEditing] = useState(false);
   const testID = `${provider.id}-account`;
@@ -38,9 +40,11 @@ export function ApiKeyAccountCard({
   const formOpen = !checkingConnection && (!account.connected || editing);
   return (
     <View testID={testID} style={styles.section}>
-      <Text accessibilityRole="header" style={providerSettingsStyles.heading}>
-        {name}
-      </Text>
+      {hideHeading ? null : (
+        <Text accessibilityRole="header" style={providerSettingsStyles.heading}>
+          {name}
+        </Text>
+      )}
       <View style={styles.panel}>
         <ApiKeyAccountHeader
           provider={provider}

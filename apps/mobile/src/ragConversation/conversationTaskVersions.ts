@@ -1,6 +1,8 @@
 import { restoreScopedConversationTask } from './scopedConversationTask';
 import { restoreGuidedLookup } from './guidedLookupTask';
 import {
+  orderedCompactEvidenceLookupTask,
+  orderedEvidenceLookupTask,
   compactEvidenceLookupTask,
   ordinaryEvidenceLookupTask,
   compactOrdinaryConversationTask,
@@ -58,6 +60,11 @@ export function restoreConversationTask(
   const guided = restoreGuidedLookup(identity.taskVersion);
   if (guided) return guided;
   if (identity.taskVersion === currentTask.taskVersion) return currentTask;
+  // Restore the exact ordering instruction and lookup contract used at send.
+  if (identity.taskVersion === orderedEvidenceLookupTask.taskVersion)
+    return orderedEvidenceLookupTask;
+  if (identity.taskVersion === orderedCompactEvidenceLookupTask.taskVersion)
+    return orderedCompactEvidenceLookupTask;
   if (identity.taskVersion === ordinaryEvidenceLookupTask.taskVersion)
     return ordinaryEvidenceLookupTask;
   if (identity.taskVersion === compactEvidenceLookupTask.taskVersion)

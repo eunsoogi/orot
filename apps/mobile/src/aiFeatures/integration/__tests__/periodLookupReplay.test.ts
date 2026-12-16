@@ -23,7 +23,12 @@ const saved: Readonly<Record<string, string>> = {
   '89': 'cba7b54fa5d3504b',
 };
 
-const bases = [...Object.keys(saved), '86p1', '87p1', '88p1', '89p1'];
+const bases = [
+  ...Object.keys(saved),
+  '86p1', '87p1', '88p1', '89p1',
+  '84-ordered', '85-ordered', '88-ordered', '89-ordered',
+  '88-ordered-p1', '89-ordered-p1',
+];
 test.each(bases.flatMap(base => [base, `79:${base}:100000`]))(
   'restores the saved period contract v%s without a new model call or read',
   async taskVersion => {
@@ -37,7 +42,8 @@ test.each(bases.flatMap(base => [base, `79:${base}:100000`]))(
     const base = taskVersion.split(':')[1] ?? taskVersion;
     const scoped = base !== taskVersion;
     const shared = base.endsWith('p1');
-    const historical = ['86', '87', '88', '89'].includes(base);
+    const ordered = base.includes('-ordered');
+    const historical = ['86', '87', '88', '89', '88-ordered', '89-ordered'].includes(base);
     const health = f.options.tools.find(
       tool => tool.id === appDataReads.health,
     )!;
@@ -76,6 +82,18 @@ test.each(bases.flatMap(base => [base, `79:${base}:100000`]))(
     expect(run.task.systemPrompt.includes('user’s quantity and unit')).toBe(
       historical,
     );
+    expect(Boolean(run.task.fullLookupAfterCompletion)).toBe(ordered);
+    if (ordered) {
+      expect(run.task.systemPrompt).toContain(
+        'For a result, write type first, then value with answerKind before answer.',
+      );
+      expect(run.task.requiresEvidenceFromStream?.(
+        '{"type":"result","value":{"answerKind":"grounded",',
+      )).toBe(true);
+      expect(run.task.requiresEvidenceFromStream?.(
+        '{"type":"result","value":{"answer":"late","answerKind":"grounded",',
+      )).toBe(false);
+    }
     const reader = run.tools.find(tool => tool.id === appDataReads.health)!;
     expect(reader.inputSchema).toEqual(health.inputSchema);
     expect(Boolean(reader.nativeArgumentCorrection)).toBe(shared);
@@ -89,7 +107,7 @@ test.each(bases.flatMap(base => [base, `79:${base}:100000`]))(
       );
       expect(declaration?.inputSchema).not.toHaveProperty('properties.days');
     } else {
-      if (!scoped) {
+      if (!scoped && Object.hasOwn(saved, base)) {
         expect(fingerprint({ task: run.task, declaration })).toBe(saved[base]);
       }
       expect(declaration?.inputSchema).toHaveProperty('properties.days');

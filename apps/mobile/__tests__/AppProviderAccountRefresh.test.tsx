@@ -10,9 +10,11 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react-native';
 import { providerSuccess } from '@orot/model-runtime';
 import App from '../App';
+import { openFeatureModelChoices } from '../src/routes/testSupport/openFeatureModelChoices';
 import {
   apple,
   localData,
@@ -64,41 +66,48 @@ test('refreshes provider state after connected accounts sign in and sign out', a
     />,
   );
 
+  const openChatGPTDetail = async () => {
+    await fireEvent.press(await screen.findByTestId('settings-open-accounts'));
+    await fireEvent.press(
+      await screen.findByTestId('settings-external-provider-chatgpt'),
+    );
+    await screen.findByTestId('chatgpt-account-setup');
+  };
+  const returnToSettings = async (label: string) => {
+    await fireEvent.press(screen.getByTestId('navigation-back'));
+    await screen.findByRole('button', { name: label });
+    await fireEvent.press(screen.getByTestId('navigation-back'));
+    await screen.findByTestId('settings-title');
+  };
+  const openModelsAfterCredentialChange = async () => {
+    const priorCount = listAccounts.mock.calls.length;
+    await fireEvent.press(screen.getByTestId('settings-open-provider'));
+    await screen.findByTestId('settings-provider-screen');
+    await waitFor(() =>
+      expect(listAccounts.mock.calls.length).toBeGreaterThan(priorCount),
+    );
+  };
+
   await fireEvent.press(screen.getByTestId('navigation-tab-settings'));
-  await fireEvent.press(screen.getByTestId('settings-open-provider'));
-  await screen.findByTestId('settings-provider-screen');
-  if (!screen.queryByTestId('settings-provider-manage-accounts')) {
-    await fireEvent.press(screen.getByTestId('chatgpt-account-details'));
-  }
-  await fireEvent.press(
-    screen.getByTestId('settings-provider-manage-accounts'),
-  );
-  await screen.findByTestId('settings-accounts-screen');
+  await openChatGPTDetail();
   await waitFor(() =>
     expect(screen.getByTestId('chatgpt-account-action')).toBeEnabled(),
   );
   await fireEvent.press(screen.getByTestId('chatgpt-account-action'));
   await screen.findByTestId('chatgpt-account-0');
 
-  const beforeSignInReturn = listAccounts.mock.calls.length;
-  await fireEvent.press(screen.getByTestId('navigation-back'));
-  await screen.findByTestId('settings-provider-screen');
-  await waitFor(() =>
-    expect(listAccounts).toHaveBeenCalledTimes(beforeSignInReturn + 1),
-  );
-  await waitFor(() =>
-    expect(screen.getByTestId('settings-provider-load-models')).toBeEnabled(),
-  );
-  await fireEvent.press(screen.getByTestId('settings-provider-load-models'));
+  expect(services.signIn).toHaveBeenCalledTimes(1);
+  await returnToSettings('ChatGPT, 연결됨');
+  await openModelsAfterCredentialChange();
+  await openFeatureModelChoices('conversation', 'ChatGPT');
+  const refresh = await screen.findByTestId('settings-provider-load-models');
+  await waitFor(() => expect(refresh).toBeEnabled());
+  await fireEvent.press(refresh);
   await screen.findByText('GPT Synthetic');
+  expect(services.listModels).toHaveBeenCalledWith(account.issuedClientID);
 
-  if (!screen.queryByTestId('settings-provider-manage-accounts')) {
-    await fireEvent.press(screen.getByTestId('chatgpt-account-details'));
-  }
-  await fireEvent.press(
-    screen.getByTestId('settings-provider-manage-accounts'),
-  );
-  await screen.findByTestId('settings-accounts-screen');
+  await fireEvent.press(screen.getByTestId('navigation-back'));
+  await openChatGPTDetail();
   await waitFor(() =>
     expect(screen.getByTestId('chatgpt-account-sign-out')).toBeEnabled(),
   );
@@ -114,12 +123,17 @@ test('refreshes provider state after connected accounts sign in and sign out', a
     expect(screen.queryByTestId('chatgpt-account-sign-out')).toBeNull(),
   );
 
-  const beforeSignOutReturn = listAccounts.mock.calls.length;
-  await fireEvent.press(screen.getByTestId('navigation-back'));
-  await screen.findByTestId('settings-provider-screen');
-  await waitFor(() =>
-    expect(listAccounts).toHaveBeenCalledTimes(beforeSignOutReturn + 1),
-  );
+  expect(services.signOut).toHaveBeenCalledWith(account.issuedClientID);
+  await returnToSettings('ChatGPT, 연결 안 됨');
+  await openModelsAfterCredentialChange();
+  const providers = screen.getByTestId('conversation-feature-model-provider');
+  await waitFor(() => expect(providers).toBeEnabled());
+  await fireEvent.press(providers);
+  expect(
+    within(
+      await screen.findByTestId('conversation-feature-model-provider-choices'),
+    ).queryByText('ChatGPT'),
+  ).toBeNull();
   expect(screen.queryByTestId('settings-provider-load-models')).toBeNull();
   expect(screen.queryByText('GPT Synthetic')).toBeNull();
 });

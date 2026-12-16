@@ -25,6 +25,7 @@ import { appSpacing } from '../../layout/appSpacing';
 import { settingsListSurface } from '../settingsListColors';
 import { settingsSubsectionStyles } from '../SettingsSubsection';
 import type { AppNavigationRoute } from '../appNavigationRoute';
+import { openFeatureModelChoices } from '../testSupport/openFeatureModelChoices';
 import { recordsRouteTestProps } from '../testSupport/recordsRouteTestProps';
 
 jest.mock('../../storage/settingsConsentRepository', () => ({
@@ -131,6 +132,7 @@ test.each(['privacy', 'stay-then-discard', 'save'] as const)(
         }
         await fireEvent.press(back);
       } else {
+        await openFeatureModelChoices('conversation', 'Apple');
         const apple = await screen.findByRole('radio', {
           name: 'Apple Intelligence',
         });

@@ -2,7 +2,7 @@ import { act, fireEvent, screen } from '@testing-library/react-native';
 import { ActionSheetIOS } from 'react-native';
 
 /** Opens the real unit selector, then delivers only the explicit native choice. */
-export async function changeUnit(index: 0 | 1) {
+export async function changeUnit(index: 0 | 1 | 2) {
   const show = jest
     .spyOn(ActionSheetIOS, 'showActionSheetWithOptions')
     .mockImplementation((_options, callback) => callback(index));

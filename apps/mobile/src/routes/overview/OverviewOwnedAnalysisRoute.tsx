@@ -1,4 +1,4 @@
-import { useContext, useCallback, useLayoutEffect, useRef } from 'react';
+import { useCallback, useLayoutEffect, useRef } from 'react';
 import { AppButton } from '../../layout/AppButton';
 import { t } from '../../i18n';
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServiceTypes';
@@ -11,7 +11,6 @@ import { useAppRuntimeActive } from '../../appEntry/AppRuntimeActivation';
 import type { NavigationRouteOwnership } from '../../navigation/navigationRouteContracts';
 import { useRetainedRouteOwner } from '../../navigation/useRetainedRouteOwner';
 import { OverviewHealthPatternContent } from './OverviewHealthPatternContent';
-import { ConversationComposerFocus } from '../../ragConversation/ConversationComposerFocus';
 import type { HealthPatternRouteCapability } from './healthPatternScreenTypes';
 import { useOverviewHealthPatternRouteOwner } from './useOverviewHealthPatternRouteOwner';
 
@@ -98,10 +97,6 @@ function OverviewHealthPatternRoute({
       canAct,
       subscribe,
     });
-  const composer = useContext(ConversationComposerFocus);
-  const openComposer = useCallback(() => {
-    if (owner.canAct()) composer?.current?.focus();
-  }, [owner, composer]);
   return (
     <OverviewHealthPatternContent
       owner={owner}
@@ -118,7 +113,6 @@ function OverviewHealthPatternRoute({
       }
       weeks={weeks}
       onWeekChange={setWeeks}
-      openComposer={composer ? openComposer : undefined}
     />
   );
 }

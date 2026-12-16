@@ -24,10 +24,10 @@ import type {
   ProviderSelectionPresentation,
   ProviderSelectionStore,
 } from './types';
-
 interface ProviderSelectionFlowProps {
   readonly presentation?: ProviderSelectionPresentation;
   // Settings uses route-specific screens; AI keeps the combined feature flow.
+  readonly featureSections?: boolean;
   readonly screenTitle?: string;
   readonly screenIntroduction?: string;
   readonly navigationRouteKey?: string;
@@ -46,7 +46,6 @@ interface ProviderSelectionFlowProps {
     state: ProviderSelectionNavigationState,
   ) => void;
 }
-
 export interface ProviderSelectionNavigationState {
   readonly hasPendingSelection: boolean;
   readonly isSavingSelection: boolean;
@@ -57,6 +56,7 @@ export interface ProviderSelectionNavigationState {
 
 export default function ProviderSelectionFlow({
   presentation = 'feature',
+  featureSections,
   screenTitle,
   screenIntroduction,
   navigationRouteKey,
@@ -104,13 +104,14 @@ export default function ProviderSelectionFlow({
   const apiKeyOptions = apiKeyCatalog.options;
   useEffect(() => {
     let active = true;
+    if (presentation === 'settings-accounts') return;
     refreshSavedTextModel(selectionStore, apiKeyOptions, () => active).catch(
       () => undefined,
     );
     return () => {
       active = false;
     };
-  }, [selectionStore, apiKeyOptions]);
+  }, [selectionStore, apiKeyOptions, presentation]);
 
   const { selectedAccount, displayAccountID, cachedOptions, captureRefresh } =
     useConversationCatalogState({
@@ -213,6 +214,7 @@ export default function ProviderSelectionFlow({
       setOptions(appleOption ? [appleOption] : []);
     },
     onAction: actions.onAction,
+    onRefreshCatalog: actions.onRefreshCatalog,
     onSignOut: actions.onSignOut,
     onCancelSignIn: chatGPTServices.cancelSignIn,
     onOpenAccounts,
@@ -228,6 +230,7 @@ export default function ProviderSelectionFlow({
     >
       <ProviderSelectionScreen
         presentation={presentation}
+        featureSections={featureSections}
         navigationRouteKey={navigationRouteKey}
         screenTitle={screenTitle}
         screenIntroduction={screenIntroduction}
