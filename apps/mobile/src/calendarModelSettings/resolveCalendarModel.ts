@@ -3,6 +3,11 @@ import type {
   SelectedAiResolution,
   SelectedAiResolverOptions,
 } from '../aiFeatures/integration/provider';
+import { loadCatalogCalendarOption } from '../providers/apiKey/closedDecisions/calendarOption';
+import {
+  catalogDecisionsModel,
+  isCatalogDecisionsModel,
+} from '../providers/apiKey/closedDecisions/identity';
 import { calendarModelStore } from './calendarModelStore';
 import { isCalendarDecisionsProvider } from '../providers/calendarDecisions/calendarDecisionsIdentity';
 import { resolveCalendarDecisions } from '../providers/calendarDecisions/resolveCalendarDecisions';
@@ -16,6 +21,22 @@ export async function resolveCalendarModel(
   try {
     const selection = await store.load();
     if (!selection) return { status: 'selection-required' };
+    if (isCatalogDecisionsModel(selection.providerId, selection.modelId)) {
+      if (selection.modelId !== catalogDecisionsModel)
+        return { status: 'unavailable' };
+      const option = await loadCatalogCalendarOption(() => store.load());
+      return option?.recipient
+        ? {
+            status: 'ready',
+            selection,
+            option,
+            provider: option.provider,
+            modelId: selection.modelId,
+            recipient: option.recipient,
+            remoteProcessing: true,
+          }
+        : { status: 'unavailable' };
+    }
     // A stored choice from a provider without calendar support never routes data.
     if (
       !providerSupportsApiKeyFeature(

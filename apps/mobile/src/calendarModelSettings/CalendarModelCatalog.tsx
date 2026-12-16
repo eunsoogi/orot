@@ -1,3 +1,5 @@
+import { catalogCalendarOptionCurrent } from '../providers/apiKey/closedDecisions/calendarOption';
+import { isCatalogDecisionsModel } from '../providers/apiKey/closedDecisions/identity';
 import { FeatureCatalogRefreshButton } from '../providers/selection/SettingsFeatureCatalogAction';
 import { FeatureLanguageModelPicker } from '../providers/selection/FeatureLanguageModelPicker';
 import { resolveProviderSelection } from '../providers/selection/providerSelection';
@@ -59,6 +61,7 @@ export function CalendarModelCatalog({
       {section ? (
         <FeatureLanguageModelPicker
           testID="calendar-feature-model"
+          showDisconnectedFamilies
           options={all}
           cached={
             savedReadOnly
@@ -69,6 +72,10 @@ export function CalendarModelCatalog({
           pending={pending}
           disabled={loading || saving || section.disabled}
           allows={option =>
+            (isCatalogDecisionsModel(option.provider.id, option.modelId)
+              ? catalogCalendarOptionCurrent(option)
+              : apiKeyCatalog?.states?.[option.provider.id]?.status !==
+                'disconnected') &&
             resolveProviderSelection(
               { providerId: option.provider.id, modelId: option.modelId },
               all,

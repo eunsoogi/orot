@@ -3,6 +3,8 @@ export async function discoverApiModels(
   signal: AbortSignal,
   snapshot: () => Promise<{ revision: number; apiKey: string }>,
   isCurrent: (revision: number) => Promise<boolean>,
+  validModelId = (id: unknown): id is string =>
+    typeof id === 'string' && /^[a-zA-Z0-9._-]{1,200}$/.test(id),
 ): Promise<{ revision: number; ids: string[] }> {
   const { revision, apiKey } = await snapshot();
   const value = { apiKey };
@@ -13,11 +15,12 @@ export async function discoverApiModels(
     throw new Error('access');
   let response: Response;
   try {
-    response = await fetch('https://api.openai.com/v1/models', {
+    const options: RequestInit = {
       headers: { Authorization: `Bearer ${value.apiKey}` },
       signal,
       redirect: 'error',
-    });
+    };
+    response = await fetch('https://api.openai.com/v1/models', options);
   } catch {
     throw new Error('network');
   }
@@ -52,12 +55,7 @@ export async function discoverApiModels(
     revision,
     ids: [
       ...new Set(
-        payload.data.flatMap(item =>
-          typeof item?.id === 'string' &&
-          /^[a-zA-Z0-9._-]{1,200}$/.test(item.id)
-            ? [item.id]
-            : [],
-        ),
+        payload.data.flatMap(item => (validModelId(item?.id) ? [item.id] : [])),
       ),
     ],
   };
