@@ -5,9 +5,10 @@ import {
   type MealMenuItem,
 } from '@orot/domain';
 import { Fragment, useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
+import { PillTextInput } from '../layout/PillTextInput';
 import { AppSymbol } from '../layout/AppSymbol';
 import { AppText as Text } from '../layout/AppText';
 import { SettingsNotificationDivider } from '../routes/SettingsNotificationDivider';
@@ -83,27 +84,30 @@ export function MealMenuEditor({
               </Text>
               <View style={styles.row}>
                 <View style={styles.copy}>
-                  <TextInput
-                    accessibilityLabel={t('diet.detail.menuEditName')}
-                    accessibilityState={{ disabled }}
-                    defaultValue={item.name}
-                    editable={!disabled}
-                    maxLength={MEAL_LIMITS.menuNameLength}
-                    onEndEditing={event =>
-                      apply(
-                        renameMenuItem(
-                          meal,
-                          index,
-                          event.nativeEvent.text,
-                          now(),
-                        ),
-                      )
-                        .then(saved => saved || setResets(count => count + 1))
-                        .catch(() => setResets(count => count + 1))
-                    }
-                    style={styles.input}
-                    testID={`diet-meal-menu-item-${index}`}
-                  />
+                  <View style={styles.inputSlot}>
+                    <PillTextInput
+                      accessibilityLabel={t('diet.detail.menuEditName')}
+                      accessibilityState={{ disabled }}
+                      defaultValue={item.name}
+                      containerTestID={`diet-meal-menu-name-pill-${index}`}
+                      inputTypography={appTypography.title3}
+                      editable={!disabled}
+                      maxLength={MEAL_LIMITS.menuNameLength}
+                      onEndEditing={event =>
+                        apply(
+                          renameMenuItem(
+                            meal,
+                            index,
+                            event.nativeEvent.text,
+                            now(),
+                          ),
+                        )
+                          .then(saved => saved || setResets(count => count + 1))
+                          .catch(() => setResets(count => count + 1))
+                      }
+                      testID={`diet-meal-menu-item-${index}`}
+                    />
+                  </View>
                   {onEditFood ? (
                     <Pressable
                       accessibilityRole="button"
@@ -203,9 +207,6 @@ const styles = StyleSheet.create({
   empty: { color: appColors.secondary, fontSize: appFontSizes.callout },
   item: { gap: appSpacing.xs, paddingVertical: appSpacing.xs },
   row: {
-    // Draw the input underline across all controls, including when they wrap.
-    borderBottomColor: appColors.border,
-    borderBottomWidth: StyleSheet.hairlineWidth,
     alignItems: 'flex-start',
     flexDirection: 'row',
     gap: appSpacing.sm,
@@ -218,14 +219,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     columnGap: appSpacing.xs,
   },
-  input: {
-    color: appColors.text,
+  inputSlot: {
     flexBasis: 136,
     flexGrow: 1,
     flexShrink: 1,
     minWidth: 0,
-    ...appTypography.title3,
-    minHeight: 44,
   },
   remove: {
     width: 44,

@@ -1,3 +1,5 @@
+import { appRadii } from '../../layout/appRadii';
+import { appColors } from '../../layout/appColors';
 import '../../../test-support/mocks/hiddenSymbols';
 import { emptyMealNutrients, newMealFromPhotos } from '@orot/domain';
 import {
@@ -58,6 +60,10 @@ test.each([320, 760])(
     expect(screen.getByTestId('diet-meal-menu-item-1')).toBeVisible();
     expect(screen.getByTestId('diet-meal-menu-item-1')).toBeEnabled();
     const row = within(screen.getByTestId('diet-meal-menu-row-0'));
+    expect(row.getByTestId('diet-meal-menu-name-pill-0')).toHaveStyle({
+      borderRadius: appRadii.full,
+      backgroundColor: appColors.surface,
+    });
     expect(row.getByTestId('diet-meal-menu-item-0')).toHaveDisplayValue(
       menu.name,
     );

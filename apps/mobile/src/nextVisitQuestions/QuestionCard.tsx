@@ -101,6 +101,7 @@ export function QuestionCard<TReference extends NextVisitEvidenceReference>({
               accessibilityLabel={copy.review.questionLabel(number)}
               editable={!disabled}
               onChangeText={questionText => onUpdate({ questionText })}
+              pillTone={overviewWidget ? 'surface' : 'background'}
               style={styles.questionInput}
               testID={`next-visit-question-text-${index}`}
               value={question.questionText}
@@ -185,6 +186,7 @@ export function QuestionCard<TReference extends NextVisitEvidenceReference>({
               accessibilityLabel={copy.review.rationaleLabel(number)}
               editable={!disabled}
               onChangeText={rationale => onUpdate({ rationale })}
+              pillTone={overviewWidget ? 'surface' : 'background'}
               style={styles.rationaleInput}
               testID={`next-visit-question-rationale-${index}`}
               value={question.rationale}
