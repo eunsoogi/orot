@@ -1,4 +1,4 @@
-import type { ReactNode, Ref } from 'react';
+import type { ComponentRef, ReactNode, Ref } from 'react';
 import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 import { appColors } from './appColors';
 import { appRadii } from './appRadii';
@@ -8,7 +8,7 @@ import { appTypography } from './appTypography';
 type PillTextInputProps = Omit<TextInputProps, 'style'> & {
   readonly leading?: ReactNode;
   readonly containerTestID?: string;
-  readonly inputRef?: Ref<TextInput>;
+  readonly inputRef?: Ref<ComponentRef<typeof TextInput>>;
 };
 
 /** Share the existing borderless Food Search field with ordinary text inputs. */

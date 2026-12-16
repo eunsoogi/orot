@@ -20,7 +20,11 @@ export async function openSource(
   const modal = await screen.findByTestId(window + '-sheet');
   expect(modal).toHaveProp('presentationStyle', 'pageSheet');
   expect(modal).toHaveProp('allowSwipeDismissal', true);
-  expect(within(modal).getByTestId(window + '-grabber')).toBeTruthy();
+  expect(
+    within(modal).getByTestId(window + '-grabber', {
+      includeHiddenElements: true,
+    }),
+  ).toBeTruthy();
   if (dismissPicker) {
     // Drive the actual UIKit request-close callback, not a simulated physics claim.
     await fireEvent(modal, 'requestClose');

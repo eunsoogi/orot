@@ -1,3 +1,4 @@
+import { assertFeatureModelSelectLayout } from '../testSupport/assertFeatureModelSelectLayout';
 import { openFeatureModelChoices } from '../testSupport/openFeatureModelChoices';
 import '../../../test-support/mocks/deviceKeychain';
 import '../../../test-support/mocks/focusedRoute';
@@ -22,6 +23,7 @@ test('reopens all three tabs with owner-scoped saved choices and read-only catal
   const { files, listModels, selectionStore, route, replaceCredential } =
     settingsCatalogFixture();
   const first = await render(route());
+  assertFeatureModelSelectLayout('idle');
   await openFeatureModelChoices('conversation', 'ChatGPT');
   await waitFor(() =>
     expect(screen.getByTestId('settings-provider-load-models')).toBeEnabled(),
@@ -106,9 +108,9 @@ test('reopens all three tabs with owner-scoped saved choices and read-only catal
 
   await openFeatureModelChoices('voice', 'OpenAI API');
   await waitFor(() =>
-    expect(screen.getByTestId('voice-tool-model-gpt-6-sol')).toHaveProp(
-      'accessibilityState',
-      expect.objectContaining({ selected: true, disabled: true }),
+    expect(screen.getByTestId('voice-feature-model-tool')).toHaveProp(
+      'accessibilityValue',
+      { text: 'GPT-6 Sol' },
     ),
   );
   expect(screen.getByTestId('voice-feature-model-model-choice-0')).toHaveProp(
@@ -129,7 +131,7 @@ test('reopens all three tabs with owner-scoped saved choices and read-only catal
     .mocked(voiceSettingsStore.discoverModels)
     .mockRejectedValueOnce(new Error('network'));
   await fireEvent.press(screen.getByTestId('voice-model-refresh'));
-  expect(screen.getByTestId('voice-tool-model-gpt-6-sol')).toBeDisabled();
+  expect(screen.getByTestId('voice-feature-model-tool')).toBeDisabled();
   expect(screen.getByTestId('voice-settings-save')).toBeDisabled();
   await act(async () => replaceCredential());
   await waitFor(() =>
@@ -224,7 +226,10 @@ test('starts without cached choices and does not restore an unsaved voice draft'
   await fireEvent.press(
     await screen.findByTestId('voice-feature-model-model-choice-0'),
   );
-  await fireEvent.press(screen.getByTestId('voice-tool-model-gpt-6-sol'));
+  await fireEvent.press(screen.getByTestId('voice-feature-model-tool'));
+  await fireEvent.press(
+    await screen.findByRole('radio', { name: 'GPT-6 Sol' }),
+  );
   expect(screen.getByTestId('voice-settings-save')).toBeEnabled();
   expect(voiceSettingsStore.save).not.toHaveBeenCalled();
   await first.unmount();
