@@ -7,11 +7,14 @@ import { setupConversationRequestSources } from './conversationRequestSources';
  * so an interrupted upgrade leaves no partial index and setup can repeat.
  * Keep the set narrow: every index is maintained on each request save. */
 export const conversationRequestIndexDefinitions = [
-  // Timeline reads (session and version) and session-removal cleanup (session prefix).
-  'CREATE INDEX IF NOT EXISTS conversation_requests_session ON conversation_requests (session_id, session_version)',
-  // Session-removal cleanup, and answer-removal cleanup and removed-question checks by message.
+  // Timeline and list reads and session-removal cleanup. A session holds few
+  // versions, so the version filter needs no extra key column on every save.
+  'CREATE INDEX IF NOT EXISTS conversation_requests_session ON conversation_requests (session_id)',
+  // Session-removal cleanup.
   'CREATE INDEX IF NOT EXISTS conversation_completions_session ON conversation_completions (session_id)',
-  'CREATE INDEX IF NOT EXISTS conversation_completions_message ON conversation_completions (message_id)',
+  // Saves write message_id = request_id, which the primary key already finds;
+  // only completions whose message differs need this index, so saves skip it.
+  'CREATE INDEX IF NOT EXISTS conversation_completions_message ON conversation_completions (message_id) WHERE message_id <> request_id',
 ] as const;
 
 async function setupConversationRequestIndexes(tx: SqlExecutor) {
@@ -58,6 +61,6 @@ export async function setupConversationRequests(tx: SqlExecutor) {
   );
   await replaceTriggerDefinition(
     tx,
-    'CREATE TRIGGER conversation_completion_answer_removed AFTER DELETE ON conversation_artifacts BEGIN DELETE FROM conversation_completions WHERE message_id = OLD.id; DELETE FROM conversation_requests WHERE id = OLD.id AND session_id = OLD.session_id; END',
+    'CREATE TRIGGER conversation_completion_answer_removed AFTER DELETE ON conversation_artifacts BEGIN DELETE FROM conversation_completions WHERE (request_id = OLD.id AND message_id = OLD.id) OR (message_id = OLD.id AND message_id <> request_id); DELETE FROM conversation_requests WHERE id = OLD.id AND session_id = OLD.session_id; END',
   );
 }

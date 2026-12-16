@@ -12,7 +12,7 @@ import {
 } from '../testSupport/conversationRequestSessionFixture';
 
 const sessionSearch =
-  'USING INDEX conversation_requests_session (session_id=? AND session_version=?)';
+  'USING INDEX conversation_requests_session (session_id=?)';
 const tableScan =
   /^SCAN (conversation_requests|conversation_completions|r|c)$/u;
 
@@ -21,7 +21,7 @@ test('session lookups search conversation requests and completions by index', as
     await seed(database, 3);
     const readers = await sessionReaderStatements(database);
     expect(readers).toHaveLength(4);
-    const [timeline, display, , presentation] = readers;
+    const [timeline, display, list, presentation] = readers;
     const timelinePlan = await queryPlan(database, timeline!);
     expect(timelinePlan).toContain(
       `SEARCH conversation_requests ${sessionSearch}`,
@@ -34,20 +34,30 @@ test('session lookups search conversation requests and completions by index', as
     expect(displayPlan).toContain(
       'SEARCH c USING INDEX conversation_completions_message (message_id=?)',
     );
+    // The list page reaches each session's requests from the session row.
+    const listPlan = await queryPlan(database, list!);
+    expect(listPlan).toContain('SCAN rs');
+    expect(listPlan).toContain(`SEARCH r ${sessionSearch}`);
     const presentationPlan = await queryPlan(database, presentation!);
     expect(presentationPlan).toContain(
       'SEARCH r USING INDEX sqlite_autoindex_conversation_requests_1 (id=?) LEFT-JOIN',
     );
     expect(presentationPlan).toContain(`SEARCH r ${sessionSearch}`);
-    // The cross-session list page aggregates every session, so it visits every
-    // eligible request by design; it is compared for identical results below.
-    for (const lines of [timelinePlan, displayPlan, presentationPlan])
+    for (const lines of [timelinePlan, displayPlan, listPlan, presentationPlan])
       expect(lines.filter(line => tableScan.test(line))).toEqual([]);
     const cleanup = await sessionCleanupTriggerStatements(database);
     expect(cleanup).toHaveLength(4);
+    // Saves write message_id = request_id, so the message index stays empty.
+    expect(
+      (
+        await database.execute(
+          'SELECT count(*) AS n FROM conversation_completions INDEXED BY conversation_completions_message WHERE message_id <> request_id',
+        )
+      ).rows,
+    ).toEqual([{ n: 0 }]);
     for (const statement of cleanup) {
       const lines = await queryPlan(database, statement);
-      expect(lines.join('\n')).toMatch(/^SEARCH /u);
+      expect(lines.join('\n')).toMatch(/^(SEARCH |MULTI-INDEX OR)/u);
       expect(lines.filter(line => line.startsWith('SCAN'))).toEqual([]);
     }
   });
@@ -56,6 +66,16 @@ test('session lookups search conversation requests and completions by index', as
 test('indexed reads and session cleanup return the same rows in the same order as an unindexed table', async () => {
   await withMigratedDatabase(async ({ database }) => {
     await seed(database, 3);
+    // Completions whose message differs from the request take the partial
+    // message index path in answer removal and session removal.
+    for (const row of [
+      ['session-0-request-5', 'session-0', 'session-2-request-3'],
+      ['session-1-request-6', 'session-1', 'session-1-request-3'],
+    ])
+      await database.execute(
+        'INSERT INTO conversation_completions (request_id, session_id, message_id) VALUES (?, ?, ?)',
+        row,
+      );
     const statements = [
       ...(await sessionReaderStatements(database)),
       {
@@ -99,8 +119,21 @@ test('indexed reads and session cleanup return the same rows in the same order a
     expect(indexed.reads[0]!.length).toBeGreaterThan(0);
     expect(indexed.reads[2]!.length).toBe(3);
     expect(indexed.reads[3]!.length).toBeGreaterThan(0);
-    // Dropping the indexes restores the previous schema for these tables.
+    // Both mismatched completions are removed with their answer or session.
+    expect(
+      (indexed.removed[1] as { request_id: string }[]).some(row =>
+        ['session-0-request-5', 'session-1-request-6'].includes(row.request_id),
+      ),
+    ).toBe(false);
+    // Dropping the indexes and restoring the earlier answer-removal trigger
+    // restores the previous schema for these tables.
     for (const name of indexNames) await database.execute(`DROP INDEX ${name}`);
+    await database.execute(
+      'DROP TRIGGER conversation_completion_answer_removed',
+    );
+    await database.execute(
+      'CREATE TRIGGER conversation_completion_answer_removed AFTER DELETE ON conversation_artifacts BEGIN DELETE FROM conversation_completions WHERE message_id = OLD.id; DELETE FROM conversation_requests WHERE id = OLD.id AND session_id = OLD.session_id; END',
+    );
     expect(await observe()).toEqual(indexed);
   });
 });
