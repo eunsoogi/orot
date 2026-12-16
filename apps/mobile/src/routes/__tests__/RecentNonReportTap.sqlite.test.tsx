@@ -84,6 +84,7 @@ test.each([
       documentImportService: undefined,
       recordings: [],
     };
+    let sawContinuation = false;
     let select!: (tab: AppRootTab) => void;
     const loadMemories = () =>
       readSavedLocalMemoryDatabase(database, () => true);
@@ -95,7 +96,7 @@ test.each([
         originalProps.recordings[0]!,
         timestamp,
       );
-      await memory.append({
+      const sample = {
         id,
         text: body,
         vector: new Float32Array([1]),
@@ -106,10 +107,28 @@ test.each([
         reinforcements: 0,
         meta: {
           memoryKey: id,
-          kind: 'preference',
-          provenance: { sourceIds: [], reviewState: 'user_confirmed' },
+          kind: 'preference' as const,
+          provenance: { sourceIds: [], reviewState: 'user_confirmed' as const },
         },
-      });
+      };
+      await memory.append(sample);
+      if (kind === 'memory' && returnFirst) {
+        // Put more withdrawn entries ahead than the initial 21-row probe.
+        // The mounted route must reach the exact authorized older body.
+        for (let i = 0; i < 22; i += 1) {
+          const hidden = `synthetic-withdrawn-${i}`;
+          await memory.append({
+            ...sample,
+            id: hidden,
+            createdAt: sample.createdAt + i + 1,
+            meta: { ...sample.meta, memoryKey: hidden },
+          });
+          await database.execute(
+            'INSERT INTO agent_memory_removed_sources(source_id) VALUES (?)',
+            [hidden],
+          );
+        }
+      }
       jest
         .mocked(conversationExecutionNative)
         .mockReturnValue(recentTestExecution);
@@ -136,13 +155,15 @@ test.each([
         });
       jest
         .mocked(loadRecentMaterial)
-        .mockImplementation((before, options) =>
-          readProtectedRecentMaterialPage(
+        .mockImplementation(async (before, options) => {
+          const page = await readProtectedRecentMaterialPage(
             { database, isCurrent: () => true },
             before,
             options!,
-          ),
-        );
+          );
+          sawContinuation ||= page.kind === 'pending';
+          return page;
+        });
       expect(
         (await recentSourceReader.loadRecentSourceMaterial()).map(
           row => row.id,
@@ -165,6 +186,7 @@ test.each([
             ? 'records-recent-source-audio-43'
             : 'medical-document-source-0';
       await screen.findByTestId(memoryRow);
+      if (kind === 'memory' && returnFirst) expect(sawContinuation).toBe(true);
       if (returnFirst) {
         await act(async () => select('settings'));
         expect(screen.queryByTestId(memoryRow)).toBeNull();

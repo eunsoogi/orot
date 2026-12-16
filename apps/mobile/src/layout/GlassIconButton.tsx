@@ -20,6 +20,7 @@ type GlassIconNavigationAction = Readonly<{
   testID: string;
   primary?: boolean;
   destructive?: boolean;
+  neutralSelection?: boolean;
 }>;
 
 interface NativeProps extends ViewProps {
@@ -75,8 +76,13 @@ export function GlassIconButton({
   const invoke = () => {
     if (!disabled) onPress?.();
   };
-  const danger = navigationAction?.destructive === true;
-  const prominent = !danger && navigationAction?.primary === true;
+  const danger =
+    navigationAction?.neutralSelection !== true &&
+    navigationAction?.destructive === true;
+  const prominent =
+    !danger &&
+    navigationAction?.neutralSelection !== true &&
+    navigationAction?.primary === true;
   return NativeButton ? (
     <NativeButton
       symbolName={symbolName}

@@ -6,6 +6,7 @@ import {
   type TextStyle,
   useWindowDimensions,
 } from 'react-native';
+import { useFloatingSettingsInset } from './floatingSettingsInset';
 import { AppText } from './AppText';
 import { useAccessibilityFocus } from './useAccessibilityFocus';
 import { pageHeadingStyles } from './pageHeadingPresentation';
@@ -15,6 +16,8 @@ type Props = {
   readonly children: string;
   readonly testID?: string;
   readonly style?: TextStyle;
+  /** Adjacent header actions already share the same floating exclusion. */
+  readonly handlesFloatingSettings?: boolean;
   /** Moves VoiceOver to the title whenever this changes to a value, such as the id of
    * the record a screen has just shown, so focus lands on what opened. */
   readonly accessibilityFocusKey?: string | null;
@@ -30,7 +33,9 @@ export function PageHeading({
   style,
   accessibilityFocusKey,
   accessibilityLabel,
+  handlesFloatingSettings = false,
 }: Props) {
+  const trailing = useFloatingSettingsInset();
   const { fontScale } = useWindowDimensions();
   const ref = useAccessibilityFocus<ComponentRef<typeof Text>>(
     accessibilityFocusKey,
@@ -44,7 +49,13 @@ export function PageHeading({
       accessibilityLabel={accessibilityLabel}
       accessibilityRole="header"
       ref={ref}
-      style={style ? [title, style] : title}
+      style={
+        trailing && !handlesFloatingSettings
+          ? [title, style, { paddingEnd: trailing }]
+          : style
+            ? [title, style]
+            : title
+      }
       testID={testID}
     >
       {children}

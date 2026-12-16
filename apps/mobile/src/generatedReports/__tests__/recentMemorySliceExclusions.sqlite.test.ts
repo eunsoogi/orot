@@ -57,8 +57,23 @@ test('certifies exact exclusions for a full recent metadata slice in one SQLite 
     new AbortController().signal,
   );
   try {
+    const newerDenied = Array.from(
+      { length: 13 },
+      (_, index) => `denied-${String(20 - index).padStart(2, '0')}`,
+    );
+    for (const id of newerDenied) {
+      await file.database.execute(
+        'INSERT INTO agent_memory_records VALUES (?,1200,1,0)',
+        [id],
+      );
+      await file.database.execute(
+        'INSERT INTO agent_memory_removed_sources VALUES (?)',
+        [id],
+      );
+    }
     const first = await probe.read();
     expect(first.entries.map(entry => entry.cursor.id)).toEqual([
+      ...newerDenied,
       'h',
       'g',
       'f',
@@ -69,6 +84,7 @@ test('certifies exact exclusions for a full recent metadata slice in one SQLite 
       'a',
     ]);
     expect(first.entries.map(entry => entry.admitted?.id)).toEqual([
+      ...newerDenied.map(() => undefined),
       undefined,
       undefined,
       undefined,

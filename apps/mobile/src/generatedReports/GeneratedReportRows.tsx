@@ -177,7 +177,6 @@ export function GeneratedReportFrame({
   readonly destination: boolean;
   readonly children: ReactNode;
 }) {
-  const titleInset = useMaterialLibraryTitleInset();
   const library = destination && !selected;
   const Frame = library ? MaterialLibraryScreen : View;
   const contents = (
@@ -186,10 +185,7 @@ export function GeneratedReportFrame({
       testID="generated-report-browser"
     >
       {library ? (
-        // The Records destination shares the Settings page title.
-        <PageHeading style={titleInset} testID="generated-reports-title">
-          {t('records.generatedConversationMaterials')}
-        </PageHeading>
+        <GeneratedReportLibraryHeading />
       ) : (
         <AppText accessibilityRole="header" style={styles.heading}>
           {destination
@@ -201,6 +197,16 @@ export function GeneratedReportFrame({
     </Frame>
   );
   return contents;
+}
+
+/** Shared title for the saved browser and its metadata-only attachment view. */
+export function GeneratedReportLibraryHeading() {
+  const titleInset = useMaterialLibraryTitleInset();
+  return (
+    <PageHeading style={titleInset} testID="generated-reports-title">
+      {t('records.generatedConversationMaterials')}
+    </PageHeading>
+  );
 }
 
 export function GeneratedReportDescription({

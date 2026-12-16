@@ -1,4 +1,7 @@
-import { requestSharedBack } from '../test-support/requestSharedBack';
+import {
+  getSharedBack,
+  requestSharedBack,
+} from '../test-support/requestSharedBack';
 import '../test-support/mocks/backupReady';
 import '../test-support/mocks/bloodPressureImport';
 import '../test-support/mocks/observationImport';
@@ -12,6 +15,8 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { Alert } from 'react-native';
+import { openGeometry } from '../src/navigation/testSupport/navigationOpenGeometry';
+import { providerSelectionText } from '../src/providers/selection/text';
 import { navigationText } from '../src/i18n/navigation';
 import {
   apple,
@@ -28,44 +33,68 @@ import { createAppointmentStore } from '../test-support/appointmentStore';
 
 afterEach(() => jest.restoreAllMocks());
 
-test('opens connected accounts as a Settings detail and returns to the Settings root', async () => {
-  const store = createAppointmentStore();
-  await render(
-    <App
-      loadAppointments={async () => store.repository}
-      loadRecordings={async () => []}
-      aiFeatureServiceDependencies={providerDependencies({
-        listAccounts: jest.fn(async () => []),
-        listModels: jest.fn() as ChatGPTSelectionServices['listModels'],
-        signIn: jest.fn() as ChatGPTSelectionServices['signIn'],
-        signOut: jest.fn() as ChatGPTSelectionServices['signOut'],
-        cancelSignIn: jest.fn(),
-      })}
-    />,
-  );
+test.each(['compact', 'duo'] as const)(
+  'opens ChatGPT account details without model-picker copy and returns in %s',
+  async layout => {
+    const store = createAppointmentStore();
+    await render(
+      <App
+        loadAppointments={async () => store.repository}
+        loadRecordings={async () => []}
+        aiFeatureServiceDependencies={providerDependencies({
+          listAccounts: jest.fn(async () => []),
+          listModels: jest.fn() as ChatGPTSelectionServices['listModels'],
+          signIn: jest.fn() as ChatGPTSelectionServices['signIn'],
+          signOut: jest.fn() as ChatGPTSelectionServices['signOut'],
+          cancelSignIn: jest.fn(),
+        })}
+      />,
+    );
 
-  await fireEvent.press(screen.getByTestId('navigation-tab-settings'));
-  await fireEvent.press(screen.getByTestId('settings-open-accounts'));
-  expect(await screen.findByTestId('settings-accounts-screen')).toBeTruthy();
-  expect(
-    await screen.findByRole('header', { name: '외부 제공자' }),
-  ).toBeTruthy();
-  expect(screen.queryByTestId('chatgpt-account-setup')).toBeNull();
-  await fireEvent.press(
-    screen.getByTestId('settings-external-provider-chatgpt'),
-  );
-  expect(await screen.findByRole('header', { name: 'ChatGPT' })).toBeTruthy();
-  expect(await screen.findByTestId('chatgpt-account-setup')).toBeTruthy();
-  await requestSharedBack();
-  expect(
-    await screen.findByTestId('settings-external-provider-list'),
-  ).toBeTruthy();
-  expect(screen.queryByTestId('provider-option-0')).toBeNull();
-  await requestSharedBack();
-  await waitFor(() =>
-    expect(screen.getByTestId('settings-title')).toBeTruthy(),
-  );
-});
+    if (layout === 'duo') {
+      await fireEvent(
+        screen.getByTestId('navigation-window-geometry-sensor'),
+        'geometryChange',
+        {
+          nativeEvent: { ...openGeometry, navigationSide: 'right' },
+        },
+      );
+      expect(
+        await screen.findByTestId('navigation-right-rail-host'),
+      ).toBeVisible();
+    }
+    await fireEvent.press(screen.getByTestId('navigation-tab-settings'));
+    await fireEvent.press(screen.getByTestId('settings-open-accounts'));
+    expect(await screen.findByTestId('settings-accounts-screen')).toBeTruthy();
+    expect(
+      await screen.findByRole('header', { name: '외부 제공자' }),
+    ).toBeTruthy();
+    expect(screen.queryByTestId('chatgpt-account-setup')).toBeNull();
+    await fireEvent.press(
+      screen.getByTestId('settings-external-provider-chatgpt'),
+    );
+    expect(await screen.findByRole('header', { name: 'ChatGPT' })).toBeTruthy();
+    expect(await screen.findByTestId('chatgpt-account-setup')).toBeVisible();
+    expect(
+      await screen.findByTestId('chatgpt-empty-account-card'),
+    ).toBeVisible();
+    expect(screen.queryByText(providerSelectionText.introduction)).toBeNull();
+    expect(screen.getByTestId('chatgpt-account-privacy')).toBeVisible();
+    expect(screen.getByTestId('chatgpt-account-privacy-policy')).toBeVisible();
+    const backKind = layout === 'duo' ? 'visible' : 'gesture';
+    expect(getSharedBack().kind).toBe(backKind);
+    await requestSharedBack();
+    expect(
+      await screen.findByTestId('settings-external-provider-list'),
+    ).toBeTruthy();
+    expect(screen.queryByTestId('provider-option-0')).toBeNull();
+    expect(getSharedBack().kind).toBe(backKind);
+    await requestSharedBack();
+    await waitFor(() =>
+      expect(screen.getByTestId('settings-title')).toBeTruthy(),
+    );
+  },
+);
 
 test('keeps model selection and account management on separate Settings screens', async () => {
   const accountID = 'synthetic-account';

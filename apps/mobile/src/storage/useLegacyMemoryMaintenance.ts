@@ -5,6 +5,7 @@ import { conversationExecutionNative } from '../ragConversation/conversationExec
 import {
   subscribeLocalDataClear,
   subscribeLocalSourceDeletion,
+  sourceDeletionDetailsInDispatch,
 } from './localDataClearEvents';
 import {
   productionLegacyPorts,
@@ -196,7 +197,14 @@ function useProtectedLegacyMemoryMaintenance(
       }
     });
     const removeClear = subscribeLocalDataClear(restart);
-    const removeDelete = subscribeLocalSourceDeletion(restart);
+    const removeDelete = subscribeLocalSourceDeletion(origin => {
+      if (
+        origin === 'healthkit' &&
+        sourceDeletionDetailsInDispatch()?.recentCatalogUnchanged
+      )
+        return;
+      restart();
+    });
     schedule();
     return () => {
       disposed = true;
