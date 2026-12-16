@@ -173,7 +173,8 @@ export class NativeToolBindingChatModel extends NativeChatModel {
       options.tool_choice === undefined
         ? this.boundToolChoice
         : normalizeToolChoice(options.tool_choice);
-    const tools = choice === 'none' && !this.provider.capabilities.toolChoiceNone ? [] : this.boundTools;
+    const tools =
+      choice === 'none' && !this.provider.capabilities.toolChoiceNone ? [] : this.boundTools;
     if (tools.length > 0 && !this.provider.capabilities.toolCalling) fail('unsupported_capability');
     if (choice === 'required' && tools.length === 0) fail('invalid_request');
 

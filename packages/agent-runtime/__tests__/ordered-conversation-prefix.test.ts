@@ -37,9 +37,27 @@ describe('ordered Conversation request messages', () => {
   it('keeps the system block identical across first call, continuation, budget stop and next turn', () => {
     const system = (messages: readonly LanguageModelMessage[]) =>
       JSON.stringify(messages.filter((message) => message.role === 'system'));
-    const firstCall = toolPromptMessages(ordered(false), undefined, true, 'personal_records', allowed);
-    const continued = toolPromptMessages(ordered(false), call('c1', 'read_records'), true, undefined, allowed);
-    const stopped = toolPromptMessages(ordered(false), call('c1', 'read_records'), false, undefined, allowed);
+    const firstCall = toolPromptMessages(
+      ordered(false),
+      undefined,
+      true,
+      'personal_records',
+      allowed,
+    );
+    const continued = toolPromptMessages(
+      ordered(false),
+      call('c1', 'read_records'),
+      true,
+      undefined,
+      allowed,
+    );
+    const stopped = toolPromptMessages(
+      ordered(false),
+      call('c1', 'read_records'),
+      false,
+      undefined,
+      allowed,
+    );
     const nextTurn = toolPromptMessages(ordered(true), undefined, true, undefined, allowed);
     expect(new Set([firstCall, continued, stopped, nextTurn].map(system)).size).toBe(1);
     // Continuation appends after the same leading messages.

@@ -118,7 +118,13 @@ export function geminiRequestBody(request: LanguageModelRequest) {
     contents: toGeminiContents(request.messages),
     // Selection changes independently of the eligible declarations above.
     ...(request.tools?.length && request.toolChoice
-      ? { toolConfig: { functionCallingConfig: { mode: request.toolChoice === 'none' ? 'NONE' : 'ANY' } } }
+      ? {
+          toolConfig: {
+            functionCallingConfig: {
+              mode: request.toolChoice === 'none' ? 'NONE' : 'ANY',
+            },
+          },
+        }
       : {}),
     ...(Object.keys(generationConfig).length > 0 ? { generationConfig } : {}),
   };

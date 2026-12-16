@@ -96,9 +96,11 @@ export async function prepareModelToolOffers<T>(
     request: {
       ...narrowed,
       ...(tools ? { tools } : {}),
-      ...(request.conversationPrefix ? {
-        messages: filterToolHistory(request.messages, (name) => !denied.has(name)),
-      } : {}),
+      ...(request.conversationPrefix
+        ? {
+            messages: filterToolHistory(request.messages, (name) => !denied.has(name)),
+          }
+        : {}),
       ...(scout
         ? {
             messages: [

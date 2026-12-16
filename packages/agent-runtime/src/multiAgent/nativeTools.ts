@@ -42,46 +42,66 @@ export function withNativeTools<TResult>(
   const requiredKind = missingNativeEvidenceKind(context);
   const { execution, provider, actions } = context.options;
   const reads = availableEvidenceTools(context.options, state).filter(
-    (tool) => (!requiredKind || tool.sourceKind === requiredKind) &&
+    (tool) =>
+      (!requiredKind || tool.sourceKind === requiredKind) &&
       (!request.conversationPrefix || evidenceToolInScope(execution.allowedScope, tool)),
   );
-  const mutations = requiredKind || (request.conversationPrefix &&
-    !validLocalActions(actions, execution.allowedScope, context.options.confirmTerminalLocalAction))
-    ? [] : (actions ?? []);
-  const offeredTools = [...reads.filter((tool) => canReserveToolModelCall(tool, state)), ...mutations];
+  const mutations =
+    requiredKind ||
+    (request.conversationPrefix &&
+      !validLocalActions(
+        actions,
+        execution.allowedScope,
+        context.options.confirmTerminalLocalAction,
+      ))
+      ? []
+      : (actions ?? []);
+  const offeredTools = [
+    ...reads.filter((tool) => canReserveToolModelCall(tool, state)),
+    ...mutations,
+  ];
   const available =
     offeredTools.length > 0 &&
     state.toolCalls < executionLimit(state.budget, 'maxToolCalls') &&
     state.modelCalls < executionLimit(state.budget, 'maxModelCalls') &&
     evidenceSearchCapacity(state.budget, state.evidenceReferences.length) > 0;
   // Rebuild from this invocation's scope. No previous turn can supply declarations.
-  const tools = available ? offeredTools :
-    request.conversationPrefix && provider.capabilities.toolChoiceNone ? [...reads, ...mutations] : [];
+  const tools = available
+    ? offeredTools
+    : request.conversationPrefix && provider.capabilities.toolChoiceNone
+      ? [...reads, ...mutations]
+      : [];
   return {
     ...request,
-    messages: toolPromptMessages(request, context.nativeToolMessages, available, requiredKind,
-      new Set([...reads, ...mutations].map((tool) => tool.id))),
+    messages: toolPromptMessages(
+      request,
+      context.nativeToolMessages,
+      available,
+      requiredKind,
+      new Set([...reads, ...mutations].map((tool) => tool.id)),
+    ),
     ...(tools.length
       ? {
           // A factual reply without evidence retries with a mandatory tool; non-factual does not.
-          ...(!available ? { toolChoice: 'none' as const } : requiredKind ||
-          requireEvidence ||
-          (!context.options.task.isEvidenceIndependentResult &&
-            state.toolCalls === 0 &&
-            state.evidenceReferences.length === 0)
-            ? { toolChoice: 'required' as const }
-            : {}),
-          tools: conversationToolDefinitionsForProvider(
-            tools,
-            provider.capabilities,
-          ).map((definition) => {
-            const descriptions = context.options.task.nativeToolDescriptions;
-            const description =
-              descriptions && Object.hasOwn(descriptions, definition.name)
-                ? descriptions[definition.name]
-                : undefined;
-            return description ? { ...definition, description } : definition;
-          }),
+          ...(!available
+            ? { toolChoice: 'none' as const }
+            : requiredKind ||
+                requireEvidence ||
+                (!context.options.task.isEvidenceIndependentResult &&
+                  state.toolCalls === 0 &&
+                  state.evidenceReferences.length === 0)
+              ? { toolChoice: 'required' as const }
+              : {}),
+          tools: conversationToolDefinitionsForProvider(tools, provider.capabilities).map(
+            (definition) => {
+              const descriptions = context.options.task.nativeToolDescriptions;
+              const description =
+                descriptions && Object.hasOwn(descriptions, definition.name)
+                  ? descriptions[definition.name]
+                  : undefined;
+              return description ? { ...definition, description } : definition;
+            },
+          ),
         }
       : {}),
   };

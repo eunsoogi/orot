@@ -1,6 +1,9 @@
 import type { MultiAgentWorkflowOptions } from '@orot/agent-runtime';
 import { reportedCacheTokens } from '@orot/model-runtime';
-import { providerDiagnostic, readProviderDiagnosticsBridge } from './diagnostics';
+import {
+  providerDiagnostic,
+  readProviderDiagnosticsBridge,
+} from './diagnostics';
 
 type Observer = NonNullable<MultiAgentWorkflowOptions['onModelStage']>;
 
@@ -16,12 +19,19 @@ export function conversationModelDiagnostics(next?: Observer): Observer {
   };
   observer.cacheUsage = (read, creation) => {
     const { cachedInputTokens, cacheCreationInputTokens } = reportedCacheTokens(
-      Number.MAX_SAFE_INTEGER, read, creation,
+      Number.MAX_SAFE_INTEGER,
+      read,
+      creation,
     );
-    if (cachedInputTokens === undefined && cacheCreationInputTokens === undefined) return;
+    if (
+      cachedInputTokens === undefined &&
+      cacheCreationInputTokens === undefined
+    )
+      return;
     try {
       readProviderDiagnosticsBridge()?.reportPromptCache?.(
-        cachedInputTokens ?? null, cacheCreationInputTokens ?? null,
+        cachedInputTokens ?? null,
+        cacheCreationInputTokens ?? null,
       );
     } catch {
       // A missing or older bridge must not change the accepted answer.

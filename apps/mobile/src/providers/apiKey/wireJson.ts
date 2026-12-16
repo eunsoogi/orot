@@ -123,7 +123,8 @@ export function usageFrom(
   const inputTokens = tokenCount(rawInput);
   const outputTokens = tokenCount(rawOutput);
   if (inputTokens === undefined || outputTokens === undefined) return;
-  const totalTokens = tokenCount(total) ?? tokenCount(inputTokens + outputTokens);
+  const totalTokens =
+    tokenCount(total) ?? tokenCount(inputTokens + outputTokens);
   if (totalTokens === undefined) return;
   return {
     inputTokens,
@@ -143,7 +144,8 @@ export function splitInputUsageFrom(usage: Record<string, unknown>) {
     usage.cache_read_input_tokens,
     usage.cache_creation_input_tokens,
   );
-  const added = (cache.cachedInputTokens ?? 0) + (cache.cacheCreationInputTokens ?? 0);
+  const added =
+    (cache.cachedInputTokens ?? 0) + (cache.cacheCreationInputTokens ?? 0);
   return {
     ...cache,
     inputTokens: base.inputTokens + added,

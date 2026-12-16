@@ -144,7 +144,11 @@ class ChatGPTPlanStreamIterator implements AsyncIterator<ProviderResult<Language
       // Deltas are previews. The validated terminal packet owns private text.
       if (typeof event.text !== 'string') return this.finish(malformedResponse(), true);
       const toolCalls = normalizeToolCalls(event.toolCalls ?? []);
-      if (!toolCalls || (prepared.value.toolChoice === 'none' && toolCalls.length) || !this.streamedCallsMatch(toolCalls))
+      if (
+        !toolCalls ||
+        (prepared.value.toolChoice === 'none' && toolCalls.length) ||
+        !this.streamedCallsMatch(toolCalls)
+      )
         return this.finish(malformedResponse(), true);
       const response = nativeResponse(event, toolCalls);
       this.continuationsByCallID.settle(prepared.consumedContinuations, toolCalls, event);

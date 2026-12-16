@@ -123,8 +123,11 @@ export async function buildTaskRequest<TResult>(
     const research = effectiveInput.research;
     const first = bodyMessages[0];
     const split =
-      !compact && !correctionInstruction && provider.capabilities.orderedConversationPrefix &&
-      first?.role === 'user' && typeof first.content === 'string'
+      !compact &&
+      !correctionInstruction &&
+      provider.capabilities.orderedConversationPrefix &&
+      first?.role === 'user' &&
+      typeof first.content === 'string'
         ? contract.splitConversationTurn?.(first.content)
         : undefined;
     // The native request carries its actual offered tools with their schemas.
@@ -154,9 +157,7 @@ export async function buildTaskRequest<TResult>(
         ? contract.openBoundedSystemPrompt?.(effectiveInput)
         : undefined;
     const systemPrompt =
-      (compactContinuation === undefined
-        ? undefined
-        : `${compactContinuation}\n${capacity}`) ??
+      (compactContinuation === undefined ? undefined : `${compactContinuation}\n${capacity}`) ??
       compactSystem ??
       (closedPortable
         ? [
@@ -199,12 +200,17 @@ export async function buildTaskRequest<TResult>(
           ].join('\n'));
     // Keep history untrusted. Capacity, citation IDs, output constraints and the
     // current question may change on every call and must follow that history.
-    const messages = await formatRequestMessages(systemPrompt, split ? [
-      ...(split.history ? [{ role: 'user' as const, content: split.history }] : []),
-      ...(research ? [{ role: 'user' as const, content: capacity }] : []),
-      ...bodyMessages.slice(1),
-      { role: 'user', content: split.turn },
-    ] : bodyMessages);
+    const messages = await formatRequestMessages(
+      systemPrompt,
+      split
+        ? [
+            ...(split.history ? [{ role: 'user' as const, content: split.history }] : []),
+            ...(research ? [{ role: 'user' as const, content: capacity }] : []),
+            ...bodyMessages.slice(1),
+            { role: 'user', content: split.turn },
+          ]
+        : bodyMessages,
+    );
     const supportsMessages = messages.every((message) => {
       if (message.role === 'tool') return false;
       if (typeof message.content === 'string')

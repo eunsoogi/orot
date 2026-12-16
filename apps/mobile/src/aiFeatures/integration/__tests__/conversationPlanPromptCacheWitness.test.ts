@@ -226,7 +226,10 @@ test('repeated compatible Conversation requests report only accepted Plan termin
         }
       }
     }
-    expect(cache.mock.calls).toEqual([[0, null], [19, null]]);
+    expect(cache.mock.calls).toEqual([
+      [0, null],
+      [19, null],
+    ]);
     expect(terminalCounts).toEqual(
       cases.map(expected => expected.observedCount),
     );

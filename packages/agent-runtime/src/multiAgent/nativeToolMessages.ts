@@ -35,16 +35,18 @@ export function toolPromptMessages(
   requiredKind: string | undefined,
   allowed: ReadonlySet<string>,
 ): readonly LanguageModelMessage[] {
-  const required = available && requiredKind
-    ? `The task needs evidence from ${requiredKind}, which has not been searched. Choose a matching tool and its query before returning the final answer.`
-    : undefined;
+  const required =
+    available && requiredKind
+      ? `The task needs evidence from ${requiredKind}, which has not been searched. Choose a matching tool and its query before returning the final answer.`
+      : undefined;
   const continuation = nativeToolMessagesForRequest(prior);
-  if (!request.conversationPrefix) return [
-    ...request.messages,
-    { role: 'system', content: available ? instructions : exhausted },
-    ...(required ? [{ role: 'system' as const, content: required }] : []),
-    ...continuation,
-  ];
+  if (!request.conversationPrefix)
+    return [
+      ...request.messages,
+      { role: 'system', content: available ? instructions : exhausted },
+      ...(required ? [{ role: 'system' as const, content: required }] : []),
+      ...continuation,
+    ];
   const boundary = request.conversationPrefix.hasHistory ? 2 : 1;
   const guidance = available ? required : exhausted;
   return [

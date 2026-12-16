@@ -174,9 +174,12 @@ export function conversationTaskForRequest(options: RagConversationRunOptions) {
   return task === freshConversationTask &&
     options.workflow.provider?.capabilities?.orderedConversationPrefix &&
     (options.entryIntent ?? 'conversation') === 'conversation' &&
-    !options.photoEvidence?.length && !options.workflow.photoInput &&
-    !options.targetVisitEvidence && !options.dailyReportEvidence?.length &&
-    !options.typedPossibilityReport && !options.explicitPossibilityChoice
+    !options.photoEvidence?.length &&
+    !options.workflow.photoInput &&
+    !options.targetVisitEvidence &&
+    !options.dailyReportEvidence?.length &&
+    !options.typedPossibilityReport &&
+    !options.explicitPossibilityChoice
     ? orderedConversationTask
     : task;
 }

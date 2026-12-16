@@ -48,7 +48,12 @@ const first: LanguageModelRequest = {
   conversationPrefix: { hasHistory: false },
 };
 const continued: LanguageModelRequest = {
-  messages: [...system, capacity(1), turn('First synthetic question.'), ...lookup],
+  messages: [
+    ...system,
+    capacity(1),
+    turn('First synthetic question.'),
+    ...lookup,
+  ],
   tools,
   conversationPrefix: { hasHistory: false },
 };
@@ -85,58 +90,98 @@ describe.each([
   [
     'Anthropic',
     (request: LanguageModelRequest) =>
-      anthropicMessagesWire.generateRequest(syntheticAnthropicKey, 'claude-synthetic', request).body!,
+      anthropicMessagesWire.generateRequest(
+        syntheticAnthropicKey,
+        'claude-synthetic',
+        request,
+      ).body!,
     (request: LanguageModelRequest) =>
-      anthropicMessagesWire.stream!.request(syntheticAnthropicKey, 'claude-synthetic', request).body!,
+      anthropicMessagesWire.stream!.request(
+        syntheticAnthropicKey,
+        'claude-synthetic',
+        request,
+      ).body!,
     'messages',
   ],
   [
     'Gemini',
     (request: LanguageModelRequest) =>
-      geminiGenerateContentWire.generateRequest(syntheticGeminiKey, 'gemini-synthetic', request).body!,
+      geminiGenerateContentWire.generateRequest(
+        syntheticGeminiKey,
+        'gemini-synthetic',
+        request,
+      ).body!,
     (request: LanguageModelRequest) =>
-      geminiGenerateContentWire.stream!.request(syntheticGeminiKey, 'gemini-synthetic', request).body!,
+      geminiGenerateContentWire.stream!.request(
+        syntheticGeminiKey,
+        'gemini-synthetic',
+        request,
+      ).body!,
     'contents',
   ],
-] as const)('%s ordered Conversation wire', (_name, generate, stream, history) => {
-  it.each([
-    ['generate', generate],
-    ['stream', stream],
-  ] as const)('keeps instructions and tools as identical leading bytes (%s)', (_mode, serialize) => {
-    const bodies = [first, continued, exhausted, second].map(serialize);
-    const prefixes = bodies.map(body => prefixBefore(body, history));
-    // First request -> lookup continuation -> budget stop -> next turn.
-    expect(new Set(prefixes).size).toBe(1);
-    expect(prefixes[0]).toContain('Synthetic shared policy.');
-    expect(prefixes[0]).toContain('Synthetic tool policy.');
-    expect(prefixes[0]).toContain('read_records');
-    for (const body of bodies) {
-      // Per-call guidance and the turn never precede the history position.
-      expect(body.indexOf('Synthetic capacity')).toBeGreaterThan(body.indexOf(`"${history}":`));
-      expect(body).not.toContain('cache_control');
-      expect(body).not.toContain('cachedContent');
-    }
-    // Within one turn the continuation repeats the earlier bytes up to the turn.
-    const sameTurn = (body: string) =>
-      body.slice(0, body.indexOf('First synthetic question.'));
-    expect(sameTurn(bodies[1]).replace('capacity 1', 'capacity 2')).toBe(sameTurn(bodies[0]));
-  });
-});
+] as const)(
+  '%s ordered Conversation wire',
+  (_name, generate, stream, history) => {
+    it.each([
+      ['generate', generate],
+      ['stream', stream],
+    ] as const)(
+      'keeps instructions and tools as identical leading bytes (%s)',
+      (_mode, serialize) => {
+        const bodies = [first, continued, exhausted, second].map(serialize);
+        const prefixes = bodies.map(body => prefixBefore(body, history));
+        // First request -> lookup continuation -> budget stop -> next turn.
+        expect(new Set(prefixes).size).toBe(1);
+        expect(prefixes[0]).toContain('Synthetic shared policy.');
+        expect(prefixes[0]).toContain('Synthetic tool policy.');
+        expect(prefixes[0]).toContain('read_records');
+        for (const body of bodies) {
+          // Per-call guidance and the turn never precede the history position.
+          expect(body.indexOf('Synthetic capacity')).toBeGreaterThan(
+            body.indexOf(`"${history}":`),
+          );
+          expect(body).not.toContain('cache_control');
+          expect(body).not.toContain('cachedContent');
+        }
+        // Within one turn the continuation repeats the earlier bytes up to the turn.
+        const sameTurn = (body: string) =>
+          body.slice(0, body.indexOf('First synthetic question.'));
+        expect(sameTurn(bodies[1]).replace('capacity 1', 'capacity 2')).toBe(
+          sameTurn(bodies[0]),
+        );
+      },
+    );
+  },
+);
 
 describe('budget-only stop', () => {
   it('keeps declarations and forbids calls where the wire supports it', () => {
     const claude = JSON.parse(
-      anthropicMessagesWire.generateRequest(syntheticAnthropicKey, 'claude-synthetic', exhausted).body!,
+      anthropicMessagesWire.generateRequest(
+        syntheticAnthropicKey,
+        'claude-synthetic',
+        exhausted,
+      ).body!,
     );
     expect(claude.tools).toHaveLength(1);
     expect(claude.tool_choice).toEqual({ type: 'none' });
     const gemini = JSON.parse(
-      geminiGenerateContentWire.generateRequest(syntheticGeminiKey, 'gemini-synthetic', exhausted).body!,
+      geminiGenerateContentWire.generateRequest(
+        syntheticGeminiKey,
+        'gemini-synthetic',
+        exhausted,
+      ).body!,
     );
     expect(gemini.tools[0].functionDeclarations).toHaveLength(1);
-    expect(gemini.toolConfig).toEqual({ functionCallingConfig: { mode: 'NONE' } });
+    expect(gemini.toolConfig).toEqual({
+      functionCallingConfig: { mode: 'NONE' },
+    });
     const unchanged = JSON.parse(
-      geminiGenerateContentWire.generateRequest(syntheticGeminiKey, 'gemini-synthetic', second).body!,
+      geminiGenerateContentWire.generateRequest(
+        syntheticGeminiKey,
+        'gemini-synthetic',
+        second,
+      ).body!,
     );
     expect(unchanged.toolConfig).toBeUndefined();
   });
@@ -146,7 +191,9 @@ describe('budget-only stop', () => {
       {
         type: 'message',
         stop_reason: 'tool_use',
-        content: [{ type: 'tool_use', id: 'toolu_x', name: 'read_records', input: {} }],
+        content: [
+          { type: 'tool_use', id: 'toolu_x', name: 'read_records', input: {} },
+        ],
       },
       exhausted,
     );
@@ -154,7 +201,12 @@ describe('budget-only stop', () => {
     const gemini = geminiGenerateContentWire.parseGenerate(
       {
         candidates: [
-          { finishReason: 'STOP', content: { parts: [{ functionCall: { name: 'read_records', args: {} } }] } },
+          {
+            finishReason: 'STOP',
+            content: {
+              parts: [{ functionCall: { name: 'read_records', args: {} } }],
+            },
+          },
         ],
       },
       exhausted,
@@ -169,17 +221,31 @@ describe('Claude cache markers', () => {
 
   it('sends no marker on the production wire', () => {
     for (const request of [first, continued, exhausted, second]) {
-      expect(markers(anthropicRequestBody('claude-synthetic', request))).toBe(0);
+      expect(markers(anthropicRequestBody('claude-synthetic', request))).toBe(
+        0,
+      );
       for (const body of [
-        anthropicMessagesWire.generateRequest(syntheticAnthropicKey, 'claude-synthetic', request).body,
-        anthropicMessagesWire.stream!.request(syntheticAnthropicKey, 'claude-synthetic', request).body,
+        anthropicMessagesWire.generateRequest(
+          syntheticAnthropicKey,
+          'claude-synthetic',
+          request,
+        ).body,
+        anthropicMessagesWire.stream!.request(
+          syntheticAnthropicKey,
+          'claude-synthetic',
+          request,
+        ).body,
       ])
         expect(body).not.toContain('cache_control');
     }
   });
 
   it('places stable and history-end markers only in a synthetic authorized serialization', () => {
-    const withHistory = anthropicRequestBody('claude-synthetic', second, 'authorized');
+    const withHistory = anthropicRequestBody(
+      'claude-synthetic',
+      second,
+      'authorized',
+    );
     expect(markers(withHistory)).toBe(2);
     expect(withHistory.system).toEqual([
       {
@@ -196,14 +262,22 @@ describe('Claude cache markers', () => {
     });
     // The default five-minute lifetime: no explicit TTL, no current-turn marker.
     expect(JSON.stringify(withHistory)).not.toContain('ttl');
-    expect(opening.content.slice(1).some((block: object) => 'cache_control' in block)).toBe(false);
-    expect(markers(anthropicRequestBody('claude-synthetic', first, 'authorized'))).toBe(1);
+    expect(
+      opening.content
+        .slice(1)
+        .some((block: object) => 'cache_control' in block),
+    ).toBe(false);
+    expect(
+      markers(anthropicRequestBody('claude-synthetic', first, 'authorized')),
+    ).toBe(1);
   });
 
   it.each([
     ['no tools', { ...second, tools: undefined }],
     ['no ordered boundary', { ...second, conversationPrefix: undefined }],
   ])('sends no marker with %s', (_case, request) => {
-    expect(markers(anthropicRequestBody('claude-synthetic', request, 'authorized'))).toBe(0);
+    expect(
+      markers(anthropicRequestBody('claude-synthetic', request, 'authorized')),
+    ).toBe(0);
   });
 });

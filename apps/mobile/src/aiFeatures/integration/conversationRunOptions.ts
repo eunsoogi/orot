@@ -229,7 +229,9 @@ export function observeConversationMain(
           ...options,
           workflow: {
             ...options.workflow,
-            onModelStage: conversationModelDiagnostics(options.workflow.onModelStage),
+            onModelStage: conversationModelDiagnostics(
+              options.workflow.onModelStage,
+            ),
           },
         },
         invocation,

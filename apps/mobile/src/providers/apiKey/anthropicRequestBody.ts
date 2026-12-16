@@ -77,10 +77,19 @@ export function anthropicRequestBody(
   // The production wire does not opt in. A synthetic authorized serialization
   // can place one marker after tools + system, and one after real history.
   // No top-level auto marker, explicit TTL or marker on the current turn.
-  const cache = cachePolicy === 'authorized' && request.conversationPrefix &&
-    request.tools?.length && system && first?.role === 'user' && first.content[0]?.type === 'text';
+  const cache =
+    cachePolicy === 'authorized' &&
+    request.conversationPrefix &&
+    request.tools?.length &&
+    system &&
+    first?.role === 'user' &&
+    first.content[0]?.type === 'text';
   const cache_control = { type: 'ephemeral' };
-  if (cache && request.conversationPrefix?.hasHistory && first.content.length > 1)
+  if (
+    cache &&
+    request.conversationPrefix?.hasHistory &&
+    first.content.length > 1
+  )
     first.content[0] = { ...first.content[0], cache_control };
   const strict = (request.tools?.length ?? 0) <= anthropicStrictToolLimit;
   return {
@@ -97,13 +106,25 @@ export function anthropicRequestBody(
           })),
         }
       : {}),
-    ...(system ? { system: cache ? [{ type: 'text', text: system, cache_control }] : system } : {}),
+    ...(system
+      ? {
+          system: cache
+            ? [{ type: 'text', text: system, cache_control }]
+            : system,
+        }
+      : {}),
     messages,
     max_tokens: request.maxOutputTokens ?? defaultMaxTokens,
     // Required selection is enforced at parse time because some models reject
     // forced calls. A budget stop uses the supported explicit prohibition.
     // https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools
-    ...(request.tools?.length ? { tool_choice: { type: request.toolChoice === 'none' ? 'none' : 'auto' } } : {}),
+    ...(request.tools?.length
+      ? {
+          tool_choice: {
+            type: request.toolChoice === 'none' ? 'none' : 'auto',
+          },
+        }
+      : {}),
     ...(request.responseFormat
       ? {
           output_config: {

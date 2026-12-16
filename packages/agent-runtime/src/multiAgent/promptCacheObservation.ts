@@ -1,4 +1,8 @@
-import { reportedCacheTokens, type LanguageModelCapabilities, type TokenUsage } from '@orot/model-runtime';
+import {
+  reportedCacheTokens,
+  type LanguageModelCapabilities,
+  type TokenUsage,
+} from '@orot/model-runtime';
 import { reportModelStage, type ModelStageObserver } from './modelStageDiagnostics';
 
 /** Classify the metric attached by the provider to this accepted response.
@@ -16,7 +20,8 @@ export function observePromptCache(
     usage?.cacheCreationInputTokens,
   );
   if (capabilities.reportsCacheReadStatus) {
-    const status = read === undefined ? 'unknown' : read === 0 ? 'reported_zero' : 'reported_positive';
+    const status =
+      read === undefined ? 'unknown' : read === 0 ? 'reported_zero' : 'reported_positive';
     reportModelStage(observer, `chatgpt_prompt_cache_${status}`, 'completed');
   }
   if (read === undefined && creation === undefined) return;

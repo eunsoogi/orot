@@ -50,12 +50,18 @@ describe('ordered Conversation task', () => {
     expect(conversationTaskForRequest(options({}))).toBe(freshConversationTask);
     expect(
       conversationTaskForRequest(
-        options({ orderedConversationPrefix: true }, { entryIntent: 'possibilities' }),
+        options(
+          { orderedConversationPrefix: true },
+          { entryIntent: 'possibilities' },
+        ),
       ),
     ).not.toBe(orderedConversationTask);
     expect(
       conversationTaskForRequest(
-        options({ orderedConversationPrefix: true }, { typedPossibilityReport: true }),
+        options(
+          { orderedConversationPrefix: true },
+          { typedPossibilityReport: true },
+        ),
       ),
     ).toBe(freshConversationTask);
   });
@@ -77,7 +83,11 @@ describe('ordered Conversation task', () => {
       question: 'Synthetic now?',
     });
     const fresh = splitConversationTurn(
-      JSON.stringify({ previousConversation: [], priorDialogue: [], question: 'q' }),
+      JSON.stringify({
+        previousConversation: [],
+        priorDialogue: [],
+        question: 'q',
+      }),
     );
     expect(fresh.history).toBeUndefined();
     expect(JSON.parse(fresh.turn)).toEqual({

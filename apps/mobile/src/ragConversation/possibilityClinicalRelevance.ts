@@ -240,7 +240,9 @@ export function withVersionedConversationPrompt(
   taskVersion: '75' | '75-prefix' | '77' | '78' | '84' | '86' | '88',
   lookup?: Pick<
     Task,
-    'requiresEvidenceFromStream' | 'requiredEvidenceLookupMessages' | 'splitConversationTurn'
+    | 'requiresEvidenceFromStream'
+    | 'requiredEvidenceLookupMessages'
+    | 'splitConversationTurn'
   >,
 ): Task {
   const base = originalTasks.get(task);
