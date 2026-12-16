@@ -1,3 +1,4 @@
+import { reportOrdinaryPhoneGeometry } from '../test-support/reportOrdinaryPhoneGeometry';
 import {
   getSharedBack,
   requestSharedBack,
@@ -80,6 +81,7 @@ test.each(['compact', 'duo'] as const)(
     expect(screen.queryByText(providerSelectionText.introduction)).toBeNull();
     expect(screen.getByTestId('chatgpt-account-privacy')).toBeVisible();
     expect(screen.getByTestId('chatgpt-account-privacy-policy')).toBeVisible();
+    if (layout === 'compact') await reportOrdinaryPhoneGeometry();
     const backKind = layout === 'duo' ? 'visible' : 'gesture';
     expect(getSharedBack().kind).toBe(backKind);
     await requestSharedBack();

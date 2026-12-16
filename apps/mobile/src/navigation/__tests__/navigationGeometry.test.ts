@@ -159,7 +159,7 @@ test('waits for actual hinge evidence and keeps compact Duo contextual', () => {
   expect(
     hasNavigationDuoGeometry(
       sample({
-        hasHinge: false,
+        hingeObservationPending: true,
         reservedRegions: [
           {
             id: 'division',
