@@ -1,3 +1,5 @@
+import { APPLE_PCC_PROVIDER_ID } from './privateCloudCompute';
+import type { ProviderSelectionOption } from './types';
 import { StyleSheet } from 'react-native';
 import { appColors } from '../../layout/appColors';
 import { modelSettingsPageGap } from '../../layout/providerSettingsPresentation';
@@ -85,3 +87,14 @@ export const providerSelectionScreenStyles = StyleSheet.create({
   introduction: { color: appColors.secondary, fontSize: appFontSizes.headline },
   error: { color: appColors.danger },
 });
+
+export function canShowRemoteSelectionSummary(
+  options: readonly ProviderSelectionOption[],
+) {
+  return options.some(
+    option =>
+      option.privacyBoundary !== 'on-device' &&
+      option.provider.id !== APPLE_PCC_PROVIDER_ID &&
+      !option.catalogGroup,
+  );
+}

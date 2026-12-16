@@ -6,6 +6,7 @@ import type { ApiKeyCatalogControls } from '../providers/apiKey/useApiKeySelecti
 
 /** Presentation inputs remain independent from the context-owned storage services. */
 export type CalendarModelSettingsPanelProps = {
+  readonly featureSection?: import('../providers/selection/FeatureSectionState').FeatureSectionState;
   readonly options: readonly ProviderSelectionOption[];
   readonly chatGPTSetup?: ChatGPTAccountSetup;
   readonly apiKeyCatalog?: ApiKeyCatalogControls;

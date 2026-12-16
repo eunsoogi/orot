@@ -22,17 +22,10 @@ const setup: ChatGPTAccountSetup = {
   onSignOut: jest.fn(),
   onCancelSignIn: jest.fn(),
 };
-test('account sections and actions share the model settings presentation contract', async () => {
+test('the ChatGPT detail action shares the model settings presentation contract', async () => {
   const view = await render(<SettingsAccountsPanels setup={setup} />);
-  // Subscription and API identities share peer section headings.
-  for (const [title, style] of [
-    ['ChatGPT', providerSettingsStyles.heading],
-    ['OpenAI API', providerSettingsStyles.heading],
-  ] as const) {
-    expect(
-      StyleSheet.flatten(view.getByRole('header', { name: title }).props.style),
-    ).toEqual(expect.objectContaining(StyleSheet.flatten(style)));
-  }
+  // Dedicated route headings are verified through the Settings navigation entry.
+  expect(view.queryByRole('header')).toBeNull();
   expect(
     StyleSheet.flatten(view.getByTestId('chatgpt-account-action').props.style),
   ).toEqual(StyleSheet.flatten(providerSettingsStyles.action));

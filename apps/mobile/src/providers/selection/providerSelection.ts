@@ -45,6 +45,19 @@ export function filterSelectableProviders(
   );
 }
 
+export function findSelectedOption(
+  options: readonly ProviderSelectionOption[],
+  selection: ProviderSelection | null,
+) {
+  return selection
+    ? options.find(
+        option =>
+          option.provider.id === selection.providerId &&
+          option.modelId === selection.modelId,
+      )
+    : undefined;
+}
+
 export function resolveProviderSelection(
   selection: ProviderSelection | null,
   options: readonly ProviderSelectionOption[],
@@ -53,11 +66,7 @@ export function resolveProviderSelection(
   if (!selection) return { ok: false, reason: 'selection-required' };
 
   // Both identifiers must still match; availability changes never choose another provider.
-  const selected = options.find(
-    option =>
-      option.provider.id === selection.providerId &&
-      option.modelId === selection.modelId,
-  );
+  const selected = findSelectedOption(options, selection);
   if (!selected) return { ok: false, reason: 'selection-unavailable' };
   if (selected.availability.status === 'unavailable') {
     return {

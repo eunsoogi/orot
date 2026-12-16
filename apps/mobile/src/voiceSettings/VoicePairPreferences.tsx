@@ -10,6 +10,7 @@ import { openAiVoicePreferencesDraftReader } from './openAiVoiceFormRead';
 /** A stale catalog can show committed preferences, but it cannot stage an edit. */
 export function VoicePairPreferences({
   revision,
+  saveRevision,
   saved,
   cached,
   editable,
@@ -19,6 +20,7 @@ export function VoicePairPreferences({
   onDraftChange,
 }: {
   readonly revision: number;
+  readonly saveRevision?: number;
   readonly saved?: RestorableLiveResponsesSettings;
   readonly cached: boolean;
   readonly editable: boolean;
@@ -46,6 +48,7 @@ export function VoicePairPreferences({
         store: reader,
         authorityRevision: revision,
       })}
+      saveRevision={saveRevision ?? override?.saveRevision}
     />
   );
   return (
