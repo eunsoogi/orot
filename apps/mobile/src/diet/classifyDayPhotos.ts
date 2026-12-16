@@ -7,6 +7,7 @@ import {
 import type { SupportedPhotoInput } from './mealMenuRecognitionGate';
 import { sendUntilAborted } from './mealMenuRecognitionSend';
 import type { DayPhoto } from './mealPhotoNative';
+import { isCalendarDecisionsProvider } from '../providers/calendarDecisions/calendarDecisionsIdentity';
 import { resolveDietClassificationPhoto } from './dietClassificationModel';
 
 // The photo adapter is shared, but the selected destination and grant are independent.
@@ -166,6 +167,10 @@ export async function classifyDay(
       progress(completedCount);
     }
   };
+  // Match the native Diet lane and keep one shared Decisions slot available to Calendar.
+  const transportLimit = isCalendarDecisionsProvider(target.providerId)
+    ? 3
+    : concurrency;
   const workerCount = Math.max(
     1,
     Math.min(Math.trunc(concurrency) || 1, batches.length),

@@ -4,10 +4,18 @@ import { t } from '../../i18n';
 import { AppButton } from '../../layout/AppButton';
 import { AppText } from '../../layout/AppText';
 import {
-  dietClassificationModelStore as store,
+  dietClassificationModelStore,
   dietClassificationOption,
   loadDietClassificationSelection,
 } from '../../diet/dietClassificationModel';
+import {
+  mealMenuClassificationModelStore,
+  mealMenuClassificationOption,
+  loadMealMenuClassificationSelection,
+} from '../../diet/mealMenuClassificationModel';
+import { useDietDecisionsPicker } from './useDietDecisionsCatalog';
+import { prepareFeaturePhotoModelAccount } from '../calendarDecisions/mealPhotoDecisionsAdapter';
+import { isMenuResponsesOptionCurrent } from '../openAiResponses/openAiResponsesMenuAdapter';
 import { useFeatureModelCommit } from './FeatureModelCommitSurface';
 import { useNavigationRouteActions } from '../../navigation/useNavigationRouteActions';
 import { FeatureLanguageModelPicker } from './FeatureLanguageModelPicker';
@@ -23,12 +31,19 @@ type Busy = (pending: boolean, saving: boolean) => void;
 /** Day classification uses its own selection, not Calendar's grant or the menu-photo model. */
 export function FeatureDietModelPanel({
   section,
-  options,
+  options: baseOptions,
   cached,
   chatGPTSetup,
   onBusy,
   apiKeyCatalog,
+  kind = 'diet',
+  extras,
 }: {
+  readonly kind?: 'diet' | 'menu';
+  readonly extras?: Pick<
+    React.ComponentProps<typeof FeatureLanguageModelPicker>,
+    'extraFamily' | 'extraCatalogAction'
+  >;
   readonly section: FeatureSectionState;
   readonly options: readonly ProviderSelectionOption[];
   readonly cached: readonly ProviderSelectionOption[];
@@ -38,6 +53,14 @@ export function FeatureDietModelPanel({
     typeof FeatureLanguageModelPicker
   >['apiKeyCatalog'];
 }) {
+  const menu = kind === 'menu';
+  const store = menu
+    ? mealMenuClassificationModelStore
+    : dietClassificationModelStore;
+  const loadSelection = menu
+    ? loadMealMenuClassificationSelection
+    : loadDietClassificationSelection;
+  const allows = menu ? mealMenuClassificationOption : dietClassificationOption;
   const [saved, setSaved] = useState<ProviderSelection | null>(null);
   const [pending, setPending] = useState<ProviderSelectionOption | null>(null);
   const [loading, setLoading] = useState(true);
@@ -45,6 +68,10 @@ export function FeatureDietModelPanel({
   const [saveError, setSaveError] = useState(false);
   const [saving, setSaving] = useState(false);
   const focused = useIsFocused();
+  const { options, pickerProps } = useDietDecisionsPicker(
+    !menu && focused,
+    baseOptions,
+  );
   const epoch = useRef(0);
   const activeRequest = useRef(false);
   const mounted = useRef(false);
@@ -63,7 +90,7 @@ export function FeatureDietModelPanel({
       return;
     }
     let current = true;
-    loadDietClassificationSelection().then(
+    loadSelection().then(
       value => {
         if (!current) return;
         setSaved(value);
@@ -79,7 +106,7 @@ export function FeatureDietModelPanel({
     return () => {
       current = false;
     };
-  }, [focused]);
+  }, [focused, loadSelection]);
   useEffect(() => {
     onBusy(Boolean(pending), saving);
   }, [pending, saving, onBusy]);
@@ -88,7 +115,8 @@ export function FeatureDietModelPanel({
       item =>
         item.provider === choice.provider &&
         item.modelId === choice.modelId &&
-        dietClassificationOption(item),
+        allows(item) &&
+        isMenuResponsesOptionCurrent(item),
     );
   const save = async () => {
     if (
@@ -121,14 +149,19 @@ export function FeatureDietModelPanel({
         providerId: pending.provider.id,
         modelId: pending.modelId,
       };
+      const canWrite = await prepareFeaturePhotoModelAccount(
+        kind,
+        pending,
+        current,
+      );
       const committed = await store.replaceOwned(
         expected,
         target,
         captured,
-        current,
+        canWrite,
       );
-      if (!current() || !committed?.())
-        throw new Error('Day model selection changed');
+      if (!canWrite() || !committed?.())
+        throw new Error('Feature photo model selection changed');
       setSaved(target);
       setPending(null);
     } catch {
@@ -145,7 +178,7 @@ export function FeatureDietModelPanel({
     section.active && pending
       ? {
           label,
-          id: 'confirm-diet-model',
+          id: 'confirm-' + kind + '-model',
           testID: 'provider-selection-confirm',
           blocked: disabled,
           busy: saving,
@@ -158,7 +191,7 @@ export function FeatureDietModelPanel({
   const hasDock = useNavigationRouteActions(
     [
       {
-        id: 'confirm-diet-model',
+        id: 'confirm-' + kind + '-model',
         label,
         accessibilityLabel: label,
         testID: 'provider-selection-confirm',
@@ -173,14 +206,15 @@ export function FeatureDietModelPanel({
   return (
     <>
       <FeatureLanguageModelPicker
-        testID="diet-feature-model"
+        {...(extras ?? pickerProps)}
+        testID={kind + '-feature-model'}
         options={options}
         cached={cached}
         chatGPTSetup={chatGPTSetup}
         saved={saved}
         pending={pending}
         disabled={loading || loadError || saving || section.disabled}
-        allows={dietClassificationOption}
+        allows={allows}
         onChoose={option => {
           setPending(option);
           setSaveError(false);

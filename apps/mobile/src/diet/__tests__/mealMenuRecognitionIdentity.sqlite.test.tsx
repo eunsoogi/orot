@@ -89,7 +89,10 @@ test.each(['registration', 'manual'] as const)(
         fence: () => () => true,
         subscribeModel: () => () => {},
       });
-      expect(await ports.agree(photo.input)).toBe(true);
+      const review = await ports.check('manual');
+      if (review.status !== 'consent_required')
+        throw new Error('Expected owned consent review');
+      expect(await ports.agree(review.input)).toBe(true);
       const gate = await ports.check(trigger);
       if (gate.status !== 'ready')
         throw new Error('Expected authorized analysis');

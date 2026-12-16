@@ -1,10 +1,19 @@
+import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
+import { calendarModelStore } from '../calendarModelSettings/calendarModelStore';
+import { APPLE_FOUNDATION_MODEL_SELECTION_ID } from '../providers/selection/options';
 import { resolveFeaturePhotoInput } from '../aiFeatures/integration/featurePhotoInput';
 import { resolveSelectedAiProvider } from '../aiFeatures/integration/provider';
-import { calendarModelStore } from '../calendarModelSettings/calendarModelStore';
-import { resolveCalendarModel } from '../calendarModelSettings/resolveCalendarModel';
 import { KeychainProviderSelectionStore } from '../providers/selection/keychainSelectionStore';
-import type { ProviderSelectionOption } from '../providers/selection/types';
+import type {
+  ProviderSelection,
+  ProviderSelectionOption,
+} from '../providers/selection/types';
 import { imageInputPort } from '../providers/imageInputPort';
+import { isCalendarDecisionsProvider } from '../providers/calendarDecisions/calendarDecisionsIdentity';
+import {
+  isMealPhotoDecisionsOption,
+  resolveMealPhotoDecisions,
+} from '../providers/calendarDecisions/mealPhotoDecisionsAdapter';
 
 export const dietClassificationModelStore = new KeychainProviderSelectionStore(
   'com.orot.mobile.diet-classification-selection.v1',
@@ -14,49 +23,92 @@ export const dietClassificationModelStore = new KeychainProviderSelectionStore(
  * availability and the original day-photo grant again at send time. */
 export function dietClassificationOption(option: ProviderSelectionOption) {
   if (option.availability.status !== 'available') return false;
+  if (isCalendarDecisionsProvider(option.provider.id))
+    return isMealPhotoDecisionsOption(option);
   const imagePort = imageInputPort(option.provider, option.recipient ?? '');
   return imagePort?.port.model === option.modelId;
 }
 
-/** Earlier installs used Calendar selection for the day classifier. Keep that
- * effective choice until a distinct override is saved; never copy a grant. */
+type OwnedDietSelection = {
+  readonly selected: ProviderSelection | null;
+  readonly legacyLocal: boolean;
+  readonly owns: () => boolean;
+};
+
+/** Diet has never exposed a clear operation. Only the exact formerly effective
+ * local model may bridge a truly absent Diet slot; never inherit an external
+ * destination or write a new choice or grant. Keep both owners live for this read. */
+async function readOwnedDietSelection(): Promise<OwnedDietSelection> {
+  const dietCurrent = dietClassificationModelStore.liveWitness();
+  if (!dietCurrent)
+    throw new Error('Diet classification selection unavailable');
+  const explicit = await dietClassificationModelStore.loadStrict();
+  if (!dietCurrent()) throw new Error('Diet classification selection changed');
+  if (explicit)
+    return { selected: explicit, legacyLocal: false, owns: dietCurrent };
+
+  try {
+    const calendarCurrent = calendarModelStore.liveWitness();
+    if (calendarCurrent) {
+      const legacy = await calendarModelStore.loadStrict();
+      const owns = () => dietCurrent() && calendarCurrent();
+      if (
+        owns() &&
+        legacy?.providerId === APPLE_PROVIDER_ID &&
+        legacy.modelId === APPLE_FOUNDATION_MODEL_SELECTION_ID
+      )
+        return { selected: legacy, legacyLocal: true, owns };
+    }
+  } catch {
+    // Unavailable Calendar state cannot seed Diet or disable its Settings picker.
+  }
+  if (!dietCurrent()) throw new Error('Diet classification selection changed');
+  return { selected: null, legacyLocal: false, owns: dietCurrent };
+}
+
 export async function loadDietClassificationSelection() {
-  const current = dietClassificationModelStore.liveWitness();
-  if (!current) throw new Error('Diet classification selection unavailable');
-  const saved =
-    (await dietClassificationModelStore.loadStrict()) ??
-    (await calendarModelStore.loadStrict());
-  if (!current()) throw new Error('Diet classification selection changed');
-  return saved;
+  const choice = await readOwnedDietSelection();
+  if (!choice.owns()) throw new Error('Diet classification selection changed');
+  return choice.selected;
 }
 
 export async function resolveDietClassificationPhoto() {
-  const dietCurrent = dietClassificationModelStore.liveWitness();
-  if (!dietCurrent) return { status: 'unavailable' } as const;
   try {
-    const override = await dietClassificationModelStore.loadStrict();
-    if (!dietCurrent()) return { status: 'unavailable' } as const;
-    const calendarCurrent = override
-      ? undefined
-      : calendarModelStore.liveWitness();
-    const current = () =>
-      dietCurrent() && (override ? true : calendarCurrent?.() === true);
-    if (!current()) return { status: 'unavailable' } as const;
-    const selected = await (override
-      ? resolveSelectedAiProvider({
-          selectionStore: dietClassificationModelStore,
-        })
-      : resolveCalendarModel());
-    if (!current()) return { status: 'unavailable' } as const;
-    const photo = await resolveFeaturePhotoInput(selected);
-    if (!current()) return { status: 'unavailable' } as const;
+    const { selected, owns, legacyLocal } = await readOwnedDietSelection();
+    if (!owns()) return { status: 'unavailable' } as const;
+    if (!selected) return { status: 'unselected' } as const;
+    if (isCalendarDecisionsProvider(selected.providerId))
+      return await resolveMealPhotoDecisions(selected, owns);
+    const noWrite = async (): Promise<never> => {
+      throw new Error('Legacy Diet choice is read-only');
+    };
+    const resolved = await resolveSelectedAiProvider({
+      selectionStore: legacyLocal
+        ? { load: async () => selected, save: noWrite, clear: noWrite }
+        : dietClassificationModelStore,
+    });
+    if (
+      !owns() ||
+      (resolved.status === 'ready' &&
+        (resolved.selection.providerId !== selected.providerId ||
+          resolved.selection.modelId !== selected.modelId))
+    )
+      return { status: 'unavailable' } as const;
+    const photo = await resolveFeaturePhotoInput(resolved);
+    if (
+      !owns() ||
+      (legacyLocal &&
+        photo.status === 'supported' &&
+        photo.destination !== 'on-device')
+    )
+      return { status: 'unavailable' } as const;
     return photo.status === 'supported'
       ? {
           ...photo,
           send: (input: Parameters<typeof photo.send>[0]) =>
             photo.send({
               ...input,
-              isCurrent: () => current() && input.isCurrent(),
+              isCurrent: () => owns() && input.isCurrent(),
             }),
         }
       : photo;

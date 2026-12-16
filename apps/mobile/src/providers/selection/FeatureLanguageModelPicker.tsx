@@ -1,3 +1,4 @@
+import { OPENAI_RESPONSES_PROVIDER_ID } from '../openAiResponses/openAiResponsesIdentity';
 import {
   connectedFeatureCatalogs,
   FeatureCatalogRefreshButton,
@@ -9,7 +10,10 @@ import { FeatureModelCatalogIssue } from './FeatureModelCatalogIssue';
 import { t } from '../../i18n';
 import { apiKeyProviderDescriptor } from '../apiKey/apiKeyProviderRegistry';
 import { isCalendarDecisionsProvider } from '../calendarDecisions/calendarDecisionsIdentity';
-import { calendarDecisionsModelLabel } from '../../calendarModelSettings/calendarDecisionsPresentation';
+import {
+  calendarDecisionsModelLabel,
+  calendarDecisionsProviderLabel,
+} from '../../calendarModelSettings/calendarDecisionsPresentation';
 import { APPLE_PCC_PROVIDER_ID } from './privateCloudCompute';
 import { FeatureModelSelectors } from './FeatureModelSelectors';
 import type {
@@ -19,8 +23,10 @@ import type {
 } from './types';
 
 function family(providerId: string, item?: ProviderSelectionOption) {
+  if (providerId === OPENAI_RESPONSES_PROVIDER_ID)
+    return { id: providerId, label: 'OpenAI API - Responses' };
   if (isCalendarDecisionsProvider(providerId))
-    return { id: 'calendar-decisions', label: 'OpenAI API' };
+    return { id: 'calendar-decisions', label: calendarDecisionsProviderLabel };
   if (providerId.startsWith('apple-')) return { id: 'apple', label: 'Apple' };
   if (providerId.startsWith('chatgpt-plan:'))
     return { id: 'chatgpt', label: 'ChatGPT' };
@@ -64,6 +70,7 @@ export function FeatureLanguageModelPicker({
   onEngage,
   chatGPTSetup,
   extraCatalogAction,
+  extraCatalogIssue,
   extraFamily,
   apiKeyCatalog,
 }: {
@@ -79,6 +86,7 @@ export function FeatureLanguageModelPicker({
   readonly onEngage: () => void;
   readonly chatGPTSetup?: ChatGPTAccountSetup;
   readonly extraCatalogAction?: ReactNode;
+  readonly extraCatalogIssue?: string;
   readonly apiKeyCatalog?: ApiKeyCatalogControls;
   readonly extraFamily?: { id: string; label: string };
 }) {
@@ -110,7 +118,9 @@ export function FeatureLanguageModelPicker({
     if (group) groups.set(group.id, group);
 
   const provider =
-    (chosenFamily && groups.get(chosenFamily)) || selectedFamily || undefined;
+    (chosenFamily && groups.get(chosenFamily)) ||
+    (selectedFamily && groups.get(selectedFamily.id)) ||
+    undefined;
   const models = [...choices.values()]
     .filter(option => family(option.provider.id, option)?.id === provider?.id)
     .map(option => ({
@@ -168,6 +178,8 @@ export function FeatureLanguageModelPicker({
       catalogStatus={
         plan?.statusIsError && plan.statusMessage ? (
           <FeatureModelCatalogIssue message={plan.statusMessage} />
+        ) : provider && provider.id === extraFamily?.id && extraCatalogIssue ? (
+          <FeatureModelCatalogIssue message={extraCatalogIssue} />
         ) : null
       }
     />
