@@ -78,36 +78,6 @@ enum NavigationUITestConditions {
         return state
     }
 
-    static func navigationAction(_ app: XCUIApplication, _ identifier: String) throws -> NavigationAction {
-        let query = app.buttons.matching(identifier: identifier)
-        XCTAssertTrue(UITestConditions.exists(query.firstMatch), app.debugDescription)
-        // The root glass container and contextual stack expose the same native buttons without an XCUI Toolbar role.
-        // Select only observed navigation containers, retaining containment, active geometry and 44-point requirements.
-        let bars = app.descendants(matching: .any).matching(NSPredicate(format: "identifier IN %@", ["navigation-toolbar", "navigation-root-tabs-glass-backdrop"])).allElementsBoundByIndex
-        for bar in bars where bar.exists && bar.isHittable {
-            let barFrame = bar.frame
-            for control in query.allElementsBoundByIndex where control.exists {
-                let frame = control.frame
-                if frame.width >= 44, frame.height >= 44, barFrame.insetBy(dx: -1, dy: -1).contains(frame) {
-                    return NavigationAction(control: control, toolbar: bar)
-                }
-            }
-        }
-        throw NSError(domain: "NavigationUITests", code: 1,
-                      userInfo: [NSLocalizedDescriptionKey: "No active 44-point navigation control: \(identifier); \(app.debugDescription)"])
-    }
-
-    static func tapNavigation(_ app: XCUIApplication, _ identifier: String) throws {
-        let action = try navigationAction(app, identifier)
-        // iOS can misreport the child's activation point. Send the touch through its measured active toolbar.
-        // Read each frame once for this gesture; later gestures must observe the elements again.
-        let controlFrame = action.control.frame
-        let toolbarFrame = action.toolbar.frame
-        let offset = CGVector(dx: controlFrame.midX - toolbarFrame.minX,
-                              dy: controlFrame.midY - toolbarFrame.minY)
-        action.toolbar.coordinate(withNormalizedOffset: .zero).withOffset(offset).tap()
-    }
-
     static func route(_ app: XCUIApplication, markers: [String]) {
         let predicate = NSPredicate { _, _ in
             markers.contains { identifier in

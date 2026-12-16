@@ -19,6 +19,7 @@ export function NavigationBarHost({
   centeredRoot,
   pageLeft,
   pageDock,
+  commitFallback,
   pageWidth,
   safeAreaHandledByParent,
   singleRow,
@@ -32,6 +33,7 @@ export function NavigationBarHost({
   centeredRoot?: 'beside' | 'above';
   pageLeft: number;
   pageDock: ReactNode;
+  commitFallback?: ReactNode;
   pageWidth: number;
   safeAreaHandledByParent: boolean;
   singleRow: boolean;
@@ -127,6 +129,7 @@ export function NavigationBarHost({
   );
   return (
     <View pointerEvents="box-none" style={styles.host}>
+      {commitFallback}
       {safeAreaHandledByParent ? (
         <View
           pointerEvents="box-none"

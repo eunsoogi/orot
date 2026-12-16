@@ -18,10 +18,10 @@ import { isSavedMedicalDocumentPhoto } from './medicalDocumentOriginalPhotoUtils
 import { appSpacing } from '../layout/appSpacing';
 import { appRadii } from '../layout/appRadii';
 import { appFontSizes, appLineHeights } from '../layout/appTypography';
-
 interface MedicalDocumentSourceViewProps {
   readonly document: SavedMedicalDocument;
   readonly onBack: () => void;
+  readonly usesStackBack?: boolean;
   readonly originalCurrent?: () => boolean;
   readonly subscribeOriginalOwner?: (
     listener: (withdraw?: boolean) => void,
@@ -32,19 +32,21 @@ interface MedicalDocumentSourceViewProps {
   /** Saves the user-confirmed exam date; omitted in read-only previews. */
   readonly setExamDate?: SetMedicalDocumentExamDate;
 }
-
 /** Keeps saved metadata, original photos, and OCR spans in the Records scene's measured scroll. */
 export function MedicalDocumentSourceView({
   document,
   originalCurrent,
   subscribeOriginalOwner,
   onBack,
+  usesStackBack,
   onDeleted,
   onDeletionCommitted,
   onDeletionBusyChange,
   setExamDate = setMedicalDocumentExamDate,
 }: MedicalDocumentSourceViewProps) {
-  const hasSharedBack = useNavigationBackAction(onBack);
+  const hasSharedBack = useNavigationBackAction(
+    usesStackBack ? undefined : onBack,
+  );
   return (
     <AdaptiveColumns
       primary={
@@ -191,11 +193,7 @@ function locatorText(span: EvidenceSpan): string {
   return t('medicalDocument.source.noLocator');
 }
 const styles = StyleSheet.create({
-  panel: {
-    minWidth: 0,
-    minHeight: 0,
-    backgroundColor: appColors.background,
-  },
+  panel: { minWidth: 0, minHeight: 0, backgroundColor: appColors.background },
   summaryContent: {
     flexGrow: 1,
     gap: appSpacing.lg,

@@ -115,32 +115,41 @@ it('reports a network failure without storing the key', async () => {
   expect(await store.status()).toEqual({ connected: false });
 });
 
-it('edits from the header and cancel keeps the saved key', async () => {
-  const store = createApiKeyCredentialStore(anthropic!);
-  await store.saveKey('synthetic-saved');
-  const view = await render(<RegistryApiKeyAccountCard store={store} />);
-  await waitFor(() =>
-    expect(view.getByTestId('anthropic-api-edit')).toBeEnabled(),
-  );
-  expect(view.getByTestId('anthropic-api-edit').props).toMatchObject({
-    accessibilityLabel: t('apiKeyProvider.editKey', { provider: 'Claude API' }),
-  });
-  expect(view.getByTestId('anthropic-api-remove').props).toMatchObject({
-    accessibilityLabel: t('apiKeyProvider.disconnect', {
-      provider: 'Claude API',
-    }),
-  });
-  // Connected cards are header-only: no re-check button and no disclosures.
-  expect(view.queryByTestId('anthropic-api-account-refresh')).toBeNull();
-  expect(view.queryByTestId('anthropic-api-recipient')).toBeNull();
+it.each([anthropic!, gemini!])(
+  'keeps help while connected, editing and after cancel ($id)',
+  async descriptor => {
+    const store = createApiKeyCredentialStore(descriptor);
+    const id = descriptor.id;
+    await store.saveKey('synthetic-saved');
+    const view = await render(<RegistryApiKeyAccountCard store={store} />);
+    await waitFor(() => expect(view.getByTestId(`${id}-edit`)).toBeEnabled());
+    expect(view.getByTestId(`${id}-edit`).props).toMatchObject({
+      accessibilityLabel: t('apiKeyProvider.editKey', {
+        provider: descriptor.displayName,
+      }),
+    });
+    expect(view.getByTestId(`${id}-remove`).props).toMatchObject({
+      accessibilityLabel: t('apiKeyProvider.disconnect', {
+        provider: descriptor.displayName,
+      }),
+    });
+    // The help remains visible without a key form or re-check button.
+    expect(view.queryByTestId(`${id}-account-refresh`)).toBeNull();
+    const help = view.getByTestId('provider-account-help');
+    expect(view.queryByTestId(`${id}-key`)).toBeNull();
+    expect(view.getByRole('link')).toBeTruthy();
+    for (const notice of descriptor.connectionNotices)
+      expect(view.getByText(t(notice))).toBeTruthy();
 
-  await fireEvent.press(view.getByTestId('anthropic-api-edit'));
-  expect(view.getByTestId('anthropic-api-key').props.value).toBe('');
-  expect(view.getByTestId('anthropic-api-recipient')).toBeTruthy();
-  await fireEvent.press(view.getByTestId('anthropic-api-cancel'));
-  expect(view.queryByTestId('anthropic-api-key')).toBeNull();
-  expect(await store.status()).toEqual({ connected: true });
-});
+    await fireEvent.press(view.getByTestId(`${id}-edit`));
+    expect(view.getByTestId(`${id}-key`).props.value).toBe('');
+    expect(view.getAllByTestId('provider-account-help')).toEqual([help]);
+    await fireEvent.press(view.getByTestId(`${id}-cancel`));
+    expect(view.queryByTestId(`${id}-key`)).toBeNull();
+    expect(await store.status()).toEqual({ connected: true });
+    expect(view.getAllByTestId('provider-account-help')).toEqual([help]);
+  },
+);
 
 it('opens each vendor key page from the registry', async () => {
   const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
@@ -156,6 +165,7 @@ it('opens each vendor key page from the registry', async () => {
     await waitFor(() =>
       expect(view.getByTestId(`${descriptor.id}-key`)).toBeEnabled(),
     );
+    expect(view.getAllByTestId('provider-account-help')).toHaveLength(1);
     const link = view.getByRole('link', { name: t('apiKeyCard.keyPage') });
     expect(link.props.accessibilityHint).toBe(
       t('apiKeyCard.keyPageHint', { provider: descriptor.displayName }),

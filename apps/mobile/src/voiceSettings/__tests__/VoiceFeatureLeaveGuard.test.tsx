@@ -1,3 +1,4 @@
+import { chooseSystemOption } from '../../layout/testSupport/systemSelectionTestSupport';
 import '../../../test-support/mocks/safeArea';
 import '../../../test-support/mocks/liveVoiceRuntime';
 import '../testSupport/mockVoiceSettingsStore';
@@ -24,8 +25,7 @@ jest.mock('../saveReviewedOpenAiVoicePair', () => ({
 }));
 const toolSelect = () => screen.getByTestId('voice-feature-model-tool');
 async function chooseTool(label: string) {
-  await fireEvent.press(toolSelect());
-  await fireEvent.press(await screen.findByRole('radio', { name: label }));
+  await chooseSystemOption('voice-feature-model-tool', label);
 }
 const featureSection = { active: true, disabled: false, onEngage: jest.fn() };
 beforeEach(() => {
@@ -83,7 +83,6 @@ test('exact reopened speech unchanged does not hide backend-only or preference-o
   await waitFor(() =>
     expect(model).toHaveProp('accessibilityValue', { text: 'GPT-Live-1.1' }),
   );
-  await fireEvent.press(model);
   await fireEvent.press(await screen.findByTestId('voice-model-refresh'));
   await waitFor(() => expect(toolSelect()).toBeEnabled());
   expect(toolSelect()).toHaveProp('accessibilityValue', { text: 'GPT-6 Sol' });
@@ -93,10 +92,7 @@ test('exact reopened speech unchanged does not hide backend-only or preference-o
   expect(model).toHaveProp('accessibilityValue', { text: 'GPT-Live-1.1' });
   await chooseTool('GPT-6 Sol');
   expect(onFeatureBusy).toHaveBeenLastCalledWith(false, false);
-  await fireEvent.press(await screen.findByRole('button', { name: '목소리' }));
-  await fireEvent.press(
-    screen.getByRole('radio', { name: 'Quartz (호주 영어)' }),
-  );
+  await chooseSystemOption('live-voice-voice', 'Quartz (호주 영어)');
   expect(onFeatureBusy).toHaveBeenLastCalledWith(true, false);
   expect(model).toHaveProp('accessibilityValue', { text: 'GPT-Live-1.1' });
   expect(voiceSettingsStore.save).not.toHaveBeenCalled();
@@ -153,19 +149,14 @@ test('the compact OpenAI catalog shows its real failure without changing the act
   );
   const provider = await screen.findByTestId('voice-feature-model-provider');
   await waitFor(() => expect(provider).toBeEnabled());
-  await fireEvent.press(provider);
-  await fireEvent.press(
-    await screen.findByRole('radio', { name: 'OpenAI API' }),
-  );
-  await fireEvent.press(screen.getByTestId('voice-feature-model-model'));
+  await chooseSystemOption('voice-feature-model-provider', 'OpenAI API');
   await fireEvent.press(await screen.findByTestId('voice-model-refresh'));
   const status = t('modelSettings.networkError');
   expect(await screen.findByText(status)).toBeVisible();
   expect(screen.getAllByText(status)).toHaveLength(1);
   expect(onFeatureBusy).toHaveBeenLastCalledWith(false, false);
   expect(voiceSettingsStore.save).not.toHaveBeenCalled();
-  await fireEvent.press(provider);
-  await fireEvent.press(await screen.findByRole('radio', { name: 'Apple' }));
+  await chooseSystemOption('voice-feature-model-provider', 'Apple');
   expect(screen.queryByText(status)).toBeNull();
 });
 test('the compact Save reviews, commits and reopens the distinct speech and tool models', async () => {
@@ -200,15 +191,9 @@ test('the compact Save reviews, commits and reopens the distinct speech and tool
   const view = await render(<VoiceSettingsDockFixture {...props} />);
   const provider = await screen.findByTestId('voice-feature-model-provider');
   await waitFor(() => expect(provider).toBeEnabled());
-  await fireEvent.press(provider);
-  await fireEvent.press(
-    await screen.findByRole('radio', { name: 'OpenAI API' }),
-  );
-  await fireEvent.press(screen.getByTestId('voice-feature-model-model'));
+  await chooseSystemOption('voice-feature-model-provider', 'OpenAI API');
   await fireEvent.press(await screen.findByTestId('voice-model-refresh'));
-  await fireEvent.press(
-    await screen.findByRole('radio', { name: 'GPT-Live-1.1' }),
-  );
+  await chooseSystemOption('voice-feature-model-model', 'GPT-Live-1.1');
   const save = screen.getByTestId('voice-settings-shared-dock-save');
   expect(save).toBeDisabled();
   await chooseTool('GPT-6 Luna');
@@ -244,7 +229,9 @@ test('the compact Save reviews, commits and reopens the distinct speech and tool
   );
   expect(screen.getByTestId('voice-feature-model-model')).toHaveProp(
     'accessibilityValue',
-    { text: 'GPT-Live-1.1' },
+    {
+      text: 'GPT-Live-1.1',
+    },
   );
   expect(toolSelect()).toBeDisabled();
 });

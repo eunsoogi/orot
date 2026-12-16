@@ -12,6 +12,7 @@ import {
   type ICloudBackupRestoreInstall,
   type ICloudBackupRestoreNativeModule,
 } from './iCloudBackupRestoreNative';
+import { forgetDerivedDatabaseKeys } from '../storage/derivedDatabaseKeys';
 
 /** The steps a restore screen shows; only `download` can be cancelled. */
 export type ICloudBackupRestoreStage = 'download' | 'verify' | 'finish';
@@ -136,7 +137,13 @@ async function restore(
   }
   // Native code removes the restore folder whether placing succeeds or not.
   onStage?.('finish');
-  return installRestore(native, prepared.token);
+  // The restored file never reuses a key derived for the earlier one.
+  forgetDerivedDatabaseKeys();
+  try {
+    return await installRestore(native, prepared.token);
+  } finally {
+    forgetDerivedDatabaseKeys();
+  }
 }
 
 async function defaultDependencies(): Promise<ICloudBackupRestoreDependencies> {

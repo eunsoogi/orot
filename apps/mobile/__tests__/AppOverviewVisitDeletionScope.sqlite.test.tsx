@@ -1,3 +1,4 @@
+import { requestSharedBack } from '../test-support/requestSharedBack';
 import '../test-support/mocks/backupReady';
 import '../test-support/mocks/conversationExecution';
 import '../test-support/mocks/safeArea';
@@ -152,11 +153,9 @@ test.each(['records tab', 'chart settings'] as const)(
               questions: [{ ...f.saved.question, questionText: edited }],
             });
           });
-        await fireEvent.press(
-          screen.getByTestId(
-            tab ? 'navigation-tab-overview' : 'navigation-back',
-          ),
-        );
+        if (tab)
+          await fireEvent.press(screen.getByTestId('navigation-tab-overview'));
+        else await requestSharedBack();
         if (change === 'edit') {
           await waitFor(() => expect(f.body()).toBeNull());
           expect(await screen.findByText(edited)).toBeVisible();

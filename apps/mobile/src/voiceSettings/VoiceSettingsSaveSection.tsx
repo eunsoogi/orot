@@ -45,7 +45,11 @@ export function VoiceSettingsSaveSection({
           {t('modelSettings.voicePairReviewDeclined')}
         </Text>
       ) : null}
-      {message ? <Text accessibilityRole="alert">{message}</Text> : null}
+      {message ? (
+        <View style={styles.catalogContent}>
+          <Text accessibilityRole="alert">{message}</Text>
+        </View>
+      ) : null}
     </View>
   );
 }

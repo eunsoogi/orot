@@ -2,7 +2,7 @@
 set -euo pipefail
 
 case "${1:-}" in
-  core | provider-data) exit 0 ;;
+  core | compact | wide | provider-data) exit 0 ;;
   speech) ;;
   *)
     printf 'Expected one supported integration test profile.\n' >&2

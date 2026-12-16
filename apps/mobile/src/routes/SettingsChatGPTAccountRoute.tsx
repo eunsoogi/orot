@@ -6,7 +6,6 @@ import type {
 } from '../providers/selection';
 import type { ProviderSelectionNavigationState } from '../providers/selection/ProviderSelectionFlow';
 import type { AiFeatureServiceDependencies } from '../aiFeatures/integration/featureServices';
-import { providerSelectionText } from '../providers/selection/text';
 import type { NavigationRouteActions } from '../navigation/NavigationRouteAdapter';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import type { AppNavigationRoute } from './appNavigationRoute';
@@ -56,7 +55,6 @@ export function SettingsChatGPTAccountRoute({
         await actions.onBack().catch(() => undefined);
       }}
       safeAreaHandledByParent
-      screenIntroduction={providerSelectionText.remotePrivacy}
       screenTitle="ChatGPT"
       selectionStore={serviceDependencies?.selectedAi?.selectionStore}
       chatGPTServices={serviceDependencies?.selectedAi?.chatGPTServices}

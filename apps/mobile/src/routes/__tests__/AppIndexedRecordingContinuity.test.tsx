@@ -1,3 +1,4 @@
+import { requestSharedBack } from '../../../test-support/requestSharedBack';
 import '../../../test-support/mocks/safeArea';
 import { AppState, Text } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
@@ -80,7 +81,7 @@ test('stock indexed dashboard keeps its visible actions and composer without loa
     expect(detailComposer).toBeVisible();
     expect(detailComposer).toHaveProp('value', draft);
     expect(screen.queryByTestId('overview-analysis-back')).toBeNull();
-    await fireEvent.press(screen.getByTestId('navigation-back'));
+    await requestSharedBack();
     expect(screen.getByTestId('rag-conversation-input')).toHaveProp(
       'value',
       draft,
@@ -101,7 +102,7 @@ test('stock indexed dashboard keeps its visible actions and composer without loa
     expect(
       await screen.findByTestId('conversation-read-only-transcript'),
     ).toBeVisible();
-    await fireEvent.press(screen.getByTestId('navigation-back'));
+    await requestSharedBack();
     expect(
       await screen.findByTestId('overview-overview-sections'),
     ).toBeVisible();

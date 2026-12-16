@@ -125,19 +125,19 @@ Shared routes use [`NavigationRouteAdapter`](apps/mobile/src/navigation/Navigati
 
 Standalone screens use [`SafeAreaLayout`](apps/mobile/src/layout/SafeAreaLayout.tsx). Preserve `automaticallyAdjustKeyboardInsets` and `keyboardShouldPersistTaps="handled"` on applicable scrolling screens, and verify `KeyboardAvoidingView` behavior for forms. The keyboard must not obscure the primary action or prevent scrolling.
 
-iOS navigation uses native UIKit controls in [`NavigationGlassView.swift`](apps/mobile/ios/Navigation/NavigationGlassView.swift). Root tabs share one continuous system Glass surface, with one selection indicator that moves between tabs. Back and Home on inner screens each retain their own regular Liquid Glass surface without selected-tab emphasis. Primary task actions use prominent Glass. Do not stack extra translucent backgrounds over system material. The React Native fallback surface is a `View` and must not be described as native Liquid Glass.
+iOS navigation uses native UIKit controls in [`NavigationGlassView.swift`](apps/mobile/ios/Navigation/NavigationGlassView.swift). Root tabs share one continuous system Glass surface, with one selection indicator that moves between tabs. Back and Home on inner screens each retain their own regular Liquid Glass surface without selected-tab emphasis. Primary and destructive task actions use the same untinted system Glass as other navigation actions, with semantic icon colors only. Older navigation fallbacks stay clear. Shared sheet, modal and photo controls retain their existing styling unless they explicitly opt into the navigation chrome treatment. Do not stack extra translucent backgrounds over system material. The React Native fallback surface is a `View` and must not be described as native Liquid Glass.
 
 The five root tabs and their accessible names are defined in [`rootTabs.ts`](apps/mobile/src/navigation/rootTabs.ts). Native tab composition lives in [`NavigationGlassComponents.swift`](apps/mobile/ios/Navigation/NavigationGlassComponents.swift) and [`NavigationGlassView.swift`](apps/mobile/ios/Navigation/NavigationGlassView.swift); the JavaScript fallback is [`RootTabActions.tsx`](apps/mobile/src/navigation/RootTabActions.tsx); height constants are in [`navigationLayout.ts`](apps/mobile/src/navigation/navigationLayout.ts). Root tabs and contextual actions have distinct sizing and selection behavior. Use the following root-tab dimensions and platform treatments:
 
-| Property              | Native iOS                                                                                                                                                                                       | JavaScript fallback                                                                               |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------- |
-| Root-tab surface      | 60pt surface with 52pt root controls                                                                                                                                                             | Minimum item height 52pt plus 4pt vertical surface padding on each side; may grow with large text |
-| Icon and label        | SF Symbol 18pt regular, `UILabel` 12pt medium, 4pt gap                                                                                                                                           | 18pt icon on a 20pt line, 12pt label on a 16pt line, 2pt gap                                      |
-| Selected state        | Capsule around icon and label; `secondarySystemFill` with appearance-aware foreground, brighter in dark high contrast                                                                            | Radius 26pt capsule with `primaryAction` background and `onPrimary` foreground                    |
-| Touch target          | Button height 52pt, minimum width 44pt                                                                                                                                                           | Minimum item height 52pt and width 44pt                                                           |
-| Material and emphasis | Root tabs share `UIGlassEffect` on iOS 26+ and system material on earlier iOS; primary task actions use `.prominentGlass()` or `.filled()`. Back and Home each use regular `.glass()` on iOS 26+ | React Native `View`; no native Liquid Glass material                                              |
+| Property              | Native iOS                                                                                                                                                                                        | JavaScript fallback                                                                               |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Root-tab surface      | 60pt surface with 52pt root controls                                                                                                                                                              | Minimum item height 52pt plus 4pt vertical surface padding on each side; may grow with large text |
+| Icon and label        | SF Symbol 18pt regular, `UILabel` 12pt medium, 4pt gap                                                                                                                                            | 18pt icon on a 20pt line, 12pt label on a 16pt line, 2pt gap                                      |
+| Selected state        | Capsule around icon and label; `secondarySystemFill` with appearance-aware foreground, brighter in dark high contrast                                                                             | No added fill; appearance-aware `primaryText` foreground and selected accessibility state         |
+| Touch target          | Button height 52pt, minimum width 44pt                                                                                                                                                            | Minimum item height 52pt and width 44pt                                                           |
+| Material and emphasis | Root tabs share `UIGlassEffect` on iOS 26+ and system material on earlier iOS; primary, secondary, and destructive actions, Back, and Home use untinted `.glass()` on iOS 26+ or a clear fallback | React Native `View`; no native Liquid Glass material                                              |
 
-The default detail surface is `NAVIGATION_SURFACE_HEIGHT` 48pt; the root-tab surface is 60pt. Do not interchange them. When the keyboard is hidden and the bar handles its own safe area, move the root-tab surface 10pt into the bottom inset to reduce excess screen-edge space. Keep the full available inset while the keyboard is visible. Native selected tabs use system fill colors while JavaScript uses the app's primary action color. Preserve the same recognizable selection hierarchy on both platforms.
+The default detail surface is `NAVIGATION_SURFACE_HEIGHT` 48pt; the root-tab surface is 60pt. Do not interchange them. When the keyboard is hidden and the bar handles its own safe area, move the root-tab surface 10pt into the bottom inset to reduce excess screen-edge space. Keep the full available inset while the keyboard is visible. Native selected tabs use the neutral system selection indicator; JavaScript uses appearance-aware selected foreground only. Preserve the same recognizable selection hierarchy on both platforms.
 
 Root-tab selection and contextual back/home/primary actions have different roles. Preserve routes, unsaved-input confirmation, and recording transition restrictions when changing their presentation.
 
@@ -151,7 +151,7 @@ Keep the existing Back control at 48 by 48pt and match the navigation exterior w
 
 Choose content columns from the current window's usable geometry, four-sided safe areas, navigation occlusion, keyboard, and text size. Device names and fold-state booleans do not establish usable space. Compact, expanded, rotated, and left/right Split View windows must remain readable; a single column is valid whenever two readable panels do not fit. Avoid double-counting safe areas. Scrollers and fixed actions must clear the occupied edge and leave their final controls reachable.
 
-Preserve the native material and emphasis described above when changing placement: shared root Glass, regular Back/Home Glass, prominent primary actions, and the existing fallback on unsupported platforms. Retain typography, dark appearance, increased contrast, Reduce Motion, and Reduce Transparency. Generated blur, painted gradients, and a React Native `View` do not prove native Liquid Glass.
+Preserve the native material and emphasis described above when changing placement: shared root Glass, regular untinted action Glass, semantic icon colors, and clear fallback on unsupported platforms. Retain typography, dark appearance, increased contrast, Reduce Motion, and Reduce Transparency. Generated blur, painted gradients, and a React Native `View` do not prove native Liquid Glass.
 
 Geometry changes are layout changes, not new navigation or work sessions. Keep route keys and Back-stack state, recording and transcription jobs, in-flight AI requests, drafts, provider/evidence selection, scroll position, and deletion undo with their existing owners. Preserve SQLCipher storage, provenance, selected evidence scope, and explicit transmission consent. A wider view must not fetch or transmit additional records merely because another panel is visible.
 
@@ -226,6 +226,16 @@ the containing profile edit action remains separate from the name material. The 
 a Liquid Glass implementation. The adaptive root rail is custom UIKit navigation
 with native material and a custom selection transition, not a system UITabBar;
 these distinctions must remain explicit in design validation.
+
+### Sidebar action rhythm
+
+Equal contextual rail actions in one group use 48pt targets with a 12pt
+(`appSpacing.md`) inter-button gap, for a 60pt center-to-center pitch. The
+same fit and gap apply to route controls, photo viewers and confirmation
+sheets on either physical rail edge. This matches the existing UIKit
+contextual stack. The separate root destination capsule keeps its existing
+52pt targets and 2pt gap; Back, between-group spacing, and compact and bottom
+controls retain their existing treatment.
 
 ### Surface audit coverage
 

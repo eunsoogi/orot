@@ -114,6 +114,7 @@ function App({
           >
             <NavigationRouteAdapter
               controller={appNavigation}
+              compactChrome
               // Recent records and root pages each retain one route-owned scroll host.
               scrollable={nonRootRouteOwnsScroll}
               rootTabs={route => (route.name === 'root' ? rootTabs : undefined)}

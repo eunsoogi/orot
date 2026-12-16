@@ -134,5 +134,32 @@ test('Recording boundary waits for the actual fullscreen route without weakening
   );
   assert.ok(!helper.includes('recording-controls-scroll'));
   assert.ok(!helper.includes('timeout'));
-  assert.equal((journey.match(/captureRecordingBoundary\(app, testCase: self\)/g) ?? []).length, 2);
+  const backJourney = journey.slice(
+    journey.indexOf('func testBackRemainsReachableWithoutHomeButton'),
+    journey.indexOf('capture(app, "records-after-back")'),
+  );
+  assertInOrder(backJourney, [
+    'try RecordingCaptureUITestConditions.open(fromRecords: app)',
+    'try NavigationGeometryUITestConditions.verifyRecordingBackPresentation(app, testCase: self)',
+    'try RecordingCaptureUITestConditions.returnToRecords(fromCapture: app)',
+  ]);
+
+  const presentation = source.slice(
+    source.indexOf('static func verifyRecordingBackPresentation'),
+    source.indexOf('private static func verifySettingsTopShortcut'),
+  );
+  assertInOrder(presentation, [
+    'XCTAssertFalse(app.buttons["navigation-home"].exists)',
+    'if let edge = NavigationUITestConditions.compactBackGestureRegion(app)',
+    'XCTAssertTrue(edge.frame.intersects(app.frame), app.debugDescription)',
+    'XCTAssertFalse(UITestConditions.element(app, "navigation-back").exists)',
+    '} else {',
+    'try NavigationGeometryUITestConditions.captureRecordingBoundary(app, testCase: testCase)',
+    'XCTAssertTrue(try NavigationUITestConditions.navigationAction(app, "navigation-back").control.isHittable)',
+  ]);
+  assertInOrder(source, [
+    'static func compactBackGestureRegion',
+    '"navigation-compact-back-gesture-region"',
+    'return edge.exists ? edge : nil',
+  ]);
 });
