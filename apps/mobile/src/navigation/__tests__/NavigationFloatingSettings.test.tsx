@@ -1,11 +1,15 @@
 import '../../../test-support/mocks/safeArea';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react-native';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { DietHomeHeader } from '../../diet/DietHomeHeader';
 import { FloatingSettingsInsetContext } from '../../layout/floatingSettingsInset';
-import { GlassIconButton } from '../../layout/GlassIconButton';
 import { PageHeading } from '../../layout/PageHeading';
 import { NavigationRouteAdapter } from '../NavigationRouteAdapter';
 import { NavigationGlassFallbackSurface } from '../NavigationGlassFallbackSurface';
@@ -16,6 +20,26 @@ import { leftSplitGeometry } from '../testSupport/navigationSplitGeometry';
 import { createNavigationGeometrySnapshot } from '../navigationGeometry';
 import { floatingSettingsOffset } from '../useCompactChromeGeometry';
 import { navigationTopChromePlan } from '../NavigationTopChrome';
+import { useNavigationLeaveStateRegistration } from '../useNavigationLeaveStateRegistration';
+
+function RouteBody({ tab }: { readonly tab: 'overview' | 'settings' }) {
+  useNavigationLeaveStateRegistration({
+    canLeave: true,
+    hasUnsavedChanges: false,
+    isRecording: false,
+    hasOngoingOperation: false,
+    revision: 0,
+    inputRevision: 0,
+  });
+  return (
+    <>
+      <PageHeading testID="fixture-heading">
+        {tab === 'settings' ? '설정' : '한눈에'}
+      </PageHeading>
+      <View testID="fixture-first-content" />
+    </>
+  );
+}
 
 test.each([
   ['compact', undefined],
@@ -43,14 +67,7 @@ test.each([
                 : undefined
             }
           >
-            {() => (
-              <>
-                <PageHeading testID="fixture-heading">
-                  {tab === 'settings' ? '설정' : '한눈에'}
-                </PageHeading>
-                <View testID="fixture-first-content" />
-              </>
-            )}
+            {() => <RouteBody tab={tab} />}
           </NavigationRouteAdapter>
         </SafeAreaInsetsContext.Provider>
       );
@@ -84,10 +101,7 @@ test.each([
     });
     expect(screen.getByTestId('fixture-first-content')).toBeVisible();
     expect(screen.getAllByTestId('navigation-tab-settings')).toHaveLength(1);
-    const gear = () =>
-      screen
-        .UNSAFE_getAllByType(GlassIconButton)
-        .find(button => button.props.testID === 'navigation-tab-settings')!;
+    const gear = () => screen.getByTestId('navigation-tab-settings');
     expect(StyleSheet.flatten(gear().props.style)).toMatchObject({
       width: 44,
       height: 44,
@@ -95,9 +109,9 @@ test.each([
     expect(gear().props.navigationAction).toMatchObject({
       neutralSelection: true,
     });
-    expect(gear().props.accessibilityState.selected).toBe(false);
+    expect(gear()).not.toBeSelected();
     await fireEvent.press(screen.getByTestId('navigation-tab-settings'));
-    expect(gear().props.accessibilityState.selected).toBe(true);
+    await waitFor(() => expect(gear()).toBeSelected());
     expect(gear().props.navigationAction).toMatchObject({
       neutralSelection: true,
     });
