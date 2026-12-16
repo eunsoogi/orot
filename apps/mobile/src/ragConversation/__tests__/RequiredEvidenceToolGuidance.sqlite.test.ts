@@ -36,13 +36,19 @@ test('a valid Claude answer skipping the forced evidence lookup restores the pro
     response(withheld),
   );
   const descriptor = apiKeyProviders.find(item => item.id === 'anthropic-api')!;
-  const provider = createApiKeyLanguageModelProvider({
-    descriptor,
-    modelId: 'synthetic',
-    modelDisplayName: 'Synthetic',
-    requestKey: async () => 'synthetic-key',
-    transport: http.transport,
-  });
+  // This guard covers the complete-response path, where the forced lookup
+  // follows a finished answer. A streamed Claude answer stops earlier and is
+  // covered by the ordered evidence adapter tests.
+  const provider = {
+    ...createApiKeyLanguageModelProvider({
+      descriptor,
+      modelId: 'synthetic',
+      modelDisplayName: 'Synthetic',
+      requestKey: async () => 'synthetic-key',
+      transport: http.transport,
+    }),
+    stream: undefined,
+  };
   const generate = jest.spyOn(provider, 'generate');
   const search = jest.fn(async () => ({
     items: [],
