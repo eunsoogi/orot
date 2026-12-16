@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { AppSymbol } from './AppSymbol';
 import { appColors } from './appColors';
+import { appRadii } from './appRadii';
 
 /** The top strip passes the same semantic action payload already used by the rail. */
 type GlassIconNavigationAction = Readonly<{
@@ -127,7 +128,7 @@ export function GlassIconButton({
 
 const styles = StyleSheet.create({
   fallbackTone: {
-    borderRadius: 999,
+    borderRadius: appRadii.full,
     alignItems: 'center',
     justifyContent: 'center',
   },
