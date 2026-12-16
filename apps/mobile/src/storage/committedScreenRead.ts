@@ -109,6 +109,18 @@ function acquire(writer: object, from: ScreenReadSource) {
 
 class ReaderFailure extends Error {}
 
+/** A source check that throws (for example without a native driver) means
+ * no reader: the read stays on the writer, exactly as before #4065. */
+function settled<T>(check: () => T): T | null {
+  try {
+    return check();
+  } catch {
+    return null;
+  }
+}
+const ownerIsCurrent = (from: ScreenReadSource, owner: SqlDatabase) =>
+  settled(() => from.isCurrentOwner(owner)) === true;
+
 /** Every statement must be a read and runs on its own, so the reader never
  * holds a SQLite lock across JavaScript work and never delays a writer's
  * COMMIT beyond one native statement. Nested transactions only join. */
@@ -186,14 +198,14 @@ export async function readCommittedScreen<T>(
   read: (database: SqlDatabase) => Promise<T>,
 ): Promise<T> {
   const from = source;
-  const writer = from?.currentWriter();
-  if (!from || !writer || suspended || !from.isCurrentOwner(owner)) {
+  const writer = from && settled(() => from.currentWriter());
+  if (!from || !writer || suspended || !ownerIsCurrent(from, owner)) {
     observer?.('writer');
     return read(owner);
   }
   const current = acquire(writer, from);
   for (let i = 0; i < maxAttempts; i++) {
-    if (suspended || reader !== current || !from.isCurrentOwner(owner)) break;
+    if (suspended || reader !== current || !ownerIsCurrent(from, owner)) break;
     const run = attempt(current, read).catch(() => 'failed' as const);
     current.inFlight.add(run);
     const outcome = await run.finally(() => current.inFlight.delete(run));
@@ -211,14 +223,4 @@ export async function readCommittedScreen<T>(
   }
   observer?.('writer');
   return read(owner);
-}
-
-/** `database` whose transactions read one committed state on the screen
- * reader (#4065); single statements stay on the writer. */
-export function screenTransactions(database: SqlDatabase): SqlDatabase {
-  return {
-    execute: (sql, bindings) => database.execute(sql, bindings),
-    transaction: work =>
-      readCommittedScreen(database, screen => screen.transaction(work)),
-  };
 }

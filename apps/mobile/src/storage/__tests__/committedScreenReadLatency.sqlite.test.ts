@@ -6,6 +6,7 @@ import {
   appendConversationTurn,
   commitWorkoutPage,
   holdWorkoutPage,
+  installScreenReader,
   median,
   round,
   time,
@@ -96,6 +97,10 @@ describe.each<JournalMode>(['DELETE', 'WAL'])('journal %s', journal => {
       }
       return { page: median(pages), turn: median(turns) };
     };
+    // Same process and file: main (no reader), then the reader installed.
+    context.reader.uninstall();
+    const main = await measure();
+    context.reader = installScreenReader(context.store);
     const quiet = await measure();
     let reading = true;
     let reads = 0;
@@ -119,6 +124,8 @@ describe.each<JournalMode>(['DELETE', 'WAL'])('journal %s', journal => {
       kind: 'writes-with-reader',
       journal,
       rounds,
+      mainPageMedianMs: round(main.page),
+      mainTurnMedianMs: round(main.turn),
       quietPageMedianMs: round(quiet.page),
       quietTurnMedianMs: round(quiet.turn),
       readingPageMedianMs: round(busy.page),

@@ -35,7 +35,7 @@ import { createConversationRequestStorage } from './conversationRequestStorage';
 import { createConversationTaskCardStorage } from './conversationTaskCards';
 import { withPossibilityDocuments } from './possibilityDocumentContext';
 import type { ConversationArtifact } from './conversationArtifactCodec';
-import { readCommittedScreen, screenTransactions } from './committedScreenRead';
+import { readCommittedScreen } from './committedScreenRead';
 /** Session and source validation share each write transaction; no retry can reopen a removed session. */
 export function createConversationArtifactStorage(
   database: SqlDatabase,
@@ -73,6 +73,7 @@ export function createConversationArtifactStorage(
     ensure,
     isCurrentDatabase,
   );
+  const projections = createConversationProjectionReaders(database, ensure);
   const storage = {
     ...generatedReferences,
     ...createConversationAnswerMemory(database, ensure),
@@ -116,12 +117,18 @@ export function createConversationArtifactStorage(
     listTimeline,
     writeDirectPhotoReply: createDirectPhotoReplyWriter(database, ensure),
     ...createConversationStoredPhotoLinks(database, ensure),
-    ...createConversationProjectionReaders(database, ensure),
-    // Opening a session reads its rows on the screen reader (#4065).
-    readSessionPresentationMany: createConversationProjectionReaders(
-      screenTransactions(database),
-      ensure,
-    ).readSessionPresentationMany,
+    ...projections,
+    // Opening a session reads its rows on the screen reader (#4065); without
+    // one, the writer's own reader answers exactly as before.
+    readSessionPresentationMany: (
+      ...args: Parameters<typeof projections.readSessionPresentationMany>
+    ) =>
+      readCommittedScreen(database, reader =>
+        (reader === database
+          ? projections
+          : createConversationProjectionReaders(reader, ensure)
+        ).readSessionPresentationMany(...args),
+      ),
     readPlainContextPage: createPlainConversationContextReader(
       database,
       listTimeline,
