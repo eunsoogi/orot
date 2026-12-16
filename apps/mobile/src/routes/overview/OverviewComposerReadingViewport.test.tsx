@@ -195,7 +195,7 @@ test.each([390, 480, 860])(
         within(lane).getByTestId('dashboard-outside-composer'),
       ).toBeVisible();
       await fireEvent.press(
-        within(column).getByLabelText(getRagConversationCopy().send),
+        within(column).getByTestId('rag-conversation-send'),
       );
       expect(onSend).toHaveBeenCalledTimes(1);
     } finally {
