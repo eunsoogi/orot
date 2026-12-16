@@ -11,7 +11,7 @@ import {
   type ToolCall,
 } from '@orot/model-runtime';
 import { EventQueue } from './event-queue';
-import { observe } from './observe';
+import { ChatGPTPlanStreamObservers } from './stream-observers';
 import { toProviderError } from './errors';
 import type { ChatGPTPlanProviderOptions } from './provider';
 import type { ChatGPTPlanNativeEvent } from './native-contract';
@@ -44,13 +44,13 @@ export function createChatGPTPlanStream(
 
 class ChatGPTPlanStreamIterator implements AsyncIterator<ProviderResult<LanguageModelStreamEvent>> {
   private readonly steering: MidTurnSteering;
+  private readonly observers: ChatGPTPlanStreamObservers;
   private prepared: ReturnType<typeof prepareRequest>;
   private readonly queue = new EventQueue<ChatGPTPlanNativeEvent>();
   private unsubscribe = () => {};
   private startTask: Promise<void> | undefined;
   private closed = false;
   private terminal = false;
-  private responseStarted = false;
   private nativeCancellationSent = false;
   private readonly streamedToolCalls = new Map<string, ToolCall>();
   private pendingToolCalls: ToolCall[] = [];
@@ -64,9 +64,10 @@ class ChatGPTPlanStreamIterator implements AsyncIterator<ProviderResult<Language
     request: LanguageModelRequest,
     private readonly continuationsByCallID: CompletedContinuationCache,
     steering?: LanguageModelExecutionOptions['midTurnSteering'],
-    private readonly onResponseStarted?: () => void,
-    private readonly onProgress?: LanguageModelExecutionOptions['onProgress'],
+    onResponseStarted?: () => void,
+    onProgress?: LanguageModelExecutionOptions['onProgress'],
   ) {
+    this.observers = new ChatGPTPlanStreamObservers(onResponseStarted, onProgress);
     this.steering = new MidTurnSteering(options, requestID, steering);
     this.prepared = prepareRequest(options.model.slug, request, continuationsByCallID);
     this.cancelled = new Promise((resolve) => {
@@ -111,19 +112,12 @@ class ChatGPTPlanStreamIterator implements AsyncIterator<ProviderResult<Language
         );
       }
       if (event.type === 'response_started') {
-        if (!event.responseId?.trim() || event.responseId.length > 200)
+        if (!this.observers.responseStarted(event.responseId))
           return this.finish(malformedResponse());
-        if (!this.responseStarted) {
-          this.responseStarted = true;
-          observe(() => this.onResponseStarted?.());
-        }
         return this.next();
       }
       if (event.type === 'progress') {
-        // Content-free reasoning or tool-argument output: lookup-answer progress, never an event.
-        const kind = event.kind;
-        if (kind === 'reasoning' || kind === 'tool_arguments')
-          observe(() => this.onProgress?.(kind));
+        this.observers.progress(event);
         return this.next();
       }
       if (event.type === 'steering_ready' || event.type === 'steering') {
