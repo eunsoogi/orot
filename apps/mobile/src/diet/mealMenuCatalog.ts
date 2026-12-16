@@ -18,6 +18,13 @@ import type {
 } from '../nutritionReference/nutritionReferenceSearch';
 import { mealFoodSnapshot } from './mealFoodSnapshot';
 import {
+  isGenericPackagedSnack,
+  mealSnackAlternateQuery,
+  mealSnackCatalogQuery,
+  mealSnackCatalogScore,
+  packagedCatalogManufacturer,
+} from './mealSnackCatalogIdentity';
+import {
   sameExampleReference,
   type MenuExampleReference,
 } from './mealMenuExamples';
@@ -76,20 +83,40 @@ function rank(
   baseName = name,
 ) {
   let best: { score: number; item: MealMenuItem } | undefined = generic
-    ? { score: 89, item: generic }
+    ? { score: 89, item: { ...generic, name: baseName } }
     : undefined;
   let learned: typeof best;
   const rolls = foodSearchName(name).endsWith('김밥');
   const seen = new Set<string>();
+  const exactKey = foodSearchName(baseName);
+  const exactProducers = new Set(
+    foods
+      .filter(
+        food =>
+          food.kind === 'processed' && foodSearchName(food.name) === exactKey,
+      )
+      .map(packagedCatalogManufacturer)
+      .filter(Boolean),
+  );
+  const needsProductProof =
+    !brand && (isGenericPackagedSnack(baseName) || exactProducers.size > 1);
   for (const food of foods) {
     if (seen.has(food.code)) continue;
     seen.add(food.code);
-    if (brand && !matchesMealProductLabel(name, brand, food)) continue;
-    if (!matchesExplicitNutritionVariant(baseName, food)) continue;
-    const candidate = brand ? { ...food, manufacturer: null } : food;
-    const anchor = catalogSimilarity(baseName, candidate);
-    if (!anchor) continue;
-    const match = Math.max(anchor, catalogSimilarity(name, candidate));
+    const snack = mealSnackCatalogScore(baseName, name, brand, food);
+    let match = snack ?? 0;
+    if (snack === undefined) {
+      if (
+        needsProductProof &&
+        (food.manufacturer !== null || foodSearchName(food.name) !== exactKey)
+      )
+        continue;
+      if (brand && !matchesMealProductLabel(name, brand, food)) continue;
+      if (!matchesExplicitNutritionVariant(baseName, food)) continue;
+      const candidate = brand ? { ...food, manufacturer: null } : food;
+      const anchor = catalogSimilarity(baseName, candidate);
+      if (anchor) match = Math.max(anchor, catalogSimilarity(name, candidate));
+    }
     if (!match) continue;
     const item = catalogServing(food);
     if (!item) continue;
@@ -144,13 +171,37 @@ export function createMealMenuCatalogResolver(
           : name;
       const [request = name, brand] = hint.split(productLabelHintSeparator);
       if (brand === ambiguousProductBrand) continue;
-      const [query, ...hints] = catalogQueries(request);
-      const alternativesToSearch =
-        request === name ? hints : [name, ...hints.slice(0, 3)];
+      const snackQuery = mealSnackCatalogQuery(name, request);
+      const [query, ...hints] = catalogQueries(snackQuery ?? request);
+      const alternativesToSearch = snackQuery
+        ? [
+            mealSnackAlternateQuery(snackQuery) ?? snackQuery.split(' ')[0]!,
+            ...hints.slice(0, 3),
+          ]
+        : request === name
+          ? hints
+          : [name, ...hints.slice(0, 3)];
       if (brand) alternativesToSearch.splice(3, 1, brand);
       const primary = await search(query ?? request);
       if (!current()) break;
-      let winner = rank(request, primary, undefined, prefer, brand, name);
+      const unbranded =
+        !brand && isGenericPackagedSnack(name)
+          ? await reference
+              .search(name, {
+                exactUnbranded: true,
+                limit: NUTRITION_REFERENCE_RESULT_LIMIT,
+              })
+              .catch(() => [])
+          : [];
+      if (!current()) break;
+      let winner = rank(
+        request,
+        [...primary, ...unbranded],
+        undefined,
+        prefer,
+        brand,
+        name,
+      );
       // Typed search's high-confidence source already wins. Otherwise query
       // at most four narrower terms and re-rank the same bounded references.
       if (!winner || winner.score < 110) {
@@ -176,7 +227,7 @@ export function createMealMenuCatalogResolver(
         if (!current()) break;
         winner = rank(
           request,
-          [...primary, ...alternatives.flat()],
+          [...primary, ...unbranded, ...alternatives.flat()],
           generic,
           prefer,
           brand,
