@@ -35,11 +35,10 @@ function mobileSignals(path, source) {
   const tags = [];
   const names = new Map(hooks);
   names.set('AppState', 'AppState');
-  const bindings = executionBindings();
+  const { isSubscriber } = executionBindings(tree);
   const visit = (node) => {
     if (ts.isImportSpecifier(node)) {
       const original = node.propertyName?.text;
-      if (node.propertyName) bindings.bind(node.name, node.propertyName);
       if (original === 'AppState') names.set(node.name.text, 'AppState');
       if (hooks.has(original)) names.set(node.name.text, hooks.get(original));
       return;
@@ -48,23 +47,10 @@ function mobileSignals(path, source) {
       names.set(node.name.text, names.get(node.propertyName.text));
     }
     if (ts.isTypeNode(node)) return;
-    if (ts.isVariableDeclaration(node) || ts.isParameter(node)) bindings.declare(node.name);
     if (ts.isVariableDeclaration(node) && node.initializer) {
-      bindings.bind(node.name, node.initializer);
       const original = property(node.initializer);
       if (ts.isIdentifier(node.name) && names.has(original))
         names.set(node.name.text, names.get(original));
-    }
-    if (
-      ts.isBinaryExpression(node) &&
-      [
-        ts.SyntaxKind.EqualsToken,
-        ts.SyntaxKind.QuestionQuestionEqualsToken,
-        ts.SyntaxKind.BarBarEqualsToken,
-        ts.SyntaxKind.AmpersandAmpersandEqualsToken,
-      ].includes(node.operatorToken.kind)
-    ) {
-      bindings.bind(node.left, node.right);
     }
     if (ts.isCallExpression(node)) {
       const method = property(node.expression);
@@ -74,7 +60,7 @@ function mobileSignals(path, source) {
       if (['bind', 'call', 'apply'].includes(method) && node.expression.expression)
         references.push(node.expression.expression);
       for (const ref of references) {
-        if (bindings.isSubscriber(ref)) {
+        if (isSubscriber(ref)) {
           tags.push('execution');
           continue;
         }
@@ -89,7 +75,7 @@ function mobileSignals(path, source) {
       }
       if (
         method === 'subscribe' &&
-        !bindings.isSubscriber(node.expression) &&
+        !isSubscriber(node.expression) &&
         node.arguments.length === 1 &&
         execution.test(source)
       ) {

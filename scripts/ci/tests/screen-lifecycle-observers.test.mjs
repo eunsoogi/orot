@@ -125,6 +125,63 @@ test('local ref declarations in different screens keep distinct owners', () => {
   assert.equal(observerSignature(screen, later), 'execution');
 });
 
+test('state initializers expose an execution adapter only through the state value', () => {
+  const listener = 'useEffect(() => events?.subscribe(() => setItems([])), [events]);';
+  for (const init of [
+    'conversationExecutionNative',
+    'conversationExecutionNative()',
+    '() => conversationExecutionNative()',
+    '() => { return conversationExecutionNative(); }',
+    'function make() { return enabled ? conversationExecutionNative() : null; }',
+    '() => { const ready = conversationExecutionNative(); return ready; }',
+    '() => { if (enabled) return conversationExecutionNative(); return null; }',
+  ]) {
+    assert.equal(
+      observerSignature(screen, `const [events] = useState(${init});` + listener),
+      'execution',
+      init,
+    );
+  }
+  for (const code of [
+    'const [events, setEvents] = React.useState(conversationExecutionNative);',
+    'import {useState as keep} from "react"; const [events] = keep(conversationExecutionNative);',
+    'const make = () => conversationExecutionNative(); const [events] = useState(make);',
+    'function create() { return conversationExecutionNative(); } const [events] = useState(create);',
+    'const pair = useState(conversationExecutionNative); const [events] = pair;',
+    'const [events] = useState(make); function make() { return conversationExecutionNative(); }',
+    'const [events] = React.useState(() => { const e = conversationExecutionNative(); return e; });',
+    'const { useState: keep } = React; const [events] = keep(conversationExecutionNative);',
+    'const {0: events} = useState(conversationExecutionNative);',
+    'const pair = useState(conversationExecutionNative); const events = pair[0];',
+    'const events = useState(conversationExecutionNative)[0];',
+    'const [current] = useState(conversationExecutionNative); const events = current;',
+    'const source = useRef(conversationExecutionNative()); const [events] = useState(() => source.current);',
+    'const [state] = useState(conversationExecutionNative); const events = useRef(state).current;',
+  ]) {
+    assert.equal(observerSignature(screen, code + listener), 'execution', code);
+  }
+  const read = 'const native = conversationExecutionNative();';
+  for (const code of [
+    'const [events] = useState(otherStore);',
+    'const [events] = React.useState(() => store);',
+    'const [, events] = useState(conversationExecutionNative);',
+    'const events = useState(conversationExecutionNative)[1];',
+    'const [events] = useState(() => { native?.canRead(); return otherStore; });',
+    'const [events] = useState(() => { const callback = () => native; return store; });',
+  ]) {
+    assert.equal(observerSignature(screen, read + code + listener), '', code);
+  }
+  const selected =
+    'const [{subscribe: watch}] = useState(conversationExecutionNative); watch(reset);';
+  assert.equal(observerSignature(screen, selected), 'execution');
+  const siblings =
+    'function One() { const [events] = useState(conversationExecutionNative); } function Two() { const [events] = useState(store); events.subscribe(refresh); }';
+  assert.equal(observerSignature(screen, siblings), '');
+  const state = 'const [events] = useState(conversationExecutionNative);';
+  assert.equal(observerSignature(screen, state + 'events?.canRead()'), '');
+  assert.equal(observerSignature(screen, state + listener.repeat(2)), 'execution execution');
+});
+
 test('reading the phase on tap is fine; adding another handler to a known screen is not', () => {
   assert.equal(observerSignature(screen, 'if (AppState.currentState === "active") submit()'), '');
   assert.equal(observerSignature(screen, '// AppState.addEventListener("change", hide)'), '');
