@@ -3,6 +3,7 @@ import type {
   LanguageModelResponse,
   ProviderResult,
 } from '@orot/model-runtime';
+import { providerFailure } from '@orot/model-runtime';
 import { jsonSchemaViolation } from './jsonSchemaValidation';
 import { malformed } from './wireJson';
 
@@ -23,8 +24,18 @@ export function checkResponseSchemas(
     return malformed('The model output does not match the requested schema.');
   for (const call of toolCalls) {
     const tool = request.tools?.find(item => item.name === call.name);
-    if (tool && jsonSchemaViolation(call.arguments, tool.inputSchema))
-      return malformed('The model tool input does not match its schema.');
+    if (tool && jsonSchemaViolation(call.arguments, tool.inputSchema)) {
+      const message = 'The model tool input does not match its schema.';
+      return result.value.finishReason === 'tool_calls' &&
+        toolCalls.length === 1
+        ? providerFailure({
+            code: 'malformed_response',
+            message,
+            retryable: false,
+            rejectedToolSchema: tool.name,
+          })
+        : malformed(message);
+    }
   }
   return result;
 }
