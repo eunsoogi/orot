@@ -136,15 +136,14 @@ export function MealFoodEditorSheet({
         <MealFoodPortionPanel
           item={panel.item}
           partySize={panel.destination ? null : partySize}
+          allowModalSave={Boolean(panel.destination)}
           saving={saving}
           onEditNutrition={
             panel.destination
               ? () => editNutrition(panel.item, panel.destination!)
               : undefined
           }
-          onSave={item => {
-            persist(item, panel.destination, panel.custom);
-          }}
+          onSave={item => persist(item, panel.destination, panel.custom)}
         />
       )}
     </Frame>

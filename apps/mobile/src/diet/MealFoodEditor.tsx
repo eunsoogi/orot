@@ -67,7 +67,8 @@ export function MealFoodEditor({
     else finish();
   }
   function show(next: Panel | null) {
-    if (next) presentation.prepare();
+    if (next)
+      presentation.prepare(next.kind === 'amount' && Boolean(next.destination));
     setError(null);
     setPanel(next);
   }
@@ -163,6 +164,9 @@ export function MealFoodEditor({
         >
           <DietEditorSheetSurface
             edgeScrollIndicators
+            savedPortionRail={
+              panel?.kind === 'amount' && Boolean(panel.destination)
+            }
             glassClose
             glassBack={panel !== null && searchOpen}
             onCancel={dismissSheet}

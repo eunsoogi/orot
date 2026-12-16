@@ -15,6 +15,10 @@ import { useDietFoodSearchRail } from './useDietFoodSearchRail';
 import { DietEditorScrollInsetsContext } from './DietEditorEdgeScrollView';
 import { DietFoodSearchClose } from './DietFoodSearchClose';
 import { appFontSizes } from '../layout/appTypography';
+import {
+  NavigationPrimaryActionContext,
+  useNavigationPrimaryActionHost,
+} from '../navigation/useNavigationPrimaryAction';
 
 type Props = {
   readonly title?: string;
@@ -28,6 +32,7 @@ type Props = {
   readonly trailingAction?: ReactNode;
   readonly glassClose?: boolean;
   readonly edgeScrollIndicators?: boolean;
+  readonly savedPortionRail?: boolean;
   readonly children: ReactNode;
 };
 
@@ -58,14 +63,23 @@ function DietEditorSheetStage({
   glassClose = false,
   glassBack = false,
   edgeScrollIndicators = false,
+  savedPortionRail = false,
   children,
 }: Props) {
   const { width, fontScale } = useWindowDimensions();
   const [measuredWidth, setMeasuredWidth] = useState<number>();
   const [frame, setFrame] = useState<{ width: number; height: number }>();
   const insets = useSafeAreaInsets();
-  const observedRail = useDietFoodSearchRail(frame, insets);
-  const rail = glassClose && !hideHeader ? observedRail : undefined;
+  const rail = useDietFoodSearchRail(
+    frame,
+    insets,
+    savedPortionRail,
+    glassClose && !hideHeader,
+  );
+  const { host, action } = useNavigationPrimaryActionHost(
+    'diet-food-portion-modal',
+  );
+  const amountSave = savedPortionRail && rail ? action : undefined;
   const leftInset = Math.max(
     insets.left,
     rail?.side === 'left' ? rail.laneWidth : 0,
@@ -86,7 +100,8 @@ function DietEditorSheetStage({
 
   const close = glassClose ? (
     <DietFoodSearchClose
-      back={glassBack}
+      back={glassBack || Boolean(rail && savedPortionRail)}
+      railAction={amountSave}
       close={onCancel}
       disabled={cancelDisabled}
       testID={cancelTestID}
@@ -177,7 +192,15 @@ function DietEditorSheetStage({
                 </View>
               )}
               <DietEditorScrollInsetsContext.Provider value={scrollInsets}>
-                {children}
+                {savedPortionRail ? (
+                  <NavigationPrimaryActionContext.Provider
+                    value={rail ? host : null}
+                  >
+                    {children}
+                  </NavigationPrimaryActionContext.Provider>
+                ) : (
+                  children
+                )}
               </DietEditorScrollInsetsContext.Provider>
             </View>
           </View>
