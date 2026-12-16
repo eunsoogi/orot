@@ -30,6 +30,7 @@ interface ProviderSelectionConfirmationProps {
   readonly consentSlot?: 'conversation' | 'calendar';
   readonly inlineConsent?: boolean;
   readonly summaryAbove?: boolean;
+  readonly retainLocalPrivacy?: boolean;
 }
 
 export default function ProviderSelectionConfirmation({
@@ -43,6 +44,7 @@ export default function ProviderSelectionConfirmation({
   consentSlot = 'conversation',
   inlineConsent = true,
   summaryAbove = false,
+  retainLocalPrivacy = false,
   consentChoices,
 }: ProviderSelectionConfirmationProps) {
   const local = option.privacyBoundary === 'on-device';
@@ -59,7 +61,7 @@ export default function ProviderSelectionConfirmation({
           {blockedMessage}
         </Text>
       ) : null}
-      {(local ? !summaryAbove : inlineConsent) ? (
+      {(local ? !summaryAbove || retainLocalPrivacy : inlineConsent) ? (
         <View style={styles.privacy}>
           <AppSymbol name="checkmark.shield.fill" />
           <Text

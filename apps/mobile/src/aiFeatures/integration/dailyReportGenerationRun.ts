@@ -44,7 +44,6 @@ export async function generateDailyReportWithCalendar(
       providerDiagnostic('daily_report', 'workflow', failureOutcome(code));
     return { status: 'failed' as const, code };
   };
-
   // Calendar preparation and any overlapping selection are still owned by
   // generateDailyReport. Consume its promises once, including warm resumption.
   const prepare = async () => {
@@ -221,6 +220,7 @@ export async function generateDailyReportWithCalendar(
         // Only the atomic save can admit a new local proof after mutation drift.
         refresh,
         dispatchAuthority: input.dispatchAuthority,
+        closedMeasurementInput: currentSelection.closedMeasurementInput,
         current: currentSelection.currentOwner,
         calendarCurrent: external?.snapshot.revalidate,
       },

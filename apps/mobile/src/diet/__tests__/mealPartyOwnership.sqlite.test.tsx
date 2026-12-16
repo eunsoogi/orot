@@ -85,12 +85,12 @@ test('new menus seed only the explicit default and save one share; cancelling do
     const editor = (panel: MealFoodEditorPanel) => (
       <MealFoodEditorSheet
         panel={panel}
+        mealId={meal.id}
         partySize={meal.partySize}
         error={null}
         saving={false}
         manage={jest.fn()}
         persist={persist}
-        show={jest.fn()}
         editNutrition={jest.fn()}
       />
     );
@@ -146,12 +146,12 @@ test.each([
     const editor = (partySize: number | null) => (
       <MealFoodEditorSheet
         panel={panel}
+        mealId="meal"
         partySize={partySize}
         error={null}
         saving={false}
         manage={jest.fn()}
         persist={persist}
-        show={jest.fn()}
         editNutrition={jest.fn()}
       />
     );

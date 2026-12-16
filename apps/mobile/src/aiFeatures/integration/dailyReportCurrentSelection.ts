@@ -154,6 +154,13 @@ export async function selectCurrentDailyReportFacts(
       return {
         status: 'selected' as const,
         selection,
+        // A tool that was offered may have added facts not covered by the
+        // snapshot. Absence at preparation is the positive closed-input proof.
+        closedMeasurementInput:
+          !localDocumentTool &&
+          !external &&
+          !input.conversationSupplement &&
+          input.links?.consulted !== true,
         snapshot,
         prepared,
         refresh,

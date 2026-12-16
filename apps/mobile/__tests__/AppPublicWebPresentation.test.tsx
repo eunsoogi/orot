@@ -1,3 +1,5 @@
+import { openFeatureModelChoices } from '../src/routes/testSupport/openFeatureModelChoices';
+import { assertFeatureModelSelectLayout } from '../src/routes/testSupport/assertFeatureModelSelectLayout';
 import '../test-support/mocks/backupReady';
 import '../test-support/mocks/bloodPressureImport';
 import '../test-support/mocks/observationImport';
@@ -101,18 +103,14 @@ test.each([false, true])('Public web (invalid: %s)', async invalidCitation => {
     await press('settings-open-provider');
     expect(await settingsStorage.read('conversation', 'public-web')).toBeNull();
     expect(publicWeb).not.toHaveBeenCalled();
-    await press('conversation-feature-model-provider');
-    const providers = await screen.findByTestId(
-      'conversation-feature-model-provider-choices',
-    );
-    await fireEvent.press(await within(providers).findByText('ChatGPT'));
-    await press('conversation-feature-model-model');
+    await openFeatureModelChoices('conversation', 'ChatGPT');
     await press('settings-provider-load-models');
     await fireEvent.press(
       await within(
         screen.getByTestId('conversation-feature-model-model-choices'),
       ).findByText(model.displayName),
     );
+    assertFeatureModelSelectLayout('pending');
     await press('provider-selection-confirm');
     expect(
       await screen.findByTestId('inference-disclosure-scope'),

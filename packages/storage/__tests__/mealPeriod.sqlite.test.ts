@@ -5,6 +5,8 @@ import {
   insertMeal,
   markMealDeleted,
   readMealPeriod,
+  readMealCitationFact,
+  updateMeal,
   setMealMenuRecognition,
   undoMealDeletion,
 } from '../src';
@@ -86,6 +88,42 @@ test('pending and final deletion exclude a meal before counting, limiting or dec
     await expect(
       countMealsInPeriod(database, { ...period, toExclusive: period.fromInclusive }),
     ).rejects.toThrow();
+  } finally {
+    close();
+  }
+});
+
+test('a saved meal locator selects the same edited row outside its old period, then respects deletion', async () => {
+  const { database, close } = openSqliteTestDatabase(':memory:');
+  try {
+    await createMealTables(database);
+    const photos = [photo('exact', 0, hash('c'))];
+    const meal = { ...mealWith('exact', photos), menuItems: [food({ name: 'original-meal' })] };
+    await insertMeal(database, meal, photos);
+    await insertMeal(
+      database,
+      { ...meal, id: 'neighbor', menuItems: [food({ name: 'wrong-meal' })] },
+      [photo('neighbor', 0, hash('d'))],
+    );
+    await updateMeal(database, {
+      ...meal,
+      occurredAt: '2035-03-10T11:00:00.000Z',
+      menuItems: [food({ name: 'edited-meal' })],
+    });
+    const execute = jest.spyOn(database, 'execute');
+    expect(await readMealCitationFact(database, 'exact')).toMatchObject({
+      id: 'exact',
+      occurredAt: '2035-03-10T11:00:00.000Z',
+      menuNames: ['edited-meal'],
+    });
+    expect(execute).toHaveBeenCalledTimes(1);
+    expect(execute.mock.calls[0]![0]).not.toMatch(/meal_photos|nutrient|partySize|serving/i);
+    expect(execute.mock.calls[0]![1]).toEqual(['exact']);
+    await markMealDeleted(database, 'exact', createdAt);
+    expect(await readMealCitationFact(database, 'exact')).toBeNull();
+    expect(await readMealCitationFact(database, 'neighbor')).toMatchObject({
+      menuNames: ['wrong-meal'],
+    });
   } finally {
     close();
   }

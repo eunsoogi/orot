@@ -13,6 +13,7 @@ export function VoiceSettingsPresentation({
   unavailable,
   overlay,
   compact,
+  compactDetails,
   legacy,
   save,
 }: {
@@ -24,6 +25,7 @@ export function VoiceSettingsPresentation({
     ComponentProps<typeof FeatureVoiceModelPicker>,
     'section'
   >;
+  readonly compactDetails: ReactNode;
   readonly legacy: ComponentProps<typeof VoiceModelGroups>;
   readonly save: ComponentProps<typeof VoiceSettingsSaveSection>;
 }) {
@@ -38,7 +40,7 @@ export function VoiceSettingsPresentation({
       {section ? (
         <>
           <FeatureVoiceModelPicker {...compact} section={section} />
-          {compact.mode === 'openai-api' ? legacy.api : null}
+          {compact.mode === 'openai-api' ? compactDetails : null}
         </>
       ) : (
         <VoiceModelGroups {...legacy} />

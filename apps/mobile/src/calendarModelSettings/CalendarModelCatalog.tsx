@@ -88,6 +88,8 @@ export function CalendarModelCatalog({
           extraCatalogAction={
             connected ? (
               <AppButton
+                size="compact"
+                variant="text"
                 testID="calendar-model-refresh"
                 title={t('modelSettings.refreshProviderModels', {
                   provider: 'OpenAI API',

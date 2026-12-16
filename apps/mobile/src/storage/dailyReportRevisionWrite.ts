@@ -1,5 +1,10 @@
 import type { SqlExecutor, SqlValue } from '@orot/storage';
-import { invalidateDailyReportRun } from './dailyReportInvalidation';
+import { hasDailyReportHistoricalDisplayProof } from './dailyReportHistoricalDisplayProof';
+import { writeDailyReportInvalidation } from './dailyReportInvalidation';
+import {
+  recordDailyBodySupersession,
+  recordDailyHistoricalBody,
+} from './dailyReportHistoricalBody';
 import type { validateDailyReportSave } from './dailyReportLineage';
 import type { DailyReportSave } from './dailyReportStorageTypes';
 
@@ -40,7 +45,30 @@ export async function writeDailyReportRevision(
     'INSERT INTO daily_report_heads (identity_key, active_run_id, revision, deleted) VALUES (?, ?, ?, 0) ON CONFLICT(identity_key) DO UPDATE SET active_run_id = excluded.active_run_id, revision = excluded.revision, deleted = 0',
     [checked.context.identity.key, input.runId, revision],
   );
-  // Downstream saved artifacts must not keep a superseded active revision alive.
-  if (typeof head?.active_run_id === 'string')
-    await invalidateDailyReportRun(tx, head.active_run_id);
+  if (
+    hasDailyReportHistoricalDisplayProof(input.historicalDisplayProof, {
+      runId: input.runId,
+      context: checked.context,
+      report: checked.report,
+    })
+  )
+    await recordDailyHistoricalBody({
+      tx,
+      runId: input.runId,
+      revision,
+      context: checked.context,
+      lineage: input.lineage,
+    });
+  // Model reuse and downstream descendants still see the original tombstone.
+  if (typeof head?.active_run_id === 'string') {
+    const prior = head.active_run_id;
+    await recordDailyBodySupersession(
+      tx,
+      prior,
+      input.runId,
+      checked.context.identity.key,
+      revision - 1,
+    );
+    await writeDailyReportInvalidation(tx, prior);
+  }
 }

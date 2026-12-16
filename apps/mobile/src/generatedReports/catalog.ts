@@ -1,4 +1,8 @@
 import {
+  dailyReportHistoricalBodies,
+  historicalDailyBodyVisible,
+} from '../storage/dailyReportHistoricalBody';
+import {
   localConversationMemoryIdPrefix,
   localQueryTimestampKey,
   localQueryTimestampKeyExpression,
@@ -141,11 +145,20 @@ export async function readCatalog(
           AND EXISTS (SELECT 1 FROM standalone_summary_body_receipts b WHERE b.summary_id=r.id AND b.source_revision=1)
           AND (${visibleSummary})`
         : '0';
+    const readableDailyHistory =
+      !feed &&
+      daily &&
+      versioned &&
+      tables.has(dailyReportHistoricalBodies) &&
+      tables.has('health_context_generation') &&
+      summaryGuardTables
+        ? `d.run_id IS NOT NULL AND (${historicalDailyBodyVisible}) AND (${visibleSummary})`
+        : '0';
     queries.push(`SELECT 'summary:'||r.id AS key,r.id,'summary' AS origin,
       CASE ${daily ? "WHEN d.run_id IS NOT NULL THEN 'daily_report'" : ''}
         WHEN json_extract(r.result_json,'$.analysis.presentation')='symptom_summary' THEN 'health_summary'
         ELSE 'possibilities' END AS kind,r.created_at AS createdAt,
-      ((${invalid}) AND ${savedAsSaved} AND NOT COALESCE((${readableHistory}), 0)) OR (${quarantine}) AS unavailable,
+      ((${invalid}) AND ${savedAsSaved} AND NOT COALESCE((${readableHistory}) OR (${readableDailyHistory}), 0)) OR (${quarantine}) AS unavailable,
       ${removalVersion} AS removalVersion
       FROM symptom_summary_runs r ${daily ? 'LEFT JOIN daily_report_revisions d ON d.run_id=r.id' : ''}
       ${versioned ? `LEFT JOIN ${summaryCatalogRevisions} v ON v.summary_id=r.id` : ''}

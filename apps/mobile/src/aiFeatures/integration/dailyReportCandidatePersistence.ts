@@ -1,3 +1,4 @@
+import { attestDailyReportHistoricalDisplay } from '../../storage/dailyReportHistoricalDisplayProof';
 import type { SqlExecutor } from '@orot/storage';
 import type { DailyReportDispatchAuthority } from './dailyReportDispatchAuthority';
 import type { DailyReportContext } from '@orot/domain';
@@ -19,6 +20,7 @@ type SaveProof = NonNullable<
   ReturnType<NonNullable<DailyReportRunInput['prepareSnapshotRefresh']>>
 >;
 type LocalReproof = {
+  closedMeasurementInput?: boolean;
   dispatchAuthority?: DailyReportDispatchAuthority;
   refresh?: SaveProof;
   current(): boolean;
@@ -99,7 +101,22 @@ export async function persistDailyReportCandidate(
     options?: Parameters<typeof input.storage.save>[2],
   ): ReturnType<typeof input.storage.save> => {
     try {
-      return await input.storage.save(value, saveSignal, options);
+      const result = value.result;
+      const proven =
+        proof.closedMeasurementInput &&
+        result &&
+        typeof result === 'object' &&
+        'report' in result
+          ? {
+              ...value,
+              historicalDisplayProof: attestDailyReportHistoricalDisplay({
+                runId: value.runId,
+                context: value.context,
+                report: result.report,
+              }),
+            }
+          : value;
+      return await input.storage.save(proven, saveSignal, options);
     } catch {
       return saveSignal.aborted ? { status: 'cancelled' } : { status: 'error' };
     }

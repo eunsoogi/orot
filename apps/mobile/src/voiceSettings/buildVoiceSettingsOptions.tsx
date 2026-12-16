@@ -17,7 +17,6 @@ type Selection = {
   model: string;
   apiSelectable: boolean;
   knownPair: boolean;
-  eligible: boolean;
   active: boolean;
   failedLoad: boolean;
   busy: boolean;
@@ -56,7 +55,6 @@ export function buildVoiceSettingsOptions({
     model,
     apiSelectable,
     knownPair,
-    eligible,
     active,
     failedLoad,
     busy,
@@ -92,54 +90,55 @@ export function buildVoiceSettingsOptions({
       onChoose={choose}
     />
   );
+  const showApi =
+    active && catalog.connected && (knownPair || preview !== undefined);
+  const preferences =
+    revision === null ? null : (
+      <VoicePairPreferences
+        revision={revision}
+        saveRevision={preferencesRevision}
+        saved={saved}
+        editable={apiSelectable && !!(livePreferences || canEditPreferences)}
+        cached={!catalog.fresh}
+        busy={busy || pairedSave.busy}
+        override={livePreferences}
+        status={
+          <LiveToolsConsentStatus
+            revision={revision}
+            completedReview={completedReview}
+            unavailableOffline={!catalog.fresh}
+            showReview={!compact}
+            reviewDisabled={saveDisabled}
+            onReview={requestSave}
+          />
+        }
+        onDraftChange={draft => setPrefs({ revision, draft })}
+      />
+    );
+  const tools = {
+    models:
+      preview && !catalog.toolIds.includes(preview)
+        ? [...catalog.toolIds, preview]
+        : catalog.toolIds,
+    selected: tool?.revision === revision ? tool.model : undefined,
+    disabled: busy || failedLoad || pairedSave.busy || !apiSelectable,
+    choose(value: LiveResponsesBackend) {
+      if (revision !== null && apiSelectable && catalog.toolIds.includes(value))
+        setTool({ revision, model: value });
+    },
+  };
   const apiOptions = (
     <OpenAiVoicePairForm
-      visible={
-        active && catalog.connected && (knownPair || preview !== undefined)
-      }
-      speech={compact ? null : choices('openai-api')}
-      preferences={
-        revision === null ? null : (
-          <VoicePairPreferences
-            revision={revision}
-            saveRevision={preferencesRevision}
-            saved={saved}
-            editable={
-              apiSelectable && !!(livePreferences || canEditPreferences)
-            }
-            cached={!catalog.fresh}
-            busy={busy || pairedSave.busy}
-            override={livePreferences}
-            status={
-              <LiveToolsConsentStatus
-                revision={revision}
-                completedReview={completedReview}
-                unavailableOffline={!catalog.fresh}
-                reviewDisabled={saveDisabled}
-                onReview={requestSave}
-              />
-            }
-            onDraftChange={draft => setPrefs({ revision, draft })}
-          />
-        )
-      }
-      tools={
-        <OpenAiVoiceToolOptions
-          models={
-            preview && !catalog.toolIds.includes(preview)
-              ? [...catalog.toolIds, preview]
-              : catalog.toolIds
-          }
-          selected={tool?.revision === revision ? tool.model : undefined}
-          disabled={
-            busy || failedLoad || pairedSave.busy || !catalog.fresh || !eligible
-          }
-          choose={value => {
-            if (revision !== null) setTool({ revision, model: value });
-          }}
-        />
-      }
+      visible={showApi}
+      speech={choices('openai-api')}
+      preferences={preferences}
+      tools={<OpenAiVoiceToolOptions {...tools} />}
     />
   );
-  return { choices, apiOptions };
+  return {
+    choices,
+    apiOptions,
+    compactDetails: showApi ? preferences : null,
+    tools,
+  };
 }

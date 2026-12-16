@@ -37,7 +37,6 @@ const messages = {
 export function OverviewHealthPatternContent({
   owner,
   focusKey,
-  openComposer = owner.openComposer,
   weeks: selectedWeeks,
   onWeekChange,
   preparationPhase,
@@ -45,7 +44,6 @@ export function OverviewHealthPatternContent({
 }: {
   readonly owner: HealthPatternScreenOwner;
   readonly focusKey?: string;
-  readonly openComposer?: () => void;
   readonly weeks?: HealthPatternWindowWeeks;
   readonly onWeekChange?: (weeks: HealthPatternWindowWeeks) => void;
   readonly recommendationAction?: React.ReactNode;
@@ -172,17 +170,7 @@ export function OverviewHealthPatternContent({
             </Text>
           )}
           {disabled ? null : recommendationAction}
-          {openComposer ? (
-            <AppButton
-              title={t('healthPatterns.composer')}
-              variant="text"
-              disabled={disabled}
-              onPress={() => {
-                if (!disabled && owner.ownsData() && owner.canAct())
-                  openComposer();
-              }}
-            />
-          ) : null}
+          {/* Free-form questions use the conversation composer already shown below this screen, so no separate entry button is rendered here. */}
           {busy ? (
             <Text accessibilityLiveRegion="polite">
               {t('healthPatterns.running')}
