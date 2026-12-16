@@ -4,6 +4,7 @@ import { eatenNutrientValue } from '@orot/domain';
 import { listCustomFoods, readMeal, runMigrations } from '@orot/storage';
 import { fireEvent, screen, within } from '@testing-library/react-native';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { t } from '../../i18n';
 import { openBundledNutritionReference } from '../../nutritionReference/openBundledNutritionReference';
 import { openLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
 import { initialMealFoodAmount } from '../mealFoodPortion';
@@ -116,12 +117,18 @@ test('invalid amount and unrepresentable serving nutrition do not write', async 
     const save = within(form).getByRole('button', { name: '저장' });
     await fireEvent.changeText(basis, '0');
     await fireEvent.press(save);
-    expect(within(form).getByRole('alert')).toHaveTextContent('기준량');
+    expect(within(form).getByRole('alert')).toHaveTextContent(
+      t('diet.food.invalid'),
+    );
+    expect((await readMeal(database, mealId))?.meal.menuItems).toEqual([]);
+    expect(await listCustomFoods(database)).toEqual([]);
     await fireEvent.changeText(basis, '2');
     await fireEvent.changeText(within(form).getByLabelText('당류 (g)'), '0.01');
     await fireEvent.press(save);
     expect(within(form).getByRole('alert')).toHaveTextContent(
-      '당류 값을 1인분 기준으로 정확히 저장할 수 없어요',
+      t('diet.food.nutritionBasisPrecision', {
+        nutrient: t('diet.nutrition.sugarsG'),
+      }),
     );
     expect((await readMeal(database, mealId))?.meal.menuItems).toEqual([]);
     expect(await listCustomFoods(database)).toEqual([]);
