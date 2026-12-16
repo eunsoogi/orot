@@ -3,6 +3,9 @@ import { beginColdOverviewSpan } from '../appEntry/coldOverviewTrace';
 import { bindAppointmentRepositoryOwner } from './appointmentRepositoryOwner';
 import { startStartupMigrationObservation } from './startupMigrationProgress';
 import { createSecureOverviewReader } from './secureOverviewReader';
+import { closeScreenReader, configureScreenReads } from './committedScreenRead';
+import { openProtectedOverviewReader } from './openProtectedOverviewReader';
+import { Platform } from 'react-native';
 import { validOverviewDatabaseKey } from './overviewKeychainReadiness';
 import { IOS_LIBRARY_PATH, isSQLCipher, open } from '@op-engineering/op-sqlite';
 import { createAppointmentRepository, resolveDatabaseKey } from '@orot/storage';
@@ -135,6 +138,8 @@ export function openLocalStorage(): Promise<RecordRepository> {
         stopRemovalTracking?.();
         database = null;
         currentRepository = null;
+        // No screen reader stays open on a retired writer's file.
+        await closeScreenReader().catch(() => undefined);
         if (retireOpenedDatabase) {
           try {
             await retireOpenedDatabase();
@@ -158,6 +163,22 @@ export const readIsolatedOverview = createSecureOverviewReader(
   async () => validOverviewDatabaseKey(await keyStore.getSecret()),
   DATABASE_NAME,
 );
+// Screen reads (#4065) use one shared read-only connection of the current,
+// fully opened writer, with the same noncreating key and path as At a Glance.
+const openedWriter = () =>
+  Platform.OS === 'ios' && isSQLCipher() && currentRepository ? database : null;
+configureScreenReads({
+  currentWriter: openedWriter,
+  isCurrentOwner: owner => {
+    const writer = openedWriter();
+    return (
+      writer !== null &&
+      (owner === writer || owner === agentMemoryDatabaseFacade(writer))
+    );
+  },
+  readKey: async () => validOverviewDatabaseKey(await keyStore.getSecret()),
+  open: key => openProtectedOverviewReader(DATABASE_NAME, key, true),
+});
 export async function openLocalAgentMemoryDatabase(): Promise<SqlDatabase> {
   await openLocalStorage();
   if (!database) throw new Error('The encrypted database is not open.');

@@ -20,6 +20,7 @@ import {
   openLocalStorage,
 } from '../storage/secureDatabase';
 import { forgetDerivedDatabaseKeys } from '../storage/derivedDatabaseKeys';
+import { suspendScreenReads } from '../storage/committedScreenRead';
 import { notifyLocalDataCleared } from '../storage/localDataClearEvents';
 
 export type AllLocalDataDeletionResult = Awaited<
@@ -40,10 +41,18 @@ export interface AllLocalDataDeletionDependencies {
   readonly medicalDocumentDeletion?: MedicalDocumentFileDeletion;
 }
 
-/** Clears local data while reversible media staging preserves originals on failure. */
-export async function removeAllLocalDataWithMemory(
+/** Clears local data while reversible media staging preserves originals on failure.
+ * The screen reader is closed first and stays closed until the clear settles. */
+export function removeAllLocalDataWithMemory(
   memory: AgentMemoryService,
   dependencies: AllLocalDataDeletionDependencies = {},
+): Promise<AllLocalDataDeletionResult> {
+  return suspendScreenReads(() => removeAllLocalData(memory, dependencies));
+}
+
+async function removeAllLocalData(
+  memory: AgentMemoryService,
+  dependencies: AllLocalDataDeletionDependencies,
 ): Promise<AllLocalDataDeletionResult> {
   const [database, repository] = await Promise.all([
     openLocalAgentMemoryDatabase(),

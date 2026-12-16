@@ -17,6 +17,7 @@ import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { withSavedCitations } from './savedCitationProjection';
 import { withdrawArchivedEvidence } from './conversationWithdrawnEvidence';
 import { suppressExplicitlyRemovedHistory } from './conversationHistoryDisplayAncestorFence';
+import { readCommittedScreen } from './committedScreenRead';
 type ConversationHistoryPresentation =
   archiveRow.ConversationHistoryPresentation;
 /** Read verified-at-save text. Existing checkpoints must agree. */
@@ -176,9 +177,15 @@ export function createConversationProjectionReaders(
   database: SqlDatabase,
   ensure: () => Promise<void>,
 ) {
+  // Opening a session reads its display rows on the screen reader (#4065).
+  const screen: SqlDatabase = {
+    execute: (sql, bindings) => database.execute(sql, bindings),
+    transaction: work =>
+      readCommittedScreen(database, reader => reader.transaction(work)),
+  };
   const readSessionPresentationMany =
     createOwnedArchiveReader<ConversationHistoryPresentation>(
-      database,
+      screen,
       ensure,
       (_id, value, row) => withSavedCitations(row, value?.citations),
       undefined,

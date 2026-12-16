@@ -35,6 +35,7 @@ import { createConversationRequestStorage } from './conversationRequestStorage';
 import { createConversationTaskCardStorage } from './conversationTaskCards';
 import { withPossibilityDocuments } from './possibilityDocumentContext';
 import type { ConversationArtifact } from './conversationArtifactCodec';
+import { readCommittedScreen } from './committedScreenRead';
 /** Session and source validation share each write transaction; no retry can reopen a removed session. */
 export function createConversationArtifactStorage(
   database: SqlDatabase,
@@ -213,13 +214,15 @@ export function createConversationArtifactStorage(
       ids?: readonly string[],
     ) {
       await ensure();
-      return listConversationArtifactPage(
-        database,
-        sessionId,
-        cursor,
-        limit,
-        kind,
-        ids,
+      return readCommittedScreen(database, reader =>
+        listConversationArtifactPage(
+          reader,
+          sessionId,
+          cursor,
+          limit,
+          kind,
+          ids,
+        ),
       );
     },
   };
