@@ -64,7 +64,6 @@ export async function projectOverviewMetricSnapshot(
   const end = localQueryTimestampKeyExpression(
     "json_extract(r.payload_json, '$.endedAt')",
   );
-  const current = currentEvidenceCondition('health_observation');
   const names = await readOverviewMetricSourceNames(tx, window, sleepOnly);
   const complete = report.days.filter(day => !day.partial);
   const previous = complete.slice(-14, -7);

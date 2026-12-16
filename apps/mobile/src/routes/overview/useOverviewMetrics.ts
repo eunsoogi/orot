@@ -229,6 +229,7 @@ export function useOverviewMetrics() {
     visible,
     retry,
     publishChart,
+    publishSleep,
     clearSnapshot,
     setHeart,
     setState,
