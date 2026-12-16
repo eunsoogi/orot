@@ -79,8 +79,13 @@ export function periodLookupWorkflow(
   route: Route,
   calls: readonly ToolCall[] = [rejected, proposal(relative)],
   request = question,
+  ungroundedOpening = false,
 ) {
-  const { provider, wires } = periodLookupTransport(route, calls);
+  const { provider, wires, cancelled } = periodLookupTransport(
+    route,
+    calls,
+    ungroundedOpening,
+  );
   const permissions = settings(provider.id);
   const { batch } = evidence();
   const search = jest.fn(async (_request: EvidenceSearchRequest) => batch);
@@ -108,7 +113,8 @@ export function periodLookupWorkflow(
       }),
       budget: {
         ...base.workflow.execution.budget,
-        maxModelCalls: 3,
+        // A stopped opening answer is one more model call.
+        maxModelCalls: ungroundedOpening ? 4 : 3,
         maxToolCalls: 1,
         maxPayloadBytes: 65536,
       },
@@ -129,5 +135,5 @@ export function periodLookupWorkflow(
     context: { previousConversation: 'private-history' },
     initialEvidence: { items: [], coverage: [], conflicts: [] },
   });
-  return { run, wires, search, ...permissions };
+  return { run, wires, cancelled, search, ...permissions };
 }

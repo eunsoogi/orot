@@ -21,6 +21,7 @@ const chatGPTAdapter: ProviderConformanceAdapter = {
     inputTypes: ['text'],
     streaming: true,
     structuredOutput: false,
+    orderedStructuredStream: true,
     toolCalling: true,
   },
   createCase(scenario: ProviderConformanceScenario) {

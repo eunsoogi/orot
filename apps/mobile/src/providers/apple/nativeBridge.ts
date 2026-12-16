@@ -129,7 +129,7 @@ export const applePrivateCloudComputeNativeBridge: AppleFoundationModelsNativeBr
         requestId,
       );
     },
-    stream(request, requestId) {
+    stream(request, requestId, _window, _session, cancelGeneration) {
       try {
         if (isDailyAppleRequest(request)) throw bridgeUnavailable();
         return createNativeStream(
@@ -138,6 +138,7 @@ export const applePrivateCloudComputeNativeBridge: AppleFoundationModelsNativeBr
             modelRoute: 'private-cloud-compute',
           },
           requestId,
+          cancelGeneration,
         );
       } catch (error) {
         return singleError(error);
