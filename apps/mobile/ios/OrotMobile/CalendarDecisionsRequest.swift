@@ -7,7 +7,7 @@ final class CalendarDecisionsRequest: NSObject, URLSessionDataDelegate, @uncheck
         case calendar
         case mealPhotos
 
-        // A busy new Diet route must not occupy the last legacy Calendar slot.
+        /// A busy new Diet route must not occupy the last legacy Calendar slot.
         func admits(activeTotal: Int, activeDiet: Int) -> Bool {
             activeTotal < 4 && (self == .calendar || activeDiet < 3)
         }
@@ -15,13 +15,13 @@ final class CalendarDecisionsRequest: NSObject, URLSessionDataDelegate, @uncheck
         func allows(_ data: Data) -> Bool {
             switch self {
             case .calendar:
-                return data.count <= 65_536 && (try? JSONSerialization.jsonObject(with: data)) is [String: Any]
+                data.count <= 65536 && (try? JSONSerialization.jsonObject(with: data)) is [String: Any]
             case .mealPhotos:
-                return Self.validMealPhotoRequest(data)
+                Self.validMealPhotoRequest(data)
             }
         }
 
-        // Mirror the model-layer codec exactly: JS must not append health or gallery metadata.
+        /// Mirror the model-layer codec exactly: JS must not append health or gallery metadata.
         private static let mealPhotoCriteria =
             "Classify only the photo attached to this question. A visible actual meal, food or drink (including coffee, tea, juice or water) is food. " +
             "If no food or drink is visible choose other. Choose unsure if blurred, covered or impossible to tell. " +
@@ -51,10 +51,12 @@ final class CalendarDecisionsRequest: NSObject, URLSessionDataDelegate, @uncheck
                 let value = String(url.dropFirst("data:image/jpeg;base64,".count))
                 guard value.utf8.count <= 2_796_204,
                       let image = Data(base64Encoded: value), image.count <= 2_097_152,
-                      image.starts(with: [0xff, 0xd8, 0xff])
+                      image.starts(with: [0xFF, 0xD8, 0xFF])
                 else { return false }
                 total += image.count
-                if total > 4_194_304 { return false }
+                if total > 4_194_304 {
+                    return false
+                }
             }
             return true
         }

@@ -67,7 +67,12 @@ test('the menu action uses only the saved menu photo port and retires stale appr
           id: selection.providerId,
           displayName: 'Synthetic local provider',
           kind: 'language-model',
-          capabilities: { inputTypes: ['text', 'image'], streaming: false },
+          capabilities: {
+            inputTypes: ['text', 'image'],
+            streaming: false,
+            structuredOutput: false,
+            toolCalling: false,
+          },
           generate: jest.fn(),
         };
         bindImageInputPort(provider, {

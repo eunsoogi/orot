@@ -11,7 +11,6 @@ import {
 import { voiceSettingsKeychainRecord } from './voiceSettingsKeychainRecord';
 import { createVoicePairSettingsAdapter } from './createVoicePairSettingsAdapter';
 import type { SettingsVoicePairSelection } from '../storage/settingsVoicePairSelection';
-
 import type { VoiceMode, VoiceSettings } from './voiceSettingsTypes';
 
 /** Connection-local credential owner. Production supplies its unchanged service and
@@ -242,9 +241,10 @@ export function createVoiceSettingsStore(input: {
     },
     subscribe(listener: () => void) {
       listeners.add(listener);
-      return () => void listeners.delete(listener);
+      return () => {
+        listeners.delete(listener);
+      };
     },
   };
-
   return store;
 }

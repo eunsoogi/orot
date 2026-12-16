@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { sha256 } from '../../diet/testSupport/mealMenuRecognitionTestSupport';
 import {
   fireEvent,
   screen,
@@ -106,9 +106,7 @@ export async function verifyDietDecisionsSelection(
     if (target.status !== 'supported')
       throw new Error('No resolved closed Diet route');
     const saved = new Set<string>();
-    const digest = jest.fn(async (permission: string) =>
-      createHash('sha256').update(permission).digest('hex'),
-    );
+    const digest = jest.fn(sha256);
     const receiptStore = {
       has: async (value: string) => saved.has(value),
       save: async (value: string) => {

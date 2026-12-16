@@ -168,13 +168,11 @@ export async function classifyDay(
     }
   };
   // Match the native Diet lane and keep one shared Decisions slot available to Calendar.
+  const maxWorkers = Math.max(1, Math.trunc(concurrency) || 1);
   const transportLimit = isCalendarDecisionsProvider(target.providerId)
     ? 3
-    : concurrency;
-  const workerCount = Math.max(
-    1,
-    Math.min(Math.trunc(concurrency) || 1, batches.length),
-  );
+    : maxWorkers;
+  const workerCount = Math.min(maxWorkers, transportLimit, batches.length);
   try {
     await Promise.all(Array.from({ length: workerCount }, () => runWorker()));
   } catch {

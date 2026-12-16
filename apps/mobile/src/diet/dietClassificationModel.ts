@@ -1,6 +1,5 @@
-import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import { calendarModelStore } from '../calendarModelSettings/calendarModelStore';
-import { APPLE_FOUNDATION_MODEL_SELECTION_ID } from '../providers/selection/options';
+import { isLegacyLocalClassificationOption } from '../providers/selection/featurePhotoSelectionPolicy';
 import { resolveFeaturePhotoInput } from '../aiFeatures/integration/featurePhotoInput';
 import { resolveSelectedAiProvider } from '../aiFeatures/integration/provider';
 import { KeychainProviderSelectionStore } from '../providers/selection/keychainSelectionStore';
@@ -52,11 +51,7 @@ async function readOwnedDietSelection(): Promise<OwnedDietSelection> {
     if (calendarCurrent) {
       const legacy = await calendarModelStore.loadStrict();
       const owns = () => dietCurrent() && calendarCurrent();
-      if (
-        owns() &&
-        legacy?.providerId === APPLE_PROVIDER_ID &&
-        legacy.modelId === APPLE_FOUNDATION_MODEL_SELECTION_ID
-      )
+      if (owns() && isLegacyLocalClassificationOption(legacy))
         return { selected: legacy, legacyLocal: true, owns };
     }
   } catch {

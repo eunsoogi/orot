@@ -38,11 +38,7 @@ final class CalendarDecisionsTransport: NSObject {
                        rejecter reject: @escaping RCTPromiseRejectBlock)
     {
         lock.lock()
-        let calendar: Bool
-        switch purpose {
-        case .calendar: calendar = true
-        case .mealPhotos: calendar = false
-        }
+        let calendar = purpose == .calendar
         let prefix = calendar ? "calendar-decisions" : "meal-photo-decisions"
         let pattern = "^\(prefix)-[0-9]{10,16}-[1-9][0-9]{0,12}$"
         // Shared total stays four. Three Diet batches leave capacity for Calendar.

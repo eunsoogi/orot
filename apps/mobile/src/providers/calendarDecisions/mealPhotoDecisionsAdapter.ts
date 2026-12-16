@@ -23,9 +23,13 @@ import {
 let sequence = 0;
 function transport() {
   const bridge = calendarDecisionsNativeTransport();
-  const post = bridge?.postMealPhotos;
-  return typeof post === 'function' && typeof bridge.cancel === 'function'
-    ? { postMealPhotos: post.bind(bridge), cancel: bridge.cancel.bind(bridge) }
+  if (!bridge) return;
+  const { postMealPhotos, cancel } = bridge;
+  return typeof postMealPhotos === 'function' && typeof cancel === 'function'
+    ? {
+        postMealPhotos: postMealPhotos.bind(bridge),
+        cancel: cancel.bind(bridge),
+      }
     : undefined;
 }
 

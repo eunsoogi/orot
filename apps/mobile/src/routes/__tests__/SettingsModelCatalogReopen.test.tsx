@@ -65,7 +65,7 @@ test('reopens all three tabs with owner-scoped saved choices and read-only catal
     expectMenuOption(conversationModel, { label: 'Synthetic saved model' }),
   );
   await waitFor(() => expect(files.size).toBeGreaterThan(0));
-  await openFeatureModelChoices('calendar', 'OpenAI API');
+  await openFeatureModelChoices('calendar', 'OpenAI API - Decisions');
   await waitFor(() =>
     expect(screen.getByTestId('calendar-model-refresh')).toBeEnabled(),
   );
@@ -97,7 +97,7 @@ test('reopens all three tabs with owner-scoped saved choices and read-only catal
   expectValue(screen, conversationModel, 'Synthetic saved model');
   expect(selectionStore.save).not.toHaveBeenCalled();
 
-  await openFeatureModelChoices('calendar', 'OpenAI API');
+  await openFeatureModelChoices('calendar', 'OpenAI API - Decisions');
   await waitFor(() =>
     expectMenuOption(calendarModel, {
       label: 'GPT-6 Luna',
@@ -140,7 +140,7 @@ test('reopens all three tabs with owner-scoped saved choices and read-only catal
     systemChoices(voiceTool).find(item => item.id === 'gpt-6-sol'),
   ).toBeUndefined();
   expect(screen.getByTestId('voice-settings-save')).toBeDisabled();
-  await openFeatureModelChoices('calendar', 'OpenAI API');
+  await openFeatureModelChoices('calendar', 'OpenAI API - Decisions');
   await waitFor(() =>
     expect(choice(calendarModel, 'GPT-6 Luna')).toBeUndefined(),
   );
@@ -211,7 +211,7 @@ test('starts without cached choices and does not restore an unsaved voice draft'
   expect(systemChoices(conversationModel).every(row => !row.checked)).toBe(
     true,
   );
-  await openFeatureModelChoices('calendar', 'OpenAI API');
+  await openFeatureModelChoices('calendar', 'OpenAI API - Decisions');
   await waitFor(() =>
     expect(screen.getByTestId('calendar-model-refresh')).toBeEnabled(),
   );

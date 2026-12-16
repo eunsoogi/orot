@@ -1,11 +1,7 @@
 import {
-  loadMenuResponsesOptions,
-  isMenuResponsesOption,
-} from '../providers/openAiResponses/openAiResponsesMenuAdapter';
-import {
-  OPENAI_RESPONSES_PROVIDER_ID,
-  OPENAI_RESPONSES_RECIPIENT,
-} from '../providers/openAiResponses/openAiResponsesIdentity';
+  allowsMenuPhotoSelection,
+  resolveScopedMenuPhotoSelection,
+} from '../providers/selection/featurePhotoSelectionPolicy';
 import type { SelectedAiResolution } from '../aiFeatures/integration/provider';
 import { resolveSelectedAiProvider } from '../aiFeatures/integration/provider';
 import { imageInputPort } from '../providers/imageInputPort';
@@ -23,11 +19,7 @@ export const mealMenuClassificationModelStore =
 /** The menu workflow requires the exact existing free-form image port. */
 export function mealMenuClassificationOption(option: ProviderSelectionOption) {
   if (option.availability.status !== 'available') return false;
-  if (
-    option.provider.id === OPENAI_RESPONSES_PROVIDER_ID &&
-    !isMenuResponsesOption(option)
-  )
-    return false;
+  if (!allowsMenuPhotoSelection(option)) return false;
   const route = imageInputPort(option.provider, option.recipient ?? '');
   return (
     route?.port.model === option.modelId &&
@@ -73,23 +65,13 @@ export function captureMealMenuModel() {
     async resolveSelected(): Promise<SelectedAiResolution> {
       const { saved, store } = await selection.load();
       if (!saved) return { status: 'selection-required' } as const;
-      if (saved.providerId === OPENAI_RESPONSES_PROVIDER_ID) {
-        // An inherited Conversation value is never Menu Responses authority.
-        if (store !== mealMenuClassificationModelStore)
-          return { status: 'unavailable' };
-        const options = await loadMenuResponsesOptions();
-        const option = options.find(item => item.modelId === saved.modelId);
-        if (!option || !selection.current()) return { status: 'unavailable' };
-        return {
-          status: 'ready',
-          selection: saved,
-          option,
-          provider: option.provider,
-          modelId: option.modelId,
-          recipient: OPENAI_RESPONSES_RECIPIENT,
-          remoteProcessing: true,
-        };
-      }
+      const scoped = await resolveScopedMenuPhotoSelection(
+        saved,
+        store === mealMenuClassificationModelStore,
+        selection.current,
+      );
+      if (!selection.current()) return { status: 'unavailable' };
+      if (scoped) return scoped;
       const result = await resolveSelectedAiProvider({ selectionStore: store });
       return selection.current()
         ? result
@@ -104,7 +86,7 @@ export function subscribeMealMenuSelection(listener: () => void) {
   const inherited = () => {
     const current = mealMenuClassificationModelStore.liveWitness();
     if (!current) return;
-    void mealMenuClassificationModelStore.loadStrict().then(
+    mealMenuClassificationModelStore.loadStrict().then(
       saved => {
         if (active && current() && saved === null) listener();
       },

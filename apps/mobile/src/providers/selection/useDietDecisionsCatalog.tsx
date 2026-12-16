@@ -29,7 +29,7 @@ function useDietDecisionsCatalog(enabled: boolean) {
       setOptions([]);
       setRefreshing(false);
       setMessage('');
-      void voice.accountStatus().then(
+      voice.accountStatus().then(
         value => {
           if (!controller.signal.aborted && generation === captured)
             setConnected(value.connected);
@@ -110,7 +110,7 @@ export function useDietDecisionsPicker(
           provider={calendarDecisionsProviderLabel}
           busy={decisions.refreshing}
           onRefresh={() => {
-            void decisions.refresh();
+            decisions.refresh().catch(() => undefined);
           }}
           testID="diet-decisions-refresh"
         />

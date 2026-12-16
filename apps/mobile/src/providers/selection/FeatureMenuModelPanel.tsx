@@ -56,17 +56,18 @@ export function FeatureMenuModelPanel(
     const witness = apiCredentialMutation.capture();
     if (!witness) return;
     let live = true;
-    void (async () => {
+    async function loadCatalog(current: () => boolean) {
       try {
         const account = await voiceSettingsStore.accountStatus();
-        if (!live || !witness()) return;
+        if (!live || !current()) return;
         setConnected(account.connected);
         const items = await loadMenuResponsesOptions(account);
-        if (live && witness()) setCatalog(items);
+        if (live && current()) setCatalog(items);
       } catch {
-        if (live && witness()) setCatalog([]);
+        if (live && current()) setCatalog([]);
       }
-    })();
+    }
+    loadCatalog(witness).catch(() => undefined);
     return () => {
       live = false;
     };

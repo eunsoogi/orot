@@ -60,10 +60,14 @@ export async function loadMenuResponsesOptions(
     return [];
   return ids
     .filter(isDocumentedResponsesImageModel)
-    .map(modelId => option(modelId, revision, credential));
+    .map(modelId => createMenuResponsesOption(modelId, revision, credential));
 }
 
-function option(modelId: string, revision: number, credential: () => boolean) {
+function createMenuResponsesOption(
+  modelId: string,
+  revision: number,
+  credential: () => boolean,
+) {
   const provider: LanguageModelProvider = {
     id: OPENAI_RESPONSES_PROVIDER_ID,
     kind: 'language-model',
