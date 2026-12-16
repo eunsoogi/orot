@@ -43,13 +43,13 @@ function knownPair(
   if (schema?.kind === 'union')
     return schema.choices.some(choice => knownPair(choice, kind, body));
   const selected = field(schema, 'answerKind');
-  const answer = field(schema, 'answer');
+  const answerSchema = field(schema, 'answer');
   return (
     selected?.kind === 'enum' &&
     selected.values.includes(kind) &&
-    (answer?.kind === body ||
-      (answer?.kind === 'union' &&
-        answer.choices.some(choice => choice.kind === body)))
+    (answerSchema?.kind === body ||
+      (answerSchema?.kind === 'union' &&
+        answerSchema.choices.some(choice => choice.kind === body)))
   );
 }
 
