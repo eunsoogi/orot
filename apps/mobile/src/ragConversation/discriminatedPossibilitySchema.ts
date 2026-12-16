@@ -23,7 +23,13 @@ export function discriminatePossibilityAnswer(schema: JsonObject): JsonObject {
     report.type !== 'object'
   )
     return schema;
-  const answerKind = properties.answerKind as JsonObject;
+  const { description, ...kindSchema } = properties.answerKind as JsonObject;
+  // The plain branch cannot make current factual claims. Keep its guidance
+  // specific to clarification, refusal and retained output.
+  const plainReply = {
+    ...plain,
+    description: 'Clarification, refusal or identified prior output only.',
+  } as JsonObject;
   const branch = (
     title: string,
     kinds: string[],
@@ -33,18 +39,15 @@ export function discriminatePossibilityAnswer(schema: JsonObject): JsonObject {
     title,
     properties: {
       ...properties,
-      answerKind: { ...answerKind, enum: kinds },
+      answerKind: { ...kindSchema, enum: kinds },
       answer,
     },
   });
   return {
+    ...(typeof description === 'string' ? { description } : {}),
     anyOf: [
       branch('GroundedReport', ['grounded'], report as JsonObject),
-      branch(
-        'PlainReply',
-        ['conversation', 'prior_output'],
-        plain as JsonObject,
-      ),
+      branch('PlainReply', ['conversation', 'prior_output'], plainReply),
     ],
   };
 }
