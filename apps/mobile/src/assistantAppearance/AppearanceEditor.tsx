@@ -1,4 +1,6 @@
 import { NavigationModal } from '../navigation/NavigationModal';
+import { NavigationSheetGrabber } from '../navigation/NavigationSheetGrabber';
+import { PillTextInput } from '../layout/PillTextInput';
 import { AvatarArtwork as AvatarSymbol } from './AvatarArtwork';
 import { appearanceEditorStyles as styles } from './appearanceEditorStyles';
 import { useEffect, useRef, useState } from 'react';
@@ -96,6 +98,18 @@ export function AppearanceEditor({
       setBusy(false);
     }
   }
+  const nameInput = {
+    accessibilityLabel: t('assistantAppearance.nameLabel'),
+    accessibilityLabelledBy: 'assistant-name-label',
+    value: name,
+    onChangeText: setName,
+    placeholder: t('assistantAppearance.namePlaceholder'),
+    placeholderTextColor: appColors.secondary,
+    returnKeyType: 'done' as const,
+  };
+  const dismiss = () => {
+    if (!saving.current) onCancel?.();
+  };
   const content = (
     <SafeAreaLayout
       scrollable
@@ -114,7 +128,11 @@ export function AppearanceEditor({
       <AppText
         ref={screen ? title : undefined}
         accessibilityRole="header"
-        style={[styles.title, stepped && onboardingStyles.titleAfterSteps]}
+        style={[
+          styles.title,
+          !screen && styles.editorTitle,
+          stepped && onboardingStyles.titleAfterSteps,
+        ]}
       >
         {t(
           initial ? 'assistantAppearance.title' : 'assistantAppearance.welcome',
@@ -161,16 +179,14 @@ export function AppearanceEditor({
       <AppText nativeID="assistant-name-label">
         {t('assistantAppearance.nameOptional')}
       </AppText>
-      <TextInput
-        accessibilityLabel={t('assistantAppearance.nameLabel')}
-        accessibilityLabelledBy="assistant-name-label"
-        style={styles.input}
-        value={name}
-        onChangeText={setName}
-        placeholder={t('assistantAppearance.namePlaceholder')}
-        placeholderTextColor={appColors.secondary}
-        returnKeyType="done"
-      />
+      {screen ? (
+        <TextInput {...nameInput} style={styles.input} />
+      ) : (
+        <PillTextInput
+          {...nameInput}
+          containerTestID="assistant-appearance-name-field"
+        />
+      )}
       <AppText>{t('assistantAppearance.nameHelp')}</AppText>
       <AppText>{t('assistantAppearance.privacy')}</AppText>
       {error ? (
@@ -196,7 +212,7 @@ export function AppearanceEditor({
           title={t('assistantAppearance.cancel')}
           variant="cancel"
           disabled={busy}
-          onPress={onCancel}
+          onPress={dismiss}
         />
       ) : null}
     </SafeAreaLayout>
@@ -205,8 +221,12 @@ export function AppearanceEditor({
   return (
     <NavigationModal
       visible
-      onRequestClose={busy ? () => {} : (onCancel ?? (() => {}))}
+      presentationStyle="pageSheet"
+      allowSwipeDismissal={!busy}
+      onRequestClose={dismiss}
+      testID="assistant-appearance-sheet"
     >
+      <NavigationSheetGrabber testID="assistant-appearance-sheet-grabber" />
       {content}
     </NavigationModal>
   );

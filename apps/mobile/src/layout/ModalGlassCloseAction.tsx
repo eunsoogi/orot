@@ -2,7 +2,12 @@ import { StyleSheet, useColorScheme, View } from 'react-native';
 import { navigationText } from '../i18n/navigation';
 import type { usePhotoViewerRail } from './usePhotoViewerRail';
 import { NavigationActionButton } from '../navigation/NavigationActionButton';
-import { NavigationGlassSurface } from '../navigation/NavigationGlassSurface';
+import {
+  NavigationGlassSurface,
+  type NavigationGlassAction,
+} from '../navigation/NavigationGlassSurface';
+import type { NavigationRouteAction } from '../navigation/useNavigationPrimaryAction';
+import { NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING } from '../navigation/navigationRootLayout';
 
 /** One compact action or the native contextual rail, shared by modal readers and editors. */
 export function ModalGlassCloseAction({
@@ -10,6 +15,7 @@ export function ModalGlassCloseAction({
   disabled,
   testID,
   rail,
+  railActions = [],
   back = false,
   actionId,
 }: {
@@ -18,6 +24,7 @@ export function ModalGlassCloseAction({
   testID: string;
   rail?: NonNullable<ReturnType<typeof usePhotoViewerRail>>;
   actionId: string;
+  railActions?: readonly NavigationRouteAction[];
   back?: boolean;
 }) {
   const dark = useColorScheme() === 'dark';
@@ -28,23 +35,43 @@ export function ModalGlassCloseAction({
   const dismiss = () => {
     if (!disabled) close();
   };
+  const actions: NavigationGlassAction[] = [
+    {
+      id: actionId,
+      label,
+      accessibilityLabel,
+      disabled,
+      systemImageName: symbol,
+      railAnchor: 'top',
+      testID,
+    },
+  ];
+  if (rail)
+    for (const action of railActions)
+      actions.push({
+        id: action.id,
+        label: action.label,
+        accessibilityLabel: action.accessibilityLabel,
+        testID: action.testID,
+        systemImageName: action.systemImageName,
+        disabled: action.disabled,
+        busy: action.busy,
+        destructive: action.destructive,
+        railAnchor: 'top',
+      });
+  const activate = (id: string) => {
+    if (id === actionId) return dismiss();
+    const action = rail && railActions.find(item => item.id === id);
+    if (action && !action.disabled && !action.busy) return action.onPress();
+  };
   return (
     <NavigationGlassSurface
-      actions={[
-        {
-          id: actionId,
-          label,
-          accessibilityLabel,
-          disabled,
-          systemImageName: symbol,
-          railAnchor: 'top',
-          testID,
-        },
-      ]}
+      actions={actions}
+      clearChrome={railActions.length > 0 ? true : undefined}
       isPageDock
       layoutMode={rail?.side ?? 'bottom'}
       onAction={({ nativeEvent }) => {
-        if (nativeEvent.id === actionId) dismiss();
+        activate(nativeEvent.id);
       }}
       railTopInset={rail?.top}
       railBottomInset={rail?.bottom}
@@ -61,6 +88,7 @@ export function ModalGlassCloseAction({
           rail
             ? {
                 paddingTop: rail.top,
+                gap: NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING,
                 ...(rail.side === 'left'
                   ? { paddingLeft: rail.edge }
                   : { paddingRight: rail.edge }),
@@ -68,16 +96,22 @@ export function ModalGlassCloseAction({
             : undefined
         }
       >
-        <NavigationActionButton
-          accessibilityLabel={accessibilityLabel}
-          disabled={Boolean(disabled)}
-          isDarkAppearance={dark}
-          onPress={dismiss}
-          symbol={symbol}
-          circular={!rail}
-          rail={Boolean(rail)}
-          testID={testID}
-        />
+        {actions.map(action => (
+          <NavigationActionButton
+            key={action.id}
+            accessibilityLabel={action.accessibilityLabel}
+            disabled={Boolean(action.disabled)}
+            busy={action.busy}
+            destructive={action.destructive}
+            clearChrome={railActions.length > 0}
+            isDarkAppearance={dark}
+            onPress={() => activate(action.id)}
+            symbol={action.systemImageName}
+            circular={!rail}
+            rail={Boolean(rail)}
+            testID={action.testID}
+          />
+        ))}
       </View>
     </NavigationGlassSurface>
   );

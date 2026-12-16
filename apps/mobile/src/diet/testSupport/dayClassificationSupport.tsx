@@ -1,6 +1,9 @@
 import { render } from '@testing-library/react-native';
 import { conversationModelPhotoInput } from '../../aiFeatures/integration/conversationModelPhotoInput';
-import { resolveCalendarModel } from '../../calendarModelSettings/resolveCalendarModel';
+import { InMemoryFakeLanguageModelProvider } from '@orot/model-runtime';
+import { resolveSelectedAiProvider } from '../../aiFeatures/integration/provider';
+import { selectedTextProvider } from '../../providers/testSupport/selectedTextProvider';
+import { dietClassificationModelStore } from '../dietClassificationModel';
 import type { SelectedAiResolution } from '../../aiFeatures/integration/provider';
 import { openLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
 import { DayClassification } from '../DayClassification';
@@ -69,11 +72,21 @@ export async function renderDayClassification(options?: {
   jest.mocked(localMealMenuRecognitionConsent).mockReturnValue(consent);
   const model = fakePhotoInput(() => ({ status: 'text', text: '["food"]' }));
   if (options?.granted) await consent.grant(model.input);
-  jest
-    .mocked(resolveCalendarModel)
-    .mockResolvedValue(
-      options?.selectedModel ?? { status: 'selection-required' },
+  const selected =
+    options?.selectedModel ??
+    selectedTextProvider(
+      new InMemoryFakeLanguageModelProvider({
+        id: model.input.providerId,
+        response: { text: '', toolCalls: [], finishReason: 'complete' },
+      }),
+      true,
+      model.input.modelId,
+      model.input.recipient,
     );
+  if (selected.status !== 'ready' || options?.modelStatus === 'unselected')
+    await dietClassificationModelStore.clear();
+  else await dietClassificationModelStore.save(selected.selection);
+  jest.mocked(resolveSelectedAiProvider).mockResolvedValue(selected);
   const photoInput = jest.mocked(conversationModelPhotoInput);
   if (options?.selectedModel) {
     const actual = jest.requireActual<

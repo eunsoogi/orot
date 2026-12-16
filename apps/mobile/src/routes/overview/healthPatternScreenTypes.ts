@@ -23,6 +23,8 @@ export type ComparableHealthPattern = Readonly<{
   period: string;
   statement: string;
   comparison: string;
+  /** The observed scalar is already shown in the statement, not a second group. */
+  comparisonRepeatsStatement?: true;
   rule: string;
   references: readonly EvidenceReference[];
   /** The existing conversation store's exact committed answer prose, never evidence authority. */

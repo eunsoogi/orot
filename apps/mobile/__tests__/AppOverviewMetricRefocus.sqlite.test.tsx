@@ -1,3 +1,7 @@
+import {
+  requestSharedBack,
+  expectSharedBackEnabled,
+} from '../test-support/requestSharedBack';
 import { setOverviewRefocusReader } from '../test-support/overviewRefocusMocks';
 import {
   act,
@@ -76,10 +80,8 @@ test.each(['deleted', 'settled'] as const)(
         const charts = screen.getByTestId('overview-health-sections');
         await fireEvent.press(edit());
         await screen.findByTestId('overview-metric-selection-screen');
-        await waitFor(() =>
-          expect(screen.getByTestId('navigation-back')).toBeEnabled(),
-        );
-        await fireEvent.press(screen.getByTestId('navigation-back'));
+        await waitFor(() => expectSharedBackEnabled());
+        await requestSharedBack();
         expect(await screen.findByTestId('overview-health-sections')).toBe(
           charts,
         );

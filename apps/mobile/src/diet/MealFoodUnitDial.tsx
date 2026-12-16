@@ -24,6 +24,7 @@ type Props = {
   }[];
   readonly value: MealFoodDialUnit;
   readonly disabled?: boolean;
+  readonly testID?: string;
   readonly onChange: (value: MealFoodDialUnit) => void;
 };
 
@@ -32,6 +33,7 @@ export function MealFoodUnitDial({
   options,
   value,
   disabled = false,
+  testID = 'diet-food-unit-select',
   onChange,
 }: Props) {
   const anchor = useRef<ComponentRef<typeof Pressable>>(null);
@@ -94,7 +96,7 @@ export function MealFoodUnitDial({
       disabled={!ready}
       onPress={open}
       style={[styles.suffix, hasChoices && styles.selector]}
-      testID="diet-food-unit-select"
+      testID={testID}
     >
       <AppText style={styles.unit}>{label}</AppText>
       {hasChoices ? (

@@ -8,7 +8,10 @@ import {
 
 const phase = AppState.currentState;
 const platform = Platform.OS;
+// The fixture drives native layout; do not let the fallback race the test.
+beforeEach(() => jest.useFakeTimers());
 afterEach(() => {
+  jest.useRealTimers();
   AppState.currentState = phase;
   Platform.OS = platform;
   jest.clearAllMocks();

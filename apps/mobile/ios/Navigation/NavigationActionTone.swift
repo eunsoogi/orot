@@ -1,7 +1,6 @@
 import UIKit
 
-/// Maps a contextual action to its prominent, neutral or destructive appearance.
-/// Destructive always wins over primary so a delete never renders as the brand task.
+/// Uses untinted system Glass and places action emphasis in the foreground only.
 enum NavigationActionTone {
     /// Mirrors `appColors.danger` (#8a1c1c / #ffb4ab).
     static let destructiveTint = UIColor { traits in
@@ -10,8 +9,7 @@ enum NavigationActionTone {
             : NavigationGlassPalette.rgbColor(red: 138, green: 28, blue: 28)
     }
 
-    /// Mirrors `appColors.dangerSurface` (#fde8e8 / #48211f) for the non-Glass fallback.
-    static let destructiveSurface = UIColor { traits in
+    private static let destructiveSurface = UIColor { traits in
         traits.userInterfaceStyle == .dark
             ? NavigationGlassPalette.rgbColor(red: 72, green: 33, blue: 31)
             : NavigationGlassPalette.rgbColor(red: 253, green: 232, blue: 232)
@@ -27,22 +25,25 @@ enum NavigationActionTone {
     }
 
     /// Page actions and Back/Home keep a visible capsule on the clear rail container;
-    /// only the shared overflow ("더 보기") and root tabs stay plain.
+    /// neutral overflow ("더 보기") and root tabs stay plain.
     static func surface(for action: NavigationActionDescriptor, glassAvailable: Bool) -> Surface {
         if action.rootTab {
             return .plain
         }
-        let pageAction = action.id.hasPrefix("page:") && action.id != "page:overflow"
-        if glassAvailable {
-            if isProminent(action) {
+        if !action.clearChrome {
+            if glassAvailable, isProminent(action) {
                 return .prominentGlass
             }
-            return action.destructive || pageAction || action.id == "back" || action.id == "home" ? .glass : .plain
+            if !glassAvailable {
+                if action.destructive {
+                    return .destructiveFilled
+                }
+                return isProminent(action) ? .filled : .plain
+            }
         }
-        if action.destructive {
-            return .destructiveFilled
-        }
-        return isProminent(action) ? .filled : .plain
+        guard glassAvailable else { return .plain }
+        let pageAction = action.id.hasPrefix("page:") && action.id != "page:overflow"
+        return action.destructive || isProminent(action) || pageAction || action.id == "back" || action.id == "home" ? .glass : .plain
     }
 
     static func configuration(for action: NavigationActionDescriptor) -> UIButton.Configuration {
@@ -73,17 +74,18 @@ enum NavigationActionTone {
         }
     }
 
-    static func foregroundColor(for action: NavigationActionDescriptor) -> UIColor {
+    static func foregroundColor(for action: NavigationActionDescriptor, clearChrome: Bool? = nil) -> UIColor {
         if action.destructive {
             return destructiveTint
         }
         if isProminent(action) {
-            return .white
+            return (clearChrome ?? action.clearChrome) ? NavigationGlassPalette.selectedRootTabForeground : .white
         }
         return action.rootTab && action.selected ? NavigationGlassPalette.selectedRootTabForeground : .label
     }
 
-    static func tintColor(for action: NavigationActionDescriptor) -> UIColor {
+    static func legacyTint(for action: NavigationActionDescriptor) -> UIColor? {
+        guard !action.clearChrome else { return nil }
         if action.destructive {
             return destructiveTint
         }
@@ -107,7 +109,6 @@ enum NavigationGlassPalette {
     }
 
     static let primaryTint = UIColor { traits in
-        // Darken the brand tint in higher-contrast settings while retaining its hue.
         traits.accessibilityContrast == .high
             ? rgbColor(red: 31, green: 93, blue: 184)
             : rgbColor(red: 49, green: 130, blue: 246)

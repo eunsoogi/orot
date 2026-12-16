@@ -1,3 +1,4 @@
+import { requestSharedBack } from '../test-support/requestSharedBack';
 import '../test-support/mocks/backupReady';
 import '../test-support/mocks/safeArea';
 import { fireEvent, render, screen } from '@testing-library/react-native';
@@ -51,7 +52,7 @@ test('opens directly in one Overview tab with a retained composer and a read-onl
     expect(screen.queryByTestId('conversation-history-list')).toBeNull();
     expect(screen.queryByTestId('rag-conversation-send')).toBeNull();
     expect(screen.queryByTestId('rag-conversation-input')).toBeNull();
-    await fireEvent.press(screen.getByTestId('navigation-back'));
+    await requestSharedBack();
     expect(
       await screen.findByTestId('overview-overview-sections'),
     ).toBeVisible();

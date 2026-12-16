@@ -29,7 +29,7 @@ export function sendUntilAborted(
  * the selected model adapter. Only the fixed prompt and the clean photos are sent.
  */
 export function analyzeMealPhotos(
-  input: MealMenuRecognitionInput,
+  input: Pick<MealMenuRecognitionInput, 'photoInput' | 'consent' | 'isCurrent'>,
   run: { readonly live: () => boolean; readonly consentValid: () => boolean },
   signal: AbortSignal,
   prepare: () => Promise<readonly string[] | null>,

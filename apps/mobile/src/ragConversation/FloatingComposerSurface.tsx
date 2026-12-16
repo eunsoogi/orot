@@ -12,6 +12,7 @@ import {
 } from './HostedConversationJumpToLatest';
 import { ConversationJumpToLatest } from './ConversationJumpToLatest';
 import { StyleSheet, View } from 'react-native';
+import { focusedContentColumn } from '../layout/reportReadingLayout';
 
 const ComposerInset = createContext({ height: 0, passiveTop: 0 });
 export const useFloatingComposerInset = () => useContext(ComposerInset).height;
@@ -82,7 +83,16 @@ export function FloatingComposerSurface({
         }}
       >
         <ComposerFieldGeometry.Provider value={geometry}>
-          {composer}
+          {composer != null ? (
+            // The dock already belongs to the route's content or transcript lane.
+            <View
+              pointerEvents="box-none"
+              style={focusedContentColumn}
+              testID="conversation-composer-content-column"
+            >
+              {composer}
+            </View>
+          ) : null}
         </ComposerFieldGeometry.Provider>
       </View>
       {composer && jump && !hideComposer ? (

@@ -51,6 +51,7 @@ export function NavigationBottomPageActions({
   };
   return (
     <Surface
+      clearChrome
       actions={descriptors}
       layoutMode="bottom"
       bottomHeight={height}
@@ -61,6 +62,7 @@ export function NavigationBottomPageActions({
       <View style={styles.actions}>
         {actions.map(action => (
           <NavigationActionButton
+            clearChrome
             key={action.id}
             accessibilityHint={action.accessibilityHint}
             accessibilityLabel={action.accessibilityLabel}
@@ -77,6 +79,7 @@ export function NavigationBottomPageActions({
         ))}
         {includeMore ? (
           <NavigationActionButton
+            clearChrome
             accessibilityLabel={
               navigationText.navigationOverflow.accessibilityLabel
             }

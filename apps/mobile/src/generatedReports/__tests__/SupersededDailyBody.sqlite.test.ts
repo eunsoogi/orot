@@ -3,6 +3,7 @@ import { withReopenableDatabase } from '../../../test-support/withMigratedDataba
 import { attestDailyReportHistoricalDisplay } from '../../storage/dailyReportHistoricalDisplayProof';
 import { createDailyReportStorage } from '../../storage/dailyReportStorage';
 import { dailyReportRecoveryFixture } from '../../storage/testSupport/dailyReportRecoveryFixture';
+import { listRecentMaterial, readProtectedOrdinaryCatalog } from '../catalog';
 import { createGeneratedReportReader } from '../readers';
 
 test.each([
@@ -77,6 +78,16 @@ test.each([
         row => row.id === candidate.runId,
       );
       if (!originalRow) throw new Error('Expected exact original catalog row');
+      expect(
+        (await listRecentMaterial(database)).some(
+          row => row.id === candidate.runId,
+        ),
+      ).toBe(false);
+      expect(
+        (await readProtectedOrdinaryCatalog(database)).some(
+          row => row.id === candidate.runId,
+        ),
+      ).toBe(false);
       const read = () =>
         reader.read(
           originalRow,
@@ -119,7 +130,14 @@ test.each([
           false,
         );
       } else {
-        await store.invalidate(candidate.runId);
+        if (scenario === 'replaced bytes') {
+          await database.execute(
+            "UPDATE symptom_summary_runs SET result_json=json_set(result_json,'$.syntheticProbe',1) WHERE id=?",
+            [candidate.runId],
+          );
+        } else {
+          await store.invalidate(candidate.runId);
+        }
         const invalid = (await rows()).find(row => row.id === candidate.runId);
         expect(invalid?.unavailable).toBe(true);
       }

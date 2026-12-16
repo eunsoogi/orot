@@ -30,6 +30,7 @@ interface NativeRouteStackProps<Name extends string> {
   readonly routes: readonly NavigationRoute<Name>[];
   readonly isTransitioning: boolean;
   readonly reduceMotion: boolean;
+  readonly requestBack?: () => Promise<boolean>;
   readonly canNativeGoBack: (routeKey: string) => boolean;
   readonly renderRoute: (route: NavigationRoute<Name>) => ReactNode;
   readonly onNativeRouteRemovalComplete?: (routeKey: string) => void;
@@ -42,6 +43,7 @@ export function NativeRouteStack<Name extends string>({
   isTransitioning,
   reduceMotion,
   canNativeGoBack,
+  requestBack = controller.requestBack,
   renderRoute,
   onNativeRouteRemovalComplete,
 }: NativeRouteStackProps<Name>) {
@@ -85,7 +87,7 @@ export function NativeRouteStack<Name extends string>({
           nativeKeys: getNativeRouteKeys(),
         });
       },
-      requestBack: controller.requestBack,
+      requestBack,
       renderRoute: route => renderRoute(route as NavigationRoute<Name>),
     }),
     [
@@ -93,6 +95,7 @@ export function NativeRouteStack<Name extends string>({
       controller,
       getNativeRouteKeys,
       isTransitioning,
+      requestBack,
       renderRoute,
       routes,
     ],

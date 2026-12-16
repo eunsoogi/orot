@@ -1,5 +1,9 @@
 import type { ReactNode } from 'react';
 import { ScrollView, View } from 'react-native';
+import {
+  FeatureModelCommitHost,
+  FeatureModelCommitSurface,
+} from './FeatureModelCommitSurface';
 import { AdaptiveColumns } from '../../layout/AdaptiveColumns';
 import { ProviderSelectionHeading } from './ProviderSelectionHeading';
 import { useProviderSelectionScrollLane } from './useProviderSelectionScrollLane';
@@ -53,19 +57,27 @@ export function ProviderSelectionViewport({
         <ProviderSelectionHeading
           isSettings={isSettings}
           introduction={screenIntroduction}
-          hideIntroduction={featureSections}
+          hideIntroduction={
+            featureSections || presentation === 'settings-accounts'
+          }
           title={screenTitle}
           onBack={navigationRouteKey ? undefined : onBack}
         />
         {children}
       </ScrollView>
+      {featureSections ? <FeatureModelCommitSurface /> : null}
       {overlay}
     </View>
   );
   // Match the Settings content column and use the shell's rail.
-  return isSettings ? (
+  const columns = isSettings ? (
     <AdaptiveColumns primary={screen} testID="settings-provider-columns" />
   ) : (
     screen
+  );
+  return featureSections ? (
+    <FeatureModelCommitHost>{columns}</FeatureModelCommitHost>
+  ) : (
+    columns
   );
 }

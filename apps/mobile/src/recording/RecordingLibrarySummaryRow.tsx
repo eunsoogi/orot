@@ -1,16 +1,12 @@
 import { Platform, Pressable, View } from 'react-native';
-import { GlassIconButton } from '../layout/GlassIconButton';
-import { AppSymbol } from '../layout/AppSymbol';
-import { appColors } from '../layout/appColors';
 import { MaterialLibrarySwipeRow } from '../layout/MaterialLibrarySwipeRow';
 import { AppText as Text } from '../layout/AppText';
 import { t } from '../i18n';
 import { TrailingSwipeAction } from '../layout/TrailingSwipeAction';
 import { materialShareDeleteActions } from '../layout/SwipeActionIconTiles';
-import { formatRecordedAt } from './formatRecordedAt';
-import { formatRecordingDuration } from './recordingTypes';
 import { recordingLibraryStyles as styles } from './RecordingLibraryPanel.styles';
 import type { RecordingLibrarySummary } from './recordingLibraryService';
+import { RecordingLibraryRowFace } from './RecordingLibraryRowFace';
 import { useRecordingAccessibleSwipe } from './useRecordingAccessibleSwipe';
 
 interface RecordingLibrarySummaryRowProps {
@@ -81,11 +77,6 @@ export default function RecordingLibrarySummaryRow({
     onRevealedChange,
   );
   const title = source.title ?? t('recording.library.untitled');
-  const recordedAt = formatRecordedAt(source.recordedAt);
-  const duration =
-    summary.durationMs === null
-      ? t('recording.library.durationUnavailable')
-      : formatRecordingDuration(summary.durationMs);
   const review = reviewLabel(summary);
   const deleteLabel = t('recording.library.delete');
   // Match the revealed History tile's visual and spoken action name.
@@ -96,36 +87,28 @@ export default function RecordingLibrarySummaryRow({
   const laneID = `recording-delete-slot-${source.id}`;
   const swipeProps = { disabled, revealed, onRevealedChange, testID: swipeID };
   const content = (
-    <>
-      <GlassIconButton
-        accessibilityRole="button"
-        accessibilityLabel={t('recording.library.playAudio')}
-        accessibilityHint={t('recording.library.playAudioHint')}
-        accessibilityState={{ disabled }}
-        disabled={disabled}
-        onPress={onPlay}
-        style={styles.listPlaybackButton}
-        testID={`recording-playback-list-button-${source.id}`}
-        symbolName="play.fill"
-      />
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={[title, recordedAt, duration, review]
-          .filter(Boolean)
-          .join(', ')}
-        accessibilityHint={t('recording.library.openDetailsHint')}
-        accessibilityState={{ disabled }}
-        accessibilityActions={
-          disabled
-            ? undefined
-            : [
-                ...(onShare
-                  ? [{ name: 'share', label: t('recording.library.share') }]
-                  : []),
-                { name: 'delete', label: deleteLabel },
-              ]
-        }
-        onAccessibilityAction={event => {
+    <RecordingLibraryRowFace
+      id={source.id}
+      title={title}
+      at={source.recordedAt}
+      durationMs={summary.durationMs}
+      review={review}
+      reviewBadge={reviewStyle(summary)}
+      reviewText={reviewTextStyle(summary)}
+      disabled={disabled}
+      onOpen={onOpen}
+      onPlay={onPlay}
+      hint={t('recording.library.openDetailsHint')}
+      accessibilityActions={{
+        accessibilityActions: disabled
+          ? undefined
+          : [
+              ...(onShare
+                ? [{ name: 'share', label: t('recording.library.share') }]
+                : []),
+              { name: 'delete', label: deleteLabel },
+            ],
+        onAccessibilityAction: event => {
           // UIKit cannot programmatically open its swipe lane; keep the
           // existing accessible reveal before either action can be selected.
           if (!disabled && materialRow && Platform.OS === 'ios') {
@@ -142,38 +125,9 @@ export default function RecordingLibrarySummaryRow({
               (onShare && event.nativeEvent.actionName === 'share'))
           )
             onRevealedChange(true);
-        }}
-        disabled={disabled}
-        onPress={onOpen}
-        style={styles.summaryAction}
-        testID={`recording-details-${source.id}`}
-      >
-        <View style={styles.summaryText}>
-          <Text style={styles.summaryTitle}>{title}</Text>
-          <Text style={styles.copy} testID={`recording-row-date-${source.id}`}>
-            {recordedAt}
-          </Text>
-          <Text
-            style={styles.copy}
-            testID={`recording-row-duration-${source.id}`}
-          >
-            {duration}
-          </Text>
-          {review ? (
-            <View style={reviewStyle(summary)}>
-              <Text style={reviewTextStyle(summary)}>{review}</Text>
-            </View>
-          ) : null}
-        </View>
-        <View testID={`recording-row-chevron-${source.id}`} accessible={false}>
-          <AppSymbol
-            name="chevron.right"
-            size={16}
-            color={appColors.secondary}
-          />
-        </View>
-      </Pressable>
-    </>
+        },
+      }}
+    />
   );
 
   if (materialRow) {

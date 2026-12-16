@@ -765,7 +765,7 @@ index 567364a..373e39b 100644
  
  } // namespace opsqlite
 diff --git a/cpp/OPSqlite.cpp b/cpp/OPSqlite.cpp
-index 7b914f7..20ac242 100644
+index 7b914f7..81a976e 100644
 --- a/cpp/OPSqlite.cpp
 +++ b/cpp/OPSqlite.cpp
 @@ -1,4 +1,5 @@
@@ -774,7 +774,7 @@ index 7b914f7..20ac242 100644
  #include "OPDatabase.hpp"
  #include "OPDumbHostObject.hpp"
  #include "OPThreadPool.hpp"
-@@ -10,6 +11,7 @@
+@@ -10,12 +11,18 @@
  #include "OPLogs.h"
  #include "OPMacros.hpp"
  #include "OPUtils.hpp"
@@ -782,7 +782,18 @@ index 7b914f7..20ac242 100644
  #include <functional>
  #include <iostream>
  #include <string>
-@@ -59,10 +61,13 @@ install(jsi::Runtime &rt, const std::shared_ptr<react::CallInvoker> &invoker,
+ #include <unordered_map>
+ #include <vector>
+ 
++#ifdef OP_SQLITE_USE_SQLCIPHER
++// Defined by the pinned SQLCipher amalgamation: drops every key derived in this process.
++extern "C" void orot_sqlcipher_forget_derived_keys(void);
++#endif
++
+ namespace opsqlite {
+ 
+ namespace jsi = facebook::jsi;
+@@ -59,10 +66,13 @@ install(jsi::Runtime &rt, const std::shared_ptr<react::CallInvoker> &invoker,
    auto local_generation_alive = std::make_shared<std::atomic<bool>>(true);
    opsqlite::generation_alive = local_generation_alive;
  
@@ -798,7 +809,7 @@ index 7b914f7..20ac242 100644
      std::string location;
      std::string encryption_key;
      bool readOnly = false;
-@@ -96,9 +101,10 @@ install(jsi::Runtime &rt, const std::shared_ptr<react::CallInvoker> &invoker,
+@@ -96,9 +106,10 @@ install(jsi::Runtime &rt, const std::shared_ptr<react::CallInvoker> &invoker,
      }
  
      jsi::Object js_db(rt);
@@ -812,7 +823,32 @@ index 7b914f7..20ac242 100644
      return js_db;
    });
  
-@@ -246,3 +252,215 @@ void expoUpdatesWorkaround(const char *base_path) {
+@@ -110,6 +121,14 @@ install(jsi::Runtime &rt, const std::shared_ptr<react::CallInvoker> &invoker,
+ #endif
+   });
+ 
++#ifdef OP_SQLITE_USE_SQLCIPHER
++  // Lets a full data clear or restore drop derived keys. Takes and returns nothing.
++  auto forget_derived_keys = HFN(=) {
++    orot_sqlcipher_forget_derived_keys();
++    return jsi::Value::undefined();
++  });
++#endif
++
+   auto is_ios_embedded = HFN(=) {
+ #ifdef OP_SQLITE_USE_PHONE_VERSION
+     return true;
+@@ -226,6 +245,9 @@ install(jsi::Runtime &rt, const std::shared_ptr<react::CallInvoker> &invoker,
+   module.setProperty(rt, "isLibsql", std::move(is_libsql));
+   module.setProperty(rt, "isTurso", std::move(is_turso));
+   module.setProperty(rt, "isIOSEmbedded", std::move(is_ios_embedded));
++#ifdef OP_SQLITE_USE_SQLCIPHER
++  module.setProperty(rt, "forgetDerivedDatabaseKeys", std::move(forget_derived_keys));
++#endif
+ #if defined(OP_SQLITE_USE_LIBSQL) || defined(OP_SQLITE_USE_TURSO)
+   module.setProperty(rt, "openRemote", std::move(open_remote));
+   module.setProperty(rt, "openSync", std::move(open_sync));
+@@ -246,3 +268,215 @@ void expoUpdatesWorkaround(const char *base_path) {
  }
  
  } // namespace opsqlite
@@ -2132,7 +2168,7 @@ index 0000000..0133933
 +
 +} // namespace orot
 diff --git a/cpp/sqlcipher/sqlite3.c b/cpp/sqlcipher/sqlite3.c
-index 88cd811..b3812bf 100644
+index 88cd811..3906f48 100644
 --- a/cpp/sqlcipher/sqlite3.c
 +++ b/cpp/sqlcipher/sqlite3.c
 @@ -15909,13 +15909,14 @@ SQLITE_PRIVATE void sqlite3HashClear(Hash*);
@@ -3020,7 +3056,292 @@ index 88cd811..b3812bf 100644
    return default_provider;
  }
  
-@@ -112935,7 +113007,7 @@ cleanup:
+@@ -112618,6 +112690,224 @@ error:
+   return SQLITE_ERROR;
+ }
+ 
++/*
++** Orot: per-process memo of passphrase key derivation.
++**
++** PBKDF2 output depends only on the passphrase, the salt and the cipher
++** settings, so reusing it for the same inputs opens exactly the files the
++** passphrase opens and rejects exactly the files it rejects. A wrong key, or a
++** file with another salt, still fails as without the memo. The derived keys
++** stay in SQLCipher's wiped allocator memory for this process only; they are
++** never returned through an API, logged or written anywhere. Each entry is bound
++** to the file path with its device and inode, the salt read from that file, the
++** cipher settings and an HMAC tag of the passphrase. The passphrase itself is
++** not kept. A changed file identity or salt drops every entry for that path.
++** The app forgets all entries when protected data becomes unavailable, after a
++** full data clear and around a restore.
++*/
++#if !defined(_WIN32)
++#include <pthread.h>
++#include <sys/stat.h>
++#define OROT_KDF_MEMO_SLOTS 4
++#define OROT_KDF_TAG_SZ 64
++
++typedef struct {
++  int used;
++  sqlite3_uint64 stamp;
++  int key_sz, kdf_salt_sz, kdf_iter, fast_kdf_iter, kdf_algorithm;
++  unsigned int hmac_flag;
++  unsigned char hmac_mask;
++  dev_t dev;
++  ino_t ino;
++  char *path;
++  int path_sz;
++  unsigned char tag[OROT_KDF_TAG_SZ];
++  unsigned char *salt;
++  unsigned char *key;      /* shielded */
++  unsigned char *hmac_key; /* shielded */
++} orot_kdf_memo_entry;
++
++typedef struct {
++  int eligible;
++  dev_t dev;
++  ino_t ino;
++  const char *path;
++  int path_sz;
++  unsigned char tag[OROT_KDF_TAG_SZ];
++  sqlite3_uint64 generation;
++} orot_kdf_memo_probe;
++
++static orot_kdf_memo_entry orot_kdf_memo[OROT_KDF_MEMO_SLOTS];
++static pthread_mutex_t orot_kdf_memo_mutex = PTHREAD_MUTEX_INITIALIZER;
++static sqlite3_uint64 orot_kdf_memo_generation = 0;
++static sqlite3_uint64 orot_kdf_memo_clock = 0;
++static sqlite3_uint64 orot_kdf_derivations = 0;
++
++static void orot_kdf_memo_release(void *mem, int sz) {
++  if(mem == NULL) return;
++  sqlcipher_memset(mem, 0, sz);
++  sqlcipher_free(mem, sz);
++}
++
++static void orot_kdf_memo_wipe(orot_kdf_memo_entry *entry) {
++  if(entry->used) {
++    orot_kdf_memo_release(entry->path, entry->path_sz);
++    orot_kdf_memo_release(entry->salt, entry->kdf_salt_sz);
++    orot_kdf_memo_release(entry->key, entry->key_sz);
++    orot_kdf_memo_release(entry->hmac_key, entry->key_sz);
++  }
++  sqlcipher_memset(entry, 0, sizeof(*entry));
++}
++
++/* Only an existing, non-empty regular file supplies the salt used here. */
++static void orot_kdf_memo_prepare(codec_ctx *ctx, cipher_ctx *c_ctx, orot_kdf_memo_probe *probe) {
++  struct stat info;
++  const char *path = ctx->pBt ? sqlite3BtreeGetFilename(ctx->pBt) : NULL;
++  sqlcipher_memset(probe, 0, sizeof(*probe));
++  if(path == NULL || path[0] == '\0') return;
++  if(ctx->key_sz <= 0 || ctx->key_sz > CIPHER_MAX_KEY_SZ || ctx->kdf_salt_sz <= 0) return;
++  if(stat(path, &info) != 0 || !S_ISREG(info.st_mode) || info.st_size < ctx->kdf_salt_sz) return;
++  if(ctx->provider->hmac(ctx->provider_ctx, SQLCIPHER_HMAC_SHA512, c_ctx->pass, c_ctx->pass_sz,
++                         ctx->kdf_salt, ctx->kdf_salt_sz, (const unsigned char *)path,
++                         (int)strlen(path), probe->tag) != SQLITE_OK) {
++    sqlcipher_memset(probe, 0, sizeof(*probe));
++    return;
++  }
++  probe->path = path;
++  probe->path_sz = (int)strlen(path) + 1;
++  probe->dev = info.st_dev;
++  probe->ino = info.st_ino;
++  probe->eligible = 1;
++}
++
++static int orot_kdf_memo_same_file(const orot_kdf_memo_entry *entry, const orot_kdf_memo_probe *probe) {
++  return entry->path_sz == probe->path_sz && memcmp(entry->path, probe->path, probe->path_sz) == 0;
++}
++
++static int orot_kdf_memo_same_inputs(const orot_kdf_memo_entry *entry, codec_ctx *ctx,
++                                     const orot_kdf_memo_probe *probe) {
++  return entry->dev == probe->dev && entry->ino == probe->ino &&
++         entry->key_sz == ctx->key_sz && entry->kdf_salt_sz == ctx->kdf_salt_sz &&
++         entry->kdf_iter == ctx->kdf_iter && entry->fast_kdf_iter == ctx->fast_kdf_iter &&
++         entry->kdf_algorithm == ctx->kdf_algorithm &&
++         entry->hmac_flag == (ctx->flags & CIPHER_FLAG_HMAC) &&
++         entry->hmac_mask == hmac_salt_mask &&
++         sqlcipher_memcmp(entry->salt, ctx->kdf_salt, ctx->kdf_salt_sz) == 0;
++}
++
++/* Returns 1 and fills the unshielded keys when this exact derivation is held. */
++static int orot_kdf_memo_lookup(codec_ctx *ctx, cipher_ctx *c_ctx, orot_kdf_memo_probe *probe) {
++  int i, hit = 0;
++  pthread_mutex_lock(&orot_kdf_memo_mutex);
++  probe->generation = orot_kdf_memo_generation;
++  for(i = 0; i < OROT_KDF_MEMO_SLOTS; i++) {
++    orot_kdf_memo_entry *entry = &orot_kdf_memo[i];
++    if(!entry->used || !orot_kdf_memo_same_file(entry, probe)) continue;
++    if(entry->dev != probe->dev || entry->ino != probe->ino ||
++       entry->kdf_salt_sz != ctx->kdf_salt_sz ||
++       sqlcipher_memcmp(entry->salt, ctx->kdf_salt, ctx->kdf_salt_sz) != 0) {
++      /* The file at this path was replaced: nothing derived for it may remain. */
++      orot_kdf_memo_wipe(entry);
++      continue;
++    }
++    if(!hit && orot_kdf_memo_same_inputs(entry, ctx, probe) &&
++       sqlcipher_memcmp(entry->tag, probe->tag, OROT_KDF_TAG_SZ) == 0) {
++      memcpy(c_ctx->key, entry->key, ctx->key_sz);
++      memcpy(c_ctx->hmac_key, entry->hmac_key, ctx->key_sz);
++      sqlcipher_shield(c_ctx->key, ctx->key_sz);
++      sqlcipher_shield(c_ctx->hmac_key, ctx->key_sz);
++      entry->stamp = ++orot_kdf_memo_clock;
++      hit = 1;
++    }
++  }
++  pthread_mutex_unlock(&orot_kdf_memo_mutex);
++  return hit;
++}
++
++static void orot_kdf_memo_store(codec_ctx *ctx, cipher_ctx *c_ctx, const orot_kdf_memo_probe *probe) {
++  orot_kdf_memo_entry fresh, *slot = NULL;
++  int i;
++  sqlcipher_memset(&fresh, 0, sizeof(fresh));
++  fresh.path = sqlcipher_malloc(probe->path_sz);
++  fresh.salt = sqlcipher_malloc(ctx->kdf_salt_sz);
++  fresh.key = sqlcipher_malloc(ctx->key_sz);
++  fresh.hmac_key = sqlcipher_malloc(ctx->key_sz);
++  fresh.used = 1;
++  fresh.path_sz = probe->path_sz;
++  fresh.key_sz = ctx->key_sz;
++  fresh.kdf_salt_sz = ctx->kdf_salt_sz;
++  if(!fresh.path || !fresh.salt || !fresh.key || !fresh.hmac_key) {
++    orot_kdf_memo_wipe(&fresh);
++    return;
++  }
++  memcpy(fresh.path, probe->path, probe->path_sz);
++  memcpy(fresh.salt, ctx->kdf_salt, ctx->kdf_salt_sz);
++  memcpy(fresh.key, c_ctx->key, ctx->key_sz);
++  memcpy(fresh.hmac_key, c_ctx->hmac_key, ctx->key_sz);
++  sqlcipher_shield(fresh.key, ctx->key_sz);
++  sqlcipher_shield(fresh.hmac_key, ctx->key_sz);
++  memcpy(fresh.tag, probe->tag, OROT_KDF_TAG_SZ);
++  fresh.kdf_iter = ctx->kdf_iter;
++  fresh.fast_kdf_iter = ctx->fast_kdf_iter;
++  fresh.kdf_algorithm = ctx->kdf_algorithm;
++  fresh.hmac_flag = ctx->flags & CIPHER_FLAG_HMAC;
++  fresh.hmac_mask = hmac_salt_mask;
++  fresh.dev = probe->dev;
++  fresh.ino = probe->ino;
++
++  pthread_mutex_lock(&orot_kdf_memo_mutex);
++  /* A forget request while this key was derived wins over the stale result. */
++  if(probe->generation == orot_kdf_memo_generation) {
++    for(i = 0; i < OROT_KDF_MEMO_SLOTS && slot == NULL; i++) {
++      orot_kdf_memo_entry *entry = &orot_kdf_memo[i];
++      /* A concurrent first open may already hold the same result. */
++      if(entry->used && orot_kdf_memo_same_file(entry, probe) &&
++         orot_kdf_memo_same_inputs(entry, ctx, probe) &&
++         sqlcipher_memcmp(entry->tag, probe->tag, OROT_KDF_TAG_SZ) == 0) slot = entry;
++    }
++    for(i = 0; i < OROT_KDF_MEMO_SLOTS && slot == NULL; i++) {
++      if(!orot_kdf_memo[i].used) slot = &orot_kdf_memo[i];
++    }
++    if(slot == NULL) {
++      slot = &orot_kdf_memo[0];
++      for(i = 1; i < OROT_KDF_MEMO_SLOTS; i++) {
++        if(orot_kdf_memo[i].stamp < slot->stamp) slot = &orot_kdf_memo[i];
++      }
++    }
++    orot_kdf_memo_wipe(slot);
++    fresh.stamp = ++orot_kdf_memo_clock;
++    *slot = fresh;
++    sqlcipher_memset(&fresh, 0, sizeof(fresh));
++  }
++  pthread_mutex_unlock(&orot_kdf_memo_mutex);
++  orot_kdf_memo_wipe(&fresh);
++}
++
++/* Drops every derived key held for this process. The next open derives again. */
++SQLITE_API void orot_sqlcipher_forget_derived_keys(void) {
++  int i;
++  pthread_mutex_lock(&orot_kdf_memo_mutex);
++  for(i = 0; i < OROT_KDF_MEMO_SLOTS; i++) orot_kdf_memo_wipe(&orot_kdf_memo[i]);
++  orot_kdf_memo_generation++;
++  pthread_mutex_unlock(&orot_kdf_memo_mutex);
++}
++
++/* Counts passphrase PBKDF2 runs in this process; exposes no key material. */
++SQLITE_API sqlite3_uint64 orot_sqlcipher_passphrase_derivations(void) {
++  sqlite3_uint64 count;
++  pthread_mutex_lock(&orot_kdf_memo_mutex);
++  count = orot_kdf_derivations;
++  pthread_mutex_unlock(&orot_kdf_memo_mutex);
++  return count;
++}
++
++static void orot_kdf_memo_count(void) {
++  pthread_mutex_lock(&orot_kdf_memo_mutex);
++  orot_kdf_derivations++;
++  pthread_mutex_unlock(&orot_kdf_memo_mutex);
++}
++#endif /* !_WIN32 */
++
+ /**
+   * Derive an encryption key for a cipher contex key based on the raw password.
+   *
+@@ -112635,6 +112925,11 @@ error:
+   */
+ static int sqlcipher_cipher_ctx_key_derive(codec_ctx *ctx, cipher_ctx *c_ctx) {
+   int rc, raw_key_sz = 0, raw_salt_sz = 0, blob_format = 0, derive_hmac_key = 1;
++#if !defined(_WIN32)
++  orot_kdf_memo_probe memo;
++  int memo_hit = 0;
++  memo.eligible = 0;
++#endif
+ 
+   sqlcipher_log(SQLCIPHER_LOG_DEBUG, SQLCIPHER_LOG_CORE, "%s: ctx->kdf_salt_sz=%d ctx->kdf_iter=%d ctx->fast_kdf_iter=%d ctx->key_sz=%d",
+     __func__, ctx->kdf_salt_sz, ctx->kdf_iter, ctx->fast_kdf_iter, ctx->key_sz);
+@@ -112690,6 +112985,16 @@ static int sqlcipher_cipher_ctx_key_derive(codec_ctx *ctx, cipher_ctx *c_ctx) {
+     cipher_hex2bin(z + raw_key_sz + raw_key_sz, raw_salt_sz, ctx->kdf_salt);
+     derive_hmac_key = 0;
+   } else {
++#if !defined(_WIN32)
++    orot_kdf_memo_prepare(ctx, c_ctx, &memo);
++    if(memo.eligible && orot_kdf_memo_lookup(ctx, c_ctx, &memo)) {
++      sqlcipher_log(SQLCIPHER_LOG_DEBUG, SQLCIPHER_LOG_CORE, "%s: reusing the key derived earlier in this process", __func__);
++      memo_hit = 1;
++      derive_hmac_key = 0;
++      rc = SQLITE_OK;
++    } else {
++      orot_kdf_memo_count();
++#endif
+     sqlcipher_log(SQLCIPHER_LOG_DEBUG, SQLCIPHER_LOG_CORE, "%s: deriving key using PBKDF2 with %d iterations", __func__, ctx->kdf_iter);
+     if((rc = ctx->provider->kdf(ctx->provider_ctx, ctx->kdf_algorithm, c_ctx->pass, c_ctx->pass_sz,
+                   ctx->kdf_salt, ctx->kdf_salt_sz, ctx->kdf_iter,
+@@ -112697,6 +113002,9 @@ static int sqlcipher_cipher_ctx_key_derive(codec_ctx *ctx, cipher_ctx *c_ctx) {
+       sqlcipher_log(SQLCIPHER_LOG_ERROR, SQLCIPHER_LOG_CORE, "%s: error %d occurred from provider kdf generating encryption key", __func__, rc);
+       goto error;
+     }
++#if !defined(_WIN32)
++    }
++#endif
+   }
+ 
+   /* if this context is setup to use hmac checks, and we didn't already get an hmac
+@@ -112727,6 +113035,10 @@ static int sqlcipher_cipher_ctx_key_derive(codec_ctx *ctx, cipher_ctx *c_ctx) {
+     }
+   }
+ 
++#if !defined(_WIN32)
++  if(memo.eligible && !memo_hit) orot_kdf_memo_store(ctx, c_ctx, &memo);
++  sqlcipher_memset(memo.tag, 0, sizeof(memo.tag));
++#endif
+   sqlcipher_shield(c_ctx->key, ctx->key_sz);
+   sqlcipher_shield(c_ctx->hmac_key, ctx->key_sz);
+   c_ctx->derive_key = 0;
+@@ -112736,6 +113048,9 @@ error:
+   /* if an error occurred, overwrite any derived key material */
+   xoshiro_randomness(c_ctx->key, ctx->key_sz);
+   xoshiro_randomness(c_ctx->hmac_key, ctx->key_sz);
++#if !defined(_WIN32)
++  sqlcipher_memset(memo.tag, 0, sizeof(memo.tag));
++#endif
+   return SQLITE_ERROR;
+ }
+ 
+@@ -112935,7 +113244,7 @@ cleanup:
  }
  
  static int sqlcipher_codec_ctx_migrate(codec_ctx *ctx) {
@@ -3029,7 +3350,7 @@ index 88cd811..b3812bf 100644
    Db *pDb = 0;
    sqlite3 *db = ctx->pBt->db;
    const char *db_filename = sqlite3_db_filename(db, "main");
-@@ -113432,7 +113504,7 @@ static char *sqlcipher_get_log_sources_str(unsigned int source) {
+@@ -113432,7 +113741,7 @@ static char *sqlcipher_get_log_sources_str(unsigned int source) {
  
  #ifndef SQLCIPHER_OMIT_LOG
  
@@ -3038,7 +3359,7 @@ index 88cd811..b3812bf 100644
  
  }
  
-@@ -114595,7 +114667,10 @@ SQLITE_API int sqlite3_key_v2(sqlite3 *db, const char *zDb, const void *pKey, in
+@@ -114595,7 +114904,10 @@ SQLITE_API int sqlite3_key_v2(sqlite3 *db, const char *zDb, const void *pKey, in
    int db_index = sqlcipher_find_db_index(db, zDb);
    sqlcipher_log(SQLCIPHER_LOG_DEBUG, SQLCIPHER_LOG_CORE, "%s: db=%p zDb=%s db_index=%d", __func__, db, zDb, db_index);
    if(pKey && nKey < 0) {
@@ -3050,7 +3371,7 @@ index 88cd811..b3812bf 100644
    }
    return sqlcipherCodecAttach(db, db_index, pKey, nKey);
  }
-@@ -114620,7 +114695,10 @@ SQLITE_API int sqlite3_rekey_v2(sqlite3 *db, const char *zDb, const void *pKey,
+@@ -114620,7 +114932,10 @@ SQLITE_API int sqlite3_rekey_v2(sqlite3 *db, const char *zDb, const void *pKey,
    sqlcipher_log(SQLCIPHER_LOG_DEBUG, SQLCIPHER_LOG_CORE, "sqlite3_rekey_v2: db=%p zDb=%s", db, zDb);
  
    if(pKey && nKey < 0) {
@@ -3062,7 +3383,7 @@ index 88cd811..b3812bf 100644
    }
  
    if(!sqlcipher_init) {
-@@ -114846,8 +114924,9 @@ static void sqlcipher_exportFunc(sqlite3_context *context, int argc, sqlite3_val
+@@ -114846,8 +115161,9 @@ static void sqlcipher_exportFunc(sqlite3_context *context, int argc, sqlite3_val
    int targetDb_idx = 0, sourceDb_idx = 0;
    u64 saved_flags = db->flags;        /* Saved value of the db->flags */
    u32 saved_mDbFlags = db->mDbFlags;        /* Saved value of the db->mDbFlags */
@@ -3074,7 +3395,7 @@ index 88cd811..b3812bf 100644
    u8 saved_mTrace = db->mTrace;        /* Saved value of db->mTrace */
    int rc = SQLITE_OK;     /* Return code from service routines */
    char *zSql = NULL;         /* SQL statements */
-@@ -115481,7 +115560,7 @@ int sqlcipher_ltc_setup(sqlcipher_provider *p) {
+@@ -115481,7 +115797,7 @@ int sqlcipher_ltc_setup(sqlcipher_provider *p) {
  
  static unsigned int openssl_init_count = 0;
  
@@ -3083,7 +3404,7 @@ index 88cd811..b3812bf 100644
      unsigned long err = 0;
      while((err = ERR_get_error()) != 0) {
        sqlcipher_log(SQLCIPHER_LOG_ERROR, SQLCIPHER_LOG_PROVIDER, "sqlcipher_openssl_log_errors: ERR_get_error() returned %lx: %s", err, ERR_error_string(err, NULL));
-@@ -128821,7 +128900,8 @@ static int getWhitespace(const u8 *z){
+@@ -128821,7 +129137,8 @@ static int getWhitespace(const u8 *z){
    int nRet = 0;
    while( 1 ){
      int t = 0;
@@ -3093,7 +3414,7 @@ index 88cd811..b3812bf 100644
      if( t!=TK_SPACE && t!=TK_COMMENT ) break;
      nRet += n;
    }
-@@ -129286,7 +129366,8 @@ static int alterRtrimConstraint(
+@@ -129286,7 +129603,8 @@ static int alterRtrimConstraint(
  
    while( 1 ){
      int t = 0;
@@ -3103,7 +3424,7 @@ index 88cd811..b3812bf 100644
      if( t==TK_ILLEGAL ) break;
      if( t!=TK_SPACE && (t!=TK_COMMENT || zTmp[iOff]!='-') ){
        iEnd = iOff+nToken;
-@@ -129328,7 +129409,8 @@ SQLITE_PRIVATE void sqlite3AlterSetNotNull(
+@@ -129328,7 +129646,8 @@ SQLITE_PRIVATE void sqlite3AlterSetNotNull(
  
    /* Find the length in bytes of the constraint definition */
    pCons = pFirst->z;
@@ -3113,7 +3434,7 @@ index 88cd811..b3812bf 100644
  
    /* Search for a constraint violation. Throw an exception if one is found. */
    sqlite3NestedParse(pParse,
-@@ -129460,7 +129542,8 @@ SQLITE_PRIVATE void sqlite3AlterAddConstraint(
+@@ -129460,7 +129779,8 @@ SQLITE_PRIVATE void sqlite3AlterAddConstraint(
  
    /* Edit the SQL for the named table. */
    pCons = pFirst->z;
@@ -3123,7 +3444,7 @@ index 88cd811..b3812bf 100644
  
    sqlite3NestedParse(pParse,
        "UPDATE \"%w\"." LEGACY_SCHEMA_TABLE " SET "
-@@ -130548,7 +130631,7 @@ static void analyzeOneTable(
+@@ -130548,7 +130868,7 @@ static void analyzeOneTable(
    sqlite3TableLock(pParse, iDb, pTab->tnum, 0, pTab->zName);
    iTabCur = iTab++;
    iIdxCur = iTab++;
@@ -3132,7 +3453,7 @@ index 88cd811..b3812bf 100644
    sqlite3OpenTable(pParse, iTabCur, iDb, pTab, OP_OpenRead);
    sqlite3VdbeLoadString(v, regTabname, pTab->zName);
  
-@@ -134730,7 +134813,7 @@ static int hasColumn(const i16 *aiCol, int nCol, int x){
+@@ -134730,7 +135050,7 @@ static int hasColumn(const i16 *aiCol, int nCol, int x){
  static int isDupColumn(Index *pIdx, int nKey, Index *pPk, int iCol){
    int i, j;
    assert( nKey<=pIdx->nColumn );
@@ -3141,7 +3462,7 @@ index 88cd811..b3812bf 100644
    assert( pPk->idxType==SQLITE_IDXTYPE_PRIMARYKEY );
    assert( pPk->pTable->tabFlags & TF_WithoutRowid );
    assert( pPk->pTable==pIdx->pTable );
-@@ -137009,7 +137092,7 @@ SQLITE_PRIVATE void sqlite3DefaultRowEst(Index *pIdx){
+@@ -137009,7 +137329,7 @@ SQLITE_PRIVATE void sqlite3DefaultRowEst(Index *pIdx){
    static const LogEst aVal[] = { 33, 32, 30, 28, 26 };
    LogEst *a = pIdx->aiRowLogEst;
    LogEst x;
@@ -3150,7 +3471,7 @@ index 88cd811..b3812bf 100644
    int i;
  
    /* Indexes with default row estimates should not have stat1 data */
-@@ -137276,7 +137359,8 @@ SQLITE_PRIVATE SrcList *sqlite3SrcListEnlarge(
+@@ -137276,7 +137596,8 @@ SQLITE_PRIVATE SrcList *sqlite3SrcListEnlarge(
        return 0;
      }
      pSrc = pNew;
@@ -3160,7 +3481,7 @@ index 88cd811..b3812bf 100644
    }
  
    /* Move existing slots that come after the newly inserted slots
-@@ -140457,8 +140541,9 @@ static void randomBlob(
+@@ -140457,8 +140778,9 @@ static void randomBlob(
    }
    p = contextMalloc(context, n);
    if( p ){
@@ -3172,7 +3493,7 @@ index 88cd811..b3812bf 100644
    }
  }
  
-@@ -140988,7 +141073,8 @@ SQLITE_PRIVATE void sqlite3QuoteValue(StrAccum *pStr, sqlite3_value *pValue, int
+@@ -140988,7 +141310,8 @@ SQLITE_PRIVATE void sqlite3QuoteValue(StrAccum *pStr, sqlite3_value *pValue, int
          zText[(nBlob*2)+3] = '\0';
          zText[0] = 'X';
          zText[1] = '\'';
@@ -3182,7 +3503,7 @@ index 88cd811..b3812bf 100644
        }
        break;
      }
-@@ -141064,7 +141150,8 @@ static void unistrFunc(
+@@ -141064,7 +141387,8 @@ static void unistrFunc(
        j += n;
        break;
      }
@@ -3192,7 +3513,7 @@ index 88cd811..b3812bf 100644
      if( n>0 ){
        memmove(&zOut[j], &zIn[i], n);
        j += n;
-@@ -141301,7 +141388,8 @@ static void unhexFunc(
+@@ -141301,7 +141625,8 @@ static void unhexFunc(
    }
  
   unhex_done:
@@ -3202,7 +3523,7 @@ index 88cd811..b3812bf 100644
    return;
  
   unhex_null:
-@@ -144655,7 +144743,7 @@ static Trigger *fkActionTrigger(
+@@ -144655,7 +144980,7 @@ static Trigger *fkActionTrigger(
        SrcList *pSrc;
        Expr *pRaise;
  
@@ -3211,7 +3532,7 @@ index 88cd811..b3812bf 100644
        pRaise = sqlite3PExpr(pParse, TK_RAISE, pRaise, 0);
        if( pRaise ){
          pRaise->affExpr = OE_Abort;
-@@ -149776,10 +149864,10 @@ static int sqlite3LoadExtension(
+@@ -149776,10 +150101,10 @@ static int sqlite3LoadExtension(
        nMsg += strlen(zEntry) + 300;
        *pzErrMsg = zErrmsg = sqlite3_malloc64(nMsg);
        if( zErrmsg ){
@@ -3224,7 +3545,7 @@ index 88cd811..b3812bf 100644
        }
      }
      sqlite3OsDlClose(pVfs, handle);
-@@ -149820,7 +149908,7 @@ extension_not_found:
+@@ -149820,7 +150145,7 @@ extension_not_found:
        assert( nMsg<0x7fffffff );  /* zErrmsg would be NULL if not so */
        sqlite3_snprintf((int)nMsg, zErrmsg,
            "unable to open shared library [%.*s]", SQLITE_MAX_PATHLEN, zFile);
@@ -3233,7 +3554,7 @@ index 88cd811..b3812bf 100644
      }
    }
    return SQLITE_ERROR;
-@@ -153090,7 +153178,8 @@ SQLITE_PRIVATE void sqlite3Pragma(
+@@ -153090,7 +153415,8 @@ SQLITE_PRIVATE void sqlite3Pragma(
    ** applications for any purpose.
    */
    case PragTyp_HEADER_VALUE: {
@@ -3243,7 +3564,7 @@ index 88cd811..b3812bf 100644
      sqlite3VdbeUsesBtree(v, iDb);
      if( zRight && (pPragma->mPragFlg & PragFlg_ReadOnly)==0 ){
        /* Write the specified cookie value */
-@@ -156747,7 +156836,7 @@ static void generateSortTail(
+@@ -156747,7 +157073,7 @@ static void generateSortTail(
      Table *pTab = pSort->aDefer[i].pTab;
      int iDb = sqlite3SchemaToIndex(pParse->db, pTab->pSchema);
      sqlite3OpenTable(pParse, pSort->aDefer[i].iCsr, iDb, pTab, OP_OpenRead);
@@ -3252,7 +3573,7 @@ index 88cd811..b3812bf 100644
    }
  #endif
  
-@@ -161144,7 +161233,8 @@ static int selectExpander(Walker *pWalker, Select *p){
+@@ -161144,7 +161470,8 @@ static int selectExpander(Walker *pWalker, Select *p){
      */
      struct ExprList_item *a = pEList->a;
      ExprList *pNew = 0;
@@ -3262,7 +3583,7 @@ index 88cd811..b3812bf 100644
      int longNames = (flags & SQLITE_FullColNames)!=0
                        && (flags & SQLITE_ShortColNames)==0;
  
-@@ -171877,14 +171967,14 @@ SQLITE_PRIVATE Bitmask sqlite3WhereCodeOneLoopStart(
+@@ -171877,14 +172204,14 @@ SQLITE_PRIVATE Bitmask sqlite3WhereCodeOneLoopStart(
      j = nEq;
      if( pLoop->wsFlags & WHERE_BTM_LIMIT ){
        pRangeStart = pLoop->aLTerm[j++];
@@ -3279,7 +3600,7 @@ index 88cd811..b3812bf 100644
  #ifndef SQLITE_LIKE_DOESNT_MATCH_BLOBS
        if( (pRangeEnd->wtFlags & TERM_LIKEOPT)!=0 ){
          assert( pRangeStart!=0 );                     /* LIKE opt constraints */
-@@ -175302,7 +175392,7 @@ static WhereTerm *whereScanNext(WhereScan *pScan){
+@@ -175302,7 +175629,7 @@ static WhereTerm *whereScanNext(WhereScan *pScan){
                }
              }
              if( (pTerm->eOperator & (WO_EQ|WO_IS))!=0
@@ -3288,7 +3609,7 @@ index 88cd811..b3812bf 100644
               && pX->op==TK_COLUMN
               && pX->iTable==pScan->aiCur[0]
               && pX->iColumn==pScan->aiColumn[0]
-@@ -175985,7 +176075,7 @@ static SQLITE_NOINLINE void constructAutomaticIndex(
+@@ -175985,7 +176312,7 @@ static SQLITE_NOINLINE void constructAutomaticIndex(
        extraCols |= MASKBIT(i);
      }
    }
@@ -3297,7 +3618,7 @@ index 88cd811..b3812bf 100644
    testcase( pTable->nCol==BMS-1 );
    testcase( pTable->nCol==BMS-2 );
    for(i=0; i<mxBitCol; i++){
-@@ -175996,7 +176086,7 @@ static SQLITE_NOINLINE void constructAutomaticIndex(
+@@ -175996,7 +176323,7 @@ static SQLITE_NOINLINE void constructAutomaticIndex(
    }
  
    /* Construct the Index object to describe this index */
@@ -3306,7 +3627,7 @@ index 88cd811..b3812bf 100644
    /* ^-- This guarantees that the number of index columns will fit in the u16 */
    pIdx = sqlite3AllocateIndexObject(pParse->db, nKeyCol+HasRowid(pTable),
                                      0, &zNotUsed);
-@@ -176676,7 +176766,7 @@ static int whereKeyStats(
+@@ -176676,7 +177003,7 @@ static int whereKeyStats(
    }else{
      nField = pIdx->nColumn;
    }
@@ -3315,7 +3636,7 @@ index 88cd811..b3812bf 100644
    iCol = 0;
    iSample = pIdx->nSample * nField;
    do{
-@@ -177280,7 +177370,7 @@ SQLITE_PRIVATE void sqlite3WhereTermPrint(WhereTerm *pTerm, int iTerm){
+@@ -177280,7 +177607,7 @@ SQLITE_PRIVATE void sqlite3WhereTermPrint(WhereTerm *pTerm, int iTerm){
      }else{
        sqlite3_snprintf(sizeof(zLeft),zLeft,"left=%d", pTerm->leftCursor);
      }
@@ -3324,7 +3645,7 @@ index 88cd811..b3812bf 100644
      sqlite3DebugPrintf(
         "TERM-%-3d %p %s %-12s op=%03x wtFlags=%04x",
         iTerm, pTerm, zType, zLeft, pTerm->eOperator, pTerm->wtFlags);
-@@ -177597,19 +177687,19 @@ static void whereLoopAdjustCost(const WhereLoop *p, WhereLoop *pTemplate){
+@@ -177597,19 +177924,19 @@ static void whereLoopAdjustCost(const WhereLoop *p, WhereLoop *pTemplate){
        ** subset p. */
        WHERETRACE(0x80,("subset cost adjustment %d,%d to %d,%d\n",
                         pTemplate->rRun, pTemplate->nOut,
@@ -3352,7 +3673,7 @@ index 88cd811..b3812bf 100644
      }
    }
  }
-@@ -178039,7 +178129,7 @@ static int whereRangeVectorLen(
+@@ -178039,7 +178366,7 @@ static int whereRangeVectorLen(
    int nCmp = sqlite3ExprVectorSize(pTerm->pExpr->pLeft);
    int i;
  
@@ -3361,7 +3682,7 @@ index 88cd811..b3812bf 100644
    for(i=1; i<nCmp; i++){
      /* Test if comparison i of pTerm is compatible with column (i+nEq)
      ** of the index. If not, exit the loop.  */
-@@ -180805,7 +180895,7 @@ static int wherePathSolver(WhereInfo *pWInfo, LogEst nRowEst){
+@@ -180805,7 +181132,7 @@ static int wherePathSolver(WhereInfo *pWInfo, LogEst nRowEst){
    ** TUNING: Do not let the number of iterations go above 28.  If the cost
    ** of computing an automatic index is not paid back within the first 28
    ** rows, then do not use the automatic index. */
@@ -3370,7 +3691,7 @@ index 88cd811..b3812bf 100644
    nFrom = 1;
    assert( aFrom[0].isOrdered==0 );
    if( nOrderBy ){
-@@ -183229,7 +183319,8 @@ static void ntileValueFunc(sqlite3_context *pCtx){
+@@ -183229,7 +183556,8 @@ static void ntileValueFunc(sqlite3_context *pCtx){
    struct NtileCtx *p;
    p = (struct NtileCtx*)sqlite3_aggregate_context(pCtx, sizeof(*p));
    if( p && p->nParam>0 ){
@@ -3380,7 +3701,7 @@ index 88cd811..b3812bf 100644
      if( nSize==0 ){
        sqlite3_result_int64(pCtx, p->iRow+1);
      }else{
-@@ -184778,7 +184869,7 @@ static int windowInitAccum(Parse *pParse, Window *pMWin){
+@@ -184778,7 +185106,7 @@ static int windowInitAccum(Parse *pParse, Window *pMWin){
      FuncDef *pFunc = pWin->pWFunc;
      assert( pWin->regAccum );
      sqlite3VdbeAddOp2(v, OP_Null, 0, pWin->regAccum);
@@ -3389,7 +3710,7 @@ index 88cd811..b3812bf 100644
      if( pMWin->regStartRowid==0 ){
        if( pFunc->zName==nth_valueName || pFunc->zName==first_valueName ){
          sqlite3VdbeAddOp2(v, OP_Integer, 0, pWin->regApp);
-@@ -186066,7 +186157,8 @@ static void updateDeleteLimitError(
+@@ -186066,7 +186394,8 @@ static void updateDeleteLimitError(
      sqlite3_uint64 newSize,   /* Requested new alloation size */
      Parse *pParse             /* Parsing context */
    ){
@@ -3399,7 +3720,7 @@ index 88cd811..b3812bf 100644
      if( p==0 ) sqlite3OomFault(pParse->db);
      return p;
    }
-@@ -189676,6 +189768,8 @@ static YYACTIONTYPE yy_reduce(
+@@ -189676,6 +190005,8 @@ static YYACTIONTYPE yy_reduce(
    (void)yyLookaheadToken;
    yymsp = yypParser->yytos;
  
@@ -3408,7 +3729,7 @@ index 88cd811..b3812bf 100644
    switch( yyruleno ){
    /* Beginning here are the reduction cases.  A typical example
    ** follows:
-@@ -189686,7 +189780,6 @@ static YYACTIONTYPE yy_reduce(
+@@ -189686,7 +190017,6 @@ static YYACTIONTYPE yy_reduce(
    **     break;
    */
  /********** Begin reduce actions **********************************************/
@@ -3416,7 +3737,7 @@ index 88cd811..b3812bf 100644
        case 0: /* explain ::= EXPLAIN */
  { if( pParse->pReprepare==0 ) pParse->explain = 1; }
          break;
-@@ -191019,14 +191112,15 @@ static YYACTIONTYPE yy_reduce(
+@@ -191019,14 +191349,15 @@ static YYACTIONTYPE yy_reduce(
    sqlite3AlterSetNotNull(pParse, yymsp[-7].minor.yy203, &yymsp[-4].minor.yy0, &yymsp[-2].minor.yy0);
  }
          break;
@@ -3434,7 +3755,7 @@ index 88cd811..b3812bf 100644
  }
          break;
        case 302: /* cmd ::= create_vtab */
-@@ -194219,16 +194313,18 @@ static int setupLookaside(
+@@ -194219,16 +194550,18 @@ static int setupLookaside(
      pStart = pBuf;
    }
  #ifndef SQLITE_OMIT_TWOSIZE_LOOKASIDE
@@ -3458,7 +3779,7 @@ index 88cd811..b3812bf 100644
      nSm = 0;
    }else{
      nBig = nSm = 0;
-@@ -198474,6 +198570,15 @@
+@@ -198474,6 +198807,15 @@
    return zRet;
  }
 -
@@ -3475,7 +3796,7 @@ index 88cd811..b3812bf 100644
  /*
  ** Return the filename of the database associated with a database
  ** connection.
-@@ -199702,11 +199807,11 @@ SQLITE_PRIVATE Fts3HashElem *sqlite3Fts3HashFindElem(const Fts3Hash *, const voi
+@@ -199702,11 +200044,11 @@ SQLITE_PRIVATE Fts3HashElem *sqlite3Fts3HashFindElem(const Fts3Hash *, const voi
  #define SizeofArray(X) ((int)(sizeof(X)/sizeof(X[0])))
  
  
@@ -3491,7 +3812,7 @@ index 88cd811..b3812bf 100644
  #endif
  
  /*
-@@ -211672,7 +211777,7 @@ static int fts3SegReaderIncrRead(Fts3SegReader *pReader){
+@@ -211672,7 +212014,7 @@ static int fts3SegReaderIncrRead(Fts3SegReader *pReader){
    int nRead;                      /* Number of bytes to read */
    int rc;                         /* Return code */
  
@@ -3500,7 +3821,7 @@ index 88cd811..b3812bf 100644
    rc = sqlite3_blob_read(
        pReader->pBlob,
        &pReader->aNode[pReader->nPopulate],
-@@ -214615,7 +214720,7 @@ static int fts3TermCmp(
+@@ -214615,7 +214957,7 @@ static int fts3TermCmp(
    const char *zLhs, int nLhs,     /* LHS of comparison */
    const char *zRhs, int nRhs      /* RHS of comparison */
  ){
@@ -3509,7 +3830,7 @@ index 88cd811..b3812bf 100644
    int res;
  
    if( nCmp && ALWAYS(zLhs) && ALWAYS(zRhs) ){
-@@ -214763,7 +214868,7 @@ static int fts3IncrmergeLoad(
+@@ -214763,7 +215105,7 @@ static int fts3IncrmergeLoad(
        pNode = &pWriter->aNodeWriter[nHeight];
        pNode->iBlock = pWriter->iStart + pWriter->nLeafEst*nHeight;
        blobGrowBuffer(&pNode->block,
@@ -3518,7 +3839,7 @@ index 88cd811..b3812bf 100644
        );
        if( rc==SQLITE_OK ){
          memcpy(pNode->block.a, aRoot, nRoot);
-@@ -214793,7 +214898,7 @@ static int fts3IncrmergeLoad(
+@@ -214793,7 +215135,7 @@ static int fts3IncrmergeLoad(
                pNode->iBlock = reader.iChild;
                rc = sqlite3Fts3ReadBlock(p, reader.iChild, &aBlock, &nBlock,0);
                blobGrowBuffer(&pNode->block,
@@ -3527,7 +3848,7 @@ index 88cd811..b3812bf 100644
                );
                if( rc==SQLITE_OK ){
                  memcpy(pNode->block.a, aBlock, nBlock);
-@@ -215371,7 +215476,7 @@ SQLITE_PRIVATE int sqlite3Fts3Incrmerge(Fts3Table *p, int nMerge, int nMin){
+@@ -215371,7 +215713,7 @@ SQLITE_PRIVATE int sqlite3Fts3Incrmerge(Fts3Table *p, int nMerge, int nMin){
      ** set nSeg to -1.
      */
      rc = fts3SqlStmt(p, SQL_FIND_MERGE_LEVEL, &pFindLevel, 0);
@@ -3536,7 +3857,7 @@ index 88cd811..b3812bf 100644
      if( sqlite3_step(pFindLevel)==SQLITE_ROW ){
        iAbsLevel = sqlite3_column_int64(pFindLevel, 0);
        nSeg = sqlite3_column_int(pFindLevel, 1);
-@@ -215400,7 +215505,7 @@ SQLITE_PRIVATE int sqlite3Fts3Incrmerge(Fts3Table *p, int nMerge, int nMin){
+@@ -215400,7 +215742,7 @@ SQLITE_PRIVATE int sqlite3Fts3Incrmerge(Fts3Table *p, int nMerge, int nMin){
          ** value of nHintSeg to avoid a large memory allocation in case the
          ** merge-hint is corrupt*/
          iAbsLevel = iHintAbsLevel;
@@ -3545,7 +3866,7 @@ index 88cd811..b3812bf 100644
          bUseHint = 1;
          bDirtyHint = 1;
        }else{
-@@ -219693,7 +219798,8 @@ static void jsonReturnString(
+@@ -219693,7 +220035,8 @@ static void jsonReturnString(
        if( pParse && pParse->bJsonIsRCStr==0 && pParse->nBlobAlloc>0 ){
          int rc;
          pParse->zJson = sqlite3RCStrRef(p->zBuf);
@@ -3555,7 +3876,7 @@ index 88cd811..b3812bf 100644
          pParse->bJsonIsRCStr = 1;
          rc = jsonCacheInsert(ctx, pParse);
          if( rc==SQLITE_NOMEM ){
-@@ -219971,7 +220077,8 @@ static void jsonWrongNumArgs(
+@@ -219971,7 +220314,8 @@ static void jsonWrongNumArgs(
  **
  ** Return the number of errors.
  */
@@ -3565,7 +3886,7 @@ index 88cd811..b3812bf 100644
    u8 *aNew;
    u64 t;
    assert( N>pParse->nBlobAlloc );
-@@ -220923,7 +221030,8 @@ static void jsonReturnStringAsBlob(JsonString *pStr){
+@@ -220923,7 +221267,8 @@ static void jsonReturnStringAsBlob(JsonString *pStr){
    assert( pStr->eErr==0 );
    memset(&px, 0, sizeof(px));
    px.zJson = pStr->zBuf;
@@ -3575,7 +3896,7 @@ index 88cd811..b3812bf 100644
    px.db = sqlite3_context_db_handle(pStr->pCtx);
    (void)jsonTranslateTextToBlob(&px, 0);
    if( px.oom ){
-@@ -223823,7 +223931,8 @@ static void jsonObjectCompute(sqlite3_context *ctx, int isFinal){
+@@ -223823,7 +224168,8 @@ static void jsonObjectCompute(sqlite3_context *ctx, int isFinal){
          /* Work with a temporary copy of the string if this is not the
          ** final result */
          jsonStringInit(&tmpStr, ctx);
@@ -3585,7 +3906,7 @@ index 88cd811..b3812bf 100644
          pStr = &tmpStr;
          if( pStr->eErr ){
            jsonReturnString(pStr, 0, 0);
-@@ -224147,7 +224256,8 @@ static int jsonEachNext(sqlite3_vtab_cursor *cur){
+@@ -224147,7 +224493,8 @@ static int jsonEachNext(sqlite3_vtab_cursor *cur){
  /* Length of the path for rowid==0 in bRecursive mode.
  */
  static int jsonEachPathLength(JsonEachCursor *p){
@@ -3595,7 +3916,7 @@ index 88cd811..b3812bf 100644
    char *z = p->path.zBuf;
    if( p->iRowid==0 && p->bRecursive && n>=2 ){
      while( n>1 ){
-@@ -224992,11 +225102,11 @@ struct RtreeMatchArg {
+@@ -224992,11 +225339,11 @@ struct RtreeMatchArg {
  #define SZ_RTREEMATCHARG(N)  \
          (offsetof(RtreeMatchArg,aParam)+(N)*sizeof(RtreeDValue))
  
@@ -3611,7 +3932,7 @@ index 88cd811..b3812bf 100644
  #endif
  
  /* What version of GCC is being used.  0 means GCC is not being used .
-@@ -226751,14 +226861,14 @@ static void cellUnion(Rtree *pRtree, RtreeCell *p1, RtreeCell *p2){
+@@ -226751,14 +227098,14 @@ static void cellUnion(Rtree *pRtree, RtreeCell *p1, RtreeCell *p2){
    int ii = 0;
    if( pRtree->eCoordType==RTREE_COORD_REAL32 ){
      do{
@@ -3630,7 +3951,7 @@ index 88cd811..b3812bf 100644
        ii += 2;
      }while( ii<pRtree->nDim2 );
    }
-@@ -226799,8 +226909,8 @@ static RtreeDValue cellOverlap(
+@@ -226799,8 +227146,8 @@ static RtreeDValue cellOverlap(
      RtreeDValue o = (RtreeDValue)1;
      for(jj=0; jj<pRtree->nDim2; jj+=2){
        RtreeDValue x1, x2;
@@ -3641,7 +3962,7 @@ index 88cd811..b3812bf 100644
        if( x2<x1 ){
          o = (RtreeDValue)0;
          break;
-@@ -227911,7 +228021,7 @@ static int rtreeQueryStat1(sqlite3 *db, Rtree *pRtree){
+@@ -227911,7 +228258,7 @@ static int rtreeQueryStat1(sqlite3 *db, Rtree *pRtree){
      }
      sqlite3_free(zSql);
    }
@@ -3650,7 +3971,7 @@ index 88cd811..b3812bf 100644
    return rc;
  }
  
-@@ -248237,8 +248347,11 @@ typedef sqlite3_uint64 u64;
+@@ -248237,8 +248584,11 @@ typedef sqlite3_uint64 u64;
  # define NEVER(X)       (X)
  #endif
  
@@ -3664,7 +3985,7 @@ index 88cd811..b3812bf 100644
  
  /*
  ** Constants for the largest and smallest possible 64-bit signed integers.
-@@ -250197,6 +250310,8 @@ static fts5YYACTIONTYPE fts5yy_reduce(
+@@ -250197,6 +250547,8 @@ static fts5YYACTIONTYPE fts5yy_reduce(
    (void)fts5yyLookaheadToken;
    fts5yymsp = fts5yypParser->fts5yytos;
  
@@ -3673,7 +3994,7 @@ index 88cd811..b3812bf 100644
    switch( fts5yyruleno ){
    /* Beginning here are the reduction cases.  A typical example
    ** follows:
-@@ -250207,7 +250322,6 @@ static fts5YYACTIONTYPE fts5yy_reduce(
+@@ -250207,7 +250559,6 @@ static fts5YYACTIONTYPE fts5yy_reduce(
    **     break;
    */
  /********** Begin reduce actions **********************************************/
@@ -3681,7 +4002,7 @@ index 88cd811..b3812bf 100644
        case 0: /* input ::= expr */
  { sqlite3Fts5ParseFinished(pParse, fts5yymsp[0].minor.fts5yy24); }
          break;
-@@ -251110,7 +251224,7 @@ static void fts5SnippetFunction(
+@@ -251110,7 +251461,7 @@ static void fts5SnippetFunction(
    int rc = SQLITE_OK;             /* Return code */
    int iCol;                       /* 1st argument to snippet() */
    const char *zEllips;            /* 4th argument to snippet() */
@@ -3690,7 +4011,7 @@ index 88cd811..b3812bf 100644
    int nInst = 0;                  /* Number of instance matches this row */
    int i;                          /* Used to iterate through instances */
    int nPhrase;                    /* Number of phrases in query */
-@@ -251135,7 +251249,7 @@ static void fts5SnippetFunction(
+@@ -251135,7 +251486,7 @@ static void fts5SnippetFunction(
    ctx.zClose = fts5ValueToText(apVal[2]);
    ctx.iRangeEnd = -1;
    zEllips = fts5ValueToText(apVal[3]);
@@ -3699,7 +4020,7 @@ index 88cd811..b3812bf 100644
  
    iBestCol = (iCol>=0 ? iCol : 0);
    nPhrase = pApi->xPhraseCount(pFts);
-@@ -252244,7 +252358,8 @@ static int fts5ConfigParseSpecial(
+@@ -252244,7 +252595,8 @@ static int fts5ConfigParseSpecial(
            rc = SQLITE_ERROR;
          }else{
            pConfig->t.azArg = (const char**)azArg;
@@ -3709,7 +4030,7 @@ index 88cd811..b3812bf 100644
            azArg = 0;
          }
        }
-@@ -253216,7 +253331,7 @@ static void assert_expr_depth_ok(int rc, Fts5ExprNode *p){
+@@ -253216,7 +253568,7 @@ static void assert_expr_depth_ok(int rc, Fts5ExprNode *p){
        int iMaxChild = 0;
        for(ii=0; ii<p->nChild; ii++){
          Fts5ExprNode *pChild = p->apChild[ii];
@@ -3718,7 +4039,7 @@ index 88cd811..b3812bf 100644
          assert_expr_depth_ok(SQLITE_OK, pChild);
        }
        assert( p->iHeight==iMaxChild+1 );
-@@ -253285,7 +253400,8 @@ static int fts5ExprGetToken(
+@@ -253285,7 +253637,8 @@ static int fts5ExprGetToken(
            return FTS5_EOF;
          }
        }
@@ -3728,7 +4049,7 @@ index 88cd811..b3812bf 100644
        break;
      }
  
-@@ -253297,7 +253413,8 @@ static int fts5ExprGetToken(
+@@ -253297,7 +253650,8 @@ static int fts5ExprGetToken(
        }
        tok = FTS5_STRING;
        for(z2=&z[1]; sqlite3Fts5IsBareword(*z2); z2++);
@@ -3738,7 +4059,7 @@ index 88cd811..b3812bf 100644
        if( pToken->n==2 && memcmp(pToken->p, "OR", 2)==0 )  tok = FTS5_OR;
        if( pToken->n==3 && memcmp(pToken->p, "NOT", 3)==0 ) tok = FTS5_NOT;
        if( pToken->n==3 && memcmp(pToken->p, "AND", 3)==0 ) tok = FTS5_AND;
-@@ -255335,7 +255452,7 @@ static void fts5ExprAddChildren(Fts5ExprNode *p, Fts5ExprNode *pSub){
+@@ -255335,7 +255689,7 @@ static void fts5ExprAddChildren(Fts5ExprNode *p, Fts5ExprNode *pSub){
      p->apChild[p->nChild++] = pSub;
    }
    for( ; ii<p->nChild; ii++){
@@ -3747,7 +4068,7 @@ index 88cd811..b3812bf 100644
    }
  }
  
-@@ -256745,7 +256862,7 @@ static Fts5HashEntry *fts5HashEntryMerge(
+@@ -256745,7 +257099,7 @@ static Fts5HashEntry *fts5HashEntryMerge(
      }else{
        char *zKey1 = fts5EntryKey(p1);
        char *zKey2 = fts5EntryKey(p2);
@@ -3756,7 +4077,7 @@ index 88cd811..b3812bf 100644
  
        int cmp = memcmp(zKey1, zKey2, nMin);
        if( cmp==0 ){
-@@ -257712,7 +257829,7 @@ static int fts5BufferCompareBlob(
+@@ -257712,7 +258066,7 @@ static int fts5BufferCompareBlob(
    Fts5Buffer *pLeft,              /* Left hand side of comparison */
    const u8 *pRight, int nRight    /* Right hand side of comparison */
  ){
@@ -3765,7 +4086,7 @@ index 88cd811..b3812bf 100644
    int res = memcmp(pLeft->p, pRight, nCmp);
    return (res==0 ? (pLeft->n - nRight) : res);
  }
-@@ -257729,7 +257846,7 @@ static int fts5BufferCompareBlob(
+@@ -257729,7 +258083,7 @@ static int fts5BufferCompareBlob(
  */
  static int fts5BufferCompare(Fts5Buffer *pLeft, Fts5Buffer *pRight){
    int nCmp, res;
@@ -3774,7 +4095,7 @@ index 88cd811..b3812bf 100644
    assert( nCmp<=0 || pLeft->p!=0 );
    assert( nCmp<=0 || pRight->p!=0 );
    res = fts5Memcmp(pLeft->p, pRight->p, nCmp);
-@@ -257804,7 +257921,8 @@ static Fts5Data *fts5DataRead(Fts5Index *p, i64 iRowid){
+@@ -257804,7 +258158,8 @@ static Fts5Data *fts5DataRead(Fts5Index *p, i64 iRowid){
        i64 nAlloc = szData + nByte + FTS5_DATA_PADDING;
        pRet = (Fts5Data*)sqlite3_malloc64(nAlloc);
        if( pRet ){
@@ -3784,7 +4105,7 @@ index 88cd811..b3812bf 100644
          pRet->szLeaf = 0;
          aOut = pRet->p = (u8*)pRet + szData;
        }else{
-@@ -257812,7 +257930,7 @@ static Fts5Data *fts5DataRead(Fts5Index *p, i64 iRowid){
+@@ -257812,7 +258167,7 @@ static Fts5Data *fts5DataRead(Fts5Index *p, i64 iRowid){
        }
  
        if( rc==SQLITE_OK ){
@@ -3793,7 +4114,7 @@ index 88cd811..b3812bf 100644
        }
        if( rc!=SQLITE_OK ){
          sqlite3_free(pRet);
-@@ -258118,7 +258236,7 @@ static int fts5StructureDecode(
+@@ -258118,7 +258473,7 @@ static int fts5StructureDecode(
              i += fts5GetVarint32(&pData[i], pSeg->nPgTombstone);
              i += fts5GetVarint(&pData[i], &pSeg->nEntryTombstone);
              i += fts5GetVarint(&pData[i], &pSeg->nEntry);
@@ -3802,7 +4123,7 @@ index 88cd811..b3812bf 100644
            }
            if( pSeg->pgnoLast<pSeg->pgnoFirst ){
              rc = FTS5_CORRUPT;
-@@ -258806,10 +258924,10 @@ static int fts5GetPoslistSize(const u8 *p, int *pnSz, int *pbDel){
+@@ -258806,10 +259161,10 @@ static int fts5GetPoslistSize(const u8 *p, int *pnSz, int *pbDel){
  */
  static void fts5SegIterLoadNPos(Fts5Index *p, Fts5SegIter *pIter){
    if( p->rc==SQLITE_OK ){
@@ -3815,7 +4136,7 @@ index 88cd811..b3812bf 100644
        pIter->bDel = 0;
        pIter->nPos = 1;
        if( iOff<iEod && pIter->pLeaf->p[iOff]==0 ){
-@@ -258880,7 +258998,8 @@ static void fts5SegIterLoadTerm(Fts5Index *p, Fts5SegIter *pIter, int nKeep){
+@@ -258880,7 +259235,8 @@ static void fts5SegIterLoadTerm(Fts5Index *p, Fts5SegIter *pIter, int nKeep){
    fts5BufferAppendBlob(&p->rc, &pIter->term, nNew, &a[iOff]);
    assert( pIter->term.n<=pIter->term.nSpace );
    iOff += nNew;
@@ -3825,7 +4146,7 @@ index 88cd811..b3812bf 100644
    pIter->iTermLeafPgno = pIter->iLeafPgno;
    pIter->iLeafOffset = iOff;
  
-@@ -258921,7 +259040,8 @@ static void fts5SegIterAllocTombstone(Fts5Index *p, Fts5SegIter *pIter){
+@@ -258921,7 +259277,8 @@ static void fts5SegIterAllocTombstone(Fts5Index *p, Fts5SegIter *pIter){
      Fts5TombstoneArray *pNew;
      pNew = (Fts5TombstoneArray*)sqlite3Fts5MallocZero(&p->rc, nByte);
      if( pNew ){
@@ -3835,7 +4156,7 @@ index 88cd811..b3812bf 100644
        pNew->nRef = 1;
        pIter->pTombArray = pNew;
      }
-@@ -258991,7 +259111,7 @@ static void fts5SegIterInit(
+@@ -258991,7 +259348,7 @@ static void fts5SegIterInit(
  static void fts5SegIterReverseInitPage(Fts5Index *p, Fts5SegIter *pIter){
    int eDetail = p->pConfig->eDetail;
    int n = pIter->pLeaf->szLeaf;
@@ -3844,7 +4165,7 @@ index 88cd811..b3812bf 100644
    u8 *a = pIter->pLeaf->p;
    int iRowidOffset = 0;
  
-@@ -259029,10 +259149,12 @@ static void fts5SegIterReverseInitPage(Fts5Index *p, Fts5SegIter *pIter){
+@@ -259029,10 +259386,12 @@ static void fts5SegIterReverseInitPage(Fts5Index *p, Fts5SegIter *pIter){
          break;
        }
        pIter->aRowidOffset = aNew;
@@ -3859,7 +4180,7 @@ index 88cd811..b3812bf 100644
      pIter->iLeafOffset = i;
    }
    pIter->iRowidOffset = iRowidOffset;
-@@ -259119,7 +259241,7 @@ static void fts5SegIterNext_Reverse(
+@@ -259119,7 +259478,7 @@ static void fts5SegIterNext_Reverse(
  
    if( pIter->iRowidOffset>0 ){
      u8 *a = pIter->pLeaf->p;
@@ -3868,7 +4189,7 @@ index 88cd811..b3812bf 100644
      u64 iDelta;
  
      pIter->iRowidOffset--;
-@@ -259147,7 +259269,7 @@ static void fts5SegIterNext_None(
+@@ -259147,7 +259506,7 @@ static void fts5SegIterNext_None(
    Fts5SegIter *pIter,             /* Iterator to advance */
    int *pbNewTerm                  /* OUT: Set for new term */
  ){
@@ -3877,7 +4198,7 @@ index 88cd811..b3812bf 100644
  
    assert( p->rc==SQLITE_OK );
    assert( (pIter->flags & FTS5_SEGITER_REVERSE)==0 );
-@@ -259221,7 +259343,7 @@ static void fts5SegIterNext(
+@@ -259221,7 +259580,7 @@ static void fts5SegIterNext(
    int *pbNewTerm                  /* OUT: Set for new term */
  ){
    Fts5Data *pLeaf = pIter->pLeaf;
@@ -3886,7 +4207,7 @@ index 88cd811..b3812bf 100644
    int bNewTerm = 0;
    int nKeep = 0;
    u8 *a;
-@@ -259294,11 +259416,13 @@ static void fts5SegIterNext(
+@@ -259294,11 +259653,13 @@ static void fts5SegIterNext(
          }
        }
        else if( pLeaf->nn>pLeaf->szLeaf ){
@@ -3902,7 +4223,7 @@ index 88cd811..b3812bf 100644
          bNewTerm = 1;
        }
        assert_nc( iOff<pLeaf->szLeaf );
-@@ -259514,7 +259638,7 @@ static void fts5LeafSeek(
+@@ -259514,7 +259875,7 @@ static void fts5LeafSeek(
      if( nKeep==nMatch ){
        u32 nCmp;
        u32 i;
@@ -3911,7 +4232,7 @@ index 88cd811..b3812bf 100644
        for(i=0; i<nCmp; i++){
          if( a[iOff+i]!=pTerm[nMatch+i] ) break;
        }
-@@ -259582,7 +259706,8 @@ static void fts5LeafSeek(
+@@ -259582,7 +259943,8 @@ static void fts5LeafSeek(
      return;
    }
    pIter->iLeafOffset = iOff + nNew;
@@ -3921,7 +4242,7 @@ index 88cd811..b3812bf 100644
    pIter->iTermLeafPgno = pIter->iLeafPgno;
  
    fts5BufferSet(&p->rc, &pIter->term, nKeep, pTerm);
-@@ -259850,9 +259975,10 @@ static void fts5SegIterHashInit(
+@@ -259850,9 +260212,10 @@ static void fts5SegIterHashInit(
  ** Array ap[] contains n elements. Release each of these elements using
  ** fts5DataRelease(). Then free the array itself using sqlite3_free().
  */
@@ -3934,7 +4255,7 @@ index 88cd811..b3812bf 100644
      for(ii=0; ii<n; ii++){
        fts5DataRelease(ap[ii]);
      }
-@@ -259913,7 +260039,7 @@ static void fts5AssertComparisonResult(
+@@ -259913,7 +260276,7 @@ static void fts5AssertComparisonResult(
      }else if( p2->pLeaf==0 ){
        assert( pRes->iFirst==i1 );
      }else{
@@ -3943,7 +4264,7 @@ index 88cd811..b3812bf 100644
        int res = fts5Memcmp(p1->term.p, p2->term.p, nMin);
        if( res==0 ) res = p1->term.n - p2->term.n;
  
-@@ -260393,7 +260519,8 @@ static Fts5Iter *fts5MultiIterAlloc(
+@@ -260393,7 +260756,8 @@ static Fts5Iter *fts5MultiIterAlloc(
        sizeof(Fts5CResult) * nSlot         /* pNew->aFirst[] */
    );
    if( pNew ){
@@ -3953,7 +4274,7 @@ index 88cd811..b3812bf 100644
      pNew->aFirst = (Fts5CResult*)&pNew->aSeg[nSlot];
      pNew->pIndex = p;
      pNew->xSetOutputs = fts5IterSetOutputs_Noop;
-@@ -260522,7 +260649,8 @@ static void fts5ChunkIterate(
+@@ -260522,7 +260886,8 @@ static void fts5ChunkIterate(
    int nRem = pSeg->nPos;          /* Number of bytes still to come */
    Fts5Data *pData = 0;
    u8 *pChunk = &pSeg->pLeaf->p[pSeg->iLeafOffset];
@@ -3963,7 +4284,7 @@ index 88cd811..b3812bf 100644
    int pgno = pSeg->iLeafPgno;
    int pgnoSave = 0;
  
-@@ -260547,7 +260675,7 @@ static void fts5ChunkIterate(
+@@ -260547,7 +260912,7 @@ static void fts5ChunkIterate(
        pData = fts5LeafRead(p, FTS5_SEGMENT_ROWID(pSeg->pSeg->iSegid, pgno));
        if( pData==0 ) break;
        pChunk = &pData->p[4];
@@ -3972,7 +4293,7 @@ index 88cd811..b3812bf 100644
        if( pgno==pgnoSave ){
          assert( pSeg->pNextLeaf==0 );
          pSeg->pNextLeaf = pData;
-@@ -260644,7 +260772,8 @@ static void fts5IndexExtractColset(
+@@ -260644,7 +261009,8 @@ static void fts5IndexExtractColset(
        if( pColset->aiCol[i]==iCurrent ){
          if( pColset->nCol==1 ){
            pIter->base.pData = aCopy;
@@ -3982,7 +4303,7 @@ index 88cd811..b3812bf 100644
            return;
          }
          fts5BufferSafeAppendBlob(&pIter->poslist, aCopy, p-aCopy);
-@@ -260767,7 +260896,8 @@ static void fts5IterSetOutputs_Col100(Fts5Iter *pIter, Fts5SegIter *pSeg){
+@@ -260767,7 +261133,8 @@ static void fts5IterSetOutputs_Col100(Fts5Iter *pIter, Fts5SegIter *pSeg){
  
  setoutputs_col_out:
      pIter->base.pData = pIter->poslist.p;
@@ -3992,7 +4313,7 @@ index 88cd811..b3812bf 100644
    }
  }
  
-@@ -260894,7 +261024,7 @@ static void fts5MultiIterNew(
+@@ -260894,7 +261261,7 @@ static void fts5MultiIterNew(
        nSeg = pStruct->nSegment;
        nSeg += (p->pHash && 0==(flags & FTS5INDEX_QUERY_SKIPHASH));
      }else{
@@ -4001,7 +4322,7 @@ index 88cd811..b3812bf 100644
      }
    }
    *ppOut = pNew = fts5MultiIterAlloc(p, nSeg);
-@@ -261400,7 +261530,7 @@ static void fts5WriteAppendTerm(
+@@ -261400,7 +261767,7 @@ static void fts5WriteAppendTerm(
    int nPrefix;                    /* Bytes of prefix compression for term */
    Fts5PageWriter *pPage = &pWriter->writer;
    Fts5Buffer *pPgidx = &pWriter->writer.pgidx;
@@ -4010,7 +4331,7 @@ index 88cd811..b3812bf 100644
  
    assert( p->rc==SQLITE_OK );
    assert( pPage->buf.n>=4 );
-@@ -261862,7 +261992,7 @@ static int fts5IndexFindDeleteMerge(Fts5Index *p, Fts5Structure *pStruct){
+@@ -261862,7 +262229,7 @@ static int fts5IndexFindDeleteMerge(Fts5Index *p, Fts5Structure *pStruct){
    int iRet = -1;
    if( pConfig->bContentlessDelete && pConfig->nDeleteMerge>0 ){
      int ii;
@@ -4019,7 +4340,7 @@ index 88cd811..b3812bf 100644
  
      for(ii=0; ii<pStruct->nLevel; ii++){
        Fts5StructureLevel *pLvl = &pStruct->aLevel[ii];
-@@ -261875,7 +262005,7 @@ static int fts5IndexFindDeleteMerge(Fts5Index *p, Fts5Structure *pStruct){
+@@ -261875,7 +262242,7 @@ static int fts5IndexFindDeleteMerge(Fts5Index *p, Fts5Structure *pStruct){
        }
        assert_nc( nEntry>0 || pLvl->nSeg==0 );
        if( nEntry>0 ){
@@ -4028,7 +4349,7 @@ index 88cd811..b3812bf 100644
          if( nPercent>=pConfig->nDeleteMerge && nPercent>nBest ){
            iRet = ii;
            nBest = nPercent;
-@@ -262357,7 +262487,7 @@ static void fts5DoSecureDelete(
+@@ -262357,7 +262724,7 @@ static void fts5DoSecureDelete(
        }
        iKeyOff += fts5GetVarint(&aPg[iKeyOff], &nSuffix);
  
@@ -4037,7 +4358,7 @@ index 88cd811..b3812bf 100644
        nSuffix = (nPrefix2 + nSuffix2) - nPrefix;
  
        if( (iKeyOff+nSuffix)>(u64)iPgIdx || (iNextOff+nSuffix2)>(u64)iPgIdx ){
-@@ -262414,7 +262544,8 @@ static void fts5DoSecureDelete(
+@@ -262414,7 +262781,8 @@ static void fts5DoSecureDelete(
          }else{
            memmove(&pTerm->p[iTermOff], &pTerm->p[pTerm->szLeaf], nTermIdx);
            fts5PutU16(&pTerm->p[2], iTermOff);
@@ -4047,7 +4368,7 @@ index 88cd811..b3812bf 100644
            if( nTermIdx==0 ){
              fts5SecureDeleteIdxEntry(p, iSegid, pSeg->iTermLeafPgno);
            }
-@@ -262803,7 +262934,7 @@ static Fts5Structure *fts5IndexOptimizeStruct(
+@@ -262803,7 +263171,7 @@ static Fts5Structure *fts5IndexOptimizeStruct(
    if( pNew ){
      Fts5StructureLevel *pLvl;
      nByte = nSeg * sizeof(Fts5StructureSegment);
@@ -4056,7 +4377,7 @@ index 88cd811..b3812bf 100644
      pNew->nRef = 1;
      pNew->nWriteCounter = pStruct->nWriteCounter;
      pNew->nOriginCntr = pStruct->nOriginCntr;
-@@ -263468,8 +263599,9 @@ static void fts5TokendataIterSortMap(Fts5Index *p, Fts5TokenDataIter *pT){
+@@ -263468,8 +263836,9 @@ static void fts5TokendataIterSortMap(Fts5Index *p, Fts5TokenDataIter *pT){
      for(nHalf=1; nHalf<pT->nMap; nHalf=nHalf*2){
        int i1;
        for(i1=0; i1<pT->nMap; i1+=(nHalf*2)){
@@ -4068,7 +4389,7 @@ index 88cd811..b3812bf 100644
          fts5TokendataMerge(&a1[i1], n1, &a1[i1+n1], n2, &a2[i1]);
        }
        SWAPVAL(Fts5TokenDataMap*, a1, a2);
-@@ -264567,7 +264699,8 @@ static int sqlite3Fts5IterToken(
+@@ -264567,7 +264936,8 @@ static int sqlite3Fts5IterToken(
      pT = pIter->pTokenDataIter;
    }
  
@@ -4078,7 +4399,7 @@ index 88cd811..b3812bf 100644
    aMap = pT->aMap;
  
    while( i2>i1 ){
-@@ -264922,7 +265055,7 @@ static void fts5IndexTombstoneRebuild(
+@@ -264922,7 +265292,7 @@ static void fts5IndexTombstoneRebuild(
    Fts5Data ***papOut              /* OUT: Output hash pages */
  ){
    const int MINSLOT = 32;
@@ -4087,7 +4408,7 @@ index 88cd811..b3812bf 100644
    i64 nSlot = 0;                  /* Number of slots in each output page */
    i64 nOut = 0;
  
-@@ -264955,7 +265088,7 @@ static void fts5IndexTombstoneRebuild(
+@@ -264955,7 +265325,7 @@ static void fts5IndexTombstoneRebuild(
        nOut = 0;
      }else{
        nOut = 1;
@@ -4096,7 +4417,7 @@ index 88cd811..b3812bf 100644
      }
    }
    if( nOut==0 ){
-@@ -264980,7 +265113,8 @@ static void fts5IndexTombstoneRebuild(
+@@ -264980,7 +265350,8 @@ static void fts5IndexTombstoneRebuild(
            sizeof(Fts5Data)+szPage
        );
        if( pNew ){
@@ -4106,7 +4427,7 @@ index 88cd811..b3812bf 100644
          pNew->p = (u8*)&pNew[1];
          apOut[ii] = pNew;
        }
-@@ -264988,7 +265122,8 @@ static void fts5IndexTombstoneRebuild(
+@@ -264988,7 +265359,8 @@ static void fts5IndexTombstoneRebuild(
  
      /* Rebuild the hash table. */
      if( p->rc==SQLITE_OK ){
@@ -4116,7 +4437,7 @@ index 88cd811..b3812bf 100644
      }
      if( res==0 ){
        if( p->rc ){
-@@ -264996,7 +265131,8 @@ static void fts5IndexTombstoneRebuild(
+@@ -264996,7 +265368,8 @@ static void fts5IndexTombstoneRebuild(
          apOut = 0;
          nOut = 0;
        }
@@ -4126,7 +4447,7 @@ index 88cd811..b3812bf 100644
        *papOut = apOut;
        break;
      }
-@@ -265476,7 +265612,7 @@ static void fts5IndexIntegrityCheckSegment(
+@@ -265476,7 +265849,7 @@ static void fts5IndexIntegrityCheckSegment(
          if( (i64)iOff+(i64)nTerm>(i64)pLeaf->szLeaf ){
            FTS5_CORRUPT_ROWID(p, iRow);
          }else{
@@ -4135,7 +4456,7 @@ index 88cd811..b3812bf 100644
            if( res==0 ) res = nTerm - nIdxTerm;
            if( res<0 ) FTS5_CORRUPT_ROWID(p, iRow);
          }
-@@ -265849,7 +265985,7 @@ static int fts5DecodeDoclist(int *pRc, Fts5Buffer *pBuf, const u8 *a, int n){
+@@ -265849,7 +266222,7 @@ static int fts5DecodeDoclist(int *pRc, Fts5Buffer *pBuf, const u8 *a, int n){
      int bDel;
      iOff += fts5GetPoslistSize(&a[iOff], &nPos, &bDel);
      sqlite3Fts5BufferAppendPrintf(pRc, pBuf, " nPos=%d%s", nPos, bDel?"*":"");
@@ -4144,7 +4465,7 @@ index 88cd811..b3812bf 100644
      if( iOff<n ){
        i64 iDelta;
        iOff += sqlite3Fts5GetVarint(&a[iOff], (u64*)&iDelta);
-@@ -267014,7 +267150,7 @@ static void fts5SetEstimatedRows(sqlite3_index_info *pIdxInfo, i64 nRow){
+@@ -267014,7 +267387,7 @@ static void fts5SetEstimatedRows(sqlite3_index_info *pIdxInfo, i64 nRow){
    if( sqlite3_libversion_number()>=3008002 )
  #endif
    {
@@ -4153,7 +4474,7 @@ index 88cd811..b3812bf 100644
    }
  #endif
  }
-@@ -267413,7 +267549,8 @@ static int fts5SorterNext(Fts5Cursor *pCsr){
+@@ -267413,7 +267786,8 @@ static int fts5SorterNext(Fts5Cursor *pCsr){
          iOff += iVal;
          pSorter->aIdx[i] = iOff;
        }
@@ -4163,7 +4484,7 @@ index 88cd811..b3812bf 100644
        pSorter->aPoslist = a;
      }
  
-@@ -270162,7 +270299,8 @@ static void fts5LocaleFunc(
+@@ -270162,7 +270536,8 @@ static void fts5LocaleFunc(
    nText = sqlite3_value_bytes(apArg[1]);
  
    if( zLocale==0 || zLocale[0]=='\0' ){
@@ -4173,7 +4494,7 @@ index 88cd811..b3812bf 100644
    }else{
      Fts5Global *p = (Fts5Global*)sqlite3_user_data(pCtx);
      u8 *pBlob = 0;
-@@ -270185,7 +270323,8 @@ static void fts5LocaleFunc(
+@@ -270185,7 +270560,8 @@ static void fts5LocaleFunc(
      if( zText ) memcpy(pCsr, zText, nText);
      assert( &pCsr[nText]==&pBlob[nBlob] );
  
@@ -4183,7 +4504,7 @@ index 88cd811..b3812bf 100644
    }
  }
  
-@@ -272404,14 +272543,16 @@ static int fts5UnicodeTokenize(
+@@ -272404,14 +272780,16 @@ static int fts5UnicodeTokenize(
        if( *zCsr & 0x80 ) {
          /* A character outside of the ascii range. Skip past it if it is
          ** a separator character. Or break out of the loop if it is not. */
@@ -4202,7 +4523,7 @@ index 88cd811..b3812bf 100644
            goto ascii_tokenchar;
          }
          zCsr++;
-@@ -272461,11 +272602,13 @@ static int fts5UnicodeTokenize(
+@@ -272461,11 +272839,13 @@ static int fts5UnicodeTokenize(
          }
          zCsr++;
        }
@@ -4218,7 +4539,7 @@ index 88cd811..b3812bf 100644
    }
  
   tokenize_done:
-@@ -273298,7 +273441,8 @@ static int fts5TriTokenize(
+@@ -273298,7 +273678,8 @@ static int fts5TriTokenize(
    /* Populate aBuf[] with the characters for the first trigram. */
    for(ii=0; ii<3; ii++){
      do {
@@ -4228,7 +4549,7 @@ index 88cd811..b3812bf 100644
        if( zIn>=zEof ) return SQLITE_OK;
        READ_UTF8(zIn, zEof, iCode);
        if( p->bFold ) iCode = sqlite3Fts5UnicodeFold(iCode, p->iFoldParam);
-@@ -273320,7 +273464,8 @@ static int fts5TriTokenize(
+@@ -273320,7 +273701,8 @@ static int fts5TriTokenize(
  
      /* Read characters from the input up until the first non-diacritic */
      do {
@@ -4238,7 +4559,7 @@ index 88cd811..b3812bf 100644
        if( zIn>=zEof ){
          iCode = 0;
          break;
-@@ -273330,7 +273475,8 @@ static int fts5TriTokenize(
+@@ -273330,7 +273712,8 @@ static int fts5TriTokenize(
      }while( iCode==0 );
  
      /* Pass the current trigram back to fts5 */
@@ -4248,7 +4569,7 @@ index 88cd811..b3812bf 100644
      if( iCode==0 || rc!=SQLITE_OK ) break;
  
      /* Remove the first character from buffer aBuf[]. Append the character
-@@ -274995,7 +275141,7 @@ static int fts5VocabInstanceNewTerm(Fts5VocabCursor *pCsr){
+@@ -274995,7 +275378,7 @@ static int fts5VocabInstanceNewTerm(Fts5VocabCursor *pCsr){
      int nTerm;
      zTerm = sqlite3Fts5IterTerm(pCsr->pIter, &nTerm);
      if( pCsr->nLeTerm>=0 ){
@@ -4257,7 +4578,7 @@ index 88cd811..b3812bf 100644
        int bCmp = memcmp(pCsr->zLeTerm, zTerm, nCmp);
        if( bCmp<0 || (bCmp==0 && pCsr->nLeTerm<nTerm) ){
          pCsr->bEof = 1;
-@@ -275069,7 +275215,7 @@ static int fts5VocabNextMethod(sqlite3_vtab_cursor *pCursor){
+@@ -275069,7 +275452,7 @@ static int fts5VocabNextMethod(sqlite3_vtab_cursor *pCursor){
        zTerm = sqlite3Fts5IterTerm(pCsr->pIter, &nTerm);
        assert( nTerm>=0 );
        if( pCsr->nLeTerm>=0 ){

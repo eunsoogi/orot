@@ -1,17 +1,16 @@
-import { canDiscloseSelectedFile } from '../../agent/execution/selectedFileConsentScope';
-import { settingsConsentRecipient } from '../../agent/execution/settingsConsentRecipient';
 import {
   SettingsConsentSwitch,
   SettingsSearchConsentChoices,
 } from '../../agent/execution/SettingsSearchConsentChoices';
-import { SettingsSelectedFileConsentChoice } from '../../agent/execution/SettingsSelectedFileConsentChoice';
 import type { SettingsSearchChoices } from '../../agent/execution/settingsSearchGrants';
 import { t } from '../../i18n';
 import { ModelSelectionSummary } from '../../layout/ModelSelectionSummary';
 import { View } from 'react-native';
 import { AppButton as Button } from '../../layout/AppButton';
 import { AppText as Text } from '../../layout/AppText';
-import ProviderSelectionConfirmation from './ProviderSelectionConfirmation';
+import ProviderSelectionConfirmation, {
+  selectedFileConsentControl,
+} from './ProviderSelectionConfirmation';
 import {
   providerSelectionScreenStyles as styles,
   resolutionMessage,
@@ -21,6 +20,7 @@ import type {
   ProviderSelectionOption,
   ProviderSelectionResolution,
 } from './types';
+import { useFeatureModelCommit } from './FeatureModelCommitSurface';
 import { useNavigationRouteActions } from '../../navigation/useNavigationRouteActions';
 
 /** Keeps selection, disclosure and final actions in the parent page's continuous scroll flow. */
@@ -64,6 +64,29 @@ export function ProviderSelectionFooter({
   readonly onConfirm: () => void;
   readonly onCancel: () => void;
 }) {
+  const canConfirm = resolution?.ok === true && searchReviewStatus === 'ready';
+  const reason =
+    searchReviewStatus === 'ready'
+      ? (resolutionMessage(resolution) ??
+        (canConfirm ? null : providerSelectionText.unavailableProvider))
+      : t(
+          searchReviewStatus === 'unreadable'
+            ? 'modelSettings.searchConsentUnavailable'
+            : 'modelSettings.searchConsentLoading',
+        );
+  const featureCommit = useFeatureModelCommit(
+    featureLayout && registerActions && option
+      ? {
+          label: t('modelSettings.confirmLanguage'),
+          id: 'confirm-provider',
+          testID: 'provider-selection-confirm',
+          blocked: !canConfirm,
+          busy: saving,
+          reason,
+          onSave: onConfirm,
+        }
+      : undefined,
+  );
   const hasDock = useNavigationRouteActions(
     [
       {
@@ -80,7 +103,7 @@ export function ProviderSelectionFooter({
         busy: saving,
         onPress: onConfirm,
       },
-      ...(option
+      ...(option && !featureLayout
         ? [
             {
               id: 'cancel-provider-selection',
@@ -94,14 +117,47 @@ export function ProviderSelectionFooter({
           ]
         : []),
     ],
-    registerActions,
+    registerActions && !featureCommit,
   );
   const inlineIdleAction = !hasDock && !featureLayout;
-  const remotePrivacy = inlineConsent && remoteAvailable;
-  // The focused route may register its check without a visible footer. Keeping
-  // an empty child here would add a second group gap before the next heading.
+  const remotePrivacy = !featureLayout && inlineConsent && remoteAvailable;
+  const hasActionDock =
+    featureCommit || hasDock || (featureLayout && !registerActions);
+  const searchNotice =
+    option && !featureCommit && searchReviewStatus !== 'ready';
+  const blockedMessage = featureCommit ? null : resolutionMessage(resolution);
+  const searchControl =
+    option &&
+    mealChoice &&
+    option.privacyBoundary === 'selected-context-remote' ? (
+      <SettingsConsentSwitch
+        name="mealRecords"
+        copy={t('modelSettings.consentMealRecords')}
+        value={mealChoice.value}
+        onChange={mealChoice.onChange}
+        disabled={saving || searchReviewStatus !== 'ready'}
+      />
+    ) : option && searchChoices && onSearchChoices ? (
+      <SettingsSearchConsentChoices
+        value={searchChoices}
+        onChange={onSearchChoices}
+        disabled={saving || searchReviewStatus !== 'ready'}
+      />
+    ) : null;
+  const fileControl = selectedFileConsentControl(option, selectedFile, saving);
+  const consentChoices =
+    searchControl || fileControl ? (
+      <>
+        {searchControl}
+        {fileControl}
+      </>
+    ) : null;
+  const showConfirmation =
+    option &&
+    (!featureLayout || !hasActionDock || blockedMessage || consentChoices);
   if (
-    !option &&
+    !showConfirmation &&
+    !searchNotice &&
     !saveError &&
     !remotePrivacy &&
     !showSummary &&
@@ -115,7 +171,7 @@ export function ProviderSelectionFooter({
           {providerSelectionText.storageSaveError}
         </Text>
       ) : null}
-      {option && searchReviewStatus !== 'ready' ? (
+      {searchNotice ? (
         <Text
           accessibilityRole={
             searchReviewStatus === 'unreadable' ? 'alert' : 'progressbar'
@@ -128,47 +184,19 @@ export function ProviderSelectionFooter({
           )}
         </Text>
       ) : null}
-      {option ? (
+      {showConfirmation && option ? (
         <ProviderSelectionConfirmation
           option={option}
           inlineConsent={inlineConsent}
           summaryAbove={!showSummary}
-          retainLocalPrivacy={featureLayout}
-          consentChoices={
-            <>
-              {mealChoice &&
-              option.privacyBoundary === 'selected-context-remote' ? (
-                <SettingsConsentSwitch
-                  name="mealRecords"
-                  copy={t('modelSettings.consentMealRecords')}
-                  value={mealChoice.value}
-                  onChange={mealChoice.onChange}
-                  disabled={saving || searchReviewStatus !== 'ready'}
-                />
-              ) : searchChoices && onSearchChoices ? (
-                <SettingsSearchConsentChoices
-                  value={searchChoices}
-                  onChange={onSearchChoices}
-                  disabled={saving || searchReviewStatus !== 'ready'}
-                />
-              ) : null}
-              {selectedFile &&
-              canDiscloseSelectedFile(option) &&
-              settingsConsentRecipient(option.provider.id) ? (
-                <SettingsSelectedFileConsentChoice
-                  recipient={settingsConsentRecipient(option.provider.id)!}
-                  value={selectedFile.enabled}
-                  onChange={selectedFile.setEnabled}
-                  disabled={saving}
-                />
-              ) : null}
-            </>
-          }
-          blockedMessage={resolutionMessage(resolution)}
+          hideHelperCopy={featureLayout}
+          consentChoices={consentChoices}
+          blockedMessage={blockedMessage}
           canConfirm={resolution?.ok === true && searchReviewStatus === 'ready'}
           saving={saving}
-          hasActionDock={hasDock || (featureLayout && !registerActions)}
+          hasActionDock={hasActionDock}
           onConfirm={onConfirm}
+          allowInlineCancel={!featureLayout}
           onCancel={onCancel}
         />
       ) : (

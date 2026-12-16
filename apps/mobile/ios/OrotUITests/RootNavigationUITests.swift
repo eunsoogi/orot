@@ -27,9 +27,7 @@ final class RootNavigationUITests: OrotFailFastTestCase {
         NavigationUITestConditions.route(app, markers: ["rag-conversation-screen"])
         try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
         try RecordingCaptureUITestConditions.open(fromRecords: app)
-        try NavigationGeometryUITestConditions.captureRecordingBoundary(app, testCase: self)
-        XCTAssertFalse(app.buttons["navigation-home"].exists)
-        XCTAssertTrue(try NavigationUITestConditions.navigationAction(app, "navigation-back").control.isHittable)
+        try NavigationGeometryUITestConditions.verifyRecordingBackPresentation(app, testCase: self)
         try RecordingCaptureUITestConditions.returnToRecords(fromCapture: app)
         capture(app, "records-after-back")
     }

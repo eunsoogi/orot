@@ -5,6 +5,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react-native';
 import type { LanguageModelProvider } from '@orot/model-runtime';
 import { bindImageInputPort } from '@orot/model-runtime';
@@ -12,6 +13,11 @@ import {
   getGenericPassword,
   type UserCredentials,
 } from 'react-native-keychain';
+import {
+  ModelSettingsServicesContext,
+  useModelSettingsServices,
+} from '../../agent/execution/ModelSettingsServices';
+import { chooseSystemOption } from '../../layout/testSupport/systemSelectionTestSupport';
 import { calendarModelStore } from '../../calendarModelSettings/calendarModelStore';
 import {
   dietClassificationModelStore,
@@ -19,6 +25,7 @@ import {
 } from '../../diet/dietClassificationModel';
 import { createAppleSelectionOption } from '../../providers/selection/options';
 import { loadPrivateCloudComputeOption } from '../../providers/selection/privateCloudCompute';
+import { verifyDietDecisionsSelection } from '../testSupport/verifyDietDecisionsSelection';
 import { SettingsProviderRoute } from '../SettingsProviderRoute';
 
 jest.mock(
@@ -58,11 +65,7 @@ function exactOption(id: string, model: string, title: string) {
   };
 }
 
-const legacy = exactOption(
-  'apple-synthetic-legacy',
-  'legacy-id',
-  '기존 일정 모델',
-);
+const legacy = base;
 const next = exactOption('apple-synthetic-new', 'new-id', '새 식단 모델');
 const selectionOf = (option: typeof legacy) => ({
   providerId: option.provider.id,
@@ -103,18 +106,30 @@ function Fixture() {
 test('inherits the existing day-classifier choice until a confirmed different slot survives Settings reopen', async () => {
   jest.mocked(loadPrivateCloudComputeOption).mockResolvedValue(next);
   await calendarModelStore.save(selectionOf(legacy));
-  const view = await render(<Fixture />);
+  let view = await render(<Fixture />);
   const model = () => screen.getByTestId('diet-feature-model-model');
   await waitFor(() =>
     expect(model()).toHaveProp('accessibilityValue', {
-      text: '기존 일정 모델',
+      text: 'Apple Intelligence',
     }),
   );
   expect(await dietClassificationModelStore.loadStrict()).toBeNull();
-  await fireEvent.press(model());
-  await fireEvent.press(screen.getByText('새 식단 모델'));
+  const choose = () =>
+    chooseSystemOption('diet-feature-model-model', '새 식단 모델');
+  const footer = () => within(screen.getByTestId('feature-model-commit'));
+  await choose();
   expect(await dietClassificationModelStore.loadStrict()).toBeNull();
-  await fireEvent.press(screen.getByTestId('provider-selection-confirm'));
+  expect(footer().queryByTestId('provider-selection-cancel')).toBeNull();
+  await view.unmount();
+  view = await render(<Fixture />);
+  await waitFor(() =>
+    expect(model()).toHaveProp('accessibilityValue', {
+      text: 'Apple Intelligence',
+    }),
+  );
+  expect(await dietClassificationModelStore.loadStrict()).toBeNull();
+  await choose();
+  await fireEvent.press(footer().getByTestId('provider-selection-confirm'));
   await waitFor(async () => {
     expect(await dietClassificationModelStore.loadStrict()).toEqual(
       expect.objectContaining(selectionOf(next)),
@@ -131,7 +146,9 @@ test('inherits the existing day-classifier choice until a confirmed different sl
   );
   expect(screen.getByTestId('calendar-feature-model-model')).toHaveProp(
     'accessibilityValue',
-    { text: '기존 일정 모델' },
+    {
+      text: 'Apple Intelligence',
+    },
   );
 });
 
@@ -145,4 +162,79 @@ test('an unreadable existing slot cannot inherit the unrelated Calendar model', 
   }));
   await expect(loadDietClassificationSelection()).rejects.toThrow();
   if (original) jest.mocked(getGenericPassword).mockImplementation(original);
+});
+
+test.each(['calendar', 'diet'] as const)(
+  '%s reports a rejected save without changing or cancelling the selected draft',
+  async feature => {
+    await calendarModelStore.save(selectionOf(legacy));
+    await dietClassificationModelStore.clear();
+    jest.mocked(loadPrivateCloudComputeOption).mockResolvedValue(next);
+    const reject = async () => {
+      throw new Error('Synthetic selection storage unavailable');
+    };
+    const failCalendar = jest.fn(reject);
+    const failDiet = jest
+      .spyOn(dietClassificationModelStore, 'replaceOwned')
+      .mockImplementationOnce(reject);
+    function RejectedWriter() {
+      const services = useModelSettingsServices();
+      return (
+        <ModelSettingsServicesContext.Provider
+          value={{ ...services, saveConsent: failCalendar }}
+        >
+          <Fixture />
+        </ModelSettingsServicesContext.Provider>
+      );
+    }
+    const view = await render(<RejectedWriter />);
+    try {
+      const picker = feature + '-feature-model-model';
+      await waitFor(() =>
+        expect(screen.getByTestId(picker)).toHaveProp('accessibilityValue', {
+          text: 'Apple Intelligence',
+        }),
+      );
+      await chooseSystemOption(picker, '새 식단 모델');
+      const save = screen.getByTestId('provider-selection-confirm');
+      expect(screen.getAllByTestId('provider-selection-confirm')).toHaveLength(
+        1,
+      );
+      await fireEvent.press(save);
+      expect(
+        await screen.findByText(
+          'AI 선택을 저장하지 못했어요. 다시 시도해 주세요.',
+        ),
+      ).toBeVisible();
+      expect(save).toHaveAccessibleName('저장');
+      expect(
+        screen.queryByText('계정을 읽지 못했습니다. 화면을 다시 열어 주세요.'),
+      ).toBeNull();
+      expect(
+        feature === 'calendar' ? failCalendar : failDiet,
+      ).toHaveBeenCalledTimes(1);
+      expect(
+        feature === 'calendar' ? failDiet : failCalendar,
+      ).not.toHaveBeenCalled();
+      expect(await calendarModelStore.loadStrict()).toEqual(
+        expect.objectContaining(selectionOf(legacy)),
+      );
+      expect(await dietClassificationModelStore.loadStrict()).toBeNull();
+      expect(screen.queryByTestId('provider-selection-cancel')).toBeNull();
+      expect(screen.getByTestId('provider-selection-confirm')).toBeVisible();
+      expect(await dietClassificationModelStore.loadStrict()).toBeNull();
+    } finally {
+      failDiet.mockRestore();
+      await view.unmount();
+    }
+  },
+);
+test('opens Diet-only Decisions and needs a separate photo receipt to dispatch', async () => {
+  await dietClassificationModelStore.clear();
+  await calendarModelStore.save(selectionOf(legacy));
+  jest.mocked(loadPrivateCloudComputeOption).mockResolvedValue(next);
+  await verifyDietDecisionsSelection(() => render(<Fixture />));
+  expect(await calendarModelStore.loadStrict()).toEqual(
+    expect.objectContaining(selectionOf(legacy)),
+  );
 });

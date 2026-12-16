@@ -1,3 +1,4 @@
+import { chooseSystemOption } from '../src/layout/testSupport/systemSelectionTestSupport';
 import { openFeatureModelChoices } from '../src/routes/testSupport/openFeatureModelChoices';
 import { assertFeatureModelSelectLayout } from '../src/routes/testSupport/assertFeatureModelSelectLayout';
 import '../test-support/mocks/backupReady';
@@ -105,10 +106,9 @@ test.each([false, true])('Public web (invalid: %s)', async invalidCitation => {
     expect(publicWeb).not.toHaveBeenCalled();
     await openFeatureModelChoices('conversation', 'ChatGPT');
     await press('settings-provider-load-models');
-    await fireEvent.press(
-      await within(
-        screen.getByTestId('conversation-feature-model-model-choices'),
-      ).findByText(model.displayName),
+    await chooseSystemOption(
+      'conversation-feature-model-model',
+      model.displayName,
     );
     assertFeatureModelSelectLayout('pending');
     await press('provider-selection-confirm');

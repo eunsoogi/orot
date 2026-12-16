@@ -1,5 +1,4 @@
-import { AppButton } from '../layout/AppButton';
-import { t } from '../i18n';
+import { FeatureCatalogRefreshButton } from '../providers/selection/SettingsFeatureCatalogAction';
 import { FeatureLanguageModelPicker } from '../providers/selection/FeatureLanguageModelPicker';
 import { resolveProviderSelection } from '../providers/selection/providerSelection';
 import type {
@@ -8,6 +7,7 @@ import type {
 } from '../providers/selection/types';
 import type { CalendarModelSettingsPanelProps } from './CalendarModelSettingsPanel.types';
 import { calendarModelRequirements as requirements } from './CalendarApiCatalogChoices';
+import { calendarDecisionsProviderLabel } from './calendarDecisionsPresentation';
 import { calendarApiProvider } from './calendarCatalogCache';
 import { LegacyCalendarModelCatalog } from './LegacyCalendarModelCatalog';
 
@@ -82,20 +82,20 @@ export function CalendarModelCatalog({
           apiKeyCatalog={apiKeyCatalog}
           extraFamily={
             connected
-              ? { id: 'calendar-decisions', label: 'OpenAI API' }
+              ? {
+                  id: 'calendar-decisions',
+                  label: calendarDecisionsProviderLabel,
+                }
               : undefined
           }
           extraCatalogAction={
             connected ? (
-              <AppButton
-                size="compact"
-                variant="text"
+              <FeatureCatalogRefreshButton
                 testID="calendar-model-refresh"
-                title={t('modelSettings.refreshProviderModels', {
-                  provider: 'OpenAI API',
-                })}
-                disabled={refreshing || saving}
-                onPress={refresh}
+                provider={calendarDecisionsProviderLabel}
+                busy={refreshing}
+                disabled={saving}
+                onRefresh={refresh}
               />
             ) : null
           }

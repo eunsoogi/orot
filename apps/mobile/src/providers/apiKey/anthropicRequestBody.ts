@@ -66,6 +66,22 @@ function toAnthropicMessages(
   return converted;
 }
 
+/** Shared native JSON format for text and independently authorized photo requests. */
+export function anthropicResponseConfig(
+  format?: LanguageModelRequest['responseFormat'],
+) {
+  return format
+    ? {
+        output_config: {
+          format: {
+            type: 'json_schema',
+            schema: toAnthropicSchema(format.schema),
+          },
+        },
+      }
+    : {};
+}
+
 export function anthropicRequestBody(
   modelId: string,
   request: LanguageModelRequest,
@@ -94,15 +110,6 @@ export function anthropicRequestBody(
           tool_choice: { type: 'auto' },
         }
       : {}),
-    ...(request.responseFormat
-      ? {
-          output_config: {
-            format: {
-              type: 'json_schema',
-              schema: toAnthropicSchema(request.responseFormat.schema),
-            },
-          },
-        }
-      : {}),
+    ...anthropicResponseConfig(request.responseFormat),
   };
 }

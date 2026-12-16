@@ -34,9 +34,13 @@ export function conversationProfileVisualLift(
   const gutter = lane.topGutter ?? 0;
   if (!Number.isFinite(gutter) || gutter < 0) return 0;
   const safeTop = Math.min(lane.y, frame.availableContentFrame.y + gutter);
+  // Space consumed by the app's relocated controls is not new physical
+  // gutter. Keep its clearance in the layout, but never use it to grant lift.
+  const physicalGutterTop =
+    (frame.preChromeContentTop ?? frame.availableContentFrame.y) + gutter;
   const lift = Math.min(
     TOP_PROFILE_VISUAL_LIFT,
-    safeTop -
+    Math.min(safeTop, physicalGutterTop) -
       Math.max(frame.viewportFrame.y, systemBottom + TOP_PROFILE_INDICATOR_GAP),
   );
   if (lift <= 0) return 0;

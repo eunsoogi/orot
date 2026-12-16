@@ -1,3 +1,7 @@
+import {
+  chooseSystemOption,
+  systemChoices,
+} from '../../layout/testSupport/systemSelectionTestSupport';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Settings } from 'react-native';
 import { LiveVoicePreferencesPanel } from '../LiveVoicePreferencesPanel';
@@ -37,17 +41,16 @@ test('saved language and compact filtered voice drafts are applied only by sideb
   expect(
     screen.getByRole('button', { name: '목소리 언어' }).props
       .accessibilityValue,
-  ).toEqual({ text: '영어' });
+  ).toEqual({
+    text: '영어',
+  });
   expect(screen.queryByText('저장', { exact: true })).toBeNull();
-  await fireEvent.press(select);
-  expect(screen.queryByRole('radio', { name: '노을 (한국어)' })).toBeNull();
+  const voices = systemChoices('live-voice-voice');
+  expect(voices.some(choice => choice.label === '노을 (한국어)')).toBe(false);
   expect(
-    screen.getByRole('radio', { name: '기본값 (Marin)' }).props
-      .accessibilityState.selected,
+    voices.find(choice => choice.label === '기본값 (Marin)')?.checked,
   ).toBe(true);
-  await fireEvent.press(
-    screen.getByRole('radio', { name: 'Quartz (호주 영어)' }),
-  );
+  await chooseSystemOption('live-voice-voice', 'Quartz (호주 영어)');
   expect(screen.queryByRole('radio')).toBeNull();
   expect(write).not.toHaveBeenCalled();
   const staged = draft.mock.lastCall?.[0];
@@ -101,7 +104,9 @@ test('saved catalog group does not impose a spoken language or rewrite its valid
   expect(group.props.accessibilityValue).toEqual({ text: '영어' });
   expect(
     screen.getByRole('button', { name: '목소리' }).props.accessibilityValue,
-  ).toEqual({ text: '선택' });
+  ).toEqual({
+    text: '선택',
+  });
   expect(screen.getByText('저장된 목소리: 노을 (한국어)')).toBeTruthy();
   expect(catalogVoiceLanguage('ko-KR')).toBe('ko');
   expect(catalogVoiceLanguage('en_US')).toBe('en');
@@ -137,7 +142,15 @@ test('inactive capability and changed owner clear stale drafts; sidebar busy dis
   );
   const select = await screen.findByRole('button', { name: '목소리' });
   expect(select.props.accessibilityState.disabled).toBe(true);
-  await fireEvent.press(select);
+  const choice = systemChoices('live-voice-voice')[0]!;
+  const before = select.props.accessibilityValue;
+  const calls = draft.mock.calls.length;
+  await fireEvent(select, 'menuChoice', { nativeEvent: { id: choice.id } });
+  expect(screen.getByTestId('live-voice-voice')).toHaveProp(
+    'accessibilityValue',
+    before,
+  );
+  expect(draft).toHaveBeenCalledTimes(calls);
   expect(screen.queryByRole('radio')).toBeNull();
   await view.rerender(
     <LiveVoicePreferencesPanel
@@ -167,16 +180,17 @@ test('unsupported locale requires a named language, then only matching voices ap
       onDraftChange={updated}
     />,
   );
-  const language = await screen.findByRole('button', { name: '목소리 언어' });
+  await screen.findByRole('button', { name: '목소리 언어' });
   expect(screen.getByRole('button', { name: '목소리' })).toBeDisabled();
-  await fireEvent.press(language);
-  expect(screen.queryByRole('radio', { name: '자동 감지' })).toBeNull();
-  await fireEvent.press(screen.getByRole('radio', { name: '한국어' }));
-  await fireEvent.press(screen.getByRole('button', { name: '목소리' }));
-  expect(screen.getByRole('radio', { name: '노을 (한국어)' })).toBeTruthy();
   expect(
-    screen.queryByRole('radio', { name: 'Quartz (호주 영어)' }),
-  ).toBeNull();
+    systemChoices('live-voice-language').some(
+      item => item.label === '자동 감지',
+    ),
+  ).toBe(false);
+  await chooseSystemOption('live-voice-language', '한국어');
+  const voices = systemChoices('live-voice-voice');
+  expect(voices.some(item => item.label === '노을 (한국어)')).toBe(true);
+  expect(voices.some(item => item.label === 'Quartz (호주 영어)')).toBe(false);
   expect(write).not.toHaveBeenCalled();
 });
 
@@ -197,7 +211,9 @@ test('production locale reads the first preferred Apple language, not the format
     expect(
       (await screen.findByTestId('live-voice-language')).props
         .accessibilityValue,
-    ).toEqual({ text: '한국어' });
+    ).toEqual({
+      text: '한국어',
+    });
     expect(settings.mock.calls.every(([key]) => key === 'AppleLanguages')).toBe(
       true,
     );
@@ -211,7 +227,9 @@ test('production locale reads the first preferred Apple language, not the format
     expect(
       (await screen.findByTestId('live-voice-language')).props
         .accessibilityValue,
-    ).toEqual({ text: '선택' });
+    ).toEqual({
+      text: '선택',
+    });
     expect(screen.getByTestId('live-voice-voice')).toBeDisabled();
   } finally {
     settings.mockRestore();

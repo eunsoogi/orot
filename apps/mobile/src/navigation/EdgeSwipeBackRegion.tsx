@@ -15,6 +15,12 @@ interface EdgeGestureProgress {
   readonly dy: number;
 }
 
+export type EdgeSwipeRouteBack = Readonly<{
+  owner: object;
+  available: () => boolean;
+  request: () => Promise<boolean>;
+}>;
+
 interface BackAvailability {
   readonly canGoBack: boolean;
   readonly isTransitioning: boolean;
@@ -54,69 +60,102 @@ export function requestBackAfterEdgeGesture<Name extends string>(
 
 export interface EdgeSwipeBackRegionProps<Name extends string> {
   readonly children: ReactNode;
-  readonly controller: NavigationController<Name>;
+  readonly controller?: NavigationController<Name>;
+  readonly routeBack?: EdgeSwipeRouteBack;
+  readonly testID?: string;
 }
 
 export function EdgeSwipeBackRegion<Name extends string>({
   children,
   controller,
+  routeBack,
+  testID,
 }: EdgeSwipeBackRegionProps<Name>) {
+  const latest = useRef(routeBack);
+  latest.current = routeBack;
+  const gestureOwner = useRef<object | null>(null);
   const touchStartX = useRef<number | null>(null);
-  const preGrantMovement = useRef({ dx: 0, dy: 0 });
-  const responder = useMemo(
-    () =>
-      PanResponder.create({
-        onStartShouldSetPanResponder: () => false,
-        onStartShouldSetPanResponderCapture: event => {
-          const startX = event.nativeEvent.pageX;
-          touchStartX.current =
-            event.nativeEvent.touches.length === 1 && Number.isFinite(startX)
-              ? startX
-              : null;
-          preGrantMovement.current = { dx: 0, dy: 0 };
-          return false;
-        },
-        onMoveShouldSetPanResponderCapture: (_event, gesture) => {
-          const x0 = touchStartX.current;
-          const shouldClaim =
-            x0 !== null &&
-            gesture.numberActiveTouches === 1 &&
-            shouldClaimEdgeBackGesture(
-              { x0, dx: gesture.dx, dy: gesture.dy },
-              controller.getSnapshot(),
-            );
-          if (shouldClaim) {
-            preGrantMovement.current = { dx: gesture.dx, dy: gesture.dy };
-          }
-          return shouldClaim;
-        },
-        onPanResponderTerminationRequest: () => true,
-        onPanResponderRelease: (_event, gesture) => {
-          touchStartX.current = null;
-          const totalMovement = {
-            dx: preGrantMovement.current.dx + gesture.dx,
-            dy: preGrantMovement.current.dy + gesture.dy,
-          };
-          preGrantMovement.current = { dx: 0, dy: 0 };
-          requestBackAfterEdgeGesture(controller, totalMovement).then(
+  const preGrantMovement = useRef<{ dx: number; dy: number } | null>(null);
+  const responder = useMemo(() => {
+    // Keep the wrapper mounted as a retained root gains or loses its in-place
+    // Back owner. A gesture cannot transfer to a new owner mid-swipe.
+    const readBack = () => {
+      const custom = latest.current;
+      if (custom)
+        return custom.available()
+          ? { owner: custom.owner, request: custom.request }
+          : undefined;
+      const current = controller?.getSnapshot();
+      return current?.canGoBack && !current.isTransitioning && controller
+        ? { owner: current.currentRoute, request: controller.requestBack }
+        : undefined;
+    };
+    const reset = () => {
+      gestureOwner.current = null;
+      touchStartX.current = null;
+      preGrantMovement.current = null;
+    };
+    return PanResponder.create({
+      onStartShouldSetPanResponder: () => false,
+      onStartShouldSetPanResponderCapture: event => {
+        reset();
+        gestureOwner.current = readBack()?.owner ?? null;
+        const startX = event.nativeEvent.pageX;
+        touchStartX.current =
+          event.nativeEvent.touches.length === 1 && Number.isFinite(startX)
+            ? startX
+            : null;
+        return false;
+      },
+      onMoveShouldSetPanResponderCapture: (_event, gesture) => {
+        const x0 = touchStartX.current;
+        const shouldClaim =
+          x0 !== null &&
+          gestureOwner.current !== null &&
+          readBack()?.owner === gestureOwner.current &&
+          gesture.numberActiveTouches === 1 &&
+          shouldClaimEdgeBackGesture(
+            { x0, dx: gesture.dx, dy: gesture.dy },
+            { canGoBack: true, isTransitioning: false },
+          );
+        if (shouldClaim) {
+          preGrantMovement.current = { dx: gesture.dx, dy: gesture.dy };
+        }
+        return shouldClaim;
+      },
+      onPanResponderTerminationRequest: () => true,
+      onPanResponderMove: (_event, gesture) => {
+        if (gesture.numberActiveTouches !== 1) reset();
+      },
+      onPanResponderRelease: (_event, gesture) => {
+        const owner = gestureOwner.current;
+        const back = readBack();
+        const claimed = preGrantMovement.current;
+        reset();
+        if (
+          owner &&
+          back?.owner === owner &&
+          claimed &&
+          shouldCompleteEdgeBackGesture({
+            dx: claimed.dx + gesture.dx,
+            dy: claimed.dy + gesture.dy,
+          })
+        )
+          back.request().then(
             () => undefined,
             () => undefined,
           );
-        },
-        // A system or scroll-view cancellation is not a completed back gesture.
-        onPanResponderTerminate: () => {
-          touchStartX.current = null;
-          preGrantMovement.current = { dx: 0, dy: 0 };
-        },
-      }),
-    [controller],
-  );
+      },
+      // A system or scroll-view cancellation is not a completed back gesture.
+      onPanResponderTerminate: reset,
+    });
+  }, [controller]);
 
   return (
     <View
-      {...responder.panHandlers}
+      {...(routeBack || controller ? responder.panHandlers : {})}
       style={styles.fill}
-      testID="edge-swipe-back-region"
+      testID={testID ?? (controller ? 'edge-swipe-back-region' : undefined)}
     >
       {children}
     </View>

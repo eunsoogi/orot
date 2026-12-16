@@ -1,8 +1,4 @@
 import {
-  dailyReportHistoricalBodies,
-  historicalDailyBodyVisible,
-} from '../storage/dailyReportHistoricalBody';
-import {
   localConversationMemoryIdPrefix,
   localQueryTimestampKey,
   localQueryTimestampKeyExpression,
@@ -14,11 +10,16 @@ import {
   recentMaterialTimestampExpression,
 } from './recentMaterialTimestamp';
 import { conversationRemovalVersion } from '../storage/removedMaterialQuestion';
-import { visibleSummary } from '../storage/symptomSummaryQuarantine';
 import type { GeneratedReportRow } from './types';
 import { visitCatalogProjection } from './visitCatalogProjection';
 import { catalogRows } from './catalogRows';
-import { summaryCatalogRevisions } from '../storage/summaryCatalogRevisions';
+import { summaryCatalogProjection } from './summaryCatalogProjection';
+import {
+  readIndexedRecentConversation,
+  readIndexedRecentSummary,
+  readIndexedRecentNotesAndVisits,
+  mergeOrdinaryRecentRows,
+} from './indexedRecentCatalogPrefixes';
 import { conversationMaterialKind } from './conversationMaterialKind';
 
 export type RecentMaterialRow =
@@ -67,6 +68,7 @@ export async function readCatalog(
   options?: {
     exact?: Pick<GeneratedReportRow, 'key' | 'createdAt'>;
     forRemoval?: boolean;
+    useRecentIndexes?: boolean;
     current?: () => boolean;
   },
 ): Promise<readonly RecentMaterialRow[]> {
@@ -82,98 +84,47 @@ export async function readCatalog(
   );
   // An already-running native read can finish, but a retired page cannot start its content query.
   if (!current()) return [];
+  const indexedSummaries =
+    feed && options?.useRecentIndexes && !exact
+      ? await readIndexedRecentSummary(database, tables, before, limit, current)
+      : undefined;
+  if (!current()) return [];
+  const indexedConversations =
+    feed && options?.useRecentIndexes && !exact
+      ? await readIndexedRecentConversation(
+          database,
+          tables,
+          before,
+          limit,
+          current,
+        )
+      : undefined;
+  if (!current()) return [];
+  const { notes, visits } =
+    feed && options?.useRecentIndexes && !exact
+      ? await readIndexedRecentNotesAndVisits(
+          database,
+          tables,
+          before,
+          limit,
+          current,
+        )
+      : {};
+  if (!current()) return [];
+  const ranked = indexedSummaries || indexedConversations || notes || visits;
+  const prefixes = [
+    ...(indexedSummaries ?? []),
+    ...(indexedConversations ?? []),
+    ...(notes ?? []),
+    ...(visits ?? []),
+  ];
   const queries: string[] = [];
-  if (tables.has('symptom_summary_runs')) {
-    const daily = tables.has('daily_report_revisions');
-    const versioned = tables.has(summaryCatalogRevisions);
-    const removalVersion = versioned
-      ? daily
-        ? 'CASE WHEN d.run_id IS NOT NULL THEN json_array(COALESCE(v.revision,0),d.identity_key,d.revision) ELSE CAST(COALESCE(v.revision,0) AS TEXT) END'
-        : 'CAST(COALESCE(v.revision,0) AS TEXT)'
-      : 'NULL';
-    const summaryGuardTables = [
-      'symptom_summary_sources',
-      'legacy_symptom_deleted',
-      'agent_memory_records',
-      'symptom_summary_periods',
-      'symptom_entries',
-    ].every(table => tables.has(table));
-    const summaryVisibility = !feed
-      ? '1'
-      : summaryGuardTables
-        ? visibleSummary
-        : '0';
-    const currentDaily =
-      !feed || !daily
-        ? '1'
-        : tables.has('daily_report_heads')
-          ? '(d.run_id IS NULL OR EXISTS (SELECT 1 FROM daily_report_heads h WHERE h.active_run_id=d.run_id AND h.deleted=0 AND h.identity_key=d.identity_key AND h.revision=d.revision))'
-          : 'd.run_id IS NULL';
-    const invalid = tables.has('conversation_invalid_summaries')
-      ? 'EXISTS(SELECT 1 FROM conversation_invalid_summaries i WHERE i.id=r.id)'
-      : '1';
-    // A change marker set after saving never withdraws a saved Disease
-    // Possibility or the active daily report from the list: they are shown
-    // as saved. A superseded daily run keeps its tombstone; deleted rows leave
-    // the list on write.
-    const savedAsSaved = `(json_extract(r.result_json,'$.analysis.presentation') = 'symptom_summary'${
-      daily
-        ? ` OR (d.run_id IS NOT NULL AND ${
-            tables.has('daily_report_heads')
-              ? 'NOT EXISTS (SELECT 1 FROM daily_report_heads h WHERE h.active_run_id=d.run_id AND h.deleted=0 AND h.identity_key=d.identity_key AND h.revision=d.revision)'
-              : '1'
-          })`
-        : ''
-    })`;
-    const quarantine = tables.has('summary_period_policy')
-      ? "EXISTS(SELECT 1 FROM summary_period_policy p WHERE p.summary_id=r.id AND p.status='quarantined')"
-      : '1';
-    // Metadata only: a positive reason from the original protected append may
-    // keep this exact historical row selectable. The detail still requires a
-    // current owner/lock witness and rereads the exact body; no link is admitted.
-    const readableHistory =
-      daily &&
-      summaryGuardTables &&
-      tables.has('conversation_invalid_summaries') &&
-      tables.has('summary_period_policy') &&
-      tables.has('standalone_summary_body_receipts')
-        ? `d.run_id IS NULL
-          AND json_extract(r.result_json, '$.analysis.presentation') = 'symptom_summary'
-          AND json_extract(r.result_json, '$.inputLineage') = 'complete'
-          AND json_extract(r.result_json, '$.createdAt') = r.created_at
-          AND EXISTS (SELECT 1 FROM summary_period_policy p WHERE p.summary_id=r.id AND p.status='current')
-          AND EXISTS (SELECT 1 FROM standalone_summary_body_receipts b WHERE b.summary_id=r.id AND b.source_revision=1)
-          AND (${visibleSummary})`
-        : '0';
-    const readableDailyHistory =
-      !feed &&
-      daily &&
-      versioned &&
-      tables.has(dailyReportHistoricalBodies) &&
-      tables.has('health_context_generation') &&
-      summaryGuardTables
-        ? `d.run_id IS NOT NULL AND (${historicalDailyBodyVisible}) AND (${visibleSummary})`
-        : '0';
-    queries.push(`SELECT 'summary:'||r.id AS key,r.id,'summary' AS origin,
-      CASE ${daily ? "WHEN d.run_id IS NOT NULL THEN 'daily_report'" : ''}
-        WHEN json_extract(r.result_json,'$.analysis.presentation')='symptom_summary' THEN 'health_summary'
-        ELSE 'possibilities' END AS kind,r.created_at AS createdAt,
-      ((${invalid}) AND ${savedAsSaved} AND NOT COALESCE((${readableHistory}) OR (${readableDailyHistory}), 0)) OR (${quarantine}) AS unavailable,
-      ${removalVersion} AS removalVersion
-      FROM symptom_summary_runs r ${daily ? 'LEFT JOIN daily_report_revisions d ON d.run_id=r.id' : ''}
-      ${versioned ? `LEFT JOIN ${summaryCatalogRevisions} v ON v.summary_id=r.id` : ''}
-      WHERE (${summaryVisibility}) AND (${currentDaily}) AND json_valid(r.result_json) AND (
-        ${daily ? 'd.run_id IS NOT NULL OR' : ''}
-        (json_type(r.result_json,'$.analysis.hypotheses')='array'
-         AND json_extract(r.result_json,'$.id')=r.id
-         AND json_type(r.result_json,'$.sources')='array'
-         AND json_type(r.result_json,'$.modelId')='text'
-         AND json_type(r.result_json,'$.providerId')='text'
-         AND (json_type(r.result_json,'$.analysis.presentation') IS NULL OR json_extract(r.result_json,'$.analysis.presentation')='symptom_summary')))`);
-  }
-  if (tables.has('visit_questions'))
+  if (tables.has('symptom_summary_runs') && !indexedSummaries)
+    queries.push(summaryCatalogProjection(tables, feed));
+  if (tables.has('visit_questions') && !visits)
     queries.push(visitCatalogProjection(tables, feed));
   if (
+    !indexedConversations &&
     [
       'conversation_artifacts',
       'conversation_artifact_sessions',
@@ -189,7 +140,7 @@ export async function readCatalog(
     FROM conversation_artifacts a JOIN conversation_artifact_sessions s ON s.id=a.session_id AND s.hidden=0
     JOIN conversation_artifact_generation g ON g.singleton=1 AND s.generation=g.generation
     WHERE NOT EXISTS(SELECT 1 FROM conversation_deleted_artifacts d WHERE d.id=a.id)`);
-  const includeNotes = feed && tables.has('manual_history_entries');
+  const includeNotes = feed && !notes && tables.has('manual_history_entries');
   if (includeNotes) {
     // Match the shared protected Memory reader's current manual-history identities
     // without selecting note text, projection vectors, or maintenance APIs.
@@ -199,7 +150,12 @@ export async function readCatalog(
       WHERE m.entry_kind='note' AND substr(m.id,1,?)=?
       AND NOT EXISTS(SELECT 1 FROM manual_history_entries successor WHERE successor.supersedes_id=m.id)`);
   }
-  if (!queries.length) return [];
+  if (!queries.length)
+    return catalogRows(
+      mergeOrdinaryRecentRows([], prefixes, limit),
+      feed,
+      options?.forRemoval,
+    );
   // The recent feed uses absolute instants and admits only available catalog rows.
   // The browser keeps its historical behavior, including unavailable recovery entries.
   const clock = feed
@@ -213,7 +169,7 @@ export async function readCatalog(
       : before.createdAt
     : null;
   const result = await database.execute(
-    `SELECT * FROM (${queries.join(' UNION ALL ')}) material
+    `SELECT *${ranked ? `,${clock} AS catalogRank` : ''} FROM (${queries.join(' UNION ALL ')}) material
     WHERE kind IS NOT NULL AND julianday(createdAt) IS NOT NULL AND createdAt GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T*'
       ${feed ? 'AND unavailable=0' : ''}
       ${exact ? 'AND key=? AND createdAt=?' : ''}
@@ -234,5 +190,20 @@ export async function readCatalog(
     ],
   );
   if (!current()) return [];
-  return catalogRows(result.rows, feed, options?.forRemoval);
+  const rows = ranked
+    ? mergeOrdinaryRecentRows(result.rows, prefixes, limit)
+    : result.rows;
+  return catalogRows(rows, feed, options?.forRemoval);
+}
+
+/** Entry for the existing protected native page transaction and tap stamps. */
+export function readProtectedOrdinaryCatalog(
+  tx: SqlExecutor,
+  before?: CatalogCursor,
+  signal?: AbortSignal,
+  limit?: number,
+) {
+  return readCatalog(tx, before, true, signal, limit, {
+    useRecentIndexes: true,
+  });
 }
