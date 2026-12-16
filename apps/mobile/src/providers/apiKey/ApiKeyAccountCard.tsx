@@ -112,9 +112,7 @@ export function ApiKeyAccountCard({
           </View>
         ) : null}
       </View>
-      {formOpen ? (
-        <ApiKeyCardNotes provider={provider} testID={provider.id} />
-      ) : null}
+      <ApiKeyCardNotes provider={provider} testID={provider.id} />
     </View>
   );
 }
