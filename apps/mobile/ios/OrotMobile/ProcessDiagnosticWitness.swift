@@ -216,7 +216,7 @@ final class ProcessDiagnosticWitness: @unchecked Sendable {
             bridge = true
             return
         }
-        guard let result = Outcome(rawValue: outcome) else { return }
+        guard WorkoutPeriodDiagnostics.retainsJSReceipts, let result = Outcome(rawValue: outcome) else { return }
         if feature == "storage", let step = RecordsStage(rawValue: stage), result.records {
             append("records " + step.rawValue + " " + result.rawValue)
         } else if feature == "workout_period", result.workout {

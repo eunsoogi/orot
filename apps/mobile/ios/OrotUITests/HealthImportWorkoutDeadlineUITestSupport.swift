@@ -1,0 +1,46 @@
+import XCTest
+
+extension HealthImportUITests {
+    /// The real deadline must end the first capture before the one user-triggered retry can publish.
+    @MainActor
+    func assertRecordsWorkoutNativeDeadlineRequiresExplicitRetry() throws {
+        let app = XCUIApplication()
+        defer { UITestConditions.terminateStandaloneApp(app) }
+        let midnight = Int64(floor(Date().timeIntervalSince1970 / 86400)) * 86400
+        launch(app, scenario: "common-observations", arguments: ["-OROT_PROVIDER_DIAGNOSTICS"],
+               workoutFixture: ("deadline", midnight))
+        try saveAutoSyncSelection(app, features: ["workouts", "heartRate"])
+        try assertCompletedSyncStatus(app)
+        try openHealthLibrary(app)
+        try HealthRecordsBoundaryUITestConditions.tap(app, identifier: "health-record-filter-workouts", owners: [
+            .init(identifier: "health-records-scroll"), .init(identifier: "health-record-category-filter", horizontal: true),
+        ], testCase: self)
+        let retry = node(app, "health-records-workout-heart-rate-retry")
+        let chart = node(app, "health-records-workout-heart-rate-chart")
+        XCTAssertTrue(retry.waitForExistence(timeout: 35), app.debugDescription)
+        XCTAssertFalse(chart.exists)
+        UITestConditions.scrollTo(retry, in: app)
+        XCTAssertTrue(retry.isHittable)
+        retry.tap()
+        XCTAssertTrue(chart.waitForAppearance(), app.debugDescription)
+        XCTAssertFalse(retry.exists)
+        _ = assertWorkoutChartPlot(app)
+
+        try NavigationUITestConditions.openTab(app, "settings", markers: ["settings-title"])
+        tap(app, "settings-read-process-diagnostic-witness")
+        let cancellation = app.staticTexts["workout native cancelled"]
+        XCTAssertTrue(cancellation.waitForAppearance(), app.debugDescription)
+        let receipts = app.staticTexts.allElementsBoundByIndex.map(\.label)
+        let observed = receipts.filter { $0.hasPrefix("workout native ") }
+            .map { String($0.dropFirst("workout native ".count)) }
+        XCTAssertEqual(observed.count, 7)
+        XCTAssertEqual(observed.filter { $0 != "cancelled" }, [
+            "bridgeReceived", "started", "timeout", "bridgeReceived", "started", "available",
+        ])
+        XCTAssertEqual(observed.filter { $0 == "cancelled" }.count, 1)
+        // The acceptance callback can run after the timeout has already resolved to React.
+        let timeoutIndex = try XCTUnwrap(observed.firstIndex(of: "timeout"))
+        let cancellationIndex = try XCTUnwrap(observed.firstIndex(of: "cancelled"))
+        XCTAssertGreaterThan(cancellationIndex, timeoutIndex)
+    }
+}

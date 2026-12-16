@@ -152,7 +152,7 @@ final class HealthImportUITests: OrotFailFastTestCase {
     }
 
     @MainActor
-    private func saveAutoSyncSelection(
+    func saveAutoSyncSelection(
         _ app: XCUIApplication,
         features: [String],
     ) throws {
@@ -229,15 +229,15 @@ final class HealthImportUITests: OrotFailFastTestCase {
     }
 
     @MainActor
-    private func openHealthLibrary(_ app: XCUIApplication) throws {
+    func openHealthLibrary(_ app: XCUIApplication) throws {
         try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
         tap(app, "records-open-health-library")
         NavigationUITestConditions.route(app, markers: ["health-records-title"])
     }
 
     @MainActor
-    private func node(_ app: XCUIApplication, _ id: String) -> XCUIElement {
-        UITestConditions.element(app, id)
+    func testRecordsWorkoutNativeDeadlineRequiresExplicitRetry() throws {
+        try assertRecordsWorkoutNativeDeadlineRequiresExplicitRetry()
     }
 
     @MainActor

@@ -2,6 +2,11 @@ import XCTest
 
 extension HealthImportUITests {
     @MainActor
+    func node(_ app: XCUIApplication, _ id: String) -> XCUIElement {
+        UITestConditions.element(app, id)
+    }
+
+    @MainActor
     func launch(
         _ app: XCUIApplication, scenario: String, updated: Bool = false, arguments: [String] = [],
         workoutFixture: (mode: String, utcMidnight: Int64)? = nil,

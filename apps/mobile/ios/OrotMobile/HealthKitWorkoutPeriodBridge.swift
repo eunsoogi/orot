@@ -15,6 +15,19 @@ public extension HealthKitModule {
                 if RecordsWorkoutHeartRateFixture.enabled {
                     // Decode the same period and cohort as the production Records request.
                     let call = hasSyntheticFixture(for: "workouts") ? WorkoutPeriodReadCall(request, resolve: resolve) : nil
+                    #if OROT_TESTS
+                        if RecordsWorkoutHeartRateFixture.usesDeadlineScheduler {
+                            guard let call, call.requestedTimeZone != nil else {
+                                resolve(["status": "unavailable"])
+                                return
+                            }
+                            let healthStore = store
+                            DispatchQueue.main.async {
+                                WorkoutPeriodBridgeOperations.start(call, store: healthStore)
+                            }
+                            return
+                        }
+                    #endif
                     resolve(call.map {
                         RecordsWorkoutHeartRateFixture.read(
                             $0.period, from: $0.from, to: $0.to, imported: $0.workouts,
@@ -147,11 +160,7 @@ private enum WorkoutPeriodBridgeOperations {
         let started = DispatchTime.now()
         WorkoutPeriodDiagnostics.report(.started)
         let work = Task {
-            let outcome = await WorkoutPeriodHealthKitProducer.capture(
-                store: store, period: call.period, completeCohort: call.workouts,
-                timeZone: call.timeZone, requireVisiblePeriodMatch: call.requireVisiblePeriodMatch,
-                isCurrent: { active[call.id]?.call === call },
-            )
+            let outcome = await capture(call, store: store)
             guard active[call.id]?.call === call else { return }
             active.removeValue(forKey: call.id)?.expiry.cancel()
             switch outcome {
@@ -195,56 +204,33 @@ private enum WorkoutPeriodBridgeOperations {
         active[call.id] = Active(call: call, work: work, expiry: expiry, started: started)
     }
 
+    private static func capture(
+        _ call: WorkoutPeriodReadCall, store: HKHealthStore,
+    ) async -> WorkoutPeriodHealthKitProducer.Outcome {
+        #if DEBUG && OROT_TESTS && targetEnvironment(simulator)
+            if RecordsWorkoutHeartRateFixture.usesDeadlineScheduler {
+                return await RecordsWorkoutHeartRateFixture.captureDeadline(
+                    call.id, period: call.period, imported: call.workouts, zone: call.timeZone,
+                )
+            }
+        #endif
+        return await WorkoutPeriodHealthKitProducer.capture(
+            store: store, period: call.period, completeCohort: call.workouts,
+            timeZone: call.timeZone, requireVisiblePeriodMatch: call.requireVisiblePeriodMatch,
+            isCurrent: { active[call.id]?.call === call },
+        )
+    }
+
     static func cancel(_ id: String, reason: WorkoutPeriodDiagnostics.Mark = .cancelled) {
         guard let retired = active.removeValue(forKey: id) else { return }
+        #if DEBUG && OROT_TESTS && targetEnvironment(simulator)
+            if reason == .timeout {
+                RecordsWorkoutHeartRateFixture.noteDeadline(id)
+            }
+        #endif
         WorkoutPeriodDiagnostics.report(reason, since: retired.started)
         retired.expiry.cancel()
         retired.work.cancel()
         retired.call.resolve(reason == .timeout ? ["status": "unavailable", "reason": "timeout"] : ["status": "unavailable"])
-    }
-}
-
-/// The opt-in trace accepts only fixed code-owned marks and a monotonic duration.
-enum WorkoutPeriodDiagnostics {
-    typealias Mark = ProcessDiagnosticWitness.WorkoutNative
-
-    private static let enabled = ProcessInfo.processInfo.arguments.contains("-OROT_PROVIDER_DIAGNOSTICS")
-
-    static func report(_ mark: Mark, since start: DispatchTime? = nil) {
-        guard let witness = ProcessDiagnosticWitness.current else { return }
-        witness.recordWorkout(mark)
-        let elapsed = start.map { (DispatchTime.now().uptimeNanoseconds - $0.uptimeNanoseconds) / 1_000_000 } ?? 0
-        NSLog("OROT_PROVIDER_DIAGNOSTIC layer=app feature=workout_period stage=%@ elapsed_ms=%ld",
-              mark.rawValue, Int(min(elapsed, 300_000)))
-    }
-
-    /// Route and stage are fixed separately, never arbitrary Console strings.
-    static func handleJS(_ feature: String, stage: String, outcome: String) -> Bool {
-        guard feature == "workout_period" else { return false }
-        let parts = stage.split(separator: "_", omittingEmptySubsequences: false)
-        guard enabled, parts.count == 2, approvedOutcome(route: parts[0], stage: parts[1], outcome: outcome)
-        else { return true }
-        NSLog("OROT_PROVIDER_DIAGNOSTIC layer=js feature=workout_period stage=%@ outcome=%@", stage, outcome)
-        return true
-    }
-
-    private static func approvedOutcome(route: Substring, stage: Substring, outcome: String) -> Bool {
-        switch (route, stage) {
-        case ("records", "cause"), ("overview", "cause"):
-            ["initial", "appForegroundUnowned", "navigationFocus", "sourceOwnerInvalid", "ownerRecheck",
-             "sourceCommit", "protectedRestored", "periodBoundary", "interruptedRetry", "selectionChanged"].contains(outcome)
-        case ("shared", "decode"):
-            ["cancelled", "available", "empty", "native_unavailable", "payload_invalid",
-             "cohort_mismatch", "window_mismatch", "statistics_invalid", "timestamps_invalid", "membership_invalid"].contains(outcome)
-        case ("shared", "finalproof"):
-            ["started", "completed", "failed", "cancelled"].contains(outcome)
-        case ("overview", "settlement"):
-            ["available", "empty", "unavailable", "cancelled"].contains(outcome)
-        case ("records", _), ("overview", _), ("shared", _):
-            ["route", "protection", "database", "epoch", "cohort", "reproof", "bridge"].contains(String(stage))
-                && ["started", "completed", "failed", "cancelled", "skipped", "missing", "empty"].contains(outcome)
-        default:
-            false
-        }
     }
 }

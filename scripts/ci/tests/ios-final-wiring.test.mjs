@@ -93,7 +93,7 @@ test('full integration execution preserves profile observations and every regist
   // Visit preparation adds one native accessibility fixture; fade lifecycle adds six cases.
   // The ticketed voice continuation completion case is in the core schedule once.
   // Daily reminder, Records history, and the native workout chart each add an observation.
-  assert.equal(scheduled.length, 326);
+  assert.equal(scheduled.length, 327);
   assert.equal(
     scheduled.filter(
       (identifier) =>
@@ -106,12 +106,20 @@ test('full integration execution preserves profile observations and every regist
     scheduled.filter(
       (identifier) =>
         identifier ===
+        'OrotUITests/HealthImportUITests/testRecordsWorkoutNativeDeadlineRequiresExplicitRetry',
+    ).length,
+    1,
+  );
+  assert.equal(
+    scheduled.filter(
+      (identifier) =>
+        identifier ===
         'OrotIntegrationTests/HealthIntegrationTests/testWorkoutReadScopeAndDurationStayExplicit',
     ).length,
     1,
   );
   const identifiers = new Set(scheduled);
-  assert.equal(identifiers.size, 319);
+  assert.equal(identifiers.size, 320);
   const frequencies = new Map();
   for (const identifier of scheduled)
     frequencies.set(identifier, (frequencies.get(identifier) ?? 0) + 1);
