@@ -1,3 +1,4 @@
+import { NativeEventEmitter } from 'react-native';
 import { optionalNativeModule } from '../native/requireNativeModule';
 
 /**
@@ -75,6 +76,12 @@ export interface DayPhoto {
 }
 
 export interface MealPhotoNative {
+  addListener?(event: string): void;
+  removeListeners?(count: number): void;
+  prepareCardStamps?(
+    requests: readonly MealPhotoStampRequest[],
+    batch: string,
+  ): Promise<void>;
   dayPhotos(day: string): Promise<{
     access: 'denied' | 'restricted' | 'limited' | 'full';
     ids?: string[];
@@ -156,4 +163,39 @@ export function mealPhotoNative(): MealPhotoNative {
     });
   }
   return module;
+}
+
+const cardStampEvent = 'MealPhotoCardStamp';
+let cardStampRequest = 0;
+
+/** One bridge call; individual results arrive before the batch finishes.
+ * A failed/unavailable native card path never falls back to a full stamp. */
+export async function prepareMealPhotoCardStamps(
+  native: MealPhotoNative,
+  requests: readonly MealPhotoStampRequest[],
+  onResult: (id: string, result: MealPhotoStampResult) => void,
+) {
+  if (
+    !native.prepareCardStamps ||
+    !native.addListener ||
+    !native.removeListeners
+  )
+    return;
+  const batch = String(++cardStampRequest);
+  const requested = new Set(requests.map(({ id }) => id));
+  const subscription = new NativeEventEmitter({
+    addListener: native.addListener.bind(native),
+    removeListeners: native.removeListeners.bind(native),
+  }).addListener(
+    cardStampEvent,
+    (event: { batch: string; id: string; result: MealPhotoStampResult }) => {
+      if (event.batch !== batch || !requested.delete(event.id)) return;
+      onResult(event.id, event.result);
+    },
+  );
+  try {
+    await native.prepareCardStamps(requests, batch);
+  } finally {
+    subscription.remove();
+  }
 }

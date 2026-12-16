@@ -1,6 +1,7 @@
 #import <React/RCTBridgeModule.h>
+#import <React/RCTEventEmitter.h>
 
-@interface RCT_EXTERN_MODULE (MealPhotoModule, NSObject)
+@interface RCT_EXTERN_MODULE (MealPhotoModule, RCTEventEmitter)
 RCT_EXTERN_METHOD(dayPhotos : (NSString *)day resolver : (RCTPromiseResolveBlock)
                       resolve rejecter : (RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(dayPhoto : (NSString *)identifier day : (NSString *)day saveHash : (NSString *)
@@ -28,6 +29,8 @@ RCT_EXTERN_METHOD(matchMealPhotoExamples : (NSString *)id examples : (NSArray<NS
                           resolve rejecter : (RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(ensureStampedPhotos : (NSArray<NSDictionary *> *)requests resolver : (
     RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(prepareCardStamps : (NSArray<NSDictionary *> *)requests batch : (NSString *)batch
+                      resolver : (RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(exportStampedPhotos : (NSArray<NSDictionary *> *)items anchor : (NSString *)
                       anchor resolver : (RCTPromiseResolveBlock)
                           resolve rejecter : (RCTPromiseRejectBlock)reject)

@@ -9,8 +9,9 @@ import UIKit
 /// JavaScript receives photo ids, content hashes, sizes, and capture-time fields, plus
 /// file URLs only for displaying stored copies. It never receives originals or metadata.
 @objc(MealPhotoModule)
-public final class MealPhotoModule: NSObject {
+public final class MealPhotoModule: RCTEventEmitter {
     let store = MealPhotoFileStore()
+    let cardStamps = MealPhotoCardBatch()
     private let capture = MealPhotoCapture()
     let work = DispatchQueue(label: "orot.meal-photo", qos: .userInitiated)
     let previewQueue = DispatchQueue(label: "orot.meal-photo.preview", qos: .userInitiated, attributes: .concurrent)
@@ -32,7 +33,11 @@ public final class MealPhotoModule: NSObject {
         return previewGeneration
     }
 
-    @objc public static func requiresMainQueueSetup() -> Bool {
+    override public func supportedEvents() -> [String]! {
+        ["MealPhotoCardStamp"]
+    }
+
+    @objc override public static func requiresMainQueueSetup() -> Bool {
         false
     }
 
