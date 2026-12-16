@@ -54,7 +54,7 @@ export function FloatingAssistantSurface({
   onReplyViewport?: (height: number | null) => void;
   interactiveReply?: boolean;
 }) {
-  const [height, setHeight] = useState(0);
+  const [titleHeight, setTitleHeight] = useState(0);
   const [profileSize, setProfileSize] = useState<{
     width: number;
     height: number;
@@ -109,7 +109,7 @@ export function FloatingAssistantSurface({
         lift,
       )
     : undefined;
-  const reservedHeight = !hideIdentity && appearance?.ready ? height : 0;
+  const reservedHeight = !hideIdentity && appearance?.ready ? titleHeight : 0;
   useEffect(() => {
     onReplyViewport?.(
       surfaceHeight > 0 && reservedHeight > 0 && replyBottomClearance != null
@@ -160,7 +160,7 @@ export function FloatingAssistantSurface({
             initialHeight={0}
             reach={profileMaterialReach}
             solidBottomInset={profileMaterialReach}
-            onLayout={event => setHeight(event.nativeEvent.layout.height)}
+            onLayout={event => setTitleHeight(event.nativeEvent.layout.height)}
           >
             {/* Constrain interactive content, not the passive window-edge blur. */}
             <View
