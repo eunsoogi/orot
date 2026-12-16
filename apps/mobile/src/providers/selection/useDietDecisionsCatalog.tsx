@@ -106,7 +106,7 @@ function useGeminiDietDecisions(enabled: boolean) {
     const refresh = () => {
       const current = ++generation;
       setOption(undefined);
-      void loadGeminiDietDecisionsOption().then(
+      loadGeminiDietDecisionsOption().then(
         next => {
           if (!retired && generation === current) setOption(next);
         },

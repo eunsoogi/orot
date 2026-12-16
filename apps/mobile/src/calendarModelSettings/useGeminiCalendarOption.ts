@@ -39,7 +39,7 @@ export function useCalendarSelectableOptions(
     const load = () => {
       const request = ++sequence;
       setOption(undefined);
-      void loadGeminiCalendarOption().then(
+      loadGeminiCalendarOption().then(
         value => {
           if (
             active &&

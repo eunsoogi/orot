@@ -9,8 +9,13 @@ final class CalendarDecisionsRequest: NSObject, URLSessionDataDelegate, @uncheck
         case geminiCalendar
         case geminiMealPhotos
 
-        var usesGemini: Bool { self == .geminiCalendar || self == .geminiMealPhotos }
-        var isCalendar: Bool { self == .calendar || self == .geminiCalendar }
+        var usesGemini: Bool {
+            self == .geminiCalendar || self == .geminiMealPhotos
+        }
+
+        var isCalendar: Bool {
+            self == .calendar || self == .geminiCalendar
+        }
 
         /// A busy new Diet route must not occupy the last legacy Calendar slot.
         func admits(activeTotal: Int, activeDiet: Int) -> Bool {
@@ -34,8 +39,8 @@ final class CalendarDecisionsRequest: NSObject, URLSessionDataDelegate, @uncheck
                   Set(envelope.keys) == ["model", "input", "questions"], envelope["model"] as? String == "gemini-decision-2",
                   let questions = envelope["questions"] as? [String: [String: Any]],
                   questions.values.allSatisfy({ Set($0.keys) == ["type", "instructions", "criteria"] &&
-                      $0["type"] as? String == "choice" && (($0["instructions"] as? String)?.utf8.count ?? 0) <= 2048 &&
-                      ($0["criteria"] as? [String: String]) != nil })
+                          $0["type"] as? String == "choice" && (($0["instructions"] as? String)?.utf8.count ?? 0) <= 2048 &&
+                          ($0["criteria"] as? [String: String]) != nil })
             else { return false }
             if isCalendar {
                 guard (1 ... 8).contains(questions.count),
@@ -51,7 +56,7 @@ final class CalendarDecisionsRequest: NSObject, URLSessionDataDelegate, @uncheck
                         $0.value["criteria"] as? [String: String] == Dictionary(uniqueKeysWithValues: keys.map { ($0, "") })
                 } && rows.allSatisfy {
                     Set($0.keys) == ["candidateId", "event"] &&
-                        Set(($0["event"] as? [String: Any])?.keys.map { $0 } ?? []) ==
+                        Set(($0["event"] as? [String: Any])?.keys.map(\.self) ?? []) ==
                         ["candidateId", "title", "startsAt", "endsAt", "isAllDay", "timeZone"]
                 }
             }
@@ -194,7 +199,7 @@ final class CalendarDecisionsRequest: NSObject, URLSessionDataDelegate, @uncheck
     {
         let expected = task.originalRequest?.url
         guard let http = response as? HTTPURLResponse, http.url == expected,
-              ((200 ... 299).contains(http.statusCode) || (expected == Self.geminiEndpoint && http.statusCode == 400)),
+              (200 ... 299).contains(http.statusCode) || (expected == Self.geminiEndpoint && http.statusCode == 400),
               response.expectedContentLength <= 262_144
         else {
             completionHandler(.cancel)
