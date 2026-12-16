@@ -1,5 +1,7 @@
-import { useRef, useState } from 'react';
+import { createContext, useContext, useRef, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
+import { NavigationContext } from '@react-navigation/native';
+import { Alert } from 'react-native';
 import type { OpenAIAccountSummary } from '../openai';
 import type { ChatGPTPlanModelDescriptor } from '@orot/provider-openai';
 import {
@@ -10,7 +12,7 @@ import { createChatGPTSelectionOptions } from './options';
 import { providerSelectionText } from './text';
 import { isSignInCancelled, markAccountAsRequiringSignIn } from './flowHelpers';
 import type { ProviderSelectionOption } from './types';
-
+const RouteNavigation = NavigationContext ?? createContext(undefined);
 interface ChatGPTSelectionActionsOptions {
   readonly accountListError: boolean;
   readonly accountListReady: boolean;
@@ -38,7 +40,6 @@ interface ChatGPTSelectionActionsOptions {
     SetStateAction<readonly ProviderSelectionOption[]>
   >;
 }
-
 export function useChatGPTSelectionActions({
   accountListError,
   accountListReady,
@@ -52,6 +53,7 @@ export function useChatGPTSelectionActions({
   setAccounts,
   setOptions,
 }: ChatGPTSelectionActionsOptions) {
+  const navigation = useContext(RouteNavigation);
   const [actionBusy, setActionBusy] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -60,7 +62,6 @@ export function useChatGPTSelectionActions({
   // A ref closes the same-tick double-tap window before React can rerender disabled controls.
   const actionInProgress = useRef(false);
   const appleOnly = appleOption ? [appleOption] : [];
-
   async function onAction(catalogOnly = false) {
     if (actionInProgress.current || !accountListReady || accountListError)
       return;
@@ -78,11 +79,18 @@ export function useChatGPTSelectionActions({
       setActionError(true);
       return;
     }
-
     actionInProgress.current = true;
     setActionBusy(true);
     setActionError(false);
     setActionStatus(providerSelectionText.chatGPTChecking);
+    // A retained screen that blurred cannot show a completion alert after returning.
+    let focusedAttempt = true;
+    const stopBlur =
+      catalogOnly &&
+      navigation?.isFocused?.() &&
+      navigation.addListener?.('blur', () => {
+        focusedAttempt = false;
+      });
     let catalogCurrent = () => true;
     try {
       if (!account || account.requiresSignIn || !account.hasDirectPlanAccess) {
@@ -99,7 +107,6 @@ export function useChatGPTSelectionActions({
         setActionError(!summary.hasDirectPlanAccess || summary.requiresSignIn);
         return;
       }
-
       const refresh = await captureCatalogRefresh?.(
         account.issuedClientID,
       ).catch(() => undefined);
@@ -110,12 +117,28 @@ export function useChatGPTSelectionActions({
       if (!catalogCurrent()) return;
       if (!models.ok) {
         // A failed remote catalog keeps ChatGPT unavailable; it never chooses Apple as a substitute.
-        if (models.error.code === 'authentication_required') {
+        const authLost = models.error.code === 'authentication_required';
+        const explicitAuthLost = catalogOnly && authLost;
+        if (authLost)
           setAccounts(markAccountAsRequiringSignIn(account.issuedClientID));
-        }
         setOptions(appleOnly);
-        setActionStatus(providerSelectionText.chatGPTModelsUnavailable);
-        setActionError(true);
+        setActionStatus(
+          explicitAuthLost
+            ? ''
+            : providerSelectionText.chatGPTModelsUnavailable,
+        );
+        setActionError(!explicitAuthLost);
+        if (
+          explicitAuthLost &&
+          stopBlur &&
+          focusedAttempt &&
+          refresh?.current() &&
+          navigation?.isFocused()
+        )
+          Alert.alert(
+            providerSelectionText.chatGPTReauthorize,
+            providerSelectionText.chatGPTAccountSignedOut,
+          );
         return;
       }
       const remoteOptions = createChatGPTSelectionOptions(
@@ -145,13 +168,13 @@ export function useChatGPTSelectionActions({
         }
       }
     } finally {
+      if (stopBlur) stopBlur();
       if (!catalogCurrent()) setActionStatus('');
       setSigningIn(false);
       setActionBusy(false);
       actionInProgress.current = false;
     }
   }
-
   async function onSignOut(issuedClientID: string) {
     if (actionInProgress.current || !accountListReady || accountListError)
       return;
@@ -160,7 +183,6 @@ export function useChatGPTSelectionActions({
     );
     const account = accounts[accountIndex];
     if (!account || account.requiresSignIn) return;
-
     actionInProgress.current = true;
     setActionBusy(true);
     setSigningOut(true);
@@ -210,12 +232,10 @@ export function useChatGPTSelectionActions({
       actionInProgress.current = false;
     }
   }
-
   function clearStatus() {
     setActionStatus('');
     setActionError(false);
   }
-
   return {
     actionBusy,
     actionError,

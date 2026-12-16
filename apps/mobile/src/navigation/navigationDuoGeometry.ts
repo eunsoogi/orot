@@ -38,3 +38,12 @@ export function hasNavigationDuoGeometry(
     return false;
   return geometry.hasHinge ?? navigationDuoDivisions(geometry).length > 0;
 }
+
+/** Startup without a native sample does not prove an ordinary phone. */
+export function navigationActionPlacement(
+  geometry: NavigationGeometrySnapshot | null,
+) {
+  return geometry && !hasNavigationDuoGeometry(geometry)
+    ? 'header'
+    : 'contextual';
+}

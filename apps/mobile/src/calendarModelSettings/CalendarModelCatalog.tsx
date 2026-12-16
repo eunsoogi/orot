@@ -7,6 +7,7 @@ import type {
 } from '../providers/selection/types';
 import type { CalendarModelSettingsPanelProps } from './CalendarModelSettingsPanel.types';
 import { calendarModelRequirements as requirements } from './CalendarApiCatalogChoices';
+import { calendarDecisionsProviderLabel } from './calendarDecisionsPresentation';
 import { calendarApiProvider } from './calendarCatalogCache';
 import { LegacyCalendarModelCatalog } from './LegacyCalendarModelCatalog';
 
@@ -81,14 +82,17 @@ export function CalendarModelCatalog({
           apiKeyCatalog={apiKeyCatalog}
           extraFamily={
             connected
-              ? { id: 'calendar-decisions', label: 'OpenAI API' }
+              ? {
+                  id: 'calendar-decisions',
+                  label: calendarDecisionsProviderLabel,
+                }
               : undefined
           }
           extraCatalogAction={
             connected ? (
               <FeatureCatalogRefreshButton
                 testID="calendar-model-refresh"
-                provider="OpenAI API"
+                provider={calendarDecisionsProviderLabel}
                 busy={refreshing}
                 disabled={saving}
                 onRefresh={refresh}

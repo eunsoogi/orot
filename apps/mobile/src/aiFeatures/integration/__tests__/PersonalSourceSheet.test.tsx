@@ -123,13 +123,17 @@ test.each([320, 852])(
     const close = screen.getByRole('button', {
       name: navigationText.close.accessibilityLabel,
     });
-    const glass = screen.getByTestId(
-      'conversation-personal-source-close-surface',
-    );
-    expect(glass.props).toMatchObject({
-      layoutMode: 'bottom',
-      actions: [{ id: 'page:close-personal-source', systemImageName: 'xmark' }],
-    });
+    const overlay = within(sheet).getByTestId('floating-modal-action-overlay');
+    expect(overlay).toHaveStyle({ position: 'absolute' });
+    expect(overlay).toHaveProp('pointerEvents', 'box-none');
+    expect(
+      within(overlay).getByTestId('conversation-personal-source-close'),
+    ).toBe(close);
+    expect(close).toHaveProp('symbolName', 'xmark');
+    expect(close).toHaveStyle({ width: 44, height: 44 });
+    expect(
+      within(sheet).queryByTestId('conversation-personal-source-close-surface'),
+    ).toBeNull();
     expect(
       screen.queryByTestId('conversation-personal-source-grabber'),
     ).toBeNull();

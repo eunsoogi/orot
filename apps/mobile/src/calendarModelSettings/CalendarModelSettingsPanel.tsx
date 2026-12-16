@@ -67,10 +67,7 @@ export function CalendarModelSettingsPanel({
         if (active) setSaved(value);
       })
       .catch(() => {
-        if (active) {
-          setLoadError(true);
-          setMessage(t('modelSettings.accountReadFailed'));
-        }
+        if (active) setLoadError(true);
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -178,7 +175,6 @@ export function CalendarModelSettingsPanel({
           testID: 'provider-selection-confirm',
           blocked: !canConfirm,
           busy: saving,
-          reason: canConfirm ? null : t('modelSettings.accountReadFailed'),
           onSave: confirm,
         }
       : undefined,
@@ -201,6 +197,10 @@ export function CalendarModelSettingsPanel({
   const savedReadOnly = savedOption
     ? undefined
     : savedApiKeySelectionOption(saved, apiKeyCatalog?.states);
+  const footer =
+    !featureSection && loadError
+      ? t('modelSettings.accountReadFailed')
+      : message;
   return (
     <View testID="calendar-model-settings">
       <CalendarModelCatalog
@@ -225,7 +225,7 @@ export function CalendarModelSettingsPanel({
         choose={setPending}
       />
       {disclosureSheet}
-      {message ? <Text accessibilityRole="alert">{message}</Text> : null}
+      {footer ? <Text accessibilityRole="alert">{footer}</Text> : null}
       {pending ? (
         <ProviderSelectionConfirmation
           inlineConsent={false}

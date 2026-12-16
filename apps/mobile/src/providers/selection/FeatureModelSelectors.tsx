@@ -75,7 +75,7 @@ export function FeatureModelSelectors({
         choices={options}
         disabled={disabled || fieldDisabled}
         last={field === (tool ? 'tool' : 'model') && !details}
-        catalogAction={field === 'model' ? catalogAction : undefined}
+        catalogAction={field === 'provider' ? catalogAction : undefined}
         onSelect={id => {
           onEngage();
           select(id);

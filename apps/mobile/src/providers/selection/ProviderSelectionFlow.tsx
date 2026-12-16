@@ -200,6 +200,7 @@ export default function ProviderSelectionFlow({
       ? providerSelectionText.chatGPTAccountReadError
       : actions.actionStatus || accountStatus,
     statusIsError: accountListError || actions.actionError,
+    catalogRefreshIssue: actions.actionError ? actions.actionStatus : undefined,
     actionTitle,
     busy: actions.actionBusy || !accountListReady,
     signingIn: actions.signingIn,

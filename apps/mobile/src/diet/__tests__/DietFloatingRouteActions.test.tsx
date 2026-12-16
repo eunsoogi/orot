@@ -38,7 +38,7 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-test.each([390, 320, 951])(
+test.each([390, 320, 951, 391])(
   'Diet + and Share are outside the real scroll clip at %s points',
   async width => {
     jest
@@ -76,8 +76,15 @@ test.each([390, 320, 951])(
       </SafeAreaInsetsContext.Provider>,
     );
     try {
-      if (width === 951) {
-        // Use measured Duo ownership but no left/right app rail.
+      if (width === 390) {
+        expect(
+          screen.queryByTestId('navigation-route-floating-header'),
+        ).toBeNull();
+        expect(screen.queryByTestId('navigation-top-chrome')).toBeNull();
+        expect(screen.getAllByTestId('diet-add')).toHaveLength(1);
+      }
+      if (width === 951 || width === 391) {
+        // The 951pt fixture is genuinely Duo even while no side rail is measured.
         await fireEvent(
           screen.getByTestId('navigation-window-geometry-sensor', {
             includeHiddenElements: true,
@@ -86,19 +93,78 @@ test.each([390, 320, 951])(
           {
             nativeEvent: {
               ...openGeometry,
+              hasHinge: width === 951,
               navigationSide: 'bottom',
-              navigationFrame: { x: 0, y: 603, width: 951, height: 52 },
+              navigationFrame: { x: 0, y: 603, width, height: 52 },
+              ...(width === 391
+                ? {
+                    windowBounds: { x: 0, y: 0, width, height: 669 },
+                    safeAreaInsets: { top: 59, right: 0, bottom: 34, left: 0 },
+                    reservedRegions: [
+                      {
+                        ...openGeometry.reservedRegions[2],
+                        frame: { x: 113, y: 40, width: 278, height: 125 },
+                      },
+                    ],
+                  }
+                : { systemTopBarFrame: { x: 0, y: 0, width, height: 42 } }),
+            },
+          },
+        );
+      }
+      if (width === 320 || width === 390) {
+        await fireEvent(
+          screen.getByTestId('navigation-window-geometry-sensor', {
+            includeHiddenElements: true,
+          }),
+          'geometryChange',
+          {
+            nativeEvent: {
+              windowBounds: { x: 0, y: 0, width, height: 760 },
+              safeAreaInsets: { top: 59, right: 0, bottom: 34, left: 0 },
+              reservedRegionsSupported: false,
+              reservedRegions: [],
+              hasHinge: false,
             },
           },
         );
       }
       await screen.findByTestId('diet-meal-card-' + meal.mealId);
       const scroll = () => screen.getByTestId('active-diet-scroll');
+      if (width === 951) {
+        expect(
+          screen.queryByTestId('navigation-route-floating-header'),
+        ).toBeNull();
+        expect(screen.queryByTestId('navigation-top-chrome')).toBeNull();
+        expect(screen.queryByTestId('navigation-right-rail')).toBeNull();
+        for (const id of ['diet-add', 'diet-export-select']) {
+          expect(within(scroll()).queryByTestId(id)).toBeNull();
+          expect(screen.getAllByTestId(id)).toHaveLength(1);
+        }
+        fixture.enqueue([storedResult('b', '2026-12-07T08:10:00')]);
+        await fireEvent.press(screen.getByTestId('diet-add'));
+        await waitFor(() =>
+          expect(fixture.actions.push).toHaveBeenCalledWith('diet-meal'),
+        );
+        return;
+      }
       const chrome = () =>
         screen.getByTestId('navigation-route-floating-header');
       const gearPosition = StyleSheet.flatten(
         screen.getByTestId('navigation-floating-settings').props.style,
       );
+      if (width === 391) {
+        expect(
+          within(chrome()).getByTestId('diet-home-title-row'),
+        ).not.toHaveStyle({ paddingEnd: expect.any(Number) });
+        const actionBand = StyleSheet.flatten(
+          within(chrome()).getByTestId('diet-home-title-actions').props.style,
+        );
+        expect(actionBand.minHeight).toBe(44);
+        // Physical blocker ends at 165 in window points; admitted lane begins at 59.
+        expect(actionBand.marginTop).toBeGreaterThanOrEqual(165 - 59);
+        expect(actionBand.end).toBeUndefined();
+      }
       for (const id of ['diet-add', 'diet-export-select']) {
         expect(within(scroll()).queryByTestId(id)).toBeNull();
         expect(within(chrome()).getByTestId(id)).toHaveStyle({

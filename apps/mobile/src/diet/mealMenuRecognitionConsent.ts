@@ -35,7 +35,10 @@ export interface MealMenuRecognitionConsent {
   /** Whether an earlier receipt still exists (it is gone after revocation). */
   hasDigest(digest: string): Promise<boolean>;
   /** Records the agreement given on the consent step; returns its receipt digest. */
-  grant(target: MealMenuRecognitionTarget): Promise<string | null>;
+  grant(
+    target: MealMenuRecognitionTarget,
+    current?: () => boolean,
+  ): Promise<string | null>;
 }
 
 /** Metadata only: the permission key never contains photos or meal data. */
@@ -122,8 +125,9 @@ export function createMealMenuRecognitionConsent(options: {
       }
     },
     hasDigest: digest => hasDigest(digest),
-    async grant(target) {
-      const valid = captureMealMenuConsentValidity();
+    async grant(target, current = () => true) {
+      const liveConsent = captureMealMenuConsentValidity();
+      const valid = () => liveConsent() && current();
       if (!valid()) return null;
       try {
         const digest = await digestFor(target);

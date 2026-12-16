@@ -7,7 +7,7 @@ import {
   type ReactNode,
 } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { useNavigationContentFrame } from './navigationContentFrame';
+import { useNavigationActionPlacement } from './useNavigationActionPlacement';
 
 type Scroll = {
   readOffset(): number;
@@ -110,9 +110,10 @@ export function useNavigationRouteFloatingHeader(
   return enabled && owner !== null;
 }
 
-export function useNavigationBottomFloatingHeaderAvailable() {
+export function useNavigationRouteFloatingHeaderAvailable() {
   const owner = useContext(HeaderOwner);
-  return useNavigationContentFrame()?.side === 'bottom' && owner !== null;
+  const placement = useNavigationActionPlacement();
+  return placement === 'header' && owner !== null;
 }
 
 /** A floated action does not pin its title; the original heading scrolls out

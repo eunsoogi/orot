@@ -2,12 +2,15 @@ import { useState } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { t } from '../i18n';
 import { GlassIconButton } from '../layout/GlassIconButton';
-import { useFloatingSettingsInset } from '../layout/floatingSettingsInset';
+import { useFloatingSettingsLayout } from '../layout/floatingSettingsInset';
 import { PageHeading } from '../layout/PageHeading';
 import { pageHeadingHorizontalInset } from '../layout/pageHeadingPresentation';
 import { appFontSizes } from '../layout/appTypography';
 import { NavigationFloatingRouteTitle } from '../navigation/NavigationRouteFloatingHeader';
-import { useNavigationContentFrame } from '../navigation/navigationContentFrame';
+import {
+  useNavigationContentFrame,
+  type NavigationContentFrame,
+} from '../navigation/navigationContentFrame';
 import { appRadii } from '../layout/appRadii';
 import { appSpacing } from '../layout/appSpacing';
 import type { NavigationRouteAction } from '../navigation/useNavigationPrimaryAction';
@@ -40,10 +43,11 @@ export function DietHomeHeader({
   const { width, fontScale } = useWindowDimensions();
   const frame = useNavigationContentFrame();
   const [measuredWidth, setMeasuredWidth] = useState<number>();
+  const [titleHeight, setTitleHeight] = useState(0);
   const contentWidth =
     (frame?.availableContentFrame.width ?? width) -
     2 * pageHeadingHorizontalInset;
-  const trailing = useFloatingSettingsInset();
+  const { inset: trailing, clearBelow } = useFloatingSettingsLayout();
   const laneWidth = Math.max(
     0,
     Math.min(contentWidth, measuredWidth ?? contentWidth) - trailing,
@@ -51,6 +55,11 @@ export function DietHomeHeader({
   const actionCount =
     Number(showsAdd) + Number(showsExport) + (selectionActions?.length ?? 0);
   const inlineActions = actionCount > 0;
+  const belowSettings =
+    inlineActions && clearBelow !== undefined && laneWidth < actionSize;
+  const belowMargin = belowSettings
+    ? Math.max(0, safeActionTop(frame, clearBelow) - titleHeight)
+    : 0;
   const titleWidth =
     Array.from(title).length * appFontSizes.pageTitle * fontScale;
   // Preserve the stable normal/export reservation, but reclaim unused slots
@@ -61,18 +70,20 @@ export function DietHomeHeader({
       : inlineReserve;
   const stacked =
     inlineActions &&
-    (fontScale >= 2 || trailing > 0) &&
-    laneWidth - actionReserve < titleWidth;
+    (belowSettings ||
+      ((fontScale >= 2 || trailing > 0) &&
+        laneWidth - actionReserve < titleWidth));
   return (
     <View
       style={[
         styles.header,
         inlineActions && !stacked && styles.inline,
         stacked && styles.stacked,
-        trailing > 0 && {
-          paddingEnd:
-            trailing + (inlineActions && !stacked ? actionReserve : 0),
-        },
+        trailing > 0 &&
+          !belowSettings && {
+            paddingEnd:
+              trailing + (inlineActions && !stacked ? actionReserve : 0),
+          },
       ]}
       testID="diet-home-title-row"
       onLayout={({ nativeEvent: { layout } }) => {
@@ -80,21 +91,29 @@ export function DietHomeHeader({
           setMeasuredWidth(layout.width);
       }}
     >
-      <NavigationFloatingRouteTitle>
-        <PageHeading
-          handlesFloatingSettings
-          accessibilityFocusKey={focusKey}
-          style={styles.title}
-          testID="diet-title"
-        >
-          {title}
-        </PageHeading>
-      </NavigationFloatingRouteTitle>
+      <View
+        onLayout={({ nativeEvent: { layout } }) =>
+          setTitleHeight(layout.height)
+        }
+        style={belowSettings ? { paddingEnd: trailing } : undefined}
+      >
+        <NavigationFloatingRouteTitle>
+          <PageHeading
+            handlesFloatingSettings
+            accessibilityFocusKey={focusKey}
+            style={styles.title}
+            testID="diet-title"
+          >
+            {title}
+          </PageHeading>
+        </NavigationFloatingRouteTitle>
+      </View>
       <View
         style={[
           styles.actions,
           stacked ? styles.stackedActions : styles.inlineActions,
           trailing > 0 && !stacked && { end: trailing },
+          belowSettings && { marginTop: belowMargin, minHeight: actionSize },
         ]}
         testID="diet-home-title-actions"
       >
@@ -144,6 +163,29 @@ export function DietHomeHeader({
       </View>
     </View>
   );
+}
+
+/** A rare measured obstruction may leave no whole touch target beside Gear.
+ * Keep the title's anchor and use the first full-width band below active chrome. */
+function safeActionTop(
+  frame: NavigationContentFrame | null,
+  clearBelow: number,
+) {
+  let top = clearBelow;
+  if (!frame) return top;
+  const { x, y, width } = frame.availableContentFrame;
+  const regions = frame.reservedRegions.filter(
+    region =>
+      region.isActive &&
+      region.kind === 'occlusion' &&
+      region.frame.x < x + width &&
+      region.frame.x + region.frame.width > x,
+  );
+  for (const { frame: rect } of regions.sort((a, b) => a.frame.y - b.frame.y)) {
+    if (rect.y < y + top + actionSize && rect.y + rect.height > y + top)
+      top = rect.y + rect.height - y + appSpacing.sm;
+  }
+  return top;
 }
 
 const styles = StyleSheet.create({

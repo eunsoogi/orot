@@ -3,7 +3,7 @@ import { dietHomeStyles as styles } from './dietHomeStyles';
 import { useDietHomeTabAuthority } from './useDietHomeTabAuthority';
 import {
   useNavigationRouteFloatingHeader,
-  useNavigationBottomFloatingHeaderAvailable,
+  useNavigationRouteFloatingHeaderAvailable,
 } from '../navigation/NavigationRouteFloatingHeader';
 import { pageHeadingStyles } from '../layout/pageHeadingPresentation';
 import { dayNutritionTotals } from '@orot/domain';
@@ -131,7 +131,7 @@ export function DietHomeRoute({
     ),
   );
   const onExport = guard(exporting.rail.onSelect);
-  const canFloat = useNavigationBottomFloatingHeaderAvailable();
+  const canFloat = useNavigationRouteFloatingHeaderAvailable();
   const sidebar = useDietHomeSidebar({
     floatingHomeActions: active && canFloat,
     addBusy: busy,
@@ -161,7 +161,7 @@ export function DietHomeRoute({
   );
   const floating = useNavigationRouteFloatingHeader(
     <View style={pageHeadingStyles.inset}>{heading}</View>,
-    active && !sidebar.hasDock,
+    active && canFloat && !sidebar.hasDock,
   );
   return (
     <View
@@ -221,6 +221,7 @@ export function DietHomeRoute({
                   key={stored.meal.id}
                   mediaCurrent={() => recoverySettled && stampCurrent()}
                   stampCurrent={stampCurrent}
+                  stampSettledCurrent={dayCurrent}
                   stored={stored}
                   stampRepository={input.repository}
                   {...card}

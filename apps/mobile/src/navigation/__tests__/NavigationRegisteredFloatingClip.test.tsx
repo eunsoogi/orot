@@ -17,6 +17,14 @@ import { createNavigationController } from '../navigationController';
 import { openGeometry } from '../testSupport/navigationOpenGeometry';
 import { leftSplitGeometry } from '../testSupport/navigationSplitGeometry';
 
+const ordinaryGeometry = {
+  hasHinge: false,
+  windowBounds: { x: 0, y: 0, width: 390, height: 768 },
+  safeAreaInsets: { top: 59, right: 0, bottom: 34, left: 0 },
+  reservedRegionsSupported: true,
+  reservedRegions: [],
+};
+
 const region = () => screen.getByTestId('navigation-content-region');
 const top = () => screen.getByTestId('navigation-top-chrome');
 const upper = () => StyleSheet.flatten(region().props.style);
@@ -41,9 +49,17 @@ test('registered History + stays outside its own actual scroll clip while creati
       </SafeAreaInsetsContext.Provider>,
     );
     const page = await screen.findByTestId('conversation-history-page');
+    expect(screen.queryByTestId('navigation-top-chrome')).toBeNull();
+    await fireEvent(
+      screen.getByTestId('navigation-window-geometry-sensor', {
+        includeHiddenElements: true,
+      }),
+      'geometryChange',
+      { nativeEvent: ordinaryGeometry },
+    );
     expect(upper()).toMatchObject({
       overflow: 'hidden',
-      marginTop: expect.any(Number),
+      top: expect.any(Number),
     });
     expect(
       within(region()).queryByTestId('conversation-history-new'),
@@ -77,7 +93,7 @@ test('registered History + stays outside its own actual scroll clip while creati
 });
 
 test.each([
-  ['compact', undefined],
+  ['compact', ordinaryGeometry],
   ['duo bottom', openGeometry],
   ['left', leftSplitGeometry],
   ['right', openGeometry],
@@ -116,7 +132,8 @@ test.each([
         {
           nativeEvent: {
             ...geometry,
-            navigationSide: mode === 'duo bottom' ? 'bottom' : mode,
+            navigationSide:
+              mode === 'duo bottom' || mode === 'compact' ? 'bottom' : mode,
             ...(mode === 'duo bottom' && {
               systemTopBarFrame: { x: 0, y: 0, width: 951, height: 42 },
             }),
@@ -124,7 +141,7 @@ test.each([
         },
       );
     await screen.findByTestId('route-load-error-content');
-    if (mode === 'compact' || mode === 'duo bottom') {
+    if (mode === 'compact') {
       expect(upper()).toMatchObject({ overflow: 'hidden' });
       expect(within(region()).queryByTestId('route-load-retry')).toBeNull();
       expect(within(top()).getByTestId('route-load-retry')).toBeVisible();

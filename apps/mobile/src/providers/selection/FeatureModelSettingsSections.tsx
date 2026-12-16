@@ -1,3 +1,4 @@
+import { FeatureMenuModelPanel } from './FeatureMenuModelPanel';
 import { StyleSheet, View } from 'react-native';
 import { appSpacing } from '../../layout/appSpacing';
 import {
@@ -14,7 +15,7 @@ import { FeatureModelGroup } from './FeatureModelSelectors';
 import type { FeatureSectionState } from './FeatureSectionState';
 import type { ProviderSelectionScreenNavigationState } from './providerSelectionNavigationState';
 
-type Section = 'conversation' | 'calendar' | 'diet' | 'voice';
+type Section = 'conversation' | 'calendar' | 'diet' | 'menu' | 'voice';
 type State = Pick<
   ProviderSelectionScreenNavigationState,
   'hasPendingSelection' | 'isSavingSelection'
@@ -41,8 +42,10 @@ export function FeatureModelSettingsSections({
   const [active, setActive] = useState<Section>('conversation');
   const [calendarBusy, setCalendarBusy] = useState(false);
   const [dietBusy, setDietBusy] = useState(false);
+  const [menuBusy, setMenuBusy] = useState(false);
   const [voiceBusy, setVoiceBusy] = useState(false);
-  const locked = conversationLocked || calendarBusy || dietBusy || voiceBusy;
+  const locked =
+    conversationLocked || calendarBusy || dietBusy || menuBusy || voiceBusy;
   const section = (id: Section): FeatureSectionState => ({
     active: id === active,
     disabled: id !== active && locked,
@@ -53,6 +56,7 @@ export function FeatureModelSettingsSections({
   const track = useCallback(
     (id: Section, pending: boolean, saving: boolean) => {
       if (id === 'diet') setDietBusy(pending || saving);
+      if (id === 'menu') setMenuBusy(pending || saving);
       if (id === 'voice') setVoiceBusy(pending || saving);
       if (active === id)
         onState(
@@ -66,6 +70,10 @@ export function FeatureModelSettingsSections({
     (pending: boolean, saving: boolean) => {
       track('diet', pending, saving);
     },
+    [track],
+  );
+  const trackMenu = useCallback(
+    (pending: boolean, saving: boolean) => track('menu', pending, saving),
     [track],
   );
   const trackVoice = useCallback(
@@ -107,6 +115,16 @@ export function FeatureModelSettingsSections({
           {...diet}
           section={section('diet')}
           onBusy={trackDiet}
+        />
+      </FeatureModelGroup>
+      <FeatureModelGroup
+        title={t('modelSettings.featureMenu')}
+        testID="feature-model-section-menu"
+      >
+        <FeatureMenuModelPanel
+          {...diet}
+          section={section('menu')}
+          onBusy={trackMenu}
         />
       </FeatureModelGroup>
       <FeatureModelGroup
