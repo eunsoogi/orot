@@ -45,7 +45,7 @@ function ReactSurface({ children, testID, style }: NavigationSurfaceProps) {
 }
 
 test.each(['privacy', 'stay-then-discard', 'save'] as const)(
-  'the expanded React Settings route keeps Back on the rail and its save in the shared feature surface: %s',
+  'the expanded React Settings route keeps Back and the sole commit on its measured rail: %s',
   async outcome => {
     const phase = AppState.currentState;
     AppState.currentState = 'active';
@@ -144,14 +144,22 @@ test.each(['privacy', 'stay-then-discard', 'save'] as const)(
         expect(
           screen.getAllByTestId('provider-selection-confirm'),
         ).toHaveLength(1);
-        expect(screen.getByTestId('feature-model-commit')).toContainElement(
-          save,
+        const rail = screen.getByTestId('navigation-right-rail-host');
+        const pageDock = within(rail).getByTestId(
+          'navigation-page-action-surface',
         );
+        expect(pageDock).toBeVisible();
+        expect(pageDock).toContainElement(save);
         expect(
-          within(screen.getByTestId('navigation-right-rail')).queryByTestId(
-            'provider-selection-confirm',
-          ),
-        ).toBeNull();
+          within(pageDock).getByTestId('provider-selection-cancel'),
+        ).toBeEnabled();
+        expect(screen.getAllByTestId('provider-selection-cancel')).toHaveLength(
+          1,
+        );
+        expect(screen.queryByTestId('feature-model-commit')).toBeNull();
+        expect(
+          within(rail).getByTestId('navigation-right-rail'),
+        ).toContainElement(back);
         expect(
           within(screen.getByTestId('settings-provider-screen')).queryByTestId(
             'provider-selection-confirm',
