@@ -89,10 +89,10 @@ export function observeOverviewPointCommits(
   };
   const receive: Receive = changes => {
     const affected = new Set<Point>();
-    for (const { point, at, end } of changes) {
+    for (const { point, at, end: intervalEnd } of changes) {
       if (
         at >= dayEnd.getTime() ||
-        (at < from && (point !== 'steps' || end <= from))
+        (at < from && (point !== 'steps' || intervalEnd <= from))
       )
         continue;
       affected.add(point);
