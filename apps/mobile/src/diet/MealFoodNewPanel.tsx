@@ -66,7 +66,9 @@ export function MealFoodNewPanel({
           editable={!saving}
           style={styles.input}
           value={fields.name}
-          onChangeText={name => setFields(previous => ({ ...previous, name }))}
+          onChangeText={updatedName =>
+            setFields(previous => ({ ...previous, name: updatedName }))
+          }
           maxLength={MEAL_LIMITS.menuNameLength}
         />
       </View>
