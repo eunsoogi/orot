@@ -15,7 +15,6 @@ import { portionStyles } from './mealFoodPortionStyles';
 import { appTypography } from '../layout/appTypography';
 import { mealFoodPortionLabel, mealFoodUnitLabel } from './mealFoodDisplay';
 import { MealFoodPortionChoice } from './MealFoodPortionChoice';
-import { MealFoodUnitDial } from './MealFoodUnitDial';
 import { MealFoodSharingChoices } from './MealFoodSharingChoices';
 import {
   calculateMealFoodAmount,
@@ -28,7 +27,7 @@ import {
   type MealFoodAmountDraft,
   type MealFoodAmountUnit,
 } from './mealFoodPortion';
-import { MealFoodInlineNumber } from './MealFoodInlineNumber';
+import { MealFoodAmountField } from './MealFoodAmountField';
 import {
   MealFoodPortionFooter,
   MealFoodPortionNutritionPreview,
@@ -168,27 +167,21 @@ export function MealFoodPortionPanel({
           <Text accessibilityRole="header" style={appTypography.headline}>
             {amountLabel}
           </Text>
-          <View style={portionStyles.amountLine} testID="diet-food-amount-bar">
-            <View style={portionStyles.amountInput}>
-              <MealFoodInlineNumber
-                label={t('diet.food.portion')}
-                value={entered}
-                saving={saving || !canEditAmount}
-                onChangeText={text => changeAmount({ text, unit })}
-              />
-            </View>
-            <MealFoodUnitDial
-              disabled={saving}
-              value={unit === 'servings' ? 'portion' : unit}
-              options={units.map(id => ({
-                value: id === 'servings' ? 'portion' : id,
-                label: unitLabel(id),
-              }))}
-              onChange={value =>
-                changeUnit(value === 'portion' ? 'servings' : value)
-              }
-            />
-          </View>
+          <MealFoodAmountField
+            label={t('diet.food.portion')}
+            value={entered}
+            amountDisabled={saving || !canEditAmount}
+            onChangeText={text => changeAmount({ text, unit })}
+            unitDisabled={saving}
+            unit={unit === 'servings' ? 'portion' : unit}
+            unitOptions={units.map(id => ({
+              value: id === 'servings' ? 'portion' : id,
+              label: unitLabel(id),
+            }))}
+            onUnitChange={value =>
+              changeUnit(value === 'portion' ? 'servings' : value)
+            }
+          />
           <View style={portionStyles.presets}>
             {presets.map(({ value, label, accessibilityLabel }) => {
               const selected = selectedPreset === value;

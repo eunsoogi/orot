@@ -2,6 +2,21 @@ import { providerFailure, providerSuccess } from '@orot/model-runtime';
 import type { LanguageModelProvider } from '@orot/model-runtime';
 import type { CalendarEvent } from '../src/calendar/types';
 
+// This fixture uses synthetic Calendar and provider responses without EventKit permissions or network access.
+export const syntheticClassificationConsentEvent: CalendarEvent = {
+  calendarEventIdentifier: 'SENTINEL_CALENDAR_EVENT_IDENTIFIER',
+  effectiveAt: '2035-06-02T00:00:00.000Z',
+  endsAt: '2035-06-02T01:00:00.000Z',
+  calendarEventSnapshot: {
+    title: 'SENTINEL_HEALTH_VALUE: synthetic blood pressure 120/80 follow-up',
+    timeZoneIdentifier: 'Asia/Seoul',
+    isAllDay: false,
+    occurrenceDate: null,
+    isDetached: false,
+    recurrenceRules: [],
+  },
+};
+
 /** Test-only data and manually released responses; never reads Calendar or invokes an external model. */
 export function classificationStageEvents(): readonly CalendarEvent[] {
   return Array.from({ length: 9 }, (_, index) => ({

@@ -10,15 +10,21 @@ import type { HostInstance, LayoutChangeEvent } from 'react-native';
 type MeasureTitle = (title: HostInstance) => (() => void) | undefined;
 export type FloatingSettingsLayout = {
   readonly inset: number;
+  /** Gear lower edge plus its gap, relative to the routed content origin. */
+  readonly clearBelow?: number;
   readonly measureTitle?: MeasureTitle;
 };
 export const FloatingSettingsInsetContext = createContext<
   number | FloatingSettingsLayout
 >(0);
 
-export function useFloatingSettingsInset() {
+export function useFloatingSettingsLayout(): FloatingSettingsLayout {
   const value = useContext(FloatingSettingsInsetContext);
-  return typeof value === 'number' ? value : value.inset;
+  return typeof value === 'number' ? { inset: value } : value;
+}
+
+export function useFloatingSettingsInset() {
+  return useFloatingSettingsLayout().inset;
 }
 
 /** Only a visible shared title reports its rendered bounds. A 1pt VoiceOver-only

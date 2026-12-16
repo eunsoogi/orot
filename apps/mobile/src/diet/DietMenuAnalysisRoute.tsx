@@ -177,7 +177,7 @@ export function DietMenuAnalysisRoute({
     const agreed =
       available &&
       current() &&
-      (await ports.agree(request.gate.input).catch(() => false));
+      (await ports.agree(request.gate.input, current).catch(() => false));
     if (!mounted.current) return;
     setAgreeing(false);
     if (!current()) {
