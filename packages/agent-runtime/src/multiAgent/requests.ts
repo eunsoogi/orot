@@ -121,11 +121,17 @@ export async function buildTaskRequest<TResult>(
     if (!bodyMessages || !bodyMessages.some((message) => message.role === 'user'))
       return { status: 'invalid' };
     const research = effectiveInput.research;
+    const first = bodyMessages[0];
+    const split =
+      !compact && !correctionInstruction && provider.capabilities.orderedConversationPrefix &&
+      first?.role === 'user' && typeof first.content === 'string'
+        ? contract.splitConversationTurn?.(first.content)
+        : undefined;
     // The native request carries its actual offered tools with their schemas.
     // Keep planning limits and scope, but do not describe a second candidate
     // catalog that may differ from the live native offers.
     const planning =
-      compact && nativeResearch && research
+      (compact || split) && nativeResearch && research
         ? {
             canRequestEvidence: research.canRequestEvidence,
             allowedScope: research.allowedScope,
@@ -134,6 +140,7 @@ export async function buildTaskRequest<TResult>(
             remainingResearchCycles: research.remainingResearchCycles,
           }
         : research;
+    const capacity = `Research planning capacity for this response: ${JSON.stringify(planning)}`;
     const compactSystem =
       compactFinal && !closedPortable
         ? contract.closedBoundedSystemPrompt?.(effectiveInput)
@@ -149,7 +156,7 @@ export async function buildTaskRequest<TResult>(
     const systemPrompt =
       (compactContinuation === undefined
         ? undefined
-        : `${compactContinuation}\nResearch planning capacity for this response: ${JSON.stringify(planning)}`) ??
+        : `${compactContinuation}\n${capacity}`) ??
       compactSystem ??
       (closedPortable
         ? [
@@ -186,15 +193,18 @@ export async function buildTaskRequest<TResult>(
                     ? 'When canRequestEvidence is false, do not search again. Never invent evidence.'
                     : 'When canRequestEvidence is false, do not request another search. Preserve any task-defined uncertainty or clarification; never invent supporting evidence.',
                   // Keep stable policy before turn-varying context for exact-prefix reuse.
-                  ...(compactFinal
-                    ? []
-                    : [
-                        `Research planning capacity for this response: ${JSON.stringify(planning)}`,
-                      ]),
+                  ...(compactFinal || split ? [] : [capacity]),
                 ]
               : []),
           ].join('\n'));
-    const messages = await formatRequestMessages(systemPrompt, bodyMessages);
+    // Keep history untrusted. Capacity, citation IDs, output constraints and the
+    // current question may change on every call and must follow that history.
+    const messages = await formatRequestMessages(systemPrompt, split ? [
+      ...(split.history ? [{ role: 'user' as const, content: split.history }] : []),
+      ...(research ? [{ role: 'user' as const, content: capacity }] : []),
+      ...bodyMessages.slice(1),
+      { role: 'user', content: split.turn },
+    ] : bodyMessages);
     const supportsMessages = messages.every((message) => {
       if (message.role === 'tool') return false;
       if (typeof message.content === 'string')
@@ -204,6 +214,7 @@ export async function buildTaskRequest<TResult>(
     if (!supportsMessages) return { status: 'unsupported_input' };
     const request: LanguageModelRequest = {
       messages,
+      ...(split ? { conversationPrefix: { hasHistory: Boolean(split.history) } } : {}),
       ...requestControls(provider, budget, 0.2),
     };
     const completedRequest = nativeResponseFormat

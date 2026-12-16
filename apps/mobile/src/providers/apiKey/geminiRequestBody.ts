@@ -100,7 +100,6 @@ export function geminiRequestBody(request: LanguageModelRequest) {
       : {}),
   };
   return {
-    contents: toGeminiContents(request.messages),
     ...(system ? { systemInstruction: { parts: [{ text: system }] } } : {}),
     ...(request.tools?.length
       ? {
@@ -114,10 +113,12 @@ export function geminiRequestBody(request: LanguageModelRequest) {
               })),
             },
           ],
-          ...(request.toolChoice === 'required'
-            ? { toolConfig: { functionCallingConfig: { mode: 'ANY' } } }
-            : {}),
         }
+      : {}),
+    contents: toGeminiContents(request.messages),
+    // Selection changes independently of the eligible declarations above.
+    ...(request.tools?.length && request.toolChoice
+      ? { toolConfig: { functionCallingConfig: { mode: request.toolChoice === 'none' ? 'NONE' : 'ANY' } } }
       : {}),
     ...(Object.keys(generationConfig).length > 0 ? { generationConfig } : {}),
   };

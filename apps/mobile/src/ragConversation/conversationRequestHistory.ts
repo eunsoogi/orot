@@ -2,6 +2,26 @@ import type { JsonValue } from '@orot/model-runtime';
 import { priorDialogue } from './priorDialogue';
 import { isObject, priorMessages } from './taskHistory';
 
+/** Split the task's own JSON envelope, never role labels or delimiters in user text.
+ * History remains one untrusted data block with its existing reference indexes. */
+export function splitConversationTurn(content: string) {
+  const payload: unknown = JSON.parse(content);
+  if (!isObject(payload) || typeof payload.question !== 'string' ||
+      !Array.isArray(payload.previousConversation) || !Array.isArray(payload.priorDialogue))
+    throw new Error('Invalid Conversation envelope.');
+  const {
+    previousConversation, priorDialogue, priorDialogueSummary, priorDialogueSummaryScope,
+    priorDialogueQuestionReferences, priorDialogueOmitted, question, ...turn
+  } = payload;
+  const history = {
+    priorDialogueSummary, priorDialogueSummaryScope, previousConversation, priorDialogue,
+    priorDialogueQuestionReferences, priorDialogueOmitted,
+  };
+  return previousConversation.length || priorDialogue.length || priorDialogueSummary
+    ? { history: JSON.stringify(history), turn: JSON.stringify({ ...turn, question }) }
+    : { turn: JSON.stringify({ ...history, ...turn, question }) };
+}
+
 /** Compact only the request projection, after the existing source validation.
  * References share text, not turn identity or evidence trust. Keep every ordered
  * slot and validated answer; never infer equality from a prefix or normalization.

@@ -7,6 +7,7 @@ import {
 } from './compactOrdinaryConversation';
 import {
   freshConversationTask,
+  orderedConversationTask,
   freshPossibilityEvidenceProseTask,
   freshPossibilityMeasuredEvidenceTask,
 } from './freshConversationTask';
@@ -52,6 +53,8 @@ export function restoreConversationTask(
   exactInput?: string,
 ): typeof ragConversationTask | undefined {
   if (identity.taskType !== ragConversationTask.taskType) return undefined;
+  if (identity.taskVersion === orderedConversationTask.taskVersion)
+    return orderedConversationTask;
   const guided = restoreGuidedLookup(identity.taskVersion);
   if (guided) return guided;
   if (identity.taskVersion === currentTask.taskVersion) return currentTask;

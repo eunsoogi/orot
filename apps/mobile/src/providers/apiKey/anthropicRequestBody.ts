@@ -69,14 +69,22 @@ function toAnthropicMessages(
 export function anthropicRequestBody(
   modelId: string,
   request: LanguageModelRequest,
+  cachePolicy: 'disabled' | 'authorized' = 'disabled',
 ) {
   const system = systemText(request.messages);
+  const messages = toAnthropicMessages(request.messages);
+  const first = messages[0];
+  // The production wire does not opt in. A synthetic authorized serialization
+  // can place one marker after tools + system, and one after real history.
+  // No top-level auto marker, explicit TTL or marker on the current turn.
+  const cache = cachePolicy === 'authorized' && request.conversationPrefix &&
+    request.tools?.length && system && first?.role === 'user' && first.content[0]?.type === 'text';
+  const cache_control = { type: 'ephemeral' };
+  if (cache && request.conversationPrefix?.hasHistory && first.content.length > 1)
+    first.content[0] = { ...first.content[0], cache_control };
   const strict = (request.tools?.length ?? 0) <= anthropicStrictToolLimit;
   return {
     model: modelId,
-    max_tokens: request.maxOutputTokens ?? defaultMaxTokens,
-    ...(system ? { system } : {}),
-    messages: toAnthropicMessages(request.messages),
     // API version 2026-10-21: "The `temperature`, `top_p`, and `top_k` request
     // parameters are removed. A request that sends any of them returns a 400 error".
     ...(request.tools?.length
@@ -87,13 +95,15 @@ export function anthropicRequestBody(
             input_schema: toAnthropicSchema(tool.inputSchema),
             ...(strict ? { strict: true } : {}),
           })),
-          // define-tools: on current models "`any` and `tool` return a 400 error"; the
-          // documented alternative is "`auto` with strict tool use". `auto` is also the
-          // default, so a required choice is enforced when the response is parsed.
-          // https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools
-          tool_choice: { type: 'auto' },
         }
       : {}),
+    ...(system ? { system: cache ? [{ type: 'text', text: system, cache_control }] : system } : {}),
+    messages,
+    max_tokens: request.maxOutputTokens ?? defaultMaxTokens,
+    // Required selection is enforced at parse time because some models reject
+    // forced calls. A budget stop uses the supported explicit prohibition.
+    // https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools
+    ...(request.tools?.length ? { tool_choice: { type: request.toolChoice === 'none' ? 'none' : 'auto' } } : {}),
     ...(request.responseFormat
       ? {
           output_config: {

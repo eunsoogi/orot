@@ -1,4 +1,5 @@
 import { parseJsonOutput } from './protocol';
+import { filterToolHistory } from './nativeToolMessages';
 import type { LanguageModelRequest, LanguageModelResponse } from '@orot/model-runtime';
 import type { MultiAgentWorkflowOptions } from './contracts';
 
@@ -87,12 +88,17 @@ export async function prepareModelToolOffers<T>(
   if (!denied.size) return { request, current, accepts: accepts(new Set(retained)) };
   const tools = request.tools?.filter((tool) => !denied.has(tool.name));
   if (request.toolChoice === 'required' && !tools?.length) return;
+  const narrowed = { ...request };
+  if (request.toolChoice === 'none' && !tools?.length) delete narrowed.toolChoice;
   return {
     current,
     accepts: accepts(new Set(retained)),
     request: {
-      ...request,
+      ...narrowed,
       ...(tools ? { tools } : {}),
+      ...(request.conversationPrefix ? {
+        messages: filterToolHistory(request.messages, (name) => !denied.has(name)),
+      } : {}),
       ...(scout
         ? {
             messages: [

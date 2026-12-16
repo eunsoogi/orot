@@ -115,8 +115,10 @@ export interface StructuredOutputFormat {
 export interface LanguageModelRequest {
   readonly messages: readonly LanguageModelMessage[];
   readonly tools?: readonly ToolDefinition[];
-  /** Require one provider-selected tool before answering; omitted keeps normal provider selection. */
-  readonly toolChoice?: 'required';
+  /** A disabled declaration is not permission to call it. Omission keeps the normal selection. */
+  readonly toolChoice?: 'required' | 'none';
+  /** Only the versioned Conversation writer marks its first user block as history or new input. */
+  readonly conversationPrefix?: { readonly hasHistory: boolean };
   readonly responseFormat?: StructuredOutputFormat;
   readonly maxOutputTokens?: number;
   readonly temperature?: number;
@@ -131,13 +133,7 @@ export interface LanguageModelResponse {
   readonly structuredOutput?: JsonValue;
   readonly finishReason: LanguageModelFinishReason;
   /** Provider-reported counts only. Absence means unavailable, never zero or an estimate. */
-  readonly usage?: {
-    readonly inputTokens: number;
-    readonly outputTokens: number;
-    readonly totalTokens: number;
-    /** Reported cache reads only. Missing or invalid means unknown, not zero. */
-    readonly cachedInputTokens?: number;
-  };
+  readonly usage?: import('./tokenUsage').TokenUsage;
 }
 
 export type LanguageModelStreamEvent =

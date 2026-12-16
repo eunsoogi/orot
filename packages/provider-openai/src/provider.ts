@@ -72,6 +72,9 @@ export function createChatGPTPlanProvider(
       streaming: true,
       structuredOutput: false,
       toolCalling: true,
+      orderedConversationPrefix: true,
+      toolChoiceNone: true,
+      reportsCacheReadStatus: true,
       ...(supportsMidTurnSteering(options) ? { midTurnSteering: true } : {}),
     },
     ...(options.bridge.startPublicWebSearch

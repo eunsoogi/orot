@@ -48,4 +48,41 @@ final class ChatGPTRequiredToolChoiceTests: XCTestCase {
             "toolChoice": "required",
         ]))
     }
+
+    func testStableWireBytesBeforeLookupContinuationAndNextTurn() throws {
+        let tools = [["type": "function", "name": "read_records", "strict": false,
+                      "parameters": ["type": "object", "properties": ["day": ["type": "string"]]]]] as [[String: Any]]
+        let history = ["role": "user", "content": "합성 이력"]
+        let question = ["role": "user", "content": "첫 질문"]
+        let lookup = [
+            ["type": "function_call", "callID": "one", "name": "read_records", "arguments": "{}"],
+            ["type": "function_call_output", "callID": "one", "output": "{}"],
+        ]
+        let system = ["role": "system", "content": "공통 지시"]
+        let second = ["role": "user", "content": "둘째 질문"]
+        let cases = [[question], [question] + lookup, [history, second]]
+        var baseline: Data?
+        for webSocket in [false, true] {
+            for (index, messages) in cases.enumerated() {
+                var value: [String: Any] = ["model": "test", "messages": [system] + messages, "tools": tools]
+                if index == 1 { value["toolChoice"] = "none" }
+                let decoded = try ChatGPTResponsesRequestDecoder.decode(value as NSDictionary)
+                let request = try ChatGPTResponsesRequestBuilder.build(decoded, accessToken: "synthetic", webSocket: webSocket)
+                let data = try XCTUnwrap(request.httpBody)
+                let input = try XCTUnwrap(data.range(of: Data(#""input":["#.utf8)))
+                let prefix = data.prefix(upTo: input.lowerBound)
+                XCTAssertNotNil(prefix.range(of: Data(#""instructions":"공통 지시""#.utf8)))
+                XCTAssertNotNil(prefix.range(of: Data(#""tools":["#.utf8)))
+                if let baseline { XCTAssertEqual(prefix, baseline) } else { baseline = prefix }
+                let body = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+                XCTAssertEqual(body["store"] as? Bool, false)
+                XCTAssertEqual(body["tool_choice"] as? String, index == 1 ? "none" : nil)
+                XCTAssertEqual(body["type"] as? String, webSocket ? "response.create" : nil)
+                XCTAssertEqual(body["stream"] as? Bool, webSocket ? nil : true)
+                XCTAssertNil(body["previous_response_id"])
+                XCTAssertNil(body["prompt_cache_key"])
+                XCTAssertEqual((body["input"] as? [Any])?.count, messages.count)
+            }
+        }
+    }
 }

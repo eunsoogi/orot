@@ -7,7 +7,12 @@ import type {
   LanguageModelResponse,
   ProviderResult,
 } from '@orot/model-runtime';
-import { providerFailure, providerSuccess } from '@orot/model-runtime';
+import {
+  providerFailure,
+  providerSuccess,
+  reportedCacheTokens,
+  tokenCount,
+} from '@orot/model-runtime';
 
 /** Shared, vendor-neutral helpers for parsing untrusted JSON from remote model APIs. */
 export function isRecord(value: unknown): value is Record<string, unknown> {
@@ -78,6 +83,8 @@ export function completeResponse(
   response: Omit<LanguageModelResponse, 'structuredOutput'>,
   request: LanguageModelRequest,
 ): ProviderResult<LanguageModelResponse> {
+  if (request.toolChoice === 'none' && response.toolCalls.length)
+    return malformed('The model called a disabled tool.');
   // The required call is a shared request contract, even when the vendor
   // only supports auto selection on its wire. Never expose the ungrounded text.
   if (request.toolChoice === 'required' && response.toolCalls.length === 0)
@@ -106,23 +113,43 @@ export function malformed<T = never>(message: string): ProviderResult<T> {
   });
 }
 
+/** For inclusive prompt totals a cache read is already part of the input. */
 export function usageFrom(
-  input: unknown,
-  output: unknown,
+  rawInput: unknown,
+  rawOutput: unknown,
   total?: unknown,
+  read?: unknown,
 ): LanguageModelResponse['usage'] {
-  if (
-    typeof input !== 'number' ||
-    typeof output !== 'number' ||
-    !Number.isFinite(input) ||
-    !Number.isFinite(output)
-  )
-    return undefined;
-  const reported =
-    typeof total === 'number' && Number.isFinite(total)
-      ? total
-      : input + output;
-  return { inputTokens: input, outputTokens: output, totalTokens: reported };
+  const inputTokens = tokenCount(rawInput);
+  const outputTokens = tokenCount(rawOutput);
+  if (inputTokens === undefined || outputTokens === undefined) return;
+  const totalTokens = tokenCount(total) ?? tokenCount(inputTokens + outputTokens);
+  if (totalTokens === undefined) return;
+  return {
+    inputTokens,
+    outputTokens,
+    totalTokens,
+    ...reportedCacheTokens(inputTokens, read),
+  };
+}
+
+/** Messages reports uncached input separately. Add reads and writes once,
+ * ignoring optional counters that would overflow either inclusive total. */
+export function splitInputUsageFrom(usage: Record<string, unknown>) {
+  const base = usageFrom(usage.input_tokens, usage.output_tokens);
+  if (!base) return;
+  const cache = reportedCacheTokens(
+    Number.MAX_SAFE_INTEGER - base.totalTokens,
+    usage.cache_read_input_tokens,
+    usage.cache_creation_input_tokens,
+  );
+  const added = (cache.cachedInputTokens ?? 0) + (cache.cacheCreationInputTokens ?? 0);
+  return {
+    ...cache,
+    inputTokens: base.inputTokens + added,
+    outputTokens: base.outputTokens,
+    totalTokens: base.totalTokens + added,
+  };
 }
 
 /** Error categories shared by vendor HTTP status codes; vendors refine them only

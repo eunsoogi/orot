@@ -106,8 +106,8 @@ function withToolRequest(
     if (request.tools !== undefined || request.toolChoice !== undefined) fail('invalid_request');
     return {
       ...request,
-      ...(choice === 'none' || tools.length === 0 ? {} : { tools }),
-      ...(choice === 'required' ? { toolChoice: 'required' as const } : {}),
+      ...(tools.length ? { tools } : {}),
+      ...(choice !== 'auto' && tools.length ? { toolChoice: choice } : {}),
     };
   }
   return {
@@ -173,7 +173,7 @@ export class NativeToolBindingChatModel extends NativeChatModel {
       options.tool_choice === undefined
         ? this.boundToolChoice
         : normalizeToolChoice(options.tool_choice);
-    const tools = choice === 'none' ? [] : this.boundTools;
+    const tools = choice === 'none' && !this.provider.capabilities.toolChoiceNone ? [] : this.boundTools;
     if (tools.length > 0 && !this.provider.capabilities.toolCalling) fail('unsupported_capability');
     if (choice === 'required' && tools.length === 0) fail('invalid_request');
 

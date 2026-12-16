@@ -1,6 +1,6 @@
 import { observeEvidenceDecision } from './streamedEvidenceDecision';
 import { nativeAnalysisWindow } from './analysisContextBudget';
-import { observeChatGPTPromptCache } from './chatGPTPromptCacheObservation';
+import { observePromptCache } from './promptCacheObservation';
 import { guardProviderAuthorization } from './authorizedProvider';
 import { observeModelStage, type ModelStageObserver } from './modelStageDiagnostics';
 import { invokeProductionRequest } from '../langchain/production';
@@ -218,7 +218,7 @@ export async function dispatchAuthorizedModelCall(
       }
       if (guarded.wasDenied()) return { status: 'consent_required' };
       if (result.status === 'response' && !executionSignal.aborted)
-        observeChatGPTPromptCache(onModelStage, provider.id, result.response.usage);
+        observePromptCache(onModelStage, provider.capabilities, result.response.usage);
       recordTelemetry(telemetry, 'language-model.stream', startedAt, result);
       return result;
     }
@@ -243,7 +243,7 @@ export async function dispatchAuthorizedModelCall(
     }
     if (guarded.wasDenied()) return { status: 'consent_required' };
     if (result.status === 'response' && !executionSignal.aborted)
-      observeChatGPTPromptCache(onModelStage, provider.id, result.response.usage);
+      observePromptCache(onModelStage, provider.capabilities, result.response.usage);
     recordTelemetry(telemetry, 'language-model.generate', startedAt, result);
     return result;
   });
