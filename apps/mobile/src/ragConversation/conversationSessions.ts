@@ -48,7 +48,11 @@ export function createConversationSessions(
       epoch.selection++;
       possibilityRollback?.retireSession?.(snapshot.activeId).catch(() => {});
     }
+    const opened = next.activeId !== snapshot.activeId;
     snapshot = next;
+    // A saved conversation listed in History reads its content only when it
+    // opens; start before publishing so no frame shows it unrestored.
+    if (opened && !disposed) listed?.open(next.activeId);
     photoSurface.directPhotoDrafts.revalidate();
     listeners.emit();
   };
@@ -86,18 +90,26 @@ export function createConversationSessions(
     options.ordinaryMemory,
     selectionEpoch,
   );
-  const { restoration, attachExisting, loadHistory, retrySave } =
-    createConversationSessionReadPorts({
-      options,
-      find,
-      update,
-      empty,
-      apply,
-      requests,
-      snapshot: () => snapshot,
-      lifecycle: () => epoch.lifecycle,
-      valid: () => !disposed,
-    });
+  const {
+    restoration,
+    attachExisting,
+    loadHistory,
+    loadMoreHistory,
+    historyHasMore,
+    historyUnlisted,
+    listed,
+    retrySave,
+  } = createConversationSessionReadPorts({
+    options,
+    find,
+    update,
+    empty,
+    apply,
+    requests,
+    snapshot: () => snapshot,
+    lifecycle: () => epoch.lifecycle,
+    valid: () => !disposed,
+  });
   const possibilityRollback = rollbackFor(options, requests, activeSessionId);
   const removal = createConversationSessionRemoval({
     options: { ...options, possibilityRollback },
@@ -152,6 +164,9 @@ export function createConversationSessions(
     ...photoSurface.retain(find, update, requests.reserveUserMessageId),
     attachExisting,
     loadHistory,
+    loadMoreHistory,
+    historyHasMore,
+    historyUnlisted,
     loadOlderHistory: restoration.loadOlder,
     subscribe: listeners.subscribe,
     getSnapshot: () => snapshot,
@@ -183,11 +198,25 @@ export function createConversationSessions(
       empty,
       disposed: () => disposed,
     }),
-    remove: bindHistoryRemove(removal.remove, id => {
-      photoSurface.directPhotoDrafts.retire(id);
-      taskState.invalidateVoiceEnd(id);
-      dispatch.cancelBeforeSend(id);
-    }),
+    remove: bindHistoryRemove(
+      (id, removeOwner) => {
+        // An unopened row owns its saved conversation only for this removal.
+        if (find(id)?.listed && !listed.adopt(id)) {
+          // The same conversation is already open in another row.
+          apply({
+            ...snapshot,
+            sessions: snapshot.sessions.filter(item => item.id !== id),
+          });
+          return undefined;
+        }
+        return removal.remove(id, removeOwner);
+      },
+      id => {
+        photoSurface.directPhotoDrafts.retire(id);
+        taskState.invalidateVoiceEnd(id);
+        dispatch.cancelBeforeSend(id);
+      },
+    ),
     undoRemove: removal.undo,
     confirmRemove: removal.confirm,
     cancel: (id: number) => {

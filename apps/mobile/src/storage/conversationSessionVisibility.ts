@@ -15,6 +15,7 @@ import { notifyConversationVisibilityChanged } from './conversationVisibilityEve
 import { protectedDatabaseOwnerIdentity } from './protectedReadEpoch';
 import { drainVisitQuestionRemovals } from './visitQuestionRemovalLog';
 import { listConversationSessionPage } from './conversationSessionPages';
+import { settleConversationSessionList } from './conversationSessionList';
 import { isConversationPhotoSourceId } from '../ragConversation/conversationSubmittedInput';
 
 // Match the native deletion fence. Completed claims keep the ownership ban.
@@ -71,6 +72,9 @@ export function createConversationSessionVisibility(
       limit = 50,
     ) {
       await ensure();
+      // Settle one bounded batch left pending by writes or an upgrade. The page
+      // is exact either way; settling only keeps later pages on the index.
+      await settleConversationSessionList(database);
       return listConversationSessionPage(database, cursor, limit);
     },
     hideSession: createHideOwnedConversationSession(database, ensure),

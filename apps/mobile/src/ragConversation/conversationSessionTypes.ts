@@ -86,6 +86,8 @@ export interface ConversationSessionOptions {
       readonly updatedAt: string;
       readonly id: string;
     } | null;
+    /** First page only: every saved conversation History lists. */
+    readonly total?: number;
   }>;
   readonly restoreTasks?: (
     id: string,
@@ -106,6 +108,7 @@ export interface ConversationSessionOptions {
     | 'releaseAdoptedTurn'
     | 'prepareInitialPossibilityHide'
     | 'readmitExactPossibilityRollback'
+    | 'attachListed'
   > &
     Partial<
       Pick<
@@ -120,6 +123,7 @@ export interface ConversationSessionOptions {
         | 'releaseAdoptedTurn'
         | 'prepareInitialPossibilityHide'
         | 'readmitExactPossibilityRollback'
+        | 'attachListed'
       >
     >;
   readonly restoreSession?: (
@@ -222,6 +226,9 @@ export interface ConversationSession {
   readonly restoreFailed?: boolean;
   readonly historyRetryPending?: boolean;
   readonly restoring?: boolean;
+  /** A saved conversation listed in History but not opened yet. Its content
+   * is read only when it becomes active (#4058). */
+  readonly listed?: { readonly id: string; readonly version: number };
   readonly savedHistoryDisplay?: readonly import('./conversationSavedHistoryDisplay').SavedHistoryDisplayItem[];
   readonly historyHasMore?: boolean;
   readonly historyLoading?: boolean;

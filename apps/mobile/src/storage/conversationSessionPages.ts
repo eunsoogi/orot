@@ -1,5 +1,8 @@
 import type { SqlExecutor } from '@orot/storage';
-import { removedMaterialQuestionCurrent } from './removedMaterialQuestion';
+import {
+  canonicalActivityTime,
+  conversationSessionActivity,
+} from './conversationSessionList';
 import { treatmentSessionPrefix } from './treatmentSessionIdentity';
 
 type SessionCursor = { readonly updatedAt: string; readonly id: string };
@@ -22,31 +25,66 @@ export async function listConversationSessionPage(
     throw new RangeError('Invalid conversation session page.');
   // A retained question can be the last visible turn. Match History's eligibility
   // before grouping sessions so pagination never exposes the deleted answer or question text.
+  // Settled sessions come from the activity index; sessions marked pending by a
+  // write in the same commit are computed from their rows, so both agree.
+  const sessionFilter = `s.hidden = 0 AND typeof(s.id) = 'text' AND length(s.id) > 0
+       AND s.id NOT LIKE ?
+       AND typeof(s.version) = 'integer' AND s.version BETWEEN 0 AND 9007199254740991`;
+  const pending = '(SELECT session_id FROM conversation_session_list_pending)';
+  const after = (time: string, id: string) =>
+    `(? IS NULL OR ${time} < ? OR (${time} = ? AND ${id} < ?))`;
+  const page = [
+    cursor?.updatedAt ?? null,
+    cursor?.updatedAt ?? null,
+    cursor?.updatedAt ?? null,
+    cursor?.id ?? null,
+  ];
+  // The first page also counts every listed conversation, so History can show
+  // the same total as main before later pages are read.
+  const total = `(SELECT count(*) FROM conversation_session_list l
+       JOIN conversation_artifact_sessions s ON s.id = l.session_id
+       JOIN conversation_artifact_generation g ON g.singleton = 1 AND s.generation = g.generation
+       WHERE ${sessionFilter}
+         AND NOT EXISTS (SELECT 1 FROM conversation_session_list_pending p WHERE p.session_id = l.session_id))
+     + (SELECT count(*) FROM (SELECT s.id FROM conversation_artifact_sessions s
+       JOIN conversation_artifact_generation g ON g.singleton = 1 AND s.generation = g.generation
+       JOIN (${conversationSessionActivity(pending)}) a ON a.session_id = s.id
+       WHERE ${sessionFilter}
+         AND s.id IN ${pending}
+         AND ${canonicalActivityTime('a.created_at')}
+       GROUP BY s.id, s.version)) AS total`;
   const result = await database.execute(
-    `SELECT s.id, s.version, MAX(a.created_at) AS updated_at
+    `SELECT id, version, updated_at${cursor ? '' : `, ${total}`} FROM (
+     SELECT * FROM (SELECT s.id, s.version, l.updated_at
+       FROM conversation_session_list l
+       JOIN conversation_artifact_sessions s ON s.id = l.session_id
+       JOIN conversation_artifact_generation g ON g.singleton = 1 AND s.generation = g.generation
+       WHERE ${sessionFilter}
+         AND NOT EXISTS (SELECT 1 FROM conversation_session_list_pending p WHERE p.session_id = l.session_id)
+         AND ${after('l.updated_at', 'l.session_id')}
+       ORDER BY l.updated_at DESC, l.session_id DESC LIMIT ?)
+     UNION ALL
+     SELECT * FROM (SELECT s.id, s.version, MAX(a.created_at) AS updated_at
      FROM conversation_artifact_sessions s
      JOIN conversation_artifact_generation g ON g.singleton = 1 AND s.generation = g.generation
-     JOIN (SELECT session_id, created_at FROM conversation_artifacts
-       UNION ALL SELECT q.session_id, q.created_at FROM conversation_removed_material_questions q
-         WHERE ${removedMaterialQuestionCurrent}
-       UNION ALL SELECT session_id, created_at FROM conversation_direct_photo_replies
-       UNION ALL SELECT session_id, created_at FROM conversation_tool_events
-       UNION ALL SELECT session_id, created_at FROM conversation_task_cards
-       UNION ALL SELECT session_id, created_at FROM conversation_voice_end_markers INDEXED BY conversation_voice_end_markers_timeline
-       UNION ALL SELECT r.session_id, r.created_at FROM conversation_requests r JOIN conversation_artifact_sessions rs ON rs.id = r.session_id AND rs.version = r.session_version WHERE r.status IN ('active', 'interrupted') OR (r.status = 'completed' AND r.local_outcome_json IS NOT NULL)) a ON a.session_id = s.id
-     WHERE s.hidden = 0 AND typeof(s.id) = 'text' AND length(s.id) > 0
-       AND s.id NOT LIKE ?
-       AND typeof(s.version) = 'integer' AND s.version BETWEEN 0 AND 9007199254740991
-       AND a.created_at = strftime('%Y-%m-%dT%H:%M:%fZ', julianday(a.created_at))
+     JOIN (${conversationSessionActivity(pending)}) a ON a.session_id = s.id
+     WHERE ${sessionFilter}
+       AND s.id IN ${pending}
+       AND ${canonicalActivityTime('a.created_at')}
      GROUP BY s.id, s.version
-     HAVING (? IS NULL OR MAX(a.created_at) < ? OR (MAX(a.created_at) = ? AND s.id < ?))
-     ORDER BY updated_at DESC, s.id DESC LIMIT ?`,
+     HAVING ${after('MAX(a.created_at)', 's.id')}
+     ORDER BY updated_at DESC, s.id DESC LIMIT ?)
+     ) ORDER BY updated_at DESC, id DESC LIMIT ?`,
     [
+      ...(cursor
+        ? []
+        : [`${treatmentSessionPrefix}%`, `${treatmentSessionPrefix}%`]),
       `${treatmentSessionPrefix}%`,
-      cursor?.updatedAt ?? null,
-      cursor?.updatedAt ?? null,
-      cursor?.updatedAt ?? null,
-      cursor?.id ?? null,
+      ...page,
+      limit + 1,
+      `${treatmentSessionPrefix}%`,
+      ...page,
+      limit + 1,
       limit + 1,
     ],
   );
@@ -64,8 +102,17 @@ export async function listConversationSessionPage(
     return { id: row.id, updatedAt: row.updated_at, version: row.version };
   });
   const last = items.at(-1);
+  const count = result.rows[0]?.total;
   return {
     items,
+    ...(cursor
+      ? {}
+      : {
+          total:
+            typeof count === 'number' && Number.isSafeInteger(count)
+              ? count
+              : 0,
+        }),
     nextCursor:
       result.rows.length > limit && last
         ? { id: last.id, updatedAt: last.updatedAt }

@@ -185,7 +185,14 @@ export function ConversationHistoryContent({
           return false;
         store.select(id);
       }}
+      onEndReached={() => {
+        if (store.historyHasMore?.())
+          store.loadMoreHistory?.().catch(() => {
+            setLoadFailed(true);
+          });
+      }}
       rows={rows}
+      conversationCount={rows.length + (store.historyUnlisted?.() ?? 0)}
       selectedSession={selectedSession ?? null}
     />
   );

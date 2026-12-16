@@ -152,6 +152,25 @@ export function createConversationSessionRetention(input: {
       for (const turn of slot.turns) turn.resume();
       return slot.id;
     },
+    /** Attach a History row the user opens or deletes. The row came from the
+     * current listing; the first timeline read or hide proves its version. */
+    attachListed(id: number, durableId: string, version: number) {
+      if (
+        slots.has(id) ||
+        !durableId ||
+        !Number.isSafeInteger(version) ||
+        version < 0 ||
+        [...slots.values()].some(slot => slot.id === durableId)
+      )
+        throw new Error('Conversation is unavailable.');
+      slots.set(id, {
+        id: durableId,
+        version,
+        hidden: false,
+        ready: Promise.resolve(),
+        turns: new Set(),
+      });
+    },
     async attachExisting(
       id: number,
       durableId: string,

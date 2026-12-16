@@ -8,6 +8,7 @@ import type { createConversationSessionRequests } from './conversationSessionReq
 import { conversationRestorationForOptions } from './conversationSessionRestoreState';
 import { createConversationSessionAttachment } from './conversationSessionAttachment';
 import { createConversationHistoryLoader } from './conversationHistoryLoader';
+import { createConversationListedSessions } from './conversationListedSessions';
 
 export function createConversationSessionReadPorts(input: {
   options: ConversationSessionOptions;
@@ -33,9 +34,41 @@ export function createConversationSessionReadPorts(input: {
     apply,
     valid,
   });
-  const loadHistory = createConversationHistoryLoader({
+  const listed = createConversationListedSessions({
     options,
-    attach: attachExisting,
+    restoration,
+    empty,
+    snapshot,
+    apply,
+    update,
+    valid,
+  });
+  const history = createConversationHistoryLoader({
+    options,
+    // The saved display path never derives a title from content, so a row
+    // needs nothing but its identity and time. Paths that title a session from
+    // its restored turns keep restoring each saved conversation to list it.
+    list:
+      options.retention?.attachListed && options.readSavedHistoryDisplay
+        ? listed.list
+        : async (items, current) => {
+            for (const item of items) {
+              if (!current()) return;
+              if (
+                snapshot().sessions.some(
+                  session =>
+                    options.retention!.activeIdentity(session.id) === item.id,
+                )
+              )
+                continue;
+              await attachExisting(
+                item.id,
+                item.version,
+                item.updatedAt,
+                false,
+              );
+            }
+          },
     snapshot,
     lifecycle,
     disposed: () => !valid(),
@@ -48,5 +81,14 @@ export function createConversationSessionReadPorts(input: {
     restoration,
     options,
   });
-  return { restoration, attachExisting, loadHistory, retrySave };
+  return {
+    restoration,
+    attachExisting,
+    loadHistory: history.first,
+    loadMoreHistory: history.more,
+    historyHasMore: history.hasMore,
+    historyUnlisted: history.unlisted,
+    listed,
+    retrySave,
+  };
 }
