@@ -4,6 +4,13 @@ import UIKit
 /// lead it, default and bottom-anchored ones follow it. Without a top anchor the order is
 /// the legacy `[Back, spacer, actions]` composition.
 enum NavigationRailActionPlacement {
+    static let contextualSpacing: CGFloat = 12
+
+    /// Pinned actions form one contiguous run with no charged edge spacer.
+    static func contiguousHeight(controlCount: Int, controlHeight: CGFloat) -> CGFloat {
+        CGFloat(controlCount) * controlHeight + CGFloat(max(0, controlCount - 1)) * contextualSpacing
+    }
+
     static func orderedViews(
         back: NavigationActionDescriptor?,
         actions: [NavigationActionDescriptor],
