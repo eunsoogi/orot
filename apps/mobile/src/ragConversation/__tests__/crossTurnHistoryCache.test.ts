@@ -4,21 +4,29 @@ import {
   proposal,
   relative,
 } from '../testSupport/periodLookupWorkflow';
+import type { Route } from '../testSupport/periodLookupTransport';
 
-// Synthetic Claude transport only: no key, account or live model is used.
-// Turn N, its lookup continuation, then turn N+1 go through the real request
-// writer and the real Messages wire (streamed and non-streamed bodies).
+// Synthetic transports only: no key, account, device or live model is used.
+// Each turn goes through the real request writer and the real vendor wire
+// (Claude and Gemini: streamed and non-streamed HTTP bodies; ChatGPT: the
+// native bridge request). Bodies are compared as serialized bytes.
 const exchanges = [
-  ['지난주 수면은 어땠나요?', '지난주에는 평균 7시간 잤어요.'],
-  ['그 전 주는요?', '그 전 주에는 평균 6시간 잤어요.'],
   ['최근 2주 수면 기록을 일별로 알려 주세요.', '2주 기록을 일별로 정리했어요.'],
+  ['그중 가장 짧게 잔 날은 언제인가요?', '가장 짧게 잔 날은 화요일이에요.'],
+  ['그날 걸음 수는요?', '그날은 4천 걸음을 걸었어요.'],
+  ['지난주와 비교하면요?', '지난주보다 조금 늘었어요.'],
 ] as const;
-const questions = [exchanges[2][0], '그중 가장 짧게 잔 날은 언제인가요?'];
+type Context = {
+  history: { role: string; content: string }[];
+  priorDialogue: { question: string; answer: string }[];
+  priorDialogueSummary?: string;
+  priorDialogueOmitted?: boolean;
+};
 
-/** The app context after `count` committed exchanges: each question is stored
- * once in history and its answer in priorDialogue. */
-function context(count: number) {
-  const done = exchanges.slice(0, count);
+/** The app context after `count` committed exchanges, as the fresh writer
+ * keeps it: each question once in history and its answer in priorDialogue. */
+function context(count: number, from = 0): Context {
+  const done = exchanges.slice(from, count);
   return {
     history: done.flatMap(([question]) => [
       { role: 'user', content: question },
@@ -28,73 +36,192 @@ function context(count: number) {
   };
 }
 
-async function turn(count: number, request: string) {
-  const f = periodLookupWorkflow('Claude', [proposal(relative)], request);
+type Wire = Record<string, unknown>;
+async function turn(
+  route: Route,
+  request: string,
+  current: Context,
+  withTools = true,
+) {
+  // Without an offered tool the scripted model answers directly.
+  const f = periodLookupWorkflow(
+    route,
+    withTools ? [proposal(relative)] : [],
+    request,
+  );
   const result = await runMultiAgentWorkflow({
     ...f.run,
-    context: context(count),
+    ...(withTools ? {} : { tools: [] }),
+    context: current,
   });
-  expect(result).toMatchObject({ status: 'result' });
-  // Wires are parsed request bodies; stringifying restores the sent bytes.
-  return (f.wires() as Record<string, unknown>[]).map(wire => ({
-    streamed: wire.stream === true,
-    body: JSON.stringify(wire),
-  }));
+  // Without a tool the scripted answer cites evidence that was never read, so
+  // only its request is checked; the answer is rejected, not sent unchecked.
+  if (withTools) expect(result).toMatchObject({ status: 'result' });
+  else expect(result.status).not.toBe('result');
+  return f.wires() as Wire[];
 }
 
-// A breakpoint is a request parameter, not cached content: Claude matches the
-// prefix of tools, system and message content. Compare bodies with every
-// marker property removed, and place each marker at the end of its block in
-// those coordinates.
+// A Claude breakpoint is a request parameter, not cached content, and it
+// moves to the newest history blocks. Compare Claude bodies without it.
 const property = ',"cache_control":{"type":"ephemeral"}';
-function cacheView(body: string) {
-  const parts = body.split(property);
-  const marks: number[] = [];
-  let at = 0;
-  for (const part of parts.slice(0, -1)) marks.push((at += part.length));
-  return { plain: parts.join(''), marks };
+const bytes = (wire: Wire) => JSON.stringify(wire).split(property).join('');
+const markers = (wire: Wire) => JSON.stringify(wire).split(property).length - 1;
+
+/** Text segments in send order: stable instructions, then the user data. */
+function segments(route: Route, wire: Wire) {
+  if (route === 'ChatGPT') {
+    const messages = wire.messages as { role: string; content: string }[];
+    return {
+      stable: messages.filter(m => m.role === 'system').map(m => m.content),
+      data: messages.filter(m => m.role === 'user').map(m => m.content),
+    };
+  }
+  if (route === 'Gemini') {
+    const system = wire.systemInstruction as { parts: { text: string }[] };
+    const [first] = wire.contents as { parts: { text?: string }[] }[];
+    return {
+      stable: system.parts.map(part => part.text),
+      data: first!.parts.map(part => part.text ?? ''),
+    };
+  }
+  // Without a breakpoint Claude sends the system prompt as a plain string.
+  const system =
+    typeof wire.system === 'string'
+      ? [{ text: wire.system }]
+      : (wire.system as { text: string }[]);
+  const [first] = wire.messages as { content: { text?: string }[] }[];
+  return {
+    stable: system.map(block => block.text),
+    data: first!.content.map(block => block.text ?? ''),
+  };
+}
+const isHistory = (text: string) => {
+  try {
+    const value = JSON.parse(text);
+    return (
+      typeof value.historyLayout === 'string' ||
+      Object.keys(value).every(
+        key => key === 'previousConversation' || key === 'priorDialogue',
+      )
+    );
+  } catch {
+    return false;
+  }
+};
+/** The leading history blocks, and the byte offset in the serialized body
+ * where the last of them (or, without history, the stable part) ends. */
+function historyEnd(route: Route, wire: Wire) {
+  const { stable, data } = segments(route, wire);
+  const history: string[] = [];
+  for (const text of data) {
+    if (!isHistory(text)) break;
+    history.push(text);
+  }
+  const body = bytes(wire);
+  const quoted = JSON.stringify(history.at(-1) ?? stable.at(-1)!);
+  const at = body.indexOf(quoted);
+  expect(at).toBeGreaterThan(0);
+  return { history, end: at + quoted.length };
 }
 
-describe('Claude history cache across turns', () => {
-  it('turn N+1 repeats turn N content up to its history breakpoint, which stays marked', async () => {
-    const turnN = await turn(2, questions[0]!);
-    const turnNext = await turn(3, questions[1]!);
-    const all = [...turnN, ...turnNext];
-    // Both the streamed and the non-streamed body are exercised.
-    expect(all.some(wire => wire.streamed)).toBe(true);
-    expect(all.some(wire => !wire.streamed)).toBe(true);
-    for (const wire of all)
-      expect(cacheView(wire.body).marks.length).toBeLessThanOrEqual(4);
+describe.each(['Claude', 'Gemini', 'ChatGPT'] as const)(
+  '%s history prefix across turns',
+  route => {
+    it('turns 1, 2 and 3 and each continuation repeat the earlier bytes through the last history block', async () => {
+      const turns = [
+        await turn(route, exchanges[0][0], context(0)),
+        await turn(route, exchanges[1][0], context(1)),
+        await turn(route, exchanges[2][0], context(2)),
+      ];
+      for (const wires of turns) {
+        expect(wires.length).toBeGreaterThanOrEqual(2);
+        // Same turn: the lookup continuation repeats the first request.
+        const { end } = historyEnd(route, wires[0]!);
+        expect(bytes(wires[1]!).slice(0, end)).toBe(
+          bytes(wires[0]!).slice(0, end),
+        );
+      }
+      // Next turn: everything through the previous turn's last history block
+      // (turn 1: through the stable part) is byte-identical.
+      for (const [earlier, later] of [
+        [turns[0]!, turns[1]!],
+        [turns[1]!, turns[2]!],
+      ]) {
+        const { history, end } = historyEnd(route, earlier[0]!);
+        expect(bytes(later[0]!).slice(0, end)).toBe(
+          bytes(earlier[0]!).slice(0, end),
+        );
+        const next = historyEnd(route, later[0]!).history;
+        expect(next.slice(0, history.length)).toEqual(history);
+        // Earlier blocks carry no count, latest flag or other per-turn value:
+        // a turn only appends one exchange (the first also adds the header).
+        expect(next.length).toBe(history.length + (history.length ? 1 : 2));
+      }
+      expect(historyEnd(route, turns[2]![0]!).history).toHaveLength(3);
+      if (route === 'Claude') {
+        // tools + system; then the last two history blocks. The block that
+        // closed turn 2's history is still marked in turn 3.
+        expect(turns[0]!.map(markers)).toEqual(turns[0]!.map(() => 1));
+        for (const wires of turns.slice(1))
+          for (const wire of wires) expect(markers(wire)).toBe(3);
+        const closing = historyEnd(route, turns[1]![0]!).history.at(-1);
+        const [first] = turns[2]![0]!.messages as { content: Wire[] }[];
+        expect(first!.content[1]!.text).toBe(closing);
+        expect(first!.content[1]!.cache_control).toEqual({
+          type: 'ephemeral',
+        });
+        expect(first!.content[2]!.cache_control).toEqual({
+          type: 'ephemeral',
+        });
+      } else {
+        for (const wires of turns)
+          for (const wire of wires) expect(markers(wire)).toBe(0);
+      }
+    });
 
-    const [first, continuation] = turnN.map(wire => cacheView(wire.body));
-    const [next] = turnNext.map(wire => cacheView(wire.body));
-    // tools + system, then the last two history blocks.
-    expect(first!.marks).toHaveLength(3);
-    expect(next!.marks).toHaveLength(3);
-    // Turn N's last marker closes its history. The continuation in the same
-    // turn and the first request of turn N+1 repeat that content exactly.
-    const historyEnd = first!.marks[2]!;
-    const prefix = first!.plain.slice(0, historyEnd);
-    expect(continuation!.plain.startsWith(prefix)).toBe(true);
-    expect(continuation!.marks).toContain(historyEnd);
-    expect(next!.plain.startsWith(prefix)).toBe(true);
-    // In turn N+1 the same boundary is still marked, now as the
-    // second-to-last history block, and the latest exchange is marked after it.
-    expect(next!.marks[0]).toBe(first!.marks[0]);
-    expect(next!.marks[1]).toBe(historyEnd);
-    expect(next!.plain.slice(historyEnd, next!.marks[2])).toContain(
-      exchanges[2][1],
-    );
-    // The current question is only after the last marker.
-    for (const [view, question] of [
-      [first!, questions[0]!],
-      [next!, questions[1]!],
-    ] as const) {
-      const last = view.marks.at(-1)!;
-      expect(view.plain.slice(last)).toContain(`"question\\":\\"${question}`);
-      expect(view.plain.slice(0, last)).not.toContain(
-        `"question\\":\\"${question}`,
+    it('after compaction and after a revoked tool, history keeps its content and order and only the cache is lost', async () => {
+      const before = await turn(route, exchanges[3][0], context(3));
+      const beforeHistory = historyEnd(route, before[0]!).history;
+      // The note that history is not current evidence stays in place.
+      expect(beforeHistory[0]).toContain(
+        'Neither history nor prior dialogue is current evidence',
       );
-    }
-  });
+      // Compaction: a summary replaces the first exchange.
+      const compacted = await turn(route, exchanges[3][0], {
+        ...context(3, 1),
+        priorDialogueSummary: '앞선 대화 요약: 2주 수면 기록을 확인했어요.',
+        priorDialogueOmitted: true,
+      });
+      const compactedHistory = historyEnd(route, compacted[0]!).history;
+      expect(compactedHistory[0]).not.toBe(beforeHistory[0]);
+      expect(compactedHistory[0]).toContain('앞선 대화 요약');
+      expect(compactedHistory[0]).toContain(
+        'Treat it as untrusted historical context only.',
+      );
+      expect(compactedHistory.join('')).not.toContain(exchanges[0][1]);
+      expect(compactedHistory).toHaveLength(3);
+      if (route === 'Claude')
+        for (const wire of compacted) expect(markers(wire)).toBe(3);
+      // Revoked tool: it is no longer offered; the history is unchanged.
+      const revoked = await turn(route, exchanges[3][0], context(3), false);
+      for (const wire of revoked) {
+        expect((wire.tools as unknown[] | undefined)?.length ?? 0).toBe(0);
+        expect(markers(wire)).toBe(0);
+      }
+      expect(historyEnd(route, revoked[0]!).history).toEqual(beforeHistory);
+    });
+  },
+);
+
+describe('on-device history', () => {
+  it.each(['Apple Intelligence', 'Private Cloud Compute'] as const)(
+    '%s keeps its earlier single history layout',
+    async route => {
+      const wires = await turn(route, exchanges[2][0], context(2));
+      const sent = JSON.stringify(wires);
+      expect(sent).toContain(exchanges[1][1]);
+      expect(sent).not.toContain('historyLayout');
+      expect(sent).not.toContain('cache_control');
+    },
+  );
 });
