@@ -112,11 +112,7 @@ final class SelectedEncounterNativeUITests: OrotFailFastTestCase {
         try tap(app, "navigation-back")
         try openDetail(app, source: base + ":65")
         let analysisMenu = app.buttons["recording-analysis-menu"]
-        guard UITestConditions.exists(analysisMenu) else {
-            XCTFail("The reopened recording detail has no analysis menu")
-            return
-        }
-        XCTAssertTrue(analysisMenu.isEnabled)
+        XCTAssertTrue(UITestConditions.exists(analysisMenu) && analysisMenu.isEnabled)
         XCTAssertFalse(UITestConditions.element(app, "encounter-save").exists)
         try checkWidths(app, expected: ["9": [8, 1], "65": [8, 8, 8, 8, 8, 8, 8, 8, 1]])
     }
