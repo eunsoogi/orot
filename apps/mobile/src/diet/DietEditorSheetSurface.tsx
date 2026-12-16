@@ -1,3 +1,4 @@
+import { DietEditorModalHeader } from './DietEditorModalHeader';
 import { useState, type ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import {
@@ -5,16 +6,11 @@ import {
   SafeAreaView,
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
-import { t } from '../i18n';
-import { AppButton } from '../layout/AppButton';
-import { AppText } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
-import { appSpacing } from '../layout/appSpacing';
 import { NavigationGeometryProvider } from '../navigation/NavigationGeometryProvider';
 import { useDietFoodSearchRail } from './useDietFoodSearchRail';
 import { DietEditorScrollInsetsContext } from './DietEditorEdgeScrollView';
 import { DietFoodSearchClose } from './DietFoodSearchClose';
-import { appFontSizes } from '../layout/appTypography';
 import {
   NavigationPrimaryActionContext,
   useNavigationPrimaryActionHost,
@@ -111,24 +107,6 @@ function DietEditorSheetStage({
   // A sheet can be substantially narrower than the window on unfolded devices.
   const laneWidth = Math.min(width, maxWidth, measuredWidth ?? width);
   const stacked = laneWidth < 380 || fontScale >= 1.5;
-  const heading = title ? (
-    <AppText
-      accessibilityRole="header"
-      style={[styles.title, !stacked && styles.titleInline]}
-    >
-      {title}
-    </AppText>
-  ) : null;
-  const cancel = (
-    <AppButton
-      disabled={cancelDisabled}
-      onPress={onCancel}
-      size="compact"
-      testID={cancelTestID}
-      title={t('diet.cancel')}
-      variant="cancel"
-    />
-  );
   return (
     <View style={styles.surface} testID={testID}>
       <View
@@ -174,22 +152,18 @@ function DietEditorSheetStage({
               }
               style={[styles.lane, { maxWidth }]}
             >
-              {!hideHeader && (!rail || heading || trailingAction) && (
-                <View style={styles.header}>
-                  {stacked && heading}
-                  <View style={styles.actions}>
-                    {glassClose ? (rail ? null : close) : cancel}
-                    {!stacked && heading}
-                    {trailingAction ??
-                      (heading && !stacked && !rail && (
-                        <View
-                          style={
-                            glassClose ? styles.glassSpacer : styles.spacer
-                          }
-                        />
-                      ))}
-                  </View>
-                </View>
+              {!hideHeader && (!rail || title || trailingAction) && (
+                <DietEditorModalHeader
+                  title={title}
+                  stacked={stacked}
+                  glassClose={glassClose}
+                  glassBack={glassBack}
+                  rail={Boolean(rail)}
+                  trailingAction={trailingAction}
+                  onCancel={onCancel}
+                  cancelDisabled={cancelDisabled}
+                  cancelTestID={cancelTestID}
+                />
               )}
               <DietEditorScrollInsetsContext.Provider value={scrollInsets}>
                 {editRail ? (
@@ -224,26 +198,4 @@ const styles = StyleSheet.create({
     flex: 1,
     width: '100%',
   },
-  header: {
-    gap: appSpacing.xs,
-    paddingHorizontal: appSpacing.lg,
-    paddingVertical: appSpacing.xs,
-  },
-  actions: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    gap: appSpacing.xs,
-  },
-  title: {
-    color: appColors.text,
-    flexShrink: 1,
-    fontSize: appFontSizes.headline,
-    fontWeight: '700',
-    textAlign: 'center',
-  },
-  titleInline: { flex: 1 },
-  spacer: { width: 60 },
-  glassSpacer: { width: 72 },
 });

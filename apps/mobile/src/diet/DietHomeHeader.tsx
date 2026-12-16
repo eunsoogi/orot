@@ -6,6 +6,7 @@ import { useFloatingSettingsInset } from '../layout/floatingSettingsInset';
 import { PageHeading } from '../layout/PageHeading';
 import { pageHeadingHorizontalInset } from '../layout/pageHeadingPresentation';
 import { appFontSizes } from '../layout/appTypography';
+import { NavigationFloatingRouteTitle } from '../navigation/NavigationRouteFloatingHeader';
 import { useNavigationContentFrame } from '../navigation/navigationContentFrame';
 import { appRadii } from '../layout/appRadii';
 import { appSpacing } from '../layout/appSpacing';
@@ -79,14 +80,16 @@ export function DietHomeHeader({
           setMeasuredWidth(layout.width);
       }}
     >
-      <PageHeading
-        handlesFloatingSettings
-        accessibilityFocusKey={focusKey}
-        style={styles.title}
-        testID="diet-title"
-      >
-        {title}
-      </PageHeading>
+      <NavigationFloatingRouteTitle>
+        <PageHeading
+          handlesFloatingSettings
+          accessibilityFocusKey={focusKey}
+          style={styles.title}
+          testID="diet-title"
+        >
+          {title}
+        </PageHeading>
+      </NavigationFloatingRouteTitle>
       <View
         style={[
           styles.actions,
