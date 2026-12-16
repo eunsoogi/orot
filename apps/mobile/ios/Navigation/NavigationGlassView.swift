@@ -96,7 +96,7 @@ final class NavigationGlassSurfaceView: UIView {
         innerActions.isHidden = true
         innerActions.axis = .horizontal
         innerActions.alignment = .center
-        innerActions.spacing = 12
+        innerActions.spacing = NavigationRailActionPlacement.contextualSpacing
         NavigationRailConstraints.configureFlexibleSpace(innerActionsSpacer, in: innerActions)
         for view in [rootBar, innerActions] {
             view.translatesAutoresizingMaskIntoConstraints = false

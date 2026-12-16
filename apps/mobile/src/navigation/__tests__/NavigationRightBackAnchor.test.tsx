@@ -83,8 +83,8 @@ test('allocates the page dock below pinned Back without moving left or bottom co
   const dock = screen.getByTestId('navigation-page-action-surface');
   expect(rail.props.railBackTopInset).toBe(192);
   expect(dock.props.railBackTopInset).toBeUndefined();
-  expect(dock.props.railTopInset).toBe(244);
-  expect(dock.props.railAvailableHeight - dock.props.railBottomInset).toBe(304);
+  expect(dock.props.railTopInset).toBe(252);
+  expect(dock.props.railAvailableHeight - dock.props.railBottomInset).toBe(300);
   expect(rail.props.actions.map((action: { id: string }) => action.id)).toEqual(
     ['back', 'tab-overview', 'tab-diet', 'tab-records', 'tab-settings'],
   );
@@ -107,4 +107,65 @@ test('allocates the page dock below pinned Back without moving left or bottom co
   const bottom = screen.getByTestId('navigation-bar-native-surface');
   expect(bottom.props.layoutMode).toBe('bottom');
   expect(bottom.props.railBackTopInset).toBeUndefined();
+});
+
+test('keeps two mixed Diet-style actions reachable on a tight Duo beside the root tabs', async () => {
+  const controller = createNavigationController<'root'>('root');
+  const share = jest.fn();
+  const remove = jest.fn();
+  const page = (windowHeight: number) => (
+    <NavigationRootLayoutContext.Provider
+      value={{
+        ...right,
+        windowHeight,
+        railTopInset: 20,
+        railBottomInset: 20,
+      }}
+    >
+      <NavigationActionBar
+        controller={controller}
+        rootTabs={{ activeTab: 'diet', onSelect: jest.fn() }}
+        routeBackAction={{ onPress: jest.fn() }}
+        pageActions={[
+          {
+            id: 'share',
+            label: 'Export',
+            testID: 'share',
+            railAnchor: 'top',
+            onPress: share,
+          },
+          {
+            id: 'remove',
+            label: 'Delete',
+            testID: 'remove',
+            railAnchor: 'bottom',
+            destructive: true,
+            onPress: remove,
+          },
+        ]}
+        safeAreaHandledByParent
+      />
+    </NavigationRootLayoutContext.Provider>
+  );
+  const { rerender } = await render(page(434));
+  const rail = screen.getByTestId('navigation-right-rail');
+  const dock = screen.getByTestId('navigation-page-action-surface');
+  const ids = () =>
+    dock.props.actions.map((action: { id: string }) => action.id);
+  expect(rail.props.railBackTopInset).toBeUndefined();
+  expect(dock.props.railTopInset).toBe(20);
+  expect(dock.props.railAvailableHeight - dock.props.railBottomInset).toBe(140);
+  expect(ids()).toEqual(['page:share', 'page:remove']);
+  await act(async () => {
+    dock.props.onAction({ nativeEvent: { id: 'page:share' } });
+    dock.props.onAction({ nativeEvent: { id: 'page:remove' } });
+  });
+  expect(share).toHaveBeenCalledTimes(1);
+  expect(remove).toHaveBeenCalledTimes(1);
+
+  await rerender(page(442));
+  expect(screen.getByTestId('navigation-right-rail')).toBe(rail);
+  expect(rail.props.railBackTopInset).toBe(20);
+  expect(dock.props.railTopInset).toBe(80);
+  expect(ids()).toEqual(['page:share', 'page:remove']);
 });

@@ -51,7 +51,7 @@ test('a top export and a bottom delete split only from 434pt on the right rail',
     });
   // 192 + 48 + 24 (below Back) + 2 × 60 + 12 + 38 = 434.
   expect(fits(434)).toBe(true);
-  for (const height of [358, 400, 433]) expect(fits(height)).toBe(false);
+  for (const height of [358, 400, 421]) expect(fits(height)).toBe(false);
   expect(fits(678, 'left')).toBe(false);
   expect(
     fitsRailAnchorSplit({ layout: duo, actionCount: 1, height: 374 }),
@@ -83,7 +83,7 @@ test.each([358, 400, 433])(
       expect.objectContaining({ id: 'page:delete', destructive: true }),
     ]);
     expect(dock.props.railBottomInset).toBe(38);
-    expect(dock.props.railTopInset).toBe(windowHeight - 38 - 60);
+    expect(dock.props.railTopInset).toBe(windowHeight - 38 - 48);
   },
 );
 

@@ -79,6 +79,13 @@ export function pageActionsForPlacement({
       isDarkAppearance={isDarkAppearance}
       isRail={isRightRail}
       reserveLeadingAction={!hasRootTabs && !isRightRail && hasContextualBack}
+      railAlignment={
+        isRightRail && !anchorDock.split
+          ? hasRootTabs
+            ? 'start'
+            : 'end'
+          : undefined
+      }
       key={routeKey}
       routeKey={routeKey}
       surface={Surface}

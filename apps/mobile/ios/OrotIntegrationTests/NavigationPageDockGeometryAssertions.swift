@@ -7,7 +7,7 @@ import XCTest
 func verifyTopAlignedPageDock(in window: UIWindow, controller: UIViewController) throws {
     let top: CGFloat = 192
     let step: CGFloat = 60 // 48pt target plus the 12pt action interval.
-    for (side, anchor, span) in [("left", "top", CGFloat(108)), ("right", "top", 108), ("left", "default", 120), ("right", "default", 120)] {
+    for (side, anchor, span) in [("left", "top", CGFloat(108)), ("right", "top", 108), ("left", "default", 108), ("right", "default", 108)] {
         let surface = NavigationGlassSurfaceView(frame: controller.view.bounds)
         controller.view.addSubview(surface)
         defer { surface.removeFromSuperview() }
@@ -31,8 +31,7 @@ func verifyTopAlignedPageDock(in window: UIWindow, controller: UIViewController)
         XCTAssertEqual(buttons.count, 2)
         for (index, button) in buttons.enumerated() {
             let frame = button.convert(button.bounds, to: window)
-            let clearance: CGFloat = anchor == "top" ? 0 : 12
-            XCTAssertEqual(frame.midY, top + clearance + 24 + CGFloat(index) * step, accuracy: 0.5)
+            XCTAssertEqual(frame.midY, top + 24 + CGFloat(index) * step, accuracy: 0.5)
             XCTAssertEqual(frame.width, 48, accuracy: 0.5)
             XCTAssertEqual(frame.height, 48, accuracy: 0.5)
             XCTAssertEqual(side == "left" ? frame.minX : window.bounds.width - frame.maxX, 12, accuracy: 0.5)
@@ -95,8 +94,8 @@ func verifyWindowTopBack(in window: UIWindow, controller: UIViewController) thro
     dock.isPageDock = true
     dock.railAvailableHeight = window.bounds.height
     dock.railRightInset = 12
-    dock.railTopInset = safeTop + NavigationRootGlassBar.contextualBackGroupHeight
-    dock.railBottomInset = window.bounds.height - dock.railTopInset - 60
+    dock.railTopInset = safeTop + 60
+    dock.railBottomInset = window.bounds.height - dock.railTopInset - 48
     dock.layoutMode = "right"
     dock.actions = [
         ["id": "page:save", "label": "Save", "accessibilityLabel": "Save", "testID": "page-save"],
@@ -104,8 +103,8 @@ func verifyWindowTopBack(in window: UIWindow, controller: UIViewController) thro
     controller.view.layoutIfNeeded()
     let save = try XCTUnwrap(dock.innerActions.arrangedSubviews.compactMap { $0 as? UIButton }.first)
     let saveFrame = save.convert(save.bounds, to: window)
-    XCTAssertEqual(saveFrame.minY, dock.railTopInset + 12, accuracy: 0.5)
-    XCTAssertGreaterThanOrEqual(saveFrame.minY - frame.maxY, 4)
+    XCTAssertEqual(saveFrame.minY, dock.railTopInset, accuracy: 0.5)
+    XCTAssertEqual(saveFrame.minY - frame.maxY, 12, accuracy: 0.5)
     XCTAssertTrue(window.hitTest(CGPoint(x: saveFrame.midX, y: saveFrame.midY), with: nil) === save)
     XCTAssertTrue(window.hitTest(CGPoint(x: frame.midX, y: frame.midY), with: nil) === button)
 

@@ -1,4 +1,3 @@
-import { appSpacing } from '../layout/appSpacing';
 import {
   NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT,
   NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING,
@@ -12,8 +11,6 @@ interface RailAnchored {
 const step =
   NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT +
   NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING;
-/** Back and a different task, or a task and a destructive one, stay 24pt apart. */
-export const NAVIGATION_RAIL_ANCHOR_SEPARATION = appSpacing.xxl;
 
 /** Top-anchored actions lead the flexible gap; default and bottom ones follow it. */
 export function splitRailAnchors<T extends RailAnchored>(
@@ -27,7 +24,7 @@ export function splitRailAnchors<T extends RailAnchored>(
 
 /**
  * Whether a non-root right rail can hold its top-anchored and bottom-anchored page actions
- * apart: Back, a 24pt separation, every control with its stack gap, and the spacer's gap.
+ * apart: Back at the ordinary control pitch, the page controls, and the spacer's gap.
  * When it cannot, a screen moves its top actions to the body so the rail keeps only the
  * bottom (destructive) action instead of merging them next to it or into More.
  */
@@ -56,13 +53,7 @@ function railAnchorTop(
   layout: RightNavigationRootLayout,
   hasContextualBack: boolean,
 ) {
-  return (
-    layout.railTopInset +
-    (hasContextualBack
-      ? NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT +
-        NAVIGATION_RAIL_ANCHOR_SEPARATION
-      : 0)
-  );
+  return layout.railTopInset + (hasContextualBack ? step : 0);
 }
 
 /**

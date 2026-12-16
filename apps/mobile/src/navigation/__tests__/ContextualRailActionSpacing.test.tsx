@@ -161,8 +161,8 @@ describe.each(routes)(
         expect(group[side]).toBe(host!.railRightInset);
         const end = railAvailableHeight! - group.bottom;
         const centers = [end - 84, end - 24];
-        // The preceding elastic space is not an inter-button gap.
-        expect(centers).toEqual([railTopInset! + 36, railTopInset! + 96]);
+        // Neither side reserves an interval for the non-action at the edge.
+        expect(centers).toEqual([railTopInset! + 24, railTopInset! + 84]);
         expect(centers[1]! - centers[0]!).toBe(60);
         expect(second).toBeDisabled();
         await fireEvent.press(first!);
