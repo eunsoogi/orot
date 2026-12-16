@@ -30,7 +30,7 @@ export const overviewKo = {
   'healthPatterns.question.recordedSleep':
     '기록이 있는 밤의 평균 수면 시간은 얼마였나요?',
   'healthPatterns.observed.mean': '기록이 있는 밤에는 평균 {value} 잤어요.',
-  'healthPatterns.observed.nights': '수면 기록 {count}일분',
+  'healthPatterns.observed.nights': '기록이 있는 밤 평균 {value}',
   'healthPatterns.observed.rule':
     '이 기간에 잠들어 다음 날 깬 기록만 골라 실제로 잔 시간의 평균을 구했어요.',
   'healthPatterns.question.weekpart':
@@ -56,7 +56,8 @@ export const overviewKo = {
   'healthPatterns.otherQuestions': '다른 질문 보기',
   'healthPatterns.questions': '패턴을 찾아볼 질문',
   'healthPatterns.composer': '직접 물어보기',
-  'healthPatterns.savedPeriod': '{from} ~ {to}',
+  'healthPatterns.savedPeriod': '분석 기간 {weeks}주',
+  'healthPatterns.savedPeriodDays': '분석 기간 {days}일',
   'healthPatterns.savedUnavailable': '저장된 비교를 표시할 수 없어요.',
   'healthPatterns.period': '최근 {weeks}주',
   'healthPatterns.preparing': '비교할 수 있는 기록을 확인하고 있어요.',
@@ -89,12 +90,10 @@ export const overviewKo = {
     '두 번째 그룹의 평균 시각이 {diff} 더 늦었어요.',
   'healthPatterns.comparison.earlier':
     '두 번째 그룹의 평균 시각이 {diff} 더 빨랐어요.',
-  'healthPatterns.comparison.timingGroups':
-    '이른 그룹 {low} ({lowCount}쌍), 늦은 그룹 {high} ({highCount}쌍)',
-  'healthPatterns.comparison.amountGroups':
-    '낮은 그룹 {low} ({lowCount}쌍), 높은 그룹 {high} ({highCount}쌍)',
+  'healthPatterns.comparison.timingGroups': '이른 그룹 {low}, 늦은 그룹 {high}',
+  'healthPatterns.comparison.amountGroups': '낮은 그룹 {low}, 높은 그룹 {high}',
   'healthPatterns.comparison.weekpartGroups':
-    '평일 평균 {low} ({lowCount}일), 주말 평균 {high} ({highCount}일)',
+    '평일 평균 {low}, 주말 평균 {high}',
   'healthPatterns.comparison.weekpartHigher':
     '주말 평균이 평일보다 {diff} 높았어요.',
   'healthPatterns.comparison.weekpartLower':

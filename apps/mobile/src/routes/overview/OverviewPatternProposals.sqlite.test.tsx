@@ -5,6 +5,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { deferred } from '../../../test-support/deferred';
 import { notifyChatGPTAccountChanged } from '../../providers/selection/chatGPTServices';
 import { t } from '../../i18n';
+import { confirmHealthPatternRecommendationGeneration } from '../../healthEvidence/healthContext/healthPatternSummary';
 import {
   ownedPatternScreenFixture as fixture,
   modelResult,
@@ -41,7 +42,7 @@ test('an explicit gesture reaches the selected model on a live summary and can b
         ],
       }),
     );
-    const storage = await f.mount('dense');
+    const storage = await f.mount('daily', 1);
     let requests = 0;
     for (const weeks of [4, 8, 2]) {
       if (weeks !== 4)
@@ -52,15 +53,27 @@ test('an explicit gesture reaches the selected model on a live summary and can b
         );
       const button = await other();
       const count = rows().length;
-      expect(count).toBeGreaterThanOrEqual(3);
+      expect(count).toBe(3);
+      const read = f.summary.mock.calls.at(-1)![0];
+      const summary = await f.summary.mock.results.at(-1)!.value;
+      expect(read.signal.aborted).toBe(false);
+      expect(await confirmHealthPatternRecommendationGeneration(summary)).toBe(
+        true,
+      );
+      expect(f.recommend).toHaveBeenCalledTimes(requests);
       expect(screen.queryByText(worded)).toBeNull();
       expect(f.generate).toHaveBeenCalledTimes(requests);
       await fireEvent.press(button);
       requests++;
       await waitFor(() => expect(f.generate).toHaveBeenCalledTimes(requests));
       expect(await screen.findByText(worded)).toBeVisible();
+      expect(f.recommend).toHaveBeenCalledTimes(requests);
+      expect(f.recommend.mock.calls.at(-1)![0].summary).toBe(summary);
+      expect(await confirmHealthPatternRecommendationGeneration(summary)).toBe(
+        true,
+      );
       expect(rows().length).toBe(count);
-      const requested = f.summary.mock.calls.at(-1)![0].window;
+      const requested = read.window;
       const wire = JSON.stringify(f.generate.mock.calls.at(-1)![0].messages);
       expect(wire).toContain(requested.fromInclusive);
       expect(wire).toContain(requested.toExclusive);

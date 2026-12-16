@@ -3,7 +3,8 @@ import { appStateHarness } from './overviewHealthPatternAppStateFixtures';
 import { createRecordRepository } from '@orot/storage';
 import { healthObservation } from '../../../../../../packages/storage/__tests__/localQueryTestSupport';
 
-export type PatternRecords = 'weight' | 'pressure' | 'weekdays' | 'dense';
+export type PatternRecords =
+  'weight' | 'pressure' | 'weekdays' | 'daily' | 'dense';
 export async function seedDensePatternObservations(
   repository: ReturnType<typeof createRecordRepository>,
   now: Date,
@@ -44,7 +45,10 @@ export async function seedDensePatternObservations(
     const bedtime = new Date(sample);
     bedtime.setDate(bedtime.getDate() - 1);
     bedtime.setHours(22, 0, 0, 0);
-    if (!dense && ![2, 3, 4].includes(bedtime.getDay())) continue;
+    // The sparse profile contains only Tuesday–Thursday wake dates. The
+    // daily control differs only by including the other nights.
+    if (records === 'weekdays' && ![2, 3, 4].includes(sample.getDay()))
+      continue;
     const hours = !dense
       ? 7
       : sample.getDay() === 0 || sample.getDay() === 6
