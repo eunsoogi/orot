@@ -1,4 +1,8 @@
-import type { LanguageModelRequest, LanguageModelResponse } from '@orot/model-runtime';
+import type {
+  LanguageModelRequest,
+  LanguageModelResponse,
+  NativeRequestHandoffFence,
+} from '@orot/model-runtime';
 
 export type AppleAvailabilityStatus =
   | 'available'
@@ -26,9 +30,7 @@ export interface AppleCancellationSignal {
 }
 
 /** App-owned request fence. Neither the model nor the serialized bridge payload sees it. */
-export type AppleNativeHandoffFence = () => Promise<
-  { current(): boolean; dispose(): void } | undefined
->;
+export type AppleNativeHandoffFence = NativeRequestHandoffFence;
 
 export interface AppleGenerationOptions {
   readonly nativeHandoffFence?: AppleNativeHandoffFence;
