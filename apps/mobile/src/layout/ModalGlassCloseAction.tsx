@@ -15,7 +15,7 @@ export function ModalGlassCloseAction({
   disabled,
   testID,
   rail,
-  railAction,
+  railActions = [],
   back = false,
   actionId,
 }: {
@@ -24,7 +24,7 @@ export function ModalGlassCloseAction({
   testID: string;
   rail?: NonNullable<ReturnType<typeof usePhotoViewerRail>>;
   actionId: string;
-  railAction?: NavigationRouteAction;
+  railActions?: readonly NavigationRouteAction[];
   back?: boolean;
 }) {
   const dark = useColorScheme() === 'dark';
@@ -46,30 +46,28 @@ export function ModalGlassCloseAction({
       testID,
     },
   ];
-  if (rail && railAction)
-    actions.push({
-      id: railAction.id,
-      label: railAction.label,
-      accessibilityLabel: railAction.accessibilityLabel,
-      testID: railAction.testID,
-      systemImageName: railAction.systemImageName,
-      disabled: railAction.disabled,
-      busy: railAction.busy,
-      railAnchor: 'top',
-    });
+  if (rail)
+    for (const action of railActions)
+      actions.push({
+        id: action.id,
+        label: action.label,
+        accessibilityLabel: action.accessibilityLabel,
+        testID: action.testID,
+        systemImageName: action.systemImageName,
+        disabled: action.disabled,
+        busy: action.busy,
+        destructive: action.destructive,
+        railAnchor: 'top',
+      });
   const activate = (id: string) => {
-    if (id === actionId) dismiss();
-    else if (
-      rail &&
-      railAction?.id === id &&
-      !railAction.disabled &&
-      !railAction.busy
-    )
-      return railAction.onPress();
+    if (id === actionId) return dismiss();
+    const action = rail && railActions.find(item => item.id === id);
+    if (action && !action.disabled && !action.busy) return action.onPress();
   };
   return (
     <NavigationGlassSurface
       actions={actions}
+      clearChrome={railActions.length > 0 ? true : undefined}
       isPageDock
       layoutMode={rail?.side ?? 'bottom'}
       onAction={({ nativeEvent }) => {
@@ -103,6 +101,9 @@ export function ModalGlassCloseAction({
             key={action.id}
             accessibilityLabel={action.accessibilityLabel}
             disabled={Boolean(action.disabled)}
+            busy={action.busy}
+            destructive={action.destructive}
+            clearChrome={railActions.length > 0}
             isDarkAppearance={dark}
             onPress={() => activate(action.id)}
             symbol={action.systemImageName}

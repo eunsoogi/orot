@@ -7,14 +7,14 @@ export function DietFoodSearchClose({
   disabled,
   testID,
   rail,
-  railAction,
+  railActions,
   back = false,
 }: {
   close: () => void;
   disabled?: boolean;
   testID: string;
   rail?: DietFoodSearchRail;
-  railAction?: NavigationRouteAction;
+  railActions?: readonly NavigationRouteAction[];
   back?: boolean;
 }) {
   return (
@@ -24,7 +24,7 @@ export function DietFoodSearchClose({
       close={close}
       disabled={disabled}
       rail={rail}
-      railAction={railAction}
+      railActions={railActions}
       testID={testID}
     />
   );
