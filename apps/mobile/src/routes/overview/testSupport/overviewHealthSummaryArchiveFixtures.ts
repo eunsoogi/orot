@@ -1,3 +1,4 @@
+import { requestSharedBack } from '../../../../test-support/requestSharedBack';
 import type { AiFeatureServiceDependencies } from '../../../aiFeatures/integration/featureServiceDependencies';
 import {
   fireEvent,
@@ -82,7 +83,7 @@ export async function expectPatternFinderAndSavedSummary(
     screen.queryByTestId('overview-artifact-health-summary-create'),
   ).toBeNull();
   expect(screen.queryByText(body)).toBeNull();
-  await fireEvent.press(screen.getByTestId('navigation-back'));
+  await requestSharedBack();
   await fireEvent.press(
     await screen.findByTestId('conversation-composer-history'),
   );

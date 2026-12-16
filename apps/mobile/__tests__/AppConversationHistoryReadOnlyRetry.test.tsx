@@ -1,3 +1,4 @@
+import { requestSharedBack } from '../test-support/requestSharedBack';
 import '../test-support/mocks/backupReady';
 import '../test-support/mocks/safeArea';
 import {
@@ -94,7 +95,7 @@ test('the Overview History fail/retry restores the same local conversation witho
     ).toBe(1);
     expect(send).not.toHaveBeenCalled();
 
-    await fireEvent.press(screen.getByTestId('navigation-back'));
+    await requestSharedBack();
     expect(
       await screen.findByTestId('rag-conversation-input'),
     ).toHaveDisplayValue(draft);

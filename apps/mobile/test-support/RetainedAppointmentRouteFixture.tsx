@@ -11,8 +11,10 @@ import { appContentLayoutOwner } from '../src/navigation/appContentLayoutPolicy'
 /** Preserves legacy appointment editing/guard evidence without restoring the removed classification entry. */
 export function RetainedAppointmentRouteFixture({
   repository,
+  compactChrome,
 }: {
   readonly repository: AppointmentRepository;
+  readonly compactChrome?: boolean;
 }) {
   const controller = useMemo(() => {
     const value = createNavigationController<'medical-manual' | 'schedule'>(
@@ -25,6 +27,7 @@ export function RetainedAppointmentRouteFixture({
   return (
     <NavigationRouteAdapter
       controller={controller}
+      compactChrome={compactChrome}
       contentLayoutOwner={appContentLayoutOwner}
     >
       {({ route }) =>
