@@ -1,4 +1,6 @@
 import { selectedVisitView } from './rebindConversationVisitCandidates';
+import { isSelectedPatternLocator } from '../../storage/savedPatternAttachment';
+import { readSelectedPatternDocument } from './readSelectedPatternDocument';
 import type { SavedGeneratedConversationSource } from '../../conversationTools/conversationArtifactSources';
 import { referenceOnly } from '../../diseaseHypotheses/resultValidation';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
@@ -29,6 +31,24 @@ export async function restoreConversationParentSource(
   | null
   | undefined
 > {
+  if (isSelectedPatternLocator(source.reference.locator)) {
+    const readSource = (current: AbortSignal) =>
+      readSelectedPatternDocument(data, source.id, source.revision, current);
+    if ((await readSource(signal)).status !== 'available' || signal.aborted)
+      return null;
+    return {
+      sourceStatus: 'unknown',
+      reference: referenceOnly(
+        registry.add({
+          reference: source.reference,
+          content: '',
+          readSource,
+          validate: async current =>
+            (await readSource(current)).status === 'available',
+        }),
+      ),
+    };
+  }
   const discovery = await data.conversationArtifactDiscovery?.(registry);
   if (!discovery || signal.aborted) return null;
   const readSource = async (

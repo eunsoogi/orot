@@ -1,3 +1,7 @@
+import {
+  getSharedBack,
+  requestSharedBack,
+} from '../test-support/requestSharedBack';
 import '../test-support/mocks/backupReady';
 import '../test-support/mocks/bloodPressureImport';
 import '../test-support/mocks/observationImport';
@@ -77,12 +81,15 @@ test.each(['compact', 'duo'] as const)(
     expect(screen.queryByText(providerSelectionText.introduction)).toBeNull();
     expect(screen.getByTestId('chatgpt-account-privacy')).toBeVisible();
     expect(screen.getByTestId('chatgpt-account-privacy-policy')).toBeVisible();
-    await fireEvent.press(screen.getByTestId('navigation-back'));
+    const backKind = layout === 'duo' ? 'visible' : 'gesture';
+    expect(getSharedBack().kind).toBe(backKind);
+    await requestSharedBack();
     expect(
       await screen.findByTestId('settings-external-provider-list'),
     ).toBeTruthy();
     expect(screen.queryByTestId('provider-option-0')).toBeNull();
-    await fireEvent.press(screen.getByTestId('navigation-back'));
+    expect(getSharedBack().kind).toBe(backKind);
+    await requestSharedBack();
     await waitFor(() =>
       expect(screen.getByTestId('settings-title')).toBeTruthy(),
     );
@@ -140,7 +147,7 @@ test('keeps model selection and account management on separate Settings screens'
   expect(services.signIn).not.toHaveBeenCalled();
   expect(services.signOut).not.toHaveBeenCalled();
 
-  await fireEvent.press(screen.getByTestId('navigation-back'));
+  await requestSharedBack();
   expect(await screen.findByTestId('settings-title')).toBeTruthy();
   await fireEvent.press(screen.getByTestId('settings-open-accounts'));
   expect(await screen.findByTestId('settings-accounts-screen')).toBeTruthy();
@@ -204,7 +211,7 @@ test('keeps sign-in on the Settings account detail until shared Back is confirme
     expect(screen.getByTestId('chatgpt-cancel-sign-in')).toBeTruthy(),
   );
 
-  await fireEvent.press(screen.getByTestId('navigation-back'));
+  await requestSharedBack();
   await waitFor(() => expect(alert).toHaveBeenCalledTimes(1));
   expect(alert.mock.calls[0]?.[0]).toBe(
     navigationText.leaveAccountConnection.title,
@@ -213,13 +220,13 @@ test('keeps sign-in on the Settings account detail until shared Back is confirme
   expect(screen.getByTestId('chatgpt-cancel-sign-in')).toBeTruthy();
   expect(cancelSignIn).not.toHaveBeenCalled();
 
-  await fireEvent.press(screen.getByTestId('navigation-back'));
+  await requestSharedBack();
   await waitFor(() => expect(alert).toHaveBeenCalledTimes(2));
   await pressAlertButton(alert, 1);
   expect(
     await screen.findByTestId('settings-external-provider-list'),
   ).toBeTruthy();
-  await fireEvent.press(screen.getByTestId('navigation-back'));
+  await requestSharedBack();
   await waitFor(() =>
     expect(screen.getByTestId('settings-title')).toBeTruthy(),
   );

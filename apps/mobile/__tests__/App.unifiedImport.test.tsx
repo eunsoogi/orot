@@ -1,3 +1,4 @@
+import { requestSharedBack } from '../test-support/requestSharedBack';
 import '../test-support/mocks/backupReady';
 import '../test-support/mocks/bloodPressureImport';
 import '../test-support/mocks/observationImport';
@@ -160,20 +161,20 @@ test('keeps imported records in Records and only reclassifies and reconfirms an 
     );
     expect(await view.findByTestId(syncTitle)).toBeTruthy();
     expect(view.queryByTestId('unified-import-start')).toBeNull();
-    await fireEvent.press(view.getByTestId('navigation-back'));
+    await requestSharedBack();
     expect(
       (await view.findByTestId('health-record-filter-heart_rate')).props
         .accessibilityState?.selected,
     ).toBe(true);
     expect(view.queryByTestId(syncTitle)).toBeNull();
 
-    await fireEvent.press(view.getByTestId('navigation-back'));
+    await requestSharedBack();
     await fireEvent.press(await view.findByTestId('navigation-tab-settings'));
     await fireEvent.press(
       await view.findByTestId('settings-open-permissions-and-sync'),
     );
     expect(await view.findByTestId(syncTitle)).toBeTruthy();
-    await fireEvent.press(view.getByTestId('navigation-back'));
+    await requestSharedBack();
     expect(await view.findByTestId('settings-title')).toBeTruthy();
     expect(configureLocalHealthKitAutoSync).not.toHaveBeenCalled();
     expect(importLocalCommonObservations).not.toHaveBeenCalled();

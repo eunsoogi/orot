@@ -21,6 +21,7 @@ import type {
   NavigationRouteAction,
   NavigationRouteBackAction,
 } from './useNavigationPrimaryAction';
+import { NavigationCompactChromeContext } from './NavigationTopChrome';
 import { appSpacing } from '../layout/appSpacing';
 
 export type NavigationSurfaceProps = NavigationGlassSurfaceProps;
@@ -74,6 +75,7 @@ export function NavigationActionBar<Name extends string>({
   rootTabs,
 }: NavigationActionBarProps<Name>) {
   const snapshot = useNavigationSnapshot(controller);
+  const chrome = useContext(NavigationCompactChromeContext);
   const isDarkAppearance = useColorScheme() === 'dark';
   const [systemKeyboardHeight, setSystemKeyboardHeight] = useState(0);
   // Under the navigation root, follow its ownership-checked keyboard state so
@@ -129,13 +131,25 @@ export function NavigationActionBar<Name extends string>({
     testID: 'navigation-back',
   };
 
+  const visible = nativeBindings.actions.filter(
+    action =>
+      !(chrome.moveSettings && action.id === 'tab-settings') &&
+      !(chrome.hideBack && action.id === 'back'),
+  );
+  const directPages =
+    chrome.directCount === null
+      ? pageActions
+      : pageActions.slice(0, chrome.directCount);
+  const directPrimary = chrome.directCount === 0 ? undefined : primaryAction;
+  if (!visible.length && !directPages.length && !directPrimary) return null;
   const actions = (
     <View
       style={rootTabs ? styles.rootTabs : styles.actions}
       testID="bottom-navigation-action-bar"
     >
       {/* Keep contextual Back first, ahead of persistent root tabs in the rail. */}
-      {routeBackAction || (snapshot.canGoBack && !rootTabs) ? (
+      {!chrome.hideBack &&
+      (routeBackAction || (snapshot.canGoBack && !rootTabs)) ? (
         <NavigationActionButton {...fallbackBack} />
       ) : null}
       {rootTabs ? (
@@ -143,6 +157,7 @@ export function NavigationActionBar<Name extends string>({
           controller={controller}
           disabled={backDisabled}
           rootTabs={rootTabs}
+          hideSettings={chrome.moveSettings}
         />
       ) : null}
     </View>
@@ -152,15 +167,15 @@ export function NavigationActionBar<Name extends string>({
     rootTabs && !isKeyboardVisible && !safeAreaHandledByParent;
   return (
     <NavigationActionBarPresentation
-      actions={nativeBindings.actions}
+      actions={visible}
       bottomActions={actions}
       fallbackRailBack={<NavigationActionButton {...fallbackBack} rail />}
       isDarkAppearance={isDarkAppearance}
       keyboardHeight={isKeyboardVisible ? keyboardHeight : 0}
       keyboardVisible={isKeyboardVisible}
       onAction={nativeBindings.onAction}
-      primaryAction={primaryAction}
-      pageActions={pageActions}
+      primaryAction={directPrimary}
+      pageActions={directPages}
       pageActionsDisabled={snapshot.isTransitioning}
       routeKey={routeKey}
       reclaimRootTabInset={Boolean(reclaimRootTabInset)}

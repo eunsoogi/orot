@@ -1,3 +1,4 @@
+import { requestSharedBack } from '../test-support/requestSharedBack';
 import '../test-support/mocks/backupReady';
 import '../test-support/mocks/conversationExecution';
 import '../test-support/mocks/ownedMemoryDatabase';
@@ -64,7 +65,7 @@ test('stock Overview keeps its generated possibility report on sibling tab retur
     // The pushed analysis covers root tabs. Back restores the dashboard, whose
     // saved launcher is the retained report surface during a sibling-tab trip.
     expect(screen.queryByTestId('navigation-tab-records')).toBeNull();
-    await fireEvent.press(screen.getByTestId('navigation-back'));
+    await requestSharedBack();
     const savedStatus = () =>
       within(
         screen.getByTestId('overview-open-analysis-possibilities'),
