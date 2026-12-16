@@ -145,6 +145,8 @@ export function FeatureDietModelPanel({
     section.active && pending
       ? {
           label,
+          id: 'confirm-diet-model',
+          cancelID: 'cancel-diet-model',
           testID: 'provider-selection-confirm',
           blocked: disabled,
           busy: saving,

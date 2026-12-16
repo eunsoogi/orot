@@ -174,6 +174,8 @@ export function CalendarModelSettingsPanel({
     featureSection?.active && pending
       ? {
           label: t('modelSettings.confirmLanguage'),
+          id: 'confirm-calendar-model',
+          cancelID: 'cancel-calendar-model',
           testID: 'provider-selection-confirm',
           blocked: !canConfirm,
           busy: saving,

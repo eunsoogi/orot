@@ -8,8 +8,9 @@ import {
   NavigationSurfacePosition,
   NavigationRailBackPosition,
 } from './NavigationSurfacePosition';
-import { NavigationPageActionDock } from './NavigationPageActionDock';
-import { NavigationBottomPageActions } from './NavigationBottomPageActions';
+import { pageActionsForPlacement } from './navigationActionBarPagePlacement';
+import { NavigationCommitControls } from './NavigationCommitControls';
+import { navigationDirectCommitPlan } from './navigationDirectCommitPlan';
 import { useBottomNavigationRow } from './useBottomNavigationRow';
 import { useBottomActionMenu } from './useBottomActionMenu';
 import { NavigationBarHost } from './NavigationBarHost';
@@ -102,16 +103,25 @@ export function NavigationActionBarPresentation({
     isRightRail,
     bottomStatus: row.status,
   });
+  const commit = navigationDirectCommitPlan({
+    actions: taskActions,
+    directBottom: managedBottom && row.status === 'ready' ? row.directPage : [],
+    railCapacity: anchorDock.capacity,
+    canUseRail: isRightRail && !keyboardSuspended,
+  });
+  const overflowPages = row.overflowPages.filter(commit.includes);
+  const overflow =
+    row.overflowNavigation.length > 0 || overflowPages.length > 0;
   const showMore = useBottomActionMenu({
     routeKey,
     navigation: laneActions,
-    pages: taskActions,
+    pages: taskActions.filter(commit.includes),
     overflowNavigationIds: keyboardSuspended
       ? compactRail.overflow
       : row.overflowNavigation.map(action => action.id),
     overflowPageIds: keyboardSuspended
-      ? taskActions.map(action => action.id)
-      : row.overflowPages.map(action => action.id),
+      ? taskActions.filter(commit.includes).map(action => action.id)
+      : overflowPages.map(action => action.id),
     disabled: pageActionsDisabled,
     onNavigation: onAction,
   });
@@ -122,7 +132,7 @@ export function NavigationActionBarPresentation({
   const displayedNavigation = keyboardSuspended
     ? compactRail.actions
     : singleRow
-      ? hasRootTabs && !row.plan?.centeredRoot && row.overflow
+      ? hasRootTabs && !row.plan?.centeredRoot && overflow
         ? [
             ...row.directNavigation,
             { ...row.more, disabled: pageActionsDisabled },
@@ -148,47 +158,26 @@ export function NavigationActionBarPresentation({
   const hostStyle: StyleProp<ViewStyle> = isRightRail
     ? [styles.railHost, railFrameStyle]
     : styles.safeArea;
-  // Keep transiently occluded controls out of native hit testing and VoiceOver.
-  const pageDock = keyboardSuspended ? null : managedBottom ? (
-    singleRow && (row.directPage.length > 0 || row.includePageMore) ? (
-      <NavigationBottomPageActions
-        actions={row.directPage}
-        disabled={pageActionsDisabled}
-        height={row.bottomHeight}
-        includeMore={row.includePageMore}
-        isDarkAppearance={isDarkAppearance}
-        onMore={showMore}
-        pageWidths={row.pageWidths}
-        moreWidth={row.moreWidth}
-        surface={Surface}
-      />
-    ) : null
-  ) : taskActions.length ? (
-    <NavigationPageActionDock
-      actions={taskActions}
-      capacity={isRightRail ? anchorDock.capacity : 1}
-      disabled={pageActionsDisabled}
-      isDarkAppearance={isDarkAppearance}
-      isRail={isRightRail}
-      splitRail={anchorDock.split}
-      reserveLeadingAction={!hasRootTabs && !isRightRail && hasContextualBack}
-      key={routeKey}
-      routeKey={routeKey}
-      surface={Surface}
-      surfaceProps={
-        rightLayout
-          ? {
-              layoutMode: rightLayout.railSide ?? 'right',
-              railTopInset: anchorDock.railTopInset,
-              railBottomInset: anchorDock.railBottomInset,
-              railRightInset: rightLayout.railRightInset,
-              railAvailableHeight: railHeight,
-              style: styles.railSurface,
-            }
-          : { layoutMode: 'bottom' }
-      }
-    />
-  ) : null;
+  const pageDock = pageActionsForPlacement({
+    Surface,
+    taskActions,
+    commit,
+    keyboardSuspended,
+    managedBottom,
+    singleRow,
+    row,
+    overflow,
+    pageActionsDisabled,
+    isDarkAppearance,
+    showMore,
+    isRightRail,
+    anchorDock,
+    rightLayout,
+    hasRootTabs,
+    hasContextualBack,
+    railHeight,
+    routeKey,
+  });
   const surfacePosition = (
     <NavigationSurfacePosition
       reclaimRootTabInset={
@@ -236,6 +225,17 @@ export function NavigationActionBarPresentation({
       isRightRail={isRightRail}
       keyboardVisible={keyboardVisible}
       pageDock={pageDock}
+      commitFallback={
+        <NavigationCommitControls
+          {...commit}
+          disabled={pageActionsDisabled}
+          sideInset={
+            rightLayout?.railSide === 'left'
+              ? { marginLeft: railFrameStyle?.width }
+              : { marginRight: railFrameStyle?.width }
+          }
+        />
+      }
       pageWidth={pageWidth}
       safeAreaHandledByParent={safeAreaHandledByParent}
       singleRow={singleRow}

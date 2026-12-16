@@ -79,6 +79,8 @@ export function ProviderSelectionFooter({
     featureLayout && registerActions && option
       ? {
           label: t('modelSettings.confirmLanguage'),
+          id: 'confirm-provider',
+          cancelID: 'cancel-provider-selection',
           testID: 'provider-selection-confirm',
           blocked: !canConfirm,
           busy: saving,

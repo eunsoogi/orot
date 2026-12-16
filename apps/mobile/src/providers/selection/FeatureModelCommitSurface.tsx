@@ -7,15 +7,15 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { StyleSheet, View } from 'react-native';
-import { AppButton } from '../../layout/AppButton';
-import { AppText } from '../../layout/AppText';
-import { appColors } from '../../layout/appColors';
-import { appSpacing } from '../../layout/appSpacing';
-import { providerCatalogContentInset } from '../../layout/providerSettingsPresentation';
+import type { NavigationRouteAction } from '../../navigation/useNavigationPrimaryAction';
+import { NavigationPrimaryActionContext } from '../../navigation/useNavigationPrimaryAction';
+import { useNavigationRouteActions } from '../../navigation/useNavigationRouteActions';
+import { NavigationCommitControls } from '../../navigation/NavigationCommitControls';
 import { t } from '../../i18n';
 
 type Commit = Readonly<{
+  id?: string;
+  cancelID?: string;
   label: string;
   testID: string;
   blocked: boolean;
@@ -54,11 +54,39 @@ export function FeatureModelCommitHost({
 
 export function useFeatureModelCommit(action: Commit | undefined) {
   const publish = useContext(Host);
+  const routeHost = useContext(NavigationPrimaryActionContext);
+  const actions: NavigationRouteAction[] = action
+    ? [
+        {
+          id: action.id ?? action.testID,
+          label: action.label,
+          accessibilityLabel: action.label,
+          testID: action.testID,
+          systemImageName: 'checkmark',
+          navigationPriority: 'primary',
+          disabled: action.blocked || action.busy,
+          busy: action.busy,
+          directCommit: { kind: 'save', reason: action.reason },
+          onPress: action.onSave,
+        },
+        {
+          id: action.cancelID ?? 'cancel-feature-model',
+          label: t('provider.selection.cancel'),
+          accessibilityLabel: t('provider.selection.cancel'),
+          testID: 'provider-selection-cancel',
+          systemImageName: 'xmark',
+          disabled: action.busy,
+          directCommit: { kind: 'cancel' },
+          onPress: action.onCancel,
+        },
+      ]
+    : [];
+  useNavigationRouteActions(actions, Boolean(publish && routeHost && action));
   const current = useRef(action);
   current.current = action;
   const { label, testID, blocked, busy, reason } = action ?? {};
   useLayoutEffect(() => {
-    if (!publish || !label || !testID) return;
+    if (!publish || routeHost || !label || !testID) return;
     let alive = true;
     const retire = publish({
       token: Symbol(testID),
@@ -83,7 +111,7 @@ export function useFeatureModelCommit(action: Commit | undefined) {
       alive = false;
       retire();
     };
-  }, [publish, label, testID, blocked, busy, reason]);
+  }, [publish, routeHost, label, testID, blocked, busy, reason]);
   return publish !== null;
 }
 
@@ -91,42 +119,21 @@ export function FeatureModelCommitSurface() {
   const action = useContext(Visible);
   if (!action) return null;
   return (
-    <View style={styles.footer} testID="feature-model-commit">
-      {action.reason ? (
-        <AppText accessibilityRole="status" style={styles.message}>
-          {action.reason}
-        </AppText>
-      ) : null}
-      <View style={styles.controls}>
-        <AppButton
-          style={styles.button}
-          title={t('provider.selection.cancel')}
-          testID="provider-selection-cancel"
-          variant="neutral"
-          disabled={action.busy}
-          onPress={action.onCancel}
-        />
-        <AppButton
-          style={styles.button}
-          title={action.label}
-          testID={action.testID}
-          disabled={action.blocked}
-          busy={action.busy}
-          onPress={action.onSave}
-        />
-      </View>
-    </View>
+    <NavigationCommitControls
+      reason={action.reason}
+      save={{
+        label: action.label,
+        testID: action.testID,
+        disabled: action.blocked,
+        busy: action.busy,
+        onPress: action.onSave,
+      }}
+      cancel={{
+        label: t('provider.selection.cancel'),
+        testID: 'provider-selection-cancel',
+        disabled: action.busy,
+        onPress: action.onCancel,
+      }}
+    />
   );
 }
-
-const styles = StyleSheet.create({
-  footer: {
-    backgroundColor: appColors.surface,
-    paddingHorizontal: providerCatalogContentInset,
-    paddingVertical: appSpacing.sm,
-    gap: appSpacing.sm,
-  },
-  message: { color: appColors.secondary },
-  controls: { flexDirection: 'row', flexWrap: 'wrap', gap: appSpacing.sm },
-  button: { flexGrow: 1, minWidth: 112 },
-});

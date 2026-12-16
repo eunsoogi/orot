@@ -4,7 +4,6 @@ import {
   fireEvent,
   screen,
   waitFor,
-  within,
 } from '@testing-library/react-native';
 import {
   ModelSettingsServicesContext,
@@ -69,8 +68,8 @@ export async function chooseVoicePair(
 
 export async function saveFeatureModel(voice = false) {
   const id = voice ? 'voice-settings-save' : 'provider-selection-confirm';
-  const surface = await screen.findByTestId('feature-model-commit');
-  const button = within(surface).getByTestId(id);
+  // The measured native dock or its fallback owns this same accessible action.
+  const button = await screen.findByTestId(id);
   expect(screen.getAllByTestId(id)).toHaveLength(1);
   expect(button).toBeVisible();
   await waitFor(() => expect(button).toBeEnabled());

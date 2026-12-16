@@ -51,6 +51,8 @@ export function useVoiceSettingsSavePresentation({
     featureSection && active
       ? {
           label: saveLabel,
+          id: 'confirm-voice-model',
+          cancelID: 'cancel-voice-model',
           testID: 'voice-settings-save',
           blocked: saveDisabled,
           busy: saving,
