@@ -1,3 +1,5 @@
+import { canDiscloseSelectedFile } from '../../agent/execution/selectedFileConsentScope';
+import { SettingsSelectedFileConsentChoice } from '../../agent/execution/SettingsSelectedFileConsentChoice';
 import type { ReactNode } from 'react';
 import { ModelSettingsConsentDisclosure } from '../../agent/execution/ModelSettingsConsentDisclosure';
 import { settingsConsentRecipient } from '../../agent/execution/settingsConsentRecipient';
@@ -18,6 +20,32 @@ import {
   apiKeySelectionNotices,
 } from '../apiKey/ApiKeyVendorNotices';
 
+/** A concrete recipient and active choice are required, so callers can omit
+ * the entire confirmation stack when no child actually needs this row. */
+export function selectedFileConsentControl(
+  option: ProviderSelectionOption | null | undefined,
+  selectedFile:
+    | {
+        readonly enabled: boolean;
+        readonly setEnabled: (checked: boolean) => void;
+      }
+    | undefined,
+  disabled: boolean,
+) {
+  const recipient =
+    option && selectedFile && canDiscloseSelectedFile(option)
+      ? settingsConsentRecipient(option.provider.id)
+      : undefined;
+  return selectedFile && recipient ? (
+    <SettingsSelectedFileConsentChoice
+      recipient={recipient}
+      value={selectedFile.enabled}
+      onChange={selectedFile.setEnabled}
+      disabled={disabled}
+    />
+  ) : null;
+}
+
 interface ProviderSelectionConfirmationProps {
   readonly option: ProviderSelectionOption;
   readonly blockedMessage: string | null;
@@ -25,10 +53,12 @@ interface ProviderSelectionConfirmationProps {
   readonly saving: boolean;
   readonly onConfirm: () => void;
   readonly onCancel: () => void;
+  readonly allowInlineCancel?: boolean;
   readonly hasActionDock?: boolean;
   readonly consentChoices?: ReactNode;
   readonly consentSlot?: 'conversation' | 'calendar';
   readonly inlineConsent?: boolean;
+  readonly hideHelperCopy?: boolean;
   readonly summaryAbove?: boolean;
   readonly retainLocalPrivacy?: boolean;
 }
@@ -41,12 +71,22 @@ export default function ProviderSelectionConfirmation({
   onConfirm,
   onCancel,
   hasActionDock = false,
+  allowInlineCancel = true,
   consentSlot = 'conversation',
   inlineConsent = true,
+  hideHelperCopy = false,
   summaryAbove = false,
   retainLocalPrivacy = false,
   consentChoices,
 }: ProviderSelectionConfirmationProps) {
+  if (
+    hideHelperCopy &&
+    summaryAbove &&
+    hasActionDock &&
+    !blockedMessage &&
+    !consentChoices
+  )
+    return null;
   const local = option.privacyBoundary === 'on-device';
   const summary = (
     <Text style={styles.summaryText}>
@@ -61,7 +101,8 @@ export default function ProviderSelectionConfirmation({
           {blockedMessage}
         </Text>
       ) : null}
-      {(local ? !summaryAbove || retainLocalPrivacy : inlineConsent) ? (
+      {!hideHelperCopy &&
+      (local ? !summaryAbove || retainLocalPrivacy : inlineConsent) ? (
         <View style={styles.privacy}>
           <AppSymbol name="checkmark.shield.fill" />
           <Text
@@ -80,13 +121,14 @@ export default function ProviderSelectionConfirmation({
           </Text>
         </View>
       ) : null}
-      {inlineConsent && !local ? (
+      {!hideHelperCopy && inlineConsent && !local ? (
         <ApiKeyVendorNotices
           notices={apiKeySelectionNotices(option.provider.id)}
           testID="provider-selection-vendor-notice"
         />
       ) : null}
-      {inlineConsent &&
+      {!hideHelperCopy &&
+      inlineConsent &&
       !local &&
       settingsConsentRecipient(option.provider.id) ? (
         <ModelSettingsConsentDisclosure
@@ -95,17 +137,17 @@ export default function ProviderSelectionConfirmation({
         />
       ) : null}
       {consentChoices}
-      {option.billingEntity ? (
+      {!hideHelperCopy && option.billingEntity ? (
         <Text style={styles.usageCost} testID="provider-selection-usage-cost">
           {t('apiKeyProvider.usageCost', {
             billingEntity: option.billingEntity,
           })}
         </Text>
-      ) : option.provider.id === 'openai-api-decisions' ? (
+      ) : !hideHelperCopy && option.provider.id === 'openai-api-decisions' ? (
         <Text style={styles.usageCost}>{t('modelSettings.apiUsageCost')}</Text>
       ) : null}
       {summaryAbove ? (
-        !hasActionDock ? (
+        !hasActionDock && allowInlineCancel ? (
           <Button
             disabled={saving}
             onPress={onCancel}
@@ -114,7 +156,7 @@ export default function ProviderSelectionConfirmation({
             variant="neutral"
           />
         ) : null
-      ) : hasActionDock ? (
+      ) : hasActionDock || !allowInlineCancel ? (
         <View style={styles.summary}>{summary}</View>
       ) : (
         <Pressable

@@ -1,4 +1,5 @@
 import { useVoiceConsentSave } from './useVoiceConsentSave';
+import { Alert } from 'react-native';
 import { t } from '../i18n';
 import { useEffect, useRef, useState } from 'react';
 import { localVoiceModel } from './voiceModels';
@@ -67,7 +68,12 @@ export function useVoiceSelection(catalog: ReturnType<typeof useVoiceCatalog>) {
     };
   }, [voiceSettingsStore]);
   const save = async (isCurrentDraft: () => boolean = () => true) => {
-    if (locked.current || failedLoad) return false;
+    if (
+      locked.current ||
+      failedLoad ||
+      (saved?.mode === mode && saved.model === model)
+    )
+      return false;
     locked.current = true;
     const version = owner.current;
     const current = () =>
@@ -80,7 +86,10 @@ export function useVoiceSelection(catalog: ReturnType<typeof useVoiceCatalog>) {
       if (!current()) return false;
       setPairAwaitingActivation(false);
       setSaved({ mode, model });
-      setMessage(t('modelSettings.voiceSaved'));
+      Alert.alert(
+        t('modelSettings.liveVoiceModelTab'),
+        t('modelSettings.voiceSaved'),
+      );
       return true;
     } catch {
       if (current()) setMessage(t('modelSettings.voiceSaveFailed'));
@@ -107,12 +116,16 @@ export function useVoiceSelection(catalog: ReturnType<typeof useVoiceCatalog>) {
     clearSaveMessage: () => setMessage(''),
     markPairUnavailable() {
       setPairAwaitingActivation(true);
-      setMessage('');
+      setMessage(t('modelSettings.voiceSaveFailed'));
     },
-    markPairSaved(nextModel: string) {
+    markPairSaved(nextModel: string, changed: boolean) {
       setPairAwaitingActivation(false);
       setSaved({ mode: 'openai-api', model: nextModel });
-      setMessage(t('modelSettings.voiceSaved'));
+      if (changed)
+        Alert.alert(
+          t('modelSettings.liveVoiceModelTab'),
+          t('modelSettings.voiceSaved'),
+        );
     },
     choose: (nextMode: VoiceMode, nextModel: string) => {
       setMode(nextMode);

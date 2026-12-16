@@ -84,7 +84,9 @@ test.each(['privacy', 'stay-then-discard', 'save'] as const)(
       await fireEvent(
         screen.getByTestId('navigation-window-geometry-sensor'),
         'geometryChange',
-        { nativeEvent: openGeometry },
+        {
+          nativeEvent: openGeometry,
+        },
       );
       const privacy = outcome === 'privacy';
       const route = privacy ? 'settings-privacy' : 'settings-provider';
@@ -150,12 +152,7 @@ test.each(['privacy', 'stay-then-discard', 'save'] as const)(
         );
         expect(pageDock).toBeVisible();
         expect(pageDock).toContainElement(save);
-        expect(
-          within(pageDock).getByTestId('provider-selection-cancel'),
-        ).toBeEnabled();
-        expect(screen.getAllByTestId('provider-selection-cancel')).toHaveLength(
-          1,
-        );
+        expect(screen.queryByTestId('provider-selection-cancel')).toBeNull();
         expect(screen.queryByTestId('feature-model-commit')).toBeNull();
         expect(
           within(rail).getByTestId('navigation-right-rail'),
