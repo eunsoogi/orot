@@ -116,19 +116,12 @@ export async function mount(testStatus: ReactNode = null) {
   const view = await render(viewFor());
   await screen.findByText(/Synthetic saved analysis/);
   const tap = async () => {
-    // Drive the presentation receipt explicitly. In production, the fallback
-    // may already have fired by the time a slow test worker inspects the UI.
-    jest.useFakeTimers();
-    try {
-      await fireEvent.press(screen.getByText('기록 출처 확인'));
-      expect(screen.getByTestId(sheetID)).toBeVisible();
-      expect(screen.getByTestId(loadingID)).toBeVisible();
-      expect(screen.queryByText('기록 출처 1 열기')).toBeNull();
-      expect(pendingSignal?.aborted ?? true).toBe(true);
-      await fireEvent(screen.getByTestId('ai-feature-source-detail'), 'layout');
-    } finally {
-      jest.useRealTimers();
-    }
+    await fireEvent.press(screen.getByText('기록 출처 확인'));
+    expect(screen.getByTestId(sheetID)).toBeVisible();
+    expect(screen.getByTestId(loadingID)).toBeVisible();
+    expect(screen.queryByText('기록 출처 1 열기')).toBeNull();
+    expect(pendingSignal?.aborted ?? true).toBe(true);
+    await fireEvent(screen.getByTestId('ai-feature-source-detail'), 'layout');
     expect(pendingSignal).toBeDefined();
     expect(pendingSignal?.aborted).toBe(false);
   };
