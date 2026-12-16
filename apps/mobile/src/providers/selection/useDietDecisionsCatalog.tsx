@@ -6,9 +6,9 @@ import { voiceSettingsStore as voice } from '../../voiceSettings/voiceSettingsSt
 import { calendarDecisionsCatalogIds } from '../calendarDecisions/calendarDecisionsIdentity';
 import { createMealPhotoDecisionsOption } from '../calendarDecisions/mealPhotoDecisionsAdapter';
 import {
-  loadGeminiDietDecisionsOption,
-  subscribeGeminiDietDecisions,
-} from '../geminiDecisions/geminiDietPhotoAdapter';
+  loadCatalogDietDecisionsOption,
+  subscribeCatalogDietDecisions,
+} from '../apiKey/closedDecisions/dietPhotoAdapter';
 import type { ProviderSelectionOption } from './types';
 
 /** Fresh metadata belongs to one account generation. No network call happens
@@ -97,7 +97,7 @@ function useDietDecisionsCatalog(enabled: boolean) {
   };
 }
 
-function useGeminiDietDecisions(enabled: boolean) {
+function useCatalogDietDecisions(enabled: boolean) {
   const [option, setOption] = useState<ProviderSelectionOption>();
   useEffect(() => {
     if (!enabled) return;
@@ -106,14 +106,14 @@ function useGeminiDietDecisions(enabled: boolean) {
     const refresh = () => {
       const current = ++generation;
       setOption(undefined);
-      loadGeminiDietDecisionsOption().then(
+      loadCatalogDietDecisionsOption().then(
         next => {
           if (!retired && generation === current) setOption(next);
         },
         () => undefined,
       );
     };
-    const stop = subscribeGeminiDietDecisions(refresh);
+    const stop = subscribeCatalogDietDecisions(refresh);
     refresh();
     return () => {
       retired = true;
@@ -129,10 +129,14 @@ export function useDietDecisionsPicker(
   base: readonly ProviderSelectionOption[],
 ) {
   const decisions = useDietDecisionsCatalog(enabled);
-  const gemini = useGeminiDietDecisions(enabled);
+  const closedCatalogOption = useCatalogDietDecisions(enabled);
   return {
     options: enabled
-      ? [...base, ...decisions.options, ...(gemini ? [gemini] : [])]
+      ? [
+          ...base,
+          ...decisions.options,
+          ...(closedCatalogOption ? [closedCatalogOption] : []),
+        ]
       : base,
     pickerProps: {
       extraFamily: decisions.connected

@@ -15,7 +15,7 @@ export async function discoverApiModels(
     throw new Error('access');
   let response: Response;
   try {
-    const options = {
+    const options: RequestInit = {
       headers: { Authorization: `Bearer ${value.apiKey}` },
       signal,
       redirect: 'error',

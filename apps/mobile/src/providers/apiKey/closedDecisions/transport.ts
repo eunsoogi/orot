@@ -1,7 +1,7 @@
-import { calendarDecisionsNativeTransport } from '../calendarDecisions/calendarDecisionsAdapter';
-import { apiKeyCredentialStore } from '../apiKey/apiKeyCredentialStore';
-import { apiKeyProviderDescriptor } from '../apiKey/apiKeyProviderRegistry';
-import { geminiDecisionsProvider } from './geminiDecisionsIdentity';
+import { calendarDecisionsNativeTransport } from '../../calendarDecisions/calendarDecisionsAdapter';
+import { apiKeyCredentialStore } from '../apiKeyCredentialStore';
+import { apiKeyProviderDescriptor } from '../apiKeyProviderRegistry';
+import { geminiDecisionsProvider } from './identity';
 
 type Input<T> = {
   readonly purpose: 'calendar' | 'meal-photo';

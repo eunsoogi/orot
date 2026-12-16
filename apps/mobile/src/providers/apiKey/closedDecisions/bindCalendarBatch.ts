@@ -4,22 +4,19 @@ import type {
   ExecutionConsentPort,
   OutboundProcessingRequest,
 } from '@orot/agent-runtime';
-import { calendarConsentScope } from '../../agent/execution/inferenceConsentScopes';
-import { consentSnapshot } from '../../agent/execution/consentSnapshot';
-import { isSettingsOnlyExecutionConsent } from '../../agent/execution/settingsOnlyExecutionConsent';
-import { calendarCandidatesFromRequest } from '../calendarDecisions/calendarDecisionsRequest';
-import { subscribeGeminiDecisionCatalog } from './geminiDecisionCatalog';
-import { classifyGeminiCalendar } from './geminiClosedDecisionPorts';
-import {
-  geminiDecisionsModel,
-  geminiDecisionsProvider,
-} from './geminiDecisionsIdentity';
+import { calendarConsentScope } from '../../../agent/execution/inferenceConsentScopes';
+import { consentSnapshot } from '../../../agent/execution/consentSnapshot';
+import { isSettingsOnlyExecutionConsent } from '../../../agent/execution/settingsOnlyExecutionConsent';
+import { calendarCandidatesFromRequest } from '../../calendarDecisions/calendarDecisionsRequest';
+import { subscribeGeminiDecisionCatalog } from './decisionCatalog';
+import { classifyGeminiCalendar } from './closedDecisionPorts';
+import { catalogDecisionsModel, geminiDecisionsProvider } from './identity';
 import {
   calendarDecisionsFailure,
   geminiCalendarInvocationOwner,
-} from './geminiCalendarOption';
+} from './calendarOption';
 
-export function bindGeminiCalendarBatch(
+export function bindCatalogCalendarBatch(
   provider: LanguageModelProvider,
   consent: ExecutionConsentPort,
   operationRunId: string,
@@ -40,7 +37,7 @@ export function bindGeminiCalendarBatch(
     const current = await owner.selection();
     return (
       current?.providerId === geminiDecisionsProvider &&
-      current.modelId === geminiDecisionsModel &&
+      current.modelId === catalogDecisionsModel &&
       owner.catalogCurrent()
     );
   };
@@ -57,7 +54,7 @@ export function bindGeminiCalendarBatch(
         !request.remoteProcessing ||
         request.operationRunId !== operationRunId ||
         request.providerId !== geminiDecisionsProvider ||
-        request.modelId !== geminiDecisionsModel ||
+        request.modelId !== catalogDecisionsModel ||
         request.recipient !== owner.recipient ||
         request.consentScope?.purpose !== calendarConsentScope.purpose ||
         request.consentScope.policyVersion !==

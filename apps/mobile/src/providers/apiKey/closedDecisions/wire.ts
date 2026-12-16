@@ -5,7 +5,7 @@ import {
 import { captureDirectPhotoGroup } from '@orot/model-runtime';
 import { validateCalendarDecisionCandidates } from '@orot/provider-openai';
 
-import { geminiDecisionsModel } from './geminiDecisionsIdentity';
+import { catalogDecisionsModel } from './identity';
 export const geminiDecisionsEndpoint =
   'https://generativelanguage.googleapis.com/v1beta/decisions';
 
@@ -101,7 +101,7 @@ function closedBatch<T extends string>(
   const names = questions.map(q => q.name);
   return Object.freeze({
     body: JSON.stringify({
-      model: geminiDecisionsModel,
+      model: catalogDecisionsModel,
       input,
       questions: Object.fromEntries(
         questions.map(({ name, instructions, criteria }) => [

@@ -1,3 +1,5 @@
+import { providerProcessingLocation } from '@orot/model-runtime';
+import { loadCatalogDietDecisionsOption } from '../../providers/apiKey/closedDecisions/dietPhotoAdapter';
 import '../../../test-support/mocks/focusedRoute';
 import '../../../test-support/mocks/hiddenSymbols';
 import {
@@ -130,6 +132,12 @@ test('real Diet model save/reopen dispatches only through Gemini Decisions after
     });
   });
   expect(modelList).toHaveBeenCalledTimes(1);
+  const option = await loadCatalogDietDecisionsOption();
+  if (!option) throw Error('Synthetic Diet option unavailable');
+  expect(option.privacyBoundary).toBe('selected-context-remote');
+  expect(providerProcessingLocation(option.provider.capabilities)).toBe(
+    'remote',
+  );
   await chooseSystemOption(
     'diet-feature-model-provider',
     'Gemini API - Decisions',

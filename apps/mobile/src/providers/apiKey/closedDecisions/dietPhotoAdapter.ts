@@ -1,24 +1,21 @@
 import { providerFailure, type ImageInputPort } from '@orot/model-runtime';
-import { sendPhotosThroughModel } from '../../aiFeatures/integration/photoModelSend';
-import type { ConversationPhotoInput } from '../../aiFeatures/integration/conversationModelPhotoInput';
+import { sendPhotosThroughModel } from '../../../aiFeatures/integration/photoModelSend';
+import type { ConversationPhotoInput } from '../../../aiFeatures/integration/conversationModelPhotoInput';
 import {
   readGeminiDecisionCatalog,
   subscribeGeminiDecisionCatalog,
-} from './geminiDecisionCatalog';
-import { hasGeminiDecisionsNativePort } from './geminiDecisionsTransport';
-import { apiKeyCredentialStore } from '../apiKey/apiKeyCredentialStore';
-import { apiKeyProviderDescriptor } from '../apiKey/apiKeyProviderRegistry';
+} from './decisionCatalog';
+import { hasGeminiDecisionsNativePort } from './transport';
+import { apiKeyCredentialStore } from '../apiKeyCredentialStore';
+import { apiKeyProviderDescriptor } from '../apiKeyProviderRegistry';
 import type {
   ProviderSelection,
   ProviderSelectionOption,
-} from '../selection/types';
-import { classifyGeminiMealPhotos } from './geminiClosedDecisionPorts';
-import {
-  geminiDecisionsModel,
-  geminiDecisionsProvider,
-} from './geminiDecisionsIdentity';
+} from '../../selection/types';
+import { classifyGeminiMealPhotos } from './closedDecisionPorts';
+import { catalogDecisionsModel, geminiDecisionsProvider } from './identity';
 
-export const geminiDietDecisionsFamily = {
+export const catalogDietDecisionsFamily = {
   id: 'gemini-decisions',
   label: 'Gemini API - Decisions',
 } as const;
@@ -31,7 +28,7 @@ const ownerFor = () => {
 
 const dietOptions = new WeakMap<ProviderSelectionOption, () => boolean>();
 
-export function subscribeGeminiDietDecisions(listener: () => void) {
+export function subscribeCatalogDietDecisions(listener: () => void) {
   const stopKey = ownerFor()?.subscribe(listener, listener);
   const stopCatalog = subscribeGeminiDecisionCatalog(listener);
   return () => {
@@ -42,7 +39,7 @@ export function subscribeGeminiDietDecisions(listener: () => void) {
 
 /** The officially documented fixed model is exposed only with a live Keychain
  * owner and the actual native method. This does not imply server entitlement. */
-export async function loadGeminiDietDecisionsOption(): Promise<
+export async function loadCatalogDietDecisionsOption(): Promise<
   ProviderSelectionOption | undefined
 > {
   if (!nativeReady()) return;
@@ -52,11 +49,11 @@ export async function loadGeminiDietDecisionsOption(): Promise<
   const catalog = await readGeminiDecisionCatalog(credential);
   if (!catalog?.isCurrent()) return;
   const option: ProviderSelectionOption = {
-    modelId: geminiDecisionsModel,
+    modelId: catalogDecisionsModel,
     displayName: catalog.row.displayName,
     catalogGroup: {
-      id: geminiDietDecisionsFamily.id,
-      title: geminiDietDecisionsFamily.label,
+      id: catalogDietDecisionsFamily.id,
+      title: catalogDietDecisionsFamily.label,
     },
     privacyBoundary: 'selected-context-remote',
     recipient: vendor.recipient,
@@ -65,7 +62,7 @@ export async function loadGeminiDietDecisionsOption(): Promise<
     provider: {
       kind: 'language-model',
       id: geminiDecisionsProvider,
-      displayName: geminiDietDecisionsFamily.label,
+      displayName: catalogDietDecisionsFamily.label,
       capabilities: {
         inputTypes: ['image'],
         streaming: false,
@@ -85,9 +82,9 @@ export async function loadGeminiDietDecisionsOption(): Promise<
   return option;
 }
 
-export function isGeminiDietDecisionsOption(option: ProviderSelectionOption) {
+export function isCatalogDietDecisionsOption(option: ProviderSelectionOption) {
   return (
-    option.modelId === geminiDecisionsModel &&
+    option.modelId === catalogDecisionsModel &&
     dietOptions.get(option)?.() === true &&
     nativeReady()
   );
@@ -96,14 +93,14 @@ export function isGeminiDietDecisionsOption(option: ProviderSelectionOption) {
 /** The existing classifyDay graph checks its exact day-photo receipt and source
  * for this target. It supplies its live consent revision and cancellation in
  * the shared send input; this port additionally owns the key and model. */
-export async function resolveGeminiDietDecisions(
+export async function resolveCatalogDietDecisions(
   selected: ProviderSelection,
   selectionCurrent: () => boolean,
 ): Promise<ConversationPhotoInput> {
   if (
     !nativeReady() ||
     selected.providerId !== geminiDecisionsProvider ||
-    selected.modelId !== geminiDecisionsModel ||
+    selected.modelId !== catalogDecisionsModel ||
     !selectionCurrent()
   )
     return { status: 'unavailable' };
@@ -149,7 +146,7 @@ export async function resolveGeminiDietDecisions(
     status: 'supported',
     providerId: selected.providerId,
     modelId: selected.modelId,
-    providerName: geminiDietDecisionsFamily.label,
+    providerName: catalogDietDecisionsFamily.label,
     modelName: catalog.row.displayName,
     recipient: vendor.recipient,
     destination: 'remote',

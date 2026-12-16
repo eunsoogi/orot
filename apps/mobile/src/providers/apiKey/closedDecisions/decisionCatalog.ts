@@ -4,13 +4,13 @@ import {
   resetGenericPassword,
   setGenericPassword,
 } from 'react-native-keychain';
-import type { ApiKeyConsentCredential } from '../apiKey/apiKeyCredentialStore';
-import { geminiDecisionsModel } from './geminiDecisionsIdentity';
+import type { ApiKeyConsentCredential } from '../apiKeyCredentialStore';
+import { catalogDecisionsModel } from './identity';
 
 const service = 'com.orot.mobile.gemini-decisions-catalog.v1';
 const account = 'gemini-decisions-catalog';
 type Row = {
-  readonly id: typeof geminiDecisionsModel;
+  readonly id: typeof catalogDecisionsModel;
   readonly displayName: string;
 };
 type Saved = { readonly epoch: string; readonly row: Row | null };
@@ -40,13 +40,13 @@ export function observeGeminiDecisionModel(page: unknown): Row | undefined {
   const rows = record(page)?.models;
   if (!Array.isArray(rows)) return;
   const match = rows.find(
-    row => record(row)?.name === 'models/' + geminiDecisionsModel,
+    row => record(row)?.name === 'models/' + catalogDecisionsModel,
   );
   if (!match) return;
   const displayName = record(match)?.displayName;
   return {
-    id: geminiDecisionsModel,
-    displayName: label(displayName) ? displayName : geminiDecisionsModel,
+    id: catalogDecisionsModel,
+    displayName: label(displayName) ? displayName : catalogDecisionsModel,
   };
 }
 function decode(value: string): Saved | undefined {
@@ -59,10 +59,10 @@ function decode(value: string): Saved | undefined {
     return;
   if (saved.row === null) return { epoch: saved.epoch, row: null };
   const row = record(saved.row);
-  if (row?.id !== geminiDecisionsModel || !label(row.displayName)) return;
+  if (row?.id !== catalogDecisionsModel || !label(row.displayName)) return;
   return {
     epoch: saved.epoch,
-    row: { id: geminiDecisionsModel, displayName: row.displayName },
+    row: { id: catalogDecisionsModel, displayName: row.displayName },
   };
 }
 

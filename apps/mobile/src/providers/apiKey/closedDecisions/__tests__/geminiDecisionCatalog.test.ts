@@ -1,12 +1,13 @@
-import { apiKeyProviderDescriptor } from '../../apiKey/apiKeyProviderRegistry';
-import { loadApiKeyCatalogOptions } from '../../apiKey/apiKeySelectionOptions';
-import type { ApiKeyCredentialStore } from '../../apiKey/apiKeyCredentialStore';
-import { readGeminiDecisionCatalog } from '../geminiDecisionCatalog';
+import { apiKeyProviderDescriptor } from '../../apiKeyProviderRegistry';
+import { loadApiKeyCatalogOptions } from '../../apiKeySelectionOptions';
+import type { ApiKeyCredentialStore } from '../../apiKeyCredentialStore';
+import { readGeminiDecisionCatalog } from '../decisionCatalog';
 
 jest.mock(
   'react-native-keychain',
   () =>
-    require('../../../../test-support/keychainMock').syntheticKeychain().module,
+    require('../../../../../test-support/keychainMock').syntheticKeychain()
+      .module,
 );
 
 const id = 'gemini-decision-2';

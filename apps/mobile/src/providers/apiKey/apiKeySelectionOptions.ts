@@ -1,7 +1,7 @@
 import {
   observeGeminiDecisionModel,
   rememberGeminiDecisionCatalog,
-} from '../geminiDecisions/geminiDecisionCatalog';
+} from './closedDecisions/decisionCatalog';
 import type { ProviderSelectionOption } from '../selection/types';
 import type {
   ApiConnectionErrorKind,

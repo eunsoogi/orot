@@ -5,13 +5,13 @@ import {
 import { calendarModelRequirements as requirements } from './CalendarApiCatalogChoices';
 import { useEffect, useState, type Dispatch, type SetStateAction } from 'react';
 import {
-  geminiCalendarOptionCurrent,
-  loadGeminiCalendarOption,
-  subscribeGeminiCalendar,
-} from '../providers/geminiDecisions/geminiCalendarOption';
+  catalogCalendarOptionCurrent,
+  loadCatalogCalendarOption,
+  subscribeCatalogCalendar,
+} from '../providers/apiKey/closedDecisions/calendarOption';
 import { savedApiKeySelectionOption } from '../providers/apiKey/apiKeySelectionOptions';
 import type { ApiKeyCatalogControls } from '../providers/apiKey/useApiKeySelectionOptions';
-import { isGeminiDecisionsModel } from '../providers/geminiDecisions/geminiDecisionsIdentity';
+import { isCatalogDecisionsModel } from '../providers/apiKey/closedDecisions/identity';
 import type {
   ProviderSelection,
   ProviderSelectionOption,
@@ -22,8 +22,8 @@ export function calendarChoiceIsCurrent(
   current: ProviderSelectionOption | undefined,
 ) {
   return (
-    !isGeminiDecisionsModel(pending.provider.id, pending.modelId) ||
-    (pending === current && geminiCalendarOptionCurrent(pending))
+    !isCatalogDecisionsModel(pending.provider.id, pending.modelId) ||
+    (pending === current && catalogCalendarOptionCurrent(pending))
   );
 }
 
@@ -39,20 +39,20 @@ export function useCalendarSelectableOptions(
     const load = () => {
       const request = ++sequence;
       setOption(undefined);
-      loadGeminiCalendarOption().then(
+      loadCatalogCalendarOption().then(
         value => {
           if (
             active &&
             request === sequence &&
             value &&
-            geminiCalendarOptionCurrent(value)
+            catalogCalendarOptionCurrent(value)
           )
             setOption(value);
         },
         () => {},
       );
     };
-    const unsubscribe = subscribeGeminiCalendar(() => {
+    const unsubscribe = subscribeCatalogCalendar(() => {
       setPending(value =>
         value && !calendarChoiceIsCurrent(value, value) ? null : value,
       );
@@ -66,10 +66,10 @@ export function useCalendarSelectableOptions(
   }, [setPending]);
   return [
     ...standard.filter(
-      item => !isGeminiDecisionsModel(item.provider.id, item.modelId),
+      item => !isCatalogDecisionsModel(item.provider.id, item.modelId),
     ),
     ...openAi,
-    ...(option && geminiCalendarOptionCurrent(option) ? [option] : []),
+    ...(option && catalogCalendarOptionCurrent(option) ? [option] : []),
   ];
 }
 
@@ -81,7 +81,7 @@ export function readOnlyCalendarOption(
 ) {
   if (
     live ||
-    (saved && isGeminiDecisionsModel(saved.providerId, saved.modelId))
+    (saved && isCatalogDecisionsModel(saved.providerId, saved.modelId))
   )
     return;
   return savedApiKeySelectionOption(saved, catalog?.states);

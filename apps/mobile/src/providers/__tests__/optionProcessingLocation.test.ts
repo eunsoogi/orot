@@ -52,6 +52,8 @@ const enumeratedSites: Readonly<Record<string, number>> = {
   'providers/calendarDecisions/calendarDecisionsAdapter.ts': 1,
   'providers/calendarDecisions/mealPhotoDecisionsAdapter.ts': 1,
   'providers/openAiResponses/openAiResponsesMenuAdapter.ts': 1,
+  'providers/apiKey/closedDecisions/calendarOption.ts': 1,
+  'providers/apiKey/closedDecisions/dietPhotoAdapter.ts': 1,
   'providers/selection/unavailablePrivateCloudComputeVoiceOption.ts': 1,
 };
 /** Sites that copy an existing option's value or describe no model adapter. */

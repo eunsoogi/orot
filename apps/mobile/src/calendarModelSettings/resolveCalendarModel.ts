@@ -3,11 +3,11 @@ import type {
   SelectedAiResolution,
   SelectedAiResolverOptions,
 } from '../aiFeatures/integration/provider';
-import { loadGeminiCalendarOption } from '../providers/geminiDecisions/geminiCalendarOption';
+import { loadCatalogCalendarOption } from '../providers/apiKey/closedDecisions/calendarOption';
 import {
-  geminiDecisionsModel,
-  isGeminiDecisionsModel,
-} from '../providers/geminiDecisions/geminiDecisionsIdentity';
+  catalogDecisionsModel,
+  isCatalogDecisionsModel,
+} from '../providers/apiKey/closedDecisions/identity';
 import { calendarModelStore } from './calendarModelStore';
 import { isCalendarDecisionsProvider } from '../providers/calendarDecisions/calendarDecisionsIdentity';
 import { resolveCalendarDecisions } from '../providers/calendarDecisions/resolveCalendarDecisions';
@@ -21,10 +21,10 @@ export async function resolveCalendarModel(
   try {
     const selection = await store.load();
     if (!selection) return { status: 'selection-required' };
-    if (isGeminiDecisionsModel(selection.providerId, selection.modelId)) {
-      if (selection.modelId !== geminiDecisionsModel)
+    if (isCatalogDecisionsModel(selection.providerId, selection.modelId)) {
+      if (selection.modelId !== catalogDecisionsModel)
         return { status: 'unavailable' };
-      const option = await loadGeminiCalendarOption(() => store.load());
+      const option = await loadCatalogCalendarOption(() => store.load());
       return option?.recipient
         ? {
             status: 'ready',

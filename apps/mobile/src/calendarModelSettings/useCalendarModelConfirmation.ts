@@ -1,4 +1,4 @@
-import { calendarChoiceIsCurrent } from './useGeminiCalendarOption';
+import { calendarChoiceIsCurrent } from './useCatalogCalendarOption';
 import { useModelSettingsReview } from '../agent/execution/useModelSettingsReview';
 import { useModelConsentSave } from '../agent/execution/useModelConsentSave';
 import { t } from '../i18n';

@@ -2,7 +2,7 @@ import {
   calendarPendingChoice,
   readOnlyCalendarOption,
   useCalendarSelectableOptions,
-} from './useGeminiCalendarOption';
+} from './useCatalogCalendarOption';
 import { calendarApiProvider } from './calendarCatalogCache';
 import { readCalendarCatalogDisplay } from './readCalendarCatalogDisplay';
 import type { CalendarModelSettingsPanelProps } from './CalendarModelSettingsPanel.types';

@@ -1,15 +1,12 @@
 import type { LanguageModelRequest } from '@orot/model-runtime';
-import type { ProviderSelection } from '../selection/types';
-import { calendarCandidatesFromRequest } from '../calendarDecisions/calendarDecisionsRequest';
-import {
-  geminiDecisionsModel,
-  geminiDecisionsProvider,
-} from './geminiDecisionsIdentity';
-import { sendGeminiDecisions } from './geminiDecisionsTransport';
+import type { ProviderSelection } from '../../selection/types';
+import { calendarCandidatesFromRequest } from '../../calendarDecisions/calendarDecisionsRequest';
+import { catalogDecisionsModel, geminiDecisionsProvider } from './identity';
+import { sendGeminiDecisions } from './transport';
 import {
   prepareGeminiCalendarDecisions,
   prepareGeminiMealPhotoDecisions,
-} from './geminiDecisionsWire';
+} from './wire';
 
 type OwnedInvocation = {
   readonly selected: ProviderSelection;
@@ -22,7 +19,7 @@ type OwnedInvocation = {
 function selected(input: OwnedInvocation): boolean {
   return (
     input.selected.providerId === geminiDecisionsProvider &&
-    input.selected.modelId === geminiDecisionsModel &&
+    input.selected.modelId === catalogDecisionsModel &&
     !input.signal.aborted &&
     input.current()
   );

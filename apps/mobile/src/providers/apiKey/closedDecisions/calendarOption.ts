@@ -5,21 +5,18 @@ import {
 import {
   apiKeyCredentialStore,
   type ApiKeyConsentCredential,
-} from '../apiKey/apiKeyCredentialStore';
-import { apiKeyProviderDescriptor } from '../apiKey/apiKeyProviderRegistry';
+} from '../apiKeyCredentialStore';
+import { apiKeyProviderDescriptor } from '../apiKeyProviderRegistry';
 import type {
   ProviderSelection,
   ProviderSelectionOption,
-} from '../selection/types';
+} from '../../selection/types';
 import {
   readGeminiDecisionCatalog,
   subscribeGeminiDecisionCatalog,
-} from './geminiDecisionCatalog';
-import { hasGeminiDecisionsNativePort } from './geminiDecisionsTransport';
-import {
-  geminiDecisionsModel,
-  geminiDecisionsProvider,
-} from './geminiDecisionsIdentity';
+} from './decisionCatalog';
+import { hasGeminiDecisionsNativePort } from './transport';
+import { catalogDecisionsModel, geminiDecisionsProvider } from './identity';
 
 export const geminiCalendarFamily = {
   id: 'gemini-decisions',
@@ -47,7 +44,7 @@ export function calendarDecisionsFailure() {
   });
 }
 
-export function subscribeGeminiCalendar(listener: () => void) {
+export function subscribeCatalogCalendar(listener: () => void) {
   const stopKey = store()?.subscribe(listener, listener);
   const stopCatalog = subscribeGeminiDecisionCatalog(listener);
   return () => {
@@ -56,7 +53,7 @@ export function subscribeGeminiCalendar(listener: () => void) {
   };
 }
 
-export async function loadGeminiCalendarOption(
+export async function loadCatalogCalendarOption(
   selection?: Owner['selection'],
 ): Promise<ProviderSelectionOption | undefined> {
   if (!hasGeminiDecisionsNativePort('calendar')) return;
@@ -92,7 +89,7 @@ export async function loadGeminiCalendarOption(
   });
   return {
     provider,
-    modelId: geminiDecisionsModel,
+    modelId: catalogDecisionsModel,
     displayName: catalog.row.displayName,
     privacyBoundary: 'selected-context-remote',
     availability: { status: 'available' },
@@ -106,9 +103,9 @@ export async function loadGeminiCalendarOption(
 }
 
 /** The exact option only; a generic model catalog may not manufacture this witness. */
-export function geminiCalendarOptionCurrent(option: ProviderSelectionOption) {
+export function catalogCalendarOptionCurrent(option: ProviderSelectionOption) {
   return (
-    option.modelId === geminiDecisionsModel &&
+    option.modelId === catalogDecisionsModel &&
     owners.get(option.provider)?.catalogCurrent() === true &&
     hasGeminiDecisionsNativePort('calendar')
   );

@@ -1,40 +1,39 @@
+import { providerProcessingLocation } from '@orot/model-runtime';
 import { NativeModules } from 'react-native';
 import { calendarClassificationDecisions } from '@orot/domain';
-import { createSettingsConsentAuthorization } from '../../../agent/execution/settingsConsentAuthorization';
-import { markSettingsOnlyExecutionConsent } from '../../../agent/execution/settingsOnlyExecutionConsent';
-import { SETTINGS_CONSENT_CATALOG_VERSION } from '../../../agent/execution/settingsConsentCatalog';
-import { calendarConsentScope } from '../../../agent/execution/inferenceConsentScopes';
-import type { SettingsConsentGrant } from '../../../agent/execution/settingsConsentGrant';
-import { classifyCalendarEvents } from '../../../medicalAppointments/classificationWorkflow';
-import { guardCacheOwner } from '../../../medicalAppointments/guardCalendarCacheOwner';
+import { createSettingsConsentAuthorization } from '../../../../agent/execution/settingsConsentAuthorization';
+import { markSettingsOnlyExecutionConsent } from '../../../../agent/execution/settingsOnlyExecutionConsent';
+import { SETTINGS_CONSENT_CATALOG_VERSION } from '../../../../agent/execution/settingsConsentCatalog';
+import { calendarConsentScope } from '../../../../agent/execution/inferenceConsentScopes';
+import type { SettingsConsentGrant } from '../../../../agent/execution/settingsConsentGrant';
+import { classifyCalendarEvents } from '../../../../medicalAppointments/classificationWorkflow';
+import { guardCacheOwner } from '../../../../medicalAppointments/guardCalendarCacheOwner';
 import {
   event,
   input,
-} from '../../../medicalAppointments/testSupport/classificationWorkflowTestFixtures';
-import {
-  geminiDecisionsModel,
-  geminiDecisionsProvider,
-} from '../geminiDecisionsIdentity';
-import { rememberGeminiDecisionCatalog } from '../geminiDecisionCatalog';
-import { loadGeminiCalendarOption } from '../geminiCalendarOption';
-import { calendarBatchModel } from '../../../calendarModelSettings/calendarBatchModel';
+} from '../../../../medicalAppointments/testSupport/classificationWorkflowTestFixtures';
+import { catalogDecisionsModel, geminiDecisionsProvider } from '../identity';
+import { rememberGeminiDecisionCatalog } from '../decisionCatalog';
+import { loadCatalogCalendarOption } from '../calendarOption';
+import { calendarBatchModel } from '../../../../calendarModelSettings/calendarBatchModel';
 
 jest.mock(
   'react-native-keychain',
   () =>
-    require('../../../../test-support/keychainMock').syntheticKeychain().module,
+    require('../../../../../test-support/keychainMock').syntheticKeychain()
+      .module,
 );
 
 const epoch = 'a'.repeat(64);
 const selected = {
   providerId: geminiDecisionsProvider,
-  modelId: geminiDecisionsModel,
+  modelId: catalogDecisionsModel,
 };
 const recipient = 'Google Gemini API';
 const mockKey = jest.fn<Promise<string | null>, [string]>();
 let mockKeyCurrent = true;
 const mockSubscribe = jest.fn(() => () => {});
-jest.mock('../../apiKey/apiKeyCredentialStore', () => ({
+jest.mock('../../apiKeyCredentialStore', () => ({
   apiKeyCredentialStore: () => ({
     consentCredential: async () => ({
       epoch: 'a'.repeat(64),
@@ -91,7 +90,7 @@ beforeEach(async () => {
   mockKey.mockResolvedValue('synthetic-no-network');
   await rememberGeminiDecisionCatalog(
     { epoch, isCurrent: () => mockKeyCurrent, subscribe: mockSubscribe },
-    { id: geminiDecisionsModel, displayName: 'Gemini Decision 2' },
+    { id: catalogDecisionsModel, displayName: 'Gemini Decision 2' },
   );
   NativeModules.CalendarDecisionsTransport = {
     postGeminiCalendar: post,
@@ -105,10 +104,14 @@ async function setup(
   readGrant: () => Promise<SettingsConsentGrant | null> = async () => grant,
 ) {
   let current = true;
-  const option = await loadGeminiCalendarOption(async () =>
+  const option = await loadCatalogCalendarOption(async () =>
     current ? selected : null,
   );
   if (!option) throw new Error('Synthetic option unavailable');
+  expect(option.privacyBoundary).toBe('selected-context-remote');
+  expect(providerProcessingLocation(option.provider.capabilities)).toBe(
+    'remote',
+  );
   const consent = createSettingsConsentAuthorization({
     catalogVersion: SETTINGS_CONSENT_CATALOG_VERSION,
     readGrant,

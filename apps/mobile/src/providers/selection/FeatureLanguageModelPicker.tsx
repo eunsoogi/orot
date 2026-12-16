@@ -7,8 +7,8 @@ import {
 import type { ApiKeyCatalogControls } from '../apiKey/useApiKeySelectionOptions';
 import { useState, type ReactNode } from 'react';
 import { FeatureModelCatalogIssue } from './FeatureModelCatalogIssue';
-import { isGeminiDecisionsModel } from '../geminiDecisions/geminiDecisionsIdentity';
-import { geminiDietDecisionsFamily } from '../geminiDecisions/geminiDietPhotoAdapter';
+import { isCatalogDecisionsModel } from '../apiKey/closedDecisions/identity';
+import { catalogDietDecisionsFamily } from '../apiKey/closedDecisions/dietPhotoAdapter';
 import { t } from '../../i18n';
 import {
   apiKeyProviderDescriptor,
@@ -119,8 +119,8 @@ export function FeatureLanguageModelPicker({
     ? family(selected.provider.id, selected)
     : saved &&
         (photoKind === 'diet' || showDisconnectedFamilies) &&
-        isGeminiDecisionsModel(saved.providerId, saved.modelId)
-      ? geminiDietDecisionsFamily
+        isCatalogDecisionsModel(saved.providerId, saved.modelId)
+      ? catalogDietDecisionsFamily
       : saved && family(saved.providerId);
   const refreshChatGPT = Boolean(
     chatGPTSetup?.accounts.some(
@@ -160,7 +160,7 @@ export function FeatureLanguageModelPicker({
     for (const group of [
       planFamily,
       openAiFamily,
-      ...(photoKind === 'menu' ? [] : [geminiDietDecisionsFamily]),
+      ...(photoKind === 'menu' ? [] : [catalogDietDecisionsFamily]),
       ...apiKeyProviders.map(item => ({
         id: item.id,
         label: item.displayName,
