@@ -130,6 +130,7 @@ test('keeps two mixed Diet-style actions reachable on a tight Duo beside the roo
           {
             id: 'share',
             label: 'Export',
+            accessibilityLabel: 'Export',
             testID: 'share',
             railAnchor: 'top',
             onPress: share,
@@ -137,6 +138,7 @@ test('keeps two mixed Diet-style actions reachable on a tight Duo beside the roo
           {
             id: 'remove',
             label: 'Delete',
+            accessibilityLabel: 'Delete',
             testID: 'remove',
             railAnchor: 'bottom',
             destructive: true,
