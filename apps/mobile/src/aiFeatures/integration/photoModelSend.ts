@@ -51,12 +51,17 @@ export async function sendPhotosThroughModel(
   };
   const photos = captureDirectPhotoGroup(input.jpegBase64s);
   if (!current()) return { status: 'cancelled' };
-  if (!photos || input.prompt.length > 4000)
+  if (
+    !photos ||
+    input.prompt.length > 4000 ||
+    (input.responseFormat && !port.structuredOutput)
+  )
     return { status: 'failed', reason: 'unavailable' };
   let failure: ProviderError | undefined;
   try {
     const model = new ImageInputChatModel(port, {
       isCurrent: current,
+      ...(input.responseFormat ? { responseFormat: input.responseFormat } : {}),
       beforeNativeStart,
       onFailure: error => {
         failure = error;

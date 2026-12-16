@@ -70,6 +70,7 @@ export function MealCard({
   mediaCurrent,
   stampRepository,
   stampCurrent,
+  stampSettledCurrent,
   onMediaDragStart,
 }: {
   readonly stored: StoredMeal;
@@ -82,6 +83,7 @@ export function MealCard({
   readonly mediaCurrent?: () => boolean;
   readonly stampRepository?: DietRepository;
   readonly stampCurrent?: () => boolean;
+  readonly stampSettledCurrent?: () => boolean;
   readonly onMediaDragStart?: () => void;
 }) {
   const { meal, photos } = stored;
@@ -211,6 +213,7 @@ export function MealCard({
         pager={pager}
         selected={selection?.selected}
         current={stampCurrent ?? mediaCurrent}
+        retainSettled={stampSettledCurrent}
         onDragStart={mediaDragStart}
         onPhotoLoading={setPhotoLoading}
       />

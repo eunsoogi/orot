@@ -17,17 +17,27 @@ import { CALENDAR_DECISIONS_PROVIDER_ID } from './calendarDecisionsIdentity';
 interface NativeDecisionsTransport {
   post(body: string, apiKey: string, requestId: string): Promise<string>;
   cancel(requestId: string): void;
+  postMealPhotos?(
+    body: string,
+    apiKey: string,
+    requestId: string,
+  ): Promise<string>;
 }
 let sequence = 0;
+
+// Both strict input purposes share one native module wrapper, not a transport fallback.
+export function calendarDecisionsNativeTransport() {
+  return optionalNativeModule<NativeDecisionsTransport>(
+    'CalendarDecisionsTransport',
+  );
+}
 
 /** No credentials enter settings/UI state. Consent and evidence freshness remain in the workflow. */
 export function createCalendarDecisionsOption(
   modelId: string,
   expectedAccountRevision: number,
 ): ProviderSelectionOption {
-  const transport = optionalNativeModule<NativeDecisionsTransport>(
-    'CalendarDecisionsTransport',
-  );
+  const transport = calendarDecisionsNativeTransport();
   const available =
     modelId === calendarDecisionsModel &&
     Number.isSafeInteger(expectedAccountRevision) &&

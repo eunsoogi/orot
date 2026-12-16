@@ -64,8 +64,8 @@ export class KeychainProviderSelectionStore implements ProviderSelectionStore {
       throw new Error('The saved model selection is unavailable.');
     return bindSavedSelection(inspected, current);
   }
-  subscribeChanges(listener: () => void) {
-    return selectionOwner(this.service).subscribe(listener);
+  subscribeChanges(listener: () => void, settled?: () => void) {
+    return selectionOwner(this.service).subscribe(listener, settled);
   }
   liveWitness() {
     return selectionOwner(this.service).capture();
