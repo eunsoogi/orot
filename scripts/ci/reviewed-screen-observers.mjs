@@ -140,8 +140,6 @@ export const reviewedScreenObservers = {
   'src/ragConversation/useConversationPresentationSnapshot.ts': 'phase',
   'src/ragConversation/useConversationReadingPosition.ts': 'phase',
   'src/ragConversation/useReplyScroll.ts': 'phase',
-  // Resume a History read refused while locked on unlock or return. Keep shown rows.
-  'src/ragConversation/useHistoryReads.ts': 'lock phase',
   // Suspend work on attachment drafts; keep the preview and menu until explicit removal.
   'src/ragConversation/directPhotoDraftOwner.ts': 'execution phase',
   // Authorize memory operations, protect settings, recover only pending reads or writes.

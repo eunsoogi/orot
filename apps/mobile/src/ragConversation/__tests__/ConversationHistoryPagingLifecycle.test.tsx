@@ -10,12 +10,18 @@ import * as protectedData from '../../storage/nativeProtectedData';
 import { ConversationHistoryScreen } from '../ConversationHistoryScreen';
 import * as sessionsContext from '../ConversationSessionsContext';
 import { createConversationSessions } from '../conversationSessions';
+import { historyRefusalRetryMs } from '../useHistoryReads';
 import {
   historyPagingOptions,
   historyRows,
   scrollHistoryTo,
   syntheticSavedSessions,
 } from '../testSupport/historyPagingFixture';
+
+// Short refusal retries keep the host test fast; the order is unchanged.
+const productionRetry = { ...historyRefusalRetryMs };
+beforeAll(() => Object.assign(historyRefusalRetryMs, { first: 20, max: 80 }));
+afterAll(() => Object.assign(historyRefusalRetryMs, productionRetry));
 
 const rows = () =>
   historyRows().map(row => [row.id, row.title, row.time, row.section]);
@@ -26,7 +32,8 @@ type Witness = NonNullable<
 >;
 
 /** Mount History on synthetic pages with a controllable protected-data
- * witness (`native: false` leaves only the app phase, as off iOS). */
+ * availability (`native: false` has no witness, as off iOS). History may ask
+ * whether protected data is available but must never subscribe to it. */
 async function mount({
   native = true,
   locked = false,
@@ -45,24 +52,23 @@ async function mount({
       for (const listener of [...phases]) listener(state);
     });
   await phase('active');
-  const lock = { available: !locked, wake: [] as (() => void)[] };
+  const lock = { available: !locked };
   const witness = jest
     .spyOn(protectedData, 'createNativeProtectedDataWitness')
     .mockImplementation(() =>
       native
         ? ({
             readAvailability: async () => lock.available,
-            subscribeToLoss: (_loss: () => void, available?: () => void) => {
-              if (available) lock.wake.push(available);
-              return () => {};
+            subscribeToLoss: () => {
+              throw new Error('History must not observe protected data.');
             },
           } as unknown as Witness)
         : null,
     );
+  // Unlocking sends History nothing: only later reads stop being refused.
   const unlock = async () =>
     act(async () => {
       lock.available = true;
-      lock.wake.forEach(wake => wake());
     });
   const synthetic = historyPagingOptions();
   if (firstFails) {
@@ -78,6 +84,8 @@ async function mount({
     .spyOn(sessionsContext, 'useConversationSessions')
     .mockReturnValue(store);
   await render(<ConversationHistoryScreen onBack={jest.fn()} />);
+  // History adds no app-state observer of its own.
+  expect(phases.size).toBe(0);
   return {
     ...synthetic,
     lock,
@@ -104,7 +112,8 @@ const expectEverySavedRowOnce = () => {
 };
 
 // AC 8: a read refused because protected data is unavailable is told apart by
-// its failure, not by the app phase. No notice; rows stay; it resumes on unlock.
+// its failure, not by the app phase. No notice; rows stay; its own retry resumes
+// it after unlock with no observer, no new end-reached event and no new scroll.
 test('a next-page read refused by a device lock shows no notice, keeps rows, and resumes on unlock while the list stays at its end', async () => {
   const f = await mount();
   try {
@@ -123,12 +132,18 @@ test('a next-page read refused by a device lock shows no notice, keeps rows, and
     await act(async () => {});
     expect(notice()).toBeNull();
     expect(rows()).toEqual(shown);
+    // Still locked: retries stay refused, silent, and leave rows as shown.
+    await waitFor(() =>
+      expect(f.listSessions.mock.calls.length).toBeGreaterThan(3),
+    );
+    expect(notice()).toBeNull();
+    expect(rows()).toEqual(shown);
     // Unlock without any further scroll: the kept page is read once more.
     await f.unlock();
     await waitFor(() => expect(rows()).toHaveLength(101));
-    expect(f.listSessions).toHaveBeenCalledTimes(3);
-    // The resumed read asks for the same page the refused read asked for.
-    expect(f.listSessions.mock.calls[2]).toEqual(f.listSessions.mock.calls[1]);
+    // Every repeat asked for the same page the refused read asked for.
+    const later = f.listSessions.mock.calls.slice(1);
+    later.forEach(call => expect(call).toEqual(f.listSessions.mock.calls[1]));
     expect(rows().slice(0, shown.length)).toEqual(shown);
     expect(notice()).toBeNull();
     await scrollHistoryTo(3000);
@@ -139,7 +154,7 @@ test('a next-page read refused by a device lock shows no notice, keeps rows, and
   }
 });
 
-test('without the native witness, a refused next page waits for the return to the foreground without a notice', async () => {
+test('without the native witness, an explicit refusal shows no notice, resumes after unlock on its own retry, and leaving or returning changes nothing', async () => {
   const f = await mount({ native: false });
   try {
     await waitFor(() => expect(rows()).toHaveLength(51));
@@ -154,10 +169,13 @@ test('without the native witness, a refused next page waits for the return to th
     await act(async () => {});
     expect(notice()).toBeNull();
     expect(rows()).toEqual(shown);
+    // Unlocked while still in the background: no phase event is needed.
     locked = false;
-    await f.phase('active');
     await waitFor(() => expect(rows()).toHaveLength(101));
     expect(rows().slice(0, shown.length)).toEqual(shown);
+    const resumed = rows();
+    await f.phase('active');
+    expect(rows()).toEqual(resumed);
     expect(notice()).toBeNull();
   } finally {
     f.close();

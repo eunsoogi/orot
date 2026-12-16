@@ -1,45 +1,76 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { subscribeToAppStateChanges } from '../appEntry/appForeground';
-import { createNativeProtectedDataWitness } from '../storage/nativeProtectedData';
 import type { ConversationSessions } from './conversationSessions';
 import { isProtectedReadRefusal } from './historyReadRefusal';
+
+/** Delays before repeating a read refused while protected data is
+ * unavailable: one second, doubling to at most thirty. JavaScript timers do
+ * not run while iOS suspends the app, so a locked device costs no reads. */
+export const historyRefusalRetryMs = { first: 1_000, max: 30_000 };
+
+type ReadKind = 'first' | 'more';
 
 /** History's first-page and next-page reads, each with its own failure state
  * so neither hides or clears the other. Rows already shown stay as they are:
  * a failure never removes them. A read refused because protected data is
- * unavailable is not reported; it is kept and read again when protected data
- * returns, even if the list stays at its end. A real storage failure is
- * reported until the same kind of read succeeds. The app phase never changes
- * what is shown; a return to the foreground only wakes a kept read. */
+ * unavailable (judged from the failure itself, not the app phase) is not
+ * reported; it is kept and repeated on a short timer, so it resumes after
+ * unlock even when the list stays at its end and no new end-reached event
+ * arrives. An end-reached event or the notice's retry also repeats it at
+ * once. A real storage failure is reported until the same kind of read
+ * succeeds. No app-state or protected-data observer is involved. */
 export function useHistoryReads(store: ConversationSessions) {
   const [attempt, setAttempt] = useState(0);
   const [firstFailed, setFirstFailed] = useState(false);
   const [moreFailed, setMoreFailed] = useState(false);
-  const kept = useRef({ first: false, more: false });
   const mounted = useRef(true);
+  const timers = useRef<
+    Partial<Record<ReadKind, ReturnType<typeof setTimeout>>>
+  >({});
+  const delays = useRef<Record<ReadKind, number>>({ first: 0, more: 0 });
+  const repeatRef = useRef<Record<ReadKind, () => void>>({
+    first: () => setAttempt(value => value + 1),
+    more: () => {},
+  });
+  const cancel = (kind: ReadKind) => clearTimeout(timers.current[kind]);
   const settle = useCallback(
     (
       read: Promise<unknown>,
-      key: 'first' | 'more',
+      kind: ReadKind,
       setFailed: (failed: boolean) => void,
       current: () => boolean,
     ) =>
       read.then(
         () => {
+          delays.current[kind] = 0;
           if (current()) setFailed(false);
         },
         async error => {
-          // Keep the read either way; a later wake or retry repeats it once.
-          kept.current[key] = true;
           const refused = await isProtectedReadRefusal(error);
-          if (!refused && current()) setFailed(true);
+          if (!current()) return;
+          if (!refused) {
+            delays.current[kind] = 0;
+            setFailed(true);
+            return;
+          }
+          // Keep the refused read; the loader's cursor has not moved, so the
+          // repeat asks for the same page and listed rows are never added twice.
+          const delay = Math.min(
+            historyRefusalRetryMs.max,
+            delays.current[kind] * 2 || historyRefusalRetryMs.first,
+          );
+          delays.current[kind] = delay;
+          cancel(kind);
+          timers.current[kind] = setTimeout(
+            () => repeatRef.current[kind](),
+            delay,
+          );
         },
       ),
     [],
   );
   useEffect(() => {
     let current = true;
-    kept.current.first = false;
+    cancel('first');
     settle(store.loadHistory(), 'first', setFirstFailed, () => current);
     return () => {
       current = false;
@@ -47,9 +78,7 @@ export function useHistoryReads(store: ConversationSessions) {
   }, [store, attempt, settle]);
   const loadNextPage = useCallback(() => {
     if (!store.historyHasMore?.() || !store.loadMoreHistory) return;
-    kept.current.more = false;
-    // The loader keeps its cursor on failure and drops rows already listed,
-    // so a repeated read neither skips nor duplicates a page.
+    cancel('more');
     settle(
       store.loadMoreHistory(),
       'more',
@@ -57,29 +86,16 @@ export function useHistoryReads(store: ConversationSessions) {
       () => mounted.current,
     );
   }, [store, settle]);
+  repeatRef.current.more = loadNextPage;
   useEffect(() => {
     mounted.current = true;
-    const wake = () => {
-      if (kept.current.first) {
-        kept.current.first = false;
-        setAttempt(value => value + 1);
-      }
-      if (kept.current.more) loadNextPage();
-    };
-    const stop = createNativeProtectedDataWitness()?.subscribeToLoss(
-      () => {},
-      wake,
-    );
-    // Without the native witness, a return to the foreground is the wake.
-    const subscription = subscribeToAppStateChanges(state => {
-      if (state === 'active') wake();
-    });
+    const pending = timers.current;
     return () => {
       mounted.current = false;
-      stop?.();
-      subscription?.remove();
+      clearTimeout(pending.first);
+      clearTimeout(pending.more);
     };
-  }, [loadNextPage]);
+  }, []);
   return {
     restoreFailed: firstFailed || moreFailed,
     loadNextPage,
