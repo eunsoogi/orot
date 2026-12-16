@@ -7,14 +7,23 @@ import '../../../test-support/mocks/liveVoiceRuntime';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { setGenericPassword } from 'react-native-keychain';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { providerSelectionStore } from '../../providers/selection/keychainSelectionStore';
 import { createAppleSelectionOption } from '../../providers/selection/options';
 import { openLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
 import { settingsConsentRepository } from '../../storage/settingsConsentRepository';
 import { createSettingsConsentStorage } from '../../storage/settingsConsentStorage';
-import { writeSettingsVoicePairSelection } from '../../storage/settingsVoicePairSelection';
+import {
+  readSettingsVoicePairSelection,
+  writeSettingsVoicePairSelection,
+} from '../../storage/settingsVoicePairSelection';
 import { liveVoiceModelId } from '../../agent/execution/liveVoiceSettingsIdentity';
 import { voiceSettingsStore } from '../../voiceSettings/voiceSettingsStore';
 import { SettingsProviderRoute } from '../SettingsProviderRoute';
+import {
+  assertFeatureModelRoundTrip,
+  installWritableSettingsAuthorities,
+  mockSettingsRandom,
+} from '../testSupport/featureModelPersistence';
 import {
   installSyntheticKeychain,
   key,
@@ -58,8 +67,8 @@ jest.mock('../../storage/settingsConsentAuthority', () => ({
 jest.mock('../../storage/settingsConsentRepository', () => ({
   settingsConsentRepository: jest.fn(),
 }));
-async function openVoiceModelSettings() {
-  const view = await render(
+function featureSettingsRoute(realSelectionStore = false) {
+  return (
     <SettingsProviderRoute
       actions={
         {
@@ -72,11 +81,13 @@ async function openVoiceModelSettings() {
       serviceDependencies={
         {
           selectedAi: {
-            selectionStore: {
-              load: async () => null,
-              save: jest.fn(),
-              clear: jest.fn(),
-            },
+            selectionStore: realSelectionStore
+              ? providerSelectionStore
+              : {
+                  load: async () => null,
+                  save: jest.fn(),
+                  clear: jest.fn(),
+                },
             chatGPTServices: {
               listAccounts: async () => [],
               listModels: jest.fn(),
@@ -88,8 +99,11 @@ async function openVoiceModelSettings() {
           },
         } as never
       }
-    />,
+    />
   );
+}
+async function openVoiceModelSettings() {
+  const view = await render(featureSettingsRoute());
   await openFeatureModelChoices('voice', 'OpenAI API');
   return view;
 }
@@ -210,6 +224,25 @@ test.each([
     await newOwner.unmount();
   } finally {
     fetch.mockRestore();
+    random.mockRestore();
+    db.close();
+  }
+});
+
+test('commits five feature choices from the visible Save and cold reopens the exact values', async () => {
+  const db = openSqliteTestDatabase(':memory:');
+  const store = createSettingsConsentStorage(db.database);
+  jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue(db.database);
+  jest.mocked(settingsConsentRepository).mockResolvedValue(store);
+  installSyntheticKeychain();
+  installWritableSettingsAuthorities();
+  const random = mockSettingsRandom();
+  try {
+    await voiceSettingsStore.setAccountKey(key);
+    await assertFeatureModelRoundTrip(() => featureSettingsRoute(true), {
+      readSpeechAndTool: () => readSettingsVoicePairSelection(db.database),
+    });
+  } finally {
     random.mockRestore();
     db.close();
   }

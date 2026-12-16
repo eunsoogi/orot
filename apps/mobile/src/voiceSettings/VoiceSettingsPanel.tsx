@@ -86,10 +86,12 @@ export function VoiceSettingsPanel({
       mode === savedMode &&
       model === savedModel &&
       voice === voiceSettingsStore,
-    hasDraft: speechRevision === revision || tool?.revision === revision,
+    hasSpeechDraft: speechRevision === revision,
+    hasToolDraft: tool?.revision === revision,
     freshToolModels: catalog.fresh ? catalog.toolIds : null,
-    restore: (owner, restored) => {
-      setSpeechRevision(owner);
+    restore: (owner, restored, fields) => {
+      if (fields.speech) setSpeechRevision(owner);
+      if (!fields.tool) return;
       setReviewedTool({ revision: owner, model: restoredToolModel(restored) });
       setTool({
         revision: owner,

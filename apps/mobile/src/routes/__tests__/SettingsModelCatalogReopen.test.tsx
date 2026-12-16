@@ -114,12 +114,24 @@ test('reopens all three tabs with owner-scoped saved choices and read-only catal
   expect(screen.getByTestId('voice-settings-save')).toBeDisabled();
   await act(async () => replaceCredential());
   await waitFor(() => expect(screen.queryByTestId('live-voice-language')).toBeNull());
-  expect(screen.queryByTestId('voice-tool-model-gpt-6-sol')).toBeNull();
+  expect(
+    systemChoices('voice-feature-model-tool').some((choice) => choice.id === 'gpt-6-sol'),
+  ).toBe(false);
   expect(screen.getByTestId('voice-settings-save')).toBeDisabled();
   await openFeatureModelChoices('calendar', 'OpenAI API');
-  await waitFor(() => expect(screen.queryByText('GPT-6 Luna')).toBeNull());
+  await waitFor(() =>
+    expect(
+      systemChoices('calendar-feature-model-model').some((choice) => choice.label === 'GPT-6 Luna'),
+    ).toBe(false),
+  );
   await openFeatureModelChoices('conversation', 'ChatGPT');
-  await waitFor(() => expect(screen.queryByText('Synthetic saved model')).toBeNull());
+  await waitFor(() =>
+    expect(
+      systemChoices('conversation-feature-model-model').some(
+        (choice) => choice.label === 'Synthetic saved model',
+      ),
+    ).toBe(false),
+  );
   expect(selectionStore.save).not.toHaveBeenCalled();
   expect(calendarModelStore.save).not.toHaveBeenCalled();
   expect(voiceSettingsStore.save).not.toHaveBeenCalled();
@@ -148,7 +160,11 @@ test('does not mount or cache a Conversation catalog returned for the retired cr
     ),
   );
   await pending;
-  expect(screen.queryByText('Synthetic retired catalog result')).toBeNull();
+  expect(
+    systemChoices('conversation-feature-model-model').some(
+      (choice) => choice.label === 'Synthetic retired catalog result',
+    ),
+  ).toBe(false);
   expect(files.size).toBe(0);
   await waitFor(() => expect(refresh()).toBeEnabled());
   await fireEvent.press(refresh());
@@ -173,16 +189,24 @@ test('starts without cached choices and does not restore an unsaved voice draft'
   const first = await render(route());
   await openFeatureModelChoices('conversation', 'ChatGPT');
   await waitFor(() => expect(screen.getByTestId('settings-provider-load-models')).toBeEnabled());
-  expect(screen.queryByText('Synthetic saved model')).toBeNull();
+  expect(
+    systemChoices('conversation-feature-model-model').some(
+      (choice) => choice.label === 'Synthetic saved model',
+    ),
+  ).toBe(false);
   expect(listModels).not.toHaveBeenCalled();
   expect(systemChoices('conversation-feature-model-model').every((row) => !row.checked)).toBe(true);
   await openFeatureModelChoices('calendar', 'OpenAI API');
   await waitFor(() => expect(screen.getByTestId('calendar-model-refresh')).toBeEnabled());
-  expect(screen.queryByText('GPT-6 Luna')).toBeNull();
+  expect(
+    systemChoices('calendar-feature-model-model').some((choice) => choice.label === 'GPT-6 Luna'),
+  ).toBe(false);
   expect(calendarModelStore.save).not.toHaveBeenCalled();
   await openFeatureModelChoices('voice', 'OpenAI API');
   await waitFor(() => expect(screen.getByTestId('voice-model-refresh')).toBeEnabled());
-  expect(screen.queryByTestId('voice-tool-model-gpt-6-sol')).toBeNull();
+  expect(
+    systemChoices('voice-feature-model-tool').some((choice) => choice.id === 'gpt-6-sol'),
+  ).toBe(false);
   expect(voiceSettingsStore.discoverModels).not.toHaveBeenCalled();
   await fireEvent.press(screen.getByTestId('voice-model-refresh'));
   await chooseSystemOption('voice-feature-model-model', 'GPT-Live-1.1');
@@ -197,7 +221,9 @@ test('starts without cached choices and does not restore an unsaved voice draft'
       expect.arrayContaining([expect.objectContaining({ checked: true })]),
     ),
   );
-  expect(screen.queryByTestId('voice-tool-model-gpt-6-sol')).toBeNull();
+  expect(
+    systemChoices('voice-feature-model-tool').some((choice) => choice.id === 'gpt-6-sol'),
+  ).toBe(false);
   expect(voiceSettingsStore.save).not.toHaveBeenCalled();
   await reopened.unmount();
 });
