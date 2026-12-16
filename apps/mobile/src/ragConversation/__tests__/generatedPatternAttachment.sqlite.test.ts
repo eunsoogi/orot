@@ -101,6 +101,8 @@ test('pattern discovery pages exact metadata across tied dates and withdrawals',
     for (const id of [...ids].reverse())
       await f.save(id, {
         healthPattern: pattern,
+        sources: [f.personal],
+        citations: [f.personal.reference],
         ...(id === ids[63] ? { sessionId: 'foreign' } : {}),
       });
     await f.db.execute(
