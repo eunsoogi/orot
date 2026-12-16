@@ -34,7 +34,7 @@ jest.mock('../../storage/secureDatabase', () =>
     'isCurrentLocalRecordRepository',
   ),
 );
-test('generated Visit body reopens without a viewer and keeps its saved wording after a same-ID source edit', async () => {
+test('generated Visit body reads lazily, rejects an unproven link revision and withdraws after a committed source edit', async () => {
   const connection = openSqliteTestDatabase(':memory:');
   try {
     await runMigrations(connection.database);
@@ -85,6 +85,7 @@ test('generated Visit body reopens without a viewer and keeps its saved wording 
         NonNullable<AiFeatureLocalData['conversationArtifactDiscovery']>
       >
     >;
+    let viewerRevision: string | undefined;
     const discover = jest.fn(
       async (_registry: LocalEvidenceReferenceRegistry) =>
         ({
@@ -93,7 +94,7 @@ test('generated Visit body reopens without a viewer and keeps its saved wording 
             const result = await conversations.read(id);
             if (!result) return null;
             return {
-              metadata: { revision: fingerprint(result) },
+              metadata: { revision: viewerRevision ?? fingerprint(result) },
               content: result,
               sourceStatus: 'current',
               sources: [],
@@ -160,24 +161,38 @@ test('generated Visit body reopens without a viewer and keeps its saved wording 
     // A linked-source tap reads and then independently revalidates its evidence.
     expect(openViewer).toHaveBeenCalledTimes(2);
 
-    await connection.database.execute(
-      "UPDATE conversation_artifacts SET result_json=json_set(result_json,'$.answer','Updated synthetic parent') WHERE id='parent-turn'",
-    );
-    expect(await conversations.read('parent-turn')).not.toEqual(parent);
+    // A viewer that can no longer reproduce the pinned revision cannot change
+    // the saved wording; it may only deny the link. No durable withdrawal occurred.
+    viewerRevision = 'different-viewer-revision';
     expect(await read(signal)).toEqual(detail);
     expect(openViewer).toHaveBeenCalledTimes(2);
+    expect(await registry.readSource(source, signal, 'saved-source')).toEqual({
+      status: 'changed',
+    });
+    expect(openViewer.mock.calls.length).toBeGreaterThan(2);
+    openViewer.mockClear();
+
     owned = false;
     expect(await read(signal)).toBeNull();
     expect(await registry.readSource(source, signal, 'saved-source')).toEqual({
       status: 'unavailable',
     });
-    expect(openViewer).toHaveBeenCalledTimes(2);
+    expect(openViewer).not.toHaveBeenCalled();
     owned = true;
+    expect(await read(signal)).toEqual(detail);
 
+    // A true storage rewrite, unlike the viewer mismatch, triggers the
+    // existing typed parent withdrawal and revokes the dependent question.
     await connection.database.execute(
-      "DELETE FROM conversation_artifacts WHERE id='parent-turn'",
+      "UPDATE conversation_artifacts SET result_json=json_set(result_json,'$.answer','Updated synthetic parent') WHERE id='parent-turn'",
     );
+    const { rows } = await connection.database.execute(
+      "SELECT id FROM conversation_invalid_parents WHERE id='parent-turn'",
+    );
+    expect(rows).toEqual([{ id: 'parent-turn' }]);
+    expect(await records.list('visit_question')).toEqual([]);
     expect(await read(new AbortController().signal)).toBeNull();
+    expect(openViewer).not.toHaveBeenCalled();
   } finally {
     jest.mocked(currentCanonicalEvidenceOwner).mockReset();
     jest.mocked(isCurrentLocalRecordRepository).mockReset();
