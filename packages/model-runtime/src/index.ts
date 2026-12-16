@@ -1,4 +1,5 @@
 export * from './contracts';
+export { canStreamOrderedResult } from './languageModelGuidance';
 export { providerProcessingLocation } from './processing';
 export type { ProviderProcessingLocation } from './processing';
 export { nativeContextTokenCounter } from './contextTokens';

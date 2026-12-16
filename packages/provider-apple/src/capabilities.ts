@@ -10,14 +10,15 @@ const sharedCapabilities: LanguageModelCapabilities = {
   canonicalHealthPrompt: true,
   requestControls: ['maxOutputTokens', 'temperature'],
   structuredOutputStreaming: true,
+  orderedStructuredStream: true,
 };
 
-/** Ordered local snapshots allow an opted-in task to stop this one generation.
- * This guidance never grants access to a source or a tool. */
+/** Both routes use the same cancellable snapshots. The lookup watchdog
+ * and the processing declaration remain separate adapter policies. */
 export const APPLE_PROVIDER_CAPABILITIES: LanguageModelCapabilities = {
   ...sharedCapabilities,
-  orderedStructuredStream: true,
   processing: 'on-device',
+  compactConversationPrompt: true,
   lookupAnswerWatchdog: true,
 };
 
