@@ -8,12 +8,11 @@ import { MaterialLibraryFace } from '../layout/MaterialLibrarySwipeRow';
 import { RecordingLibraryHeading } from '../recording/RecordingLibraryHeading';
 import { RecordingLibraryRowFace } from '../recording/RecordingLibraryRowFace';
 import { recordingLibraryStyles } from '../recording/RecordingLibraryPanel.styles';
-import { formatRecordedAt } from '../recording/formatRecordedAt';
 import {
   ambiguousPickerDateRows,
   recordingLabel,
 } from './savedAttachmentLabel';
-import { t } from '../i18n';
+import { formatDateTime, t } from '../i18n';
 import type { useConversationRecordingAttachment } from './useConversationRecordingAttachment';
 import { appSpacing } from '../layout/appSpacing';
 
@@ -24,9 +23,10 @@ export function ConversationRecordingPicker({
   readonly attachment: ReturnType<typeof useConversationRecordingAttachment>;
 }) {
   const { rows, failed, more, loading } = attachment.page;
+  const dateLabel = (at: string) => formatDateTime(new Date(at));
   const ambiguousDates = ambiguousPickerDateRows(rows, row => [
     row.title ?? t('ragConversation.recording.unnamed'),
-    formatRecordedAt(row.createdAt),
+    dateLabel(row.createdAt),
   ]);
   return (
     <ConversationReferencePickerSheet
@@ -70,7 +70,11 @@ export function ConversationRecordingPicker({
                   durationMs={row.recordingDurationMs ?? null}
                   disabled={false}
                   label={name}
-                  dateLabel={ambiguousDates.has(index) ? summary : undefined}
+                  dateLabel={
+                    ambiguousDates.has(index)
+                      ? summary
+                      : dateLabel(row.createdAt)
+                  }
                   onOpen={() => {
                     attachment.pick(row).catch(() => {});
                   }}

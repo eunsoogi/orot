@@ -1,5 +1,5 @@
 import { fireEvent, screen, within } from '@testing-library/react-native';
-import { formatDateTime } from '../../i18n';
+import { savedLabel } from '../savedAttachmentLabel';
 import { openSource } from './openConversationReferencePicker';
 import { AppState, Pressable, Text } from 'react-native';
 import type { SqlDatabase } from '@orot/storage';
@@ -114,11 +114,9 @@ export async function selectPatternFromComposer(tiedDate?: string) {
   }
   const first = await screen.findByTestId('generated-material-option-0');
   const second = screen.getByTestId('generated-material-option-1');
-  for (const row of [first, second]) {
+  for (const [index, row] of [first, second].entries()) {
     expect(within(row).getByText('건강 패턴 찾기')).toBeVisible();
-    expect(
-      within(row).getByText(formatDateTime(new Date(tiedDate))),
-    ).toBeVisible();
+    expect(within(row).getByText(savedLabel(tiedDate, index))).toBeVisible();
   }
   await fireEvent.press(second);
 }

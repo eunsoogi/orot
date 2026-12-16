@@ -1,14 +1,15 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
   within,
 } from '@testing-library/react-native';
 import { Alert } from 'react-native';
+import { formatDateTime } from '../../i18n';
 import type { ConversationScreenProps } from '../ConversationScreenProps';
 import { openSource } from '../testSupport/openConversationReferencePicker';
 import { ConversationScreen } from '../ConversationScreen';
-
 const mockRecheck = jest.fn(async () => true);
 let mockSupported = false;
 const mockRead = jest.fn();
@@ -59,7 +60,6 @@ jest.mock('../conversationExecutionNative', () =>
     true,
   ),
 );
-import { act } from '@testing-library/react-native';
 jest.mock('../useConversationDirectPhoto', () => ({
   useConversationDirectPhoto: () => ({
     available: true,
@@ -204,7 +204,8 @@ it.each([1, 2, 3])(
       expect(summary).toContain(
         index === 3 ? ':00 4번' : ':37 ' + (index + 1) + '번',
       );
-      const visibleDate = index === 2 ? '2090년 1월 1일 00:01' : summary;
+      const otherMinute = new Date('2090-01-01T00:01:37Z');
+      const visibleDate = index === 2 ? formatDateTime(otherMinute) : summary;
       expect(within(row).getByText(visibleDate)).toBeTruthy();
       expect(within(row).getByText('길이 확인 불가')).toBeTruthy();
       await fireEvent.press(row);
