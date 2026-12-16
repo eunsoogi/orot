@@ -3,15 +3,14 @@ import { captureConversationSources } from '../captureConversationSources';
 import { readSelectedOverviewStepChange } from '../../../routes/overview/selectedOverviewStepChange';
 import { readSelectedOverviewProjection } from '../../../routes/overview/selectedOverviewSnapshot';
 import { overviewBloodPressureMovement } from '../../../routes/overview/overviewBloodPressureChange';
-import { NativeModules } from 'react-native';
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withOverviewMetrics } from '../testSupport/overviewMetricBridges';
+import { createRecordRepository } from '@orot/storage';
 import { saveOverviewMetricSelection } from '../../../routes/overview/metricSelection';
 import { createConversationToolBundle } from '../../../conversationTools/conversationToolBundle';
 import { createProtectedOverviewStepSource } from '../protectedOverviewStepSource';
 import { createResearchInputTracker } from '../researchInputTracker';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 
 jest.mock('../../../ui/charts', () => ({ ChartPlot: () => null }));
 
@@ -44,26 +43,10 @@ const component = (
 });
 
 test('the ordinary registry exposes the selected Blood Pressure comparison with the screen numbers', async () => {
-  const oldExecution = NativeModules.ConversationExecutionModule;
-  const oldFingerprint = NativeModules.OrotConsentFingerprint;
   const now = new Date(2035, 0, 21, 16);
-  jest.useFakeTimers({
-    now,
-    doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'],
-  });
-  NativeModules.ConversationExecutionModule = {
-    addListener: jest.fn(),
-    removeListeners: jest.fn(),
-    encounterProtectedDataGeneration: async () =>
-      '00000000-0000-4000-8000-000000000001',
-  };
-  NativeModules.OrotConsentFingerprint = {
-    sha256: async (value: string) =>
-      require('node:crypto').createHash('sha256').update(value).digest('hex'),
-  };
-  const { database, close } = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(database);
+  const generation = '00000000-0000-4000-8000-000000000001';
+  const readGeneration = () => generation;
+  await withOverviewMetrics(now, readGeneration, async database => {
     const records = createRecordRepository(database);
     const day = (date: number) => new Date(2035, 0, date, 9);
     const pair = async (n: number, date: number, s: number, d: number) => {
@@ -219,10 +202,5 @@ test('the ordinary registry exposes the selected Blood Pressure comparison with 
     ).toBeUndefined();
     await saveOverviewMetricSelection(records, ['sleep', 'heartRate']);
     expect(await registry.revalidateEvidence(result.items, signal)).toBe(false);
-  } finally {
-    close();
-    jest.useRealTimers();
-    NativeModules.ConversationExecutionModule = oldExecution;
-    NativeModules.OrotConsentFingerprint = oldFingerprint;
-  }
+  });
 });

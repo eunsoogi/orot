@@ -3,8 +3,6 @@
 jest.mock(
   'react-native-keychain',
   () =>
-    jest
-      .requireActual('../../../providers/apiKey/testSupport/syntheticApiHttp')
-      .syntheticKeychain().module,
+    require('../../../../test-support/keychainMock').syntheticKeychain().module,
 );
 export {};

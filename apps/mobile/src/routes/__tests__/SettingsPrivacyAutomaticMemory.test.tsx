@@ -1,3 +1,6 @@
+import '../../../test-support/mocks/bottomSafeArea';
+import '../../../test-support/mocks/memoryDatabase';
+import '../../../test-support/mocks/typedDeviceKeychain';
 import '../testSupport/activeMemorySettings';
 import {
   act,
@@ -6,7 +9,6 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import type { ReactNode } from 'react';
 import { Alert, Text } from 'react-native';
 import {
   getGenericPassword,
@@ -25,30 +27,10 @@ import {
 } from '../../storage/ordinaryConversationMemoryDeviceOwner';
 import { openLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
 import { SettingsMemoryRoute } from '../SettingsMemoryRoute';
-jest.mock('react-native-keychain', () => ({
-  ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'device-only' },
-  STORAGE_TYPE: { AES_GCM_NO_AUTH: 'KeystoreAESGCM_NoAuth' },
-  getGenericPassword: jest.fn(),
-  setGenericPassword: jest.fn(),
-}));
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-}));
 jest.mock('../../storage/inferenceConsentStorage', () => ({
   resetInferenceConsentReceipts: jest.fn(),
 }));
-jest.mock('react-native-safe-area-context', () => {
-  const React = require('react') as typeof import('react');
-  const insets = { top: 0, left: 0, right: 0, bottom: 34 };
-  return {
-    SafeAreaInsetsContext: React.createContext(insets),
-    useSafeAreaInsets: () => insets,
-    SafeAreaProvider: ({ children }: { children?: ReactNode }) =>
-      React.createElement(React.Fragment, null, children),
-    SafeAreaView: ({ children }: { children?: ReactNode }) =>
-      React.createElement(React.Fragment, null, children),
-  };
-});
+
 const memoryToggle = 'settings-automatic-memory-toggle';
 const waitForMemoryValue = (value: boolean) =>
   waitFor(() =>

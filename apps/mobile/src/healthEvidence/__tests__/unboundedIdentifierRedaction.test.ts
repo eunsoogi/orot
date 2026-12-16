@@ -1,5 +1,5 @@
 import { runMigrations } from '@orot/storage';
-import { createHealthEvidenceTestDatabase } from '../localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../testSupport/localEvidenceTestSupport';
 import { findEvidenceIdentifiers } from '../evidenceCandidates';
 
 test('identifies every embedded source beyond the old redaction count ceiling', async () => {

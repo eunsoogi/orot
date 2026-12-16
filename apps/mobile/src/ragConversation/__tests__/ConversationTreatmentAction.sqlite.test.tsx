@@ -1,9 +1,14 @@
 // Exercise the retired UI only in this harness to preserve its safety and data tests.
+import '../../../test-support/mocks/memoryDatabase';
+import {
+  prepareBorrowedDatabase,
+  withMigratedDatabase,
+} from '../../../test-support/withMigratedDatabase';
+
 jest.mock('../ConversationTaskPanels', () =>
-  require('../testFixtures/LegacyTreatmentTaskPanels'),
+  require('../testSupport/LegacyTreatmentTaskPanels'),
 );
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { runMigrations } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { t } from '../../i18n';
 import { treatmentSafetyKo } from '../../i18n/treatmentSafety';
@@ -13,11 +18,7 @@ import { Linking } from 'react-native';
 import { ConversationSessionsProvider } from '../ConversationSessionsContext';
 import { createTreatmentSourceResolver } from '../../aiFeatures/integration/resolveTreatmentSource';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
-import { localData } from '../../aiFeatures/integration/featureServiceFixtures';
-
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-}));
+import { localData } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 
 const openDatabase = jest.mocked(openLocalAgentMemoryDatabase);
 beforeEach(() => openDatabase.mockReset());
@@ -102,9 +103,7 @@ test('explicit local safety flow preserves the draft and prioritizes policy with
 });
 
 test('complete current input reaches the verified local producer without entering conversation history', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     openDatabase.mockResolvedValueOnce(connection.database);
     const onSend = jest.fn();
     await render(
@@ -136,9 +135,7 @@ test('complete current input reaches the verified local producer without enterin
       screen.getByRole('button', { name: t('treatmentSafety.close') }),
     );
     expect(screen.queryByText(t('treatmentSafety.generalOptions'))).toBeNull();
-  } finally {
-    connection.close();
-  }
+  });
 });
 
 test.each([
@@ -160,7 +157,7 @@ test.each([
     const connection = openSqliteTestDatabase(':memory:');
     const openUrl = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
     try {
-      await runMigrations(connection.database);
+      await prepareBorrowedDatabase(connection.database);
       openDatabase.mockResolvedValue(connection.database);
       const onSend = jest.fn();
       const onOpenSource = jest.fn();

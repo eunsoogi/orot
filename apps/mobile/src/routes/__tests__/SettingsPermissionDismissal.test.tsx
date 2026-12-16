@@ -1,10 +1,11 @@
+import '../../../test-support/mocks/navigationLeaveRegistration';
 import '../testSupport/activeSettingsSyncProtection';
+import { installNativeModule } from '../../../test-support/installNativeModule';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import {
   AppState,
   type AppStateStatus,
   DeviceEventEmitter,
-  NativeModules,
   Platform,
 } from 'react-native';
 import { emptyCalendarAutoSyncState } from '../../calendar/calendarAutoSync';
@@ -12,10 +13,6 @@ import { deferred } from '../../calendar/testSupport/calendarAutoSyncFixtures';
 import type { SettingsHealthSyncRequest } from '../../healthkit/autoSyncLocal';
 import { createSettingsPermissionContinuation } from '../settingsPermissionContinuation';
 import { SettingsSyncStatusRoute } from '../SettingsSyncStatusRoute';
-
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
-}));
 
 const success = {
   status: 'complete' as const,
@@ -39,15 +36,18 @@ test.each(['active', 'background', 'route', 'protected'])(
   'settled Health permission while inactive handles %s without ghost work',
   async interruption => {
     const previous = AppState.currentState;
-    const bridge = NativeModules.ConversationExecutionModule;
+
     const platform = Platform.OS;
     Platform.OS = 'ios';
     AppState.currentState = 'active';
-    NativeModules.ConversationExecutionModule = {
-      protectedDataAvailable: jest.fn(async () => true),
-      addListener: jest.fn(),
-      removeListeners: jest.fn(),
-    };
+    const restoreExecution = installNativeModule(
+      'ConversationExecutionModule',
+      {
+        protectedDataAvailable: jest.fn(async () => true),
+        addListener: jest.fn(),
+        removeListeners: jest.fn(),
+      },
+    );
     const renderListeners = new Set<(phase: AppStateStatus) => void>();
     const listener = jest
       .spyOn(AppState, 'addEventListener')
@@ -125,7 +125,7 @@ test.each(['active', 'background', 'route', 'protected'])(
     } finally {
       listener.mockRestore();
       AppState.currentState = previous;
-      NativeModules.ConversationExecutionModule = bridge;
+      restoreExecution();
       Platform.OS = platform;
     }
   },

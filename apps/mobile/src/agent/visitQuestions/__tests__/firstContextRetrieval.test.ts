@@ -5,7 +5,7 @@ import {
   preparedContext,
   selectedOption,
   successfulOutputs,
-} from '../testing/workflowFixtures';
+} from '../testSupport/workflowFixtures';
 
 const combinedInput = {
   days: 30,

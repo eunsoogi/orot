@@ -1,17 +1,10 @@
+import '../../../../test-support/mocks/chartRenderers';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Dimensions } from 'react-native';
 import { ChartPlot } from '../ChartPlot';
 import type { ChartData } from '../types';
 
 /** Covers selected values, adjustable navigation, mixed units and large text. */
-jest.mock('react-native-chart-kit/v2', () => {
-  const { View } = require('react-native');
-  return {
-    ChartKitProvider: ({ children }: { children: React.ReactNode }) => children,
-    LineChart: (props: object) => <View {...props} testID="line-renderer" />,
-    BarChart: (props: object) => <View {...props} testID="bar-renderer" />,
-  };
-});
 
 const data: ChartData = {
   metric: 'bloodPressure',
@@ -39,12 +32,6 @@ const data: ChartData = {
 };
 
 const props = { data, width: 320, height: 200, title: '혈압' } as const;
-
-beforeEach(() => {
-  Dimensions.set({
-    window: { width: 390, height: 844, scale: 3, fontScale: 1 },
-  });
-});
 
 test('keeps the legend and one selected measurement while preserving split lines', async () => {
   await render(<ChartPlot {...props} kind="line" testID="pressure-chart" />);

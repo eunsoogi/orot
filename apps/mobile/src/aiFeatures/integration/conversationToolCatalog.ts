@@ -4,6 +4,8 @@ import {
   type ConversationToolDeclarations,
   type ConversationToolGroup,
 } from '../../conversationTools/conversationToolDeclarations';
+import { offerConversationTools } from '../../conversationTools/conversationToolOffer';
+import { conversationRequestContents } from '../../conversationTools/conversationToolPreconditions';
 import { liveToolPolicyFrom } from '../../voiceConversation/liveConversationToolPolicy';
 import { liveCommonCatalog } from '../../voiceConversation/liveConversationReadCatalog';
 import { widestLiveCommonPolicy } from '../../voiceSettings/liveResponsesSettingsIdentity';
@@ -12,15 +14,24 @@ import { widestLiveCommonPolicy } from '../../voiceSettings/liveResponsesSetting
 export const conversationToolCatalogGroups = conversationToolGroups;
 export type ConversationToolCatalogGroup = ConversationToolGroup;
 
-/** Whether a route can call a tool. These are registration facts, not a
- * permission check: consent, scope and confirmation still apply per request. */
+/** Whether a route can call a tool, in the four state words of Settings.
+ * These are registration facts, not a permission check: consent, scope and
+ * confirmation still apply per request. Precondition names never reach the
+ * screen; the shared builder's reasons only select one of these states. */
 export type ConversationToolRouteState =
   | 'available'
   | 'with-search-consent'
-  /** Not registered on Live; it needs the typed composer or a text model. */
+  /** Not supported on this route (no pill). */
   | 'text-only'
-  /** Not registered on Live until a finalized Live request owner exists. */
+  /** Not offered on voice calls yet: the shared builder leaves it out of a
+   * voice call for a declared reason other than search consent. */
   | 'pending';
+
+/** The conversation routes each row reports, in display order. Each is a
+ * route-state field of `ConversationToolCatalogEntry`; Settings draws its
+ * pills from this list, so it keeps no route list of its own. */
+export const conversationToolRoutes = ['text', 'live'] as const;
+export type ConversationToolRoute = (typeof conversationToolRoutes)[number];
 
 type Declared = typeof conversationToolDeclarations;
 
@@ -43,15 +54,24 @@ export interface ConversationToolCatalog<
     readonly group: ConversationToolCatalogGroup;
     readonly tools: readonly ConversationToolCatalogEntry<D>[];
   }[];
-  /** Tools that Live does not register, counted from the rows above. */
-  readonly liveUnavailable: number;
-  /** The subset of `liveUnavailable` whose Live owner is still being built;
-   * only these may be described as coming to Live. */
+  /** Tools being prepared for voice calls, counted from the rows above. */
   readonly livePending: number;
 }
 
+/** The widest request a text Conversation can make: every request fact and
+ * model capability, no search consent assumed. Settings shows what such a
+ * request is offered, so a tool is never shown as available on text unless
+ * some text request can get it. */
+const widestTextRequest = {
+  feature: 'conversation',
+  model: { toolCalling: true, onDevice: true },
+  searchConsent: [],
+  contains: conversationRequestContents,
+} as const;
+
 /** Projects a declaration set onto the Settings rows. Row order inside a
- * group is the declaration order; empty groups are left out. */
+ * group is the declaration order; empty groups are left out. Both route
+ * states come from the shared builder's declared reasons. */
 export function projectConversationToolCatalog<
   D extends ConversationToolDeclarations,
 >(
@@ -59,30 +79,35 @@ export function projectConversationToolCatalog<
   liveRegistered: readonly string[],
 ): ConversationToolCatalog<D> {
   const live = new Set(liveRegistered);
-  const searchGated = new Set<string>(
-    liveToolPolicyFrom(declarations).searchGated,
-  );
-  const entries = Object.entries(declarations).map(([copyKey, tool]) => {
-    const gated = searchGated.has(tool.id);
-    const liveState: ConversationToolRouteState = !live.has(tool.id)
-      ? tool.live === 'write-action-pending'
-        ? 'pending'
-        : 'text-only'
-      : gated
-        ? 'with-search-consent'
-        : 'available';
-    return {
-      group: tool.group,
-      entry: {
-        id: tool.id,
-        copyKey,
-        kind: tool.kind,
-        // Text Conversation asks the same Conversation-tab consent first.
-        text: gated ? 'with-search-consent' : 'available',
-        live: liveState,
-      } as ConversationToolCatalogEntry<D>,
-    };
-  });
+  const livePolicy = liveToolPolicyFrom<string>(declarations).policy;
+  const text = offerConversationTools(widestTextRequest, declarations);
+  // Offered: supported. Left out only for search consent: supported with
+  // search consent. Any other declared reason: not supported.
+  const textState = (id: string): ConversationToolRouteState => {
+    if (text.offers(id)) return 'available';
+    const missing = text.excluded.find(item => item.id === id)!.precondition;
+    return missing === 'search-consent' ? 'with-search-consent' : 'text-only';
+  };
+  // A registration may narrow the offer. It cannot supply a missing fact.
+  const liveState = (id: string): ConversationToolRouteState => {
+    const state = livePolicy[id]!.live;
+    if (state !== 'registered' && state !== 'registered-with-search-consent')
+      return 'pending';
+    if (!live.has(id)) return 'text-only';
+    return state === 'registered-with-search-consent'
+      ? 'with-search-consent'
+      : 'available';
+  };
+  const entries = Object.entries(declarations).map(([copyKey, tool]) => ({
+    group: tool.group,
+    entry: {
+      id: tool.id,
+      copyKey,
+      kind: tool.kind,
+      text: textState(tool.id),
+      live: liveState(tool.id),
+    } as ConversationToolCatalogEntry<D>,
+  }));
   return {
     groups: conversationToolCatalogGroups
       .map(group => ({
@@ -92,9 +117,6 @@ export function projectConversationToolCatalog<
           .map(item => item.entry),
       }))
       .filter(item => item.tools.length > 0),
-    liveUnavailable: entries.filter(
-      ({ entry }) => entry.live === 'pending' || entry.live === 'text-only',
-    ).length,
     livePending: entries.filter(({ entry }) => entry.live === 'pending').length,
   };
 }

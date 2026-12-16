@@ -1,5 +1,5 @@
+import { openMigratedConnection } from '../../../test-support/withMigratedDatabase';
 import type { SqlDatabase } from '@orot/storage';
-import { runMigrations } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import {
@@ -13,8 +13,10 @@ import { createConversationSessions } from '../conversationSessions';
 test.each(['before marker insert', 'after caption insert'])(
   'a Settings reset %s commits only the duration, with prior captions untouched',
   async when => {
-    const sql = openSqliteTestDatabase(':memory:');
-    await runMigrations(sql.database);
+    const sql = await openMigratedConnection(
+      openSqliteTestDatabase(':memory:'),
+    );
+
     let release: () => void = () => {};
     let didPause: () => void = () => {};
     const released = new Promise<void>(resolve => {

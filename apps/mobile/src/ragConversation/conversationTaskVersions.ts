@@ -1,5 +1,8 @@
 import { restoreScopedAppleConversationTask } from './appleScopedConversationTask';
+import { restoreGuidedLookup } from './guidedLookupTask';
 import {
+  compactEvidenceLookupTask,
+  ordinaryEvidenceLookupTask,
   compactOrdinaryConversationTask,
   freshCompactOrdinaryConversationTask,
 } from './compactOrdinaryConversation';
@@ -52,7 +55,13 @@ export function restoreConversationTask(
   if (identity.taskType !== ragConversationTask.taskType) return undefined;
   if (identity.taskVersion.startsWith('79:'))
     return restoreScopedAppleConversationTask(identity.taskVersion);
+  const guided = restoreGuidedLookup(identity.taskVersion);
+  if (guided) return guided;
   if (identity.taskVersion === currentTask.taskVersion) return currentTask;
+  if (identity.taskVersion === ordinaryEvidenceLookupTask.taskVersion)
+    return ordinaryEvidenceLookupTask;
+  if (identity.taskVersion === compactEvidenceLookupTask.taskVersion)
+    return compactEvidenceLookupTask;
   if (identity.taskVersion === freshPossibilityMeasuredEvidenceTask.taskVersion)
     return freshPossibilityMeasuredEvidenceTask;
   if (identity.taskVersion === freshPossibilityEvidenceProseTask.taskVersion)

@@ -1,5 +1,5 @@
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { act, render, waitFor } from '@testing-library/react-native';
-import { runMigrations } from '@orot/storage';
 import {
   join,
   mkdtempSync,
@@ -126,7 +126,7 @@ test.each([
     let send: Promise<unknown> | undefined;
     const mounted = await render(<Transcript store={live} />);
     try {
-      await runMigrations(connection.database);
+      await prepareBorrowedDatabase(connection.database);
       await storage.currentGeneration();
       if (afterDisplay)
         await connection.database.execute(

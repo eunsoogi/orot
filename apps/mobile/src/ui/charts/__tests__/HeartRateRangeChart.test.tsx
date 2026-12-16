@@ -1,5 +1,6 @@
+import { mockMeasureInWindow } from '../../../../test-support/measureInWindow';
 import { ChartTooltipHost } from '../ChartTooltipHost';
-import { AppState, Dimensions, View } from 'react-native';
+import { AppState, Dimensions } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { ChartPlot } from '../ChartPlot';
 import { chartRangeGeometry } from '../chartRangeGeometry';
@@ -88,23 +89,14 @@ test('shows a span and independent mean marker while exposing accessible bounds,
 test('chooses a plotted range through the existing contextual callout', async () => {
   const state = AppState.currentState;
   AppState.currentState = 'active';
-  const native = View as unknown as {
-    prototype: {
-      measureInWindow: (
-        callback: (x: number, y: number, width: number, height: number) => void,
-      ) => void;
-    };
-  };
-  const measure = jest
-    .spyOn(native.prototype, 'measureInWindow')
-    .mockImplementation(function (
-      this: { props: { testID?: string } },
-      callback,
-    ) {
-      if (this.props.testID === 'heart-host') callback(0, 0, 390, 1000);
-      if (this.props.testID === 'heart-plot-anchor')
-        callback(20, 220, 240, 112);
-    });
+
+  const measure = mockMeasureInWindow(function (
+    this: { props: { testID?: string } },
+    callback,
+  ) {
+    if (this.props.testID === 'heart-host') callback(0, 0, 390, 1000);
+    if (this.props.testID === 'heart-plot-anchor') callback(20, 220, 240, 112);
+  });
   const size = { width: 390, height: 680, scale: 3, fontScale: 1 };
   const previous = {
     window: Dimensions.get('window'),

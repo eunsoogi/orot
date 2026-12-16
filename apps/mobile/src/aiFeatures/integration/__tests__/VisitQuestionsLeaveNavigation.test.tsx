@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/safeArea';
 import { useLayoutEffect } from 'react';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import { Alert, Text } from 'react-native';
@@ -7,10 +8,6 @@ import type {
   VisitQuestionsRouteState,
 } from '../AiFeatureFlowScreen';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 afterEach(() => jest.restoreAllMocks());
 
 const phases = [

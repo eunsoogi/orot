@@ -1,17 +1,11 @@
-import { createManualHistoryRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
-import {
-  join,
-  mkdtempSync,
-  rmSync,
-  tmpdir,
-} from '../../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
+import { withReopenableDatabase } from '../../../../test-support/withMigratedDatabase';
+import { createManualHistoryRepository } from '@orot/storage';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { createSymptomSummaryStorage } from '../../../storage/symptomSummaryStorage';
 import { createConversationSessionRetention } from '../../../ragConversation/conversationSessionRetention';
 import { createConversationSessions } from '../../../ragConversation/conversationSessions';
 import { referenceOnly } from '../../../diseaseHypotheses/resultValidation';
-import { reference } from '../../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../../diseaseHypotheses/testSupport/taskTestSupport';
 import type { runRagConversationTurn } from '../../../ragConversation/service';
 import { createSummaryArtifactDiscovery } from '../summaryArtifactDiscovery';
 import { createConversationArtifactDiscovery } from '../conversationArtifactDiscovery';
@@ -23,14 +17,10 @@ import {
   consent,
   localData,
   selectionStore,
-} from '../featureServiceFixtures';
+} from '../testSupport/featureServiceFixtures';
 
 test('retains and reopens a conversation referencing a summary, then removes it with the source', async () => {
-  const directory = mkdtempSync(join(tmpdir(), 'orot-conversation-source-'));
-  const path = join(directory, 'records.sqlite');
-  let connection = openSqliteTestDatabase(path);
-  try {
-    await runMigrations(connection.database);
+  await withReopenableDatabase(async connection => {
     const history = createManualHistoryRepository(connection.database);
     const entry = await history.create({
       kind: 'note',
@@ -225,8 +215,7 @@ test('retains and reopens a conversation referencing a summary, then removes it 
       ).rows,
     ).toEqual([]);
     sessions.dispose();
-    connection.close();
-    connection = openSqliteTestDatabase(path);
+    connection.reopen();
     const reopenedStorage = createConversationArtifactStorage(
       connection.database,
     );
@@ -236,8 +225,5 @@ test('retains and reopens a conversation referencing a summary, then removes it 
       await createSymptomSummaryStorage(connection.database).read('summary'),
     ).toBeNull();
     expect((await reopenedStorage.read('id-4'))?.sources).toEqual([]);
-  } finally {
-    connection.close();
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 });

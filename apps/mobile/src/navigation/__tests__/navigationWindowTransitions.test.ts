@@ -4,8 +4,8 @@ import {
 } from '../navigationGeometry';
 import { resolveNavigationRootLayout } from '../navigationRootLayout';
 import { resolveNavigationContentFrame } from '../navigationContentFrame';
-import { leftSplitGeometry } from '../__fixtures__/navigationSplitGeometry';
-import { openGeometry } from '../__fixtures__/navigationOpenGeometry';
+import { leftSplitGeometry } from '../testSupport/navigationSplitGeometry';
+import { openGeometry } from '../testSupport/navigationOpenGeometry';
 
 // Synthetic window inputs exercise publication order; these are not observed
 // Duo multitasking dimensions or a policy for choosing its system-side edge.

@@ -1,15 +1,9 @@
+import { withReopenableDatabase } from '../../../test-support/withMigratedDatabase';
 import { restoreConversationTask } from '../../ragConversation/conversationTaskVersions';
 import { ragConversationTask } from '../../ragConversation/task';
 import { parseConversationReport } from '../../ragConversation/conversationReportTemplate';
 import { t } from '../../i18n';
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
-import {
-  join,
-  mkdtempSync,
-  rmSync,
-  tmpdir,
-} from '../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
+import { createRecordRepository } from '@orot/storage';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 
 test.each([
@@ -68,11 +62,8 @@ test.each([
       if (validated?.status !== 'valid') throw new Error('Expected report');
       answer = validated.value.answer;
     }
-    const directory = mkdtempSync(join(tmpdir(), 'orot-conversation-'));
-    const path = join(directory, 'records.sqlite');
-    let connection = openSqliteTestDatabase(path);
-    try {
-      await runMigrations(connection.database);
+
+    await withReopenableDatabase(async connection => {
       let storage = createConversationArtifactStorage(connection.database);
       const epoch = await storage.currentGeneration();
       await storage.createSession('session', epoch);
@@ -109,8 +100,7 @@ test.each([
           item => item.id,
         ),
       ).toEqual(['turn']);
-      connection.close();
-      connection = openSqliteTestDatabase(path);
+      connection.reopen();
       storage = createConversationArtifactStorage(connection.database);
       expect(await storage.read('turn')).toEqual(value);
       if (version)
@@ -124,8 +114,7 @@ test.each([
       await expect(storage.append(value)).rejects.toThrow();
       await expect(storage.createSession('late', epoch)).rejects.toThrow();
       expect(await storage.currentGeneration()).toBe(epoch + 1);
-      connection.close();
-      connection = openSqliteTestDatabase(path);
+      connection.reopen();
       storage = createConversationArtifactStorage(connection.database);
       expect(await storage.read('turn')).toBeNull();
       expect(
@@ -135,9 +124,6 @@ test.each([
           )
         ).rows,
       ).toEqual([]);
-    } finally {
-      connection.close();
-      rmSync(directory, { recursive: true, force: true });
-    }
+    });
   },
 );

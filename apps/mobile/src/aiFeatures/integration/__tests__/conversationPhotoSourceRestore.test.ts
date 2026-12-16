@@ -1,5 +1,6 @@
-import { NativeModules } from 'react-native';
-import { runMigrations } from '@orot/storage';
+import { submittedPhoto } from '../../../../test-support/submittedPhoto';
+import { installPhotoOriginalBridge } from '../testSupport/conversationNativeFixtures';
+import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { createConversationPhotoInputValidator } from '../conversationPhotoInputValidation';
@@ -9,43 +10,15 @@ import { captureConversationSources } from '../captureConversationSources';
 import { restoreConversationArtifact } from '../restoreConversationArtifact';
 import { revalidateWithLocalDeletionGuard } from '../deletionAwareEvidence';
 import type { AiFeatureLocalData } from '../localData';
-import type { ConversationSubmittedInput } from '../../../ragConversation/conversationSubmittedInput';
 
 test('photo evidence survives protected save and reopens only while its original remains valid', async () => {
   const db = openSqliteTestDatabase(':memory:');
-  const previous = NativeModules.MedicalDocumentImportModule;
-  const ensure = jest.fn().mockResolvedValue(undefined);
-  NativeModules.MedicalDocumentImportModule = {
-    ensureMedicalDocumentOriginal: ensure,
-  };
-  const submitted: ConversationSubmittedInput = {
-    schemaVersion: 1,
-    inputRevision: 1,
-    sessionId: 'session',
-    requestId: 'request',
-    question: '',
-    ocr: {
-      providerId: 'provider',
-      modelId: 'model',
-      recipient: 'recipient',
-      remoteProcessing: false,
-      consentScope: {
-        purpose: 'conversation',
-        policyVersion: 'v1',
-        dataCategories: ['ocr'],
-      },
-      source: {
-        id: '12345678-1234-4234-8234-123456789abc',
-        contentHash: `sha256:${'a'.repeat(64)}`,
-      },
-      deletionGeneration: 0,
-      sections: [
-        { id: 'section', text: 'synthetic', startOffset: 0, endOffset: 9 },
-      ],
-    },
-  };
+
+  const { ensure, restore: restoreDocumentImport } =
+    installPhotoOriginalBridge();
+  const submitted = submittedPhoto();
   try {
-    await runMigrations(db.database);
+    await prepareBorrowedDatabase(db.database);
     const storage = createConversationArtifactStorage(db.database);
     await storage.createSession('session', await storage.currentGeneration());
     await storage.startRequest({
@@ -144,7 +117,7 @@ test('photo evidence survives protected save and reopens only while its original
       }),
     ).toBeNull();
   } finally {
-    NativeModules.MedicalDocumentImportModule = previous;
+    restoreDocumentImport();
     db.close();
   }
 });

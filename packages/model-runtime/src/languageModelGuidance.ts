@@ -6,6 +6,8 @@ export interface LanguageModelGuidance {
   readonly nativeToolIntegerMinimum?: true;
   /** Tool serializer understands tagged Visit periods and query-field guidance. */
   readonly nativeVisitToolGuidance?: true;
+  /** Native guided snapshots expose ordered, closed discriminators before answer prose. */
+  readonly orderedStructuredStream?: true;
   /** Serializer can compact app-proven health rows while retaining source identity. */
   readonly canonicalHealthPrompt?: true;
 }

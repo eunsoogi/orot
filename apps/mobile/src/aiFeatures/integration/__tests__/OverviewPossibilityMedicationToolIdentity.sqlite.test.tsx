@@ -1,4 +1,7 @@
-import { NativeModules } from 'react-native';
+import '../../../../test-support/mocks/conversationExecution';
+import '../../../../test-support/mocks/ownedLocalStorage';
+import '../../../../test-support/mocks/safeArea';
+import { installProviderDiagnosticsBridge } from '../../../../test-support/providerDiagnosticsBridge';
 import { syntheticPossibilityReportWorkflow } from '../testSupport/possibilityReportWorkflow';
 import { applyDefinitionSnapshot } from '../../../healthkit/medications/definitions';
 import { medication } from '../../../healthkit/medications/testSupport';
@@ -20,7 +23,7 @@ import { createConversationArtifactStorage } from '../../../storage/conversation
 import { conversationExecutionNative } from '../../../ragConversation/conversationExecutionNative';
 import { answer } from '../../../ragConversation/testSupport/structuredPossibilityReportFixture';
 import { createAiFeatureServices } from '../featureServices';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import type { AiFeatureLocalData } from '../localData';
 import {
   isCurrentLocalAgentMemoryDatabase,
@@ -31,16 +34,6 @@ import { reportObservation } from '../testSupport/dailyReportFailureStageFixture
 import { createMountedShortcutRoundTrip } from '../testSupport/mountedShortcutRoundTrip';
 import { stockConversationTemplateTransport } from '../testSupport/stockConversationTemplateTransport';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
-jest.mock('../../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  openLocalStorage: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-}));
-jest.mock('../../../ragConversation/conversationExecutionNative');
 registerOverviewNativeSceneFixture();
 
 const prompt = '기록에 근거해서 어떤 질환 가능성이 있는지 보고서를 작성해 줘';
@@ -127,9 +120,9 @@ test.each(['short', 'long', 'analyze', 'rejected', 'unavailable', 'provider'])(
       isActive: async () => true,
       end: () => {},
     });
-    const prior = NativeModules.OrotProviderDiagnostics;
+
     const report = jest.fn();
-    NativeModules.OrotProviderDiagnostics = { enabled: true, report };
+    const restoreDiagnostics = installProviderDiagnosticsBridge(report);
     const checkOutcome = async () => {
       expect(model.sent()).toBe(1);
       const outcomes = (stage: string) =>
@@ -238,7 +231,7 @@ test.each(['short', 'long', 'analyze', 'rejected', 'unavailable', 'provider'])(
         ).findByText(answer.observations),
       ).toBeVisible();
     } finally {
-      NativeModules.OrotProviderDiagnostics = prior;
+      restoreDiagnostics();
       await feature.close();
       jest.restoreAllMocks();
     }

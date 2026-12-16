@@ -1,11 +1,10 @@
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { createDailyReportCalendarWindow } from '../../../healthEvidence/healthContext/dailyReportWindow';
 import { readDailyReportBaseline } from '../../../healthEvidence/healthContext/dailyReportBaseline';
 import { calendarTestObservation } from '../testSupport/dailyReportCalendarTestFixture';
 
 test('projects each requested Daily baseline sensor once without dropping linked observations', async () => {
-  const { database, close } = openSqliteTestDatabase(':memory:');
   const sourced = (
     id: string,
     at: string,
@@ -34,8 +33,7 @@ test('projects each requested Daily baseline sensor once without dropping linked
       },
     };
   };
-  try {
-    await runMigrations(database);
+  await withMigratedDatabase(async ({ database }) => {
     const current = Array.from({ length: 48 }, (_, i) =>
       sourced(`current-${i}`, '2035-01-01T01:00:00Z', i % 4),
     );
@@ -84,7 +82,5 @@ test('projects each requested Daily baseline sensor once without dropping linked
       expect(baseline.lineage.map(item => item.recordId).sort()).toEqual(ids);
       expect(baseline.partial).toBe(false);
     });
-  } finally {
-    close();
-  }
+  });
 });

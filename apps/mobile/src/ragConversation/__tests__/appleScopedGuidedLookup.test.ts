@@ -1,0 +1,147 @@
+import type { EvidenceBatch, EvidenceSearchTool } from '@orot/agent-runtime';
+import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
+import { parseHealthContextToolInput } from '../../conversationTools/healthContextTool';
+import {
+  healthContextToolDefinition,
+  withNativeHealthDayMinimum,
+} from '../../conversationTools/healthContextToolDefinition';
+import { scopeAppleConversationTask } from '../appleScopedConversationTask';
+import { restoreConversationTask } from '../conversationTaskVersions';
+import {
+  freshGuidedLookup,
+  guidedReadOptions,
+  guidedLookupTools,
+} from '../guidedLookupTask';
+import type { RagConversationRunOptions } from '../service';
+
+const reader = withNativeHealthDayMinimum({
+  ...healthContextToolDefinition('rag'),
+  parseInput: value => parseHealthContextToolInput(value, true),
+  search: jest.fn(),
+} satisfies EvidenceSearchTool);
+const evidence: EvidenceBatch = { items: [], coverage: [], conflicts: [] };
+const period = { mode: 'duration', recent: { count: 2, unit: 'weeks' } };
+const options = (
+  authoredCurrentRequest: boolean | undefined,
+  remoteProcessing = false,
+  orderedStructuredStream = false,
+  guided = true,
+) =>
+  ({
+    entryIntent: 'conversation',
+    authoredCurrentRequest,
+    workflow: {
+      provider: {
+        id: APPLE_PROVIDER_ID,
+        capabilities: {
+          toolCalling: true,
+          nativeToolIntegerMinimum: guided,
+          orderedStructuredStream,
+          processing: remoteProcessing ? 'remote' : 'on-device',
+        },
+      },
+      execution: {
+        providerId: APPLE_PROVIDER_ID,
+        remoteProcessing,
+        allowedScope: { sourceKinds: ['personal_record'] },
+      },
+      tools: [reader],
+    },
+  }) as unknown as RagConversationRunOptions;
+
+test.each([false, true])(
+  'scoped guided task retains the same typed period and correction, including cold replay (%s)',
+  authored => {
+    const request = options(authored);
+    const stock = freshGuidedLookup(request);
+    const scoped = scopeAppleConversationTask(stock, request, evidence);
+    expect(scoped.taskVersion).toBe('79:' + stock.taskVersion + ':100000');
+    expect(scoped.systemPrompt).toContain('mode:"duration"');
+    expect(scoped.systemPrompt).not.toContain('For Europe PMC');
+    const restored = restoreConversationTask(scoped)!;
+    expect(restored.systemPrompt).toBe(scoped.systemPrompt);
+    expect(
+      restored.createMessages({ request: '지난 2주 수면 기록', evidence }),
+    ).toEqual(
+      scoped.createMessages({ request: '지난 2주 수면 기록', evidence }),
+    );
+    expect(restoreConversationTask(stock)).toBe(stock);
+    const stockReader = guidedLookupTools(stock, request.workflow.tools)[0]!;
+    const live = guidedReadOptions(scoped, request.workflow);
+    for (const actual of [
+      live.tools[0]!,
+      guidedLookupTools(restored, request.workflow.tools)[0]!,
+    ]) {
+      expect(actual.nativeToolInputSchema).toEqual(
+        stockReader.nativeToolInputSchema,
+      );
+      expect(actual.description).toBe(stockReader.description);
+      expect(actual.parseInput({ period, topics: ['sleep'] })).toEqual({
+        days: 14,
+        topics: ['sleep'],
+        detail: 'summary',
+      });
+      const accepts = actual.nativeArgumentCorrection!({
+        period,
+        topics: ['sleep'],
+        detail: 'invalid',
+      })!;
+      expect(accepts({ days: 14, topics: ['sleep'], detail: 'daily' })).toBe(
+        true,
+      );
+      expect(accepts({ days: 7, topics: ['sleep'], detail: 'daily' })).toBe(
+        false,
+      );
+    }
+  },
+);
+
+test('a remotely processed request is not transformed even with the same tool catalog', () => {
+  const request = options(true, true);
+  const stock = freshGuidedLookup(request);
+  expect(scopeAppleConversationTask(stock, request, evidence)).toBe(stock);
+});
+
+test('an unrelated or inherited version identity must not opt into the transform', () => {
+  const request = options(true);
+  const original = freshGuidedLookup(request);
+  const unknown = { ...original, taskVersion: 'toString' };
+  expect(scopeAppleConversationTask(unknown, request, evidence)).toBe(unknown);
+  expect(
+    restoreConversationTask({ ...unknown, taskVersion: '79:toString:100000' }),
+  ).toBeUndefined();
+});
+
+test.each([
+  [undefined, false, '84'],
+  [true, false, '85'],
+  [undefined, true, '88'],
+  [true, true, '89'],
+] as const)(
+  'scoped stream keeps baseline early cutoff and cold replay, version %s %s %s',
+  (authored, guided, version) => {
+    const request = options(authored, false, true, guided);
+    const stock = freshGuidedLookup(request);
+    expect(stock.taskVersion).toBe(version);
+    const scoped = scopeAppleConversationTask(stock, request, evidence);
+    const restored = restoreConversationTask(scoped)!;
+    expect(scoped.taskVersion).toBe('79:' + version + ':100000');
+    expect(restored.systemPrompt).toBe(scoped.systemPrompt);
+    expect(restored.requiresEvidenceFromStream).toBe(
+      stock.requiresEvidenceFromStream,
+    );
+    expect(restored.requiredEvidenceLookupMessages).toBe(
+      stock.requiredEvidenceLookupMessages,
+    );
+    const partial = '{"type":"result","value":{"answerKind":"ground';
+    const grounded = '{"type":"result","value":{"answerKind":"grounded"';
+    expect(restored.requiresEvidenceFromStream?.(partial)).toBe(false);
+    expect(restored.requiresEvidenceFromStream?.(grounded)).toBe(true);
+    const restoredTools = guidedLookupTools(restored, request.workflow.tools);
+    expect(restoredTools[0]?.nativeToolInputSchema).toEqual(
+      guidedLookupTools(stock, request.workflow.tools)[0]
+        ?.nativeToolInputSchema,
+    );
+    expect(restoreConversationTask(stock)).toBe(stock);
+  },
+);

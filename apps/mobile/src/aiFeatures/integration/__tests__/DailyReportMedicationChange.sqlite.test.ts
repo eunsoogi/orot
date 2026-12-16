@@ -1,3 +1,4 @@
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
 import { dailyReportPresentation } from '../conversationDailyReportText';
 import {
@@ -6,10 +7,9 @@ import {
   reportRequest,
   reportService,
 } from '../testSupport/dailyReportFailureStageFixtures';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
 import type { DoseEvent } from '@orot/domain';
 import { importedDoseEvent } from '../../../../../../packages/storage/__tests__/localQueryTestSupport';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { readDailyReportSnapshot } from '../../../healthEvidence/healthContext/dailyReportSnapshot';
 import { createDailyReportCalendarWindow } from '../../../healthEvidence/healthContext/dailyReportWindow';
 import { dailyReportBehaviorInsights } from '../dailyReportBehaviorInsights';
@@ -88,9 +88,7 @@ test.each([
 ] as const)(
   'uses only comparable observed medication statuses: %s',
   async (_, events, expected) => {
-    const fixture = openSqliteTestDatabase(':memory:');
-    try {
-      await runMigrations(fixture.database);
+    await withMigratedDatabase(async fixture => {
       const repository = createRecordRepository(fixture.database);
       await repository.transaction(async writer => {
         for (const value of events) await writer.put('dose_event', value);
@@ -145,16 +143,12 @@ test.each([
           'skipped-prior',
         ]);
       }
-    } finally {
-      fixture.close();
-    }
+    });
   },
 );
 
 test('one saved report reopens with both separate claims and their original sources', async () => {
-  const fixture = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(fixture.database);
+  await withMigratedDatabase(async fixture => {
     const repository = createRecordRepository(fixture.database);
     await repository.put('dose_event', taken);
     await repository.put('dose_event', skipped);
@@ -209,7 +203,5 @@ test('one saved report reopens with both separate claims and their original sour
     expect(citations[interval]).toEqual(
       expect.arrayContaining(['step-packet', reportObservation.id]),
     );
-  } finally {
-    fixture.close();
-  }
+  });
 });

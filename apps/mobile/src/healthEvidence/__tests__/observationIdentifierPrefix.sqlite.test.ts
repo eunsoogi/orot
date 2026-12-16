@@ -2,7 +2,7 @@ import { LocalEvidenceIdentifiers } from '../../aiFeatures/integration/evidenceI
 import { runMigrations } from '@orot/storage';
 import type { SqlDatabase } from '@orot/storage';
 import { protectedSqlRead } from '../../storage/guardedMutationBoundary';
-import { createHealthEvidenceTestDatabase } from '../localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../testSupport/localEvidenceTestSupport';
 import { findEvidenceIdentifiers } from '../evidenceIdentifierSearch';
 
 const at = '2035-01-01T00:00:00Z';

@@ -4,7 +4,7 @@ import {
   openGeometry,
   rotatedGeometry,
   dividedGeometry,
-} from '../../navigation/__fixtures__/navigationOpenGeometry';
+} from '../../navigation/testSupport/navigationOpenGeometry';
 import { NavigationGeometryProvider } from '../../navigation/NavigationGeometryProvider';
 import {
   createNavigationGeometrySnapshot,

@@ -4,7 +4,7 @@ import {
   futureOverviewVisit,
   generateHomeDraft,
   renderOverviewGenerator,
-} from '../test-helpers/overviewGeneratorHarness';
+} from '../test-support/overviewGeneratorHarness';
 import { nextVisitQuestionsCopy as copy } from '../src/nextVisitQuestions/copy';
 
 import { resolveSettingsConsentOwner } from '../src/agent/execution/settingsConsentOwner';

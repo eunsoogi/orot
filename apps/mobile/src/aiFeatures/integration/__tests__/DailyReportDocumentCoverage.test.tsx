@@ -1,5 +1,6 @@
 // The imported-document source card of the Daily Summary names the source and
 // each reason a document was left out or cut, instead of generic copy.
+import '../../../../test-support/mocks/hiddenSymbols';
 import { fireEvent, render } from '@testing-library/react-native';
 import type { DailyReportSourceCoverage } from '@orot/domain';
 import { DailyReportCoverage } from '../DailyReportCoverage';
@@ -7,8 +8,6 @@ import {
   limitationLabel,
   sourceLabel,
 } from '../dailyReportCoveragePresentation';
-
-jest.mock('../../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
 
 const reasons = {
   documents_outside_day:

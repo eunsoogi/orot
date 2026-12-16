@@ -5,7 +5,7 @@ import {
   guardedNativeDatabase,
 } from '../../storage/protectedReadEpoch';
 import { createLocalEvidenceData } from '../localEvidenceData';
-import { createHealthEvidenceTestDatabase } from '../localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../testSupport/localEvidenceTestSupport';
 
 async function databases() {
   const connection = createHealthEvidenceTestDatabase();

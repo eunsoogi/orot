@@ -13,7 +13,7 @@ import { t } from '../../i18n';
 import {
   expectInside,
   expectSharedPageHeading,
-} from '../../layout/pageHeadingTestSupport';
+} from '../../layout/testSupport/pageHeadingTestSupport';
 
 const row = (id: string): GeneratedReportRow => ({
   key: id,

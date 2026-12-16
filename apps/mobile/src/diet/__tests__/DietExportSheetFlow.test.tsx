@@ -1,3 +1,6 @@
+import '../../../test-support/mocks/navigationLeaveRegistration';
+import '../testSupport/mockMealPhotoNative';
+import '../testSupport/mockMealSessionDate';
 import {
   act,
   fireEvent,
@@ -15,19 +18,8 @@ import {
 } from '../testSupport/dietScreenSupport';
 
 /** #3307 design review: the banner and notices around the share sheet. Synthetic meals only. */
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
-}));
 jest.mock('../dietExportAcknowledgement', () => ({
   acknowledgeMealExport: jest.fn(async () => true),
-}));
-jest.mock('../dietSession', () => ({
-  ...jest.requireActual('../dietSession'),
-  localDateKey: () => '2026-12-07',
-}));
-jest.mock('../mealPhotoNative', () => ({
-  ...jest.requireActual('../mealPhotoNative'),
-  mealPhotoNative: jest.fn(),
 }));
 
 let fixture: Awaited<ReturnType<typeof dietScreenFixture>>;

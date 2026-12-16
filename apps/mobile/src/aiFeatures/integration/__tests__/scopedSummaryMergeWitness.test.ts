@@ -1,6 +1,6 @@
 import type { EvidenceItem, TaskResponderInput } from '@orot/agent-runtime';
 import { createScopedSummaryMergeWitness } from '../scopedSummaryDocumentCoverageWitness';
-import { reference } from '../../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../../diseaseHypotheses/testSupport/taskTestSupport';
 
 const owned = (evidenceId: string): EvidenceItem => ({
   ...reference,

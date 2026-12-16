@@ -2,7 +2,7 @@ import {
   hasUnsupportedDateOrValue,
   unsupportedDateOrValueKind,
 } from '../questionFacts';
-import { preparedContext } from '../testing/workflowFixtures';
+import { preparedContext } from '../testSupport/workflowFixtures';
 
 const evidence = (content: string) => [
   { ...preparedContext().initialEvidence, content },

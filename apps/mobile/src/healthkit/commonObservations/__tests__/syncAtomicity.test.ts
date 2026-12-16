@@ -3,7 +3,7 @@ import type { HealthKitNativeModule } from '../../types';
 import { healthKitSampleChangesCheckpointKey } from '../../sampleChangesCheckpoint';
 import { syncCommonObservationChanges } from '../sync';
 import { healthKitSample, MemoryObservationRepository } from '../testSupport';
-import { healthKit, observedAt, page } from '../testSyncSupport';
+import { healthKit, observedAt, page } from '../testSupport/sync';
 
 const key = healthKitSampleChangesCheckpointKey('heartRate', 'heartRate');
 

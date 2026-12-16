@@ -7,7 +7,7 @@ import {
   OverviewMetricCard,
   OverviewMetricStatusCard,
 } from '../routes/overview/OverviewMetricCard';
-import { metricCardProjection } from '../routes/overview/overviewMetricCardFixture';
+import { metricCardProjection } from '../routes/overview/testSupport/overviewMetricCardFixture';
 import { appColors } from './appColors';
 import { appRadii } from './appRadii';
 

@@ -1,3 +1,4 @@
+import { withMigratedConnection } from '../../../test-support/withMigratedDatabase';
 import { createAgentMemory, listSavedMemories } from '@orot/agent-memory';
 import { SqlCipherAgentMemoryStorage } from '../../storage/agentMemoryStorage';
 import { processStatementMemoryJobs } from '../../memory/userStatementMemoryProcessing';
@@ -11,8 +12,7 @@ import {
   type LanguageModelProvider,
   type LanguageModelRequest,
 } from '@orot/model-runtime';
-import { runMigrations } from '@orot/storage';
-import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { ensureStatementMemoryJobs } from '../../storage/userStatementMemoryJobs';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
@@ -116,10 +116,9 @@ test.each([
       selection,
       question,
     );
-    const f = createHealthEvidenceTestDatabase();
     const signal = new AbortController().signal;
-    try {
-      await runMigrations(f.database);
+    const f = createHealthEvidenceTestDatabase();
+    await withMigratedConnection(f, async () => {
       const storage = createConversationArtifactStorage(f.database);
       await storage.createSession('session', await storage.currentGeneration());
       await ensureStatementMemoryJobs(f.database);
@@ -203,9 +202,7 @@ test.each([
       expect(
         JSON.stringify(providerRequest).includes('rememberCurrentStatement'),
       ).toBe(eligible);
-    } finally {
-      f.close();
-    }
+    });
   },
 );
 

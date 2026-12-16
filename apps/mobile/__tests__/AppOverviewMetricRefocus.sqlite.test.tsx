@@ -1,4 +1,4 @@
-import { setOverviewRefocusReader } from '../test-helpers/overviewRefocusMocks';
+import { setOverviewRefocusReader } from '../test-support/overviewRefocusMocks';
 import {
   act,
   fireEvent,
@@ -14,7 +14,7 @@ import {
 } from '../src/storage/testSupport/overviewRefocusSqliteFixture';
 import { readOverviewHeartWorkout } from '../src/routes/overview/readOverviewHeartWorkout';
 import { notifyLocalSourceDeleted } from '../src/storage/localDataClearEvents';
-import { createAppointmentStore } from '../test-helpers/appointmentStore';
+import { createAppointmentStore } from '../test-support/appointmentStore';
 
 const chartQuery = (sql: string) => sql.includes('quantity_sources');
 test.each(['deleted', 'settled'] as const)(

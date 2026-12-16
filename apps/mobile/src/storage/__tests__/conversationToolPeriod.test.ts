@@ -4,7 +4,7 @@ import { createConversationArtifactStorage } from '../conversationArtifactStorag
 import { createConversationArtifactDiscovery } from '../../aiFeatures/integration/conversationArtifactDiscovery';
 import { createConversationSessionOptions } from '../../aiFeatures/integration/conversationSessionOptions';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
-import { localData } from '../../aiFeatures/integration/featureServiceFixtures';
+import { localData } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { registerHealthContextEvidence } from '../../aiFeatures/integration/healthContextEvidence';
 import { captureConversationSources } from '../../aiFeatures/integration/captureConversationSources';
 

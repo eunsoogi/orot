@@ -4,7 +4,7 @@ import {
   appointment,
   chunk,
   ports,
-} from '../testing/evidenceServiceFixtures';
+} from '../testSupport/evidenceServiceFixtures';
 
 describe('preparing the next visit-question context', () => {
   it('provides the selected appointment without searching before a model tool request', async () => {

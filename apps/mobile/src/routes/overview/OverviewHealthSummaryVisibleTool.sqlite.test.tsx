@@ -1,3 +1,6 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/ownedMemoryDatabase';
+import { installNativeModule } from '../../../test-support/installNativeModule';
 import { installOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import {
   act,
@@ -6,10 +9,10 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import { AppState, NativeModules } from 'react-native';
+import { AppState } from 'react-native';
 import { createRecordRepository } from '@orot/storage';
 import type { AiFeatureLocalData } from '../../aiFeatures/integration/localData';
-import { localData } from '../../aiFeatures/integration/featureServiceFixtures';
+import { localData } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { createResearchInputTracker } from '../../aiFeatures/integration/researchInputTracker';
 import { createConversationArtifactDiscovery } from '../../aiFeatures/integration/conversationArtifactDiscovery';
@@ -25,17 +28,11 @@ import {
   openLocalAgentMemoryDatabase,
 } from '../../storage/secureDatabase';
 import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
-import { overviewHealthSummaryFixture } from './overviewHealthSummaryFixture';
+import { overviewHealthSummaryFixture } from './testSupport/overviewHealthSummaryFixture';
 import {
   useOverviewHealthSummaryArtifact,
   type OverviewHealthSummaryOwner,
 } from './useOverviewHealthSummaryArtifact';
-
-jest.mock('../../ragConversation/conversationExecutionNative');
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-}));
 
 function Mounted(props: OverviewHealthSummaryOwner) {
   return useOverviewHealthSummaryArtifact(props) ?? null;
@@ -47,11 +44,11 @@ test('the shared tool exposes only the exact displayed Summary and retires all u
     f.services.conversationSessionOptions!(),
   );
   const phase = AppState.currentState;
-  const original = NativeModules.ConversationExecutionModule;
+
   const currentNative = { generation: '11111111-1111-4111-8111-111111111111' };
-  NativeModules.ConversationExecutionModule = {
+  const restoreExecution = installNativeModule('ConversationExecutionModule', {
     encounterProtectedDataGeneration: async () => currentNative.generation,
-  };
+  });
   const scene = installOverviewNativeSceneFixture();
   AppState.currentState = 'active';
   jest.mocked(conversationExecutionNative).mockReturnValue({
@@ -205,9 +202,7 @@ test('the shared tool exposes only the exact displayed Summary and retires all u
     store.dispose();
     AppState.currentState = phase;
     scene.restore();
-    if (original === undefined)
-      delete NativeModules.ConversationExecutionModule;
-    else NativeModules.ConversationExecutionModule = original;
+    restoreExecution();
     f.close();
   }
 });

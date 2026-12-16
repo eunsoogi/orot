@@ -1,13 +1,14 @@
+import '../../../test-support/mocks/navigationLeaveRegistration';
+import '../../../test-support/mocks/focusedRoute';
 import { render, screen } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import {
   expectInside,
   expectSharedPageHeading,
-} from '../../layout/pageHeadingTestSupport';
+} from '../../layout/testSupport/pageHeadingTestSupport';
 import { RecordingReviewRoute } from '../RecordingReviewRoute';
 
 // Only the title and its scroll owner are under test; panels render nothing.
-jest.mock('@react-navigation/native', () => ({ useIsFocused: () => true }));
 jest.mock('../../navigation/NavigationRouteScrollView', () => {
   const { View } = require('react-native');
   return {
@@ -16,9 +17,6 @@ jest.mock('../../navigation/NavigationRouteScrollView', () => {
     ),
   };
 });
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
-}));
 jest.mock('../../recording/RecordingSelectionContext', () => ({
   useRecordingSelection: () => ({
     selection: {

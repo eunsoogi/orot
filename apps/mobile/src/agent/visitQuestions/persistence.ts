@@ -1,6 +1,9 @@
-import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
+import {
+  beginVisitNotice,
+  notifyVisitNotice,
+} from './reviewedVisitDeletionNotice';
 import { markCurrentVisitPeriod } from '../../storage/legacyVisitPeriodQuarantine';
-import { captureQuestionGeneration } from './generationMetadata';
+import { prepareQuestionGenerations } from './generationMetadata';
 import {
   VisitQuestionCreateSchema,
   type VisitQuestionCaveat,
@@ -16,7 +19,6 @@ import type {
   SavedQuestionRevision,
 } from './taskContract';
 import {
-  deleteOmittedPreparedQuestions,
   sameQuestionContent,
   validateQuestionIdentities,
 } from './persistenceIdentity';
@@ -46,6 +48,8 @@ export interface SaveReviewedVisitQuestionsInput {
   /** Supplied only when the generating review retained its actual caveats. */
   readonly generationCaveats?: readonly VisitQuestionCaveat[];
   readonly generationQuestionIds?: readonly string[];
+  /** App-written photo and meal lines of that generation, saved with it. */
+  readonly generationNotices?: readonly string[];
   /** Rechecks the cited RAG and Rememori references immediately before the write. */
   readonly revalidateEvidence: (
     citations: readonly VisitQuestionEvidenceItem[],
@@ -79,20 +83,7 @@ export async function saveReviewedVisitQuestions(
   }
 
   // Native hashing stays outside the SQL lock. Transactional source/identity checks below remain authoritative.
-  const preparedGenerations = await Promise.all(
-    input.questions.map(question => {
-      if (
-        input.generationCaveats === undefined ||
-        input.expectedSavedQuestions.some(
-          row => row.id === question.identity?.id,
-        ) ||
-        (input.generationQuestionIds &&
-          !input.generationQuestionIds.includes(question.identity!.id))
-      )
-        return undefined;
-      return captureQuestionGeneration(question, input.generationCaveats);
-    }),
-  );
+  const preparedGenerations = await prepareQuestionGenerations(input);
 
   const saved = await input.repository.transaction(async (writer, sql) => {
     const appointment = await writer.get('appointment', input.appointmentId);
@@ -118,7 +109,6 @@ export async function saveReviewedVisitQuestions(
       input.evidence.metadataByCitation,
       appointment.effectiveAt,
     );
-
     for (const citation of citations) {
       const metadata = input.evidence.metadataByCitation.get(
         visitQuestionCitationKey(citation),
@@ -129,7 +119,8 @@ export async function saveReviewedVisitQuestions(
         if (!sql)
           throw new Error('Atomic health-period validation is unavailable.');
         await assertHealthPeriodCurrent(sql, metadata.healthContextSource);
-      } else
+        // Photos and meals live in other stores; the review checked them just before.
+      } else if (!metadata.conversationSource)
         await assertCurrentVisitQuestionRecord(
           writer,
           citation,
@@ -158,6 +149,7 @@ export async function saveReviewedVisitQuestions(
         original.kind === 'clarification' ||
         original.evidenceSpanIds.length !== 0 ||
         original.healthContextSources?.length ||
+        original.conversationSources?.length ||
         localEvidenceFingerprint(original) !== reference.revision ||
         legacyRecords.has(reference.id)
       ) {
@@ -202,7 +194,7 @@ export async function saveReviewedVisitQuestions(
           : {}),
       }),
     );
-    const deleted = await deleteOmittedPreparedQuestions(sql, input, reviewed);
+    const deletion = await beginVisitNotice(sql, input, reviewed);
     for (let index = 0; index < reviewed.length; index += 1) {
       const question = reviewed[index]!;
       const prior = existing.get(question.id);
@@ -219,6 +211,7 @@ export async function saveReviewedVisitQuestions(
         );
       }
       await writer.put('visit_question', question);
+      deletion.wrote(question.id);
       if (sql) await markCurrentVisitPeriod(sql, question);
       for (const source of question.healthContextSources ?? []) {
         if (!sql)
@@ -226,9 +219,10 @@ export async function saveReviewedVisitQuestions(
         await appendVisitQuestionPeriod(sql, question.id, source);
       }
     }
+    const deleted = await deletion.finish();
     return { appointment, questions: reviewed, deleted };
   });
-  if (saved.deleted) notifyLocalSourceDeleted();
+  notifyVisitNotice(saved.deleted);
   notifyReviewedQuestionCommit(input.appointmentId);
 
   // A restored legacy row has no verifiable source location; do not promote it

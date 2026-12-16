@@ -1,3 +1,4 @@
+import '../test-support/mocks/safeArea';
 import {
   fireEvent,
   render,
@@ -6,11 +7,6 @@ import {
 } from '@testing-library/react-native';
 import { NextVisitQuestionsProbe } from '../e2e/nextVisitQuestionsProbe';
 import { retainedVisitObservationEnabled } from '../e2e/retainedVisitObservation';
-
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 test('the retained observation screen requires its explicit launch flag', () => {
   expect(retainedVisitObservationEnabled({})).toBe(false);

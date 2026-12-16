@@ -1,3 +1,4 @@
+import '../testSupport/mockRecordingBridge';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import RecordingScreen from '../RecordingScreen';
 import { completed, createService } from '../recordingScreenSupport';
@@ -8,12 +9,6 @@ import {
 jest.mock('../bindAutomaticRecordingVisit', () => ({
   bindAutomaticRecordingVisit: jest.fn(async () => {}),
   selectRecordingVisitWithinDeadline: jest.fn(async () => null),
-}));
-jest.mock('../nativeRecordingBridge', () => ({
-  nativeRecordingBridge: {},
-  isSyntheticRecordingProbeAvailable: jest.fn(() => false),
-  prepareSyntheticRecordingProbe: jest.fn(),
-  simulateRecordingInterruption: jest.fn(),
 }));
 
 const visit = {

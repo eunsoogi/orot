@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/ownedMemoryDatabase';
 import { openLocalConversationArchiveDatabase } from '../secureConversationArchiveDatabase';
 import {
   openLocalAgentMemoryDatabase,
@@ -5,11 +6,6 @@ import {
 } from '../secureDatabase';
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
-
-jest.mock('../secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-}));
 
 test('shares one successful schema transaction only for the exact owner', async () => {
   const fixture = await healthContextFixture();

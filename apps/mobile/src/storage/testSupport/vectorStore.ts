@@ -1,9 +1,11 @@
-import { NativeModules } from 'react-native';
+import { mockNativeModulePerTest } from '../../../test-support/installNativeModule';
+import { openMigratedConnection } from '../../../test-support/withMigratedDatabase';
 import { evidenceChunkToDocument, type EvidenceChunk } from '@orot/rag';
-import { runMigrations } from '@orot/storage';
 import type { SqlDatabase } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { SqlCipherVectorStore } from '../sqlCipherVectorStore';
+
+const setFingerprint = mockNativeModulePerTest('OrotConsentFingerprint');
 
 declare const require: (specifier: string) => unknown;
 const { createHash } = require('node:crypto') as {
@@ -22,11 +24,11 @@ export const model = {
 
 /** Native SHA-256 is replaced only in tests; SQLite transactions remain real. */
 export function installFingerprint(): void {
-  NativeModules.OrotConsentFingerprint = {
+  setFingerprint({
     sha256: jest.fn(async (text: string) =>
       createHash('sha256').update(text).digest('hex'),
     ),
-  };
+  });
 }
 
 export function chunk(id = 'chunk-a', sourceId = 'source-a'): EvidenceChunk {
@@ -63,8 +65,8 @@ export function store(database: SqlDatabase, identity = model) {
 }
 
 export async function openDatabase(path = ':memory:') {
-  const opened = openSqliteTestDatabase(path);
-  await runMigrations(opened.database);
+  const opened = await openMigratedConnection(openSqliteTestDatabase(path));
+
   for (const id of ['source-a', 'source-b', 'source-c']) {
     await opened.database.execute(
       'INSERT OR IGNORE INTO source_records (id, effective_at, recorded_at, ingested_at, payload_json) VALUES (?, ?, ?, ?, ?)',

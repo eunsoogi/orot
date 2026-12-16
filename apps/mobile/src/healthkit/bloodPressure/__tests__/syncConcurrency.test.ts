@@ -1,17 +1,10 @@
+import { deferred } from '../../../../test-support/deferred';
 import type { HealthKitSampleChangesResult } from '../../types';
 import { syncHealthKitBloodPressure } from '../sync';
 import {
   correlation,
   createMemoryBloodPressureRepository,
 } from '../testSupport';
-
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>(accept => {
-    resolve = accept;
-  });
-  return { promise, resolve };
-}
 
 type CompletedPage = Extract<
   HealthKitSampleChangesResult,

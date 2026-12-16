@@ -1,5 +1,5 @@
+import '../../../test-support/mocks/bottomSafeArea';
 import { fireEvent, screen } from '@testing-library/react-native';
-import type { ReactNode } from 'react';
 import { StyleSheet } from 'react-native';
 import type { NavigationGeometryPayload } from '../../navigation/navigationGeometry';
 import {
@@ -9,23 +9,6 @@ import {
   setWindowSize,
   windowBounds,
 } from '../testSupport/MedicalAppointmentClassificationLayoutTestSupport';
-
-jest.mock('react-native-safe-area-context', () => {
-  const React = require('react') as typeof import('react');
-  return {
-    SafeAreaInsetsContext: React.createContext({
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: 34,
-    }),
-    useSafeAreaInsets: () => ({ top: 0, left: 0, right: 0, bottom: 34 }),
-    SafeAreaProvider: ({ children }: { children?: ReactNode }) =>
-      React.createElement(React.Fragment, null, children),
-    SafeAreaView: ({ children }: { children?: ReactNode }) =>
-      React.createElement(React.Fragment, null, children),
-  };
-});
 
 test('uses native usable regions and retains complete result details through reflow', async () => {
   await setWindowSize(390, 1);

@@ -1,7 +1,7 @@
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { render, screen } from '@testing-library/react-native';
 import { DoseEventSchema } from '@orot/domain';
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
 import { parseDailyConversationReport } from '../../../ragConversation/dailyConversationReportTemplate';
 import { buildDailyReportModelRequest } from '../dailyReportModelRequest';
@@ -17,11 +17,9 @@ import {
 test.each(['taken', 'skipped'] as const)(
   'generated and restored report prioritizes a bounded %s day; retained evidence is on demand',
   async status => {
-    const connection = openSqliteTestDatabase(':memory:');
     const native = calendarFixture();
     native.revoke();
-    try {
-      await runMigrations(connection.database);
+    await withMigratedDatabase(async connection => {
       const repository = createRecordRepository(connection.database);
       const put = (index: number, date: string, event: 'taken' | 'skipped') =>
         repository.put(
@@ -106,9 +104,7 @@ test.each(['taken', 'skipped'] as const)(
       } finally {
         await view.unmount();
       }
-    } finally {
-      connection.close();
-    }
+    });
   },
 );
 

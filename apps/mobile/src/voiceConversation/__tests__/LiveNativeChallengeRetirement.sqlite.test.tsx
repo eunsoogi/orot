@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/safeArea';
 import {
   assertListeningAfterRetirement,
   assertRetiredReadCannotSettle,
@@ -44,10 +45,6 @@ import {
   muteAndResumeLiveCall,
 } from '../testSupport/muteAndResumeLiveCall';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 jest.mock('../../voiceSettings/voiceSettingsStore', () => ({
   voiceSettingsStore: { subscribe: () => () => {} },
 }));

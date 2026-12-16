@@ -1,4 +1,4 @@
-import { runMigrations } from '@orot/storage';
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import {
   failTransactionQuery,
@@ -19,11 +19,9 @@ import { providerDiagnostic } from '../../../providers/diagnostics';
 beforeEach(() => jest.mocked(providerDiagnostic).mockClear());
 
 test('reports an empty day as unavailable data without invoking the provider', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
   const model = reportProvider();
   const generate = jest.spyOn(model, 'generate');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     expect(
       await reportService(connection.database, model)(reportRequest()),
     ).toEqual({ status: 'failed', code: 'source_unavailable' });
@@ -33,9 +31,7 @@ test('reports an empty day as unavailable data without invoking the provider', a
       'unavailable',
     );
     expect(generate).not.toHaveBeenCalled();
-  } finally {
-    connection.close();
-  }
+  });
 });
 
 test('reports a source-read failure without forwarding database details', async () => {

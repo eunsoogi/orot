@@ -1,4 +1,8 @@
-import { NativeModules, StyleSheet } from 'react-native';
+import '../../../test-support/mocks/navigationLeaveRegistration';
+import '../../../test-support/mocks/focusedRoute';
+import '../../../test-support/mocks/hiddenSymbols';
+import { installNativeModule } from '../../../test-support/installNativeModule';
+import { StyleSheet } from 'react-native';
 import {
   fireEvent,
   render,
@@ -9,17 +13,12 @@ import { appColors } from '../../layout/appColors';
 import { t } from '../../i18n';
 import { settingsListColors } from '../settingsListColors';
 import { SettingsRoute } from '../SettingsRoute';
-import { settingsRouteResolverOptions } from '../settingsRouteTestSupport';
-
-jest.mock('@react-navigation/native', () => ({ useIsFocused: () => true }));
-jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
-}));
+import { settingsRouteResolverOptions } from '../testSupport/settingsRouteTestSupport';
 
 test('shows the installed application version supplied by native metadata', async () => {
-  const previousMetadata = NativeModules.OrotAppMetadata;
-  NativeModules.OrotAppMetadata = { version: '0.1.0' };
+  const restoreMetadata = installNativeModule('OrotAppMetadata', {
+    version: '0.1.0',
+  });
   try {
     await render(
       <SettingsRoute
@@ -42,7 +41,7 @@ test('shows the installed application version supplied by native metadata', asyn
     expect(infoText).toHaveLength(1);
     expect(infoText[0]).toHaveTextContent('오롯 0.1.0');
   } finally {
-    NativeModules.OrotAppMetadata = previousMetadata;
+    restoreMetadata();
   }
 });
 

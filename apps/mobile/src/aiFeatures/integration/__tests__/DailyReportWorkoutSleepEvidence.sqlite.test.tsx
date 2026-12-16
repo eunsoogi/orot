@@ -1,13 +1,7 @@
+import { withReopenableDatabase } from '../../../../test-support/withMigratedDatabase';
 import { render, screen } from '@testing-library/react-native';
 import { DailyReportOutputSchema, HealthObservationSchema } from '@orot/domain';
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import {
-  join,
-  mkdtempSync,
-  rmSync,
-  tmpdir,
-} from '../../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
 import { DailyReportSavedSection } from '../DailyReportSavedSection';
 import type { createDailyReportFeature } from '../dailyReportFeature';
@@ -36,14 +30,12 @@ function renderSavedReport(
 test.each(['no-sleep-record', 'in-bed-only', 'asleep'] as const)(
   'one successfully checked empty workout window is independent of sleep evidence (%s)',
   async sleep => {
-    const directory = mkdtempSync(join(tmpdir(), 'orot-report-activity-'));
-    const path = join(directory, 'records.sqlite');
     const native = calendarFixture();
     native.revoke();
-    let connection = openSqliteTestDatabase(path);
-    try {
+
+    await withReopenableDatabase(async connection => {
       const { database } = connection;
-      await runMigrations(database);
+
       const records = createRecordRepository(database);
       // Keep one unrelated observation so a checked-empty sleep window can still produce a report.
       await records.put('health_observation', calendarTestObservation);
@@ -71,8 +63,7 @@ test.each(['no-sleep-record', 'in-bed-only', 'asleep'] as const)(
       if (completed.status !== 'completed')
         throw new Error(JSON.stringify(completed));
 
-      connection.close();
-      connection = openSqliteTestDatabase(path);
+      connection.reopen();
       const storage = createDailyReportStorage(
         connection.database,
         native.read,
@@ -132,10 +123,7 @@ test.each(['no-sleep-record', 'in-bed-only', 'asleep'] as const)(
       } finally {
         await view.unmount();
       }
-    } finally {
-      connection.close();
-      rmSync(directory, { recursive: true, force: true });
-    }
+    });
   },
 );
 
@@ -143,13 +131,10 @@ test.each(['no-sleep-record', 'in-bed-only', 'asleep'] as const)(
 test.each(['mixed', 'heart-only', 'restricted-workout'] as const)(
   'keeps mixed focus grounded in the selected sources on reopen (%s)',
   async mode => {
-    const directory = mkdtempSync(join(tmpdir(), 'orot-report-mixed-'));
-    const path = join(directory, 'records.sqlite');
     const native = calendarFixture();
     native.revoke();
-    let connection = openSqliteTestDatabase(path);
-    try {
-      await runMigrations(connection.database);
+
+    await withReopenableDatabase(async connection => {
       const records = createRecordRepository(connection.database);
       const source = { source: 'health_observation' as const };
       const sleep = HealthObservationSchema.parse({
@@ -186,8 +171,7 @@ test.each(['mixed', 'heart-only', 'restricted-workout'] as const)(
           : request,
       );
       if (completed.status !== 'completed') throw new Error(completed.status);
-      connection.close();
-      connection = openSqliteTestDatabase(path);
+      connection.reopen();
       const storage = createDailyReportStorage(
         connection.database,
         native.read,
@@ -239,9 +223,6 @@ test.each(['mixed', 'heart-only', 'restricted-workout'] as const)(
           await view.unmount();
         }
       }
-    } finally {
-      connection.close();
-      rmSync(directory, { recursive: true, force: true });
-    }
+    });
   },
 );

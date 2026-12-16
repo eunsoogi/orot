@@ -1,16 +1,12 @@
+import '../../../test-support/mocks/safeArea';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { useLayoutEffect } from 'react';
 import { View } from 'react-native';
 import { NavigationGeometryProvider } from '../NavigationGeometryProvider';
 import { NavigationViewport } from '../NavigationViewport';
-import { openGeometry } from '../__fixtures__/navigationOpenGeometry';
+import { openGeometry } from '../testSupport/navigationOpenGeometry';
 import { useNavigationContentFrame } from '../navigationContentFrame';
 import { useNavigationOcclusion } from '../useNavigationContentInset';
-
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 test('does not republish cloned equal frames and admits new measurements on each window epoch', async () => {
   const committed = jest.fn();

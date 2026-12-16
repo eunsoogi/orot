@@ -1,10 +1,14 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/focusedNavigator';
+import '../../../test-support/mocks/ownedLocalStorage';
+import { installProviderDiagnosticsBridge } from '../../../test-support/providerDiagnosticsBridge';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
-import { AppState, NativeModules } from 'react-native';
+import { AppState } from 'react-native';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import { runPreviouslyRequestedHealthKit } from '../../healthkit/autoSync';
 import { healthKitAutoSyncCheckpointKey } from '../../healthkit/autoSyncCheckpoint';
 import { healthKitSample } from '../../healthkit/commonObservations/testSupport';
-import { page } from '../../healthkit/commonObservations/testSyncSupport';
+import { page } from '../../healthkit/commonObservations/testSupport/sync';
 import {
   openLocalAgentMemoryDatabase,
   openLocalStorage,
@@ -23,18 +27,6 @@ import {
   holdOrdinaryHeartRead,
 } from './testSupport/overviewHeartForegroundFixture';
 
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'),
-  useIsFocused: () => true,
-}));
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalStorage: jest.fn(),
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
 // Pass-through unless a case holds the ordinary heart read.
 jest.mock('./useOverviewPendingTabRead', () =>
   require('./testSupport/overviewHeartForegroundFixture').holdableOverviewTabRead(),
@@ -52,9 +44,9 @@ test.each(['at-rest', 'workout-first', 'source', 'lock', 'owner'] as const)(
     );
     jest.mocked(openLocalStorage).mockResolvedValue(repository);
     const old = AppState.currentState;
-    const oldDiagnostics = NativeModules.OrotProviderDiagnostics;
+
     const report = jest.fn();
-    NativeModules.OrotProviderDiagnostics = { enabled: true, report };
+    const restoreDiagnostics = installProviderDiagnosticsBridge(report);
     AppState.currentState = 'active';
     const now = new Date().toISOString();
     const features = [
@@ -243,7 +235,7 @@ test.each(['at-rest', 'workout-first', 'source', 'lock', 'owner'] as const)(
       await view.unmount();
       app.restore();
       AppState.currentState = old;
-      NativeModules.OrotProviderDiagnostics = oldDiagnostics;
+      restoreDiagnostics();
       await lane.close();
     }
   },

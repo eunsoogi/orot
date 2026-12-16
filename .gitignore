@@ -13,3 +13,7 @@ apps/mobile/ios/build-issue24/
 apps/mobile/coverage/
 apps/mobile/e2e/artifacts/
 apps/mobile/artifacts/
+
+# Local duplication diagnostics are CI artifacts.
+/artifacts/duplication/jscpd-report.json
+/artifacts/duplication/scope.json

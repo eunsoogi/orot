@@ -1,11 +1,10 @@
+import '../../../test-support/mocks/hiddenSymbols';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { PanResponder, Platform, StyleSheet } from 'react-native';
 import { t } from '../../i18n';
 import type { ManualHistoryScreenRecord } from '../../manualHistory/types';
 import { SavedMemorySwipeRow } from '../SavedMemorySwipeRow';
 import { unifySavedMemories } from '../unifiedSavedMemories';
-
-jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
 
 const record: ManualHistoryScreenRecord = {
   id: 'synthetic',

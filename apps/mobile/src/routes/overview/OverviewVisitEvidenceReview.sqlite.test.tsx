@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/conversationExecution';
+import './testSupport/mockContextualOpening';
 import {
   fireEvent,
   render,
@@ -7,12 +9,12 @@ import {
 import { AppState } from 'react-native';
 import { createAppointmentRepository } from '@orot/storage';
 import { t } from '../../i18n';
-import { visitHealthFixture } from '../../agent/visitQuestions/testing/healthContextFixture';
-import { now } from '../../agent/visitQuestions/testing/persistenceFixtures';
+import { visitHealthFixture } from '../../agent/visitQuestions/testSupport/healthContextFixture';
+import { now } from '../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { createConversationVisitTurn } from '../../aiFeatures/integration/conversationVisitTurn';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { createVisitQuestionSourceService } from '../../aiFeatures/integration/visitQuestionSourceRegistration';
-import { localData } from '../../aiFeatures/integration/featureServiceFixtures';
+import { localData } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { loadSavedVisitQuestionState } from '../../aiFeatures/integration/savedVisitQuestions';
 import {
   AppointmentReminderProvider,
@@ -35,19 +37,12 @@ import {
 } from './testSupport/overviewVisitEvidenceFixture';
 import { visitCard } from './testSupport/overviewVisitCardAssertions';
 
-jest.mock('../../ragConversation/conversationExecutionNative');
 jest.mock('../../aiFeatures/integration/visitQuestionsContextLoader', () => ({
   loadVisitQuestionsContext: async () =>
     require('../../agent/visitQuestions/localContext'),
 }));
 jest.mock('../../agent/visitQuestions/localContext', () => ({
   prepareUpcomingVisitQuestionContext: jest.fn(),
-}));
-jest.mock('../../aiFeatures/integration/contextualConversationOpening', () => ({
-  startContextualConversationOpening: () => ({
-    done: Promise.resolve(),
-    dispose: jest.fn(),
-  }),
 }));
 
 beforeAll(installFingerprint);

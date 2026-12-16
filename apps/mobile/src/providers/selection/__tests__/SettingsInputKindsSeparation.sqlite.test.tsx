@@ -1,0 +1,132 @@
+import { openSavedWebSettingsFixture } from '../testSupport/SavedWebSearchRoundTrip.fixture';
+import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { canDiscloseAnalysisPhoto } from '../../../agent/execution/analysisPhotoScope';
+import { saveModelSettingsConsent } from '../../../agent/execution/saveModelSettingsConsent';
+import { isExactSelectedFilePermission } from '../../../agent/execution/selectedFileConsentScope';
+import type { SettingsConsentPermission } from '../../../agent/execution/settingsConsentGrant';
+import { calendarModelStore } from '../../../calendarModelSettings/calendarModelStore';
+import { createSelectedFileSettingsAuthorization } from '../../../ragConversation/conversationSelectedFileAuthorization';
+import { photoSelection } from '../../apiKey/testSupport/apiKeyPhotoSelection';
+import { providerSelectionStore } from '../keychainSelectionStore';
+
+const meal = (rows: readonly SettingsConsentPermission[] = []) =>
+  rows.some(row => row.dataCategories.includes('meal_records'));
+const file = (rows: readonly SettingsConsentPermission[] = []) =>
+  rows.some(isExactSelectedFilePermission);
+const image = (rows: readonly SettingsConsentPermission[] = []) =>
+  rows.some(row => row.dataCategories.includes('sent_conversation_image'));
+
+// One integrated Settings review can offer meal text and a selected file. Each
+// saved choice stays its own row; neither one creates, removes or sends the other.
+test.each([
+  { meals: false, files: true, joint: false },
+  { meals: true, files: false, joint: false },
+  { meals: true, files: true, joint: false },
+  { meals: false, files: true, joint: true },
+  { meals: true, files: false, joint: true },
+  { meals: true, files: true, joint: true },
+])(
+  'meal $meals and file $files stay separate after saving and reopening (calendar $joint)',
+  async ({ meals, files, joint }) => {
+    const { selected, http } = photoSelection('anthropic-api', 'offline');
+    const f = openSavedWebSettingsFixture(selected);
+    const { selection, recipient, reloaded, commit, selectionView } = f;
+    const signal = new AbortController().signal;
+    try {
+      if (joint) await calendarModelStore.save(f.calendarChoice);
+      await saveModelSettingsConsent({
+        slot: 'conversation',
+        selection,
+        recipient,
+        remote: true,
+        search: { web: false, medical: true },
+        store: providerSelectionStore,
+        signal,
+        isCurrent: () => true,
+      });
+      const old = await reloaded.read('conversation');
+      expect(meal(old?.permissions)).toBe(false);
+      expect(file(old?.permissions)).toBe(false);
+      const view = await render(selectionView());
+      try {
+        const press = (id: string) => fireEvent.press(view.getByTestId(id));
+        const open = async () => {
+          await press('provider-option-0');
+          await waitFor(() =>
+            expect(
+              view.getByTestId('provider-selection-confirm'),
+            ).toBeEnabled(),
+          );
+        };
+        await open();
+        if (meals)
+          await fireEvent(
+            view.getByTestId('settings-consent-mealRecords'),
+            'valueChange',
+            true,
+          );
+        if (files)
+          await fireEvent(
+            view.getByTestId('settings-consent-selected-file'),
+            'valueChange',
+            true,
+          );
+        await press('provider-selection-confirm');
+        const scope = await view.findByTestId('inference-disclosure-scope');
+        const mealCopy = /식단 기록/;
+        const fileCopy = /PDF 또는 UTF-8 TXT/;
+        if (meals) expect(scope).toHaveTextContent(mealCopy);
+        else expect(scope).not.toHaveTextContent(mealCopy);
+        if (files) expect(scope).toHaveTextContent(fileCopy);
+        else expect(scope).not.toHaveTextContent(fileCopy);
+        await press('inference-disclosure-allow');
+        await waitFor(() => expect(commit).toHaveBeenCalledTimes(1));
+
+        const saved = await reloaded.read('conversation');
+        expect(meal(saved?.permissions)).toBe(meals);
+        expect(file(saved?.permissions)).toBe(files);
+        // Image use follows the image-capable Settings disclosure alone.
+        expect(image(saved?.permissions)).toBe(
+          canDiscloseAnalysisPhoto(selected.option),
+        );
+        const authorize = createSelectedFileSettingsAuthorization();
+        expect(Boolean(await authorize(selected, signal))).toBe(files);
+        for (const domain of ['public-web', 'medical-search'] as const) {
+          const rows = (await reloaded.read('conversation', domain))
+            ?.permissions;
+          expect([meal(rows), file(rows), image(rows)]).toEqual([
+            false,
+            false,
+            false,
+          ]);
+        }
+        const calendar = await reloaded.read('calendar');
+        expect(Boolean(calendar)).toBe(joint);
+        expect([
+          meal(calendar?.permissions),
+          file(calendar?.permissions),
+          image(calendar?.permissions),
+        ]).toEqual([false, false, false]);
+        expect(http.requests).toHaveLength(0);
+
+        // Reopening shows each saved choice on its own switch.
+        await view.rerender(selectionView());
+        await open();
+        await waitFor(() =>
+          expect(
+            view.getByTestId('settings-consent-selected-file').props.value,
+          ).toBe(files),
+        );
+        expect(
+          view.getByTestId('settings-consent-mealRecords').props.value,
+        ).toBe(meals);
+        expect(await reloaded.read('conversation')).toEqual(saved);
+        expect(http.requests).toHaveLength(0);
+      } finally {
+        await view.unmount();
+      }
+    } finally {
+      f.sql.close();
+    }
+  },
+);

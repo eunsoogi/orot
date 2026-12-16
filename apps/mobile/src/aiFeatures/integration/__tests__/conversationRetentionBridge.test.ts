@@ -6,7 +6,7 @@ import {
   memoryRecord,
   searchFixtureEvidence,
   selectionStore,
-} from '../featureServiceFixtures';
+} from '../testSupport/featureServiceFixtures';
 import { referenceOnly } from '../../../diseaseHypotheses/resultValidation';
 import type { runRagConversationTurn } from '../../../ragConversation/service';
 import type { ConversationRetentionCandidate } from '../../../ragConversation/conversationRetention';
@@ -14,7 +14,7 @@ import { isPeriodSummarySource } from '../../../diseaseHypotheses/savedSummaries
 import { healthContextFixture } from '../testSupport/healthContextPersistenceFixture';
 import { SqlCipherAgentMemoryStorage } from '../../../storage/agentMemoryStorage';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
-import { reference } from '../../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../../diseaseHypotheses/testSupport/taskTestSupport';
 import { createConversationTurnRetention } from '../../../ragConversation/conversationTurnRetention';
 import { isOriginalConversationSource } from '../../../conversationTools/conversationArtifactSources';
 

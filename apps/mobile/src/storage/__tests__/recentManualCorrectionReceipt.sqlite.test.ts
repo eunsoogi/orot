@@ -1,4 +1,5 @@
-import { createManualHistoryRepository, runMigrations } from '@orot/storage';
+import { withMigratedConnection } from '../../../test-support/withMigratedDatabase';
+import { createManualHistoryRepository } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import {
   installRecentManualNoteTapSchema,
@@ -21,8 +22,7 @@ test('the actual correction writer captures its successor before commit; same-ID
     details: 'Synthetic original body',
     effectiveDate: { status: 'unknown' },
   } as const;
-  try {
-    await runMigrations(database);
+  await withMigratedConnection(f, async () => {
     await database.transaction(installRecentManualNoteTapSchema);
     await history.create(draft);
     const old = (await readRecentManualNoteTipStamps(database, [original])).get(
@@ -71,9 +71,7 @@ test('the actual correction writer captures its successor before commit; same-ID
         committed.id,
       ),
     ).not.toBe(captured);
-  } finally {
-    f.close();
-  }
+  });
 });
 
 test('certified correction authorization refuses a replaced original inside the writer before insert', async () => {
@@ -90,8 +88,7 @@ test('certified correction authorization refuses a replaced original inside the 
     details: 'Synthetic original body',
     effectiveDate: { status: 'unknown' },
   } as const;
-  try {
-    await runMigrations(database);
+  await withMigratedConnection(f, async () => {
     await database.transaction(installRecentManualNoteTapSchema);
     await history.create(draft);
     const original = (await readRecentManualNoteTipStamps(database, [id])).get(
@@ -113,7 +110,5 @@ test('certified correction authorization refuses a replaced original inside the 
     expect((await history.history(id)).map(row => row.title)).toEqual([
       'Synthetic replacement',
     ]);
-  } finally {
-    f.close();
-  }
+  });
 });

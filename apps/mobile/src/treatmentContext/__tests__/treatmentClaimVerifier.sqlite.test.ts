@@ -1,5 +1,6 @@
-import { createManualHistoryRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { openMigratedMemoryDatabase } from '../../../test-support/withMigratedDatabase';
+import { treatmentHistoryReference } from '../testSupport/treatmentHistoryReference';
+import { createManualHistoryRepository } from '@orot/storage';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import { treatmentSafetyKo } from '../../i18n/treatmentSafety';
 import type { TreatmentExplanationRequest } from '../interfaces';
@@ -7,9 +8,8 @@ import { createTreatmentClaimVerifier } from '../treatmentClaimVerifier';
 import { evaluateTreatmentOutput } from '../treatmentSafetyBoundary';
 
 test('verifies bounded claims against the original record and rejects correction or unsupported conclusions', async () => {
-  const db = openSqliteTestDatabase(':memory:');
+  const db = await openMigratedMemoryDatabase();
   try {
-    await runMigrations(db.database);
     const history = createManualHistoryRepository(db.database);
     const entry = await history.create({
       kind: 'diagnosis_history',
@@ -18,16 +18,7 @@ test('verifies bounded claims against the original record and rejects correction
       effectiveDate: { status: 'unknown' },
     });
     const revision = fingerprint(await history.getEvidence(entry.id));
-    const reference = {
-      sourceKind: 'personal_record' as const,
-      sourceId: entry.id,
-      sourceRevision: revision,
-      evidenceId: entry.id,
-      evidenceRevision: revision,
-      locator: {},
-      effectiveTime: null,
-      reviewState: 'unknown' as const,
-    };
+    const reference = treatmentHistoryReference(entry.id, revision);
     const record = { kind: 'manual_history' as const, id: entry.id, revision };
     const condition = {
       status: 'user_reported' as const,

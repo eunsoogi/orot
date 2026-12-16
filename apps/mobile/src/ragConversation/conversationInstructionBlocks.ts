@@ -149,6 +149,7 @@ export function withCompleteHistoryRecordWindows(prompt: string) {
 export function scopedConversationInstructions(
   base: string,
   scope: ConversationInstructionScope,
+  guideRecordPeriod: (prompt: string) => string = prompt => prompt,
 ) {
   let prompt = base;
   for (const [key, text] of instructions) {
@@ -157,7 +158,10 @@ export function scopedConversationInstructions(
       (key === 'research' ? scope.literature || scope.web : scope[key])
     )
       continue;
-    prompt = prompt.replace(withCompleteHistoryRecordWindows(text), '');
+    prompt = prompt.replace(
+      guideRecordPeriod(withCompleteHistoryRecordWindows(text)),
+      '',
+    );
   }
   return scope.possibility
     ? prompt

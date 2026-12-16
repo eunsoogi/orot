@@ -1,3 +1,6 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/hiddenSymbols';
+import '../../../test-support/mocks/safeArea';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { Alert, AppState } from 'react-native';
 import type { ManualHistoryScreenRecord } from '../../manualHistory/types';
@@ -17,14 +20,6 @@ import {
   unifySavedMemories,
 } from '../unifiedSavedMemories';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
-jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
 jest.mock('../../manualHistory/localRepository', () => ({
   openLocalManualHistoryRepository: jest.fn(),
 }));

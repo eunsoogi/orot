@@ -1,5 +1,9 @@
 import { symptomSummaryTask } from '../symptomSummaryTask';
-import { evidence, hypothesis, reference } from '../taskTestSupport';
+import {
+  evidence,
+  hypothesis,
+  reference,
+} from '../testSupport/taskTestSupport';
 
 function validate(summary: string, content: string, overrides = {}) {
   return symptomSummaryTask.validateResult(

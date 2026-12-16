@@ -7,8 +7,8 @@ import {
 import { NavigationOcclusionContext } from '../../navigation/useNavigationContentInset';
 import AppointmentsScreen from '../../appointments/AppointmentsScreen';
 import CalendarLinkingScreen from '../CalendarLinkingScreen';
-import { bridge, repository } from '../calendarLinkingTestFixtures';
-import { expectSharedPageHeading } from '../../layout/pageHeadingTestSupport';
+import { bridge, repository } from '../testSupport/calendarLinkingTestFixtures';
+import { expectSharedPageHeading } from '../../layout/testSupport/pageHeadingTestSupport';
 
 const frame: NavigationContentFrame = {
   windowFrame: { x: 0, y: 0, width: 951, height: 669 },

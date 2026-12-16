@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/navigationLeaveRegistration';
+import '../testSupport/mockMealPhotoNative';
 import { act, render, screen } from '@testing-library/react-native';
 import { AccessibilityInfo } from 'react-native';
 import { mealIdsFor } from '../dietRegistration';
@@ -15,16 +17,9 @@ import { preparedPhoto } from '../testSupport/dietTestSupport';
  * compares the meal's own local year with today, and a shown meal that disappears
  * moves focus to the "not found" title again. Synthetic meals only.
  */
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
-}));
 jest.mock('../dietSession', () => ({
   ...jest.requireActual('../dietSession'),
   localDateKey: jest.fn(() => '2026-12-07'),
-}));
-jest.mock('../mealPhotoNative', () => ({
-  ...jest.requireActual('../mealPhotoNative'),
-  mealPhotoNative: jest.fn(),
 }));
 
 let fixture: Awaited<ReturnType<typeof dietScreenFixture>>;

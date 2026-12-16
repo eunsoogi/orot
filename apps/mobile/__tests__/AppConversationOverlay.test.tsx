@@ -1,3 +1,7 @@
+import '../test-support/mocks/backupReady';
+import '../test-support/mocks/bloodPressureImport';
+import '../test-support/mocks/observationImport';
+import '../test-support/mocks/safeArea';
 import {
   act,
   fireEvent,
@@ -11,7 +15,7 @@ import * as shellServices from '../src/routes/AppConversationScene';
 import * as routeContent from '../src/routes/AppRouteContent';
 import * as sessionOptions from '../src/aiFeatures/integration/conversationSessionOptions';
 import { setup } from '../src/ragConversation/testSupport/continuousSessionFixture';
-import { createAppointmentStore } from '../test-helpers/appointmentStore';
+import { createAppointmentStore } from '../test-support/appointmentStore';
 import type { ConversationHistoryPage } from '../src/ragConversation/conversationHistoryPage';
 
 const mockConversationMount = jest.fn();
@@ -35,21 +39,6 @@ jest.mock('../src/ragConversation/ConversationScreen', () => {
     },
   };
 });
-
-jest.mock('../src/healthkit/commonObservations/importLocal', () => ({
-  importLocalCommonObservations: jest.fn(),
-}));
-jest.mock('../src/healthkit/bloodPressure/importLocal', () => ({
-  importLocalBloodPressure: jest.fn(),
-  listLocalBloodPressureObservations: jest.fn(),
-}));
-jest.mock('../src/backup/backupSupport', () => ({
-  prepareBackupSupport: jest.fn(async () => 'ready'),
-}));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 beforeEach(() => {
   mockConversationMount.mockClear();

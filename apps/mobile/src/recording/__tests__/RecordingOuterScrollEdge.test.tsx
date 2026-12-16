@@ -1,37 +1,14 @@
+import '../testSupport/mockRecordingBridge';
+import { rightRailFrame } from '../../../test-support/rightRailFrame';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { Dimensions, StyleSheet } from 'react-native';
 import RecordingScreen from '../RecordingScreen';
 import { createService } from '../recordingScreenSupport';
-import {
-  NavigationContentFrameContext,
-  type NavigationContentFrame,
-} from '../../navigation/navigationContentFrame';
-
-jest.mock('../nativeRecordingBridge', () => ({
-  nativeRecordingBridge: {},
-  isSyntheticRecordingProbeAvailable: jest.fn(() => false),
-  prepareSyntheticRecordingProbe: jest.fn(),
-  simulateRecordingInterruption: jest.fn(),
-}));
+import { NavigationContentFrameContext } from '../../navigation/navigationContentFrame';
 
 // A Duo right rail: the route lane is 382pt and the 84pt rail strip follows it.
 const viewport = { x: 0, y: 0, width: 466, height: 874 };
-const frame: NavigationContentFrame = {
-  side: 'right',
-  windowFrame: viewport,
-  viewportFrame: viewport,
-  availableContentFrame: { ...viewport, width: 382 },
-  reservedRegions: [
-    {
-      kind: 'occlusion',
-      id: 'system-edge',
-      frame: { ...viewport, x: 382, width: 84, height: 90 },
-      margins: { top: 0, right: 0, bottom: 0, left: 0 },
-      isActive: true,
-    },
-  ],
-  navigationFrame: { x: 406, y: 90, width: 48, height: 270 },
-};
+const frame = rightRailFrame(viewport);
 const originalWindow = Dimensions.get('window');
 // The capture frame keeps its own 12pt padding between the lane and scroller.
 const reach = 84 + 12;

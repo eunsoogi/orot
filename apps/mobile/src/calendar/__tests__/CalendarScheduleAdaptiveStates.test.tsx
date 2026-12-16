@@ -10,7 +10,7 @@ import {
   bridge,
   repository,
   syncedCalendar,
-} from '../calendarLinkingTestFixtures';
+} from '../testSupport/calendarLinkingTestFixtures';
 
 it('keeps calendar loading and retryable errors visible in adaptive Schedule', async () => {
   let rejectInitialLoad!: (error: Error) => void;

@@ -3,6 +3,7 @@ import { ragConversationKo } from './ragConversation';
 /** Presentation names only. Persisted template headings and route IDs keep their original meaning. */
 export const generatedMaterialTitles = {
   possibilities: '질병 가능성',
+  health_pattern: '건강 패턴 찾기',
   health_summary:
     ragConversationKo['ragConversation.conversation.healthSummary.title'],
   daily_report: '일일 요약',

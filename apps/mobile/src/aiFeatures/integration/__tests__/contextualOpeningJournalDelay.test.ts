@@ -1,6 +1,6 @@
 import { AppleFoundationModelsProvider } from '@orot/provider-apple';
-import { modelResponseFixture } from '../../../agent/visitQuestions/testing/modelResponseFixture';
-import { selectedOption } from '../../../agent/visitQuestions/testing/workflowFixtures';
+import { modelResponseFixture } from '../../../agent/visitQuestions/testSupport/modelResponseFixture';
+import { selectedOption } from '../../../agent/visitQuestions/testSupport/workflowFixtures';
 import { startContextualConversationOpening } from '../contextualConversationOpening';
 
 const opening = '기록의 흐름을 살펴볼게요.';

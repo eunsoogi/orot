@@ -1,5 +1,5 @@
-import { runMigrations, type SqlExecutor } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
+import { type SqlExecutor } from '@orot/storage';
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import { assertPeriodNotRemoved } from '../conversationPeriodRemoval';
@@ -8,13 +8,11 @@ import { readHealthSleepContext } from '../../healthEvidence/healthContext/sleep
 import { readHealthMedicationContext } from '../../healthEvidence/healthContext/medicationQuery';
 import { healthContextDays } from '../../healthEvidence/healthContext/window';
 import type { SavedPeriodSummarySource } from '../../diseaseHypotheses/savedSummaries';
-import { reference } from '../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../diseaseHypotheses/testSupport/taskTestSupport';
 
 /** Synthetic query plans/counts/timing only. No device or actual health data. */
 test('audit retained ID lookup, period membership, and calendar readers at scale', async () => {
-  const f = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(f.database);
+  await withMigratedDatabase(async f => {
     await createConversationArtifactStorage(f.database).currentGeneration();
     const window = {
       fromInclusive: '2022-01-01T00:00:00.000Z',
@@ -123,7 +121,5 @@ test('audit retained ID lookup, period membership, and calendar readers at scale
     console.info(
       JSON.stringify(captured.map(row => ({ ...row, ms: Math.round(row.ms) }))),
     );
-  } finally {
-    f.close();
-  }
+  });
 }, 120000);

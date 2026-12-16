@@ -1,5 +1,6 @@
+import { mockMeasureInWindow } from '../../../test-support/measureInWindow';
 import { fireEvent, screen } from '@testing-library/react-native';
-import { Dimensions, View } from 'react-native';
+import { Dimensions } from 'react-native';
 import type {
   EvidenceReference,
   ExecutionConsentPort,
@@ -33,23 +34,13 @@ export const sourceReference: EvidenceReference = {
   reviewState: 'unreviewed',
 };
 
-const measurableView = View as unknown as {
-  prototype: {
-    measureInWindow: (
-      callback: (x: number, y: number, width: number, height: number) => void,
-    ) => void;
-  };
-};
-
-jest
-  .spyOn(measurableView.prototype, 'measureInWindow')
-  .mockImplementation(function (
-    this: { readonly props: { readonly testID?: string } },
-    callback,
-  ) {
-    const bounds = measuredBounds.get(this.props.testID ?? '');
-    if (bounds) callback(bounds.x, 0, bounds.width, 900);
-  });
+mockMeasureInWindow(function (
+  this: { readonly props: { readonly testID?: string } },
+  callback,
+) {
+  const bounds = measuredBounds.get(this.props.testID ?? '');
+  if (bounds) callback(bounds.x, 0, bounds.width, 900);
+});
 
 export function windowSize(width: number, fontScale = 1) {
   return { ...originalWindow, width, height: 900, fontScale };

@@ -4,8 +4,8 @@ import {
   type NavigationGeometryPayload,
 } from '../../navigation/navigationGeometry';
 import { useNavigationGeometry } from '../../navigation/NavigationGeometryProvider';
-import { openGeometry } from '../../navigation/__fixtures__/navigationOpenGeometry';
-import { leftSplitGeometry } from '../../navigation/__fixtures__/navigationSplitGeometry';
+import { openGeometry } from '../../navigation/testSupport/navigationOpenGeometry';
+import { leftSplitGeometry } from '../../navigation/testSupport/navigationSplitGeometry';
 import { usePhotoViewerRail } from '../usePhotoViewerRail';
 
 jest.mock('../../navigation/NavigationGeometryProvider', () => ({

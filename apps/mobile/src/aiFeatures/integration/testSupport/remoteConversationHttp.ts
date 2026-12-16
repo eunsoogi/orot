@@ -17,7 +17,7 @@ import { KeychainProviderSelectionStore } from '../../../providers/selection/key
 import { rememberTextModel } from '../../../providers/selection/savedTextModel';
 import type { PromptSession } from '../../../storage/testSupport/promptCheckpointSessions';
 import { createAiFeatureServices } from '../featureServices';
-import { localData } from '../featureServiceFixtures';
+import { localData } from './featureServiceFixtures';
 import type { AiFeatureServiceDependencies } from '../featureServiceDependencies';
 
 type Vendor = ApiKeyProviderDescriptor;

@@ -21,7 +21,8 @@ import * as voiceSelection from './conversationVoiceSelection';
 import { prepareConversationPhoto as preparePhoto } from './conversationPhotoService';
 import * as targets from './conversationEntryTargets';
 import { conversationExternalEvidence } from '../../conversationTools/conversationExternalEvidence';
-import { textConversationToolProtection } from '../../ragConversation/conversationToolProtection';
+import { captureOverviewDailyReportProtection } from '../../ragConversation/conversationToolProtection';
+import { routedDiseaseConversationPhotos as routedPhotos } from './routedDiseaseConversationPhotos';
 export function createRagConversationService(
   deps: RagConversationServiceDependencies,
 ) {
@@ -125,36 +126,30 @@ export function createRagConversationService(
           observer,
           selected,
           selectedAi,
-          {
-            registry,
-            tracker: researchInputs,
-            external,
-            signal,
-          },
+          { registry, tracker: researchInputs, external, signal },
           () => ({
             history,
             entryContext,
             reportReferences: report?.items ?? [],
-            localRetrievalFailed: localRetrievalFailed(),
-            ...generated.coldPaging(),
+            localRetrievalFailed: bundle.localRetrievalFailed(),
+            ...bundle.generated.coldPaging(),
             publicSearch: searchPlan.coldSearch,
           }),
         ),
       });
       if (searchPlan.eager.status === 'cancelled') return run.cancelled;
-      const { prepareExecution, generated, localRetrievalFailed } =
-        createConversationToolBundle({
-          data,
-          registry,
-          observer,
-          researchInputs,
-          externalTools: external.tools,
-          selected,
-          ...textConversationToolProtection,
-          overviewDailyReport: deps.overviewDailyReport,
-          ...searchPlan.toolPolicy,
-        });
-      const baseExecution = prepareExecution({
+      const bundle = createConversationToolBundle({
+        data,
+        registry,
+        observer,
+        researchInputs,
+        externalTools: external.tools,
+        selected,
+        captureOverviewDailyReportProtection,
+        overviewDailyReport: deps.overviewDailyReport,
+        ...searchPlan.toolPolicy,
+      });
+      const baseExecution = bundle.prepareExecution({
         selected,
         operationRunId: searchPlan.operationRunId,
         consent,
@@ -178,6 +173,7 @@ export function createRagConversationService(
         return { status: 'failure', kind: 'retrieval_failed' };
       const mutation = await prepareConversationMutation(signal, {
         baseExecution,
+        readFacts: bundle.readFacts,
         photo,
         photoEvidence,
         selected,
@@ -188,7 +184,13 @@ export function createRagConversationService(
         history,
         remoteMemory: !searchPlan.literatureOnly && (entryContext ?? true),
       });
-      const main = run.observeConversationMain(deps.ragRunner);
+      const main = routedPhotos(
+        run.observeConversationMain(deps.ragRunner),
+        selected,
+        signal,
+        undefined,
+        deps.selectedAiForImages,
+      );
       const outcome = await main(
         run.conversationRunRequest({
           continuation: searchPlan.continuation,
@@ -227,8 +229,8 @@ export function createRagConversationService(
         outcome: finish.answerMemoryOutcome(outcome, mutation.memorySaved()),
         priorDialogueOmitted: history.omitted,
         observer,
-        generated,
-        localRetrievalFailed,
+        generated: bundle.generated,
+        localRetrievalFailed: bundle.localRetrievalFailed,
         historyIsCurrent,
         publicSearch: searchPlan.currentSearch,
         skipPublicSearchNotice: !request || searchPlan.literatureOnly,

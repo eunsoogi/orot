@@ -11,13 +11,9 @@ import {
   record,
 } from '../testSupport/structuredPossibilityReportFixture';
 
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalStorage: async () => ({
-    listDeletedSourceReferenceIds: async () => [],
-    get: async () => null,
-    hasStoredRecordId: async () => true,
-  }),
-}));
+jest.mock('../../storage/secureDatabase', () =>
+  require('../../../test-support/secureDatabaseMock').sourcePresenceMock(),
+);
 
 test.each([
   ['synthetic-evidence는 내부 참조예요.', true],

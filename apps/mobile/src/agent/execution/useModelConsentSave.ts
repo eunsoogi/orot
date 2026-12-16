@@ -1,3 +1,4 @@
+import type { ReviewedModelInputs } from './settingsConsentCatalog';
 import type { SettingsSearchChoices } from './settingsSearchGrants';
 import { useEffect, useRef } from 'react';
 import type {
@@ -30,8 +31,7 @@ export function useModelConsentSave(
     },
     search?: SettingsSearchChoices,
     isCurrentDraft: () => boolean = () => true,
-    reviewedPhoto?: true,
-    reviewedSelectedFile?: true,
+    reviewed: ReviewedModelInputs = {},
   ) => {
     if (!mounted.current || pending.current || !isCurrentDraft())
       throw new Error('Settings save unavailable');
@@ -45,8 +45,14 @@ export function useModelConsentSave(
       await saveConsent({
         slot,
         search,
-        ...(reviewedPhoto ? { reviewedPhotoOption: option } : {}),
-        ...(reviewedSelectedFile ? { reviewedSelectedFileOption: option } : {}),
+        ...(reviewed.directPhoto ? { reviewedPhotoOption: option } : {}),
+        ...(reviewed.analysisPhotos
+          ? { reviewedAnalysisPhotoOption: option }
+          : {}),
+        ...(reviewed.selectedFile
+          ? { reviewedSelectedFileOption: option }
+          : {}),
+        ...(reviewed.mealRecords ? { reviewedMealRecords: true } : {}),
         store,
         remote,
         recipient: recipient ?? '',

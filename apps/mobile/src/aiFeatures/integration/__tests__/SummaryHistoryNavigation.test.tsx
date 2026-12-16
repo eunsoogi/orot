@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/safeArea';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { Dimensions, StyleSheet } from 'react-native';
 import { AiFeatureRoute } from '../AiFeatureRoute';
@@ -10,10 +11,6 @@ import {
 } from '../../../navigation/navigationGeometry';
 
 jest.mock('../featureServices');
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 const originalWindow = Dimensions.get('window');
 const noInsets = { top: 0, right: 0, bottom: 0, left: 0 };

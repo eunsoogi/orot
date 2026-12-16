@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/unfocusedNavigator';
 import { act, render, screen } from '@testing-library/react-native';
 import { StartupOverviewViewReceipts } from '../../appEntry/StartupOverviewViewReceipts';
 import { t } from '../../i18n';
@@ -12,11 +13,6 @@ import {
   quietLines,
   panel,
 } from './testSupport/overviewHeartPanelRetryFixture';
-
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'),
-  useIsFocused: () => false,
-}));
 
 beforeEach(() => {
   jest.useFakeTimers();

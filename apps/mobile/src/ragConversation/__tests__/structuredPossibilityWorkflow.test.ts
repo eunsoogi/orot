@@ -7,13 +7,9 @@ import {
   input,
 } from '../testSupport/structuredPossibilityReportFixture';
 
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalStorage: async () => ({
-    listDeletedSourceReferenceIds: async () => [],
-    get: async () => null,
-    hasStoredRecordId: async () => true,
-  }),
-}));
+jest.mock('../../storage/secureDatabase', () =>
+  require('../../../test-support/secureDatabaseMock').sourcePresenceMock(),
+);
 
 test.each(['synthetic-evidence', 'missing'])(
   'real runtime validates %s before a structured report reaches the conversation',

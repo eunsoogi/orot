@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/hiddenSymbols';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import * as credentials from '../../../providers/chatGPTConsentIdentity';
 import { providerSelectionStore } from '../../../providers/selection/keychainSelectionStore';
@@ -8,8 +9,6 @@ import {
   resolveSelectedAiProvider,
   type ResolveConversationModelDisplay,
 } from '../provider';
-
-jest.mock('../../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
 
 const account = {
   issuedClientID: 'exact-account',

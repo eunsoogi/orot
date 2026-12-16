@@ -1,10 +1,14 @@
+import {
+  prepareBorrowedDatabase,
+  withMigratedConnection,
+} from '../../../test-support/withMigratedDatabase';
 import { LOCAL_EMBEDDING_IDENTITY, chunkStructuredRecord } from '@orot/rag';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { eligibleHybridChunks } from '../../../../../packages/rag/src/hybridRetriever/eligibility';
 import { eligibleLexicalEvidence } from '../../rag/lexicalEvidenceEligibility';
 import { eligibleVectorChunks } from '../ragVectorStoreEvidence';
-import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { SqlCipherRagEmbeddingStorage } from '../ragEmbeddingStorage';
 declare const require: (name: string) => unknown;
 const { mkdtempSync, rmSync } = require('node:fs') as {
@@ -21,7 +25,7 @@ test('typed symptom fences reject delayed indexing while preserving a different 
   const { database } = first;
   let reopened: ReturnType<typeof createHealthEvidenceTestDatabase> | undefined;
   try {
-    await runMigrations(database);
+    await prepareBorrowedDatabase(database);
     const storage = new SqlCipherRagEmbeddingStorage(database);
     await storage.prepare();
     await database.execute(
@@ -81,47 +85,46 @@ test('typed symptom fences reject delayed indexing while preserving a different 
 });
 
 test('retained candidate pages exclude the deleted kind but keep a same-ID health record', async () => {
-  const { database, close } = createHealthEvidenceTestDatabase();
-  try {
-    await runMigrations(database);
-    const records = createRecordRepository(database);
-    const observation = healthObservation(
-      'shared',
-      'heart_rate',
-      '2026-10-01T12:00:00Z',
-    );
-    const symptom = {
-      id: 'shared',
-      description: 'Old symptom',
-      status: 'active' as const,
-      effectiveAt: '2026-10-01T12:00:00Z',
-      recordedAt: '2026-10-01T12:00:00Z',
-      ingestedAt: '2026-10-01T12:00:00Z',
-      provenance: { origin: 'user_reported' as const, sourceRecordIds: [] },
-      reviewState: { status: 'unreviewed' as const },
-    };
-    await records.put('health_observation', observation);
-    await database.execute(
-      'CREATE TABLE IF NOT EXISTS legacy_symptom_deleted (id TEXT PRIMARY KEY NOT NULL)',
-    );
-    await database.execute(
-      'INSERT INTO legacy_symptom_deleted (id) VALUES (?)',
-      ['shared'],
-    );
-    const storage = new SqlCipherRagEmbeddingStorage(database);
-    await storage.prepare();
-    const removed = chunkStructuredRecord('symptom_entry', symptom);
-    const retained = chunkStructuredRecord('health_observation', observation);
-    expect(await eligibleLexicalEvidence([removed, retained], storage)).toEqual(
-      [retained],
-    );
-    expect(await eligibleVectorChunks([removed, retained], storage)).toEqual([
-      retained,
-    ]);
-    expect(await eligibleHybridChunks([removed, retained], storage)).toEqual([
-      retained,
-    ]);
-  } finally {
-    close();
-  }
+  await withMigratedConnection(
+    createHealthEvidenceTestDatabase(),
+    async ({ database }) => {
+      const records = createRecordRepository(database);
+      const observation = healthObservation(
+        'shared',
+        'heart_rate',
+        '2026-10-01T12:00:00Z',
+      );
+      const symptom = {
+        id: 'shared',
+        description: 'Old symptom',
+        status: 'active' as const,
+        effectiveAt: '2026-10-01T12:00:00Z',
+        recordedAt: '2026-10-01T12:00:00Z',
+        ingestedAt: '2026-10-01T12:00:00Z',
+        provenance: { origin: 'user_reported' as const, sourceRecordIds: [] },
+        reviewState: { status: 'unreviewed' as const },
+      };
+      await records.put('health_observation', observation);
+      await database.execute(
+        'CREATE TABLE IF NOT EXISTS legacy_symptom_deleted (id TEXT PRIMARY KEY NOT NULL)',
+      );
+      await database.execute(
+        'INSERT INTO legacy_symptom_deleted (id) VALUES (?)',
+        ['shared'],
+      );
+      const storage = new SqlCipherRagEmbeddingStorage(database);
+      await storage.prepare();
+      const removed = chunkStructuredRecord('symptom_entry', symptom);
+      const retained = chunkStructuredRecord('health_observation', observation);
+      expect(
+        await eligibleLexicalEvidence([removed, retained], storage),
+      ).toEqual([retained]);
+      expect(await eligibleVectorChunks([removed, retained], storage)).toEqual([
+        retained,
+      ]);
+      expect(await eligibleHybridChunks([removed, retained], storage)).toEqual([
+        retained,
+      ]);
+    },
+  );
 });

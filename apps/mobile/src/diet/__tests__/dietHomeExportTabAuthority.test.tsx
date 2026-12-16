@@ -1,3 +1,4 @@
+import '../testSupport/mockMealPhotoNative';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { acknowledgeMealExport } from '../dietExportAcknowledgement';
 import { mealPhotoNative } from '../mealPhotoNative';
@@ -8,10 +9,6 @@ import { useAppRootTab } from '../../routes/useAppRootTab';
 
 jest.mock('../dietExportAcknowledgement', () => ({
   acknowledgeMealExport: jest.fn(async () => true),
-}));
-jest.mock('../mealPhotoNative', () => ({
-  ...jest.requireActual('../mealPhotoNative'),
-  mealPhotoNative: jest.fn(),
 }));
 
 test('held export acknowledgement cannot stamp or share after a batched Diet tab round trip', async () => {

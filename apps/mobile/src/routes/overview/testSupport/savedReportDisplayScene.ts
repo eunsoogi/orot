@@ -1,6 +1,7 @@
+import { installNativeModule } from '../../../../test-support/installNativeModule';
 import type { SqlDatabase } from '@orot/storage';
 import { act } from '@testing-library/react-native';
-import { AppState, NativeModules } from 'react-native';
+import { AppState } from 'react-native';
 import { getGenericPassword, STORAGE_TYPE } from 'react-native-keychain';
 import { installOverviewNativeSceneFixture } from './overviewNativeSceneFixture';
 import * as artifactFreshness from '../../../storage/conversationArtifactFreshness';
@@ -33,20 +34,20 @@ export function selectModel(model: { providerId: string; modelId: string }) {
 
 export async function withScene(work: () => Promise<void>) {
   const appState = AppState.currentState;
-  const native = NativeModules.ConversationExecutionModule;
+
   AppState.currentState = 'active';
-  NativeModules.ConversationExecutionModule = {
+  const restoreExecution = installNativeModule('ConversationExecutionModule', {
     protectedDataAvailable: async () => true,
     addListener: () => {},
     removeListeners: () => {},
-  };
+  });
   const scene = installOverviewNativeSceneFixture();
   try {
     await work();
   } finally {
     AppState.currentState = appState;
     scene.restore();
-    NativeModules.ConversationExecutionModule = native;
+    restoreExecution();
   }
 }
 

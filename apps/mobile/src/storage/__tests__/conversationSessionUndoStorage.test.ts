@@ -4,7 +4,7 @@ import { healthContextFixture } from '../../aiFeatures/integration/testSupport/h
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import { createConversationArtifactDiscovery } from '../../aiFeatures/integration/conversationArtifactDiscovery';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
-import { localData } from '../../aiFeatures/integration/featureServiceFixtures';
+import { localData } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 
 const savedTurnIds = async (database: {
   execute: (sql: string) => Promise<{ rows: Record<string, unknown>[] }>;

@@ -1,10 +1,11 @@
+import '../../../test-support/mocks/safeArea';
 import { AppState, Text } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import App from '../../../App';
 import type { AppRootTab } from '../../navigation/rootTabs';
 import { createNavigationController } from '../../navigation/navigationController';
 import { loadRecordingSummaries } from '../../recording/loadRecordingSummaries';
-import { createAppointmentStore } from '../../../test-helpers/appointmentStore';
+import { createAppointmentStore } from '../../../test-support/appointmentStore';
 import { AppOverviewDataBoundary } from '../AppOverviewDataBoundary';
 import type { AppNavigationRoute } from '../appNavigationRoute';
 
@@ -15,10 +16,6 @@ jest.mock('../../recording/loadRecordingSummaries', () => ({
 jest.mock('../../../src/backup/backupSupport', () => ({
   prepareBackupSupport: jest.fn(async () => 'ready'),
 }));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 test('indexed audio has no legacy snapshot request on root or child return', async () => {
   const controller = createNavigationController<AppNavigationRoute>('root');

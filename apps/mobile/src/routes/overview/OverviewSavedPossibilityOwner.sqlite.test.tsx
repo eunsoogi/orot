@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/ownedMemoryDatabase';
 import { installOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import {
   act,
@@ -17,7 +19,7 @@ import { healthContextFixture } from '../../aiFeatures/integration/testSupport/h
 import { webReference } from '../../aiFeatures/integration/testSupport/publicWebEvidenceTestSupport';
 import { prepareConversationCatalogRemoval } from '../../generatedReports/conversationCatalogExclusions';
 import { listGeneratedReports } from '../../generatedReports/catalog';
-import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { answer } from '../../ragConversation/testSupport/structuredPossibilityReportFixture';
 import {
   isCurrentLocalAgentMemoryDatabase,
@@ -36,12 +38,6 @@ import {
   legacyObservation,
   seedMixedOverviewPossibilityReports,
 } from './testSupport/overviewSavedPossibilityFixtures';
-
-jest.mock('../../ragConversation/conversationExecutionNative');
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-}));
 
 const empty =
   '아직 저장된 질병 가능성 보고서가 없어요. 건강 기록을 바탕으로 만들 수 있어요.';

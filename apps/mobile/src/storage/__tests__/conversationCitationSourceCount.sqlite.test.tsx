@@ -17,7 +17,7 @@ import {
   type ResolveArchivedCitation,
 } from '../../ragConversation/useArchivedCitationOpen';
 import { withSavedCitations } from '../savedCitationProjection';
-import { reference as fixtureReference } from '../../diseaseHypotheses/taskTestSupport';
+import { reference as fixtureReference } from '../../diseaseHypotheses/testSupport/taskTestSupport';
 import { restoredArtifactFields } from '../../ragConversation/dailyReportSectionLayout';
 /** The same stored source before rebinding, with its keys reordered. */
 const alias = <T extends object>(reference: T) =>

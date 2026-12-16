@@ -1,31 +1,44 @@
 {
   "minLines": 8,
+  "testMinLines": 30,
   "minTokens": 70,
   "mode": "mild",
   "format": ["typescript", "tsx", "swift", "objectivec"],
+  "formatsExts": {
+    "typescript": ["ts", "mts", "cts"],
+    "tsx": ["tsx"],
+    "swift": ["swift"],
+    "objectivec": ["m", "mm", "h"]
+  },
   "gitignore": true,
   "noSymlinks": true,
   "reporters": ["console", "json"],
   "ignore": [
-    "**/node_modules/**",
-    "**/vendor/**",
-    "**/generated/**",
-    "**/__generated__/**",
-    "**/Pods/**",
-    "**/artifacts/**",
-    "**/build/**",
-    "**/dist/**",
-    "**/__tests__/**",
-    "**/__mocks__/**",
-    "**/__fixtures__/**",
-    "**/test-support/**",
-    "**/testSupport/**",
-    "**/testing/**",
+    "**/{node_modules,vendor,Pods}/**",
+    "**/{generated,__generated__,artifacts,build,dist}/**",
+    "**/*.generated.*",
+    "apps/mobile/e2e/**",
+    "**/{Orot*Tests,OrotTestSupport}/**",
+    "scripts/native-cache/**",
+    "apps/mobile/ios/OrotMobile/{AppleFoundationModelsMock,TestControl}.{m,swift}"
+  ],
+  "productIgnore": [
+    "**/{__tests__,test,tests,Tests}/**",
+    "**/*.{test,spec}.*",
     "**/fixtures/**",
-    "**/test/**",
-    "**/tests/**",
-    "**/OrotUITests/**",
-    "**/e2e/**",
-    "**/*.{test,spec}.{ts,tsx}"
-  ]
+    "**/*[Ff]ixture{,s,[A-Z]*}.*"
+  ],
+  "ignoreReasons": {
+    "**/{node_modules,vendor,Pods}/**": "Upstream dependencies are maintained outside this repository.",
+    "**/{generated,__generated__,artifacts,build,dist}/**": "Generated files and build outputs must be changed at their source.",
+    "**/*.generated.*": "Generated siblings follow the same rule as generated directories.",
+    "apps/mobile/e2e/**": "Device drivers and UI fixtures reproduce external interaction sequences.",
+    "**/{Orot*Tests,OrotTestSupport}/**": "Native test targets share XCTest harnesses outside the TypeScript test policy.",
+    "scripts/native-cache/**": "Host-only native regression drivers include case tables and test setup.",
+    "apps/mobile/ios/OrotMobile/{AppleFoundationModelsMock,TestControl}.{m,swift}": "Test builds alone expose these control bridges and synthetic model responses.",
+    "**/{__tests__,test,tests,Tests}/**": "Native, host and top-level integration tests outside the maintained test roots have separate harnesses.",
+    "**/*.{test,spec}.*": "Tests outside mobile src and packages use different runners and setup.",
+    "**/fixtures/**": "Standalone inputs outside the test and support roots preserve independent examples.",
+    "**/*[Ff]ixture{,s,[A-Z]*}.*": "Standalone fixture sources supply synthetic scenarios outside the test and support roots."
+  }
 }

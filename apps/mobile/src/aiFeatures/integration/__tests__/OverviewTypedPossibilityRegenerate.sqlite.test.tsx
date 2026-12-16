@@ -1,3 +1,8 @@
+import '../../../../test-support/mocks/conversationExecution';
+import '../../../../test-support/mocks/ownedMemoryDatabase';
+import '../../../../test-support/mocks/safeArea';
+import { submitOverviewPrompt as submit } from '../testSupport/submitOverviewPrompt';
+
 import { expectOverviewSavedReportDate } from '../testSupport/expectOverviewSavedReportDate';
 import { registerOverviewNativeSceneFixture } from '../../../routes/overview/testSupport/overviewNativeSceneFixture';
 import {
@@ -15,7 +20,7 @@ import { answer } from '../../../ragConversation/testSupport/structuredPossibili
 import { runRagConversationTurn } from '../../../ragConversation/service';
 import { useOverviewOwnedTemplates } from '../../../routes/overview/OverviewOwnedArtifacts';
 import { createAiFeatureServices } from '../featureServices';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import { conversationIntentRequests } from '../conversationIntent';
 import type { AiFeatureLocalData } from '../localData';
 import {
@@ -31,16 +36,7 @@ import {
   stockConversationTemplateTransport,
 } from '../testSupport/stockConversationTemplateTransport';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 // The widget's saved-report reader opens the archive through this owner.
-jest.mock('../../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-}));
-jest.mock('../../../ragConversation/conversationExecutionNative');
 jest.setTimeout(60_000);
 registerOverviewNativeSceneFixture();
 
@@ -52,14 +48,6 @@ const ordinaryAnswer = '저장된 건강 기록을 근거로 써요.';
 /** The At a Glance root renders only its own Disease Possibility widget. */
 function GlanceTemplates() {
   return <>{useOverviewOwnedTemplates().possibility}</>;
-}
-
-async function submit(prompt: string) {
-  await fireEvent.changeText(
-    screen.getByTestId('rag-conversation-input'),
-    prompt,
-  );
-  await fireEvent(screen.getByTestId('rag-conversation-send'), 'composerPress');
 }
 
 /** A typed regenerate request and the widget button reach the same

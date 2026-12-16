@@ -1,5 +1,5 @@
 import type { ContextTokenPiece } from '@orot/model-runtime';
-import { NativeModules } from 'react-native';
+import { installNativeModule } from '../../../test-support/installNativeModule';
 import {
   createAppleTurnNativeModule,
   trackAppleSerializer,
@@ -41,8 +41,10 @@ function connectedHost() {
 test('isolates concurrent native count batches, keeps piece order and forwards the rejected batch only', async () => {
   const host = connectedHost();
   const native = createAppleTurnNativeModule(host.transport);
-  const previous = NativeModules.AppleFoundationModelsModule;
-  NativeModules.AppleFoundationModelsModule = native.module;
+  const restore = installNativeModule(
+    'AppleFoundationModelsModule',
+    native.module,
+  );
   try {
     const { appleContextTokenCounter: counter } =
       require('../../providers/apple/contextTokenCounter') as typeof import('../../providers/apple/contextTokenCounter');
@@ -107,7 +109,7 @@ test('isolates concurrent native count batches, keeps piece order and forwards t
     host.reply(3, { result: { requests: [] } });
     await expect(drained).resolves.toEqual([]);
   } finally {
-    NativeModules.AppleFoundationModelsModule = previous;
+    restore();
   }
 });
 

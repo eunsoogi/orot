@@ -1,21 +1,17 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/readOnlyKeychain';
+import { installNativeModule } from '../../../test-support/installNativeModule';
 import { installOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import { captureOverviewAppState } from './testSupport/overviewHeartForegroundFixture';
 import { seedStartupSavedReport } from './testSupport/startupSavedReportSeed';
 import { mountStartupPreview } from './testSupport/startupPreviewHarness';
 import { now } from './testSupport/overviewPossibilityFixture';
 import { act, render, screen } from '@testing-library/react-native';
-import { AppState, NativeModules } from 'react-native';
+import { AppState } from 'react-native';
 import { answer } from '../../ragConversation/testSupport/structuredPossibilityReportFixture';
 import * as artifactFreshness from '../../storage/conversationArtifactFreshness';
 import * as evidenceFreshness from '../../storage/retainedEvidenceFreshness';
 import * as periods from '../../storage/symptomSummaryPeriods';
-
-jest.mock('../../ragConversation/conversationExecutionNative');
-jest.mock('react-native-keychain', () => ({
-  ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'synthetic-unlocked' },
-  STORAGE_TYPE: { AES_GCM_NO_AUTH: 'KeystoreAESGCM_NoAuth' },
-  getGenericPassword: jest.fn(),
-}));
 
 // Synthetic heart-rate volume inside the cited period.
 const periodObservations = 400;
@@ -44,20 +40,20 @@ function spyValidation() {
 
 async function withScene(work: () => Promise<void>) {
   const appState = AppState.currentState;
-  const native = NativeModules.ConversationExecutionModule;
+
   AppState.currentState = 'active';
-  NativeModules.ConversationExecutionModule = {
+  const restoreExecution = installNativeModule('ConversationExecutionModule', {
     protectedDataAvailable: async () => true,
     addListener: () => {},
     removeListeners: () => {},
-  };
+  });
   const scene = installOverviewNativeSceneFixture();
   try {
     await work();
   } finally {
     AppState.currentState = appState;
     scene.restore();
-    NativeModules.ConversationExecutionModule = native;
+    restoreExecution();
   }
 }
 

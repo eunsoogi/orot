@@ -1,4 +1,5 @@
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { runPreviouslyRequestedHealthKit } from '../../healthkit/autoSync';
 import { healthKitAutoSyncCheckpointKey } from '../../healthkit/autoSyncCheckpoint';
 import { readIndependentOverviewSnapshot } from '../../routes/overview/independentOverviewSnapshot';
@@ -11,7 +12,6 @@ import {
 import { readCommittedRecentSourcePage } from '../committedRecentSourcePage';
 import { createSymptomSummaryStorage } from '../symptomSummaryStorage';
 import { bindProtectedLocalRepositories } from '../workoutStepAnchorContract';
-
 import { readonlyOpen } from '../../routes/overview/testSupport/overviewReadOnlySnapshotFixture';
 const when = '2035-01-01T00:00:00.000Z';
 const gate = () => {
@@ -61,7 +61,7 @@ test.each([
     const readerHeld = gate();
     const releaseReader = gate();
     try {
-      await runMigrations(owner);
+      await prepareBorrowedDatabase(owner);
       await createSymptomSummaryStorage(owner).list();
       if (mode === 'WAL control')
         await owner.execute('PRAGMA journal_mode = WAL');

@@ -1,3 +1,5 @@
+import '../testSupport/mockReportReader';
+import '../../../test-support/mocks/conversationExecution';
 import { act } from '@testing-library/react-native';
 import { notifyCommittedAgentMemoryVisibility } from '../../storage/agentMemoryVisibilityEvents';
 import { openGeneratedReportReader } from '../readers';
@@ -8,14 +10,6 @@ import {
   standaloneHealthSummaryFixture as fixture,
 } from '../testSupport/standaloneHealthSummaryFixture';
 import { mountedSavedReport } from '../testSupport/mountedSavedReportDetail';
-
-jest.mock('../readers', () => ({
-  ...jest.requireActual('../readers'),
-  openGeneratedReportReader: jest.fn(),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
 
 beforeEach(() => {
   nativeProtection();

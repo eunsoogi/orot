@@ -1,7 +1,8 @@
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { NativeModules } from 'react-native';
+import { installNativeModule } from '../../../../test-support/installNativeModule';
+import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { healthObservation } from '../../../../../../packages/storage/__tests__/localQueryTestSupport';
-import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { healthPatternPlanFor } from '../../../healthEvidence/healthContext/healthPatternCatalog';
 import { eligibleHealthPatternPlans } from '../../../healthEvidence/healthContext/healthPatternEligibility';
 import { bindCanonicalEvidenceOwner } from '../../../storage/canonicalEvidenceOwner';
@@ -9,11 +10,11 @@ import { createPreparedHealthPatternSummaries } from '../preparedHealthPatternSu
 
 test('canonical route can produce a fresh non-catalog plan and retirement invalidates its proof', async () => {
   const { database, close } = createHealthEvidenceTestDatabase();
-  const nativeBefore = NativeModules.ConversationExecutionModule;
+
   const fake = jest.fn(async () => '068d314f-b8f7-4568-8f7c-5cc45bbd0852');
-  NativeModules.ConversationExecutionModule = {
+  const restoreExecution = installNativeModule('ConversationExecutionModule', {
     encounterProtectedDataGeneration: fake,
-  };
+  });
   let current = false;
   bindCanonicalEvidenceOwner(() => (current ? database : undefined));
   try {
@@ -30,7 +31,7 @@ test('canonical route can produce a fresh non-catalog plan and retirement invali
     expect(await service.readCommittedHealthPatternSummary(input)).toEqual({
       status: 'unavailable',
     });
-    await runMigrations(database);
+    await prepareBorrowedDatabase(database);
     const records = createRecordRepository(database);
     const concepts = [
       ['body_mass', 'kg'],
@@ -93,7 +94,7 @@ test('canonical route can produce a fresh non-catalog plan and retirement invali
     );
   } finally {
     bindCanonicalEvidenceOwner(() => undefined);
-    NativeModules.ConversationExecutionModule = nativeBefore;
+    restoreExecution();
     close();
   }
 });

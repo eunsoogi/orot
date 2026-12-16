@@ -1,33 +1,26 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/ownedMemoryDatabase';
+import { installProviderDiagnosticsBridge } from '../../../test-support/providerDiagnosticsBridge';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
-import { AppState, NativeModules } from 'react-native';
+import { AppState } from 'react-native';
 import { t } from '../../i18n';
 import { openLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
 import { OverviewWorkoutHeartRateCard } from './OverviewWorkoutHeartRateCard';
 import { setup } from './testSupport/overviewWorkoutCardHarness';
 
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
-
 const mutation = 'UPDATE health_observations SET ingested_at = ingested_at';
 
 /** Run `enter(n)` synchronously when the n-th pre-native reproof starts. */
 function onReproof(enter: (sequence: number) => void) {
-  const previous = NativeModules.OrotProviderDiagnostics;
   let sequence = 0;
-  NativeModules.OrotProviderDiagnostics = {
-    enabled: true,
-    report: (_feature: string, stage: string, outcome: string) => {
+  const restoreDiagnostics = installProviderDiagnosticsBridge(
+    (_feature: string, stage: string, outcome: string) => {
       if (stage === 'shared_reproof' && outcome === 'started')
         enter(++sequence);
     },
-  };
+  );
   return () => {
-    NativeModules.OrotProviderDiagnostics = previous;
+    restoreDiagnostics();
   };
 }
 

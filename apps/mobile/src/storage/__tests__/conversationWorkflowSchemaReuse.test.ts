@@ -1,51 +1,12 @@
-import {
-  createLangGraphCheckpointStorage,
-  type SqlDatabase,
-  type SqlExecutor,
-} from '@orot/storage';
+import { recording, triggerNames } from '../testSupport/schemaReuseTrace';
+import { createLangGraphCheckpointStorage } from '@orot/storage';
 import { conversationWorkflowContinuationFixture } from '../testSupport/conversationWorkflowContinuationFixture';
 import { setupConversationSteering } from '../conversationSteeringSchema';
 import { ensureConversationWorkflowResumeSchema } from '../conversationWorkflowResumeSchema';
 import { setupConversationWorkflowCheckpointGuards } from '../conversationWorkflowCheckpointGuards';
 
-function recording(database: SqlDatabase) {
-  const statements: string[] = [];
-  let transactions = 0;
-  const wrap = (executor: SqlExecutor): SqlExecutor => ({
-    ...executor,
-    execute: (sql, parameters) => {
-      statements.push(sql);
-      return executor.execute(sql, parameters);
-    },
-  });
-  const facade: SqlDatabase = {
-    ...database,
-    ...wrap(database),
-    transaction: operation => {
-      transactions++;
-      return database.transaction(tx => operation({ ...tx, ...wrap(tx) }));
-    },
-  };
-  return {
-    facade,
-    take() {
-      const taken = { statements: statements.splice(0), transactions };
-      transactions = 0;
-      return taken;
-    },
-  };
-}
-
 const ddlCount = (statements: string[]) =>
   statements.filter(sql => /^\s*(CREATE|DROP|ALTER)\b/i.test(sql)).length;
-
-async function triggerNames(database: SqlDatabase) {
-  return (
-    await database.execute(
-      "SELECT name FROM sqlite_master WHERE type = 'trigger' ORDER BY name",
-    )
-  ).rows.map(row => String(row.name));
-}
 
 test('workflow resume, checkpoint guards, steering, and checkpoint tables skip DDL on preinstalled or unchanged schemas', async () => {
   const f = await conversationWorkflowContinuationFixture();

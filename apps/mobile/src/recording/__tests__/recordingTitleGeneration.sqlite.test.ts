@@ -13,7 +13,7 @@ import {
   original,
   source,
 } from '../../transcription/testSupport/transcriptEvidenceServiceFixtures';
-import { apple } from '../../aiFeatures/integration/featureServiceFixtures';
+import { apple } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { testOnDeviceProvider } from '../../providers/testSupport/testOnDeviceProvider';
 import { subscribeRecordingTitleCommitted } from '../recordingTitleCommit';
 import { createRecordingTitleGeneration } from '../recordingTitleGeneration';

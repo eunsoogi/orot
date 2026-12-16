@@ -11,7 +11,7 @@ import {
   oldQuestion,
   repository,
   sourceRecord,
-} from '../testing/persistenceFixtures';
+} from '../testSupport/persistenceFixtures';
 
 describe('saving reviewed visit questions', () => {
   it('fails closed when a legacy edit cannot check transcript staleness atomically', async () => {

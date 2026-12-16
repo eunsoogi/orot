@@ -1,6 +1,7 @@
+import { guidedLookupTools } from '../../ragConversation/guidedLookupTask';
 import { restoreColdRoutedPossibilityTask } from './restoreColdRoutedPossibilityTask';
 import { requestsRoutedPossibilityReport } from '../../ragConversation/structuredPossibilityReport';
-import { bindPossibilityClinicalRelevance } from '../../ragConversation/possibilityClinicalRelevance';
+import { bindScopedAppleConversationTask } from '../../ragConversation/appleScopedConversationTask';
 import {
   coldSelectedModelIdentity as modelIdentity,
   createColdPromptDialogueGuard,
@@ -128,6 +129,7 @@ export async function restoreColdRagConversationFactory(input: ColdRagInput) {
     (!aliases.length || (await registry.revalidateEvidence(aliases, signal)));
   let options: MultiAgentWorkflowOptions<GroundedRagAnswer> = {
     ...guardHistory(execution, historyIsCurrent, true),
+    tools: guidedLookupTools(task, execution.tools),
     ...(publicSearch
       ? {
           execution: {
@@ -155,7 +157,7 @@ export async function restoreColdRagConversationFactory(input: ColdRagInput) {
       ? { initialSearch: original.initialSearch }
       : {}),
     task: requestsRoutedPossibilityReport({ context: original.context })
-      ? bindPossibilityClinicalRelevance(task, reference =>
+      ? bindScopedAppleConversationTask(task, reference =>
           registry.resolve(reference),
         )
       : task,

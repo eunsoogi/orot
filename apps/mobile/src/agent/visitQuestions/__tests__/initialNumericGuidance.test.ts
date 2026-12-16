@@ -1,10 +1,10 @@
 import { runVisitQuestionWorkflow } from '../workflow';
-import { suggestionOutput } from '../testing/responseCorrectionFixtures';
+import { suggestionOutput } from '../testSupport/responseCorrectionFixtures';
 import {
   makeProvider,
   preparedContext,
   selectedOption,
-} from '../testing/workflowFixtures';
+} from '../testSupport/workflowFixtures';
 
 const supported = '수면 기록을 바탕으로 진료 전 어떤 변화를 기록하면 좋을까요?';
 const unsupported =

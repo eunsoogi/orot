@@ -7,9 +7,9 @@ import {
   event,
   repository,
   syncedCalendar,
-} from '../calendarLinkingTestFixtures';
+} from '../testSupport/calendarLinkingTestFixtures';
 import { calendarDateKey } from '../calendarMonth';
-import { expectSharedPageHeading } from '../../layout/pageHeadingTestSupport';
+import { expectSharedPageHeading } from '../../layout/testSupport/pageHeadingTestSupport';
 // Event-card assertions use ordinary text; large-text rows have separate coverage.
 jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   default: () => ({ width: 393, height: 852, scale: 3, fontScale: 1 }),

@@ -1,15 +1,16 @@
 // Synthetic recording, transcript and Daily Summary service over an in-memory
 // SQLite database for the recording transcript tests. Synthetic data only.
+import { createDailyReportSelection as selected } from './dailyReportSelection';
+import { openMigratedConnection } from '../../../../test-support/withMigratedDatabase';
 import {
   HealthObservationSchema,
   type SourceRecord,
   type TranscriptEvidenceSegment,
 } from '@orot/domain';
-import { InMemoryFakeLanguageModelProvider } from '@orot/model-runtime';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+
+import { createRecordRepository } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createDailyReportService } from '../dailyReportService';
-import type { SelectedAiResolution } from '../provider';
 
 const NOW = '2035-01-01T12:00:00Z';
 export const SPOKEN = '합성 전사: 아침 약을 먹고 산책했어요';
@@ -72,36 +73,11 @@ export function segment(
   };
 }
 
-function selected() {
-  const provider = new InMemoryFakeLanguageModelProvider({
-    capabilities: { streaming: false },
-    response: {
-      text: '{"indexes":[0]}',
-      toolCalls: [],
-      finishReason: 'complete',
-    },
-  });
-  const selection: SelectedAiResolution = {
-    status: 'ready',
-    provider,
-    modelId: 'synthetic',
-    recipient: 'test recipient',
-    remoteProcessing: false,
-    selection: { providerId: provider.id, modelId: 'synthetic' },
-    option: {
-      provider,
-      modelId: 'synthetic',
-      displayName: 'synthetic',
-      privacyBoundary: 'on-device',
-      availability: { status: 'available' },
-    },
-  };
-  return { selection, provider };
-}
-
 async function open() {
-  const connection = openSqliteTestDatabase(':memory:');
-  await runMigrations(connection.database);
+  const connection = await openMigratedConnection(
+    openSqliteTestDatabase(':memory:'),
+  );
+
   const repository = createRecordRepository(connection.database);
   await repository.put('health_observation', heartRate);
   const { selection, provider } = selected();

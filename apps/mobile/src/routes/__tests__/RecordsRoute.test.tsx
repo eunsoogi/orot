@@ -1,30 +1,13 @@
+import '../../../test-support/mocks/navigationLeaveRegistration';
+import '../../../test-support/mocks/hiddenSymbols';
+import '../testSupport/mockStackedColumns';
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import type { ReactNode } from 'react';
 import { StyleSheet } from 'react-native';
 import { RecordsRoute, type RecordsRouteProps } from '../RecordsRoute';
 import type { MedicalDocumentImportService } from '../../medicalDocuments/medicalDocumentImportService';
 import { hubSpacing } from '../../layout/hubSpacing';
 
 // Keep route behavior deterministic; measured geometry and native reachability have dedicated coverage.
-jest.mock('../../layout/AdaptiveColumns', () => {
-  const ReactRuntime = require('react') as typeof import('react');
-  const { View } = require('react-native') as typeof import('react-native');
-  return {
-    AdaptiveColumns: ({
-      primary,
-      secondary,
-      testID,
-    }: {
-      primary: ReactNode;
-      secondary?: ReactNode;
-      testID?: string;
-    }) => ReactRuntime.createElement(View, { testID }, primary, secondary),
-  };
-});
-jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
-}));
 
 function document(id: string, text: string) {
   return {

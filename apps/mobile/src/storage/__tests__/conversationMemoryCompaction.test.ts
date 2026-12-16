@@ -1,7 +1,7 @@
 import type { PersistedMemoryRecord } from '@orot/agent-memory';
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
-import { reference } from '../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../diseaseHypotheses/testSupport/taskTestSupport';
 import { SqlCipherAgentMemoryStorage } from '../agentMemoryStorage';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import { createSymptomSummaryStorage } from '../symptomSummaryStorage';

@@ -1,3 +1,7 @@
+import '../../../test-support/mocks/navigationLeaveRegistration';
+import '../testSupport/mockMealPhotoNative';
+import '../testSupport/mockMealPrompts';
+import '../testSupport/mockMealSessionDate';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { DietHomeRoute } from '../DietHomeRoute';
 import { mealIdsFor } from '../dietRegistration';
@@ -9,23 +13,6 @@ import {
 import { preparedPhoto, storedResult } from '../testSupport/dietTestSupport';
 
 // #3247 screen regressions; synthetic photos only.
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
-}));
-jest.mock('../dietPrompts', () => ({
-  chooseAddPhotoSource: jest.fn(async () => 'album'),
-  askForAnotherShot: jest.fn(async () => false),
-  explainCameraDenied: jest.fn(async () => false),
-  confirmMealDeletion: jest.fn(async () => true),
-}));
-jest.mock('../dietSession', () => ({
-  ...jest.requireActual('../dietSession'),
-  localDateKey: () => '2026-12-07',
-}));
-jest.mock('../mealPhotoNative', () => ({
-  ...jest.requireActual('../mealPhotoNative'),
-  mealPhotoNative: jest.fn(),
-}));
 
 // Card photos are hidden from accessibility; the card speaks one summary instead.
 const hidden = { includeHiddenElements: true };

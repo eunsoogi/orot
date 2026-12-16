@@ -1,6 +1,6 @@
 import { createRecordRepository, runMigrations } from '@orot/storage';
 import { healthObservation } from '../../../../../../packages/storage/__tests__/localQueryTestSupport';
-import { createHealthEvidenceTestDatabase } from '../../localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../testSupport/localEvidenceTestSupport';
 import { readHealthQuantityContext } from '../quantityQuery';
 import { healthContextDays } from '../window';
 import { calendarSweepQuery } from '../testSupport/calendarSweepQuery';

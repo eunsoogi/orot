@@ -1,5 +1,12 @@
-import { createContext, useLayoutEffect, useRef, useState } from 'react';
-import type { DailyReportIdentity, DailyReportOutput } from '@orot/domain';
+import {
+  createContext,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
+import type { DailyReportIdentity } from '@orot/domain';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import { DailyReportCitationControl } from './DailyReportCitationControl';
 import { AppText } from '../../layout/AppText';
@@ -16,18 +23,11 @@ import type { DailyReportCitationPresentation } from './dailyReportCitationPrese
 export const DailyReportSourceResolverContext =
   createContext<AiFeatureServices['dailyReportSources']>(undefined);
 
-/** Match the same cited claims that the existing resolver uses; no extra read. */
-export function hasDailyReportCitations(
-  report: Pick<DailyReportOutput, 'observations' | 'supportedContext'>,
-): boolean {
-  return [report.observations, report.supportedContext].some(claims =>
-    claims.some(
-      claim =>
-        Array.isArray(claim?.sourceReferences) &&
-        claim.sourceReferences.length > 0,
-    ),
-  );
-}
+import type { DailyReportSourceAvailability } from './dailyReportSourceAvailability';
+export {
+  dailyReportSourceAvailability,
+  hasDailyReportCitations,
+} from './dailyReportSourceAvailability';
 
 /** Resolve every link through the active report revision before opening a source. */
 export function DailyReportSourceLinks({
@@ -57,7 +57,7 @@ export function DailyReportSourceLinks({
   testIDPrefix?: string;
   transcript?: boolean;
   overview?: boolean;
-  sourceAvailable?: boolean;
+  sourceAvailable?: DailyReportSourceAvailability;
 }) {
   const [sources, setSources] = useState<DailyReportCitationPresentation>();
   const [expanded, setExpanded] = useState<number>();
@@ -66,7 +66,6 @@ export function DailyReportSourceLinks({
   const [busy, setBusy] = useState(false);
   const request = useRef<AbortController | null>(null);
   const presentationOwner = useRef<(() => boolean) | undefined>(undefined);
-  // Resolving a source requires permission; expanding already loaded groups does not.
   const disabled =
     controlsDisabled || !resolve || allowPresentation?.() === false;
   useLayoutEffect(() => {
@@ -80,8 +79,8 @@ export function DailyReportSourceLinks({
       request.current?.abort();
       request.current = null;
     };
-  }, [identity.key, runId, revision, resolve]);
-  const load = async (selected?: number) => {
+  }, [identity.key, runId, revision, resolve, sourceAvailable]);
+  const load = async (selected?: number, probe = false) => {
     if (
       controlsDisabled ||
       !resolve ||
@@ -118,16 +117,16 @@ export function DailyReportSourceLinks({
             : undefined;
         if (result.status === 'deleted') {
           setSources(undefined);
-          // A deleted report is withdrawn by its route.
-          onStale();
+          if (!probe) onStale();
         } else if (
           result.status !== 'current' ||
           (selected !== undefined && !current)
         ) {
           setSources(undefined);
-          setError(true);
+          if (!probe) setError(true);
         } else if (current) onOpen(current);
         else {
+          if (probe && !result.presentation) return;
           presentationOwner.current =
             'presentationOwnerCurrent' in result
               ? result.presentationOwnerCurrent
@@ -147,7 +146,7 @@ export function DailyReportSourceLinks({
     } catch {
       if (ownsReply()) {
         setSources(undefined);
-        setError(true);
+        if (!probe) setError(true);
       }
     } finally {
       if (!controller.signal.aborted) {
@@ -156,6 +155,16 @@ export function DailyReportSourceLinks({
       }
     }
   };
+  const shouldProbe =
+    sourceAvailable === 'verify-supplemental' &&
+    !disabled &&
+    allowAction?.() !== false;
+  const probeSupplemental = useEffectEvent(() => {
+    if (!sources) load(undefined, true).catch(() => undefined);
+  });
+  useEffect(() => {
+    if (shouldProbe) probeSupplemental();
+  }, [identity.key, runId, revision, resolve, shouldProbe]);
   const groups = (visibleCount: number) => (
     <DailyReportSourceGroups
       {...{
@@ -194,12 +203,12 @@ export function DailyReportSourceLinks({
       sources.directSources.length +
       (sources.otherSources.length ? 1 : 0)
     : 0;
+  if (sourceAvailable === 'verify-supplemental' && !count) return null;
   const InitialStrip =
     transcript && !overview
       ? ConversationCitationStrip
       : ConversationCitationWrap;
-  // The launcher is only an entry to the existing lazy capability. Once
-  // authorized labels are present, their pills replace it without another read.
+  // The lazy launcher yields to authorized pills without another read.
   return (
     <>
       {sources ? (

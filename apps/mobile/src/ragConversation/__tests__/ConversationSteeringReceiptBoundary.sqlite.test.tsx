@@ -1,40 +1,11 @@
+import { retained, rows } from '../testSupport/steeringTranscriptFixture';
 import { render, screen } from '@testing-library/react-native';
 import { conversationWorkflowContinuationFixture } from '../../storage/testSupport/conversationWorkflowContinuationFixture';
-import { ConversationTranscriptMessages } from '../ConversationTranscriptMessages';
+
 import { createConversationOperationJournal } from '../../storage/conversationOperationJournal';
 import { createConversationSteeringOwner } from '../conversationSteeringOwner';
 import { createEmptyConversation } from '../conversationEmptySession';
 import type { DisplayMessage } from '../conversationDisplayMessage';
-
-const retained = {
-  id: 'request',
-  sessionId: 'session',
-  createdAt: '2026-11-14T00:00:00.000Z',
-  question: 'Synthetic question',
-  answer: 'Synthetic answer continues',
-  status: 'complete' as const,
-  providerId: 'synthetic',
-  modelId: 'synthetic',
-  sources: [],
-  citations: [],
-};
-
-function rows(
-  messages: readonly DisplayMessage[],
-  instructions?: DisplayMessage['steeringInstructions'],
-  pendingId?: number,
-) {
-  return (
-    <ConversationTranscriptMessages
-      messages={messages}
-      pendingId={pendingId}
-      instructions={instructions}
-      onLayout={() => {}}
-      replyFocus={undefined}
-      messageProps={{ onOpenSource: jest.fn(), onLinkError: jest.fn() }}
-    />
-  );
-}
 
 test('an applied live receipt becomes Read without waiting for the independent view read', async () => {
   const { connection } = await conversationWorkflowContinuationFixture();

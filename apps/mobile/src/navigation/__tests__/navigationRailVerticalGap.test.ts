@@ -1,8 +1,8 @@
 import { createNavigationGeometrySnapshot } from '../navigationGeometry';
 import { resolveNavigationRootLayout } from '../navigationRootLayout';
 import { navigationRailPresentation } from '../navigationRailPresentation';
-import { openGeometry } from '../__fixtures__/navigationOpenGeometry';
-import { leftSplitGeometry } from '../__fixtures__/navigationSplitGeometry';
+import { openGeometry } from '../testSupport/navigationOpenGeometry';
+import { leftSplitGeometry } from '../testSupport/navigationSplitGeometry';
 
 // Fixed expected coordinates independently preserve observed system edges.
 test.each([

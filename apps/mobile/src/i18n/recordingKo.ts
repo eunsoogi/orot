@@ -32,6 +32,7 @@ export const recordingKo = {
   'recording.status.idle': '녹음하지 않음',
   'recording.status.recording': '녹음 중',
   'recording.status.paused': '일시 정지됨',
+  'recording.status.pendingSave': '저장 대기 중',
   'recording.status.interrupted': '오디오가 중단되어 녹음이 일시 정지됨',
   'recording.status.completed': '녹음 저장됨',
   'recording.duration': '녹음 시간: {duration}',
@@ -45,6 +46,8 @@ export const recordingKo = {
   'recording.sourcePending':
     '녹음 파일은 이 기기에 보관 중이에요. 기록 연결을 다시 저장한 뒤 화면을 나갈 수 있어요.',
   'recording.retrySave': '기록 다시 저장',
+  'recording.closedTakeHint':
+    '녹음이 저장 대기 중이에요. 같은 녹음을 다시 저장해 주세요.',
   'recording.errors.consent':
     '녹음을 시작하기 전에 앱에서 동의를 확인해 주세요.',
   'recording.errors.microphonePermission':

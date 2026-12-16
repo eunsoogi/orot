@@ -1,5 +1,7 @@
+import '../../../test-support/mocks/deviceKeychain';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import type { PersistedMemoryRecord } from '@orot/agent-memory';
-import { createManualHistoryRepository, runMigrations } from '@orot/storage';
+import { createManualHistoryRepository } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { calendarFixture } from '../../aiFeatures/integration/testSupport/dailyReportCalendarTestFixture';
 import { assertGeneratedVisitQuestionSource } from '../../agent/visitQuestions/generatedVisitQuestionValidation';
@@ -11,11 +13,6 @@ import {
 } from '../testSupport/calendarDailyReportSeed';
 import { visitQuestionCiting } from '../testSupport/savedCalendarCitations';
 
-jest.mock('react-native-keychain', () => ({
-  ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'device-only' },
-  getGenericPassword: jest.fn(),
-  setGenericPassword: jest.fn(),
-}));
 jest.mock('../../agent/execution/consentFingerprint', () => ({
   fingerprintConsentSnapshot: async (value: string) =>
     require('node:crypto').createHash('sha256').update(value).digest('hex'),
@@ -70,7 +67,7 @@ test.each(
     const connection = openSqliteTestDatabase(':memory:');
     try {
       const database = connection.database;
-      await runMigrations(database);
+      await prepareBorrowedDatabase(database);
       const seeded = await seedCalendarDailyReport(database, {
         bookmarked: false,
       });

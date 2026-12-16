@@ -1,7 +1,5 @@
-import type {
-  TaskResponderContract,
-  TaskResponderInput,
-} from '@orot/agent-runtime';
+import { a2uiAnswerContract } from '../testSupport/a2uiAnswerContract';
+import type { TaskResponderInput } from '@orot/agent-runtime';
 import { render, screen } from '@testing-library/react-native';
 import { ConversationA2UISurface } from '../ConversationA2UISurface';
 import { a2uiSurfaceStyles } from '../conversationA2UISurfaceStyles';
@@ -13,7 +11,6 @@ import {
 import { withConversationA2UIFrameSequence } from '../conversationA2UIFrameSequence';
 import { withConversationA2UIModal } from '../conversationA2UIModalTask';
 import { withFinalConversationCaption } from '../conversationA2UICaptionTask';
-import type { GroundedRagAnswer } from '../task';
 
 const answer = '본문\n보조 문구';
 const frame = (style: unknown = 'caption', caption = '보조 문구') =>
@@ -29,16 +26,7 @@ const frame = (style: unknown = 'caption', caption = '보조 문구') =>
       ],
     },
   });
-const base = {
-  createResultSchema: () => ({
-    properties: { answer: {} },
-    required: ['answer'],
-  }),
-  validateResult: (raw: Record<string, unknown>) => ({
-    status: 'valid',
-    value: { answerKind: 'conversation', ...raw },
-  }),
-} as unknown as TaskResponderContract<GroundedRagAnswer>;
+const base = a2uiAnswerContract();
 const oldTask = withConversationA2UIModal(
   withConversationA2UIFrameSequence(base, () => true, '31'),
 );

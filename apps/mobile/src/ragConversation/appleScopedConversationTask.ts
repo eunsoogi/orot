@@ -10,7 +10,14 @@ import {
   scopedConversationInstructions,
   type ConversationInstructionScope,
 } from './conversationInstructionBlocks';
-import { freshCompactOrdinaryConversationTask } from './compactOrdinaryConversation';
+import {
+  compactEvidenceLookupTask,
+  freshCompactOrdinaryConversationTask,
+  ordinaryEvidenceLookupTask,
+} from './compactOrdinaryConversation';
+import { bindPossibilityClinicalRelevance } from './possibilityClinicalRelevance';
+import type { LocalEvidenceIdentityResolver } from '../aiFeatures/integration/deletionAwareEvidence';
+import { guidedLookupPrompt, restoreGuidedLookup } from './guidedLookupTask';
 import { freshConversationTask } from './freshConversationTask';
 import type { RagConversationRunOptions } from './service';
 import { isObject } from './taskHistory';
@@ -29,21 +36,37 @@ const keys = [
 const bases: Readonly<Record<string, Task>> = {
   '75': freshConversationTask,
   '76': freshCompactOrdinaryConversationTask,
+  '84': ordinaryEvidenceLookupTask,
+  '85': compactEvidenceLookupTask,
 };
 const literatureSourceId = 'europe-pmc';
+const scopedOwners = new WeakMap<
+  Task,
+  (resolve: LocalEvidenceIdentityResolver) => Task
+>();
+
+function scopeBase(version: string) {
+  return Object.hasOwn(bases, version)
+    ? bases[version]
+    : restoreGuidedLookup(version);
+}
 
 function scopedTask(
   base: Task,
   scope: ConversationInstructionScope,
   version: string,
 ): Task {
-  let prompt = scopedConversationInstructions(base.systemPrompt, scope);
+  let prompt = scopedConversationInstructions(
+    base.systemPrompt,
+    scope,
+    restoreGuidedLookup(base.taskVersion) ? guidedLookupPrompt : undefined,
+  );
   if (!scope.record) {
     prompt = prompt
       .replace(recordFirstResponsePrompt, '')
       .replace(observedRecordAnswerPolicy, '');
   }
-  return {
+  const task: Task = {
     ...base,
     taskVersion: version,
     systemPrompt: [
@@ -68,6 +91,11 @@ function scopedTask(
       });
     },
   };
+  scopedOwners.set(task, resolve => {
+    const bound = bindPossibilityClinicalRelevance(base, resolve);
+    return bound === base ? task : scopedTask(bound, scope, version);
+  });
+  return task;
 }
 
 /** Choose a frozen profile from already admitted workflow inputs, not user/model text. */
@@ -90,7 +118,7 @@ export function scopeAppleConversationTask(
     !isOnDeviceAppDataProvider(execution.providerId) ||
     execution.providerId !== provider?.id ||
     !Array.isArray(tools) ||
-    !Object.hasOwn(bases, task.taskVersion)
+    !scopeBase(task.taskVersion)
   )
     return task;
   const allowed = execution.allowedScope;
@@ -140,12 +168,23 @@ export function scopeAppleConversationTask(
 export function restoreScopedAppleConversationTask(
   version: string,
 ): Task | undefined {
-  const match = /^79:(75|76):([01]{6})$/u.exec(version);
+  const match = /^79:(75|76|84|85|86|87|88|89):([01]{6})$/u.exec(version);
   if (!match) return undefined;
-  const base = bases[match[1]!];
+  const base = scopeBase(match[1]!);
   if (!base) return undefined;
   const scope = Object.fromEntries(
     keys.map((key, index) => [key, match[2]![index] === '1']),
   ) as ConversationInstructionScope;
   return scopedTask(base, scope, version);
+}
+
+/** Cold restoration binds only the underlying clinical task and keeps the saved prompt identity. */
+export function bindScopedAppleConversationTask(
+  task: Task,
+  resolve: LocalEvidenceIdentityResolver,
+) {
+  return (
+    scopedOwners.get(task)?.(resolve) ??
+    bindPossibilityClinicalRelevance(task, resolve)
+  );
 }

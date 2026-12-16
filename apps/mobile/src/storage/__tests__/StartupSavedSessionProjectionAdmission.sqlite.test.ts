@@ -2,7 +2,7 @@ import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFi
 import type { NativeSettledTransaction } from '../nativeTransactionSettlement';
 import { readStartupOverviewSavedSession } from '../startupOverviewSavedSession';
 import { guardedNativeDatabase } from '../protectedReadEpoch';
-import { startupReadGate } from '../__fixtures__/readDuringStartupWriter';
+import { startupReadGate } from '../testSupport/readDuringStartupWriter';
 
 test.each([false, true])(
   'keeps dependent startup projection in one admission and refuses a retired owner (%s)',

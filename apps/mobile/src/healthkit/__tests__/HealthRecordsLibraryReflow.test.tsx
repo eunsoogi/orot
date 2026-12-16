@@ -1,30 +1,21 @@
+import { mockMeasureInWindow } from '../../../test-support/measureInWindow';
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { HealthRecordsLibraryScreen } from '../HealthRecordsLibraryScreen';
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
-
-const measurableView = View as unknown as {
-  prototype: {
-    measureInWindow: (
-      callback: (x: number, y: number, width: number, height: number) => void,
-    ) => void;
-  };
-};
 
 test('keeps the selected type and loaded series when the library panels reflow', async () => {
   const bounds = new Map<
     string,
     { readonly x: number; readonly width: number }
   >();
-  const measure = jest
-    .spyOn(measurableView.prototype, 'measureInWindow')
-    .mockImplementation(function (
-      this: { readonly props: { readonly testID?: string } },
-      callback,
-    ) {
-      const measured = bounds.get(this.props.testID ?? '');
-      if (measured) callback(measured.x, 0, measured.width, 700);
-    });
+  const measure = mockMeasureInWindow(function (
+    this: { readonly props: { readonly testID?: string } },
+    callback,
+  ) {
+    const measured = bounds.get(this.props.testID ?? '');
+    if (measured) callback(measured.x, 0, measured.width, 700);
+  });
   // Keep the synthetic record inside the library card's moving one-month filter.
   const recentObservationTimestamp = new Date().toISOString();
   const loadObservations = jest.fn(async () => ({

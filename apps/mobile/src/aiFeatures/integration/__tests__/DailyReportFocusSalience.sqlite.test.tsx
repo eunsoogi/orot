@@ -1,3 +1,4 @@
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import {
   act,
   fireEvent,
@@ -6,8 +7,7 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { DoseEventSchema } from '@orot/domain';
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
 import { DailyReportSavedSection } from '../DailyReportSavedSection';
 import { conversationDailyReportText } from '../conversationDailyReportText';
@@ -16,7 +16,6 @@ import {
   calendarReportService,
   calendarTestRequest,
 } from '../testSupport/dailyReportCalendarTestFixture';
-
 import { expectDailyReportDayGuidance } from '../testSupport/expectDailyReportDayGuidance';
 import {
   intervalPulse,
@@ -40,11 +39,9 @@ test.each([
 ])(
   'prioritizes supported changes across data types without promoting endpoints ($todayWeight / $missed / interval=$mixed)',
   async ({ todayWeight, outsideHistory, missed, sparse, mixed }) => {
-    const connection = openSqliteTestDatabase(':memory:');
     const native = calendarFixture();
     native.revoke();
-    try {
-      await runMigrations(connection.database);
+    await withMigratedDatabase(async connection => {
       const repository = createRecordRepository(connection.database);
       const weights = weightMeasurements(todayWeight);
       for (const point of [
@@ -183,8 +180,6 @@ test.each([
           await view.unmount();
         }
       }
-    } finally {
-      connection.close();
-    }
+    });
   },
 );

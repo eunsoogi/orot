@@ -64,7 +64,7 @@ describe('Test entry routing', () => {
             StyleSheet: { create: (styles: Record<string, unknown>) => styles },
           }));
           jest.doMock(
-            '../test-helpers/RetainedAppointmentRouteFixture',
+            '../test-support/RetainedAppointmentRouteFixture',
             () => ({
               RetainedAppointmentRouteFixture: () => null,
             }),
@@ -92,7 +92,7 @@ describe('Test entry routing', () => {
 
         expect(readableStreamAtAppImport).toBe(true);
       } finally {
-        jest.dontMock('../test-helpers/RetainedAppointmentRouteFixture');
+        jest.dontMock('../test-support/RetainedAppointmentRouteFixture');
         jest.dontMock('../App');
         jest.dontMock('../app.json');
         jest.dontMock('../src/providers/selection/options');

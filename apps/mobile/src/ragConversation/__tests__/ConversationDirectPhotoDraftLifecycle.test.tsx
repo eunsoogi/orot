@@ -1,3 +1,5 @@
+import '../testSupport/mockDirectPhotoPorts';
+import '../../../test-support/mocks/conversationExecution';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AppState, Text, type AppStateStatus } from 'react-native';
 import { createNavigationController } from '../../navigation/navigationController';
@@ -7,18 +9,6 @@ import { conversationDirectPhotoPorts as ports } from '../conversationDirectPhot
 import { conversationExecutionNative } from '../conversationExecutionNative';
 import type { ConversationExecutionEvent } from '../conversationExecutionLease';
 import { directPhotoComposerFixture } from '../testSupport/directPhotoComposerFixture';
-
-jest.mock('../conversationDirectPhotoPorts', () => ({
-  conversationDirectPhotoPorts: {
-    hasPicker: jest.fn(() => true),
-    pick: jest.fn(),
-    authorization: jest.fn(),
-    grant: jest.fn(),
-  },
-}));
-jest.mock('../conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
 
 test.each([
   'ordinary',
@@ -34,7 +24,7 @@ test.each([
   'remove off tab',
   'reset off tab',
 ] as const)(
-  'resumes only a settled same-owner photo after positive protection: %s',
+  'keeps a settled same-owner preview without authorizing a new send: %s',
   async mode => {
     jest.clearAllMocks();
     let owner = true;
@@ -145,7 +135,7 @@ test.each([
         if (mode === 'reset off tab') await act(() => f.store.invalidateAll());
         owner = true;
         await view.rerender(f.view);
-        if (mode === 'tab round trip') {
+        if (mode === 'tab round trip' || mode === 'lock off tab') {
           expect(preview()?.props.source).toEqual(image);
           expect(ports.pick).toHaveBeenCalledTimes(1);
         } else expect(preview()).toBeNull();
@@ -179,8 +169,17 @@ test.each([
         });
       }
       if (mode === 'pending send') await act(() => f.release());
+      if (mode === 'unknown') {
+        expect(f.store.directPhotoDrafts.paused()).toBe(true);
+        await fireEvent.press(screen.getByTestId('rag-conversation-send'));
+        expect(ports.authorization).not.toHaveBeenCalled();
+      }
       expect(Boolean(screen.queryByTestId('conversation-photo-preview'))).toBe(
         mode === 'ordinary' ||
+          mode === 'lock' ||
+          mode === 'lock off tab' ||
+          mode === 'late lock' ||
+          mode === 'unknown' ||
           mode === 'tab round trip' ||
           mode === 'retained records tab',
       );

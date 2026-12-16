@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import {
   sourceDeletionDetailsInDispatch,
   type LocalSourceDeletionOrigin,
+  type SourceDeletionDetails,
 } from '../../storage/localDataClearEvents';
 import type { ShownReportPresence } from './shownReportPresence';
 
@@ -10,7 +11,10 @@ type Shown = { presence: ShownReportPresence; sessionId: number };
 /** What a saved report card currently shows, so a source deletion that
  * cannot have removed it changes nothing: no loading and no read. Any other
  * deletion, or one while nothing settled is tracked, reads again. */
-export function useShownReport(invalidate: () => void) {
+export function useShownReport(
+  invalidate: () => void,
+  observeWithdrawal?: (details: SourceDeletionDetails | undefined) => void,
+) {
   const shown = useRef<Shown | undefined>(undefined);
   // The last display that showed a saved report, kept while the card loads
   // or shows an error so a restored conversation can bring it back.
@@ -37,10 +41,11 @@ export function useShownReport(invalidate: () => void) {
       const details = sourceDeletionDetailsInDispatch();
       if (shown.current?.presence.affects(origin, ids, details) === false)
         return;
+      observeWithdrawal?.(details);
       track(undefined);
       invalidate();
     },
-    [invalidate, track],
+    [invalidate, track, observeWithdrawal],
   );
   const isTracking = useCallback(() => shown.current !== undefined, []);
   /** The current display, or the last saved report shown, derives from a

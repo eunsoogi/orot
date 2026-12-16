@@ -1,5 +1,6 @@
+import { installNativeModule } from '../../../test-support/installNativeModule';
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { Dimensions, NativeModules, Text } from 'react-native';
+import { Dimensions, Text } from 'react-native';
 import { NavigationGeometryProvider } from '../../navigation/NavigationGeometryProvider';
 import { NavigationContentFrameContext } from '../../navigation/navigationContentFrame';
 import { useConversationWorkspaceBounds } from '../useConversationWorkspaceBounds';
@@ -29,12 +30,12 @@ test.each([false, true])(
   'the routed keyboard produces closed labels only when opted in: %s',
   async enabled => {
     const original = Dimensions.get('window');
-    const diagnostics = NativeModules.OrotProviderDiagnostics;
+
     const report = jest.fn();
-    NativeModules.OrotProviderDiagnostics = {
+    const restoreDiagnostics = installNativeModule('OrotProviderDiagnostics', {
       conversationKeyboardEnabled: enabled,
       report,
-    };
+    });
     Dimensions.set({ window: { ...original, ...windowFrame, fontScale: 1 } });
     const view = await render(
       <NavigationGeometryProvider>
@@ -78,7 +79,7 @@ test.each([false, true])(
       );
     } finally {
       await view.unmount();
-      NativeModules.OrotProviderDiagnostics = diagnostics;
+      restoreDiagnostics();
       Dimensions.set({ window: original });
     }
   },

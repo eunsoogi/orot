@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/safeArea';
 import {
   act,
   fireEvent,
@@ -18,10 +19,6 @@ import { appLiveVoiceTransport } from '../../providers/selection/liveVoiceTransp
 import { LiveConversationVoiceEntry } from '../LiveConversationVoiceEntry';
 import type { ConversationVoiceProps } from '../conversationVoiceDependencies';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 const mockManagedSettings = jest.fn();
 const mockCredentials = jest.fn();
 jest.mock('../../voiceSettings/liveVoicePreferencesKeychain', () => ({
@@ -30,13 +27,13 @@ jest.mock('../../voiceSettings/liveVoicePreferencesKeychain', () => ({
 jest.mock('../../voiceSettings/liveResponsesSettings', () => ({
   loadLiveResponsesSettings: () => mockManagedSettings(),
 }));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: () => ({
-    bridgeAvailable: true,
-    protectedDataAvailable: async () => true,
-    subscribe: () => () => {},
-  }),
-}));
+jest.mock('../../ragConversation/conversationExecutionNative', () =>
+  require('../../../test-support/conversationExecutionNativeMock').protectedExecutionMock(
+    () => async () => true,
+    undefined,
+    true,
+  ),
+);
 jest.mock('../../voiceSettings/voiceSettingsStore', () => ({
   voiceSettingsStore: { subscribe: () => () => {} },
 }));

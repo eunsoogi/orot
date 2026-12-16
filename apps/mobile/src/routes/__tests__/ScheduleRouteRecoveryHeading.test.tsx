@@ -3,7 +3,7 @@ import { StyleSheet } from 'react-native';
 import type { CalendarAutoSyncState } from '../../calendar/calendarAutoSync';
 import type { CalendarBridge } from '../../calendar/types';
 import { t } from '../../i18n';
-import { expectSharedPageHeading } from '../../layout/pageHeadingTestSupport';
+import { expectSharedPageHeading } from '../../layout/testSupport/pageHeadingTestSupport';
 import { ScheduleRoute } from '../ScheduleRoute';
 
 /** Schedule's loading and recovery states replace the calendar as the whole

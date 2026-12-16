@@ -2,6 +2,8 @@ import { Platform } from 'react-native';
 import type { MedicalDocumentSourceRecord } from './medicalDocumentImportService';
 import { isSavedMedicalDocumentPhoto } from './medicalDocumentOriginalPhotoUtils';
 
+import { isSavedMedicalDocumentPreviewableFile } from './medicalDocumentFilePreviewFormat';
+
 const nativeId = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/u;
 const savedHash = /^sha256:[0-9a-f]{64}$/u;
 let lastRevision = 0;
@@ -21,7 +23,8 @@ export function medicalDocumentThumbnailCandidate(
   document: MedicalDocumentSourceRecord,
 ) {
   return (
-    isSavedMedicalDocumentPhoto(document.title) &&
+    (isSavedMedicalDocumentPhoto(document.title) ||
+      isSavedMedicalDocumentPreviewableFile(document.title)) &&
     nativeId.test(document.id) &&
     typeof document.contentHash === 'string' &&
     savedHash.test(document.contentHash)

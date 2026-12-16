@@ -2,7 +2,7 @@ import { APPLE_PROVIDER_CAPABILITIES } from '@orot/provider-apple';
 import {
   makeProvider,
   selectedOption,
-} from '../../../agent/visitQuestions/testing/workflowFixtures';
+} from '../../../agent/visitQuestions/testSupport/workflowFixtures';
 import { requireSelectedAi } from '../../../aiFeatures/integration/provider';
 import { readySelection } from '../../../aiFeatures/integration/selectedAiProviderResolution';
 import { conversationToolDefinitionsForProvider } from '../../../../../../packages/agent-runtime/src/multiAgent/guidedSchema';
@@ -192,19 +192,30 @@ test('guides Visit native window timestamps into the existing canonical offset f
   if (windowField?.schema.kind !== 'object')
     throw new Error('Expected the native explicit window object.');
   expect(windowField.optional).toBe(true);
-  for (const [name, description] of [
-    ['fromInclusive', '+09:00'],
-    ['toExclusive', '+09:00'],
-    ['timeZone', 'IANA'],
-  ] as const) {
+  for (const name of ['fromInclusive', 'toExclusive', 'timeZone']) {
     expect(
       windowField.schema.properties.find(parameter => parameter.name === name),
-    ).toMatchObject({
-      optional: false,
-      schema: { kind: 'string' },
-      description: expect.stringContaining(description),
-    });
+    ).toMatchObject({ optional: false, schema: { kind: 'string' } });
   }
+  for (const guidance of [
+    '[fromInclusive,toExclusive)',
+    '+09:00',
+    'not +0900',
+    'or dates alone',
+    'IANA zone',
+    'not an offset',
+  ]) {
+    expect(windowField.description).toContain(guidance);
+  }
+  expect(
+    parameters.properties.find(parameter => parameter.name === 'numeric'),
+  ).toMatchObject({
+    schema: { kind: 'string' },
+    optional: true,
+    description: expect.stringContaining(
+      'beforeStart,beforeEnd,afterStart,afterEnd',
+    ),
+  });
   const window = {
     fromInclusive: '2026-01-01T08:30:00+09:00',
     toExclusive: '2026-01-02T00:00:00+09:00',

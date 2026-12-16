@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/hiddenSymbols';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { ChatGPTSelectionServices } from '../../../providers/selection/chatGPTServices';
 import { AiProviderSelectorRow } from '../AiProviderSelectorRow';
@@ -5,8 +6,6 @@ import {
   resolveSelectedAiProvider,
   type ResolveConversationModelDisplay,
 } from '../provider';
-
-jest.mock('../../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
 
 test('an inconclusive catalog does not leave a stale unavailable warning when the same model can later resolve', async () => {
   const account = {

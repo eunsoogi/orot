@@ -15,6 +15,7 @@ const purposes = {
 const categories = {
   calendar_title_time: 'medicalAppointments.inferenceDisclosure.calendar',
   health_records: 'medicalAppointments.inferenceDisclosure.healthRecords',
+  meal_records: 'medicalAppointments.inferenceDisclosure.mealRecords',
   reviewed_memory: 'medicalAppointments.inferenceDisclosure.memory',
   conversation: 'medicalAppointments.inferenceDisclosure.conversation',
   generated_artifacts:

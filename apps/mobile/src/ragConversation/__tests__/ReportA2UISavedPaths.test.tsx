@@ -1,9 +1,10 @@
+import '../../../test-support/mocks/safeArea';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { DailyReportSavedSection } from '../../aiFeatures/integration/DailyReportSavedSection';
 import { dailyReportPresentation } from '../../aiFeatures/integration/conversationDailyReportText';
 import { GeneratedReportContent } from '../../generatedReports/GeneratedReportContent';
 import { projectGeneratedSummaryDetail } from '../../generatedReports/summaryDetail';
-import { reference } from '../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../diseaseHypotheses/testSupport/taskTestSupport';
 import { t } from '../../i18n';
 import { OverviewRetainedDailyWidget } from '../../routes/overview/OverviewRetainedDailyWidget';
 import { HealthSummaryCard } from '../HealthSummaryCard';
@@ -173,8 +174,3 @@ test('an unsaved Health Record Summary in chat never shows a success surface, fi
   expect(inside('card', '합성 미저장 본문')).toBe(true);
   await saved.unmount();
 });
-
-jest.mock(
-  'react-native-safe-area-context',
-  () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
-);

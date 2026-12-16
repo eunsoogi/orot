@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/safeArea';
 import {
   act,
   fireEvent,
@@ -7,11 +8,6 @@ import {
 } from '@testing-library/react-native';
 import { MedicalDocumentOriginalPhoto } from '../MedicalDocumentOriginalPhoto';
 import { medicalDocumentNativeBridge } from '../medicalDocumentNativeBridge';
-
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 const photo = {
   sourceId: 'synthetic-source',

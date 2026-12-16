@@ -1,5 +1,5 @@
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { ensureHealthContextGeneration } from '../../../healthEvidence/healthContext/generation';
 import { loadOverviewMetrics } from '../../../routes/overview/metricLoader';
 import { saveOverviewMetricSelection } from '../../../routes/overview/metricSelection';
@@ -12,9 +12,7 @@ test.each([
 ] as const)(
   'the $metric tool comparison requires the same recognized source as the card',
   async ({ metric, concept, unit }) => {
-    const { database, close } = openSqliteTestDatabase(':memory:');
-    try {
-      await runMigrations(database);
+    await withMigratedDatabase(async ({ database }) => {
       await database.transaction(ensureHealthContextGeneration);
       const records = createRecordRepository(database);
       const now = new Date(2035, 0, 21, 16);
@@ -53,8 +51,6 @@ test.each([
           ).toMatchObject({ metric: { latest: { value: 50 } } });
         }
       });
-    } finally {
-      close();
-    }
+    });
   },
 );

@@ -1,3 +1,7 @@
+import '../test-support/mocks/backupReady';
+import '../test-support/mocks/bloodPressureImport';
+import '../test-support/mocks/observationImport';
+import '../test-support/mocks/safeArea';
 import {
   fireEvent,
   render,
@@ -12,11 +16,11 @@ import App from '../App';
 import {
   apple,
   localData,
-} from '../src/aiFeatures/integration/featureServiceFixtures';
+} from '../src/aiFeatures/integration/testSupport/featureServiceFixtures';
 import { createConversationArtifactStorage } from '../src/storage/conversationArtifactStorage';
 import { settingsConsentRepository } from '../src/storage/settingsConsentRepository';
 import { createSettingsConsentStorage } from '../src/storage/settingsConsentStorage';
-import { createAppointmentStore } from '../test-helpers/appointmentStore';
+import { createAppointmentStore } from '../test-support/appointmentStore';
 import {
   account,
   finished,
@@ -26,7 +30,7 @@ import {
   sourceUrl,
   syntheticBridge,
   title,
-} from '../test-helpers/syntheticPublicWebBridge';
+} from '../test-support/syntheticPublicWebBridge';
 jest.mock('../src/storage/settingsConsentAuthority', () =>
   jest.requireActual(
     '../src/agent/execution/testSupport/syntheticConsentAuthority',
@@ -53,20 +57,6 @@ jest.mock('../src/agent/execution/settingsConsentCredential', () => ({
         }
       : null,
 }));
-jest.mock('../src/healthkit/commonObservations/importLocal', () => ({
-  importLocalCommonObservations: jest.fn(),
-}));
-jest.mock('../src/healthkit/bloodPressure/importLocal', () => ({
-  importLocalBloodPressure: jest.fn(),
-  listLocalBloodPressureObservations: jest.fn(),
-}));
-jest.mock('../src/backup/backupSupport', () => ({
-  prepareBackupSupport: jest.fn(async () => 'ready'),
-}));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 test.each([false, true])('Public web (invalid: %s)', async invalidCitation => {
   const phase = Object.getOwnPropertyDescriptor(AppState, 'currentState');
   Object.defineProperty(AppState, 'currentState', {

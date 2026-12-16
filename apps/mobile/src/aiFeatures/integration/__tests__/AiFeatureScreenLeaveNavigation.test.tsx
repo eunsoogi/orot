@@ -1,4 +1,5 @@
 // Native persistence is covered by the SQLite continuity tests, separately from route ownership.
+import '../../../../test-support/mocks/safeArea';
 jest.mock('../continuousSessionOption', () => ({
   continuousSessionOption: () => ({}),
 }));
@@ -12,12 +13,7 @@ import {
   localData,
   memoryRecord,
   selectionStore,
-} from '../featureServiceFixtures';
-
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
+} from '../testSupport/featureServiceFixtures';
 
 afterEach(() => jest.restoreAllMocks());
 

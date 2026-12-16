@@ -1,4 +1,4 @@
-import { visitHealthFixture } from '../../../agent/visitQuestions/testing/healthContextFixture';
+import { visitHealthFixture } from '../../../agent/visitQuestions/testSupport/healthContextFixture';
 import { createLocalHealthEvidenceRepository } from '../../../healthEvidence/localEvidenceRepository';
 import type { RecordRepository } from '@orot/storage';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';

@@ -1,4 +1,5 @@
-import { runMigrations, type SqlDatabase } from '@orot/storage';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
+import { type SqlDatabase } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { setupConversationToolGuards } from '../conversationToolGuards';
 import { indexedMarkerPeriodTables } from '../markerPeriodContributors';
@@ -12,7 +13,7 @@ const health = 'health_observations';
 const dose = 'dose_events';
 
 async function createToolTables(database: SqlDatabase) {
-  await runMigrations(database);
+  await prepareBorrowedDatabase(database);
   for (const sql of [
     'CREATE TABLE IF NOT EXISTS conversation_tool_events(session_id TEXT,run_id TEXT,call_id TEXT,message_id TEXT,PRIMARY KEY(session_id,run_id,call_id))',
     'CREATE TABLE IF NOT EXISTS manual_history_entries(id TEXT PRIMARY KEY,payload_json TEXT,supersedes_id TEXT)',

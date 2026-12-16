@@ -1,30 +1,20 @@
-import { NativeModules } from 'react-native';
-import { createConversationHeartRateTool } from '../../aiFeatures/integration/conversationHeartRateTool';
+import { installConsentFingerprint } from '../../../test-support/consentFingerprint';
+import { createHealthContextTool } from '../../conversationTools/healthContextTool';
+import { withOverviewHeartRateView } from '../../conversationTools/overviewHeartRateView';
+import type { AiFeatureLocalData } from '../../aiFeatures/integration/localData';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { prepareOverviewHeartRateFact } from '../../aiFeatures/integration/overviewHeartRateFact';
-import {
-  createTypedHeartRateDispatch,
-  hasTypedHeartRateSource,
-} from '../../aiFeatures/integration/typedHeartRateReusePolicy';
-import {
-  guardedNativeDatabase,
-  acquireProtectedReadEpoch,
-} from '../../storage/protectedReadEpoch';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { hasHeartRateAnswerSource } from '../../aiFeatures/integration/heartRateAnswerReuse';
+import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
+import { createRecordRepository } from '@orot/storage';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { ensureHealthContextGeneration } from '../../healthEvidence/healthContext/generation';
 import { saveOverviewMetricSelection } from './metricSelection';
 import { readSelectedOverviewProjection } from './selectedOverviewSnapshot';
 import { readSelectedOverviewHeartRate } from './selectedOverviewHeartRate';
 
-const scenarios = [
-  'approved',
-  'denied',
-  'changed',
-  'epoch',
-  'lock',
-  'period',
-] as const;
+const scenarios = ['current', 'changed', 'lock', 'period'] as const;
 const metrics = [
   {
     category: 'ordinary_average',
@@ -51,17 +41,13 @@ test.each(
     scenarios.map(scenario => ({ ...metric, scenario })),
   ),
 )(
-  'the public Overview $category view respects its approval and source ($scenario)',
+  'local-health-context reads the Overview $category daily mean only from its current source ($scenario)',
   async ({ category, concept, widget, prefix, scenario }) => {
     const { database: raw, close } = openSqliteTestDatabase(':memory:');
     const database = guardedNativeDatabase(raw);
-    const originalFingerprint = NativeModules.OrotConsentFingerprint;
-    NativeModules.OrotConsentFingerprint = {
-      sha256: async (value: string) =>
-        require('node:crypto').createHash('sha256').update(value).digest('hex'),
-    };
+    const restoreFingerprint = installConsentFingerprint();
     try {
-      await runMigrations(database);
+      await prepareBorrowedDatabase(database);
       await ensureHealthContextGeneration(database);
       const repository = createRecordRepository(database);
       const now = new Date(2035, 0, 21, 17);
@@ -96,7 +82,7 @@ test.each(
       await put('a1', 10, 70, 'a');
       await put('a2', 11, 74, 'a');
       await put('b1', 12, 150, 'b');
-      if (scenario === 'approved') {
+      if (scenario === 'current') {
         // The default Overview selection shows the heart-rate group before editing preferences.
         const defaultReading = await readSelectedOverviewHeartRate(
           database,
@@ -128,19 +114,16 @@ test.each(
       if (!result) throw new Error('The selected fixture reading is required.');
       const registry = new LocalEvidenceReferenceRegistry();
       const before = registry.snapshot();
-      const dispatch = createTypedHeartRateDispatch();
-      let protectedCurrent = true;
       let reads = 0;
-      const protectedDataAvailable = async () => protectedCurrent;
-      const confirmTypedHeartRate = jest.fn(async () => scenario !== 'denied');
+      // A locked device fails the source's own protected-data check.
+      const protectedDataAvailable = async () => scenario !== 'lock';
       const readOverviewHeartRate = jest.fn((demand, current) =>
         prepareOverviewHeartRateFact({
           asOf: now,
           signal: demand,
           owner: { current, protectedDataAvailable },
           read: async (asOf, reproofSignal) => {
-            if (++reads === 2 && scenario === 'changed')
-              await put('a1', 10, 71, 'a');
+            reads++;
             return readSelectedOverviewHeartRate(
               database,
               asOf,
@@ -154,43 +137,28 @@ test.each(
         throw new Error('Unexpected generic read');
       });
       const operationRunId = 'overview-heart-rate';
-      const tool = createConversationHeartRateTool({
-        read: genericRead,
-        readOverviewHeartRate,
-        protectedDataAvailable,
-        acquireSourceEpoch: () => acquireProtectedReadEpoch(database),
+      const tool = withOverviewHeartRateView(
+        createHealthContextTool(genericRead, registry, 'rag'),
+        {
+          readOverviewHeartRateSource: readOverviewHeartRate,
+        } as never as AiFeatureLocalData,
         registry,
-        dispatch,
-        owner: { operationRunId, signal },
-        observer: { confirmTypedHeartRate },
-        model: {
-          current: () => true,
-          recheck: async () => {
-            if (scenario === 'epoch' && reads === 2) {
-              // A write arriving after SQL reproof retires the real database witness.
-              await put('b1', 12, 151, 'b');
-            }
-            if (scenario === 'lock' && reads === 2) protectedCurrent = false;
-            return true;
-          },
-          details: {
-            providerId: 'synthetic-local',
-            modelId: 'synthetic-model',
-            modelName: 'Synthetic model',
-            recipient: 'This device',
-            remoteProcessing: false,
-          },
-        },
-      });
+        { operationRunId, signal },
+        () => true,
+      );
       const input = tool.parseInput({
-        ...result.interval,
-        ...(scenario === 'period'
-          ? { fromInclusive: new Date(2035, 0, 21, 11).toISOString() }
-          : {}),
-        category,
+        window: {
+          ...result.interval,
+          // A window inside the displayed day cannot carry its mean.
+          ...(scenario === 'period'
+            ? { fromInclusive: new Date(2035, 0, 21, 11).toISOString() }
+            : {}),
+          timeZone: 'UTC',
+          heartRate: category,
+        },
         view: 'overview_heart_rate',
       });
-      if (!input) throw new Error('The public schema rejected the view.');
+      if (!input) throw new Error('The health-context view was rejected.');
       const answer = await tool.search({
         input,
         operationRunId,
@@ -200,37 +168,34 @@ test.each(
         resultLimit: 1,
         maxPayloadBytes: 4000,
       });
-      expect(confirmTypedHeartRate).toHaveBeenCalledTimes(1);
       expect(genericRead).not.toHaveBeenCalled();
-      if (scenario === 'approved') {
+      if (scenario === 'current' || scenario === 'changed') {
         expect(answer).toMatchObject({
           items: [
             { content: 'overview_heart_rate: ' + JSON.stringify(result.fact) },
           ],
         });
         if (!('items' in answer)) throw new Error('Expected evidence batch.');
-        expect(hasTypedHeartRateSource(answer.items, registry)).toBe(true);
-        expect(dispatch.active()).toBeDefined();
+        expect(hasHeartRateAnswerSource(answer.items, registry)).toBe(true);
+        // A later change to the displayed rows retires the evidence.
+        if (scenario === 'changed') await put('a1', 10, 71, 'a');
+        await expect(
+          registry.revalidateEvidence(answer.items, signal),
+        ).resolves.toBe(scenario === 'current');
+        expect(reads).toBeGreaterThan(0);
       } else {
-        expect(answer).toMatchObject(
-          scenario === 'denied'
-            ? { status: 'consent_required' }
-            : {
-                items: [],
-                coverage: [{ gaps: ['overview_heart_rate_unavailable'] }],
-              },
-        );
+        expect(answer).toMatchObject({
+          items: [],
+          coverage: [{ gaps: ['overview_heart_rate_unavailable'] }],
+        });
         expect(registry.snapshot()).toEqual(before);
-        expect(dispatch.active()).toBeUndefined();
-        if (scenario === 'denied')
-          expect(readOverviewHeartRate).not.toHaveBeenCalled();
       }
       await saveOverviewMetricSelection(repository, ['steps', 'sleep']);
       expect(
         await readSelectedOverviewHeartRate(database, now, signal, category),
       ).toBeUndefined();
     } finally {
-      NativeModules.OrotConsentFingerprint = originalFingerprint;
+      restoreFingerprint();
       close();
     }
   },

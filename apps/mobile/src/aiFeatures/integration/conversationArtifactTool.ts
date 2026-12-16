@@ -7,7 +7,7 @@ import {
   pagedArtifactSourceReader,
   exceedsPagedArtifactPayload,
 } from './pagedArtifactPresentation';
-import { hasTypedHeartRateSource } from './typedHeartRateReusePolicy';
+import { hasHeartRateAnswerSource } from './heartRateAnswerReuse';
 import type { EvidenceItem, EvidenceSearchTool } from '@orot/agent-runtime';
 import type { AiFeatureLocalData } from './localData';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
@@ -83,7 +83,7 @@ export function createConversationArtifactTool(
           omitted++;
           continue;
         }
-        if (hasTypedHeartRateSource(detail.sources, registry)) {
+        if (hasHeartRateAnswerSource(detail.sources, registry)) {
           omitted++;
           continue;
         }

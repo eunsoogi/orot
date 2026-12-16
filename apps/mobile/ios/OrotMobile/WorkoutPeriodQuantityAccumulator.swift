@@ -37,6 +37,32 @@ struct WorkoutPeriodQuantityAccumulator {
         let eligibleWindows: Set<Window>
     }
 
+    /// A parent can be linked to several workouts. Enumerate its quantities once,
+    /// retaining only its own clipped windows and rejecting conflicting source claims.
+    struct Associations {
+        private(set) var counts: [UUID: Int] = [:]
+        private(set) var windows: [UUID: Set<Window>] = [:]
+        private(set) var sources: [UUID: String] = [:]
+
+        mutating func link(_ id: UUID, count: Int, source: String, window: Window) -> RetrievalRoute? {
+            guard let route = WorkoutPeriodQuantityAccumulator.retrievalRoute(quantityCount: count),
+                  counts[id].map({ $0 == count }) ?? true,
+                  sources[id].map({ $0 == source }) ?? true
+            else { return nil }
+            counts[id] = count
+            sources[id] = source
+            windows[id, default: []].insert(window)
+            return route
+        }
+
+        func accumulator() -> WorkoutPeriodQuantityAccumulator {
+            let parents = counts.map { id, count in
+                (id, Parent(quantityCount: count, eligibleWindows: windows[id] ?? []))
+            }
+            return WorkoutPeriodQuantityAccumulator(parents: Dictionary(uniqueKeysWithValues: parents))
+        }
+    }
+
     struct Statistics: Equatable {
         let sampleCount: Int
         let minimum: Double

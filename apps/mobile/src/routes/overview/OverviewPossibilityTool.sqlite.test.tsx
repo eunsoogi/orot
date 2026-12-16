@@ -1,3 +1,6 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/ownedMemoryDatabase';
+import { installNativeModule } from '../../../test-support/installNativeModule';
 import { registerOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import {
   act,
@@ -9,7 +12,7 @@ import {
 import { AppState, NativeModules } from 'react-native';
 import { captureConversationSources } from '../../aiFeatures/integration/captureConversationSources';
 import { createConversationArtifactDiscovery } from '../../aiFeatures/integration/conversationArtifactDiscovery';
-import { localData } from '../../aiFeatures/integration/featureServiceFixtures';
+import { localData } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import type { AiFeatureLocalData } from '../../aiFeatures/integration/localData';
 import { createResearchInputTracker } from '../../aiFeatures/integration/researchInputTracker';
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
@@ -32,12 +35,7 @@ const { mkdtempSync, rmSync } = require('node:fs') as {
 const { tmpdir } = require('node:os') as { tmpdir(): string };
 const { join } = require('node:path') as { join(...parts: string[]): string };
 
-jest.mock('../../ragConversation/conversationExecutionNative');
 registerOverviewNativeSceneFixture();
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-}));
 
 test.each(['live', 'reopened'] as const)(
   'the normal composer reads only its %s typed Possibilities original and retires the exact source',
@@ -52,10 +50,13 @@ test.each(['live', 'reopened'] as const)(
     AppState.currentState = 'active';
     const protection = installProtection(true);
     let generation: string | null = '00000000-0000-4000-8000-000000000001';
-    NativeModules.ConversationExecutionModule = {
-      ...previousNative,
-      encounterProtectedDataGeneration: async () => generation,
-    };
+    const restoreExecution = installNativeModule(
+      'ConversationExecutionModule',
+      {
+        ...previousNative,
+        encounterProtectedDataGeneration: async () => generation,
+      },
+    );
     let dispose: (() => void) | undefined;
     let unmount: (() => Promise<void>) | undefined;
     try {
@@ -239,7 +240,7 @@ test.each(['live', 'reopened'] as const)(
       await unmount?.();
       dispose?.();
       jest.restoreAllMocks();
-      NativeModules.ConversationExecutionModule = previousNative;
+      restoreExecution();
       AppState.currentState = previousPhase;
       f.close();
       rmSync(directory, { recursive: true, force: true });

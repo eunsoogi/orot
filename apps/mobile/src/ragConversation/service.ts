@@ -1,11 +1,11 @@
-import { scopeAppleConversationTask } from './appleScopedConversationTask';
+import { freshScopedAppleTask } from './appleScopedConversationSelection';
+import { guidedReadOptions } from './guidedLookupTask';
 import {
   routedPortableResearchVersion,
   routedStagedNativeVersion,
   routedStagedNarrowVersion,
   withRoutedPossibilityAnalysisTask,
 } from './compactRoutedPossibilityPrompt';
-import { bindPossibilityClinicalRelevance } from './possibilityClinicalRelevance';
 import { withCanonicalHealthPromptWitness } from '../providers/canonicalHealthPromptWitness';
 import { armPossibilityAttempt } from '../conversationTools/possibilityOriginalReceipt';
 import { reportConversationException } from '../providers/conversationFailureDiagnostic';
@@ -29,7 +29,6 @@ import type { createConversationDocumentRangeRecovery } from '../aiFeatures/inte
 import type { EvidenceSourceReadResult } from '../aiFeatures/integration/evidenceSourceDocument';
 import { conversationWorkflowContext } from './conversationWorkflowContext';
 import type { LocalE5RagService } from '../rag/localE5RagService';
-import { conversationTaskForRequest } from './compactOrdinaryConversation';
 import type {
   GroundedRagAnswer,
   RagConversationCurrentEvidence,
@@ -64,6 +63,8 @@ export interface RagConversationRunOptions {
   readonly dailyReportEvidence?: readonly EvidenceItem[];
   /** Photo evidence and its explicit payload consent must arrive together. */
   readonly photoEvidence?: readonly EvidenceItem[];
+  /** Dated observations of earlier Conversation photos for a routed report; never citable. */
+  readonly conversationPhotoContext?: readonly string[];
   readonly previousMessages: readonly RagConversationMessage[];
   /** Locally revalidated prior turns; assistant text is dialogue context, not medical evidence. */
   readonly validatedPriorTurns?: readonly {
@@ -164,10 +165,7 @@ export async function runRagConversationTurn(
             ? routedStagedNativeVersion
             : undefined
         : undefined;
-    const conversationTask = bindPossibilityClinicalRelevance(
-      conversationTaskForRequest(options),
-      options.resolveLocalEvidenceIdentity,
-    );
+    const conversationTask = freshScopedAppleTask(options, initialEvidence);
     // This live owner can survive a warm pause; cold reconstruction lacks it.
     const recovery =
       stagedVersion === routedStagedNarrowVersion
@@ -189,8 +187,9 @@ export async function runRagConversationTurn(
     const result = await runContinuableConversationWorkflow(
       {
         ...options.workflow,
-        tools:
-          recovery?.tools(options.workflow.tools) ?? options.workflow.tools,
+        ...(recovery
+          ? { tools: recovery.tools(options.workflow.tools) }
+          : guidedReadOptions(conversationTask, options.workflow)),
         onCoverageDiagnostic: code => {
           try {
             options.workflow.onCoverageDiagnostic?.(code);
@@ -206,8 +205,7 @@ export async function runRagConversationTurn(
         request: question,
         context,
         task: withCanonicalHealthPromptWitness(
-          recovery?.task(reportTask) ??
-            scopeAppleConversationTask(reportTask, options, initialEvidence),
+          recovery?.task(reportTask) ?? reportTask,
           options.proveCanonicalHealthPromptEvidence,
         ),
         initialEvidence,

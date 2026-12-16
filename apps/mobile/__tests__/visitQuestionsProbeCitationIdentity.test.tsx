@@ -6,7 +6,7 @@ import {
   createVisitQuestionsProbeMetrics,
 } from '../e2e/visitQuestionsProbe';
 import { runVisitQuestionWorkflow } from '../src/agent/visitQuestions/workflow';
-import { selectedOption } from '../src/agent/visitQuestions/testing/workflowFixtures';
+import { selectedOption } from '../src/agent/visitQuestions/testSupport/workflowFixtures';
 import { VisitQuestionReview } from '../src/agent/visitQuestions/VisitQuestionReview';
 
 async function preparedQuestions() {

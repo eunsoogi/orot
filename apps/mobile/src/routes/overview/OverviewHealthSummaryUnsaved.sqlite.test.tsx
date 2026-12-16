@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import { registerOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import {
   act,
@@ -13,9 +14,8 @@ import { listRecentMaterial } from '../../generatedReports/catalog';
 import { refreshHold } from './testSupport/overviewRefreshHold';
 import { entryIntentSender } from '../../ragConversation/entryIntentSender';
 import { selectConversationChoice } from '../../ragConversation/selectConversationChoice';
-import { latestSummarySaveStatus as savedStatus } from './overviewHealthSummaryFixture';
+import { latestSummarySaveStatus as savedStatus } from './testSupport/overviewHealthSummaryFixture';
 import { Mounted, setup } from './testSupport/summaryRecovery';
-jest.mock('../../ragConversation/conversationExecutionNative');
 jest.setTimeout(30000);
 const create = 'overview-artifact-health-summary-create';
 const retrySave = 'overview-artifact-health-summary-retry-save';

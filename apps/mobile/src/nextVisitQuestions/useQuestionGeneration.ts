@@ -31,6 +31,7 @@ export function useQuestionGeneration<
   setDraftQuestions,
   setHasUnpersistedReview,
   setCaveats,
+  setLocalNotices,
   clearSaveMessage,
 }: {
   readonly appointment: AppointmentViewState;
@@ -45,6 +46,7 @@ export function useQuestionGeneration<
   >;
   readonly setHasUnpersistedReview: Dispatch<SetStateAction<boolean>>;
   readonly setCaveats: Dispatch<SetStateAction<readonly EvidenceCaveat[]>>;
+  readonly setLocalNotices: Dispatch<SetStateAction<readonly string[]>>;
   readonly clearSaveMessage: () => void;
 }) {
   const [message, setMessage] = useState<string | null>(null);
@@ -98,6 +100,7 @@ export function useQuestionGeneration<
     setMessage(null);
     clearSaveMessage();
     setCaveats([]);
+    setLocalNotices([]);
     beginActivity(copy.generation.loading);
     let acceptingEvents = true;
     const isCurrentRun = () =>
@@ -123,6 +126,9 @@ export function useQuestionGeneration<
         return;
       }
       setCaveats(outcome.status === 'cancelled' ? [] : (outcome.caveats ?? []));
+      setLocalNotices(
+        outcome.status === 'ready' ? (outcome.localNotices ?? []) : [],
+      );
       if (outcome.status === 'ready') {
         if (outcome.questions.length < 1 || outcome.questions.length > 5) {
           setPhase('error');
@@ -183,6 +189,7 @@ export function useQuestionGeneration<
     provider,
     providerKey,
     setCaveats,
+    setLocalNotices,
     setDraftQuestions,
     setHasUnpersistedReview,
     setPhase,

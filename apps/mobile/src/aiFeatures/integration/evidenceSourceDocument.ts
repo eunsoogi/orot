@@ -18,6 +18,25 @@ export type EvidenceSourceDocument =
       readonly section: import('../../medicalDocuments/medicalDocumentNativeBridge').MedicalDocumentTextSection;
     }
   | {
+      /** A photo sent earlier in Conversation or a recorded meal that a
+       * feature used. Opening it reads no image: a photo shows its saved
+       * attachment label and the short visual description the app kept, a
+       * meal shows its current time, slot and menu names. */
+      readonly sourceKind: 'conversation_evidence';
+      readonly source: import('@orot/domain').VisitQuestionConversationSource;
+      /** Ephemeral route-owned reader; never part of a saved result or tool payload. */
+      readonly photo?: {
+        readonly current: () => boolean;
+        readonly subscribe: (retire: () => void) => () => void;
+        readonly read: (signal: AbortSignal) => Promise<string | undefined>;
+      };
+      readonly meal?: {
+        readonly time: string;
+        readonly slot: string;
+        readonly menuNames: readonly string[];
+      };
+    }
+  | {
       readonly sourceKind: 'health_context_period';
       readonly scope: HealthContextScope;
       readonly report: HealthContextReport;

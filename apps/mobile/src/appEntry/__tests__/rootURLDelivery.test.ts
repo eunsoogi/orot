@@ -1,15 +1,8 @@
+import { deferred } from '../../../test-support/deferred';
 import { createNavigationController } from '../../navigation/navigationController';
 import type { AppNavigationRoute } from '../../routes/appNavigationRoute';
 import { createEntryArbiter } from '../entryArbiter';
 import { createRootURLDelivery } from '../rootURLDelivery';
-
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>(done => {
-    resolve = done;
-  });
-  return { promise, resolve };
-}
 
 test.each([
   ['home', 'overview'],

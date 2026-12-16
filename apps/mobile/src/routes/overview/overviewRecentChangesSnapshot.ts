@@ -1,4 +1,7 @@
-import { overviewCompactChangeText } from './overviewCompactChangeText';
+import {
+  overviewCompactChangeText,
+  type OverviewChangeSpan,
+} from './overviewCompactChangeText';
 import type { OverviewMetricProjection } from './metricProjection';
 import {
   isOverviewSnapshotMetric,
@@ -29,13 +32,15 @@ export function comparisonFor(
 }
 
 type Period = readonly [start: string, end: string];
-type Finding = { readonly metric: OverviewMetric; readonly sentence: string };
+type Finding = {
+  readonly metric: OverviewMetric;
+  readonly sentence: string;
+  readonly spans: readonly OverviewChangeSpan[];
+};
 export type RecentChangesSnapshot =
   | { readonly kind: 'unavailable' | 'empty' }
   | {
       readonly kind: 'ready';
-      readonly previous: Period;
-      readonly recent: Period;
       readonly findings: readonly Finding[];
     };
 
@@ -83,8 +88,13 @@ export function recentChangesSnapshot(
       period.recent[1] !== recent[1]
     )
       continue;
-    findings.push({ metric: metric.metric, sentence: text.sentence });
+    // Date bounds and the dashboard's longer spoken detail stay out of the route.
+    findings.push({
+      metric: metric.metric,
+      sentence: text.sentence,
+      spans: text.spans,
+    });
     if (findings.length === 3) break;
   }
-  return period ? { kind: 'ready', ...period, findings } : { kind: 'empty' };
+  return period ? { kind: 'ready', findings } : { kind: 'empty' };
 }

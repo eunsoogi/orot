@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/safeArea';
 import {
   gate,
   visitServices,
@@ -18,11 +19,11 @@ import {
   type AppleFoundationModelsNativeBridge,
 } from '@orot/provider-apple';
 import { createVisitQuestionEvidenceAliases } from '../../../agent/visitQuestions/evidenceAliases';
-import { modelResponseFixture } from '../../../agent/visitQuestions/testing/modelResponseFixture';
+import { modelResponseFixture } from '../../../agent/visitQuestions/testSupport/modelResponseFixture';
 import {
   preparedContext,
   selectedOption,
-} from '../../../agent/visitQuestions/testing/workflowFixtures';
+} from '../../../agent/visitQuestions/testSupport/workflowFixtures';
 import { t } from '../../../i18n';
 import { serializeAppleRequest } from '../../../providers/apple/serializeRequest';
 import { AiFeatureFlow } from '../AiFeatureFlow';
@@ -33,10 +34,6 @@ import { createAiFeatureServices } from '../featureServices';
 import { installReceiptFixturePlatform } from '../testSupport/conversationReceiptFixturePlatform';
 import { loadVisitQuestionAppointment } from '../visitQuestionAppointment';
 import { loadVisitQuestionsContext } from '../visitQuestionsContextLoader';
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 jest.mock('../visitQuestionAppointment');
 jest.mock('../visitQuestionsContextLoader');
 const opening = '다음 진료에서 꺼낼 이야기를 살펴볼게요.';

@@ -1,11 +1,11 @@
-import { runMigrations } from '@orot/storage';
+import { openMigratedConnection } from '../../../../test-support/withMigratedDatabase';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { createResearchArtifactStorage } from '../../../storage/researchArtifactStorage';
 import { bindLiveConversationToolSources } from '../bindLiveConversationToolSources';
 import { createResearchArtifactDiscovery } from '../researchArtifactDiscovery';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 
 function gate() {
   let release = () => {};
@@ -16,8 +16,8 @@ function gate() {
 }
 
 async function fixture() {
-  const db = openSqliteTestDatabase(':memory:');
-  await runMigrations(db.database);
+  const db = await openMigratedConnection(openSqliteTestDatabase(':memory:'));
+
   const storage = createConversationArtifactStorage(db.database);
   const research = createResearchArtifactStorage(db.database);
   const sessionId = 'synthetic-session';

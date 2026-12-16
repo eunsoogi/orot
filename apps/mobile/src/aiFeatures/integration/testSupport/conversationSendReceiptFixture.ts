@@ -7,7 +7,7 @@ import {
 } from '@orot/model-runtime';
 import type { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import type { createOpenAIPlanProvider } from '../../../providers/openai';
-import { localData } from '../featureServiceFixtures';
+import { localData } from './featureServiceFixtures';
 import { createAiFeatureServices } from '../featureServices';
 
 /** A request-local virtual clock injects controlled waits, not device/provider speed.

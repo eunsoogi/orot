@@ -1,3 +1,4 @@
+import type { DerivedReportWithdrawal } from './types';
 import type { Memory, Embedder, RecallOptions } from 'rememori';
 import { openMemoryEngine } from './openMemoryEngine';
 import type { AgentMemoryHit, AgentMemoryInput, AgentMemoryStorageAdapter } from './types';
@@ -152,15 +153,17 @@ export class LocalAgentMemory implements AgentMemoryService {
     dependentReferenceIds: readonly string[] = [],
     typedReferences?: readonly { id: string; kind: string }[],
     observe?: RemovalObserver,
+    onDerivedWithdrawal?: (withdrawal: DerivedReportWithdrawal) => void,
   ): Promise<AgentMemorySourceRemovalResult> {
     observeRemoval(observe, 'queue', 'begin');
     return this.enqueue(async () => {
       observeRemoval(observe, 'queue', 'success');
-      const { deletionFences, memoriesDeleted } = await runSourceRemovalBatch({
+      const { deletionFences, memoriesDeleted, derivedWithdrawal } = await runSourceRemovalBatch({
         sourceId,
         dependentReferenceIds,
         typedReferences,
         observe,
+        captureDerivedWithdrawal: Boolean(onDerivedWithdrawal),
         storage: this.storage,
         getEngine: () => this.getEngine(),
         runBatch: (operation) => this.runBatch(operation, undefined, observe),
@@ -168,8 +171,9 @@ export class LocalAgentMemory implements AgentMemoryService {
       // A native cascade bypasses speculative engine mutation; reload lazily from durable rows.
       if (this.storage.commitSourceCascade) this.engine = null;
       for (const referenceId of deletionFences) this.removedSourceIds.add(referenceId);
+      if (derivedWithdrawal) onDerivedWithdrawal?.(derivedWithdrawal);
       const sourceDeleted = await deleteSourceRecord();
-      return { sourceDeleted, memoriesDeleted };
+      return { sourceDeleted, memoriesDeleted, ...(derivedWithdrawal && { derivedWithdrawal }) };
     });
   }
 

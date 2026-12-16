@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/hiddenSymbols';
 import { render } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 import { StyleSheet } from 'react-native';
@@ -6,7 +7,6 @@ import { AppearanceEditor } from '../AppearanceEditor';
 jest.mock('../appearanceStore', () => ({
   appearanceStore: { save: jest.fn() },
 }));
-jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
 jest.mock('react-native-safe-area-context', () => {
   const React = require('react') as typeof import('react');
   const { View } = require('react-native') as typeof import('react-native');

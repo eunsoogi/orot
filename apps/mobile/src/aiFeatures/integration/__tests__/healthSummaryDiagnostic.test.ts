@@ -1,8 +1,9 @@
-import { NativeModules } from 'react-native';
+import { installNativeModule } from '../../../../test-support/installNativeModule';
+import { installProviderDiagnosticsBridge } from '../../../../test-support/providerDiagnosticsBridge';
 import { APPLE_PCC_PROVIDER_ID } from '@orot/provider-apple';
 import { APPLE_PCC_MODEL_ID } from '../../../providers/selection/privateCloudCompute';
 import type { RagConversationObserver } from '../../../ragConversation/conversationObserver';
-import { apple } from '../featureServiceFixtures';
+import { apple } from '../testSupport/featureServiceFixtures';
 import { createHealthSummaryDiagnostic } from '../healthSummaryDiagnostic';
 import { localOnlyHealthSummaryTask } from '../localOnlyHealthSummaryTask';
 
@@ -57,24 +58,25 @@ test.each([
 ] as const)(
   'denies %s without replacing baseline diagnostic attribution',
   (_label, observer, selected, enabled) => {
-    const initial = NativeModules.OrotProviderDiagnostics;
     const report = jest.fn();
-    NativeModules.OrotProviderDiagnostics = { enabled, report };
+    const restoreDiagnostics = installNativeModule('OrotProviderDiagnostics', {
+      enabled,
+      report,
+    });
     try {
       const diagnostic = createHealthSummaryDiagnostic(observer);
       expect(diagnostic.admit(selected)).toBe('disease');
       diagnostic.report('summary_result', 'completed');
       expect(report).not.toHaveBeenCalled();
     } finally {
-      NativeModules.OrotProviderDiagnostics = initial;
+      restoreDiagnostics();
     }
   },
 );
 
 test('admits only the matched existing explicit Apple local or PCC selection', () => {
-  const initial = NativeModules.OrotProviderDiagnostics;
   const report = jest.fn();
-  NativeModules.OrotProviderDiagnostics = { enabled: true, report };
+  const restoreDiagnostics = installProviderDiagnosticsBridge(report);
   const pcc = {
     ...local,
     provider: { ...local.provider, id: APPLE_PCC_PROVIDER_ID },
@@ -108,14 +110,13 @@ test('admits only the matched existing explicit Apple local or PCC selection', (
       ]),
     );
   } finally {
-    NativeModules.OrotProviderDiagnostics = initial;
+    restoreDiagnostics();
   }
 });
 
 test('attributes task_summary validation diagnostics to health_summary when explicit diagnostic scope is active', () => {
-  const initial = NativeModules.OrotProviderDiagnostics;
   const report = jest.fn();
-  NativeModules.OrotProviderDiagnostics = { enabled: true, report };
+  const restoreDiagnostics = installProviderDiagnosticsBridge(report);
   try {
     const task = localOnlyHealthSummaryTask(
       apple,
@@ -174,6 +175,6 @@ test('attributes task_summary validation diagnostics to health_summary when expl
       ['health_summary', 'validation', 'task_summary_coverage'],
     ]);
   } finally {
-    NativeModules.OrotProviderDiagnostics = initial;
+    restoreDiagnostics();
   }
 });

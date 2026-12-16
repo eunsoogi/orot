@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import { render, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
@@ -11,7 +12,6 @@ import {
   openFixture,
 } from './testSupport/overviewPossibilityFixture';
 
-jest.mock('../../ragConversation/conversationExecutionNative');
 registerOverviewNativeSceneFixture();
 
 test('the saved Possibility card reopens the committed body after a record correction', async () => {

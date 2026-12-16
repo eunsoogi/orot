@@ -85,6 +85,7 @@ export function beginOrdinaryConversationMemoryTask(
     return undefined;
   };
   const current = () => active && !signal.aborted;
+  const ready = () => narrowSidecar && current() && !!source && !toolMode;
   return {
     async hasStandingAuthoredNote(allowMixedLocalNote = false) {
       if (mixedNote && !(mixedAdmitted = allowMixedLocalNote)) return false;
@@ -116,7 +117,7 @@ export function beginOrdinaryConversationMemoryTask(
         import('./conversationObserver').RagConversationObserver['templateProposalOwner']
       >,
     ) {
-      if (!narrowSidecar || !current() || !source || toolMode) return;
+      if (!ready()) return;
       toolMode = true;
       modelCurrent = owner.current;
       try {
@@ -154,6 +155,7 @@ export function beginOrdinaryConversationMemoryTask(
       });
     },
     discard,
+    sidecarReady: ready,
     hasPendingProposal: () => current() && source !== undefined && proposed,
     attach(identity: OrdinaryConversationCompletionIdentity) {
       if (!current() || source || identity.question !== question) return;
@@ -246,5 +248,3 @@ export function beginOrdinaryConversationMemoryTask(
     },
   };
 }
-
-export { completedMemorySource } from './ordinaryConversationCompletionSource';

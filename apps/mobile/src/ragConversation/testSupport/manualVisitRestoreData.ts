@@ -1,9 +1,9 @@
 import type { RecordRepository } from '@orot/storage';
-import { localData } from '../../aiFeatures/integration/featureServiceFixtures';
+import { localData } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import {
   evidenceSpan,
   sourceRecord,
-} from '../../agent/visitQuestions/testing/persistenceFixtures';
+} from '../../agent/visitQuestions/testSupport/persistenceFixtures';
 
 /** Keep fixture reads attached to the reopened SQLite connection. */
 export function manualVisitRestoreData(current: () => RecordRepository) {

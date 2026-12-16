@@ -1,25 +1,10 @@
-// This view fixture controls the separately persisted settings decision; real grant/transport guards have service tests.
-const mockSettingsAuthorize = jest.fn(
-  async () => 'authorized' as 'authorized' | 'renewal_required',
-);
-jest.mock('../../agent/execution/useInferenceConsent', () => ({
-  useInferenceConsent: () => ({
-    consent: {
-      authorize: mockSettingsAuthorize,
-      isAuthorizationCurrent: () => true,
-    },
-    disclosureSheet: null,
-  }),
-}));
-beforeEach(() => {
-  mockSettingsAuthorize.mockReset().mockResolvedValue('authorized');
-});
+import '../testSupport/mockSettingsConsent';
 import { fireEvent, screen } from '@testing-library/react-native';
 import { runMigrations } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { renderWithRootSafeArea } from '../../../test-support/safeAreaTestProviders';
 import { createResearchArtifactStorage } from '../../storage/researchArtifactStorage';
-import { localData } from '../../aiFeatures/integration/featureServiceFixtures';
+import { localData } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { retainLiteratureResults } from '../../aiFeatures/integration/researchRetention';
 import { ExternalMedicalEvidenceScreen } from '../ExternalMedicalEvidenceScreen';
 import { getExternalMedicalEvidenceCopy } from '../copy';

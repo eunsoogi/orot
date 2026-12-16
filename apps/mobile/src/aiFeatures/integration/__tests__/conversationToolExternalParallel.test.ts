@@ -1,17 +1,14 @@
-import { runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { createResearchArtifactStorage } from '../../../storage/researchArtifactStorage';
 import { createResearchArtifactDiscovery } from '../researchArtifactDiscovery';
 import { createResearchInputTracker } from '../researchInputTracker';
 import { createConversationSessionOptions } from '../conversationSessionOptions';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 
 test('parallel calls with the same public identity retain their own source and deletion lease', async () => {
-  const db = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(db.database);
+  await withMigratedDatabase(async db => {
     const conversations = createConversationArtifactStorage(db.database);
     const research = createResearchArtifactStorage(db.database);
     await conversations.createSession(
@@ -118,7 +115,5 @@ test('parallel calls with the same public identity retain their own source and d
     ).toMatchObject({
       locator: { sources: [{ url: 'https://example.org/1' }] },
     });
-  } finally {
-    db.close();
-  }
+  });
 });

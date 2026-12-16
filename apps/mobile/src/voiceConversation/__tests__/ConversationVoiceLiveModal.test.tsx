@@ -1,7 +1,4 @@
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
+import '../../../test-support/mocks/safeArea';
 jest.mock('../../voiceSettings/voiceSettingsStore', () => ({
   voiceSettingsStore: { load: jest.fn(), subscribe: () => () => {} },
 }));

@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import { registerOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import {
   act,
@@ -17,7 +18,7 @@ import { ensureConversationArtifactSchema } from '../../storage/conversationArti
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
 import { measureWritesResponsiveness } from './testSupport/hostResponsiveness';
 import type { SqlDatabase } from '@orot/storage';
-import { overviewHealthSummaryFixture } from './overviewHealthSummaryFixture';
+import { overviewHealthSummaryFixture } from './testSupport/overviewHealthSummaryFixture';
 import { createOverviewHealthSummaryStorage } from './overviewHealthSummaryRead';
 import {
   installProtection,
@@ -30,7 +31,6 @@ import {
   type OverviewHealthSummaryOwner,
 } from './useOverviewHealthSummaryArtifact';
 
-jest.mock('../../ragConversation/conversationExecutionNative');
 registerOverviewNativeSceneFixture();
 
 const possibilityError = '저장한 질병 가능성 보고서를 불러오지 못했어요.';

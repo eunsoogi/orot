@@ -12,6 +12,8 @@ import { createConversationToolBundle } from '../conversationTools/conversationT
 import type { LocalEvidenceReferenceRegistry } from '../aiFeatures/integration/evidenceRegistry';
 import type { AiFeatureLocalData } from '../aiFeatures/integration/localData';
 import { createResearchInputTracker } from '../aiFeatures/integration/researchInputTracker';
+import { offerConversationTools } from '../conversationTools/conversationToolOffer';
+import { voiceCallToolRequest } from './liveConversationToolPolicy';
 import type { prepareLiveConversationSearch } from './liveConversationSearch';
 import type { RagConversationObserver } from '../ragConversation/conversationObserver';
 
@@ -24,6 +26,7 @@ export function bindOwnedLiveConversationInvocation(input: {
   readonly data: AiFeatureLocalData;
   readonly search?: Awaited<ReturnType<typeof prepareLiveConversationSearch>>;
   readonly registry: LocalEvidenceReferenceRegistry;
+  readonly registration?: readonly { readonly name: string }[];
   readonly observer?: RagConversationObserver;
   readonly current: () => boolean;
   readonly permits: (tool: OwnedConversationReadTool) => boolean;
@@ -37,7 +40,7 @@ export function bindOwnedLiveConversationInvocation(input: {
 }) {
   if (input.current() !== true) return;
   const { data, registry, observer } = input;
-  const { tools } = createConversationToolBundle({
+  const { tools, readFacts } = createConversationToolBundle({
     data,
     registry,
     observer,
@@ -49,13 +52,22 @@ export function bindOwnedLiveConversationInvocation(input: {
     // The Live search snapshot is supplied separately from text preflight.
     publicSearchSucceeded: false,
   });
-  const candidates = [...tools, ...(input.search?.tools ?? [])];
+  // The shared builder decides what this voice call is offered; the search
+  // snapshot supplies the recipients whose consent was on at call start.
+  const call = voiceCallToolRequest(
+    input.search?.tools.map(tool => tool.id) ?? [],
+    input.registration,
+    readFacts.readTargets,
+  );
+  const offer = offerConversationTools(call);
+  const candidates = offer.select([...tools, ...(input.search?.tools ?? [])]);
   if (new Set(candidates.map(tool => tool.id)).size !== candidates.length)
     return;
 
   const external = new Set<EvidenceSearchTool>(input.search?.tools ?? []);
 
-  const selected = candidates.flatMap(tool => {
+  const readConsent: string[] = [];
+  const bindings = candidates.map(tool => {
     const { id, sourceKind, inputSchema } = tool;
     const definition = {
       id,
@@ -65,45 +77,48 @@ export function bindOwnedLiveConversationInvocation(input: {
     };
     const current = () =>
       input.current() === true && input.permits(definition) === true;
+    // Registration caps the grant. The current host must also permit the
+    // exact schema and execution class. Re-prove ownership on every read.
     if (
-      !current() ||
-      (!external.has(tool) &&
-        (tool.execution !== 'local_read_only' ||
-          tool.additionalModelCalls ||
-          tool.prepareAuthorizedSearch))
+      current() &&
+      (external.has(tool) ||
+        (tool.execution === 'local_read_only' &&
+          !tool.additionalModelCalls &&
+          !tool.prepareAuthorizedSearch))
     )
-      return [];
+      readConsent.push(id);
 
-    return [
-      {
-        ...tool,
-        // The graph uses the stock schema/binder and its ordinary authorization
-        // first. This second owner/source fence covers the last awaited handoff.
-        async search(...args: Parameters<EvidenceSearchTool['search']>) {
-          const request = args[0];
-          const { signal } = request;
-          const owns = () => !signal.aborted && current();
-          if (!owns()) return { status: 'consent_required' as const };
-          const proof = await input.beforeRead(signal, request, definition);
-          const mayRead = () =>
-            owns() && (proof === true || (proof !== false && proof.current()));
-          if (!mayRead()) return { status: 'consent_required' as const };
-          // Isolate the stock search (including evidence construction) from
-          // the earlier owner/protection proof. Report only a current read.
-          const stockRead = input.startStockRead?.();
-          const result = await tool.search(...args);
-          if (!mayRead()) return { status: 'consent_required' as const };
-          if (!('status' in result)) {
-            stockRead?.();
-            input.didRead?.(id, result);
-          }
-          return mayRead() ? result : { status: 'consent_required' as const };
-        },
+    return {
+      ...tool,
+      // The graph uses the stock schema/binder and its ordinary authorization
+      // first. This second owner/source fence covers the last awaited handoff.
+      async search(...args: Parameters<EvidenceSearchTool['search']>) {
+        const request = args[0];
+        const { signal } = request;
+        const owns = () => !signal.aborted && current();
+        if (!owns()) return { status: 'consent_required' as const };
+        const proof = await input.beforeRead(signal, request, definition);
+        const mayRead = () =>
+          owns() && (proof === true || (proof !== false && proof.current()));
+        if (!mayRead()) return { status: 'consent_required' as const };
+        // Isolate the stock search (including evidence construction) from
+        // the earlier owner/protection proof. Report only a current read.
+        const stockRead = input.startStockRead?.();
+        const result = await tool.search(...args);
+        if (!mayRead()) return { status: 'consent_required' as const };
+        if (!('status' in result)) {
+          stockRead?.();
+          input.didRead?.(id, result);
+        }
+        return mayRead() ? result : { status: 'consent_required' as const };
       },
-    ];
+    };
   });
+  const toolOffer = offerConversationTools({ ...call, readConsent });
+  const selected = toolOffer.select(bindings);
   if (selected.length && input.current() === true)
     return {
+      toolOffer,
       tools: selected,
       revalidateEvidence: bindFeatureEvidenceRevalidation({
         registry,

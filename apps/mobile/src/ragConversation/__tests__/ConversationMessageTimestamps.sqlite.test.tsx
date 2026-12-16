@@ -1,6 +1,5 @@
+import { withReopenableDatabase } from '../../../test-support/withMigratedDatabase';
 import { render, screen } from '@testing-library/react-native';
-import { runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { conversationSavedHistoryDisplayOption } from '../../aiFeatures/integration/conversationSavedHistoryDisplayOption';
 import { createConversationTurnRetention } from '../conversationTurnRetention';
@@ -8,20 +7,9 @@ import { savedHistoryTranscript } from '../conversationSavedHistoryDisplay';
 import { ConversationTranscriptMessages } from '../ConversationTranscriptMessages';
 import { conversationMessageTimestamp } from '../conversationMessageTimestamp';
 
-const { mkdtempSync, rmSync } = require('node:fs') as {
-  mkdtempSync(path: string): string;
-  rmSync(path: string, options: { recursive: boolean; force: boolean }): void;
-};
-const { tmpdir } = require('node:os') as { tmpdir(): string };
-const { join } = require('node:path') as { join(...parts: string[]): string };
-
 test('saved original timestamps survive a database reopen and label both rendered roles', async () => {
-  const directory = mkdtempSync(join(tmpdir(), 'orot-time-'));
-  const path = join(directory, 'conversation.sqlite');
-  let connection = openSqliteTestDatabase(path);
   const submittedAt = '2026-10-01T10:00:00.000Z';
-  try {
-    await runMigrations(connection.database);
+  await withReopenableDatabase(async connection => {
     let storage = createConversationArtifactStorage(connection.database);
     await storage.createSession('session', await storage.currentGeneration());
     const turn = createConversationTurnRetention({
@@ -45,8 +33,7 @@ test('saved original timestamps survive a database reopen and label both rendere
     );
     const answerAt = turn.answerCreatedAt();
     expect(answerAt).toBeTruthy();
-    connection.close();
-    connection = openSqliteTestDatabase(path);
+    connection.reopen();
     storage = createConversationArtifactStorage(connection.database);
     const page = await conversationSavedHistoryDisplayOption(
       async () => storage,
@@ -105,19 +92,12 @@ test('saved original timestamps survive a database reopen and label both rendere
       />,
     );
     expect(screen.queryByTestId('conversation-answer-timestamp')).toBeNull();
-  } finally {
-    connection.close();
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 });
 
 test('a committed local clarification keeps its original time on reopening; legacy local outcomes have no invented time', async () => {
-  const directory = mkdtempSync(join(tmpdir(), 'orot-local-time-'));
-  const path = join(directory, 'conversation.sqlite');
-  let connection = openSqliteTestDatabase(path);
   const submittedAt = '2026-10-01T10:00:00.000Z';
-  try {
-    await runMigrations(connection.database);
+  await withReopenableDatabase(async connection => {
     let storage = createConversationArtifactStorage(connection.database);
     await storage.createSession('session', await storage.currentGeneration());
     const turn = createConversationTurnRetention({
@@ -152,8 +132,7 @@ test('a committed local clarification keeps its original time on reopening; lega
       current: () => true,
       signal: new AbortController().signal,
     });
-    connection.close();
-    connection = openSqliteTestDatabase(path);
+    connection.reopen();
     storage = createConversationArtifactStorage(connection.database);
     const page = await conversationSavedHistoryDisplayOption(
       async () => storage,
@@ -188,8 +167,5 @@ test('a committed local clarification keeps its original time on reopening; lega
       conversationMessageTimestamp(answerAt!),
     );
     await view.unmount();
-  } finally {
-    connection.close();
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 });

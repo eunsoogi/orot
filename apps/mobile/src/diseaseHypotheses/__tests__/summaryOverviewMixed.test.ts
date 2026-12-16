@@ -1,7 +1,7 @@
 import { remoteSummaryOption } from '../../providers/testSupport/summaryOptions';
 import { symptomSummaryTaskForProvider } from '../partitionedSymptomSummaryTask';
 import { overviewSelectionSources } from '../summaryOverviewSelections';
-import { evidence, reference } from '../taskTestSupport';
+import { evidence, reference } from '../testSupport/taskTestSupport';
 
 const task = symptomSummaryTaskForProvider(remoteSummaryOption);
 const content = (amount: number) =>

@@ -1,4 +1,4 @@
-import { NativeModules } from 'react-native';
+import { mockNativeModulePerTest } from '../../../../test-support/installNativeModule';
 import { createHash } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { fingerprint } from '../evidenceUtils';
@@ -9,14 +9,11 @@ import {
   expectedRevision,
 } from '../testSupport/overviewMetricParityFixtures';
 
-const prior = NativeModules.OrotConsentFingerprint;
+const setFingerprint = mockNativeModulePerTest('OrotConsentFingerprint');
 beforeEach(() => {
-  NativeModules.OrotConsentFingerprint = {
+  setFingerprint({
     sha256: async text => createHash('sha256').update(text).digest('hex'),
-  };
-});
-afterEach(() => {
-  NativeModules.OrotConsentFingerprint = prior;
+  });
 });
 
 const modules = {

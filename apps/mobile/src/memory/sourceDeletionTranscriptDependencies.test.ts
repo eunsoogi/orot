@@ -1,3 +1,4 @@
+import '../../test-support/mocks/localAndMemoryStorage';
 import { createAgentMemory } from '@orot/agent-memory';
 import type { AgentMemoryInput } from '@orot/agent-memory';
 import { openEncryptedStorage } from '@orot/storage';
@@ -14,11 +15,6 @@ import {
 import { SqlCipherAgentMemoryStorage } from '../storage/agentMemoryStorage';
 import { createLocalE5RagService } from '../rag/localE5RagService';
 import { removeLocalSourceWithMemory } from './removeSourceWithMemory';
-
-jest.mock('../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  openLocalStorage: jest.fn(),
-}));
 
 jest.mock('../rag/localE5RagService', () => ({
   createLocalE5RagService: jest.fn(),

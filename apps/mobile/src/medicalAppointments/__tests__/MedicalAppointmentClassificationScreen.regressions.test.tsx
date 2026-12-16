@@ -6,7 +6,7 @@ import {
   renderScreen,
   repository,
   result,
-} from '../MedicalAppointmentClassificationScreenTestFixtures';
+} from '../testSupport/MedicalAppointmentClassificationScreenTestFixtures';
 
 const importAction = () => screen.getByTestId('medical-appointment-import');
 afterEach(() => jest.restoreAllMocks());

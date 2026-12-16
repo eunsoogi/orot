@@ -92,9 +92,7 @@ enum WorkoutPeriodHealthKitProducer {
             func matchesSavedInstant(_ native: Date, _ saved: Date) -> Bool {
                 savedInstantFormatter.string(from: native) == savedInstantFormatter.string(from: saved)
             }
-            var parentCounts: [UUID: Int] = [:]
-            var parentWindows: [UUID: Set<Accumulator.Window>] = [:]
-            var parentSource: [UUID: String] = [:]
+            var associations = Accumulator.Associations()
             var singletons: [UUID: HKQuantitySample] = [:]
             var digestParts: [String] = []
             var memberships = 0
@@ -129,35 +127,30 @@ enum WorkoutPeriodHealthKitProducer {
                     memberships += parents.count
                     for sample in parents {
                         let identity = sourceDigest(sample)
-                        guard let route = Accumulator.retrievalRoute(quantityCount: sample.count),
-                              parentCounts[sample.uuid].map({ $0 == sample.count }) ?? true,
-                              parentSource[sample.uuid].map({ $0 == identity }) ?? true
+                        guard let route = associations.link(sample.uuid, count: sample.count,
+                                                            source: identity, window: clipped)
                         else { throw WorkoutAssociatedParentPair.Stopped.retired }
                         if route == .singleton {
                             singletons[sample.uuid] = sample
                         }
-                        parentCounts[sample.uuid] = sample.count
-                        parentSource[sample.uuid] = identity
-                        parentWindows[sample.uuid, default: []].insert(clipped)
                         digestParts.append(Membership.digest([
                             workout.uuid.uuidString, sample.uuid.uuidString, identity,
                             dateKey(clipped.start), dateKey(clipped.end), String(sample.count),
                         ]))
                     }
-                    guard parentCounts.count <= maxParents else { throw WorkoutAssociatedParentPair.Stopped.retired }
+                    guard associations.counts.count <= maxParents else { throw WorkoutAssociatedParentPair.Stopped.retired }
                 },
             )
             WorkoutPeriodDiagnostics.report(.associatedParentsRead, since: started)
             guard active() else { return .unavailable }
+            let parentCounts = associations.counts
             guard !parentCounts.isEmpty else { return .emptyVisible }
             var expected = 0
             for count in parentCounts.values {
                 guard count <= maxQuantities - expected else { return .unavailable }
                 expected += count
             }
-            var accumulator = Accumulator(parents: parentCounts.mapValuesWithKeys { key, count in
-                .init(quantityCount: count, eligibleWindows: parentWindows[key] ?? [])
-            })
+            var accumulator = associations.accumulator()
             let unit = HKUnit.count().unitDivided(by: .minute())
             var first: Date?
             var last: Date?
@@ -167,8 +160,8 @@ enum WorkoutPeriodHealthKitProducer {
             func accept(_ parent: HKQuantitySample, start: Date, end: Date, bpm: Double, route: Accumulator.RetrievalRoute) -> Bool {
                 guard active(), seen < expected, parent.quantityType == heartRate,
                       Accumulator.retrievalRoute(quantityCount: parent.count) == route,
-                      let windows = parentWindows[parent.uuid], parentCounts[parent.uuid] == parent.count,
-                      let source = parentSource[parent.uuid]
+                      let windows = associations.windows[parent.uuid], parentCounts[parent.uuid] == parent.count,
+                      let source = associations.sources[parent.uuid]
                 else { return false }
                 if verifiedSources.insert(parent.uuid).inserted, source != sourceDigest(parent) {
                     return false
@@ -240,11 +233,5 @@ enum WorkoutPeriodHealthKitProducer {
             revision.source.bundleIdentifier, revision.version ?? "",
             revision.productType ?? "", sample.device?.localIdentifier ?? "",
         ])
-    }
-}
-
-private extension Dictionary {
-    func mapValuesWithKeys<T>(_ transform: (Key, Value) -> T) -> [Key: T] {
-        [Key: T](uniqueKeysWithValues: map { ($0.key, transform($0.key, $0.value)) })
     }
 }

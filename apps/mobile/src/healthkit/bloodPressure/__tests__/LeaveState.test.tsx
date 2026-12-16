@@ -1,3 +1,4 @@
+import { deferred } from '../../../../test-support/deferred';
 import {
   fireEvent,
   render,
@@ -11,14 +12,6 @@ import {
 } from '../../../navigation';
 import { BloodPressureImportScreen } from '../BloodPressureImportScreen';
 import type { BloodPressureSyncResult } from '../types';
-
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>(done => {
-    resolve = done;
-  });
-  return { promise, resolve };
-}
 
 test('keeps the shared back state denied until import completes', async () => {
   let registered: { readState: () => NavigationLeaveState } | undefined;

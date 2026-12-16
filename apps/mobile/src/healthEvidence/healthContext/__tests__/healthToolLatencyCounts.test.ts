@@ -1,10 +1,14 @@
+import { formatHealthToolLatencyReport } from '../testSupport/healthToolLatency/healthToolLatencyReport';
 import {
   HEALTH_TOOL_FIXTURE_ROOT,
   runHealthToolCalls,
   withSyntheticHealthDatabase,
   type HealthToolCallResult,
 } from '../testSupport/healthToolLatency/healthToolLatency';
-import { HEALTH_TOOL_STAGES } from '../testSupport/healthToolLatency/healthToolTimeline';
+import {
+  HEALTH_TOOL_STAGES,
+  healthToolCallTimeline,
+} from '../testSupport/healthToolLatency/healthToolTimeline';
 
 const { existsSync } = require('node:fs') as {
   existsSync(path: string): boolean;
@@ -71,21 +75,30 @@ test('counts one default tool call and a second identical call on the small synt
   expectWholeCall(run.first);
   expectWholeCall(run.second);
   expect(run.first.counts).toMatchObject(expectedFirstCall);
-  // The same reader and window owner are already prepared, so the second
-  // call runs only its four one-time setup statements fewer.
+  // Five initial topic hits and the five independent same-turn freshness
+  // reads must all use the original committed period, including its cutoff.
+  expect(run.first.counts.aggregateStatements).toEqual(
+    expectedFirstCall.aggregateStatements,
+  );
+  expect(run.first.counts.cacheDecisions).toEqual(
+    expectedFirstCall.cacheDecisions,
+  );
+  expect(run.second.counts.aggregateStatements).toEqual({});
+  expect(run.second.counts.cacheDecisions).toEqual({ committed_hit: 10 });
   expect(run.second.counts).toMatchObject({
-    ...expectedFirstCall,
-    sqlStatements: 17,
+    transactions: 1,
+    readTransactions: 0,
+    topicReads: 1,
+    sqlStatements: 8,
+    generationReads: 6,
+    calendarEnumerations: 0,
   });
-  // Reject a separate activity query or an extra cache miss on either call.
-  for (const result of [run.first, run.second]) {
-    expect(result.counts.aggregateStatements).toEqual(
-      expectedFirstCall.aggregateStatements,
-    );
-    expect(result.counts.cacheDecisions).toEqual(
-      expectedFirstCall.cacheDecisions,
-    );
-  }
+  expect(run.second.outputSha256).toBe(run.first.outputSha256);
+  const summary = formatHealthToolLatencyReport(
+    [{ days: 30, rows: { health_observations: 21_240 }, runs: [run, repeat] }],
+    {},
+  );
+  expect(summary).toContain('| aggregate statements | 0 |');
   // Each phase of the shared read is observed.
   for (const phase of [
     'context_preparation',
@@ -102,4 +115,33 @@ test('counts one default tool call and a second identical call on the small synt
   expect(repeat.second.outputSha256).toBe(run.second.outputSha256);
   expect(repeat.first.counts).toEqual(run.first.counts);
   expect(repeat.second.counts).toEqual(run.second.counts);
+});
+
+test('attributes cache-hit work after the generation check without hiding freshness SQL', () => {
+  const mark = (at: number, token: string) => ({
+    kind: 'mark' as const,
+    at,
+    token,
+  });
+  const result = healthToolCallTimeline(
+    [
+      mark(1, 'data:context_preparation_started'),
+      mark(2, 'data:context_preparation_completed'),
+      mark(3, 'data:context_generation_started'),
+      mark(4, 'data:context_generation_completed'),
+      mark(5, 'report_cache_committed_hit:completed'),
+      { kind: 'sql', from: 6, to: 7, generation: true, rows: 1 },
+    ],
+    0,
+    10,
+    ['sleep'],
+    0,
+  );
+  expect(result.stageMs).toMatchObject({
+    period_resolution: 1,
+    preparation: 1,
+    generation_checks: 2,
+    post_read_javascript: 5,
+    other: 1,
+  });
 });

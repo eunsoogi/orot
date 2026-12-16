@@ -3,6 +3,7 @@ import { AppState, type AppStateStatus } from 'react-native';
 import { NavigationMotionContext } from '../../navigation/NavigationMotionContext';
 import { GeneratedReportDetailDestination } from '../GeneratedReportDetailDestination';
 import { openGeneratedReportReader } from '../readers';
+import { deferred as hold } from '../../../test-support/deferred';
 import type { GeneratedReportDetail, GeneratedReportRow } from '../types';
 import {
   notifyLocalDataCleared,
@@ -70,16 +71,6 @@ function harness() {
       AppState.currentState = previous;
       jest.restoreAllMocks();
     },
-  };
-}
-
-function hold<T>() {
-  let resolve!: (value: T) => void;
-  return {
-    promise: new Promise<T>(done => {
-      resolve = done;
-    }),
-    resolve: (value: T) => resolve(value),
   };
 }
 

@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/memoryDatabase';
+import '../../../test-support/mocks/safeArea';
 import { emptyMealNutrients } from '@orot/domain';
 import { runMigrations } from '@orot/storage';
 import { fireEvent, screen } from '@testing-library/react-native';
@@ -11,14 +13,6 @@ import {
   portionLabel,
   seedMealFoodPortionEditor,
 } from '../testSupport/mealFoodPortionEditorFixture';
-
-jest.mock(
-  'react-native-safe-area-context',
-  () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
-);
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-}));
 
 let connection: ReturnType<typeof openSqliteTestDatabase>;
 beforeEach(async () => {

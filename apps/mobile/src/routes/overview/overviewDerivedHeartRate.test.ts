@@ -1,5 +1,5 @@
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
 import {
   mapCommonObservationSample,
@@ -39,10 +39,9 @@ function imported(
 }
 
 test('grouped heart chart includes admitted sources but preserves category and opt-in', async () => {
-  const fixture = openSqliteTestDatabase(':memory:');
-  try {
+  await withMigratedDatabase(async fixture => {
     const { database } = fixture;
-    await runMigrations(database);
+
     const repository = createRecordRepository(database);
     const resting = imported('restingHeartRate', 'a', 56);
     const walking = imported('walkingHeartRateAverage', 'b', 102);
@@ -121,15 +120,11 @@ test('grouped heart chart includes admitted sources but preserves category and o
     );
     expect(deleted.metrics.walkingHeartRate).toBeUndefined();
     expect(deleted.metrics.restingHeartRate?.latest.value).toBeCloseTo(206 / 3);
-  } finally {
-    fixture.close();
-  }
+  });
 });
 
 test('verified summaries count exact local-day quantities without borrowing midnight or overlapping extrema', async () => {
-  const f = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(f.database);
+  await withMigratedDatabase(async f => {
     const repo = createRecordRepository(f.database);
     const feature = 'restingHeartRate' as const;
     const reportAt = new Date(2035, 0, 16, 20);
@@ -195,7 +190,5 @@ test('verified summaries count exact local-day quantities without borrowing midn
       maximum: 70,
       samples: 4,
     });
-  } finally {
-    f.close();
-  }
+  });
 });

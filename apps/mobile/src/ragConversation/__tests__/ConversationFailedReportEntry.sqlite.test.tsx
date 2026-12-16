@@ -1,3 +1,4 @@
+import '../testSupport/hideConversationSavedRecaps';
 import {
   act,
   fireEvent,
@@ -8,8 +9,10 @@ import {
 import { ConversationScreen } from '../ConversationScreen';
 import { ConversationSessionsProvider } from '../ConversationSessionsContext';
 import type { ConversationScreenProps } from '../ConversationScreenProps';
-import type { ConversationExecutionAdapter } from '../conversationExecutionLease';
-import { setup } from '../testSupport/continuousSessionFixture';
+import {
+  activeSessionExecution,
+  setup,
+} from '../testSupport/continuousSessionFixture';
 import { submitVisitFixturePrompt } from '../testSupport/mountedVisitTemplateFixture';
 import { continuousSessionOption } from '../../aiFeatures/integration/continuousSessionOption';
 import { captureNativeConversationSelectionWitness } from '../../aiFeatures/integration/conversationNativeSelectionWitness';
@@ -24,10 +27,6 @@ import {
   stockConversationTemplateTransport,
 } from '../../aiFeatures/integration/testSupport/stockConversationTemplateTransport';
 import { providerSelectionStore } from '../../providers/selection/keychainSelectionStore';
-
-jest.mock('../ConversationSavedRecaps', () => ({
-  ConversationSavedRecaps: () => null,
-}));
 
 const firstPrompt = '편집한 합성 보고서를 보내 줘';
 const ordinaryPrompt = '그 기능은 뭔가요?';
@@ -56,15 +55,7 @@ test.each(
       .mockReturnValue(() => true);
     const select = async () =>
       requireSelectedAi(await resolveSelectedAiProvider());
-    const execution: ConversationExecutionAdapter = {
-      bridgeAvailable: true,
-      currentPhase: () => 'active',
-      protectedDataAvailable: async () => true,
-      begin: async () => true,
-      isActive: async () => true,
-      end: jest.fn(),
-      subscribe: () => () => {},
-    };
+    const execution = activeSessionExecution();
     const ordinary: ConversationScreenProps['onSend'] = async (
       question,
       _history,

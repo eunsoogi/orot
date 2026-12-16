@@ -18,7 +18,7 @@ import {
   captureSymptomSummarySources,
   restoreSymptomSummary,
 } from '../symptomSummarySources';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 
 test('uses only the explicitly linked medication name while preserving original dose facts', () => {
   const source = {

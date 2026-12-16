@@ -1,8 +1,8 @@
+import { withMigratedConnection } from '../../../test-support/withMigratedDatabase';
 import {
   acquireIndependentReadEpoch,
   guardedNativeDatabase,
 } from '../../storage/protectedReadEpoch';
-import { runMigrations } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import { readIndependentOverviewSnapshot } from './independentOverviewSnapshot';
@@ -124,9 +124,7 @@ test('a concurrent commit publishes the snapshot; owner loss and refused protect
 });
 
 test('a missing readiness singleton falls back without setup or projection on the read-only connection', async () => {
-  const f = openOpSqliteFileQueue();
-  try {
-    await runMigrations(f.database);
+  await withMigratedConnection(openOpSqliteFileQueue(), async f => {
     const projectIfReady = jest.fn();
     const close = jest.fn();
     const publish = jest.fn();
@@ -142,9 +140,7 @@ test('a missing readiness singleton falls back without setup or projection on th
     expect(projectIfReady).not.toHaveBeenCalled();
     expect(publish).not.toHaveBeenCalled();
     expect(close).toHaveBeenCalledTimes(1);
-  } finally {
-    await f.close();
-  }
+  });
 });
 
 test.each([true, false])(

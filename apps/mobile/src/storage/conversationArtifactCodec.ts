@@ -1,3 +1,5 @@
+import { validPossibilityOriginalArtifact } from '../conversationTools/possibilityOriginalReceipt';
+import { readPossibilityPhotoSources } from '../diseaseHypotheses/possibilityPhotoSources';
 import { validDocumentExcerptCoverage } from '../generatedReports/documentExcerptCoverage';
 import { sanitizeConversationDisplayMetadata } from './archivedConversationPresentationMetadata';
 import {
@@ -90,6 +92,16 @@ export function decodeConversationArtifact(
     )
       return null;
     if (!validOverviewPossibilityOriginalArtifact(value)) return null;
+    if (
+      value.possibilityPhotoSources !== undefined &&
+      (value.status !== 'complete' ||
+        value.entryIntent !== 'possibilities' ||
+        (!value.possibilityOriginal && !value.possibilityOverviewOriginal) ||
+        (value.possibilityOriginal !== undefined &&
+          !validPossibilityOriginalArtifact(value)) ||
+        !readPossibilityPhotoSources(value.possibilityPhotoSources))
+    )
+      return null;
     if (!validConversationArtifactInput(value)) return null;
     for (const source of value.sources) {
       if (!object(source) || !object(source.reference)) return null;

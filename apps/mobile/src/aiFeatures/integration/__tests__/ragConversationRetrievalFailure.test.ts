@@ -8,7 +8,7 @@ import {
   localData,
   searchFixtureEvidence,
   selectionStore,
-} from '../featureServiceFixtures';
+} from '../testSupport/featureServiceFixtures';
 
 function createService(
   readCandidates: jest.Mock,

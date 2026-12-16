@@ -7,7 +7,7 @@ import { conversationIntentRequests } from '../conversationIntent';
 import { conversationPublicSearchPlan } from '../conversationPublicSearchPlan';
 import { createRagConversationService } from '../ragConversationService';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import { publicEvidenceFixture } from '../testSupport/publicWebEvidenceTestSupport';
 import { createSettingsConsentAuthorization } from '../../../agent/execution/settingsConsentAuthorization';
 import { publicMedicalQueryConsent } from '../../../agent/execution/publicMedicalQueryConsent';

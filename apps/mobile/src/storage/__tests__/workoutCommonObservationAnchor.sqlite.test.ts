@@ -1,4 +1,5 @@
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import { guardedNativeDatabase } from '../protectedReadEpoch';
 import {
@@ -16,7 +17,7 @@ test('only exact empty stock anchors use typed metadata and prior cursor compare
   const f = openOpSqliteFileQueue();
   const db = guardedNativeDatabase(f.database);
   try {
-    await runMigrations(db);
+    await prepareBorrowedDatabase(db);
     const repository = bindProtectedLocalRepositories(
       createRecordRepository(db),
       db,

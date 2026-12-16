@@ -1,3 +1,4 @@
+import '../testSupport/mockDirectPhotoPorts';
 import { TextInput } from 'react-native';
 import * as editorModule from '../ConversationComposerInput';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
@@ -9,15 +10,6 @@ import {
   onPickOCR,
   onSendText,
 } from '../testSupport/directPhotoComposerFixture';
-
-jest.mock('../conversationDirectPhotoPorts', () => ({
-  conversationDirectPhotoPorts: {
-    hasPicker: jest.fn(() => true),
-    pick: jest.fn(),
-    authorization: jest.fn(),
-    grant: jest.fn(),
-  },
-}));
 
 test.each([
   'cancel',

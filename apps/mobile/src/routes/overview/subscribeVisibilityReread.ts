@@ -7,8 +7,10 @@ import { subscribeConversationVisibility } from '../../storage/conversationVisib
 export function subscribeVisibilityReread(
   invalidate: () => void,
   revalidate: () => void,
+  observe?: Parameters<typeof subscribeConversationVisibility>[0],
 ) {
-  return subscribeConversationVisibility((_sessionId, change) => {
+  return subscribeConversationVisibility((sessionId, change, owner) => {
+    observe?.(sessionId, change, owner);
     if (change === 'hidden') invalidate();
     else revalidate();
   });
@@ -19,9 +21,10 @@ export function subscribeVisibilityReread(
 export function useVisibilityReread(
   invalidate: () => void,
   revalidate: () => void,
+  observe?: Parameters<typeof subscribeConversationVisibility>[0],
 ) {
   useEffect(
-    () => subscribeVisibilityReread(invalidate, revalidate),
-    [invalidate, revalidate],
+    () => subscribeVisibilityReread(invalidate, revalidate, observe),
+    [invalidate, revalidate, observe],
   );
 }

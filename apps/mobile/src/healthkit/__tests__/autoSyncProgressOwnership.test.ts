@@ -9,7 +9,7 @@ import {
   healthKit,
   observedAt,
   page,
-} from '../commonObservations/testSyncSupport';
+} from '../commonObservations/testSupport/sync';
 import {
   currentHealthKitSyncResultProgress,
   getHealthKitSyncProgress,

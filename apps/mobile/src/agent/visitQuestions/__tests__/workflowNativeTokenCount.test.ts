@@ -8,7 +8,10 @@ import {
 import * as analysis from '../../../../../../packages/agent-runtime/src/multiAgent/analysisContextBudget';
 import { appleRequestPieces } from '../../../providers/apple/contextTokenCounter';
 import { createVisitQuestionEvidenceAliases } from '../evidenceAliases';
-import { preparedContext, selectedOption } from '../testing/workflowFixtures';
+import {
+  preparedContext,
+  selectedOption,
+} from '../testSupport/workflowFixtures';
 import { runVisitQuestionWorkflow } from '../workflow';
 import { numericTable } from '../../../../../../packages/agent-runtime/__tests__/nativeTokenFixtures';
 

@@ -3,7 +3,7 @@ import { StyleSheet } from 'react-native';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import { HealthSummaryCard } from '../HealthSummaryCard';
 import type { HealthSummaryResult } from '../healthSummary';
-import { reference } from '../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../diseaseHypotheses/testSupport/taskTestSupport';
 import { savedHealthSummary } from './reportA2UIFixtures';
 import { PUBLIC_WEB_SOURCE_ID } from '../../externalMedicalEvidence/publicWebSources';
 

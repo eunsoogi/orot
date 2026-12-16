@@ -3,6 +3,13 @@ import type { AiFeatureLocalData } from './localData';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import type { createDailyReportFeature } from './dailyReportFeature';
 import { stableJson } from './evidenceUtils';
+import { dailyReportSupplementDisplayRows } from './dailyReportSupplementDisplay';
+import {
+  createDailySupplementReaders,
+  inspectDailySupplementRow,
+  openDailySupplementRow,
+} from './dailyReportSupplementReaders';
+import type { EvidenceReference } from '@orot/agent-runtime';
 
 import { dailyReportCitationPresentation } from './dailyReportCitationPresentation';
 
@@ -31,7 +38,9 @@ export function createDailyReportSourceResolver(input: {
   data: () => Promise<AiFeatureLocalData>;
   registry: LocalEvidenceReferenceRegistry;
   report: Feature;
+  display?: ReturnType<typeof createDailySupplementReaders>;
 }) {
+  const display = input.display;
   return async (
     identity: DailyReportIdentity,
     runId: string,
@@ -83,24 +92,93 @@ export function createDailyReportSourceResolver(input: {
     const sources = [
       ...new Map(links.map(source => [stableJson(source), source!])).values(),
     ];
-    if (mode !== 'presentation') return { status: 'current' as const, sources };
-    if (after.status !== 'saved') return { status: 'unavailable' as const };
+    if (!mode || after.status !== 'saved')
+      return { status: 'current' as const, sources };
+    const verifiedOwner = after.presentationOwner;
+    const dataOwner = data.isCurrentDatabase;
+    const owner = () => verifiedOwner?.() === true && dataOwner?.() === true;
+
+    // Keep supplemental indices stable when any row becomes unavailable.
+    const rows =
+      display && owner()
+        ? dailyReportSupplementDisplayRows(after.context, after.report)
+        : [];
+    const reload = async (readSignal: AbortSignal) => {
+      if (readSignal.aborted || !owner()) return [];
+      const current = await input.report.lookup(
+        identity,
+        readSignal,
+        'saved-source',
+      );
+      return current.status === 'saved' &&
+        current.runId === runId &&
+        current.revision === revision &&
+        current.presentationOwner?.() === true &&
+        owner() &&
+        !readSignal.aborted
+        ? dailyReportSupplementDisplayRows(current.context, current.report)
+        : [];
+    };
+    const open = (row: (typeof rows)[number], readSignal: AbortSignal) =>
+      openDailySupplementRow(row, readSignal, owner, reload);
+    const supplemental = display
+      ? rows.map(row => display.register(readSignal => open(row, readSignal)))
+      : [];
+    const allSources = [...sources, ...supplemental];
+    if (mode === 'saved-source')
+      return { status: 'current' as const, sources: allSources };
     const presentation = await dailyReportCitationPresentation(
       after.report,
       sources,
       input.registry,
       signal,
     );
+    const availableRows: { index: number; label: string }[] = [];
+    for (const [index, row] of (presentation ? rows : []).entries()) {
+      if (signal.aborted) return { status: 'unavailable' as const };
+      const original = await inspectDailySupplementRow(row, signal);
+      if (original.status === 'available')
+        availableRows.push({ index: sources.length + index, label: row.text });
+    }
     const finalStatus = lookupStatus(await lookup(), target);
     if (signal.aborted) return { status: 'unavailable' as const };
     if (finalStatus !== 'current') return { status: finalStatus };
-    if (!presentation || data.isCurrentDatabase?.() === false)
+    if (!presentation) return { status: 'unavailable' as const };
+    if (dataOwner?.() === false || (rows.length && !owner()))
       return { status: 'unavailable' as const };
+    const labels = allSources.map((_source, index) => {
+      const supplementalLabel = availableRows.find(
+        row => row.index === index,
+      )?.label;
+      return supplementalLabel
+        ? [supplementalLabel]
+        : presentation.documentLabels?.[index];
+    });
     return {
       status: 'current' as const,
-      sources,
-      presentation,
-      presentationOwnerCurrent: data.isCurrentDatabase,
+      sources: allSources,
+      presentation: {
+        ...presentation,
+        directSources: [
+          ...presentation.directSources,
+          ...availableRows.map(row => row.index),
+        ],
+        ...(labels.some(Boolean) && { documentLabels: labels }),
+      },
+      presentationOwnerCurrent: rows.length ? owner : dataOwner,
     };
+  };
+}
+
+/** The feature service owns display dispatch; it does not expose it to model tools. */
+export function createDailyReportSourceRouting(
+  input: Omit<Parameters<typeof createDailyReportSourceResolver>[0], 'display'>,
+) {
+  const display = createDailySupplementReaders();
+  return {
+    dailyReportSources: createDailyReportSourceResolver({ ...input, display }),
+    readSource: (reference: EvidenceReference, signal: AbortSignal) =>
+      display.get(reference)?.(signal) ??
+      input.registry.readSource(reference, signal, 'saved-source'),
   };
 }

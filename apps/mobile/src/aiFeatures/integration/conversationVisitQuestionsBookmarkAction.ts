@@ -2,8 +2,9 @@ import type {
   LocalActionTool,
   MultiAgentWorkflowOptions,
 } from '@orot/agent-runtime';
-import { isOnDeviceAppDataProvider } from '../../agent/execution/appDataModelAllowlist';
+import { conversationToolIds } from '../../conversationTools/conversationToolDeclarations';
 import { t } from '../../i18n';
+import { visitQuestionsBookmarkAvailable } from './conversationSaveAvailability';
 import { openSavedGeneratedReportReferences } from '../../memory/openSavedGeneratedReportReferences';
 import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
 import type { GroundedRagAnswer } from '../../ragConversation/task';
@@ -13,7 +14,7 @@ import type {
 } from '../../storage/visitQuestionsLinkBookmark';
 
 const target = 'preceding_visit_questions';
-const toolId = 'remember-visit-questions';
+const toolId = conversationToolIds.visitQuestions;
 const version = '2';
 
 const exactTarget = (value: unknown) =>
@@ -39,7 +40,6 @@ export function conversationVisitQuestionsBookmarkAction(
   admission?: CapturedVisitQuestionsLinkAdmission,
 ) {
   const bookmark = observer?.visitQuestionsBookmark;
-  const owner = observer?.retentionSession;
   const modelOwner = observer?.templateProposalOwner;
   let committed = false;
   let approved: { signal: AbortSignal; operation: Operation } | undefined;
@@ -51,24 +51,12 @@ export function conversationVisitQuestionsBookmarkAction(
       }
     | undefined;
   if (
+    !visitQuestionsBookmarkAvailable(observer, expectedRunId, admission) ||
     !observer ||
     !bookmark ||
     !admission ||
     !expectedRunId ||
-    !owner ||
-    !modelOwner ||
-    owner.id !== bookmark.lease.id ||
-    owner.version !== bookmark.lease.version ||
-    observer.inputOrigin !== 'composer' ||
-    observer.photoInput ||
-    observer.selectedRecordingTranscript ||
-    observer.expectedVoiceSelection ||
-    observer.protectedLocalInput ||
-    !isOnDeviceAppDataProvider(modelOwner.providerId) ||
-    !modelOwner.current() ||
-    admission.scope !== 'visit-questions-link' ||
-    !admission.isCurrent() ||
-    !bookmark.current()
+    !modelOwner
   )
     return {
       actions: [] as LocalActionTool[],

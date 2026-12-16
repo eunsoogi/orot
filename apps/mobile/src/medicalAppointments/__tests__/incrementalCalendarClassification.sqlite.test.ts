@@ -1,10 +1,15 @@
 import {
   createAppointmentRepository,
   createRecordRepository,
-  runMigrations,
 } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
-import { input, makeProvider } from '../classificationWorkflowTestFixtures';
+import {
+  withMigratedDatabase,
+  withReopenableDatabase,
+} from '../../../test-support/withMigratedDatabase';
+import {
+  input,
+  makeProvider,
+} from '../testSupport/classificationWorkflowTestFixtures';
 import { classifyCalendarEventsIncrementally } from '../incrementalCalendarClassification';
 import {
   key,
@@ -14,24 +19,11 @@ import {
 } from '../testSupport/incrementalCalendarFixtures';
 
 // Jest supplies Node primitives without enabling Node globals for the iOS app.
-const { mkdtempSync, rmSync } = require('node:fs') as {
-  mkdtempSync(prefix: string): string;
-  rmSync(path: string, options: { recursive: true; force: true }): void;
-};
-const { tmpdir } = require('node:os') as { tmpdir(): string };
-const { join } = require('node:path') as { join(...parts: string[]): string };
-
 test('SQLite restart reuses excluded and included recurring occurrences with zero model or consent; edited and new only are sent', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'orot-calendar-cache-reopen-'));
-  const path = join(root, 'calendar.sqlite3');
-  const firstLane = openSqliteTestDatabase(path);
-  let reopened: ReturnType<typeof openSqliteTestDatabase> | undefined;
-  let firstClosed = false;
-  try {
-    await runMigrations(firstLane.database);
+  await withReopenableDatabase(async fixture => {
     const firstRepository = createAppointmentRepository(
-      createRecordRepository(firstLane.database),
-      firstLane.database,
+      createRecordRepository(fixture.database),
+      fixture.database,
     );
     const first = record(1);
     const excluded = {
@@ -58,12 +50,10 @@ test('SQLite restart reuses excluded and included recurring occurrences with zer
     expect(decide).toHaveBeenCalledTimes(1);
     // Discard the first runtime and connection. Only the same SQLite file
     // carries classification decisions into the next repository and provider.
-    firstLane.close();
-    firstClosed = true;
-    reopened = openSqliteTestDatabase(path);
+    fixture.reopen();
     const cache = createAppointmentRepository(
-      createRecordRepository(reopened.database),
-      reopened.database,
+      createRecordRepository(fixture.database),
+      fixture.database,
     ).classificationCache!;
     const afterRestart = provider();
     const restartedProvider = makeProvider(afterRestart);
@@ -125,17 +115,11 @@ test('SQLite restart reuses excluded and included recurring occurrences with zer
     );
     expect(persisted.rows.map(row => row.occurrence)).not.toContain(key(3));
     expect(JSON.stringify(persisted)).not.toContain('Changed synthetic event');
-  } finally {
-    if (!firstClosed) firstLane.close();
-    reopened?.close();
-    rmSync(root, { recursive: true, force: true });
-  }
+  });
 });
 
 test('denial, stale native revision, or clear during a pending answer cannot reuse or revive evidence', async () => {
-  const lane = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(lane.database);
+  await withMigratedDatabase(async lane => {
     const records = createRecordRepository(lane.database);
     const cache = createAppointmentRepository(
       records,
@@ -187,15 +171,11 @@ test('denial, stale native revision, or clear during a pending answer cannot reu
       ).status,
     ).toBe('cancelled');
     expect(decide).not.toHaveBeenCalled();
-  } finally {
-    lane.close();
-  }
+  });
 });
 
 test('a denied model run cannot publish cached results, and a verified empty calendar prunes all prior decisions', async () => {
-  const lane = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(lane.database);
+  await withMigratedDatabase(async lane => {
     const records = createRecordRepository(lane.database);
     const cache = createAppointmentRepository(
       records,
@@ -244,7 +224,5 @@ test('a denied model run cannot publish cached results, and a verified empty cal
     expect(empty.status).toBe('empty');
     expect((await cache.read([key(1), key(2)], signal)).rows).toEqual([]);
     expect(decide).toHaveBeenCalledTimes(1);
-  } finally {
-    lane.close();
-  }
+  });
 });

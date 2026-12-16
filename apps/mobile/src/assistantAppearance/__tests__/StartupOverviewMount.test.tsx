@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/focusedRoute';
 import {
   act,
   fireEvent,
@@ -15,7 +16,6 @@ import { prepareStartupOverviewProjection } from '../../storage/startupOverviewP
 import { readIsolatedOverview } from '../../storage/secureDatabase';
 
 jest.unmock('../../appEntry/useStartupMinimumDisplay');
-jest.mock('@react-navigation/native', () => ({ useIsFocused: () => true }));
 jest.mock('../../storage/startupOverviewProjection', () => ({
   prepareStartupOverviewProjection: jest.fn(),
 }));

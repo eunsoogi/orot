@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/hiddenSymbols';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Button, View } from 'react-native';
 import {
@@ -8,8 +9,6 @@ import RecordingScreenHeader from '../RecordingScreenHeader';
 import RecordingLibraryList from '../RecordingLibraryList';
 import RecordingLibraryPanel from '../RecordingLibraryPanel';
 import { t } from '../../i18n';
-
-jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
 
 test('offers retry for a failed recording read before showing an empty library', async () => {
   const list = jest

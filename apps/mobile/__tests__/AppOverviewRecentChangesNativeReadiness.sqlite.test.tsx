@@ -1,3 +1,7 @@
+import '../test-support/mocks/backupReady';
+import '../test-support/mocks/bloodPressureImport';
+import '../test-support/mocks/observationImport';
+import '../test-support/mocks/safeArea';
 import { notifyOverviewHeartRateImportCommitted } from '../src/healthkit/workoutImportEvents';
 import { act, render, screen } from '@testing-library/react-native';
 import App from '../App';
@@ -10,14 +14,12 @@ import {
   fixture,
 } from '../src/storage/testSupport/overviewRefocusSqliteFixture';
 import { readOverviewHeartWorkout } from '../src/routes/overview/readOverviewHeartWorkout';
-import { createAppointmentStore } from '../test-helpers/appointmentStore';
+import { createAppointmentStore } from '../test-support/appointmentStore';
 
 let mockReader: Awaited<ReturnType<typeof fixture>>['read'];
-jest.mock('@op-engineering/op-sqlite', () => ({
-  IOS_LIBRARY_PATH: 'synthetic-library',
-  isSQLCipher: () => true,
-  open: jest.fn(),
-}));
+jest.mock('@op-engineering/op-sqlite', () =>
+  require('../test-support/opSqliteMock').opSqliteMock('synthetic-library'),
+);
 jest.mock('../src/storage/secureDatabase', () => {
   const original = jest.requireActual('../src/storage/secureDatabase');
   const mocked = Object.create(original);
@@ -32,20 +34,6 @@ jest.mock('../src/routes/overview/readOverviewHeartWorkout', () => ({
     result: { status: 'unavailable' },
   })),
 }));
-jest.mock('../src/healthkit/commonObservations/importLocal', () => ({
-  importLocalCommonObservations: jest.fn(),
-}));
-jest.mock('../src/healthkit/bloodPressure/importLocal', () => ({
-  importLocalBloodPressure: jest.fn(),
-  listLocalBloodPressureObservations: jest.fn(),
-}));
-jest.mock('../src/backup/backupSupport', () => ({
-  prepareBackupSupport: jest.fn(async () => 'ready'),
-}));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 const lock = '11111111-1111-1111-1111-111111111111';
 const window = '22222222-2222-2222-2222-222222222222';

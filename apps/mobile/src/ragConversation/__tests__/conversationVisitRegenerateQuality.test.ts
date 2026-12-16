@@ -1,13 +1,13 @@
 import {
   appointment,
   candidate,
-} from '../../agent/visitQuestions/testing/persistenceFixtures';
+} from '../../agent/visitQuestions/testSupport/persistenceFixtures';
 import {
   makeProvider,
   preparedContext,
   selectedOption,
-} from '../../agent/visitQuestions/testing/workflowFixtures';
-import { suggestionOutput } from '../../agent/visitQuestions/testing/responseCorrectionFixtures';
+} from '../../agent/visitQuestions/testSupport/workflowFixtures';
+import { suggestionOutput } from '../../agent/visitQuestions/testSupport/responseCorrectionFixtures';
 import { runVisitQuestionWorkflow } from '../../agent/visitQuestions/workflow';
 import { createInlineVisitReview } from '../../nextVisitQuestions/inlineVisitReview';
 import { createConversationSessions } from '../conversationSessions';
@@ -24,12 +24,11 @@ jest.mock('../../aiFeatures/integration/contextualConversationOpening', () => ({
     dispose: jest.fn(),
   }),
 }));
-jest.mock('../../aiFeatures/integration/visitQuestionsRouteOperations', () => ({
-  defaultVisitQuestionRouteOperations: {
-    loadAppointment: jest.fn(),
-    generate: jest.fn(),
-  },
-}));
+jest.mock('../../aiFeatures/integration/visitQuestionsRouteOperations', () =>
+  require('../../../test-support/visitQuestionOperationsMock').visitQuestionOperationsMock(
+    { withSave: false },
+  ),
+);
 
 /** Keep storage preparation synthetic while running real regenerate dispatch, turn ownership and task validation. */
 test('regeneration uses the same decision prompt and bounded quality correction as an initial turn', async () => {

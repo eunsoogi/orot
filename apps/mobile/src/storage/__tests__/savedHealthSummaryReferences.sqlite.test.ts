@@ -1,6 +1,6 @@
 import { expectSelectedMaterial } from '../../ragConversation/testSupport/expectSelectedMaterial';
 import { createRecordRepository } from '@orot/storage';
-import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../healthEvidence/testSupport/localEvidenceTestSupport';
 import {
   join,
   mkdtempSync,

@@ -6,7 +6,7 @@ import {
   type LanguageModelRequest,
   type JsonObject,
 } from '@orot/model-runtime';
-import { apple } from '../../aiFeatures/integration/featureServiceFixtures';
+import { apple } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { providerSelectionStore } from '../../providers/selection/keychainSelectionStore';
 
 const originalQuestion = '방금 요약한 건강 정보에서 기억할 만한 걸 기억해줘';

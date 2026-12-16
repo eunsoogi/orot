@@ -6,7 +6,10 @@ import {
 } from '../../../ragConversation/ConversationSessionsContext';
 import type { ConversationSessions } from '../../../ragConversation/conversationSessions';
 import type { LocalHealthEvidenceInventory } from '../../../healthEvidence/localEvidenceRepository';
-import { completeInventory, localData } from '../featureServiceFixtures';
+import {
+  completeInventory,
+  localData,
+} from '../testSupport/featureServiceFixtures';
 import { readConversationAvailability } from '../readConversationAvailability';
 
 jest.mock('../../../healthkit/autoSyncLocal', () => ({

@@ -4,7 +4,7 @@ import {
   medicationDefinition,
   importedDoseEvent,
 } from '../../../../../../packages/storage/__tests__/localQueryTestSupport';
-import { createHealthEvidenceTestDatabase } from '../../localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../testSupport/localEvidenceTestSupport';
 import { createHealthContextReader } from '../reader';
 
 test('bounds every source query by the generation-time ingestion cutoff', async () => {
