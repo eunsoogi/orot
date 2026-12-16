@@ -1,4 +1,5 @@
 import '../testSupport/mockDirectPhotoPorts';
+import { removeGeneratedMaterialAttachment } from '../testSupport/expectComposerAttachment';
 import {
   act,
   fireEvent,
@@ -168,14 +169,7 @@ test.each([
         expect(boundary.confirm).not.toHaveBeenCalled();
         expect(await f.storage.read('pattern-send-2')).toBeNull();
         if (mode === 'recipient' || mode === 'notified-deletion') {
-          const remove = screen.getByRole('button', {
-            name: /^선택한 생성 자료 제거,/,
-          });
-          expect(remove).toBeVisible();
-          await fireEvent.press(remove);
-          expect(
-            screen.queryByTestId('conversation-material-selection'),
-          ).toBeNull();
+          await removeGeneratedMaterialAttachment();
           expect(
             screen.getByRole('button', { name: '첨부 항목 선택' }),
           ).toBeEnabled();
