@@ -47,6 +47,9 @@ export const savedMemoryKo = {
   'savedMemory.preference': '선호',
   'savedMemory.reviewedInteraction': '검토한 대화',
   'savedMemory.taskContext': '작업 맥락',
+  'savedMemory.share': '기억 공유',
+  'savedMemory.shareFailed':
+    '지금은 이 기억을 공유할 수 없어요. 내용을 확인한 뒤 다시 시도해 주세요.',
   'savedMemory.delete': '기억 삭제',
   'savedMemory.confirmDelete':
     '이 기억을 삭제할까요? 연결된 원본 기록은 삭제하지 않아요.',
