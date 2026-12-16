@@ -4,7 +4,10 @@ import {
   readRetentionCatalog,
 } from '../canonicalRetentionCatalog';
 import { setupConversationOperationJournal } from '../conversationOperationJournalSchema';
-import { setupConversationReadingPositionSchema } from '../conversationReadingPositionSchema';
+import {
+  readingPositionCatalogDefinitions,
+  setupConversationReadingPositionSchema,
+} from '../conversationReadingPositionSchema';
 import { workflowResumeTableSql } from '../conversationWorkflowCatalogSql';
 
 test.each([
@@ -84,7 +87,16 @@ test('stock journal migrates existing purpose-less rows without changing their b
   }
 });
 
-test.each(['exact', 'impostor', 'unrelated', 'retired-guard'] as const)(
+test.each([
+  'exact',
+  'prior exact subset',
+  'missing position table',
+  'missing position trigger',
+  'malformed position table',
+  'impostor',
+  'unrelated',
+  'retired-guard',
+] as const)(
   'SQLite catalog certifies only established reading-position definitions: %s',
   async variant => {
     const connection = openSqliteTestDatabase(':memory:', 'deferred');
@@ -102,12 +114,34 @@ test.each(['exact', 'impostor', 'unrelated', 'retired-guard'] as const)(
       await database.execute(
         'CREATE TRIGGER prior_fence AFTER INSERT ON conversation_artifacts BEGIN SELECT 1; END',
       );
+      const table = readingPositionCatalogDefinitions.get(
+        'conversation_reading_positions',
+      );
+      const guard = readingPositionCatalogDefinitions.get(
+        'conversation_reading_clear',
+      );
+      if (!table || !guard)
+        throw new Error('Missing shared schema definitions');
+      if (
+        variant === 'prior exact subset' ||
+        variant === 'missing position trigger'
+      )
+        await database.execute(table.sql);
+      if (variant === 'malformed position table')
+        await database.execute(
+          'CREATE TABLE conversation_reading_positions (malformed INTEGER)',
+        );
       const before = await readRetentionCatalog(database);
       if (variant === 'impostor')
         await database.execute(
           'CREATE TRIGGER conversation_reading_conversation_requests_removed AFTER DELETE ON conversation_requests BEGIN SELECT 1; END',
         );
-      await setupConversationReadingPositionSchema(database);
+      if (
+        variant === 'missing position table' ||
+        variant === 'missing position trigger'
+      )
+        await database.execute(guard.sql);
+      else await setupConversationReadingPositionSchema(database);
       if (variant === 'unrelated')
         await database.execute('CREATE TABLE other_new_table (id TEXT)');
       if (variant === 'retired-guard')
@@ -117,7 +151,7 @@ test.each(['exact', 'impostor', 'unrelated', 'retired-guard'] as const)(
       const delta = after.schemaVersion - before.schemaVersion;
       if (variant === 'exact') expect(delta).toBe(7);
       expect(preservesRetentionCatalog(before, after, delta)).toBe(
-        variant === 'exact',
+        variant === 'exact' || variant === 'prior exact subset',
       );
     } finally {
       connection.close();
