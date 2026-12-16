@@ -199,12 +199,11 @@ export async function performDirectPhotoSend(input: {
         !images.some(image => result.text.includes(image)) &&
         (await retain
           .commit(
-            result.text,
+            result,
             admitted,
             grant.retainAuthoredCaption === true &&
               !images.some(image => prompt.includes(image)),
             images.length,
-            result.citations,
           )
           .catch(() => false));
       if (!admitted()) return controller.abort();

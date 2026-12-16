@@ -114,13 +114,16 @@ export function createConversationDirectPhotoRetention(
         });
       },
       async commit(
-        text: string,
+        /** The reply, with the sources of facts a tool returned in this turn. */
+        reply: {
+          readonly text: string;
+          readonly citations?: readonly EvidenceReference[];
+        },
         admitted: () => boolean,
         keepCaption = false,
         photoCount?: number,
-        /** Sources of facts a tool returned in this turn (#3970). */
-        citations?: readonly EvidenceReference[],
       ) {
+        const { text, citations } = reply;
         const ownsReply = () => current() && ownsPending() && admitted();
         if (consumed || !ownsReply()) return false;
         consumed = true;
