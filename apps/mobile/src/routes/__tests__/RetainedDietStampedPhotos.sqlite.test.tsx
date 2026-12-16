@@ -20,13 +20,17 @@ test('the admitted Diet card keeps its exact stamped image while covered, but no
   const f = await createHarness(true);
   const measure = mockMeasureInWindow(callback => callback(20, 100, 300, 225));
   const stamped = 'file:///synthetic/ready-stamped.jpg';
+  const survivingStamp = 'file:///synthetic/surviving-stamped.jpg';
   const prepare = jest.mocked(f.native.prepareCardStamps!);
   prepare.mockImplementation(async (requests, batch) => {
     for (const request of requests) {
       DeviceEventEmitter.emit('MealPhotoCardStamp', {
         batch,
         id: request.id,
-        result: { status: 'ready', stamped },
+        result: {
+          status: 'ready',
+          stamped: request.id === f.photo.id ? stamped : survivingStamp,
+        },
       });
     }
   });
@@ -76,9 +80,10 @@ test('the admitted Diet card keeps its exact stamped image while covered, but no
       await f.repository.removePhoto(mealId, f.photo.id);
       f.session.changed();
     });
-    await waitFor(() =>
-      expect(JSON.stringify(view.toJSON())).not.toContain(stamped),
-    );
+    await waitFor(() => {
+      expect(wire()).not.toContain(stamped);
+      expect(wire()).toContain(survivingStamp);
+    });
   } finally {
     await view.unmount();
     measure.mockRestore();
