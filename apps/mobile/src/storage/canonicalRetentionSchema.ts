@@ -41,6 +41,7 @@ export function enrollCanonicalRetentionSchema(
   database: SqlDatabase,
   current: () => boolean,
   publishReadOnlyCookie?: (cookie: () => number | undefined) => void,
+  prepareRecentCatalog?: (transaction: SqlExecutor) => Promise<void>,
 ) {
   const owner = protectedDatabaseOwnerIdentity(database);
   if (!owner || owners.has(owner))
@@ -105,6 +106,9 @@ export function enrollCanonicalRetentionSchema(
             await setupSummaryRetentionSchema(tx);
             assertCurrent();
             await setupConversationArtifactSchema(tx);
+            assertCurrent();
+            // Recent metadata and retained reads share this acknowledged cookie.
+            await prepareRecentCatalog?.(tx);
             installedCatalog = await readRetentionCatalog(tx).catch(
               () => undefined,
             );

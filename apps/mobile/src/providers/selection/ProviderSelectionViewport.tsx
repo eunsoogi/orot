@@ -57,7 +57,9 @@ export function ProviderSelectionViewport({
         <ProviderSelectionHeading
           isSettings={isSettings}
           introduction={screenIntroduction}
-          hideIntroduction={featureSections}
+          hideIntroduction={
+            featureSections || presentation === 'settings-accounts'
+          }
           title={screenTitle}
           onBack={navigationRouteKey ? undefined : onBack}
         />

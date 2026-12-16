@@ -4,7 +4,7 @@ import { stampRecentConversationRows } from './recentConversationTapRevision';
 import { reportRecentSourceFailure } from '../providers/recentSourceFailureDiagnostic';
 import { localQueryTimestampKey, type SqlDatabase } from '@orot/storage';
 import {
-  readCatalog,
+  readProtectedOrdinaryCatalog,
   type CatalogCursor,
   type RecentMaterialRow,
 } from './catalog';
@@ -27,7 +27,6 @@ import {
   supersessionIndex,
 } from './recentMemorySliceExclusions';
 const agentKeyPrefix = 'memory:agent:';
-const probeSize = 8;
 const sourceVersion = 1;
 const exactSupersessionIndex =
   'CREATE INDEX ' +
@@ -66,6 +65,7 @@ async function readAttestedIndexProbe(
   hasQuarantine: boolean,
   incarnationCookie?: number,
 ) {
+  const probeSize = resume ? 8 : 21;
   const seek = resume
     ? { ms: resume.createdAtMs, equal: true, id: resume.id }
     : seekTime(before);
@@ -182,7 +182,7 @@ export function openAttestedMemoryProbe(
     async ordinary(before?: CatalogCursor, limit?: number) {
       let rows: readonly RecentMaterialRow[] = [];
       await readTransaction(async tx => {
-        rows = await readCatalog(tx, before, true, signal, limit);
+        rows = await readProtectedOrdinaryCatalog(tx, before, signal, limit);
         await stampRecentVisitRows(tx, rows);
         await stampRecentLegacySummaryRows(tx, rows);
         await stampRecentConversationRows(tx, rows, currentOwner);

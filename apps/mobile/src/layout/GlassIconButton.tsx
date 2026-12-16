@@ -187,6 +187,7 @@ export function SystemSelectionMenu({
         <NativeButton
           actionLabel={label}
           actionHint=""
+          actionSelected={false}
           actionTestID={testID}
           symbolName=""
           visualScale={1}
