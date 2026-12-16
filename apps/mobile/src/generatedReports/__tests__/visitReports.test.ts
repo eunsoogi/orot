@@ -2,12 +2,38 @@ import { VisitQuestionCreateSchema } from '@orot/domain';
 import { createRecordRepository, runMigrations } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createRecursiveArtifactChain } from '../../storage/testSupport/generatedArtifactChain';
-import { createConversationArtifactDiscovery } from '../../aiFeatures/integration/conversationArtifactDiscovery';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
-import { localData } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
-import { createGeneratedReportReader } from '../readers';
-test('generated question records reopen with exact source restoration, not visit recaps', async () => {
+import type { AiFeatureLocalData } from '../../aiFeatures/integration/localData';
+import { currentCanonicalEvidenceOwner } from '../../storage/canonicalEvidenceOwner';
+import { isCurrentLocalRecordRepository } from '../../storage/secureDatabase';
+import { loadSavedVisitQuestionState } from '../../aiFeatures/integration/savedVisitQuestions';
+import { deferSavedVisitSourceData } from '../deferSavedVisitSourceData';
+import { readSelected } from '../readSelectedGeneratedReport';
+
+// Isolate the Visit branch without replacing the selected reader, Visit loader or SQL storage.
+jest.mock('../savedHealthSummaryDetail', () => ({}));
+jest.mock('../conversationReportEvidence', () => ({}));
+jest.mock('../savedPossibilityDisplay', () => ({}));
+jest.mock('../summaryDetail', () => ({}));
+jest.mock('../../aiFeatures/integration/symptomSummaryPersistence', () => ({}));
+jest.mock(
+  '../../aiFeatures/integration/conversationDailyReportText',
+  () => ({}),
+);
+jest.mock('../../storage/dailyReportArtifactValidation', () => ({}));
+jest.mock('../../aiFeatures/integration/restoreResearchSource', () => ({}));
+jest.mock(
+  '../../aiFeatures/integration/restoreConversationSummarySource',
+  () => ({}),
+);
+jest.mock('../../storage/canonicalEvidenceOwner');
+jest.mock('../../storage/secureDatabase', () =>
+  require('../../../test-support/secureDatabaseMock').secureDatabaseMock(
+    'isCurrentLocalRecordRepository',
+  ),
+);
+test('generated Visit body reopens without a viewer and keeps its saved wording after a same-ID source edit', async () => {
   const connection = openSqliteTestDatabase(':memory:');
   try {
     await runMigrations(connection.database);
@@ -46,25 +72,53 @@ test('generated question records reopen with exact source restoration, not visit
         ],
       }),
     );
-    const data = Object.assign(localData([]).data, {
-      conversationArtifactDiscovery: async (
-        r: LocalEvidenceReferenceRegistry,
-      ) =>
-        createConversationArtifactDiscovery({
-          database: connection.database,
-          storage: conversations,
-          data,
-          registry: r,
-        }),
-    });
-
-    const reader = createGeneratedReportReader(connection.database, {
-      data: async () => data,
-      records: async () => records,
-    });
-    const row = (await reader.list()).find(r => r.kind === 'visit_questions')!;
-    expect(row.id).toBe('appointment');
-    const detail = await reader.read(row, new AbortController().signal);
+    let owned = true;
+    jest
+      .mocked(currentCanonicalEvidenceOwner)
+      .mockImplementation(() => (owned ? connection.database : undefined));
+    jest
+      .mocked(isCurrentLocalRecordRepository)
+      .mockImplementation(candidate => owned && candidate === records);
+    type Discovery = Awaited<
+      ReturnType<
+        NonNullable<AiFeatureLocalData['conversationArtifactDiscovery']>
+      >
+    >;
+    const discover = jest.fn(
+      async (_registry: LocalEvidenceReferenceRegistry) =>
+        ({
+          read: async (id: string, signal: AbortSignal) => {
+            if (signal.aborted || !owned) return null;
+            const result = await conversations.read(id);
+            if (!result) return null;
+            return {
+              metadata: { revision: fingerprint(result) },
+              content: result,
+              sourceStatus: 'current',
+              sources: [],
+            };
+          },
+        }) as Discovery,
+    );
+    const data = {
+      isCurrentDatabase: () => owned,
+      conversationArtifactDiscovery: discover,
+    } as AiFeatureLocalData;
+    const openViewer = jest.fn(async () => data);
+    const row = {
+      kind: 'visit_questions',
+      origin: 'visit',
+      key: 'visit:appointment',
+      id: 'appointment',
+      createdAt: '2026-10-07T00:00:00.000Z',
+      unavailable: false,
+    } as const;
+    const read = (signal: AbortSignal) =>
+      readSelected(connection.database, row, signal, {
+        data: openViewer,
+        records: async () => records,
+      });
+    const detail = await read(new AbortController().signal);
     expect(detail?.visitQuestions).toEqual([
       {
         id: 'question',
@@ -74,11 +128,56 @@ test('generated question records reopen with exact source restoration, not visit
       },
     ]);
     expect(detail?.paragraphs).toEqual([]);
+    expect(openViewer).not.toHaveBeenCalled();
+    expect(discover).not.toHaveBeenCalled();
+
+    // The Records card does not own a source viewer. Exercise the common
+    // link owner separately and verify the stored identity on demand.
+    const registry = new LocalEvidenceReferenceRegistry();
+    const signal = new AbortController().signal;
+    const state = await loadSavedVisitQuestionState({
+      appointmentId: row.id,
+      records,
+      registry,
+      sourceData: deferSavedVisitSourceData({
+        database: connection.database,
+        records,
+        current: () => owned,
+        open: openViewer,
+      }),
+    });
+    if (state.status !== 'ready') throw new Error('Expected saved questions');
+    expect(openViewer).not.toHaveBeenCalled();
+    const source = state.questions[0]?.generatedArtifactContext?.[0];
+    if (!source) throw new Error('Expected a stored generated source');
+    expect(
+      await registry.readSource(source, signal, 'saved-source'),
+    ).toMatchObject({
+      status: 'available',
+    });
+    expect(openViewer).toHaveBeenCalledTimes(1);
+
+    await connection.database.execute(
+      "UPDATE conversation_artifacts SET result_json=json_set(result_json,'$.answer','Updated synthetic parent') WHERE id='parent-turn'",
+    );
+    expect(await conversations.read('parent-turn')).not.toEqual(parent);
+    expect(await read(signal)).toEqual(detail);
+    expect(openViewer).toHaveBeenCalledTimes(1);
+    owned = false;
+    expect(await read(signal)).toBeNull();
+    expect(await registry.readSource(source, signal, 'saved-source')).toEqual({
+      status: 'unavailable',
+    });
+    expect(openViewer).toHaveBeenCalledTimes(1);
+    owned = true;
+
     await connection.database.execute(
       "DELETE FROM conversation_artifacts WHERE id='parent-turn'",
     );
-    expect(await reader.read(row, new AbortController().signal)).toBeNull();
+    expect(await read(new AbortController().signal)).toBeNull();
   } finally {
+    jest.mocked(currentCanonicalEvidenceOwner).mockReset();
+    jest.mocked(isCurrentLocalRecordRepository).mockReset();
     connection.close();
   }
 });

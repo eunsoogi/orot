@@ -1,4 +1,5 @@
 import { selectedRecentSummary } from './catalogRowOwner';
+import { deferSavedVisitSourceData } from './deferSavedVisitSourceData';
 import { readRecentVisitDetailScope } from './recentVisitDetailScope';
 import { dailyReportPresentation } from '../aiFeatures/integration/conversationDailyReportText';
 import { readSavedHealthSummaryDetail } from './savedHealthSummaryDetail';
@@ -87,24 +88,34 @@ export async function readSelected(
     const ownsVisit = () =>
       current() && (!hasRecentProof || scoped?.current() === true);
     if (!ownsVisit()) return null;
-    const data = scoped?.data ?? (await dependencies.data());
-    if (!ownsVisit()) return null;
     const records = scoped?.records ?? (await dependencies.records());
     if (!ownsVisit()) return null;
+    const sourceAccess = scoped
+      ? {
+          sourceReader: scoped.data.repository,
+          readHealthContext: scoped.data.readHealthContext,
+          data: scoped.data,
+          currentReadOnly: ownsVisit,
+          sourceData: undefined,
+        }
+      : {
+          sourceData: deferSavedVisitSourceData({
+            database,
+            records,
+            current: ownsVisit,
+            open: dependencies.data,
+          }),
+        };
+    const ownsBody = () =>
+      ownsVisit() && sourceAccess.sourceData?.current(signal) !== false;
+    if (!ownsBody()) return null;
     const saved = await loadSavedVisitQuestionState({
       appointmentId: row.id,
       records,
-      sourceReader: data.repository,
       registry,
-      readHealthContext: data.readHealthContext,
-      data,
-      currentReadOnly: hasRecentProof ? ownsVisit : undefined,
+      ...sourceAccess,
     });
-    if (
-      !ownsVisit() ||
-      saved.status !== 'ready' ||
-      saved.questions.length === 0
-    )
+    if (!ownsBody() || saved.status !== 'ready' || saved.questions.length === 0)
       return null;
     return {
       paragraphs: [],
