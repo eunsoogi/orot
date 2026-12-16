@@ -11,12 +11,15 @@ import {
 import { decodeAgentMemoryRecord } from './agentMemoryStorageRecords';
 import { RetainedSourceInvalidError } from '../aiFeatures/integration/retainedSourceError';
 
-/** A pending deletion hides saved prose derived from the symptom or quarantined memory. */
-export const visibleSummary = `NOT EXISTS (
+/** Exact direct denial shared by the archive guard and Recent metadata writers. */
+export const visibleDirectSummarySources = `NOT EXISTS (
   SELECT 1 FROM symptom_summary_sources s
   JOIN legacy_symptom_deleted d ON s.record_kind = 'symptom_entry' AND d.id = s.record_id
   WHERE s.summary_id = r.id
-) AND NOT EXISTS (
+)`;
+
+/** A pending deletion hides saved prose derived from the symptom or quarantined memory. */
+export const visibleSummary = `${visibleDirectSummarySources} AND NOT EXISTS (
   SELECT 1 FROM symptom_summary_sources s JOIN agent_memory_records m ON m.id = s.record_id
   JOIN json_each(m.record_json, '$.meta.provenance.sourceIds') i
   JOIN legacy_symptom_deleted d ON d.id = i.value

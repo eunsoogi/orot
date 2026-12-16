@@ -1,3 +1,4 @@
+import { compareBinary } from './recentMaterialOrdering';
 import { traceRecentReadAttempt } from '../providers/recentReadAttempt';
 import { reportRecentSourceFailure } from '../providers/recentSourceFailureDiagnostic';
 import { localQueryTimestampKey, type SqlDatabase } from '@orot/storage';
@@ -28,18 +29,6 @@ type State<R extends Row> = {
 type Result<R extends Row> =
   | { readonly kind: 'incomplete'; readonly state: State<R> }
   | { readonly kind: 'complete'; readonly rows: readonly R[] };
-
-function compareBinary(left: string, right: string): number {
-  if (left === right) return 0;
-  const other = right[Symbol.iterator]();
-  for (const unit of left) {
-    const next = other.next();
-    if (next.done) return 1;
-    const difference = unit.codePointAt(0)! - next.value.codePointAt(0)!;
-    if (difference) return difference;
-  }
-  return -1;
-}
 
 function comparePosition(left: Position, right: Position): number {
   if (left.clock !== right.clock) return left.clock > right.clock ? -1 : 1;

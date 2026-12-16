@@ -36,6 +36,7 @@ export function enrollCanonicalRetentionSchema(
   database: SqlDatabase,
   current: () => boolean,
   publishReadOnlyCookie?: (cookie: () => number | undefined) => void,
+  prepareRecentCatalog?: (tx: SqlExecutor) => Promise<void>,
 ) {
   const owner = protectedDatabaseOwnerIdentity(database);
   if (!owner || owners.has(owner))
@@ -80,6 +81,10 @@ export function enrollCanonicalRetentionSchema(
             await setupSummaryRetentionSchema(tx);
             assertCurrent();
             await setupConversationArtifactSchema(tx);
+            assertCurrent();
+            // Recent metadata changes the same cookie used to authorize Daily reads.
+            // Certify both in one exact protected install, never in a later transaction.
+            await prepareRecentCatalog?.(tx);
             installed = await observed(tx);
           });
           // Do not certify a later schema, a rolled-back install, or a retired owner.
