@@ -38,7 +38,11 @@ it.each([true, false])(
     expect(label()).toHaveProp('accessibilityLiveRegion', 'polite');
     expect(screen.queryByText(t('apiKeyCard.disconnected'))).toBeNull();
     expect(screen.queryByTestId('openai-api-key')).toBeNull();
-    expect(screen.queryByTestId('openai-api-key-page')).toBeNull();
+    expect(screen.getAllByTestId('provider-account-help')).toHaveLength(1);
+    expect(screen.getByTestId('openai-api-key-page')).toHaveProp(
+      'accessibilityRole',
+      'link',
+    );
 
     await act(() => finishRead({ connected }));
 
@@ -46,6 +50,11 @@ it.each([true, false])(
       t(connected ? 'apiKeyCard.connected' : 'apiKeyCard.disconnected'),
     );
     expect(Boolean(screen.queryByTestId('openai-api-key'))).toBe(!connected);
+    expect(screen.getAllByTestId('provider-account-help')).toHaveLength(1);
+    expect(screen.getByTestId('openai-api-key-page')).toHaveProp(
+      'accessibilityRole',
+      'link',
+    );
     expect(adapter.connect).not.toHaveBeenCalled();
     expect(adapter.disconnect).not.toHaveBeenCalled();
   },
