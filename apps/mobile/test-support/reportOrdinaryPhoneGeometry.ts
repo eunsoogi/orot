@@ -7,7 +7,8 @@ export async function reportOrdinaryPhoneGeometry() {
       includeHiddenElements: true,
     })
     .at(-1);
-  if (!sensor) throw new Error('Expected the active navigation geometry sensor');
+  if (!sensor)
+    throw new Error('Expected the active navigation geometry sensor');
   await fireEvent(sensor, 'geometryChange', {
     nativeEvent: {
       windowBounds: { x: 0, y: 0, width: 390, height: 760 },

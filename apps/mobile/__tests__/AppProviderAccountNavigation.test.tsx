@@ -50,7 +50,6 @@ test.each(['compact', 'duo'] as const)(
         })}
       />,
     );
-
     if (layout === 'duo') {
       await fireEvent(
         screen.getByTestId('navigation-window-geometry-sensor'),
@@ -151,7 +150,6 @@ test('keeps model selection and account management on separate Settings screens'
   );
   expect(services.signIn).not.toHaveBeenCalled();
   expect(services.signOut).not.toHaveBeenCalled();
-
   await requestSharedBack();
   expect(await screen.findByTestId('settings-title')).toBeTruthy();
   await fireEvent.press(screen.getByTestId('settings-open-accounts'));
