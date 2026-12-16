@@ -1,4 +1,8 @@
 import {
+  chooseSystemOption,
+  systemChoices,
+} from '../src/layout/testSupport/systemSelectionTestSupport';
+import {
   getSharedBack,
   requestSharedBack,
 } from '../test-support/requestSharedBack';
@@ -78,8 +82,10 @@ test('routes Settings provider controls through shared Back', async () => {
   );
   await openFeatureModelChoices('conversation', 'Apple');
   expect(
-    await screen.findByRole('radio', { name: 'Apple Intelligence' }),
-  ).toBeTruthy();
+    systemChoices('conversation-feature-model-model').some(
+      item => item.label === 'Apple Intelligence',
+    ),
+  ).toBe(true);
   expect(screen.queryByTestId('chatgpt-account-action')).toBeNull();
   expect(screen.queryByTestId('chatgpt-account-sign-out')).toBeNull();
   expect(getSharedBack().kind).toBe('gesture');
@@ -111,8 +117,9 @@ test('retains a committed selection without a model subtitle on Settings', async
 
     await openProviderSettings();
     await openFeatureModelChoices('conversation', 'Apple');
-    await fireEvent.press(
-      await screen.findByRole('radio', { name: 'Apple Intelligence' }),
+    await chooseSystemOption(
+      'conversation-feature-model-model',
+      'Apple Intelligence',
     );
     await fireEvent.press(screen.getByTestId('provider-selection-confirm'));
 
@@ -129,9 +136,11 @@ test('retains a committed selection without a model subtitle on Settings', async
     });
     await fireEvent.press(screen.getByTestId('settings-open-provider'));
     await openFeatureModelChoices('conversation', 'Apple');
-    expect(
-      await screen.findByRole('radio', { name: 'Apple Intelligence' }),
-    ).toBeSelected();
+    expect(systemChoices('conversation-feature-model-model')).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ label: 'Apple Intelligence', checked: true }),
+      ]),
+    );
   } finally {
     sqlite.close();
   }
@@ -146,8 +155,9 @@ test('guards a pending provider choice through shared Back', async () => {
 
   await openProviderSettings();
   await openFeatureModelChoices('conversation', 'Apple');
-  await fireEvent.press(
-    await screen.findByRole('radio', { name: 'Apple Intelligence' }),
+  await chooseSystemOption(
+    'conversation-feature-model-model',
+    'Apple Intelligence',
   );
   await waitFor(() =>
     expect(screen.getByTestId('provider-selection-confirm')).toBeTruthy(),

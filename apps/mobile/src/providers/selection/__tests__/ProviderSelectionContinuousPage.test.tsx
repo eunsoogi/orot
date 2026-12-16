@@ -196,7 +196,7 @@ test('blocks model choice while loading and leaves unavailable options disabled 
     />,
   );
   expect(screen.getByTestId('provider-option-0')).toBeDisabled();
-  expect(screen.getByRole('button', { name: '이 AI 사용' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: '저장' })).toBeDisabled();
   await act(async () => finishLoad?.(saved));
   expect(screen.getByTestId('provider-option-0')).toBeEnabled();
   expect(screen.getByTestId('provider-option-1')).toBeDisabled();

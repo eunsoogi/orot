@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AdaptiveColumns } from '../layout/AdaptiveColumns';
-import { NavigationRouteScrollView } from './NavigationRouteScrollView';
+import { NavigationRouteSceneBody } from './NavigationRouteSceneBody';
 import {
   NavigationPrimaryActionContext,
   type NavigationPrimaryActionHost,
@@ -186,20 +186,14 @@ export function NavigationRouteScene<Name extends string>({
     ) : (
       routeContent
     );
-  const body = scrollable ? (
-    <NavigationRouteScrollView
-      key={`${route.key}:${rootTabs?.activeTab ?? ''}`}
-      testID={route.name === 'schedule' ? 'calendar-screen' : undefined}
-      pullToRefresh={
-        route.name === 'generated-report-detail' ||
-        route.name === 'saved-memory-detail' ||
-        route.name === 'medical-document-detail'
-      }
+  const body = (
+    <NavigationRouteSceneBody
+      route={route}
+      activeTab={rootTabs?.activeTab}
+      scrollable={scrollable}
     >
       {adaptiveContent}
-    </NavigationRouteScrollView>
-  ) : (
-    <View style={styles.fill}>{adaptiveContent}</View>
+    </NavigationRouteSceneBody>
   );
 
   const { hideBack } = useContext(NavigationCompactChromeContext);

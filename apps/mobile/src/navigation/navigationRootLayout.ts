@@ -1,4 +1,5 @@
 import { createContext } from 'react';
+import { appSpacing } from '../layout/appSpacing';
 import { rootTabItems } from './rootTabs';
 import {
   createNavigationGeometrySnapshot,
@@ -18,9 +19,8 @@ export const NAVIGATION_RAIL_VERTICAL_GAP = 4;
 export const NAVIGATION_MINIMUM_COLUMN_WIDTH = 320;
 export const NAVIGATION_ROOT_RAIL_HEIGHT =
   rootTabItems.length * 52 + Math.max(0, rootTabItems.length - 1) * 2;
-// Mirror fixed control heights and stack spacing from NavigationGlassButton and NavigationGlassView.
 export const NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT = 48;
-export const NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING = 12;
+export const NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING = appSpacing.md;
 export const NAVIGATION_ROOT_BACK_GROUP_HEIGHT =
   NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT + 4;
 

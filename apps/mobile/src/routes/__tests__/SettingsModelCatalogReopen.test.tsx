@@ -1,3 +1,7 @@
+import {
+  chooseSystemOption,
+  systemChoices,
+} from '../../layout/testSupport/systemSelectionTestSupport';
 import { assertFeatureModelSelectLayout } from '../testSupport/assertFeatureModelSelectLayout';
 import { openFeatureModelChoices } from '../testSupport/openFeatureModelChoices';
 import '../../../test-support/mocks/deviceKeychain';
@@ -17,6 +21,34 @@ import { voiceSettingsStore } from '../../voiceSettings/voiceSettingsStore';
 import { calendarModelStore } from '../../calendarModelSettings/calendarModelStore';
 import { settingsCatalogFixture } from '../testSupport/settingsCatalogFixture';
 
+const conversationModel = 'conversation-feature-model-model';
+const calendarModel = 'calendar-feature-model-model';
+const voiceModel = 'voice-feature-model-model';
+const voiceTool = 'voice-feature-model-tool';
+
+function expectValue(
+  queries: Pick<typeof screen, 'getByTestId'>,
+  testID: string,
+  text: string,
+) {
+  expect(queries.getByTestId(testID)).toHaveProp('accessibilityValue', {
+    text,
+  });
+}
+
+function choice(testID: string, label: string) {
+  return systemChoices(testID).find(item => item.label === label);
+}
+
+function expectMenuOption(
+  testID: string,
+  fields: { label?: string; checked?: boolean; disabled?: boolean },
+) {
+  expect(systemChoices(testID)).toEqual(
+    expect.arrayContaining([expect.objectContaining(fields)]),
+  );
+}
+
 beforeEach(() => jest.clearAllMocks());
 
 test('reopens all three tabs with owner-scoped saved choices and read-only catalogs', async () => {
@@ -29,36 +61,30 @@ test('reopens all three tabs with owner-scoped saved choices and read-only catal
     expect(screen.getByTestId('settings-provider-load-models')).toBeEnabled(),
   );
   await fireEvent.press(screen.getByTestId('settings-provider-load-models'));
-  await within(
-    screen.getByTestId('conversation-feature-model-model-choices'),
-  ).findByText('Synthetic saved model');
+  await waitFor(() =>
+    expectMenuOption(conversationModel, { label: 'Synthetic saved model' }),
+  );
   await waitFor(() => expect(files.size).toBeGreaterThan(0));
   await openFeatureModelChoices('calendar', 'OpenAI API');
   await waitFor(() =>
     expect(screen.getByTestId('calendar-model-refresh')).toBeEnabled(),
   );
   await fireEvent.press(screen.getByTestId('calendar-model-refresh'));
-  await within(
-    screen.getByTestId('calendar-feature-model-model-choices'),
-  ).findByText('GPT-6 Luna');
+  await waitFor(() => expectMenuOption(calendarModel, { label: 'GPT-6 Luna' }));
   await first.unmount();
   listModels.mockClear();
   jest.mocked(voiceSettingsStore.discoverModels).mockClear();
 
   const reopened = await render(route());
   await openFeatureModelChoices('conversation', 'ChatGPT');
-  const chatRow = await within(
-    screen.getByTestId('conversation-feature-model-model-choices'),
-  ).findByText('Synthetic saved model');
-  const chatRadio = screen
-    .getAllByRole('radio')
-    .find(row => row.props.accessibilityState?.selected);
-  expect(chatRadio).toContainElement(chatRow);
-  expect(chatRadio).toBeDisabled();
-  expect(screen.getByTestId('conversation-feature-model-model')).toHaveProp(
-    'accessibilityValue',
-    { text: 'Synthetic saved model' },
+  await waitFor(() =>
+    expectMenuOption(conversationModel, {
+      label: 'Synthetic saved model',
+      checked: true,
+      disabled: true,
+    }),
   );
+  expectValue(screen, conversationModel, 'Synthetic saved model');
   expect(listModels).not.toHaveBeenCalled();
   listModels.mockResolvedValue(
     providerFailure({
@@ -68,82 +94,59 @@ test('reopens all three tabs with owner-scoped saved choices and read-only catal
     }),
   );
   await fireEvent.press(screen.getByTestId('settings-provider-load-models'));
-  expect(screen.getByTestId('conversation-feature-model-model')).toHaveProp(
-    'accessibilityValue',
-    { text: 'Synthetic saved model' },
-  );
+  expectValue(screen, conversationModel, 'Synthetic saved model');
   expect(selectionStore.save).not.toHaveBeenCalled();
 
   await openFeatureModelChoices('calendar', 'OpenAI API');
-  expect(
-    await within(
-      screen.getByTestId('calendar-feature-model-model-choices'),
-    ).findByText('GPT-6 Luna'),
-  ).toBeTruthy();
-  await waitFor(() => {
-    const calendarRow = screen
-      .getAllByRole('radio')
-      .find(
-        row =>
-          row.props.accessibilityState?.selected &&
-          within(row).queryByText('GPT-6 Luna'),
-      );
-    expect(calendarRow).toBeDisabled();
-  });
-  expect(screen.getByTestId('calendar-feature-model-model')).toHaveProp(
-    'accessibilityValue',
-    { text: 'GPT-6 Luna' },
+  await waitFor(() =>
+    expectMenuOption(calendarModel, {
+      label: 'GPT-6 Luna',
+      checked: true,
+      disabled: true,
+    }),
   );
+  expectValue(screen, calendarModel, 'GPT-6 Luna');
   expect(voiceSettingsStore.discoverModels).not.toHaveBeenCalled();
   jest
     .mocked(voiceSettingsStore.discoverModels)
     .mockRejectedValueOnce(new Error('network'));
   await fireEvent.press(screen.getByTestId('calendar-model-refresh'));
-  expect(
-    within(screen.getByTestId('calendar-feature-model-model-choices'))
-      .getAllByRole('radio')
-      .find(row => row.props.accessibilityState?.selected),
-  ).toBeDisabled();
+  expectMenuOption(calendarModel, { checked: true, disabled: true });
   expect(calendarModelStore.save).not.toHaveBeenCalled();
 
   await openFeatureModelChoices('voice', 'OpenAI API');
-  await waitFor(() =>
-    expect(screen.getByTestId('voice-feature-model-tool')).toHaveProp(
-      'accessibilityValue',
-      { text: 'GPT-6 Sol' },
-    ),
-  );
-  expect(screen.getByTestId('voice-feature-model-model-choice-0')).toHaveProp(
-    'accessibilityState',
-    expect.objectContaining({ selected: true, disabled: true }),
-  );
-  expect(screen.getByTestId('live-voice-language')).toHaveProp(
-    'accessibilityValue',
-    { text: '한국어' },
-  );
-  expect(screen.getByTestId('live-voice-voice')).toHaveProp(
-    'accessibilityValue',
-    { text: '노을 (한국어)' },
-  );
+  await waitFor(() => expectValue(screen, voiceTool, 'GPT-6 Sol'));
+  expectMenuOption(voiceModel, { checked: true, disabled: true });
+  const voiceCard = within(screen.getByTestId('voice-feature-model'));
+  expect(
+    voiceCard.getByTestId('voice-feature-model-model-refresh-lane'),
+  ).toContainElement(voiceCard.getByTestId('voice-model-refresh'));
+  expect(voiceCard.queryByRole('radiogroup')).toBeNull();
+  expectValue(voiceCard, 'live-voice-language', '한국어');
+  expectValue(voiceCard, 'live-voice-voice', '노을 (한국어)');
   expect(screen.getByTestId('live-voice-language')).toBeDisabled();
   expect(screen.getByTestId('voice-settings-save')).toBeDisabled();
   jest
     .mocked(voiceSettingsStore.discoverModels)
     .mockRejectedValueOnce(new Error('network'));
   await fireEvent.press(screen.getByTestId('voice-model-refresh'));
-  expect(screen.getByTestId('voice-feature-model-tool')).toBeDisabled();
+  expect(screen.getByTestId(voiceTool)).toBeDisabled();
   expect(screen.getByTestId('voice-settings-save')).toBeDisabled();
   await act(async () => replaceCredential());
   await waitFor(() =>
     expect(screen.queryByTestId('live-voice-language')).toBeNull(),
   );
-  expect(screen.queryByTestId('voice-tool-model-gpt-6-sol')).toBeNull();
+  expect(
+    systemChoices(voiceTool).find(item => item.id === 'gpt-6-sol'),
+  ).toBeUndefined();
   expect(screen.getByTestId('voice-settings-save')).toBeDisabled();
   await openFeatureModelChoices('calendar', 'OpenAI API');
-  await waitFor(() => expect(screen.queryByText('GPT-6 Luna')).toBeNull());
+  await waitFor(() =>
+    expect(choice(calendarModel, 'GPT-6 Luna')).toBeUndefined(),
+  );
   await openFeatureModelChoices('conversation', 'ChatGPT');
   await waitFor(() =>
-    expect(screen.queryByText('Synthetic saved model')).toBeNull(),
+    expect(choice(conversationModel, 'Synthetic saved model')).toBeUndefined(),
   );
   expect(selectionStore.save).not.toHaveBeenCalled();
   expect(calendarModelStore.save).not.toHaveBeenCalled();
@@ -176,15 +179,15 @@ test('does not mount or cache a Conversation catalog returned for the retired cr
     ),
   );
   await pending;
-  expect(screen.queryByText('Synthetic retired catalog result')).toBeNull();
+  expect(
+    choice(conversationModel, 'Synthetic retired catalog result'),
+  ).toBeUndefined();
   expect(files.size).toBe(0);
   await waitFor(() => expect(refresh()).toBeEnabled());
   await fireEvent.press(refresh());
-  expect(
-    await within(
-      screen.getByTestId('conversation-feature-model-model-choices'),
-    ).findByText('Synthetic saved model'),
-  ).toBeVisible();
+  await waitFor(() =>
+    expectMenuOption(conversationModel, { label: 'Synthetic saved model' }),
+  );
   expect(selectionStore.save).not.toHaveBeenCalled();
 });
 
@@ -203,45 +206,37 @@ test('starts without cached choices and does not restore an unsaved voice draft'
   await waitFor(() =>
     expect(screen.getByTestId('settings-provider-load-models')).toBeEnabled(),
   );
-  expect(screen.queryByText('Synthetic saved model')).toBeNull();
+  expect(choice(conversationModel, 'Synthetic saved model')).toBeUndefined();
   expect(listModels).not.toHaveBeenCalled();
-  expect(
-    within(screen.getByTestId('conversation-feature-model-model-choices'))
-      .queryAllByRole('radio')
-      .every(row => !row.props.accessibilityState?.selected),
-  ).toBe(true);
+  expect(systemChoices(conversationModel).every(row => !row.checked)).toBe(
+    true,
+  );
   await openFeatureModelChoices('calendar', 'OpenAI API');
   await waitFor(() =>
     expect(screen.getByTestId('calendar-model-refresh')).toBeEnabled(),
   );
-  expect(screen.queryByText('GPT-6 Luna')).toBeNull();
+  expect(choice(calendarModel, 'GPT-6 Luna')).toBeUndefined();
   expect(calendarModelStore.save).not.toHaveBeenCalled();
   await openFeatureModelChoices('voice', 'OpenAI API');
   await waitFor(() =>
     expect(screen.getByTestId('voice-model-refresh')).toBeEnabled(),
   );
-  expect(screen.queryByTestId('voice-tool-model-gpt-6-sol')).toBeNull();
+  expect(
+    systemChoices(voiceTool).find(item => item.id === 'gpt-6-sol'),
+  ).toBeUndefined();
   expect(voiceSettingsStore.discoverModels).not.toHaveBeenCalled();
   await fireEvent.press(screen.getByTestId('voice-model-refresh'));
-  await fireEvent.press(
-    await screen.findByTestId('voice-feature-model-model-choice-0'),
-  );
-  await fireEvent.press(screen.getByTestId('voice-feature-model-tool'));
-  await fireEvent.press(
-    await screen.findByRole('radio', { name: 'GPT-6 Sol' }),
-  );
+  await chooseSystemOption(voiceModel, 'GPT-Live-1.1');
+  await chooseSystemOption(voiceTool, 'GPT-6 Sol');
   expect(screen.getByTestId('voice-settings-save')).toBeEnabled();
   expect(voiceSettingsStore.save).not.toHaveBeenCalled();
   await first.unmount();
   const reopened = await render(route());
   await openFeatureModelChoices('voice', 'Apple');
-  await waitFor(() =>
-    expect(screen.getByTestId('voice-feature-model-model-choice-0')).toHaveProp(
-      'accessibilityState',
-      expect.objectContaining({ selected: true }),
-    ),
-  );
-  expect(screen.queryByTestId('voice-tool-model-gpt-6-sol')).toBeNull();
+  await waitFor(() => expectMenuOption(voiceModel, { checked: true }));
+  expect(
+    systemChoices(voiceTool).find(item => item.id === 'gpt-6-sol'),
+  ).toBeUndefined();
   expect(voiceSettingsStore.save).not.toHaveBeenCalled();
   await reopened.unmount();
 });

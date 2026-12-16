@@ -143,7 +143,7 @@ export const modelSettingsKo = {
   'modelSettings.noDecisionModels':
     '이 계정에서 확인된 지원 Decisions 모델이 없어요.',
 
-  'modelSettings.confirmLanguage': '이 AI 사용',
+  'modelSettings.confirmLanguage': '저장',
   'modelSettings.languageTab': '대화 모델',
   'modelSettings.voiceTab': '음성 모델',
   'modelSettings.languageTitle': 'AI 선택',

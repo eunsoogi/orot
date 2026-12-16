@@ -96,7 +96,7 @@ export const removedMaterialQuestionCurrent = `
     AND EXISTS (SELECT 1 FROM conversation_deleted_artifacts d WHERE d.id=q.id)
     AND NOT EXISTS (SELECT 1 FROM conversation_artifacts a WHERE a.id=q.id)
     AND NOT EXISTS (SELECT 1 FROM conversation_requests r WHERE r.id=q.id)
-    AND NOT EXISTS (SELECT 1 FROM conversation_completions c WHERE c.request_id=q.id OR c.message_id=q.id)`;
+    AND NOT EXISTS (SELECT 1 FROM conversation_completions c WHERE c.request_id=q.id OR (c.message_id=q.id AND c.message_id<>c.request_id))`;
 
 /** A successful SQL DELETE must have executed the existing replay and request cleanup triggers. */
 export async function proveRemovedMaterialQuestion(

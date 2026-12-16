@@ -3,6 +3,7 @@ import { createContext } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { GlassIconButton } from '../layout/GlassIconButton';
 import { appSpacing } from '../layout/appSpacing';
+import type { navigationDirectCommitPlan } from './navigationDirectCommitPlan';
 import { pageActionDescriptor } from './navigationActionDescriptor';
 import type { NavigationGlassAction } from './NavigationGlassSurface';
 import { settleNavigationRequest } from './nativeNavigationActions';
@@ -14,7 +15,7 @@ export interface NavigationCompactChrome {
   readonly hasBack: boolean;
   readonly width: number;
   readonly renderTop: (
-    directCount: number,
+    pages: readonly NavigationRouteAction[],
     columns: number,
     settingsOffset: number,
   ) => ReactNode;
@@ -24,10 +25,12 @@ export const floatingSettingsTarget = 44;
 export const floatingSettingsGap = appSpacing.sm;
 const target = floatingSettingsTarget;
 const gap = floatingSettingsGap;
+export const minimumNavigationTopControlWidth = target + 2 * gap;
 export const NavigationCompactChromeContext = createContext({
   moveSettings: false,
   directCount: null as number | null,
   hideBack: false,
+  commit: null as ReturnType<typeof navigationDirectCommitPlan> | null,
 });
 
 export function navigationTopChromePlan(
