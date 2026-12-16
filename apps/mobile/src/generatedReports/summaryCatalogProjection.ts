@@ -23,7 +23,7 @@ export function summaryCatalogProjection(
   const presentation = indexed ? 'r.presentation' : summaryPresentation;
   const body = indexed ? 'r.body_ok' : summaryBody;
   const history = indexed ? 'r.history_ok' : summaryHistory;
-  const source = indexed ? 'recent_summary_catalog_v3' : 'symptom_summary_runs';
+  const source = indexed ? 'recent_summary_catalog_v4' : 'symptom_summary_runs';
   const daily = tables.has('daily_report_revisions');
   const versioned = tables.has(summaryCatalogRevisions);
   const removalVersion = versioned
@@ -37,7 +37,7 @@ export function summaryCatalogProjection(
     'agent_memory_records',
     'symptom_summary_periods',
     'symptom_entries',
-  ].every(table => tables.has(table));
+  ].every((table) => tables.has(table));
   const summaryVisibility = !feed
     ? '1'
     : summaryGuardTables
@@ -88,7 +88,7 @@ export function summaryCatalogProjection(
     ${removalVersion} AS removalVersion
     FROM ${source} r ${daily ? 'LEFT JOIN daily_report_revisions d ON d.run_id=r.id' : ''}
     ${versioned ? `LEFT JOIN ${summaryCatalogRevisions} v ON v.summary_id=r.id` : ''}
-    WHERE (${summaryVisibility}) AND (${currentDaily}) AND (${indexed ? '1' : 'json_valid(r.result_json)'}) AND (
+    WHERE (${summaryVisibility}) AND (${currentDaily}) AND (${indexed ? 'r.reviewed_ok=1' : 'json_valid(r.result_json)'}) AND (
       ${daily ? 'd.run_id IS NOT NULL OR' : ''}
     (${body}))`;
 }

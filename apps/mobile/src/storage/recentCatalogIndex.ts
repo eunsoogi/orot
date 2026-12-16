@@ -14,6 +14,16 @@ export type RecentCatalogIndex = Readonly<{
     table: string;
     id: string;
     triggerKey?: string;
+    /** The exact related IDs become unavailable on an insert. */
+    denyOnInsert?: boolean;
+    /** Refresh a bounded eligibility field without re-decoding the source body. */
+    updateCached?: {
+      field: string;
+      expression: string;
+      newExpression?: string;
+      denyOnInsert?: boolean;
+    };
+    updateWhen?: string;
     target?: {
       column: string;
       source: string;
@@ -24,8 +34,8 @@ export type RecentCatalogIndex = Readonly<{
 
 function declareTriggers(index: RecentCatalogIndex) {
   const { table, columns, projection, id, source, sources } = index;
-  return sources.flatMap(owner =>
-    (['INSERT', 'UPDATE', 'DELETE'] as const).map(operation => {
+  return sources.flatMap((owner) =>
+    (['INSERT', 'UPDATE', 'DELETE'] as const).map((operation) => {
       const name = `${table}_${owner.table}${owner.triggerKey ? '_' + owner.triggerKey : ''}_${operation.toLowerCase()}`;
       const selector = (row: 'NEW' | 'OLD') => `${row}.${owner.id}`;
       const match = owner.target ?? { column: 'id', source: id };
@@ -39,22 +49,37 @@ function declareTriggers(index: RecentCatalogIndex) {
          INSERT OR REPLACE INTO ${table} (${columns}) ${projection} AND ${targetPredicate(match.source, row)};`;
       const baseOwner = owner.table === source && !owner.triggerKey;
       const remove = `DELETE FROM ${table} WHERE ${targetPredicate(match.column, 'OLD')};`;
-      const body =
-        operation === 'INSERT'
-          ? refresh('NEW')
+      const compact = owner.updateCached;
+      const updateCached = (
+        row: 'NEW' | 'OLD',
+        distinct = false,
+        deny = false,
+      ) =>
+        `UPDATE ${table} SET ${compact!.field}=${deny ? '0' : row === 'NEW' ? (compact!.newExpression ?? compact!.expression) : compact!.expression}
+         WHERE ${targetPredicate(match.column, row)}${distinct ? ' AND OLD.' + owner.id + ' IS NOT NEW.' + owner.id : ''};`;
+      const body = compact
+        ? operation === 'INSERT'
+          ? updateCached('NEW', false, compact.denyOnInsert)
+          : operation === 'UPDATE'
+            ? updateCached('OLD', true) + updateCached('NEW')
+            : updateCached('OLD')
+        : operation === 'INSERT'
+          ? owner.denyOnInsert
+            ? `DELETE FROM ${table} WHERE ${targetPredicate(match.column, 'NEW')};`
+            : refresh('NEW')
           : operation === 'UPDATE'
             ? remove + (baseOwner ? '' : refresh('OLD')) + refresh('NEW')
             : remove + (baseOwner ? '' : refresh('OLD'));
       return {
         name,
-        sql: `CREATE TRIGGER IF NOT EXISTS ${name} AFTER ${operation} ON ${owner.table} BEGIN ${body} END`,
+        sql: `CREATE TRIGGER IF NOT EXISTS ${name} AFTER ${operation} ON ${owner.table}${operation === 'UPDATE' && owner.updateWhen ? ' WHEN ' + owner.updateWhen : ''} BEGIN ${body} END`,
       };
     }),
   );
 }
 
 export function recentCatalogTriggerNames(index: RecentCatalogIndex) {
-  return declareTriggers(index).map(trigger => trigger.name);
+  return declareTriggers(index).map((trigger) => trigger.name);
 }
 
 /** Empty schema is created on the canonical startup owner, before tap cookie
@@ -77,7 +102,7 @@ export async function installRecentCatalogIndex(
   const triggers = declareTriggers(index);
   const present = await tx.execute(
     "SELECT name FROM sqlite_master WHERE type='trigger' AND name IN (SELECT value FROM json_each(?))",
-    [JSON.stringify(triggers.map(item => item.name))],
+    [JSON.stringify(triggers.map((item) => item.name))],
   );
   if (present.rows.length !== triggers.length) {
     // An incomplete writer set cannot attest old cached rows. The default
@@ -116,7 +141,7 @@ export async function advanceRecentCatalogIndex(
     after === null ? [width] : [after, width],
   );
   check();
-  const ids = rows.map(row => {
+  const ids = rows.map((row) => {
     if (typeof row.id !== 'string')
       throw new Error('Recent catalog index ID is invalid.');
     return row.id;

@@ -34,15 +34,44 @@ export const visiblePeriodSummarySources = `NOT EXISTS (
   WHERE p.summary_id=r.id AND (${matchingSummarySymptomPeriod('h')})
 )`;
 
-/** A pending deletion hides saved prose derived from the symptom or quarantined memory. */
-export const visibleSummary = `${visibleDirectSummarySources} AND NOT EXISTS (
+/** The existing exact typed reviewed-memory ownership check; split solely so
+ * the list writer can maintain denial-only metadata using the same rule. */
+export function reviewedMemoryFollowsSymptom(memory: string, symptom: string) {
+  // json_each emits raw SQL text for JSON strings. A scalar string (even
+  // one containing object-looking text) cannot witness a typed reference.
+  const references = "'$.meta.provenance.sourceReferences'";
+  const refs = `json_each(CASE WHEN json_type(${memory}, ${references})='array'
+    THEN json_extract(${memory}, ${references}) ELSE '[]' END) ref`;
+  const object = "(CASE WHEN ref.type='object' THEN ref.value ELSE '{}' END)";
+  const id = `CASE WHEN json_type(${object}, '$.id')='text' THEN json_extract(${object}, '$.id') END`;
+  const kind = `json_extract(${object}, '$.kind')`;
+  return `(NOT EXISTS (SELECT 1 FROM ${refs} WHERE ${id} = ${symptom})
+    OR EXISTS (SELECT 1 FROM ${refs} WHERE ${id} = ${symptom}
+      AND (json_type(${object}, '$.kind') IS NOT 'text' OR trim(${kind}) = ''
+        OR ${kind} = 'symptom_entry')))`;
+}
+function readReviewedSummarySources(memory: string) {
+  return `NOT EXISTS (
   SELECT 1 FROM symptom_summary_sources s JOIN agent_memory_records m ON m.id = s.record_id
-  JOIN json_each(m.record_json, '$.meta.provenance.sourceIds') i
+  JOIN json_each(${memory}, '$.meta.provenance.sourceIds') i
   JOIN legacy_symptom_deleted d ON d.id = i.value
   WHERE s.summary_id = r.id AND s.record_kind = 'reviewed_memory'
-    AND (NOT EXISTS (SELECT 1 FROM json_each(m.record_json, '$.meta.provenance.sourceReferences') ref WHERE json_extract(ref.value, '$.id') = d.id)
-      OR EXISTS (SELECT 1 FROM json_each(m.record_json, '$.meta.provenance.sourceReferences') ref WHERE json_extract(ref.value, '$.id') = d.id AND (json_extract(ref.value, '$.kind') IS NULL OR trim(json_extract(ref.value, '$.kind')) = '' OR json_extract(ref.value, '$.kind') = 'symptom_entry')))
-) AND ${visiblePeriodSummarySources}`;
+    AND ${reviewedMemoryFollowsSymptom(memory, 'd.id')}
+)`;
+}
+
+export const visibleReviewedSummarySources =
+  readReviewedSummarySources('m.record_json');
+/** Damaged historical memory cannot block an unrelated catalog writer. The
+ * independent live read still decides visibility and never accepts its claims. */
+export const safeReviewedMemoryBody = (body: string) =>
+  `(CASE WHEN json_valid(${body}) THEN ${body} ELSE '{}' END)`;
+export const indexedReviewedSummarySources = readReviewedSummarySources(
+  safeReviewedMemoryBody('m.record_json'),
+);
+
+/** Pending deletion never grants access to retained prose. */
+export const visibleSummary = `${visibleDirectSummarySources} AND ${visibleReviewedSummarySources} AND ${visiblePeriodSummarySources}`;
 
 /** Revalidate before writing so a completed model response cannot cross the fence. */
 export async function assertSummarySourceAvailable(
