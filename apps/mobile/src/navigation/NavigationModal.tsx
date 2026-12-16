@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import {
   AccessibilityInfo,
   Modal,
+  StyleSheet,
   View,
   type ColorValue,
   type ModalProps,
@@ -59,10 +60,19 @@ export function NavigationModal({
       {contentBackgroundColor === undefined ? (
         children
       ) : (
-        <View style={{ flex: 1, backgroundColor: contentBackgroundColor }}>
+        <View
+          style={[
+            styles.contentCanvas,
+            { backgroundColor: contentBackgroundColor },
+          ]}
+        >
           {children}
         </View>
       )}
     </Modal>
   );
 }
+
+const styles = StyleSheet.create({
+  contentCanvas: { flex: 1 },
+});
