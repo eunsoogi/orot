@@ -24,7 +24,6 @@ export default function MedicalAppointmentClassificationScreen({
   executionAllowed = true,
   selectedProviderUnavailable = false,
   onOpenCalendarSettings,
-  onOpenProviderSelection,
 }: MedicalAppointmentClassificationScreenProps) {
   const { consent, disclosureSheet } = useInferenceConsent();
   const [candidates, setCandidates] = useState<CandidateReview[]>([]);
@@ -222,7 +221,6 @@ export default function MedicalAppointmentClassificationScreen({
   return (
     <>
       <MedicalAppointmentReviewView
-        onOpenProviderSelection={onOpenProviderSelection}
         provider={selectedProvider}
         providerUnavailable={selectedProviderUnavailable}
         providerReady={providerReady}
