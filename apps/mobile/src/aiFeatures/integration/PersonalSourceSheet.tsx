@@ -1,3 +1,5 @@
+import { navigationText } from '../../i18n/navigation';
+import { FloatingModalActionHeader } from '../../layout/FloatingModalActionHeader';
 import { useRef, type ReactNode } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import {
@@ -107,15 +109,28 @@ function PersonalSourceSheetBody({
           ]}
           testID="conversation-personal-source-content"
         >
-          <View style={styles.header}>
+          {rail ? (
             <PageHeading
               style={styles.heading}
               testID="ai-feature-source-heading"
             >
               {t('ragConversation.tool.sourceKind.personalRecord')}
             </PageHeading>
-            {rail ? null : close}
-          </View>
+          ) : (
+            <FloatingModalActionHeader
+              label={navigationText.close.accessibilityLabel}
+              onPress={dismiss}
+              testID="conversation-personal-source-close"
+              gutter={0}
+            >
+              <PageHeading
+                style={styles.heading}
+                testID="ai-feature-source-heading"
+              >
+                {t('ragConversation.tool.sourceKind.personalRecord')}
+              </PageHeading>
+            </FloatingModalActionHeader>
+          )}
           <NavigationPrimaryActionContext.Provider value={null}>
             {children}
           </NavigationPrimaryActionContext.Provider>
@@ -165,12 +180,6 @@ const styles = StyleSheet.create({
   window: { flex: 1, backgroundColor: appColors.background },
   screen: { flex: 1, minWidth: 0 },
   content: { gap: appSpacing.lg },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: appSpacing.sm,
-  },
   heading: { minWidth: 0, flexShrink: 1 },
   railDock: { position: 'absolute', top: 0, bottom: 0, zIndex: 1 },
   left: { left: 0 },

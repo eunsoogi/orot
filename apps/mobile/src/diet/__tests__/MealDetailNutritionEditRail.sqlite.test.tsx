@@ -72,7 +72,12 @@ test.each(cases)(
     };
     try {
       await openSnapshot();
-      expect(dock()).toHaveProp('layoutMode', 'bottom');
+      expect(screen.queryByTestId('diet-food-editor-back-surface')).toBeNull();
+      expect(
+        within(screen.getByTestId('floating-modal-action-overlay')).getByTestId(
+          'diet-food-editor-back',
+        ),
+      ).toBeVisible();
       expect(save()).toBeEnabled();
       expect(form().queryByLabelText('기준량 이름')).toBeNull();
       expect(form().queryByText(/더 보기|접기|영양 정보 수정/u)).toBeNull();
@@ -102,7 +107,12 @@ test.each(cases)(
         ...geometry,
         viewportBounds: { ...base.windowBounds, height: 80 },
       });
-      expect(dock()).toHaveProp('layoutMode', 'bottom');
+      expect(screen.queryByTestId('diet-food-editor-back-surface')).toBeNull();
+      expect(
+        within(screen.getByTestId('floating-modal-action-overlay')).getByTestId(
+          'diet-food-editor-back',
+        ),
+      ).toBeVisible();
       expect(save()).toBeEnabled();
       expect(form().getByLabelText('열량 (kcal)')).toHaveDisplayValue('13');
       await fireEvent.press(screen.getByTestId('diet-food-editor-back'));

@@ -5,7 +5,7 @@ import {
   screen,
   within,
 } from '@testing-library/react-native';
-import { View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { AppText } from '../../../layout/AppText';
 import { pageHeadingStyles } from '../../../layout/pageHeadingPresentation';
 import { navigationText } from '../../../i18n/navigation';
@@ -91,11 +91,13 @@ test.each(['left', 'right'] as const)(
         includeHiddenElements: true,
       });
     const surface = () => screen.getByTestId(surfaceID);
-    expect(surface()).toHaveProp('layoutMode', 'bottom');
+    expect(screen.queryByTestId(surfaceID)).toBeNull();
+    expect(screen.getByTestId('floating-modal-action-overlay')).toBeVisible();
     await fireEvent(modalSensor(), 'geometryChange', {
       nativeEvent: geometry(side, false),
     });
-    expect(surface()).toHaveProp('layoutMode', 'bottom');
+    expect(screen.queryByTestId(surfaceID)).toBeNull();
+    expect(screen.getByTestId('floating-modal-action-overlay')).toBeVisible();
     await fireEvent(modalSensor(), 'geometryChange', {
       nativeEvent: geometry(side),
     });
@@ -131,3 +133,29 @@ test.each(['left', 'right'] as const)(
     expect(close).toHaveBeenCalledTimes(1);
   },
 );
+
+test('the compact source sheet keeps one close target outside its scrolling content', async () => {
+  const close = jest.fn();
+  await render(
+    <PersonalSourceSheet close={close}>
+      <ScrollView testID="source-scroll">
+        <AppText>합성 소스</AppText>
+      </ScrollView>
+    </PersonalSourceSheet>,
+  );
+  const overlay = screen.getByTestId('floating-modal-action-overlay');
+  expect(overlay).toHaveStyle({ position: 'absolute', end: 0 });
+  expect(overlay).toHaveProp('pointerEvents', 'box-none');
+  const button = within(overlay).getByRole('button', {
+    name: navigationText.close.accessibilityLabel,
+  });
+  expect(button).toHaveStyle({ width: 44, height: 44 });
+  const scroll = screen.getByTestId('source-scroll');
+  expect(within(scroll).queryByRole('button')).toBeNull();
+  await fireEvent.scroll(scroll, {
+    nativeEvent: { contentOffset: { x: 0, y: 92 } },
+  });
+  expect(screen.getByTestId('floating-modal-action-overlay')).toBe(overlay);
+  await fireEvent.press(button);
+  expect(close).toHaveBeenCalledTimes(1);
+});

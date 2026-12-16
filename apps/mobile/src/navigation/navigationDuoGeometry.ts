@@ -36,5 +36,18 @@ export function hasNavigationDuoGeometry(
     window.height <= 0
   )
     return false;
+  // A resolved UIKit observation owns identity; only older/unresolved
+  // geometry without that observation may infer Duo from a real division.
   return geometry.hasHinge ?? navigationDuoDivisions(geometry).length > 0;
+}
+
+/** Startup without a native sample does not prove an ordinary phone. */
+export function navigationActionPlacement(
+  geometry: NavigationGeometrySnapshot | null,
+) {
+  return geometry &&
+    !geometry.hingeObservationPending &&
+    !hasNavigationDuoGeometry(geometry)
+    ? 'header'
+    : 'contextual';
 }

@@ -69,6 +69,21 @@ test.each([
       </SafeAreaInsetsContext.Provider>
     );
     const app = await render(home(false));
+    await fireEvent(
+      screen.getByTestId('navigation-window-geometry-sensor', {
+        includeHiddenElements: true,
+      }),
+      'geometryChange',
+      {
+        nativeEvent: {
+          windowBounds: { x: 0, y: 0, width, height: 760 },
+          safeAreaInsets: { top: 59, left: 0, right: 0, bottom: 34 },
+          reservedRegionsSupported: false,
+          reservedRegions: [],
+          hasHinge: false,
+        },
+      },
+    );
     await screen.findByTestId('diet-meal-card-' + meal.mealId);
     const region = () =>
       StyleSheet.flatten(
