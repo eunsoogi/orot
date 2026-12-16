@@ -31,7 +31,7 @@ test('one meal shows the turning ring and no counter', async () => {
   );
   expect(screen.queryByTestId('diet-analysis-counter')).toBeNull();
   expect(await screen.findByTestId('diet-analysis-photos')).toHaveTextContent(
-    '사진 1장 보내는 중',
+    '사진 1장 분석 중',
   );
   await act(async () =>
     run.end({

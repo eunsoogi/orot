@@ -128,6 +128,7 @@ export const modelSettingsKo = {
   'modelSettings.featureConversation': '대화',
   'modelSettings.featureCalendar': '일정 분류',
   'modelSettings.featureDiet': '식단 분류',
+  'modelSettings.featureMenu': '메뉴 분류',
   'modelSettings.featureVoice': '음성',
   'modelSettings.featureProvider': '제공자',
   'modelSettings.featureModel': '모델',

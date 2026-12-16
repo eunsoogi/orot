@@ -10,27 +10,13 @@ import type { AppointmentRepository } from '@orot/storage';
 import {
   classificationStageEvents,
   createClassificationStageScenario,
+  syntheticClassificationConsentEvent,
 } from './classificationStageScenario';
 import { ClassificationReaderObservationContext } from '../src/medicalAppointments/ClassificationReaderFrame';
 import MedicalAppointmentClassificationScreen from '../src/medicalAppointments/MedicalAppointmentClassificationScreen';
 import type { CalendarAutoSyncState } from '../src/calendar/calendarAutoSync';
-import type { CalendarBridge, CalendarEvent } from '../src/calendar/types';
+import type { CalendarBridge } from '../src/calendar/types';
 import type { ProviderSelectionOption } from '../src/providers/selection/types';
-
-// This fixture uses synthetic Calendar and provider responses without EventKit permissions or network access.
-const syntheticEvent: CalendarEvent = {
-  calendarEventIdentifier: 'SENTINEL_CALENDAR_EVENT_IDENTIFIER',
-  effectiveAt: '2035-06-02T00:00:00.000Z',
-  endsAt: '2035-06-02T01:00:00.000Z',
-  calendarEventSnapshot: {
-    title: 'SENTINEL_HEALTH_VALUE: synthetic blood pressure 120/80 follow-up',
-    timeZoneIdentifier: 'Asia/Seoul',
-    isAllDay: false,
-    occurrenceDate: null,
-    isDetached: false,
-    recurrenceRules: [],
-  },
-};
 
 const settings = NativeModules?.SettingsManager;
 const launch = settings?.settings ?? settings?.getConstants?.().settings ?? {};
@@ -63,7 +49,10 @@ export function ClassificationProbeScreen({
 }) {
   const layout = useClassificationLayoutReceipt(staged);
   const events = useMemo(
-    () => (staged ? classificationStageEvents() : [syntheticEvent]),
+    () =>
+      staged
+        ? classificationStageEvents()
+        : [syntheticClassificationConsentEvent],
     [staged],
   );
   const [showSettings, setShowSettings] = useState(false);
@@ -230,6 +219,17 @@ export function ClassificationProbeScreen({
           <Text {...metricText}>{`Synthetic gate: ${waiting ?? 'idle'}`}</Text>
         </Pressable>
       ) : null}
+      <Pressable
+        testID="classification-probe-open-settings"
+        accessibilityRole="button"
+        style={styles.gate}
+        onPress={() => {
+          if (staged && defaultWideStage) setScenePreparationEnded(true);
+          setShowSettings(true);
+        }}
+      >
+        <Text {...metricText}>Synthetic feature settings</Text>
+      </Pressable>
       <ClassificationReaderObservationContext.Provider
         value={readerObservation}
       >
@@ -239,10 +239,6 @@ export function ClassificationProbeScreen({
           repository={repository}
           selectedProvider={selectedProvider}
           recipient="OpenAI API"
-          onOpenProviderSelection={() => {
-            if (staged && defaultWideStage) setScenePreparationEnded(true);
-            setShowSettings(true);
-          }}
         />
       </ClassificationReaderObservationContext.Provider>
     </View>

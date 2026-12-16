@@ -108,7 +108,13 @@ test('existing staged journey samples actual geometry without replacing its orac
   assert.match(owner, /guard phase == 0 else \{ return false \}/);
   assert.match(owner, /acceptsOptionalStageMarker\(global: total, owned: owned\)/);
   assert.match(owner, /receipt\["confirmationTextViewportProjected"\] = sawConfirmationViewport/);
-  assert.match(owner, /actions.append\("medical-appointment-select-provider"\)/);
+  assert.match(
+    owner,
+    /var actions = phase == 1 \? \["classification-release-response"\] : \["medical-appointment-import"\]/,
+  );
+  assert.match(owner, /if paging \{\s*actions \+= pagerIDs/);
+  assert.match(entry, /testID="classification-probe-open-settings"/);
+  assert.doesNotMatch(owner + entry, /medical-appointment-select-provider/);
   assert.match(owner, /XCTAssertEqual\(current.windowID, anchor.windowID\)/);
   assert.match(owner, /XCTAssertEqual\(current.sceneID, anchor.sceneID\)/);
   assert.match(owner, /FormScrollGeometry.stableStageFrame\(target.frame, observed\)/);

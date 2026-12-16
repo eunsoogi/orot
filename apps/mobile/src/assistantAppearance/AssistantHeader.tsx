@@ -7,6 +7,7 @@ import {
   Pressable,
   StyleSheet,
   View,
+  type LayoutChangeEvent,
 } from 'react-native';
 import { ComposerGlassBackground } from '../ragConversation/ComposerGlassBackground';
 import { AppText } from '../layout/AppText';
@@ -15,7 +16,12 @@ import { t } from '../i18n';
 import type { ConversationSession } from '../ragConversation/conversationSessionTypes';
 import { AvatarSymbol } from './AppearanceEditor';
 import { defaultAssistantName } from './appearance';
-import { assistantProfileMaximumWidth } from './assistantProfileGeometry';
+import {
+  assistantProfileArtworkSize,
+  assistantProfileHorizontalInset,
+  assistantProfileMaximumWidth,
+  assistantProfileMinimumHeight,
+} from './assistantProfileGeometry';
 import { useAssistantAppearance } from './AssistantAppearanceProvider';
 import { appSpacing } from '../layout/appSpacing';
 import { appRadii } from '../layout/appRadii';
@@ -45,12 +51,14 @@ export function AssistantHeader({
   showStatusText = true,
   editable = true,
   visualLift = 0,
+  onLayout,
 }: {
   session: ConversationSession;
   status?: string | null;
   showStatusText?: boolean;
   editable?: boolean;
   visualLift?: number;
+  onLayout?: (event: LayoutChangeEvent) => void;
 }) {
   const appearance = useAssistantAppearance();
   return appearance ? (
@@ -61,6 +69,7 @@ export function AssistantHeader({
       showStatusText={showStatusText}
       editable={editable}
       visualLift={visualLift}
+      onLayout={onLayout}
     />
   ) : null;
 }
@@ -73,12 +82,14 @@ function ActiveAssistantHeader({
   showStatusText,
   editable,
   visualLift,
+  onLayout,
 }: {
   session: ConversationSession;
   status?: string | null;
   showStatusText: boolean;
   editable: boolean;
   visualLift: number;
+  onLayout?: (event: LayoutChangeEvent) => void;
   appearance: NonNullable<ReturnType<typeof useAssistantAppearance>>;
 }) {
   const focused = useIsFocused();
@@ -121,6 +132,7 @@ function ActiveAssistantHeader({
       disabled={!editable}
       accessibilityState={{ disabled: !editable }}
       onPress={appearance.edit}
+      onLayout={onLayout}
       style={styles.container}
       testID="assistant-floating-identity"
     >
@@ -129,7 +141,10 @@ function ActiveAssistantHeader({
         style={[styles.avatar, visualPosition]}
         testID="assistant-profile-artwork"
       >
-        <AvatarSymbol avatar={appearance.value.avatar} size={64} />
+        <AvatarSymbol
+          avatar={appearance.value.avatar}
+          size={assistantProfileArtworkSize}
+        />
       </View>
       <View
         pointerEvents="none"
@@ -152,17 +167,17 @@ function ActiveAssistantHeader({
 }
 const styles = StyleSheet.create({
   container: {
-    minHeight: 100,
+    minHeight: assistantProfileMinimumHeight,
     flexDirection: 'column',
     alignItems: 'center',
     gap: 0,
     maxWidth: assistantProfileMaximumWidth,
-    paddingHorizontal: appSpacing.lg,
+    paddingHorizontal: assistantProfileHorizontalInset,
     paddingVertical: 0,
   },
   avatar: {
-    height: 64,
-    width: 64,
+    height: assistantProfileArtworkSize,
+    width: assistantProfileArtworkSize,
     alignItems: 'center',
     justifyContent: 'center',
   },

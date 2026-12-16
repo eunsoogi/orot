@@ -1,11 +1,5 @@
 import { subscribeToAppStateChanges } from '../appEntry/appForeground';
-import {
-  useContext,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react';
+import { useContext, useLayoutEffect, useRef, useState } from 'react';
 import {
   Animated,
   Easing,
@@ -25,42 +19,32 @@ import {
   ClassificationProgressCaption,
   ClassificationProgressRing,
 } from './ClassificationProgress';
+import type {
+  ClassificationMovingProgressProps,
+  Stage,
+} from './ClassificationProgress';
 
-type Stage = 'confirmation' | 'progress' | 'results';
-
-/** Progress and reclassify share one host and one animated position. Dismiss outgoing
- * content immediately; only the destination fades in, so old results are never exposed during work. */
+/** Animated host shared by progress, confirmation and reclassification. */
 export function ClassificationMovingStage({
   stage,
   classified,
   total,
   saving,
   onRestart,
+  progressRing,
   children,
-}: {
-  readonly stage: Stage;
-  readonly classified: number;
-  readonly total: number;
-  readonly saving: boolean | 'checking';
-  readonly onRestart: () => void;
-  readonly children: (
-    dock: ReturnType<typeof classificationDockGeometry>,
-    interactive: boolean,
-  ) => ReactNode;
-}) {
+}: ClassificationMovingProgressProps) {
   const reduceMotion = useContext(NavigationMotionContext);
   const window = useWindowDimensions();
   const expandedDuo = useClassificationExpandedDuo(window);
   const [bounds, setBounds] = useState<{ width: number; height: number }>();
   const { width, height } = bounds ?? window;
-  // Before measuring the safe lane, a full window width does not prove an unobstructed list.
   const dock = classificationDockGeometry(
     bounds?.width ?? Math.min(width, 430),
     height,
     window.fontScale,
     Boolean(bounds && expandedDuo),
   );
-  // Every moving state uses one diameter, including the 44pt short-pane fallback.
   const { size } = dock;
   const center = Math.max(0, (height - size) / 2);
   const target = stage === 'results' ? 1 : 0;
@@ -163,16 +147,21 @@ export function ClassificationMovingStage({
           style={[styles.fill, { opacity }]}
         >
           {stage === 'progress' ? (
-            <View style={styles.fill} testID="medical-appointment-progress">
-              <ClassificationProgressCaption
-                saving={saving}
-                top={center + size + 8}
-                height={height}
-                fontScale={window.fontScale}
-              />
+            <View
+              style={styles.fill}
+              testID={progressRing ? undefined : 'medical-appointment-progress'}
+            >
+              {!progressRing && (
+                <ClassificationProgressCaption
+                  saving={saving}
+                  top={center + size + 8}
+                  height={height}
+                  fontScale={window.fontScale}
+                />
+              )}
             </View>
           ) : (
-            children(dock, interactive)
+            children?.(dock, interactive)
           )}
         </Animated.View>
       )}
@@ -217,7 +206,7 @@ export function ClassificationMovingStage({
             title={t('medicalAppointments.restartShort')}
             label={t('medicalAppointments.startAgain')}
             disabled={!interactive}
-            onPress={onRestart}
+            onPress={onRestart ?? (() => undefined)}
           />
         ) : stage === 'progress' || showingResults ? (
           <View
@@ -231,6 +220,7 @@ export function ClassificationMovingStage({
               total={total}
               saving={saving}
               size={size}
+              {...progressRing}
             />
           </View>
         ) : null}
