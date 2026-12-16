@@ -1,3 +1,4 @@
+import { captureOverviewPointCommit } from '../../routes/overview/overviewPointCommits';
 import { insertAbsentHealthObservations } from '@orot/storage';
 import {
   measureHealthSyncOperation,
@@ -71,6 +72,7 @@ export async function applyBloodPressureChanges(
       return { upserted: 0, deleted: 0, cursorAdvanced: true };
   }
 
+  const receipt = captureOverviewPointCommit(repository);
   let upserted = 0;
   let deleted = 0;
   await measureHealthSyncOperation(measureCommit, () =>
@@ -93,6 +95,8 @@ export async function applyBloodPressureChanges(
           ));
         if (inserted) {
           upserted = correlations.length * components.length;
+          for (const item of correlations)
+            for (const row of item.observations) receipt?.record(row);
         } else {
           for (const correlation of correlations) {
             const expectedIds = new Set(
@@ -106,6 +110,8 @@ export async function applyBloodPressureChanges(
               const next = preserveIngestedAt(existing, observation);
               if (next !== existing) {
                 await writer.put('health_observation', next);
+                receipt?.record(existing);
+                receipt?.record(next);
                 upserted += 1;
               }
             }
@@ -150,6 +156,7 @@ export async function applyBloodPressureChanges(
     ),
   );
 
+  receipt?.publish();
   return { upserted, deleted, cursorAdvanced };
 }
 

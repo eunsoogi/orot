@@ -1,5 +1,6 @@
 import {
   fitsBottomNavigationRow,
+  fittedPageRailRun,
   pageActionRailLayout,
   splitMeasuredPageActions,
   splitPageActions,
@@ -29,19 +30,19 @@ test('keeps a safe root rail when the complete bottom-anchored action group fits
   const withActions = navigationRailPresentation(layout, 0, true, 0, 2);
   expect(withActions.rightLayout).toEqual(layout);
   expect(withActions.pageLayout?.capacity).toBe(3);
-  // UIKit's spacer adds a 12pt gap before the first of two 48pt controls.
+  // Two adjacent controls require 108pt, not an extra 12pt outside the run.
   expect(
-    navigationRailPresentation({ ...layout, windowHeight: 382 }, 0, true, 0, 2)
+    navigationRailPresentation({ ...layout, windowHeight: 370 }, 0, true, 0, 2)
       .pageLayout?.capacity,
   ).toBe(2);
   expect(
-    navigationRailPresentation({ ...layout, windowHeight: 381 }, 0, true, 0, 2)
+    navigationRailPresentation({ ...layout, windowHeight: 369 }, 0, true, 0, 2)
       .pageLayout?.capacity,
   ).toBe(1);
   const page = withActions.pageLayout!;
-  expect(
-    layout.windowHeight - page.pageBottomInset - page.pageTopInset,
-  ).toBeGreaterThanOrEqual(120);
+  expect(layout.windowHeight - page.pageBottomInset - page.pageTopInset).toBe(
+    108,
+  );
   expect(
     navigationRailPresentation({ ...layout, windowHeight: 253 }, 0, true, 0, 0)
       .rightLayout,
@@ -78,9 +79,8 @@ test.each([
       actionCount,
     });
     const actionStackHeight =
-      actionCount *
-      (NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT +
-        NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING);
+      actionCount * NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT +
+      (actionCount - 1) * NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING;
     const pageActionBottom = height - layout.pageBottomInset;
     const pageActionTop = pageActionBottom - actionStackHeight;
     const rootBottom = height - bottom;
@@ -177,4 +177,56 @@ test('reserves a reachable overflow slot while preserving action order', () => {
     visible: [],
     overflow: ['add', 'save'],
   });
+});
+
+test('reserves both intervals for top versus bottom, including a trailing More', () => {
+  const bounds = {
+    height: 381,
+    top: 20,
+    bottom: 20,
+    rootTabs: true,
+    navigationCount: 0,
+  };
+  const top = { railAnchor: 'top' as const };
+  const bottom = { railAnchor: 'bottom' as const };
+  expect(
+    pageActionRailLayout({ ...bounds, actionCount: 2, actions: [top, top] })
+      .capacity,
+  ).toBe(2);
+  expect(
+    pageActionRailLayout({ ...bounds, actionCount: 2, actions: [top, bottom] })
+      .capacity,
+  ).toBe(1);
+  expect(
+    pageActionRailLayout({
+      ...bounds,
+      actionCount: 3,
+      actions: [top, top, top],
+    }).capacity,
+  ).toBe(1);
+  expect(
+    pageActionRailLayout({
+      ...bounds,
+      height: 382,
+      actionCount: 3,
+      actions: [top, top, top],
+    }).capacity,
+  ).toBe(2);
+});
+
+test('fits a changed displayed run without an extra interval or moving its owning edge', () => {
+  const frame = {
+    railAvailableHeight: 500,
+    railTopInset: 192,
+    railBottomInset: 188,
+  };
+  expect(fittedPageRailRun([{}], frame, 'start')).toEqual({
+    top: 192,
+    bottom: 260,
+  });
+  expect(fittedPageRailRun([{}], frame, 'end')).toEqual({
+    top: 264,
+    bottom: 188,
+  });
+  expect(fittedPageRailRun([{}], frame)).toEqual({ top: 192, bottom: 188 });
 });

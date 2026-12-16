@@ -4,13 +4,12 @@ import { observePromptCache } from './promptCacheObservation';
 import { guardProviderAuthorization } from './authorizedProvider';
 import { observeModelStage, type ModelStageObserver } from './modelStageDiagnostics';
 import { invokeProductionRequest } from '../langchain/production';
-import { NativeChatModelError } from '../langchain/chatModel';
+import { nativeModelFailure } from '../langchain/chatModelSupport';
 import type {
   LanguageModelProvider,
   LanguageModelRequest,
   LanguageModelResponse,
   LanguageModelStreamEvent,
-  ProviderErrorCode,
   TelemetryEvent,
   TelemetryOperation,
   TelemetrySink,
@@ -35,7 +34,7 @@ export type ModelCallOutcome =
   | { readonly status: 'cancelled'; readonly providerStop: ProviderStopObservation }
   | { readonly status: 'consent_required' }
   | { readonly status: 'budget_exceeded' }
-  | { readonly status: 'unavailable'; readonly errorCode: ProviderErrorCode };
+  | ({ readonly status: 'unavailable' } & ReturnType<typeof nativeModelFailure>);
 // Consent and payload-budget failures happen before the provider is invoked.
 type ProviderCallOutcome = Exclude<
   ModelCallOutcome,
@@ -92,10 +91,7 @@ async function observeAdapter(
   const observed = await observeUntilAbort(
     operation.then(
       (value) => ({ ok: true as const, value }),
-      (error: unknown) => ({
-        ok: false as const,
-        errorCode: error instanceof NativeChatModelError ? error.code : ('internal_error' as const),
-      }),
+      (error: unknown) => ({ ok: false as const, failure: nativeModelFailure(error) }),
     ),
     signal,
   );
@@ -104,7 +100,7 @@ async function observeAdapter(
   if (observed.kind === 'error') return { status: 'unavailable', errorCode: 'internal_error' };
   return observed.value.ok
     ? { status: 'response', response: observed.value.value }
-    : { status: 'unavailable', errorCode: observed.value.errorCode };
+    : { status: 'unavailable', ...observed.value.failure };
 }
 function recordTelemetry(
   sink: TelemetrySink | undefined,

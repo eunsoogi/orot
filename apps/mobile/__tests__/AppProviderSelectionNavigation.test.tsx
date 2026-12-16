@@ -1,3 +1,4 @@
+import { reportOrdinaryPhoneGeometry } from '../test-support/reportOrdinaryPhoneGeometry';
 import {
   chooseSystemOption,
   systemChoices,
@@ -88,6 +89,7 @@ test('routes Settings provider controls through shared Back', async () => {
   ).toBe(true);
   expect(screen.queryByTestId('chatgpt-account-action')).toBeNull();
   expect(screen.queryByTestId('chatgpt-account-sign-out')).toBeNull();
+  await reportOrdinaryPhoneGeometry();
   expect(getSharedBack().kind).toBe('gesture');
   await requestSharedBack();
   await waitFor(() =>

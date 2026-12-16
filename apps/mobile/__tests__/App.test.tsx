@@ -1,3 +1,4 @@
+import { reportOrdinaryPhoneGeometry } from '../test-support/reportOrdinaryPhoneGeometry';
 import {
   requestSharedBack,
   getSharedBack,
@@ -104,6 +105,7 @@ test('keeps Home compact and groups calendar and appointment management under th
   await waitFor(() => expect(loadAppointments).toHaveBeenCalledTimes(1));
   await selectTab('records');
   await fireEvent.press(screen.getByTestId('records-open-schedule'));
+  await reportOrdinaryPhoneGeometry();
   expect(screen.queryByTestId('records-section-tabs')).toBeNull();
   expect(getSharedBack().kind).toBe('gesture');
   expect(screen.queryByTestId('navigation-route-columns-route-1')).toBeNull();
@@ -115,7 +117,6 @@ test('keeps Home compact and groups calendar and appointment management under th
     '일정 분류',
   );
   expect(bridge.requestAccessAndListUpcomingEvents).not.toHaveBeenCalled();
-
   await fireEvent.press(screen.getByTestId('schedule-open-appointments'));
   expect(screen.getByRole('header', { name: '예약' })).toBeTruthy();
   expect(screen.queryByTestId('navigation-tab-schedule')).toBeNull();
@@ -137,7 +138,6 @@ test('refreshes authorized Calendar events at app startup without requesting acc
 
 test('opens provider settings from Settings and returns there on Back', async () => {
   await renderApp();
-
   await selectTab('settings');
   expect(screen.getByTestId('settings-title')).toBeTruthy();
   await fireEvent.press(screen.getByTestId('settings-open-provider'));
@@ -162,6 +162,7 @@ test('keeps consent-gated recording reachable from Records', async () => {
   await fireEvent.press(await screen.findByTestId('saved-recordings-new'));
   expect(await screen.findByRole('header', { name: '상담 녹음' })).toBeTruthy();
   expect(screen.getByTestId('navigation-keyboard-avoiding-root')).toBeVisible();
+  await reportOrdinaryPhoneGeometry();
   expect(screen.queryByTestId('navigation-back')).toBeNull();
   expect(getSharedBack().kind).toBe('gesture');
   expect(screen.queryByTestId('recording-back')).toBeNull();

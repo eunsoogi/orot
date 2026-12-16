@@ -13,6 +13,7 @@ import { settleNavigationRequest } from './nativeNavigationActions';
 import * as menuObservation from './navigationTestObservation';
 import { navigationPageOverflowAction } from './navigationPageOverflowAction';
 import {
+  fittedPageRailRun,
   splitMeasuredPageActions,
   splitPageActions,
 } from './navigationPageActionLayout';
@@ -31,6 +32,7 @@ export function NavigationPageActionDock({
   navigationActions = [],
   onRowMetrics,
   routeKey,
+  railAlignment,
   surface: Surface,
   surfaceProps,
 }: {
@@ -48,6 +50,7 @@ export function NavigationPageActionDock({
     height: number;
   }) => void;
   routeKey: string;
+  railAlignment?: 'start' | 'end';
   surface: NavigationSurface;
   surfaceProps: Partial<NavigationGlassSurfaceProps>;
 }) {
@@ -189,11 +192,12 @@ export function NavigationPageActionDock({
   ]);
   // React page actions use the same dock allocation as the native surface.
   const side = surfaceProps.layoutMode;
+  const fitted = fittedPageRailRun(shown, surfaceProps, railAlignment);
   const railPosition =
     side === 'left' || side === 'right'
       ? {
-          top: surfaceProps.railTopInset,
-          bottom: surfaceProps.railBottomInset,
+          top: fitted.top,
+          bottom: fitted.bottom,
           ...(side === 'left'
             ? { left: surfaceProps.railRightInset }
             : { right: surfaceProps.railRightInset }),
@@ -204,6 +208,8 @@ export function NavigationPageActionDock({
   return (
     <Surface
       {...surfaceProps}
+      railTopInset={fitted.top}
+      railBottomInset={fitted.bottom}
       clearChrome
       actions={descriptors}
       isPageDock

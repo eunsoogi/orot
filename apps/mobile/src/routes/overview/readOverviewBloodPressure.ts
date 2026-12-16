@@ -17,13 +17,19 @@ import type { OverviewMetricProjection } from './metricProjection';
 export const overviewBloodPressureRowLimit = 5000;
 
 const field = (path: string) => `json_extract(r.payload_json, '$.${path}')`;
+const overviewBloodPressureRow = `${currentEvidenceCondition('health_observation')}
+       AND ${field('concept')} IN ('blood pressure systolic',
+         'blood pressure diastolic')
+       AND ${field('observationKind')} = 'measurement'
+       AND ${field('value.kind')} = 'quantity'
+       AND json_type(r.payload_json, '$.value.amount') IN ('integer', 'real')`;
 
 /** Read stored components on the caller's snapshot; no HealthKit query and no
  * network. Pairing happens before any aggregate so both daily means always
  * describe the same measurements (the generic quantity read cannot). */
 export async function readOverviewBloodPressure(
   tx: SqlExecutor,
-  report: OverviewChartHealthContext,
+  report: Pick<OverviewChartHealthContext, 'window' | 'days' | 'limitations'>,
   window: { readonly fromInclusive: string; readonly toExclusive: string },
 ): Promise<{
   bloodPressure?: OverviewMetricProjection;
@@ -39,12 +45,7 @@ export async function readOverviewBloodPressure(
        ${field('provenance.source.sourceIdentifier')} AS identifier,
        ${field('provenance.source.sourceName')} AS name
      FROM health_observations r
-     WHERE ${currentEvidenceCondition('health_observation')}
-       AND ${field('concept')} IN ('blood pressure systolic',
-         'blood pressure diastolic')
-       AND ${field('observationKind')} = 'measurement'
-       AND ${field('value.kind')} = 'quantity'
-       AND json_type(r.payload_json, '$.value.amount') IN ('integer', 'real')
+     WHERE ${overviewBloodPressureRow}
        AND ${at} >= ? AND ${at} < ?
      ORDER BY ${at} DESC, r.id
      LIMIT ?`,
@@ -100,4 +101,28 @@ export async function readOverviewBloodPressure(
   );
   if (unpaired) return { bloodPressureEmpty: 'unpaired' };
   return projection ? { bloodPressure: projection } : {};
+}
+
+/** A future component, including one-sided or mixed-unit input, can change the
+ * exact paired chart or its absence/evidence state without any new write. */
+export async function captureOverviewBloodPressureClock(
+  tx: SqlExecutor,
+  now: Date,
+  midnight: Date,
+): Promise<number | undefined> {
+  const at = localQueryTimestampKeyExpression('r.effective_at');
+  const { rows } = await tx.execute(
+    `SELECT r.effective_at FROM health_observations r
+     WHERE ${overviewBloodPressureRow} AND ${at} >= ? AND ${at} < ?
+     ORDER BY ${at} LIMIT 1`,
+    [
+      localQueryTimestampKey(now.toISOString()),
+      localQueryTimestampKey(midnight.toISOString()),
+    ],
+  );
+  const value = rows[0]?.effective_at;
+  if (typeof value !== 'string') return;
+  const instant = Date.parse(value);
+  // The canonical BP read is half-open at 'now'; equality is still excluded.
+  if (Number.isFinite(instant) && instant >= now.getTime()) return instant + 1;
 }

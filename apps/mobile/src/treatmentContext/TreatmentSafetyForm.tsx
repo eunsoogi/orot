@@ -1,12 +1,12 @@
+import { PillTextInput } from '../layout/PillTextInput';
 import { useState } from 'react';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import type { SafetyPolicyInput } from '@orot/domain';
 import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
 import { AppText } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { appSpacing } from '../layout/appSpacing';
-import { appRadii } from '../layout/appRadii';
 
 const populations = [
   ['adult_not_pregnant', 'treatmentSafety.adult'],
@@ -100,21 +100,21 @@ export function TreatmentSafetyForm({
       <AppText accessibilityRole="header">
         {t('treatmentSafety.currentReading')}
       </AppText>
-      <TextInput
+      <PillTextInput
         accessibilityLabel={t('treatmentSafety.systolic')}
         placeholder={t('treatmentSafety.systolic')}
         placeholderTextColor={appColors.secondary}
-        style={styles.input}
+        tone="background"
         keyboardType="decimal-pad"
         editable={!disabled}
         value={systolic}
         onChangeText={setSystolic}
       />
-      <TextInput
+      <PillTextInput
         accessibilityLabel={t('treatmentSafety.diastolic')}
         placeholder={t('treatmentSafety.diastolic')}
         placeholderTextColor={appColors.secondary}
-        style={styles.input}
+        tone="background"
         keyboardType="decimal-pad"
         editable={!disabled}
         value={diastolic}
@@ -163,11 +163,4 @@ export function TreatmentSafetyForm({
 
 const styles = StyleSheet.create({
   group: { gap: appSpacing.sm },
-  input: {
-    color: appColors.text,
-    backgroundColor: appColors.background,
-    padding: appSpacing.md,
-    borderRadius: appRadii.sm,
-    minHeight: 44,
-  },
 });

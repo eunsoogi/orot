@@ -1,3 +1,4 @@
+import { reportOrdinaryPhoneGeometry } from '../test-support/reportOrdinaryPhoneGeometry';
 import {
   requestSharedBack,
   expectSharedBackEnabled,
@@ -75,6 +76,7 @@ test('routes recording from Records through the shared Back gesture', async () =
   await fireEvent.press(screen.getByTestId('records-open-saved-recordings'));
   await fireEvent.press(await screen.findByTestId('saved-recordings-new'));
   expect(await screen.findByRole('header', { name: '상담 녹음' })).toBeTruthy();
+  await reportOrdinaryPhoneGeometry();
   expect(screen.queryByTestId('navigation-back')).toBeNull();
   expect(getSharedBack().kind).toBe('gesture');
   expect(screen.queryByTestId('recording-back')).toBeNull();
@@ -108,6 +110,7 @@ test('routes imported health records through the shared back action', async () =
   await openRecords();
   await fireEvent.press(screen.getByTestId('records-open-health-library'));
   expect(await screen.findByTestId('health-records-title')).toBeTruthy();
+  await reportOrdinaryPhoneGeometry();
   expect(screen.queryByTestId('navigation-back')).toBeNull();
   expect(getSharedBack().kind).toBe('gesture');
   expect(screen.queryByTestId('health-records-back')).toBeNull();

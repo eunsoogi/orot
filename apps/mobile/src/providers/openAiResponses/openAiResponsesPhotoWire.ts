@@ -7,7 +7,7 @@ import type {
 import { isRecord } from '../apiKey/wireJson';
 import { ApiConnectionError } from '../apiKey/apiKeyHttp';
 
-import { isDocumentedResponsesImageModel } from './openAiResponsesIdentity';
+import { isResponsesCatalogModelId } from './openAiResponsesIdentity';
 
 const endpoint = 'https://api.openai.com/v1/responses';
 const maxOutputChars = 12_000;
@@ -20,7 +20,7 @@ export function responsesPhotoRequest(
 ): ApiHttpRequest | null {
   const photos = captureDirectPhotoGroup(jpegBase64s);
   if (
-    !isDocumentedResponsesImageModel(model) ||
+    !isResponsesCatalogModelId(model) ||
     !photos ||
     !text.trim() ||
     text.length > 4000 ||

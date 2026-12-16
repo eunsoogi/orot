@@ -8,7 +8,7 @@ import {
 const photos = [cleanJpeg(1), cleanJpeg(2)];
 const request = responsesPhotoRequest(
   'synthetic-key',
-  'gpt-6.1-terra',
+  'ft:future-menu:synthetic:snapshot',
   '메뉴 이름만',
   photos,
 )!;
@@ -26,13 +26,13 @@ async function* wire(packets: readonly ApiHttpStreamPacket[]) {
   yield* packets;
 }
 
-test('exact documented photo model sends one ordered Responses request without history, storage, tools or Decisions', () => {
+test('an opaque provider photo model sends one ordered Responses request without history, storage, tools or Decisions', () => {
   expect(request.url).toBe('https://api.openai.com/v1/responses');
   expect(request.headers).toMatchObject({
     Authorization: 'Bearer synthetic-key',
   });
   expect(JSON.parse(request.body!)).toEqual({
-    model: 'gpt-6.1-terra',
+    model: 'ft:future-menu:synthetic:snapshot',
     store: false,
     stream: true,
     max_output_tokens: 1024,
@@ -51,10 +51,10 @@ test('exact documented photo model sends one ordered Responses request without h
     ],
   });
   expect(
-    responsesPhotoRequest('key', 'gpt-6.1-terra-fictional', 'menu', photos),
+    responsesPhotoRequest('key', 'invalid model id', 'menu', photos),
   ).toBeNull();
   expect(
-    responsesPhotoRequest('key', 'gpt-6.1-terra', 'menu', [
+    responsesPhotoRequest('key', 'ft:future-menu:synthetic:snapshot', 'menu', [
       'https://example.test/image',
     ]),
   ).toBeNull();

@@ -1,3 +1,4 @@
+import { FloatingModalActionHeader } from '../layout/FloatingModalActionHeader';
 import {
   useCallback,
   useContext,
@@ -217,7 +218,13 @@ function ArchivedPairedDetailBody({
           rail?.content,
         ]}
       >
-        {!rail && closeControl}
+        {!rail && (
+          <FloatingModalActionHeader
+            includeSideInsets
+            label={label}
+            onPress={close}
+          />
+        )}
         <ScrollView>
           <ConversationA2UISurface root={body} />
         </ScrollView>

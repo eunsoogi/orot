@@ -88,10 +88,7 @@ export function createQuestionCardStyles(
     },
     rationaleInput: {
       minHeight: tokens.minTouchTarget,
-      padding: tokens.spacing.md,
-      borderWidth: 1,
-      borderColor: colors.border,
-      borderRadius: tokens.radii.control,
+      paddingVertical: tokens.spacing.md,
       color: colors.textMuted,
       fontSize: tokens.typography.sizes.body,
       textAlignVertical: 'top',
