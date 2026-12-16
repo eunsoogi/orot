@@ -20,22 +20,10 @@ export const possibilityAdministrativeCitation =
 export const possibilityUnverifiedIntake = 'possibility_unverified_intake';
 type Task = TaskResponderContract<GroundedRagAnswer>;
 const originalTasks = new WeakMap<Task, Task>();
-// Stream ordering and period guidance are independent replay identities.
-// A combined fresh version carries both, so it never reuses either name.
-const ordered = ['84-ordered', '88-ordered', '88-ordered-p1'] as const;
-const periodGuided = ['86p1', '88p1'] as const;
-const mixed = [
-  '73',
-  '75',
-  '77',
-  '78',
-  '84',
-  '86',
-  '88',
-  ...periodGuided,
-  ...ordered,
-] as const;
-
+// Ordered (early stop) and p1 (period guidance) replay as separate identities.
+const earlier = ['73', '75', '77', '78', '84', '86', '88', '86p1'] as const;
+const later = ['88p1', '84-ordered', '88-ordered', '88-ordered-p1'] as const;
+const mixed = [...earlier, ...later] as const;
 const administrativeObservationStatuses: ReadonlySet<unknown> = new Set([
   'not_interacted',
   'notification_not_sent',
