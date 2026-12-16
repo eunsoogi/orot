@@ -153,9 +153,7 @@ test.each(['privacy', 'stay-then-discard', 'save'] as const)(
           ),
         ).toBeNull();
         expect(
-          within(
-            screen.getByTestId('provider-selection-scroll-lane'),
-          ).queryByTestId('provider-selection-confirm'),
+          within(screen.getByTestId('settings-provider-screen')).queryByTestId('provider-selection-confirm'),
         ).toBeNull();
         if (outcome === 'save') {
           await fireEvent.press(save);

@@ -1,10 +1,10 @@
+import { openSavedWebSettingsFixture } from '../../../providers/selection/testSupport/SavedWebSearchRoundTrip.fixture';
 import {
   chooseSystemOption,
   systemChoices,
 } from '../../../layout/testSupport/systemSelectionTestSupport';
 import { saveFeatureModel } from '../../../routes/testSupport/featureModelPersistence';
 import { openFeatureModelChoices } from '../../../routes/testSupport/openFeatureModelChoices';
-import { openSavedWebSettingsFixture } from '../../../providers/selection/testSupport/SavedWebSearchRoundTrip.fixture';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import { AccessibilityInfo } from 'react-native';
 import App from '../../../../App';
