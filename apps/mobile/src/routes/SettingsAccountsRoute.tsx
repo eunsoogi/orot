@@ -1,66 +1,205 @@
-import { useState } from 'react';
-import { ProviderSelectionFlow } from '../providers/selection';
-import type {
-  ProviderSelection,
-  ProviderSelectionOption,
-} from '../providers/selection';
-import type { ProviderSelectionNavigationState } from '../providers/selection/ProviderSelectionFlow';
-import type { AiFeatureServiceDependencies } from '../aiFeatures/integration/featureServices';
+import { useEffect, useState, type ReactNode } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
-import type { NavigationRouteActions } from '../navigation/NavigationRouteAdapter';
+import { AdaptiveColumns } from '../layout/AdaptiveColumns';
+import { AppText } from '../layout/AppText';
+import { PageHeading } from '../layout/PageHeading';
+import { appColors } from '../layout/appColors';
+import { appSpacing } from '../layout/appSpacing';
+import { settingsPageStyles } from '../layout/settingsPagePresentation';
 import { useNavigationLeaveStateRegistration } from '../navigation';
-import type { AppNavigationRoute } from './appNavigationRoute';
+import { NavigationRouteScrollView } from '../navigation/NavigationRouteScrollView';
+import { nativeChatGPTSelectionServices } from '../providers/selection/chatGPTServices';
+import { apiKeyProviders } from '../providers/apiKey/apiKeyProviderRegistry';
+import { apiKeyCredentialStore } from '../providers/apiKey/apiKeyCredentialStore';
+import { OpenAIApiKeyAccountCard } from '../voiceSettings/OpenAIApiKeyAccountCard';
+import { RegistryApiKeyAccountCard } from '../providers/apiKey/RegistryApiKeyAccountCard';
+import { openAIApiKeyAccountAdapter } from '../voiceSettings/openAIApiKeyAccount';
+import type { ApiKeyProviderId } from '../providers/apiKey/apiKeyProviderTypes';
+import type { AiFeatureServiceDependencies } from '../aiFeatures/integration/featureServices';
+import { SettingsRouteRow } from './SettingsRouteRows';
+import { settingsListSurface } from './settingsListColors';
 
-interface SettingsAccountsRouteProps {
-  readonly actions: NavigationRouteActions<AppNavigationRoute>;
-  readonly serviceDependencies?: AiFeatureServiceDependencies;
-  readonly onSelectionCommitted: (
-    selection: ProviderSelection,
-    provider: ProviderSelectionOption['provider'],
-  ) => void;
+type ProviderId = 'chatgpt' | 'openai-api' | ApiKeyProviderId;
+export type SettingsAccountDetailRoute = `settings-account-${ProviderId}`;
+type ConnectionState =
+  'checking' | 'connected' | 'disconnected' | 'unavailable';
+type ChatGPTServices = NonNullable<
+  NonNullable<AiFeatureServiceDependencies['selectedAi']>['chatGPTServices']
+>;
+
+const providers = [
+  { id: 'chatgpt', name: 'ChatGPT', symbol: 'bubble.left', tone: 'purple' },
+  { id: 'openai-api', name: 'OpenAI API', symbol: 'key.fill', tone: 'blue' },
+  ...apiKeyProviders.map(descriptor => ({
+    id: descriptor.id,
+    name: descriptor.displayName,
+    symbol: descriptor.id === 'anthropic-api' ? 'sparkle' : 'sparkles',
+    tone: 'purple' as const,
+  })),
+] as const;
+
+async function readConnection(
+  id: ProviderId,
+  chatGPT: ChatGPTServices,
+): Promise<boolean> {
+  if (id === 'chatgpt') {
+    return (await chatGPT.listAccounts()).some(
+      account => !account.requiresSignIn && account.hasDirectPlanAccess,
+    );
+  }
+  if (id === 'openai-api')
+    return (await openAIApiKeyAccountAdapter.status()).connected;
+  const descriptor = apiKeyProviders.find(candidate => candidate.id === id);
+  if (!descriptor) throw new Error('Unknown external provider');
+  return (await apiKeyCredentialStore(descriptor).status()).connected;
 }
 
-/** Keeps account authentication guarded while hiding unrelated model choices. */
-export function SettingsAccountsRoute({
-  actions,
-  serviceDependencies,
-  onSelectionCommitted,
-}: SettingsAccountsRouteProps) {
-  const [state, setState] = useState<ProviderSelectionNavigationState>({
-    hasPendingSelection: false,
-    isSavingSelection: false,
-    isSigningIn: false,
+function useAccountPageNavigation() {
+  useNavigationLeaveStateRegistration({
+    canLeave: true,
+    hasUnsavedChanges: false,
+    isRecording: false,
+    hasOngoingOperation: false,
     revision: 0,
     inputRevision: 0,
   });
-  useNavigationLeaveStateRegistration({
-    canLeave: !state.isSavingSelection,
-    hasUnsavedChanges: state.hasPendingSelection,
-    isRecording: false,
-    hasOngoingOperation: state.isSigningIn,
-    ongoingOperationKind: state.isSigningIn ? 'account-connection' : undefined,
-    revision: state.revision,
-    inputRevision: state.inputRevision,
-  });
+}
 
+function AccountPage({
+  children,
+  title,
+  testID,
+}: {
+  readonly children: ReactNode;
+  readonly title: string;
+  readonly testID: string;
+}) {
   return (
-    <ProviderSelectionFlow
-      presentation="settings-accounts"
-      navigationRouteKey={actions.route.key}
-      onBack={async () => {
-        await actions.onBack().catch(() => undefined);
-      }}
-      onNavigationStateChange={setState}
-      onSelectionCommitted={async (selection, provider) => {
-        onSelectionCommitted(selection, provider);
-        await actions.onBack().catch(() => undefined);
-      }}
-      safeAreaHandledByParent
-      screenIntroduction={t('settings.accountsSummary')}
-      screenTitle={t('settings.accounts')}
-      selectionStore={serviceDependencies?.selectedAi?.selectionStore}
-      chatGPTServices={serviceDependencies?.selectedAi?.chatGPTServices}
-      loadAppleOption={serviceDependencies?.selectedAi?.loadAppleOption}
-    />
+    <NavigationRouteScrollView testID={testID}>
+      <AdaptiveColumns
+        testID={testID + '-panels'}
+        primary={
+          <View style={styles.page}>
+            <PageHeading>{title}</PageHeading>
+            {children}
+          </View>
+        }
+      />
+    </NavigationRouteScrollView>
   );
 }
+
+/** The list owns only plain connection states; credential forms mount on their own routes. */
+export function SettingsAccountsRoute({
+  active,
+  chatGPTServices = nativeChatGPTSelectionServices,
+  onOpen,
+}: {
+  readonly active: boolean;
+  readonly chatGPTServices?: ChatGPTServices;
+  readonly onOpen: (route: SettingsAccountDetailRoute) => void;
+}) {
+  useAccountPageNavigation();
+  const [states, setStates] = useState<{
+    owner: ChatGPTServices;
+    values: Partial<Record<ProviderId, ConnectionState>>;
+  }>(() => ({ owner: chatGPTServices, values: {} }));
+  useEffect(() => {
+    if (!active) return;
+    let current = true;
+    for (const { id } of providers) {
+      function publish(status: ConnectionState) {
+        if (!current) return;
+        setStates(previous => ({
+          owner: chatGPTServices,
+          values: {
+            ...(previous.owner === chatGPTServices ? previous.values : {}),
+            [id]: status,
+          },
+        }));
+      }
+      readConnection(id, chatGPTServices).then(
+        connected => publish(connected ? 'connected' : 'disconnected'),
+        () => publish('unavailable'),
+      );
+    }
+    return () => {
+      current = false;
+    };
+  }, [active, chatGPTServices]);
+
+  return (
+    <AccountPage
+      title={t('settings.externalProviders')}
+      testID="settings-accounts-screen"
+    >
+      <View
+        style={settingsListSurface}
+        testID="settings-external-provider-list"
+      >
+        {providers.map(({ id, name, symbol, tone }, index) => {
+          const value =
+            (states.owner === chatGPTServices
+              ? states.values[id]
+              : undefined) ?? 'checking';
+          const status = t(`provider.accounts.status.${value}`);
+          return (
+            <SettingsRouteRow
+              key={id}
+              testID={`settings-external-provider-${id}`}
+              title={name}
+              symbol={symbol}
+              tone={tone}
+              last={index === providers.length - 1}
+              accessibilityLabel={t('provider.accounts.rowLabel', {
+                name,
+                status,
+              })}
+              accessory={<AppText style={styles.status}>{status}</AppText>}
+              onPress={() => {
+                if (active) onOpen(`settings-account-${id}`);
+              }}
+            />
+          );
+        })}
+      </View>
+    </AccountPage>
+  );
+}
+
+export function SettingsApiAccountRoute({
+  route,
+}: {
+  readonly route: Exclude<
+    SettingsAccountDetailRoute,
+    'settings-account-chatgpt'
+  >;
+}) {
+  useAccountPageNavigation();
+  const id = route.slice('settings-account-'.length);
+  const provider = providers.find(candidate => candidate.id === id);
+  if (!provider) return null;
+  const descriptor = apiKeyProviders.find(candidate => candidate.id === id);
+  return (
+    <AccountPage title={provider.name} testID="settings-api-account-screen">
+      {id === 'openai-api' ? (
+        <OpenAIApiKeyAccountCard hideHeading />
+      ) : descriptor ? (
+        <RegistryApiKeyAccountCard
+          store={apiKeyCredentialStore(descriptor)}
+          hideHeading
+        />
+      ) : null}
+    </AccountPage>
+  );
+}
+
+const styles = StyleSheet.create({
+  page: {
+    ...settingsPageStyles.inset,
+    gap: appSpacing.xl,
+    paddingBottom: appSpacing.xl,
+  },
+  status: { color: appColors.secondary, flexShrink: 1, maxWidth: '45%' },
+});

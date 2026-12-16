@@ -25,6 +25,7 @@ export type AppNavigationRoute =
   | 'medical-manual'
   | 'settings-provider'
   | 'settings-accounts'
+  | SettingsAccountDetailRoute
   | 'settings-display-mode'
   | 'settings-privacy'
   | 'settings-privacy-policy'
@@ -51,3 +52,5 @@ export function allowsAppNavigationRoute(name: string): boolean {
     'medical-document-import',
   ].includes(name);
 }
+
+import type { SettingsAccountDetailRoute } from './SettingsAccountsRoute';

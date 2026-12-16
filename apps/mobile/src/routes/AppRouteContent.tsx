@@ -177,6 +177,10 @@ export function AppRouteContent(routeProps: AppRouteContentProps) {
         />
       );
     case 'settings-accounts':
+    case 'settings-account-chatgpt':
+    case 'settings-account-openai-api':
+    case 'settings-account-anthropic-api':
+    case 'settings-account-gemini-api':
     case 'settings-provider':
     case 'settings-privacy':
     case 'settings-privacy-policy':
@@ -190,6 +194,7 @@ export function AppRouteContent(routeProps: AppRouteContentProps) {
     case 'settings-backup':
       return (
         <SettingsDetailsRoute
+          active={active}
           actions={actions}
           calendarSync={calendarSync}
           onSelectionCommitted={onProviderSelectionCommitted}

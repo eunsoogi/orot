@@ -27,6 +27,10 @@ export const appContentLayoutOwner: NavigationRouteLayoutPolicy<string> = (
   // Source detail measures its selector and saved-content panels against native usable regions.
   return route.name === 'settings-provider' ||
     route.name === 'settings-accounts' ||
+    route.name === 'settings-account-chatgpt' ||
+    route.name === 'settings-account-openai-api' ||
+    route.name === 'settings-account-anthropic-api' ||
+    route.name === 'settings-account-gemini-api' ||
     route.name === 'appointments' ||
     // Menu analysis centers its progress ring in the usable lane; consent scrolls inside it.
     route.name === 'diet-menu-analysis' ||
