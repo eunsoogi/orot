@@ -1,5 +1,4 @@
 import { isSendablePhotoJPEG } from '../aiFeatures/integration/conversationModelPhotoInput';
-import { resolveFeaturePhotoInput } from '../aiFeatures/integration/featurePhotoInput';
 import {
   captureMealMenuConsentValidity,
   dayPhotoScope,
@@ -8,12 +7,11 @@ import {
 import type { SupportedPhotoInput } from './mealMenuRecognitionGate';
 import { sendUntilAborted } from './mealMenuRecognitionSend';
 import type { DayPhoto } from './mealPhotoNative';
+import { resolveDietClassificationPhoto } from './dietClassificationModel';
 
 // The photo adapter is shared, but the selected destination and grant are independent.
 export async function dayModel() {
-  const { resolveCalendarModel } =
-    require('../calendarModelSettings/resolveCalendarModel') as typeof import('../calendarModelSettings/resolveCalendarModel');
-  return resolveFeaturePhotoInput(await resolveCalendarModel());
+  return resolveDietClassificationPhoto();
 }
 export const dayConsent = () => localMealMenuRecognitionConsent(dayPhotoScope);
 export type Verdict = 'food' | 'other' | 'unsure';

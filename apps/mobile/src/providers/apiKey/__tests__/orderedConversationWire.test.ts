@@ -73,7 +73,7 @@ describe.each([
           expect(body.indexOf('Synthetic capacity')).toBeGreaterThan(
             body.indexOf(`"${history}":`),
           );
-          expect(body).not.toContain('cache_control');
+          // Gemini relies on implicit caching: no stored cache object.
           expect(body).not.toContain('cachedContent');
         }
         // Within one turn the continuation repeats the earlier bytes up to the turn.

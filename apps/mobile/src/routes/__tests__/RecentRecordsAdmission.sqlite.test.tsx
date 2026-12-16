@@ -3,9 +3,10 @@ import '../../../test-support/mocks/safeArea';
 import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { readProtectedRecentMaterialPage } from '../../generatedReports/certifiedRecentMaterialPage';
 import { loadRecentMaterial } from '../../generatedReports/recentMaterialReader';
-import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import type { PropsWithChildren } from 'react';
 import { AppState } from 'react-native';
+import { voiceSettingsStore } from '../../voiceSettings/voiceSettingsStore';
 import type { RecentMaterialReadyLease } from '../../generatedReports/certifiedRecentMaterialPage';
 import { createNavigationController } from '../../navigation/navigationController';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
@@ -67,6 +68,16 @@ test.each(['settles', 'native-lock'] as const)(
       );
     }
     let write: Promise<unknown> | undefined;
+    const voiceLoad = jest
+      .spyOn(voiceSettingsStore, 'loadVoicePairPresentation')
+      .mockResolvedValue({
+        settings: {
+          mode: 'local',
+          model: 'apple-system-speech',
+          hasApiKey: false,
+        },
+        pairPresentationCurrent: null,
+      });
     let mounted: Awaited<ReturnType<typeof renderRecords>> | undefined;
     try {
       await prepareBorrowedDatabase(f.database);
@@ -102,9 +113,13 @@ test.each(['settles', 'native-lock'] as const)(
       await act(() => {
         controller.push('settings-provider');
       });
-      await fireEvent.press(await screen.findByTestId('model-tab-voice'));
+      const provider = await screen.findByTestId(
+        'voice-feature-model-provider',
+      );
+      await waitFor(() => expect(provider).toBeEnabled());
+      await fireEvent.press(provider);
       expect(
-        await screen.findByTestId('voice-model-group-openai-api'),
+        await screen.findByTestId('voice-feature-model-provider-choices'),
       ).toBeTruthy();
       verify.mockClear();
       write = f.database.execute(update);
@@ -129,6 +144,7 @@ test.each(['settles', 'native-lock'] as const)(
         ),
       ).toBeNull();
     } finally {
+      voiceLoad.mockRestore();
       release.resolve();
       await write?.catch(() => undefined);
       await mounted?.unmount();

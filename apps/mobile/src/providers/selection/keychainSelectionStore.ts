@@ -21,7 +21,6 @@ import type {
   ProviderSelection,
   ProviderSelectionStore,
 } from './types';
-
 const KEYCHAIN_SERVICE = 'com.orot.mobile.provider-selection.v1';
 const KEYCHAIN_ACCOUNT = 'provider-selection';
 const owners = new Map<
@@ -36,7 +35,6 @@ function selectionOwner(service: string) {
   }
   return owner;
 }
-
 const selectionWrites = new Map<string, Promise<unknown>>();
 /** Same-service writers must settle in request order; unrelated slots stay independent. */
 function serializeSelectionWrite<T>(service: string, write: () => Promise<T>) {
@@ -50,7 +48,6 @@ function serializeSelectionWrite<T>(service: string, write: () => Promise<T>) {
   selectionWrites.set(service, next);
   return next;
 }
-
 export class KeychainProviderSelectionStore implements ProviderSelectionStore {
   /** Each feature owns its selection; credentials are never stored in this item. */
   constructor(private readonly service = KEYCHAIN_SERVICE) {}
@@ -58,14 +55,21 @@ export class KeychainProviderSelectionStore implements ProviderSelectionStore {
     const current = this.liveWitness();
     return bindSavedSelection(await this.inspect(), current);
   }
-
+  /** A fallback may inherit only a truly absent slot, never a malformed or replaced record. */
+  async loadStrict(): Promise<ProviderSelection | null> {
+    const current = this.liveWitness();
+    if (!current) throw new Error('The saved model selection is changing.');
+    const inspected = await this.inspect();
+    if (!current() || !inspected.readable)
+      throw new Error('The saved model selection is unavailable.');
+    return bindSavedSelection(inspected, current);
+  }
   subscribeChanges(listener: () => void) {
     return selectionOwner(this.service).subscribe(listener);
   }
   liveWitness() {
     return selectionOwner(this.service).capture();
   }
-
   private async inspect() {
     const credentials = await getGenericPassword({ service: this.service });
     if (credentials === false) return { selection: null, readable: true };
@@ -78,7 +82,6 @@ export class KeychainProviderSelectionStore implements ProviderSelectionStore {
       readable: parsed !== null,
     };
   }
-
   private async write(
     value: ProviderSelection | null,
     previous?: Parameters<typeof encodeSelection>[1],

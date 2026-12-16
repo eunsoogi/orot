@@ -27,14 +27,13 @@ import {
   captureLiveResponsesOwner,
   observeLiveResponsesSettings,
 } from './liveResponsesSettingsState';
-
 const loading = { kind: 'loading' } as const;
-
 export function LiveToolsConsentStatus({
   revision,
   completedReview,
   unavailableOffline = false,
   reviewDisabled,
+  showReview = true,
   onReview,
 }: {
   readonly revision: number;
@@ -44,6 +43,7 @@ export function LiveToolsConsentStatus({
   };
   readonly unavailableOffline?: boolean;
   readonly reviewDisabled: boolean;
+  readonly showReview?: boolean;
   readonly onReview: () => void;
 }) {
   const [loaded, setLoaded] = useState<{
@@ -204,7 +204,7 @@ export function LiveToolsConsentStatus({
           <Text>{body}</Text>
         </View>
       ) : null}
-      {required ? (
+      {required && showReview ? (
         <Button
           title={t('modelSettings.liveToolsReviewAction')}
           accessibilityHint={t(

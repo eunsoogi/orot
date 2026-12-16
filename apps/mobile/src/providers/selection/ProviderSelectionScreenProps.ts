@@ -12,6 +12,7 @@ import type {
 /** Route-owned selection inputs shared by the model settings screen. */
 export interface ProviderSelectionScreenProps {
   readonly presentation?: ProviderSelectionPresentation;
+  readonly featureSections?: boolean;
   readonly screenTitle?: string;
   readonly screenIntroduction?: string;
   readonly navigationRouteKey?: string;

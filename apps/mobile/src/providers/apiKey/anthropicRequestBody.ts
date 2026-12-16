@@ -69,16 +69,16 @@ function toAnthropicMessages(
 export function anthropicRequestBody(
   modelId: string,
   request: LanguageModelRequest,
-  cachePolicy: 'disabled' | 'authorized' = 'disabled',
 ) {
   const system = systemText(request.messages);
   const messages = toAnthropicMessages(request.messages);
   const first = messages[0];
-  // The production wire does not opt in. A synthetic authorized serialization
-  // can place one marker after tools + system, and one after real history.
+  // Every request that reaches this wire already passed the provider's
+  // existing permission check. An ordered Conversation request with tools gets
+  // one marker after tools + system and one after real history, by default.
   // No top-level auto marker, explicit TTL or marker on the current turn.
+  // https://platform.claude.com/docs/en/build-with-claude/prompt-caching
   const cache =
-    cachePolicy === 'authorized' &&
     request.conversationPrefix &&
     request.tools?.length &&
     system &&

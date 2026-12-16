@@ -20,7 +20,11 @@ import {
   compactOrdinaryTask,
   conversationTaskForRequest,
   freshCompactOrdinaryConversationTask,
+  orderedCompactEvidenceLookupTask,
+  orderedEvidenceLookupTask,
   ordinaryEvidenceLookupTask,
+  prefixedCompactEvidenceLookupTask,
+  prefixedEvidenceLookupTask,
   withStreamedEvidenceLookup,
 } from './compactOrdinaryConversation';
 
@@ -41,24 +45,56 @@ const standard = withVersionedConversationPrompt(
 const compact = compactOrdinaryTask(standard, '87');
 const streamed = withStreamedEvidenceLookup(standard, '88');
 const streamedCompact = compactOrdinaryTask(streamed, '89');
-const historical = [standard, compact, streamed, streamedCompact];
+const ordered = withStreamedEvidenceLookup(standard, '88-ordered');
+const orderedCompact = compactOrdinaryTask(ordered, '89-ordered');
+// Saved before the shared period correction, so these replay the old tools.
+const historical = [
+  standard,
+  compact,
+  streamed,
+  streamedCompact,
+  ordered,
+  orderedCompact,
+];
 
 // Version the period contract independently of the answer and stream layout.
 // Reuse each layout's hooks, including its own mandatory lookup instructions.
-const prompt = standard.systemPrompt.replace(
-  'copy the user’s quantity and unit directly',
-  'copy the positive integer count and unit from the question',
+const periodPrompt = (task: Task) =>
+  task.systemPrompt.replace(
+    'copy the user’s quantity and unit directly',
+    'copy the positive integer count and unit from the question',
+  );
+const shared = withVersionedConversationPrompt(
+  standard,
+  periodPrompt(standard),
+  '86p1',
 );
-const shared = withVersionedConversationPrompt(standard, prompt, '86p1');
-const sharedStream = withVersionedConversationPrompt(streamed, prompt, '88p1');
+const sharedStream = withVersionedConversationPrompt(
+  streamed,
+  periodPrompt(standard),
+  '88p1',
+);
+// An ordered stream that also needs the period correction gets its own
+// identity, so neither earlier version changes what it replays.
+const orderedShared = withVersionedConversationPrompt(
+  ordered,
+  periodPrompt(ordered),
+  '88-ordered-p1',
+);
+const orderedSharedCompact = compactOrdinaryTask(
+  orderedShared,
+  '89-ordered-p1',
+);
 const fresh = new Map<Task, Task>([
   [freshConversationTask, shared],
   [freshCompactOrdinaryConversationTask, compactOrdinaryTask(shared, '87p1')],
   [ordinaryEvidenceLookupTask, sharedStream],
   [compactEvidenceLookupTask, compactOrdinaryTask(sharedStream, '89p1')],
+  [orderedEvidenceLookupTask, orderedShared],
+  [orderedCompactEvidenceLookupTask, orderedSharedCompact],
 ]);
 export function restoreGuidedLookup(version: string) {
-  return [...historical, ...fresh.values(), orderedShared].find(
+  return [...historical, ...fresh.values(), ...prefixed.values()].find(
     task => task.taskVersion === version,
   );
 }
@@ -86,16 +122,40 @@ export function guidedLookupTools(
   });
 }
 
-const orderedShared = withVersionedConversationPrompt(
+const prefixShared = withVersionedConversationPrompt(
   shared,
   shared.systemPrompt,
   '86p1-prefix',
   { splitConversationTurn },
 );
-const ordered = new Map<Task, Task>([
-  [freshConversationTask, orderedConversationTask],
-  [shared, orderedShared],
+const prefixStream = withVersionedConversationPrompt(
+  orderedShared,
+  orderedShared.systemPrompt,
+  '88-ordered-p1-prefix',
+  { splitConversationTurn },
+);
+// Each selected task maps to a copy with the same text, hooks and history
+// policy. Only the request layout and the replay identity change.
+const prefixed = new Map<Task, Task>([
+  [shared, prefixShared],
+  [orderedShared, prefixStream],
+  [
+    orderedSharedCompact,
+    compactOrdinaryTask(prefixStream, '89-ordered-p1-prefix'),
+  ],
 ]);
+const prefixedUnguided = new Map<Task, Task>([
+  [freshConversationTask, orderedConversationTask],
+  [orderedEvidenceLookupTask, prefixedEvidenceLookupTask],
+  [orderedCompactEvidenceLookupTask, prefixedCompactEvidenceLookupTask],
+]);
+
+/** Restore an unguided task saved in the ordered request layout. */
+export function restorePrefixedLookup(version: string) {
+  return [...prefixedUnguided.values()].find(
+    task => task.taskVersion === version,
+  );
+}
 
 /** Ordering changes only the request layout of the text already selected.
  * A declared wire feature, never a provider name, enables it. */
@@ -109,7 +169,7 @@ export function freshGuidedLookup(options: RagConversationRunOptions) {
     !options.dailyReportEvidence?.length &&
     !options.typedPossibilityReport &&
     !options.explicitPossibilityChoice
-    ? (ordered.get(task) ?? task)
+    ? (prefixed.get(task) ?? prefixedUnguided.get(task) ?? task)
     : task;
 }
 

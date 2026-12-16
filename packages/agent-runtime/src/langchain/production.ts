@@ -51,6 +51,8 @@ export async function invokeProductionRequest(
             wire = restoreApprovedPlainTextIdentity(request, wire);
             const iterator = provider.stream!(wire, {
               ...options,
+              // Only this buffered path accepts unvalidated JSON fragments.
+              ...(wire.responseFormat ? { privateStructuredDeltas: true } : {}),
               ...(watchLookupAnswer ? { watchLookupAnswer } : {}),
               ...(analysisContextWindow === undefined ? {} : { analysisContextWindow }),
             })[Symbol.asyncIterator]();
@@ -74,6 +76,7 @@ export async function invokeProductionRequest(
                   // projection is allowed to observe owned native text before completion.
                   if (
                     !signal?.aborted &&
+                    !wire.responseFormat &&
                     (event.type === 'text_delta' || event.type === 'text_snapshot')
                   ) {
                     try {

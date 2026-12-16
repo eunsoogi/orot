@@ -45,6 +45,7 @@ describe.each(
       streaming: true,
       structuredOutput: true,
       structuredOutputStreaming: false,
+      orderedStructuredStream: true,
       toolCalling: true,
       orderedConversationPrefix: true,
       toolChoiceNone: true,

@@ -1,4 +1,4 @@
-import { observeEvidenceDecision } from './streamedEvidenceDecision';
+import { guidedStreamObserver, observeEvidenceDecision } from './streamedEvidenceDecision';
 import { nativeAnalysisWindow } from './analysisContextBudget';
 import { observePromptCache } from './promptCacheObservation';
 import { guardProviderAuthorization } from './authorizedProvider';
@@ -28,7 +28,7 @@ export type ModelCallOutcome =
       readonly status: 'response';
       readonly response: LanguageModelResponse;
       /** A checked local decision, live or replayed, never supplied by a provider. */
-      readonly resumeWithRequiredEvidence?: true;
+      readonly resumeWithRequiredEvidence?: true | 'full';
       /** Live grant remains local while response evidence is checked. */
       readonly confirmAuthorization?: () => boolean;
     }
@@ -47,7 +47,7 @@ type LanguageModelTextEvent = Extract<
 >;
 export type ModelTextObserver = ((event: LanguageModelTextEvent) => void) & {
   readonly watchLookupAnswer?: true;
-  readonly requiresEvidenceFromStream?: (raw: string) => boolean;
+  readonly requiresEvidenceFromStream?: (raw: string, wire: LanguageModelRequest) => boolean;
   readonly projectOwnedTransport?: (event: LanguageModelTextEvent) => void;
 };
 // Returning an iterator is only a stop request; providers expose no stronger cancellation proof.
@@ -195,14 +195,8 @@ export async function dispatchAuthorizedModelCall(
       provider.capabilities.contextWindowTokens,
     );
     const guided = request.responseFormat !== undefined || Boolean(request.tools?.length);
-    const canStreamGuidedResponse =
-      provider.capabilities.structuredOutputStreaming !== false &&
-      (provider.capabilities.structuredOutputStreaming !== true || onTextEvent !== undefined);
-    if (
-      provider.capabilities.streaming &&
-      provider.stream &&
-      (!guided || canStreamGuidedResponse)
-    ) {
+    const stream = guided ? guidedStreamObserver(provider, onTextEvent) : { observer: onTextEvent };
+    if (provider.capabilities.streaming && provider.stream && stream) {
       const startedAt = Date.now();
       let result: ProviderCallOutcome;
       try {
@@ -210,7 +204,7 @@ export async function dispatchAuthorizedModelCall(
           guarded.provider,
           request,
           executionSignal,
-          onTextEvent,
+          stream.observer,
           analysisContextWindow,
         );
       } catch {

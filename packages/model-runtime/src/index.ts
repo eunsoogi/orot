@@ -1,5 +1,6 @@
 export * from './contracts';
 export { reportedCacheTokens, tokenCount, type TokenUsage } from './tokenUsage';
+export { canStreamOrderedResult } from './languageModelGuidance';
 export { providerProcessingLocation } from './processing';
 export type { ProviderProcessingLocation } from './processing';
 export { nativeContextTokenCounter } from './contextTokens';

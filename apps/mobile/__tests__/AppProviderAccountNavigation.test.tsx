@@ -22,6 +22,7 @@ import type { AiFeatureServiceDependencies } from '../src/aiFeatures/integration
 import type { ChatGPTSelectionServices } from '../src/providers/selection/chatGPTServices';
 import { providerSuccess } from '@orot/model-runtime';
 import App from '../App';
+import { openFeatureModelChoices } from '../src/routes/testSupport/openFeatureModelChoices';
 import { createAppointmentStore } from '../test-support/appointmentStore';
 
 afterEach(() => jest.restoreAllMocks());
@@ -45,8 +46,19 @@ test('opens connected accounts as a Settings detail and returns to the Settings 
   await fireEvent.press(screen.getByTestId('navigation-tab-settings'));
   await fireEvent.press(screen.getByTestId('settings-open-accounts'));
   expect(await screen.findByTestId('settings-accounts-screen')).toBeTruthy();
-  expect(await screen.findByText('연결된 계정')).toBeTruthy();
-  expect(screen.getByTestId('chatgpt-account-setup')).toBeTruthy();
+  expect(
+    await screen.findByRole('header', { name: '외부 제공자' }),
+  ).toBeTruthy();
+  expect(screen.queryByTestId('chatgpt-account-setup')).toBeNull();
+  await fireEvent.press(
+    screen.getByTestId('settings-external-provider-chatgpt'),
+  );
+  expect(await screen.findByRole('header', { name: 'ChatGPT' })).toBeTruthy();
+  expect(await screen.findByTestId('chatgpt-account-setup')).toBeTruthy();
+  await fireEvent.press(screen.getByTestId('navigation-back'));
+  expect(
+    await screen.findByTestId('settings-external-provider-list'),
+  ).toBeTruthy();
   expect(screen.queryByTestId('provider-option-0')).toBeNull();
   await fireEvent.press(screen.getByTestId('navigation-back'));
   await waitFor(() =>
@@ -90,8 +102,10 @@ test('keeps model selection and account management on separate Settings screens'
   await fireEvent.press(screen.getByTestId('navigation-tab-settings'));
   await fireEvent.press(screen.getByTestId('settings-open-provider'));
   expect(await screen.findByTestId('settings-provider-screen')).toBeTruthy();
-  expect(screen.getByTestId('provider-option-0')).toBeTruthy();
-  expect(screen.getByTestId('settings-provider-load-models')).toBeTruthy();
+  await openFeatureModelChoices('conversation', 'ChatGPT');
+  expect(
+    await screen.findByTestId('settings-provider-load-models'),
+  ).toBeTruthy();
   expect(screen.queryByTestId('chatgpt-account-action')).toBeNull();
   expect(screen.queryByTestId('chatgpt-account-sign-out')).toBeNull();
 
@@ -99,18 +113,21 @@ test('keeps model selection and account management on separate Settings screens'
   await waitFor(() =>
     expect(services.listModels).toHaveBeenCalledWith(accountID),
   );
-  expect(screen.getByText('GPT Synthetic')).toBeTruthy();
+  expect(await screen.findByText('GPT Synthetic')).toBeTruthy();
   expect(services.signIn).not.toHaveBeenCalled();
   expect(services.signOut).not.toHaveBeenCalled();
 
-  await fireEvent.press(screen.getByTestId('chatgpt-account-details'));
-  await fireEvent.press(
-    screen.getByTestId('settings-provider-manage-accounts'),
-  );
+  await fireEvent.press(screen.getByTestId('navigation-back'));
+  expect(await screen.findByTestId('settings-title')).toBeTruthy();
+  await fireEvent.press(screen.getByTestId('settings-open-accounts'));
   expect(await screen.findByTestId('settings-accounts-screen')).toBeTruthy();
   expect(screen.queryByTestId('provider-option-0')).toBeNull();
   expect(screen.queryByTestId('settings-provider-load-models')).toBeNull();
-  expect(screen.getByTestId('chatgpt-account-sign-out')).toBeTruthy();
+  expect(screen.queryByTestId('chatgpt-account-sign-out')).toBeNull();
+  await fireEvent.press(
+    screen.getByTestId('settings-external-provider-chatgpt'),
+  );
+  expect(await screen.findByTestId('chatgpt-account-sign-out')).toBeTruthy();
 });
 
 test('keeps sign-in on the Settings account detail until shared Back is confirmed', async () => {
@@ -150,7 +167,10 @@ test('keeps sign-in on the Settings account detail until shared Back is confirme
 
   await fireEvent.press(screen.getByTestId('navigation-tab-settings'));
   await fireEvent.press(screen.getByTestId('settings-open-accounts'));
-  expect(screen.getByText('연결된 계정')).toBeTruthy();
+  await fireEvent.press(
+    await screen.findByTestId('settings-external-provider-chatgpt'),
+  );
+  expect(await screen.findByRole('header', { name: 'ChatGPT' })).toBeTruthy();
   await waitFor(() =>
     expect(screen.getByTestId('chatgpt-account-action')).toBeEnabled(),
   );
@@ -173,6 +193,10 @@ test('keeps sign-in on the Settings account detail until shared Back is confirme
   await fireEvent.press(screen.getByTestId('navigation-back'));
   await waitFor(() => expect(alert).toHaveBeenCalledTimes(2));
   await pressAlertButton(alert, 1);
+  expect(
+    await screen.findByTestId('settings-external-provider-list'),
+  ).toBeTruthy();
+  await fireEvent.press(screen.getByTestId('navigation-back'));
   await waitFor(() =>
     expect(screen.getByTestId('settings-title')).toBeTruthy(),
   );

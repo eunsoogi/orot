@@ -1,4 +1,3 @@
-import { OpenAIApiKeyAccountCard } from '../../voiceSettings/OpenAIApiKeyAccountCard';
 import { AdaptiveColumns } from '../../layout/AdaptiveColumns';
 import { AccountConnectionActions } from './AccountConnectionActions';
 import { providerSettingsStyles } from '../../layout/providerSettingsPresentation';
@@ -8,9 +7,6 @@ import { appColors } from '../../layout/appColors';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { providerSelectionText } from './text';
 import type { ChatGPTAccountSetup } from './types';
-import { apiKeyProviders } from '../apiKey/apiKeyProviderRegistry';
-import { apiKeyCredentialStore } from '../apiKey/apiKeyCredentialStore';
-import { RegistryApiKeyAccountCard } from '../apiKey/RegistryApiKeyAccountCard';
 import { appSpacing } from '../../layout/appSpacing';
 
 /** Each card contains sibling selection and auth targets, never nested pressables. */
@@ -24,12 +20,6 @@ export default function SettingsAccountsPanels({
       <AdaptiveColumns
         primary={
           <View style={styles.pageSections}>
-            <Text
-              accessibilityRole="header"
-              style={providerSettingsStyles.heading}
-            >
-              ChatGPT
-            </Text>
             <View style={styles.panel} testID="subscription-account-section">
               <View style={styles.content}>
                 <View style={styles.panel} testID="settings-accounts-list">
@@ -106,13 +96,6 @@ export default function SettingsAccountsPanels({
                 </View>
               ) : null}
             </View>
-            <OpenAIApiKeyAccountCard />
-            {apiKeyProviders.map(descriptor => (
-              <RegistryApiKeyAccountCard
-                key={descriptor.id}
-                store={apiKeyCredentialStore(descriptor)}
-              />
-            ))}
           </View>
         }
         testID="settings-accounts-panels"

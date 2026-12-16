@@ -55,6 +55,28 @@ describe('ordered Conversation task', () => {
     ).toBe(freshConversationTask);
   });
 
+  it.each([
+    ['84-ordered', '84-ordered-prefix'],
+    ['85-ordered', '85-ordered-prefix'],
+    ['88-ordered-p1', '88-ordered-p1-prefix'],
+    ['89-ordered-p1', '89-ordered-p1-prefix'],
+  ])('replays %s text and stream hooks as %s', (source, version) => {
+    const taskType = freshConversationTask.taskType;
+    const saved = restoreConversationTask({ taskType, taskVersion: source });
+    const prefixed = restoreConversationTask({
+      taskType,
+      taskVersion: version,
+    });
+    expect(prefixed?.taskVersion).toBe(version);
+    expect(prefixed?.systemPrompt).toBe(saved?.systemPrompt);
+    expect(prefixed?.fullLookupAfterCompletion).toBe(
+      saved?.fullLookupAfterCompletion,
+    );
+    expect(prefixed?.requiresEvidenceFromStream).toBeDefined();
+    expect(prefixed?.splitConversationTurn).toBeDefined();
+    expect(saved?.splitConversationTurn).toBeUndefined();
+  });
+
   it('is selected only by the declared wire feature, never a provider name', () => {
     expect(
       freshGuidedLookup(options({ orderedConversationPrefix: true })),

@@ -59,7 +59,6 @@ export interface HealthPatternScreenOwner {
       readonly composerOrigin?: PatternComposerOrigin;
     },
   ) => Promise<HealthPatternScreenOutcome>;
-  readonly openComposer?: () => void;
   readonly initialOutcome?: ComparableHealthPattern;
   readonly openSource: (
     result: ComparableHealthPattern,

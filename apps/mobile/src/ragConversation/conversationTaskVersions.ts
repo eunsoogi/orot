@@ -1,5 +1,7 @@
-import { restoreGuidedLookup } from './guidedLookupTask';
+import { restoreGuidedLookup, restorePrefixedLookup } from './guidedLookupTask';
 import {
+  orderedCompactEvidenceLookupTask,
+  orderedEvidenceLookupTask,
   compactEvidenceLookupTask,
   ordinaryEvidenceLookupTask,
   compactOrdinaryConversationTask,
@@ -7,7 +9,6 @@ import {
 } from './compactOrdinaryConversation';
 import {
   freshConversationTask,
-  orderedConversationTask,
   freshPossibilityEvidenceProseTask,
   freshPossibilityMeasuredEvidenceTask,
 } from './freshConversationTask';
@@ -53,11 +54,16 @@ export function restoreConversationTask(
   exactInput?: string,
 ): typeof ragConversationTask | undefined {
   if (identity.taskType !== ragConversationTask.taskType) return undefined;
-  if (identity.taskVersion === orderedConversationTask.taskVersion)
-    return orderedConversationTask;
-  const guided = restoreGuidedLookup(identity.taskVersion);
+  const guided =
+    restorePrefixedLookup(identity.taskVersion) ??
+    restoreGuidedLookup(identity.taskVersion);
   if (guided) return guided;
   if (identity.taskVersion === currentTask.taskVersion) return currentTask;
+  // Restore the exact ordering instruction and lookup contract used at send.
+  if (identity.taskVersion === orderedEvidenceLookupTask.taskVersion)
+    return orderedEvidenceLookupTask;
+  if (identity.taskVersion === orderedCompactEvidenceLookupTask.taskVersion)
+    return orderedCompactEvidenceLookupTask;
   if (identity.taskVersion === ordinaryEvidenceLookupTask.taskVersion)
     return ordinaryEvidenceLookupTask;
   if (identity.taskVersion === compactEvidenceLookupTask.taskVersion)

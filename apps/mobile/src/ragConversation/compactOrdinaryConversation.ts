@@ -1,4 +1,4 @@
-import type { JsonValue } from '@orot/model-runtime';
+import { canStreamOrderedResult, type JsonValue } from '@orot/model-runtime';
 import {
   extractPartialJsonStringAtPath,
   type TaskResponderContract,
@@ -7,6 +7,7 @@ import { utf8ByteLength } from '../aiFeatures/integration/evidenceUtils';
 import { appDataReads } from '../conversationTools/appDataReads';
 import { HEALTH_CONTEXT_TOPICS } from '../healthEvidence/healthContext/types';
 import { priorDialogue } from './priorDialogue';
+import { splitConversationTurn } from './conversationRequestHistory';
 import { withVersionedConversationPrompt } from './possibilityClinicalRelevance';
 import { isObject, priorMessages } from './taskHistory';
 import { ragConversationTask, type GroundedRagAnswer } from './task';
@@ -69,7 +70,19 @@ const compactFrameDescription =
 
 export function compactOrdinaryTask(
   base: TaskResponderContract<GroundedRagAnswer>,
-  taskVersion: '74' | '76' | '85' | '87' | '89' | '87p1' | '89p1',
+  taskVersion:
+    | '74'
+    | '76'
+    | '85'
+    | '87'
+    | '89'
+    | '87p1'
+    | '89p1'
+    | '85-ordered'
+    | '89-ordered'
+    | '89-ordered-p1'
+    | '85-ordered-prefix'
+    | '89-ordered-p1-prefix',
 ): TaskResponderContract<GroundedRagAnswer> {
   return {
     ...base,
@@ -109,14 +122,25 @@ export const freshCompactOrdinaryConversationTask = compactOrdinaryTask(
   '76',
 );
 
-/** The serializer preserves authored field order, so answerKind precedes
- * answer. Only a closed discriminator in the real result envelope can stop it. */
+// Only the requested leading keys can interrupt a fresh response. A later
+// answerKind, including one after an object-valued answer, is too late.
+const orderedResult =
+  /^[ \t\r\n]*\{[ \t\r\n]*"type"[ \t\r\n]*:[ \t\r\n]*"result"[ \t\r\n]*,[ \t\r\n]*"value"[ \t\r\n]*:[ \t\r\n]*\{[ \t\r\n]*"answerKind"[ \t\r\n]*:[ \t\r\n]*"grounded"[ \t\r\n]*(?:$|[,}])/u;
+
+/** Previous versions keep the original prompt, prefix reader and retry policy. */
 export function withStreamedEvidenceLookup(
   base: TaskResponderContract<GroundedRagAnswer>,
-  taskVersion: '84' | '88',
+  taskVersion: '84' | '88' | '84-ordered' | '88-ordered',
 ): TaskResponderContract<GroundedRagAnswer> {
-  return withVersionedConversationPrompt(base, base.systemPrompt, taskVersion, {
+  const ordered = taskVersion === '84-ordered' || taskVersion === '88-ordered';
+  const prompt = ordered
+    ? base.systemPrompt +
+      ' For a result, write type first, then value with answerKind before answer.'
+    : base.systemPrompt;
+  return withVersionedConversationPrompt(base, prompt, taskVersion, {
+    ...(ordered ? { fullLookupAfterCompletion: true } : {}),
     requiresEvidenceFromStream(raw) {
+      if (ordered) return orderedResult.test(raw);
       return (
         extractPartialJsonStringAtPath(raw, ['type'], 'complete') ===
           'result' &&
@@ -136,7 +160,7 @@ export function withStreamedEvidenceLookup(
         health &&
           `Prefer ${appDataReads.health} for imported health summaries or trends. The default arguments are topics and detail=summary. Choose relevant topics from ${HEALTH_CONTEXT_TOPICS.join(', ')}.`,
         health &&
-          (taskVersion === '88'
+          (taskVersion === '88' || taskVersion === '88-ordered'
             ? 'Omit period by default. For a duration copy the count and unit in period.recent with mode "duration". Use mode "dates" and period.fixedDates only for explicit calendar dates.'
             : 'Omit days and window by default. Only for a requested period use positive days or an explicit window (fromInclusive < toExclusive), never both.'),
         health &&
@@ -166,6 +190,27 @@ export const compactEvidenceLookupTask = compactOrdinaryTask(
   '85',
 );
 
+export const orderedEvidenceLookupTask = withStreamedEvidenceLookup(
+  freshConversationTask,
+  '84-ordered',
+);
+export const orderedCompactEvidenceLookupTask = compactOrdinaryTask(
+  orderedEvidenceLookupTask,
+  '85-ordered',
+);
+
+/** The same text and lookup hooks, sent in the ordered request layout. */
+export const prefixedEvidenceLookupTask = withVersionedConversationPrompt(
+  orderedEvidenceLookupTask,
+  orderedEvidenceLookupTask.systemPrompt,
+  '84-ordered-prefix',
+  { splitConversationTurn },
+);
+export const prefixedCompactEvidenceLookupTask = compactOrdinaryTask(
+  prefixedEvidenceLookupTask,
+  '85-ordered-prefix',
+);
+
 export function conversationTaskForRequest(options: RagConversationRunOptions) {
   if (
     options.entryIntent === 'possibilities' &&
@@ -179,7 +224,6 @@ export function conversationTaskForRequest(options: RagConversationRunOptions) {
     (options.entryIntent !== undefined &&
       options.entryIntent !== 'conversation') ||
     options.authoredCurrentRequest === false ||
-    options.workflow.execution?.remoteProcessing !== false ||
     options.photoEvidence?.length ||
     options.targetVisitEvidence ||
     options.dailyReportEvidence?.length ||
@@ -193,7 +237,14 @@ export function conversationTaskForRequest(options: RagConversationRunOptions) {
   const compact =
     options.entryIntent === 'conversation' &&
     options.authoredCurrentRequest === true;
-  if (options.workflow.provider?.capabilities?.orderedStructuredStream)
-    return compact ? compactEvidenceLookupTask : ordinaryEvidenceLookupTask;
-  return compact ? freshCompactOrdinaryConversationTask : freshConversationTask;
+  const { provider } = options.workflow;
+  // Stream ordering does not opt an adapter into a smaller history budget.
+  if (canStreamOrderedResult(provider))
+    return compact && provider.capabilities.compactConversationPrompt
+      ? orderedCompactEvidenceLookupTask
+      : orderedEvidenceLookupTask;
+  // Retain the historical dialogue policy for adapters without incremental JSON.
+  return compact && options.workflow.execution?.remoteProcessing === false
+    ? freshCompactOrdinaryConversationTask
+    : freshConversationTask;
 }

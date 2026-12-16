@@ -5,8 +5,6 @@ import type { InitialToolResponseContract } from './initialToolResponseContract'
 /** Optional task hooks shared by every task contract, kept beside the main
  * contract so each concern stays in its own module. */
 export interface TaskContractBase<TResult> extends InitialToolResponseContract {
-  /** Only versioned tasks may separate their already validated history from the current turn. */
-  splitConversationTurn?(content: string): { readonly history?: string; readonly turn: string };
   /** App-owned fresh tasks can preserve the raw planner catalog without a second native schema copy. */
   readonly portableResearchPlanner?: true;
   /** Keep the ordinary first/within-budget native path; a checked revised request can stage when its full wire does not fit. */

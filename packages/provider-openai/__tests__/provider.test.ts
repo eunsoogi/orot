@@ -66,6 +66,7 @@ describe('ChatGPT plan model adapter', () => {
       inputTypes: ['text'],
       streaming: true,
       structuredOutput: false,
+      orderedStructuredStream: true,
       toolCalling: true,
       orderedConversationPrefix: true,
       toolChoiceNone: true,

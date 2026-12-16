@@ -1,5 +1,6 @@
 import { compoundEvidenceReferences } from '../aiFeatures/integration/compoundEvidenceReferences';
 import type { EvidenceItem, TaskResponderContract } from '@orot/agent-runtime';
+import type { StreamedEvidenceLookup } from '@orot/agent-runtime';
 import type { LocalEvidenceIdentityResolver } from '../aiFeatures/integration/deletionAwareEvidence';
 import { parseHealthContextScope } from '../healthEvidence/healthContext/scope';
 import { unsupportedIntake } from './possibilityIntakeEvidence';
@@ -12,7 +13,6 @@ import {
   readBoundPossibilityProjection,
 } from './possibilityBoundMedicationNarrative';
 import { withPossibilityEvidenceIdentifierProse } from './possibilityEvidenceIdentifierProse';
-import * as promptVersions from './conversationPromptVersions';
 
 export const possibilityAdministrativeOnly = 'possibility_administrative_only';
 export const possibilityAdministrativeCitation =
@@ -20,8 +20,10 @@ export const possibilityAdministrativeCitation =
 export const possibilityUnverifiedIntake = 'possibility_unverified_intake';
 type Task = TaskResponderContract<GroundedRagAnswer>;
 const originalTasks = new WeakMap<Task, Task>();
-const mixedTasks = promptVersions.mixedConversationTasks;
-
+// Ordered (early stop), p1 (period) and -prefix (layout) replay separately.
+const earlier = ['73', '75', '77', '78', '84', '86', '88', '86p1'] as const;
+const later = ['88p1', '84-ordered', '88-ordered', '88-ordered-p1'] as const;
+const mixed = [...earlier, ...later] as const;
 const administrativeObservationStatuses: ReadonlySet<unknown> = new Set([
   'not_interacted',
   'notification_not_sent',
@@ -123,7 +125,7 @@ export function withPossibilityClinicalRelevance(
   resolve?: LocalEvidenceIdentityResolver,
   taskVersion = '73',
 ): Task {
-  const mixedPolicy = mixedTasks.includes(taskVersion);
+  const mixedPolicy = mixed.some(v => v === taskVersion.split('-prefix')[0]);
   const task: Task = {
     ...base,
     taskVersion,
@@ -238,8 +240,8 @@ export function bindPossibilityClinicalRelevance(
 export function withVersionedConversationPrompt(
   task: Task,
   systemPrompt: string,
-  taskVersion: promptVersions.ConversationPromptVersion,
-  lookup?: Pick<Task, promptVersions.ConversationPromptHook>,
+  taskVersion: (typeof mixed)[number] | `${(typeof mixed)[number]}-prefix`,
+  lookup?: StreamedEvidenceLookup,
 ): Task {
   const base = originalTasks.get(task);
   if (!base) throw new Error('Expected a versioned Conversation task.');

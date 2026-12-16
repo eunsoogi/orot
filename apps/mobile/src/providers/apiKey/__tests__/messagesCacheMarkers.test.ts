@@ -1,3 +1,4 @@
+import type { LanguageModelRequest } from '@orot/model-runtime';
 import { anthropicMessagesWire } from '../anthropicMessagesWire';
 import { anthropicRequestBody } from '../anthropicRequestBody';
 import { syntheticAnthropicKey } from '../testSupport/syntheticApiHttp';
@@ -8,71 +9,85 @@ import {
   second,
 } from '../testSupport/orderedConversationRequests';
 
-// Claude prompt caching is off in production. Marker placement is exercised
-// only through an explicitly authorized synthetic serialization.
+// Claude prompt caching is on by default for every eligible request that the
+// existing permission check already allowed. There is no cache-specific step.
+const markers = (body: unknown) =>
+  (typeof body === 'string' ? body : JSON.stringify(body)).split(
+    '"cache_control"',
+  ).length - 1;
+const wires = (request: LanguageModelRequest) => [
+  anthropicMessagesWire.generateRequest(
+    syntheticAnthropicKey,
+    'claude-synthetic',
+    request,
+  ).body,
+  anthropicMessagesWire.stream!.request(
+    syntheticAnthropicKey,
+    'claude-synthetic',
+    request,
+  ).body,
+];
+
 describe('Claude cache markers', () => {
-  const markers = (body: unknown) =>
-    JSON.stringify(body).split('"cache_control"').length - 1;
-
-  it('sends no marker on the production wire', () => {
-    for (const request of [first, continued, exhausted, second]) {
-      expect(markers(anthropicRequestBody('claude-synthetic', request))).toBe(
-        0,
-      );
-      for (const body of [
-        anthropicMessagesWire.generateRequest(
-          syntheticAnthropicKey,
-          'claude-synthetic',
-          request,
-        ).body,
-        anthropicMessagesWire.stream!.request(
-          syntheticAnthropicKey,
-          'claude-synthetic',
-          request,
-        ).body,
-      ])
-        expect(body).not.toContain('cache_control');
-    }
-  });
-
-  it('places stable and history-end markers only in a synthetic authorized serialization', () => {
-    const withHistory = anthropicRequestBody(
-      'claude-synthetic',
-      second,
-      'authorized',
-    );
-    expect(markers(withHistory)).toBe(2);
-    expect(withHistory.system).toEqual([
+  it('marks the stable part and the end of history by default', () => {
+    const body = anthropicRequestBody('claude-synthetic', second);
+    expect(markers(body)).toBe(2);
+    expect(body.system).toEqual([
       {
         type: 'text',
         text: 'Synthetic shared policy.\n\nSynthetic tool policy.',
         cache_control: { type: 'ephemeral' },
       },
     ]);
-    const [opening] = withHistory.messages;
+    const [opening] = body.messages;
     expect(opening.content[0]).toEqual({
       type: 'text',
       text: 'Synthetic history block.',
       cache_control: { type: 'ephemeral' },
     });
-    // The default five-minute lifetime: no explicit TTL, no current-turn marker.
-    expect(JSON.stringify(withHistory)).not.toContain('ttl');
+    // Default five-minute lifetime: no explicit TTL, no current-turn marker.
+    expect(JSON.stringify(body)).not.toContain('ttl');
     expect(
       opening.content
         .slice(1)
         .some((block: object) => 'cache_control' in block),
     ).toBe(false);
+    for (const wire of wires(second)) expect(markers(wire)).toBe(2);
+  });
+
+  it('keeps within the vendor limit of four markers on every eligible request', () => {
+    // Without history only the stable part is marked.
+    for (const request of [first, continued, exhausted]) {
+      for (const wire of wires(request)) expect(markers(wire)).toBe(1);
+    }
+    for (const request of [first, continued, exhausted, second])
+      expect(markers(anthropicRequestBody('m', request))).toBeLessThanOrEqual(
+        4,
+      );
+  });
+
+  it('keeps the marked stable bytes identical from the first request to the next turn', () => {
+    const stable = (request: LanguageModelRequest) => {
+      const body = wires(request)[0]!;
+      return body.slice(0, body.indexOf('"messages":'));
+    };
     expect(
-      markers(anthropicRequestBody('claude-synthetic', first, 'authorized')),
+      new Set([first, continued, exhausted, second].map(stable)).size,
     ).toBe(1);
   });
 
   it.each([
     ['no tools', { ...second, tools: undefined }],
-    ['no ordered boundary', { ...second, conversationPrefix: undefined }],
+    [
+      'no ordered Conversation boundary',
+      { ...second, conversationPrefix: undefined },
+    ],
+    [
+      'no system instructions',
+      { ...second, messages: second.messages.filter(m => m.role !== 'system') },
+    ],
   ])('sends no marker with %s', (_case, request) => {
-    expect(
-      markers(anthropicRequestBody('claude-synthetic', request, 'authorized')),
-    ).toBe(0);
+    expect(markers(anthropicRequestBody('claude-synthetic', request))).toBe(0);
+    for (const wire of wires(request)) expect(markers(wire)).toBe(0);
   });
 });
