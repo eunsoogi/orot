@@ -58,6 +58,8 @@ export interface AppleFoundationModelsNativeBridge {
     request: LanguageModelRequest,
     requestId: string,
     analysisWindow?: number,
+    /** JS-only stop hook shared by iterator return and provider cleanup. */
+    cancelGeneration?: () => void,
   ): AsyncIterable<AppleNativeStreamPacket>;
   cancel(requestId: string): void;
 }

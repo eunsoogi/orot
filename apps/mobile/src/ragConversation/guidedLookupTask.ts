@@ -9,9 +9,12 @@ import type { RagConversationRunOptions } from './service';
 import { freshConversationTask } from './freshConversationTask';
 import { withVersionedConversationPrompt } from './possibilityClinicalRelevance';
 import {
+  compactEvidenceLookupTask,
   compactOrdinaryTask,
   conversationTaskForRequest,
   freshCompactOrdinaryConversationTask,
+  ordinaryEvidenceLookupTask,
+  withStreamedEvidenceLookup,
 } from './compactOrdinaryConversation';
 
 type Task = TaskResponderContract<GroundedRagAnswer>;
@@ -29,8 +32,12 @@ const standard = withVersionedConversationPrompt(
   '86',
 );
 const compact = compactOrdinaryTask(standard, '87');
+const streamed = withStreamedEvidenceLookup(standard, '88');
+const streamedCompact = compactOrdinaryTask(streamed, '89');
 export function restoreGuidedLookup(version: string) {
-  return [standard, compact].find(task => task.taskVersion === version);
+  return [standard, compact, streamed, streamedCompact].find(
+    task => task.taskVersion === version,
+  );
 }
 
 export function guidedLookupTools(
@@ -58,6 +65,8 @@ export function freshGuidedLookup(options: RagConversationRunOptions) {
     )
   )
     return original;
+  if (original === ordinaryEvidenceLookupTask) return streamed;
+  if (original === compactEvidenceLookupTask) return streamedCompact;
   if (original === freshConversationTask) return standard;
   return original === freshCompactOrdinaryConversationTask ? compact : original;
 }
