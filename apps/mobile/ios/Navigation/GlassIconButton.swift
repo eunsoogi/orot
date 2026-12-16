@@ -51,6 +51,7 @@ final class GlassIconButton: UIButton {
             configure()
         }
     }
+
     private var selectionRevision = 0
 
     /// This UIKit control anchors the system popup over the visible React row.
@@ -70,7 +71,7 @@ final class GlassIconButton: UIButton {
             return UIAction(
                 title: title,
                 attributes: blocked ? .disabled : [],
-                state: choice["checked"] as? Bool == true ? .on : .off
+                state: choice["checked"] as? Bool == true ? .on : .off,
             ) { [weak self] _ in
                 guard let self, !blocked, isEnabled,
                       window?.windowScene?.activationState == .foregroundActive,

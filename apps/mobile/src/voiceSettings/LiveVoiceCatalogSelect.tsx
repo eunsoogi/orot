@@ -32,7 +32,7 @@ export function LiveVoiceCatalogSelect<Key extends string>({
         label={label}
         value={selected}
         selected={value}
-        choices={options.map(([id, label]) => ({ id, label }))}
+        choices={options.map(([id, name]) => ({ id, label: name }))}
         disabled={busy}
         onSelect={(id) => {
           const option = options.find(([candidate]) => candidate === id);

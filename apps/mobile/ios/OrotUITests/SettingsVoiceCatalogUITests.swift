@@ -129,8 +129,12 @@ final class SettingsVoiceCatalogUITests: OrotFailFastTestCase {
         let button = app.buttons[title]
         let deadline = Date().addingTimeInterval(5)
         while Date() < deadline {
-            if menuItem.exists { return menuItem }
-            if button.exists { return button }
+            if menuItem.exists {
+                return menuItem
+            }
+            if button.exists {
+                return button
+            }
             RunLoop.current.run(until: Date().addingTimeInterval(0.05))
         }
         return try XCTUnwrap([menuItem, button].first(where: \.exists),
