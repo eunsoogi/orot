@@ -22,7 +22,7 @@ const selection: LanguageModelResponse = {
   toolCalls: [lookup],
   finishReason: 'tool_calls',
 };
-function reply(kind: 'conversation' | 'grounded', citations: string[]) {
+export function reply(kind: 'conversation' | 'grounded', citations: string[]) {
   const output = {
     type: 'result',
     value: { answerKind: kind, answer: '합성 답변이에요.', a2uiFrames: [] },

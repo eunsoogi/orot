@@ -28,6 +28,14 @@ export function wrapEvidenceSearch(
     additionalModelCalls: tool.additionalModelCalls,
     description: tool.description,
     inputSchema: tool.inputSchema,
+    // A retained turn wraps its readers again after the task chose its wire
+    // contract. Preserve both the declaration and its local scope check.
+    ...(tool.nativeToolInputSchema && {
+      nativeToolInputSchema: tool.nativeToolInputSchema,
+    }),
+    ...(tool.nativeArgumentCorrection && {
+      nativeArgumentCorrection: tool.nativeArgumentCorrection.bind(tool),
+    }),
     ...(tool.nativeToolIntegerMinimum === true
       ? { nativeToolIntegerMinimum: true as const }
       : {}),
