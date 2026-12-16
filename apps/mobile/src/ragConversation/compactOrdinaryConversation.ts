@@ -12,7 +12,6 @@ import { isObject, priorMessages } from './taskHistory';
 import { ragConversationTask, type GroundedRagAnswer } from './task';
 import {
   freshConversationTask,
-  orderedConversationTask,
   freshPossibilityMeasuredEvidenceTask,
 } from './freshConversationTask';
 import type { RagConversationRunOptions } from './service';
@@ -167,24 +166,7 @@ export const compactEvidenceLookupTask = compactOrdinaryTask(
   '85',
 );
 
-/** Ordering is a serialization change only. It applies where the existing
- * selection already chose the v75 text, never replacing another prompt. */
 export function conversationTaskForRequest(options: RagConversationRunOptions) {
-  const task = selectConversationTask(options);
-  return task === freshConversationTask &&
-    options.workflow.provider?.capabilities?.orderedConversationPrefix &&
-    (options.entryIntent ?? 'conversation') === 'conversation' &&
-    !options.photoEvidence?.length &&
-    !options.workflow.photoInput &&
-    !options.targetVisitEvidence &&
-    !options.dailyReportEvidence?.length &&
-    !options.typedPossibilityReport &&
-    !options.explicitPossibilityChoice
-    ? orderedConversationTask
-    : task;
-}
-
-function selectConversationTask(options: RagConversationRunOptions) {
   if (
     options.entryIntent === 'possibilities' &&
     !options.photoEvidence?.length &&

@@ -9,7 +9,11 @@ import {
   supportsGuidedPeriod,
 } from '../conversationTools/guidedHealthPeriod';
 import type { RagConversationRunOptions } from './service';
-import { freshConversationTask } from './freshConversationTask';
+import {
+  freshConversationTask,
+  orderedConversationTask,
+} from './freshConversationTask';
+import { splitConversationTurn } from './conversationRequestHistory';
 import { withVersionedConversationPrompt } from './possibilityClinicalRelevance';
 import {
   compactEvidenceLookupTask,
@@ -54,7 +58,7 @@ const fresh = new Map<Task, Task>([
   [compactEvidenceLookupTask, compactOrdinaryTask(sharedStream, '89p1')],
 ]);
 export function restoreGuidedLookup(version: string) {
-  return [...historical, ...fresh.values()].find(
+  return [...historical, ...fresh.values(), orderedShared].find(
     task => task.taskVersion === version,
   );
 }
@@ -82,7 +86,34 @@ export function guidedLookupTools(
   });
 }
 
+const orderedShared = withVersionedConversationPrompt(
+  shared,
+  shared.systemPrompt,
+  '86p1-prefix',
+  { splitConversationTurn },
+);
+const ordered = new Map<Task, Task>([
+  [freshConversationTask, orderedConversationTask],
+  [shared, orderedShared],
+]);
+
+/** Ordering changes only the request layout of the text already selected.
+ * A declared wire feature, never a provider name, enables it. */
 export function freshGuidedLookup(options: RagConversationRunOptions) {
+  const task = guidedTask(options);
+  return options.workflow.provider?.capabilities.orderedConversationPrefix &&
+    (options.entryIntent ?? 'conversation') === 'conversation' &&
+    !options.workflow.photoInput &&
+    !options.photoEvidence?.length &&
+    !options.targetVisitEvidence &&
+    !options.dailyReportEvidence?.length &&
+    !options.typedPossibilityReport &&
+    !options.explicitPossibilityChoice
+    ? (ordered.get(task) ?? task)
+    : task;
+}
+
+function guidedTask(options: RagConversationRunOptions) {
   const original = conversationTaskForRequest(options);
   const { provider, tools } = options.workflow;
   if (

@@ -1,4 +1,4 @@
-import { conversationTaskForRequest } from '../compactOrdinaryConversation';
+import { freshGuidedLookup } from '../guidedLookupTask';
 import { splitConversationTurn } from '../conversationRequestHistory';
 import { restoreConversationTask } from '../conversationTaskVersions';
 import {
@@ -34,6 +34,18 @@ describe('ordered Conversation task', () => {
         taskVersion: '75-prefix',
       }),
     ).toBe(orderedConversationTask);
+    const shared = { taskType: freshConversationTask.taskType };
+    const sharedPeriod = restoreConversationTask({
+      ...shared,
+      taskVersion: '86p1',
+    });
+    const orderedPeriod = restoreConversationTask({
+      ...shared,
+      taskVersion: '86p1-prefix',
+    });
+    expect(orderedPeriod?.systemPrompt).toBe(sharedPeriod?.systemPrompt);
+    expect(orderedPeriod?.splitConversationTurn).toBeDefined();
+    expect(sharedPeriod?.splitConversationTurn).toBeUndefined();
     // Saved v75 runs restore their original serialization.
     expect(
       restoreConversationTask({
@@ -45,11 +57,11 @@ describe('ordered Conversation task', () => {
 
   it('is selected only by the declared wire feature, never a provider name', () => {
     expect(
-      conversationTaskForRequest(options({ orderedConversationPrefix: true })),
+      freshGuidedLookup(options({ orderedConversationPrefix: true })),
     ).toBe(orderedConversationTask);
-    expect(conversationTaskForRequest(options({}))).toBe(freshConversationTask);
+    expect(freshGuidedLookup(options({}))).toBe(freshConversationTask);
     expect(
-      conversationTaskForRequest(
+      freshGuidedLookup(
         options(
           { orderedConversationPrefix: true },
           { entryIntent: 'possibilities' },
@@ -57,7 +69,7 @@ describe('ordered Conversation task', () => {
       ),
     ).not.toBe(orderedConversationTask);
     expect(
-      conversationTaskForRequest(
+      freshGuidedLookup(
         options(
           { orderedConversationPrefix: true },
           { typedPossibilityReport: true },

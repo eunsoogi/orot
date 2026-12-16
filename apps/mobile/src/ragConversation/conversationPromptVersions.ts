@@ -9,6 +9,7 @@ export const conversationPromptVersions = [
   '88',
   '86p1',
   '88p1',
+  '86p1-prefix',
 ] as const;
 
 /** Version 73 predates the versioned wrapper but shares the policy. */
