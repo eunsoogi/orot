@@ -149,6 +149,24 @@ describe.each(routes)('%s Conversation evidence stream', route => {
         expect(required).toEqual([
           { ...f.requests[0], toolChoice: 'required' },
         ]);
+        // On Apple routes the full-request fallback resends the accepted first
+        // request with a required tool: same prompt, instructions and window,
+        // and a smaller answer schema. It never exceeds the admitted context.
+        if (
+          route === 'Apple Intelligence' ||
+          route === 'Private Cloud Compute'
+        ) {
+          const [first, retry] = f.bodies as Record<string, unknown>[];
+          for (const field of [
+            'prompt',
+            'instructions',
+            'analysisContextWindow',
+          ])
+            expect(retry![field]).toEqual(first![field]);
+          expect(JSON.stringify(retry).length).toBeLessThan(
+            JSON.stringify(first).length,
+          );
+        }
       }
     },
   );
