@@ -91,7 +91,9 @@ final class GlassIconButton: UIButton {
         }
         let surface = action.map { NavigationActionTone.surface(for: $0, glassAvailable: canUseGlass) }
         var config: UIButton.Configuration
-        if let surface, surface != .plain {
+        if action?.destructive == true {
+            config = NavigationActionTone.configuration(for: canUseGlass ? .glass : .plain)
+        } else if let surface, surface != .plain {
             config = NavigationActionTone.configuration(for: surface)
         } else if #available(iOS 26.0, *), canUseGlass {
             config = .glass()
@@ -106,7 +108,7 @@ final class GlassIconButton: UIButton {
         config.cornerStyle = .capsule
         config.contentInsets = .zero
         config.baseForegroundColor = action.map(NavigationActionTone.foregroundColor) ?? .label
-        tintColor = action.map(NavigationActionTone.tintColor)
+        tintColor = action?.destructive == true ? nil : action.map(NavigationActionTone.tintColor)
         config.image = UIImage(systemName: symbolName, withConfiguration: AppSymbolSizing.configuration(pointSize: AppSymbolSizing.compactPointSize * scale))
         configuration = config
         isEnabled = !disabled

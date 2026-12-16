@@ -103,7 +103,6 @@ export function GlassIconButton({
       style={[
         style,
         (danger || prominent) && styles.fallbackTone,
-        danger && styles.fallbackDanger,
         prominent && styles.fallbackPrimary,
       ]}
       testID={testID}
@@ -132,7 +131,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  fallbackDanger: { backgroundColor: appColors.dangerSurface },
   fallbackPrimary: { backgroundColor: appColors.primaryAction },
   // UIKit owns the border. A React border shrinks the bridged control inside its layout box.
   native: { borderRadius: 0, borderWidth: 0, overflow: 'visible' },
