@@ -18,7 +18,8 @@ export function readPreparedTemplateOpening(
     owner !== observer.templateProposalOwner ||
     owner.providerId !== selected.provider.id ||
     owner.modelId !== selected.modelId ||
-    selected.remoteProcessing !== false
+    prepared.recipient !== selected.recipient ||
+    prepared.remoteProcessing !== selected.remoteProcessing
   )
     return false;
   const structured = allowStructured && Boolean(observer.onReviewedOpening);

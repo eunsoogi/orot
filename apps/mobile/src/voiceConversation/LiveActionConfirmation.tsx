@@ -24,10 +24,12 @@ type Decision = {
  * Audio may continue under CallKit, but a local save always needs foreground UI. */
 export function useLiveActionConfirmation() {
   const pending = useRef<Decision | undefined>(undefined);
+  const revision = useRef(0);
   const [decision, show] = useState<Decision>();
   useEffect(() => {
     const subscription = subscribeToAppStateChanges(state => {
-      if (state !== 'active') pending.current?.finish(false);
+      if (state !== 'active') revision.current++;
+      else if (pending.current) show({ ...pending.current });
     });
     return () => {
       subscription.remove();
@@ -61,7 +63,19 @@ export function useLiveActionConfirmation() {
       show(next);
     });
   }, []);
-  return { confirm, decision };
+  // An active system call can keep waiting. Never accept a delayed press
+  // from the previous foreground or cancel a decision just for switching apps.
+  const stamp = revision.current;
+  return {
+    confirm,
+    decision: decision && {
+      text: decision.text,
+      finish(approved: boolean) {
+        if (stamp === revision.current && AppState.currentState === 'active')
+          decision.finish(approved);
+      },
+    },
+  };
 }
 
 // Only the middle of the call scrolls. Mute and End remain on the call surface.

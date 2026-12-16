@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { subscribeToAppStateChanges } from '../appEntry/appForeground';
+import { pendingPresentationRead } from '../storage/pendingPresentationRead';
 import { healthKit } from '../healthkit';
 import { t } from '../i18n';
 import { AppText as Text } from '../layout/AppText';
@@ -14,40 +14,22 @@ export function SettingsHealthConnectionSection() {
   const [status, setStatus] = useState<
     'available' | 'unavailable' | 'unknown'
   >();
-  useEffect(() => {
-    let sequence = 0;
-    let settled = false;
-    let pending = false;
-    const read = async () => {
-      if (settled || pending) return;
-      pending = true;
-      const request = ++sequence;
-      try {
-        const result = await healthKit.getAvailability();
-        if (request === sequence) {
-          // Device capability is not the mutable Health permission.
-          settled = true;
-          setStatus(
-            result.status === 'unsupportedPlatform'
-              ? 'unavailable'
-              : result.status,
-          );
-        }
-      } catch {
-        if (request === sequence) setStatus('unknown');
-      } finally {
-        pending = false;
-      }
-    };
-    read();
-    const subscription = subscribeToAppStateChanges(state => {
-      if (state === 'active') read();
-    });
-    return () => {
-      sequence += 1;
-      subscription.remove();
-    };
-  }, []);
+  useEffect(
+    () =>
+      pendingPresentationRead(
+        async signal => {
+          const result = await healthKit.getAvailability();
+          if (!signal.aborted)
+            setStatus(
+              result.status === 'unsupportedPlatform'
+                ? 'unavailable'
+                : result.status,
+            );
+        },
+        () => setStatus('unknown'),
+      ),
+    [],
+  );
 
   return (
     <View style={styles.card}>

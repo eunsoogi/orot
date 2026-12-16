@@ -65,6 +65,20 @@ test('no native source covers, hides or detaches the window or root around resig
   }
 });
 
+test('leaving can stop playback or an uncommitted start, never a running or paused recording', () => {
+  const source = readFileSync('apps/mobile/ios/OrotMobile/RecordingModule.swift', 'utf8');
+  const resign = body(source, 'forName: UIApplication.willResignActiveNotification');
+  const background = body(source, 'forName: UIApplication.didEnterBackgroundNotification');
+  assert.match(resign, /stopPlayback\(\)/);
+  assert.match(background, /cancelPendingStart\(\)/);
+  for (const callback of [resign, background]) {
+    assert.doesNotMatch(
+      callback,
+      /recorder\b|\.pause\(|\.stop\(|\.record\(|releaseCaptureAudio|stopTimer|(?:pause|stop|start|finish|abandon|cancel|resume)(?:Recording|Capture)|status\s*=(?!=)/,
+    );
+  }
+});
+
 test('the window base color is the system canvas, not UIWindow default black', () => {
   assert.match(
     body(sceneDelegate, 'willConnectTo'),

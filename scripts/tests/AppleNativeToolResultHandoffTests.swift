@@ -98,6 +98,22 @@ extension AppleNativeToolLifecycleTests {
         XCTAssertFalse(generation.hasInvokedTool())
     }
 
+    func testFreshLookupStillConsumesCallbackAndStopsOriginalBeforeAnswerText() async throws {
+        let registry = AppleNativeToolRegistry()
+        let prior = MockToolSession()
+        var request = try await lookup(registry, session: prior)
+        request["freshLookupSession"] = true
+        let original = try XCTUnwrap(prior.callback.generation)
+        _ = try await registry.run(request, requestId: "fresh-answer") { generation in
+            XCTAssertFalse(original.hasInvokedTool())
+            let next = MockToolSession()
+            let bound = try next.bind(generation)
+            XCTAssertTrue(bound === next)
+            XCTAssertTrue(bound.callback.generation === generation)
+            return ["text": "answer"]
+        }
+    }
+
     func testFreshSessionWhenPrefixChangesHistoryWouldNotFitOrSessionIsMissing() async throws {
         for reason in ["instructions", "tool-order", "history", "missing", "no-tools"] {
             let registry = AppleNativeToolRegistry()

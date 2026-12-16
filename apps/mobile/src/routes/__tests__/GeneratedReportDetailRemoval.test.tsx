@@ -215,8 +215,18 @@ test('leaving a suspended detail retires its body, citation and pending deletion
   });
   const controller = await open(row);
   const citation = 'generated-report-source-citation-0';
-  expect(screen.getByTestId(citation)).toBeEnabled();
-  await fireEvent.press(screen.getByTestId(deleteID));
+  const remove = screen.getByTestId(deleteID);
+  for (const next of ['inactive', 'background', 'active'] as const) {
+    await phase(next);
+    expect(screen.getByTestId(deleteID)).toBeEnabled();
+    expect(screen.getByTestId(citation)).toBeEnabled();
+    expect(screen.getByText(body)).toBeVisible();
+    expect(read).toHaveBeenCalledTimes(1);
+    if (next !== 'active') await fireEvent.press(screen.getByTestId(deleteID));
+    expect(alert).not.toHaveBeenCalled();
+  }
+  expect(screen.getByTestId(deleteID)).toBe(remove);
+  await fireEvent.press(remove);
   await waitFor(() => expect(alert).toHaveBeenCalledTimes(1));
   const confirm = alert.mock.calls[0]?.[2]?.[1]?.onPress;
   expect(confirm).toEqual(expect.any(Function));

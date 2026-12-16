@@ -10,6 +10,7 @@ import type { LanguageModelProvider, LanguageModelRequest } from '@orot/model-ru
 import type { ExecutionConsentPort, MultiAgentExecutionIdentity } from './contracts';
 import { callModel, dispatchAuthorizedModelCall, observeUntilAbort } from './modelCall';
 import { authorizeModelCall } from './modelAuthorization';
+import { observeOpeningReviewTransport } from './openingReviewTransport';
 
 /** Optional, ephemeral prose is never a task result or a journaled action. Generation
  * and independent review are separate stages; failure cannot spend the final task's model allowance.
@@ -32,6 +33,7 @@ export async function generateContextualInitialReply(input: {
   validate: (text: string, request: string) => string | undefined;
   onObservation?: InitialReplyObserver;
   onApprovedProcessingBudget?: (remainingMs: number | null) => void;
+  onPreparedReviewDispatch?: () => void;
   onApprovedPresentation?: (layout: 'card') => void;
 }): Promise<string | undefined> {
   const controller = new AbortController();
@@ -141,7 +143,13 @@ export async function generateContextualInitialReply(input: {
           );
           if (grant.status !== 'authorized') return grant;
           if (!(await dispatchCurrent())) return { status: 'cancelled' as const };
-          return dispatchAuthorizedModelCall(input.provider, request, execution, grant, signal);
+          return dispatchAuthorizedModelCall(
+            observeOpeningReviewTransport(input.provider, input.onPreparedReviewDispatch),
+            request,
+            execution,
+            grant,
+            signal,
+          );
         })()
       : await callModel(input.provider, request, execution, consent, signal);
     if (result.status !== 'response') {

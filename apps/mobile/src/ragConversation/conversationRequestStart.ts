@@ -7,15 +7,37 @@ import type {
   PendingTurn,
 } from './conversationSessionTypes';
 
+export type ExplicitQuestion =
+  string | { readonly failedQuestion: ConversationSession['messages'][number] };
+
 /** Starts a composer turn or an explicit turn without exposing its prompt as a draft. */
 export function prepareConversationRequest(
   session: ConversationSession,
   nextId: () => number,
-  explicitQuestion?: string,
+  prompt?: ExplicitQuestion,
   hasPhoto = false,
 ) {
-  const restorePromptToComposer = explicitQuestion === undefined;
+  const previous =
+    typeof prompt === 'object' ? prompt.failedQuestion : undefined;
+  if (
+    previous &&
+    (previous !== session.messages.at(-1) ||
+      previous.role !== 'user' ||
+      !previous.failed ||
+      !previous.lookupRetry)
+  )
+    return null;
+  const explicitQuestion =
+    typeof prompt === 'string' ? prompt : previous?.content;
   const question = (explicitQuestion ?? session.draft).trim();
+  // An explicit retry must not consume text typed during the wait or preflight,
+  // even if the user typed exactly the original question again.
+  const restorePromptToComposer =
+    explicitQuestion === undefined ||
+    (previous?.lookupRetry?.restoredDraftRevision ===
+      (session.draftEditRevision ?? 0) &&
+      previous.content === question &&
+      session.draft === question);
   if (
     (!question && !hasPhoto) ||
     session.busy ||
@@ -40,6 +62,10 @@ export function prepareConversationRequest(
     question,
     userMessageId,
     liveFinalResponseId: responseId,
+    // A retry owns the original input source even when a later edit owns the draft.
+    inputOrigin:
+      previous?.lookupRetry?.origin ??
+      (prompt === undefined ? 'composer' : 'shortcut'),
     restorePromptToComposer,
     saving: false,
     committed: false,

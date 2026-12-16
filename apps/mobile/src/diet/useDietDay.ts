@@ -6,6 +6,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
+import { pendingPresentationRead } from '../storage/pendingPresentationRead';
 import type { DietSession } from './dietSession';
 import {
   prepareDietDayOffer,
@@ -72,13 +73,11 @@ export function useDietDay(
     offer,
     adopt,
     canPresent,
-    visible = true,
     protectReady = false,
   }: {
     offer?: DietSession;
     adopt?: DietSession;
     canPresent?: () => boolean;
-    visible?: boolean;
     protectReady?: boolean;
   } = {},
 ) {
@@ -103,13 +102,10 @@ export function useDietDay(
   // Verify at the render boundary too. A concurrent sibling layout can
   // retire this receipt after enqueue and before the next visible frame.
   const state =
-    admission && !admitted
-      ? refusedDay
-      : admission && visible && canPresent?.() === false
-        ? loadingDay
-        : (matching?.state ?? loadingDay);
+    admission && !admitted ? refusedDay : (matching?.state ?? loadingDay);
   useLayoutEffect(() => {
-    if (admission && !admission.current()) {
+    if (admission?.current()) matching?.admission?.didPresent();
+    else if (admission) {
       admission.end();
       setSettled(previous =>
         previous && (previous.admission ?? previous.presentation) === admission
@@ -122,7 +118,10 @@ export function useDietDay(
           : previous,
       );
     }
-  }, [admission, admitted]);
+  }, [admission, admitted, matching]);
+  // The committed receipt belongs to the screen. Superseding a read must
+  // not withdraw it while the replacement is still pending.
+  useLayoutEffect(() => () => admission?.end(), [admission]);
   const live = useRef(canPresent);
   live.current = canPresent;
   const [photosRecovered, setPhotosRecovered] = useState<DietRepository>();
@@ -130,7 +129,6 @@ export function useDietDay(
   const [attempt, setAttempt] = useState(0);
   const first = useRef(true);
   useLayoutEffect(() => {
-    let current = true;
     const received =
       first.current &&
       adopt &&
@@ -145,49 +143,52 @@ export function useDietDay(
         revision,
         admission: received,
       });
-      return received.end;
+      return;
     }
-    const source =
-      offer && prepareDietDayOffer(offer, repository, date, revision);
-    const presentation = protectReady
-      ? prepareDietDayPresentation()
-      : undefined;
+    let source: ReturnType<typeof prepareDietDayOffer>;
+    let presentation: ReturnType<typeof prepareDietDayPresentation> | undefined;
     const week = weekOf(date);
-    // All day queries exclude pending-deletion rows before recovery commits them.
-    repository
-      .loadDay(date, { from: week[0]!, to: week[6]! })
-      .then(async day => {
-        if (!current) return;
-        // Today and the one-use offer share one native sample, not a second DB read.
-        const availability = presentation?.confirmAvailable();
-        source?.publish(day, availability);
-        if (availability && !(await availability.catch(() => false)))
-          presentation?.end();
-        if (current)
-          setSettled({
-            repository,
-            date,
-            state: { status: 'ready', day, date },
-            revision,
-            presentation: presentation?.bind(day),
-          });
-      })
-      .catch(() => {
-        source?.end();
-        presentation?.end();
-        if (current)
-          setSettled({
-            repository,
-            date,
-            revision,
-            state: { status: 'error' },
-          });
-      });
-    return () => {
-      current = false;
+    const finish = () => {
       source?.end();
       presentation?.end();
     };
+    const stop = pendingPresentationRead(
+      async signal => {
+        source =
+          offer && prepareDietDayOffer(offer, repository, date, revision);
+        presentation =
+          protectReady || adopt ? prepareDietDayPresentation() : undefined;
+        signal.addEventListener('abort', finish, { once: true });
+        const day = await repository.loadDay(date, {
+          from: week[0]!,
+          to: week[6]!,
+        });
+        if (signal.aborted) return;
+        // The Today card and one-use offer share the same positive native sample.
+        const availability = protectReady
+          ? presentation?.confirmAvailable()
+          : undefined;
+        source?.publish(day, availability);
+        const allowed =
+          !availability || (await availability.catch(() => false));
+        if (signal.aborted) return;
+        if (!allowed) presentation?.end();
+        const published = presentation?.bind(day);
+        presentation = undefined;
+        setSettled({
+          repository,
+          date,
+          revision,
+          state: { status: 'ready', day, date },
+          presentation: published,
+        });
+      },
+      () => {
+        finish();
+        setSettled({ repository, date, revision, state: refusedDay });
+      },
+    );
+    return stop;
   }, [repository, date, revision, attempt, adopt, offer, protectReady]);
   // Enqueue the first visible read before launch cleanup can take the same
   // writer. Neither effect waits for the other to finish.

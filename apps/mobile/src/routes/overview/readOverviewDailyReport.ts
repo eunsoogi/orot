@@ -1,3 +1,5 @@
+import { pendingPresentationRead } from '../../storage/pendingPresentationRead';
+import type { OverviewDailyPublication } from './overviewDailyPublication';
 import type { DailyReportIdentity } from '@orot/domain';
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServices';
 import type { DailyReportLookup } from '../../storage/dailyReportStorageTypes';
@@ -60,4 +62,37 @@ export async function readOverviewDailyReport(input: {
         presentationOwner: before.presentationOwner,
       }
     : { status: 'error' as const };
+}
+
+/** Completing the scene proof must not reread an already displayed report. */
+export function startOverviewDailyPresentation(
+  input: Parameters<typeof readOverviewDailyReport>[0],
+  publication: OverviewDailyPublication | undefined,
+  display: (next: OverviewDailyReportState) => void,
+  failed: () => void,
+) {
+  let result: OverviewDailyReportState | undefined;
+  const stop = pendingPresentationRead(async signal => {
+    const current = () => !signal.aborted && input.current();
+    if (!current()) return;
+    const nomination = publication?.beginRead(current, signal);
+    try {
+      if (!result) {
+        const next = await readOverviewDailyReport({
+          ...input,
+          signal,
+          current,
+        });
+        if (!next || !current()) return;
+        result = next;
+        display(next);
+      }
+      await nomination?.publish(result);
+    } catch {
+      if (!current()) return;
+      nomination?.fail();
+      if (!result) failed();
+    }
+  }, failed);
+  input.signal.addEventListener('abort', stop, { once: true });
 }

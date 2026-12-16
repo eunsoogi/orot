@@ -12,6 +12,10 @@ NS_ASSUME_NONNULL_BEGIN
             offset:(NSInteger)offset
            inspect:(BOOL(NS_NOESCAPE ^)(NSDictionary<NSString *, id> *))inspect
     NS_SWIFT_NAME(withPage(source:offset:inspect:));
+// A dedicated read of the committed answer, never an arbitrary export file or SQL request.
+- (BOOL)withConversationMaterial:(NSString *)identifier
+                         inspect:(BOOL(NS_NOESCAPE ^)(NSString *))inspect
+    NS_SWIFT_NAME(withConversationMaterial(id:inspect:));
 // Publish an already prepared attachment only for the exact live committed reply.
 - (BOOL)withStoredPhotoReply:(NSString *)reply
                      session:(NSString *)session

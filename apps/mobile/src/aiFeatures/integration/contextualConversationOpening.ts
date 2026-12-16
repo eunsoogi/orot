@@ -36,6 +36,7 @@ export function startContextualConversationOpening(input: {
   diagnosticFeature?: OpeningDiagnosticAttribution;
   allowA2UIPresentation?: boolean;
   authoredContext?: AuthoredContextualOpeningProof;
+  onPreparedReviewDispatch?: () => void;
 }) {
   const controller = new AbortController();
   const stop = () => controller.abort();
@@ -62,7 +63,10 @@ export function startContextualConversationOpening(input: {
     );
     if (prepared === false) return;
     const text = await generateContextualInitialReply({
-      ...(prepared && { preparedOpening: prepared }),
+      ...(prepared && {
+        preparedOpening: prepared,
+        onPreparedReviewDispatch: input.onPreparedReviewDispatch,
+      }),
       onApprovedProcessingBudget(value) {
         deliverBy = Date.now() + (value ?? 10_000);
       },
@@ -195,6 +199,7 @@ export function startRagConversationOpening(
   isEvidenceCurrent?: () => Promise<boolean>,
   allowA2UIPresentation = false,
   ordinaryComposer = false,
+  onPreparedReviewDispatch?: () => void,
 ) {
   const requestId = observer?.retentionRequestId;
   const lease = observer?.retentionSession;
@@ -231,6 +236,7 @@ export function startRagConversationOpening(
     isEvidenceCurrent,
     allowA2UIPresentation,
     authoredContext,
+    onPreparedReviewDispatch,
     consentScope: evidenceConsentScope({
       purpose: 'record_conversation',
       generatedArtifacts: false,

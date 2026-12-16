@@ -143,33 +143,13 @@ enum ProtectedExportShare {
         for identifier: String?,
         current: @escaping @MainActor () -> Bool,
     ) -> (@MainActor () -> WindowPresentationAnchor?)? {
-        guard let identifier, current(), let view = strictlyVisibleView(identifier),
+        guard let identifier, current(), let view = WindowPresentationAnchor.strictlyVisibleView(identifier),
               let anchor = WindowPresentationAnchor.resolve(from: view, sourceRect: view.bounds)
         else { return nil }
         return { [weak view] in
-            guard current(), let view, strictlyVisibleView(identifier) === view, anchor.isCurrent else { return nil }
+            guard current(), let view, WindowPresentationAnchor.strictlyVisibleView(identifier) === view, anchor.isCurrent else { return nil }
             return anchor
         }
-    }
-
-    @MainActor
-    private static func strictlyVisibleView(_ identifier: String) -> UIView? {
-        var pending: [UIView] = UIApplication.shared.connectedScenes
-            .compactMap { $0 as? UIWindowScene }
-            .filter { $0.activationState == .foregroundActive }
-            .flatMap(\.windows)
-            .filter(\.isKeyWindow)
-        var match: UIView?
-        while let view = pending.popLast() {
-            // A covered retained route may keep the exact native child mounted.
-            guard !view.isHidden, view.alpha > 0 else { continue }
-            if view.accessibilityIdentifier == identifier, !view.bounds.isEmpty {
-                guard match == nil else { return nil }
-                match = view
-            }
-            pending.append(contentsOf: view.subviews)
-        }
-        return match
     }
 
     /// The pressed button when it is visible in a foreground key window, else the key window itself.

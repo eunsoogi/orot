@@ -68,7 +68,6 @@ export function ConversationReadOnlyRoute({
     const currentLease = store.savedReportLease(session.id);
     return Boolean(
       navigationRouteKey &&
-      isEntryCurrent?.() === true &&
       ownsConversationPresentation?.() === true &&
       store.getSnapshot().activeId === session.id &&
       currentLease?.id === id &&
@@ -76,7 +75,6 @@ export function ConversationReadOnlyRoute({
     );
   }, [
     id,
-    isEntryCurrent,
     navigationRouteKey,
     ownsConversationPresentation,
     session.id,

@@ -1,4 +1,4 @@
-import { subscribeToAppStateChanges } from '../appEntry/appForeground';
+import { pendingPresentationRead } from '../storage/pendingPresentationRead';
 import { createContext, useContext, useEffect, useState } from 'react';
 import { subscribeConversationVisibility } from '../storage/conversationVisibilityEvents';
 import {
@@ -31,77 +31,40 @@ export function useStoredConversationPhoto(message: DisplayMessage) {
     setPhoto(undefined);
     if (!owner || !reply) return;
     let invalidated = false;
-    let flight: object | undefined;
-    let recoveryPending = false;
-    let readAttempted = false;
-    const retire = () => {
-      flight = undefined;
-      recoveryPending = false;
-      readAttempted = false;
-      setPhoto(undefined);
-    };
-    const invalidate = () => {
-      invalidated = true;
-      retire();
-    };
-    // The stored photo is read once; lock notifications and app phase keep it.
-    // A real read failure stays a failure, and only a real change retires it.
     const owns = () => !invalidated && owner.current();
-    const admit = () => {
-      if (!owns() || (unconfirmed && readAttempted)) return;
-      if (flight) {
-        recoveryPending = true;
-        return;
-      }
-      const attempt = {};
-      flight = attempt;
-      const current = () => flight === attempt && owns();
-      let published = false;
-      (async () => {
+    const stopRead = pendingPresentationRead(
+      async signal => {
+        const current = () => !signal.aborted && owns();
         if (!current()) return;
-        // A foreground wake must not replay an unconfirmed row's completed
-        // physical read.
-        readAttempted = true;
         const images = await readStoredConversationPhoto(
           owner.lease,
           reply,
           current,
         );
         if (!images || !current()) return;
-        published = true;
         setPhoto({
           owner,
           reply,
-          current,
+          current: owns,
           images: images.map(image => 'data:image/jpeg;base64,' + image),
         });
-      })()
-        .catch(() => {})
-        .finally(() => {
-          if (flight !== attempt) return;
-          const retry = recoveryPending;
-          recoveryPending = false;
-          if (!published) {
-            flight = undefined;
-            if (retry) admit();
-          }
-        });
+      },
+      () => {},
+      true,
+    );
+    const invalidate = () => {
+      invalidated = true;
+      stopRead();
+      setPhoto(undefined);
     };
     const stop = [
       subscribeConversationVisibility(invalidate),
       subscribeLocalDataClear(invalidate),
       subscribeLocalSourceDeletion(invalidate),
     ];
-    const foreground = unconfirmed
-      ? subscribeToAppStateChanges(phase => {
-          if (phase === 'active') queueMicrotask(admit);
-        })
-      : undefined;
-    admit();
     return () => {
       invalidated = true;
-      flight = undefined;
-      foreground?.remove();
+      stopRead();
       stop.forEach(remove => remove());
     };
   }, [owner, reply, unconfirmed]);

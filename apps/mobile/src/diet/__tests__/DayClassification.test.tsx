@@ -1,5 +1,6 @@
 import '../testSupport/mockMealPhotoNative';
 import '../../../test-support/mocks/memoryDatabase';
+import { installDisplayTransitions } from '../../../test-support/displayTransitions';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import {
   availableDayPhoto,
@@ -24,6 +25,7 @@ jest.mock('../../aiFeatures/integration/conversationModelPhotoInput', () => ({
   conversationModelPhotoInput: jest.fn(),
 }));
 
+const transitions = installDisplayTransitions();
 let cleanup: (() => void) | undefined;
 afterEach(() => {
   cleanup?.();
@@ -50,8 +52,11 @@ test('first-time consent gates sending and starts inline immediately upon accept
   ) as unknown as typeof f.native.dayPhoto;
 
   await fireEvent.press(screen.getByTestId('diet-day-classification-button'));
-  await screen.findByText('이 모델에 사진 전송 동의');
-  expect(f.model.send).not.toHaveBeenCalled();
+  const consent = await screen.findByText('이 모델에 사진 전송 동의');
+  await transitions(() => {
+    expect(screen.getByText('이 모델에 사진 전송 동의')).toBe(consent);
+    expect(f.model.send).not.toHaveBeenCalled();
+  });
 
   await fireEvent.press(screen.getByText('이 모델에 사진 전송 동의'));
   expect(screen.queryByText('시작')).toBeNull();

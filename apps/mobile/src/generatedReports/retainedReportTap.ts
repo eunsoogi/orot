@@ -1,9 +1,11 @@
 import { Alert, AppState } from 'react-native';
-import type { SqlDatabase } from '@orot/storage';
+import type { SqlDatabase, SqlExecutor } from '@orot/storage';
+import { protectedDatabaseOwnerIdentity } from '../storage/protectedReadLease';
 import { bindLocalProtectedDataGeneration } from '../encounterReview/localEncounterProtection';
 import {
   bindCatalogRowOwner,
   bindSelectedRecentSummary,
+  selectedRecentSummary,
 } from './catalogRowOwner';
 import { matchesCatalogRevision } from './otherCatalogExclusions';
 import {
@@ -15,6 +17,13 @@ import type { GeneratedReportReader, GeneratedReportRow } from './types';
 const databases = new WeakMap<object, SqlDatabase>();
 export function rememberReportDatabase(target: object, database: SqlDatabase) {
   databases.set(target, database);
+}
+
+// Compare the in-memory identity only. A withdrawal can arrive under lock,
+// when opening either database to resolve a shared ID is not allowed.
+export function reportDatabaseOwner(row: GeneratedReportRow) {
+  const database = selectedRecentSummary(row)?.database ?? databases.get(row);
+  return database && protectedDatabaseOwnerIdentity(database);
 }
 
 export function reportOpenExpired() {
@@ -50,7 +59,7 @@ export async function renewReportLease(
 // A deletion version is optional and cannot stand in for the conversation
 // snapshot. Both normal and renewed taps verify the listing's original stamp.
 export async function verifyListedReport(
-  database: SqlDatabase,
+  database: SqlExecutor,
   row: GeneratedReportRow,
   current: () => boolean,
 ) {

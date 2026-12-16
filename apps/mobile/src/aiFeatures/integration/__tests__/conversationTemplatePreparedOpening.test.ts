@@ -8,9 +8,14 @@ import {
   question,
 } from '../testSupport/conversationTemplateProposalFixture';
 
-test.each(['ALLOW', 'DENY'] as const)(
-  'one owned on-device proposal feeds a separately reviewed opening: %s',
-  async verdict => {
+const adapters = ['chatgpt', 'claude', 'gemini', 'apple', 'pcc'] as const;
+test.each(
+  adapters.flatMap(route =>
+    (['ALLOW', 'DENY'] as const).map(verdict => [route, verdict] as const),
+  ),
+)(
+  'the %s selection uses one owned proposal and an independently reviewed opening: %s',
+  async (route, verdict) => {
     const f = fixture(
       choice({
         intent: 'ordinary',
@@ -18,7 +23,7 @@ test.each(['ALLOW', 'DENY'] as const)(
         openingLayout: 'plain',
       }),
       true,
-      true,
+      route,
     );
     f.generate.mockImplementationOnce(async () =>
       providerSuccess(
@@ -59,7 +64,14 @@ test.each(['ALLOW', 'DENY'] as const)(
     try {
       await opening.done;
       expect(f.generate).toHaveBeenCalledTimes(2);
-      expect(f.authorization).not.toHaveBeenCalled();
+      expect(f.authorization).toHaveBeenCalledTimes(route === 'apple' ? 0 : 2);
+      if (route !== 'apple') {
+        for (const [consent] of f.authorization.mock.calls as unknown as Array<
+          [unknown]
+        >) {
+          expect(consent).toMatchObject({ recipient: selected.recipient });
+        }
+      }
       expect(f.input.observer.onTaskStreamEvent).toHaveBeenCalledTimes(
         verdict === 'ALLOW' ? 1 : 0,
       );
@@ -140,6 +152,49 @@ test.each([true, false])(
       );
     } finally {
       releaseAuth();
+      opening.dispose();
+    }
+  },
+);
+
+test.each(['recipient', 'processing'] as const)(
+  'a prepared remote opening never moves to a changed %s even if provider and model IDs are unchanged',
+  async changed => {
+    const f = fixture(
+      choice({
+        intent: 'ordinary',
+        opening: '함께 살펴볼게요.',
+        openingLayout: 'plain',
+      }),
+      true,
+      'pcc',
+    );
+    const proposed = await proposeConversationTemplate(f.input);
+    const selected = await f.input.select();
+    if (selected.status !== 'ready')
+      throw new Error('Expected a synthetic selection.');
+    const observer = bindPreparedTemplateOpening(
+      f.input.observer,
+      question,
+      proposed,
+    );
+    const mismatched =
+      changed === 'recipient'
+        ? { ...selected, recipient: 'different-recipient' }
+        : { ...selected, remoteProcessing: false };
+    const opening = startRagConversationOpening(
+      mismatched,
+      question,
+      observer,
+      f.input.consent,
+      f.input.signal,
+    );
+    try {
+      await opening.done;
+      expect(f.generate).toHaveBeenCalledTimes(1);
+      expect(f.authorization).toHaveBeenCalledTimes(1);
+      expect(f.input.observer.onTaskStreamEvent).not.toHaveBeenCalled();
+    } finally {
       opening.dispose();
     }
   },

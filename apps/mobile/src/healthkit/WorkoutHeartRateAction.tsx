@@ -30,6 +30,8 @@ export function WorkoutHeartRateAction({
   readonly workoutId: string;
 }) {
   const [state, setState] = useState<State>({ status: 'idle' });
+  const [result, setResult] =
+    useState<Extract<WorkoutHeartRate, { status: 'available' }>>();
   const actionRevision = useRef(0);
   const [renderedRevision, setRenderedRevision] = useState(0);
   const owner = useRef<
@@ -38,6 +40,8 @@ export function WorkoutHeartRateAction({
         workoutId: string;
         generation: number;
         reading: boolean;
+        locked: boolean;
+        resume?: () => void;
         settled: State;
         protection: ReturnType<typeof createNativeProtectedDataWitness>;
       }
@@ -51,6 +55,7 @@ export function WorkoutHeartRateAction({
       workoutId,
       generation: 0,
       reading: false,
+      locked: false,
       settled: { status: 'idle' },
       protection,
     };
@@ -58,6 +63,7 @@ export function WorkoutHeartRateAction({
     const stop = () => {
       lease.generation++;
       lease.reading = false;
+      lease.resume = undefined;
     };
     const retireAction = () => {
       actionRevision.current++;
@@ -68,21 +74,33 @@ export function WorkoutHeartRateAction({
       retireAction();
       stop();
       lease.settled = { status };
+      setResult(undefined);
       setState(lease.settled);
     };
     retireAction(); // A render from an earlier lease cannot act after rebinding.
     setState(lease.settled);
-    let foreground = AppState.currentState === 'active';
+    setResult(undefined);
+    const pause = () => {
+      retireAction();
+      lease.generation++;
+    };
+    const wake = () => {
+      if (!lease.locked && protection?.isForeground()) lease.resume?.();
+    };
     const visibility = subscribeToAppStateChanges(status => {
-      // Retire captured taps and unfinished work, not a settled row.
-      const next = status === 'active';
-      if (foreground && !next) retireAction();
-      foreground = next;
-      if (foreground || !lease.reading) return;
-      stop();
-      setState(lease.settled);
+      if (status === 'active') wake();
+      else pause();
     });
-    const lost = protection?.subscribeToLoss(() => withdraw('idle'), false);
+    const lost = protection?.subscribeToLoss(
+      () => {
+        lease.locked = true;
+        pause();
+      },
+      () => {
+        lease.locked = false;
+        wake();
+      },
+    );
     const healthChanged = subscribeExplicitHealthDataRefresh(() =>
       withdraw('idle'),
     );
@@ -108,44 +126,58 @@ export function WorkoutHeartRateAction({
       lease.recordId !== recordId ||
       lease.workoutId !== workoutId ||
       lease.reading ||
+      lease.locked ||
       lease.settled.status === 'retired' ||
       renderedRevision !== actionRevision.current ||
       AppState.currentState !== 'active'
     )
       return;
     lease.reading = true;
-    const generation = ++lease.generation;
-    const current = () =>
-      owner.current === lease &&
-      lease.generation === generation &&
-      AppState.currentState === 'active';
-    const publish = (value: State) => {
-      if (!current()) return;
-      lease.settled = value;
-      setState(value);
-    };
     setState({ status: 'reading' });
-    try {
-      // Ask only on explicit activation. An unreadable native protection
-      // witness cannot admit measurements, even if the workout still exists.
-      const protection = lease.protection;
-      if (!protection || !(await protection.confirmAvailable())) {
-        publish({ status: 'notAvailable' });
+    async function attempt() {
+      if (!lease || lease.locked || !lease.reading || owner.current !== lease)
         return;
+      lease.resume = undefined;
+      const generation = ++lease.generation;
+      const current = () =>
+        owner.current === lease &&
+        lease.generation === generation &&
+        AppState.currentState === 'active';
+      const publish = (value: State) => {
+        if (!current()) return;
+        lease.settled = value;
+        if (value.status === 'available') setResult(value);
+        setState(value);
+      };
+      lease.resume = () => {
+        if (lease.generation !== generation) attempt();
+      };
+      try {
+        // Ask only on explicit activation. An unreadable native protection
+        // witness cannot admit measurements, even if the workout still exists.
+        const protection = lease.protection;
+        if (!protection || !(await protection.confirmAvailable())) {
+          publish({ status: 'notAvailable' });
+          return;
+        }
+        if (!current()) return;
+        const value = await readWorkoutHeartRate(workoutId);
+        if (!current()) return;
+        publish(
+          (await protection.confirmAvailable())
+            ? value
+            : { status: 'notAvailable' },
+        );
+      } catch {
+        publish({ status: 'failed' });
+      } finally {
+        if (lease.generation === generation) {
+          lease.reading = false;
+          lease.resume = undefined;
+        }
       }
-      if (!current()) return;
-      const value = await readWorkoutHeartRate(workoutId);
-      if (!current()) return;
-      publish(
-        (await protection.confirmAvailable())
-          ? value
-          : { status: 'notAvailable' },
-      );
-    } catch {
-      publish({ status: 'failed' });
-    } finally {
-      if (lease.generation === generation) lease.reading = false;
     }
+    await attempt();
   }
   if (state.status === 'retired') return null;
   return (
@@ -159,15 +191,16 @@ export function WorkoutHeartRateAction({
         }}
         variant="secondary"
       />
-      {state.status === 'available' ? (
+      {result ? (
         <Text>
           {t('healthRecords.workoutHeartRate.summary', {
-            minimum: formatHeartRateBpm(state.minimum, false),
-            mean: formatHeartRateBpm(state.mean),
-            maximum: formatHeartRateBpm(state.maximum),
+            minimum: formatHeartRateBpm(result.minimum, false),
+            mean: formatHeartRateBpm(result.mean),
+            maximum: formatHeartRateBpm(result.maximum),
           })}
         </Text>
-      ) : state.status === 'reading' ? (
+      ) : null}
+      {state.status === 'reading' && !result ? (
         <Text>{t('healthRecords.workoutHeartRate.reading')}</Text>
       ) : state.status === 'notAvailable' ? (
         <Text>{t('healthRecords.workoutHeartRate.notAvailable')}</Text>

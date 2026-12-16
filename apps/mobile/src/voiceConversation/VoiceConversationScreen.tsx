@@ -188,23 +188,25 @@ export function VoiceConversationScreen({
       <View
         style={[styles.actions, compact && fixedVoiceCallStyles.compactActions]}
       >
-        {muted
-          ? action(
-              t('ragConversation.voice.resume'),
-              onResume,
-              'voice-call-resume',
-              false,
-              'mic',
-            )
-          : phase !== 'cleaning' &&
-            phase !== 'error' &&
-            action(
-              t('ragConversation.voice.mute'),
-              onMute,
-              'voice-call-mute',
-              false,
-              'mic.slash',
-            )}
+        {fixedLiveLayout && phase === 'ended'
+          ? null
+          : muted
+            ? action(
+                t('ragConversation.voice.resume'),
+                onResume,
+                'voice-call-resume',
+                false,
+                'mic',
+              )
+            : phase !== 'cleaning' &&
+              phase !== 'error' &&
+              action(
+                t('ragConversation.voice.mute'),
+                onMute,
+                'voice-call-mute',
+                false,
+                'mic.slash',
+              )}
         {action(
           t('ragConversation.voice.endCall'),
           onEnd,

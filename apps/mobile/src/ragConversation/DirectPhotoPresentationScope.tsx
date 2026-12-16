@@ -1,4 +1,3 @@
-import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import {
   createContext,
   type ReactNode,
@@ -19,10 +18,6 @@ import { acceptedPhotoPresentation } from './acceptedPhotoPresentation';
 
 const noAccepted = () => null;
 const noSubscription = () => () => {};
-const subscribeAppPhase = (listener: () => void) => {
-  const phase = subscribeToAppStateChanges(listener);
-  return () => phase.remove();
-};
 const empty: readonly DirectPhotoPresentation[] = [];
 const Value = createContext(empty);
 const Publish = createContext<PublishDirectPhoto | undefined>(undefined);
@@ -41,13 +36,9 @@ export function DirectPhotoPresentationScope({
   readonly ownerKey?: object;
   readonly children: ReactNode;
 }) {
-  // The route predicate can depend on AppState even when the session snapshot
-  // never changes. Keep exactly that predicate and repaint on foreground only
-  // when its outcome changes; do not relax photo visibility in the switcher.
-  const currentRoute = useSyncExternalStore(
-    routeCurrent ? subscribeAppPhase : noSubscription,
-    () => routeCurrent?.() ?? true,
-  );
+  // The workspace owns the preview. Action availability can change while
+  // that same route is still presenting its original image.
+  const currentRoute = routeCurrent?.() ?? true;
   const available = sceneAvailable && currentRoute;
   const [value, setValue] = useState(empty);
   const accepted = ownerKey && acceptedPhotoPresentation(ownerKey);

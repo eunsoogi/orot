@@ -1,5 +1,6 @@
-import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
+import { APPLE_PROVIDER_ID, APPLE_PCC_PROVIDER_ID } from '@orot/provider-apple';
 import { providerSuccess } from '@orot/model-runtime';
+import type { ExecutionConsentPort } from '@orot/agent-runtime';
 import type {
   LanguageModelProvider,
   LanguageModelResponse,
@@ -13,11 +14,18 @@ const modelId = 'model';
 export function fixture(
   response: LanguageModelResponse,
   allowed = true,
-  local = false,
+  route: boolean | 'chatgpt' | 'claude' | 'gemini' | 'pcc' | 'apple' = false,
 ) {
+  const local = route === true || route === 'apple';
   const providerId = local
     ? APPLE_PROVIDER_ID
-    : 'chatgpt-plan:test-account:model';
+    : route === 'pcc'
+      ? APPLE_PCC_PROVIDER_ID
+      : route === 'claude'
+        ? 'anthropic-api'
+        : route === 'gemini'
+          ? 'gemini-api'
+          : 'chatgpt-plan:test-account:model';
   const generate = jest.fn<
     ReturnType<LanguageModelProvider['generate']>,
     Parameters<LanguageModelProvider['generate']>
@@ -52,9 +60,10 @@ export function fixture(
   };
   const controller = new AbortController();
   const signal = controller.signal;
-  const authorization = jest.fn(async () =>
-    allowed ? ('authorized' as const) : ('renewal_required' as const),
-  );
+  const authorization = jest.fn<
+    ReturnType<ExecutionConsentPort['authorize']>,
+    Parameters<ExecutionConsentPort['authorize']>
+  >(async () => (allowed ? 'authorized' : 'renewal_required'));
   const input = {
     question,
     signal,

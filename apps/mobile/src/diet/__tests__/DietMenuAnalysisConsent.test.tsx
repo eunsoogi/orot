@@ -1,5 +1,10 @@
 import '../../../test-support/mocks/navigationLeaveRegistration';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import {
+  captureDisplayTransitions,
+  captureEnabledButton,
+} from '../../../test-support/displayTransitions';
+import { installOverviewNativeSceneFixture } from '../../routes/overview/testSupport/overviewNativeSceneFixture';
 import { announceMealsSaved } from '../dietPrompts';
 import {
   fakeDietMenuAnalysis,
@@ -118,3 +123,105 @@ test('Settings consent: agreeing turns it on and returns without sending', async
   expect(analysis.run).not.toHaveBeenCalled();
   expect(announceMealsSaved).not.toHaveBeenCalled();
 });
+
+test.each(['inactive', 'background', 'lock'])(
+  'only a new explicit consent after %s starts one live request',
+  async mode => {
+    const app = captureDisplayTransitions();
+    const scene = installOverviewNativeSceneFixture({
+      protectedDataAvailable: async () => true,
+    });
+    const analysis = fakeDietMenuAnalysis();
+    const consent = () => screen.getByTestId('diet-analysis-consent-accept');
+    try {
+      await renderAnalysis(
+        analysis,
+        request({ gate: passedGate('consent_required') }),
+      );
+      const check = captureEnabledButton(consent);
+      if (mode === 'lock') {
+        await act(() => app.lock());
+        await fireEvent.press(consent());
+        check();
+        await act(() => app.unlock());
+      } else {
+        await act(() => app.move('inactive'));
+        await fireEvent.press(consent());
+        check();
+        if (mode === 'background') {
+          await act(() => app.move('background'));
+          check();
+        }
+        await act(() => app.move('active'));
+      }
+      check();
+      expect(analysis.agree).not.toHaveBeenCalled();
+      expect(analysis.run).not.toHaveBeenCalled();
+      expect(fixture.actions.onBack).not.toHaveBeenCalled();
+
+      await fireEvent.press(consent());
+      expect(analysis.agree).toHaveBeenCalledTimes(1);
+      expect(analysis.run).toHaveBeenCalledTimes(1);
+      expect(analysis.run.mock.calls[0]![0].signal.aborted).toBe(false);
+      expect(fixture.actions.onBack).toHaveBeenCalledTimes(1);
+    } finally {
+      scene.restore();
+      app.restore();
+    }
+  },
+);
+
+test.each(['background', 'lock'])(
+  'an interrupted consent cannot send on %s return, and a later tap owns fresh access',
+  async mode => {
+    const app = captureDisplayTransitions();
+    const available = jest.fn(async () => true);
+    const scene = installOverviewNativeSceneFixture({
+      protectedDataAvailable: available,
+    });
+    const analysis = fakeDietMenuAnalysis();
+    let finish!: (value: boolean) => void;
+    analysis.agree.mockReturnValueOnce(
+      new Promise(resolve => {
+        finish = resolve;
+      }),
+    );
+    const accept = () => screen.getByTestId('diet-analysis-consent-accept');
+    try {
+      await renderAnalysis(
+        analysis,
+        request({ gate: passedGate('consent_required') }),
+      );
+      await fireEvent.press(accept());
+      expect(analysis.agree).toHaveBeenCalledTimes(1);
+      if (mode === 'background') {
+        await act(() => app.move('background'));
+        await act(() => app.move('active'));
+      } else {
+        await act(() => app.lock());
+        await act(() => app.unlock());
+      }
+      await act(() => finish(true));
+      expect(accept()).toBeEnabled();
+      expect(analysis.run).not.toHaveBeenCalled();
+      expect(fixture.actions.onBack).not.toHaveBeenCalled();
+      expect(available).toHaveBeenCalledTimes(1);
+
+      available.mockResolvedValueOnce(false);
+      await fireEvent.press(accept());
+      expect(analysis.agree).toHaveBeenCalledTimes(1);
+      expect(analysis.run).not.toHaveBeenCalled();
+      expect(fixture.actions.onBack).not.toHaveBeenCalled();
+
+      await fireEvent.press(accept());
+      expect(available).toHaveBeenCalledTimes(3);
+      expect(analysis.agree).toHaveBeenCalledTimes(2);
+      expect(analysis.run).toHaveBeenCalledTimes(1);
+      expect(analysis.run.mock.calls[0]![0].signal.aborted).toBe(false);
+      expect(fixture.actions.onBack).toHaveBeenCalledTimes(1);
+    } finally {
+      scene.restore();
+      app.restore();
+    }
+  },
+);

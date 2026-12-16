@@ -1,11 +1,10 @@
 import { providerProcessingLocation } from '@orot/model-runtime';
-import { isOnDeviceAppDataSelection } from '../agent/execution/appDataModelAllowlist';
 import type { ConversationTemplatePrelude } from '@orot/agent-runtime';
 import { blocksTemplateForUrgency } from './urgentTemplateGate';
 import {
   DEFAULT_MULTI_AGENT_BUDGET,
   generateConversationTemplateProposal,
-  generateOnDeviceConversationTemplatePrelude,
+  generateConversationTemplatePrelude,
 } from '@orot/agent-runtime';
 import type { ExecutionConsentPort } from '@orot/agent-runtime';
 import type { RagConversationObserver } from './conversationObserver';
@@ -63,6 +62,9 @@ export async function proposeConversationTemplate(input: {
     localActionOnly: false,
     spent: false,
   };
+  // A prepared sentence may only enter a review for the same selected transport.
+  let openingRecipient:
+    { recipient: string; remoteProcessing: boolean } | undefined;
   let ownerChanged = false;
   let unwatch: (() => void) | undefined;
   let stopWaiting: (() => void) | undefined;
@@ -128,11 +130,16 @@ export async function proposeConversationTemplate(input: {
       )
         return;
       prelude.combinedOpening =
-        isOnDeviceAppDataSelection(selected) &&
         !voiceHandoff &&
         !observer.suppressContextualOpening &&
         !observer.selectedRecordingTranscript &&
+        !observer.selectedMaterial &&
         !observer.protectedLocalInput;
+      if (prelude.combinedOpening)
+        openingRecipient = {
+          recipient: selected.recipient,
+          remoteProcessing: selected.remoteProcessing,
+        };
       const request: Parameters<
         typeof generateConversationTemplateProposal
       >[0] = {
@@ -170,7 +177,7 @@ export async function proposeConversationTemplate(input: {
       };
       const result: ConversationTemplatePrelude | undefined =
         prelude.combinedOpening
-          ? await generateOnDeviceConversationTemplatePrelude(request)
+          ? await generateConversationTemplatePrelude(request)
           : await generateConversationTemplateProposal(request).then(intent =>
               intent ? { intent } : undefined,
             );
@@ -187,6 +194,7 @@ export async function proposeConversationTemplate(input: {
       ...(prelude.combinedOpening &&
         prelude.spent && {
           combinedOpening: true,
+          openingRecipient,
           unreviewedOpening: current() ? result?.unreviewedOpening : undefined,
         }),
       spent: prelude.spent,
@@ -199,7 +207,7 @@ export async function proposeConversationTemplate(input: {
       ...(prelude.localActionOnly ? { localActionOnly: true } : {}),
       intent: undefined,
       ...(prelude.combinedOpening &&
-        prelude.spent && { combinedOpening: true }),
+        prelude.spent && { combinedOpening: true, openingRecipient }),
       ...(ownerChanged || !authority.current() ? { ownerChanged: true } : {}),
     };
   } finally {

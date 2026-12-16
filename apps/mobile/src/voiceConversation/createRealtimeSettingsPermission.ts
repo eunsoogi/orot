@@ -20,6 +20,8 @@ export function createRealtimeSettingsPermission(
     controller: AbortController;
     request: OutboundProcessingRequest;
     stop: () => void;
+    parked: boolean;
+    authorized: boolean;
   } | null = null;
   const stop = () => {
     const prior = active;
@@ -30,8 +32,13 @@ export function createRealtimeSettingsPermission(
   return {
     consent,
     stop,
+    park() {
+      if (active?.authorized) active.parked = true;
+      else stop();
+    },
     current: () =>
       active !== null &&
+      !active.parked &&
       consent.isAuthorizationCurrent?.(active.request) === true,
     async authorize(model: string, invalidated: () => void) {
       stop();
@@ -60,7 +67,13 @@ export function createRealtimeSettingsPermission(
         },
         signal: controller.signal,
       };
-      const owner = { controller, request, stop: () => {} };
+      const owner = {
+        controller,
+        request,
+        parked: false,
+        authorized: false,
+        stop: () => {},
+      };
       active = owner;
       try {
         if (
@@ -83,6 +96,7 @@ export function createRealtimeSettingsPermission(
           active === owner &&
           consent.isAuthorizationCurrent?.(request) === true;
         if (!permitted && active === owner) stop();
+        owner.authorized = permitted;
         return permitted;
       } catch {
         if (active === owner) stop();

@@ -1,7 +1,8 @@
 import '../../../test-support/mocks/conversationExecution';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { t } from '../../i18n';
-import { AppState, type AppStateStatus } from 'react-native';
+import { captureOverviewAppState } from './testSupport/overviewHeartForegroundFixture';
+import { monitorOverviewCreate } from './testSupport/overviewCreateContinuity';
 import {
   Mounted,
   create,
@@ -9,39 +10,43 @@ import {
 } from './testSupport/overviewVisitContinuityFixture';
 
 test('generated Visit keeps the same card without protection probes or reads on return', async () => {
-  const callbacks = new Set<(phase: AppStateStatus) => void>();
-  const previousAppEvents = jest
-    .mocked(AppState.addEventListener)
-    .getMockImplementation();
-  const subscription = jest
-    .spyOn(AppState, 'addEventListener')
-    .mockImplementation((event, listener) => {
-      if (event === 'change') callbacks.add(listener);
-      return { remove: () => callbacks.delete(listener) };
-    });
+  const app = captureOverviewAppState();
   const f = await fixture();
-  const move = (phase: AppStateStatus, notifyNative = true) =>
+  const action = monitorOverviewCreate(app, f);
+  const move = (
+    phase: 'active' | 'inactive' | 'background',
+    notifyNative = true,
+  ) =>
     act(async () => {
-      AppState.currentState = phase;
-      for (const callback of callbacks) callback(phase);
-      if (notifyNative) f.phase();
+      app.move(phase);
+      if (notifyNative) f.phase(phase);
     });
   const ownership = {
     isCurrent: () => true,
     subscribe: () => () => undefined,
   };
-  const view = await render(<Mounted {...f.props} ownership={ownership} />);
+  const view = await render(<Mounted {...f.props} ownership={ownership} />, {
+    wrapper: action.wrapper,
+  });
   const shield = () =>
     screen.getByTestId('overview-visit-snapshot-surface', {
       includeHiddenElements: true,
     });
   try {
     const createButton = await screen.findByTestId(create);
+    const initialReads = f.loadAppointment.mock.calls.length;
+    await action.check(create);
+    expect(f.loadAppointment).toHaveBeenCalledTimes(initialReads);
+    expect(f.prepare).not.toHaveBeenCalled();
     expect(f.confirmProtection).not.toHaveBeenCalled();
     await fireEvent.press(createButton);
     const explicitChecks = f.confirmProtection.mock.calls.length;
     const question = await screen.findByTestId('inline-visit-select-0');
     const appointmentReads = f.loadAppointment.mock.calls.length;
+    await action.check(create, () => {
+      expect(screen.getByTestId('inline-visit-select-0')).toBe(question);
+      expect(question).toBeVisible();
+    });
     expect(shield().props.parkOnSameWindowDetach).toBeUndefined();
     expect(shield().props.retireOnWindowRebind).toBeUndefined();
 
@@ -81,8 +86,7 @@ test('generated Visit keeps the same card without protection probes or reads on 
     expect(f.confirmProtection).toHaveBeenCalledTimes(explicitChecks);
   } finally {
     await view.unmount();
-    if (previousAppEvents) subscription.mockImplementation(previousAppEvents);
-    else subscription.mockRestore();
+    app.restore();
     f.close();
   }
 });

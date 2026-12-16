@@ -12,7 +12,7 @@ export type DietDayPresentation = Pick<
 >;
 
 /** Observe a loaded day's presentation, independently of its one-use handoff.
- * Ordinary tab/background transitions are not native protected-data loss. */
+ * A lock gates further reads without revoking the loaded day. */
 export function prepareDietDayPresentation() {
   let active = true;
   const listeners = new Set<() => void>();
@@ -37,7 +37,6 @@ export function prepareDietDayPresentation() {
   let protection: ReturnType<typeof createNativeProtectedDataWitness>;
   try {
     protection = createNativeProtectedDataWitness();
-    if (protection) keep(protection.subscribeToLoss(end, false));
     keep(subscribeLocalDataClear(end));
     keep(subscribeLocalSourceDeletion(end, 'local'));
   } catch {

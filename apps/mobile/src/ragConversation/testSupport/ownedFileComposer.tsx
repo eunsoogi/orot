@@ -14,15 +14,17 @@ type OwnedComposerProps = ComponentProps<typeof ConversationOwnedComposer>;
 export async function renderOwnedFileComposer(
   draftText: string,
   onSend: OwnedComposerProps['onSend'],
+  options?: Parameters<typeof render>[1],
 ) {
   const store = createConversationSessions();
   const id = store.getSnapshot().activeId;
   store.setDraft(id, draftText);
-  jest.mocked(fileNative.pickConversationFile).mockResolvedValueOnce({
+  const receipt = {
     id: 'synthetic',
     mediaType: 'text/plain',
     byteCount: 11,
-  });
+  } as const;
+  jest.mocked(fileNative.pickConversationFile).mockResolvedValueOnce(receipt);
   // An idle photo control: no photo staged, nothing to clean up.
   const photo: OwnedComposerProps['controls']['photo'] = {
     status: 'empty',
@@ -42,7 +44,12 @@ export async function renderOwnedFileComposer(
         <ConversationOwnedComposer
           session={snapshot.sessions.find(s => s.id === snapshot.activeId)!}
           store={store}
-          controls={{ photo, status: '', trailingAction: undefined }}
+          controls={{
+            photo,
+            status: '',
+            trailingAction: undefined,
+            restart: undefined,
+          }}
           referenceRevision={1}
           referenceRouteKey="overview"
           compact={false}
@@ -52,7 +59,7 @@ export async function renderOwnedFileComposer(
       </ReferencePickerEnabled.Provider>
     );
   }
-  const view = await render(<Host />);
+  const view = await render(<Host />, options);
   await fireEvent.press(screen.getByRole('button', { name: '첨부 항목 선택' }));
   const sheet = await screen.findByTestId('conversation-attachment-sheet');
   await fireEvent.press(screen.getByRole('button', { name: /^파일/ }));
@@ -62,5 +69,5 @@ export async function renderOwnedFileComposer(
   await screen.findByTestId('conversation-file-selection');
   const draftOf = (sessionId = id) =>
     store.getSnapshot().sessions.find(s => s.id === sessionId)?.draft;
-  return { store, id, view, draftOf };
+  return { store, id, view, draftOf, receipt };
 }

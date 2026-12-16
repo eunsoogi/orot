@@ -38,16 +38,20 @@ test('carries call identity and validated results separately for callback matchi
     name: 'read_records',
     arguments: { query: 'test' },
   };
-  const request = serializeAppleRequest({
-    messages: [
-      { role: 'user', content: 'Read synthetic evidence.' },
-      { role: 'assistant', content: '', toolCalls: [call] },
-      {
-        role: 'tool',
-        toolCallId: call.id,
-        result: { sourceIds: ['source-1'] },
-      },
-    ],
+  const messages = [
+    { role: 'user', content: 'Read synthetic evidence.' },
+    { role: 'assistant', content: '', toolCalls: [call] },
+    {
+      role: 'tool',
+      toolCallId: call.id,
+      result: { sourceIds: ['source-1'] },
+    },
+  ] as const;
+  const request = serializeAppleRequest({ messages });
+  expect(request).not.toHaveProperty('freshLookupSession');
+  expect(serializeAppleRequest({ messages }, undefined, 'fresh')).toEqual({
+    ...request,
+    freshLookupSession: true,
   });
   expect(request.nativeToolCalls).toEqual([call]);
   expect(request.nativeToolResults).toEqual([

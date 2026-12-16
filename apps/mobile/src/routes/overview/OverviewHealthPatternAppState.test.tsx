@@ -32,7 +32,8 @@ test('keeps a settled answer and question across app phases, without automatic r
     });
     expect(answer()).toBeVisible();
     expect(question().props.accessibilityLabel).toBe(title);
-    expect(question()).toBeDisabled();
+    expect(question()).toBeEnabled();
+    expect(screen.getByTestId('health-pattern-other-questions')).toBeVisible();
     await fireEvent.press(question());
     expect(f.launch).toHaveBeenCalledTimes(1);
     await act(async () => os.set('active'));
@@ -51,7 +52,7 @@ test('keeps a settled answer and question across app phases, without automatic r
   }
 });
 
-test.each(['protection', 'account'] as const)(
+test.each(['source', 'account'] as const)(
   'signaled %s retirement while inactive clears the retained answer',
   async loss => {
     const os = appStateHarness();

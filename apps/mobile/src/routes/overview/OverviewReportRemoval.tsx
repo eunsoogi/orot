@@ -31,14 +31,16 @@ export const OverviewRemovalRoute = DetailRoute.Provider;
 export function OverviewReportRemoval({
   body,
   current,
+  presented = current,
 }: {
   body: object;
+  presented?: () => boolean;
   current: () => boolean;
 }) {
   const route = useContext(DetailRoute);
   const ownership = route?.ownership;
   const identity = savedReportIdentity(body);
-  const eligible = Boolean(ownership?.isCurrent() && identity && current());
+  const eligible = Boolean(ownership?.isCurrent() && identity && presented());
   const latest = useRef(current);
   latest.current = current;
   const [selection, setSelection] = useState<{
@@ -46,8 +48,12 @@ export function OverviewReportRemoval({
     ownership: NavigationRouteOwnership;
     row: GeneratedReportRow;
   }>();
+  const admitted =
+    eligible &&
+    ((selection?.body === body && selection.ownership === ownership) ||
+      current());
   useLayoutEffect(() => {
-    if (!eligible || !ownership || !identity) return;
+    if (!admitted || !ownership || !identity) return;
     const { database, id, kind, createdAt, version } = identity;
     const {
       isCurrentLocalAgentMemoryDatabase: owns,
@@ -79,14 +85,16 @@ export function OverviewReportRemoval({
       )
         return;
       bindCatalogRowOwner(row, owner);
+      // A displayed row can span multiple unlocks. Capture a fresh native
+      // generation per deletion, still binding the whole prompt and write.
       bindSelectedRecentSummary(row, {
         database,
-        verify: async valid =>
-          valid() && live() && (await confirmNative()) && live(),
+        verify: async valid => valid() && live(),
       });
       bindRecentRemovalSelection(row, {
         version,
         confirmNative,
+        bindGesture: bindLocalProtectedDataGeneration,
       });
       bindCatalogDeletionSelection(row);
       setSelection({ body, ownership, row });
@@ -95,7 +103,7 @@ export function OverviewReportRemoval({
     return () => {
       active = false;
     };
-  }, [body, identity, ownership, eligible]);
+  }, [body, identity, ownership, admitted]);
   return eligible &&
     route &&
     ownership &&
@@ -105,6 +113,7 @@ export function OverviewReportRemoval({
       row={selection.row}
       ownership={ownership}
       current={current}
+      presented={presented}
       back={route.back}
     />
   ) : null;
@@ -114,8 +123,10 @@ function Removal({
   row,
   ownership,
   current,
+  presented,
   back,
 }: Route & {
+  presented: () => boolean;
   row: GeneratedReportRow;
   ownership: NavigationRouteOwnership;
   current: () => boolean;
@@ -124,6 +135,7 @@ function Removal({
     row,
     ownership,
     current,
+    presented,
     visible: true,
     revision: 1,
     routeCurrent: () => ownership.isCurrent(),

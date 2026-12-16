@@ -238,11 +238,12 @@ test.each(cases)(
         authored,
         history,
         expect.any(AbortSignal),
-        adapter === 'apple'
-          ? expect.objectContaining({
-              preparedTemplateOpening: expect.any(Object),
-            })
-          : expect.objectContaining({ suppressContextualOpening: true }),
+        expect.objectContaining({
+          preparedTemplateOpening: expect.objectContaining({
+            recipient: selected.recipient,
+            remoteProcessing: selected.remoteProcessing,
+          }),
+        }),
         undefined,
       );
   },

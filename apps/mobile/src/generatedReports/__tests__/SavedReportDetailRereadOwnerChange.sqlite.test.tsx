@@ -24,8 +24,8 @@ test.each([
 ] as const)(
   'replacement while a real A result is in flight: %s',
   async mode => {
-    const m = await mountedSavedReport();
     const b = await fixture(replacementText);
+    const m = await mountedSavedReport();
     let release!: () => void;
     let entered!: () => void;
     const gate = new Promise<void>(done => {
@@ -35,7 +35,9 @@ test.each([
       entered = done;
     });
     try {
-      await b.revise(85);
+      await act(async () => {
+        await b.revise(85);
+      });
       expect((await b.read())?.paragraphs).toContain(replacementText);
       expect(m.f.row.id).toBe(b.row.id);
       expect(m.f.row.createdAt).toBe(b.row.createdAt);

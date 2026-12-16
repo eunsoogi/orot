@@ -66,6 +66,8 @@ test.each([
     const restoreExecution = installNativeModule(
       'ConversationExecutionModule',
       {
+        addListener: jest.fn(),
+        removeListeners: jest.fn(),
         encounterProtectedDataGeneration: native,
       },
     );

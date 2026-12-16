@@ -1,3 +1,7 @@
+import {
+  displayTransitions,
+  monitorDisplayCommits,
+} from '../../../test-support/displayTransitions';
 import { createHarness } from '../testSupport/retainedDietRootFixture';
 import type { ComponentProps } from 'react';
 import type { MealCard } from '../../diet/MealCard';
@@ -45,25 +49,23 @@ test('warm Diet tab keeps one day and photo result and blocks callbacks from a c
     const initialPhotos = f.files.mock.calls.length;
     const staleAdd = screen.getByTestId('diet-add').props.onPress;
     const staleMeal = mockMealPress;
+    const expectStaleIgnored = async () => {
+      await act(async () => {
+        staleAdd();
+        staleMeal();
+      });
+      expect(chooseAddPhotoSource).not.toHaveBeenCalled();
+      expect(f.session.getState().openMealId).toBeNull();
+    };
     await view.rerender(f.root('settings'));
     expect(screen.queryByTestId(card)).toBeNull();
-    await act(async () => {
-      staleAdd();
-      staleMeal();
-    });
-    expect(chooseAddPhotoSource).not.toHaveBeenCalled();
-    expect(f.session.getState().openMealId).toBeNull();
+    await expectStaleIgnored();
     await view.rerender(f.root('diet'));
     expect(screen.getByTestId(card)).toBeVisible();
     expect(screen.queryByTestId('diet-loading')).toBeNull();
     expect(f.days).toHaveBeenCalledTimes(1);
     expect(f.files).toHaveBeenCalledTimes(initialPhotos);
-    await act(async () => {
-      staleAdd();
-      staleMeal();
-    });
-    expect(chooseAddPhotoSource).not.toHaveBeenCalled();
-    expect(f.session.getState().openMealId).toBeNull();
+    await expectStaleIgnored();
     await fireEvent.press(screen.getByTestId(card));
     expect(f.session.getState().openMealId).toBe(`meal-${f.photo.id}`);
     await view.unmount();
@@ -72,7 +74,7 @@ test('warm Diet tab keeps one day and photo result and blocks callbacks from a c
   }
 });
 
-test('hidden day revisions defer reads; lock and clear retire the old Diet snapshot', async () => {
+test('hidden revisions defer reads and only a real clear retires the admitted day', async () => {
   const f = await createHarness();
   try {
     const view = await render(f.root('diet'));
@@ -86,15 +88,16 @@ test('hidden day revisions defer reads; lock and clear retire the old Diet snaps
     await view.rerender(f.root('diet'));
     await screen.findByTestId('diet-empty');
     expect(f.days).toHaveBeenCalledTimes(2);
+    const empty = screen.getByTestId('diet-empty');
     await act(async () => f.lock());
-    expect(screen.queryByTestId('diet-screen')).toBeNull();
+    expect(screen.getByTestId('diet-empty')).toBe(empty);
     await view.rerender(f.root('settings'));
     await view.rerender(f.root('diet'));
-    expect(screen.queryByTestId('diet-screen')).toBeNull();
+    expect(screen.getByTestId('diet-empty')).toBe(empty);
     expect(f.days).toHaveBeenCalledTimes(2);
     await act(async () => f.unlock());
     await screen.findByTestId('diet-empty');
-    expect(f.days).toHaveBeenCalledTimes(3);
+    expect(f.days).toHaveBeenCalledTimes(2);
     await view.rerender(f.root('settings'));
     await act(async () => notifyLocalDataCleared());
     expect(
@@ -102,7 +105,7 @@ test('hidden day revisions defer reads; lock and clear retire the old Diet snaps
     ).toBeNull();
     await view.rerender(f.root('diet'));
     await screen.findByTestId('diet-empty');
-    expect(f.days).toHaveBeenCalledTimes(4);
+    expect(f.days).toHaveBeenCalledTimes(3);
     await view.unmount();
   } finally {
     f.close();
@@ -138,15 +141,11 @@ test('missing native witness keeps visible-only behavior without re-enabling old
 test('late proof from before a native lock cannot mount a protected Diet read', async () => {
   const f = await createHarness();
   try {
-    let release = (_available: boolean) => {};
-    f.confirmAvailable.mockReturnValueOnce(
-      new Promise(resolve => {
-        release = resolve;
-      }),
-    );
+    const proof = Promise.withResolvers<boolean>();
+    f.confirmAvailable.mockReturnValueOnce(proof.promise);
     const view = await render(f.root('diet'));
     await act(async () => f.lock());
-    await act(async () => release(true));
+    await act(async () => proof.resolve(true));
     expect(f.days).not.toHaveBeenCalled();
     expect(screen.queryByTestId('diet-screen')).toBeNull();
     await act(async () => f.unlock());
@@ -162,19 +161,16 @@ test('a held day settling behind another tab does not dispatch its new thumbnail
   const f = await createHarness();
   try {
     const load = f.days.getMockImplementation()!;
-    let release = () => {};
-    const held = new Promise<void>(resolve => {
-      release = resolve;
-    });
+    const held = Promise.withResolvers<void>();
     f.days.mockImplementationOnce(async (...args) => {
-      await held;
+      await held.promise;
       return load(...args);
     });
     const view = await render(f.root('diet'));
     await waitFor(() => expect(f.days).toHaveBeenCalledTimes(1));
     await view.rerender(f.root('settings'));
     const prior = f.files.mock.calls.length;
-    await act(async () => release());
+    await act(async () => held.resolve());
     expect(f.files).toHaveBeenCalledTimes(prior);
     await view.rerender(f.root('diet'));
     await screen.findByTestId('diet-meals');
@@ -207,33 +203,35 @@ test('a present bridge without positive proof shows Retry and dispatches no prot
   }
 });
 
-test('ordinary foreground return rechecks protection without replacing the settled Diet owner', async () => {
+test('every phase preserves the settled Diet viewport while retiring old actions', async () => {
   const f = await createHarness();
   try {
-    const view = await render(f.root('diet'));
+    const commits = monitorDisplayCommits(f.root('diet'));
+    const view = await render(commits.tree);
     const card = `diet-meal-card-meal-${f.photo.id}`;
-    await screen.findByTestId(card);
+    const before = await screen.findByTestId(card);
     await waitFor(() => expect(f.files).toHaveBeenCalledWith([f.photo.id]));
     const photoCalls = f.files.mock.calls.length;
     const old = mockMealPress;
-    let prove = (_available: boolean) => {};
-    f.confirmAvailable.mockReturnValueOnce(
-      new Promise(resolve => {
-        prove = resolve;
-      }),
-    );
-    await act(async () => f.phase('background'));
-    expect(screen.queryByTestId(card)).toBeNull();
-    expect(
-      screen.getByTestId(card, { includeHiddenElements: true }),
-    ).not.toBeVisible();
-    await act(async () => f.phase('active'));
-    expect(screen.queryByTestId(card)).toBeNull();
-    expect(f.days).toHaveBeenCalledTimes(1);
-    expect(f.files).toHaveBeenCalledTimes(photoCalls);
-    await act(async () => prove(true));
-    expect(await screen.findByTestId(card)).toBeVisible();
-    expect(f.confirmAvailable).toHaveBeenCalledTimes(2);
+    const initialChecks = f.confirmAvailable.mock.calls.length;
+    const check = () => {
+      expect(screen.getByTestId(card)).toBe(before);
+      expect(before).toBeVisible();
+      expect(screen.getByTestId('diet-add')).toBeEnabled();
+      expect(screen.queryByTestId('diet-loading')).toBeNull();
+      expect(screen.queryByText('다시 시도')).toBeNull();
+    };
+    commits.watch(check);
+    for (const step of displayTransitions) {
+      await act(async () => {
+        if (step === 'lock' || step === 'unlock') f[step]();
+        else f.phase(step);
+      });
+      check();
+      if (step === 'lock') await act(async () => mockMealPress());
+    }
+    expect(commits.stop()).toBeGreaterThan(0);
+    expect(f.confirmAvailable).toHaveBeenCalledTimes(initialChecks);
     expect(f.days).toHaveBeenCalledTimes(1);
     expect(f.files).toHaveBeenCalledTimes(photoCalls);
     await act(async () => old());

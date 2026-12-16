@@ -2,6 +2,9 @@ import type { Feature } from '../../providers/diagnosticTypes';
 import { reportOpening } from './openingObservation';
 import { startRagConversationOpening } from './contextualConversationOpening';
 import type { ExecutionConsentPort } from '@orot/agent-runtime';
+import type { LanguageModelProvider } from '@orot/model-runtime';
+import { guardConversationHistoryProvider } from './conversationHistoryProviderGuard';
+import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
 import type { ConversationEntryContext } from './conversationIntent';
 
 /** The optional opening owns no user prompt until local preflight succeeds.
@@ -76,6 +79,10 @@ export function startPreparedRagOpening(
     !observer?.selectedRecordingTranscript &&
     !observer?.expectedVoiceSelection &&
     !observer?.photoInput;
+  let reviewDispatched = false;
+  const markReviewDispatch = () => {
+    reviewDispatched = true;
+  };
   const opening = startRagConversationOpening(
     selected,
     request,
@@ -85,9 +92,44 @@ export function startPreparedRagOpening(
     context.current,
     allowA2UI,
     ordinaryEntry,
+    markReviewDispatch,
   );
   return {
     done: opening.done,
+    // The combined proposal already owns the initial model dispatch. Its
+    // optional review must not hold the final response behind consent or I/O.
+    ...(observer?.preparedTemplateOpening && {
+      concurrentReview: true as const,
+      bindFinal<T extends { provider: LanguageModelProvider }>(
+        execution: T,
+      ): T {
+        return {
+          ...execution,
+          provider: guardConversationHistoryProvider(execution.provider, () => {
+            // This runs only when the model is ready to dispatch the main
+            // request. A preview already in flight cannot block it.
+            if (!reviewDispatched) opening.dispose();
+            return true;
+          }),
+        };
+      },
+      observeFinal(current: RagConversationObserver | undefined) {
+        if (!current?.onTaskStreamEvent) return current;
+        return {
+          ...current,
+          onTaskStreamEvent(
+            event: Parameters<
+              NonNullable<RagConversationObserver['onTaskStreamEvent']>
+            >[0],
+          ) {
+            // Close synchronously before any answer text can become visible.
+            if (event.type === 'text_delta' || event.type === 'text_snapshot')
+              opening.dispose();
+            current.onTaskStreamEvent?.(event);
+          },
+        };
+      },
+    }),
     ready: () => gate.release(true),
     dispose() {
       gate.release(false);

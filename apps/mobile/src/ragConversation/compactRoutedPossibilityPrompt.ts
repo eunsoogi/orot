@@ -15,48 +15,27 @@ import type {
 import { isObject } from './taskHistory';
 import { requestsRoutedPossibilityReport } from './structuredPossibilityReport';
 
-export const routedPossibilityAnalysisVersion = '79';
-export const routedPortableResearchVersion = '80';
-export const routedStagedNativeVersion = '82';
-export const routedStagedNarrowVersion = '83';
-
-export function usesStagedRoutedPossibility(version: string): boolean {
-  return (
-    version === routedStagedNativeVersion ||
-    version === routedStagedNarrowVersion
-  );
-}
-
-/** Cold reconstruction keeps the recorded planner profile; this is not provider selection. */
-type RoutedPossibilityTaskVersion =
-  | typeof routedPossibilityAnalysisVersion
-  | typeof routedPortableResearchVersion
-  | typeof routedStagedNativeVersion
-  | typeof routedStagedNarrowVersion;
-
-/** Cold reconstruction keeps the recorded planner profile; this is not provider selection. */
-export function routedPossibilityTaskVersion(
-  version: string,
-): RoutedPossibilityTaskVersion | undefined {
-  return version === routedPossibilityAnalysisVersion ||
-    version === routedPortableResearchVersion ||
-    version === routedStagedNativeVersion ||
-    version === routedStagedNarrowVersion
-    ? version
-    : undefined;
-}
-const supportedClinicalVersions = new Set(['77', '78']);
-export function routedPossibilityAnalysisBaseVersion(identity: {
-  readonly taskVersion: string;
-  readonly analysisClinicalVersion?: unknown;
-}) {
-  const value = identity.analysisClinicalVersion;
-  return routedPossibilityTaskVersion(identity.taskVersion) &&
-    typeof value === 'string' &&
-    supportedClinicalVersions.has(value)
-    ? value
-    : undefined;
-}
+import { discriminatePossibilityAnswer } from './discriminatedPossibilitySchema';
+import {
+  hasDiscriminatedPossibilitySchema,
+  routedPossibilityAnalysisBaseVersion,
+  routedPossibilityAnalysisVersion,
+  routedPossibilityPlanner,
+  routedPortableResearchVersion,
+  routedStagedNarrowVersion,
+  usesStagedRoutedPossibility,
+  type RoutedPossibilityTaskVersion,
+} from './routedPossibilityVersions';
+export {
+  freshRoutedPossibilityVersion,
+  routedPossibilityAnalysisBaseVersion,
+  routedPossibilityAnalysisVersion,
+  routedPossibilityTaskVersion,
+  routedPortableResearchVersion,
+  routedStagedNativeVersion,
+  routedStagedNarrowVersion,
+  usesStagedRoutedPossibility,
+} from './routedPossibilityVersions';
 
 const compactRoutedPossibilityPrompt =
   'Korean. Cite exact support or contradictions. Distinguish observed/reported/possible. No diagnosis, odds or medication changes. History is context; retained AI uses prior_output. Ask rather than infer. Follow data tools; keep periods, units and event status. Unknown is not zero. No required document, photo or recording. Public queries never include private facts. Cite public findings separately; exact abstract spans, citations and localClaims, else qualitative. No inferred paper metadata or content. Optional web failure permits local answers; no repeats.';
@@ -107,13 +86,17 @@ export function withRoutedPossibilityAnalysisTask<T>(
   ownsMedicationSensor?: (item: EvidenceItem) => boolean,
 ) {
   if (
-    !supportedClinicalVersions.has(task.taskVersion) ||
+    !routedPossibilityAnalysisBaseVersion({
+      taskVersion: version,
+      analysisClinicalVersion: task.taskVersion,
+    }) ||
     budget.contextProfile !== 'analysis_8k' ||
     !requestsRoutedPossibilityReport(input)
   )
     return task;
   const staged = usesStagedRoutedPossibility(version);
-  const narrow = version === routedStagedNarrowVersion;
+  const planner = routedPossibilityPlanner(version);
+  const narrow = planner === routedStagedNarrowVersion;
   const witnesses = [ownsHealth, ownsDocument, ownsMedicationSensor];
   const ownsNarrowFacts = (items: readonly EvidenceItem[]) =>
     items.length > 0 &&
@@ -121,11 +104,18 @@ export function withRoutedPossibilityAnalysisTask<T>(
   return {
     ...task,
     taskVersion: version,
-    ...(version !== routedPossibilityAnalysisVersion
+    ...(hasDiscriminatedPossibilitySchema(version) && task.createResultSchema
+      ? {
+          createResultSchema: (
+            ...args: Parameters<NonNullable<typeof task.createResultSchema>>
+          ) => discriminatePossibilityAnswer(task.createResultSchema!(...args)),
+        }
+      : {}),
+    ...(planner !== routedPossibilityAnalysisVersion
       ? { portableResearchPlanner: true as const }
       : {}),
     ...(staged ? { stagedNativeAnalysis: true as const } : {}),
-    ...(version === routedPortableResearchVersion
+    ...(planner === routedPortableResearchVersion
       ? { stageNativeRevisionOnBudgetOverflow: true as const }
       : {}),
     ...(narrow && witnesses.some(Boolean)

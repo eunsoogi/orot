@@ -28,9 +28,12 @@ final class AppleNativeToolRegistry: @unchecked Sendable {
         let automatic = request["nativeToolChoice"] as? String != "required" &&
             (request["modelRoute"] as? String ?? "on-device") == "on-device"
         try Task.checkCancellation()
+        // Deliver the checked result and exit the obsolete producer first. A fresh
+        // conversation reply must not adopt that producer's rolled-back SDK session.
+        let reuse = automatic && request["freshLookupSession"] as? Bool != true
         let generation = AppleNativeToolGeneration(
             requestId: requestId, modelRoute: request["modelRoute"] as? String ?? "on-device",
-            dailyOwner: owner, stopAfterResult: automatic, handoff: automatic ? previous : nil, admitted: admitted,
+            dailyOwner: owner, stopAfterResult: automatic, handoff: reuse ? previous : nil, admitted: admitted,
         ) { [weak self] in self?.remove(requestId) }
         try register(generation)
         let result = try await generation.start {

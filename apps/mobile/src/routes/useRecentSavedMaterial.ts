@@ -5,10 +5,6 @@ import {
   useRef,
   useState,
 } from 'react';
-import { reopenCertifiedRecentAgentMemory } from '../generatedReports/recentMemoryTap';
-import { reportOpenExpired } from '../generatedReports/retainedReportTap';
-import { reopenCertifiedRecentSummary } from '../generatedReports/recentSummaryTap';
-import { selectedRecentSummary } from '../generatedReports/catalogRowOwner';
 import { useGeneratedReportAccess } from '../generatedReports/useGeneratedReportAccess';
 import type { NavigationRouteOwnership } from '../navigation/navigationRouteContracts';
 import { subscribeConversationVisibility } from '../storage/conversationVisibilityEvents';
@@ -23,6 +19,7 @@ import {
   type RecentWarmPaintPort,
   useRecentOwnedInvalidation,
   useRecentTabCover,
+  useRecentPageContinuation,
 } from './recentStreamCover';
 import {
   requestRecentSavedMaterialPage,
@@ -119,8 +116,12 @@ export function useRecentSavedMaterial<Row extends RecentPageRow>(
     () => coverRecentStream(settledOwner, reset, invalidate),
     [invalidate, reset, settledOwner],
   );
-  // A real changed or unverifiable source revision offers Retry. No lock
-  // notification or app-side protection witness takes part.
+  const cursor = useRecentPageContinuation(
+    pending,
+    generation,
+    published,
+    abort,
+  );
   const refuse = useCallback(() => {
     invalidate();
     setState('refused');
@@ -131,7 +132,7 @@ export function useRecentSavedMaterial<Row extends RecentPageRow>(
     invalidate,
     abort,
     keepPages,
-    metadataOnly ? abort : warmPublish ? reset : undefined,
+    cursor.suspend,
     metadataOnly ? abort : settledOwner ? cover : undefined,
   );
   const previousScopedLoader = useRef(subscribeOwnedChanges ? load : undefined);
@@ -189,10 +190,14 @@ export function useRecentSavedMaterial<Row extends RecentPageRow>(
     ],
   );
   useEffect(() => {
-    if (active && enabled && !warm?.blocked && state === 'idle') request();
+    if (!active || !enabled || warm?.blocked || !canAccess()) return;
+    if (state === 'idle') request();
+    else cursor.resume(request);
   }, [
     accessVersion,
     active,
+    canAccess,
+    cursor,
     enabled,
     pageEpoch,
     request,
@@ -204,23 +209,11 @@ export function useRecentSavedMaterial<Row extends RecentPageRow>(
     const current = () =>
       generation.current === initial && isRouteCurrent() && canAccess();
     if (!current() || !published.current.includes(row)) return;
-    const memory = reopenCertifiedRecentAgentMemory(row, current, select);
-    if (memory) return memory;
-    const witness = () => witnesses.current.get(row);
-    const certified = reopenCertifiedRecentSummary(row, current, witness);
-    if (certified) {
-      const selected = await certified;
-      const proof = selected && selectedRecentSummary(selected);
-      if (selected && proof && current())
-        await select(selected, () => proof.verify(current), current);
-      else if (current()) reportOpenExpired();
-      return;
-    }
     return openRecentSavedRow(
       row,
       select,
       current,
-      witness,
+      () => witnesses.current.get(row),
       metadataOnly ? () => {} : refuse,
     );
   }
@@ -243,8 +236,10 @@ export function useRecentSavedMaterial<Row extends RecentPageRow>(
     loadMore: () =>
       isRouteCurrent() &&
       generation.current === pageGeneration &&
-      tail === published.current[published.current.length - 1]
-        ? request(tail)
+      tail === published.current.at(-1)
+        ? tail
+          ? cursor.more(request, tail)
+          : request()
         : Promise.resolve(false),
   };
 }

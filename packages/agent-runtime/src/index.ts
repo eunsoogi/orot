@@ -1,6 +1,6 @@
 export {
   generateConversationTemplateProposal,
-  generateOnDeviceConversationTemplatePrelude,
+  generateConversationTemplatePrelude,
   type ConversationTemplatePrelude,
   type ConversationTemplateProposal,
 } from './multiAgent/conversationTemplateProposal';

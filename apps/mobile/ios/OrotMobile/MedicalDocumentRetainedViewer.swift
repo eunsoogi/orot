@@ -8,6 +8,7 @@ final class MedicalDocumentRetainedViewer {
     private weak var controller: UINavigationController?
     private var painted = false
     private weak var routeRoot: UIView?
+    private var pendingOpen: (@MainActor () -> Void)?
 
     var isOpen: Bool {
         work != nil || controller != nil
@@ -33,6 +34,14 @@ final class MedicalDocumentRetainedViewer {
         let fence = MedicalDocumentThumbnailReadPort.Fence()
         let workerOwner = MedicalDocumentViewerLifetime.workerWitness(self, owner: owner)
         demand = fence
+        // Keep only the unpainted tap. A later grant using the same revision
+        // cannot replace the one that admitted this particular request.
+        pendingOpen = { [weak self, weak tile, weak root, weak window] in
+            guard let tile, let root, let window, tile.window === window,
+                  tile.isDescendant(of: root), workerOwner(), current() else { return }
+            self?.open(from: tile, sourceID: sourceID, hash: hash, owner: owner,
+                       current: current, unavailable: unavailable)
+        }
         work = Task { @MainActor [weak self, weak tile, weak presenter, weak window, weak root] in
             let outcome = await MedicalDocumentThumbnailReadPort.readViewer(.init(
                 sourceID: sourceID, expectedHash: hash, current: current,
@@ -40,6 +49,10 @@ final class MedicalDocumentRetainedViewer {
             ))
             guard let self, demand === fence else { return }
             work = nil
+            if case .interrupted = outcome {
+                suspendPending()
+                return
+            }
             guard case let .read(original) = outcome else {
                 if case .failed = outcome, current() {
                     unavailable()
@@ -99,6 +112,7 @@ final class MedicalDocumentRetainedViewer {
             }
             return false
         }
+        pendingOpen = nil
         painted = true
         return true
     }
@@ -107,20 +121,38 @@ final class MedicalDocumentRetainedViewer {
         (controller?.viewControllers.first as? MedicalDocumentLocalFileController)?.redrawOnReturn()
     }
 
-    func cancelPending() {
-        guard isOpen, !painted else { return }
-        retire()
+    /// The tile has already checked the app, scene and file access. A queue
+    /// notification can arrive more than once, including during an active read.
+    func resumePending() {
+        guard demand == nil, let retry = pendingOpen, MedicalDocumentThumbnailReadPort.canAccept else { return }
+        pendingOpen = nil
+        retry()
     }
 
-    func tileDetached(_ tile: UIView) {
-        cancelPending()
-        // A temporary window detach of the same retained hierarchy is not retirement.
-        if controller != nil, routeRoot.map({ tile.isDescendant(of: $0) }) != true {
+    func suspendPending() {
+        guard demand != nil, !painted else { return }
+        let retry = pendingOpen
+        retire()
+        pendingOpen = retry
+    }
+
+    func cancelPending() {
+        if !painted {
             retire()
         }
     }
 
+    func tileDetached(_ tile: UIView) {
+        // A temporary window detach of the same retained hierarchy is not retirement.
+        if tile.superview == nil || routeRoot.map({ !tile.isDescendant(of: $0) }) == true {
+            retire()
+        } else {
+            suspendPending()
+        }
+    }
+
     func retire() {
+        pendingOpen = nil
         demand?.retire()
         demand = nil
         work?.cancel()

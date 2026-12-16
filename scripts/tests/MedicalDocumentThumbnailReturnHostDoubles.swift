@@ -16,7 +16,7 @@ enum Phase { case active, foregroundActive }
 
 final class Scene { let activationState = Phase.foregroundActive }
 struct Screen { let scale = 1 }
-final class UIWindow { let windowScene: Scene? = Scene(); let screen = Screen() }
+final class UIWindow { let isKeyWindow = true; let windowScene: Scene? = Scene(); let screen = Screen() }
 struct UIImage { init?(data _: Data, scale _: Int) {} }
 final class ImageView {
     enum Mode { case scaleAspectFit, scaleAspectFill }
@@ -27,10 +27,11 @@ final class ImageView {
 
 @MainActor final class ThumbnailViewerStub {
     func retire() {}
-    func cancelPending() {}
+    func suspendPending() {}
+    func resumePending() {}
     func redrawOnReturn() {}
     func tileDetached(_: ViewBase) {
-        cancelPending()
+        suspendPending()
     }
 }
 
@@ -114,4 +115,32 @@ enum MedicalDocumentFileStore {
 
 func newID() -> String {
     UUID().uuidString.lowercased()
+}
+
+@MainActor func verifyFrozenProjection() {
+    var projection = MedicalDocumentSettledProjection<Int, String>()
+    var preparations = 0
+    var admission = true
+    var freshAllowed = true
+    func display(_ layout: Int) -> (output: String, refreshed: Bool)? {
+        projection.resolve(layout, mayPrepare: { freshAllowed }, prepare: {
+            preparations += 1
+            return layout == 1 ? "exact old visible range" : "wider visible range"
+        }, publish: { admission })
+    }
+    check("initial-visible-projection", display(1)?.output == "exact old visible range"
+        && preparations == 1, "exact initial TXT range")
+    freshAllowed = false
+    check("locked-relayout-does-not-read-new-text", display(2)?.output == "exact old visible range"
+        && preparations == 1, "same bitmap and same accessibility range")
+    freshAllowed = true
+    admission = false
+    check("revoke-during-prepare-retains-only-old-projection", display(2)?.output == "exact old visible range"
+        && preparations == 2, "new layout prepared but never published")
+    admission = true
+    check("unlock-commits-fresh-layout", display(2)?.output == "wider visible range" && preparations == 3,
+          "replacement visible range only after fresh authorization")
+    projection.clear()
+    freshAllowed = false
+    check("real-retirement-clears-projection", display(2) == nil && preparations == 3, "no retained bitmap or label")
 }

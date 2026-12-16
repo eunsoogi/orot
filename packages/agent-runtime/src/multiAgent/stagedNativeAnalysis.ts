@@ -1,3 +1,4 @@
+import { bindModelToolOfferMessage } from './modelToolOffers';
 import type { LanguageModelRequest, LanguageModelResponse } from '@orot/model-runtime';
 import type { TaskResponderInput } from './contracts';
 import { executionLimit } from './executionLimits';
@@ -98,6 +99,12 @@ export async function runStagedNativeAnalysis<TResult>(
       },
     ],
   };
+  if (options.refreshExternalToolOffers)
+    bindModelToolOfferMessage(
+      control,
+      offered.map((tool) => tool.name),
+      (names) => `Scope: ${scope}. Available reads: ${names.join(', ')}.`,
+    );
   const fits = (wire: LanguageModelRequest) =>
     fitsSelectedAnalysisContext(
       options.provider,

@@ -80,9 +80,9 @@ export type ConversationTemplatePrelude = Readonly<{
   unreviewedOpening?: Readonly<{ text: string; layout: 'plain' | 'card' }>;
 }>;
 
-/** The owning app must prove an exact local selection before using this entry. */
-export async function generateOnDeviceConversationTemplatePrelude(input: TemplateInput) {
-  if (input.execution.remoteProcessing !== false || input.signal.aborted) return;
+/** The app binds an exact live owner; callModel authorizes the selected recipient. */
+export async function generateConversationTemplatePrelude(input: TemplateInput) {
+  if (!input.provider.capabilities.toolCalling || input.signal.aborted) return;
   return generatePrelude(input, true);
 }
 

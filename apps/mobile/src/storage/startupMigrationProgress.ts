@@ -51,7 +51,6 @@ export function startStartupMigrationObservation() {
   try {
     unsubscribe = createNativeProtectedDataWitness()?.subscribeToLoss(
       observer.retire,
-      false,
     );
   } catch {
     // Unavailable reporting must not change the startup/recovery result.

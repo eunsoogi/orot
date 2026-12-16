@@ -5,7 +5,7 @@ import type { SqlDatabase } from '@orot/storage';
 import { captureIndependentReadRevision } from '../storage/protectedReadRevision';
 
 /** Watch source changes independently of the native receipt. A live receipt
- * is still required to show or act on these unapproved candidates. */
+ * is required for initial publication and each subsequent gesture. */
 export async function settleEncounterDisplay(input: {
   database: SqlDatabase;
   sourceId: string;

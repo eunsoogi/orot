@@ -118,6 +118,8 @@ export type RagConversationObserver = Pick<
   readonly preparedTemplateOpening?: Readonly<{
     request: string;
     owner: NonNullable<RagConversationObserver['templateProposalOwner']>;
+    recipient: string;
+    remoteProcessing: boolean;
     opening?: Readonly<{ text: string; layout: 'plain' | 'card' }>;
   }>;
   /** A model-only routing stage already used this send's optional opening budget. */

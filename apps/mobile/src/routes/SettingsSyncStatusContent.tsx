@@ -19,13 +19,12 @@ import { useRetainedRouteDataAccess } from '../navigation/useRetainedRouteDataAc
 import { SettingsStandaloneSyncStatus } from './SettingsStandaloneSyncStatus';
 import { SettingsHealthSelectionNotice } from './SettingsHealthSelectionNotice';
 import { useSettingsHealthSelection } from './useSettingsHealthSelection';
-import { t } from '../i18n';
 import { useNavigationLeaveStateRegistration } from '../navigation';
 import type { CalendarAutoSyncActions } from '../calendar/useCalendarAutoSync';
 import { HEALTHKIT_SYNC_SCREEN_WAIT_MS } from '../healthkit/syncProgress';
 import { SettingsRecentSyncList } from './SettingsRecentSyncList';
 import {
-  resolveSettingsHealthSyncStatus,
+  settingsHealthSyncMessage,
   useSettingsHealthSyncWait,
 } from './useSettingsHealthSyncWait';
 import { useSettingsManualSync } from './useSettingsManualSync';
@@ -41,6 +40,7 @@ export function SettingsSyncStatusContent({
   requestSync = requestAndSyncLocalHealthKit,
   ownership,
   isDisplayCurrent,
+  confirmAction,
   loadStatus = loadLocalHealthKitAutoSyncStatus,
   retrySync,
   calendarSync,
@@ -49,6 +49,7 @@ export function SettingsSyncStatusContent({
   readonly embedded?: boolean;
   readonly ownership?: NavigationRouteOwnership;
   readonly isDisplayCurrent: () => boolean;
+  readonly confirmAction?: () => Promise<boolean>;
   readonly requestSync?: (
     request: SettingsHealthSyncRequest,
   ) => Promise<SettingsHealthSyncResult>;
@@ -104,8 +105,17 @@ export function SettingsSyncStatusContent({
   const canDispatch = () =>
     isDisplayCurrent() && access.canActForCurrentRender();
   const sync = useSettingsHealthSyncWait({
-    retrySync: (onAuthorizationSettled, canStart, awaitPermissionDismissal) => {
-      if (!isDisplayCurrent()) throw new Error('Sync status owner retired');
+    retrySync: async (
+      onAuthorizationSettled,
+      canStart,
+      awaitPermissionDismissal,
+    ) => {
+      if (
+        !isDisplayCurrent() ||
+        (confirmAction && !(await confirmAction())) ||
+        canStart?.() === false
+      )
+        throw new Error('Sync status owner retired');
       if (embedded && onAuthorizationSettled && canStart && !retrySync)
         return requestSync({
           canStart,
@@ -131,7 +141,11 @@ export function SettingsSyncStatusContent({
     enabled: embedded && healthIdle,
     selected,
     canAct: canDispatch,
-    saveSelection,
+    saveSelection: async (...args) => {
+      if ((confirmAction && !(await confirmAction())) || !args[2]())
+        throw new Error('Sync selection not available');
+      return saveSelection(...args);
+    },
     onSelectionCommitted: setSelected,
   });
   useNavigationLeaveStateRegistration({
@@ -142,43 +156,14 @@ export function SettingsSyncStatusContent({
     revision: retrying || healthSelection.committing ? 1 : 0,
     inputRevision: retrying || healthSelection.committing ? 1 : 0,
   });
-  const resultStatus = resolveSettingsHealthSyncStatus(
-    sync.outcome,
-    snapshot?.status,
-    sync.progress,
-    embedded ? selected : [],
-  );
-  const resultMessage = resultStatus
-    ? t(
-        embedded && resultStatus === 'complete'
-          ? 'settings.syncStatus.healthFooterComplete'
-          : `settings.syncStatus.${resultStatus}`,
-      )
-    : null;
-  const running = sync.busy || (embedded && sync.progress.phase !== 'idle');
-  const message = !loaded
-    ? t(
-        loadFailed
-          ? 'settings.syncStatus.loadError'
-          : 'settings.healthData.loading',
-      )
-    : selected.length === 0
-      ? t('settings.syncStatus.noSelection')
-      : sync.continuing
-        ? t('settings.syncStatus.continuing')
-        : running
-          ? t(
-              sync.progress.phase === 'preparing'
-                ? 'settings.syncStatus.preparing'
-                : 'settings.syncStatus.inProgress',
-            )
-          : (resultMessage ?? t('settings.syncStatus.noResult'));
-
-  const announcement = sync.continuing
-    ? message
-    : sync.outcome && !running
-      ? resultMessage
-      : null;
+  const { message, announcement } = settingsHealthSyncMessage({
+    sync,
+    stored: snapshot?.status,
+    embedded,
+    selected,
+    loaded,
+    loadFailed,
+  });
   useEffect(() => {
     if (announcement && isDisplayCurrent())
       AccessibilityInfo.announceForAccessibility(announcement);
@@ -244,7 +229,12 @@ export function SettingsSyncStatusContent({
       retryReadbackFailed={sync.readbackFailed}
       selected={selected}
       snapshot={snapshot}
-      sync={sync}
+      sync={{
+        busy: sync.busy,
+        retry: async () => {
+          if (canDispatch()) await sync.retry(undefined, canDispatch);
+        },
+      }}
     />
   );
 }

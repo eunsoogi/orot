@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { useEffect, useRef, useState } from 'react';
 import type { HealthKitAutoSyncFeature } from '../healthkit/autoSyncCheckpoint';
 import {
@@ -173,4 +174,60 @@ export function resolveSettingsHealthSyncStatus(
     )
     ? 'retryable'
     : aggregate;
+}
+
+/** Derive the visible and announced status from the same retained snapshot. */
+export function settingsHealthSyncMessage({
+  sync,
+  stored,
+  embedded,
+  selected,
+  loaded,
+  loadFailed,
+}: {
+  sync: ReturnType<typeof useSettingsHealthSyncWait>;
+  stored: 'complete' | 'retryable' | undefined;
+  embedded: boolean;
+  selected: readonly HealthKitAutoSyncFeature[];
+  loaded: boolean;
+  loadFailed: boolean;
+}) {
+  const resultStatus = resolveSettingsHealthSyncStatus(
+    sync.outcome,
+    stored,
+    sync.progress,
+    embedded ? selected : [],
+  );
+  const resultMessage = resultStatus
+    ? t(
+        embedded && resultStatus === 'complete'
+          ? 'settings.syncStatus.healthFooterComplete'
+          : `settings.syncStatus.${resultStatus}`,
+      )
+    : null;
+  const running = sync.busy || (embedded && sync.progress.phase !== 'idle');
+  const message = !loaded
+    ? t(
+        loadFailed
+          ? 'settings.syncStatus.loadError'
+          : 'settings.healthData.loading',
+      )
+    : selected.length === 0
+      ? t('settings.syncStatus.noSelection')
+      : sync.continuing
+        ? t('settings.syncStatus.continuing')
+        : running
+          ? t(
+              sync.progress.phase === 'preparing'
+                ? 'settings.syncStatus.preparing'
+                : 'settings.syncStatus.inProgress',
+            )
+          : (resultMessage ?? t('settings.syncStatus.noResult'));
+
+  const announcement = sync.continuing
+    ? message
+    : sync.outcome && !running
+      ? resultMessage
+      : null;
+  return { message, announcement };
 }

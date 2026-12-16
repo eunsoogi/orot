@@ -7,6 +7,10 @@ export function bindPreparedTemplateOpening(
     | Readonly<{
         intent?: string;
         combinedOpening?: boolean;
+        openingRecipient?: Readonly<{
+          recipient: string;
+          remoteProcessing: boolean;
+        }>;
         unreviewedOpening?: NonNullable<
           RagConversationObserver['preparedTemplateOpening']
         >['opening'];
@@ -20,6 +24,7 @@ export function bindPreparedTemplateOpening(
     !owner.current() ||
     observer.suppressContextualOpening ||
     !proposal?.combinedOpening ||
+    !proposal.openingRecipient ||
     (proposal.intent !== 'ordinary' && proposal.intent !== undefined)
   )
     return observer;
@@ -28,6 +33,7 @@ export function bindPreparedTemplateOpening(
     preparedTemplateOpening: {
       request,
       owner,
+      ...proposal.openingRecipient,
       opening: proposal.unreviewedOpening,
     },
   };

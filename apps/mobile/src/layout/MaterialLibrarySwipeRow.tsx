@@ -26,29 +26,33 @@ export const materialLibraryOutline = {
   overflow: 'hidden',
 } as const;
 
-/** The same offset exposes the tiles, rounds the face and peels its inset divider. */
+/** UIKit owns the native offset. Keep the painted face and its divider in sync
+ * with editing, or follow the continuous offset on the gesture fallback. */
 export function MaterialLibraryFace({
   children,
   divider,
+  nativeEditing = false,
   offset,
   testID,
   reservesFullSizeDelete = false,
 }: {
   readonly children: ReactNode;
   readonly divider: boolean;
+  readonly nativeEditing?: boolean;
   readonly offset?: Animated.Value;
   readonly reservesFullSizeDelete?: boolean;
   readonly testID: string;
 }) {
   const contour = useMemo(() => {
+    if (nativeEditing) return { radius: appRadii.xl, rule: 0 };
     if (!offset) return undefined;
     // Exact zero alone is grouped. A fractional reversal follows the same curve.
     const range = { inputRange: [-1, 0], extrapolate: 'clamp' as const };
     return {
-      radius: offset.interpolate({ ...range, outputRange: [20, 0] }),
+      radius: offset.interpolate({ ...range, outputRange: [appRadii.xl, 0] }),
       rule: offset.interpolate({ ...range, outputRange: [0, 1] }),
     };
-  }, [offset]);
+  }, [nativeEditing, offset]);
   return (
     <Animated.View
       style={[
@@ -116,6 +120,7 @@ export function MaterialLibrarySwipeRow({
       >
         <MaterialLibraryFace
           divider={divider}
+          nativeEditing={revealed && !disabled}
           testID={faceTestID}
           reservesFullSizeDelete={nativeDeleteAppearance === 'full-size-delete'}
         >

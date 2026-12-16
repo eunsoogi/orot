@@ -83,12 +83,10 @@ export function useOverviewPossibilityGeneration({
     const route = ownership.subscribe(() => {
       if (!ownership.isCurrent()) retire();
     });
-    const phase = subscribeToAppStateChanges(state => {
-      if (state !== 'active') retire();
-    });
+    // Only route or session replacement retires the offered retry. A retry
+    // that the user starts has its own shorter foreground lease below.
     return () => {
       route();
-      phase.remove();
       retire();
     };
   }, [surfaceAvailable, ownership, sessionId, leaseId, leaseVersion, store]);

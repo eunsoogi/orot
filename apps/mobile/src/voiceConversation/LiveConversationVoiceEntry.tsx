@@ -14,6 +14,8 @@ import { RealtimeVoiceSurface } from './RealtimeVoiceSurface';
 import { initialVoiceState } from './voiceTurn';
 import { resumeVoice } from './voiceSession';
 import { voiceStatus } from './voiceStatus';
+import { ownsLiveAudio } from './liveVoiceOwnership';
+import { subscribeLocalDataClear } from '../storage/localDataClearEvents';
 
 /** Owned Live audio under its exact saved audio permission; never uses legacy Realtime. */
 export function LiveConversationVoiceEntry(
@@ -42,36 +44,7 @@ export function LiveConversationVoiceEntry(
   const [visible, setVisible] = useState(false);
   const [available, setAvailable] = useState(false);
   const [transcripts, setTranscripts] = useState<RealtimeTranscript[]>([]);
-  const current = () => {
-    const live = latest.current;
-    const snapshot = live.store.getSnapshot();
-    const session = snapshot.sessions.find(item => item.id === live.sessionId);
-    const systemCallActive = owner.current?.isSystemCallActive() === true;
-    // Only an already activated CallKit owner may use the selected route's
-    // independent ownership witness instead of its foreground-only action gate.
-    const entry =
-      systemCallActive && AppState.currentState !== 'active'
-        ? (live.isEntryCurrent?.routeOwnsDraft ?? live.isEntryCurrent)
-        : live.isEntryCurrent;
-    return Boolean(
-      (systemCallActive ||
-        AppState.currentState === 'active' ||
-        (AppState.currentState === 'inactive' &&
-          owner.current?.getState().phase === 'authorizing')) &&
-      !live.busy &&
-      !live.photoPending &&
-      snapshot.activeId === live.sessionId &&
-      session &&
-      !session.busy &&
-      !session.quarantined &&
-      !session.restoring &&
-      !session.restoreFailed &&
-      !session.retryingSave &&
-      !(session.restoreAfterRetry && session.unsavedCount) &&
-      (entry?.() ?? true) &&
-      live.store.photoDrafts.get(live.sessionId).status === 'empty',
-    );
-  };
+  const current = () => ownsLiveAudio(latest.current, owner.current);
   useEffect(() => {
     setTranscripts([]);
     setVisible(false);
@@ -115,7 +88,12 @@ export function LiveConversationVoiceEntry(
           ['stopped', 'ended', 'cleaning', 'error'].includes(value.phase)
         )
           common.retire();
-        if (mounted) setState(value);
+        if (mounted)
+          setState(
+            value.phase === 'stopped' && !paused
+              ? { ...value, phase: 'ended' }
+              : value,
+          );
       },
       transcript: event => {
         if (mounted)
@@ -142,13 +120,19 @@ export function LiveConversationVoiceEntry(
       setTranscripts([]);
     };
     const settings = voiceSettingsStore.subscribe(revoke);
+    const clear = subscribeLocalDataClear(revoke);
     const app = subscribeToAppStateChanges(phase => {
       if (
         !session.isSystemCallActive() &&
         (phase === 'background' ||
           (phase === 'inactive' && session.getState().phase !== 'authorizing'))
-      )
-        revoke();
+      ) {
+        // Stop capture and tool dispatch. Keep the transcript and its
+        // revocation listener until dismissal or an actual owner change.
+        permission.park();
+        common.retire();
+        session.stop();
+      }
     });
     return () => {
       mounted = false;
@@ -158,11 +142,13 @@ export function LiveConversationVoiceEntry(
       owner.current = null;
       session.dispose();
       settings();
+      clear();
       app.remove();
     };
     // Current route and session guards are read on each callback from the live ref.
   }, [
     props.sessionId,
+    props.selectionRevision,
     props.store,
     props.liveCommonTools,
     transport,
@@ -185,7 +171,13 @@ export function LiveConversationVoiceEntry(
     starting.current = true;
     try {
       if (
-        !(await permission.authorize(transport.model, () => session.stop()))
+        !(await permission.authorize(transport.model, () => {
+          session.stop();
+          if (owner.current === session) {
+            setVisible(false);
+            setTranscripts([]);
+          }
+        }))
       ) {
         if (owner.current === session)
           setState({ ...initialVoiceState, phase: 'error', error: 'consent' });

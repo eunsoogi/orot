@@ -79,6 +79,7 @@ export function streamApiKeyResponse(
       for await (const packet of streamTransport(
         wire.request(key, modelId, request),
         signal,
+        execution?.onTransportDispatch,
       )) {
         if (signal?.aborted) throw new ApiConnectionError('cancelled');
         if (packet.type === 'failure') throw new ApiConnectionError('network');

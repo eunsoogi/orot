@@ -13,7 +13,7 @@ import { OverviewRetainedDailyWidget } from './OverviewRetainedDailyWidget';
 import { overviewWidgetBlocked } from './overviewWidgetBlocked';
 import { useOverviewDailyEligibility } from './useOverviewDailyEligibility';
 import {
-  readOverviewDailyReport,
+  startOverviewDailyPresentation,
   type OverviewDailyReportState as State,
 } from './readOverviewDailyReport';
 
@@ -70,7 +70,14 @@ export function useOverviewDailyReportArtifact(
     ownership,
     invalidate,
     retire,
-    () => settled.current && ownerCurrent.current?.() !== false,
+    // Pending reads own their wake listener. A displayed read failure waits
+    // for Retry. Only an owner change or a discarded read needs a new lookup.
+    () =>
+      ownerCurrent.current?.() !== false &&
+      (settled.current ||
+        Boolean(
+          displaying.current && active && ownership?.isCurrent() !== false,
+        )),
     actionsCurrent,
   );
   const { accessVersion, canAccess, canPresent } = access;
@@ -114,16 +121,10 @@ export function useOverviewDailyReportArtifact(
     setRead(shown =>
       shownToday(shown, identity.key) ? shown : { status: 'loading' },
     );
-    const nomination = detailPublication?.beginRead(current);
-    const load = async () => {
-      try {
-        const next = await readOverviewDailyReport({
-          identity,
-          feature: dailyReport,
-          signal,
-          current,
-        });
-        if (!next || !current()) return;
+    startOverviewDailyPresentation(
+      { identity, feature: dailyReport, signal, current },
+      detailPublication,
+      next => {
         const owner = next.presentationOwner;
         const retired = owner?.() === false;
         const generationFailed =
@@ -132,7 +133,6 @@ export function useOverviewDailyReportArtifact(
         settled.current = !retired && next.status !== 'error';
         const transientFailure = !retired && next.status === 'error';
         readFailed.current = transientFailure;
-        nomination?.publish(next).catch(() => undefined);
         setRead(shown => {
           if (transientFailure && shownToday(shown, identity.key)) return shown;
           if (retired) return { status: 'error' };
@@ -140,19 +140,16 @@ export function useOverviewDailyReportArtifact(
             ? { status: 'error', failure: 'generation' }
             : next;
         });
-      } catch {
+      },
+      () => {
+        if (!current()) return;
         readFailed.current = true;
-        if (current()) {
-          nomination?.fail();
-          setRead(shown =>
-            shownToday(shown, identity.key) ? shown : { status: 'error' },
-          );
-        }
-      }
-    };
-    load();
+        setRead(shown =>
+          shownToday(shown, identity.key) ? shown : { status: 'error' },
+        );
+      },
+    );
     return () => {
-      nomination?.fail();
       if (displaying.current === controller) abort();
       else controller.abort();
     };

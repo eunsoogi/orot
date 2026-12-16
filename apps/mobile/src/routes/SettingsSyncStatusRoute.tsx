@@ -16,24 +16,21 @@ type Props = Omit<
 
 export function SettingsSyncStatusRoute(props: Props) {
   const owner = useSettingsSyncDisplayOwner(props.ownership);
-  const current = owner?.current;
   const loadSelection =
     props.loadSelection ?? loadLocalHealthKitAutoSyncSelection;
   const loadStatus = props.loadStatus ?? loadLocalHealthKitAutoSyncStatus;
   const readers = useMemo(() => {
     function guarded<T>(load: () => Promise<T>) {
       return async () => {
-        if (!current?.()) throw new Error('Sync status owner retired');
-        const result = await load();
-        if (!current()) throw new Error('Sync status owner retired');
-        return result;
+        if (!owner) throw new Error('Sync status owner retired');
+        return owner.read(load);
       };
     }
     return {
       loadSelection: guarded(loadSelection),
       loadStatus: guarded(loadStatus),
     };
-  }, [current, loadSelection, loadStatus]);
+  }, [owner, loadSelection, loadStatus]);
   if (!owner) return <SettingsSyncProtectionPlaceholder />;
   return (
     <SettingsSyncStatusContent
@@ -41,6 +38,7 @@ export function SettingsSyncStatusRoute(props: Props) {
       {...props}
       {...readers}
       isDisplayCurrent={owner.current}
+      confirmAction={owner.confirm}
     />
   );
 }

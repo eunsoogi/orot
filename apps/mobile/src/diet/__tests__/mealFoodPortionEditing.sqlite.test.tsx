@@ -1,5 +1,6 @@
 import '../../../test-support/mocks/memoryDatabase';
 import '../../../test-support/mocks/safeArea';
+import { installDisplayTransitions } from '../../../test-support/displayTransitions';
 import {
   emptyMealNutrients,
   mealNutritionTotals,
@@ -59,6 +60,7 @@ beforeEach(async () => {
     .mockResolvedValue(connection.database);
 });
 afterEach(() => connection.close());
+const transitions = installDisplayTransitions();
 const measure = () => screen.getByLabelText(portionLabel);
 const halfButton = () => screen.getByRole('button', { name: '0.5인분' });
 const seedEditor = (menuItems: readonly MealMenuItem[]) =>
@@ -75,7 +77,10 @@ test('one amount stays equivalent across units and invalid edits do not restore 
   await fireEvent(measure(), 'focus');
   personalAmount('100 mL');
   await fireEvent.changeText(measure(), '150');
-  personalAmount('150 mL');
+  await transitions(() => {
+    expect(measure()).toHaveDisplayValue('150');
+    personalAmount('150 mL');
+  });
   await changeUnit(0);
   expect(measure()).toHaveDisplayValue('1.5');
   await fireEvent.changeText(measure(), 'not numeric');

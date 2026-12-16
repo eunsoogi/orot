@@ -140,14 +140,14 @@ export function captureVisitGoalContinuation(
   };
 }
 
-/** Restart a specifically interrupted Visit response via its original explicit preparer. */
+/** Restart a visible turn, retaining the Visit preparer and the origin of a stalled lookup. */
 export function restartConversationMessage(
   store: ConversationSessions,
   id: number,
   send: ConversationScreenProps['onSend'],
   prepare: ConversationScreenProps['prepareVisitQuestions'],
   isCurrent: (() => boolean) | undefined,
-  question: string,
+  question: import('./conversationRequestStart').ExplicitQuestion,
 ) {
   const snapshot = store.getSnapshot();
   const session = snapshot.sessions.find(item => item.id === id);
@@ -161,6 +161,7 @@ export function restartConversationMessage(
   const attempt = pendingVisits.get(store)?.get(id);
   const response = session?.messages.at(-1);
   if (
+    typeof question === 'string' &&
     attempt?.responseId !== undefined &&
     response?.id === attempt.responseId
   ) {
@@ -179,5 +180,13 @@ export function restartConversationMessage(
       attempt.responseId,
     );
   }
-  return store.sendPrompt(id, question, entryIntentSender(store, id, send));
+  const origin =
+    typeof question === 'object'
+      ? question.failedQuestion.lookupRetry?.origin
+      : 'shortcut';
+  return store.sendPrompt(
+    id,
+    question,
+    entryIntentSender(store, id, send, origin),
+  );
 }

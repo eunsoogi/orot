@@ -5,14 +5,24 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import { AppState, DeviceEventEmitter, NativeModules } from 'react-native';
+import { DeviceEventEmitter } from 'react-native';
+import {
+  captureDisplayTransitions,
+  captureEnabledButton,
+  exerciseDisplayTransitions,
+  monitorDisplayCommits,
+} from '../../../test-support/displayTransitions';
 import { HealthRecordsDetailRecordRow } from '../HealthRecordsDetailRecordRow';
 import { WorkoutHeartRateAction } from '../WorkoutHeartRateAction';
-import { healthKitSample } from '../commonObservations/testSupport';
 import {
-  mapCommonObservationSample,
-  toCommonObservationRecord,
-} from '../commonObservations/mapper';
+  workoutId,
+  check,
+  summary,
+  associated,
+  protectedDataAvailable,
+  fixture,
+  bridge,
+} from '../testSupport/workoutHeartRateFixture';
 import {
   notifyLocalDataCleared,
   notifyLocalSourceDeleted,
@@ -33,54 +43,6 @@ jest.mock('../../layout/AppButton', () => {
     },
   };
 });
-const workoutId = 'B09CB262-D06E-485C-A600-BEEA45828A97';
-const check = '운동에 연결된 심박수 확인';
-const summary = '운동 시간 안의 연결 심박수: 평균 81 BPM, 범위 61–122 BPM';
-const original = NativeModules.HealthKitModule;
-const originalExecution = NativeModules.ConversationExecutionModule;
-const originalPhase = AppState.currentState;
-const associated = {
-  status: 'available',
-  minimum: 61.99,
-  mean: 81.99,
-  maximum: 122.99,
-};
-function fixture() {
-  const sample = healthKitSample('workouts', { id: workoutId });
-  const mapped = mapCommonObservationSample('workouts', sample);
-  if (mapped.status !== 'mapped')
-    throw new Error('Expected a synthetic workout');
-  return toCommonObservationRecord(
-    mapped.observation,
-    '2026-10-04T12:00:00.000Z',
-  );
-}
-function bridge(result: unknown = associated) {
-  const queryWorkoutHeartRate = jest.fn(async (_id: string) => result);
-  const requestReadAuthorizations = jest.fn();
-  const querySamples = jest.fn();
-  NativeModules.HealthKitModule = {
-    queryWorkoutHeartRate,
-    requestReadAuthorizations,
-    querySamples,
-  };
-  return { queryWorkoutHeartRate, requestReadAuthorizations, querySamples };
-}
-
-beforeEach(() => {
-  AppState.currentState = 'active';
-  NativeModules.ConversationExecutionModule = {
-    protectedDataAvailable: jest.fn(async () => true),
-    addListener: jest.fn(),
-    removeListeners: jest.fn(),
-  };
-});
-afterEach(() => {
-  NativeModules.HealthKitModule = original;
-  NativeModules.ConversationExecutionModule = originalExecution;
-  AppState.currentState = originalPhase;
-});
-
 test('does not reactivate a captured callback when the original owner returns', async () => {
   const { queryWorkoutHeartRate } = bridge();
   const row = (id: string) => (
@@ -199,51 +161,88 @@ test.each(['delete', 'clear', 'unmount', 'protectedData'])(
   },
 );
 
-test('keeps confirmed workout data through ordinary app switching, without a new query or inactive action', async () => {
+test('keeps the confirmed workout summary and button through switching and lock without a new query', async () => {
   const { queryWorkoutHeartRate } = bridge();
-  const observe = jest
-    .spyOn(AppState, 'addEventListener')
-    .mockReturnValue({ remove: jest.fn() });
+  const app = captureDisplayTransitions();
   try {
-    await render(
-      <HealthRecordsDetailRecordRow
-        row={{ kind: 'observation', observation: fixture() }}
-        index={0}
-      />,
+    const observation = fixture();
+    const row = { kind: 'observation', observation } as const;
+    const commits = monitorDisplayCommits(
+      <HealthRecordsDetailRecordRow row={row} index={0} />,
     );
-    const action = screen.getByRole('button', { name: check });
+    await render(commits.tree);
+    const getAction = () => screen.getByRole('button', { name: check });
+    const action = getAction();
     await fireEvent.press(action);
     const result = await screen.findByText(summary);
-    const stale = mockWorkoutPress;
+    const stale = mockWorkoutPress!;
     expect(stale).toBeDefined();
-    const changes = observe.mock.calls
-      .filter(([event]) => event === 'change')
-      .map(([, change]) => change);
-    expect(changes.length).toBeGreaterThan(0);
-    for (const phase of ['inactive', 'background', 'active'] as const) {
-      await act(() => {
-        AppState.currentState = phase;
-        changes.forEach(change => change(phase));
-      });
+    const checkButton = captureEnabledButton(getAction);
+    const expectSame = () => {
       expect(screen.getByText(summary)).toBe(result);
-      if (phase !== 'active') await fireEvent.press(action);
+      expect(result).toBeVisible();
+      checkButton();
       expect(queryWorkoutHeartRate).toHaveBeenCalledTimes(1);
-    }
+      expect(protectedDataAvailable).toHaveBeenCalledTimes(2);
+    };
+    commits.watch(expectSame);
+    await exerciseDisplayTransitions(app, expectSame);
+    expect(commits.stop()).toBeGreaterThan(0);
     expect(mockWorkoutPress).not.toBe(stale);
-    await act(() => stale?.());
+    await act(stale);
+    expectSame();
+    await act(() => app.move('inactive'));
+    await fireEvent.press(action);
+    await act(() => {
+      app.move('active');
+      app.lock();
+    });
+    await fireEvent.press(action);
+    await act(() => app.unlock());
+    expect(screen.getByText(summary)).toBe(result);
     expect(queryWorkoutHeartRate).toHaveBeenCalledTimes(1);
+    protectedDataAvailable.mockResolvedValueOnce(false);
+    await fireEvent.press(action);
+    expect(screen.getByText(summary)).toBe(result);
     expect(
-      NativeModules.ConversationExecutionModule.protectedDataAvailable,
-    ).toHaveBeenCalledTimes(2);
-    await act(() =>
-      DeviceEventEmitter.emit('ConversationExecutionChanged', {
-        kind: 'protectedData',
-        available: false,
-      }),
-    );
-    expect(screen.queryByText(summary)).toBeNull();
+      await screen.findByText(/이 운동에 연결된 심박수를 확인할 수 없어요/u),
+    ).toBeVisible();
     expect(queryWorkoutHeartRate).toHaveBeenCalledTimes(1);
+    await act(() => app.lock());
+    const removed = new Set([observation.id]);
+    await act(() => notifyLocalSourceDeleted('healthkit', removed));
+    expect(screen.queryByText(summary)).toBeNull();
   } finally {
-    observe.mockRestore();
+    app.restore();
+  }
+});
+
+test('only an unfinished workout read resumes after both unlock and activation', async () => {
+  const { queryWorkoutHeartRate } = bridge();
+  let release!: (value: unknown) => void;
+  queryWorkoutHeartRate.mockReturnValueOnce(
+    new Promise(resolve => {
+      release = resolve;
+    }),
+  );
+  const app = captureDisplayTransitions();
+  try {
+    await render(
+      <WorkoutHeartRateAction recordId="workout" workoutId={workoutId} />,
+    );
+    await fireEvent.press(screen.getByRole('button', { name: check }));
+    await act(() => {
+      app.move('inactive');
+      app.lock();
+      app.move('active');
+    });
+    expect(queryWorkoutHeartRate).toHaveBeenCalledTimes(1);
+    await act(async () => app.unlock());
+    expect(await screen.findByText(summary)).toBeVisible();
+    await act(async () => release({ status: 'notAvailable' }));
+    expect(screen.getByText(summary)).toBeVisible();
+    expect(queryWorkoutHeartRate).toHaveBeenCalledTimes(2);
+  } finally {
+    app.restore();
   }
 });

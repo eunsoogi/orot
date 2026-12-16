@@ -94,8 +94,13 @@ export function selectChecksForPaths(changedPaths, policies = null, { runtimeRoo
   for (const path of selection.paths) {
     const lower = path.toLowerCase();
     const file = basename(lower);
-    // Direct UI-copy auditing runs even when no quality script itself changed.
-    if (lower.startsWith('apps/mobile/src/') && lower.endsWith('.tsx')) {
+    // UI copy and lifecycle observers can change without touching CI scripts.
+    if (
+      /^apps\/mobile\/(?:src\/.+|[^/]+)\.[cm]?[jt]sx?$/.test(lower) ||
+      /^apps\/mobile\/ios\/(?!(?:orotintegrationtests|orottestsupport|orotuitests)\/).+\.(?:swift|mm?|h)$/.test(
+        lower,
+      )
+    ) {
       selection.policy_tests = true;
     }
     // Upstream resources and metadata also belong to the pinned native dependency.

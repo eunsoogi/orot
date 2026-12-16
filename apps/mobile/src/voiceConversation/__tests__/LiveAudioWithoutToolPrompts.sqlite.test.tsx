@@ -1,4 +1,6 @@
 import '../../../test-support/mocks/safeArea';
+import { verifyStoppedLiveTranscript } from '../testSupport/liveTranscriptContinuity';
+import { mockOwnedToolVisibility } from '../testSupport/fakeLiveCommonNative';
 import {
   act,
   fireEvent,
@@ -100,6 +102,7 @@ test.each([
     const ready = mode.startsWith('exact audio');
     const headless = mode === 'exact audio with v2';
     const v2 = { ...managed, scope: 'selected-live-heart-rate-aggregate-v2' };
+    const visibility = mockOwnedToolVisibility(jest.fn(), jest.fn());
     const store = {
       getSnapshot: () => ({ activeId: 1, sessions: [{ id: 1 }] }),
       photoDrafts: { get: () => ({ status: 'empty' }) },
@@ -188,7 +191,10 @@ test.each([
           screen.getByText('듣고 있어요. 잠시 멈추면 답변을 준비해요.'),
         ).toBeTruthy();
         expect(screen.getByTestId('voice-call-end')).toBeTruthy();
+        if (headless)
+          await verifyStoppedLiveTranscript(id, visibility.transition, native);
         await fireEvent.press(screen.getByTestId('voice-call-end'));
+        expect(screen.queryByTestId('voice-transcript-scroll')).toBeNull();
       } else {
         expect(mockCredentials).not.toHaveBeenCalled();
         expect(native.openLiveCall).not.toHaveBeenCalled();
@@ -201,6 +207,7 @@ test.each([
       expect(native.settleLiveResponsesToolCall).not.toHaveBeenCalled();
       await view.unmount();
     } finally {
+      visibility.restore();
       consentCurrent = false;
       AppState.currentState = prior.phase;
       Object.defineProperty(Platform, 'OS', prior.os);

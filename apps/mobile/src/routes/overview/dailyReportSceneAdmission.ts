@@ -50,7 +50,8 @@ export function createDailyReportSceneAdmission(
   port: DailyScenePort,
   onRetire: () => void,
 ) {
-  let stamp: string | undefined;
+  let window: string | undefined;
+  let locked = false;
   let closed = false;
   let suspended = false;
   let activation = 0;
@@ -72,11 +73,20 @@ export function createDailyReportSceneAdmission(
   };
   unsubscribe = port.subscribe(event => {
     if (!event) return;
-    if (
-      event.kind === 'daily-report-scene-retired' ||
-      (event.kind === 'protectedData' && event.available === false)
-    ) {
+    if (event.kind === 'daily-report-scene-retired') {
       retire();
+    } else if (
+      event.kind === 'protectedData' &&
+      typeof event.available === 'boolean'
+    ) {
+      // Lock invalidates in-flight actions. The same window and publication
+      // survive, and future actions must sample the new lock generation.
+      locked = !event.available;
+      activation++;
+      if (locked) for (const cancel of pending) cancel();
+      if (!suspended || locked)
+        for (const listener of phaseListeners)
+          listener(locked ? 'suspended' : 'wake');
     } else if (event.kind === 'daily-report-scene-suspended') {
       suspended = true;
       activation += 1;
@@ -84,6 +94,7 @@ export function createDailyReportSceneAdmission(
     } else if (event.kind === 'daily-report-scene') {
       suspended = false;
       activation += 1;
+      if (locked) return;
       const held = [...wakeups];
       for (const listener of phaseListeners) listener('wake');
       for (const wake of held) if (wakeups.has(wake)) wake();
@@ -92,7 +103,8 @@ export function createDailyReportSceneAdmission(
   if (closed) unsubscribe();
 
   const confirm: ConfirmDailyReportScene = (signal, current) => {
-    if (closed || signal.aborted || !current()) return Promise.resolve(false);
+    if (closed || locked || signal.aborted || !current())
+      return Promise.resolve(false);
     return new Promise(resolve => {
       let settled = false;
       let checking = false;
@@ -126,7 +138,7 @@ export function createDailyReportSceneAdmission(
               stale = true;
               continue;
             }
-            if (!sample || typeof sample !== 'object') return retire();
+            if (!sample || typeof sample !== 'object') return cancel();
             if ('status' in sample && sample.status === 'pending') return;
             if (
               !('status' in sample) ||
@@ -138,14 +150,13 @@ export function createDailyReportSceneAdmission(
               typeof sample.lock !== 'string' ||
               !uuid.test(sample.lock)
             )
-              return retire();
-            const next = `${sample.window}:${sample.lock}`;
-            if (stamp && next !== stamp) return retire();
-            stamp = next;
+              return cancel();
+            if (window && window !== sample.window) return retire();
+            window = sample.window;
             return finish(true);
           } while (stale);
         } catch {
-          retire();
+          cancel();
         } finally {
           checking = false;
         }

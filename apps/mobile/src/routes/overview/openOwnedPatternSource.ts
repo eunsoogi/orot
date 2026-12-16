@@ -16,22 +16,19 @@ export function openOwnedPatternSource(
   if (!open || !active() || !owned || !result.references.includes(reference))
     return;
   const controller = new AbortController();
-  const current = () => !controller.signal.aborted && active();
+  const current = () =>
+    !controller.signal.aborted &&
+    (owned.ownsPresentation?.() ?? !owned.signal.aborted);
   const exactSource = {
     reference,
     read: (signal: AbortSignal) =>
-      owned.readSource(result, reference, current, signal),
+      owned.readSource(result, reference, () => current() && active(), signal),
   };
-  let stopAuthorization: (() => void) | undefined;
   const retire = () => {
     controller.abort();
     owned.signal.removeEventListener('abort', retire);
-    stopAuthorization?.();
   };
   owned.signal.addEventListener('abort', retire, { once: true });
-  stopAuthorization = owned.subscribeAuthorization?.(() => {
-    if (!active()) retire();
-  });
   if (
     owned.signal.aborted ||
     !open({

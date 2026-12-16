@@ -174,6 +174,17 @@ xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-mac
   -o "$orot_host_root/live-native-tool-registry"
 "$orot_host_root/live-native-tool-registry"
 
+# Invoke the shipping UIKit item source on Mac Catalyst without showing a chooser.
+xcrun swiftc -parse-as-library -D OROT_TESTS -sdk "$macos_sdk" -target arm64-apple-ios15.1-macabi \
+  -Fsystem "$macos_sdk/System/iOSSupport/System/Library/Frameworks" \
+  -I "$macos_sdk/System/iOSSupport/usr/lib/swift" -L "$macos_sdk/System/iOSSupport/usr/lib/swift" \
+  -import-objc-header "$live_native_sources/ConversationMaterialQuery.h" \
+  "$live_native_sources/ConversationMaterialGrant.swift" \
+  "$repository_root/scripts/tests/ConversationMaterialShareHostRegression.swift" \
+  "$repository_root/scripts/tests/ConversationMaterialItemHostRegression.swift" \
+  -o "$orot_host_root/conversation-material-share"
+"$orot_host_root/conversation-material-share"
+
 # Shipping Conversation file validation, local scoped read, and draft isolation.
 xcrun swiftc -parse-as-library \
   "$repository_root/apps/mobile/ios/OrotMobile/ConversationFileValidation.swift" \
