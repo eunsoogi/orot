@@ -18,6 +18,17 @@ final class OrotProviderDiagnostics: NSObject {
         ]))
     }
 
+    /// The same process opt-in applies to both counters. Missing is distinct from zero.
+    @objc func reportPromptCache(_ read: NSNumber?, creation: NSNumber?) {
+        guard ProcessDiagnosticWitness.current != nil else { return }
+        for (stage, value) in [("prompt_cache_read", read), ("prompt_cache_creation", creation)] {
+            guard let value, CFGetTypeID(value) != CFBooleanGetTypeID(),
+                  let count = Int64(exactly: value.doubleValue), (0 ... 9_007_199_254_740_991).contains(count)
+            else { continue }
+            NSLog("OROT_PROVIDER_DIAGNOSTIC layer=app feature=rag stage=%@ tokens=%lld", stage, count)
+        }
+    }
+
     @objc func report(_ feature: String, stage: String, outcome: String) {
         guard !ColdOverviewTrace.handle(feature, lane: stage, payload: outcome), !NavigationDockedKeyboardDiagnostics.reportJS(feature, stage, outcome), ProcessDiagnosticWitness.current?.acceptAndContinueJS(feature: feature, stage: stage, outcome: outcome) == true, !WorkoutPeriodDiagnostics.handleJS(feature, stage: stage, outcome: outcome), !HealthSyncPhaseDiagnostics.handle(feature, name: stage, values: outcome) else { return }
         if ["live_health", "report_calendar_daily", "report_calendar_conversation"].contains(feature) {
@@ -146,25 +157,12 @@ final class OrotProviderDiagnostics: NSObject {
                "clarification_no_new_evidence", "clarification_search_coverage", "clarification_result_coverage",
                "clarification_task_validation", "clarification_group_validation", "clarification_no_search",
                "clarification_research_exhausted", "clarification_other",
-               "coverage_empty_items",
-               "coverage_empty_scope",
-               "coverage_conflict",
-               "coverage_gap_other",
-               "coverage_gap_topic_limit",
-               "coverage_gap_payload",
-               "coverage_gap_scope",
-               "coverage_gap_reader_limit",
-               "coverage_gap_sleep",
-               "coverage_gap_memory",
-               "coverage_gap_web_timeout",
-               "coverage_gap_web_offline",
-               "coverage_gap_web_unavailable",
-               "coverage_personal_gap",
-               "coverage_personal_truncated_blocking",
-               "coverage_personal_truncated_allowed",
-               "coverage_personal_ranked",
-               "coverage_personal_paged",
-               "coverage_personal_unspecified",
+               "coverage_empty_items", "coverage_empty_scope", "coverage_conflict",
+               "coverage_gap_other", "coverage_gap_topic_limit", "coverage_gap_payload",
+               "coverage_gap_scope", "coverage_gap_reader_limit", "coverage_gap_sleep", "coverage_gap_memory",
+               "coverage_gap_web_timeout", "coverage_gap_web_offline", "coverage_gap_web_unavailable",
+               "coverage_personal_gap", "coverage_personal_truncated_blocking", "coverage_personal_truncated_allowed",
+               "coverage_personal_ranked", "coverage_personal_paged", "coverage_personal_unspecified",
                "coverage_memory_gap",
                "coverage_memory_truncated_blocking",
                "coverage_memory_truncated_allowed",
