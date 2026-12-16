@@ -1,4 +1,5 @@
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { withMigratedConnection } from '../../../../test-support/withMigratedDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { protectedSqlRead } from '../../../storage/guardedMutationBoundary';
 import { openOpSqliteFileQueue } from '../../../../test-support/opSqliteFileQueueFixture';
 import { createLocalEvidenceData } from '../../../healthEvidence/localEvidenceData';
@@ -9,9 +10,7 @@ import type { AiFeatureLocalData } from '../localData';
 import { healthObservation } from '../testSupport/personalEvidenceTestSupport';
 
 test('stock paired redaction projects the same personal evidence and index with one pass each', async () => {
-  const f = openOpSqliteFileQueue();
-  try {
-    await runMigrations(f.database);
+  await withMigratedConnection(openOpSqliteFileQueue(), async f => {
     const repository = createRecordRepository(f.database);
     for (let index = 0; index < 16; index++) {
       const row = healthObservation(
@@ -105,9 +104,7 @@ test('stock paired redaction projects the same personal evidence and index with 
     expect(stock.actualPasses - transientReuse.actualPasses).toBe(16);
     expect(chunkSql).toBe(4);
     expect(identifierStatements).toBe(8);
-  } finally {
-    await f.close();
-  }
+  });
 });
 
 test('paired projection keeps overlapping, non-ASCII and repeated identifiers byte-exact and owner-local', async () => {

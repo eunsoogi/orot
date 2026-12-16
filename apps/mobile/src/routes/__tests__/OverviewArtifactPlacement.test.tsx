@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/navigationLeaveRegistration';
+import '../../../test-support/mocks/focusedNavigator';
 import { StyleSheet, View } from 'react-native';
 import {
   fireEvent,
@@ -11,15 +13,8 @@ import {
   OverviewArtifactWidget,
   type OverviewArtifactIntent,
 } from '../overview/OverviewArtifactWidget';
-import { appointment } from '../../agent/visitQuestions/testing/persistenceFixtures';
+import { appointment } from '../../agent/visitQuestions/testSupport/persistenceFixtures';
 
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'),
-  useIsFocused: () => true,
-}));
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
-}));
 jest.mock('../OverviewPreparedVisits', () => ({
   OverviewPreparedVisits: () =>
     require('react').createElement(require('react-native').View, {

@@ -1,8 +1,8 @@
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import type { TranscriptEvidenceSegment } from '@orot/domain';
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { audioSourceRecord } from '../../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
-import { visitHealthFixture } from '../../../agent/visitQuestions/testing/healthContextFixture';
+import { visitHealthFixture } from '../../../agent/visitQuestions/testSupport/healthContextFixture';
 import { createLocalHealthEvidenceRepository } from '../../../healthEvidence/localEvidenceRepository';
 import { commitHealthKitChanges } from '../../../healthkit/commitHealthKitChanges';
 import { guardedNativeDatabase } from '../../../storage/protectedReadEpoch';
@@ -41,9 +41,7 @@ function segment(recordingSourceId: string): TranscriptEvidenceSegment {
 }
 
 test('a transcript correction committed during a saved read withdraws the question it invalidated', async () => {
-  const opened = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(opened.database);
+  await withMigratedDatabase(async opened => {
     const guarded = guardedNativeDatabase(opened.database);
     const records = bindTranscriptCorrectionVisibility(
       createRecordRepository(guarded),
@@ -83,9 +81,7 @@ test('a transcript correction committed during a saved read withdraws the questi
       status: 'error',
       failureReason: 'stale_artifact',
     });
-  } finally {
-    opened.close();
-  }
+  });
 });
 
 // #3142: f.observation only falls inside the saved question's period, so
@@ -139,9 +135,7 @@ test.each([
 ] as const)(
   'a saved read overlapped by %s is %s, including events during its final check',
   async (_name, outcome) => {
-    const opened = openSqliteTestDatabase(':memory:');
-    try {
-      await runMigrations(opened.database);
+    await withMigratedDatabase(async opened => {
       const guarded = guardedNativeDatabase(opened.database);
       const records = bindTranscriptCorrectionVisibility(
         createRecordRepository(guarded),
@@ -192,9 +186,7 @@ test.each([
       });
       if (outcome === 'ready') expect(result.status).toBe('ready');
       else expect(result).toMatchObject({ failureReason: outcome });
-    } finally {
-      opened.close();
-    }
+    });
   },
 );
 

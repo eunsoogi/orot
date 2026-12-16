@@ -1,7 +1,7 @@
 import type { TaskResponderInput } from '@orot/agent-runtime';
 import type { JsonValue } from '@orot/model-runtime';
 import { partitionedSymptomSummaryTask as task } from '../partitionedSymptomSummaryTask';
-import { reference } from '../taskTestSupport';
+import { reference } from '../testSupport/taskTestSupport';
 
 const input: TaskResponderInput = {
   request: '전체 기록의 변화와 현재 상태를 요약해 주세요.',

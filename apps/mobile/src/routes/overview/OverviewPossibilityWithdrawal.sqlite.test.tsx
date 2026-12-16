@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import {
   act,
   fireEvent,
@@ -22,7 +23,6 @@ import {
 } from './testSupport/overviewPossibilityFixture';
 import { registerOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 
-jest.mock('../../ragConversation/conversationExecutionNative');
 registerOverviewNativeSceneFixture();
 
 const deletedCopy =

@@ -1,5 +1,5 @@
 import { createRecordRepository, runMigrations } from '@orot/storage';
-import { createHealthEvidenceTestDatabase } from '../localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../testSupport/localEvidenceTestSupport';
 import { readRankedEvidencePage } from '../rankedEvidencePages';
 
 const at = '2026-10-18T00:00:00.000Z';

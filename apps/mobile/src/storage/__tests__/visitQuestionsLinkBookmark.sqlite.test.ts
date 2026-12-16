@@ -1,7 +1,7 @@
 import { createManualHistoryRepository } from '@orot/storage';
 import { createConsentAuthority } from '../../agent/execution/consentAuthority';
 import { createConsentGeneration } from '../../agent/execution/consentGeneration';
-import { appointment } from '../../agent/visitQuestions/testing/persistenceFixtures';
+import { appointment } from '../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { settledTestConnection } from '../../assistantAppearance/testSupport/settledTestConnection';
 import {
   artifactId,

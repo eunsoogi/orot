@@ -11,7 +11,7 @@ import {
   localData,
   memoryRecord,
   selectionStore,
-} from '../featureServiceFixtures';
+} from '../testSupport/featureServiceFixtures';
 
 it('keeps oversized local evidence out of disease, RAG, and tool payloads', async () => {
   const record = { ...memoryRecord(1), text: '한'.repeat(8_000) };

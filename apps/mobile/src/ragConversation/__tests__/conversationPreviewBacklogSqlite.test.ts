@@ -1,5 +1,4 @@
-import { runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { createConversationRequestPreview } from '../conversationRequestPreview';
 
@@ -7,9 +6,7 @@ import { createConversationRequestPreview } from '../conversationRequestPreview'
 test.each(['unchanged', 'insert', 'delete'])(
   'coalesced preview preserves persisted content or source deletion (%s)',
   async mutation => {
-    const connection = openSqliteTestDatabase(':memory:');
-    try {
-      await runMigrations(connection.database);
+    await withMigratedDatabase(async connection => {
       const store = createConversationArtifactStorage(connection.database);
       await store.createSession('session', await store.currentGeneration());
       await store.startRequest({
@@ -85,8 +82,6 @@ test.each(['unchanged', 'insert', 'delete'])(
         mutation === 'unchanged' ? 'first' + '.'.repeat(200) : null,
       );
       expect(await store.listCompletionIdentities()).toEqual([]);
-    } finally {
-      connection.close();
-    }
+    });
   },
 );

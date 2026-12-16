@@ -1,3 +1,7 @@
+import '../testSupport/mockChartKit';
+import '../../../test-support/mocks/safeArea';
+import '../testSupport/mockEmptyMetrics';
+import { openMigratedConnection } from '../../../test-support/withMigratedDatabase';
 import {
   act,
   fireEvent,
@@ -5,8 +9,8 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
+import { createRecordRepository } from '@orot/storage';
+import { createHealthEvidenceTestDatabase } from '../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { NavigationRouteAdapter } from '../../navigation/NavigationRouteAdapter';
 import {
   appContentLayoutOwner,
@@ -26,25 +30,10 @@ import { expectOverviewMetricChoices } from '../testSupport/expectOverviewMetric
 import { expectMetricEditorInsets } from '../testSupport/expectMetricEditorInsets';
 import { verifyMeasuredMetricDrop } from '../testSupport/overviewMetricDragTestSupport';
 import { recentRouteProps } from '../testSupport/recentRecordsRouteTestSupport';
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
+jest.mock('../../storage/secureDatabase', () =>
+  require('../../../test-support/secureDatabaseMock').emptyMemoryDatabaseMock(),
 );
-jest.mock('react-native-chart-kit/v2', () => ({
-  ChartKitProvider: ({ children }: { children: React.ReactNode }) => children,
-  LineChart: () => null,
-  BarChart: () => null,
-}));
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalStorage: jest.fn(),
-  openLocalAgentMemoryDatabase: jest.fn(async () => ({})),
-}));
-jest.mock('../overview/metricLoader', () => ({
-  loadOverviewMetrics: jest.fn(async () => ({
-    metrics: {},
-    quantityTruncated: false,
-  })),
-}));
+
 jest.mock('../overview/selectedOverviewSnapshot', () =>
   jest.requireActual('../testSupport/overviewSnapshotMock').snapshotMock(),
 );
@@ -148,8 +137,8 @@ const save = () => screen.getByTestId('overview-metric-selection-save');
 const cancel = () => screen.getByTestId('overview-metric-selection-cancel');
 
 test('separate editor discards Cancel and saves all five ordered cards into the real local checkpoint', async () => {
-  const f = createHealthEvidenceTestDatabase();
-  await runMigrations(f.database);
+  const f = await openMigratedConnection(createHealthEvidenceTestDatabase());
+
   const records = createRecordRepository(f.database);
   const { controller, mounted, openEditor } = await mountOverview(records);
   try {
@@ -196,8 +185,8 @@ test('separate editor discards Cancel and saves all five ordered cards into the 
 });
 
 test('a failed Save keeps the draft; held Save rejects cancel, Back and duplicate Save', async () => {
-  const f = createHealthEvidenceTestDatabase();
-  await runMigrations(f.database);
+  const f = await openMigratedConnection(createHealthEvidenceTestDatabase());
+
   const records = createRecordRepository(f.database);
   const { controller, mounted, openEditor } = await mountOverview(records);
   const write = records.transaction.bind(records);

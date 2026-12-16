@@ -1,3 +1,5 @@
+import '../../../../test-support/mocks/conversationExecution';
+import '../../../../test-support/mocks/safeArea';
 import { publicSearchNotice } from '../defaultPublicSearch';
 import { agentMemoryDatabaseFacade } from '../../../storage/agentMemoryDatabaseFacade';
 import { guardedNativeDatabase } from '../../../storage/protectedReadEpoch';
@@ -16,14 +18,12 @@ import { providerSelectionStore } from '../../../providers/selection/keychainSel
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { captureNativeConversationSelectionWitness } from '../conversationNativeSelectionWitness';
 import { createAiFeatureServices } from '../featureServices';
-import { localData, selectionStore } from '../featureServiceFixtures';
+import {
+  localData,
+  selectionStore,
+} from '../testSupport/featureServiceFixtures';
 import { createMountedShortcutRoundTrip } from '../testSupport/mountedShortcutRoundTrip';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
-jest.mock('../../../ragConversation/conversationExecutionNative');
 jest.mock('../conversationNativeSelectionWitness');
 const answer = '실내\n**물병**\n야외\n모자';
 const frames = [

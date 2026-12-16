@@ -1,3 +1,7 @@
+import '../../../test-support/mocks/navigationLeaveRegistration';
+import '../testSupport/mockMealPhotoNative';
+import '../testSupport/mockMealPrompts';
+import '../testSupport/mockMealSessionDate';
 import { render, screen } from '@testing-library/react-native';
 import { pageActionDescriptor } from '../../navigation/navigationActionDescriptor';
 import type { NavigationRootLayout } from '../../navigation/navigationRootLayout';
@@ -17,28 +21,11 @@ import {
 import { dietScreenFixture } from '../testSupport/dietScreenSupport';
 
 /** #3246: Duo 식사 상세 uses the shared meal page dock, never duplicate body actions. */
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
-}));
 jest.mock('../../navigation/useNavigationActionPlacement', () => ({
   useNavigationActionPlacement: jest.fn(() => 'contextual'),
 }));
-jest.mock('../dietPrompts', () => ({
-  chooseAddPhotoSource: jest.fn(async () => 'album'),
-  askForAnotherShot: jest.fn(async () => false),
-  explainCameraDenied: jest.fn(async () => false),
-  confirmMealDeletion: jest.fn(async () => true),
-}));
 jest.mock('../dietExportAcknowledgement', () => ({
   acknowledgeMealExport: jest.fn(async () => true),
-}));
-jest.mock('../dietSession', () => ({
-  ...jest.requireActual('../dietSession'),
-  localDateKey: () => '2026-12-07',
-}));
-jest.mock('../mealPhotoNative', () => ({
-  ...jest.requireActual('../mealPhotoNative'),
-  mealPhotoNative: jest.fn(),
 }));
 
 let fixture: Awaited<ReturnType<typeof dietScreenFixture>>;

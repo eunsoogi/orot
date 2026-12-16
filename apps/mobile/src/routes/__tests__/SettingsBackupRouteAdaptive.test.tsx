@@ -1,3 +1,4 @@
+import { mockMeasureInWindow } from '../../../test-support/measureInWindow';
 import {
   act,
   fireEvent,
@@ -5,8 +6,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import type { ReactNode } from 'react';
-import { Dimensions, StyleSheet, View } from 'react-native';
+import { Dimensions, StyleSheet } from 'react-native';
 import { appContentLayoutOwner } from '../../navigation/appContentLayoutPolicy';
 import { NavigationRouteAdapter } from '../../navigation/NavigationRouteAdapter';
 import { createNavigationController } from '../../navigation/navigationController';
@@ -31,32 +31,11 @@ jest.mock('../../backup/useICloudBackup', () => ({
   iCloudBackupController: () => mockController,
   useICloudBackupSnapshot: () => mockSnapshot,
 }));
-const measurableView = View as unknown as {
-  prototype: {
-    measureInWindow: (
-      callback: (x: number, y: number, width: number, height: number) => void,
-    ) => void;
-  };
-};
-jest
-  .spyOn(measurableView.prototype, 'measureInWindow')
-  .mockImplementation(() => {});
-jest.mock('react-native-safe-area-context', () => {
-  const React = require('react') as typeof import('react');
-  return {
-    SafeAreaInsetsContext: React.createContext({
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: 0,
-    }),
-    useSafeAreaInsets: () => ({ top: 0, left: 0, right: 0, bottom: 0 }),
-    SafeAreaProvider: ({ children }: { children?: ReactNode }) =>
-      React.createElement(React.Fragment, null, children),
-    SafeAreaView: ({ children }: { children?: ReactNode }) =>
-      React.createElement(React.Fragment, null, children),
-  };
-});
+
+mockMeasureInWindow();
+jest.mock('react-native-safe-area-context', () =>
+  require('../../../test-support/safeAreaMock').fixedSafeAreaMock(0),
+);
 const originalWindow = Dimensions.get('window');
 const originalScreen = Dimensions.get('screen');
 const viewport = (width: number, fontScale = 1) => ({

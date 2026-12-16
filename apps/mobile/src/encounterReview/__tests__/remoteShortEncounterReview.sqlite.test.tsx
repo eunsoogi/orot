@@ -1,10 +1,13 @@
+import '../../../test-support/mocks/localAndMemoryStorage';
+import '../testSupport/mockSelectedProvider';
+import '../../../test-support/mocks/conversationExecution';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import type { OutboundProcessingRequest } from '@orot/agent-runtime';
 import {
   fixture,
   harness,
   recordingId,
-} from '../__fixtures__/longReviewHarness';
+} from '../testSupport/longReviewHarness';
 import { EncounterReviewPanel } from '../EncounterReviewPanel';
 import { reviewCopy } from '../strings';
 import { useInferenceConsent } from '../../agent/execution/useInferenceConsent';
@@ -12,16 +15,6 @@ import { useInferenceConsent } from '../../agent/execution/useInferenceConsent';
 jest.mock('../../agent/execution/useInferenceConsent', () => ({
   isSettingsOnlyExecutionConsent: jest.fn(),
   useInferenceConsent: jest.fn(),
-}));
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalStorage: jest.fn(),
-  openLocalAgentMemoryDatabase: jest.fn(),
-}));
-jest.mock('../../aiFeatures/integration/provider', () => ({
-  resolveSelectedAiProvider: jest.fn(),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
 }));
 
 // Eight current segments still fit one request. The same selected model gets

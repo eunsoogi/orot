@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/localStorage';
 import type { RecordRepository } from '@orot/storage';
 import { healthKit } from '../../index';
 import { importCommonObservations } from '../importer';
@@ -6,9 +7,6 @@ import { openLocalStorage } from '../../../storage/secureDatabase';
 
 jest.mock('../importer', () => ({
   importCommonObservations: jest.fn(),
-}));
-jest.mock('../../../storage/secureDatabase', () => ({
-  openLocalStorage: jest.fn(),
 }));
 
 describe('local common-observation app importer', () => {

@@ -1,15 +1,15 @@
+import '../../../test-support/mocks/hiddenSymbols';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AccessibilityInfo, Alert, Linking } from 'react-native';
 import { restoreStageKeys } from '../../backup/iCloudBackupRestoreCopy';
 import { t } from '../../i18n';
-import { deferred } from '../firstRunRestoreGateTestSupport';
+import { deferred } from '../testSupport/firstRunRestoreGateTestSupport';
 import { StartupStoredDataRecoveryScreen } from '../StartupStoredDataRecoveryScreen';
 import {
   availableStoredDataRestore,
   StoredDataRestoreError,
 } from '../storedDataRestore';
 
-jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
 jest.mock(
   '../../layout/SafeAreaLayout',
   () => (p: { children: never }) => p.children,

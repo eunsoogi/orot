@@ -1,5 +1,5 @@
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { createAgentMemory } from '@orot/agent-memory';
-import { runMigrations } from '@orot/storage';
 import type { SqlDatabase } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { guardedNativeDatabase } from '../protectedReadEpoch';
@@ -24,7 +24,7 @@ async function openDatabase(path: string): Promise<SqlDatabase> {
   });
   // Match production: register the guarded owner and migrate before any Memory writer.
   try {
-    await runMigrations(database);
+    await prepareBorrowedDatabase(database);
     return database;
   } catch (error) {
     await database.closeAsync();

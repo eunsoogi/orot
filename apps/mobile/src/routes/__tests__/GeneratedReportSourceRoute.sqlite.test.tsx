@@ -1,3 +1,5 @@
+import '../../generatedReports/testSupport/mockReportReader';
+import '../../../test-support/mocks/safeArea';
 import {
   act,
   fireEvent,
@@ -16,16 +18,7 @@ import { createLocalHealthEvidenceRepository } from '../../healthEvidence/localE
 import { setup } from '../../storage/testSupport/conversationHistoryDisplayFixture';
 import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
 import { renderRecordsRouteTest } from '../testSupport/renderRecordsRouteTest';
-import { expectPageHeadingInside } from '../../layout/pageHeadingTestSupport';
-
-jest.mock('../../generatedReports/readers', () => ({
-  ...jest.requireActual('../../generatedReports/readers'),
-  openGeneratedReportReader: jest.fn(),
-}));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
+import { expectPageHeadingInside } from '../../layout/testSupport/pageHeadingTestSupport';
 
 beforeEach(() => {
   AppState.currentState = 'active';

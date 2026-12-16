@@ -1,3 +1,4 @@
+import '../testSupport/mockMealPhotoNative';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { AppState, type AppStateStatus } from 'react-native';
 import type { StoredMeal } from '@orot/storage';
@@ -11,10 +12,6 @@ import { useMealPhotoExport } from '../useMealPhotoExport';
 /** SPEC 4.6 at the hook: one run at a time, counted gaps, and quiet stops. Synthetic meals only. */
 jest.mock('../dietExportAcknowledgement', () => ({
   acknowledgeMealExport: jest.fn(async () => true),
-}));
-jest.mock('../mealPhotoNative', () => ({
-  ...jest.requireActual('../mealPhotoNative'),
-  mealPhotoNative: jest.fn(),
 }));
 
 let fixture: Awaited<ReturnType<typeof dietScreenFixture>>;

@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/safeArea';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Text } from 'react-native';
 import { NavigationActionBarPresentation } from '../NavigationActionBarPresentation';
@@ -5,12 +6,7 @@ import { NavigationGeometryProvider } from '../NavigationGeometryProvider';
 import { NavigationViewport } from '../NavigationViewport';
 import { NavigationGlassSurface } from '../NavigationGlassSurface';
 import { useNavigationContentFrame } from '../navigationContentFrame';
-import { openGeometry } from '../__fixtures__/navigationOpenGeometry';
-
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
+import { openGeometry } from '../testSupport/navigationOpenGeometry';
 
 const actions = [
   {

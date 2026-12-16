@@ -1,3 +1,4 @@
+import '../testSupport/mockDirectPhotoPorts';
 import {
   act,
   fireEvent,
@@ -7,15 +8,6 @@ import {
 } from '@testing-library/react-native';
 import { conversationMessageTimestamp } from '../conversationMessageTimestamp';
 import { directPhotoComposerFixture } from '../testSupport/directPhotoComposerFixture';
-
-jest.mock('../conversationDirectPhotoPorts', () => ({
-  conversationDirectPhotoPorts: {
-    hasPicker: jest.fn(() => true),
-    pick: jest.fn(),
-    authorization: jest.fn(),
-    grant: jest.fn(),
-  },
-}));
 
 test('mounted photo submission and answer retain their original instants', async () => {
   const fixture = await directPhotoComposerFixture({

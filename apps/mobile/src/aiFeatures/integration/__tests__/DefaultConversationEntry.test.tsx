@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/safeArea';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { AiFeatureRoute } from '../AiFeatureRoute';
 import { AiFeatureFlowScreen } from '../AiFeatureFlowScreen';
@@ -6,11 +7,6 @@ import { AiFeatureSharedNavigationStateProvider } from '../AiFeatureSharedNaviga
 import { createAiFeatureServices } from '../featureServices';
 import type { AiFeatureServices } from '../featureServices';
 import { AppointmentReminderProvider } from '../../../appointmentReminders/AppointmentReminderContext';
-
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 test('a report entry presents the task in conversation without starting inference', async () => {
   const start = jest.fn();

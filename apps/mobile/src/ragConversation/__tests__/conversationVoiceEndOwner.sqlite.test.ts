@@ -1,6 +1,6 @@
+import { openMigratedConnection } from '../../../test-support/withMigratedDatabase';
 import type { NativeEventEmitter } from 'react-native';
 import { nativeDuplexVoice } from '../../voiceConversation/nativeDuplexVoice';
-import { runMigrations } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { createConversationSessionRetention } from '../conversationSessionRetention';
@@ -8,8 +8,8 @@ import { createConversationSessions } from '../conversationSessions';
 import { conversationHistoryPayload } from '../conversationHistoryPayload';
 
 async function fixture() {
-  const f = openSqliteTestDatabase(':memory:');
-  await runMigrations(f.database);
+  const f = await openMigratedConnection(openSqliteTestDatabase(':memory:'));
+
   const storage = createConversationArtifactStorage(f.database);
   let serial = 0;
   const retention = createConversationSessionRetention({

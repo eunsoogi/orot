@@ -1,8 +1,11 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/readOnlyKeychain';
+import { installNativeModule } from '../../../test-support/installNativeModule';
 import { installOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import { seedStartupSavedReport } from './testSupport/startupSavedReportSeed';
 import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
-import { AppState, NativeModules, Text } from 'react-native';
+import { AppState, Text } from 'react-native';
 import { answer } from '../../ragConversation/testSupport/structuredPossibilityReportFixture';
 import {
   createStartupOverviewSettlement,
@@ -18,13 +21,6 @@ import * as summaryRead from './overviewHealthSummaryRead';
 import * as possibilityRead from '../../generatedReports/readLatestOwnedPossibility';
 import { StartupOverviewSelectedReportPreparation } from './StartupOverviewReportPreparation';
 import { useStartupOverviewReportViews } from './StartupOverviewReportViews';
-
-jest.mock('../../ragConversation/conversationExecutionNative');
-jest.mock('react-native-keychain', () => ({
-  ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'synthetic-unlocked' },
-  STORAGE_TYPE: { AES_GCM_NO_AUTH: 'KeystoreAESGCM_NoAuth' },
-  getGenericPassword: jest.fn(),
-}));
 
 const summaryError = '저장한 건강 기록 요약을 불러오지 못했어요.';
 const possibilityError = '저장한 질병 가능성 보고서를 불러오지 못했어요.';
@@ -68,13 +64,16 @@ test.each([
   'cold saved %s stays readable through an unrelated %s',
   async (mode, timing) => {
     const appState = AppState.currentState;
-    const native = NativeModules.ConversationExecutionModule;
+
     AppState.currentState = 'active';
-    NativeModules.ConversationExecutionModule = {
-      protectedDataAvailable: async () => true,
-      addListener: () => {},
-      removeListeners: () => {},
-    };
+    const restoreExecution = installNativeModule(
+      'ConversationExecutionModule',
+      {
+        protectedDataAvailable: async () => true,
+        addListener: () => {},
+        removeListeners: () => {},
+      },
+    );
     const scene = installOverviewNativeSceneFixture();
     const controller = new AbortController();
     const actualSummaryRead = summaryRead.readOverviewHealthSummary;
@@ -198,7 +197,7 @@ test.each([
       seeded.close();
       AppState.currentState = appState;
       scene.restore();
-      NativeModules.ConversationExecutionModule = native;
+      restoreExecution();
     }
   },
 );

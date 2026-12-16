@@ -1,5 +1,6 @@
 import { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import { withUnownedBookmarkCatalogFixture } from '../../storage/testSupport/unownedBookmarkCatalogFixture';
+import '../../../test-support/mocks/conversationExecution';
 import {
   fireEvent,
   render,
@@ -11,7 +12,7 @@ import { createConversationSummaryIntegration } from '../../aiFeatures/integrati
 import {
   apple,
   localData,
-} from '../../aiFeatures/integration/featureServiceFixtures';
+} from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { installReceiptFixturePlatform } from '../../aiFeatures/integration/testSupport/conversationReceiptFixturePlatform';
 import { ConversationScreen } from '../../ragConversation/ConversationScreen';
@@ -35,7 +36,6 @@ import { healthSummarySectionSelectedModel } from '../testSupport/healthSummaryS
 import { expectSavedHealthSummarySectionDetail } from '../testSupport/expectSavedHealthSummarySectionDetail';
 import { openSavedGeneratedReportReferences } from '../openSavedGeneratedReportReferences';
 
-jest.mock('../../ragConversation/conversationExecutionNative');
 jest.mock('../openSavedGeneratedReportReferences');
 const active = Object.assign(() => true, {
   route: { isCurrent: () => true, subscribe: () => () => {} },

@@ -1,16 +1,15 @@
 import { conversationToolIds } from '../../conversationTools/conversationToolDeclarations';
 import type { LocalActionTool } from '@orot/agent-runtime';
 import { t } from '../../i18n';
-import {
-  hasConversationMemoryCommand,
-  isEligibleConversationMemorySource,
-} from '../../manualHistory/conversationHistoryIntent';
 import type { ConversationHistorySave } from '../../storage/conversationHealthHistory';
 import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
 import type { FreshConversationHistory } from './freshConversationDialogue';
 import type { AiFeatureLocalData } from './localData';
 import { observeAnswerMemoryProviderOwner } from './conversationAnswerMemoryProviderOwner';
-import { conversationIntentRequests } from './conversationIntent';
+import {
+  priorAuthoredCandidates,
+  priorAuthoredMemoryAvailable,
+} from './conversationSaveAvailability';
 
 const id = conversationToolIds.priorStatement;
 const version = '1';
@@ -32,15 +31,9 @@ export function conversationPriorAuthoredMemoryAction(input: {
   const save = data.saveConversationHistory;
   const recover = data.recoverConversationHistoryResult;
   if (
-    observer.inputOrigin !== 'composer' ||
-    observer.photoInput ||
-    observer.selectedRecordingTranscript ||
-    observer.expectedVoiceSelection ||
+    !priorAuthoredMemoryAvailable({ data, observer, history }) ||
     !model ||
     !owner ||
-    owner.providerId !== model.providerId ||
-    owner.modelId !== model.modelId ||
-    !owner.current() ||
     !session ||
     !requestId ||
     !confirm ||
@@ -51,14 +44,7 @@ export function conversationPriorAuthoredMemoryAction(input: {
 
   // Select from already-admitted durable USER text only. ID, timestamp, and
   // the exact encrypted source always come from the host, never the tool input.
-  const candidates = (history.protectedAuthoredSources ?? []).filter(
-    source =>
-      source.id !== requestId &&
-      !Object.values(conversationIntentRequests).includes(source.question) &&
-      !hasConversationMemoryCommand(source.question) &&
-      isEligibleConversationMemorySource(source.question),
-  );
-  if (!candidates.length) return;
+  const candidates = priorAuthoredCandidates(observer, history);
   const select = (value: unknown) => {
     if (
       !value ||

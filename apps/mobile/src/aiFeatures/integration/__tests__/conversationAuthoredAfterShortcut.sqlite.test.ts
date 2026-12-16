@@ -9,7 +9,7 @@ import { saveConversationHealthHistory } from '../../../storage/conversationHeal
 import { confirmAuthoredMemoryTerminal } from '../../../storage/conversationAuthoredMemoryTerminal';
 import { createRagConversationService } from '../ragConversationService';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { apple, localData } from '../featureServiceFixtures';
+import { apple, localData } from '../testSupport/featureServiceFixtures';
 import { healthContextFixture } from '../testSupport/healthContextPersistenceFixture';
 
 const statement = 'The Lilac project demo is every Friday.';

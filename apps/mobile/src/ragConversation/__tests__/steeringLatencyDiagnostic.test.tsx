@@ -1,5 +1,6 @@
+import { installProviderDiagnosticsBridge } from '../../../test-support/providerDiagnosticsBridge';
+import { installNativeModule } from '../../../test-support/installNativeModule';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { NativeModules } from 'react-native';
 import { ConversationSteeringMessages } from '../ConversationSteeringMessages';
 import { createConversationSteeringOwner } from '../conversationSteeringOwner';
 import type { ConversationSession } from '../conversationSessionTypes';
@@ -12,9 +13,8 @@ jest.mock('../ConversationBubbleEntrance', () => ({
 test.each([false, true])(
   'separates held enqueue, row layout and confirmed Read with owner finished: %s',
   async finished => {
-    const before = NativeModules.OrotProviderDiagnostics;
     const report = jest.fn();
-    NativeModules.OrotProviderDiagnostics = { enabled: true, report };
+    const restoreDiagnostics = installProviderDiagnosticsBridge(report);
     const clock = jest.spyOn(performance, 'now');
     let ms = 0;
     clock.mockImplementation(() => ms);
@@ -144,15 +144,17 @@ test.each([false, true])(
     } finally {
       owner.dispose();
       clock.mockRestore();
-      NativeModules.OrotProviderDiagnostics = before;
+      restoreDiagnostics();
     }
   },
 );
 
 test('normal execution does not emit opt-in timing', async () => {
-  const before = NativeModules.OrotProviderDiagnostics;
   const report = jest.fn();
-  NativeModules.OrotProviderDiagnostics = { enabled: false, report };
+  const restoreDiagnostics = installNativeModule('OrotProviderDiagnostics', {
+    enabled: false,
+    report,
+  });
   let session = {
     id: 1,
     draft: 'Synthetic',
@@ -176,6 +178,6 @@ test('normal execution does not emit opt-in timing', async () => {
     expect(report).not.toHaveBeenCalled();
   } finally {
     owner.dispose();
-    NativeModules.OrotProviderDiagnostics = before;
+    restoreDiagnostics();
   }
 });

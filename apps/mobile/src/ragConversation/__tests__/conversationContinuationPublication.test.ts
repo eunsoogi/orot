@@ -1,13 +1,6 @@
+import { deferred } from '../../../test-support/deferred';
 import { createConversationRequestLifetime } from '../conversationRequestLifetime';
 import type { Turn } from '../conversationLifetimeEntry';
-
-function deferred() {
-  let resolve!: () => void;
-  const promise = new Promise<void>(done => {
-    resolve = done;
-  });
-  return { promise, resolve };
-}
 
 // Exercise the real persistence-to-paused-UI gap, not a synthetic renderer replacement.
 test.each(['replacement', 'stop', 'abort', 'settle'] as const)(

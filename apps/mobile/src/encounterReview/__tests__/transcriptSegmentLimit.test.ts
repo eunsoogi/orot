@@ -1,4 +1,4 @@
-import { sqliteReviewFixture, sourceId } from '../__fixtures__/sqliteReview';
+import { sqliteReviewFixture, sourceId } from '../testSupport/sqliteReview';
 import { createReviewDiagnostics } from '../diagnostics';
 
 const fixture = sqliteReviewFixture();

@@ -1,24 +1,13 @@
-import { runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
-import {
-  join,
-  mkdtempSync,
-  rmSync,
-  tmpdir,
-} from '../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
+import { withReopenableDatabase } from '../../../test-support/withMigratedDatabase';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 
 test('relaunch restores an unchanged incomplete preview and source mutation removes it', async () => {
-  const directory = mkdtempSync(join(tmpdir(), 'orot-preview-'));
-  const path = join(directory, 'records.sqlite');
-  let connection = openSqliteTestDatabase(path);
   const lease = {
     requestId: 'request',
     sessionId: 'session',
     sessionVersion: 0,
   };
-  try {
-    await runMigrations(connection.database);
+  await withReopenableDatabase(async connection => {
     let storage = createConversationArtifactStorage(connection.database);
     await storage.createSession('session', await storage.currentGeneration());
     await storage.startRequest({
@@ -39,21 +28,18 @@ test('relaunch restores an unchanged incomplete preview and source mutation remo
     expect(
       await storage.writePreview(lease, boundary, 'Synthetic fragment'),
     ).toBe(true);
-    connection.close();
-    connection = openSqliteTestDatabase(path);
+    connection.reopen();
     storage = createConversationArtifactStorage(connection.database);
     await storage.interruptRecoveredRequests();
     expect(await storage.readInterruptedPreview(lease)).toBe(
       'Synthetic fragment',
     );
-    connection.close();
-    connection = openSqliteTestDatabase(path);
+    connection.reopen();
     await connection.database.execute(
       'INSERT INTO agent_memory_records (id, record_json) VALUES (?, ?)',
       ['source', '{}'],
     );
-    connection.close();
-    connection = openSqliteTestDatabase(path);
+    connection.reopen();
     storage = createConversationArtifactStorage(connection.database);
     await storage.interruptRecoveredRequests();
     expect(await storage.readInterruptedPreview(lease)).toBeNull();
@@ -64,8 +50,5 @@ test('relaunch restores an unchanged incomplete preview and source mutation remo
         )
       ).rows,
     ).toEqual([]);
-  } finally {
-    connection.close();
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 });

@@ -1,3 +1,4 @@
+import '../testSupport/mockMealPhotoNative';
 import { markMealDeleted, readMeal, updateMeal } from '@orot/storage';
 import type { ConversationPhotoReply } from '../../aiFeatures/integration/conversationModelPhotoInput';
 import { nutritionReferenceFoodFromRow } from '../../nutritionReference/nutritionReferenceSearch';
@@ -14,11 +15,6 @@ import {
   lookupFixture,
   lookupNow,
 } from '../testSupport/mealMenuRecognitionTestSupport';
-
-jest.mock('../mealPhotoNative', () => ({
-  ...jest.requireActual('../mealPhotoNative'),
-  mealPhotoNative: jest.fn(),
-}));
 
 const food = (name: string, code: string) =>
   nutritionReferenceFoodFromRow(

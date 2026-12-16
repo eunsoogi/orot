@@ -1,14 +1,18 @@
-import { NativeModules } from 'react-native';
+import { mockNativeModulePerTest } from '../../../test-support/installNativeModule';
 import type { SqlDatabase } from '@orot/storage';
 import { observeSharedDatabase } from '../sharedDatabaseDiagnostics';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 
+const setDiagnostics = mockNativeModulePerTest('OrotProviderDiagnostics');
+
+let diagnostics: { enabled: boolean; report: jest.Mock };
 beforeEach(() => {
-  NativeModules.OrotProviderDiagnostics = { enabled: true, report: jest.fn() };
+  diagnostics = { enabled: true, report: jest.fn() };
+  setDiagnostics(diagnostics);
 });
 
 function reports() {
-  return NativeModules.OrotProviderDiagnostics.report as jest.Mock;
+  return diagnostics.report;
 }
 
 test('disabled diagnostics return the original connection and preserve all native capabilities', () => {
@@ -17,7 +21,7 @@ test('disabled diagnostics return the original connection and preserve all nativ
     transaction: jest.fn(),
     close: jest.fn(),
   };
-  NativeModules.OrotProviderDiagnostics.enabled = false;
+  diagnostics.enabled = false;
   expect(observeSharedDatabase(database)).toBe(database);
   expect(reports()).not.toHaveBeenCalled();
 });

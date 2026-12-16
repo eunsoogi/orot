@@ -1,6 +1,6 @@
 import { configureHealthKitAutoSync } from '../autoSyncSettings';
 import { MemoryObservationRepository } from '../commonObservations/testSupport';
-import { page, sample } from '../sleep/sleepImporterFixtures';
+import { page, sample } from '../sleep/testSupport/sleepImporterFixtures';
 
 const now = () => '2026-12-08T09:00:00.000Z';
 const granted = {

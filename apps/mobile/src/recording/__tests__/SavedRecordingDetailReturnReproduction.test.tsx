@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import type { AgentMemoryService } from '@orot/agent-memory';
 import type { RecordRepository } from '@orot/storage';
@@ -24,10 +25,6 @@ import {
   SavedRecordingDeleteDockFixture,
   tapRecordingTrash,
 } from '../testSupport/SavedRecordingDeleteDockFixture';
-
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
 
 const control = { ...savedSource, id: 'unrelated-recording' };
 const sample = [savedSource, control];

@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/memoryDatabase';
 import {
   assertAgentMemoryRagProbeSearch,
   createAgentMemoryProbeChunk,
@@ -8,10 +9,6 @@ import {
   installFingerprint,
   openDatabase,
 } from '../../storage/testSupport/vectorStore';
-
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-}));
 
 it('indexes native-probe citations through standard revisions and rejects stale writes after deletion', async () => {
   installFingerprint();

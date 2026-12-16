@@ -3,7 +3,7 @@ import { classifyCalendarEvents } from '../../src/medicalAppointments/classifica
 import {
   input,
   makeProvider,
-} from '../../src/medicalAppointments/classificationWorkflowTestFixtures';
+} from '../../src/medicalAppointments/testSupport/classificationWorkflowTestFixtures';
 import {
   classificationStageEvents,
   createClassificationStageScenario,

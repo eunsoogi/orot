@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/safeArea';
 import { getGenericPassword } from 'react-native-keychain';
 import {
   act,
@@ -10,11 +11,6 @@ import { Alert, AppState } from 'react-native';
 import { ConversationVoiceEntry } from '../ConversationVoiceEntry';
 import type { ConversationSessions } from '../../ragConversation/conversationSessionTypes';
 import type { SelectedAiResolution } from '../../aiFeatures/integration/provider';
-
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 jest.mock('react-native-keychain', () => ({
   ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'device-only' },

@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/localAndMemoryStorage';
 import { createAgentMemory } from '@orot/agent-memory';
 import type { AgentMemoryService } from '@orot/agent-memory';
 import { openEncryptedStorage } from '@orot/storage';
@@ -15,10 +16,6 @@ import { openOrReuseLocalAgentMemory } from '../../memory/localAgentMemory';
 import { createRecordingLibraryService } from '../recordingLibraryService';
 import { removeLocalSourceWithMemory } from '../../memory/removeSourceWithMemory';
 
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalStorage: jest.fn(),
-  openLocalAgentMemoryDatabase: jest.fn(),
-}));
 jest.mock('../../memory/localAgentMemory', () => ({
   openOrReuseLocalAgentMemory: jest.fn(),
 }));

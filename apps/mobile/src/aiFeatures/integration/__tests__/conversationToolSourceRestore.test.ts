@@ -1,27 +1,16 @@
-import { runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withReopenableDatabase } from '../../../../test-support/withMigratedDatabase';
 import { SqlCipherAgentMemoryStorage } from '../../../storage/agentMemoryStorage';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
-import { reference } from '../../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../../diseaseHypotheses/testSupport/taskTestSupport';
 import { createConversationArtifactDiscovery } from '../conversationArtifactDiscovery';
 import { createConversationSessionOptions } from '../conversationSessionOptions';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { fingerprint } from '../evidenceUtils';
-import { localData, memoryRecord } from '../featureServiceFixtures';
+import { localData, memoryRecord } from '../testSupport/featureServiceFixtures';
 import { captureConversationToolSources } from '../captureConversationToolSources';
-import {
-  join,
-  mkdtempSync,
-  rmSync,
-  tmpdir,
-} from '../../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
 
 test('restored tool references resolve to the same source as the retained citation', async () => {
-  const directory = mkdtempSync(join(tmpdir(), 'orot-tool-source-'));
-  const path = join(directory, 'records.sqlite');
-  let connection = openSqliteTestDatabase(path);
-  try {
-    await runMigrations(connection.database);
+  await withReopenableDatabase(async connection => {
     const record = memoryRecord(1);
     await new SqlCipherAgentMemoryStorage(connection.database).append(record);
     let storage = createConversationArtifactStorage(connection.database);
@@ -147,8 +136,7 @@ test('restored tool references resolve to the same source as the retained citati
         },
       ],
     });
-    connection.close();
-    connection = openSqliteTestDatabase(path);
+    connection.reopen();
     storage = createConversationArtifactStorage(connection.database);
     const registry = new LocalEvidenceReferenceRegistry();
     const data = localData([record]).data;
@@ -241,8 +229,5 @@ test('restored tool references resolve to the same source as the retained citati
         },
       }),
     ).rejects.toThrow();
-  } finally {
-    connection.close();
-    rmSync(directory, { recursive: true, force: true });
-  }
+  });
 });

@@ -1,4 +1,4 @@
-import { NativeModules } from 'react-native';
+import { installConsentFingerprint } from '../../../test-support/consentFingerprint';
 import { createHealthContextTool } from '../../conversationTools/healthContextTool';
 import { withOverviewHeartRateView } from '../../conversationTools/overviewHeartRateView';
 import type { AiFeatureLocalData } from '../../aiFeatures/integration/localData';
@@ -6,7 +6,8 @@ import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evi
 import { prepareOverviewHeartRateFact } from '../../aiFeatures/integration/overviewHeartRateFact';
 import { hasHeartRateAnswerSource } from '../../aiFeatures/integration/heartRateAnswerReuse';
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { ensureHealthContextGeneration } from '../../healthEvidence/healthContext/generation';
 import { saveOverviewMetricSelection } from './metricSelection';
@@ -44,13 +45,9 @@ test.each(
   async ({ category, concept, widget, prefix, scenario }) => {
     const { database: raw, close } = openSqliteTestDatabase(':memory:');
     const database = guardedNativeDatabase(raw);
-    const originalFingerprint = NativeModules.OrotConsentFingerprint;
-    NativeModules.OrotConsentFingerprint = {
-      sha256: async (value: string) =>
-        require('node:crypto').createHash('sha256').update(value).digest('hex'),
-    };
+    const restoreFingerprint = installConsentFingerprint();
     try {
-      await runMigrations(database);
+      await prepareBorrowedDatabase(database);
       await ensureHealthContextGeneration(database);
       const repository = createRecordRepository(database);
       const now = new Date(2035, 0, 21, 17);
@@ -198,7 +195,7 @@ test.each(
         await readSelectedOverviewHeartRate(database, now, signal, category),
       ).toBeUndefined();
     } finally {
-      NativeModules.OrotConsentFingerprint = originalFingerprint;
+      restoreFingerprint();
       close();
     }
   },

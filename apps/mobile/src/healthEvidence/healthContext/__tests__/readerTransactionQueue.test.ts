@@ -1,6 +1,6 @@
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { runMigrations } from '@orot/storage';
-import { createHealthEvidenceTestDatabase } from '../../localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../testSupport/localEvidenceTestSupport';
 import { createHealthContextReader } from '../reader';
 
 function gate() {

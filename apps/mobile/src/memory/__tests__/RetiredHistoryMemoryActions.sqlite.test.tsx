@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/hiddenSymbols';
+import '../../../test-support/mocks/ownedRepositories';
 import { createRecordRepository } from '@orot/storage';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
@@ -9,13 +11,6 @@ import { SavedMemoryDetail } from '../SavedMemoryDetail';
 import { unifySavedMemories } from '../unifiedSavedMemories';
 import { mockManualHistoryScreenOwner } from '../testSupport/manualHistoryScreenOwner';
 
-jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
-jest.mock('../../storage/secureDatabase', () => ({
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalRecordRepository: jest.fn(),
-  openLocalAgentMemoryDatabase: jest.fn(),
-  openLocalStorage: jest.fn(),
-}));
 jest.mock('../../manualHistory/localRepository', () => ({
   openLocalManualHistoryRepository: jest.fn(),
 }));

@@ -1,7 +1,7 @@
 import { InMemoryFakeLanguageModelProvider } from '@orot/model-runtime';
 import { createAppleSelectionOption } from '../../providers/selection/options';
 import { readySelection } from '../../aiFeatures/integration/selectedAiProviderResolution';
-import { selectedOption } from '../../agent/visitQuestions/testing/workflowFixtures';
+import { selectedOption } from '../../agent/visitQuestions/testSupport/workflowFixtures';
 import { createTranscriptCorrection } from '@orot/domain';
 import { extractTranscriptRecap } from '@orot/agent-runtime';
 import { recapInput } from '../../../../../packages/domain/__tests__/recap-fixtures';

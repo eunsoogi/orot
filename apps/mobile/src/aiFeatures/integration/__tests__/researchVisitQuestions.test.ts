@@ -1,19 +1,17 @@
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { createResearchArtifactStorage } from '../../../storage/researchArtifactStorage';
 import { createResearchArtifactDiscovery } from '../researchArtifactDiscovery';
 import { createAiFeatureServices } from '../featureServices';
-import { localData, consent } from '../featureServiceFixtures';
-import { preparedContext } from '../../../agent/visitQuestions/testing/workflowFixtures';
-import { candidate } from '../../../agent/visitQuestions/testing/persistenceFixtures';
+import { localData, consent } from '../testSupport/featureServiceFixtures';
+import { preparedContext } from '../../../agent/visitQuestions/testSupport/workflowFixtures';
+import { candidate } from '../../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { saveVisitQuestionRoute } from '../visitQuestionsRouteSave';
 import { saveReviewedVisitQuestions } from '../../../agent/visitQuestions/persistence';
 import { localEvidenceFingerprint } from '../../../agent/visitQuestions/evidence';
 
 test('visit questions discover and save a research parent through the production route', async () => {
-  const db = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(db.database);
+  await withMigratedDatabase(async db => {
     const research = createResearchArtifactStorage(db.database);
     await research.append(
       [
@@ -124,7 +122,5 @@ test('visit questions discover and save a research parent through the production
     });
     await research.remove(1);
     expect(await records.get('visit_question', questionId)).toBeNull();
-  } finally {
-    db.close();
-  }
+  });
 });

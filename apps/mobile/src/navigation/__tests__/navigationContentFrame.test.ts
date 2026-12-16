@@ -4,7 +4,7 @@ import {
 } from '../navigationGeometry';
 import { resolveNavigationRootLayout } from '../navigationRootLayout';
 import { resolveNavigationContentFrame } from '../navigationContentFrame';
-import { openGeometry } from '../__fixtures__/navigationOpenGeometry';
+import { openGeometry } from '../testSupport/navigationOpenGeometry';
 
 function frame(payload: NavigationGeometryPayload) {
   const geometry = createNavigationGeometrySnapshot(payload);

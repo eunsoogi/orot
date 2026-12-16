@@ -1,4 +1,5 @@
-import { runMigrations, type SqlDatabase } from '@orot/storage';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
+import { type SqlDatabase } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import { createRecursiveArtifactChain } from '../testSupport/generatedArtifactChain';
@@ -32,7 +33,7 @@ test('saving a generated-summary reply does not list historical summaries; compl
       ),
   };
   try {
-    await runMigrations(database);
+    await prepareBorrowedDatabase(database);
     const chain = await createRecursiveArtifactChain(observed);
     const parent = await chain.summaries.read('fourth-summary');
     if (!parent) throw new Error('Expected the committed synthetic summary');

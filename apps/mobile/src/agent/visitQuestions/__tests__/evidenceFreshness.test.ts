@@ -10,7 +10,7 @@ import {
   evidenceSpan,
   now,
   sourceRecord,
-} from '../testing/persistenceFixtures';
+} from '../testSupport/persistenceFixtures';
 
 function chunk(text: string): EvidenceChunk {
   return {

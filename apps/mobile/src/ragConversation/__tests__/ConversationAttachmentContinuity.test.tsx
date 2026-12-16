@@ -1,3 +1,4 @@
+import '../testSupport/mockSelectedFileAuthorization';
 import { useSyncExternalStore } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
@@ -34,13 +35,7 @@ jest.mock('../conversationFileNativeModule', () => ({
   consumeVerifiedConversationFile: jest.fn(async () => null),
   conversationFileErrorCode: () => 'UNAVAILABLE',
 }));
-jest.mock('../conversationSelectedFileAuthorization', () => ({
-  conversationSelectedFilePorts: {
-    authorization: jest.fn(),
-    grant: jest.fn(),
-    confirm: jest.fn(),
-  },
-}));
+
 jest.mock('../conversationDirectPhotoPorts', () => ({
   conversationDirectPhotoPorts: {
     hasPicker: () => true,

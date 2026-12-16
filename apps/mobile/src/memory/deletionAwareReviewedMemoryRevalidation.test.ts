@@ -1,3 +1,4 @@
+import '../../test-support/mocks/memoryDatabase';
 import { createAgentMemory } from '@orot/agent-memory';
 import type { AgentMemoryInput } from '@orot/agent-memory';
 import type { EvidenceReference } from '@orot/agent-runtime';
@@ -9,10 +10,6 @@ import {
 import { SqlCipherAgentMemoryStorage } from '../storage/agentMemoryStorage';
 import { openLocalAgentMemoryDatabase } from '../storage/secureDatabase';
 import { withLocalDeletionAwareRevalidation } from './deletionAwareEvidenceRevalidation';
-
-jest.mock('../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-}));
 
 const deletionTestEmbedder = {
   async embed(texts: string[]): Promise<Float32Array[]> {

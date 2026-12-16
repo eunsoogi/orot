@@ -1,3 +1,6 @@
+import '../../../test-support/mocks/navigationLeaveRegistration';
+import '../../../test-support/mocks/focusedRoute';
+import '../../../test-support/mocks/hiddenSymbols';
 import {
   fireEvent,
   render,
@@ -5,13 +8,7 @@ import {
   within,
 } from '@testing-library/react-native';
 import { SettingsRoute } from '../SettingsRoute';
-import { settingsRouteResolverOptions } from '../settingsRouteTestSupport';
-
-jest.mock('@react-navigation/native', () => ({ useIsFocused: () => true }));
-jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
-}));
+import { settingsRouteResolverOptions } from '../testSupport/settingsRouteTestSupport';
 
 test('Settings lists data sources as its last destination', async () => {
   const onOpenDataSources = jest.fn();

@@ -1,12 +1,11 @@
+import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
 import { ragConversationTask } from '../task';
-import { runMigrations } from '@orot/storage';
 import type {
   EvidenceSearchTool,
   EuropePmcAdapterPublication,
   MultiAgentWorkflowOptions,
 } from '@orot/agent-runtime';
 import type { LanguageModelProvider } from '@orot/model-runtime';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createExternalConversationEvidence } from '../../aiFeatures/integration/externalConversationEvidence';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { createConversationWorkflowContinuationStore } from '../../storage/conversationWorkflowContinuationStore';
@@ -29,9 +28,7 @@ const { makeProvider, publication, scriptedOutputs, workflowOptions } =
 
 /** Real SQLite, LangGraph and app topic/lineage wrapper; synthetic model and literature service only. */
 test('initial query approval pauses before a planner or search and resumes the same protected run', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const requests = createConversationArtifactStorage(connection.database);
     await requests.createSession('session', await requests.currentGeneration());
     let pause = () => {};
@@ -104,16 +101,12 @@ test('initial query approval pauses before a planner or search and resumes the s
       expect(result.citations.every(external.validates)).toBe(true);
     expect(JSON.stringify(result.checkpoint)).not.toContain('"topics"');
     expect(JSON.stringify(result.checkpoint)).not.toContain('"query"');
-  } finally {
-    connection.close();
-  }
+  });
 });
 
 /** Empty optional public research must not suppress the real conversation responder. */
 test('empty initial research survives a model approval pause without a second search', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const requests = createConversationArtifactStorage(connection.database);
     await requests.createSession('session', await requests.currentGeneration());
     let pause = () => {};
@@ -190,7 +183,5 @@ test('empty initial research survives a model approval pause without a second se
     expect(payload).toContain('returnedCount');
     expect(payload).toContain('searchedSourceIds');
     expect(payload).toContain('europe-pmc');
-  } finally {
-    connection.close();
-  }
+  });
 });

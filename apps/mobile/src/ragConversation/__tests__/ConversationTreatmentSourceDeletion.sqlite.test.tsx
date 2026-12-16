@@ -1,23 +1,21 @@
 // Exercise the retired UI only in this harness to preserve its safety and data tests.
+import '../../../test-support/mocks/memoryDatabase';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
+
 jest.mock('../ConversationTaskPanels', () =>
-  require('../testFixtures/LegacyTreatmentTaskPanels'),
+  require('../testSupport/LegacyTreatmentTaskPanels'),
 );
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { runMigrations } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { t } from '../../i18n';
 import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
 import { openLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
 import { ConversationScreen } from '../ConversationScreen';
 
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-}));
-
 test('a source deletion notification removes a visible treatment explanation', async () => {
   const connection = openSqliteTestDatabase(':memory:');
   try {
-    await runMigrations(connection.database);
+    await prepareBorrowedDatabase(connection.database);
     jest
       .mocked(openLocalAgentMemoryDatabase)
       .mockResolvedValue(connection.database);

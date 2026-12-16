@@ -1,5 +1,5 @@
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { openMigratedMemoryDatabase } from '../../../test-support/withMigratedDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { createHealthContextReader } from '../../healthEvidence/healthContext/reader';
 import type { HealthContextTopic } from '../../healthEvidence/healthContext/types';
@@ -23,8 +23,8 @@ export async function periodContributorFixture(
   overlap = false,
   duplicate = false,
 ) {
-  const opened = openSqliteTestDatabase(':memory:');
-  await runMigrations(opened.database);
+  const opened = await openMigratedMemoryDatabase();
+
   const repository = createRecordRepository(opened.database);
   const window = {
     fromInclusive: '2026-10-01T00:00:00Z',

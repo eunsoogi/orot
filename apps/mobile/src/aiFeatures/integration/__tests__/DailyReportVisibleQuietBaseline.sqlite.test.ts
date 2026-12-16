@@ -1,5 +1,5 @@
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
 import {
   dailyReportOverviewTakeaway,
@@ -32,11 +32,9 @@ test.each([
 ] as const)(
   'only the useful, nonduplicate canonical personal baseline is promoted: %s',
   async context => {
-    const sqlite = openSqliteTestDatabase(':memory:');
     const calendar = calendarFixture();
     calendar.revoke();
-    try {
-      await runMigrations(sqlite.database);
+    await withMigratedDatabase(async sqlite => {
       const records = createRecordRepository(sqlite.database);
       const quiet = context === 'one quiet metric';
       const today =
@@ -215,8 +213,6 @@ test.each([
         expect(display.sections[0]?.content).toContain(
           '우선 확인할 혈압 기록이 있어요.',
         );
-    } finally {
-      sqlite.close();
-    }
+    });
   },
 );

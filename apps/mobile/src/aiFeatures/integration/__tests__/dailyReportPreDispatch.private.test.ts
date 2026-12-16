@@ -31,12 +31,11 @@ jest.mock('../../../agent/execution/dailyReportWarmSettingsOwner', () => ({
     identity: 'synthetic-fixed-grant',
   }),
 }));
-jest.mock('../../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: () => ({
-    bridgeAvailable: true,
-    protectedDataAvailable: async () => mockProtected,
-  }),
-}));
+jest.mock('../../../ragConversation/conversationExecutionNative', () =>
+  require('../../../../test-support/conversationExecutionNativeMock').protectedExecutionMock(
+    () => async () => mockProtected,
+  ),
+);
 test.each([
   'current',
   'deletion',

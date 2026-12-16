@@ -1,3 +1,7 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/safeArea';
+import '../testSupport/mockFeatureConsent';
+import { installSummaryProtection as protection } from './testSupport/summaryProtection';
 import { AiFeatureRoute } from '../../aiFeatures/integration/AiFeatureRoute';
 import { checkPushedAnalysis } from './testSupport/checkPushedAnalysis';
 import { registerOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
@@ -11,16 +15,14 @@ import {
 } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
-import type { ConversationExecutionEvent } from '../../ragConversation/conversationExecutionLease';
 import App from '../../../App';
-import { createAppointmentStore } from '../../../test-helpers/appointmentStore';
-import { overviewAppHealthSummaryFixture } from './overviewHealthSummaryFixture';
+import { createAppointmentStore } from '../../../test-support/appointmentStore';
+import { overviewAppHealthSummaryFixture } from './testSupport/overviewHealthSummaryFixture';
 import { agentMemoryDatabaseFacade } from '../../storage/agentMemoryDatabaseFacade';
 import {
   openLocalAgentMemoryDatabase,
   isCurrentLocalAgentMemoryDatabase,
 } from '../../storage/secureDatabase';
-
 import {
   quarantineOverviewHealthSummary,
   expectPatternFinderAndSavedSummary,
@@ -29,54 +31,17 @@ import {
   seedLegacyOverviewHealthSummary,
 } from './testSupport/overviewHealthSummaryArchiveFixtures';
 
-jest.mock('../../ragConversation/conversationExecutionNative');
 registerOverviewNativeSceneFixture();
-jest.mock('@op-engineering/op-sqlite', () => ({
-  IOS_LIBRARY_PATH: 'synthetic',
-  isSQLCipher: () => true,
-  open: jest.fn(),
-}));
+jest.mock('@op-engineering/op-sqlite', () =>
+  require('../../../test-support/opSqliteMock').opSqliteMock('synthetic'),
+);
 jest.mock('../../backup/backupSupport', () => ({
   prepareBackupSupport: jest.fn(async () => 'ready'),
 }));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
-jest.mock('../../agent/execution/useInferenceConsent', () => ({
-  useInferenceConsent: () => ({
-    consent: require('../../aiFeatures/integration/featureServiceFixtures')
-      .consent,
-    disclosureSheet: null,
-  }),
-}));
-jest.mock('../../storage/secureDatabase', () => ({
-  ...jest.requireActual('../../storage/secureDatabase'),
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-}));
 
-function protection() {
-  const watchers = new Set<(event: ConversationExecutionEvent) => void>();
-  let available = true;
-  jest.mocked(conversationExecutionNative).mockReturnValue({
-    bridgeAvailable: true,
-    currentPhase: () => 'active',
-    protectedDataAvailable: async () => available,
-    begin: async () => true,
-    isActive: async () => true,
-    end: jest.fn(),
-    subscribe(listener) {
-      watchers.add(listener);
-      return () => watchers.delete(listener);
-    },
-  });
-  return (next: boolean) => {
-    available = next;
-    for (const watch of watchers)
-      watch({ kind: 'protectedData', available: next });
-  };
-}
+jest.mock('../../storage/secureDatabase', () =>
+  require('../../../test-support/secureDatabaseMock').partialMemoryDatabaseMock(),
+);
 
 test.each([
   'pushed analysis',

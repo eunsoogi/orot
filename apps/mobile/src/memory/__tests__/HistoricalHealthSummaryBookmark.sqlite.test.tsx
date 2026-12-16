@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import { withUnownedBookmarkCatalogFixture } from '../../storage/testSupport/unownedBookmarkCatalogFixture';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { AppState } from 'react-native';
@@ -14,7 +15,6 @@ import { loadUnifiedLocalMemories } from '../unifiedSavedMemories';
 import { resumeStatementMemoryAfterRead } from '../resumeStatementMemoryAfterRead';
 
 jest.mock('../openSavedGeneratedReportReferences');
-jest.mock('../../ragConversation/conversationExecutionNative');
 jest.mock('../unifiedSavedMemories', () => ({
   ...jest.requireActual('../unifiedSavedMemories'),
   loadUnifiedLocalMemories: jest.fn(),

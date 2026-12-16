@@ -1,5 +1,4 @@
-import { runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
 import { conversationPhotoExclusion } from '../../healthEvidence/analysisExclusions';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import { readConversationPhotoPresence } from '../conversationStoredPhotoLinks';
@@ -20,9 +19,7 @@ const reply = {
 };
 
 test('the app counts only live in-period attachments without selecting any part of a turn', async () => {
-  const { database, close } = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(database);
+  await withMigratedDatabase(async ({ database }) => {
     const store = createConversationArtifactStorage(database);
     await store.createSession('owned', await store.currentGeneration());
     const read = () => readConversationPhotoPresence(database, period);
@@ -174,15 +171,11 @@ test('the app counts only live in-period attachments without selecting any part 
     expect(
       await conversationPhotoExclusion(daily, read, ['missing']),
     ).toBeUndefined();
-  } finally {
-    close();
-  }
+  });
 });
 
 test('never estimates a legacy group size or treats a reply time as an attachment date', async () => {
-  const { database, close } = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(database);
+  await withMigratedDatabase(async ({ database }) => {
     const store = createConversationArtifactStorage(database);
     await store.createSession('owned', await store.currentGeneration());
     const line = () =>
@@ -240,7 +233,5 @@ test('never estimates a legacy group size or treats a reply time as an attachmen
     await store.hideSession('owned', 2);
     await store.finalizeHiddenSession('owned', 3);
     expect(await line()).toBeUndefined();
-  } finally {
-    close();
-  }
+  });
 });

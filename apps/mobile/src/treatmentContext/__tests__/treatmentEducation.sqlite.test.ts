@@ -1,5 +1,6 @@
-import { createManualHistoryRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { openMigratedMemoryDatabase } from '../../../test-support/withMigratedDatabase';
+import { treatmentHistoryReference } from '../testSupport/treatmentHistoryReference';
+import { createManualHistoryRepository } from '@orot/storage';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import { treatmentSafetyKo } from '../../i18n/treatmentSafety';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
@@ -8,9 +9,8 @@ import { explainTreatmentEducation } from '../treatmentEducation';
 import { createTreatmentSafetyService } from '../treatmentSafetyService';
 
 test('preserves source status and withholds when its source is deleted', async () => {
-  const db = openSqliteTestDatabase(':memory:');
+  const db = await openMigratedMemoryDatabase();
   try {
-    await runMigrations(db.database);
     const history = createManualHistoryRepository(db.database);
     const entry = await history.create({
       kind: 'diagnosis_history',
@@ -19,16 +19,7 @@ test('preserves source status and withholds when its source is deleted', async (
       effectiveDate: { status: 'unknown' },
     });
     const revision = fingerprint(await history.getEvidence(entry.id));
-    const reference = {
-      sourceKind: 'personal_record' as const,
-      sourceId: entry.id,
-      sourceRevision: revision,
-      evidenceId: entry.id,
-      evidenceRevision: revision,
-      locator: {},
-      effectiveTime: null,
-      reviewState: 'unknown' as const,
-    };
+    const reference = treatmentHistoryReference(entry.id, revision);
     const record = { kind: 'manual_history' as const, id: entry.id, revision };
     const request = {
       context: {

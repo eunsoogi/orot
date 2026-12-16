@@ -1,7 +1,7 @@
 // Host SQLite coverage: naming a whole imported file name selects only that
 // document. All titles and values are synthetic.
 import { runMigrations } from '@orot/storage';
-import { createHealthEvidenceTestDatabase } from '../localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../testSupport/localEvidenceTestSupport';
 import { readEvidenceCandidates } from '../evidenceCandidates';
 import { readRankedEvidencePage } from '../rankedEvidencePages';
 import { readMedicalDocumentCoverage } from '../medicalDocumentCoverage';

@@ -1,44 +1,12 @@
+import '../../../test-support/mocks/navigationLeaveRegistration';
+import '../../../test-support/mocks/hiddenSymbols';
+import { savedDocumentDetail } from '../testSupport/savedDocumentDetail';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { RecordsRoute } from '../RecordsRoute';
-import { expectSharedPageHeading } from '../../layout/pageHeadingTestSupport';
-
-jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
-}));
+import { expectSharedPageHeading } from '../../layout/testSupport/pageHeadingTestSupport';
 
 test('opens saved medical document text and provenance in measured detail panels', async () => {
-  const source = {
-    id: 'document-saved',
-    sourceKind: 'medical_document' as const,
-    title: 'Synthetic saved source.pdf',
-    ingestedAt: '2026-10-01T10:00:00.000Z',
-    provenance: { origin: 'imported' as const, sourceRecordIds: [] },
-    reviewState: { status: 'unreviewed' as const },
-  };
-  const detail = {
-    ...source,
-    evidenceSpans: [
-      {
-        id: 'saved-span',
-        sourceRecordId: source.id,
-        text: 'Synthetic saved page text',
-        pageNumber: 2,
-        ingestedAt: source.ingestedAt,
-        provenance: {
-          origin: 'imported' as const,
-          sourceRecordIds: [source.id],
-        },
-        reviewState: source.reviewState,
-        locator: {
-          kind: 'document_range' as const,
-          pageNumber: 2,
-          startOffset: 0,
-          endOffset: 25,
-        },
-      },
-    ],
-  };
+  const { source, detail } = savedDocumentDetail();
   const service = {
     listDocuments: jest.fn().mockResolvedValue([source]),
     getDocument: jest.fn().mockResolvedValue(detail),

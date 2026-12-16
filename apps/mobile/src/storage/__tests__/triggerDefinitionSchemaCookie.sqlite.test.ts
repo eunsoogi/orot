@@ -1,5 +1,4 @@
-import { runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { openMigratedMemoryDatabase } from '../../../test-support/withMigratedDatabase';
 import { setupConversationArtifactSchema } from '../conversationArtifactSchema';
 import { setupConversationPreviewSchema } from '../conversationPreviewSchema';
 import { setupResearchInputGuards } from '../researchInputGuards';
@@ -7,8 +6,8 @@ import { setupSummaryRetentionSchema } from '../summaryRetentionSchema';
 import { replaceTriggerDefinition } from '../triggerDefinition';
 
 async function installedDatabase() {
-  const f = openSqliteTestDatabase(':memory:');
-  await runMigrations(f.database);
+  const f = await openMigratedMemoryDatabase();
+
   await f.database.transaction(async tx => {
     await setupSummaryRetentionSchema(tx);
     await setupConversationArtifactSchema(tx);

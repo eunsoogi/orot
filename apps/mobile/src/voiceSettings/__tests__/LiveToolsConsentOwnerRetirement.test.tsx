@@ -1,13 +1,9 @@
+import '../../../test-support/mocks/safeArea';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { Alert } from 'react-native';
 import { LiveToolsConsentStatus } from '../LiveToolsConsentStatus';
 import * as liveSettings from '../liveResponsesSettings';
 import * as ownerState from '../liveResponsesSettingsState';
-
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 afterEach(() => jest.restoreAllMocks());
 

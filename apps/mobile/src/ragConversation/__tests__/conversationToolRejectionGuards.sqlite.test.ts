@@ -1,8 +1,10 @@
-import { NativeModules } from 'react-native';
+import { mockNativeModulePerTest } from '../../../test-support/installNativeModule';
 import type { ConversationToolEvent } from '@orot/agent-runtime';
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { createConversationTurnRetention } from '../conversationTurnRetention';
+
+const setDiagnostics = mockNativeModulePerTest('OrotProviderDiagnostics');
 
 const baseEvent: ConversationToolEvent = {
   version: 1,
@@ -27,7 +29,7 @@ const validSource = {
 test('retires only matching started call across five source rejections and preserves siblings and non-source failures', async () => {
   const f = await healthContextFixture();
   const storage = createConversationArtifactStorage(f.database);
-  const prior = NativeModules.OrotProviderDiagnostics;
+
   const report = jest.fn();
   const bind = jest.fn();
   const owner = { sessionId: 'session', turnId: 'turn', createdAt, storage };
@@ -63,7 +65,7 @@ test('retires only matching started call across five source rejections and prese
       order: 2,
     });
     const keepEvent = { ...baseEvent, callId: 'keep-start', order: 2 };
-    NativeModules.OrotProviderDiagnostics = { enabled: true, report };
+    setDiagnostics({ enabled: true, report });
     for (const run of [
       () =>
         reject(
@@ -132,7 +134,7 @@ test('retires only matching started call across five source rejections and prese
     }
     expect(bind).not.toHaveBeenCalled();
   } finally {
-    NativeModules.OrotProviderDiagnostics = prior;
+    setDiagnostics.restore();
     f.close();
   }
 });

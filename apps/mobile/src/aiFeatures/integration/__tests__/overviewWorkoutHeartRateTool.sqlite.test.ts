@@ -1,4 +1,7 @@
-import { NativeModules } from 'react-native';
+import '../../../../test-support/mocks/conversationExecution';
+import '../../../../test-support/mocks/ownedMemoryDatabase';
+import { installConsentFingerprint } from '../../../../test-support/consentFingerprint';
+import { installNativeModule } from '../../../../test-support/installNativeModule';
 import { overviewWorkoutReadWindow } from '../../../routes/overview/overviewWorkoutSnapshotRecovery';
 import {
   one,
@@ -18,14 +21,6 @@ import { revalidateWithLocalDeletionGuard } from '../deletionAwareEvidence';
 import type { AiFeatureLocalData } from '../localData';
 import type { JsonObject } from '@orot/model-runtime';
 
-jest.mock('../../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-}));
-jest.mock('../../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
-
 test.each([
   'current',
   'narrow-period',
@@ -37,18 +32,16 @@ test.each([
   async scenario => {
     const narrow = scenario === 'narrow-period';
     const lane = await setup();
-    const before = NativeModules.OrotConsentFingerprint;
-    NativeModules.OrotConsentFingerprint = {
-      sha256: async (value: string) =>
-        require('node:crypto').createHash('sha256').update(value).digest('hex'),
-    };
-    const originalBridge = NativeModules.ConversationExecutionModule;
+    const restoreFingerprint = installConsentFingerprint();
     let deviceUnlocked = true;
     let nativeAuthorized = true;
-    NativeModules.ConversationExecutionModule = {
-      encounterProtectedDataGeneration: async () =>
-        deviceUnlocked ? '00000000-0000-0000-0000-000000000001' : null,
-    };
+    const restoreExecution = installNativeModule(
+      'ConversationExecutionModule',
+      {
+        encounterProtectedDataGeneration: async () =>
+          deviceUnlocked ? '00000000-0000-0000-0000-000000000001' : null,
+      },
+    );
     const { period } = overviewWorkoutReadWindow();
     const abort = new AbortController();
     const operationRunId = 'overview-workout-test';
@@ -176,8 +169,8 @@ test.each([
       if (scenario === 'source-replaced') revision = 'v1:' + 'b'.repeat(64);
       await expect(reprove()).resolves.toBe(scenario === 'current' || narrow);
     } finally {
-      NativeModules.OrotConsentFingerprint = before;
-      NativeModules.ConversationExecutionModule = originalBridge;
+      restoreFingerprint();
+      restoreExecution();
       lane.close();
     }
   },

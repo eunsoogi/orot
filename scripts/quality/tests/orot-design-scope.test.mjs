@@ -61,9 +61,19 @@ test('design rules never reach packages or test harness files', () => {
     'packages/domain/src/probe.ts',
     'apps/mobile/src/layout/__tests__/probe.test.ts',
     'apps/mobile/src/layout/testSupport/probe.ts',
-    'apps/mobile/src/layout/probeTestSupport.ts',
+    'apps/mobile/test-support/fixture.ts',
   ])
     assert.deepEqual(ruleIds(rawColor, path), [], path);
+});
+
+test('legacy fixture names do not exempt app source from design rules', () => {
+  for (const path of [
+    'apps/mobile/src/layout/probeTestSupport.ts',
+    'apps/mobile/src/calendar/__fixtures__/probe.ts',
+    'apps/mobile/src/routes/testFixtures/probe.tsx',
+    'apps/mobile/src/recording/testing/example.tsx',
+  ])
+    assert.deepEqual(ruleIds(rawColor, path), ['orot-design/no-raw-color-literals'], path);
 });
 
 test('the palette source of truth may define raw colors', () => {
@@ -123,11 +133,11 @@ test('token rules cover every app source file outside tests', () => {
     'apps/mobile/src/layout/appSpacing.ts',
     'packages/domain/src/probe.ts',
     'apps/mobile/src/calendar/__tests__/Probe.tsx',
-    'apps/mobile/src/calendar/__fixtures__/probe.ts',
+    'apps/mobile/test-support/fixture.tsx',
     'apps/mobile/src/calendar/testSupport/probe.ts',
     'apps/mobile/src/calendar/Probe.test.tsx',
     'apps/mobile/src/layout/Probe.spec.tsx',
-    'apps/mobile/src/recording/recordingTestSupport.ts',
+    'apps/mobile/src/recording/testSupport/recordingTestSupport.ts',
   ])
     assert.deepEqual(ruleIds(rawSpacing, path), [], path);
 });

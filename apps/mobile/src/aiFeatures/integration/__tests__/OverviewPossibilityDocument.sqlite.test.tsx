@@ -1,6 +1,9 @@
 // At a Glance Disease Possibility with an imported, not-yet-reviewed checkup
 // document: deterministic synthetic model responses drive generation, save,
 // first display and reopen. Real model wording is not verified. Synthetic data.
+import '../../../../test-support/mocks/conversationExecution';
+import '../../../../test-support/mocks/ownedLocalStorage';
+import '../../../../test-support/mocks/safeArea';
 import { registerOverviewNativeSceneFixture } from '../../../routes/overview/testSupport/overviewNativeSceneFixture';
 import {
   act,
@@ -21,7 +24,7 @@ import {
 } from '../../../medicalDocuments/testSupport/syntheticCheckupDocument';
 import { withMedicalDocumentContext } from '../../../generatedReports/medicalDocumentReportContext';
 import { createAiFeatureServices } from '../featureServices';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import type { AiFeatureLocalData } from '../localData';
 import {
   isCurrentLocalAgentMemoryDatabase,
@@ -36,16 +39,6 @@ import {
 import { syntheticDocumentPossibilityModel } from '../testSupport/syntheticDocumentPossibilityModel';
 import { expectStartupPreview } from '../testSupport/startupPossibilityPreview';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
-jest.mock('../../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-  openLocalStorage: jest.fn(),
-}));
-jest.mock('../../../ragConversation/conversationExecutionNative');
 // The only entry point that reads imported documents for a saved report.
 jest.mock('../../../generatedReports/medicalDocumentReportContext', () => {
   const actual = jest.requireActual(

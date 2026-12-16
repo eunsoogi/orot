@@ -1,11 +1,13 @@
+import { mockNativeModulePerTest } from '../../../test-support/installNativeModule';
 import { createConversationTurnRetention } from '../conversationTurnRetention';
-import { NativeModules } from 'react-native';
 import { createConversationSessions } from '../conversationSessions';
 import { createConversationSessionRetention } from '../conversationSessionRetention';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import type { ConversationToolEvent } from '@orot/agent-runtime';
 import { t } from '../../i18n';
+
+const setDiagnostics = mockNativeModulePerTest('OrotProviderDiagnostics');
 
 const event: ConversationToolEvent = {
   version: 1,
@@ -115,7 +117,7 @@ test.each([
 test('a rejected terminal source only retires its own pending start and never binds or replays', async () => {
   const f = await healthContextFixture();
   const storage = createConversationArtifactStorage(f.database);
-  const prior = NativeModules.OrotProviderDiagnostics;
+
   const report = jest.fn();
   const bind = jest.fn();
   const owner = {
@@ -174,7 +176,7 @@ test('a rejected terminal source only retires its own pending start and never bi
     expect(await status()).toBe('cancelled');
     const next = { ...event, callId: 'another' };
     await turn.recordToolEvent(next);
-    NativeModules.OrotProviderDiagnostics = { enabled: true, report };
+    setDiagnostics({ enabled: true, report });
     await expect(reject({}, 0, next)).rejects.toThrow(
       'Invalid conversation tool identity',
     );
@@ -197,7 +199,7 @@ test('a rejected terminal source only retires its own pending start and never bi
       (await storage.readToolTurns(owner.sessionId))[0]?.toolEvents,
     ).toEqual([{ ...event, status: 'cancelled' }]);
   } finally {
-    NativeModules.OrotProviderDiagnostics = prior;
+    setDiagnostics.restore();
     f.close();
   }
 });

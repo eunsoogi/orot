@@ -1,20 +1,12 @@
-import { runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { pendingConversationRequest } from '../testSupport/conversationArtifactInputs';
+import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 
 test('an outbox write failure rolls back the answer and permits a safe save retry', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const store = createConversationArtifactStorage(connection.database);
     await store.createSession('session', await store.currentGeneration());
-    const request = {
-      id: 'request',
-      sessionId: 'session',
-      sessionVersion: 0,
-      question: 'Synthetic question',
-      createdAt: '2026-11-13T00:00:00.000Z',
-    };
+    const request = pendingConversationRequest();
     await store.startRequest(request);
     const answer = {
       id: request.id,
@@ -37,7 +29,5 @@ test('an outbox write failure rolls back the answer and permits a safe save retr
     await store.append(answer);
     expect(await store.read('request')).toEqual(answer);
     expect(await store.listCompletionIdentities()).toHaveLength(1);
-  } finally {
-    connection.close();
-  }
+  });
 });

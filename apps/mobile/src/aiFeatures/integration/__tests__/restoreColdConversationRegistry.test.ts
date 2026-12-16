@@ -2,7 +2,7 @@ import type { EvidenceReference } from '@orot/agent-runtime';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { captureConversationSources } from '../captureConversationSources';
 import { restoreColdConversationRegistry } from '../restoreColdConversationRegistry';
-import { localData, memoryRecord } from '../featureServiceFixtures';
+import { localData, memoryRecord } from '../testSupport/featureServiceFixtures';
 import { fingerprint } from '../evidenceUtils';
 
 /** Synthetic memory records exercise actual retained-source capture and local reader restoration. */

@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { Dimensions, StyleSheet, View } from 'react-native';
 import { appRadii } from '../../layout/appRadii';
-import { createAppointmentStore } from '../../../test-helpers/appointmentStore';
+import { createAppointmentStore } from '../../../test-support/appointmentStore';
 import { appColors } from '../../layout/appColors';
 import { appointment } from '../../nextVisitQuestions/testSupport/fixtures';
 import { AppointmentReminderControls } from '../AppointmentReminderControls';

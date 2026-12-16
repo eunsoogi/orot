@@ -2,14 +2,14 @@ import { createAiFeatureServices } from '../featureServices';
 import type { runDiseaseHypothesisAnalysis } from '../../../diseaseHypotheses/task';
 import { diseaseHypothesisTask } from '../../../diseaseHypotheses/task';
 import { runMultiAgentWorkflow } from '@orot/agent-runtime';
-import { workflowOptions } from '../../../diseaseHypotheses/taskTestSupport';
+import { workflowOptions } from '../../../diseaseHypotheses/testSupport/taskTestSupport';
 import * as persistence from '../symptomSummaryPersistence';
 import {
   apple,
   consent,
   localData,
   selectionStore,
-} from '../featureServiceFixtures';
+} from '../testSupport/featureServiceFixtures';
 
 test('selects a factual-summary contract only for the explicit summary action and keeps record reads lazy', async () => {
   const source = localData([]);

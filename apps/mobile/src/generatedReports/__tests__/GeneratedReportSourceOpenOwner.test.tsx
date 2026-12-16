@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import { act, render, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { evidenceVisualRecords } from '../../../e2e/evidenceVisualFixtures';
@@ -11,9 +12,6 @@ import { bindCatalogRowOwner } from '../catalogRowOwner';
 import { openGeneratedReportReader } from '../readers';
 
 jest.mock('../readers', () => ({ openGeneratedReportReader: jest.fn() }));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
 
 const phase = AppState.currentState;
 afterEach(() => {

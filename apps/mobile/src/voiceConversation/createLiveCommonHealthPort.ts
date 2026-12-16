@@ -143,6 +143,7 @@ export function createLiveCommonHealthPort(input: {
               data,
               registry,
               search: input.search,
+              registration: registration.tools,
               current: () => owns(call),
               ...selection,
               // Whole registered catalog; beforeRead admits only call.name.

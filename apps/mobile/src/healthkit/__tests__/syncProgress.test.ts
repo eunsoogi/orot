@@ -12,7 +12,7 @@ import {
   type HealthSyncTiming,
 } from '../syncTimingDiagnostic';
 import { MemoryObservationRepository } from '../commonObservations/testSupport';
-import { observedAt, page } from '../commonObservations/testSyncSupport';
+import { observedAt, page } from '../commonObservations/testSupport/sync';
 import { deferred } from '../unifiedImport/testSupport';
 import {
   getHealthKitSyncProgress,

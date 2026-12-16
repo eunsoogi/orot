@@ -1,4 +1,4 @@
-import { NativeModules } from 'react-native';
+import { mockNativeModulePerTest } from '../../../test-support/installNativeModule';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import {
   beginOverviewReadTrace,
@@ -12,6 +12,8 @@ import {
   overviewTraceVerbs,
   sqliteCode,
 } from '../overviewTraceLabels';
+
+const setDiagnostics = mockNativeModulePerTest('OrotProviderDiagnostics');
 
 declare const require: (name: 'fs') => {
   readFileSync(path: string, encoding: 'utf8'): string;
@@ -43,10 +45,10 @@ const sink = { enabled: true, report: jest.fn() };
 beforeEach(() => {
   sink.enabled = true;
   sink.report.mockReset();
-  NativeModules.OrotProviderDiagnostics = sink;
+  setDiagnostics(sink);
 });
 afterAll(() => {
-  delete NativeModules.OrotProviderDiagnostics;
+  setDiagnostics.restore();
 });
 const lines = () =>
   sink.report.mock.calls

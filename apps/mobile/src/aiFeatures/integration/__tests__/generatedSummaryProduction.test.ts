@@ -1,5 +1,4 @@
-import { runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { createSymptomSummaryStorage } from '../../../storage/symptomSummaryStorage';
 import { createConversationArtifactDiscovery } from '../conversationArtifactDiscovery';
@@ -11,14 +10,12 @@ import {
   consent,
   localData,
   selectionStore,
-} from '../featureServiceFixtures';
+} from '../testSupport/featureServiceFixtures';
 
 test.each([true, false])(
   'the %s summary action stores a generated conversation parent',
   async summary => {
-    const connection = openSqliteTestDatabase(':memory:');
-    try {
-      await runMigrations(connection.database);
+    await withMigratedDatabase(async connection => {
       const conversations = createConversationArtifactStorage(
         connection.database,
       );
@@ -126,8 +123,6 @@ test.each([true, false])(
       ]);
       await conversations.deleteSession('session');
       expect(await storage.read(savedId)).toBeNull();
-    } finally {
-      connection.close();
-    }
+    });
   },
 );

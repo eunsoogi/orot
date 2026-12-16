@@ -1,5 +1,9 @@
 import { symptomSummaryTask } from '../symptomSummaryTask';
-import { evidence, hypothesis, reference } from '../taskTestSupport';
+import {
+  evidence,
+  hypothesis,
+  reference,
+} from '../testSupport/taskTestSupport';
 
 const pressure =
   'health_observation: {"concept":"blood_pressure_systolic","value":{"kind":"quantity","amount":123,"unit":"mmHg"}}';

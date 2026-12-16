@@ -1,3 +1,4 @@
+import { mockNativeModulePerTest } from '../../../test-support/installNativeModule';
 import { render, screen, within } from '@testing-library/react-native';
 import { NativeModules, StyleSheet } from 'react-native';
 import { t } from '../../i18n';
@@ -13,14 +14,16 @@ jest.mock('../../dailyReminders/nativeDailyReminder', () => ({
 }));
 jest.mock('@react-native-community/datetimepicker', () => () => null);
 
+const setReplyNotification = mockNativeModulePerTest('ReplyNotificationModule');
+
 test.each(['daily', 'reply'])(
   'uses noninteractive horizontal rules in %s notification settings',
   async kind => {
-    NativeModules.ReplyNotificationModule = {
+    setReplyNotification({
       read: jest.fn().mockResolvedValue({ enabled: false, preview: false }),
       authorized: jest.fn().mockResolvedValue(true),
       save: jest.fn(),
-    };
+    });
     await render(
       kind === 'daily' ? (
         <SettingsDailyReminderSection />
@@ -59,11 +62,11 @@ test.each(['daily', 'reply'])(
 );
 
 test('centers every switch on its own wrapping label, with the preview warning in a separate footer', async () => {
-  NativeModules.ReplyNotificationModule = {
+  setReplyNotification({
     read: jest.fn().mockResolvedValue({ enabled: true, preview: false }),
     authorized: jest.fn().mockResolvedValue(true),
     save: jest.fn(),
-  };
+  });
   await render(
     <>
       <SettingsDailyReminderSection />

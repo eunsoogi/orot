@@ -1,4 +1,6 @@
 // Native authority persistence is isolated; the real suspend/selection sequence remains.
+import '../../../../test-support/mocks/availableAppleOption';
+import '../../../../test-support/mocks/safeArea';
 jest.mock('../../../storage/settingsConsentAuthority', () =>
   jest.requireActual(
     '../../../agent/execution/testSupport/syntheticConsentAuthority',
@@ -12,20 +14,6 @@ import {
   renderIntegratedRoute,
   startGeneration,
 } from '../testSupport/visitQuestionsRetentionFixtures';
-
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
-jest.mock('../../../providers/selection/options', () => {
-  const actual = jest.requireActual('../../../providers/selection/options');
-  return {
-    ...actual,
-    loadAppleSelectionOption: jest.fn(async () =>
-      actual.createAppleSelectionOption('available'),
-    ),
-  };
-});
 
 // Exercise the real screen and route shell, including hidden-page overlay boundaries.
 test.each(['review', 'saved'] as const)(

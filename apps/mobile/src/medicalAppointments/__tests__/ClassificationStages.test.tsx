@@ -10,7 +10,7 @@ import {
   repository,
   result,
   selectedProvider,
-} from '../MedicalAppointmentClassificationScreenTestFixtures';
+} from '../testSupport/MedicalAppointmentClassificationScreenTestFixtures';
 
 afterEach(() => jest.restoreAllMocks());
 

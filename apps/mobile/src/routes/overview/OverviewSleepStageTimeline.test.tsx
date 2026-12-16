@@ -1,8 +1,8 @@
+import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
 import { act, render, screen, within } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { OverviewMetricCard } from './OverviewMetricCard';
 import type { OverviewMetricProjection } from './metricProjection';
 import {
@@ -149,9 +149,7 @@ test('unspecified duration without genuine stages stays summary only', async () 
 });
 
 test('the existing SQLite owner sees actual HealthKit stages but not a second source or unproven import', async () => {
-  const fixture = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(fixture.database);
+  await withMigratedDatabase(async fixture => {
     const records = createRecordRepository(fixture.database);
     for (const [i, x] of [
       ...samples,
@@ -205,9 +203,7 @@ test('the existing SQLite owner sees actual HealthKit stages but not a second so
       'rem',
       'deep',
     ]);
-  } finally {
-    fixture.close();
-  }
+  });
 });
 
 test('does not imply a transition while a third stage is observed', () => {

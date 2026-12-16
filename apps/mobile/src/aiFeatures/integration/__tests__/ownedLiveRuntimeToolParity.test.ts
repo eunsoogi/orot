@@ -7,6 +7,8 @@ import { withNativeTools } from '../../../../../../packages/agent-runtime/src/mu
 import { initialState } from '../../../../../../packages/agent-runtime/src/multiAgent/workflowSupport';
 import { conversationHistoryAction } from '../conversationHistoryAction';
 import { bindOwnedLiveConversationInvocation } from '../../../voiceConversation/ownedLiveConversationInvocation';
+import { offerConversationTools } from '../../../conversationTools/conversationToolOffer';
+import { voiceCallToolRequest } from '../../../voiceConversation/liveConversationToolPolicy';
 import {
   fixture,
   owner,
@@ -68,6 +70,13 @@ test.each([
     beforeRead: f.beforeRead,
   });
   expect(live).toBeDefined();
+  expect(live!.toolOffer.offered).toEqual(live!.tools.map(tool => tool.id));
+  if (!row.summary)
+    expect(live!.toolOffer.excluded).toContainEqual({
+      id: toolName.summary,
+      precondition: 'read-consent',
+      reason: 'consent-absent',
+    });
   const select = jest.fn(
     async (
       _manifest: Parameters<
@@ -85,7 +94,14 @@ test.each([
     select,
   });
   expect(select).toHaveBeenCalledTimes(1);
-  expect(select.mock.calls[0][0]).toEqual(expected);
+  // Live gets the same declarations for every tool a voice call is offered.
+  // The recording selector needs a request that asks about a recording, which
+  // a voice call registered at call start never has, even if a host permits it.
+  const call = offerConversationTools(voiceCallToolRequest());
+  expect(select.mock.calls[0][0]).toEqual(
+    expected?.filter(tool => call.offers(tool.name)),
+  );
+  expect(call.offers(toolName.selector)).toBe(false);
   expect(f.noIO).not.toHaveBeenCalled();
   expect(f.beforeRead).not.toHaveBeenCalled();
   expect(f.search).not.toHaveBeenCalled();

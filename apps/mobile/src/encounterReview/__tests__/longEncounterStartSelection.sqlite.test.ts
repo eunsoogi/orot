@@ -1,28 +1,20 @@
+import '../../../test-support/mocks/localAndMemoryStorage';
+import '../testSupport/mockSelectedProvider';
+import '../../../test-support/mocks/conversationExecution';
 import { providerSelectionStore } from '../../providers/selection/keychainSelectionStore';
 import { openLocalStorage } from '../../storage/secureDatabase';
-import { consent } from '../__fixtures__/sqliteReview';
+import { consent } from '../testSupport/sqliteReview';
 import {
   fixture,
   harness,
   recordingId,
-} from '../__fixtures__/longReviewHarness';
+} from '../testSupport/longReviewHarness';
 import { EncounterReviewController } from '../controller';
 import { createEncounterReviewService } from '../service';
 import { encounterPageModel } from '../encounterPageModel';
 import * as extraction from '../../agent/encounter/extraction';
-import { installSelectedPlanPageBridge } from '../__fixtures__/selectedPlanPageBridge';
+import { installSelectedPlanPageBridge } from '../testSupport/selectedPlanPageBridge';
 import { resolveSelectedAiProvider } from '../../aiFeatures/integration/provider';
-
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalStorage: jest.fn(),
-  openLocalAgentMemoryDatabase: jest.fn(),
-}));
-jest.mock('../../aiFeatures/integration/provider', () => ({
-  resolveSelectedAiProvider: jest.fn(),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
 
 test('a stock nine-segment start cannot adopt a later selection after the first local read', async () => {
   const f = await harness(9);

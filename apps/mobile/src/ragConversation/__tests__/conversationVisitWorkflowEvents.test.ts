@@ -5,7 +5,7 @@ import {
   preparedContext,
   selectedOption,
   successfulOutputs,
-} from '../../agent/visitQuestions/testing/workflowFixtures';
+} from '../../agent/visitQuestions/testSupport/workflowFixtures';
 
 test('actual visit workflow tool events belong to the originating answer and do not expose its query', async () => {
   const store = createConversationSessions();

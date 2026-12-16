@@ -5,7 +5,7 @@ import { registerHealthContextEvidence } from '../healthContextEvidence';
 import { createConversationSessionOptions } from '../conversationSessionOptions';
 import { createConversationArtifactDiscovery } from '../conversationArtifactDiscovery';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 
 test('the app session retains a real filtered tool call without retaining its input', async () => {
   const f = await healthContextFixture();

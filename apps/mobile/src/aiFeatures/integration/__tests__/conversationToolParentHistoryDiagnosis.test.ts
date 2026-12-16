@@ -1,8 +1,8 @@
 import { periodContributorFixture } from '../../../storage/testSupport/periodContributorFixture';
 import { SqlCipherAgentMemoryStorage } from '../../../storage/agentMemoryStorage';
-import { reference } from '../../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../../diseaseHypotheses/testSupport/taskTestSupport';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { localData, memoryRecord } from '../featureServiceFixtures';
+import { localData, memoryRecord } from '../testSupport/featureServiceFixtures';
 import { captureConversationToolSources } from '../captureConversationToolSources';
 import { createConversationArtifactDiscovery } from '../conversationArtifactDiscovery';
 import { createConversationSessionStorage } from '../conversationSessionStorage';

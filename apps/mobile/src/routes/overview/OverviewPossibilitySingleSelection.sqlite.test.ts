@@ -1,4 +1,5 @@
-import { runMigrations, type SqlDatabase } from '@orot/storage';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
+import { type SqlDatabase } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { savedReportIdentity } from '../../storage/savedReportIdentity';
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
@@ -43,7 +44,7 @@ async function fixture() {
     },
   });
   try {
-    await runMigrations(database);
+    await prepareBorrowedDatabase(database);
     const store = createConversationArtifactStorage(database);
     const generation = await store.currentGeneration();
     for (const id of ['active', 'previous'])

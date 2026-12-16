@@ -4,7 +4,7 @@ import { formatDateTime, t } from '../../i18n';
 import { SavedMemoryDetail } from '../SavedMemoryDetail';
 import { SavedMemoryContent } from '../SavedMemoryContent';
 import type { AgentSavedMemory } from '../unifiedSavedMemories';
-import { expectSharedPageHeading } from '../../layout/pageHeadingTestSupport';
+import { expectSharedPageHeading } from '../../layout/testSupport/pageHeadingTestSupport';
 import { reportReadingLayout } from '../../layout/reportReadingLayout';
 
 const memory: AgentSavedMemory = {

@@ -11,7 +11,7 @@ import {
   createManualHistoryRepository,
   runMigrations,
 } from '@orot/storage';
-import { createHealthEvidenceTestDatabase } from '../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { SqlCipherAgentMemoryStorage } from '../../storage/agentMemoryStorage';
 import { saveConversationHealthHistory } from '../../storage/conversationHealthHistory';
 import { searchReviewedMemoryFromStore } from '../../agent/visitQuestions/reviewedMemorySearch';

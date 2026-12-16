@@ -1,5 +1,5 @@
 import { createVisitQuestionEvidenceAliases } from '../evidenceAliases';
-import { preparedContext } from '../testing/workflowFixtures';
+import { preparedContext } from '../testSupport/workflowFixtures';
 import { mapVisitQuestionWorkflowResult } from '../workflowResults';
 
 test('preserves exhausted budget and provider classification for the conversation adapter', async () => {

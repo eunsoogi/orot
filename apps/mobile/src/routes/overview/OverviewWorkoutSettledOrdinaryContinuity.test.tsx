@@ -1,50 +1,22 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/observableFocus';
+import '../../../test-support/mocks/overviewDatabase';
 import { act, render, screen } from '@testing-library/react-native';
-import { AppState, NativeModules } from 'react-native';
+import { mockNativeModulePerTest } from '../../../test-support/installNativeModule';
+import { AppState } from 'react-native';
 import { bindOverviewReadContinuity } from '../../storage/overviewReadContinuity';
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { readIsolatedOverview } from '../../storage/secureDatabase';
 import OverviewRoute from '../OverviewRoute';
-import type { OverviewMetricProjection } from './metricProjection';
 import type { SelectedOverviewSnapshot } from './selectedOverviewSnapshot';
-import { captureOverviewAppState } from './testSupport/overviewHeartForegroundFixture';
+import {
+  captureOverviewAppState,
+  comparisonMetric as metric,
+} from './testSupport/overviewHeartForegroundFixture';
 import { resultFor, setup } from './testSupport/overviewWorkoutCardHarness';
 
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'),
-  useIsFocused: jest.fn(() => true),
-}));
-jest.mock('../../storage/secureDatabase', () => ({
-  readIsolatedOverview: jest.fn(),
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
-
-function metric(
-  name: 'heartRate' | 'sleep',
-  latest: number,
-): OverviewMetricProjection {
-  return {
-    metric: name,
-    unit: name === 'sleep' ? 'min' : 'count/min',
-    timeZone: 'UTC',
-    source: 'Synthetic',
-    measuredAt: null,
-    days: [],
-    latest: { date: '2035-01-14', value: latest },
-    comparison: {
-      previous: latest - 3,
-      recent: latest,
-      previousCoverage: 1,
-      recentCoverage: 1,
-      previousDates: ['2035-01-07'],
-      recentDates: ['2035-01-14'],
-    },
-  };
-}
+const setExecution = mockNativeModulePerTest('ConversationExecutionModule');
 
 test.each([
   'fallback',
@@ -67,16 +39,15 @@ test.each([
     const pendingGeneration = new Promise<void>(resolve => {
       releaseGeneration = resolve;
     });
-    const previousNative = NativeModules.ConversationExecutionModule;
     const db = openSqliteTestDatabase(':memory:');
     const writer = guardedNativeDatabase(db.database);
     if (mode === 'proof-late')
-      NativeModules.ConversationExecutionModule = {
+      setExecution({
         encounterProtectedDataGeneration: async () => {
           await pendingGeneration;
           return '01010101-0101-0101-0101-010101010101';
         },
-      };
+      });
     const continuity = jest.fn(
       async () => mode === 'proof-current' || mode === 'protection-denied',
     );
@@ -165,7 +136,7 @@ test.each([
       expect(lane.requestReadAuthorizations).not.toHaveBeenCalled();
     } finally {
       releaseGeneration();
-      NativeModules.ConversationExecutionModule = previousNative;
+      setExecution.restore();
       db.close();
       await view.unmount();
       app.restore();

@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/conversationExecution';
 import { registerOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
@@ -5,7 +6,7 @@ import { healthContextFixture } from '../../aiFeatures/integration/testSupport/h
 import { createConversationSessions } from '../../ragConversation/conversationSessions';
 import { answer } from '../../ragConversation/testSupport/structuredPossibilityReportFixture';
 import { t } from '../../i18n';
-import { overviewHealthSummaryFixture } from './overviewHealthSummaryFixture';
+import { overviewHealthSummaryFixture } from './testSupport/overviewHealthSummaryFixture';
 import { useOverviewHealthSummaryArtifact } from './useOverviewHealthSummaryArtifact';
 import {
   installProtection,
@@ -14,7 +15,6 @@ import {
   stockSender,
 } from './testSupport/overviewPossibilityFixture';
 
-jest.mock('../../ragConversation/conversationExecutionNative');
 registerOverviewNativeSceneFixture();
 
 const reread = t('overview.artifact.retryRead');

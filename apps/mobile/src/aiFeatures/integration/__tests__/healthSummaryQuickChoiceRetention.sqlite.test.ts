@@ -12,7 +12,7 @@ import {
   consent,
   localData,
   selectionStore,
-} from '../featureServiceFixtures';
+} from '../testSupport/featureServiceFixtures';
 import type { runDiseaseHypothesisAnalysis } from '../../../diseaseHypotheses/task';
 
 test('reopening the selected session restores the saved quick-choice summary and its section citations', async () => {

@@ -1,3 +1,4 @@
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { createDailyReportRecoveryActions } from '../dailyReportRecoveryActions';
 import {
   fireEvent,
@@ -8,9 +9,8 @@ import {
 import { HealthObservationSchema } from '@orot/domain';
 import { createDailyReportIdentity } from '@orot/domain';
 import { InMemoryFakeLanguageModelProvider } from '@orot/model-runtime';
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
-import { createAppointmentStore } from '../../../../test-helpers/appointmentStore';
+import { createRecordRepository } from '@orot/storage';
+import { createAppointmentStore } from '../../../../test-support/appointmentStore';
 import {
   AppointmentReminderProvider,
   createAppointmentReminderRuntime,
@@ -27,9 +27,7 @@ import type { AiFeatureServices } from '../featureServices';
 import type { SelectedAiResolution } from '../provider';
 
 test('viewing app and reminder routes does not dispatch; explicit generation crosses the synthetic remote boundary once', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     const instant = today.toISOString();
@@ -197,7 +195,5 @@ test('viewing app and reminder routes does not dispatch; explicit generation cro
     expect(model).toHaveBeenCalledTimes(1);
     expect(transport).toHaveBeenCalledTimes(1);
     await conversation.unmount();
-  } finally {
-    connection.close();
-  }
+  });
 });

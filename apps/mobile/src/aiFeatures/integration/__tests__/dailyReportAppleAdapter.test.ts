@@ -1,11 +1,11 @@
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { anthropicRequestBody } from '../../../providers/apiKey/anthropicRequestBody';
 import { geminiRequestBody } from '../../../providers/apiKey/geminiRequestBody';
 import { serializeAppleRequest } from '../../../providers/apple/serializeRequest';
 import { buildDailyReportModelRequest } from '../dailyReportModelRequest';
 import { HealthObservationSchema } from '@orot/domain';
 import { AppleFoundationModelsProvider } from '@orot/provider-apple';
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { FakeNativeBridge } from '../../../../../../packages/provider-apple/__tests__/providerTestSupport';
 import { createDailyReportService } from '../dailyReportService';
 import type { SelectedAiResolution } from '../provider';
@@ -13,9 +13,7 @@ import type { SelectedAiResolution } from '../provider';
 test.each([false, true])(
   'typed Apple response reaches the protected Daily Report boundary (invalid = %s)',
   async invalid => {
-    const connection = openSqliteTestDatabase(':memory:');
-    try {
-      await runMigrations(connection.database);
+    return withMigratedDatabase(async connection => {
       await createRecordRepository(connection.database).put(
         'health_observation',
         HealthObservationSchema.parse({
@@ -81,9 +79,7 @@ test.each([false, true])(
       if (result.status !== 'completed')
         throw new Error('Synthetic Apple stream failed');
       expect(result.report.observations[0]?.text).toContain('72 회/분');
-    } finally {
-      connection.close();
-    }
+    });
   },
 );
 

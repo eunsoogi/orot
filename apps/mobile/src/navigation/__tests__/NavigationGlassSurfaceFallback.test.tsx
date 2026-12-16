@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/safeArea';
 import {
   fireEvent,
   render,
@@ -20,10 +21,6 @@ jest.mock('react-native/Libraries/ReactNative/requireNativeComponent', () => {
   };
 });
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => jest.requireActual('react-native-safe-area-context/jest/mock').default,
-);
 test.each(['left', 'right'] as const)(
   'the React fallback requests touch pass-through for the %s rail background',
   async side => {

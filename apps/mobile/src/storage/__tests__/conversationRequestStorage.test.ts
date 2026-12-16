@@ -1,20 +1,12 @@
-import { runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { pendingConversationRequest } from '../testSupport/conversationArtifactInputs';
+import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 
 test('completion is created atomically with a retained answer and removed with it', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const store = createConversationArtifactStorage(connection.database);
     await store.createSession('session', await store.currentGeneration());
-    const request = {
-      id: 'request',
-      sessionId: 'session',
-      sessionVersion: 0,
-      question: 'Synthetic question',
-      createdAt: '2026-11-13T00:00:00.000Z',
-    };
+    const request = pendingConversationRequest();
     await store.startRequest(request);
     expect(await store.listCompletionIdentities()).toEqual([]);
     const answer = {
@@ -55,23 +47,13 @@ test('completion is created atomically with a retained answer and removed with i
     expect(await store.listCompletionIdentities()).toEqual([]);
     await store.deleteSession('session');
     expect(await store.listCompletionIdentities()).toEqual([]);
-  } finally {
-    connection.close();
-  }
+  });
 });
 test('recovery interrupts active requests and rejects a late answer without emitting completion', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const store = createConversationArtifactStorage(connection.database);
     await store.createSession('session', await store.currentGeneration());
-    const request = {
-      id: 'request',
-      sessionId: 'session',
-      sessionVersion: 0,
-      question: 'Synthetic question',
-      createdAt: '2026-11-13T00:00:00.000Z',
-    };
+    const request = pendingConversationRequest();
     await store.startRequest(request);
     await store.interruptRecoveredRequests();
     expect((await store.listSessions()).items).toMatchObject([
@@ -113,24 +95,14 @@ test('recovery interrupts active requests and rejects a late answer without emit
     ).rejects.toThrow('no longer active');
     expect(await store.read('request')).toBeNull();
     expect(await store.listCompletionIdentities()).toEqual([]);
-  } finally {
-    connection.close();
-  }
+  });
 });
 
 test('partial output does not produce a completion', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const store = createConversationArtifactStorage(connection.database);
     await store.createSession('session', await store.currentGeneration());
-    const request = {
-      id: 'request',
-      sessionId: 'session',
-      sessionVersion: 0,
-      question: 'Synthetic question',
-      createdAt: '2026-11-13T00:00:00.000Z',
-    };
+    const request = pendingConversationRequest();
     await store.startRequest(request);
     await store.append({
       id: request.id,
@@ -159,25 +131,15 @@ test('partial output does not produce a completion', async () => {
         sources: [],
       }),
     ).resolves.toBeUndefined();
-  } finally {
-    connection.close();
-  }
+  });
 });
 
 test('reopening an adapter on the same connection does not interrupt live requests', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const first = createConversationArtifactStorage(connection.database);
     await first.createSession('session', await first.currentGeneration());
     await first.interruptRecoveredRequests();
-    const request = {
-      id: 'request',
-      sessionId: 'session',
-      sessionVersion: 0,
-      question: 'Synthetic question',
-      createdAt: '2026-11-13T00:00:00.000Z',
-    };
+    const request = pendingConversationRequest();
     await first.startRequest(request);
     const second = createConversationArtifactStorage(connection.database);
     await second.interruptRecoveredRequests();
@@ -194,24 +156,14 @@ test('reopening an adapter on the same connection does not interrupt live reques
       sources: [],
     });
     expect(await second.listCompletionIdentities()).toHaveLength(1);
-  } finally {
-    connection.close();
-  }
+  });
 });
 
 test('a failed answer write leaves no completion row', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const store = createConversationArtifactStorage(connection.database);
     await store.createSession('session', await store.currentGeneration());
-    const request = {
-      id: 'request',
-      sessionId: 'session',
-      sessionVersion: 0,
-      question: 'Synthetic question',
-      createdAt: '2026-11-13T00:00:00.000Z',
-    };
+    const request = pendingConversationRequest();
     await store.startRequest(request);
     await connection.database.execute(
       "CREATE TRIGGER fail_answer BEFORE INSERT ON conversation_artifacts BEGIN SELECT RAISE(ABORT, 'synthetic failure'); END",
@@ -231,7 +183,5 @@ test('a failed answer write leaves no completion row', async () => {
     ).rejects.toThrow();
     expect(await store.read('request')).toBeNull();
     expect(await store.listCompletionIdentities()).toEqual([]);
-  } finally {
-    connection.close();
-  }
+  });
 });

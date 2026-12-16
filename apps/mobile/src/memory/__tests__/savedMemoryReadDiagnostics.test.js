@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/ownedMemoryDatabase';
 import { SqlCipherAgentMemoryStorage } from '../../storage/agentMemoryStorage';
 import { providerDiagnostic } from '../../providers/diagnostics';
 import { observeSavedMemoryRead } from '../savedMemoryReadDiagnostics';
@@ -46,10 +47,6 @@ import { listSavedMemories } from '@orot/agent-memory';
 
 jest.mock('../../providers/diagnostics', () => ({
   providerDiagnostic: jest.fn(),
-}));
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
 }));
 jest.mock('../../storage/agentMemoryStorage', () => ({
   SqlCipherAgentMemoryStorage: jest.fn(() => ({

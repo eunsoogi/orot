@@ -1,5 +1,5 @@
+import { installProviderDiagnosticsBridge } from '../../../test-support/providerDiagnosticsBridge';
 import { render } from '@testing-library/react-native';
-import { NativeModules } from 'react-native';
 import { ConversationMessageText } from '../ConversationMessageText';
 import { runRagConversationTurn } from '../service';
 import { fixture, response } from '../testSupport/conversationEnvelopeFixtures';
@@ -31,8 +31,8 @@ test.each(cases)(
   'records only the closed final decision and actual React surface commit: $expected',
   async ({ frames, expected }) => {
     const report = jest.fn();
-    const original = NativeModules.OrotProviderDiagnostics;
-    NativeModules.OrotProviderDiagnostics = { enabled: true, report };
+
+    const restoreDiagnostics = installProviderDiagnosticsBridge(report);
     try {
       const model = fixture();
       model.generate.mockReset().mockResolvedValueOnce(
@@ -91,7 +91,7 @@ test.each(cases)(
         await ui.unmount();
       }
     } finally {
-      NativeModules.OrotProviderDiagnostics = original;
+      restoreDiagnostics();
     }
   },
 );

@@ -1,77 +1,8 @@
-import type {
-  HealthKitBatchAuthorizationResult,
-  HealthKitFeature,
-  HealthKitNativeModule,
-  HealthKitSampleChangesResult,
-} from '../../types';
+import { page, batchHealthKit as healthKit } from '../testSupport/samplePages';
+import { deferred } from '../../../../test-support/deferred';
+import type { HealthKitBatchAuthorizationResult } from '../../types';
 import { importCommonObservations } from '../importer';
 import { healthKitSample, MemoryObservationRepository } from '../testSupport';
-
-function page(
-  values: Partial<
-    Extract<HealthKitSampleChangesResult, { status: 'completed' }>
-  > = {},
-): HealthKitSampleChangesResult {
-  return {
-    availability: 'available',
-    status: 'completed',
-    readAuthorization: 'notObservable',
-    addedSamples: [],
-    deletedSampleIds: [],
-    cursor: null,
-    hasMore: false,
-    ...values,
-  };
-}
-
-function healthKit(
-  pages: HealthKitSampleChangesResult[],
-): Pick<
-  HealthKitNativeModule,
-  'requestReadAuthorizations' | 'querySampleChanges'
-> {
-  return {
-    requestReadAuthorizations: jest
-      .fn()
-      .mockImplementation(async (features: readonly HealthKitFeature[]) => {
-        const unsupportedFeatures = features.filter(
-          feature => feature === 'bodyMass',
-        );
-        const requestedFeatures = features.filter(
-          feature => feature !== 'bodyMass',
-        );
-        if (requestedFeatures.length === 0) {
-          return {
-            availability: 'unsupportedFeature',
-            requestStatus: 'notRequested',
-            readAuthorization: 'notObservable',
-            requestedFeatures: [],
-            unsupportedFeatures,
-          };
-        }
-        return {
-          availability: 'available',
-          requestStatus: 'completed',
-          readAuthorization: 'notObservable',
-          requestedFeatures,
-          unsupportedFeatures,
-        };
-      }),
-    querySampleChanges: jest.fn().mockImplementation(async () => {
-      const next = pages.shift();
-      if (!next) throw new Error('Unexpected HealthKit page request.');
-      return next;
-    }),
-  };
-}
-
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>(accept => {
-    resolve = accept;
-  });
-  return { promise, resolve };
-}
 
 describe('batched common observation imports', () => {
   it('requests selected features once before queries or repository writes', async () => {

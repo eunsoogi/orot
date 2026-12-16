@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/safeArea';
 import '../testSupport/activeSettingsSyncProtection';
 import {
   act,
@@ -7,14 +8,14 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { Alert, AppState, StyleSheet, View } from 'react-native';
-import { selectionStore } from '../../aiFeatures/integration/featureServiceFixtures';
+import { selectionStore } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import type { NavigationSurfaceProps } from '../../navigation/NavigationActionBar';
 import { NavigationRouteAdapter } from '../../navigation/NavigationRouteAdapter';
 import {
   appContentLayoutOwner,
   appRouteIsScrollable,
 } from '../../navigation/appContentLayoutPolicy';
-import { openGeometry } from '../../navigation/__fixtures__/navigationOpenGeometry';
+import { openGeometry } from '../../navigation/testSupport/navigationOpenGeometry';
 import { createNavigationController } from '../../navigation/navigationController';
 import { createNavigationGeometrySnapshot } from '../../navigation/navigationGeometry';
 import { resolveNavigationRootLayout } from '../../navigation/navigationRootLayout';
@@ -26,10 +27,6 @@ import { settingsSubsectionStyles } from '../SettingsSubsection';
 import type { AppNavigationRoute } from '../appNavigationRoute';
 import { recordsRouteTestProps } from '../testSupport/recordsRouteTestProps';
 
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 jest.mock('../../storage/settingsConsentRepository', () => ({
   settingsConsentRepository: jest.fn(async () => {
     throw new Error('Synthetic settings fixture has no persistent consent');

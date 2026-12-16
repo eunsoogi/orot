@@ -1,3 +1,6 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/focusedNavigator';
+import '../../../test-support/mocks/ownedMemoryDatabase';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import {
   AppState,
@@ -20,17 +23,6 @@ import { workoutReadDiagnostics } from '../workoutReadDiagnostics';
 import { HealthRecordsLibraryScreen } from '../HealthRecordsLibraryScreen';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'),
-  useIsFocused: () => true,
-}));
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
 const actual = jest.requireActual<
   typeof import('../../ragConversation/conversationExecutionNative')
 >('../../ragConversation/conversationExecutionNative');

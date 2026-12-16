@@ -3,7 +3,7 @@ import type { RecordRepository, SqlDatabase } from '@orot/storage';
 import { createDailyReportSourceResolver } from '../../aiFeatures/integration/dailyReportSources';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
-import { localData } from '../../aiFeatures/integration/featureServiceFixtures';
+import { localData } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { loadSavedVisitQuestionState } from '../../aiFeatures/integration/savedVisitQuestions';
 import { createSummaryArtifactDiscovery } from '../../aiFeatures/integration/summaryArtifactDiscovery';
 import { createLocalHealthEvidenceRepository } from '../../healthEvidence/localEvidenceRepository';

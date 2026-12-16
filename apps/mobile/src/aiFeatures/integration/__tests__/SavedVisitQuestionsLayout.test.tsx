@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/safeArea';
 import {
   fireEvent,
   render,
@@ -12,10 +13,6 @@ import { useNextVisitQuestionsRoute } from '../useNextVisitQuestionsRoute';
 import type { NextVisitQuestionsRouteProps } from '../NextVisitQuestionsRoute.types';
 
 jest.mock('../useNextVisitQuestionsRoute');
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 const route = jest.mocked(useNextVisitQuestionsRoute);
 

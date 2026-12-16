@@ -1,7 +1,7 @@
 import type { AgentMemoryService } from '@orot/agent-memory';
 import type { VisitQuestion } from '@orot/domain';
-import type { visitHealthFixture } from '../../agent/visitQuestions/testing/healthContextFixture';
-import { now } from '../../agent/visitQuestions/testing/persistenceFixtures';
+import type { visitHealthFixture } from '../../agent/visitQuestions/testSupport/healthContextFixture';
+import { now } from '../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { readVisitPeriodPolicy } from '../../storage/legacyVisitPeriodQuarantine';
 import { decodeAgentMemoryRecord } from '../../storage/agentMemoryStorageRecords';
 

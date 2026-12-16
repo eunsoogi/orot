@@ -1,3 +1,4 @@
+import '../testSupport/mockRecordingBridge';
 import {
   act,
   fireEvent,
@@ -13,13 +14,6 @@ import {
   createService,
   savedSource,
 } from '../recordingScreenSupport';
-
-jest.mock('../nativeRecordingBridge', () => ({
-  nativeRecordingBridge: {},
-  isSyntheticRecordingProbeAvailable: jest.fn(() => false),
-  prepareSyntheticRecordingProbe: jest.fn(),
-  simulateRecordingInterruption: jest.fn(),
-}));
 
 test('records and stops from the microphone control with an icon pause action', async () => {
   const { service } = createService();

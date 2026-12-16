@@ -1,4 +1,5 @@
-import { runMigrations } from '@orot/storage';
+import '../../../test-support/mocks/deviceKeychain';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { calendarFixture } from '../../aiFeatures/integration/testSupport/dailyReportCalendarTestFixture';
 import * as access from '../calendarAccessRecord';
@@ -19,11 +20,6 @@ jest.mock('../../aiFeatures/integration/openDailyReportDatabase', () => ({
   openDailyReportDatabase: jest.fn(),
 }));
 
-jest.mock('react-native-keychain', () => ({
-  ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'device-only' },
-  getGenericPassword: jest.fn(),
-  setGenericPassword: jest.fn(),
-}));
 jest.mock('../../agent/execution/consentFingerprint', () => ({
   fingerprintConsentSnapshot: async (value: string) =>
     require('node:crypto').createHash('sha256').update(value).digest('hex'),
@@ -45,7 +41,7 @@ test('a calendar-built daily report and what cites it stay shown after access is
   const connection = openSqliteTestDatabase(':memory:');
   try {
     const database = connection.database;
-    await runMigrations(database);
+    await prepareBorrowedDatabase(database);
     const { repository, saved, open, writes } = await seedCalendarDailyReport(
       database,
       { citeCalendar: true },

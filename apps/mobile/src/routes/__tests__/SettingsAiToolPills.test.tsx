@@ -1,18 +1,16 @@
+import '../../../test-support/mocks/focusedRoute';
+import '../../../test-support/mocks/hiddenSymbols';
+import '../../../test-support/mocks/navigationLeaveRegistration';
 import { act, render, screen, within } from '@testing-library/react-native';
 import { Dimensions, StyleSheet } from 'react-native';
 import {
+  conversationToolCatalog,
   projectConversationToolCatalog,
   type ConversationToolCatalog,
 } from '../../aiFeatures/integration/conversationToolCatalog';
 import type { ConversationToolDeclarations } from '../../conversationTools/conversationToolDeclarations';
 import { appColors } from '../../layout/appColors';
 import { SettingsAiToolsRoute } from '../SettingsAiToolsRoute';
-
-jest.mock('@react-navigation/native', () => ({ useIsFocused: () => true }));
-jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
-}));
 
 const pillsOf = (copyKey: string) =>
   within(screen.getByTestId(`settings-ai-tool-${copyKey}-pills`))
@@ -40,13 +38,23 @@ test('route support shows as pills from the catalog, not as text fragments', asy
     filled('음성 통화'),
     neutral('검색 동의 필요'),
   ]);
-  expect(pillsOf('statedMemory')).toEqual([
-    filled('글 대화'),
-    neutral('음성 통화 준비 중'),
-  ]);
-  // A route the tool does not use has no pill at all.
-  expect(pillsOf('answer')).toEqual([filled('글 대화')]);
-  expect(pillsOf('recordingTranscript')).toEqual([filled('글 대화')]);
+  const pending = conversationToolCatalog()
+    .groups.flatMap(group => group.tools)
+    .filter(row => row.live === 'pending')
+    .map(row => row.copyKey);
+  expect(pending).toEqual(
+    expect.arrayContaining([
+      'statedMemory',
+      'answer',
+      'recordingTranscript',
+      'visitQuestions',
+    ]),
+  );
+  for (const key of pending)
+    expect(pillsOf(key)).toEqual([
+      filled('글 대화'),
+      neutral('음성 통화 준비 중'),
+    ]);
 
   const page = screen.getByTestId('settings-ai-tools');
   for (const fragment of [
@@ -75,10 +83,9 @@ test('VoiceOver reads each row as one element with every route in words', async 
     screen.getByTestId('settings-ai-tool-statedMemory').props
       .accessibilityLabel,
   ).toMatch(/글 대화에서 지원\. 음성 통화에서는 준비 중이에요\.$/);
-  // The unsupported route has no pill but is still spoken.
   expect(
     screen.getByTestId('settings-ai-tool-answer').props.accessibilityLabel,
-  ).toMatch(/글 대화에서 지원\. 음성 통화에서는 쓰지 않아요\.$/);
+  ).toMatch(/글 대화에서 지원\. 음성 통화에서는 준비 중이에요\.$/);
 
   // Pills are text inside the row element: no role, no own focus.
   for (const pill of within(health).getAllByTestId('app-pill')) {
@@ -132,19 +139,19 @@ describe('a synthetic declaration set', () => {
     health: {
       id: 'synthetic-health',
       kind: 'read',
-      live: 'composer-prerequisite',
+      requires: ['health-context-source', 'read-consent'],
       group: 'health',
     },
     web: {
       id: 'synthetic-web',
       kind: 'read',
-      live: 'registered-with-search-consent',
+      requires: ['search-consent', 'read-consent'],
       group: 'search',
     },
     answer: {
       id: 'synthetic-answer',
       kind: 'action',
-      live: 'write-action-pending',
+      requires: ['finalized-user-request'],
       group: 'save',
     },
   } as const satisfies ConversationToolDeclarations;
@@ -164,6 +171,10 @@ describe('a synthetic declaration set', () => {
       />,
     );
     expect(pillsOf('health')).toEqual([filled('글 대화')]);
+    // The request has a source but the registration omits the tool.
+    expect(
+      screen.getByTestId('settings-ai-tool-health').props.accessibilityLabel,
+    ).toMatch(/글 대화에서 지원\. 음성 통화에서는 쓰지 않아요\.$/);
     expect(pillsOf('answer')).toEqual([
       filled('글 대화'),
       neutral('음성 통화 준비 중'),
@@ -187,9 +198,9 @@ describe('a synthetic declaration set', () => {
 
   test('when every tool supports every route, all pills show and no summary', async () => {
     const everywhere = {
-      health: { ...declarations.health, live: 'registered' },
-      web: { ...declarations.web, live: 'registered' },
-      answer: { ...declarations.answer, live: 'registered' },
+      health: { ...declarations.health, requires: [] },
+      web: { ...declarations.web, requires: [] },
+      answer: { ...declarations.answer, requires: [] },
     } as const satisfies ConversationToolDeclarations;
     await render(
       <SettingsAiToolsRoute
@@ -203,5 +214,8 @@ describe('a synthetic declaration set', () => {
     for (const key of ['health', 'web', 'answer'])
       expect(pillsOf(key)).toEqual([filled('글 대화'), filled('음성 통화')]);
     expect(screen.queryByTestId('settings-ai-tools-live-gap')).toBeNull();
+    expect(screen.getByTestId('settings-ai-tools')).not.toHaveTextContent(
+      /지금은 글 대화에서 써요/,
+    );
   });
 });

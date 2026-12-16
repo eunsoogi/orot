@@ -3,7 +3,7 @@ import { createConversationArtifactStorage } from '../../../storage/conversation
 import { createConversationArtifactDiscovery } from '../conversationArtifactDiscovery';
 import { createSummaryArtifactDiscovery } from '../summaryArtifactDiscovery';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { localData } from '../featureServiceFixtures';
+import { localData } from './featureServiceFixtures';
 import { fingerprint } from '../evidenceUtils';
 import { createConversationSessionStorage } from '../conversationSessionStorage';
 

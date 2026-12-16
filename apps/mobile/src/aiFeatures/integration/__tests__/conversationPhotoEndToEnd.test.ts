@@ -1,6 +1,6 @@
-import { NativeModules } from 'react-native';
+import { installPhotoOriginalBridge } from '../testSupport/conversationNativeFixtures';
+import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { providerSuccess } from '@orot/model-runtime';
-import { runMigrations } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { runRagConversationTurn } from '../../../ragConversation/service';
@@ -9,17 +9,15 @@ import { createConversationPhotoInputValidator } from '../conversationPhotoInput
 import { restoreConversationArtifact } from '../restoreConversationArtifact';
 import { createConversationArtifactDiscovery } from '../conversationArtifactDiscovery';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import { publicEvidenceFixture } from '../testSupport/publicWebEvidenceTestSupport';
 import type { ConversationSubmittedInput } from '../../../ragConversation/conversationSubmittedInput';
 import type { RagConversationObserver } from '../../../ragConversation/conversationObserver';
 import { currentMedicalDocumentGeneration } from '../../../medicalDocuments/medicalDocumentLifecycle';
 test('photo-only OCR crosses explicit consent, provider, protected save and fresh restore', async () => {
   const db = openSqliteTestDatabase(':memory:');
-  const previous = NativeModules.MedicalDocumentImportModule;
-  NativeModules.MedicalDocumentImportModule = {
-    ensureMedicalDocumentOriginal: jest.fn().mockResolvedValue(undefined),
-  };
+
+  const { restore: restoreDocumentImport } = installPhotoOriginalBridge();
   const f = publicEvidenceFixture();
   const generate = jest.fn().mockResolvedValue(
     providerSuccess({
@@ -85,7 +83,7 @@ test('photo-only OCR crosses explicit consent, provider, protected save and fres
     },
   };
   try {
-    await runMigrations(db.database);
+    await prepareBorrowedDatabase(db.database);
     const storage = createConversationArtifactStorage(db.database);
     await storage.createSession('session', await storage.currentGeneration());
     const createdAt = '2026-11-13T00:00:00.000Z';
@@ -244,7 +242,7 @@ test('photo-only OCR crosses explicit consent, provider, protected save and fres
       }),
     ).toBeNull();
   } finally {
-    NativeModules.MedicalDocumentImportModule = previous;
+    restoreDocumentImport();
     db.close();
   }
 });

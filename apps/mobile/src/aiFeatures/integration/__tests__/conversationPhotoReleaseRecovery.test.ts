@@ -1,10 +1,10 @@
-import { runMigrations } from '@orot/storage';
+import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { createConversationPhotoImport } from '../../../ragConversation/conversationPhotoImport';
 import { medicalDocumentFileDeletion } from '../../../medicalDocuments/medicalDocumentNativeBridge';
 import { createConversationPhotoPreparation } from '../conversationPhotoPreparation';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import { publicEvidenceFixture } from '../testSupport/publicWebEvidenceTestSupport';
 
 test('failed unsent release fences the photo and retains failed cleanup for retry', async () => {
@@ -14,7 +14,7 @@ test('failed unsent release fences the photo and retains failed cleanup for retr
     .mockResolvedValue(undefined);
   const sourceId = '12345678-1234-4234-8234-123456789abc';
   try {
-    await runMigrations(db.database);
+    await prepareBorrowedDatabase(db.database);
     const storage = createConversationArtifactStorage(db.database);
     await storage.createSession('session', await storage.currentGeneration());
     jest

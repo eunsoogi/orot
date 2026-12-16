@@ -1,7 +1,7 @@
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import {
   createManualHistoryRepository,
   readManualHistoryEntry,
-  runMigrations,
   type SqlDatabase,
 } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
@@ -24,7 +24,7 @@ const keep = () => true;
 async function prepared() {
   const f = openSqliteTestDatabase(':memory:');
   try {
-    await runMigrations(f.database);
+    await prepareBorrowedDatabase(f.database);
     const retained = createConversationArtifactStorage(f.database);
     await retained.createSession(source.sessionId, 0);
     await retained.startRequest({ ...source, id: source.requestId });

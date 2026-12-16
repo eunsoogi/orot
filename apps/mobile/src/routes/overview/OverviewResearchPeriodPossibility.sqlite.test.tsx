@@ -1,3 +1,7 @@
+import '../../../test-support/mocks/conversationExecution';
+import '../../../test-support/mocks/ownedMemoryDatabase';
+import '../../../test-support/mocks/safeArea';
+import { installPossibilityServices } from './testSupport/overviewPossibilityServices';
 import {
   act,
   fireEvent,
@@ -10,19 +14,10 @@ import { AppState } from 'react-native';
 import { createRecordRepository } from '@orot/storage';
 import App from '../../../App';
 import { healthObservation } from '../../../../../packages/storage/__tests__/localQueryTestSupport';
-import * as AppAi from '../AppConversationScene';
-import { conversationSavedHistoryDisplayOption } from '../../aiFeatures/integration/conversationSavedHistoryDisplayOption';
-import { createAiFeatureServices } from '../../aiFeatures/integration/featureServices';
-import { consent } from '../../aiFeatures/integration/featureServiceFixtures';
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
-import * as possibility from '../../generatedReports/readLatestOwnedPossibility';
 import { commitObservedCommonPage } from '../../healthkit/commonObservations/commitObservedCommonPage';
 import { answer } from '../../ragConversation/testSupport/structuredPossibilityReportFixture';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
-import {
-  isCurrentLocalAgentMemoryDatabase,
-  openLocalAgentMemoryDatabase,
-} from '../../storage/secureDatabase';
 import { syntheticTurn } from '../../storage/testSupport/toolAppendAttributionFixture';
 import {
   earlierAnswerId,
@@ -34,17 +29,8 @@ import {
   openFixture,
 } from './testSupport/overviewPossibilityFixture';
 
-jest.mock('../../ragConversation/conversationExecutionNative');
 jest.mock('../../backup/backupSupport', () => ({
   prepareBackupSupport: jest.fn(async () => 'ready'),
-}));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
-jest.mock('../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-  isCurrentLocalAgentMemoryDatabase: jest.fn(),
 }));
 
 registerOverviewNativeSceneFixture();
@@ -83,28 +69,7 @@ test.each([
       toExclusive: '2012-02-03T00:00:00Z',
       originSession: syntheticTurn.sessionId,
     });
-    const actual = AppAi.useAppAiServices;
-    const services = {
-      ...createAiFeatureServices(consent, {}),
-      sendRagMessage: send,
-      conversationSessionOptions: () => ({
-        ...data.sessionOptions(true),
-        readSavedHistoryDisplay: conversationSavedHistoryDisplayOption(
-          async () => data.storage,
-        ),
-      }),
-    };
-    const supplied = jest
-      .spyOn(AppAi, 'useAppAiServices')
-      .mockImplementation(dependencies => ({
-        ...actual(dependencies),
-        services,
-      }));
-    jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue(data.database);
-    jest
-      .mocked(isCurrentLocalAgentMemoryDatabase)
-      .mockImplementation(candidate => candidate === data.database);
-    const read = jest.spyOn(possibility, 'readLatestOwnedPossibility');
+    const { supplied, read } = installPossibilityServices(data, send);
     let view: Awaited<ReturnType<typeof render>> | undefined;
     try {
       const tools = createConversationArtifactStorage(data.database);

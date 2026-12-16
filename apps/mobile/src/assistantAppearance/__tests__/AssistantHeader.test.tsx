@@ -7,9 +7,11 @@ let mockFocused = true;
 let mockName: string | null = '오롯';
 const mockEdit = jest.fn();
 const mockAvatar = jest.fn((_props: unknown) => null);
-jest.mock('@react-navigation/native', () => ({
-  useIsFocused: () => mockFocused,
-}));
+jest.mock('@react-navigation/native', () =>
+  require('../../../test-support/navigationMock').navigationMock(
+    () => mockFocused,
+  ),
+);
 jest.mock('../AssistantAppearanceProvider', () => ({
   useAssistantAppearance: () => ({
     value: { avatar: 'star', name: mockName },

@@ -7,6 +7,7 @@ import type { GroundedRagAnswer } from '../../ragConversation/task';
 import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
 import { openSavedGeneratedReportReferences } from '../../memory/openSavedGeneratedReportReferences';
 import { t } from '../../i18n';
+import { reportBookmarkAvailable } from './conversationSaveAvailability';
 
 const exactTarget = (value: unknown, target: string) =>
   Boolean(
@@ -31,20 +32,13 @@ export function conversationHealthSummaryBookmarkAction(
   const possibility = !ordinary ? observer?.possibilityBookmark : undefined;
   const bookmark = ordinary ?? possibility;
   const confirm = observer?.confirmHistorySave;
-  const owner = observer?.retentionSession;
   let committed = false;
   let approved: { signal: AbortSignal; operation?: Operation } | undefined;
   if (
+    !reportBookmarkAvailable(observer, expectedRunId) ||
     !observer ||
     !bookmark ||
-    !confirm ||
-    !owner ||
-    owner.id !== bookmark.lease.id ||
-    owner.version !== bookmark.lease.version ||
-    observer.inputOrigin !== 'composer' ||
-    observer.photoInput ||
-    observer.selectedRecordingTranscript ||
-    (possibility && (!expectedRunId || observer.expectedVoiceSelection))
+    !confirm
   )
     return {
       actions: [] as LocalActionTool[],

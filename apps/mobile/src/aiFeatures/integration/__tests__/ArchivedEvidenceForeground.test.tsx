@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/conversationExecution';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import { AppState, type AppStateStatus } from 'react-native';
 import { conversationExecutionNative } from '../../../ragConversation/conversationExecutionNative';
@@ -8,10 +9,6 @@ import {
 } from '../../../storage/localDataClearEvents';
 import { useEvidenceSourceDetailRead } from '../useEvidenceSourceDetailRead';
 import type { EvidenceSourceReadResult } from '../evidenceRegistry';
-
-jest.mock('../../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
 
 test.each(['lock', 'delete', 'local clear', 'owner-only replacement'])(
   'settled archive evidence survives ordinary resumption and %s',

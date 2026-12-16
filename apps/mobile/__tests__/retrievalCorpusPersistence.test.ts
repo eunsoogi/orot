@@ -1,6 +1,4 @@
-jest.mock('../src/storage/secureDatabase', () => ({
-  openLocalStorage: jest.fn(),
-}));
+import '../test-support/mocks/localStorage';
 
 import { openEncryptedStorage } from '@orot/storage';
 import type { EvidenceChunk } from '@orot/rag';

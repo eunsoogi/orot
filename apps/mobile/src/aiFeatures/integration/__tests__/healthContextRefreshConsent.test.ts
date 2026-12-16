@@ -8,7 +8,7 @@ import {
   makeProvider,
 } from '../../../../../../packages/agent-runtime/__tests__/multiAgent-external-evidence-fixtures';
 import { toolsFor } from '../featureServiceExecution';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { healthContextDays } from '../../../healthEvidence/healthContext/window';
 import type { HealthContextReader } from '../../../healthEvidence/healthContext/reader';

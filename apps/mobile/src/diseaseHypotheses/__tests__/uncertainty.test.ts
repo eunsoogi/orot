@@ -4,7 +4,7 @@ import {
   completeInventory,
   hypothesis,
   workflowOptionsFor,
-} from '../taskTestSupport';
+} from '../testSupport/taskTestSupport';
 
 beforeEach(() => {
   jest

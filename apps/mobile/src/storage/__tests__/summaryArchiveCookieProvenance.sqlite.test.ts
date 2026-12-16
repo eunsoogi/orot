@@ -1,4 +1,5 @@
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
+import { createRecordRepository } from '@orot/storage';
 import {
   join,
   mkdtempSync,
@@ -76,7 +77,7 @@ function diskFixture() {
     },
     count: () => transactions,
     async prepare() {
-      await runMigrations(owner);
+      await prepareBorrowedDatabase(owner);
       await completeCanonicalLocalStorageSetup(
         owner,
         createRecordRepository(owner),

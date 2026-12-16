@@ -10,7 +10,7 @@ import {
   oldQuestion,
   repository,
   sourceRecord,
-} from '../testing/persistenceFixtures';
+} from '../testSupport/persistenceFixtures';
 
 test('replaces only this appointment list and writes a source-linked human-reviewed memory', async () => {
   const fixture = repository({

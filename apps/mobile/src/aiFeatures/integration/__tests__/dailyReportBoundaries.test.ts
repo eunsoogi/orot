@@ -1,7 +1,7 @@
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { HealthObservationSchema } from '@orot/domain';
 import { InMemoryFakeLanguageModelProvider } from '@orot/model-runtime';
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { createDailyReportService } from '../dailyReportService';
 import type { SelectedAiResolution } from '../provider';
 import {
@@ -56,9 +56,7 @@ const request = () => ({
 });
 
 test('readmits a corrected source with fresh exact consent before its only model dispatch', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const repo = createRecordRepository(connection.database);
     await repo.put('health_observation', observation);
     const ai = selected(true);
@@ -91,15 +89,11 @@ test('readmits a corrected source with fresh exact consent before its only model
         )
       ).rows,
     ).toHaveLength(1);
-  } finally {
-    connection.close();
-  }
+  });
 });
 
 test('reuses only when saved sources are allowed by the current scope', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     await createRecordRepository(connection.database).put(
       'health_observation',
       observation,
@@ -120,15 +114,11 @@ test('reuses only when saved sources are allowed by the current scope', async ()
     expect(
       (await service({ ...request(), scope: { sourceIds: ['first'] } })).status,
     ).toBe('reused');
-  } finally {
-    connection.close();
-  }
+  });
 });
 
 test('keeps conflicting same-instant measurements even when the model selects one', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const repo = createRecordRepository(connection.database);
     await repo.put('health_observation', observation);
     await repo.put('health_observation', {
@@ -160,9 +150,7 @@ test('keeps conflicting same-instant measurements even when the model selects on
         }),
       ]),
     );
-  } finally {
-    connection.close();
-  }
+  });
 });
 
 test('does not classify different sub-millisecond instants as conflicting', () => {
@@ -197,9 +185,7 @@ test('treats differing units as incomparable rather than contradictory', () => {
 });
 
 test('summarizes conflicting samples without omitting member provenance', async () => {
-  const connection = openSqliteTestDatabase(':memory:');
-  try {
-    await runMigrations(connection.database);
+  await withMigratedDatabase(async connection => {
     const repo = createRecordRepository(connection.database);
     for (let index = 0; index < 10; index++)
       await repo.put('health_observation', {
@@ -227,7 +213,5 @@ test('summarizes conflicting samples without omitting member provenance', async 
         }),
       ]),
     );
-  } finally {
-    connection.close();
-  }
+  });
 });

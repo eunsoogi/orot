@@ -7,7 +7,7 @@ import { HealthObservationSchema } from '@orot/domain';
 import type { ExecutionConsentPort } from '@orot/agent-runtime';
 import { InMemoryFakeLanguageModelProvider } from '@orot/model-runtime';
 import { createDailyReportService } from '../dailyReportService';
-import { event } from '../../../calendar/calendarTestUtils';
+import { event } from '../../../calendar/testSupport/calendarTestUtils';
 import { readCalendarRangeSnapshot } from '../../../calendar/calendarRangeSnapshot';
 import type {
   CalendarRangeEvent,

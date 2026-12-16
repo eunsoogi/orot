@@ -1,4 +1,5 @@
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import {
   join,
@@ -44,7 +45,7 @@ async function setup(path = ':memory:') {
   };
   const owner = guardedNativeDatabase(sqlite.database, undefined, terminal);
   try {
-    await runMigrations(owner);
+    await prepareBorrowedDatabase(owner);
     await completeCanonicalLocalStorageSetup(
       owner,
       createRecordRepository(owner),

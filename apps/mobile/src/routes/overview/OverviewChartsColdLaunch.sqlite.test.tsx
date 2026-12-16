@@ -1,3 +1,5 @@
+import '../../../test-support/mocks/focusedNavigator';
+import { installNativeModule } from '../../../test-support/installNativeModule';
 import { open, type DB } from '@op-engineering/op-sqlite';
 import {
   act,
@@ -6,7 +8,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react-native';
-import { AppState, NativeModules } from 'react-native';
+import { AppState } from 'react-native';
 import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
 import { readIsolatedOverview } from '../../storage/secureDatabase';
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
@@ -22,36 +24,34 @@ import {
   seedOverviewChartSamples,
   captureColdChartTrace,
 } from './testSupport/overviewReadOnlySnapshotFixture';
-jest.mock('@react-navigation/native', () => ({
-  ...jest.requireActual('@react-navigation/native'),
-  useIsFocused: () => true,
-}));
-jest.mock('@op-engineering/op-sqlite', () => ({
-  IOS_LIBRARY_PATH: 'synthetic-only',
-  isSQLCipher: () => true,
-  open: jest.fn(),
-}));
-jest.mock('../../storage/secureDatabase', () => ({
-  readIsolatedOverview: jest.fn(),
-  openLocalAgentMemoryDatabase: jest.fn(),
-}));
+jest.mock('@op-engineering/op-sqlite', () =>
+  require('../../../test-support/opSqliteMock').opSqliteMock('synthetic-only'),
+);
+jest.mock('../../storage/secureDatabase', () =>
+  require('../../../test-support/secureDatabaseMock').secureDatabaseMock(
+    'readIsolatedOverview',
+    'openLocalAgentMemoryDatabase',
+  ),
+);
 test.each(['healthy', 'startup-writer', 'native-locked', 'empty'] as const)(
   'stock selected charts and Recent Changes distinguish cold readiness and empty without an app protection gate [%s]',
   async mode => {
-    const previous = NativeModules.ConversationExecutionModule;
     const initialPhase = AppState.currentState;
     const fixture = openOpSqliteFileQueue();
     const app = captureOverviewAppState();
     // A native lock report is no display approval: the chart reads the store.
     const unlocked = mode !== 'native-locked';
     const protectedDataAvailable = jest.fn(async () => unlocked);
-    NativeModules.ConversationExecutionModule = {
-      addListener: jest.fn(),
-      removeListeners: jest.fn(),
-      protectedDataAvailable,
-      encounterProtectedDataGeneration: async () =>
-        '00000000-0000-4000-8000-000000000001',
-    };
+    const restoreExecution = installNativeModule(
+      'ConversationExecutionModule',
+      {
+        addListener: jest.fn(),
+        removeListeners: jest.fn(),
+        protectedDataAvailable,
+        encounterProtectedDataGeneration: async () =>
+          '00000000-0000-4000-8000-000000000001',
+      },
+    );
     await fixture.database.execute('PRAGMA journal_mode=WAL');
     const repo = await seed(fixture.database);
     await saveOverviewMetricSelection(repo, ['steps', 'sleep', 'bodyMass']);
@@ -176,7 +176,7 @@ test.each(['healthy', 'startup-writer', 'native-locked', 'empty'] as const)(
       releaseSteps.release();
       app.restore();
       AppState.currentState = initialPhase;
-      NativeModules.ConversationExecutionModule = previous;
+      restoreExecution();
       await fixture.close();
     }
   },

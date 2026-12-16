@@ -1,3 +1,4 @@
+import '../../../test-support/mocks/hiddenSymbols';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { type ComponentProps } from 'react';
 import { AppState } from 'react-native';
@@ -7,7 +8,6 @@ import type { ManualHistoryScreenRecord } from '../../manualHistory/types';
 import { SavedMemoryBrowser } from '../SavedMemoryBrowser';
 import { unifySavedMemories } from '../unifiedSavedMemories';
 
-jest.mock('../../layout/AppSymbol', () => ({ AppSymbol: () => null }));
 const mockRowPress = new Map<string, () => void>();
 jest.mock('../../layout/MaterialLibraryRows', () => {
   const original = jest.requireActual<

@@ -1,18 +1,19 @@
+import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
 import type { HealthSummaryGenerationInput } from './healthSummaryGenerationInput';
 export type { FinalReply } from './healthSummaryGenerationInput';
 import {
   healthSummaryGenerationStageTimes,
   fixtureNow,
 } from './healthSummaryGenerationStageTimes';
-import { NativeModules } from 'react-native';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { installProviderDiagnosticsBridge } from '../../../../test-support/providerDiagnosticsBridge';
+import { createRecordRepository } from '@orot/storage';
 import type {
   JsonObject,
   LanguageModelRequest,
   LanguageModelResponse,
 } from '@orot/model-runtime';
 import { providerSuccess } from '@orot/model-runtime';
-import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../../healthEvidence/testSupport/localEvidenceTestSupport';
 import { createLocalEvidenceData } from '../../../healthEvidence/localEvidenceData';
 import { createLocalHealthEvidenceRepository } from '../../../healthEvidence/localEvidenceRepository';
 import { passThroughRag } from '../../../medicalDocuments/testSupport/syntheticCheckupDocument';
@@ -26,7 +27,7 @@ import { restoreHealthSummary } from '../restoreHealthSummary';
 import { createHealthSummaryService } from '../healthSummaryService';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import type { AiFeatureLocalData } from '../localData';
-import { consent } from '../featureServiceFixtures';
+import { consent } from './featureServiceFixtures';
 import {
   allowedCitations,
   responseSchema,
@@ -53,19 +54,17 @@ export async function runHealthSummaryGeneration(
 ) {
   const { database, close } = createHealthEvidenceTestDatabase();
   const diagnostics: string[] = [];
-  const previous = NativeModules.OrotProviderDiagnostics;
-  NativeModules.OrotProviderDiagnostics = {
-    enabled: true,
-    report: (feature: string, stage: string, outcome: string) =>
+  const restoreDiagnostics = installProviderDiagnosticsBridge(
+    (feature: string, stage: string, outcome: string) =>
       diagnostics.push(`${feature}:${stage}:${outcome}`),
-  };
+  );
   const marks: Record<string, number> = {};
   const model: { start: number; end: number; final: boolean }[] = [];
   const requestStages: (
     'lookup' | 'readiness' | 'source-selector' | 'other'
   )[] = [];
   try {
-    await runMigrations(database);
+    await prepareBorrowedDatabase(database);
     records = createRecordRepository(database);
     await (input.scenario?.replaceDefaultRecords ?? seedRecords)(database);
     await input.seedAdditionalRecords?.(database);
@@ -243,7 +242,7 @@ export async function runHealthSummaryGeneration(
       stages: healthSummaryGenerationStageTimes(marks, model),
     };
   } finally {
-    NativeModules.OrotProviderDiagnostics = previous;
+    restoreDiagnostics();
     records = undefined;
     close();
   }

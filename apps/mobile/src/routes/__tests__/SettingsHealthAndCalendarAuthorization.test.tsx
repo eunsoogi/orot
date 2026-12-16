@@ -1,13 +1,10 @@
+import '../../../test-support/mocks/navigationLeaveRegistration';
 import '../testSupport/activeSettingsSyncProtection';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AppState, type AppStateStatus } from 'react-native';
 import { emptyCalendarAutoSyncState } from '../../calendar/calendarAutoSync';
 import { deferred } from '../../calendar/testSupport/calendarAutoSyncFixtures';
 import { SettingsSyncStatusRoute } from '../SettingsSyncStatusRoute';
-
-jest.mock('../../navigation', () => ({
-  useNavigationLeaveStateRegistration: jest.fn(),
-}));
 
 test('the explicit Sync serializes permission sheets but not health and calendar imports', async () => {
   const originalPhase = AppState.currentState;

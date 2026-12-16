@@ -1,11 +1,11 @@
+import '../../../test-support/mocks/hiddenSymbols';
 import type { ReactElement, ReactNode } from 'react';
-import type { StyleProp, ViewStyle } from 'react-native';
+
 import { StyleSheet } from 'react-native';
 import { render } from '@testing-library/react-native';
 import { StartupStoredDataRecoveryScreen } from '../../appEntry/StartupStoredDataRecoveryScreen';
 import { VoiceConversationScreen } from '../../voiceConversation/VoiceConversationScreen';
 
-jest.mock('../AppSymbol', () => ({ AppSymbol: () => null }));
 jest.mock('../../navigation/NavigationModal', () => ({
   NavigationModal: ({ children }: { children: ReactNode }) => children,
 }));
@@ -14,36 +14,13 @@ let mockSafeRight = 0;
 
 // Full-screen surfaces outside the navigation shell see a right sidebar only
 // as the physical right safe area.
-jest.mock('react-native-safe-area-context', () => {
-  const React = require('react') as typeof import('react');
-  const { View } = require('react-native') as typeof import('react-native');
-  return {
-    useSafeAreaInsets: () => ({
-      top: 0,
-      right: mockSafeRight,
-      left: 0,
-      bottom: 34,
-    }),
-    useSafeAreaFrame: () => ({ x: 0, y: 0, width: 466, height: 678 }),
-    SafeAreaProvider: ({ children }: { children?: ReactNode }) =>
-      React.createElement(React.Fragment, null, children),
-    SafeAreaView: (props: {
-      children?: ReactNode;
-      edges?: readonly string[];
-      style?: StyleProp<ViewStyle>;
-      testID?: string;
-    }) =>
-      React.createElement(
-        View,
-        {
-          accessibilityHint: props.edges?.join(','),
-          style: props.style,
-          testID: props.testID,
-        },
-        props.children,
-      ),
-  };
-});
+jest.mock('react-native-safe-area-context', () =>
+  require('../../../test-support/safeAreaMock').framedSafeAreaMock(
+    { width: 466, height: 678 },
+    () => ({ top: 0, right: mockSafeRight, left: 0, bottom: 34 }),
+    true,
+  ),
+);
 
 afterEach(() => {
   mockSafeRight = 0;

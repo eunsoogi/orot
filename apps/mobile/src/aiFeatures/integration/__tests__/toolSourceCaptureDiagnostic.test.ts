@@ -1,10 +1,8 @@
-import { NativeModules } from 'react-native';
+import { mockNativeModulePerTest } from '../../../../test-support/installNativeModule';
 import { observeCapturedToolSource } from '../toolSourceCaptureDiagnostic';
 import { RetainedSourceInvalidError } from '../retainedSourceError';
 
-afterEach(() => {
-  delete NativeModules.OrotProviderDiagnostics;
-});
+const setDiagnostics = mockNativeModulePerTest('OrotProviderDiagnostics');
 
 test.each([
   ['The cited source changed before saving.', 'tool_cited_changed'],
@@ -28,7 +26,7 @@ test.each([
   ['__proto__', 'other'],
 ])('emits only the exact closed category for %s', async (message, code) => {
   const report = jest.fn();
-  NativeModules.OrotProviderDiagnostics = { report };
+  setDiagnostics({ report });
   const error = new RetainedSourceInvalidError(message);
   await expect(
     observeCapturedToolSource('personal_record', async () => {
@@ -49,7 +47,7 @@ test.each([
   'uses the fixed %s kind without reading source identifiers',
   async (kind, stage) => {
     const report = jest.fn();
-    NativeModules.OrotProviderDiagnostics = { report };
+    setDiagnostics({ report });
     const error = new Error('private value');
     await expect(
       observeCapturedToolSource(kind, async () => {
@@ -64,7 +62,7 @@ test('success is silent and a throwing diagnostic sink preserves the original er
   const report = jest.fn(() => {
     throw new Error('sink');
   });
-  NativeModules.OrotProviderDiagnostics = { report };
+  setDiagnostics({ report });
   const value = { private: 'synthetic data' };
   expect(
     await observeCapturedToolSource('personal_record', async () => value),

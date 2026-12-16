@@ -1,11 +1,11 @@
+import { installProviderDiagnosticsBridge } from '../../../test-support/providerDiagnosticsBridge';
 import { renderHook } from '@testing-library/react-native';
-import { NativeModules } from 'react-native';
 import type { DisplayMessage } from '../conversationDisplayMessage';
 import { useConversationFinalCommitDiagnostic } from '../conversationFinalCommitDiagnostic';
 
 test('marks a live answer commit, not pending, restored, hidden, or repaint output', async () => {
   const report = jest.fn();
-  NativeModules.OrotProviderDiagnostics = { enabled: true, report };
+  const restoreDiagnostics = installProviderDiagnosticsBridge(report);
   const answer: DisplayMessage = {
     id: 1,
     role: 'assistant',
@@ -41,6 +41,6 @@ test('marks a live answer commit, not pending, restored, hidden, or repaint outp
       ['rag', 'conversation_final_react_commit', 'completed'],
     ]);
   } finally {
-    delete NativeModules.OrotProviderDiagnostics;
+    restoreDiagnostics();
   }
 });

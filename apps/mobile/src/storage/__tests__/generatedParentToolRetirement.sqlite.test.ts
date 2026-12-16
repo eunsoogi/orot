@@ -1,5 +1,4 @@
-import { runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
 import { setupConversationToolGuards } from '../conversationToolGuards';
 
 const owners = [
@@ -10,9 +9,7 @@ const owners = [
 test.each(owners)(
   'upgrades %s to the source index and preserves exact saved call retirement',
   async (table, kind) => {
-    const { database, close } = openSqliteTestDatabase(':memory:');
-    try {
-      await runMigrations(database);
+    await withMigratedDatabase(async ({ database }) => {
       for (const ddl of [
         'CREATE TABLE conversation_tool_events(session_id TEXT NOT NULL, message_id TEXT NOT NULL, run_id TEXT NOT NULL, call_id TEXT NOT NULL, PRIMARY KEY(session_id, run_id, call_id))',
         'CREATE TABLE IF NOT EXISTS agent_memory_removed_sources(source_id TEXT PRIMARY KEY)',
@@ -129,8 +126,6 @@ test.each(owners)(
       expect(
         (await read('conversation_tool_dependencies')).rows,
       ).not.toContainEqual(removed);
-    } finally {
-      close();
-    }
+    });
   },
 );

@@ -6,7 +6,7 @@ import {
 } from '../autoSyncCheckpoint';
 import { MemoryObservationRepository } from '../commonObservations/testSupport';
 import { healthKitSampleChangesCheckpointKey } from '../sampleChangesCheckpoint';
-import { page, sample } from '../sleep/sleepImporterFixtures';
+import { page, sample } from '../sleep/testSupport/sleepImporterFixtures';
 
 const now = '2026-10-18T12:00:00.000Z';
 

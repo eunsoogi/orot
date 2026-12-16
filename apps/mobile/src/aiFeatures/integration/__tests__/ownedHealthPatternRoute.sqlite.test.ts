@@ -1,4 +1,5 @@
-import { AppState, NativeModules } from 'react-native';
+import { installNativeModule } from '../../../../test-support/installNativeModule';
+import { AppState } from 'react-native';
 import {
   InMemoryFakeLanguageModelProvider,
   providerSuccess,
@@ -32,13 +33,15 @@ for (const failure of [
       const phase = AppState.currentState;
       AppState.currentState = 'active';
       let generation = 'a1b2c3d4-a1b2-a1b2-a1b2-123456789abc';
-      const foundNative = NativeModules.ConversationExecutionModule;
-      NativeModules.ConversationExecutionModule = {
-        protectedDataAvailable: async () => true,
-        encounterProtectedDataGeneration: async () => generation,
-        addListener() {},
-        removeListeners() {},
-      };
+      const restoreExecution = installNativeModule(
+        'ConversationExecutionModule',
+        {
+          protectedDataAvailable: async () => true,
+          encounterProtectedDataGeneration: async () => generation,
+          addListener() {},
+          removeListeners() {},
+        },
+      );
       let sessions: ReturnType<typeof createConversationSessions> | undefined;
       try {
         await prepareReportDatabase(f.database);
@@ -238,7 +241,7 @@ for (const failure of [
       } finally {
         sessions?.dispose();
         bindCanonicalEvidenceOwner(() => undefined);
-        NativeModules.ConversationExecutionModule = foundNative;
+        restoreExecution();
         AppState.currentState = phase;
         f.close();
       }

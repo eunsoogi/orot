@@ -20,7 +20,7 @@ import { generatedArtifactSource } from '../../../aiFeatures/integration/visitQu
 import { registerSavedGeneratedSources } from '../../../aiFeatures/integration/savedVisitQuestionGeneratedSources';
 import { createSummaryArtifactDiscovery } from '../../../aiFeatures/integration/summaryArtifactDiscovery';
 import { LocalEvidenceReferenceRegistry } from '../../../aiFeatures/integration/evidenceRegistry';
-import { localData } from '../../../aiFeatures/integration/featureServiceFixtures';
+import { localData } from '../../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { createSymptomSummaryStorage } from '../../../storage/symptomSummaryStorage';
 import { assertGeneratedVisitQuestionSource } from '../generatedVisitQuestionValidation';
 import { citation } from '../../../aiFeatures/integration/testSupport/visitQuestionsRouteSaveFixtures';

@@ -7,7 +7,7 @@ beforeEach(() => {
 import {
   futureOverviewVisit,
   renderOverviewGenerator,
-} from '../test-helpers/overviewGeneratorHarness';
+} from '../test-support/overviewGeneratorHarness';
 const featureServices =
   require('../src/aiFeatures/integration/featureServices') as typeof import('../src/aiFeatures/integration/featureServices');
 import type { AiFeatureServices } from '../src/aiFeatures/integration/featureServices';

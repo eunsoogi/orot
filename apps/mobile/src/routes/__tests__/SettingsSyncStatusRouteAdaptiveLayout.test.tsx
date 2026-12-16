@@ -1,4 +1,6 @@
+import '../../../test-support/mocks/bottomSafeArea';
 import '../testSupport/activeSettingsSyncProtection';
+import { mockMeasureInWindow } from '../../../test-support/measureInWindow';
 import {
   act,
   fireEvent,
@@ -6,8 +8,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react-native';
-import type { ReactNode } from 'react';
-import { AppState, Dimensions, StyleSheet, View } from 'react-native';
+import { AppState, Dimensions, StyleSheet } from 'react-native';
 import { emptyCalendarAutoSyncState } from '../../calendar/calendarAutoSync';
 import { requestAndSyncLocalHealthKit } from '../../healthkit/autoSyncLocal';
 import { AppRouteContent } from '../AppRouteContent';
@@ -28,42 +29,19 @@ jest.mock('../../healthkit/autoSyncLocal', () => ({
     return { status: 'complete', attemptedFeatures: ['sleep'] };
   }),
 }));
-const measurableView = View as unknown as {
-  prototype: {
-    measureInWindow: (
-      callback: (x: number, y: number, width: number, height: number) => void,
-    ) => void;
-  };
-};
+
 const hostBounds = new Map<
   string,
   { readonly x: number; readonly width: number }
 >();
-jest
-  .spyOn(measurableView.prototype, 'measureInWindow')
-  .mockImplementation(function (
-    this: { readonly props: { readonly testID?: string } },
-    callback,
-  ) {
-    const bounds = hostBounds.get(this.props.testID ?? '');
-    if (bounds) callback(bounds.x, 0, bounds.width, 600);
-  });
-jest.mock('react-native-safe-area-context', () => {
-  const React = require('react') as typeof import('react');
-  return {
-    SafeAreaInsetsContext: React.createContext({
-      top: 0,
-      left: 0,
-      right: 0,
-      bottom: 34,
-    }),
-    useSafeAreaInsets: () => ({ top: 0, left: 0, right: 0, bottom: 34 }),
-    SafeAreaProvider: ({ children }: { children?: ReactNode }) =>
-      React.createElement(React.Fragment, null, children),
-    SafeAreaView: ({ children }: { children?: ReactNode }) =>
-      React.createElement(React.Fragment, null, children),
-  };
+mockMeasureInWindow(function (
+  this: { readonly props: { readonly testID?: string } },
+  callback,
+) {
+  const bounds = hostBounds.get(this.props.testID ?? '');
+  if (bounds) callback(bounds.x, 0, bounds.width, 600);
 });
+
 const originalWindow = Dimensions.get('window');
 const originalScreen = Dimensions.get('screen');
 const viewport = (width: number, fontScale = 1) => ({

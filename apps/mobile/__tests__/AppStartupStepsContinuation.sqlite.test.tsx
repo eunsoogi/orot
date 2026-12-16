@@ -2,7 +2,7 @@ import { setColdOverviewOwner } from '../test-support/coldOverviewOwnerAppMocks'
 import { act, render, screen } from '@testing-library/react-native';
 import { createRecordRepository } from '@orot/storage';
 import App from '../App';
-import { createAppointmentStore } from '../test-helpers/appointmentStore';
+import { createAppointmentStore } from '../test-support/appointmentStore';
 import { appearanceStore } from '../src/assistantAppearance/appearanceStore';
 import { rootURLBridge } from '../src/appEntry/rootURLBridge';
 import { startupSplashCeilingMs } from '../src/appEntry/StartupOverviewCanonicalEntry';

@@ -15,6 +15,7 @@ import type { GroundedRagAnswer } from '../../ragConversation/task';
 import type { ConversationHistorySave } from '../../storage/conversationHealthHistory';
 import type { ConversationActionIdentity } from '../../storage/conversationActionReceipt';
 import { t } from '../../i18n';
+import { authoredMemoryAvailable } from './conversationSaveAvailability';
 
 type ConfirmTerminal = NonNullable<
   MultiAgentWorkflowOptions<GroundedRagAnswer>['confirmTerminalLocalAction']
@@ -75,17 +76,10 @@ export function conversationAuthoredMemoryAction(input: {
     confirmTerminal: undefined as ConfirmTerminal | undefined,
   };
   if (
-    observer?.inputOrigin !== 'composer' ||
-    observer.photoInput ||
-    observer.selectedRecordingTranscript ||
+    !authoredMemoryAvailable({ data, observer, standing, terminal }) ||
+    !observer ||
     !requestId ||
-    !owner ||
-    (!standing && !confirm) ||
-    (standing && !terminal) ||
-    (terminal
-      ? !terminal.owner.current() || !data.confirmAuthoredMemoryTerminal
-      : !model?.isCurrent && !onDeviceOwner?.current()) ||
-    !data.saveConversationHistory
+    !owner
   )
     return result;
   // Bind the advertised note and the accepted input to the same current turn.

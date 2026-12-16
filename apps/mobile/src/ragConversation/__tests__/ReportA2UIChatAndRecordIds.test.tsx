@@ -15,7 +15,7 @@ import {
 } from '../../aiFeatures/integration/conversationDailyReportText';
 import { GeneratedReportContent } from '../../generatedReports/GeneratedReportContent';
 import { projectGeneratedSummaryDetail } from '../../generatedReports/summaryDetail';
-import { reference } from '../../diseaseHypotheses/taskTestSupport';
+import { reference } from '../../diseaseHypotheses/testSupport/taskTestSupport';
 import { ConversationMessage } from '../ConversationMessage';
 import { possibilityReportTemplate } from '../conversationReportTemplate';
 import {

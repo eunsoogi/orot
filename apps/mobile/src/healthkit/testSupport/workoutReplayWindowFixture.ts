@@ -6,7 +6,7 @@ import {
   type HealthKitAutoSyncFeature,
 } from '../autoSyncCheckpoint';
 import { healthKitSampleChangesCheckpointKey } from '../sampleChangesCheckpoint';
-import { observedAt } from '../commonObservations/testSyncSupport';
+import { observedAt } from '../commonObservations/testSupport/sync';
 import type { HealthKitNativeModule } from '../types';
 
 type Request = Parameters<HealthKitNativeModule['querySampleChanges']>[0];

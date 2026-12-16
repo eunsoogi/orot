@@ -1,12 +1,11 @@
+import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
 import {
   createManualHistoryRepository,
   createRecordRepository,
-  runMigrations,
 } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createSymptomSummaryStorage } from '../symptomSummaryStorage';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
-import { reference as historyReference } from '../../diseaseHypotheses/taskTestSupport';
+import { reference as historyReference } from '../../diseaseHypotheses/testSupport/taskTestSupport';
 import { saveReviewedVisitQuestions } from '../../agent/visitQuestions/persistence';
 import {
   localEvidenceFingerprint,
@@ -16,7 +15,7 @@ import {
   appointment,
   candidate,
   now,
-} from '../../agent/visitQuestions/testing/persistenceFixtures';
+} from '../../agent/visitQuestions/testSupport/persistenceFixtures';
 
 const reference = {
   sourceKind: 'generated_artifact' as const,
@@ -32,9 +31,7 @@ const reference = {
 test.each(['delete', 'invalidate', 'correct', 'upgrade'] as const)(
   'a reviewed visit question follows generated parent %s',
   async action => {
-    const connection = openSqliteTestDatabase(':memory:');
-    try {
-      await runMigrations(connection.database);
+    await withMigratedDatabase(async connection => {
       const history = createManualHistoryRepository(connection.database);
       const entry = await history.create({
         kind: 'note',
@@ -185,8 +182,6 @@ test.each(['delete', 'invalidate', 'correct', 'upgrade'] as const)(
           )
         ).rows,
       ).toHaveLength(1);
-    } finally {
-      connection.close();
-    }
+    });
   },
 );

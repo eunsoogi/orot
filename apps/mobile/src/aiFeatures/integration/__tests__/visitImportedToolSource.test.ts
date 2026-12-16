@@ -1,16 +1,16 @@
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { HealthObservationSchema } from '@orot/domain';
 import { chunkStructuredRecord } from '@orot/rag';
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { mapRagHitToVisitQuestionEvidence } from '../../../agent/visitQuestions/evidence';
 import { createLocalHealthEvidenceRepository } from '../../../healthEvidence/localEvidenceRepository';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import { createVisitQuestionSourceService } from '../visitQuestionSourceRegistration';
 import { createConversationVisitToolSource } from '../conversationVisitToolSource';
 import { captureConversationToolSources } from '../captureConversationToolSources';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
-import { appointment } from '../../../agent/visitQuestions/testing/persistenceFixtures';
+import { appointment } from '../../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { readImportedVisitSource } from '../visitImportedSourceReader';
 
 // Synthetic imported observation; exercise the real SQLite reader and visit mapping.
@@ -30,9 +30,7 @@ test.each([
 ])(
   'imported visit tool source retains only exact current evidence: %s',
   async state => {
-    const connection = openSqliteTestDatabase(':memory:');
-    try {
-      await runMigrations(connection.database);
+    return withMigratedDatabase(async connection => {
       const records = createRecordRepository(connection.database);
       const observation = HealthObservationSchema.parse({
         id: 'synthetic-observation',
@@ -155,8 +153,6 @@ test.each([
       expect(await storage.readToolTurns('session', 0)).toHaveLength(1);
       await records.delete('health_observation', observation.id);
       expect(await storage.readToolTurns('session', 0)).toEqual([]);
-    } finally {
-      connection.close();
-    }
+    });
   },
 );

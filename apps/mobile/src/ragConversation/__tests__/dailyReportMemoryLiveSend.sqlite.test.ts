@@ -1,6 +1,6 @@
+import { openMigratedConnection } from '../../../test-support/withMigratedDatabase';
 import { AppState } from 'react-native';
 import { createDailyReportIdentity } from '@orot/domain';
-import { runMigrations } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { publishDailyReportMemoryTap } from '../../storage/dailyReportMemoryTap';
@@ -14,8 +14,10 @@ test.each(['stay', 'switch', 'round-trip'] as const)(
   async navigation => {
     const before = AppState.currentState;
     AppState.currentState = 'active';
-    const context = openSqliteTestDatabase(':memory:');
-    await runMigrations(context.database);
+    const context = await openMigratedConnection(
+      openSqliteTestDatabase(':memory:'),
+    );
+
     const db = createConversationArtifactStorage(context.database);
     let release!: () => void;
     let started!: () => void;

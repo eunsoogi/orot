@@ -1,22 +1,16 @@
+import '../../../../test-support/mocks/classificationCredentials';
 import { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import { classifyCalendarEvents } from '../../../medicalAppointments/classificationWorkflow';
 import {
   input,
   event,
-} from '../../../medicalAppointments/classificationWorkflowTestFixtures';
+} from '../../../medicalAppointments/testSupport/classificationWorkflowTestFixtures';
 import { NativeModules } from 'react-native';
 import { createCalendarDecisionsOption } from '../calendarDecisionsAdapter';
 import { createAppointmentClassificationTask } from '../../../medicalAppointments/classificationTask';
 import { voiceSettingsStore } from '../../../voiceSettings/voiceSettingsStore';
 import type { LanguageModelRequest } from '@orot/model-runtime';
-jest.mock('../../../voiceSettings/voiceSettingsStore', () => ({
-  voiceSettingsStore: {
-    classificationCredentials: jest.fn(async () => 'synthetic-key'),
-    accountStatus: jest.fn(async () => ({ connected: true, revision: 7 })),
-    accountRevisionMatches: jest.fn(() => true),
-    subscribe: jest.fn(() => jest.fn()),
-  },
-}));
+
 const candidate = {
   candidateId: 'calendar-candidate-1',
   event: {

@@ -1,3 +1,4 @@
+import '../testSupport/mockRecordingBridge';
 import type { TranscriptEvidenceSegment } from '@orot/domain';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import RecordingScreen from '../RecordingScreen';
@@ -7,13 +8,6 @@ import {
   createService,
   savedSource,
 } from '../recordingScreenSupport';
-
-jest.mock('../nativeRecordingBridge', () => ({
-  nativeRecordingBridge: {},
-  isSyntheticRecordingProbeAvailable: jest.fn(() => false),
-  prepareSyntheticRecordingProbe: jest.fn(),
-  simulateRecordingInterruption: jest.fn(),
-}));
 
 function transcriptService(
   transcribe: TranscriptEvidenceService['transcribe'] = async () => [],

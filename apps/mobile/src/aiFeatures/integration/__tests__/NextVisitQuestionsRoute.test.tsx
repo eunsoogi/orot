@@ -1,3 +1,4 @@
+import '../../../../test-support/mocks/safeArea';
 import {
   fireEvent,
   render,
@@ -16,11 +17,6 @@ import type { VisitQuestionEvidenceItem } from '../../../agent/visitQuestions/ta
 import type { NextVisitQuestionsRouteProps } from '../NextVisitQuestionsRoute';
 import { NextVisitQuestionsRoute } from '../NextVisitQuestionsRoute';
 import type { VisitQuestionRouteOperations } from '../visitQuestionsRouteOperations';
-
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 const option = createAppleSelectionOption('available');
 const selection: ProviderSelection = {

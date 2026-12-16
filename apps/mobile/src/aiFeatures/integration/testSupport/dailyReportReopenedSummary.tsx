@@ -1,3 +1,4 @@
+import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { render, screen } from '@testing-library/react-native';
 import {
   type Appointment,
@@ -5,8 +6,7 @@ import {
   type HealthObservation,
   DailyReportOutputSchema,
 } from '@orot/domain';
-import { createRecordRepository, runMigrations } from '@orot/storage';
-import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { createRecordRepository } from '@orot/storage';
 import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
 import { DailyReportSavedSection } from '../DailyReportSavedSection';
 import { conversationDailyReportText } from '../conversationDailyReportText';
@@ -24,11 +24,9 @@ type Record = Appointment | DoseEvent | HealthObservation;
  * claims match and render in the same order in the transcript and the saved
  * card. Returns the primary claims for case-specific assertions. */
 export async function reopenedDailySummary(records: readonly Record[]) {
-  const connection = openSqliteTestDatabase(':memory:');
   const native = calendarFixture();
   native.revoke();
-  try {
-    await runMigrations(connection.database);
+  return withMigratedDatabase(async connection => {
     const repository = createRecordRepository(connection.database);
     for (const record of records)
       if ('eventKind' in record) await repository.put('dose_event', record);
@@ -75,7 +73,5 @@ export async function reopenedDailySummary(records: readonly Record[]) {
       await view.unmount();
     }
     return generated;
-  } finally {
-    connection.close();
-  }
+  });
 }

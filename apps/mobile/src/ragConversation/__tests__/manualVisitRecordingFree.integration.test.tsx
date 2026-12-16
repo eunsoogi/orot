@@ -1,5 +1,6 @@
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { createRecordRepository, runMigrations } from '@orot/storage';
+import { createRecordRepository } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import {
   join,
@@ -16,7 +17,7 @@ test('confirms an asked question and answer without a recording and reopens them
   const path = join(directory, 'records.sqlite');
   let connection = openSqliteTestDatabase(path);
   try {
-    await runMigrations(connection.database);
+    await prepareBorrowedDatabase(connection.database);
     const records = createRecordRepository(connection.database);
     const time = '2035-01-02T00:00:00Z';
     const metadata = {

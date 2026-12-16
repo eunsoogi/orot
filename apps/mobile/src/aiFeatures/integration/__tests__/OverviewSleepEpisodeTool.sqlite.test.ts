@@ -1,38 +1,29 @@
+import {
+  overviewMetricTool,
+  selectedStepReader,
+} from '../testSupport/overviewMetricTool';
 import { captureConversationSources } from '../captureConversationSources';
 import { restoreConversationArtifact } from '../restoreConversationArtifact';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { decodeConversationArtifact } from '../../../storage/conversationArtifactCodec';
 import { expectSourceLessSleepEpisodeUnavailable } from '../testSupport/sourceLessSleepEpisodeFixture';
 import { readSelectedOverviewSleepEpisode } from '../../../routes/overview/selectedOverviewSleepEpisode';
-import { NativeModules } from 'react-native';
+import { installOverviewMetricBridges } from '../testSupport/overviewMetricBridges';
 import { createRecordRepository } from '@orot/storage';
 import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { saveOverviewMetricSelection } from '../../../routes/overview/metricSelection';
-import { readSelectedOverviewStepEvidence } from '../../../routes/overview/selectedOverviewStepEvidence';
-import { createConversationToolBundle } from '../../../conversationTools/conversationToolBundle';
 import { createProtectedOverviewStepSource } from '../protectedOverviewStepSource';
-import { createResearchInputTracker } from '../researchInputTracker';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 
 test('the live ordinary registry reads and restores one exact Sleep episode after exact native admission', async () => {
-  const oldExecution = NativeModules.ConversationExecutionModule;
-  const oldFingerprint = NativeModules.OrotConsentFingerprint;
   const now = new Date(2035, 0, 21, 16);
   jest.useFakeTimers({
     now,
     doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'],
   });
   let generation = '00000000-0000-4000-8000-000000000001';
-  NativeModules.ConversationExecutionModule = {
-    addListener: jest.fn(),
-    removeListeners: jest.fn(),
-    encounterProtectedDataGeneration: async () => generation,
-  };
-  NativeModules.OrotConsentFingerprint = {
-    sha256: async (value: string) =>
-      require('node:crypto').createHash('sha256').update(value).digest('hex'),
-  };
+  const restoreBridges = installOverviewMetricBridges(() => generation);
   try {
     await withMigratedDatabase(async ({ database }) => {
       const records = createRecordRepository(database);
@@ -64,20 +55,7 @@ test('the live ordinary registry reads and restores one exact Sleep episode afte
         ingestedAt: earlier,
         endedAt: new Date(2035, 0, 12, 15).toISOString(),
       });
-      const read = jest.fn(
-        async (
-          asOf: Date,
-          signal: AbortSignal,
-          publish: (
-            value: Awaited<ReturnType<typeof readSelectedOverviewStepEvidence>>,
-          ) => void,
-        ) => {
-          await database.transaction(async tx => {
-            publish(await readSelectedOverviewStepEvidence(tx, asOf, signal));
-          });
-          return 'published' as const;
-        },
-      );
+      const read = selectedStepReader(database);
       const compare = jest.fn(
         async (
           asOf: Date,
@@ -103,18 +81,7 @@ test('the live ordinary registry reads and restores one exact Sleep episode afte
           compare,
         ),
       };
-      const registry = new LocalEvidenceReferenceRegistry();
-      const signal = new AbortController().signal;
-      const ownership = { operationRunId: 'steps', signal };
-      const tool = (live: boolean) =>
-        createConversationToolBundle({
-          data,
-          registry,
-          observer: { inputOrigin: 'composer' },
-          researchInputs: createResearchInputTracker(registry),
-          publicSearchSucceeded: false,
-          ...(live ? { preparationOwner: ownership } : {}),
-        }).tools.find(selected => selected.id === 'local-personal-records')!;
+      const { registry, signal, tool } = overviewMetricTool(data);
       const input = {
         query: 'exact configured Sleep episode',
         view: 'overview_sleep_episode',
@@ -236,7 +203,6 @@ test('the live ordinary registry reads and restores one exact Sleep episode afte
     });
   } finally {
     jest.useRealTimers();
-    NativeModules.ConversationExecutionModule = oldExecution;
-    NativeModules.OrotConsentFingerprint = oldFingerprint;
+    restoreBridges();
   }
 });

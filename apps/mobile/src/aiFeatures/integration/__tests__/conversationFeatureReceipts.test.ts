@@ -14,7 +14,7 @@ import { createConversationVisitTurn } from '../conversationVisitTurn';
 import { defaultVisitQuestionRouteOperations } from '../visitQuestionsRouteOperations';
 import { createHealthSummaryService } from '../healthSummaryService';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
-import { localData } from '../featureServiceFixtures';
+import { localData } from '../testSupport/featureServiceFixtures';
 import type { runDiseaseHypothesisAnalysis } from '../../../diseaseHypotheses/task';
 
 jest.mock('../visitQuestionsRouteOperations', () => ({

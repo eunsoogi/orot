@@ -1,5 +1,5 @@
 import { createRecordRepository, runMigrations } from '@orot/storage';
-import { createHealthEvidenceTestDatabase } from '../../localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../testSupport/localEvidenceTestSupport';
 import { readHealthQuantityContext } from '../quantityQuery';
 import { readHealthContextReport } from '../healthContextReport';
 import { ensureHealthContextGeneration } from '../generation';

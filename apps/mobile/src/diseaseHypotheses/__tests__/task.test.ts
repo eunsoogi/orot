@@ -7,7 +7,7 @@ import {
   hypothesis,
   reference,
   workflowOptions,
-} from '../taskTestSupport';
+} from '../testSupport/taskTestSupport';
 
 beforeEach(() => {
   jest

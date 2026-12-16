@@ -1,11 +1,7 @@
+import '../../../test-support/mocks/safeArea';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { ConversationPhotoAttachment } from '../ConversationPhotoAttachment';
 import { ConversationComposer } from '../ConversationComposer';
-
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
 test('photo selection and removal are explicit actions, independent of send', async () => {
   const onSelect = jest.fn();

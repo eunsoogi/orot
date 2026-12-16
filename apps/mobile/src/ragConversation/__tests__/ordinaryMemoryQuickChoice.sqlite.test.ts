@@ -1,4 +1,5 @@
-import { readManualHistoryEntry, runMigrations } from '@orot/storage';
+import { prepareBorrowedDatabase } from '../../../test-support/withMigratedDatabase';
+import { readManualHistoryEntry } from '@orot/storage';
 import { createConversationRetentionBridge } from '../../aiFeatures/integration/conversationRetentionBridge';
 import { LocalEvidenceReferenceRegistry } from '../../aiFeatures/integration/evidenceRegistry';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
@@ -26,7 +27,7 @@ test.each(['quick choice', 'generic prompt', 'quick then dispose'] as const)(
       release = resolve;
     });
     try {
-      await runMigrations(f.database);
+      await prepareBorrowedDatabase(f.database);
       const storage = createConversationArtifactStorage(f.database);
       const sessionId = 'composed-quick-choice';
       const model = { providerId: 'synthetic', modelId: 'synthetic' };

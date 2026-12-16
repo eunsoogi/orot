@@ -1,6 +1,6 @@
 import { createRecordRepository, runMigrations } from '@orot/storage';
 import { importedDoseEvent } from '../../../../../../packages/storage/__tests__/localQueryTestSupport';
-import { createHealthEvidenceTestDatabase } from '../../localEvidenceTestSupport';
+import { createHealthEvidenceTestDatabase } from '../../testSupport/localEvidenceTestSupport';
 import { readDoseHistory } from '../doseHistoryQuery';
 
 test('continues real SQLite dose pages beyond the former total-page ceiling', async () => {

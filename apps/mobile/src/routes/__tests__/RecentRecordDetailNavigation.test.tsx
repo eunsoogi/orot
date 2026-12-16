@@ -1,14 +1,9 @@
-import { recentTestExecution } from '../testSupport/recentRecordsRouteTestSupport';
-import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
+import '../testSupport/recentMemoryRouteMocks';
 import { resumeStatementMemoryAfterRead } from '../../memory/resumeStatementMemoryAfterRead';
 import { document } from '../testSupport/recordsRouteTestProps';
 import { renderRecordsRouteTest as renderRoute } from '../testSupport/renderRecordsRouteTest';
 import { openGeneratedReportReader } from '../../generatedReports/readers';
 import { loadUnifiedLocalMemories } from '../../memory/unifiedSavedMemories';
-jest.mock('../../memory/unifiedSavedMemories', () => ({
-  ...jest.requireActual('../../memory/unifiedSavedMemories'),
-  loadUnifiedLocalMemories: jest.fn(async () => []),
-}));
 import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
 import {
   act,
@@ -17,33 +12,9 @@ import {
   waitFor,
   within,
 } from '@testing-library/react-native';
-import { Alert, AppState } from 'react-native';
+import { Alert } from 'react-native';
 import { deleteMedicalDocument } from '../../medicalDocuments/medicalDocumentDeletion';
-jest.mock('../../memory/resumeStatementMemoryAfterRead', () => ({
-  resumeStatementMemoryAfterRead: jest.fn(),
-}));
-jest.mock('../../generatedReports/readers', () => ({
-  openGeneratedReportReader: jest.fn(),
-}));
-jest.mock('../../medicalDocuments/medicalDocumentDeletion', () => ({
-  deleteMedicalDocument: jest.fn(),
-}));
-jest.mock(
-  'react-native-safe-area-context',
-  () => require('react-native-safe-area-context/jest/mock').default,
-);
 
-jest.mock('../../generatedReports/recentMaterialReader', () => ({
-  loadRecentMaterial: jest.fn(async () => []),
-}));
-jest.mock('../../ragConversation/conversationExecutionNative', () => ({
-  conversationExecutionNative: jest.fn(),
-}));
-
-beforeEach(() => {
-  AppState.currentState = 'active';
-  jest.mocked(conversationExecutionNative).mockReturnValue(recentTestExecution);
-});
 test('document detail is a native pop destination from the summary', async () => {
   const controller = await renderRoute();
   await screen.findByTestId('medical-document-source-0');

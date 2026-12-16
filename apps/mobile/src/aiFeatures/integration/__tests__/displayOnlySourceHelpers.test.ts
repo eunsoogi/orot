@@ -7,19 +7,18 @@ import {
   scanPossibleModuleImports,
   scanRuntimeModuleImports,
 } from '../../../../test-support/displayOnlyModuleImports';
+import { maintainedSourceFiles } from '../../../../test-support/maintainedSourceFiles';
 
 // The mobile tsconfig has no Node types; Jest runs this test in Node.
 declare const require: (specifier: string) => unknown;
 declare const __dirname: string;
 export {};
 
-const { existsSync, readdirSync, readFileSync, statSync } =
-  require('node:fs') as {
-    existsSync(path: string): boolean;
-    readdirSync(path: string): string[];
-    readFileSync(path: string, encoding: 'utf8'): string;
-    statSync(path: string): { isDirectory(): boolean; isFile(): boolean };
-  };
+const { existsSync, readFileSync, statSync } = require('node:fs') as {
+  existsSync(path: string): boolean;
+  readFileSync(path: string, encoding: 'utf8'): string;
+  statSync(path: string): { isDirectory(): boolean; isFile(): boolean };
+};
 const { dirname, join, relative, resolve } = require('node:path') as {
   dirname(path: string): string;
   join(...paths: string[]): string;
@@ -45,14 +44,7 @@ const MOBILE_MODEL_ENTRIES = [
   'conversationTools/conversationToolBundle.ts',
 ].map(path => join(mobileSrc, path));
 
-function sourceFiles(directory: string): string[] {
-  return readdirSync(directory).flatMap(name => {
-    const path = join(directory, name);
-    if (statSync(path).isDirectory())
-      return name === '__tests__' ? [] : sourceFiles(path);
-    return /\.tsx?$/u.test(name) && !/\.test\.tsx?$/u.test(name) ? [path] : [];
-  });
-}
+const sourceFiles = maintainedSourceFiles;
 
 const MODEL_ENTRIES = [
   ...MOBILE_MODEL_ENTRIES,

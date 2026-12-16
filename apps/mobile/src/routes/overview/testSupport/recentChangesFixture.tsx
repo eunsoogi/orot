@@ -17,7 +17,7 @@ import {
 import { OverviewCompactChanges } from '../OverviewCompactChanges';
 import { OverviewRecentChangesRoute } from '../OverviewRecentChangesRoute';
 import type { OverviewMetricChoice } from '../metricSelection';
-import { createComparedMetric } from '../overviewMetricLayoutFixtures';
+import { createComparedMetric } from './overviewMetricLayoutFixtures';
 import type { RecentChangesMetricMap } from '../overviewRecentChangesSnapshot';
 import {
   createOverviewRecentChangesRegistration,

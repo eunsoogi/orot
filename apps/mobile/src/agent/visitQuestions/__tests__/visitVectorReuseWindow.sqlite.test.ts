@@ -1,8 +1,7 @@
+import '../../../../test-support/mocks/memoryDatabase';
+import { vectorReuseBackend } from '../testSupport/vectorReuseBackend';
 import { NativeModules } from 'react-native';
-import {
-  LOCAL_EMBEDDING_IDENTITY,
-  type LocalEmbeddingBackend,
-} from '@orot/rag';
+import { LOCAL_EMBEDDING_IDENTITY } from '@orot/rag';
 import { findVerifiedRagVectorIds } from '../../../storage/ragVerifiedVectorReuse';
 import { createLocalE5RagService } from '../../../rag/localE5RagService';
 import {
@@ -14,22 +13,11 @@ import {
 jest.mock('../../../rag/localE5NativeBackend', () => ({
   localE5NativeBackend: {},
 }));
-jest.mock('../../../storage/secureDatabase', () => ({
-  openLocalAgentMemoryDatabase: jest.fn(),
-}));
 
 test('a page above the one-window limit cannot return an earlier proof after a later digest mutates its map', async () => {
   installFingerprint();
   const f = await openDatabase();
-  const backend: LocalEmbeddingBackend = {
-    prepare: jest.fn(async (_id, progress) => progress(1, 1)),
-    embedBatch: jest.fn(async texts =>
-      texts.map(() =>
-        Array.from({ length: 384 }, (_, index) => (index ? 0 : 1)),
-      ),
-    ),
-    cancel: jest.fn(),
-  };
+  const backend = vectorReuseBackend();
   const rag = createLocalE5RagService(f.database, backend);
   const page = Array.from({ length: 33 }, (_, i) => chunk('two-window-' + i));
   const first = page[0]!;
@@ -70,15 +58,7 @@ test('a page above the one-window limit cannot return an earlier proof after a l
 test('a mixed warm and missing window does not skip reverse map repair during ordinary embedding', async () => {
   installFingerprint();
   const f = await openDatabase();
-  const backend: LocalEmbeddingBackend = {
-    prepare: jest.fn(async (_id, progress) => progress(1, 1)),
-    embedBatch: jest.fn(async texts =>
-      texts.map(() =>
-        Array.from({ length: 384 }, (_, index) => (index ? 0 : 1)),
-      ),
-    ),
-    cancel: jest.fn(),
-  };
+  const backend = vectorReuseBackend();
   const rag = createLocalE5RagService(f.database, backend);
   const first = chunk('mixed-warm');
   const second = chunk('mixed-missing');
