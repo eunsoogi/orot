@@ -226,7 +226,6 @@ export function DietMenuAnalysisRoute({
     body = (
       <DietMenuAnalysisProgress
         finished={finished}
-        input={request.gate.input}
         onSkip={skip}
         photoCount={photoCounts[Math.min(finished, total - 1)] ?? null}
         total={total}

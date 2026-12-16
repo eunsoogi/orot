@@ -36,7 +36,7 @@ async function mount(staged = false) {
   );
   const press = async (id: string) => fireEvent.press(view.getByTestId(id));
   const choose = async () => {
-    await press('medical-appointment-select-provider');
+    await press('classification-probe-open-settings');
     await waitFor(() =>
       expect(view.getByTestId('calendar-model-refresh')).not.toBeDisabled(),
     );

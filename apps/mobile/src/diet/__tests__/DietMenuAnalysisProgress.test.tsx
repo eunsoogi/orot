@@ -12,7 +12,6 @@ test('progress keeps the ring, caption and skip still when they fit and only scr
   const onSkip = jest.fn();
   const view = await render(
     <DietMenuAnalysisProgress
-      input={input}
       finished={0}
       total={1}
       photoCount={2}
@@ -34,11 +33,9 @@ test('progress keeps the ring, caption and skip still when they fit and only scr
   expect(viewport().props.scrollEnabled).toBe(false);
   expect(viewport().props.showsVerticalScrollIndicator).toBe(false);
   expect(view.getByLabelText(t('diet.analysis.progressLabel'))).toBeTruthy();
-  expect(
-    view.getByText(
-      t('diet.analysis.analyzingOnDevice', { provider: input.providerName }),
-    ),
-  ).toBeTruthy();
+  expect(view.queryByTestId('diet-analysis-recipient')).toBeNull();
+  expect(view.queryByText(new RegExp(input.providerName))).toBeNull();
+  expect(view.getByTestId('classification-moving-stage')).toBeTruthy();
   expect(
     view.getByText(t('diet.analysis.photosAnalyzingOnDevice', { count: 2 })),
   ).toBeTruthy();

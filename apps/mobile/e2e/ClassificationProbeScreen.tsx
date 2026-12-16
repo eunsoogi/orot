@@ -230,6 +230,17 @@ export function ClassificationProbeScreen({
           <Text {...metricText}>{`Synthetic gate: ${waiting ?? 'idle'}`}</Text>
         </Pressable>
       ) : null}
+      <Pressable
+        testID="classification-probe-open-settings"
+        accessibilityRole="button"
+        style={styles.gate}
+        onPress={() => {
+          if (staged && defaultWideStage) setScenePreparationEnded(true);
+          setShowSettings(true);
+        }}
+      >
+        <Text {...metricText}>Synthetic feature settings</Text>
+      </Pressable>
       <ClassificationReaderObservationContext.Provider
         value={readerObservation}
       >
@@ -239,10 +250,6 @@ export function ClassificationProbeScreen({
           repository={repository}
           selectedProvider={selectedProvider}
           recipient="OpenAI API"
-          onOpenProviderSelection={() => {
-            if (staged && defaultWideStage) setScenePreparationEnded(true);
-            setShowSettings(true);
-          }}
         />
       </ClassificationReaderObservationContext.Provider>
     </View>
