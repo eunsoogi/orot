@@ -83,7 +83,10 @@ export function MealMenuEditor({
                 {t('diet.detail.menuEditName')}
               </Text>
               <View style={styles.row}>
-                <View style={styles.copy}>
+                <View
+                  style={styles.copy}
+                  testID={`diet-meal-menu-copy-${index}`}
+                >
                   <View style={styles.inputSlot}>
                     <PillTextInput
                       accessibilityLabel={t('diet.detail.menuEditName')}
