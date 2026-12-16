@@ -41,6 +41,7 @@ function exactFields(
  * shape in the existing parser before admitting any local read. */
 export function taggedVisitPeriodTool(
   tool: EvidenceSearchTool | undefined,
+  guideExplicitInstant = true,
 ): EvidenceSearchTool | undefined {
   if (!tool || tool.id !== 'local-health-context') return tool;
   const properties = tool.inputSchema.properties;
@@ -61,11 +62,13 @@ export function taggedVisitPeriodTool(
     ...windowSchema,
     description:
       'The explicit period window, with two ISO instants and an IANA time zone.',
-    properties: {
-      ...fields,
-      fromInclusive: { ...start, pattern: visitInstantPattern },
-      toExclusive: { ...end, pattern: visitInstantPattern },
-    },
+    properties: guideExplicitInstant
+      ? {
+          ...fields,
+          fromInclusive: { ...start, pattern: visitInstantPattern },
+          toExclusive: { ...end, pattern: visitInstantPattern },
+        }
+      : fields,
   } as JsonObject;
   const decode = (value: unknown) => {
     const input = objectRecord(value);

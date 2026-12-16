@@ -11,7 +11,10 @@ test('Apple Visit keeps the shared numeric contract through its tagged period an
     new LocalEvidenceReferenceRegistry(),
     'visit',
   );
-  const tool = taggedVisitPeriodTool(canonical)!;
+  const tool = taggedVisitPeriodTool(canonical, false)!;
+  const cloud = taggedVisitPeriodTool(canonical, true)!;
+  expect(JSON.stringify(tool.inputSchema)).not.toContain('pattern');
+  expect(JSON.stringify(cloud.inputSchema)).toContain('pattern');
   expect(tool.inputSchema).toHaveProperty(
     'properties.numeric',
     canonical.inputSchema.properties &&
@@ -43,6 +46,7 @@ test('Apple Visit keeps the shared numeric contract through its tagged period an
     },
   });
   expect(tool.parseInput(parsed)).toEqual(parsed);
+  expect(cloud.parseInput(parsed)).toEqual(parsed);
   expect(tool.parseInput({ numeric })).toMatchObject({
     numeric: parsed?.numeric,
   });

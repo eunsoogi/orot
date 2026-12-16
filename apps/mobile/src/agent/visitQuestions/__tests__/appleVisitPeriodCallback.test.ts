@@ -91,6 +91,7 @@ test.each(appleVisitPeriodCases)(
       const parameters = nativeTool?.parameters;
       if (parameters?.kind !== 'object')
         throw Error('Missing Visit tool schema');
+      expect(JSON.stringify(parameters)).not.toContain('visitIsoInstant');
       expect(parameters.properties.map(property => property.name)).toEqual([
         'period',
         'topics',
@@ -126,12 +127,12 @@ test.each(appleVisitPeriodCases)(
                   {
                     name: 'fromInclusive',
                     optional: false,
-                    schema: { kind: 'string', guide: 'visitIsoInstant' },
+                    schema: { kind: 'string' },
                   },
                   {
                     name: 'toExclusive',
                     optional: false,
-                    schema: { kind: 'string', guide: 'visitIsoInstant' },
+                    schema: { kind: 'string' },
                   },
                   {
                     name: 'timeZone',
