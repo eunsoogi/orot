@@ -5,8 +5,6 @@ import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { GeneratedMaterialPickerBody } from './GeneratedMaterialPickerBody';
 import { generatedMaterialTitle } from './savedAttachmentLabel';
 import { t } from '../i18n';
-import { AppButton } from '../layout/AppButton';
-import { AppText } from '../layout/AppText';
 import { loadRecentSourceStorage } from '../routes/recentSourceStorage';
 import {
   subscribeLocalDataClear,
@@ -199,26 +197,24 @@ export function useGeneratedMaterialPicker(
           pick(item, summary).catch(clear);
         }}
       />
-    ) : selected ? (
-      <>
-        <AppButton
-          title={t('ragConversation.material.remove')}
-          summary={
+    ) : null,
+    card: selected
+      ? {
+          kind: 'material' as const,
+          title: generatedMaterialTitle(selected.preview.kind),
+          removeLabel:
+            t('ragConversation.material.remove') +
+            ', ' +
             generatedMaterialTitle(selected.preview.kind) +
             ' ' +
-            selected.summary
-          }
-          variant="list"
-          onPress={clear}
-        />
-        <AppText accessibilityRole="alert">
-          {t(
+            selected.summary,
+          onRemove: clear,
+          status: t(
             active.current?.selection?.read
               ? 'ragConversation.material.review'
               : 'ragConversation.material.blocked',
-          )}
-        </AppText>
-      </>
-    ) : null,
+          ),
+        }
+      : undefined,
   };
 }

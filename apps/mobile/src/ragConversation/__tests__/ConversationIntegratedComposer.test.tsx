@@ -90,3 +90,65 @@ test.each([false, true])(
     ).toHaveLength(1);
   },
 );
+
+test.each([false, true])(
+  'lays three document types next to the photo in equal square tiles (compact %s)',
+  async compact => {
+    const remove = jest.fn();
+    const send = jest.fn();
+    const kinds = ['file', 'material', 'recording'] as const;
+    const documents = kinds.map(kind => ({
+      kind,
+      title: `Synthetic ${kind}`,
+      removeLabel: `Remove ${kind}`,
+      onRemove: () => remove(kind),
+    }));
+    const build = (selected: boolean) => (
+      <ConversationComposer
+        compact={compact}
+        busy={false}
+        value="draft"
+        onChangeText={jest.fn()}
+        onSend={send}
+        onCancel={jest.fn()}
+        documents={documents}
+        photo={{
+          status: selected ? 'ready' : 'empty',
+          deliveryMode: selected ? 'image' : undefined,
+          deliveryReady: selected,
+          previewData: selected
+            ? 'data:image/jpeg;base64,c3ludGhldGlj'
+            : undefined,
+          onSelect: jest.fn(),
+          onRemove: () => remove('photo'),
+        }}
+      />
+    );
+    const ui = await render(build(false));
+    const field = () =>
+      within(screen.getByTestId('rag-conversation-composer-field'));
+    const strip = () => within(field().getByTestId('conversation-photo-tray'));
+    const editor = field().getByTestId('rag-conversation-input');
+    expect(strip().queryByTestId('conversation-photo-card')).toBeNull();
+    await ui.rerender(build(true));
+    expect(field().getByTestId('rag-conversation-input')).toBe(editor);
+    expect(editor).toHaveDisplayValue('draft');
+    expect(field().getAllByTestId('conversation-photo-tray')).toHaveLength(1);
+    const side = compact ? 56 : 72;
+    expect(strip().getByTestId('conversation-photo-card')).toHaveStyle({
+      width: side,
+      height: side,
+    });
+    for (const kind of kinds) {
+      const card = strip().getByTestId(`conversation-${kind}-selection`);
+      expect(card).toHaveStyle({ width: side, height: side });
+      const action = within(card).getByRole('button', {
+        name: `Remove ${kind}`,
+      });
+      expect(action).toHaveStyle({ width: 44, height: 44, top: 0, right: 0 });
+      await fireEvent.press(action);
+    }
+    expect(remove.mock.calls).toEqual(kinds.map(kind => [kind]));
+    expect(send).not.toHaveBeenCalled();
+  },
+);
