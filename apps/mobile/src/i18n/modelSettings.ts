@@ -90,8 +90,9 @@ export const modelSettingsKo = {
   'modelSettings.liveResponsesConsentNotice':
     '기존 OpenAI API 계정을 사용하며 음성 통화와 별도로 API 사용료가 발생할 수 있어요. 모든 외부 전송 동의는 설정의 개인정보 보호에서 한 번에 지울 수 있어요.',
   'modelSettings.liveVoiceUnselected': '선택',
-  'modelSettings.liveVoicePairRecovery':
-    '음성 모델 설정이 완료되지 않았어요. 새로고침한 뒤 두 모델을 선택하고 다시 저장하세요.',
+  'modelSettings.voiceChooseSpeechToSave': '저장할 음성 모델을 선택해 주세요.',
+  'modelSettings.voiceChooseToolToSave':
+    '저장할 도구 호출 모델을 선택해 주세요.',
   'modelSettings.liveVoicePreferenceLoading': '음성 설정을 불러오는 중이에요.',
   'modelSettings.liveVoicePreferenceUnavailable':
     '저장된 음성 설정을 사용할 수 없어요.',

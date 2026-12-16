@@ -213,16 +213,25 @@ it('keeps settings quiet without starting a call or granting runtime consent', a
   expect(voiceSettingsStore.save).not.toHaveBeenCalled();
 });
 it('reports failed persistence without claiming the selected model was saved', async () => {
+  jest.mocked(voiceSettingsStore.load).mockResolvedValue({
+    mode: 'openai-api',
+    model: 'gpt-live-1.1',
+    hasApiKey: true,
+  });
   jest.mocked(voiceSettingsStore.save).mockRejectedValue(new Error('locked'));
   const view = await render(<VoiceSettingsPanel />);
-  await waitFor(() =>
-    expect(
-      view.getByTestId('voice-settings-save').props.accessibilityState.disabled,
-    ).toBe(false),
-  );
-  await fireEvent.press(view.getByTestId('voice-settings-save'));
+  await waitForRefreshEnabled(view);
+  const save = () => view.getByTestId('voice-settings-save');
+  expect(save()).toBeDisabled();
+  await fireEvent.press(view.getByTestId('voice-model-apple-system-speech'));
+  expect(save()).toBeEnabled();
+  await fireEvent.press(save());
   await waitFor(() =>
     expect(view.getByText(/저장하지 못했습니다/)).toBeTruthy(),
   );
+  expect(voiceSettingsStore.save).toHaveBeenCalledWith({
+    mode: 'local',
+    model: 'apple-system-speech',
+  });
   expect(view.queryByText(/음성 설정을 저장했습니다/)).toBeNull();
 });

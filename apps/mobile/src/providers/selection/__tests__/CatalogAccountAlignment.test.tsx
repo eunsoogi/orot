@@ -102,6 +102,7 @@ test.each([230, 532])(
             toolIds: [],
             fresh: true,
             message: '',
+            issue: undefined,
             revision: 1,
             refresh: voice,
           }}

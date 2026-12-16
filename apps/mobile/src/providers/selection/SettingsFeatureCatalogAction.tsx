@@ -1,4 +1,4 @@
-import { Pressable } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet } from 'react-native';
 import { AppSymbol } from '../../layout/AppSymbol';
 import { appColors } from '../../layout/appColors';
 import { providerSettingsStyles as shared } from '../../layout/providerSettingsPresentation';
@@ -56,14 +56,20 @@ export function FeatureCatalogRefreshButton({
       accessibilityState={{ busy, disabled: busy || disabled }}
       disabled={busy || disabled}
       onPress={onRefresh}
-      style={shared.action}
+      style={[shared.action, styles.leading]}
       testID={testID}
     >
-      <AppSymbol
-        name="arrow.triangle.2.circlepath"
-        size={18}
-        color={busy || disabled ? appColors.secondary : appColors.primary}
-      />
+      {busy ? (
+        <ActivityIndicator size="small" color={appColors.secondary} />
+      ) : (
+        <AppSymbol
+          name="arrow.triangle.2.circlepath"
+          size={18}
+          color={disabled ? appColors.secondary : appColors.primary}
+        />
+      )}
     </Pressable>
   );
 }
+
+const styles = StyleSheet.create({ leading: { alignItems: 'flex-start' } });

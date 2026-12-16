@@ -2,6 +2,7 @@ import { chooseSystemOption } from '../../layout/testSupport/systemSelectionTest
 import '../../../test-support/mocks/safeArea';
 import '../../../test-support/mocks/liveVoiceRuntime';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { Alert } from 'react-native';
 import { t } from '../../i18n';
 import { assertVerifiedVoicePairRows } from '../testSupport/voicePairMountedAssertions';
 import { VoiceSettingsPanel } from '../VoiceSettingsPanel';
@@ -95,9 +96,10 @@ test('cold reopen does not present an interrupted pair as current or auto-activa
     ids: ['gpt-live-1.1', 'gpt-6-luna'],
   });
   const view = await render(<VoiceSettingsPanel />);
-  expect(
-    await view.findByText(/음성 모델 설정이 완료되지 않았어요/),
-  ).toBeVisible();
+  await waitFor(() =>
+    expect(view.getByTestId('voice-model-refresh')).toBeEnabled(),
+  );
+  expect(view.queryByText(/음성 모델 설정이 완료되지 않았어요/)).toBeNull();
   expect(view.queryByTestId('voice-current-model')).toBeNull();
   expect(view.queryByTestId('openai-voice-pair-form')).toBeNull();
   expect(voiceSettingsStore.discoverModels).not.toHaveBeenCalled();
@@ -138,9 +140,10 @@ test('cold paired settings evaluate the live receipt at mounted state publicatio
     expect(loadVoicePairPresentation).toHaveBeenCalledTimes(1);
     supplied();
     active = false;
-    expect(
-      await view.findByText(/음성 모델 설정이 완료되지 않았어요/),
-    ).toBeVisible();
+    await waitFor(() =>
+      expect(view.getByTestId('voice-model-refresh')).toBeEnabled(),
+    );
+    expect(view.queryByText(/음성 모델 설정이 완료되지 않았어요/)).toBeNull();
     expect(view.queryByTestId('voice-current-model')).toBeNull();
   } finally {
     Reflect.deleteProperty(voiceSettingsStore, 'loadVoicePairPresentation');
@@ -154,6 +157,7 @@ test.each(['cached', 'fresh', 'consent-required', 'revoked'] as const)(
 
 test('starting a new paired save removes the earlier success before showing a decline', async () => {
   jest.clearAllMocks();
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   jest.mocked(loadLiveResponsesSettings).mockResolvedValue({ kind: 'off' });
   jest.mocked(voiceSettingsStore.load).mockResolvedValue({
     mode: 'local',
@@ -196,7 +200,13 @@ test('starting a new paired save removes the earlier success before showing a de
     await fireEvent.press(
       await view.findByTestId('inference-disclosure-allow'),
     );
-  expect(await view.findByText(t('modelSettings.voiceSaved'))).toBeVisible();
+  await waitFor(() =>
+    expect(alert).toHaveBeenCalledWith(
+      t('modelSettings.liveVoiceModelTab'),
+      t('modelSettings.voiceSaved'),
+    ),
+  );
+  expect(view.queryByText(t('modelSettings.voiceSaved'))).toBeNull();
   await chooseSystemOption('live-voice-language', '영어');
   await fireEvent.press(view.getByTestId('voice-settings-save'));
   expect(view.queryByText(t('modelSettings.voiceSaved'))).toBeNull();
@@ -204,4 +214,6 @@ test('starting a new paired save removes the earlier success before showing a de
   expect(view.getByTestId('voice-pair-review-declined')).toBeVisible();
   expect(view.queryByText(t('modelSettings.voiceSaved'))).toBeNull();
   expect(saveReviewedOpenAiVoicePair).toHaveBeenCalledTimes(1);
+  expect(alert).toHaveBeenCalledTimes(1);
+  alert.mockRestore();
 });

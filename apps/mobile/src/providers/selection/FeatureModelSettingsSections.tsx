@@ -1,3 +1,5 @@
+import { StyleSheet, View } from 'react-native';
+import { appSpacing } from '../../layout/appSpacing';
 import {
   useCallback,
   useState,
@@ -79,7 +81,7 @@ export function FeatureModelSettingsSections({
     [active, onState],
   );
   return (
-    <>
+    <View style={styles.sections}>
       <FeatureModelGroup
         title={t('modelSettings.featureConversation')}
         testID="feature-model-section-conversation"
@@ -117,6 +119,8 @@ export function FeatureModelSettingsSections({
           onFeatureBusy={trackVoice}
         />
       </FeatureModelGroup>
-    </>
+    </View>
   );
 }
+
+const styles = StyleSheet.create({ sections: { gap: appSpacing.sm } });

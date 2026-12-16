@@ -146,17 +146,12 @@ export function FeatureDietModelPanel({
       ? {
           label,
           id: 'confirm-diet-model',
-          cancelID: 'cancel-diet-model',
           testID: 'provider-selection-confirm',
           blocked: disabled,
           busy: saving,
           reason:
             disabled && !saving ? t('modelSettings.accountReadFailed') : null,
           onSave: save,
-          onCancel: () => {
-            setPending(null);
-            setSaveError(false);
-          },
         }
       : undefined,
   );
@@ -172,19 +167,6 @@ export function FeatureDietModelPanel({
         busy: saving,
         onPress: save,
       },
-      ...(pending
-        ? [
-            {
-              id: 'cancel-diet-model',
-              label: t('provider.selection.cancel'),
-              accessibilityLabel: t('provider.selection.cancel'),
-              testID: 'provider-selection-cancel',
-              systemImageName: 'xmark',
-              disabled: saving,
-              onPress: () => setPending(null),
-            },
-          ]
-        : []),
     ],
     section.active && !featureCommit,
   );
