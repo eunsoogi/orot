@@ -1,6 +1,6 @@
 import { freshGuidedLookup, guidedReadOptions } from './guidedLookupTask';
 import {
-  routedPortableResearchVersion,
+  freshRoutedPossibilityVersion,
   routedStagedNativeVersion,
   routedStagedNarrowVersion,
   withRoutedPossibilityAnalysisTask,
@@ -179,7 +179,7 @@ export async function runRagConversationTurn(
           conversationTask,
           { context },
           analysisBudget,
-          stagedVersion ?? routedPortableResearchVersion,
+          freshRoutedPossibilityVersion(stagedVersion),
           stagedVersion
             ? options.proveCanonicalHealthPromptEvidence
             : undefined,
