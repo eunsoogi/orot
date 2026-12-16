@@ -3,7 +3,13 @@ import {
   captureDisplayTransitions,
   exerciseDisplayTransitions,
 } from '../../../../test-support/displayTransitions';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native';
 import { AccessibilityInfo, AppState, Dimensions } from 'react-native';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import { ConversationToolEventSources as MockToolSources } from '../../../ragConversation/ConversationToolEventSources';
