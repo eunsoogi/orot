@@ -10,14 +10,14 @@ export function splitConversationTurn(content: string) {
       !Array.isArray(payload.previousConversation) || !Array.isArray(payload.priorDialogue))
     throw new Error('Invalid Conversation envelope.');
   const {
-    previousConversation, priorDialogue, priorDialogueSummary, priorDialogueSummaryScope,
+    previousConversation, priorDialogue: dialogue, priorDialogueSummary, priorDialogueSummaryScope,
     priorDialogueQuestionReferences, priorDialogueOmitted, question, ...turn
   } = payload;
   const history = {
-    priorDialogueSummary, priorDialogueSummaryScope, previousConversation, priorDialogue,
+    priorDialogueSummary, priorDialogueSummaryScope, previousConversation, priorDialogue: dialogue,
     priorDialogueQuestionReferences, priorDialogueOmitted,
   };
-  return previousConversation.length || priorDialogue.length || priorDialogueSummary
+  return previousConversation.length || dialogue.length || priorDialogueSummary
     ? { history: JSON.stringify(history), turn: JSON.stringify({ ...turn, question }) }
     : { turn: JSON.stringify({ ...history, ...turn, question }) };
 }

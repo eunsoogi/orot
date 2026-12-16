@@ -65,7 +65,9 @@ final class ChatGPTRequiredToolChoiceTests: XCTestCase {
         for webSocket in [false, true] {
             for (index, messages) in cases.enumerated() {
                 var value: [String: Any] = ["model": "test", "messages": [system] + messages, "tools": tools]
-                if index == 1 { value["toolChoice"] = "none" }
+                if index == 1 {
+                    value["toolChoice"] = "none"
+                }
                 let decoded = try ChatGPTResponsesRequestDecoder.decode(value as NSDictionary)
                 let request = try ChatGPTResponsesRequestBuilder.build(decoded, accessToken: "synthetic", webSocket: webSocket)
                 let data = try XCTUnwrap(request.httpBody)
@@ -73,7 +75,11 @@ final class ChatGPTRequiredToolChoiceTests: XCTestCase {
                 let prefix = data.prefix(upTo: input.lowerBound)
                 XCTAssertNotNil(prefix.range(of: Data(#""instructions":"공통 지시""#.utf8)))
                 XCTAssertNotNil(prefix.range(of: Data(#""tools":["#.utf8)))
-                if let baseline { XCTAssertEqual(prefix, baseline) } else { baseline = prefix }
+                if let baseline {
+                    XCTAssertEqual(prefix, baseline)
+                } else {
+                    baseline = prefix
+                }
                 let body = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
                 XCTAssertEqual(body["store"] as? Bool, false)
                 XCTAssertEqual(body["tool_choice"] as? String, index == 1 ? "none" : nil)
