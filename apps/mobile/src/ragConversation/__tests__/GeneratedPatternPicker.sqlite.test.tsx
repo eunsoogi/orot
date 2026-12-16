@@ -1,5 +1,12 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import '../../../test-support/mocks/safeArea';
+import {
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native';
 import { AppState } from 'react-native';
+import { formatDateTime } from '../../i18n';
 import { date } from '../../storage/testSupport/conversationHistoryDisplayFixture';
 import {
   savedVisitQuestionFixture,
@@ -11,6 +18,7 @@ import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
 import type { SqlDatabase } from '@orot/storage';
 import { savedLabel } from '../savedAttachmentLabel';
 import { createConversationSessions } from '../conversationSessions';
+import { expectPickerRailPlacement } from '../testSupport/expectPickerRailPlacement';
 import { Picker } from '../testSupport/generatedPatternPickerHarness';
 import * as storage from '../../routes/recentSourceStorage';
 import * as protection from '../conversationRecordingPickerPage';
@@ -86,8 +94,34 @@ test.each(['rows', 'empty', 'unavailable'] as const)(
                 typeof name === 'string' && name.includes('건강 패턴 찾기'),
             ),
           );
-          expect(screen.getByText(savedLabel(bookmarkDate!, 0))).toBeVisible();
-          expect(screen.getByText(savedLabel(date, 1))).toBeVisible();
+          expect(
+            screen.getByRole('header', { name: '대화에서 생성한 자료' }),
+          ).toBeVisible();
+          expect(screen.getByTestId('generated-report-rows')).toBeVisible();
+          await expectPickerRailPlacement(
+            'conversation-materials-window-sheet',
+            'conversation-materials-dock',
+          );
+          const first = screen.getByTestId('generated-material-option-0');
+          const second = screen.getByTestId('generated-material-option-1');
+          expect(
+            within(first).getByText(formatDateTime(new Date(bookmarkDate!))),
+          ).toBeVisible();
+          expect(
+            within(second).getByText(formatDateTime(new Date(date))),
+          ).toBeVisible();
+          expect(first.props.accessibilityLabel).toContain(
+            savedLabel(bookmarkDate!, 0),
+          );
+          expect(second.props.accessibilityLabel).toContain(
+            savedLabel(date, 1),
+          );
+          expect(
+            screen.getByTestId('generated-material-option-0-face-divider'),
+          ).toBeVisible();
+          expect(
+            screen.queryByTestId('generated-material-option-1-face-divider'),
+          ).toBeNull();
           expect(screen.queryByText('selected-synthetic-pattern')).toBeNull();
           expect(owns).toHaveBeenCalledWith(db);
         }

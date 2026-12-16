@@ -1,3 +1,6 @@
+import { fireEvent, screen, within } from '@testing-library/react-native';
+import { formatDateTime } from '../../i18n';
+import { openSource } from './openConversationReferencePicker';
 import { AppState, Pressable, Text } from 'react-native';
 import type { SqlDatabase } from '@orot/storage';
 import {
@@ -100,4 +103,22 @@ export function protectGeneratedPatternSelection(db: SqlDatabase) {
       AppState.currentState = oldAppState;
     },
   };
+}
+
+/** Open the actual attachment route and pick the second exact object if the visible labels tie. */
+export async function selectPatternFromComposer(tiedDate?: string) {
+  await openSource('생성된 자료');
+  if (!tiedDate) {
+    await fireEvent.press(await screen.findByText('건강 패턴 찾기'));
+    return;
+  }
+  const first = await screen.findByTestId('generated-material-option-0');
+  const second = screen.getByTestId('generated-material-option-1');
+  for (const row of [first, second]) {
+    expect(within(row).getByText('건강 패턴 찾기')).toBeVisible();
+    expect(
+      within(row).getByText(formatDateTime(new Date(tiedDate))),
+    ).toBeVisible();
+  }
+  await fireEvent.press(second);
 }

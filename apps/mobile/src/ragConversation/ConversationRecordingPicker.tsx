@@ -1,14 +1,19 @@
-import { FlatList, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { ConversationReferencePickerSheet } from './ConversationReferencePickerSheet';
 import { AppButton } from '../layout/AppButton';
 import { AppText } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
+import { VirtualMaterialLibraryRows } from '../layout/MaterialLibraryRows';
+import { MaterialLibraryFace } from '../layout/MaterialLibrarySwipeRow';
+import { RecordingLibraryHeading } from '../recording/RecordingLibraryHeading';
+import { RecordingLibraryRowFace } from '../recording/RecordingLibraryRowFace';
+import { recordingLibraryStyles } from '../recording/RecordingLibraryPanel.styles';
 import { recordingLabel } from './savedAttachmentLabel';
 import { t } from '../i18n';
 import type { useConversationRecordingAttachment } from './useConversationRecordingAttachment';
 import { appSpacing } from '../layout/appSpacing';
 
-/** Native modal with rows limited to titles and recorded times, no transcript previews. */
+/** Reuses the library face without borrowing browse playback or swipe authority. */
 export function ConversationRecordingPicker({
   attachment,
 }: {
@@ -25,32 +30,52 @@ export function ConversationRecordingPicker({
       dockTestID="conversation-recording-actions"
       windowTestID="conversation-recording-picker"
     >
-      <FlatList
+      <VirtualMaterialLibraryRows
         testID="conversation-recording-options"
         accessibilityLabel={t('ragConversation.recording.select')}
-        style={styles.list}
-        data={rows}
+        groupTestID="recording-library-list"
+        rows={rows}
         keyExtractor={row => row.key}
-        keyboardShouldPersistTaps="handled"
-        renderItem={({ item, index }) => {
-          const { title, summary } = recordingLabel(item, index);
+        ListHeaderComponent={
+          <RecordingLibraryHeading
+            destination
+            description={t('ragConversation.recording.selectHelp')}
+          />
+        }
+        renderRow={(row, index) => {
+          const { title, name } = recordingLabel(row, index);
           return (
-            <AppButton
-              title={title}
-              summary={summary}
-              variant="list"
-              onPress={() => {
-                attachment.pick(item).catch(() => {});
-              }}
-            />
+            <MaterialLibraryFace
+              divider={index + 1 < rows.length}
+              testID={`recording-row-content-${row.id}`}
+            >
+              <View
+                style={[
+                  recordingLibraryStyles.summaryActionRow,
+                  recordingLibraryStyles.materialContent,
+                ]}
+              >
+                <RecordingLibraryRowFace
+                  id={row.id}
+                  title={title}
+                  at={row.createdAt}
+                  durationMs={row.recordingDurationMs ?? null}
+                  disabled={false}
+                  label={name}
+                  onOpen={() => {
+                    attachment.pick(row).catch(() => {});
+                  }}
+                />
+              </View>
+            </MaterialLibraryFace>
           );
         }}
         ListEmptyComponent={
-          !loading && !failed && !more ? (
+          !loading && !failed && !more && !attachment.page.unsupported ? (
             <AppText style={styles.notice}>
               {t('ragConversation.recording.empty')}
             </AppText>
-          ) : undefined
+          ) : null
         }
         ListFooterComponent={
           loading ? (
@@ -81,7 +106,7 @@ export function ConversationRecordingPicker({
                 />
               ) : null}
             </View>
-          ) : undefined
+          ) : null
         }
       />
     </ConversationReferencePickerSheet>
@@ -89,6 +114,5 @@ export function ConversationRecordingPicker({
 }
 
 const styles = StyleSheet.create({
-  list: { flex: 1 },
   notice: { color: appColors.secondary, padding: appSpacing.lg },
 });

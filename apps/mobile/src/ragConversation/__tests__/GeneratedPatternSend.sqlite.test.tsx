@@ -23,6 +23,7 @@ import { runRagConversationTurn } from '../service';
 import {
   PatternComposer,
   protectGeneratedPatternSelection,
+  selectPatternFromComposer,
 } from '../testSupport/generatedPatternPickerHarness';
 import {
   commitAndNotifyPatternDeletion,
@@ -116,6 +117,12 @@ test.each([
         sources: [f.personal],
         citations: [f.personal.reference],
       });
+      if (mode === 'ready')
+        await f.save('earlier-sort-same-label', {
+          healthPattern: savedHealthPattern,
+          sources: [f.personal],
+          citations: [f.personal.reference],
+        });
       await f.save('unselected', {
         answer: 'Unrelated synthetic answer must not enter the wire',
       });
@@ -129,17 +136,7 @@ test.each([
         />
       );
       view = await render(ui(1));
-      await fireEvent.press(
-        screen.getByRole('button', { name: '첨부 항목 선택' }),
-      );
-      const sheet = await screen.findByTestId('conversation-attachment-sheet');
-      await fireEvent.press(
-        screen.getByRole('button', { name: '생성된 자료' }),
-      );
-      await act(async () => {
-        await sheet.props.onDismiss();
-      });
-      await fireEvent.press(await screen.findByText('건강 패턴 찾기'));
+      await selectPatternFromComposer(mode === 'ready' ? date : undefined);
       await screen.findByText('선택한 생성 자료 제거');
       expect(lookup).not.toHaveBeenCalled();
       expect(fake.authorize).not.toHaveBeenCalled();
