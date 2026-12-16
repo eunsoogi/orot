@@ -20,8 +20,8 @@ RCT_EXPORT_MODULE(RecentRecordFocusModule)
 // No labels, identifiers, or window enumeration. Resolve only the current
 // feed and prior visible rows supplied by that feed, and return an ordinal.
 RCT_EXPORT_METHOD(focusedRow : (nonnull NSNumber *)scopeTag rowTags : (NSArray<NSNumber *> *)
-                      rowTags resolve : (RCTPromiseResolveBlock)resolve reject : (
-    RCTPromiseRejectBlock)reject) {
+                      rowTags resolve : (RCTPromiseResolveBlock)
+                          resolve reject : (RCTPromiseRejectBlock)reject) {
     if (!UIAccessibilityIsVoiceOverRunning() || rowTags.count == 0 || rowTags.count > 5 ||
         UIApplication.sharedApplication.applicationState != UIApplicationStateActive ||
         !UIApplication.sharedApplication.isProtectedDataAvailable) {
