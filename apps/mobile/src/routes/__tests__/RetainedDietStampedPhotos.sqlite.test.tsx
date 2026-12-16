@@ -1,3 +1,4 @@
+import type { MealPhotoStampResult } from '../../diet/mealPhotoNative';
 import {
   act,
   fireEvent,
@@ -70,6 +71,39 @@ test('the admitted Diet card keeps its exact stamped image while covered, but no
     await waitFor(() =>
       expect(JSON.stringify(view.toJSON())).not.toContain(stamped),
     );
+  } finally {
+    await view.unmount();
+    measure.mockRestore();
+    f.close();
+  }
+});
+
+test('a stamp completion batched with background never becomes newly visible', async () => {
+  const f = await createHarness(true);
+  const measure = mockMeasureInWindow(callback => callback(20, 100, 300, 225));
+  const ensure = jest.mocked(f.native.ensureStampedPhotos);
+  let finish!: (value: Record<string, MealPhotoStampResult>) => void;
+  const held = new Promise<Record<string, MealPhotoStampResult>>(resolve => {
+    finish = resolve;
+  });
+  ensure.mockImplementationOnce(() => held);
+  const view = await render(f.root('diet'));
+  const late = 'file:///synthetic/late.jpg';
+  try {
+    await screen.findByTestId('diet-meal-card-meal-' + f.photo.id);
+    await fireEvent(screen.getByTestId('diet-meal-stamp-viewport'), 'layout', {
+      nativeEvent: { layout: { x: 20, y: 100, width: 300, height: 225 } },
+    });
+    await waitFor(() => expect(ensure).toHaveBeenCalledTimes(1));
+    await act(async () => {
+      finish({ [f.photo.id]: { status: 'ready', stamped: late } });
+      await held;
+      await Promise.resolve();
+      expect(JSON.stringify(view.toJSON()).includes(late)).toBe(false);
+      f.phase('background');
+    });
+    expect(JSON.stringify(view.toJSON()).includes(late)).toBe(false);
+    expect(ensure).toHaveBeenCalledTimes(1);
   } finally {
     await view.unmount();
     measure.mockRestore();

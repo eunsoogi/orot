@@ -1,5 +1,5 @@
 import type { StoredMeal } from '@orot/storage';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { DietRepository } from './dietRepository';
 import type { MealPhotoStampResult } from './mealPhotoNative';
 import { mealPhotoStampKey } from './mealPhotoStamps';
@@ -121,8 +121,18 @@ export function useMealPhotoStamps(
   }, [repository, canStamp, request, eligible, photoId]);
   const sameRequest =
     state.request === request && state.repository === repository;
-  // Losing read authority does not revoke a settled presentation of the same source.
-  const retained = state.done && retainSettled?.() === true;
+  // A resolved native read is not proof its pixels were previously presented:
+  // the completion and an inactive transition can share a React commit.
+  const committed = useRef<typeof state | null>(null);
+  const ownsPresentation = retainSettled?.() === true;
+  useLayoutEffect(() => {
+    if (!sameRequest || !ownsPresentation || retainSettled?.() !== true) {
+      committed.current = null;
+    } else if (state.done && eligible && current?.() !== false) {
+      committed.current = state;
+    }
+  });
+  const retained = committed.current === state && ownsPresentation;
   const matched = sameRequest && (eligible || retained);
   const pending = eligible && canStamp && (!sameRequest || !state.done);
   return {
