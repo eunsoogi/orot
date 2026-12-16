@@ -1,5 +1,9 @@
 import { providerSuccess } from '@orot/model-runtime';
 import { t } from '../../../i18n';
+import { healthPatternPlanFor } from '../../../healthEvidence/healthContext/healthPatternCatalog';
+import { weekdayWeekendGroup } from '../../../healthEvidence/healthContext/healthPatternWeekdayWeekend';
+import { prepareOverviewHealthPatternQuestions } from '../../../routes/overview/healthPatternQuestionLabels';
+import { capturePatternComposerTurn } from '../../../routes/overview/patternComposerRouteOffer';
 import { proposeOwnedComposerFeature } from '../resolveComposerHealthPattern';
 import {
   choice,
@@ -9,6 +13,79 @@ import {
 const planId =
   'same_civil_day:body-mass:systolic-pressure:lower_vs_upper_observed';
 const comparison = '지난 4주 수면 시간과 걸음 수를 내 기록으로 비교해줘';
+
+const offered = [
+  ...(
+    ['body-mass', 'steps', 'workout-sessions', 'systolic-pressure'] as const
+  ).map(metric =>
+    healthPatternPlanFor(
+      metric,
+      metric,
+      'same_civil_day',
+      weekdayWeekendGroup,
+    )!,
+  ),
+  healthPatternPlanFor(
+    'asleep-duration',
+    'steps',
+    'following_civil_day',
+    'lower_vs_upper_observed',
+  )!,
+];
+
+test.each(['4', '2'])(
+  'the fifth displayed question is in the existing composer offer for a %s-week request',
+  async weeks => {
+    const questions = prepareOverviewHealthPatternQuestions(offered);
+    const last = questions[4]!;
+    const launch = jest.fn(async () => ({ status: 'non-comparable' as const }));
+    const turn = capturePatternComposerTurn({
+      window: { weeks: 4, questions },
+      isCurrent: () => true,
+      launch,
+    });
+    expect(turn?.planIds).toEqual(offered.map(plan => plan.id));
+    const f = fixture(
+      choice({ intent: 'health-pattern:' + last.plan.id, weeks }),
+    );
+    const proposal = await proposeOwnedComposerFeature({
+      ...f.input,
+      question: `지난 ${weeks}주 수면 시간과 다음 날 걸음 수를 비교해 줘`,
+      observer: { ...f.input.observer, healthPatternComposerTurn: turn },
+    });
+    expect(f.generate).toHaveBeenCalledTimes(1);
+    expect(launch).not.toHaveBeenCalled();
+    if (weeks === '4') {
+      await expect(proposal?.runPattern?.()).resolves.toEqual({
+        status: 'no_evidence',
+      });
+      expect(launch).toHaveBeenCalledTimes(1);
+      expect(launch).toHaveBeenCalledWith(last, 4, expect.any(Object));
+    } else {
+      await expect(proposal?.runPattern?.()).resolves.toMatchObject({
+        status: 'answer',
+        answer: t('healthPatterns.comparison.chooseQuestion'),
+      });
+      expect(launch).not.toHaveBeenCalled();
+    }
+  },
+);
+
+test('display-only questions never expand the set offered to the composer provider', () => {
+  const capture = (count: number) =>
+    capturePatternComposerTurn({
+      window: {
+        weeks: 4,
+        questions: prepareOverviewHealthPatternQuestions(
+          offered.slice(0, count),
+        ),
+      },
+      isCurrent: () => true,
+      launch: jest.fn(),
+    });
+  expect(capture(0)).toBeUndefined();
+  expect(capture(1)?.planIds).toEqual([offered[0]!.id]);
+});
 
 function offer(intent: 'ordinary' | 'health-pattern-clarify') {
   const f = fixture(choice({ intent }));

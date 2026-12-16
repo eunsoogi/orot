@@ -1,7 +1,7 @@
 import type { SavedHealthPattern } from '../savedHealthPattern';
 
 /** Synthetic comparison previously stored by the protected Conversation writer. */
-export const savedHealthPattern: SavedHealthPattern = {
+export const savedHealthPattern: Extract<SavedHealthPattern, { version: 1 }> = {
   version: 1,
   planId: 'same_civil_day:body-mass:systolic-pressure:lower_vs_upper_observed',
   window: {

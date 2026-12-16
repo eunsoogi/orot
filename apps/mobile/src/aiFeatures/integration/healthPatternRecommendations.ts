@@ -112,15 +112,18 @@ export function createPatternRecommendations(
       if (!(await summaryCurrent()) || !selectedCurrent()) return [];
       const local = eligibleHealthPatternPlans(summary);
       const proposals = new Map(result.value.map(plan => [plan.id, plan]));
-      const ranked = eligibleHealthPatternPlans(summary, result.value);
-      return selectHealthPatternQuestions(
-        local,
-        ranked,
-        new Set(proposals.keys()),
-      ).map(plan => {
-        const questionAst = proposals.get(plan.id)?.questionAst;
-        return questionAst ? Object.freeze({ ...plan, questionAst }) : plan;
-      });
+      const preferred = new Set(proposals.keys());
+      const ranked = eligibleHealthPatternPlans(
+        summary,
+        result.value,
+        preferred,
+      );
+      return selectHealthPatternQuestions(local, ranked, preferred).map(
+        plan => {
+          const questionAst = proposals.get(plan.id)?.questionAst;
+          return questionAst ? Object.freeze({ ...plan, questionAst }) : plan;
+        },
+      );
     } catch {
       try {
         return await fallback();

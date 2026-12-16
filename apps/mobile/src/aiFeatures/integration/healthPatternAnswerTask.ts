@@ -9,40 +9,49 @@ import { executionOptions } from './featureServiceExecution';
 import { operationRunId } from './featureRunIdentity';
 import { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import type { HealthPatternPlan } from '../../healthEvidence/healthContext/healthPatternCatalog';
-import type { HealthPatternComparison } from '../../healthEvidence/healthContext/healthPatternComparison';
+import type { ComputedHealthPattern } from '../../healthEvidence/healthContext/healthPatternComparison';
 
-type Compared = Extract<
-  HealthPatternComparison,
-  { status: 'difference' | 'no_meaningful_difference' }
->;
 export type PatternPresentation =
-  'group-comparison' | 'difference-first' | 'no-meaningful-difference';
+  | 'observed-average'
+  | 'group-comparison'
+  | 'difference-first'
+  | 'no-meaningful-difference';
 
 /** Model selects an app-authored explanation. Displayed measurements, dates
  * and precision are always assembled locally from the exact computed result. */
 export function healthPatternAnswerTask(
   plan: HealthPatternPlan,
-  result: Compared,
+  result: ComputedHealthPattern,
 ): TaskResponderContract<PatternPresentation> {
   const choices: readonly PatternPresentation[] =
-    result.status === 'difference'
-      ? ['group-comparison', 'difference-first']
-      : ['no-meaningful-difference'];
-  const facts = Object.freeze({
-    exposure: plan.exposure,
-    outcome: plan.outcome,
-    grouping: plan.group,
-    alignment: plan.alignment,
-    lowerMean: result.lower.mean,
-    upperMean: result.upper.mean,
-    difference: result.outcomeDifference,
-    threshold: result.worthwhileDifference,
-  });
+    result.status === 'observed'
+      ? ['observed-average']
+      : result.status === 'difference'
+        ? ['group-comparison', 'difference-first']
+        : ['no-meaningful-difference'];
+  const facts = Object.freeze(
+    result.status === 'observed'
+      ? {
+          outcome: plan.outcome,
+          grouping: plan.group,
+          observedMean: result.observed.mean,
+        }
+      : {
+          exposure: plan.exposure,
+          outcome: plan.outcome,
+          grouping: plan.group,
+          alignment: plan.alignment,
+          lowerMean: result.lower.mean,
+          upperMean: result.upper.mean,
+          difference: result.outcomeDifference,
+          threshold: result.worthwhileDifference,
+        },
+  );
   return {
     taskType: 'health_pattern_answer',
     taskVersion: '1',
     systemPrompt:
-      'Select one allowed descriptive presentation based on the app-computed comparison. Return only the presentation identifier and cite the supplied evidence identifiers. No additional facts, diagnosis, causation, advice, numbers, or free text.',
+      'Select one allowed descriptive presentation based on the app-computed observations. Return only the presentation identifier and cite the supplied evidence identifiers. No additional facts, diagnosis, causation, advice, numbers, or free text.',
     resultSchema: {
       type: 'object',
       additionalProperties: false,
@@ -75,7 +84,7 @@ export function runHealthPatternPresentation(input: {
   selected: Parameters<typeof executionOptions>[0]['selected'];
   consent: MultiAgentWorkflowOptions['consent'];
   plan: HealthPatternPlan;
-  result: Compared;
+  result: ComputedHealthPattern;
   registry: LocalEvidenceReferenceRegistry;
   references: readonly EvidenceReference[];
   signal: AbortSignal;
@@ -108,8 +117,7 @@ export function runHealthPatternPresentation(input: {
       effectiveTime: null,
       reviewState: 'unknown',
     },
-    content:
-      'App-computed comparison verified against all selected observations.',
+    content: 'App-computed result verified against all selected observations.',
     validate: async signal =>
       references.length > 0 && registry.revalidateEvidence(references, signal),
     readSource: async () => ({ status: 'unavailable' }),
@@ -130,7 +138,7 @@ export function runHealthPatternPresentation(input: {
         async () =>
           actionCurrent() && (await selectedCurrent()) && actionCurrent(),
       ),
-      request: 'Present the selected app-computed comparison.',
+      request: 'Present the selected app-computed result.',
       task: healthPatternAnswerTask(plan, result),
       initialEvidence: {
         items: [evidence],

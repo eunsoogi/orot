@@ -3,6 +3,7 @@ import {
   HEALTH_PATTERN_CATALOG,
   healthPatternPlanById,
   healthPatternPlanFor,
+  recordedSleepPlan,
 } from '../healthPatternCatalog';
 import {
   eligibleHealthPatternPlans,
@@ -26,7 +27,10 @@ const claim = (
   planId: string,
   lowerCount = 5,
   upperCount = 5,
-): HealthPatternAvailability => ({
+): Extract<
+  HealthPatternAvailability,
+  { coverage: 'comparable' | 'non_comparable' }
+> => ({
   planId,
   lowerCount,
   upperCount,
@@ -39,16 +43,19 @@ const second = HEALTH_PATTERN_CATALOG[1]!;
 
 test('catalog covers at least one hundred executable questions without inverse same-day padding', () => {
   const executable = HEALTH_PATTERN_CATALOG.filter(
-    supportsSelectedHealthPatternPlan,
+    plan =>
+      plan.group !== 'observed_nights' &&
+      supportsSelectedHealthPatternPlan(plan),
   );
   expect(executable.length).toBeGreaterThanOrEqual(100);
   expect(new Set(HEALTH_PATTERN_CATALOG.map(row => row.id)).size).toBe(
     HEALTH_PATTERN_CATALOG.length,
   );
   const semantic = HEALTH_PATTERN_CATALOG.map(
-    ({ exposure, outcome, alignment }) =>
+    ({ exposure, outcome, alignment, group }) =>
       [
         alignment,
+        ...(exposure === outcome ? [group] : []),
         ...(alignment === 'same_civil_day'
           ? [exposure, outcome].sort()
           : [exposure, outcome]),
@@ -56,20 +63,51 @@ test('catalog covers at least one hundred executable questions without inverse s
   );
   expect(new Set(semantic).size).toBe(HEALTH_PATTERN_CATALOG.length);
   for (const row of HEALTH_PATTERN_CATALOG) {
-    if (row.group === 'weekday_vs_weekend_observed') {
+    if (row.group === 'observed_nights') {
+      expect(row).toMatchObject({
+        exposure: 'asleep-duration',
+        outcome: 'asleep-duration',
+        alignment: 'same_civil_day',
+        minimumComparablePairs: 1,
+      });
+      expect(supportsSelectedHealthPatternPlan(row)).toBe(true);
+    } else if (row.group === 'weekday_vs_weekend_observed') {
       expect(row.exposure).toBe(row.outcome);
       expect(row.alignment).toBe('same_civil_day');
       expect(supportsSelectedHealthPatternPlan(row)).toBe(true);
     } else {
       expect(row.exposure).not.toBe(row.outcome);
     }
-    expect(row.minimumComparablePairs).toBeGreaterThanOrEqual(
-      row.minimumPerGroup * 2,
-    );
+    if (row.group !== 'observed_nights')
+      expect(row.minimumComparablePairs).toBeGreaterThanOrEqual(
+        row.minimumPerGroup * 2,
+      );
     expect(
       healthPatternPlanFor(row.exposure, row.outcome, row.alignment, row.group),
     ).toBe(row);
   }
+});
+
+test('only actual complete nights with bounded source references can attest a recorded average', () => {
+  const recorded = {
+    coverage: 'observed' as const,
+    planId: recordedSleepPlan.id,
+    observationCount: 1,
+    selectedReferenceCount: 2,
+  };
+  expect(eligibleHealthPatternPlans(summary([recorded]))).toEqual([
+    recordedSleepPlan,
+  ]);
+  for (const item of [
+    { ...recorded, observationCount: 0 },
+    { ...recorded, observationCount: 1.5 },
+    { ...recorded, observationCount: 28, selectedReferenceCount: 28 },
+    { ...recorded, selectedReferenceCount: 0 },
+    { ...recorded, selectedReferenceCount: 65 },
+    { ...recorded, planId: first.id },
+    claim(recordedSleepPlan.id),
+  ])
+    expect(eligibleHealthPatternPlans(summary([item]))).toEqual([]);
 });
 
 test('rank is stable for shuffled witnesses and prefers balanced observed comparison', () => {
