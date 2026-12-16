@@ -1,7 +1,7 @@
 import { captureIndependentReadRevision } from '../../storage/protectedReadRevision';
 import { currentCanonicalEvidenceOwner } from '../../storage/canonicalEvidenceOwner';
 import { readSavedPatternAttachment } from '../../storage/savedPatternAttachment';
-import { selectedPatternText } from '../../ragConversation/selectedPatternText';
+import { presentSavedHealthPattern } from '../../routes/overview/healthPatternResultPresentation';
 import { currentRecordingProtection } from '../../ragConversation/conversationRecordingPickerPage';
 import type { AiFeatureLocalData } from './localData';
 import type { EvidenceSourceReadResult } from './evidenceSourceDocument';
@@ -44,8 +44,8 @@ export async function readSelectedPatternDocument(
   )
     return { status: 'changed' };
   const { saved, pattern } = selected;
-  const answer = selectedPatternText(pattern);
-  if (!answer) return { status: 'unavailable' };
+  const visible = presentSavedHealthPattern(pattern);
+  if (!visible) return { status: 'unavailable' };
   return {
     status: 'available',
     document: {
@@ -63,7 +63,16 @@ export async function readSelectedPatternDocument(
         completion: 'complete',
         review: 'unreviewed',
       },
-      conversation: { question: '', answer },
+      // This document is reopened by the source viewer, not sent as tool JSON.
+      conversation: {
+        question: visible.question,
+        answer: [
+          visible.period,
+          visible.statement,
+          visible.comparison,
+          visible.rule,
+        ].join('\n\n'),
+      },
       sources: [],
       sourceStatus: 'unknown',
     },

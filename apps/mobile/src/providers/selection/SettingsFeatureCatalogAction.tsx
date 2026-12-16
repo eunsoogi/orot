@@ -23,6 +23,8 @@ export function SettingsFeatureCatalogAction({
   );
   return item && catalog ? (
     <AppButton
+      size="compact"
+      variant="text"
       title={t('modelSettings.refreshProviderModels', { provider: item.label })}
       disabled={catalog.refreshing}
       onPress={catalog.refresh}
