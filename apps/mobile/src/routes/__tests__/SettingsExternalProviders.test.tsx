@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { appColors } from '../../layout/appColors';
 import {
   SettingsAccountsRoute,
   SettingsApiAccountRoute,
@@ -57,9 +58,21 @@ test('external settings only expose readable states and each row opens its provi
   expect(screen.queryByTestId('anthropic-api-connect')).toBeNull();
 
   for (const id of ['chatgpt', 'openai-api', 'anthropic-api', 'gemini-api']) {
-    await fireEvent.press(
-      screen.getByTestId(`settings-external-provider-${id}`),
+    const row = screen.getByTestId(`settings-external-provider-${id}`);
+    const symbols = row.queryAll(
+      symbol => typeof symbol.props.symbolName === 'string',
     );
+    expect(symbols.map(symbol => symbol.props.symbolName)).toEqual([
+      'link',
+      'chevron.right',
+    ]);
+    expect(symbols[0]?.props).toMatchObject({
+      pointSize: 15,
+      tintColor: appColors.secondary,
+      accessibilityElementsHidden: true,
+      importantForAccessibility: 'no-hide-descendants',
+    });
+    await fireEvent.press(row);
     expect(onOpen).toHaveBeenLastCalledWith(`settings-account-${id}`);
   }
   await view.rerender(
