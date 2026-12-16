@@ -22,6 +22,7 @@ export type ProviderErrorCode =
   | 'internal_error'
   | 'malformed_response'
   | 'required_tool_missing'
+  | 'response_stalled'
   | 'invalid_provider'
   | 'invalid_request'
   | 'provider_unavailable'

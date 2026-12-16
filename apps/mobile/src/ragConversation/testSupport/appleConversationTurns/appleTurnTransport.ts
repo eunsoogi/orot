@@ -21,6 +21,8 @@ export interface HostGeneration {
   readonly firstTokenAt?: number;
   readonly endedAt?: number;
   readonly failure?: string;
+  readonly failureCategory?: string;
+  readonly longestGapMs?: number;
   readonly usage?: {
     readonly input: number;
     readonly cached: number;
@@ -37,7 +39,14 @@ export interface HostGeneration {
 
 export type MeasuredGeneration = Pick<
   HostGeneration,
-  'index' | 'sessionId' | 'route' | 'nativeTokens' | 'usage' | 'failure'
+  | 'index'
+  | 'sessionId'
+  | 'route'
+  | 'nativeTokens'
+  | 'usage'
+  | 'failure'
+  | 'failureCategory'
+  | 'longestGapMs'
 > & {
   readonly firstTokenMs?: number;
   readonly totalMs?: number;

@@ -44,7 +44,12 @@ export async function renderOwnedFileComposer(
         <ConversationOwnedComposer
           session={snapshot.sessions.find(s => s.id === snapshot.activeId)!}
           store={store}
-          controls={{ photo, status: '', trailingAction: undefined }}
+          controls={{
+            photo,
+            status: '',
+            trailingAction: undefined,
+            restart: undefined,
+          }}
           referenceRevision={1}
           referenceRouteKey="overview"
           compact={false}

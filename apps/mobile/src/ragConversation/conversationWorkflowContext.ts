@@ -87,3 +87,18 @@ export function conversationWorkflowContext(
       : {}),
   } as unknown as JsonValue;
 }
+
+/** Invocation-only policy stays out of the model messages and saved identity. */
+export function liveTurnContext(options: RagConversationRunOptions) {
+  const { workflow } = options;
+  const localChat =
+    (options.entryIntent ?? 'conversation') === 'conversation' &&
+    !workflow.photoInput &&
+    workflow.execution?.remoteProcessing === false;
+  return {
+    context: conversationWorkflowContext(options),
+    watchLookupAnswer: localChat
+      ? workflow.provider?.capabilities.lookupAnswerWatchdog
+      : undefined,
+  };
+}

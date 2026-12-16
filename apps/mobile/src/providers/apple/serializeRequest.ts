@@ -42,6 +42,7 @@ export function serializeAppleRecapRequest(
 export function serializeAppleRequest(
   request: LanguageModelRequest,
   analysisContextWindow?: number,
+  lookupSession?: 'fresh',
 ): AppleNativeRequest {
   const instructions = [safetyInstructions];
   const conversation: string[] = [];
@@ -127,6 +128,7 @@ export function serializeAppleRequest(
           : 'text';
   return {
     ...(analysisContextWindow === undefined ? {} : { analysisContextWindow }),
+    ...(lookupSession === 'fresh' && { freshLookupSession: true as const }),
     instructions: instructions.join('\n\n'),
     ...(nativeToolInstructions === undefined ? {} : { nativeToolInstructions }),
     prompt: conversation.join('\n'),

@@ -82,6 +82,7 @@ const outcomes = new Set<RagConversationFailureKind>([
   'provider_refused',
   'provider_unavailable',
   'provider_internal',
+  'provider_answer_stalled',
   'provider_response_malformed',
   'required_evidence_tool_missing',
   'consent_required',

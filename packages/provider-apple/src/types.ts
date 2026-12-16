@@ -34,6 +34,8 @@ export interface AppleGenerationOptions {
   readonly nativeHandoffFence?: AppleNativeHandoffFence;
   readonly signal?: AppleCancellationSignal;
   readonly analysisContextWindow?: number;
+  /** Ephemeral observation only. Never included in the request or its identity. */
+  readonly watchLookupAnswer?: true;
 }
 
 export type AppleNativeStreamPacket =
@@ -58,7 +60,8 @@ export interface AppleFoundationModelsNativeBridge {
     request: LanguageModelRequest,
     requestId: string,
     analysisWindow?: number,
-    /** JS-only stop hook shared by iterator return and provider cleanup. */
+    lookupSession?: 'fresh',
+    /** Only the session flag is serialized. The iterator and watchdog share this JS-only stop. */
     cancelGeneration?: () => void,
   ): AsyncIterable<AppleNativeStreamPacket>;
   cancel(requestId: string): void;

@@ -67,6 +67,7 @@ export function streamedEvidenceFixture(
       request,
       id,
       _window,
+      _session,
       cancel,
     ): AsyncGenerator<AppleNativeStreamPacket> {
       requests.push(request);
@@ -120,5 +121,15 @@ export function streamedEvidenceFixture(
     request: question,
     initialEvidence: options.initialEvidence,
   };
-  return { run, events, requests, native, search, fresh, lookup, question };
+  return {
+    run,
+    bridge,
+    events,
+    requests,
+    native,
+    search,
+    fresh,
+    lookup,
+    question,
+  };
 }

@@ -94,8 +94,11 @@ final class LanguageModelSession: @unchecked Sendable {
         return AsyncThrowingStream { continuation in
             let task = Task {
                 do {
+                    var last = ""
                     for try await value in box.stream {
-                        record.snapshot(value.usage)
+                        let output = (value.content as? String) ?? value.rawContent.jsonString
+                        record.snapshot(value.usage, changed: output != last && !output.isEmpty)
+                        last = output
                         continuation.yield(value)
                     }
                     record.end(session.usage, error: nil)

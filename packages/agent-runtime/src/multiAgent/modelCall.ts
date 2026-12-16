@@ -46,8 +46,8 @@ type LanguageModelTextEvent = Extract<
   LanguageModelStreamEvent,
   { readonly type: 'text_delta' | 'text_snapshot' }
 >;
-
 export type ModelTextObserver = ((event: LanguageModelTextEvent) => void) & {
+  readonly watchLookupAnswer?: true;
   readonly requiresEvidenceFromStream?: (raw: string) => boolean;
   readonly projectOwnedTransport?: (event: LanguageModelTextEvent) => void;
 };
@@ -79,6 +79,7 @@ async function collectStream(
     },
     onTextEvent?.projectOwnedTransport,
     analysisContextWindow,
+    onTextEvent?.watchLookupAnswer,
   );
   const result = await observeAdapter(operation, signal);
   if (control && result.status === 'response' && result.response === control.decision.response)

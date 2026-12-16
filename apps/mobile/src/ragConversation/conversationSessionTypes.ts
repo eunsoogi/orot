@@ -166,7 +166,7 @@ export interface ConversationSnapshot {
 export type PendingTurn = {
   readonly question: string;
   readonly userMessageId: number;
-  // Only composer-originated prompts return to the editable input after failure.
+  readonly inputOrigin?: RagConversationObserver['inputOrigin'];
   readonly restorePromptToComposer: boolean;
   saving: boolean;
   committed: boolean;
@@ -215,7 +215,7 @@ export interface ConversationSession {
   readonly preparingQuickChoice?: import('./conversationQuickChoicePreview').PreparingQuickChoice;
   readonly leaseRefreshRequired?: boolean;
   readonly error: string;
-  readonly errorSurface?: 'composerPreflight';
+  readonly errorSurface?: 'composerPreflight' | 'lookupRetry';
   readonly unsavedCount?: number;
   readonly unsavedOverviewPossibilityTurnId?: string;
   readonly retryingSave?: boolean;

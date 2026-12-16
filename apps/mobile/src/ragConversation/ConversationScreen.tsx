@@ -83,8 +83,7 @@ export function ConversationScreen({
     [ownsConversationPresentation, isEntryCurrent],
     onSend,
   );
-  const preflightError =
-    session.errorSurface === 'composerPreflight' ? error : '';
+  const preflightError = session.errorSurface ? error : '';
   const { photo, focus, quickChoices, restart, ...composer } =
     useConversationScreenControls(
       store,
@@ -151,7 +150,7 @@ export function ConversationScreen({
                   ? voiceSelection?.revision
                   : undefined
               }
-              controls={{ ...composer, photo }}
+              controls={{ ...composer, photo, restart }}
               session={session}
               store={store}
               isEntryCurrent={isEntryCurrent}

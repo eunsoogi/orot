@@ -154,6 +154,7 @@ export interface MultiAgentWorkflowOptions<TResult = JsonValue>
   readonly provider: LanguageModelProvider;
   /** Optional closed codes and content-free timings; excluded from task and checkpoint identity. */
   readonly onCoverageDiagnostic?: import('./coverageDiagnostics').CoverageDiagnosticObserver;
+  readonly watchLookupAnswer?: true;
   readonly onNativeToolDenial?: import('./nativeToolAdmissionDiagnostic').NativeToolDenialObserver;
   readonly onModelStage?: import('./modelStageDiagnostics').ModelStageObserver;
   /** Optional own-field presence only; never exposes decoded text or values. */
