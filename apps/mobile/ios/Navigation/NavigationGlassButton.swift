@@ -159,6 +159,9 @@ enum NavigationGlassButton {
                 trailing: action.showsTitleWithSystemImage ? 5 : 12,
             )
         }
+        if !action.clearChrome {
+            configuration.baseForegroundColor = NavigationActionTone.foregroundColor(for: action)
+        }
         button.configuration = configuration
         if !action.rootTab, action.id != "home", action.id != "back" {
             NavigationContextualActionContent.update(button, for: action)
@@ -172,6 +175,7 @@ enum NavigationGlassButton {
         button.accessibilityIdentifier = action.testID
         button.isEnabled = !action.disabled
         button.isSelected = selectedRootTab
+        button.tintColor = NavigationActionTone.legacyTint(for: action)
         // Custom traits replace UIKit's defaults, so mirror disabled state for accessibility clients.
         var accessibilityTraits: UIAccessibilityTraits = [.button]
         if selectedRootTab {

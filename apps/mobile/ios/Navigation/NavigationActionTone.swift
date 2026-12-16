@@ -9,19 +9,33 @@ enum NavigationActionTone {
             : NavigationGlassPalette.rgbColor(red: 138, green: 28, blue: 28)
     }
 
+    private static let destructiveSurface = UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? NavigationGlassPalette.rgbColor(red: 72, green: 33, blue: 31)
+            : NavigationGlassPalette.rgbColor(red: 253, green: 232, blue: 232)
+    }
+
     static func isProminent(_ action: NavigationActionDescriptor) -> Bool {
         action.primary && !action.destructive
     }
 
     /// The button surface before UIKit configuration, kept pure so host tests can pin it.
     enum Surface: Equatable {
-        case plain, glass
+        case plain, glass, prominentGlass, filled, destructiveFilled
     }
 
     /// Page actions and Back/Home keep a visible capsule on the clear rail container;
     /// neutral overflow ("더 보기") and root tabs stay plain.
     static func surface(for action: NavigationActionDescriptor, glassAvailable: Bool) -> Surface {
-        guard glassAvailable, !action.rootTab else { return .plain }
+        if action.rootTab { return .plain }
+        if !action.clearChrome {
+            if glassAvailable, isProminent(action) { return .prominentGlass }
+            if !glassAvailable {
+                if action.destructive { return .destructiveFilled }
+                return isProminent(action) ? .filled : .plain
+            }
+        }
+        guard glassAvailable else { return .plain }
         let pageAction = action.id.hasPrefix("page:") && action.id != "page:overflow"
         return action.destructive || isProminent(action) || pageAction || action.id == "back" || action.id == "home" ? .glass : .plain
     }
@@ -38,21 +52,36 @@ enum NavigationActionTone {
         switch surface {
         case .plain:
             return .plain()
-        case .glass:
+        case .filled:
+            return .filled()
+        case .destructiveFilled:
+            var configuration = UIButton.Configuration.filled()
+            configuration.background.backgroundColor = destructiveSurface
+            configuration.background.strokeColor = destructiveTint
+            configuration.background.strokeWidth = 1
+            return configuration
+        case .glass, .prominentGlass:
             if #available(iOS 26.0, *) {
-                return .glass()
+                return surface == .prominentGlass ? .prominentGlass() : .glass()
             }
             return .plain()
         }
     }
 
-    static func foregroundColor(for action: NavigationActionDescriptor) -> UIColor {
+    static func foregroundColor(for action: NavigationActionDescriptor, clearChrome: Bool? = nil) -> UIColor {
         if action.destructive {
             return destructiveTint
         }
         if isProminent(action) {
-            return NavigationGlassPalette.selectedRootTabForeground
+            return (clearChrome ?? action.clearChrome) ? NavigationGlassPalette.selectedRootTabForeground : .white
         }
+        return action.rootTab && action.selected ? NavigationGlassPalette.selectedRootTabForeground : .label
+    }
+
+    static func legacyTint(for action: NavigationActionDescriptor) -> UIColor? {
+        guard !action.clearChrome else { return nil }
+        if action.destructive { return destructiveTint }
+        if isProminent(action) { return NavigationGlassPalette.primaryTint }
         return action.rootTab && action.selected ? NavigationGlassPalette.selectedRootTabForeground : .label
     }
 }
@@ -67,6 +96,12 @@ enum NavigationGlassPalette {
             blue: CGFloat(blue) / 255,
             alpha: 1,
         )
+    }
+
+    static let primaryTint = UIColor { traits in
+        traits.accessibilityContrast == .high
+            ? rgbColor(red: 31, green: 93, blue: 184)
+            : rgbColor(red: 49, green: 130, blue: 246)
     }
 
     static let selectedRootTabBackground = UIColor.secondarySystemFill

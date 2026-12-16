@@ -192,7 +192,11 @@ export function NavigationGlassSurface({
                 );
               }
         }
-        actions={actions}
+        actions={
+          clearChrome
+            ? actions.map(action => ({ ...action, clearChrome: true }))
+            : actions
+        }
         layoutMode={layoutMode}
         onAction={onAction}
         railBottomInset={railBottomInset}

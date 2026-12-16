@@ -104,7 +104,7 @@ final class GlassIconButton: UIButton {
         )
         config.cornerStyle = .capsule
         config.contentInsets = .zero
-        config.baseForegroundColor = action.map(NavigationActionTone.foregroundColor) ?? .label
+        config.baseForegroundColor = action.map { NavigationActionTone.foregroundColor(for: $0, clearChrome: true) } ?? .label
         config.image = UIImage(systemName: symbolName, withConfiguration: AppSymbolSizing.configuration(pointSize: AppSymbolSizing.compactPointSize * scale))
         configuration = config
         isEnabled = !disabled

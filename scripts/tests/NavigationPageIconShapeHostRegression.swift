@@ -11,7 +11,7 @@ struct NavigationPageIconShapeHostRegression {
     {
         var payload: [String: Any] = [
             "id": id, "label": id, "accessibilityLabel": id, "testID": id,
-            "primary": primary, "destructive": destructive, "showsTitleWithSystemImage": showsTitle,
+            "primary": primary, "destructive": destructive, "showsTitleWithSystemImage": showsTitle, "clearChrome": true,
         ]
         if let systemImageName {
             payload["systemImageName"] = systemImageName

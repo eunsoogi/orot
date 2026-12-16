@@ -5,12 +5,15 @@ import UIKit
 @main
 struct NavigationActionToneHostRegression {
     static func action(_ id: String, primary: Bool = false, destructive: Bool = false, rootTab: Bool = false,
-                       railAnchor: String? = nil) -> NavigationActionDescriptor
+                       railAnchor: String? = nil, clearChrome: Bool? = true) -> NavigationActionDescriptor
     {
         var payload: [String: Any] = [
             "id": id, "label": id, "accessibilityLabel": id, "testID": id,
             "primary": primary, "destructive": destructive, "rootTab": rootTab,
         ]
+        if let clearChrome {
+            payload["clearChrome"] = clearChrome
+        }
         if let railAnchor {
             payload["railAnchor"] = railAnchor
         }
@@ -57,6 +60,12 @@ struct NavigationActionToneHostRegression {
         expect(action("home"), glass: .glass, fallback: .plain, "home")
         expect(action("tab-diet", rootTab: true), glass: .plain, fallback: .plain, "root tab")
 
+        let sheet = action("page:confirm", primary: true, clearChrome: nil)
+        expect(sheet, glass: .prominentGlass, fallback: .filled, "unmodified sheet confirmation")
+        precondition(NavigationActionTone.foregroundColor(for: sheet) == .white, "legacy sheet contrast")
+        let photo = action("page:delete", destructive: true, clearChrome: nil)
+        expect(photo, glass: .glass, fallback: .destructiveFilled, "unmodified photo deletion")
+        precondition(NavigationActionTone.legacyTint(for: photo) == NavigationActionTone.destructiveTint)
         let delete = action("page:diet-meal-delete", primary: true, destructive: true)
         precondition(NavigationActionTone.foregroundColor(for: delete) == NavigationActionTone.destructiveTint, "destructive glyph")
         let add = action("page:diet-add", primary: true)
