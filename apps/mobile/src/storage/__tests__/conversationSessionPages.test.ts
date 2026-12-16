@@ -32,7 +32,12 @@ test('session pages include older retained turns, exclude hidden sessions, and r
         item => item.id,
       ),
     ).toEqual(['a']);
-    expect(JSON.stringify(first)).not.toContain('private');
+    // A page carries each row's title question, never an answer or a source.
+    expect(JSON.stringify(first)).not.toContain('private answer');
+    expect(first.items.map(item => item.title)).toEqual([
+      { kind: 'question', text: 'private question' },
+      { kind: 'question', text: 'private question' },
+    ]);
     const undo = await storage.hideSession('b');
     expect((await storage.listSessions()).items.map(item => item.id)).toEqual([
       'c',
