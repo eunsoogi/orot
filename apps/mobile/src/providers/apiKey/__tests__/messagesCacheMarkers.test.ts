@@ -1,7 +1,11 @@
 import type { LanguageModelRequest } from '@orot/model-runtime';
 import { anthropicMessagesWire } from '../anthropicMessagesWire';
 import { anthropicRequestBody } from '../anthropicRequestBody';
-import { syntheticAnthropicKey } from '../testSupport/syntheticApiHttp';
+import { geminiGenerateContentWire } from '../geminiGenerateContentWire';
+import {
+  syntheticAnthropicKey,
+  syntheticGeminiKey,
+} from '../testSupport/syntheticApiHttp';
 import {
   continued,
   exhausted,
@@ -115,5 +119,41 @@ describe('Claude cache markers', () => {
     ]);
     expect(markers(body)).toBe(3);
     for (const wire of wires(request)) expect(markers(wire)).toBe(3);
+  });
+
+  it('sends no marker on meal photo classification or a tool-free structured request', () => {
+    // Photo Decisions and menu Responses send their own body with a native
+    // JSON format; they are not ordered Conversation requests.
+    const responseFormat = {
+      name: 'meal_photo_decisions',
+      schema: { type: 'object', properties: {} },
+    };
+    const photos = ['c3ludGhldGlj'];
+    const claude = anthropicMessagesWire.photoRequest!(
+      syntheticAnthropicKey,
+      'claude-synthetic',
+      'Synthetic classification.',
+      photos,
+      responseFormat,
+    );
+    const gemini = geminiGenerateContentWire.photoRequest!(
+      syntheticGeminiKey,
+      'gemini-synthetic',
+      'Synthetic classification.',
+      photos,
+      responseFormat,
+    );
+    expect(claude.body).toContain('output_config');
+    expect(gemini.body).toContain('responseJsonSchema');
+    for (const body of [claude.body, gemini.body])
+      expect(markers(body)).toBe(0);
+    const structured: LanguageModelRequest = {
+      messages: second.messages,
+      responseFormat,
+    };
+    expect(markers(anthropicRequestBody('claude-synthetic', structured))).toBe(
+      0,
+    );
+    for (const wire of wires(structured)) expect(markers(wire)).toBe(0);
   });
 });
