@@ -3,10 +3,11 @@ import { codeOf, setup } from '../testSupport/iCloudBackupRestoreTestSupport';
 
 jest.mock('@op-engineering/op-sqlite', () => ({ open: jest.fn() }));
 
-const global = globalThis as { __orotForgetDerivedDatabaseKeys?: () => void };
+const runtime = globalThis as { __OPSQLiteProxy?: unknown };
+const original = runtime.__OPSQLiteProxy;
 
 afterEach(() => {
-  delete global.__orotForgetDerivedDatabaseKeys;
+  runtime.__OPSQLiteProxy = original;
 });
 
 test('a restore drops derived database keys before and after placing the file', async () => {
@@ -14,7 +15,7 @@ test('a restore drops derived database keys before and after placing the file', 
   const forget = jest.fn(() => {
     log.push('forget-derived-keys');
   });
-  global.__orotForgetDerivedDatabaseKeys = forget;
+  runtime.__OPSQLiteProxy = { forgetDerivedDatabaseKeys: forget };
   await restoreICloudBackup('s', { allowsCellularAccess: false }, dependencies);
   expect(log.slice(-3)).toEqual([
     'forget-derived-keys',
@@ -28,8 +29,9 @@ test('a restore drops derived database keys before and after placing the file', 
 
 test('a failed placement still drops derived database keys', async () => {
   const { dependencies, log, native } = setup();
-  global.__orotForgetDerivedDatabaseKeys = () =>
-    log.push('forget-derived-keys');
+  runtime.__OPSQLiteProxy = {
+    forgetDerivedDatabaseKeys: () => log.push('forget-derived-keys'),
+  };
   native.installRestore.mockRejectedValueOnce({ code: 'stoppedPartway' });
   await expect(
     codeOf(

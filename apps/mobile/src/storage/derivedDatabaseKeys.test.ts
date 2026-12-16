@@ -1,21 +1,23 @@
 import { forgetDerivedDatabaseKeys } from './derivedDatabaseKeys';
 
-const global = globalThis as { __orotForgetDerivedDatabaseKeys?: unknown };
+const runtime = globalThis as { __OPSQLiteProxy?: unknown };
+const original = runtime.__OPSQLiteProxy;
 
 afterEach(() => {
-  delete global.__orotForgetDerivedDatabaseKeys;
+  runtime.__OPSQLiteProxy = original;
 });
 
 test('asks native storage to drop derived keys without passing or receiving data', () => {
   const forget = jest.fn(() => undefined);
-  global.__orotForgetDerivedDatabaseKeys = forget;
+  runtime.__OPSQLiteProxy = { forgetDerivedDatabaseKeys: forget };
   expect(forgetDerivedDatabaseKeys()).toBeUndefined();
   expect(forget).toHaveBeenCalledTimes(1);
   expect(forget).toHaveBeenCalledWith();
 });
 
-test('does nothing where the native app factory is not installed', () => {
+test('does nothing where the SQLCipher driver is not installed', () => {
+  runtime.__OPSQLiteProxy = undefined;
   expect(() => forgetDerivedDatabaseKeys()).not.toThrow();
-  global.__orotForgetDerivedDatabaseKeys = 'not a function';
+  runtime.__OPSQLiteProxy = { forgetDerivedDatabaseKeys: 'not a function' };
   expect(() => forgetDerivedDatabaseKeys()).not.toThrow();
 });

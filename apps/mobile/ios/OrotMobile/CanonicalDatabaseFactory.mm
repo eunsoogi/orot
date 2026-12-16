@@ -11,10 +11,8 @@
 #include <string.h>
 #include "CanonicalStartupOffer.h"
 
-// The pinned SQLCipher amalgamation reuses a passphrase derivation for the same
-// file, salt and key in this process only. This drops every derived key.
+// Defined by the pinned SQLCipher amalgamation: drops every key derived in this process.
 extern "C" void orot_sqlcipher_forget_derived_keys(void);
-
 using namespace facebook;
 
 namespace {
@@ -107,13 +105,6 @@ void OrotSetCanonicalStartupProtected(BOOL available) {
 __attribute__((used, visibility("default"))) void OrotInstallCanonicalDatabaseFactory(
     jsi::Runtime &runtime, const std::shared_ptr<opsqlite::OrotLocalRuntimeHolder> &holder) {
     auto owner = std::make_shared<AppCanonicalRuntime>();
-    // Lets a full data clear or restore drop derived keys. It returns nothing.
-    runtime.global().setProperty(
-        runtime, "__orotForgetDerivedDatabaseKeys",
-        noArgumentMethod(runtime, "__orotForgetDerivedDatabaseKeys", [](jsi::Runtime &) {
-            orot_sqlcipher_forget_derived_keys();
-            return jsi::Value::undefined();
-        }));
     const auto install = [&](const char *name, bool firstInstall) {
         runtime.global().setProperty(
             runtime, name,

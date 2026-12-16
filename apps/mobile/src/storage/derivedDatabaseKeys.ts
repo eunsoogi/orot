@@ -4,9 +4,8 @@
  * and returns nothing; key material never reaches JavaScript.
  */
 export function forgetDerivedDatabaseKeys(): void {
-  const forget: unknown = Reflect.get(
-    globalThis,
-    '__orotForgetDerivedDatabaseKeys',
-  );
-  if (typeof forget === 'function') forget();
+  const driver: unknown = Reflect.get(globalThis, '__OPSQLiteProxy');
+  if (typeof driver !== 'object' || driver === null) return;
+  const forget: unknown = Reflect.get(driver, 'forgetDerivedDatabaseKeys');
+  if (typeof forget === 'function') forget.call(driver);
 }

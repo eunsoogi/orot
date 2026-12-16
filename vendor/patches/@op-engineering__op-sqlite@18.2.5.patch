@@ -765,7 +765,7 @@ index 567364a..373e39b 100644
  
  } // namespace opsqlite
 diff --git a/cpp/OPSqlite.cpp b/cpp/OPSqlite.cpp
-index 7b914f7..20ac242 100644
+index 7b914f7..81a976e 100644
 --- a/cpp/OPSqlite.cpp
 +++ b/cpp/OPSqlite.cpp
 @@ -1,4 +1,5 @@
@@ -774,7 +774,7 @@ index 7b914f7..20ac242 100644
  #include "OPDatabase.hpp"
  #include "OPDumbHostObject.hpp"
  #include "OPThreadPool.hpp"
-@@ -10,6 +11,7 @@
+@@ -10,12 +11,18 @@
  #include "OPLogs.h"
  #include "OPMacros.hpp"
  #include "OPUtils.hpp"
@@ -782,7 +782,18 @@ index 7b914f7..20ac242 100644
  #include <functional>
  #include <iostream>
  #include <string>
-@@ -59,10 +61,13 @@ install(jsi::Runtime &rt, const std::shared_ptr<react::CallInvoker> &invoker,
+ #include <unordered_map>
+ #include <vector>
+ 
++#ifdef OP_SQLITE_USE_SQLCIPHER
++// Defined by the pinned SQLCipher amalgamation: drops every key derived in this process.
++extern "C" void orot_sqlcipher_forget_derived_keys(void);
++#endif
++
+ namespace opsqlite {
+ 
+ namespace jsi = facebook::jsi;
+@@ -59,10 +66,13 @@ install(jsi::Runtime &rt, const std::shared_ptr<react::CallInvoker> &invoker,
    auto local_generation_alive = std::make_shared<std::atomic<bool>>(true);
    opsqlite::generation_alive = local_generation_alive;
  
@@ -798,7 +809,7 @@ index 7b914f7..20ac242 100644
      std::string location;
      std::string encryption_key;
      bool readOnly = false;
-@@ -96,9 +101,10 @@ install(jsi::Runtime &rt, const std::shared_ptr<react::CallInvoker> &invoker,
+@@ -96,9 +106,10 @@ install(jsi::Runtime &rt, const std::shared_ptr<react::CallInvoker> &invoker,
      }
  
      jsi::Object js_db(rt);
@@ -812,7 +823,32 @@ index 7b914f7..20ac242 100644
      return js_db;
    });
  
-@@ -246,3 +252,215 @@ void expoUpdatesWorkaround(const char *base_path) {
+@@ -110,6 +121,14 @@ install(jsi::Runtime &rt, const std::shared_ptr<react::CallInvoker> &invoker,
+ #endif
+   });
+ 
++#ifdef OP_SQLITE_USE_SQLCIPHER
++  // Lets a full data clear or restore drop derived keys. Takes and returns nothing.
++  auto forget_derived_keys = HFN(=) {
++    orot_sqlcipher_forget_derived_keys();
++    return jsi::Value::undefined();
++  });
++#endif
++
+   auto is_ios_embedded = HFN(=) {
+ #ifdef OP_SQLITE_USE_PHONE_VERSION
+     return true;
+@@ -226,6 +245,9 @@ install(jsi::Runtime &rt, const std::shared_ptr<react::CallInvoker> &invoker,
+   module.setProperty(rt, "isLibsql", std::move(is_libsql));
+   module.setProperty(rt, "isTurso", std::move(is_turso));
+   module.setProperty(rt, "isIOSEmbedded", std::move(is_ios_embedded));
++#ifdef OP_SQLITE_USE_SQLCIPHER
++  module.setProperty(rt, "forgetDerivedDatabaseKeys", std::move(forget_derived_keys));
++#endif
+ #if defined(OP_SQLITE_USE_LIBSQL) || defined(OP_SQLITE_USE_TURSO)
+   module.setProperty(rt, "openRemote", std::move(open_remote));
+   module.setProperty(rt, "openSync", std::move(open_sync));
+@@ -246,3 +268,215 @@ void expoUpdatesWorkaround(const char *base_path) {
  }
  
  } // namespace opsqlite
