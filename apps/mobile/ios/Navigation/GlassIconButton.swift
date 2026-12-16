@@ -10,7 +10,22 @@ final class GlassIconButton: UIButton {
 
     /// Opt-in only: generic glass controls and the native selector keep their existing styling.
     @objc var navigationAction: NSDictionary? {
-        didSet { configure() }
+        didSet {
+            updateSelection()
+            configure()
+        }
+    }
+
+    private var neutralSelection: Bool { navigationAction?["neutralSelection"] as? Bool == true }
+
+    /// UIKit's selected configuration can add a tint even without an explicit tintColor.
+    private func updateSelection() {
+        isSelected = actionSelected && !neutralSelection
+        if actionSelected {
+            accessibilityTraits.insert(.selected)
+        } else {
+            accessibilityTraits.remove(.selected)
+        }
     }
 
     private var configuredSize = CGSize.zero
@@ -43,14 +58,7 @@ final class GlassIconButton: UIButton {
     }
 
     @objc var actionSelected = false {
-        didSet {
-            isSelected = actionSelected
-            if actionSelected {
-                accessibilityTraits.insert(.selected)
-            } else {
-                accessibilityTraits.remove(.selected)
-            }
-        }
+        didSet { updateSelection() }
     }
 
     @objc var busy = false {
@@ -84,7 +92,7 @@ final class GlassIconButton: UIButton {
     @objc private func configure() {
         configuredSize = bounds.size
         let scale = visualScale.isFinite ? max(0.5, min(1, visualScale)) : 1
-        let action = navigationAction.flatMap { NavigationActionDescriptor($0) }
+        let action = neutralSelection ? nil : navigationAction.flatMap { NavigationActionDescriptor($0) }
         var canUseGlass = false
         if #available(iOS 26.0, *) {
             canUseGlass = !UIAccessibility.isReduceTransparencyEnabled
@@ -108,7 +116,7 @@ final class GlassIconButton: UIButton {
         config.cornerStyle = .capsule
         config.contentInsets = .zero
         config.baseForegroundColor = action.map(NavigationActionTone.foregroundColor) ?? .label
-        tintColor = action?.destructive == true ? nil : action.map(NavigationActionTone.tintColor)
+        tintColor = neutralSelection ? .label : (action?.destructive == true ? nil : action.map(NavigationActionTone.tintColor))
         config.image = UIImage(systemName: symbolName, withConfiguration: AppSymbolSizing.configuration(pointSize: AppSymbolSizing.compactPointSize * scale))
         configuration = config
         isEnabled = !disabled
