@@ -28,7 +28,7 @@ interface NavigationRouteScrollPosition {
   readonly scrollToTop: () => void;
   readonly capture: (
     yieldToNewTouch?: boolean,
-  ) => (current: () => boolean) => void;
+  ) => (current: () => boolean, insertionDelta?: number) => void;
   readonly suspendScroll: () => () => void;
   readonly observeViewportScroll: (listener: () => void) => () => void;
 }
@@ -124,7 +124,7 @@ export function NavigationRouteScrollView({
   const capture = useCallback((yieldToNewTouch = false) => {
     const offset = currentOffset.current;
     const revision = touchRevision.current;
-    return (current: () => boolean) => {
+    return (current: () => boolean, insertionDelta?: number) => {
       if (!mounted.current) return;
       const frame = requestAnimationFrame(() => {
         capturedFrames.current.delete(frame);
@@ -132,11 +132,17 @@ export function NavigationRouteScrollView({
         // but a new touch or drag wins over an old presentation offset.
         if (
           !current() ||
-          (yieldToNewTouch && revision !== touchRevision.current)
+          (yieldToNewTouch && revision !== touchRevision.current) ||
+          (insertionDelta !== undefined &&
+            Math.abs(currentOffset.current - offset) > 1)
         )
           return;
-        scrollViewRef.current?.scrollTo({ x: 0, y: offset, animated: false });
-        currentOffset.current = offset;
+        const target =
+          insertionDelta === undefined
+            ? offset
+            : Math.max(0, offset + insertionDelta);
+        scrollViewRef.current?.scrollTo({ x: 0, y: target, animated: false });
+        currentOffset.current = target;
       });
       capturedFrames.current.add(frame);
     };

@@ -1,4 +1,6 @@
 import { useLayoutEffect } from 'react';
+import { useRecentMergeAnchor } from './useRecentMergeAnchor';
+import { recentRecordIdentity } from './useRecentVisibleMerge';
 import { StyleSheet, View } from 'react-native';
 import type { MedicalDocumentSourceRecord } from '../medicalDocuments/medicalDocumentImportService';
 import type { RecordingSourceRecord } from '../recording/recordingTypes';
@@ -47,8 +49,22 @@ export interface RecordsRecentSourcesProps {
 /** Renders actual local activity in one grouped timeline while preserving each existing destination. */
 export function RecordsRecentSources(props: RecordsRecentSourcesProps) {
   const { documents, documentsOpening } = props;
-  const { records, groups, retrySources, openRecord, isLoading, loadErrors } =
-    useRecordsRecentFeed(props);
+  const {
+    records,
+    groups,
+    retrySources,
+    openRecord,
+    isLoading,
+    loadErrors,
+    provisional,
+    partial,
+    uncoveredRetained,
+  } = useRecordsRecentFeed(props);
+  const anchor = useRecentMergeAnchor(
+    records,
+    provisional,
+    props.active !== false,
+  );
   const inert = props.active === false;
   useLayoutEffect(() => {
     if (inert || !recentReadAttemptEnabled()) return;
@@ -61,13 +77,9 @@ export function RecordsRecentSources(props: RecordsRecentSourcesProps) {
   const hasRecords = records.length > 0;
   const status = (
     <>
-      {isLoading &&
-        (hasRecords || loadErrors.length === 0) &&
-        (hasRecords ? (
-          <RecordsRecentSourceState state="loading" onRetry={retrySources} />
-        ) : (
-          <RecordsRecentSkeleton />
-        ))}
+      {isLoading && !hasRecords && loadErrors.length === 0 ? (
+        <RecordsRecentSkeleton />
+      ) : null}
       {!hasRecords && loadErrors.length > 0 ? (
         <RecordsRecentSourceState
           state="failed"
@@ -80,6 +92,8 @@ export function RecordsRecentSources(props: RecordsRecentSourcesProps) {
 
   return (
     <View
+      ref={anchor.scope}
+      collapsable={false}
       pointerEvents={inert ? 'none' : 'auto'}
       style={styles.container}
       testID="records-recent-sources"
@@ -114,7 +128,9 @@ export function RecordsRecentSources(props: RecordsRecentSourcesProps) {
               <View style={styles.rows}>
                 {group.records.map(record => (
                   <RecordsRecentSourceEntry
-                    key={`${record.kind}:${record.id}`}
+                    key={recentRecordIdentity(record)}
+                    rowRef={anchor.refFor(record)}
+                    onLayout={anchor.onLayout}
                     documentIndex={record.documentIndex}
                     documentsOpening={documentsOpening}
                     disabled={inert}
@@ -129,6 +145,21 @@ export function RecordsRecentSources(props: RecordsRecentSourcesProps) {
             </View>
           ))}
         </View>
+      ) : null}
+      {hasRecords && !partial && (isLoading || uncoveredRetained) ? (
+        <RecordsRecentSourceState
+          state="loading"
+          waitingForPage={isLoading}
+          announceLoading={!inert}
+          onRetry={retrySources}
+        />
+      ) : null}
+      {hasRecords && partial && loadErrors.length > 0 ? (
+        <RecordsRecentSourceState
+          state="failed"
+          errorMessage={loadErrors.join('\n')}
+          onRetry={retrySources}
+        />
       ) : null}
       {documentsOpening ? (
         <Text accessibilityLiveRegion="polite">
