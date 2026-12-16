@@ -17,17 +17,16 @@ import type { DiseaseHypothesisAnalysis } from './types';
 import { appSpacing } from '../layout/appSpacing';
 import { appFontSizes } from '../layout/appTypography';
 
-/** Legacy summaries have no verified session mapping: show the original artifact, never invented turns. */
+/** Legacy summaries have no verified session mapping: show the original artifact, never invented turns.
+ * Health Record Summary was removed, so this reader offers no regenerate action. */
 export function ConversationSummaryHistory({
   history,
-  onRegenerate,
   onOpenSource,
   navigationRouteKey,
   onNavigationStateChange,
 }: {
   readonly navigationRouteKey?: string;
   readonly onNavigationStateChange?: AiFeatureNavigationStateChange;
-  readonly onRegenerate?: () => void;
   readonly history?: SymptomSummaryHistory;
   readonly onOpenSource: (reference: EvidenceReference) => void;
 }) {
@@ -61,7 +60,6 @@ export function ConversationSummaryHistory({
           {history ? (
             <SavedSummaryHistory
               history={history}
-              onRegenerate={onRegenerate}
               current={selected?.savedSummary}
               expanded
               disabled={false}

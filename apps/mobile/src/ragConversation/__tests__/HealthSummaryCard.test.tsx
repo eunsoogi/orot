@@ -4,9 +4,8 @@ import { HealthSummaryCard } from '../HealthSummaryCard';
 import { reference } from '../../diseaseHypotheses/testSupport/taskTestSupport';
 import { OMITTED_SUMMARY_CONTENT_NOTE } from '../../diseaseHypotheses/summaryPartialValidation';
 
-test('shows the admitted period, sections, source and retry without claiming a save', async () => {
+test('shows the admitted period, sections and source without claiming a save or offering a retry', async () => {
   const onOpenSource = jest.fn();
-  const onRetry = jest.fn();
   await render(
     <HealthSummaryCard
       result={{
@@ -34,7 +33,6 @@ test('shows the admitted period, sections, source and retry without claiming a s
       }}
       onOpenSource={onOpenSource}
       onLinkError={jest.fn()}
-      onRetry={onRetry}
     />,
   );
   for (const text of [
@@ -55,8 +53,8 @@ test('shows the admitted period, sections, source and retry without claiming a s
   expect(screen.getByText('저장하지 못했어요.')).toBeTruthy();
   await fireEvent.press(screen.getByRole('button', { name: /원문 근거 열기/ }));
   expect(onOpenSource).toHaveBeenCalledWith(reference);
-  await fireEvent.press(screen.getByRole('button', { name: '저장 다시 시도' }));
-  expect(onRetry).toHaveBeenCalledTimes(1);
+  // A failed save stays read-only: saving again would mean summary creation.
+  expect(screen.queryByTestId('health-summary-retry')).toBeNull();
 });
 
 test('keeps actual content-review warnings without a generic incomplete notice', async () => {

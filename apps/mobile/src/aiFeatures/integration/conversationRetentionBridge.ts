@@ -119,7 +119,6 @@ export function createConversationRetentionBridge(input: {
           !input.entryContext?.dailyReport &&
           (!input.entryContext ||
             input.entryContext.intent === 'conversation') &&
-          !outcome.healthSummary &&
           !outcome.visitQuestions &&
           citations.length === 0
             ? ((!captured.sources.length &&

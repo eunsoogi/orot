@@ -210,16 +210,10 @@ export function ConversationMessage({
             <HealthSummaryCard
               testIDPrefix={`rag-conversation-message-${message.id}-summary`}
               result={message.healthSummary}
-              retryFailed={message.healthSummaryRetryFailed}
               openArchivedCitation={openArchivedSummary}
               showCitations={showCitations}
               onOpenSource={openSource}
               onLinkError={onLinkError}
-              onRetry={
-                message.retryHealthSummary
-                  ? () => message.retryHealthSummary?.().catch(onLinkError)
-                  : undefined
-              }
             />
           ) : message.healthSummary === null ? (
             <Text>

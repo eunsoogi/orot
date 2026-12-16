@@ -12,7 +12,6 @@ const answer = {
 test.each([
   ['possibilities', 'possibilities'],
   ['visitQuestions', 'visit-questions'],
-  ['healthSummary', 'health-summary'],
 ] as const)(
   'one %s tap submits once in the same existing conversation',
   async (key, intent) => {
@@ -33,7 +32,6 @@ test.each([
       {
         possibilities: callbacks.onOpenDiseaseHypotheses,
         visitQuestions: callbacks.onOpenVisitQuestions,
-        healthSummary: callbacks.onOpenHealthSummary,
       },
       send,
       send,
@@ -68,24 +66,32 @@ test('does not choose or submit a draft, hidden entry, or stale session', () => 
   const actions = immediateConversationChoices(
     store,
     1,
-    { healthSummary: choose },
+    { possibilities: choose },
     send,
     send,
     () => true,
   )!;
-  actions.healthSummary!();
+  actions.possibilities!();
   store.setDraft(1, '');
   immediateConversationChoices(
     store,
     1,
-    { healthSummary: choose },
+    { possibilities: choose },
     send,
     send,
     () => false,
-  )!.healthSummary!();
+  )!.possibilities!();
   store.create();
-  actions.healthSummary!();
+  actions.possibilities!();
   expect(choose).not.toHaveBeenCalled();
   expect(send).not.toHaveBeenCalled();
+  store.dispose();
+});
+
+test('offers no Health Record Summary choice', () => {
+  const store = createConversationSessions();
+  const callbacks = conversationChoiceActions(store, () => true);
+  expect(Object.keys(callbacks)).not.toContain('onOpenHealthSummary');
+  expect(conversationIntentRequests).not.toHaveProperty('health-summary');
   store.dispose();
 });

@@ -1,16 +1,8 @@
 import '../../../test-support/mocks/conversationExecution';
-import {
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { t } from '../../i18n';
-import { createConversationSessions } from '../../ragConversation/conversationSessions';
-import * as summaryRead from './overviewHealthSummaryRead';
-import { overviewHealthSummaryFixture } from './testSupport/overviewHealthSummaryFixture';
 import * as possibilityOwnership from './overviewPossibilityOwnership';
 import {
   installProtection,
@@ -18,10 +10,6 @@ import {
   openFixture,
   stockSender,
 } from './testSupport/overviewPossibilityFixture';
-import {
-  useOverviewHealthSummaryArtifact,
-  type OverviewHealthSummaryOwner,
-} from './useOverviewHealthSummaryArtifact';
 
 const phase = AppState.currentState;
 beforeEach(() => {
@@ -35,10 +23,6 @@ afterEach(() => {
 const possibilityLoading = t('overview.widget.possibility.loading');
 const possibilityEmpty = t('overview.widget.possibility.empty');
 const possibilityFailed = t('overview.widget.possibility.error');
-
-function Summary(props: OverviewHealthSummaryOwner) {
-  return useOverviewHealthSummaryArtifact(props) ?? null;
-}
 
 /** #3260 (QA on #3281): the selection check can fail after the database
  * opened, while the SQLite read runs, or together with a failed open. A read
@@ -101,51 +85,4 @@ test('Disease Possibility leaves loading when opening fails as the selection dro
       throw new Error('synthetic open failure');
     });
   });
-});
-
-test('Health Record Summary leaves loading when opening fails as the selection drops', async () => {
-  installProtection(true);
-  const f = await overviewHealthSummaryFixture();
-  const store = createConversationSessions(
-    f.services.conversationSessionOptions!(),
-  );
-  await store.synchronizeModel();
-  let drop = false;
-  const actual = summaryRead.ownsOverviewHealthSummarySelection;
-  jest
-    .spyOn(summaryRead, 'ownsOverviewHealthSummarySelection')
-    .mockImplementation((...args) => !drop && actual(...args));
-  const openStorage = jest.fn(async () => {
-    if (openStorage.mock.calls.length > 1) return f.openStorage();
-    drop = true;
-    throw new Error('synthetic open failure');
-  });
-  const view = await render(
-    <Summary
-      active
-      store={store}
-      services={f.services}
-      openStorage={openStorage}
-      onOpenSource={jest.fn()}
-      onLinkError={jest.fn()}
-    />,
-  );
-  try {
-    await waitFor(() => expect(openStorage).toHaveBeenCalled());
-    const retry = await screen.findByTestId(
-      'overview-artifact-health-summary-retry',
-    );
-    expect(screen.getByText(t('overview.widget.summary.error'))).toBeVisible();
-    expect(screen.queryByText(t('overview.widget.summary.loading'))).toBeNull();
-    drop = false;
-    await fireEvent.press(retry);
-    expect(
-      await screen.findByText(t('overview.widget.summary.empty')),
-    ).toBeVisible();
-    expect(f.synthesize).not.toHaveBeenCalled();
-  } finally {
-    await view.unmount();
-    store.dispose();
-    f.close();
-  }
 });

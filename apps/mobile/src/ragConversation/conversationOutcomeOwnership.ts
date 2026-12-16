@@ -4,11 +4,7 @@ export function ownsOutcome(
   ownsController: boolean,
   request: {
     readonly committed?: boolean;
-    readonly summaryCommitted?: boolean;
   },
 ): boolean {
-  return (
-    current ||
-    (ownsController && Boolean(request.committed || request.summaryCommitted))
-  );
+  return current || (ownsController && Boolean(request.committed));
 }

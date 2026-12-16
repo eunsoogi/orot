@@ -132,7 +132,6 @@ test('typed model-selected Possibilities renders and commits its validated repor
     },
     selectedAi: selected,
     registry: f.registry,
-    diseaseRunner: jest.fn(),
     sendRagMessage: send,
     loadSavedVisitQuestions: jest.fn(),
   });

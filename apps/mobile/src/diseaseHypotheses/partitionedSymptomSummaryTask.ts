@@ -1,10 +1,7 @@
 import type { JsonObject, JsonValue } from '@orot/model-runtime';
 import type { ProviderSelectionOption } from '../providers/selection/types';
 import { localAnalysisWindow } from '../providers/selection/analysisWindow';
-import type {
-  TaskResponderContract,
-  TaskResponderInput,
-} from '@orot/agent-runtime';
+import type { TaskResponderContract } from '@orot/agent-runtime';
 import {
   createSymptomSummaryTask,
   symptomSummaryTask,
@@ -207,37 +204,4 @@ export function symptomSummaryTaskForProvider(
           { diagnosticFeature, localOnly },
         ),
   );
-}
-
-/** The private Conversation summary has one source kind, so the runtime does not
- * emit a result partition. For every provider, present a recognized personal-record
- * group to the shared source-bound handler after a real lookup, without
- * partitioning the graph, changing tools or sending another model request. */
-export function healthSummaryTaskForProvider(
-  option: ProviderSelectionOption,
-  diagnosticFeature?: SummaryDiagnosticFeature,
-) {
-  const base = symptomSummaryTaskForProvider(option, diagnosticFeature, true);
-  function privateResultInput(input: TaskResponderInput) {
-    if (input.resultPartition) return input;
-    const candidate: TaskResponderInput = {
-      ...input,
-      resultPartition: { sourceKind: 'personal_record', index: 0, total: 1 },
-    };
-    // The recognizer requires only known health_context topics or imported
-    // document excerpts, and a supported selector for each meaningful topic.
-    return sourceBoundRecordTopics(candidate) ? candidate : input;
-  }
-  return {
-    ...base,
-    taskVersion: `${base.taskVersion}.private2`,
-    createMessages: (input: TaskResponderInput) =>
-      base.createMessages(privateResultInput(input)),
-    createResultSchema: (input: TaskResponderInput) =>
-      base.createResultSchema?.(privateResultInput(input)) ?? base.resultSchema,
-    projectStreamedText: (raw: string, input: TaskResponderInput) =>
-      base.projectStreamedText?.(raw, privateResultInput(input)),
-    validateResult: (value: JsonValue, input: TaskResponderInput) =>
-      base.validateResult(value, privateResultInput(input)),
-  };
 }

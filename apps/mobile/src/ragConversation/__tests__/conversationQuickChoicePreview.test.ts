@@ -76,8 +76,8 @@ test.each(['accepted', 'error', 'stop', 'switch'] as const)(
       const current = () =>
         store.getSnapshot().sessions.find(s => s.id === id)!;
       const original = current().messages;
-      const choice = conversationIntentRequests['health-summary'];
-      conversationChoiceActions(store, () => true).onOpenHealthSummary();
+      const choice = conversationIntentRequests.possibilities;
+      conversationChoiceActions(store, () => true).onOpenDiseaseHypotheses();
       const send = jest.fn<
         ReturnType<ConversationSender>,
         Parameters<ConversationSender>

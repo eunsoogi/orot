@@ -6,37 +6,20 @@ import {
   setConversationEntryForSession,
 } from './useConversationEntryIntent';
 
-type ComposerRetry = Readonly<{
-  store: ConversationSessions;
-  id: number;
-  userMessageId: number;
-  selectionEpoch: number;
-  draftEditRevision?: number;
-}>;
-
 type RestoredTarget = Pick<ConversationSession, 'dailyReport' | 'entryIntent'>;
 
 // Only the exact failed entry and its old pending target may be released.
-const failed = new WeakMap<
-  ConversationEntryContext,
-  RestoredTarget & { retry?: ComposerRetry }
->();
+const failed = new WeakMap<ConversationEntryContext, RestoredTarget>();
 const released = new WeakMap<ConversationEntryContext, RestoredTarget>();
 
 export function markReportEntryFailed(
   entry: ConversationEntryContext,
   restored?: RestoredTarget,
-  retry?: ComposerRetry,
 ) {
-  if (
-    entry.intent === 'possibilities' ||
-    entry.intent === 'health-summary' ||
-    entry.intent === 'daily-report'
-  )
+  if (entry.intent === 'possibilities' || entry.intent === 'daily-report')
     failed.set(entry, {
       dailyReport: restored?.dailyReport,
       entryIntent: restored?.entryIntent,
-      retry,
     });
 }
 
@@ -74,7 +57,6 @@ export function hasPendingFailedReportEntry(
 export function releaseFailedReportEntry(
   store: ConversationSessions,
   id: number,
-  origin: 'composer' | 'voice' = 'composer',
 ) {
   const snapshot = store.getSnapshot();
   const session = snapshot.sessions.find(item => item.id === id);
@@ -94,27 +76,6 @@ export function releaseFailedReportEntry(
     !target ||
     target.dailyReport !== session.dailyReport ||
     target.entryIntent !== session.entryIntent
-  )
-    return false;
-  const retry = target.retry;
-  const lastUser =
-    retry &&
-    session.messages
-      .slice()
-      .reverse()
-      .find(row => row.role === 'user');
-  // Sending the exact app-restored failed prompt is a retry. Any edit (even
-  // retyping identical text), different message, or different owner is new input.
-  // A separate voice turn never sends that composer draft, even if it remains visible.
-  if (
-    origin === 'composer' &&
-    retry?.store === store &&
-    retry.id === id &&
-    retry.selectionEpoch === store.selectionEpoch(id) &&
-    retry.draftEditRevision === session.draftEditRevision &&
-    lastUser?.failed &&
-    lastUser.id === retry.userMessageId &&
-    lastUser.content === session.draft
   )
     return false;
   const ordinary = {

@@ -99,27 +99,27 @@ test.each(['sql', 'decode', 'unsupported', 'shown'] as const)(
   },
 );
 
-/** #3150 (QA B1): the cold first entry reads Summary and Possibility on the
- * startup path; each read logs its own trace there too. */
-test.each([
-  ['summary', 'health_summary', /symptom_summary_runs/],
-  ['possibility', 'possibility', /possibilityOriginal/],
-] as const)('startup %s read failure is traced', (mode, card, pattern) =>
+/** #3150 (QA B1): the cold first entry reads Possibility on the startup path;
+ * the read logs its own trace there too. */
+test('startup possibility read failure is traced', () =>
   withScene(async () => {
     const controller = new AbortController();
-    const seeded = await seedStartupSavedReport(mode, controller.signal);
+    const seeded = await seedStartupSavedReport(
+      'possibility',
+      controller.signal,
+    );
     let failing = true;
     try {
       const { database } = overviewTraceDatabase(
         seeded.database,
-        pattern,
+        /possibilityOriginal/,
         () => failing,
       );
       sink.report.mockReset();
       const preview = await mountStartupPreview(database);
       await preview.unmount();
       failing = false;
-      const log = await traced(card);
+      const log = await traced('possibility');
       expect(log).toMatch(/^t=[0-9a-f]{8} path=startup /);
       expect(log).toMatch(/ p=execute q=[a-z_.]+ r=failed c=error e=10\b/);
       expect(log).toMatch(/ p=commit r=error$/m);
@@ -128,5 +128,4 @@ test.each([
       controller.abort();
       seeded.close();
     }
-  }),
-);
+  }));

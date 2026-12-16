@@ -5,10 +5,10 @@ import { t } from '../../i18n';
 import { useArchivedCitationOpen } from '../../ragConversation/useArchivedCitationOpen';
 import { OverviewPossibilityArtifact } from './OverviewPossibilityArtifact';
 import { useOverviewPossibilityArtifact } from './useOverviewPossibilityArtifact';
-import {
-  useOverviewHealthSummaryArtifactState,
-  type OverviewHealthSummaryOwner,
-} from './useOverviewHealthSummaryArtifact';
+import type { AiFeatureServices } from '../../aiFeatures/integration/featureServices';
+import type { NavigationRouteOwnership } from '../../navigation/navigationRouteContracts';
+import type { ConversationSessions } from '../../ragConversation/conversationSessions';
+import type { OverviewSourceNavigation } from './overviewSourceNavigation';
 
 type SecureDatabase = typeof import('../../storage/secureDatabase');
 declare const require: (path: '../../storage/secureDatabase') => SecureDatabase;
@@ -21,17 +21,22 @@ const isCurrentDatabase: SecureDatabase['isCurrentLocalAgentMemoryDatabase'] =
       owner,
     );
 
-type Owner = Omit<OverviewHealthSummaryOwner, 'onLinkError'> & {
+type Owner = Pick<OverviewSourceNavigation, 'onOpenSource'> & {
+  readonly active: boolean;
+  readonly ownership?: NavigationRouteOwnership;
+  readonly actionsCurrent?: () => boolean;
+  readonly store: ConversationSessions;
+  readonly services: Pick<AiFeatureServices, 'sendRagMessage'>;
   readonly isCurrent: () => boolean;
 };
 
+/** At a Glance owns only the Disease Possibility report here. Health Record
+ * Summary was removed: its slot is the Health Pattern Finder launcher, so this
+ * owner starts no read that exists only for a saved summary. Saved summaries
+ * stay readable from Records and their conversations. */
 export function useOverviewOwnedHealthWidgets(owner: Owner) {
   const [failed, setFailed] = useState(false);
   const onLinkError = useCallback(() => setFailed(true), []);
-  const summary = useOverviewHealthSummaryArtifactState({
-    ...owner,
-    onLinkError,
-  });
   const artifact = useOverviewPossibilityArtifact({
     store: owner.store,
     active: owner.active,
@@ -58,9 +63,6 @@ export function useOverviewOwnedHealthWidgets(owner: Owner) {
     canOpenPossibilitySource,
   );
   return {
-    summary: summary?.view,
-    summarySaved: summary?.summarySaved,
-    summaryReceipt: summary?.receipt,
     possibilityReceipt:
       !artifact.settledForHandoff || artifact.state === 'loading'
         ? undefined
@@ -73,9 +75,6 @@ export function useOverviewOwnedHealthWidgets(owner: Owner) {
       artifact.state === 'ready'
         ? artifact.detail.savedReportCreatedAt
         : undefined,
-    summarySettled: summary?.settled === true,
-    summarySettledWithoutArchiveLease:
-      summary?.settledWithoutArchiveLease === true,
     possibilitySettled: artifact.settledForHandoff,
     possibilitySettledWithoutArchiveLease: artifact.settledWithoutArchiveLease,
     possibility: owner.active ? (

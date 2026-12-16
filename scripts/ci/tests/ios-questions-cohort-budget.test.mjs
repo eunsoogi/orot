@@ -24,11 +24,10 @@ test('Conversation methods have two independent 20-minute jobs in Full and selec
       id.includes('/ConversationToolEventsUITests/') ||
       id.includes('/ConversationRetentionUITests/') ||
       id.includes('/ConversationContinuousEntryUITests/') ||
-      id.includes('/ConversationHealthSummaryUITests/') ||
       id.includes('/ConversationA2UIAccessibilityUITests/') ||
       id.includes('/ConversationVisitPreparationUITests/'),
   );
-  assert.equal(expected.length, 21);
+  assert.equal(expected.length, 20);
   const full = iosTestExecutionPlan();
   assert.equal(full.length, 28);
   const selected = iosTestExecutionPlan(cohorts);
@@ -48,7 +47,7 @@ test('Conversation methods have two independent 20-minute jobs in Full and selec
     return tasks[0].identifiers;
   });
   assert.deepEqual(identifiers.slice().sort(), expected.slice().sort());
-  assert.equal(new Set(identifiers).size, 21);
+  assert.equal(new Set(identifiers).size, 20);
   // The conversation journeys share their existing budget; layout and speech retain independent XCTest results.
   assert.deepEqual(iosTestCohortTasks(cohorts[0])[0].identifiers, [
     composer,
@@ -65,12 +64,12 @@ test('Conversation methods have two independent 20-minute jobs in Full and selec
     'OrotUITests/ConversationRetentionUITests/testNativeLeaseEndsAfterExplicitStop',
     toolEvents,
   ]);
-  assert.equal(iosTestCohortTasks(cohorts[1])[0].identifiers.length, 8);
+  assert.equal(iosTestCohortTasks(cohorts[1])[0].identifiers.length, 7);
   const actual = full.flatMap(({ cohort }) =>
     iosTestCohortTasks(cohort).flatMap((task) => task.identifiers),
   );
-  assert.equal(actual.length, 319);
-  assert.equal(new Set(actual).size, 319);
+  assert.equal(actual.length, 318);
+  assert.equal(new Set(actual).size, 318);
 
   const jobs = cohortJobs(workflow('.github/workflows/e2e-test.yml').jobs);
   for (const cohort of cohorts) {
@@ -125,6 +124,6 @@ test('Summary and Literature own separate complete methods and hosted budgets', 
   const all = full.flatMap(({ cohort }) =>
     iosTestCohortTasks(cohort).flatMap((task) => task.identifiers),
   );
-  assert.equal(all.length, 319);
-  assert.equal(new Set(all).size, 319);
+  assert.equal(all.length, 318);
+  assert.equal(new Set(all).size, 318);
 });

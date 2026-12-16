@@ -134,7 +134,6 @@ test.each(['contextual', 'exact-local'] as const)(
         selectedAi,
         registry,
         loadData: loadLocalData,
-        diseaseRunner: jest.fn(),
         sendRagMessage: run,
         loadSavedVisitQuestions: jest.fn(),
       });

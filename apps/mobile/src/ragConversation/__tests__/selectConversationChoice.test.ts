@@ -14,7 +14,7 @@ const answer = async () => ({
   citations: [],
 });
 
-test.each(['possibilities', 'visit-questions', 'health-summary'] as const)(
+test.each(['possibilities', 'visit-questions'] as const)(
   'selects %s in the same populated session without dispatching',
   async intent => {
     const store = createConversationSessions();
@@ -53,7 +53,7 @@ test('never relabels an existing draft or a hidden route', () => {
   const store = createConversationSessions();
   store.setDraft(1, 'Keep my draft');
   const before = store.getSnapshot();
-  expect(selectConversationChoice(store, 'health-summary', () => true)).toBe(
+  expect(selectConversationChoice(store, 'possibilities', () => true)).toBe(
     false,
   );
   expect(store.getSnapshot()).toBe(before);
@@ -96,13 +96,13 @@ test('new choice supersedes failed visit retry context without removing existing
   });
   await startExplicitVisitPreparation(store, 1, prepare);
   const messages = store.getSnapshot().sessions[0]!.messages;
-  selectConversationChoice(store, 'health-summary', () => true);
+  selectConversationChoice(store, 'possibilities', () => true);
   expect(store.getSnapshot().sessions[0]!.messages).toBe(messages);
   const send = jest.fn().mockResolvedValue({ status: 'no_evidence' });
-  store.setDraft(1, 'Summarize the existing record');
+  store.setDraft(1, 'Check the existing record');
   await sendConversationMessage(store, 1, send, prepare);
   expect(prepare).toHaveBeenCalledTimes(1);
-  expect(send.mock.calls[0]?.[4]).toMatchObject({ intent: 'health-summary' });
+  expect(send.mock.calls[0]?.[4]).toMatchObject({ intent: 'possibilities' });
   store.dispose();
 });
 
@@ -110,7 +110,7 @@ test('does not replace a pending photo attachment', () => {
   const store = createConversationSessions();
   jest.spyOn(store.photoDrafts, 'get').mockReturnValue({ status: 'preparing' });
   const before = store.getSnapshot();
-  expect(selectConversationChoice(store, 'health-summary', () => true)).toBe(
+  expect(selectConversationChoice(store, 'possibilities', () => true)).toBe(
     false,
   );
   expect(store.getSnapshot()).toBe(before);
