@@ -43,12 +43,14 @@ Outcome runOnWorker(StatementInterrupt &interrupts, sqlite3 *reader,
     const auto started = Clock::now();
     Outcome outcome;
     try {
-        interrupts.run(reader, handedOver, [&] { return opsqlite::opsqlite_execute(reader, sql, nullptr); });
+        interrupts.run(reader, handedOver,
+                       [&] { return opsqlite::opsqlite_execute(reader, sql, nullptr); });
     } catch (const std::exception &error) {
         outcome.interrupted = std::string(error.what()).find("interrupted") != std::string::npos;
         assert(outcome.interrupted);
     }
-    outcome.ms = std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - started).count();
+    outcome.ms =
+        std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - started).count();
     return outcome;
 }
 
@@ -80,7 +82,8 @@ int commitWithLateReader(const std::string &path, bool generations) {
     // The COMMIT asks for its lock after the reader started.
     std::this_thread::sleep_for(std::chrono::milliseconds(30));
     const int commit = sqlite3_exec(writer, "COMMIT", nullptr, nullptr, nullptr);
-    if (commit != SQLITE_OK) exec(writer, "ROLLBACK");
+    if (commit != SQLITE_OK)
+        exec(writer, "ROLLBACK");
     worker.join();
     assert(sqlite3_close_v2(reader) == SQLITE_OK);
     assert(sqlite3_close_v2(writer) == SQLITE_OK);
@@ -94,9 +97,8 @@ int main(int argc, char **argv) {
     const std::string path = std::string(argv[1]) + "/statement-interrupt.sqlite";
     {
         sqlite3 *seed = open(path, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE);
-        exec(seed,
-             "CREATE TABLE t(v INTEGER); WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL "
-             "SELECT i + 1 FROM n WHERE i < 8000) INSERT INTO t SELECT i FROM n;");
+        exec(seed, "CREATE TABLE t(v INTEGER); WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL "
+                   "SELECT i + 1 FROM n WHERE i < 8000) INSERT INTO t SELECT i FROM n;");
         assert(sqlite3_close_v2(seed) == SQLITE_OK);
     }
     sqlite3 *reader = open(path, SQLITE_OPEN_READONLY);
