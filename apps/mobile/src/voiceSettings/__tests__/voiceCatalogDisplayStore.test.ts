@@ -189,3 +189,60 @@ test('Menu refresh preserves the larger provider list in exact order, cached onl
     { Authorization: 'Bearer synthetic-account-b' },
   ]);
 });
+
+test('Menu keeps a fresh list in process if secure cache storage fails, not after reopen or account change', async () => {
+  auth('a'.repeat(64), 'synthetic-account-a');
+  const lookup = jest.spyOn(globalThis, 'fetch');
+  const listed = (...ids: string[]) =>
+    ({
+      ...success(),
+      json: async () => ({ data: ids.map(id => ({ id })) }),
+    }) as Response;
+  const signal = new AbortController().signal;
+  const current = () => true;
+  const store = reopen();
+  lookup.mockResolvedValueOnce(listed('previous-model'));
+  await store.refreshMenuResponsesCatalog(signal, current);
+  jest
+    .mocked(setGenericPassword)
+    .mockRejectedValueOnce(new Error('cache unavailable'));
+  lookup.mockResolvedValueOnce(listed('new-model', 'other-new-model'));
+  await store.refreshMenuResponsesCatalog(signal, current);
+  expect(await store.loadMenuResponsesCatalog(0)).toEqual([
+    'new-model',
+    'other-new-model',
+  ]);
+  expect(await reopen().loadMenuResponsesCatalog(0)).toEqual([
+    'previous-model',
+  ]);
+  expect(await store.loadDisplayModelCatalog(0)).toEqual([]);
+
+  lookup.mockRejectedValueOnce(new Error('failed refresh'));
+  await expect(
+    store.refreshMenuResponsesCatalog(signal, current),
+  ).rejects.toThrow('network');
+  expect(await store.loadMenuResponsesCatalog(0)).toEqual([
+    'new-model',
+    'other-new-model',
+  ]);
+
+  auth('b'.repeat(64), 'synthetic-account-b');
+  expect(await store.loadMenuResponsesCatalog(0)).toEqual([]);
+  lookup.mockResolvedValueOnce(listed('account-b-model'));
+  await store.refreshMenuResponsesCatalog(signal, current);
+  expect(await reopen().loadMenuResponsesCatalog(0)).toEqual([
+    'account-b-model',
+  ]);
+  lookup.mockResolvedValueOnce(listed());
+  await store.refreshMenuResponsesCatalog(signal, current);
+  expect(await store.loadMenuResponsesCatalog(0)).toEqual([]);
+  expect(await reopen().loadMenuResponsesCatalog(0)).toEqual([]);
+  const large = Array.from(
+    { length: 350 },
+    (_, i) => `${i}-${'x'.repeat(190)}`,
+  );
+  lookup.mockResolvedValueOnce(listed(...large));
+  await store.refreshMenuResponsesCatalog(signal, current);
+  expect(await store.loadMenuResponsesCatalog(0)).toEqual(large);
+  expect(await reopen().loadMenuResponsesCatalog(0)).toEqual([]);
+});
