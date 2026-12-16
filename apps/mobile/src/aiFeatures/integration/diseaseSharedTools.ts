@@ -46,32 +46,26 @@ type DiseaseToolsInput = {
  * dispatching a query. Unmarked ports might prompt; the Disease run must not
  * acquire new permission when it builds its tool list. Actual dispatch still
  * reauthorizes the exact query through the existing tool handler. */
-async function diseaseSearchGrants({
-  consent,
-  external,
-  selected,
-  runId,
-  signal,
-}: DiseaseToolsInput): Promise<string[]> {
+async function diseaseSearchGrants(
+  { consent, external, selected, runId, signal }: DiseaseToolsInput,
+  candidates?: readonly string[],
+): Promise<string[]> {
   if (!isSettingsOnlyExecutionConsent(consent) || signal.aborted) return [];
   const topics = defaultPublicSearchInput(DISEASE_REQUEST);
   const web = async () => {
     const query = parsePublicWebQuery(topics)?.query;
-    if (!external.publicWebTool || typeof query !== 'string' || !query)
-      return false;
+    if (!external.publicWebTool || typeof query !== 'string' || !query) return;
     const request = publicWebConsentRequest(selected, runId, query, signal);
-    return (
-      (await consent.authorize(request)) === 'authorized' &&
-      consent.isAuthorizationCurrent?.(request) === true
-    );
+    if ((await consent.authorize(request)) === 'authorized')
+      return () => consent.isAuthorizationCurrent?.(request) === true;
   };
   const literature = async () => {
     if (
       !external.tools.some(tool => tool.id === conversationToolIds.literature)
     )
-      return false;
+      return;
     const labels = publicMedicalTopicLabels(topics);
-    if (!labels?.length) return false;
+    if (!labels?.length) return;
     const port = publicMedicalQueryConsent(consent);
     const request = {
       operationRunId: runId,
@@ -80,20 +74,29 @@ async function diseaseSearchGrants({
       query: labels.join(' AND '),
       signal,
     };
-    return (
-      (await port.authorize(request)) === 'authorized' &&
-      port.isAuthorizationCurrent?.(request) === true
-    );
+    if ((await port.authorize(request)) === 'authorized')
+      return () => port.isAuthorizationCurrent?.(request) === true;
   };
   const [publicWeb, medicalSearch] = await Promise.all([
-    web().catch(() => false),
-    literature().catch(() => false),
+    !candidates || candidates.includes(conversationToolIds.web)
+      ? web().catch(() => undefined)
+      : undefined,
+    !candidates || candidates.includes(conversationToolIds.literature)
+      ? literature().catch(() => undefined)
+      : undefined,
   ]);
+  const current = (check?: () => boolean) => {
+    try {
+      return check?.() === true;
+    } catch {
+      return false;
+    }
+  };
   return signal.aborted
     ? []
     : [
-        ...(publicWeb ? [conversationToolIds.web] : []),
-        ...(medicalSearch ? [conversationToolIds.literature] : []),
+        ...(current(publicWeb) ? [conversationToolIds.web] : []),
+        ...(current(medicalSearch) ? [conversationToolIds.literature] : []),
       ];
 }
 
@@ -101,26 +104,22 @@ async function diseaseSearchGrants({
  * the declaration-driven builder which ones this analysis is allowed to use. */
 export async function prepareDiseaseSharedTools(input: DiseaseToolsInput) {
   const { data, registry, selected, external, signal, runId } = input;
-  const offer = offerConversationTools({
-    feature: input.feature,
-    model: {
-      toolCalling: selected.provider.capabilities.toolCalling === true,
-      onDevice: isOnDeviceAppDataSelection(selected),
-    },
-    contains: conversationReadTargets(data),
-    searchConsent: await diseaseSearchGrants(input),
-  });
-  const tools = offer.select([
-    ...input.researchInputs.wrap([
-      ...toolsFor(undefined, data, registry, 6, true, 'rag'),
-      ...conversationGeneratedTools(data, registry, undefined).tools,
-    ]),
-    ...external.tools,
-  ]);
-  const publicWebTool = offer.offers(conversationToolIds.web)
+  const buildOffer = (searchConsent: string[]) =>
+    offerConversationTools({
+      feature: input.feature,
+      model: {
+        toolCalling: selected.provider.capabilities.toolCalling === true,
+        onDevice: isOnDeviceAppDataSelection(selected),
+      },
+      contains: conversationReadTargets(data),
+      searchConsent,
+    });
+  const preflightGrants = await diseaseSearchGrants(input);
+  const preflightOffer = buildOffer(preflightGrants);
+  const publicWebTool = preflightOffer.offers(conversationToolIds.web)
     ? external.publicWebTool
     : undefined;
-  const publicSearch =
+  const preflightSearch =
     !publicWebTool && external.publicWebTool && !signal.aborted
       ? ({ status: 'consent_required' } as const)
       : await runDefaultPublicSearch({
@@ -129,6 +128,26 @@ export async function prepareDiseaseSharedTools(input: DiseaseToolsInput) {
           request: DISEASE_REQUEST,
           signal,
         });
+  // Preflight may await a grant change or a provider failure. Recheck the
+  // originally eligible recipients before exposing the final tool inventory.
+  const remainingGrants = preflightGrants.filter(
+    id =>
+      id !== conversationToolIds.web ||
+      preflightSearch.status !== 'consent_required',
+  );
+  const currentGrants = await diseaseSearchGrants(input, remainingGrants);
+  const offer = buildOffer(currentGrants);
+  const publicSearch =
+    publicWebTool && !offer.offers(conversationToolIds.web) && !signal.aborted
+      ? ({ status: 'consent_required' } as const)
+      : preflightSearch;
+  const tools = offer.select([
+    ...input.researchInputs.wrap([
+      ...toolsFor(undefined, data, registry, 6, true, 'rag'),
+      ...conversationGeneratedTools(data, registry, undefined).tools,
+    ]),
+    ...external.tools,
+  ]);
   // Only an attempted, unavailable lookup is model-visible as a gap. A
   // denied lookup never becomes evidence or makes its ID available.
   const initialEvidence =
@@ -169,7 +188,7 @@ export async function prepareDiseaseSharedTools(input: DiseaseToolsInput) {
     external: tools.some(tool => tool.sourceKind === 'external_medical')
       ? {
           validates: external.validates,
-          usesPublicWeb: Boolean(publicWebTool),
+          usesPublicWeb: offer.offers(conversationToolIds.web),
         }
       : undefined,
   };
