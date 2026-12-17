@@ -22,10 +22,10 @@ extension HealthImportUITests {
         app.launch()
         let conversation = "rag-conversation-screen"
         let failure = "healthkit-fixture-failure"
-        let later = "onboarding-sync-later"
-        // Fresh fixtures configure only their scenario's Health choices in Settings.
-        NavigationUITestConditions.route(app, markers: [conversation, failure, later])
-        if node(app, later).exists, !node(app, failure).exists {
+        let recordSync = "onboarding-sync-scroll"
+        // The Later action may sit below the viewport. Wait for its owning scroll view.
+        NavigationUITestConditions.route(app, markers: [conversation, failure, recordSync])
+        if node(app, recordSync).exists, !node(app, failure).exists {
             FirstRunOnboardingUITestConditions.skipRecordSync(app, before: node(app, conversation))
             NavigationUITestConditions.route(app, markers: [conversation, failure])
         }
