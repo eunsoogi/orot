@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { requireNativeComponent, StyleSheet } from 'react-native';
 import type { NativeSyntheticEvent, ViewProps } from 'react-native';
 import { appLocaleTag, t } from '../i18n';
+import { observedNavigationSide } from '../navigation/navigationDuoGeometry';
 import { useNavigationGeometry } from '../navigation/NavigationGeometryProvider';
 import {
   navigationSideLane,
@@ -90,7 +91,7 @@ export function DateSelectionSheet({
       ...request,
       locale,
       rail:
-        geometry && side && lane && layout.placement === 'right'
+        geometry && !geometry.hingeObservationPending && side && observedNavigationSide(geometry) === side && lane && layout.placement === 'right'
           ? {
               side,
               laneWidth: lane.laneWidth,
