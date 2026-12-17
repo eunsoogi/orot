@@ -71,22 +71,49 @@ export async function saveHealthKitAutoSyncStatus(
   now: () => string,
   current: () => boolean = () => true,
   order?: AggregateSyncStatusOrder,
-): Promise<void> {
-  if (!current()) throw new Error('HealthKit status owner expired.');
-  if (
-    await trySaveHealthKitRefreshStatus(repository, status, now, current, order)
-  )
-    return;
+): Promise<'committed' | 'retired'> {
+  if (!current() || order?.superseded()) return 'retired';
+  let acknowledged = false;
+  const observed = order && {
+    superseded: order.superseded,
+    committed() {
+      acknowledged = true;
+      order.committed();
+    },
+  };
   try {
+    if (
+      await trySaveHealthKitRefreshStatus(
+        repository,
+        status,
+        now,
+        current,
+        observed,
+      )
+    )
+      return current() && (acknowledged || !order?.superseded())
+        ? 'committed'
+        : 'retired';
+  } catch (error) {
+    // A native commit receipt can precede a later JS completion error.
+    if (acknowledged) return current() ? 'committed' : 'retired';
+    if (!current()) return 'retired';
+    throw error;
+  }
+  try {
+    let written = false;
     await repository.transaction(async writer => {
-      if (!current()) throw new Error('HealthKit status owner expired.');
+      if (!current() || order?.superseded()) return;
       await writer.putSyncCheckpoint({
         key: healthKitAutoSyncStatusCheckpointKey,
         value: status,
         updatedAt: now(),
       });
       if (!current()) throw new Error('HealthKit status owner expired.');
+      written = true;
     });
+    if (written) order?.committed();
+    return written && current() ? 'committed' : 'retired';
   } catch (error) {
     reportHealthImportDiagnostic('status_write_repository');
     throw error;

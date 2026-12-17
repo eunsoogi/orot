@@ -186,6 +186,12 @@ export function currentHealthKitSyncResultProgress(result: object): boolean {
 }
 
 /** A superseded writer can finish its own request, but not repaint another run. */
+export function isHealthKitSyncProgressPublisherCurrent(
+  publisher: HealthKitSyncProgressPublisher,
+): boolean {
+  return latestPublisher === publisher && latestOwnerCurrent?.() !== false;
+}
+
 export function createHealthKitSyncProgressPublisher(
   ownerCurrent?: () => boolean,
 ): HealthKitSyncProgressPublisher {
