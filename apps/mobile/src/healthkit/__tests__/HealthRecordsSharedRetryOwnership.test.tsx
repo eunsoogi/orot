@@ -1,8 +1,9 @@
-import { monthChartFixtureWindow as window } from '../testSupport/healthRecordsMonthReadFixture';
+import {
+  installProtection,
+  monthChartFixtureWindow as window,
+} from '../testSupport/healthRecordsMonthReadFixture';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { AppState, DeviceEventEmitter } from 'react-native';
-import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
-import type { ConversationExecutionEvent } from '../../ragConversation/conversationExecutionLease';
 import { HealthRecordsMonthChartPanel } from '../HealthRecordsMonthChartPanel';
 import type { OwnedHealthMonthChart } from '../ownedHealthMonthChart';
 
@@ -114,19 +115,7 @@ test('same date refresh cannot retain another repository’s chart when new read
 });
 
 test('a real native protected-data loss removes the button; AppState alone does not', async () => {
-  let emit!: (event: ConversationExecutionEvent) => void;
-  jest.mocked(conversationExecutionNative).mockReturnValue({
-    bridgeAvailable: true,
-    currentPhase: () => 'active',
-    protectedDataAvailable: async () => true,
-    begin: async () => true,
-    isActive: async () => true,
-    end: () => {},
-    subscribe(listener) {
-      emit = listener;
-      return () => {};
-    },
-  });
+  const protection = installProtection();
   const read = jest.fn().mockRejectedValue('busy');
   const load = Object.assign(jest.fn(), {
     openOwnedRead: jest.fn(async () => ({
@@ -149,7 +138,7 @@ test('a real native protected-data loss removes the button; AppState alone does 
     DeviceEventEmitter.emit('appStateDidChange', { app_state: 'background' });
   });
   expect(view.queryByTestId('health-record-chart-retry-steps')).not.toBeNull();
-  await act(async () => emit({ kind: 'protectedData', available: false }));
+  await protection(false);
   expect(view.queryByTestId('health-record-chart-retry-steps')).toBeNull();
   AppState.currentState = 'active';
   await fireEvent.press(retry);

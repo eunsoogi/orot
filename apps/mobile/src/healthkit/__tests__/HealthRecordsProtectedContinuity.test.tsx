@@ -21,7 +21,9 @@ test.each(['acquisition', 'sql'] as const)(
     const sql = deferred<ReturnType<typeof stepChart>>();
     const read = jest.fn(async () => stepChart(52));
     const retiredRead = jest.fn(() => sql.promise);
-    const lease = (lookup: OwnedHealthMonthChart['read']) => ({
+    const lease = (
+      lookup: OwnedHealthMonthChart['read'],
+    ): OwnedHealthMonthChart => ({
       identity: lookup,
       current: () => true,
       confirm: async (current: () => boolean) => current(),

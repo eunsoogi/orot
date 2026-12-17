@@ -132,7 +132,7 @@ export function createHealthMetricTransportDrain() {
       const entry = { pending, current, interrupted: false };
       reads.add(entry);
       const settle = () => reads.delete(entry);
-      void pending.then(settle, settle);
+      pending.then(settle, settle);
     },
     interrupt() {
       for (const entry of reads) entry.interrupted = true;
@@ -183,7 +183,7 @@ export function createHealthMetricProtectionContinuity(
     const settle = () => {
       if (ticket === current) ticket = undefined;
     };
-    void start().then(settle, settle);
+    start().then(settle, settle);
   }
   return {
     request,

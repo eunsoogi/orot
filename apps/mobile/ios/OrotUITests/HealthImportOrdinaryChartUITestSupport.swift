@@ -46,7 +46,7 @@ extension HealthImportUITests {
         }, object: nil)
         XCTAssertEqual(UITestConditions.wait(for: [visible]), .completed, app.debugDescription)
         _ = try XCTUnwrap(FormUITestConditions.reveal(plot, in: app, scrollID: "health-records-scroll",
-                                                requireHittable: false, keyboardMayBeVisible: false))
+                                                      requireHittable: false, keyboardMayBeVisible: false))
         let displayed = plot.label
         XCTAssertTrue(hasSyntheticSteps(plot))
         XCTAssertEqual(witness.label, recovered)
