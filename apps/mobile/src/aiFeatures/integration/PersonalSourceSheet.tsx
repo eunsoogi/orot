@@ -52,7 +52,7 @@ export function PersonalSourceSheet({
       testID={testID}
     >
       <MeasuredModalGeometry>
-        <PersonalSourceSheetBody dismiss={dismiss} fullWindow={fullWindow}>
+        <PersonalSourceSheetBody dismiss={dismiss}>
           {children}
         </PersonalSourceSheetBody>
       </MeasuredModalGeometry>
@@ -62,16 +62,15 @@ export function PersonalSourceSheet({
 
 function PersonalSourceSheetBody({
   dismiss,
-  fullWindow,
   children,
 }: {
   readonly dismiss: () => void;
-  readonly fullWindow: boolean;
   readonly children: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
-  const observed = usePhotoViewerRail(insets, true);
-  const rail = fullWindow ? observed : undefined;
+  // UIKit presentation and swipe policy stay fixed, but the sheet's own
+  // viewport and mounted axis decide where Close belongs.
+  const rail = usePhotoViewerRail(insets, true, true);
   const close = (
     <ModalGlassCloseAction
       actionId="page:close-personal-source"

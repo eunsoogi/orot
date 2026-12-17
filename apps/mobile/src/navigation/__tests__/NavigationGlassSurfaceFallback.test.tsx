@@ -16,8 +16,12 @@ jest.mock('react-native/Libraries/ReactNative/requireNativeComponent', () => {
 
   return {
     __esModule: true,
+    // The local override replaces the Jest setup adapter entirely. Exercise
+    // both React fallbacks instead of returning an inert mock UIKit icon.
     default: (name: string) =>
-      name === 'NavigationGlassView' ? null : mockNativeComponent(name),
+      name === 'NavigationGlassView' || name === 'GlassIconButton'
+        ? null
+        : mockNativeComponent(name),
   };
 });
 

@@ -41,7 +41,6 @@ type Props = {
   readonly onCancel: () => void;
   readonly dockTestID: string;
   readonly windowTestID: string;
-  readonly railWithinSheet?: boolean;
 } & (
   | {
       readonly confirm: ConfirmActionSheetAction;
@@ -74,11 +73,11 @@ function ConfirmActionSheetBody({
   onConfirm,
   dockTestID,
   windowTestID,
-  railWithinSheet,
 }: Props) {
   const insets = useSafeAreaInsets();
   const compactTop = useModalCompactActionLane().top;
-  const measured = usePhotoViewerRail(insets, true, railWithinSheet);
+  // Page sheets can own the native axis when their measured viewport includes it.
+  const measured = usePhotoViewerRail(insets, true, true);
   const rail =
     measured && canFitModalRailActions(measured, confirm ? 2 : 1)
       ? measured

@@ -67,7 +67,7 @@ function ScheduleEventSheetBody({
   fullWindow,
 }: ScheduleEventSheetProps & { readonly fullWindow: boolean }) {
   const insets = useSafeAreaInsets();
-  const rail = useMeasuredModalCloseRail(0, fullWindow);
+  const rail = useMeasuredModalCloseRail(0);
   const closeControl = (
     <Pressable
       accessibilityRole="button"
@@ -76,7 +76,7 @@ function ScheduleEventSheetBody({
       onPress={close}
       testID="schedule-event-sheet-close"
     >
-      {fullWindow ? (
+      {fullWindow || rail ? (
         <AppSymbol name="xmark" size={20} />
       ) : (
         <View accessible={false} pointerEvents="none" style={styles.grabber} />

@@ -65,10 +65,11 @@ export function useMeasuredModalPresentation() {
   return { fullWindow, modalProps };
 }
 
-/** Read only the active modal viewport; an unmeasured or hosted compact sheet stays inline. */
-export function useMeasuredModalCloseRail(gutter: number, fullWindow = true) {
-  const rail = usePhotoViewerRail(useSafeAreaInsets());
-  if (!fullWindow || !rail) return;
+/** UIKit style is fixed at mount. The active measured host independently owns
+ * its close action, including a contained sheet that still spans the axis. */
+export function useMeasuredModalCloseRail(gutter: number) {
+  const rail = usePhotoViewerRail(useSafeAreaInsets(), true, true);
+  if (!rail) return;
   const width = rail.controlWidth - rail.edge;
   const physicalEdge =
     rail.side === 'left' ? rail.edge : rail.laneWidth - rail.controlWidth;

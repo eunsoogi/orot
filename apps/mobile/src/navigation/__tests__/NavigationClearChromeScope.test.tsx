@@ -52,13 +52,15 @@ test('passes the new appearance only to native navigation, not a real confirmati
     {
       nativeEvent: {
         ...openGeometry,
-        viewportBounds: openGeometry.windowBounds,
+        viewportBounds: { ...openGeometry.windowBounds, y: 110, height: 559 },
         navigationSide: 'right',
         navigationFrame: { x: 885, y: 130, width: 48, height: 480 },
       },
     },
   );
   const sheet = screen.getByTestId('confirm-host');
+  expect(sheet).toHaveProp('railAvailableHeight', 559);
+  expect(screen.queryByTestId('confirm-host-top-lane')).toBeNull();
   const confirmAction = sheet.props.actions.find(
     (item: { id: string }) => item.id === 'page:confirm',
   );

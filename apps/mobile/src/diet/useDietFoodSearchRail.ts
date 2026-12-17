@@ -51,35 +51,39 @@ export function useDietFoodSearchPresentation(open: boolean) {
   };
 }
 
-/** Require both the modal's own physical geometry and its measured content lane. */
+/** Match the measured horizontal axis; the keyboard can shorten the React
+ * body before UIKit publishes its next viewport. Use only the shared visible
+ * height so a rail is kept only while all of its controls still fit. */
 export function useDietFoodSearchRail(
   frame: Frame | undefined,
   insets: Inset,
   editRailControls?: 2 | 3,
   showRail = true,
 ) {
-  const rail = usePhotoViewerRail(insets, true, Boolean(editRailControls));
+  const rail = usePhotoViewerRail(insets, true, true);
   const geometry = useNavigationGeometry();
-  // Native geometry and React onLayout can straddle a width-only resize.
   const viewportWidth =
     geometry?.viewportBounds?.width ?? geometry?.windowBounds.width;
   if (
     !showRail ||
     !rail ||
     !frame ||
-    Math.abs(frame.height - rail.height) > 1 ||
-    frame.width - rail.laneWidth < NAVIGATION_MINIMUM_COLUMN_WIDTH ||
-    (editRailControls &&
-      (viewportWidth === undefined ||
-        Math.abs(frame.width - viewportWidth) > 1 ||
-        !fitsNavigationRailSegment(
-          rail.height,
-          rail.top,
-          rail.bottom,
-          editRailControls * NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT +
-            (editRailControls - 1) * NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING,
-        )))
+    viewportWidth === undefined ||
+    Math.abs(frame.width - viewportWidth) > 1 ||
+    frame.width - rail.laneWidth < NAVIGATION_MINIMUM_COLUMN_WIDTH
   )
     return;
-  return rail;
+  const height = Math.min(frame.height, rail.height);
+  const controls = editRailControls ?? 1;
+  if (
+    !fitsNavigationRailSegment(
+      height,
+      rail.top,
+      rail.bottom,
+      controls * NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT +
+        (controls - 1) * NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING,
+    )
+  )
+    return;
+  return { ...rail, height };
 }
