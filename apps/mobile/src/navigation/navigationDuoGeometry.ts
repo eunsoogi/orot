@@ -86,15 +86,16 @@ export function canResolveNavigationDuoRail(
   const { left, right } = geometry.safeAreaInsets;
   return (
     right > left &&
-    geometry.reservedRegions.some(({ kind, isActive, frame }) =>
-      kind === 'occlusion' &&
-      isActive &&
-      frame.x > window.x + window.width / 2 &&
-      frame.x <= window.x + window.width - right + 0.5 &&
-      Math.abs(frame.x + frame.width - window.x - window.width) <= 0.5 &&
-      Math.abs(frame.y - window.y) <= 0.5 &&
-      frame.height > frame.width &&
-      frame.height < window.height
+    geometry.reservedRegions.some(
+      ({ kind, isActive, frame }) =>
+        kind === 'occlusion' &&
+        isActive &&
+        frame.x > window.x + window.width / 2 &&
+        frame.x <= window.x + window.width - right + 0.5 &&
+        Math.abs(frame.x + frame.width - window.x - window.width) <= 0.5 &&
+        Math.abs(frame.y - window.y) <= 0.5 &&
+        frame.height > frame.width &&
+        frame.height < window.height,
     )
   );
 }
