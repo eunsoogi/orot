@@ -2,12 +2,10 @@ import { useMemo } from 'react';
 import { requireNativeComponent, StyleSheet } from 'react-native';
 import type { NativeSyntheticEvent, ViewProps } from 'react-native';
 import { appLocaleTag, t } from '../i18n';
-import { observedNavigationSide } from '../navigation/navigationDuoGeometry';
+import { measurePhotoViewerRail } from '../layout/usePhotoViewerRail';
+import { useRetainedAttachedRail } from '../navigation/useRetainedAttachedRail';
+import { createNavigationGeometrySnapshot } from '../navigation/navigationGeometry';
 import { useNavigationGeometry } from '../navigation/NavigationGeometryProvider';
-import {
-  navigationSideLane,
-  resolveNavigationRootLayout,
-} from '../navigation/navigationRootLayout';
 
 /**
  * One request to open the shared monthly date sheet. Dates are civil
@@ -37,6 +35,7 @@ export type DateSelectionResult = { date?: string; error?: string };
 interface NativeDateSelectionRequest extends DateSelectionRequest {
   readonly locale: string;
   readonly rail: {
+    readonly authority?: string;
     readonly side: 'left' | 'right';
     readonly laneWidth: number;
     readonly railRightInset: number;
@@ -82,27 +81,39 @@ export function DateSelectionSheet({
 }) {
   const locale = appLocaleTag();
   const geometry = useNavigationGeometry();
+  // The native date host presents over the full window, even from a nested
+  // presenter. It independently validates its own converted frame and axis.
+  const windowGeometry =
+    geometry &&
+    createNavigationGeometrySnapshot({
+      ...geometry,
+      viewportBounds: geometry.windowBounds,
+    });
+  const measured = measurePhotoViewerRail(
+    windowGeometry,
+    { top: 0, bottom: 0 },
+    true,
+  );
+  const proof = useRetainedAttachedRail(
+    geometry,
+    measured && geometry
+      ? {
+          side: measured.side,
+          laneWidth: measured.laneWidth,
+          railRightInset: measured.edge,
+          top: measured.top,
+          bottom: measured.bottom,
+          windowWidth: geometry.windowBounds.width,
+          windowHeight: geometry.windowBounds.height,
+        }
+      : undefined,
+    request.id,
+  );
   const native = useMemo<NativeDateSelectionRequest>(() => {
-    const layout = resolveNavigationRootLayout(geometry);
-    const side =
-      layout.placement === 'right' ? (layout.railSide ?? 'right') : null;
-    const lane = geometry && side ? navigationSideLane(geometry, side) : null;
     return {
       ...request,
       locale,
-      rail:
-        geometry && !geometry.hingeObservationPending && side && observedNavigationSide(geometry) === side && lane && layout.placement === 'right'
-          ? {
-              side,
-              laneWidth: lane.laneWidth,
-              // The native page capsule consumes the same inset as the app rail.
-              railRightInset: layout.railRightInset,
-              top: layout.railTopInset,
-              bottom: layout.railBottomInset,
-              windowWidth: geometry.windowBounds.width,
-              windowHeight: geometry.windowBounds.height,
-            }
-          : null,
+      rail: proof ? { ...proof.placement, authority: proof.authority } : null,
       copy: {
         title: request.title ?? t('dateSelection.referenceDate'),
         cancel: t('dateSelection.cancel'),
@@ -121,7 +132,7 @@ export function DateSelectionSheet({
         yearColumn: t('dateSelection.yearColumn'),
       },
     };
-  }, [request, locale, geometry]);
+  }, [request, locale, proof]);
   return (
     <NativeDateSelectionSheetAnchor
       pointerEvents="none"
