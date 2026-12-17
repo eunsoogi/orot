@@ -1,5 +1,8 @@
 import { t } from '../../i18n';
-import type { ConversationToolEvent } from '@orot/agent-runtime';
+import type {
+  ConversationToolEvent,
+  EvidenceSearchTool,
+} from '@orot/agent-runtime';
 import type { visitQuestionPromptFor } from './compactVisitQuestionPrompt';
 
 const retryReason =
@@ -15,11 +18,18 @@ function correctionFor(task: ReturnType<typeof visitQuestionPromptFor>) {
 /** Direct remote uses the existing approval and exact legacy result policy.
  * The stronger local recovery only belongs to the bounded local entry. */
 export function createOverviewVisitRecovery(
-  input: { readonly directOverview?: boolean },
+  input: {
+    readonly directOverview?: boolean;
+    readonly prepared?: {
+      readonly overviewHealthContextTool?: EvidenceSearchTool;
+    };
+  },
   remote: boolean,
 ) {
   const enabled = input.directOverview === true;
-  if (remote) return createRemoteOverviewVisitRecovery(enabled);
+  if (remote) return createLegacyOverviewVisitRecovery(enabled, false);
+  if (enabled && input.prepared?.overviewHealthContextTool === undefined)
+    return createLegacyOverviewVisitRecovery(true, true);
   const local = createLocalOverviewVisitRecovery(enabled);
   return {
     ...local,
@@ -75,9 +85,13 @@ function createLocalOverviewVisitRecovery(enabled: boolean) {
 
 /** One existing workflow recovery, with its original evidence and budgets.
  * Never interpret a provider question as proof that records are absent. */
-function createRemoteOverviewVisitRecovery(enabled: boolean) {
+function createLegacyOverviewVisitRecovery(
+  enabled: boolean,
+  localRankedFallback: boolean,
+) {
   let admittedEmptyClarification: string | undefined;
   let readFailed = false;
+  let rankedEmptyCompleted = false;
   return {
     observe(next: (event: ConversationToolEvent) => void) {
       return (event: ConversationToolEvent) => {
@@ -87,6 +101,15 @@ function createRemoteOverviewVisitRecovery(enabled: boolean) {
           event.status === 'cancelled'
         )
           readFailed = true;
+        if (
+          localRankedFallback &&
+          event.status === 'completed' &&
+          event.toolName === 'visit-question-personal-record-search' &&
+          event.inputSummary.sourceKind === 'personal_record' &&
+          event.resultSummary?.referenceCount === 0 &&
+          event.sources.length === 0
+        )
+          rankedEmptyCompleted = true;
         next(event);
       };
     },
@@ -99,6 +122,7 @@ function createRemoteOverviewVisitRecovery(enabled: boolean) {
         enabled &&
         admittedEmptyClarification &&
         !readFailed &&
+        (!localRankedFallback || rankedEmptyCompleted) &&
         ((result.status === 'result' &&
           result.value?.status === 'needs_clarification' &&
           result.value.message === admittedEmptyClarification) ||
