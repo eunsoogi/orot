@@ -1,3 +1,4 @@
+import { apiKeyRecipientDisplayName } from '../../providers/apiKey/apiKeyProviderRegistry';
 import type { SettingsDisclosureSummary } from './settingsDisclosureSummary';
 import { InferenceDisclosureScopeText } from './InferenceDisclosureScopeText';
 import { inferenceConsentCopy } from './inferenceConsentCopy';
@@ -124,7 +125,7 @@ export default function InferenceDisclosureModalPanel({
               >
                 {chatGPT && !summary
                   ? t('medicalAppointments.inferenceDisclosure.account')
-                  : copy.recipient}
+                  : apiKeyRecipientDisplayName(copy.recipient)}
               </Text>
               {!summary && !chatGPT && !copy.publicSearch ? (
                 <Text style={styles.label}>{providerId}</Text>

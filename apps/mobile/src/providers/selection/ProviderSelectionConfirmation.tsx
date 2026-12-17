@@ -1,3 +1,4 @@
+import { apiKeyRecipientDisplayName } from '../apiKey/apiKeyProviderRegistry';
 import { canDiscloseSelectedFile } from '../../agent/execution/selectedFileConsentScope';
 import { SettingsSelectedFileConsentChoice } from '../../agent/execution/SettingsSelectedFileConsentChoice';
 import type { ReactNode } from 'react';
@@ -115,7 +116,7 @@ export default function ProviderSelectionConfirmation({
                 ? t('provider.pcc.privacy')
                 : option.recipient
                   ? t('apiKeyProvider.selectionPrivacy', {
-                      recipient: option.recipient,
+                      recipient: apiKeyRecipientDisplayName(option.recipient),
                     })
                   : providerSelectionText.remotePrivacy}
           </Text>

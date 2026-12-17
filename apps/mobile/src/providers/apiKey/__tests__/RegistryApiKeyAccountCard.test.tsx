@@ -24,7 +24,7 @@ it('connects only a verified key, clears the field and never shows the stored ke
   await waitFor(() =>
     expect(view.getByTestId('anthropic-api-key')).toBeEnabled(),
   );
-  expect(view.getByRole('header', { name: 'Claude API' })).toBeTruthy();
+  expect(view.getByRole('header', { name: 'Anthropic API' })).toBeTruthy();
   expect(view.getByTestId('anthropic-api-key').props.secureTextEntry).toBe(
     true,
   );

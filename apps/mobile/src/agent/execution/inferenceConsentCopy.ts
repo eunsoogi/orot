@@ -1,3 +1,4 @@
+import { apiKeyRecipientDisplayName } from '../../providers/apiKey/apiKeyProviderRegistry';
 import type { OutboundProcessingRequest } from '@orot/agent-runtime';
 import { t } from '../../i18n';
 
@@ -30,15 +31,18 @@ const categories = {
 
 function recipientForDisplay(request: OutboundProcessingRequest): string {
   if (request.consentScope?.purpose !== 'public_web_search')
-    return request.recipient;
+    return apiKeyRecipientDisplayName(request.recipient);
   // Consent receipts keep their exact recipient; remove only the app's public-search suffix
   // at the final display boundary, not punctuation supplied by the recipient's name.
   const suffix = t('externalMedicalEvidence.publicSearchRecipient', {
     recipient: '',
   });
-  if (!suffix || !request.recipient.endsWith(suffix)) return request.recipient;
+  if (!suffix || !request.recipient.endsWith(suffix))
+    return apiKeyRecipientDisplayName(request.recipient);
   return t('externalMedicalEvidence.publicSearchRecipientDisplay', {
-    recipient: request.recipient.slice(0, -suffix.length),
+    recipient: apiKeyRecipientDisplayName(
+      request.recipient.slice(0, -suffix.length),
+    ),
   });
 }
 
