@@ -1,5 +1,4 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
-import { t } from '../../i18n';
 import { eligibleHealthPatternPlans } from '../../healthEvidence/healthContext/healthPatternEligibility';
 import { healthPatternQuestionCategory } from '../../healthEvidence/healthContext/healthPatternQuestionSelection';
 import {
@@ -43,12 +42,10 @@ test.each([
           available.map(healthPatternQuestionCategory),
         );
         expect(categories.size).toBe(count);
-        expect(rows()).toHaveLength(3);
+        expect(rows()).toHaveLength(count);
         expect(f.generate).toHaveBeenCalledTimes(answered);
         const displayed = new Set<string>();
-        for (let index = 0; index < 3; index++) {
-          const calls = f.selectedAi.mock.calls.length;
-          const grants = f.authorize.mock.calls.length;
+        for (let index = 0; index < count; index++) {
           const row = rows()[index]!;
           expect(row).toBeVisible();
           await fireEvent.press(row);
@@ -61,37 +58,26 @@ test.each([
           const result = await act(
             async () => f.launch.mock.results.at(-1)!.value,
           );
-          if (index < count) {
-            expect(categories.has(category)).toBe(true);
-            expect(question.insufficientData).toBeUndefined();
-            expect(result.status).toBe('no-meaningful-difference');
-            expect(
-              await screen.findByTestId('health-pattern-result'),
-            ).toBeVisible();
-            expect(screen.getByTestId('health-pattern-source-0')).toBeVisible();
-            answered++;
-          } else {
-            expect(categories.has(category)).toBe(false);
-            expect(question.insufficientData).toBe(true);
-            expect(result.status).toBe('non-comparable');
-            expect(
-              await screen.findByText(t('healthPatterns.nonComparable')),
-            ).toBeVisible();
-            expect(f.selectedAi).toHaveBeenCalledTimes(calls);
-            expect(f.authorize).toHaveBeenCalledTimes(grants);
-          }
+          expect(categories.has(category)).toBe(true);
+          expect(question.insufficientData).toBeUndefined();
+          expect(result.status).toBe('no-meaningful-difference');
+          expect(
+            await screen.findByTestId('health-pattern-result'),
+          ).toBeVisible();
+          expect(screen.getByTestId('health-pattern-source-0')).toBeVisible();
+          answered++;
           expect(f.generate).toHaveBeenCalledTimes(answered);
           expect(await storage.listCompletionIdentities()).toHaveLength(
             answered,
           );
         }
-        expect(displayed.size).toBe(3);
+        expect(displayed.size).toBe(count);
         expect(f.recommend).not.toHaveBeenCalled();
       }
       if (!count) {
         await fireEvent.press(await other());
         await other();
-        expect(rows()).toHaveLength(3);
+        expect(rows()).toHaveLength(0);
         expect(screen.queryByTestId('health-pattern-result')).toBeNull();
         expect(f.selectedAi).not.toHaveBeenCalled();
         expect(f.generate).not.toHaveBeenCalled();
