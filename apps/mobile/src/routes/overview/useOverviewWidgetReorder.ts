@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useContext,
   useEffect,
   useLayoutEffect,
@@ -6,13 +7,14 @@ import {
   useState,
 } from 'react';
 import { NavigationContext } from '@react-navigation/native';
-import { type GestureResponderEvent, type View } from 'react-native';
+import type { GestureResponderEvent } from 'react-native';
 import { useNavigationRouteScrollPosition } from '../../navigation/NavigationRouteScrollView';
 import type { RouteScrollViewport } from '../../navigation/navigationRouteScrollViewport';
 import {
   overviewDropTarget,
   sameOverviewViewport,
   measureOverviewWidgetGrid,
+  type OverviewWidgetGridHost,
 } from './overviewWidgetGridMeasurement';
 import type { OverviewWidgetChoice } from './metricSelection';
 import {
@@ -37,6 +39,11 @@ type Drag = {
   target?: number;
 };
 
+function releaseDrag(drag: Drag | null) {
+  if (drag?.raf !== undefined) cancelAnimationFrame(drag.raf);
+  drag?.releaseScroll?.();
+}
+
 export function useOverviewWidgetReorder(
   choices: readonly OverviewWidgetChoice[],
   width: number,
@@ -59,7 +66,7 @@ export function useOverviewWidgetReorder(
     };
   }, [navigation]);
   const scroll = useNavigationRouteScrollPosition();
-  const grid = useRef<View>(null);
+  const grid = useRef<OverviewWidgetGridHost>(null);
   const state = useRef<Drag | null>(null);
   const saving = useRef(false);
   const geometry = useRef(0);
@@ -69,35 +76,28 @@ export function useOverviewWidgetReorder(
     slot: Slots[number];
   }>();
   const [failed, setFailed] = useState(false);
-  const release = (drag: Drag | null) => {
-    if (drag?.raf !== undefined) cancelAnimationFrame(drag.raf);
-    drag?.releaseScroll?.();
-  };
-  const stop = () => {
+  const stop = useCallback(() => {
     const prior = state.current;
     state.current = null;
-    release(prior);
+    releaseDrag(prior);
     if (mounted.current) setPreview(undefined);
-  };
+  }, []);
   useEffect(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
-      release(state.current);
+      releaseDrag(state.current);
       state.current = null;
     };
   }, []);
-  const invalidateGeometry = () => {
+  const invalidateGeometry = useCallback(() => {
     geometry.current++;
     if (state.current) stop();
-  };
-  useLayoutEffect(invalidateGeometry, [
-    focused,
-    choices,
-    width,
-    fontScale,
-    windowHeight,
-  ]);
+  }, [stop]);
+  useLayoutEffect(
+    () => invalidateGeometry(),
+    [focused, choices, width, fontScale, windowHeight, invalidateGeometry],
+  );
 
   const move = async (
     from: number,

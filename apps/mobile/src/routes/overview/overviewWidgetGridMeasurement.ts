@@ -1,15 +1,17 @@
-import { I18nManager } from 'react-native';
+import type { ComponentRef } from 'react';
+import { I18nManager, type View } from 'react-native';
 import type { useNavigationRouteScrollPosition } from '../../navigation/NavigationRouteScrollView';
 import {
   pickOverviewWidgetInsertion,
   type overviewWidgetInsertionSlots,
 } from './overviewWidgetInsertionSlots';
 import type { RouteScrollViewport } from '../../navigation/navigationRouteScrollViewport';
-import type { View } from 'react-native';
 
+/** The React ref resolves to the measured native host, not the View component. */
+export type OverviewWidgetGridHost = ComponentRef<typeof View>;
 export function measureOverviewWidgetGrid(
-  grid: View | null,
-  callback: Parameters<View['measure']>[0],
+  grid: OverviewWidgetGridHost | null,
+  callback: Parameters<OverviewWidgetGridHost['measure']>[0],
 ) {
   grid?.measure(callback);
 }
