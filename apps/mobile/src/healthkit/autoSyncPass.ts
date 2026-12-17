@@ -21,9 +21,13 @@ import {
   recordWorkoutHistoryReplay,
 } from './workoutHistoryReplayWindow';
 
+type FeatureSettlement =
+  Awaited<ReturnType<typeof runHealthKitAutoSyncFeature>> | 'indeterminate';
+
 export type AutoSyncOutcome = {
   readonly attempted: boolean;
   readonly retryable: boolean;
+  readonly state: FeatureSettlement;
 };
 
 /** The part of the in-flight run that joined requests may change mid-pass. */
@@ -76,9 +80,12 @@ export async function runAutoSyncPass(
   run.publish({
     type: 'passStarted',
     // An unconfirmed marker is a retryable unit, never a success or opt-out.
-    features: scope.filter((_feature, index) => {
+    features: scope.filter((feature, index) => {
       const kind = requests[index]?.kind;
-      return kind === 'requested' || kind === 'unconfirmed';
+      return (
+        kind === 'requested' ||
+        (kind === 'unconfirmed' && !outcomes.has(feature))
+      );
     }),
     followUp,
   });
@@ -95,12 +102,13 @@ export async function runAutoSyncPass(
         continue;
       }
       reportHealthImportDiagnostic('import_failed');
-      // The unchanged cursor and request marker make the same category retryable next launch.
-      outcomes.set(feature, { attempted: false, retryable: true });
+      // Unknown selection cannot erase an earlier witnessed outcome in this run.
+      const state = outcomes.get(feature)?.state ?? 'indeterminate';
+      outcomes.set(feature, { attempted: false, retryable: true, state });
       run.publish({
         type: 'featureSettled',
         feature,
-        outcome: 'indeterminate',
+        outcome: state,
       });
       continue;
     }
@@ -154,12 +162,15 @@ export async function runAutoSyncPass(
       outcome = 'retryable';
       reportHealthImportDiagnostic('import_failed');
     }
-    outcomes.set(feature, { attempted, retryable: outcome === 'retryable' });
-    run.publish({
-      type: 'featureSettled',
-      feature,
-      outcome: attempted ? outcome : 'indeterminate',
+    const state = attempted
+      ? outcome
+      : (outcomes.get(feature)?.state ?? 'indeterminate');
+    outcomes.set(feature, {
+      attempted,
+      retryable: outcome === 'retryable',
+      state,
     });
+    run.publish({ type: 'featureSettled', feature, outcome: state });
   }
 }
 
