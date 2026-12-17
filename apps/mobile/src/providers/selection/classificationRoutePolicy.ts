@@ -1,5 +1,5 @@
 import { OPENAI_RESPONSES_PROVIDER_ID } from '../openAiResponses/openAiResponsesIdentity';
-import { isGenericGeminiSelection } from '../apiKey/closedDecisions/identity';
+import { needsClosedCatalogChoice } from '../apiKey/apiKeyPickerRoutes';
 
 /** An old general-model choice cannot authorize the closed classification route. */
 export function requiresClassificationReselection(
@@ -8,6 +8,6 @@ export function requiresClassificationReselection(
 ) {
   return (
     providerId === OPENAI_RESPONSES_PROVIDER_ID ||
-    isGenericGeminiSelection(providerId, modelId)
+    needsClosedCatalogChoice(providerId, modelId)
   );
 }

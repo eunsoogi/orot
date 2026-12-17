@@ -10,7 +10,7 @@ import type { ApiKeyCatalogControls } from '../apiKey/useApiKeySelectionOptions'
 import { useState, type ReactNode } from 'react';
 import { FeatureModelCatalogIssue } from './FeatureModelCatalogIssue';
 import { isCatalogDecisionsModel } from '../apiKey/closedDecisions/identity';
-import { geminiDecisionsProvider } from '../apiKey/closedDecisions/identity';
+import { classifiedCatalogProvider } from '../apiKey/apiKeyPickerRoutes';
 import { catalogDietDecisionsFamily } from '../apiKey/closedDecisions/dietPhotoAdapter';
 import { t } from '../../i18n';
 import { isCalendarDecisionsProvider } from '../calendarDecisions/calendarDecisionsIdentity';
@@ -77,7 +77,7 @@ export function FeatureLanguageModelPicker({
   const classification = feature === 'diet' || feature === 'calendar';
   const includesFamily = (id?: string) =>
     classification
-      ? id !== responsesFamily.id && id !== geminiDecisionsProvider
+      ? id !== responsesFamily.id && id !== classifiedCatalogProvider
       : id !== decisionsFamily.id && id !== catalogDietDecisionsFamily.id;
   const choices = new Map(
     [...cached, ...options]
@@ -103,7 +103,7 @@ export function FeatureLanguageModelPicker({
     return state && state.status !== 'disconnected'
       ? [
           {
-            ...(classification && choice.id === geminiDecisionsProvider
+            ...(classification && choice.id === classifiedCatalogProvider
               ? catalogDietDecisionsFamily
               : choice),
             credential: choice.id,
@@ -135,7 +135,7 @@ export function FeatureLanguageModelPicker({
     options.filter(allows).map(item => family(item.provider.id, item)?.id),
   );
   for (const group of [
-    planFamily,
+    ...(feature === 'conversation' ? [] : [planFamily]),
     classification ? decisionsFamily : responsesFamily,
     ...(classification ? [catalogDietDecisionsFamily] : []),
     ...vendorFamilies,
