@@ -28,7 +28,7 @@ beforeAll(() => {
 });
 afterAll(() => jest.restoreAllMocks());
 const ask = async () => fireEvent.press(await other());
-
+const visibleLabels = () => rows().map(row => row.props.accessibilityLabel);
 test('an explicit gesture reaches the selected model on a live summary and can be repeated after returning', async () => {
   const f = fixture();
   try {
@@ -97,7 +97,6 @@ test('an explicit gesture reaches the selected model on a live summary and can b
     await f.close();
   }
 });
-
 test('unusable or failed retries keep the last grounded wording, including after an interrupted lifetime', async () => {
   const f = fixture();
   try {
@@ -105,7 +104,7 @@ test('unusable or failed retries keep the last grounded wording, including after
     f.generate.mockResolvedValueOnce(valid);
     await ask();
     expect(await screen.findByText(worded)).toBeVisible();
-    const prior = rows().map(row => row.props.accessibilityLabel);
+    const prior = visibleLabels();
     let calls = 1;
     for (const plans of [
       [],
@@ -119,7 +118,7 @@ test('unusable or failed retries keep the last grounded wording, including after
       await ask();
       await other();
       expect(f.generate).toHaveBeenCalledTimes(++calls);
-      expect(rows().map(row => row.props.accessibilityLabel)).toEqual(prior);
+      expect(visibleLabels()).toEqual(prior);
     }
     await act(async () => f.lock());
     expect(screen.getByText(worded)).toBeVisible();
@@ -129,14 +128,13 @@ test('unusable or failed retries keep the last grounded wording, including after
     await ask();
     await other();
     expect(f.generate).toHaveBeenCalledTimes(calls + 1);
-    expect(rows().map(row => row.props.accessibilityLabel)).toEqual(prior);
+    expect(visibleLabels()).toEqual(prior);
     expect(f.launch).not.toHaveBeenCalled();
     expect(await storage.listCompletionIdentities()).toEqual([]);
   } finally {
     await f.close();
   }
 });
-
 test.each(['period', 'account', 'revoked', 'background', 'lock'] as const)(
   '%s retires a pending explicit request and a late response never changes the new list',
   async edge => {
@@ -149,7 +147,7 @@ test.each(['period', 'account', 'revoked', 'background', 'lock'] as const)(
       await ask();
       await waitFor(() => expect(f.generate).toHaveBeenCalledTimes(1));
       // The pressure fixture has only supported weight and blood-pressure plans.
-      const backedLabels = rows().map(row => row.props.accessibilityLabel);
+      const backedLabels = visibleLabels();
       expect(backedLabels).toHaveLength(2);
       const request = f.recommend.mock.calls[0]![0];
       expect(request.isCurrent()).toBe(true);
@@ -168,9 +166,7 @@ test.each(['period', 'account', 'revoked', 'background', 'lock'] as const)(
         await act(async () =>
           edge === 'lock' ? f.lock() : f.setPhase('background'),
         );
-        expect(rows().map(row => row.props.accessibilityLabel)).toEqual(
-          backedLabels,
-        );
+        expect(visibleLabels()).toEqual(backedLabels);
         await act(async () =>
           edge === 'lock' ? f.unlock() : f.setPhase('active'),
         );
@@ -181,10 +177,7 @@ test.each(['period', 'account', 'revoked', 'background', 'lock'] as const)(
       await act(async () => pending.resolve(valid));
       expect(screen.queryByText(worded)).toBeNull();
       if (edge === 'period') expect(rows()).toHaveLength(2);
-      else
-        expect(rows().map(row => row.props.accessibilityLabel)).toEqual(
-          losesOwner ? [] : backedLabels,
-        );
+      else expect(visibleLabels()).toEqual(losesOwner ? [] : backedLabels);
       expect(f.generate).toHaveBeenCalledTimes(1);
       expect(f.summary).toHaveBeenCalledTimes(edge === 'period' ? 2 : 1);
       expect(f.launch).not.toHaveBeenCalled();
@@ -195,13 +188,12 @@ test.each(['period', 'account', 'revoked', 'background', 'lock'] as const)(
     }
   },
 );
-
 test('the graph deadline retires an unresponsive provider without overwriting the menu or retrying', async () => {
   const f = fixture();
   const pending = deferred<typeof valid>();
   try {
     await f.mount('pressure');
-    const prior = rows().map(row => row.props.accessibilityLabel);
+    const prior = visibleLabels();
     f.generate.mockReturnValueOnce(pending.promise);
     jest.useFakeTimers({ doNotFake: ['setImmediate', 'nextTick'] });
     await ask();
@@ -212,7 +204,7 @@ test('the graph deadline retires an unresponsive provider without overwriting th
     expect(signal?.aborted).toBe(true);
     await other();
     await act(async () => pending.resolve(valid));
-    expect(rows().map(row => row.props.accessibilityLabel)).toEqual(prior);
+    expect(visibleLabels()).toEqual(prior);
     expect(f.generate).toHaveBeenCalledTimes(1);
   } finally {
     pending.resolve(valid);
@@ -220,7 +212,6 @@ test('the graph deadline retires an unresponsive provider without overwriting th
     await f.close();
   }
 });
-
 test('an attested reverse relation joins the same list, then only a tap reads it and stores its result', async () => {
   const f = fixture();
   const text = '같은 날의 수축기 혈압에 따라 체중에 차이가 있었나요?';
