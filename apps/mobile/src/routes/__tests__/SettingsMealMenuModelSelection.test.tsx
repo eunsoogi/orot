@@ -138,7 +138,7 @@ test('OpenAI Responses shows the provider order and restores the exact Menu choi
     const view = await renderSettings();
     await chooseSystemOption(
       'menu-feature-model-provider',
-      'OpenAI API - Responses',
+      'OpenAI API (Responses)',
     );
     expect(refresh).not.toHaveBeenCalled();
     expect(await voiceSettingsStore.consentAccountEpoch(false)).toBeNull();
@@ -177,7 +177,7 @@ test('OpenAI Responses shows the provider order and restores the exact Menu choi
       });
       expect(screen.getByTestId('menu-feature-model-provider')).toHaveProp(
         'accessibilityValue',
-        { text: 'OpenAI API - Responses' },
+        { text: 'OpenAI API (Responses)' },
       );
     };
     await waitFor(savedPairVisible);
@@ -203,7 +203,7 @@ test('OpenAI Responses shows the provider order and restores the exact Menu choi
       status: 'unavailable',
     });
     expect(systemChoices('diet-feature-model-provider')).not.toContainEqual(
-      expect.objectContaining({ label: 'OpenAI API - Responses' }),
+      expect.objectContaining({ label: 'OpenAI API (Responses)' }),
     );
     expect(await providerSelectionStore.loadStrict()).toEqual(pair(prior));
     expect(await dietClassificationModelStore.loadStrict()).toEqual(pair(day));
@@ -230,15 +230,17 @@ test('photo provider menus name disconnected families without offering a new mod
     const choices = systemChoices(provider);
     for (const label of [
       'ChatGPT',
-      'Claude API',
-      'Gemini API',
-      'OpenAI API - ' + route,
+      'Claude API (Messages)',
+      kind === 'diet'
+        ? 'Gemini API (Decisions)'
+        : 'Gemini API (Generate Content)',
+      'OpenAI API (' + route + ')',
     ])
       expect(choices).toContainEqual(
         expect.objectContaining({ label, disabled: true }),
       );
     expect(choices).not.toContainEqual(
-      expect.objectContaining({ label: 'OpenAI API - ' + excluded }),
+      expect.objectContaining({ label: 'OpenAI API (' + excluded + ')' }),
     );
     expect(systemChoices(kind + '-feature-model-model')).toEqual([]);
   }

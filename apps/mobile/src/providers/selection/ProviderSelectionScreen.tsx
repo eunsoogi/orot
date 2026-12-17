@@ -34,6 +34,7 @@ export default function ProviderSelectionScreen({
   selectionStore,
   chatGPTSetup,
   apiKeyCatalog,
+  responsesPicker,
   onBack,
   onSelectionCommitted,
   onNavigationStateChange,
@@ -190,6 +191,8 @@ export default function ProviderSelectionScreen({
             <>
               <FeatureLanguageModelPicker
                 testID="conversation-feature-model"
+                feature="conversation"
+                {...responsesPicker}
                 options={options}
                 cached={displayedCache}
                 saved={savedSelection}

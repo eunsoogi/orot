@@ -206,7 +206,7 @@ export function FeatureDietModelPanel({
       <FeatureLanguageModelPicker
         {...(extras ?? pickerProps)}
         testID={kind + '-feature-model'}
-        photoKind={kind}
+        feature={kind}
         options={options}
         cached={cached}
         chatGPTSetup={chatGPTSetup}

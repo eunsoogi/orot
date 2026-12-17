@@ -1,3 +1,4 @@
+import { requiresClassificationReselection } from '../providers/selection/classificationRoutePolicy';
 import { resolveSelectedAiProvider } from '../aiFeatures/integration/provider';
 import type {
   SelectedAiResolution,
@@ -20,7 +21,11 @@ export async function resolveCalendarModel(
   const store = options.selectionStore ?? calendarModelStore;
   try {
     const selection = await store.load();
-    if (!selection) return { status: 'selection-required' };
+    if (
+      !selection ||
+      requiresClassificationReselection(selection.providerId, selection.modelId)
+    )
+      return { status: 'selection-required' };
     if (isCatalogDecisionsModel(selection.providerId, selection.modelId)) {
       if (selection.modelId !== catalogDecisionsModel)
         return { status: 'unavailable' };

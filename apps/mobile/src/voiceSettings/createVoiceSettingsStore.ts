@@ -224,7 +224,7 @@ export function createVoiceSettingsStore(input: {
       }
     },
     /** The photo adapter calls this only after a current Menu grant and catalog proof. */
-    menuResponsesCredentials: readOwnedApiKey,
+    responsesCredentials: readOwnedApiKey,
     loadMenuResponsesCatalog: menuCatalog.loadDisplayModelCatalog,
     async refreshMenuResponsesCatalog(
       signal: AbortSignal,

@@ -47,7 +47,7 @@ export function createCalendarDecisionsOption(
   return {
     modelId,
     // Decisions is the service; preserve its documented model and stored identity.
-    displayName: `${calendarDecisionsProviderLabel} - ${calendarDecisionsModelLabel}`,
+    displayName: `${calendarDecisionsProviderLabel} ${calendarDecisionsModelLabel}`,
     privacyBoundary: 'selected-context-remote',
     availability: available
       ? { status: 'available' }
