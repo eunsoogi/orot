@@ -88,7 +88,7 @@ function PhotoViewerStage({
   readonly closeLabel: string;
 }) {
   const insets = useSafeAreaInsets();
-  const rail = usePhotoViewerRail(insets);
+  const rail = usePhotoViewerRail(insets, true);
   const compact = useModalCompactActionLane();
   const top = !rail && compact.top;
   const isDark = useColorScheme() === 'dark';
