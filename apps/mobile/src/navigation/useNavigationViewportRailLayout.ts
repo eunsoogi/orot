@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { observedNavigationSide } from './navigationDuoGeometry';
+import { useNavigationWindowObservation } from './NavigationGeometryProvider';
 import { keyboardOutsideNavigationRail } from './keyboardOutsideNavigationRail';
 import type {
   NavigationGeometryRect,
@@ -24,20 +25,45 @@ export function useNavigationViewportRailLayout(
     [geometry, compact],
   );
   const side = layout.placement === 'right' && (layout.railSide ?? 'right');
+  const { readingWindowID, attachedWindowID } =
+    useNavigationWindowObservation();
+  const observedLayout = useMemo(
+    () => ({ layout, readingWindowID }),
+    [layout, readingWindowID],
+  );
   const held = useRetainedAttachedRail(
     geometry,
     active && geometry && side && observedNavigationSide(geometry) === side
-      ? layout
+      ? observedLayout
       : undefined,
     JSON.stringify([active, compact, viewportBounds]),
   );
   const placement =
-    held?.placement ??
+    held?.placement.layout ??
     (geometry?.hingeObservationPending
       ? BOTTOM_NAVIGATION_ROOT_LAYOUT
       : layout);
+  // The retained layout may outlive a transient frame, but a *new* modal may
+  // borrow its opening style only with the same active native attachment.
+  const heldModalPresenter =
+    active &&
+    geometry &&
+    held &&
+    held.geometry !== geometry &&
+    held.geometry.attachedRailReceipt &&
+    attachedWindowID &&
+    held.placement.readingWindowID === attachedWindowID
+      ? geometry
+      : undefined;
+  const publishedLayout = useMemo(
+    () =>
+      heldModalPresenter && placement.placement === 'right'
+        ? { ...placement, heldModalPresenter }
+        : placement,
+    [heldModalPresenter, placement],
+  );
   return {
-    layout: placement,
+    layout: publishedLayout,
     keyboardClear:
       keyboardOutsideNavigationRail(held?.geometry ?? geometry) === true,
   };

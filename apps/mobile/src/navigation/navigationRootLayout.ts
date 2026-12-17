@@ -71,6 +71,8 @@ export interface RightNavigationRootLayout {
   readonly contentWidth: number;
   /** Legacy placement discriminator stays stable; side identifies the observed system edge. */
   readonly railSide?: 'left' | 'right';
+  /** The exact unresolved reading in an active, still-attached viewport. */
+  readonly heldModalPresenter?: NavigationGeometrySnapshot;
   readonly reservedLeftWidth?: number;
   readonly railWidth?: number;
   readonly windowHeight: number;

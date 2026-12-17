@@ -10,7 +10,7 @@ final class NavigationGeometryView: UIView {
     private var lastSnapshotData: Data?
     private var hasHinge: Bool?
     private var hingeProbe: UIInteraction?
-
+    private var windowObservationID: String?
     private let keyboard: NavigationDockedKeyboard
 
     /// Observe public hinge identity and the actual mounted controls, without inspecting route contents.
@@ -56,6 +56,11 @@ final class NavigationGeometryView: UIView {
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
+        let nextWindowID = window.map { NavigationSurfaceGeometry.windowObservationID(in: $0) }
+        if let windowObservationID, windowObservationID != nextWindowID {
+            onGeometryChange?(["windowDetached": windowObservationID])
+        }
+        windowObservationID = nextWindowID
         lastSnapshotData = nil
         observeHingeInWindow()
         keyboard.attach(to: window)
@@ -107,7 +112,6 @@ final class NavigationGeometryView: UIView {
         else {
             return
         }
-
         let snapshot = geometryPayload(in: window)
         guard JSONSerialization.isValidJSONObject(snapshot),
               let data = try? JSONSerialization.data(
@@ -118,7 +122,6 @@ final class NavigationGeometryView: UIView {
         else {
             return
         }
-
         lastSnapshotData = data
         onGeometryChange(snapshot)
     }
@@ -148,6 +151,7 @@ final class NavigationGeometryView: UIView {
             "reservedRegionsSupported": reservedRegionsSupported,
             "reservedRegions": reservedRegionEntries,
         ]
+        payload["windowObservationID"] = windowObservationID.map { $0 as Any }
         if reservedRegionsSupported {
             if let hasHinge {
                 payload["hasHinge"] = hasHinge

@@ -24,7 +24,10 @@ import {
 import { usePhotoViewerRail } from './usePhotoViewerRail';
 import { useRetainedMeasuredModalRail } from './useRetainedMeasuredModalRail';
 import { ModalGlassCloseAction } from './ModalGlassCloseAction';
-import { measuredModalStyle } from './useRailPreservingModal';
+import {
+  measuredModalStyle,
+  usePreserveMeasuredModalPresenter,
+} from './useRailPreservingModal';
 
 export const fullWindowOrientations: ModalProps['supportedOrientations'] = [
   'portrait',
@@ -58,8 +61,8 @@ export function MeasuredModalGeometry({
 
 /** A route measurement may choose the UIKit style once, never position modal controls. */
 export function useMeasuredModalPresentation() {
-  const routeRail = usePhotoViewerRail({ top: 0, bottom: 0 });
-  const [fullWindow] = useState(() => Boolean(routeRail));
+  const preserve = usePreserveMeasuredModalPresenter();
+  const [fullWindow] = useState(() => preserve);
   const modalProps: Pick<
     ModalProps,
     'presentationStyle' | 'supportedOrientations'

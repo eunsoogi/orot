@@ -144,6 +144,17 @@ enum NavigationSurfaceGeometry {
     }
 
     @MainActor private static let mountedFrames = NSMapTable<UIWindow, MountedFrame>.weakToStrongObjects()
+    @MainActor private static let windowObservationIDs = NSMapTable<UIWindow, NSString>(keyOptions: [.weakMemory, .objectPointerPersonality], valueOptions: .strongMemory)
+
+    /// Bridge-local, weakly held identity survives a sensor reattaching to the same window, not a new window with identical bounds.
+    @MainActor static func windowObservationID(in window: UIWindow) -> String {
+        if let stored = windowObservationIDs.object(forKey: window) {
+            return stored as String
+        }
+        let id = UUID().uuidString
+        windowObservationIDs.setObject(id as NSString, forKey: window)
+        return id
+    }
 
     /// A newly attached modal sensor can replay the same UIWindow's last mounted navigation frame.
     @MainActor static func mountedFrame(in window: UIWindow, dockedKeyboard: CGRect? = nil) -> (side: String, frame: CGRect)? {
