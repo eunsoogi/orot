@@ -1,12 +1,6 @@
 import '../../../test-support/mocks/safeArea';
-import {
-  fireEvent,
-  render,
-  screen,
-  within,
-} from '@testing-library/react-native';
+import { fireEvent, screen, within } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
-import { NavigationGeometryProvider } from '../../navigation/NavigationGeometryProvider';
 import {
   BOTTOM_NAVIGATION_ROOT_LAYOUT,
   NavigationRootLayoutContext,
@@ -22,6 +16,7 @@ jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
 }));
 
 const key = 'synthetic-photo-viewer';
+const liveRailReceipt = '788359e3-eaaa-44b6-adf2-343a921ea405';
 const photoURI = 'file:///synthetic-admitted-photo.jpg';
 const close = jest.fn();
 const onError = jest.fn();
@@ -88,6 +83,7 @@ function modalGeometry(side: 'left' | 'right' | 'compact') {
       ? {}
       : {
           navigationSide: side,
+          attachedRailReceipt: liveRailReceipt,
           navigationFrame: {
             x: side === 'left' ? 16 : 816,
             y: 42,
@@ -144,6 +140,7 @@ export {
   key,
   modalGeometry,
   geometryID,
+  liveRailReceipt,
   modalSensor,
   observeModal,
   onError,
