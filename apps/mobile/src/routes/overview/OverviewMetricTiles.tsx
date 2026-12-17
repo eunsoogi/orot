@@ -2,6 +2,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import {
   isOverviewArtifactChoice,
+  isOverviewSnapshotMetric,
   type OverviewWidgetChoice,
 } from './metricSelection';
 import {
@@ -10,6 +11,7 @@ import {
 } from './OverviewWidgetReorderGrip';
 import { AppText } from '../../layout/AppText';
 import { appColors } from '../../layout/appColors';
+import { appRadii } from '../../layout/appRadii';
 import { t } from '../../i18n';
 import { overviewWidgetInsertionSlots } from './overviewWidgetInsertionSlots';
 import { useOverviewWidgetReorder } from './useOverviewWidgetReorder';
@@ -123,7 +125,8 @@ export function OverviewMetricTiles({
         const grip =
           choices.length > 1 &&
           choices.every(item => !isOverviewArtifactChoice(item)) &&
-          !isOverviewArtifactChoice(choice);
+          !isOverviewArtifactChoice(choice) &&
+          isOverviewSnapshotMetric(choice);
         const makeSlots = () =>
           typeof layout.cardWidth === 'number' &&
           heights.every((height): height is number => height !== undefined)
@@ -172,7 +175,7 @@ export function OverviewMetricTiles({
           >
             <OverviewReorderGrip.Provider
               value={
-                grip && !isOverviewArtifactChoice(choice) ? (
+                grip ? (
                   <OverviewWidgetReorderGrip
                     choice={choice}
                     index={index}
@@ -233,7 +236,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     borderWidth: 2,
     borderStyle: 'dashed',
-    borderRadius: 12,
+    borderRadius: appRadii.md,
     borderColor: appColors.primary,
     backgroundColor: appColors.primarySoft,
   },

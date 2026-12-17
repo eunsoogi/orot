@@ -4,7 +4,7 @@ import { AppSymbol } from '../../layout/AppSymbol';
 import { appColors } from '../../layout/appColors';
 import { t } from '../../i18n';
 import { overviewMetricTitle } from './overviewMetricPresentation';
-import type { OverviewMetricChoice } from './metricSelection';
+import type { OverviewMetric } from './metricSelection';
 import type { useOverviewWidgetReorder } from './useOverviewWidgetReorder';
 import type { overviewWidgetInsertionSlots } from './overviewWidgetInsertionSlots';
 
@@ -33,7 +33,7 @@ export function OverviewWidgetReorderGrip({
   reorder,
   makeSlots,
 }: {
-  choice: OverviewMetricChoice;
+  choice: OverviewMetric;
   index: number;
   total: number;
   reorder: ReturnType<typeof useOverviewWidgetReorder>;
