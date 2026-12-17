@@ -131,7 +131,7 @@ function PhotoViewerStage({
       style={
         rail
           ? [styles.railSurface, { width: rail.controlWidth }]
-          : { width: 72 }
+          : styles.compactSurface
       }
       fallbackStyle={rail ? undefined : styles.compactFallback}
       testID={testID + '-close-surface'}
@@ -226,6 +226,7 @@ function PhotoViewerStage({
 const styles = StyleSheet.create({
   // eslint-disable-next-line orot-design/no-raw-color-literals -- Photos are viewed on a fixed black stage in both appearances.
   screen: { flex: 1, backgroundColor: '#000' },
+  compactSurface: { width: 72 },
   railSurface: { height: '100%', padding: 0 },
   fallbackClose: { alignItems: 'flex-end' },
   fallbackRail: { gap: NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING },
