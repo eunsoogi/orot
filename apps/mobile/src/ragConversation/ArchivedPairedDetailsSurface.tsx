@@ -191,7 +191,7 @@ function ArchivedPairedDetailBody({
   readonly fullWindow: boolean;
 }) {
   const insets = useSafeAreaInsets();
-  const rail = useMeasuredModalCloseRail(0, fullWindow);
+  const rail = useMeasuredModalCloseRail(0);
   const label = t('savedMemory.close');
   const closeControl = (
     <Pressable
@@ -207,14 +207,15 @@ function ArchivedPairedDetailBody({
     <View
       accessibilityViewIsModal
       onAccessibilityEscape={close}
-      style={fullWindow && styles.window}
+      style={(fullWindow || rail) && styles.window}
     >
       <View
         style={[
-          fullWindow && [
-            styles.window,
-            { paddingTop: insets.top, paddingBottom: insets.bottom },
-          ],
+          (fullWindow || rail) && styles.window,
+          fullWindow && {
+            paddingTop: insets.top,
+            paddingBottom: insets.bottom,
+          },
           rail?.content,
         ]}
       >

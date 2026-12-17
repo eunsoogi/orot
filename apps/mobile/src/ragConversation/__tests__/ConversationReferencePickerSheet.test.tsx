@@ -41,10 +41,9 @@ test.each([
         includeHiddenElements: true,
       }),
     ).toHaveProp('pointerEvents', 'none');
-    expect(pick.getByTestId('fixture-picker-dock')).toHaveProp(
-      'layoutMode',
-      'bottom',
-    );
+    expect(pick.getByTestId('fixture-picker-dock-top-lane')).toBeVisible();
+    expect(pick.getByTestId('fixture-close')).toBeVisible();
+    expect(pick.queryByTestId('fixture-picker-dock')).toBeNull();
     if (geometry) {
       const { width, height } = geometry.windowBounds;
       const inset = side === 'right' ? 18 : 0;
@@ -72,10 +71,16 @@ test.each([
           },
         },
       );
-      expect(pick.getByTestId('fixture-picker-dock')).toHaveProp(
-        'layoutMode',
-        viewport === 'clipped' ? 'bottom' : side,
-      );
+      if (viewport === 'clipped' && side === 'left') {
+        expect(pick.getByTestId('fixture-picker-dock-top-lane')).toBeVisible();
+        expect(pick.queryByTestId('fixture-picker-dock')).toBeNull();
+      } else {
+        expect(pick.getByTestId('fixture-picker-dock')).toHaveProp(
+          'layoutMode',
+          viewport === 'clipped' ? 'bottom' : side,
+        );
+        expect(pick.queryByTestId('fixture-picker-dock-top-lane')).toBeNull();
+      }
       if (viewport === 'page') {
         expect(pick.getByTestId('fixture-picker-dock')).toHaveProp(
           'railRightInset',

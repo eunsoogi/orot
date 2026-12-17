@@ -173,7 +173,7 @@ function ConversationA2UIModalBody({
   readonly fullWindow: boolean;
 }) {
   const insets = useSafeAreaInsets();
-  const rail = useMeasuredModalCloseRail(appSpacing.xl, fullWindow);
+  const rail = useMeasuredModalCloseRail(appSpacing.xl);
   const label = t('savedMemory.close');
   const closeControl = (
     <Pressable

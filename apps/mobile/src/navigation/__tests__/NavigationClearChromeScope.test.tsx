@@ -5,6 +5,7 @@ import { ConfirmActionSheetSurface } from '../../layout/ConfirmActionSheetSurfac
 import { resolveAppColors } from '../../layout/appColors';
 import { NavigationActionButton } from '../NavigationActionButton';
 import { NavigationGlassSurface } from '../NavigationGlassSurface';
+import { openGeometry } from '../testSupport/navigationOpenGeometry';
 
 const action = {
   id: 'page:submit',
@@ -41,7 +42,25 @@ test('passes the new appearance only to native navigation, not a real confirmati
   expect(screen.getByTestId('nav-host').props.actions).toEqual([
     { ...action, clearChrome: true },
   ]);
+  expect(screen.getByTestId('confirm-host-top-lane')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Confirm' })).toBeDisabled();
+  await fireEvent(
+    screen.getByTestId('navigation-window-geometry-sensor', {
+      includeHiddenElements: true,
+    }),
+    'geometryChange',
+    {
+      nativeEvent: {
+        ...openGeometry,
+        viewportBounds: { ...openGeometry.windowBounds, y: 110, height: 559 },
+        navigationSide: 'right',
+        navigationFrame: { x: 885, y: 130, width: 48, height: 480 },
+      },
+    },
+  );
   const sheet = screen.getByTestId('confirm-host');
+  expect(sheet).toHaveProp('railAvailableHeight', 559);
+  expect(screen.queryByTestId('confirm-host-top-lane')).toBeNull();
   const confirmAction = sheet.props.actions.find(
     (item: { id: string }) => item.id === 'page:confirm',
   );

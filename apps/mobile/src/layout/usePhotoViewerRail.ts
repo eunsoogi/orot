@@ -1,3 +1,4 @@
+import { observedNavigationSide } from '../navigation/navigationDuoGeometry';
 import { useNavigationGeometry } from '../navigation/NavigationGeometryProvider';
 import {
   fitsNavigationRailSegment,
@@ -34,8 +35,10 @@ export function usePhotoViewerRail(
   const side = layout.railSide ?? 'right';
   const { laneWidth, width } = navigationSideLane(geometry, side);
   const mounted = geometry.navigationFrame;
+  // An edge inset is not evidence of a mounted vertical control. Reuse
+  // the native frame admission before using its axis in a nested modal.
   const actualInset =
-    geometry.navigationSide === side && mounted
+    observedNavigationSide(geometry) === side && mounted
       ? side === 'left'
         ? mounted.x - window.x
         : window.x + window.width - mounted.x - mounted.width
@@ -93,5 +96,18 @@ export function usePhotoViewerRail(
     height,
     controlWidth: width + edge,
     laneWidth: laneWidth - (allowContainedSheet ? inset : 0),
+  };
+}
+
+/** Give modal glass controls the same measured rail coordinate space. */
+export function modalGlassRailProps(
+  rail: ReturnType<typeof usePhotoViewerRail>,
+) {
+  return {
+    layoutMode: rail?.side ?? ('bottom' as const),
+    railTopInset: rail?.top,
+    railBottomInset: rail?.bottom,
+    railRightInset: rail?.edge,
+    railAvailableHeight: rail?.height,
   };
 }

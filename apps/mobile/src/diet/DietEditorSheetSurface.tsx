@@ -152,6 +152,7 @@ function DietEditorSheetStage({
     <View style={styles.surface} testID={testID}>
       <View
         style={styles.screen}
+        testID={testID ? testID + '-stage' : undefined}
         onLayout={
           glassClose
             ? ({ nativeEvent: { layout } }) => {

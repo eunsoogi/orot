@@ -159,3 +159,39 @@ test('the compact source sheet keeps one close target outside its scrolling cont
   await fireEvent.press(button);
   expect(close).toHaveBeenCalledTimes(1);
 });
+
+test('an initially compact sheet follows a later measured rail only when that axis fits its own viewport', async () => {
+  const close = jest.fn();
+  await render(
+    <PersonalSourceSheet close={close}>
+      <AppText>합성 소스</AppText>
+    </PersonalSourceSheet>,
+  );
+  const sheet = screen.getByTestId(sheetID);
+  const sensor = within(sheet).getByTestId(sensorID, {
+    includeHiddenElements: true,
+  });
+  const window = geometry('right').windowBounds;
+  const measure = (x: number, width: number) =>
+    fireEvent(sensor, 'geometryChange', {
+      nativeEvent: {
+        ...geometry('right'),
+        viewportBounds: { ...window, x, width, y: 110, height: 650 },
+      },
+    });
+  await measure(60, window.width - 120);
+  expect(screen.queryByTestId(surfaceID)).toBeNull();
+  expect(screen.getByTestId('floating-modal-action-overlay')).toBeVisible();
+
+  await measure(0, window.width);
+  expect(screen.getByTestId(surfaceID)).toHaveProp('layoutMode', 'right');
+  expect(screen.getByTestId(surfaceID)).toHaveProp('railAvailableHeight', 650);
+  expect(screen.queryByTestId('floating-modal-action-overlay')).toBeNull();
+  expect(sheet).toHaveProp('presentationStyle', 'pageSheet');
+  expect(sheet).toHaveProp('allowSwipeDismissal', true);
+  await fireEvent(screen.getByTestId(surfaceID), 'action', {
+    nativeEvent: { id: 'page:close-personal-source' },
+  });
+  await fireEvent(sheet, 'requestClose');
+  expect(close).toHaveBeenCalledTimes(1);
+});
