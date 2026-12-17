@@ -2,7 +2,6 @@ import '../../../test-support/mocks/navigationLeaveRegistration';
 import '../testSupport/mockMealPhotoNative';
 import '../../../test-support/mocks/safeArea';
 import {
-  act,
   fireEvent,
   render,
   screen,
@@ -200,9 +199,7 @@ test.each(sides)(
       await waitFor(() => expect(acknowledgeMealExport).toHaveBeenCalled());
       expect(fixture.native.exportStampedPhotos).not.toHaveBeenCalled();
       expect(await fixture.repository.readMeal(mealId)).toEqual(saved);
-      await act(async () =>
-        rail().props.onAction({ nativeEvent: { id: 'back' } }),
-      );
+      await fireEvent.press(screen.getByTestId('navigation-back'));
       expect(back).toHaveBeenCalledTimes(1);
     } finally {
       await view.unmount();

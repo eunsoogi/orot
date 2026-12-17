@@ -188,6 +188,7 @@ export function NavigationActionBar<Name extends string>({
     rootTabs && !isKeyboardVisible && !safeAreaHandledByParent;
   return (
     <NavigationActionBarPresentation
+      actionTabKey={rootTabs?.contentKey ?? rootTabs?.activeTab}
       actions={visible}
       bottomActions={actions}
       fallbackRailBack={

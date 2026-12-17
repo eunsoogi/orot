@@ -23,6 +23,7 @@ import { useNavigationAllocationObservation } from './useNavigationAllocationObs
 import * as railSurface from './navigationRailActionProps';
 import type { NavigationActionBarPresentationProps } from './NavigationActionBarPresentationProps';
 export function NavigationActionBarPresentation({
+  actionTabKey,
   actions,
   bottomActions,
   fallbackRailBack,
@@ -54,9 +55,9 @@ export function NavigationActionBarPresentation({
       ]
     : pageActions;
   const hasRootTabs = actions.some(action => action.rootTab);
-  const activeTab = actions.find(
-    action => action.rootTab && action.selected,
-  )?.id;
+  const activeTab =
+    actionTabKey ??
+    actions.find(action => action.rootTab && action.selected)?.id;
   const contextualActionCount = actions.filter(
     action => !action.rootTab && action.id !== 'primary',
   ).length;
@@ -174,7 +175,7 @@ export function NavigationActionBarPresentation({
     hasRootTabs,
     hasContextualBack,
     railHeight,
-    routeKey: isRightRail && activeTab ? routeKey + ':' + activeTab : routeKey,
+    routeKey: activeTab ? routeKey + ':' + activeTab : routeKey,
   });
   const surfacePosition = (
     <NavigationSurfacePosition
