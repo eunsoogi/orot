@@ -1,3 +1,4 @@
+import { measuredModalStyle } from '../layout/useRailPreservingModal';
 import { NavigationModal } from '../navigation/NavigationModal';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { Platform, StyleSheet, View } from 'react-native';
@@ -53,9 +54,9 @@ export function SettingsDailyReminderTimePicker({
     <NavigationModal
       onDismiss={onCancel}
       onRequestClose={onCancel}
-      presentationStyle={
-        Platform.OS === 'ios' && fullWindow ? 'fullScreen' : 'pageSheet'
-      }
+      presentationStyle={measuredModalStyle(
+        Platform.OS === 'ios' && fullWindow,
+      )}
       visible={visible}
     >
       {Platform.OS === 'ios' ? (
