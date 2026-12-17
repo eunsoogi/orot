@@ -72,7 +72,7 @@ async function addOnePhoto() {
 
 test('a saved meal has no editable detail until registration analysis ends', async () => {
   fixture.actions.push.mockImplementation(name => ({ name, key: name }));
-  const analysis = await renderWith(passedGate('consent_required'), 'home');
+  const analysis = await renderWith(passedGate('ready'), 'home');
   await addOnePhoto();
   await waitFor(() =>
     expect(fixture.actions.push).toHaveBeenCalledWith('diet-meal'),
@@ -112,8 +112,8 @@ test('a saved meal has no editable detail until registration analysis ends', asy
   expect(screen.queryByTestId('diet-food-search-input')).toBeNull();
 });
 
-test('with automatic analysis off only the detail opens', async () => {
-  await renderWith({ status: 'disabled' }, 'home');
+test('registration without a current grant only opens saved details', async () => {
+  await renderWith(passedGate('consent_required'), 'home');
   await addOnePhoto();
   await waitFor(() =>
     expect(fixture.actions.push).toHaveBeenCalledWith('diet-meal'),
@@ -151,7 +151,7 @@ test('saving several meals replaces the review with the analysis', async () => {
 
 test('without analysis the review announces the meals at once', async () => {
   reviewPhotos();
-  await renderWith({ status: 'unsupported' }, 'review');
+  await renderWith(passedGate('consent_required'), 'review');
   await fireEvent.press(await screen.findByTestId('diet-review-save'));
   await waitFor(() => expect(announceMealsSaved).toHaveBeenCalledWith(2));
   expect(fixture.actions.replace).not.toHaveBeenCalled();

@@ -83,6 +83,18 @@ function toGeminiContents(
   return contents;
 }
 
+/** Shared native JSON format for text and independently authorized photo requests. */
+export function geminiResponseConfig(
+  format?: LanguageModelRequest['responseFormat'],
+) {
+  return format
+    ? {
+        responseMimeType: 'application/json',
+        responseJsonSchema: format.schema,
+      }
+    : {};
+}
+
 export function geminiRequestBody(request: LanguageModelRequest) {
   const system = systemText(request.messages);
   const generationConfig = {
@@ -92,15 +104,9 @@ export function geminiRequestBody(request: LanguageModelRequest) {
     ...(request.temperature === undefined
       ? {}
       : { temperature: request.temperature }),
-    ...(request.responseFormat
-      ? {
-          responseMimeType: 'application/json',
-          responseJsonSchema: request.responseFormat.schema,
-        }
-      : {}),
+    ...geminiResponseConfig(request.responseFormat),
   };
   return {
-    contents: toGeminiContents(request.messages),
     ...(system ? { systemInstruction: { parts: [{ text: system }] } } : {}),
     ...(request.tools?.length
       ? {
@@ -114,9 +120,17 @@ export function geminiRequestBody(request: LanguageModelRequest) {
               })),
             },
           ],
-          ...(request.toolChoice === 'required'
-            ? { toolConfig: { functionCallingConfig: { mode: 'ANY' } } }
-            : {}),
+        }
+      : {}),
+    contents: toGeminiContents(request.messages),
+    // Selection changes independently of the eligible declarations above.
+    ...(request.tools?.length && request.toolChoice
+      ? {
+          toolConfig: {
+            functionCallingConfig: {
+              mode: request.toolChoice === 'none' ? 'NONE' : 'ANY',
+            },
+          },
         }
       : {}),
     ...(Object.keys(generationConfig).length > 0 ? { generationConfig } : {}),

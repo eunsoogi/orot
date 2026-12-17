@@ -1,3 +1,4 @@
+import { requestSharedBack } from '../test-support/requestSharedBack';
 import '../test-support/mocks/backupReady';
 import '../test-support/mocks/bloodPressureImport';
 import '../test-support/mocks/observationImport';
@@ -34,7 +35,7 @@ test('the actual App passes live route and overlay visibility to reply focus', a
     await screen.findByTestId('conversation-read-only-transcript'),
   ).toBeTruthy();
   expect(visible?.()).toBe(false);
-  await fireEvent.press(screen.getByTestId('navigation-back'));
+  await requestSharedBack();
   await waitFor(() => expect(visible?.()).toBe(true));
 });
 
@@ -63,7 +64,7 @@ test('opens conversation immediately and returns from model Settings without los
   await fireEvent.press(screen.getByTestId('navigation-tab-settings'));
   await fireEvent.press(await screen.findByTestId('settings-open-provider'));
   expect(await screen.findByTestId('settings-provider-screen')).toBeTruthy();
-  await fireEvent.press(screen.getByTestId('navigation-back'));
+  await requestSharedBack();
   await fireEvent.press(screen.getByTestId('navigation-tab-overview'));
   expect(screen.getByTestId('rag-conversation-input')).toHaveDisplayValue(
     '계속할 대화 초안',
@@ -72,7 +73,7 @@ test('opens conversation immediately and returns from model Settings without los
   await fireEvent.press(await screen.findByTestId('settings-open-provider'));
   expect(await screen.findByTestId('settings-provider-screen')).toBeTruthy();
   expect(screen.queryByTestId('rag-conversation-sessions-toggle')).toBeNull();
-  await fireEvent.press(screen.getByTestId('navigation-back'));
+  await requestSharedBack();
   await fireEvent.press(screen.getByTestId('navigation-tab-overview'));
   await waitFor(() =>
     expect(screen.getByTestId('rag-conversation-input')).toHaveDisplayValue(
@@ -100,7 +101,7 @@ test('keeps recording under Records when leaving an conversation route', async (
 
   expect(screen.queryByTestId('navigation-recording')).toBeNull();
   expect(screen.queryByTestId('navigation-home')).toBeNull();
-  await fireEvent.press(screen.getByTestId('navigation-back'));
+  await requestSharedBack();
   await fireEvent.press(screen.getByTestId('navigation-tab-overview'));
   await fireEvent.press(screen.getByTestId('navigation-tab-records'));
   await fireEvent.press(screen.getByTestId('records-open-saved-recordings'));

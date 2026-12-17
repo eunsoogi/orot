@@ -1,10 +1,22 @@
-import { StyleSheet, View } from 'react-native';
+import { useState } from 'react';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { t } from '../i18n';
 import { GlassIconButton } from '../layout/GlassIconButton';
+import { useFloatingSettingsLayout } from '../layout/floatingSettingsInset';
 import { PageHeading } from '../layout/PageHeading';
+import { pageHeadingHorizontalInset } from '../layout/pageHeadingPresentation';
+import { appFontSizes } from '../layout/appTypography';
+import { NavigationFloatingRouteTitle } from '../navigation/NavigationRouteFloatingHeader';
+import {
+  useNavigationContentFrame,
+  type NavigationContentFrame,
+} from '../navigation/navigationContentFrame';
 import { appRadii } from '../layout/appRadii';
 import { appSpacing } from '../layout/appSpacing';
 import type { NavigationRouteAction } from '../navigation/useNavigationPrimaryAction';
+
+const actionSize = 44;
+const inlineReserve = 3 * (actionSize + appSpacing.sm);
 
 /** "식단" with "내보내기" left of "+" when the Duo rail does not carry them (DESIGN_SPEC 5.1). */
 export function DietHomeHeader({
@@ -27,16 +39,84 @@ export function DietHomeHeader({
   /** Moves VoiceOver to "식단" when the undo bar leaves (#3388). */
   readonly focusKey?: string | null;
 }) {
+  const title = t('diet.title');
+  const { width, fontScale } = useWindowDimensions();
+  const frame = useNavigationContentFrame();
+  const [measuredWidth, setMeasuredWidth] = useState<number>();
+  const [titleHeight, setTitleHeight] = useState(0);
+  const contentWidth =
+    (frame?.availableContentFrame.width ?? width) -
+    2 * pageHeadingHorizontalInset;
+  const { inset: trailing, clearBelow } = useFloatingSettingsLayout();
+  const laneWidth = Math.max(
+    0,
+    Math.min(contentWidth, measuredWidth ?? contentWidth) - trailing,
+  );
+  const actionCount =
+    Number(showsAdd) + Number(showsExport) + (selectionActions?.length ?? 0);
+  const inlineActions = actionCount > 0;
+  const belowSettings =
+    inlineActions && clearBelow !== undefined && laneWidth < actionSize;
+  const belowMargin = belowSettings
+    ? Math.max(0, safeActionTop(frame, clearBelow) - titleHeight)
+    : 0;
+  const titleWidth =
+    Array.from(title).length * appFontSizes.pageTitle * fontScale;
+  // Preserve the stable normal/export reservation, but reclaim unused slots
+  // when the actual title needs them next to the floating accessory.
+  const actionReserve =
+    trailing && laneWidth - inlineReserve < titleWidth
+      ? actionCount * (actionSize + appSpacing.sm)
+      : inlineReserve;
+  const stacked =
+    inlineActions &&
+    (belowSettings ||
+      ((fontScale >= 2 || trailing > 0) &&
+        laneWidth - actionReserve < titleWidth));
   return (
-    <View style={styles.header} testID="diet-home-title-row">
-      <PageHeading
-        accessibilityFocusKey={focusKey}
-        style={styles.title}
-        testID="diet-title"
+    <View
+      style={[
+        styles.header,
+        inlineActions && !stacked && styles.inline,
+        stacked && styles.stacked,
+        trailing > 0 &&
+          !belowSettings && {
+            paddingEnd:
+              trailing + (inlineActions && !stacked ? actionReserve : 0),
+          },
+      ]}
+      testID="diet-home-title-row"
+      onLayout={({ nativeEvent: { layout } }) => {
+        if (Number.isFinite(layout.width) && layout.width > 0)
+          setMeasuredWidth(layout.width);
+      }}
+    >
+      <View
+        onLayout={({ nativeEvent: { layout } }) =>
+          setTitleHeight(layout.height)
+        }
+        style={belowSettings ? { paddingEnd: trailing } : undefined}
       >
-        {t('diet.title')}
-      </PageHeading>
-      <View style={styles.actions}>
+        <NavigationFloatingRouteTitle>
+          <PageHeading
+            handlesFloatingSettings
+            accessibilityFocusKey={focusKey}
+            style={styles.title}
+            testID="diet-title"
+          >
+            {title}
+          </PageHeading>
+        </NavigationFloatingRouteTitle>
+      </View>
+      <View
+        style={[
+          styles.actions,
+          stacked ? styles.stackedActions : styles.inlineActions,
+          trailing > 0 && !stacked && { end: trailing },
+          belowSettings && { marginTop: belowMargin, minHeight: actionSize },
+        ]}
+        testID="diet-home-title-actions"
+      >
         {selectionActions?.map(action => (
           <GlassIconButton
             key={action.id}
@@ -85,24 +165,41 @@ export function DietHomeHeader({
   );
 }
 
+/** A rare measured obstruction may leave no whole touch target beside Gear.
+ * Keep the title's anchor and use the first full-width band below active chrome. */
+function safeActionTop(
+  frame: NavigationContentFrame | null,
+  clearBelow: number,
+) {
+  let top = clearBelow;
+  if (!frame) return top;
+  const { x, y, width } = frame.availableContentFrame;
+  const regions = frame.reservedRegions.filter(
+    region =>
+      region.isActive &&
+      region.kind === 'occlusion' &&
+      region.frame.x < x + width &&
+      region.frame.x + region.frame.width > x,
+  );
+  for (const { frame: rect } of regions.sort((a, b) => a.frame.y - b.frame.y)) {
+    if (rect.y < y + top + actionSize && rect.y + rect.height > y + top)
+      top = rect.y + rect.height - y + appSpacing.sm;
+  }
+  return top;
+}
+
 const styles = StyleSheet.create({
-  // Identical title width and 44-point minimum in normal and export modes.
-  // The shared title starts at the page inset like Records and Settings.
-  // The minimum belongs to the touch targets, not the title line.
-  header: {
-    minHeight: 44,
-    justifyContent: 'flex-start',
-    paddingEnd: 132 + 3 * appSpacing.sm,
-  },
+  // The minimum belongs to the touch targets, not the shared heading line.
+  header: { minHeight: actionSize, justifyContent: 'flex-start' },
+  inline: { paddingEnd: inlineReserve },
+  stacked: { gap: appSpacing.sm },
   title: { flexShrink: 1 },
-  actions: {
-    position: 'absolute',
-    end: 0,
-    top: 0,
-    bottom: 0,
-    alignItems: 'center',
-    flexDirection: 'row',
-    gap: appSpacing.sm,
+  actions: { alignItems: 'center', flexDirection: 'row', gap: appSpacing.sm },
+  inlineActions: { position: 'absolute', end: 0, top: 0, bottom: 0 },
+  stackedActions: { alignSelf: 'flex-end', flexWrap: 'wrap', maxWidth: '100%' },
+  button: {
+    borderRadius: appRadii.full,
+    height: actionSize,
+    width: actionSize,
   },
-  button: { borderRadius: appRadii.full, height: 44, width: 44 },
 });

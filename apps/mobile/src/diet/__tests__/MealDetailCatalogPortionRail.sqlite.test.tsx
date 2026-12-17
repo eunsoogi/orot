@@ -1,0 +1,129 @@
+import '../../../test-support/mocks/memoryDatabase';
+import '../../../test-support/mocks/navigationLeaveRegistration';
+import '../../../test-support/mocks/safeArea';
+import '../testSupport/mockMealPhotoNative';
+import { act, fireEvent, screen } from '@testing-library/react-native';
+import { navigationText } from '../../i18n/navigation';
+import {
+  bodySave,
+  cases,
+  item,
+  measurePortion,
+  mountMeal,
+  openPortion,
+} from '../testSupport/mealDetailFoodRailFixture';
+
+test.each(cases)(
+  'existing catalog portion uses one physical rail on %s and keeps the SQLite save',
+  async (_name, side, base) => {
+    const fixture = await mountMeal();
+    const { width, height } = base.windowBounds;
+    const geometry = {
+      ...base,
+      navigationSide: side,
+      navigationFrame: {
+        x: side === 'left' ? 0 : width - 66,
+        y: 64,
+        width: 48,
+        height: height - 128,
+      },
+    };
+    const contained = {
+      ...geometry,
+      viewportBounds: { ...base.windowBounds, y: 110, height: height - 110 },
+    };
+    try {
+      await fireEvent(
+        screen.getByTestId('navigation-window-geometry-sensor'),
+        'geometryChange',
+        {
+          nativeEvent: {
+            ...geometry,
+            viewportBounds: {
+              ...base.windowBounds,
+              x: side === 'left' ? 72 : 0,
+              width: width - 72,
+            },
+          },
+        },
+      );
+      await openPortion();
+      await measurePortion(contained);
+      const dock = () => screen.getByTestId('diet-food-editor-back-surface');
+      expect(dock()).toHaveProp('layoutMode', side);
+      expect(dock().props.actions).toEqual([
+        expect.objectContaining({ systemImageName: 'chevron.backward' }),
+        expect.objectContaining({
+          systemImageName: 'checkmark',
+          testID: 'diet-food-portion-rail-save',
+        }),
+      ]);
+      expect(dock().props.actions[1].primary).toBeUndefined();
+      expect(bodySave('queryByRole')).toBeNull();
+      expect(screen.getAllByRole('button', { name: '저장' })).toHaveLength(1);
+      const staleAction = dock().props.onAction;
+      const amount = () => screen.getByLabelText('내가 먹은 양');
+      await fireEvent.changeText(amount(), '0');
+      await fireEvent.press(screen.getByTestId('diet-food-portion-rail-save'));
+      expect((await fixture.item())?.enteredQuantity).toEqual(
+        item.enteredQuantity,
+      );
+      await fireEvent.changeText(amount(), '275');
+      if (_name === 'expanded') {
+        await measurePortion(geometry, {
+          ...base.windowBounds,
+          width: width - 40,
+        });
+      } else {
+        await measurePortion({
+          ...geometry,
+          viewportBounds: { ...base.windowBounds, height: 80 },
+        });
+      }
+      expect(screen.queryByTestId('diet-food-editor-back-surface')).toBeNull();
+      expect(screen.getByTestId('floating-modal-action-overlay')).toBeVisible();
+      expect(bodySave('getByRole')).toBeEnabled();
+      await act(() =>
+        staleAction({ nativeEvent: { id: 'page:save-food-portion' } }),
+      );
+      expect((await fixture.item())?.enteredQuantity).toEqual(
+        item.enteredQuantity,
+      );
+      await measurePortion(geometry);
+      expect(amount()).toHaveDisplayValue('275');
+      await fireEvent.press(
+        screen.getByRole('button', {
+          name: navigationText.back.accessibilityLabel,
+        }),
+      );
+      expect((await fixture.item())?.enteredQuantity).toEqual(
+        item.enteredQuantity,
+      );
+      await openPortion();
+      await measurePortion(geometry);
+      await fireEvent.changeText(amount(), '250');
+      await fireEvent.press(screen.getByTestId('diet-food-portion-rail-save'));
+      expect(await fixture.item()).toMatchObject({
+        enteredQuantity: { value: 250, unit: 'ml' },
+        portion: 2.5,
+        foodRef: item.foodRef,
+      });
+      expect(screen.queryByTestId('diet-food-search-surface')).toBeNull();
+    } finally {
+      await fixture.close();
+    }
+  },
+);
+
+test('compact existing portion keeps the original body Save', async () => {
+  const fixture = await mountMeal();
+  try {
+    await openPortion();
+    expect(screen.queryByTestId('diet-food-editor-back-surface')).toBeNull();
+    expect(screen.getByTestId('floating-modal-action-overlay')).toBeVisible();
+    expect(screen.queryByTestId('diet-food-portion-rail-save')).toBeNull();
+    expect(bodySave('getByRole')).toBeEnabled();
+  } finally {
+    await fixture.close();
+  }
+});

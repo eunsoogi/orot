@@ -148,7 +148,8 @@ function presentHealthPattern(
       statement: t('healthPatterns.observed.mean', {
         value: formatValue(outcome, observed.mean),
       }),
-      // The exact night count stays in the user-opened source detail.
+      // Keep the archived projection, but show this one mean only once in the card.
+      comparisonRepeatsStatement: true,
       comparison: t('healthPatterns.observed.nights', {
         value: formatValue(outcome, observed.mean),
       }),

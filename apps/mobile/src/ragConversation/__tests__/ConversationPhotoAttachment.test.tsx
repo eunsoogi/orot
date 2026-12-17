@@ -206,10 +206,10 @@ test('a selected photo cannot be silently omitted when attachment delivery is un
     false,
   );
   expect(
-    screen.getByText(
+    screen.queryByText(
       '사진에서 추출한 글자를 보내요. 사진 자체는 보내지 않아요.',
     ),
-  ).toBeTruthy();
+  ).toBeNull();
 });
 
 test('replacing the current draft closes its viewer and never shows the old pixels', async () => {

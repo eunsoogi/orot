@@ -14,7 +14,7 @@ type State =
   | {
       status: 'ready';
       choices: SettingsSearchChoices;
-      mealRecords?: boolean;
+      mealGeneration?: string;
       current(): boolean;
     };
 
@@ -87,7 +87,7 @@ export function useSavedSearchChoices(store: ProviderSelectionStore) {
             ? {
                 status: 'ready',
                 choices: result.choices,
-                mealRecords,
+                mealGeneration: mealRecords ? grant?.generation : undefined,
                 current,
               }
             : { status: 'unreadable' },
@@ -102,17 +102,7 @@ export function useSavedSearchChoices(store: ProviderSelectionStore) {
     choose,
     status: state.status,
     choices: state.status === 'ready' ? state.choices : uncheckedSearchChoices,
-    // Never add meal data or its decision to a search-recipient payload.
-    mealChoice: {
-      value: state.status === 'ready' && state.mealRecords === true,
-      onChange(mealRecords: boolean) {
-        setState(value =>
-          value.status === 'ready' && value.current()
-            ? { ...value, mealRecords }
-            : value,
-        );
-      },
-    },
+    mealGeneration: state.status === 'ready' ? state.mealGeneration : undefined,
     change(choices: SettingsSearchChoices) {
       setState(value =>
         value.status === 'ready' && value.current()

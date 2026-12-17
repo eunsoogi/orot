@@ -19,7 +19,6 @@ import { conversationTransmissionCopy } from './conversationTransmissionDisclosu
 import { apiKeySelectionNotices } from '../../providers/apiKey/ApiKeyVendorNotices';
 
 type Slot = 'conversation' | 'calendar';
-
 /** Exported for tests; the hook below is the only production caller. */
 export function disclosureFor(
   slot: Slot,
@@ -141,7 +140,7 @@ export function useModelSettingsReview(
       reviewed: ReviewedModelInputs,
     ) => Promise<void>,
     // Named offers come only from Settings; an absent file offer keeps that grant.
-    offered: Pick<ReviewedModelInputs, 'mealRecords' | 'selectedFile'> = {},
+    offered: Pick<ReviewedModelInputs, 'mealGeneration' | 'selectedFile'> = {},
   ) => {
     if (
       pending.current ||
@@ -184,19 +183,19 @@ export function useModelSettingsReview(
       const photoDisclosed = settings && canDiscloseDirectPhoto(option);
       const analysisPhotos = settings && canDiscloseAnalysisPhoto(option);
       const reviewed = { directPhoto: photoDisclosed, analysisPhotos };
-      // A non-Settings picker and a local choice cannot grant meal transmission.
-      const mealRecords =
-        enabled &&
-        slot === 'conversation' &&
-        offered.mealRecords === true &&
-        option.privacyBoundary === 'selected-context-remote';
+      // Retain a saved meal permission; only Diet Settings can newly offer it.
+      const mealGeneration =
+        settings && option.privacyBoundary === 'selected-context-remote'
+          ? offered.mealGeneration
+          : undefined;
+      const mealRecords = mealGeneration !== undefined;
       const selectedFileDisclosed =
         offered.selectedFile &&
         enabled &&
         slot === 'conversation' &&
         canDiscloseSelectedFile(option);
       const selectedFile = selectedFileDisclosed === true;
-      const inputs = { ...reviewed, mealRecords, selectedFile };
+      const inputs = { ...reviewed, selectedFile };
       const disclosure =
         enabled &&
         disclosureFor(
@@ -231,8 +230,9 @@ export function useModelSettingsReview(
       )
         return false;
       if (!current() || (calendar && !calendar.isCurrent())) return false;
-      // A quick reopen returns above without writing any new permissions.
-      const written = disclosure ? inputs : {};
+      const written = disclosure
+        ? { ...inputs, mealRecords, mealGeneration }
+        : {};
       if (calendar) await calendar.commit(written);
       else await commit(current, written);
       // The joint writer already settled; a later Calendar-only change must not strand the Conversation picker.

@@ -117,7 +117,11 @@ test.each(['complete', 'owner', 'statement', 'settlement'] as const)(
         'authorization_completed',
         ...(failure === 'complete'
           ? []
-          : [`status_write_${failure}`, 'status_write_failed']),
+          : [
+              `status_write_${failure}`,
+              `status_write_${failure}`,
+              'status_write_failed',
+            ]),
       ]);
     } finally {
       stop();

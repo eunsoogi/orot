@@ -1,6 +1,11 @@
 import { DietDayClassificationSlot } from './DietDayClassificationSlot';
 import { dietHomeStyles as styles } from './dietHomeStyles';
 import { useDietHomeTabAuthority } from './useDietHomeTabAuthority';
+import {
+  useNavigationRouteFloatingHeader,
+  useNavigationRouteFloatingHeaderAvailable,
+} from '../navigation/NavigationRouteFloatingHeader';
+import { pageHeadingStyles } from '../layout/pageHeadingPresentation';
 import { dayNutritionTotals } from '@orot/domain';
 import { useDietOverviewAddEffect } from './useDietOverviewAddEffect';
 import { View } from 'react-native';
@@ -126,7 +131,9 @@ export function DietHomeRoute({
     ),
   );
   const onExport = guard(exporting.rail.onSelect);
+  const canFloat = useNavigationRouteFloatingHeaderAvailable('all');
   const sidebar = useDietHomeSidebar({
+    floatingHomeActions: active && canFloat,
     addBusy: busy,
     onAdd,
     pendingUndo: Boolean(pendingUndo),
@@ -138,20 +145,30 @@ export function DietHomeRoute({
       onCancel: guard(exporting.rail.onCancel),
     },
   });
+  const heading = (
+    <DietHomeHeader
+      busy={busy}
+      canExport={exporting.rail.canSelect}
+      focusKey={titleFocusKey}
+      onAdd={onAdd}
+      onExport={onExport}
+      showsAdd={sidebar.showsHeaderAdd}
+      showsExport={sidebar.showsHeaderExport}
+      selectionActions={
+        sidebar.showsSelectionActions ? sidebar.exportActions : undefined
+      }
+    />
+  );
+  const floating = useNavigationRouteFloatingHeader(
+    <View style={pageHeadingStyles.inset}>{heading}</View>,
+    active && canFloat && !sidebar.hasDock,
+  );
   return (
-    <View style={styles.container} testID="diet-screen">
-      <DietHomeHeader
-        busy={busy}
-        canExport={exporting.rail.canSelect}
-        focusKey={titleFocusKey}
-        onAdd={onAdd}
-        onExport={onExport}
-        showsAdd={sidebar.showsHeaderAdd}
-        showsExport={sidebar.showsHeaderExport}
-        selectionActions={
-          sidebar.showsSelectionActions ? sidebar.exportActions : undefined
-        }
-      />
+    <View
+      style={[styles.container, floating && styles.floatingBody]}
+      testID="diet-screen"
+    >
+      {floating ? null : heading}
       <DietDateHeader
         date={input.state.date}
         datesWithMeals={day.status === 'ready' ? day.day.datesWithMeals : []}
@@ -204,6 +221,7 @@ export function DietHomeRoute({
                   key={stored.meal.id}
                   mediaCurrent={() => recoverySettled && stampCurrent()}
                   stampCurrent={stampCurrent}
+                  stampSettledCurrent={dayCurrent}
                   stored={stored}
                   stampRepository={input.repository}
                   {...card}

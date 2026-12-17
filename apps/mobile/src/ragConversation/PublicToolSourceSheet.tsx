@@ -96,7 +96,7 @@ function PublicToolSourceSheetBody({
   readonly open: (choice: PublicToolSourceChoice) => void;
 }) {
   const insets = useSafeAreaInsets();
-  const rail = useMeasuredModalCloseRail(appSpacing.xxl, fullWindow);
+  const rail = useMeasuredModalCloseRail(appSpacing.xxl);
   return (
     <View
       style={styles.window}

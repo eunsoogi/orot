@@ -30,6 +30,7 @@
 		E39E05F8901B41388B701AD8 /* ScheduleTimelineCalendar.swift in Sources */ = {isa = PBXBuildFile; fileRef = D102C83A16A846B1B899621F /* ScheduleTimelineCalendar.swift */; };
 		652B141D147F4AF795148EF8 /* ConversationBubbleCopyViewManager.m in Sources */ = {isa = PBXBuildFile; fileRef = 57D050A8E6C54A179AFBDD76 /* ConversationBubbleCopyViewManager.m */; };
 		9F405D3D32784ED2A0408D80 /* RouteRefreshFeedbackModule.m in Sources */ = {isa = PBXBuildFile; fileRef = 7CFC65CFF33F460F8EAC5110 /* RouteRefreshFeedbackModule.m */; };
+		9A2AF70BE47940008BAEE1A1 /* RecentRecordFocusModule.m in Sources */ = {isa = PBXBuildFile; fileRef = 3C3DD5FDE7524E56AD28011C /* RecentRecordFocusModule.m */; };
 		5251D6CB60F34F9F9ABE476E /* NutritionReferenceLocationModule.m in Sources */ = {isa = PBXBuildFile; fileRef = 1D3999B8B4DD442C95573705 /* NutritionReferenceLocationModule.m */; };
 		B8A130BD6D51CFCE98120001 /* ClassificationReaderGeometryUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8A130BD6D51CFCE98120002 /* ClassificationReaderGeometryUITests.swift */; };
 		B8A130BD6D51CFCE98120101 /* ClassificationResultScrollingUITestConditions.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8A130BD6D51CFCE98120102 /* ClassificationResultScrollingUITestConditions.swift */; };
@@ -335,6 +336,7 @@
 		5A7E57A00000000000000003 /* MealPhotoStamper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A7E57A00000000000001003 /* MealPhotoStamper.swift */; };
 		4D3A1F000000000000000007 /* MealPhotoCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D3A1F000000000000001007 /* MealPhotoCapture.swift */; };
 		4D3A1F00000000000000000B /* MealPhotoDayPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D3A1F00000000000000100B /* MealPhotoDayPreview.swift */; };
+		4D3A1F00000000000000002F /* MealPhotoCardBatch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D3A1F00000000000000102F /* MealPhotoCardBatch.swift */; };
 		4D3A1F00000000000000000C /* MealPhotoVisualSimilarity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D3A1F00000000000000100C /* MealPhotoVisualSimilarity.swift */; };
 		4D3A1F000000000000000008 /* MealPhotoModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D3A1F000000000000001008 /* MealPhotoModule.swift */; };
 		4D3A1F000000000000000009 /* MealPhotoModule.m in Sources */ = {isa = PBXBuildFile; fileRef = 4D3A1F000000000000001009 /* MealPhotoModule.m */; };
@@ -663,6 +665,7 @@
 		D102C83A16A846B1B899621F /* ScheduleTimelineCalendar.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ScheduleTimelineCalendar.swift; path = Navigation/ScheduleTimelineCalendar.swift; sourceTree = "<group>"; };
 		57D050A8E6C54A179AFBDD76 /* ConversationBubbleCopyViewManager.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = ConversationBubbleCopyViewManager.m; path = OrotMobile/ConversationBubbleCopyViewManager.m; sourceTree = "<group>"; };
 		7CFC65CFF33F460F8EAC5110 /* RouteRefreshFeedbackModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = RouteRefreshFeedbackModule.m; path = OrotMobile/RouteRefreshFeedbackModule.m; sourceTree = "<group>"; };
+		3C3DD5FDE7524E56AD28011C /* RecentRecordFocusModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = RecentRecordFocusModule.m; path = OrotMobile/RecentRecordFocusModule.m; sourceTree = "<group>"; };
 		1D3999B8B4DD442C95573705 /* NutritionReferenceLocationModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = NutritionReferenceLocationModule.m; path = OrotMobile/NutritionReferenceLocationModule.m; sourceTree = "<group>"; };
 		B8A130BD6D51CFCE98120002 /* ClassificationReaderGeometryUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ClassificationReaderGeometryUITests.swift; sourceTree = "<group>"; };
 		B8A130BD6D51CFCE98120102 /* ClassificationResultScrollingUITestConditions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ClassificationResultScrollingUITestConditions.swift; sourceTree = "<group>"; };
@@ -1000,6 +1003,7 @@
 		5A7E57A00000000000001003 /* MealPhotoStamper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoStamper.swift; path = OrotMobile/MealPhotoStamper.swift; sourceTree = "<group>"; };
 		4D3A1F000000000000001007 /* MealPhotoCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoCapture.swift; path = OrotMobile/MealPhotoCapture.swift; sourceTree = "<group>"; };
 		4D3A1F00000000000000100B /* MealPhotoDayPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoDayPreview.swift; path = OrotMobile/MealPhotoDayPreview.swift; sourceTree = "<group>"; };
+		4D3A1F00000000000000102F /* MealPhotoCardBatch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoCardBatch.swift; path = OrotMobile/MealPhotoCardBatch.swift; sourceTree = "<group>"; };
 		4D3A1F00000000000000100C /* MealPhotoVisualSimilarity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoVisualSimilarity.swift; path = OrotMobile/MealPhotoVisualSimilarity.swift; sourceTree = "<group>"; };
 		4D3A1F000000000000001008 /* MealPhotoModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoModule.swift; path = OrotMobile/MealPhotoModule.swift; sourceTree = "<group>"; };
 		4D3A1F000000000000001009 /* MealPhotoModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = MealPhotoModule.m; path = OrotMobile/MealPhotoModule.m; sourceTree = "<group>"; };
@@ -1511,6 +1515,7 @@
 				5A7E57A00000000000001003 /* MealPhotoStamper.swift */,
 				4D3A1F000000000000001007 /* MealPhotoCapture.swift */,
 				4D3A1F00000000000000100B /* MealPhotoDayPreview.swift */,
+				4D3A1F00000000000000102F /* MealPhotoCardBatch.swift */,
 				4D3A1F00000000000000100C /* MealPhotoVisualSimilarity.swift */,
 				4D3A1F000000000000001008 /* MealPhotoModule.swift */,
 				4D3A1F000000000000001009 /* MealPhotoModule.m */,
@@ -1561,6 +1566,7 @@
 				B821C7E44F1D4E9B981B2103 /* RootURLModule.m */,
 				57D050A8E6C54A179AFBDD76 /* ConversationBubbleCopyViewManager.m */,
 				7CFC65CFF33F460F8EAC5110 /* RouteRefreshFeedbackModule.m */,
+				3C3DD5FDE7524E56AD28011C /* RecentRecordFocusModule.m */,
 				1D3999B8B4DD442C95573705 /* NutritionReferenceLocationModule.m */,
 				B2EB315EC5D5450DABCC07D7 /* ConsentFingerprintModule.swift */,
 				F097A6B0483243F38A41E365 /* ConsentFingerprintModule.m */,
@@ -2561,6 +2567,7 @@
 				5A7E57A00000000000000003 /* MealPhotoStamper.swift in Sources */,
 				4D3A1F000000000000000007 /* MealPhotoCapture.swift in Sources */,
 				4D3A1F00000000000000000B /* MealPhotoDayPreview.swift in Sources */,
+				4D3A1F00000000000000002F /* MealPhotoCardBatch.swift in Sources */,
 				4D3A1F00000000000000000C /* MealPhotoVisualSimilarity.swift in Sources */,
 				4D3A1F000000000000000008 /* MealPhotoModule.swift in Sources */,
 				4D3A1F000000000000000009 /* MealPhotoModule.m in Sources */,
@@ -2611,6 +2618,7 @@
 				A821C7E44F1D4E9B981B2103 /* RootURLModule.m in Sources */,
 				652B141D147F4AF795148EF8 /* ConversationBubbleCopyViewManager.m in Sources */,
 				9F405D3D32784ED2A0408D80 /* RouteRefreshFeedbackModule.m in Sources */,
+				9A2AF70BE47940008BAEE1A1 /* RecentRecordFocusModule.m in Sources */,
 				5251D6CB60F34F9F9ABE476E /* NutritionReferenceLocationModule.m in Sources */,
 				5DE544E9C786430A8CEAE33C /* ConsentFingerprintModule.swift in Sources */,
 				2D158C819B404E85932B08B6 /* ConsentFingerprintModule.m in Sources */,

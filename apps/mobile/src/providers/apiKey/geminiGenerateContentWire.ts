@@ -1,3 +1,4 @@
+import { geminiPhotoModelCapabilities } from './geminiPhotoModelCapabilities';
 import { declaredContextWindow } from '../selection/contextWindow';
 import { providerFailure, type ToolCall } from '@orot/model-runtime';
 import {
@@ -24,6 +25,7 @@ import {
   geminiHeaders as headers,
   geminiLocalCallIdPrefix as localCallIdPrefix,
   geminiRequestBody as requestBody,
+  geminiResponseConfig,
 } from './geminiRequestBody';
 /** Gemini API generateContent wire format; request construction is in geminiRequestBody.
  * Spec: https://ai.google.dev/api/generate-content
@@ -66,17 +68,6 @@ function hasInvalidKeyReason(error: Record<string, unknown>): boolean {
   );
 }
 
-// Each exact model lists Image under Inputs at https://aistudio.google.com/docs/models/<id>.
-// Catalog membership and generateContent support are independently required.
-const imageModels = new Set([
-  'gemini-4-carbon',
-  'gemini-4-neon',
-  'gemini-4-hydrogen',
-  'gemini-3.8-flash',
-  'gemini-3.6-flash',
-  'gemini-3.1-flash-lite',
-]);
-
 export const geminiGenerateContentWire: ApiKeyWireFormat = {
   modelsRequest(apiKey, pageToken) {
     const query = pageToken
@@ -112,7 +103,7 @@ export const geminiGenerateContentWire: ApiKeyWireFormat = {
           id,
           displayName,
           ...declaredContextWindow(entry.inputTokenLimit),
-          ...(imageModels.has(id) ? { directPhoto: true as const } : {}),
+          ...geminiPhotoModelCapabilities(id),
         },
       ];
     });
@@ -128,7 +119,7 @@ export const geminiGenerateContentWire: ApiKeyWireFormat = {
       body: JSON.stringify(requestBody(request)),
     };
   },
-  photoRequest(key, model, text, photos) {
+  photoRequest(key, model, text, photos, responseFormat) {
     const url = `${baseUrl}/models/${encodeURIComponent(model)}:generateContent`;
     const parts = [
       ...photos.map(data => ({ inlineData: { mimeType: 'image/jpeg', data } })),
@@ -138,7 +129,12 @@ export const geminiGenerateContentWire: ApiKeyWireFormat = {
       url,
       method: 'POST',
       headers: headers(key),
-      body: JSON.stringify({ contents: [{ role: 'user', parts }] }),
+      body: JSON.stringify({
+        contents: [{ role: 'user', parts }],
+        ...(responseFormat
+          ? { generationConfig: geminiResponseConfig(responseFormat) }
+          : {}),
+      }),
     };
   },
   documentRequest: (key, model, text, document) =>
@@ -217,6 +213,7 @@ export const geminiGenerateContentWire: ApiKeyWireFormat = {
           json.usageMetadata.promptTokenCount,
           json.usageMetadata.candidatesTokenCount,
           json.usageMetadata.totalTokenCount,
+          json.usageMetadata.cachedContentTokenCount,
         )
       : undefined;
     return completeResponse(

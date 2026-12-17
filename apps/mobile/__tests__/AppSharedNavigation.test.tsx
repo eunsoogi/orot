@@ -1,3 +1,9 @@
+import { reportOrdinaryPhoneGeometry } from '../test-support/reportOrdinaryPhoneGeometry';
+import {
+  requestSharedBack,
+  expectSharedBackEnabled,
+  getSharedBack,
+} from '../test-support/requestSharedBack';
 import '../test-support/mocks/backupReady';
 import '../test-support/mocks/safeArea';
 import '../src/routes/testSupport/activeSettingsSyncProtection';
@@ -54,9 +60,7 @@ async function openSettings() {
 
 // Recording and Settings routes publish leave permission after their state is ready.
 async function waitForNavigationBackEnabled() {
-  await waitFor(() =>
-    expect(screen.getByTestId('navigation-back')).toBeEnabled(),
-  );
+  await waitFor(() => expectSharedBackEnabled());
 }
 
 beforeEach(() => {
@@ -65,19 +69,21 @@ beforeEach(() => {
 afterEach(() => {
   AppState.currentState = 'unknown';
 });
-test('routes recording from Records through the shared back button', async () => {
+test('routes recording from Records through the shared Back gesture', async () => {
   await renderApp();
 
   await openRecords();
   await fireEvent.press(screen.getByTestId('records-open-saved-recordings'));
   await fireEvent.press(await screen.findByTestId('saved-recordings-new'));
   expect(await screen.findByRole('header', { name: '상담 녹음' })).toBeTruthy();
-  expect(screen.getByTestId('navigation-back')).toBeTruthy();
+  await reportOrdinaryPhoneGeometry();
+  expect(screen.queryByTestId('navigation-back')).toBeNull();
+  expect(getSharedBack().kind).toBe('gesture');
   expect(screen.queryByTestId('recording-back')).toBeNull();
   await waitForNavigationBackEnabled();
-  await fireEvent.press(screen.getByTestId('navigation-back'));
+  await requestSharedBack();
   expect(await screen.findByTestId('recording-library-panel')).toBeTruthy();
-  await fireEvent.press(screen.getByTestId('navigation-back'));
+  await requestSharedBack();
   await waitFor(() => expect(screen.getByTestId('records-title')).toBeTruthy());
 });
 
@@ -93,7 +99,7 @@ test('committed category choices need no unsaved confirmation on shared Back', a
   await fireEvent.press(steps);
   await waitFor(() => expect(steps).toBeChecked());
   await waitForNavigationBackEnabled();
-  await fireEvent.press(screen.getByTestId('navigation-back'));
+  await requestSharedBack();
   expect(await screen.findByTestId('settings-title')).toBeTruthy();
   expect(alert).not.toHaveBeenCalled();
 });
@@ -104,10 +110,12 @@ test('routes imported health records through the shared back action', async () =
   await openRecords();
   await fireEvent.press(screen.getByTestId('records-open-health-library'));
   expect(await screen.findByTestId('health-records-title')).toBeTruthy();
-  expect(screen.getByTestId('navigation-back')).toBeTruthy();
+  await reportOrdinaryPhoneGeometry();
+  expect(screen.queryByTestId('navigation-back')).toBeNull();
+  expect(getSharedBack().kind).toBe('gesture');
   expect(screen.queryByTestId('health-records-back')).toBeNull();
   await waitForNavigationBackEnabled();
-  await fireEvent.press(screen.getByTestId('navigation-back'));
+  await requestSharedBack();
   await waitFor(() => expect(screen.getByTestId('records-title')).toBeTruthy());
 });
 
@@ -143,9 +151,9 @@ test.each([[[]], [['steps']]] as const)(
     await waitFor(() => expect(steps).toBeEnabled());
     await fireEvent.press(steps);
     expect(persist).toHaveBeenCalledWith(saved.length ? [] : ['steps']);
-    expect(screen.getByTestId('navigation-back')).toBeEnabled();
+    expectSharedBackEnabled();
 
-    await fireEvent.press(screen.getByTestId('navigation-back'));
+    await requestSharedBack();
     expect(await screen.findByTestId('settings-title')).toBeTruthy();
     await act(async () =>
       finish({ status: 'complete', attemptedFeatures: [] }),
@@ -154,6 +162,9 @@ test.each([[[]], [['steps']]] as const)(
       screen.queryByTestId('settings-permissions-and-sync-title'),
     ).toBeNull();
     expect(screen.queryByTestId('navigation-back')).toBeNull();
+    expect(
+      screen.queryByTestId('navigation-compact-back-gesture-region'),
+    ).toBeNull();
     expect(persist).toHaveBeenCalledTimes(1);
   },
 );

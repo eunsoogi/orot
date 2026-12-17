@@ -5,6 +5,7 @@
 export type ReviewedModelInputs = {
   readonly directPhoto?: boolean;
   readonly mealRecords?: boolean;
+  readonly mealGeneration?: string;
   readonly analysisPhotos?: boolean;
   readonly selectedFile?: boolean;
 };

@@ -45,6 +45,7 @@ export interface RecentSourceRow {
   readonly kind: 'audio_recording' | 'medical_document';
   readonly createdAt: string;
   readonly title?: string;
+  readonly recordingDurationMs?: number;
 }
 export type RecentSourceCursor = Pick<RecentSourceRow, 'createdAt' | 'id'>;
 
@@ -60,7 +61,10 @@ export async function listRecentSourcePage(
   // The protected opener installs this index before handing out a repository.
   // Require the bounded plan instead of silently falling back to a table scan.
   const result = await sql.execute(
-    `SELECT id,${sourceKind} AS kind,${sourceTime} AS createdAt,json_extract(payload_json, '$.title') AS title
+    `SELECT id,${sourceKind} AS kind,${sourceTime} AS createdAt,json_extract(payload_json, '$.title') AS title,
+       CASE WHEN ${sourceKind} = 'audio_recording'
+         AND json_type(payload_json, '$.recordingDurationMs') = 'integer'
+         THEN json_extract(payload_json, '$.recordingDurationMs') END AS recordingDurationMs
      FROM source_records INDEXED BY source_records_recent_page_idx WHERE ${eligible}
        ${seek ? `AND (${sourceKey}) < ?` : ''}
        AND NOT EXISTS (SELECT 1 FROM ${SOURCE_DELETION_TOMBSTONES_TABLE} WHERE source_id=source_records.id)
@@ -71,11 +75,15 @@ export async function listRecentSourcePage(
     if (row.kind !== 'audio_recording' && row.kind !== 'medical_document') {
       throw new Error('The recent source kind is invalid.');
     }
+    const duration = row.recordingDurationMs;
     return {
       id: RecordIdSchema.parse(row.id),
       kind: row.kind,
       createdAt: TimestampSchema.parse(row.createdAt),
       ...(typeof row.title === 'string' && row.title.trim() ? { title: row.title } : {}),
+      ...(typeof duration === 'number' && Number.isSafeInteger(duration) && duration >= 0
+        ? { recordingDurationMs: duration }
+        : {}),
     };
   });
 }

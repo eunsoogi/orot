@@ -1,3 +1,4 @@
+import { requestSharedBack } from '../test-support/requestSharedBack';
 import {
   key,
   mockNotifyAppearance,
@@ -69,7 +70,7 @@ it('persists rapid exclusive selections, reopens its route and returns to live s
   });
   scheme('light');
   expect(stored).toBe('light');
-  await fireEvent.press(screen.getByTestId('navigation-back'));
+  await requestSharedBack();
   expect(screen.getByRole('button', { name: '화면 모드' })).toBeVisible();
   await first.unmount();
 

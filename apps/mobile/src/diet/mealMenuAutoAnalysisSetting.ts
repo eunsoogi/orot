@@ -27,6 +27,7 @@ export interface MealMenuAutoAnalysisStore {
   read(): Promise<StoredMealMenuAutoAnalysis>;
   write(
     value: Exclude<StoredMealMenuAutoAnalysis, { state: 'unasked' }>,
+    current?: () => boolean,
   ): Promise<void>;
 }
 
@@ -58,11 +59,14 @@ export async function agreeToMealMenuAutoAnalysis(input: {
   readonly store: MealMenuAutoAnalysisStore;
   readonly consent: MealMenuRecognitionConsent;
   readonly target: MealMenuRecognitionTarget;
+  readonly current?: () => boolean;
 }): Promise<boolean> {
-  const digest = await input.consent.grant(input.target);
-  if (!digest) return false;
-  await input.store.write({ state: 'on', grantedDigest: digest });
-  return true;
+  const current = input.current ?? (() => true);
+  if (!current()) return false;
+  const digest = await input.consent.grant(input.target, current);
+  if (!digest || !current()) return false;
+  await input.store.write({ state: 'on', grantedDigest: digest }, current);
+  return current();
 }
 
 /** "건너뛰기" on the consent step, or switching off in Settings. No receipt is written. */
@@ -110,16 +114,23 @@ export function createMealMenuAutoAnalysisStore(
       });
       return stored;
     },
-    async write(value) {
+    async write(value, current = () => true) {
+      const requireCurrent = () => {
+        if (!current())
+          throw new Error('Menu automatic-analysis owner changed.');
+      };
+      requireCurrent();
       if (value.state === 'on' && !/^[a-f0-9]{64}$/.test(value.grantedDigest))
         throw new Error('Invalid consent digest');
       await ensure();
       await database.transaction(async tx => {
+        requireCurrent();
         await tx.execute(
           'INSERT INTO meal_menu_auto_analysis (singleton, state, granted_digest) VALUES (1, ?, ?) ' +
             'ON CONFLICT(singleton) DO UPDATE SET state = excluded.state, granted_digest = excluded.granted_digest',
           [value.state, value.state === 'on' ? value.grantedDigest : null],
         );
+        requireCurrent();
       });
     },
   };
@@ -138,5 +149,5 @@ const load = () =>
 /** The setting bound to the app's encrypted database. */
 export const mealMenuAutoAnalysisStore: MealMenuAutoAnalysisStore = {
   read: async () => (await load()).read(),
-  write: async value => (await load()).write(value),
+  write: async (value, current) => (await load()).write(value, current),
 };

@@ -1,8 +1,16 @@
 import { mockNativeModulePerTest } from '../../../../test-support/installNativeModule';
-import { SYNTHETIC_HEALTH_END_AT } from '../../../healthEvidence/healthContext/testSupport/healthToolLatency/syntheticHealthShapes';
+import {
+  SYNTHETIC_HEALTH_END_AT,
+  SYNTHETIC_HEALTH_TIME_ZONE,
+} from '../../../healthEvidence/healthContext/testSupport/healthToolLatency/syntheticHealthShapes';
 import { createAppleTurnNativeModule } from './appleTurnNativeModule';
 import { checkAppleTurnCounts } from './appleTurnCountCheck';
 import { measureTurn, type MeasuredTurn } from './appleTurnReport';
+import {
+  appleAnswerKindPlanId,
+  appleAnswerKindPlanSeal,
+  appleAnswerKindScenarios,
+} from './appleTurnAnswerPlan';
 import { APPLE_TURN_SCENARIOS } from './appleTurnScenarios';
 import { spawnAppleTurnHost } from './appleTurnTransport';
 import {
@@ -27,10 +35,57 @@ jest.mock('../../../providers/apple/serializeRequest', () => {
   return trackAppleSerializer(actual);
 });
 
+jest.mock('../../conversationWorkflowOutcome', () => {
+  const actual = jest.requireActual('../../conversationWorkflowOutcome');
+  const { trackBenchmarkGraph } = jest.requireActual('./appleTurnAnswerMocks');
+  return trackBenchmarkGraph(actual);
+});
+jest.mock('../../../aiFeatures/integration/finishConversationWorkflow', () => {
+  const actual = jest.requireActual(
+    '../../../aiFeatures/integration/finishConversationWorkflow',
+  );
+  const { trackBenchmarkPresentation } = jest.requireActual(
+    './appleTurnAnswerMocks',
+  );
+  return trackBenchmarkPresentation(actual);
+});
+
 const { env } = require('node:process') as {
   env: Record<string, string | undefined>;
 };
-const rounds = Number(env.OROT_APPLE_TURN_ROUNDS ?? 3);
+const compareKinds = env.OROT_APPLE_TURN_PLAN === appleAnswerKindPlanId;
+const rounds = Number(env.OROT_APPLE_TURN_ROUNDS ?? (compareKinds ? 1 : 3));
+
+function answerKindPlan() {
+  if (!compareKinds) return;
+  if (
+    selected ||
+    rounds !== 1 ||
+    env.OROT_APPLE_TURN_REAL_CLOCK === '1' ||
+    !/^[a-f0-9]{40}$/.test(env.OROT_APPLE_TURN_COMMIT ?? '')
+  )
+    throw new Error(
+      'The answer-kind plan requires exactly one fixed-clock complete cohort and an exact Git revision.',
+    );
+  const { createHash } = require('node:crypto') as typeof import('node:crypto');
+  const { readFileSync } = require('node:fs') as typeof import('node:fs');
+  const hash = createHash('sha256');
+  for (const name of ['syntheticHealthFixture', 'syntheticHealthShapes']) {
+    const fixture = require.resolve(
+      '../../../healthEvidence/healthContext/testSupport/healthToolLatency/' +
+        name,
+    );
+    const bytes = readFileSync(fixture);
+    hash.update(name + ':' + bytes.length + ':').update(bytes);
+  }
+  return appleAnswerKindPlanSeal(appleAnswerKindScenarios, {
+    days: 30,
+    endAt: SYNTHETIC_HEALTH_END_AT,
+    timeZone: SYNTHETIC_HEALTH_TIME_ZONE,
+    sourcesSha256: hash.digest('hex'),
+  });
+}
+
 const selected = env.OROT_APPLE_TURN_SCENARIOS?.split(',').filter(Boolean);
 
 const installApple = mockNativeModulePerTest('AppleFoundationModelsModule');
@@ -44,9 +99,14 @@ test('reports requests, tokens and time of real Apple Conversation turns', async
   // Fewer than three rounds is a smoke run; the report says so.
   if (!Number.isSafeInteger(rounds) || rounds < 1)
     throw new RangeError('OROT_APPLE_TURN_ROUNDS needs a positive count.');
-  const scenarios = APPLE_TURN_SCENARIOS.filter(
-    scenario => !selected || selected.includes(scenario.id),
-  );
+  if (env.OROT_APPLE_TURN_PLAN && !compareKinds)
+    throw new Error('Unknown Apple benchmark plan.');
+  const plan = answerKindPlan();
+  const scenarios = plan
+    ? appleAnswerKindScenarios
+    : APPLE_TURN_SCENARIOS.filter(
+        scenario => !selected || selected.includes(scenario.id),
+      );
   expect(scenarios.length).toBeGreaterThan(0);
   const transport = spawnAppleTurnHost(executable);
   const native = createAppleTurnNativeModule(transport);
@@ -80,7 +140,12 @@ test('reports requests, tokens and time of real Apple Conversation turns', async
         for (const scenario of scenarios) {
           const loadBefore = machineLoad();
           diagnostics.length = 0;
-          const outcome = await runAppleTurn(services, scenario, round);
+          const restoreSampleClock = plan
+            ? shiftedClock(Date.parse(SYNTHETIC_HEALTH_END_AT) + 3 * 3_600_000)
+            : () => {};
+          const outcome = await runAppleTurn(services, scenario, round).finally(
+            restoreSampleClock,
+          );
           const generations = await transport.drain();
           const loadAfter = machineLoad();
           const nativeCounting = await checkAppleTurnCounts(
@@ -110,7 +175,7 @@ test('reports requests, tokens and time of real Apple Conversation turns', async
     await transport.close();
   }
   expect(native.rejected()).toEqual([]);
-  writeAppleTurnReport(turns, scenarios, rounds, env.OROT_APPLE_TURN_OUT);
+  writeAppleTurnReport(turns, scenarios, rounds, env.OROT_APPLE_TURN_OUT, plan);
   expect(turns).toHaveLength(rounds * scenarios.length);
   // The provider caches unchanged exchanges after their first native count.
   for (const scenario of scenarios.filter(s => s.history.length)) {

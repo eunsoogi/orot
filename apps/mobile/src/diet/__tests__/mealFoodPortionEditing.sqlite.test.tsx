@@ -14,6 +14,8 @@ import { openLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
 import { manualMenuItem } from '../mealEdits';
 import {
   changeUnit,
+  expectMatchingRecordedAmount,
+  expectPortionPillInput,
   openAmount,
   personalAmount,
   portionLabel,
@@ -21,22 +23,17 @@ import {
 } from '../testSupport/mealFoodPortionEditorFixture';
 
 const mockBackSymbols = new Map<string, string>();
-jest.mock('../../navigation/NavigationGlassSurface', () => {
-  const actual = jest.requireActual('../../navigation/NavigationGlassSurface');
+jest.mock('../../layout/GlassIconButton', () => {
+  const actual = jest.requireActual('../../layout/GlassIconButton');
   const { createElement } = jest.requireActual('react');
   return {
     ...actual,
-    NavigationGlassSurface: (props: {
-      actions: { testID?: string; systemImageName: string }[];
-    }) => {
-      for (const action of props.actions)
-        if (action.testID)
-          mockBackSymbols.set(action.testID, action.systemImageName);
-      return createElement(actual.NavigationGlassSurface, props);
+    GlassIconButton: (props: { testID?: string; symbolName: string }) => {
+      if (props.testID) mockBackSymbols.set(props.testID, props.symbolName);
+      return createElement(actual.GlassIconButton, props);
     },
   };
 });
-
 const tea: MealMenuItem = {
   ...manualMenuItem('녹차 추출'),
   nutritionSource: 'official_db',
@@ -69,6 +66,7 @@ const seedEditor = (menuItems: readonly MealMenuItem[]) =>
 test('one amount stays equivalent across units and invalid edits do not restore old values', async () => {
   const editor = await seedEditor([tea]);
   await openAmount('녹차 추출, 1인분, 2킬로칼로리');
+  expectPortionPillInput(measure());
   expect(measure()).toHaveDisplayValue('1');
   expect(screen.queryByLabelText('사람 수')).toBeNull();
   expect(screen.getByRole('button', { name: '혼자' })).toBeSelected();
@@ -103,14 +101,17 @@ test('one amount stays equivalent across units and invalid edits do not restore 
     shareTotal: null,
   });
 });
-test('400 mL shared by two previews and saves the same personal 200 mL', async () => {
+test('sharing previews a half serving and saves the selected 200 mL', async () => {
   const editor = await seedEditor([tea]);
   await openAmount('녹차 추출, 1인분, 2킬로칼로리');
+  await fireEvent.press(screen.getByRole('button', { name: '2명' }));
+  expect(measure()).toHaveDisplayValue('1');
+  personalAmount('0.5인분');
   await changeUnit(1);
   await fireEvent.changeText(measure(), '400');
-  await fireEvent.press(screen.getByRole('button', { name: '2명' }));
   expect(measure()).toHaveDisplayValue('400');
   personalAmount('200 mL');
+  expectMatchingRecordedAmount(measure());
   expect(
     screen.getByTestId('diet-food-portion-macro-energyKcal'),
   ).toHaveTextContent('열량4 kcal');

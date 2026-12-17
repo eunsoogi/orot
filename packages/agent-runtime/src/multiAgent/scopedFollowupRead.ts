@@ -1,6 +1,6 @@
 import { modelRequestWithoutScoutInventory } from './modelToolOffers';
 import type { LanguageModelRequest, LanguageModelResponse } from '@orot/model-runtime';
-import { fitsAnalysisContext } from './analysisContextBudget';
+import { fitsRoutedAnalysisContext } from './analysisContextBudget';
 import { executionLimit } from './executionLimits';
 import { callModelWithEvidenceFreshness } from './modelCallFreshness';
 import { consumeNativeToolCall } from './nativeTools';
@@ -68,8 +68,9 @@ export async function planScopedFollowupRead<TResult>(
   if (
     stagedRuns.has(context) ||
     state.modelCalls + 1 >= executionLimit(state.budget, 'maxModelCalls') ||
-    !fitsAnalysisContext(
+    !fitsRoutedAnalysisContext(
       request,
+      options.execution.remoteProcessing,
       options.provider.capabilities.contextWindowTokens,
       state.budget.contextWindowTokens,
     )

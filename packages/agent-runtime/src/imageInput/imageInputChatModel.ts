@@ -27,7 +27,7 @@ export function imageAnalysisMessage(text: string, jpegBase64s: readonly string[
 /** Host-owned callbacks never enter a message, graph state or model payload. */
 export type ImageInputFence = Pick<
   ImageInputRequest,
-  'isCurrent' | 'beforeNativeStart' | 'onFailure'
+  'isCurrent' | 'beforeNativeStart' | 'onFailure' | 'responseFormat'
 >;
 
 function invalid(): never {
@@ -104,9 +104,17 @@ export class ImageInputChatModel extends BaseChatModel<NativeChatModelCallOption
     const cancelled = () =>
       Object.assign(new Error('Image analysis cancelled.'), { name: 'AbortError' });
     if (signal.aborted || !this.fence.isCurrent()) throw cancelled();
+    if (this.fence.responseFormat && !this.port.structuredOutput) {
+      throw new NativeChatModelError({
+        code: 'unsupported_capability',
+        message: 'Structured photo output is unavailable.',
+        retryable: false,
+      });
+    }
     let failure: ProviderError | undefined;
     const text = await this.port.send({
       ...request,
+      ...(this.fence.responseFormat ? { responseFormat: this.fence.responseFormat } : {}),
       signal,
       isCurrent: this.fence.isCurrent,
       beforeNativeStart: this.fence.beforeNativeStart,

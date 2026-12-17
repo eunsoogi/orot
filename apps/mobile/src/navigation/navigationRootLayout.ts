@@ -1,4 +1,5 @@
 import { createContext } from 'react';
+import { appSpacing } from '../layout/appSpacing';
 import { rootTabItems } from './rootTabs';
 import {
   createNavigationGeometrySnapshot,
@@ -7,8 +8,9 @@ import {
 } from './navigationGeometry';
 import { resolveNavigationSystemSide } from './navigationSystemSide';
 import {
-  hasNavigationDuoGeometry,
+  canResolveNavigationDuoRail,
   navigationDuoDivisions,
+  observedNavigationSide,
 } from './navigationDuoGeometry';
 
 export const NAVIGATION_ROOT_RAIL_WIDTH = 48;
@@ -16,13 +18,10 @@ export const NAVIGATION_ROOT_RAIL_GUTTER = 12;
 /** Compact decoration only; native safe areas and occlusions remain fully reserved. */
 export const NAVIGATION_RAIL_VERTICAL_GAP = 4;
 export const NAVIGATION_MINIMUM_COLUMN_WIDTH = 320;
-// Match native 52pt targets and compact 2pt gaps using the canonical destination count.
 export const NAVIGATION_ROOT_RAIL_HEIGHT =
   rootTabItems.length * 52 + Math.max(0, rootTabItems.length - 1) * 2;
-// Mirror fixed control heights and stack spacing from NavigationGlassButton and NavigationGlassView.
 export const NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT = 48;
-export const NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING = 12;
-// Contextual Back sits above the unchanged root-tab surface with a 4pt gap.
+export const NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING = appSpacing.md;
 export const NAVIGATION_ROOT_BACK_GROUP_HEIGHT =
   NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT + 4;
 
@@ -46,27 +45,26 @@ export function fitsNavigationRailSegment(
   );
 }
 
-/** Checks the fixed native root-tab stack against its full usable vertical segment. */
 export function fitsNavigationRootRail(
   availableHeight: number,
   topInset: number,
   bottomInset: number,
   hasContextualBack = false,
+  compact = false,
 ): boolean {
   return fitsNavigationRailSegment(
     availableHeight,
     topInset,
     bottomInset,
-    NAVIGATION_ROOT_RAIL_HEIGHT +
+    NAVIGATION_ROOT_RAIL_HEIGHT -
+      (compact ? 54 : 0) +
       (hasContextualBack ? NAVIGATION_ROOT_BACK_GROUP_HEIGHT : 0),
   );
 }
-
 export interface BottomNavigationRootLayout {
   readonly placement: 'bottom';
   readonly reservedRightWidth: 0;
 }
-
 export interface RightNavigationRootLayout {
   readonly placement: 'right';
   readonly reservedRightWidth: number;
@@ -82,15 +80,12 @@ export interface RightNavigationRootLayout {
   /** Keeps route content clear of the system edge without treating the rail as bottom flow. */
   readonly systemBottomInset: number;
 }
-
 export type NavigationRootLayout =
   BottomNavigationRootLayout | RightNavigationRootLayout;
-
 export const BOTTOM_NAVIGATION_ROOT_LAYOUT: BottomNavigationRootLayout = {
   placement: 'bottom',
   reservedRightWidth: 0,
 };
-
 export const NavigationRootLayoutContext = createContext<NavigationRootLayout>(
   BOTTOM_NAVIGATION_ROOT_LAYOUT,
 );
@@ -111,11 +106,12 @@ export function navigationSideLane(
 /** Resolves controls and content in window coordinates, consuming each native edge once. */
 export function resolveNavigationRootLayout(
   geometry: NavigationGeometrySnapshot | null,
+  compact = false,
 ): NavigationRootLayout {
   if (
     !geometry ||
     navigationSystemTopBarBottom(geometry) !== null ||
-    !hasNavigationDuoGeometry(geometry)
+    !canResolveNavigationDuoRail(geometry)
   )
     return BOTTOM_NAVIGATION_ROOT_LAYOUT;
   const window = geometry.windowBounds;
@@ -123,13 +119,15 @@ export function resolveNavigationRootLayout(
   const windowRight = window.x + window.width;
   const windowBottom = window.y + window.height;
   const divisions = navigationDuoDivisions(geometry);
-  const side = resolveNavigationSystemSide(geometry, divisions);
+  const side =
+    (window.width < window.height
+      ? observedNavigationSide(geometry)
+      : undefined) ?? resolveNavigationSystemSide(geometry, divisions);
   const {
     width,
     laneWidth,
     edgeInset: centeredInset,
   } = navigationSideLane(geometry, side);
-  // Inspect the selected edge in window coordinates without expanding the content reservation.
   const laneStart = side === 'left' ? window.x : windowRight - laneWidth;
   const laneEnd = laneStart + laneWidth;
   const measuredEdgeReservation = geometry.reservedRegions.some(
@@ -215,7 +213,9 @@ export function resolveNavigationRootLayout(
         region.x <= railLeft + 0.5 &&
         region.x + region.width >= railRight - 0.5 &&
         region.height >=
-          NAVIGATION_ROOT_RAIL_HEIGHT + 2 * NAVIGATION_RAIL_VERTICAL_GAP,
+          NAVIGATION_ROOT_RAIL_HEIGHT -
+            (compact ? 54 : 0) +
+            2 * NAVIGATION_RAIL_VERTICAL_GAP,
     )
     .sort(
       (first, second) => second.height - first.height || first.y - second.y,

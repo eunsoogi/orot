@@ -8,6 +8,8 @@ import type { createConversationSessionRequests } from './conversationSessionReq
 import { conversationRestorationForOptions } from './conversationSessionRestoreState';
 import { createConversationSessionAttachment } from './conversationSessionAttachment';
 import { createConversationHistoryLoader } from './conversationHistoryLoader';
+import { createConversationListedSessions } from './conversationListedSessions';
+import { createSavedTitleRefresh } from './conversationSavedTitle';
 
 export function createConversationSessionReadPorts(input: {
   options: ConversationSessionOptions;
@@ -23,7 +25,13 @@ export function createConversationSessionReadPorts(input: {
   const { options, find, update, snapshot, apply, empty, valid, lifecycle } =
     input;
   const restoration = conversationRestorationForOptions(options, find, update);
-  const attachExisting = createConversationSessionAttachment({
+  const refreshTitles = createSavedTitleRefresh({
+    options,
+    snapshot,
+    update,
+    valid,
+  });
+  const attach = createConversationSessionAttachment({
     retention: options.retention,
     restoration,
     canRestore: Boolean(options.restoreSession),
@@ -33,9 +41,48 @@ export function createConversationSessionReadPorts(input: {
     apply,
     valid,
   });
-  const loadHistory = createConversationHistoryLoader({
+  // A conversation opened outside History shows the title History lists for it.
+  const attachExisting: typeof attach = async (...args) => {
+    const id = await attach(...args);
+    if (options.readSavedHistoryDisplay)
+      await refreshTitles(id).catch(() => {});
+    return id;
+  };
+  const listed = createConversationListedSessions({
     options,
-    attach: attachExisting,
+    restoration,
+    empty,
+    snapshot,
+    apply,
+    update,
+    valid,
+  });
+  const history = createConversationHistoryLoader({
+    options,
+    // The saved display path lists each row with its saved title. Paths that
+    // title a session from its restored turns keep restoring each saved
+    // conversation to list it.
+    list:
+      options.retention?.attachListed && options.readSavedHistoryDisplay
+        ? listed.list
+        : async (items, current) => {
+            for (const item of items) {
+              if (!current()) return;
+              if (
+                snapshot().sessions.some(
+                  session =>
+                    options.retention!.activeIdentity(session.id) === item.id,
+                )
+              )
+                continue;
+              await attachExisting(
+                item.id,
+                item.version,
+                item.updatedAt,
+                false,
+              );
+            }
+          },
     snapshot,
     lifecycle,
     disposed: () => !valid(),
@@ -48,5 +95,16 @@ export function createConversationSessionReadPorts(input: {
     restoration,
     options,
   });
-  return { restoration, attachExisting, loadHistory, retrySave };
+  return {
+    restoration,
+    attachExisting,
+    history: {
+      loadHistory: history.first,
+      loadMoreHistory: history.more,
+      historyHasMore: history.hasMore,
+      historyUnlisted: history.unlisted,
+    },
+    listed: { ...listed, refreshTitles: () => refreshTitles() },
+    retrySave,
+  };
 }

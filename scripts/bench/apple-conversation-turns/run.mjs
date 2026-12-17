@@ -11,6 +11,16 @@ import { fileURLToPath } from 'node:url';
 export const MODEL_UNAVAILABLE_EXIT = 3;
 const here = dirname(fileURLToPath(import.meta.url));
 const repositoryRoot = resolve(here, '../../..');
+if (process.env.OROT_APPLE_TURN_PLAN) {
+  const status = spawnSync('git', ['status', '--porcelain', '--untracked-files=normal'], {
+    cwd: repositoryRoot,
+    encoding: 'utf8',
+  });
+  if (status.status !== 0 || status.stdout.trim()) {
+    process.stderr.write('The Apple comparison requires a clean tracked source revision.\n');
+    process.exit(1);
+  }
+}
 const scratch = resolve(
   process.env.OROT_APPLE_TURN_BUILD ?? join(repositoryRoot, '.cache/apple-conversation-turns'),
 );
@@ -46,7 +56,9 @@ const jest = spawnSync(
     'jest.config.js',
     '--runInBand',
     '--testMatch',
-    '**/appleConversationTurns/*.bench.ts',
+    process.env.OROT_APPLE_TURN_PLAN === 'apple-health-instructions-3928-v1'
+      ? '**/appleConversationTurns/appleHealthContextInstructions.bench.ts'
+      : '**/appleConversationTurns/appleConversationTurns.bench.ts',
     '--forceExit',
   ],
   {

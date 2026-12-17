@@ -1,3 +1,4 @@
+import { FloatingModalActionHeader } from '../layout/FloatingModalActionHeader';
 import {
   useCallback,
   useContext,
@@ -190,7 +191,7 @@ function ArchivedPairedDetailBody({
   readonly fullWindow: boolean;
 }) {
   const insets = useSafeAreaInsets();
-  const rail = useMeasuredModalCloseRail(0, fullWindow);
+  const rail = useMeasuredModalCloseRail(0);
   const label = t('savedMemory.close');
   const closeControl = (
     <Pressable
@@ -206,18 +207,25 @@ function ArchivedPairedDetailBody({
     <View
       accessibilityViewIsModal
       onAccessibilityEscape={close}
-      style={fullWindow && styles.window}
+      style={(fullWindow || rail) && styles.window}
     >
       <View
         style={[
-          fullWindow && [
-            styles.window,
-            { paddingTop: insets.top, paddingBottom: insets.bottom },
-          ],
+          (fullWindow || rail) && styles.window,
+          fullWindow && {
+            paddingTop: insets.top,
+            paddingBottom: insets.bottom,
+          },
           rail?.content,
         ]}
       >
-        {!rail && closeControl}
+        {!rail && (
+          <FloatingModalActionHeader
+            includeSideInsets
+            label={label}
+            onPress={close}
+          />
+        )}
         <ScrollView>
           <ConversationA2UISurface root={body} />
         </ScrollView>

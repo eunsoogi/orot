@@ -1,10 +1,6 @@
+import { PillTextInput } from '../layout/PillTextInput';
 import { useCallback, useEffect, useState } from 'react';
-import {
-  AccessibilityInfo,
-  TextInput,
-  useWindowDimensions,
-  View,
-} from 'react-native';
+import { AccessibilityInfo, useWindowDimensions, View } from 'react-native';
 import type { LayoutChangeEvent } from 'react-native';
 import { ManualHistoryFormActions } from './ManualHistoryFormActions';
 import { AppText as Text } from '../layout/AppText';
@@ -149,13 +145,13 @@ export default function ManualHistoryForm({
       <Text style={styles.fieldLabel}>
         {t('manualHistory.form.titleLabel')} {t('manualHistory.form.required')}
       </Text>
-      <TextInput
+      <PillTextInput
+        tone="background"
         editable={!saving}
         placeholderTextColor={appColors.secondary}
         accessibilityLabel={t('manualHistory.form.titleLabel')}
         onChangeText={setTitle}
         placeholder={t('manualHistory.form.titlePlaceholder')}
-        style={styles.input}
         testID="manual-history-title-input"
         value={title}
       />
@@ -163,7 +159,8 @@ export default function ManualHistoryForm({
         {t('manualHistory.form.detailsLabel')}{' '}
         {t('manualHistory.form.required')}
       </Text>
-      <TextInput
+      <PillTextInput
+        tone="background"
         editable={!saving}
         placeholderTextColor={appColors.secondary}
         accessibilityLabel={t('manualHistory.form.detailsLabel')}
@@ -177,11 +174,7 @@ export default function ManualHistoryForm({
         placeholder={t('manualHistory.form.detailsPlaceholder')}
         returnKeyType="done"
         submitBehavior="blurAndSubmit"
-        style={[
-          styles.input,
-          styles.detailsInput,
-          { minHeight: detailsHeight },
-        ]}
+        multilineMinHeight={detailsHeight}
         testID="manual-history-details-input"
         value={details}
       />
@@ -204,13 +197,13 @@ export default function ManualHistoryForm({
           <Text style={styles.fieldLabel}>
             {t('manualHistory.form.correctionNoteLabel')}
           </Text>
-          <TextInput
+          <PillTextInput
+            tone="background"
             editable={!saving}
             placeholderTextColor={appColors.secondary}
             accessibilityLabel={t('manualHistory.form.correctionNoteLabel')}
             onChangeText={setCorrectionNote}
             placeholder={t('manualHistory.form.correctionNotePlaceholder')}
-            style={styles.input}
             testID="manual-history-correction-note-input"
             value={correctionNote}
           />

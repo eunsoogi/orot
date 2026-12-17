@@ -9,6 +9,7 @@ export function useCalendarModelActions(
   confirm: () => void,
   cancel: () => void,
   active = true,
+  allowCancel = true,
 ) {
   return useNavigationRouteActions(
     [
@@ -22,7 +23,7 @@ export function useCalendarModelActions(
         busy: saving,
         onPress: confirm,
       },
-      ...(pending
+      ...(pending && allowCancel
         ? [
             {
               id: 'cancel-calendar-model',

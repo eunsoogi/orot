@@ -23,6 +23,7 @@ export function NavigationPageActionButtons({
 }) {
   const button = (action: NavigationRouteAction) => (
     <NavigationActionButton
+      clearChrome
       accessibilityHint={action.accessibilityHint}
       accessibilityLabel={action.accessibilityLabel}
       busy={action.busy}
@@ -40,20 +41,25 @@ export function NavigationPageActionButtons({
   if (!rail) return <View style={styles.actions}>{actions.map(button)}</View>;
   const { top, bottom } = splitRailAnchors(actions);
   const edge = { left: rail.left, right: rail.right };
-  if (top.length === 0 || rail.bottom === undefined)
+  if (rail.bottom === undefined) {
     return (
       <View style={[styles.railActions, { top: rail.top, ...edge }]}>
         {[...top, ...bottom].map(button)}
       </View>
     );
+  }
   return (
     <>
-      <View style={[styles.railActions, { top: rail.top, right: rail.right }]}>
-        {top.map(button)}
-      </View>
-      <View style={[styles.railActions, { bottom: rail.bottom, ...edge }]}>
-        {bottom.map(button)}
-      </View>
+      {top.length > 0 && (
+        <View style={[styles.railActions, { top: rail.top, ...edge }]}>
+          {top.map(button)}
+        </View>
+      )}
+      {bottom.length > 0 && (
+        <View style={[styles.railActions, { bottom: rail.bottom, ...edge }]}>
+          {bottom.map(button)}
+        </View>
+      )}
     </>
   );
 }

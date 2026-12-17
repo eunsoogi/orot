@@ -24,6 +24,7 @@ RCT_EXTERN_METHOD(analyzeImages : (NSDictionary *)payload requestId : (NSString 
 @end
 
 @interface RCT_EXTERN_MODULE (OrotProviderDiagnostics, NSObject)
+RCT_EXTERN_METHOD(reportPromptCache : (NSNumber *)read creation : (NSNumber *)creation)
 RCT_EXTERN_METHOD(report : (NSString *)feature stage : (NSString *)stage outcome : (NSString *)
                       outcome)
 RCT_EXTERN_METHOD(reportRecentAttempt : (NSString *)stage outcome : (NSString *)

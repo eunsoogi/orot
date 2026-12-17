@@ -6,24 +6,22 @@ import {
 } from 'react-native-safe-area-context';
 import { navigationText } from '../i18n/navigation';
 import { NavigationGeometryProvider } from '../navigation/NavigationGeometryProvider';
+import {
+  canFitModalRailActions,
+  useModalCompactActionLane,
+} from './MeasuredModalRail';
 import { NavigationActionButton } from '../navigation/NavigationActionButton';
 import {
   NavigationGlassSurface,
   type NavigationGlassAction,
 } from '../navigation/NavigationGlassSurface';
 import { PhotoZoomViewport } from './PhotoZoomViewport';
-import { usePhotoViewerRail } from './usePhotoViewerRail';
-import {
-  fitsNavigationRailSegment,
-  NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT,
-  NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING,
-} from '../navigation/navigationRootLayout';
-
+import { FloatingModalPageActions } from './FloatingModalActionHeader';
+import { modalGlassRailProps, usePhotoViewerRail } from './usePhotoViewerRail';
+import { NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING } from '../navigation/navigationRootLayout';
 const closeActionId = 'page:close-photo';
 const deleteActionId = 'page:delete-photo';
-
 type PhotoDelete = { readonly label: string; readonly onPress: () => void };
-
 type PhotoViewerProps = {
   readonly photoURI: string;
   readonly imageCache?: 'reload';
@@ -34,8 +32,6 @@ type PhotoViewerProps = {
   readonly deletePhoto?: PhotoDelete;
   readonly testID: string;
 };
-
-/** Presents already-admitted pixels. The caller owns source identity and dismissal. */
 export function FullScreenPhotoViewer({
   photoURI,
   imageCache,
@@ -91,7 +87,10 @@ function PhotoViewerStage({
   readonly onError: () => void;
   readonly closeLabel: string;
 }) {
-  const rail = usePhotoViewerRail(useSafeAreaInsets());
+  const insets = useSafeAreaInsets();
+  const rail = usePhotoViewerRail(insets);
+  const compact = useModalCompactActionLane();
+  const top = !rail && compact.top;
   const isDark = useColorScheme() === 'dark';
   const action: NavigationGlassAction = {
     id: closeActionId,
@@ -102,15 +101,8 @@ function PhotoViewerStage({
     testID: testID + '-close',
   };
   const remove: NavigationGlassAction | undefined =
-    rail &&
     deletePhoto &&
-    fitsNavigationRailSegment(
-      rail.height,
-      rail.top,
-      rail.bottom,
-      2 * NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT +
-        NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING,
-    )
+    ((top && compact.measured) || (rail && canFitModalRailActions(rail, 2)))
       ? {
           id: deleteActionId,
           label: deletePhoto.label,
@@ -121,19 +113,17 @@ function PhotoViewerStage({
           testID: testID + '-delete',
         }
       : undefined;
+  const actions = remove ? [action, remove] : [action];
+  const activate = (id: string) => {
+    if (id === closeActionId) onClose();
+    if (id === deleteActionId && remove) deletePhoto?.onPress();
+  };
   const close = (
     <NavigationGlassSurface
-      actions={remove ? [action, remove] : [action]}
+      actions={actions}
       isPageDock
-      layoutMode={rail?.side ?? 'bottom'}
-      onAction={({ nativeEvent }) => {
-        if (nativeEvent.id === closeActionId) onClose();
-        if (nativeEvent.id === deleteActionId && remove) deletePhoto?.onPress();
-      }}
-      railTopInset={rail?.top}
-      railBottomInset={rail?.bottom}
-      railRightInset={rail?.edge}
-      railAvailableHeight={rail?.height}
+      {...modalGlassRailProps(rail)}
+      onAction={({ nativeEvent }) => activate(nativeEvent.id)}
       style={
         rail
           ? [styles.railSurface, { width: rail.controlWidth }]
@@ -145,6 +135,7 @@ function PhotoViewerStage({
       <View
         style={[
           styles.fallbackClose,
+          rail && styles.fallbackRail,
           rail
             ? {
                 paddingTop: rail.top,
@@ -172,12 +163,32 @@ function PhotoViewerStage({
             isDarkAppearance={isDark}
             onPress={deletePhoto.onPress}
             symbol={remove.systemImageName}
-            rail
+            destructive
+            circular={!rail}
+            rail={Boolean(rail)}
             testID={remove.testID}
           />
         ) : null}
       </View>
     </NavigationGlassSurface>
+  );
+  const controls = (
+    <SafeAreaView
+      pointerEvents="box-none"
+      edges={rail ? [] : ['bottom', 'left', 'right']}
+      style={
+        rail
+          ? [
+              styles.controlsSide,
+              { width: rail.laneWidth },
+              rail.side === 'left' ? styles.controlsLeft : styles.controlsRight,
+            ]
+          : styles.compactBar
+      }
+      testID={testID + '-controls'}
+    >
+      {close}
+    </SafeAreaView>
   );
   return (
     <View
@@ -195,35 +206,27 @@ function PhotoViewerStage({
           testID={testID}
         />
       </View>
-      <SafeAreaView
-        pointerEvents="box-none"
-        edges={rail ? [] : ['bottom', 'left', 'right']}
-        style={
-          rail
-            ? [
-                styles.controlsSide,
-                { width: rail.laneWidth },
-                rail.side === 'left'
-                  ? styles.controlsLeft
-                  : styles.controlsRight,
-              ]
-            : styles.compactBar
-        }
-        testID={testID + '-controls'}
-      >
-        {close}
-      </SafeAreaView>
+      {top ? (
+        <FloatingModalPageActions
+          actions={actions}
+          onAction={activate}
+          insets={insets}
+          testID={testID + '-controls'}
+        />
+      ) : (
+        controls
+      )}
     </View>
   );
 }
-
 const styles = StyleSheet.create({
   // eslint-disable-next-line orot-design/no-raw-color-literals -- Photos are viewed on a fixed black stage in both appearances.
   screen: { flex: 1, backgroundColor: '#000' },
+  compactSurface: { width: 72 },
   railSurface: { height: '100%', padding: 0 },
   fallbackClose: { alignItems: 'flex-end' },
+  fallbackRail: { gap: NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING },
   controlsSide: { position: 'absolute', top: 0, bottom: 0 },
-  // Respect the physical side reported by UIKit, independently of the reading direction.
   controlsLeft: { left: 0, alignItems: 'flex-start' },
   controlsRight: { right: 0, alignItems: 'flex-end' },
   compactBar: {
@@ -233,7 +236,6 @@ const styles = StyleSheet.create({
     right: 0,
     alignItems: 'center',
   },
-  compactSurface: { width: 72 },
   compactFallback: {
     width: undefined,
     paddingHorizontal: 0,

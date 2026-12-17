@@ -23,6 +23,7 @@ export const appearanceEditorStyles = StyleSheet.create({
     textAlign: 'center',
     marginTop: appSpacing.xxl,
   },
+  editorTitle: { textAlign: 'left' },
   preview: {
     alignItems: 'center',
     gap: appSpacing.lg,
@@ -67,14 +68,5 @@ export const appearanceEditorStyles = StyleSheet.create({
     borderRadius: appRadii.lg,
   },
   selected: { borderWidth: 2, borderColor: appColors.primaryText },
-  input: {
-    minHeight: 48,
-    padding: appSpacing.md,
-    borderWidth: 1,
-    borderColor: appColors.border,
-    borderRadius: appRadii.md,
-    color: appColors.text,
-    backgroundColor: appColors.surface,
-  },
   error: { color: appColors.danger },
 });

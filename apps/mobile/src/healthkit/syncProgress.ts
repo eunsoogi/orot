@@ -6,7 +6,12 @@ import {
 import type { HealthKitAutoSyncFeature } from './autoSyncCheckpoint';
 
 export type HealthKitSyncFeatureState =
-  'pending' | 'running' | 'complete' | 'retryable';
+  | 'pending'
+  | 'running'
+  | 'complete'
+  | 'retryable'
+  | 'noChange'
+  | 'indeterminate';
 
 export interface HealthKitSyncFeatureProgress {
   readonly feature: HealthKitAutoSyncFeature;
@@ -37,6 +42,7 @@ export const HEALTHKIT_SYNC_SCREEN_WAIT_MS = 30_000;
 
 export type HealthKitSyncProgressEvent =
   | { readonly type: 'runStarted' }
+  | { readonly type: 'runRetired' }
   | { readonly type: 'authorizationFailed' }
   /** A joined request needs another pass after the current one. */
   | { readonly type: 'followUpQueued' }
@@ -57,7 +63,7 @@ export type HealthKitSyncProgressEvent =
   | {
       readonly type: 'featureSettled';
       readonly feature: HealthKitAutoSyncFeature;
-      readonly outcome: 'complete' | 'retryable';
+      readonly outcome: 'complete' | 'retryable' | 'noChange' | 'indeterminate';
     }
   | {
       readonly type: 'runSettled';
@@ -159,20 +165,22 @@ export function beginHealthKitAuthorizationProgress(
 }
 const completedPublishers = new WeakMap<
   object,
-  HealthKitSyncProgressPublisher
+  HealthKitSyncProgressPublisher | null
 >();
 
 export function bindHealthKitSyncResultProgress(
   result: object,
   owner: HealthKitSyncProgressPublisher,
+  visible = true,
 ) {
-  completedPublishers.set(result, owner);
+  completedPublishers.set(result, visible ? owner : null);
 }
 
 /** Explicit pre-run authorization outcomes have no shared publisher. */
 export function currentHealthKitSyncResultProgress(result: object): boolean {
   if (!ownedHealthKitLocalResult(result)) return false;
   const owner = completedPublishers.get(result);
+  if (owner === null) return false;
   return (
     !owner ||
     (owner === latestPublisher &&
@@ -186,6 +194,12 @@ export function currentHealthKitSyncResultProgress(result: object): boolean {
 }
 
 /** A superseded writer can finish its own request, but not repaint another run. */
+export function isHealthKitSyncProgressPublisherCurrent(
+  publisher: HealthKitSyncProgressPublisher,
+): boolean {
+  return latestPublisher === publisher && latestOwnerCurrent?.() !== false;
+}
+
 export function createHealthKitSyncProgressPublisher(
   ownerCurrent?: () => boolean,
 ): HealthKitSyncProgressPublisher {
@@ -201,7 +215,8 @@ export function createHealthKitSyncProgressPublisher(
       latestOwnerCurrent = ownerCurrent;
     }
     if (finished || latestPublisher !== publish) return;
-    if (event.type === 'runSettled') finished = true;
+    if (event.type === 'runSettled' || event.type === 'runRetired')
+      finished = true;
     publishHealthKitSyncProgress(event);
   };
   return publish;

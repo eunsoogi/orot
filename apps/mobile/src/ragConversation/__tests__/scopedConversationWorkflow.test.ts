@@ -132,10 +132,20 @@ test.each([false, true])(
     const orderedWire =
       'For a result, write type first, then value with answerKind before answer.';
     const planWire = normalize(planInstructions(matched.requests[0]!))!;
-    // This sentence is stock stream framing, not part of the scoped blocks.
-    // Exclude only that known protocol difference from the cross-wire check.
+    // Compare scoped task instructions independently of transport framing.
+    // Ordered requests put their per-turn capacity after the stable system text.
+    const framing =
+      'When the supplied evidence supports the task, return type=result';
+    const planning = 'Research planning capacity for this response: ';
     const common = (text: string) =>
-      text.replace(orderedWire, '').replace(/\s+/gu, ' ');
+      text
+        .split(framing)[0]!
+        .replace(orderedWire, '')
+        .replace(/\s+/gu, ' ')
+        .trim();
+    expect(planWire).toContain(framing);
+    expect(planWire).not.toContain(planning);
+    expect(JSON.stringify(matched.requests[0]!.messages)).toContain(planning);
     expect(planWire).toContain(orderedWire);
     expect(planWire).toContain('Choose answerKind=conversation');
     expect(planWire).toContain('Resolve relative times');
@@ -157,7 +167,9 @@ test.each([false, true])(
         throw Error('Expected task instructions.');
       const text = normalize(system.content)!;
       expect(text).not.toContain(orderedWire);
+      expect(text).toContain(framing);
       expect(common(planWire)).toContain(common(text));
+      expect(JSON.stringify(request.messages)).toContain(planning);
       expect(normalize(instructions(request))).toContain(text);
       if (health) expect(text).toContain('Missing days are unknown, not zero');
       else expect(text).not.toContain('Missing days are unknown, not zero');

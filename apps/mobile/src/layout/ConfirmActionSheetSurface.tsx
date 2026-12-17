@@ -9,20 +9,24 @@ import {
   SafeAreaView,
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
-import { MeasuredModalGeometry } from './MeasuredModalRail';
+import {
+  canFitModalRailActions,
+  MeasuredModalGeometry,
+  useModalCompactActionLane,
+} from './MeasuredModalRail';
 import { appColors } from './appColors';
+import {
+  FloatingModalPageActions,
+  floatingModalActionTarget,
+} from './FloatingModalActionHeader';
 import { appSpacing } from './appSpacing';
 import { NavigationActionButton } from '../navigation/NavigationActionButton';
 import {
   NavigationGlassSurface,
   type NavigationGlassAction,
 } from '../navigation/NavigationGlassSurface';
-import {
-  fitsNavigationRailSegment,
-  NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT,
-  NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING,
-} from '../navigation/navigationRootLayout';
-import { usePhotoViewerRail } from './usePhotoViewerRail';
+import { NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING } from '../navigation/navigationRootLayout';
+import { modalGlassRailProps, usePhotoViewerRail } from './usePhotoViewerRail';
 
 export type ConfirmActionSheetAction = {
   readonly id: `page:${string}`;
@@ -50,7 +54,7 @@ type Props = {
     }
 );
 
-/** Titleless sheets share one measured physical rail or compact dock. */
+/** Titleless sheets share one measured side rail or a separate top action lane. */
 export function ConfirmActionSheetSurface(props: Props) {
   return (
     <MeasuredModalGeometry>
@@ -71,19 +75,11 @@ function ConfirmActionSheetBody({
   windowTestID,
 }: Props) {
   const insets = useSafeAreaInsets();
-  const measured = usePhotoViewerRail(insets, true);
+  const compactTop = useModalCompactActionLane().top;
+  // Page sheets can own the native axis when their measured viewport includes it.
+  const measured = usePhotoViewerRail(insets, true, true);
   const rail =
-    measured &&
-    fitsNavigationRailSegment(
-      measured.height,
-      measured.top,
-      measured.bottom,
-      NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT +
-        (confirm
-          ? NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT +
-            NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING
-          : 0),
-    )
+    measured && canFitModalRailActions(measured, confirm ? 2 : 1)
       ? measured
       : undefined;
   const isDark = useColorScheme() === 'dark';
@@ -117,12 +113,8 @@ function ConfirmActionSheetBody({
     <NavigationGlassSurface
       actions={actions}
       isPageDock
-      layoutMode={rail?.side ?? 'bottom'}
+      {...modalGlassRailProps(rail)}
       onAction={({ nativeEvent }) => activate(nativeEvent.id)}
-      railTopInset={rail?.top}
-      railBottomInset={rail?.bottom}
-      railRightInset={rail?.edge}
-      railAvailableHeight={rail?.height}
       style={rail && [styles.railSurface, { width: rail.controlWidth }]}
       testID={dockTestID}
     >
@@ -172,6 +164,7 @@ function ConfirmActionSheetBody({
         <View
           style={[
             styles.body,
+            !rail && compactTop && styles.protectedBody,
             rail?.side === 'left' && {
               paddingLeft: Math.max(0, rail.laneWidth - insets.left),
             },
@@ -179,11 +172,20 @@ function ConfirmActionSheetBody({
               paddingRight: Math.max(0, rail.laneWidth - insets.right),
             },
           ]}
+          testID={windowTestID + '-body'}
         >
           {children}
         </View>
-        {!rail ? dock : null}
+        {!rail && !compactTop ? dock : null}
       </SafeAreaView>
+      {!rail && compactTop ? (
+        <FloatingModalPageActions
+          actions={actions}
+          onAction={activate}
+          insets={insets}
+          testID={dockTestID + '-top-lane'}
+        />
+      ) : null}
       {rail ? (
         <View
           style={[
@@ -201,6 +203,7 @@ function ConfirmActionSheetBody({
 const styles = StyleSheet.create({
   window: { flex: 1 },
   body: { flex: 1, minWidth: 0 },
+  protectedBody: { paddingTop: floatingModalActionTarget, overflow: 'hidden' },
   rail: { position: 'absolute', top: 0, bottom: 0, zIndex: 1 },
   left: { left: 0 },
   right: { right: 0 },

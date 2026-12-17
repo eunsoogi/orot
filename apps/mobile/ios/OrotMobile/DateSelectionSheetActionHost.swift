@@ -201,8 +201,8 @@ final class DateSelectionSheetActionHost: UIView {
         let reserved = max(0, rail.laneWidth - safeEdge)
         let top = max(rail.top, safe.minY - hostBounds.minY)
         let bottom = max(rail.bottom, hostBounds.maxY - safe.maxY)
-        // The shared vertical stack has a spacer after the two pinned controls.
-        let required = 2 * controlSize + 24
+        // Two top-pinned controls share one run. Its trailing spacer is elastic only.
+        let required = NavigationRailActionPlacement.contiguousHeight(controlCount: 2, controlHeight: controlSize)
         guard safe.width - reserved >= calendarMinimumWidth,
               windowFrame.height - top - bottom >= required
         else { return nil }

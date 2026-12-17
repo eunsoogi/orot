@@ -179,3 +179,31 @@ test.each(['86p1', '87p1', '88p1', '89p1', '88-ordered-p1', '89-ordered-p1'])(
     expect(restored?.systemPrompt).not.toContain('mode:"duration"');
   },
 );
+
+test.each([
+  '75-prefix',
+  '84-ordered-prefix',
+  '85-ordered-prefix',
+  '86p1-prefix',
+  '88-ordered-p1-prefix',
+  '89-ordered-p1-prefix',
+])(
+  'a known ordered base %s keeps its exact cold scoped identity',
+  baseVersion => {
+    const restore = (taskVersion: string) =>
+      restoreConversationTask({
+        taskType: 'grounded_rag_conversation',
+        taskVersion,
+      });
+    const base = restore(baseVersion);
+    if (!base) throw Error('Missing an exact shipped base');
+    const scoped = scopeConversationTask(base, options(undefined), evidence);
+    expect(scoped.taskVersion).toBe(`79:${baseVersion}:100000`);
+    const reopened = restore(scoped.taskVersion);
+    const turn = { request: '어제 몇 걸음 걸었어?', evidence };
+    expect(reopened?.systemPrompt).toBe(scoped.systemPrompt);
+    expect(reopened?.createMessages(turn)).toEqual(scoped.createMessages(turn));
+    expect(restore(scoped.taskVersion + '\n')).toBeUndefined();
+    expect(restore(`79:${baseVersion}-unknown:100000`)).toBeUndefined();
+  },
+);

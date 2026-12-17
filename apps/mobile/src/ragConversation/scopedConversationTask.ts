@@ -20,6 +20,7 @@ import { bindPossibilityClinicalRelevance } from './possibilityClinicalRelevance
 import type { LocalEvidenceIdentityResolver } from '../aiFeatures/integration/deletionAwareEvidence';
 import {
   restoreGuidedLookup,
+  restorePrefixedLookup,
   scopedGuidedLookupPrompt,
 } from './guidedLookupTask';
 import { scopedConversationVersion } from './scopedConversationVersion';
@@ -55,7 +56,7 @@ const scopedOwners = new WeakMap<
 function scopeBase(version: string) {
   return Object.hasOwn(bases, version)
     ? bases[version]
-    : restoreGuidedLookup(version);
+    : (restoreGuidedLookup(version) ?? restorePrefixedLookup(version));
 }
 
 function scopedTask(
@@ -117,6 +118,7 @@ export function scopeConversationTask(
 ): Task {
   const { execution, tools } = options.workflow;
   if (
+    !scopedConversationVersion(`79:${task.taskVersion}:000000`) ||
     !execution?.allowedScope ||
     !Array.isArray(tools) ||
     !scopeBase(task.taskVersion)

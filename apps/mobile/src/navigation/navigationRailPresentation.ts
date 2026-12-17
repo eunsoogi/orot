@@ -8,7 +8,10 @@ import {
   type NavigationRootLayout,
   type RightNavigationRootLayout,
 } from './navigationRootLayout';
-import { pageActionRailLayout } from './navigationPageActionLayout';
+import {
+  pageActionRailLayout,
+  splitPageActions,
+} from './navigationPageActionLayout';
 import { navigationRailAnchorInsets } from './navigationRailAnchorLayout';
 
 /** Keyboard occlusion may suspend controls, but must not change window navigation identity. */
@@ -20,6 +23,7 @@ export function navigationRailPresentation(
   actionCount: number,
   hasContextualBack = false,
   actions: readonly { railAnchor?: 'default' | 'top' | 'bottom' }[] = [],
+  compact = false,
 ) {
   const candidate = layout.placement === 'right' ? layout : undefined;
   const height = candidate
@@ -29,51 +33,90 @@ export function navigationRailPresentation(
     candidate && keyboardHeight > 0
       ? NAVIGATION_ROOT_RAIL_GUTTER
       : candidate?.railBottomInset;
-  const navFits = candidate
-    ? rootTabs
+  // Reuse exactly the same action and pin inputs for both measured heights.
+  // A keyboard frame may mask a real rail, but cannot create a new rail by
+  // replacing the nominal bottom safe-area inset with a smaller gutter.
+  const allocationAt = (
+    rail: RightNavigationRootLayout,
+    railHeight: number,
+    railBottom: number,
+  ) => {
+    const navFits = rootTabs
       ? fitsNavigationRootRail(
-          height,
-          candidate.railTopInset,
-          bottomInset ?? 0,
+          railHeight,
+          rail.railTopInset,
+          railBottom,
           hasContextualBack,
+          compact,
         )
       : fitsNavigationRailSegment(
-          height,
-          candidate.railTopInset,
-          bottomInset ?? 0,
+          railHeight,
+          rail.railTopInset,
+          railBottom,
           navigationCount *
             (NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT +
               NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING),
-        )
-    : false;
-  const pageLayout = candidate
-    ? pageActionRailLayout({
-        height,
-        top: candidate.railTopInset,
-        bottom: bottomInset ?? 0,
+        );
+    const pin = rail.railSide !== 'left' && hasContextualBack;
+    const measure = (pinContextualBack: boolean) =>
+      pageActionRailLayout({
+        height: railHeight,
+        top: rail.railTopInset,
+        bottom: railBottom,
         rootTabs,
         navigationCount,
         actionCount,
+        actions,
         hasContextualBack,
-        pinContextualBack: candidate.railSide !== 'left' && hasContextualBack,
-      })
-    : undefined;
-  const fits = navFits && pageLayout?.fits === true;
+        pinContextualBack,
+        compact,
+      });
+    const pinned = measure(pin);
+    if (
+      pin &&
+      rootTabs &&
+      actions.some(action => action.railAnchor === 'top')
+    ) {
+      const clustered = measure(false);
+      const clusterActions = splitPageActions(actions, clustered.capacity);
+      const mixed =
+        clusterActions.visible.some(action => action.railAnchor === 'top') &&
+        (clusterActions.overflow.length > 0 ||
+          clusterActions.visible.some(action => action.railAnchor !== 'top'));
+      const pinnedDirect = splitPageActions(actions, pinned.capacity).visible
+        .length;
+      // Keep both groups reachable when fitting the Back neighbor would
+      // replace a direct action with More. Use the existing tab/Back group.
+      if (
+        clustered.fits &&
+        mixed &&
+        clusterActions.visible.length > pinnedDirect
+      ) {
+        return { fits: navFits, pageLayout: clustered, pinRightBack: false };
+      }
+    }
+    return {
+      fits: navFits && pinned.fits,
+      pageLayout: pinned,
+      pinRightBack: pin,
+    };
+  };
+  const keyboardOccludes = keyboardHeight > 0;
+  const active = candidate && allocationAt(candidate, height, bottomInset ?? 0);
+  const nominal =
+    candidate && keyboardOccludes
+      ? allocationAt(
+          candidate,
+          candidate.windowHeight,
+          candidate.railBottomInset,
+        )
+      : active;
+  const pageLayout = active?.pageLayout;
+  const fits = active?.fits === true && nominal?.fits === true;
   // A genuine compact window still falls back normally. Only an otherwise
   // usable rail can be retained while the transient keyboard covers it.
   const keyboardSuspended = Boolean(
-    candidate &&
-    keyboardHeight > 0 &&
-    !fits &&
-    pageActionRailLayout({
-      height: candidate.windowHeight,
-      top: candidate.railTopInset,
-      bottom: candidate.railBottomInset,
-      rootTabs,
-      navigationCount,
-      actionCount,
-      hasContextualBack,
-    }).fits,
+    !compact && keyboardOccludes && !fits && nominal?.fits,
   );
   const rightLayout = fits || keyboardSuspended ? candidate : undefined;
   // Top and bottom rail anchors split one non-root dock; other layouts keep the legacy frame.
@@ -93,6 +136,9 @@ export function navigationRailPresentation(
   return {
     rightLayout,
     keyboardSuspended,
+    pinRightBack: keyboardSuspended
+      ? candidate?.railSide !== 'left'
+      : active?.pinRightBack === true,
     pageLayout,
     pageDock,
     height: rightLayout ? height : 0,

@@ -1,0 +1,164 @@
+import { mockNativeModulePerTest } from '../../../../test-support/installNativeModule';
+import {
+  SYNTHETIC_HEALTH_END_AT,
+  SYNTHETIC_HEALTH_TIME_ZONE,
+} from '../../../healthEvidence/healthContext/testSupport/healthToolLatency/syntheticHealthShapes';
+import { APPLE_TURN_SCENARIOS } from './appleTurnScenarios';
+import { checkAppleTurnCounts } from './appleTurnCountCheck';
+import {
+  appleHealthInstructionsPlanId,
+  findFirstHealthAnswerGeneration,
+  firstHealthAnswerInstructions,
+  healthContextOnlyBenchmarkRunner,
+  type HealthInstructionWitness,
+} from './appleTurnHealthInstructions';
+import { createAppleTurnNativeModule } from './appleTurnNativeModule';
+import { spawnAppleTurnHost } from './appleTurnTransport';
+import { machineLoad, shiftedClock } from './appleTurnBenchSupport';
+
+jest.mock('../../../providers/apple/serializeRequest', () => {
+  const actual = jest.requireActual(
+    '../../../providers/apple/serializeRequest',
+  );
+  const { trackAppleSerializer } = jest.requireActual(
+    './appleTurnNativeModule',
+  );
+  return trackAppleSerializer(actual);
+});
+const install = mockNativeModulePerTest('AppleFoundationModelsModule');
+const { env } = require('node:process') as typeof import('node:process');
+const { createHash } = require('node:crypto') as typeof import('node:crypto');
+const fs = require('node:fs') as typeof import('node:fs');
+const { join } = require('node:path') as typeof import('node:path');
+jest.setTimeout(6 * 60 * 60_000);
+
+test('counts the first actual health-context-only answer through the real SDK', async () => {
+  const executable = env.OROT_APPLE_TURN_HOST;
+  const out = env.OROT_APPLE_TURN_OUT;
+  const revision = env.OROT_APPLE_TURN_COMMIT ?? '';
+  const rounds = Number(env.OROT_APPLE_TURN_ROUNDS ?? 3);
+  if (
+    !executable ||
+    !out ||
+    !/^[a-f0-9]{40}$/.test(revision) ||
+    !Number.isSafeInteger(rounds) ||
+    rounds < 1 ||
+    env.OROT_APPLE_TURN_SCENARIOS ||
+    env.OROT_APPLE_TURN_REAL_CLOCK === '1' ||
+    env.OROT_APPLE_TURN_PLAN !== appleHealthInstructionsPlanId
+  )
+    throw new RangeError(
+      'Run only the fixed, clean health-instruction plan through bench:apple-turns.',
+    );
+  const scenario = APPLE_TURN_SCENARIOS.find(s => s.id === 'health-lookup')!;
+  const fixtureHash = createHash('sha256');
+  for (const name of ['syntheticHealthFixture', 'syntheticHealthShapes']) {
+    const fixture = require.resolve(
+      '../../../healthEvidence/healthContext/testSupport/healthToolLatency/' +
+        name,
+    );
+    const body = fs.readFileSync(fixture);
+    fixtureHash.update(name + ':' + body.length + ':').update(body);
+  }
+  const seal = createHash('sha256')
+    .update(
+      JSON.stringify({
+        id: appleHealthInstructionsPlanId,
+        rounds,
+        fixtureDays: 30,
+        fixtureEndAt: SYNTHETIC_HEALTH_END_AT,
+        fixtureTimeZone: SYNTHETIC_HEALTH_TIME_ZONE,
+        fixtureSources: fixtureHash.digest('hex'),
+        clock: 'fixture-end-plus-three-hours-per-sample',
+        scope: 'canonical-health-context-only',
+        scenario,
+      }),
+    )
+    .digest('hex');
+  const transport = spawnAppleTurnHost(executable);
+  const native = createAppleTurnNativeModule(transport);
+  install(native.module);
+  const samples: {
+    round: number;
+    witness: HealthInstructionWitness;
+    loadBefore: ReturnType<typeof machineLoad>;
+    loadAfter: ReturnType<typeof machineLoad>;
+  }[] = [];
+  try {
+    expect((await transport.availability()).status).toBe('available');
+    const { runRagConversationTurn } =
+      require('../../service') as typeof import('../../service');
+    const { appleTurnServices, runAppleTurn } =
+      require('./appleTurnRun') as typeof import('./appleTurnRun');
+    const { appleContextTokenCounter } =
+      require('../../../providers/apple/contextTokenCounter') as typeof import('../../../providers/apple/contextTokenCounter');
+    const { withSyntheticHealthDatabase } =
+      require('../../../healthEvidence/healthContext/testSupport/healthToolLatency/healthToolLatency') as typeof import('../../../healthEvidence/healthContext/testSupport/healthToolLatency/healthToolLatency');
+    await withSyntheticHealthDatabase(30, async db => {
+      const services = await appleTurnServices(
+        db,
+        healthContextOnlyBenchmarkRunner(runRagConversationTurn),
+      );
+      for (let round = 1; round <= rounds; round++) {
+        const loadBefore = machineLoad();
+        const restoreClock = shiftedClock(
+          Date.parse(SYNTHETIC_HEALTH_END_AT) + 3 * 3_600_000,
+        );
+        try {
+          await runAppleTurn(services, scenario, round);
+        } finally {
+          restoreClock();
+        }
+        const generations = await transport.drain();
+        const bridge = native.peek();
+        const selected = findFirstHealthAnswerGeneration({
+          bridge,
+          generations,
+        });
+        let verified: import('./appleTurnTransport').HostGeneration | undefined;
+        if (selected.status === 'selected') {
+          try {
+            const counts = await checkAppleTurnCounts(
+              native,
+              appleContextTokenCounter,
+              [selected.generation],
+            );
+            if (counts.verifiedGenerations === 1)
+              verified = selected.generation;
+          } catch {
+            // Save the closed unverified sample rather than substitute a request.
+          }
+        }
+        expect(await transport.drain()).toEqual([]);
+        native.take();
+        samples.push({
+          round,
+          witness: firstHealthAnswerInstructions(
+            { bridge, generations },
+            verified,
+          ),
+          loadBefore,
+          loadAfter: machineLoad(),
+        });
+      }
+    });
+  } finally {
+    await transport.close();
+  }
+  expect(native.rejected()).toEqual([]);
+  fs.mkdirSync(out, { recursive: true });
+  fs.writeFileSync(
+    join(out, 'apple-health-instructions.json'),
+    JSON.stringify(
+      {
+        plan: { id: appleHealthInstructionsPlanId, sha256: seal },
+        sourceRevision: revision,
+        samples,
+      },
+      null,
+      1,
+    ),
+  );
+  // Keep evidence for unresolved attribution but do not claim a smaller count.
+  expect(samples.every(s => s.witness.status === 'measured')).toBe(true);
+});

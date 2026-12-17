@@ -9,14 +9,12 @@ import { ComposerInlineAction } from './ComposerInlineAction';
 import { styles as composerStyles } from './ConversationScreen.styles';
 import type { PhotoDraftFailure } from './conversationPhotoTypes';
 import { appSpacing } from '../layout/appSpacing';
-import { appRadii } from '../layout/appRadii';
 
-const defaultThumbnailSize = 72;
-const compactThumbnailSize = 56;
-
-export function conversationPhotoTrayHeight(compact: boolean) {
-  return (compact ? compactThumbnailSize : defaultThumbnailSize) + 14;
-}
+import {
+  ConversationAttachmentTray,
+  ConversationAttachmentTile,
+  type ComposerDocumentAttachment,
+} from './ConversationAttachmentTray';
 
 export interface ConversationPhotoAttachmentProps {
   readonly status: 'empty' | 'preparing' | 'ready' | 'transferring' | 'error';
@@ -40,6 +38,7 @@ export interface ConversationPhotoAttachmentProps {
   readonly onSelect: () => void;
   readonly onRemove: () => void;
   readonly children?: ReactNode;
+  readonly documents?: readonly ComposerDocumentAttachment[];
 }
 
 /** Renders only draft controls; selecting a photo never triggers a conversation send. */
@@ -68,6 +67,7 @@ export function ConversationPhotoAttachment({
   onSelect,
   onRemove,
   children,
+  documents,
 }: ConversationPhotoAttachmentProps) {
   const viewableURI =
     hasPhoto && status === 'ready' && deliveryMode === 'image' && !disabled
@@ -94,52 +94,42 @@ export function ConversationPhotoAttachment({
       {viewableURI && openedURI && previews.includes(openedURI) ? (
         <ConversationPhotoViewer photoURI={openedURI} onClose={closeViewer} />
       ) : null}
-      {hasPhoto ? (
-        <View style={styles.previewRow} testID="conversation-photo-tray">
-          {previews.map((uri, index) => (
-            <View
-              key={index}
-              style={[
-                styles.previewFrame,
-                compact && styles.compactPreviewFrame,
-              ]}
-            >
-              {uri ? (
-                <Pressable
-                  accessible={Boolean(viewableURI)}
-                  accessibilityRole="button"
-                  accessibilityLabel={t('ragConversation.photo.openFullScreen')}
-                  disabled={!viewableURI}
-                  onPress={() => setOpenedURI(uri)}
-                  style={styles.preview}
-                >
-                  <Image
-                    accessibilityLabel={t('ragConversation.photo.preview')}
-                    resizeMode="cover"
-                    source={{ uri }}
-                    style={styles.preview}
-                    testID="conversation-photo-preview"
-                  />
-                </Pressable>
-              ) : (
-                <AppSymbol name="photo" color={appColors.secondary} />
-              )}
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={t('ragConversation.photo.remove')}
+      <ConversationAttachmentTray compact={compact} documents={documents}>
+        {hasPhoto
+          ? previews.map((uri, index) => (
+              <ConversationAttachmentTile
+                key={index}
+                compact={compact}
                 disabled={disabled}
-                accessibilityState={{ disabled }}
-                onPress={onRemoveAt ? () => onRemoveAt(index) : onRemove}
-                style={styles.removeTarget}
+                removeLabel={t('ragConversation.photo.remove')}
+                onRemove={onRemoveAt ? () => onRemoveAt(index) : onRemove}
               >
-                <View pointerEvents="none" style={styles.removeIcon}>
-                  <AppSymbol name="xmark" color={appColors.text} size={13} />
-                </View>
-              </Pressable>
-            </View>
-          ))}
-        </View>
-      ) : null}
+                {uri ? (
+                  <Pressable
+                    accessible={Boolean(viewableURI)}
+                    accessibilityRole="button"
+                    accessibilityLabel={t(
+                      'ragConversation.photo.openFullScreen',
+                    )}
+                    disabled={!viewableURI}
+                    onPress={() => setOpenedURI(uri)}
+                    style={styles.preview}
+                  >
+                    <Image
+                      accessibilityLabel={t('ragConversation.photo.preview')}
+                      resizeMode="cover"
+                      source={{ uri }}
+                      style={styles.preview}
+                      testID="conversation-photo-preview"
+                    />
+                  </Pressable>
+                ) : (
+                  <AppSymbol name="photo" color={appColors.secondary} />
+                )}
+              </ConversationAttachmentTile>
+            ))
+          : null}
+      </ConversationAttachmentTray>
       {/* Preparation still locks the controls; image transfer disclosure stays in settings consent. */}
       {(status === 'transferring' && !sendingInTranscript) ||
       status === 'error' ? (
@@ -156,11 +146,6 @@ export function ConversationPhotoAttachment({
       {status === 'ready' && (!deliveryReady || !deliveryMode) ? (
         <Text accessibilityLiveRegion="polite" style={styles.status}>
           {t('ragConversation.photo.unavailable')}
-        </Text>
-      ) : null}
-      {status === 'ready' && deliveryReady && deliveryMode === 'ocr' ? (
-        <Text style={styles.status}>
-          {t('ragConversation.photo.ocrDisclosure')}
         </Text>
       ) : null}
       {cleanupPending && onRetryCleanup ? (
@@ -199,44 +184,7 @@ export function ConversationPhotoAttachment({
 }
 
 const styles = StyleSheet.create({
-  previewRow: {
-    flexDirection: 'row',
-    gap: appSpacing.sm,
-    paddingTop: appSpacing.compact,
-    paddingHorizontal: appSpacing.md,
-    paddingBottom: appSpacing.xs,
-  },
-  previewFrame: {
-    width: defaultThumbnailSize,
-    height: defaultThumbnailSize,
-    borderRadius: appRadii.md,
-    overflow: 'hidden',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: appColors.surface,
-  },
   preview: { width: '100%', height: '100%' },
-  compactPreviewFrame: {
-    width: compactThumbnailSize,
-    height: compactThumbnailSize,
-  },
-  removeTarget: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    width: 44,
-    height: 44,
-    alignItems: 'flex-end',
-    padding: appSpacing.xs,
-  },
-  removeIcon: {
-    width: 22,
-    height: 22,
-    borderRadius: appRadii.full,
-    backgroundColor: appColors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   retry: {
     minHeight: 44,
     justifyContent: 'center',

@@ -24,7 +24,11 @@ jest.mock('react-native/Libraries/ReactNative/requireNativeComponent', () => {
             accessibilityRole: 'button',
             accessibilityLabel: props.actionLabel,
             accessibilityHint: props.actionHint,
-            accessibilityState: { disabled: props.disabled, busy: props.busy },
+            accessibilityState: {
+              disabled: props.disabled,
+              busy: props.busy,
+              ...(props.actionSelected ? { selected: true } : {}),
+            },
             onPress: props.onGlassIconPress,
           });
         };

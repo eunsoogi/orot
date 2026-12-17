@@ -34,6 +34,7 @@ export default function ProviderSelectionScreen({
   selectionStore,
   chatGPTSetup,
   apiKeyCatalog,
+  responsesPicker,
   onBack,
   onSelectionCommitted,
   onNavigationStateChange,
@@ -104,7 +105,7 @@ export default function ProviderSelectionScreen({
       currentPendingOption,
       confirmationOption,
       searchChoices: search.choices,
-      mealRecords: search.mealChoice.value,
+      mealGeneration: search.mealGeneration,
       saving,
       setSaving,
       setSaveError,
@@ -142,7 +143,6 @@ export default function ProviderSelectionScreen({
         featureLayout={featureSections}
         inlineConsent={!unifiedReview}
         searchChoices={unifiedReview ? undefined : search.choices}
-        mealChoice={unifiedReview ? search.mealChoice : undefined}
         searchReviewStatus={search.status}
         onSearchChoices={search.change}
         selectedFile={unifiedReview ? selectedFile : undefined}
@@ -191,6 +191,8 @@ export default function ProviderSelectionScreen({
             <>
               <FeatureLanguageModelPicker
                 testID="conversation-feature-model"
+                feature="conversation"
+                {...responsesPicker}
                 options={options}
                 cached={displayedCache}
                 saved={savedSelection}

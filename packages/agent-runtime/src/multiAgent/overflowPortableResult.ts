@@ -1,5 +1,5 @@
 import type { LanguageModelRequest } from '@orot/model-runtime';
-import { fitsAnalysisContext, nativeAnalysisWindow } from './analysisContextBudget';
+import { fitsRoutedAnalysisContext, nativeAnalysisWindow } from './analysisContextBudget';
 import type { TaskResponderInput } from './contracts';
 import { nativeToolMessagesForRequest, withNativeTools } from './nativeTools';
 import { buildTaskRequest } from './requests';
@@ -30,7 +30,12 @@ export async function buildOverflowPortableResult<T>(
   )
     return;
   const fits = (request: LanguageModelRequest) =>
-    fitsAnalysisContext(request, providerWindow, state.budget.contextWindowTokens);
+    fitsRoutedAnalysisContext(
+      request,
+      options.execution.remoteProcessing,
+      providerWindow,
+      state.budget.contextWindowTokens,
+    );
   if (fits(offered)) return;
   const receipts = nativeToolMessagesForRequest(context.nativeToolMessages).slice(-4);
   for (const index of [0, 2]) {

@@ -1,3 +1,4 @@
+import { featureResponsesProcessingOptions } from '../testSupport/featurePhotoProcessingOptions';
 import { providerProcessingLocation } from '@orot/model-runtime';
 import type { AppleAvailabilityStatus } from '@orot/provider-apple';
 import { calendarDecisionsModel } from '@orot/provider-openai';
@@ -49,6 +50,11 @@ const enumeratedSites: Readonly<Record<string, number>> = {
   'providers/selection/privateCloudCompute.ts': 1,
   'providers/apiKey/apiKeySelectionOptions.ts': 2,
   'providers/calendarDecisions/calendarDecisionsAdapter.ts': 1,
+  'providers/calendarDecisions/mealPhotoDecisionsAdapter.ts': 1,
+  'providers/openAiResponses/openAiResponsesMenuAdapter.ts': 1,
+  'providers/openAiResponses/openAiResponsesConversationOptions.ts': 1,
+  'providers/apiKey/closedDecisions/calendarOption.ts': 1,
+  'providers/apiKey/closedDecisions/dietPhotoAdapter.ts': 1,
   'providers/selection/unavailablePrivateCloudComputeVoiceOption.ts': 1,
 };
 /** Sites that copy an existing option's value or describe no model adapter. */
@@ -179,6 +185,7 @@ async function everySelectableOption(): Promise<ProviderSelectionOption[]> {
     VoiceSettingsUnavailablePccOption().props.option as ProviderSelectionOption,
     unavailablePrivateCloudComputeVoiceOption(),
   );
+  options.push(...(await featureResponsesProcessingOptions()));
   return options;
 }
 

@@ -1,0 +1,62 @@
+import { useCallback, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { t } from '../i18n';
+import {
+  ConfirmActionSheetSurface,
+  type ConfirmActionSheetAction,
+} from '../layout/ConfirmActionSheetSurface';
+import { appColors } from '../layout/appColors';
+import { NavigationModal } from '../navigation/NavigationModal';
+import { NavigationSheetGrabber } from '../navigation/NavigationSheetGrabber';
+
+/** One presentation for Conversation references. Each picker still owns all reads,
+ * pending selection and cancellation; native dismissal is never a selection. */
+export function ConversationReferencePickerSheet({
+  close,
+  cancel,
+  dockTestID,
+  windowTestID,
+  children,
+}: {
+  readonly close: () => void;
+  readonly cancel: Pick<ConfirmActionSheetAction, 'id' | 'testID'>;
+  readonly dockTestID: string;
+  readonly windowTestID: string;
+  readonly children: ReactNode;
+}) {
+  const active = useRef(false);
+  useLayoutEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+    };
+  }, []);
+  const closeCurrent = useCallback(() => {
+    // A swipe, accessibility escape and the close button can report the same
+    // dismissal; an earlier native sheet cannot retire a newly opened picker.
+    if (!active.current) return;
+    active.current = false;
+    close();
+  }, [close]);
+  return (
+    <NavigationModal
+      visible
+      // Keep UIKit's drag path on Duo as well as regular iPhone. The measured
+      // surface below decides which rail actually fits inside the modal window.
+      presentationStyle="pageSheet"
+      allowSwipeDismissal
+      onRequestClose={closeCurrent}
+      testID={windowTestID + '-sheet'}
+    >
+      <ConfirmActionSheetSurface
+        backgroundColor={appColors.surface}
+        cancel={{ ...cancel, label: t('ragConversation.recording.close') }}
+        onCancel={closeCurrent}
+        dockTestID={dockTestID}
+        windowTestID={windowTestID}
+      >
+        <NavigationSheetGrabber testID={windowTestID + '-grabber'} />
+        {children}
+      </ConfirmActionSheetSurface>
+    </NavigationModal>
+  );
+}

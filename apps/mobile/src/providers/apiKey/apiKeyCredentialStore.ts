@@ -125,8 +125,8 @@ export function createApiKeyCredentialStore(
         return null;
       return stored.apiKey;
     },
-    subscribe(listener: () => void): () => void {
-      return mutation.subscribe(listener);
+    subscribe(listener: () => void, settled?: () => void): () => void {
+      return mutation.subscribe(listener, settled);
     },
     /** Witness for settings review: a key change during review aborts it. */
     credentialMutation: {

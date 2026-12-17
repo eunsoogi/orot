@@ -1,3 +1,4 @@
+import { anthropicModelCapabilities } from './anthropicModelCapabilities';
 import { declaredContextWindow } from '../selection/contextWindow';
 import type { ToolCall } from '@orot/model-runtime';
 import { providerFailure } from '@orot/model-runtime';
@@ -5,7 +6,10 @@ import type { ApiKeyWireFormat } from './apiKeyProviderTypes';
 import { parseCitedSearch } from './anthropicSearch';
 import { createAnthropicStreamDecoder } from './anthropicStreamDecoder';
 import { buildAnthropicDocumentRequest } from './apiKeyDocumentRequest';
-import { anthropicRequestBody } from './anthropicRequestBody';
+import {
+  anthropicRequestBody,
+  anthropicResponseConfig,
+} from './anthropicRequestBody';
 import {
   classifyHttpStatus,
   completeResponse,
@@ -13,7 +17,7 @@ import {
   isRecord,
   isSafeModelId,
   malformed,
-  usageFrom,
+  splitInputUsageFrom,
 } from './wireJson';
 
 /** Anthropic Messages API wire format.
@@ -43,22 +47,6 @@ const finishReasons = {
   tool_use: 'tool_calls',
 } as const;
 
-// The models endpoint reports nested support flags, not booleans on the model.
-function modelFeatures(value: unknown) {
-  if (!isRecord(value)) return {};
-  const search = isRecord(value.server_tools)
-    ? value.server_tools.web_search
-    : undefined;
-  return {
-    ...(isRecord(value.image_input) && value.image_input.supported === true
-      ? { directPhoto: true as const }
-      : {}),
-    ...(isRecord(search) && search.supported === true
-      ? { publicSearch: true as const }
-      : {}),
-  };
-}
-
 export const anthropicMessagesWire: ApiKeyWireFormat = {
   modelsRequest(apiKey, pageToken) {
     const query = pageToken
@@ -77,7 +65,7 @@ export const anthropicMessagesWire: ApiKeyWireFormat = {
         ? [
             {
               id: entry.id,
-              ...modelFeatures(entry.capabilities),
+              ...anthropicModelCapabilities(entry.capabilities),
               ...declaredContextWindow(entry.max_input_tokens),
               displayName:
                 typeof entry.display_name === 'string' &&
@@ -102,7 +90,7 @@ export const anthropicMessagesWire: ApiKeyWireFormat = {
       body: JSON.stringify(anthropicRequestBody(modelId, request)),
     };
   },
-  photoRequest(key, model, text, photos) {
+  photoRequest(key, model, text, photos, responseFormat) {
     return {
       url: baseUrl + '/messages',
       method: 'POST',
@@ -110,6 +98,7 @@ export const anthropicMessagesWire: ApiKeyWireFormat = {
       body: JSON.stringify({
         model,
         max_tokens: 2048,
+        ...anthropicResponseConfig(responseFormat),
         messages: [
           {
             role: 'user',
@@ -208,7 +197,7 @@ export const anthropicMessagesWire: ApiKeyWireFormat = {
       }
     }
     const usage = isRecord(json.usage)
-      ? usageFrom(json.usage.input_tokens, json.usage.output_tokens)
+      ? splitInputUsageFrom(json.usage)
       : undefined;
     return completeResponse(
       { text, toolCalls, finishReason, ...(usage ? { usage } : {}) },

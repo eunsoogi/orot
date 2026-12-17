@@ -27,6 +27,7 @@ export type AppNavigationRoute =
   | 'settings-accounts'
   | SettingsAccountDetailRoute
   | 'settings-display-mode'
+  | 'settings-diet'
   | 'settings-privacy'
   | 'settings-privacy-policy'
   | 'settings-data-sources'

@@ -8,7 +8,7 @@ import { mealPhotoStampRequest } from './mealPhotoStamps';
 import type { MealPhotoFiles } from './mealPhotoNative';
 import { useMealCardStampViewport } from './useMealCardStampViewport';
 import type { useMealPhotoPager } from './useMealPhotoPager';
-import { useMealPhotoStamps } from './useMealPhotoStamps';
+import { useMealCardStamp } from './useMealCardStamp';
 
 type Props = {
   repository: DietRepository | undefined;
@@ -17,6 +17,7 @@ type Props = {
   pager: ReturnType<typeof useMealPhotoPager>;
   selected?: boolean;
   current: (() => boolean) | undefined;
+  retainSettled?: () => boolean;
   onDragStart: () => void;
   onPhotoLoading: (loading: boolean) => void;
 };
@@ -49,6 +50,7 @@ function SavedMealCardPhotos({
   pager,
   selected,
   current,
+  retainSettled,
   onDragStart,
   onPhotoLoading,
 }: {
@@ -58,28 +60,31 @@ function SavedMealCardPhotos({
   pager: ReturnType<typeof useMealPhotoPager>;
   selected?: boolean;
   current: () => boolean;
+  retainSettled?: () => boolean;
   onDragStart: () => void;
   onPhotoLoading: (loading: boolean) => void;
 }) {
   const viewport = useMealCardStampViewport(current);
   const currentPhoto = stored.photos[pager.page];
   const photoId = currentPhoto?.id;
-  const stamps = useMealPhotoStamps(repository, stored, {
-    photoId,
+  const stamps = useMealCardStamp(repository, {
+    request: currentPhoto
+      ? mealPhotoStampRequest(currentPhoto, stored.meal)
+      : undefined,
     enabled: Boolean(
       currentPhoto &&
-      mealPhotoStampRequest(currentPhoto, stored.meal) &&
-      files?.[currentPhoto.id] &&
+      (files === null || files[currentPhoto.id]) &&
       viewport.visible,
     ),
     current: viewport.isCurrent,
+    retainSettled,
   });
   const currentStamp = currentPhoto
     ? mealPhotoPresentationStamp(
         currentPhoto,
         stored.meal,
         stamps,
-        files === null ? null : files[currentPhoto.id],
+        stamps.results || files === null ? null : files[currentPhoto.id],
       )
     : undefined;
   const loading = currentStamp?.status === 'preparing';

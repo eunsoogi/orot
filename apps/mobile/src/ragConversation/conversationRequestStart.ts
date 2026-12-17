@@ -75,9 +75,13 @@ export function prepareConversationRequest(
   const change: Partial<ConversationSession> = {
     preparingQuickChoice: undefined,
     ...(restorePromptToComposer ? { draft: '' } : {}),
-    title: session.messages.length
-      ? session.title
-      : (question || t('ragConversation.photo.message')).slice(0, 36),
+    // A reopened saved conversation keeps its saved title, as History lists it.
+    title:
+      session.messages.length ||
+      (session.savedHistoryDisplay?.length &&
+        session.title !== copy.newConversation)
+        ? session.title
+        : (question || t('ragConversation.photo.message')).slice(0, 36),
     messages: [
       ...session.messages.filter(
         message =>

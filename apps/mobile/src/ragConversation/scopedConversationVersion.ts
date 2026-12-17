@@ -1,9 +1,34 @@
-/** Decode only pinned Conversation bases; this conveys no authority. */
+// Freeze exact on-disk policy identities. A recognized identity conveys no permission.
+const scopedBases = new Set([
+  '75',
+  '76',
+  '84',
+  '85',
+  '84-ordered',
+  '85-ordered',
+  '86',
+  '87',
+  '88',
+  '89',
+  '88-ordered',
+  '89-ordered',
+  '86p1',
+  '87p1',
+  '88p1',
+  '89p1',
+  '88-ordered-p1',
+  '89-ordered-p1',
+  '75-prefix',
+  '84-ordered-prefix',
+  '85-ordered-prefix',
+  '86p1-prefix',
+  '88-ordered-p1-prefix',
+  '89-ordered-p1-prefix',
+]);
+
+/** Decode only pinned Conversation bases and a canonical six-bit profile. */
 export function scopedConversationVersion(version: string) {
-  const match =
-    /^79:(75|76|8[45](?:-ordered)?|8[67](?:p1)?|8[89](?:p1|-ordered(?:-p1)?)?):([01]{6})$/u.exec(
-      version,
-    );
-  if (!match || match[0] !== version) return;
+  const match = /^79:([^:]+):([01]{6})$/u.exec(version);
+  if (!match || match[0] !== version || !scopedBases.has(match[1]!)) return;
   return { base: match[1]!, profile: match[2]! };
 }
