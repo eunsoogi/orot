@@ -150,7 +150,6 @@ final class DateSelectionSheetController: UIViewController, UISheetPresentationC
     required init?(coder _: NSCoder) {
         nil
     }
-
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .systemBackground
@@ -205,13 +204,16 @@ final class DateSelectionSheetController: UIViewController, UISheetPresentationC
         announcedTitle = true
         UIAccessibility.post(notification: .screenChanged, argument: copy.title)
     }
-
     func updateRail(_ rail: DateSelectionSheetRail?) {
         guard rail != self.rail else { return }
         self.rail = rail
         actionHost?.rail = rail
     }
 
+    override func accessibilityPerformEscape() -> Bool {
+        cancelled()
+        return true
+    }
     private func cancelled() {
         dismissAndFinish(nil)
     }
