@@ -23,8 +23,12 @@ type Run = {
   graphCount: number;
   presentationCount: number;
 };
-const { AsyncLocalStorage } =
-  require('node:async_hooks') as typeof import('node:async_hooks');
+const { AsyncLocalStorage } = require('node:async_hooks') as {
+  AsyncLocalStorage: new <T>() => {
+    getStore(): T | undefined;
+    run<R>(store: T, callback: () => R): R;
+  };
+};
 const context = new AsyncLocalStorage<Run>();
 
 /** Observes only the installed app graph result and the existing acceptance

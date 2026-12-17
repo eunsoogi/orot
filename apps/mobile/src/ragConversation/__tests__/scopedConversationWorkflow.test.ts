@@ -118,8 +118,12 @@ test.each([false, true])(
       [
         'anthropic-api',
         true,
-        (request: LanguageModelRequest) =>
-          anthropicRequestBody('synthetic', request).system,
+        (request: LanguageModelRequest) => {
+          const system = anthropicRequestBody('synthetic', request).system;
+          return Array.isArray(system)
+            ? system.map(block => block.text).join('\n')
+            : system;
+        },
       ],
       [
         'gemini-api',

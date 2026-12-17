@@ -26,10 +26,25 @@ jest.mock('../../../providers/apple/serializeRequest', () => {
   return trackAppleSerializer(actual);
 });
 const install = mockNativeModulePerTest('AppleFoundationModelsModule');
-const { env } = require('node:process') as typeof import('node:process');
-const { createHash } = require('node:crypto') as typeof import('node:crypto');
-const fs = require('node:fs') as typeof import('node:fs');
-const { join } = require('node:path') as typeof import('node:path');
+declare const __dirname: string;
+
+type HostHash = {
+  update(value: string | Uint8Array): HostHash;
+  digest(encoding: 'hex'): string;
+};
+
+const { env } = require('node:process') as {
+  env: Record<string, string | undefined>;
+};
+const { createHash } = require('node:crypto') as {
+  createHash(algorithm: 'sha256'): HostHash;
+};
+const fs = require('node:fs') as {
+  readFileSync(path: string): Uint8Array;
+  mkdirSync(path: string, options: { recursive: boolean }): void;
+  writeFileSync(path: string, data: string): void;
+};
+const { join } = require('node:path') as { join(...parts: string[]): string };
 jest.setTimeout(6 * 60 * 60_000);
 
 test('counts the first actual health-context-only answer through the real SDK', async () => {
@@ -53,9 +68,10 @@ test('counts the first actual health-context-only answer through the real SDK', 
   const scenario = APPLE_TURN_SCENARIOS.find(s => s.id === 'health-lookup')!;
   const fixtureHash = createHash('sha256');
   for (const name of ['syntheticHealthFixture', 'syntheticHealthShapes']) {
-    const fixture = require.resolve(
-      '../../../healthEvidence/healthContext/testSupport/healthToolLatency/' +
-        name,
+    const fixture = join(
+      __dirname,
+      '../../../healthEvidence/healthContext/testSupport/healthToolLatency',
+      name + '.ts',
     );
     const body = fs.readFileSync(fixture);
     fixtureHash.update(name + ':' + body.length + ':').update(body);

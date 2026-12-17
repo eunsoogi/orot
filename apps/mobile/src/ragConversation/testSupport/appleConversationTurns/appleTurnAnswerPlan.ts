@@ -1,7 +1,14 @@
 import type { AppleTurnScenario } from './appleTurnScenarios';
 import type { BenchAnswerKind } from './appleTurnAnswerWitness';
 
-const { createHash } = require('node:crypto') as typeof import('node:crypto');
+type HostHash = {
+  update(value: string | Uint8Array): HostHash;
+  digest(encoding: 'hex'): string;
+};
+
+const { createHash } = require('node:crypto') as {
+  createHash(algorithm: 'sha256'): HostHash;
+};
 const sha256 = (data: string) =>
   createHash('sha256').update(data).digest('hex');
 
@@ -87,7 +94,10 @@ export function appleAnswerKindPlanSeal(
     sampling: 'one-final-graph-outcome-per-id',
     cases: scenarios.map(s => [s.id, s.question]),
   };
-  return Object.freeze({ id: exact.id, sha256: sha256(JSON.stringify(exact)) });
+  return Object.freeze({
+    id: appleAnswerKindPlanId,
+    sha256: sha256(JSON.stringify(exact)),
+  });
 }
 
 type OutcomeRow = {

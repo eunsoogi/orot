@@ -50,6 +50,13 @@ jest.mock('../../../aiFeatures/integration/finishConversationWorkflow', () => {
   return trackBenchmarkPresentation(actual);
 });
 
+declare const __dirname: string;
+
+type HostHash = {
+  update(value: string | Uint8Array): HostHash;
+  digest(encoding: 'hex'): string;
+};
+
 const { env } = require('node:process') as {
   env: Record<string, string | undefined>;
 };
@@ -67,13 +74,19 @@ function answerKindPlan() {
     throw new Error(
       'The answer-kind plan requires exactly one fixed-clock complete cohort and an exact Git revision.',
     );
-  const { createHash } = require('node:crypto') as typeof import('node:crypto');
-  const { readFileSync } = require('node:fs') as typeof import('node:fs');
+  const { createHash } = require('node:crypto') as {
+    createHash(algorithm: 'sha256'): HostHash;
+  };
+  const { readFileSync } = require('node:fs') as {
+    readFileSync(path: string): Uint8Array;
+  };
+  const { join } = require('node:path') as { join(...parts: string[]): string };
   const hash = createHash('sha256');
   for (const name of ['syntheticHealthFixture', 'syntheticHealthShapes']) {
-    const fixture = require.resolve(
-      '../../../healthEvidence/healthContext/testSupport/healthToolLatency/' +
-        name,
+    const fixture = join(
+      __dirname,
+      '../../../healthEvidence/healthContext/testSupport/healthToolLatency',
+      name + '.ts',
     );
     const bytes = readFileSync(fixture);
     hash.update(name + ':' + bytes.length + ':').update(bytes);
