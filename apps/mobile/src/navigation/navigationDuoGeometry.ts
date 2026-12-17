@@ -79,7 +79,24 @@ export function canResolveNavigationDuoRail(
   const window = geometry.windowBounds;
   if (window.width >= window.height || navigationDuoDivisions(geometry).length)
     return true;
-  return observedNavigationSide(geometry) !== undefined;
+  if (observedNavigationSide(geometry) !== undefined) return true;
+
+  // Folded Duo can publish its physical top-right system reservation before
+  // the app rail is mounted. Insets alone cannot prove that reservation.
+  const { left, right } = geometry.safeAreaInsets;
+  return (
+    right > left &&
+    geometry.reservedRegions.some(({ kind, isActive, frame }) =>
+      kind === 'occlusion' &&
+      isActive &&
+      frame.x > window.x + window.width / 2 &&
+      frame.x <= window.x + window.width - right + 0.5 &&
+      Math.abs(frame.x + frame.width - window.x - window.width) <= 0.5 &&
+      Math.abs(frame.y - window.y) <= 0.5 &&
+      frame.height > frame.width &&
+      frame.height < window.height
+    )
+  );
 }
 
 export function observedNavigationSide(geometry: NavigationGeometrySnapshot) {

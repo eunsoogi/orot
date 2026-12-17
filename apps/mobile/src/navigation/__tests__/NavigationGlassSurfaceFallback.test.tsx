@@ -49,7 +49,7 @@ test.each(['left', 'right'] as const)(
   },
 );
 
-test('compact photo viewer renders a single 50pt Close without wrapper padding', async () => {
+test('compact photo viewer renders a single accessible Close in its safe overlay', async () => {
   const close = jest.fn();
   await render(
     <FullScreenPhotoViewer
@@ -60,17 +60,13 @@ test('compact photo viewer renders a single 50pt Close without wrapper padding',
       testID="synthetic-photo"
     />,
   );
-  const fallback = screen.getByTestId('synthetic-photo-close-surface');
-  expect(StyleSheet.flatten(fallback.props.style)).toMatchObject({
-    width: undefined,
-    paddingHorizontal: 0,
-    paddingTop: 0,
-    paddingBottom: 0,
-  });
-  const button = within(fallback).getByRole('button', { name: '사진 닫기' });
+  const controls = screen.getByTestId('synthetic-photo-controls');
+  expect(controls).toHaveProp('pointerEvents', 'box-none');
+  expect(screen.queryByTestId('synthetic-photo-close-surface')).toBeNull();
+  const button = within(controls).getByRole('button', { name: '사진 닫기' });
   expect(StyleSheet.flatten(button.props.style)).toMatchObject({
-    width: 50,
-    height: 50,
+    width: 44,
+    height: 44,
   });
   expect(screen.getAllByRole('button')).toHaveLength(1);
   await fireEvent.press(button);
