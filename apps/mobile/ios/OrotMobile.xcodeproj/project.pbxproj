@@ -337,6 +337,9 @@
 		4D3A1F000000000000000007 /* MealPhotoCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D3A1F000000000000001007 /* MealPhotoCapture.swift */; };
 		4D3A1F00000000000000000B /* MealPhotoDayPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D3A1F00000000000000100B /* MealPhotoDayPreview.swift */; };
 		4D3A1F00000000000000002F /* MealPhotoCardBatch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D3A1F00000000000000102F /* MealPhotoCardBatch.swift */; };
+		CDA333450000000000000001 /* MealPhotoCardDecodedImages.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDA333450000000000000002 /* MealPhotoCardDecodedImages.swift */; };
+		CDA333450000000000000003 /* MealPhotoCardReadAuthority.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDA333450000000000000004 /* MealPhotoCardReadAuthority.swift */; };
+		CDA333450000000000000005 /* MealPhotoCardPixels.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDA333450000000000000006 /* MealPhotoCardPixels.swift */; };
 		4D3A1F00000000000000000C /* MealPhotoVisualSimilarity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D3A1F00000000000000100C /* MealPhotoVisualSimilarity.swift */; };
 		4D3A1F000000000000000008 /* MealPhotoModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D3A1F000000000000001008 /* MealPhotoModule.swift */; };
 		4D3A1F000000000000000009 /* MealPhotoModule.m in Sources */ = {isa = PBXBuildFile; fileRef = 4D3A1F000000000000001009 /* MealPhotoModule.m */; };
@@ -1004,6 +1007,9 @@
 		4D3A1F000000000000001007 /* MealPhotoCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoCapture.swift; path = OrotMobile/MealPhotoCapture.swift; sourceTree = "<group>"; };
 		4D3A1F00000000000000100B /* MealPhotoDayPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoDayPreview.swift; path = OrotMobile/MealPhotoDayPreview.swift; sourceTree = "<group>"; };
 		4D3A1F00000000000000102F /* MealPhotoCardBatch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoCardBatch.swift; path = OrotMobile/MealPhotoCardBatch.swift; sourceTree = "<group>"; };
+		CDA333450000000000000002 /* MealPhotoCardDecodedImages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoCardDecodedImages.swift; path = OrotMobile/MealPhotoCardDecodedImages.swift; sourceTree = "<group>"; };
+		CDA333450000000000000004 /* MealPhotoCardReadAuthority.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoCardReadAuthority.swift; path = OrotMobile/MealPhotoCardReadAuthority.swift; sourceTree = "<group>"; };
+		CDA333450000000000000006 /* MealPhotoCardPixels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoCardPixels.swift; path = OrotMobile/MealPhotoCardPixels.swift; sourceTree = "<group>"; };
 		4D3A1F00000000000000100C /* MealPhotoVisualSimilarity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoVisualSimilarity.swift; path = OrotMobile/MealPhotoVisualSimilarity.swift; sourceTree = "<group>"; };
 		4D3A1F000000000000001008 /* MealPhotoModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MealPhotoModule.swift; path = OrotMobile/MealPhotoModule.swift; sourceTree = "<group>"; };
 		4D3A1F000000000000001009 /* MealPhotoModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = MealPhotoModule.m; path = OrotMobile/MealPhotoModule.m; sourceTree = "<group>"; };
@@ -1516,6 +1522,9 @@
 				4D3A1F000000000000001007 /* MealPhotoCapture.swift */,
 				4D3A1F00000000000000100B /* MealPhotoDayPreview.swift */,
 				4D3A1F00000000000000102F /* MealPhotoCardBatch.swift */,
+				CDA333450000000000000002 /* MealPhotoCardDecodedImages.swift */,
+				CDA333450000000000000004 /* MealPhotoCardReadAuthority.swift */,
+				CDA333450000000000000006 /* MealPhotoCardPixels.swift */,
 				4D3A1F00000000000000100C /* MealPhotoVisualSimilarity.swift */,
 				4D3A1F000000000000001008 /* MealPhotoModule.swift */,
 				4D3A1F000000000000001009 /* MealPhotoModule.m */,
@@ -2568,6 +2577,9 @@
 				4D3A1F000000000000000007 /* MealPhotoCapture.swift in Sources */,
 				4D3A1F00000000000000000B /* MealPhotoDayPreview.swift in Sources */,
 				4D3A1F00000000000000002F /* MealPhotoCardBatch.swift in Sources */,
+				CDA333450000000000000001 /* MealPhotoCardDecodedImages.swift in Sources */,
+				CDA333450000000000000003 /* MealPhotoCardReadAuthority.swift in Sources */,
+				CDA333450000000000000005 /* MealPhotoCardPixels.swift in Sources */,
 				4D3A1F00000000000000000C /* MealPhotoVisualSimilarity.swift in Sources */,
 				4D3A1F000000000000000008 /* MealPhotoModule.swift in Sources */,
 				4D3A1F000000000000000009 /* MealPhotoModule.m in Sources */,
