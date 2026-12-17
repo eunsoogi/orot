@@ -1,9 +1,9 @@
+import { keyboardOutsideNavigationRail } from '../navigation/keyboardOutsideNavigationRail';
 import { useNavigationGeometry } from '../navigation/NavigationGeometryProvider';
 import { useRetainedAttachedRail } from '../navigation/useRetainedAttachedRail';
 import { usePhotoViewerRail } from './usePhotoViewerRail';
 
-/** Local safe-area changes retire modal authority even while the window's
- * ordinary insets and physical rail remain unchanged. */
+/** Keep only this modal's admitted placement and exact keyboard clearance. */
 export function useRetainedMeasuredModalRail(
   insets: Parameters<typeof usePhotoViewerRail>[0],
   allowContainedSheet = false,
@@ -16,5 +16,9 @@ export function useRetainedMeasuredModalRail(
     measured,
     JSON.stringify([insets.top, insets.bottom, scope]),
   );
-  if (rail) return { ...rail.placement, authority: rail.authority };
+  if (rail)
+    return {
+      ...rail.placement,
+      keyboardClear: keyboardOutsideNavigationRail(rail.geometry) === true,
+    };
 }

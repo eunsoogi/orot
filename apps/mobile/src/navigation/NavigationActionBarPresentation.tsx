@@ -30,7 +30,6 @@ export function NavigationActionBarPresentation({
   keyboardHeight,
   keyboardVisible,
   onAction,
-  dispatchRailAuthority,
   primaryAction,
   pageActions = [],
   pageActionsDisabled = false,
@@ -55,6 +54,9 @@ export function NavigationActionBarPresentation({
       ]
     : pageActions;
   const hasRootTabs = actions.some(action => action.rootTab);
+  const activeTab = actions.find(
+    action => action.rootTab && action.selected,
+  )?.id;
   const contextualActionCount = actions.filter(
     action => !action.rootTab && action.id !== 'primary',
   ).length;
@@ -78,7 +80,6 @@ export function NavigationActionBarPresentation({
     chrome.moveSettings,
   );
   const isRightRail = rightLayout !== undefined;
-  const railAuthority = isRightRail ? dispatchRailAuthority : undefined;
   const laneActions = actions.some(action => action.id === 'primary')
     ? actions.filter(action => action.id !== 'primary')
     : actions;
@@ -173,8 +174,7 @@ export function NavigationActionBarPresentation({
     hasRootTabs,
     hasContextualBack,
     railHeight,
-    routeKey,
-    railAuthority,
+    routeKey: isRightRail && activeTab ? routeKey + ':' + activeTab : routeKey,
   });
   const surfacePosition = (
     <NavigationSurfacePosition
@@ -188,6 +188,7 @@ export function NavigationActionBarPresentation({
       }
     >
       <Surface
+        key={routeKey}
         clearChrome
         {...railSurface.navigationRailActionProps(
           displayedNavigation,
@@ -196,7 +197,6 @@ export function NavigationActionBarPresentation({
           isRightRail
             ? 'navigation-right-rail'
             : railSurface.surfaceTestID(Surface),
-          railAuthority,
         )}
         style={isRightRail ? styles.railSurface : undefined}
         bottomHeight={managedBottom ? row.navigationHeight : undefined}

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { NavigationGeometryProvider } from '../../navigation/NavigationGeometryProvider';
 import { DateSelectionSheet } from '../DateSelectionSheet';
 import { sent } from '../testSupport/dateSelectionLanguages';
@@ -37,6 +37,7 @@ test.each(['left', 'right'] as const)(
     const measured = {
       ...wide,
       navigationSide: side,
+      navigationWidth: 48,
       navigationFrame: {
         x: side === 'left' ? 16 : 816,
         y: 42,
@@ -50,8 +51,13 @@ test.each(['left', 'right'] as const)(
       windowWidth: 880,
       windowHeight: 760,
     });
-    await emit({ ...measured, hingeObservationPending: true });
-    expect(sent().rail).toBeNull();
+    await emit({
+      ...measured,
+      navigationSide: undefined,
+      navigationWidth: undefined,
+      navigationFrame: undefined,
+    });
+    expect(sent().rail).toMatchObject({ side });
     await emit({
       ...measured,
       navigationFrame: { ...measured.navigationFrame, x: 400 },
@@ -63,7 +69,7 @@ test.each(['left', 'right'] as const)(
   },
 );
 
-test('an owned date presentation retains one exact pending observation but a new request cannot inherit it', async () => {
+test('an owned date presentation retains unchanged pending placement but a new request cannot inherit it', async () => {
   const onResult = jest.fn();
   const subject = (id: number) => (
     <NavigationGeometryProvider>
@@ -94,16 +100,32 @@ test('an owned date presentation retains one exact pending observation but a new
   await measure({ ...measured, hasHinge: true });
   expect(sent().rail).toMatchObject({
     side: 'right',
-    authority: '788359e3-eaaa-44b6-adf2-343a921ea408',
   });
   await measure({ ...measured, hingeObservationPending: true });
   expect(sent().rail).toMatchObject({
     side: 'right',
-    authority: 'inert:788359e3-eaaa-44b6-adf2-343a921ea408',
   });
+  const anchor = () =>
+    screen.getByTestId('date-selection-sheet-anchor', {
+      includeHiddenElements: true,
+    });
+  const originalAnchor = anchor();
+  const previous = originalAnchor.props.onResult;
   await tree.rerender(subject(2));
+  expect(anchor()).toBe(originalAnchor);
   expect(sent().rail).toBeNull();
+  await act(() => previous({ nativeEvent: { id: 1, date: '2035-06-07' } }));
+  await fireEvent(anchor(), 'result', {
+    nativeEvent: { id: 1, date: '2035-06-07' },
+  });
+  await fireEvent(anchor(), 'result', {
+    nativeEvent: { id: 3, date: '2035-06-07' },
+  });
   expect(onResult).not.toHaveBeenCalled();
+  await fireEvent(anchor(), 'result', {
+    nativeEvent: { id: 2, date: '2035-06-08' },
+  });
+  expect(onResult).toHaveBeenCalledWith({ date: '2035-06-08' });
 });
 
 test('a contained presenter uses the exact physical axis for the native full-window calendar', async () => {
@@ -138,6 +160,5 @@ test('a contained presenter uses the exact physical axis for the native full-win
     windowWidth: 880,
     windowHeight: 760,
     railRightInset: 16,
-    authority: 'inert:unproven',
   });
 });

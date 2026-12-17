@@ -13,7 +13,6 @@ struct DateSelectionSheetRail: Equatable {
     let bottom: CGFloat
     let windowWidth: CGFloat
     let windowHeight: CGFloat
-    let authority: String?
 
     init?(_ payload: NSDictionary?) {
         func measurement(_ name: String) -> CGFloat? {
@@ -36,7 +35,6 @@ struct DateSelectionSheetRail: Equatable {
         self.bottom = bottom
         self.windowWidth = windowWidth
         self.windowHeight = windowHeight
-        authority = payload?["authority"] as? String
     }
 }
 
@@ -50,7 +48,6 @@ final class DateSelectionSheetActionHost: UIView {
         let bottom: CGFloat
         let availableHeight: CGFloat
         let reserved: CGFloat
-        let authority: String?
     }
 
     private static let grabberClearance: CGFloat = 16
@@ -146,6 +143,7 @@ final class DateSelectionSheetActionHost: UIView {
         keyboard.attach(to: window)
         setNeedsLayout()
     }
+
     override func safeAreaInsetsDidChange() {
         super.safeAreaInsetsDidChange()
         setNeedsLayout()
@@ -155,14 +153,11 @@ final class DateSelectionSheetActionHost: UIView {
         super.layoutSubviews()
         let next = measuredPlacement()
         guard next != placement else { return }
-        let wasInert = placement?.authority?.hasPrefix("inert:") == true
-        let inert = next?.authority?.hasPrefix("inert:") == true
         let onRail = next != nil
         let chromeChanged = onRail != (placement != nil)
         placement = next
-        actions.dispatchRailAuthority = next?.authority
-        if inert != wasInert || chromeChanged {
-            let appearance: [String: Any] = ["disabled": inert, "clearChrome": onRail]
+        if chromeChanged {
+            let appearance: [String: Any] = ["clearChrome": onRail]
             actions.actions = descriptors.map { $0.merging(appearance) { _, value in value } } as NSArray
         }
         NSLayoutConstraint.deactivate(compactConstraints + surfaceRailConstraints)
@@ -182,6 +177,7 @@ final class DateSelectionSheetActionHost: UIView {
             NSLayoutConstraint.activate(compactConstraints)
         }
     }
+
     static func canPresentOnPhysicalRail(_ rail: DateSelectionSheetRail?, in window: UIWindow) -> Bool {
         guard let rail, matchesMountedRail(rail, in: window) else { return false }
         return measuredPlacement(
@@ -191,12 +187,12 @@ final class DateSelectionSheetActionHost: UIView {
     }
 
     private func measuredPlacement() -> Placement? {
-        guard let rail, let window,
-              Self.matchesMountedRail(rail, in: window, dockedKeyboard: keyboard.frame(in: window))
-        else { return nil }
+        // The presented host owns its frame after the same-window presentation
+        // was admitted. A missing underlying measurement cannot disable this sheet.
+        guard let rail, let window else { return nil }
         return Self.measuredPlacement(
             rail: rail, windowFrame: window.bounds, hostFrame: convert(bounds, to: window),
-            hostBounds: bounds, safe: safeAreaLayoutGuide.layoutFrame, authority: liveAuthority(rail, in: window),
+            hostBounds: bounds, safe: safeAreaLayoutGuide.layoutFrame, dockedKeyboard: keyboard.frame(in: window),
         )
     }
 
@@ -211,16 +207,10 @@ final class DateSelectionSheetActionHost: UIView {
             : window.bounds.maxX - mounted.frame.maxX
         return abs(rail.railRightInset - edge) <= 1 && dockedKeyboard?.intersects(mounted.frame) != true
     }
-    private func liveAuthority(_ rail: DateSelectionSheetRail, in window: UIWindow) -> String {
-        guard let authority = rail.authority else { return "inert:unproven" }
-        let receipt = authority.hasPrefix("inert:") ? String(authority.dropFirst(6)) : authority
-        return NavigationSurfaceGeometry.matchesAttachedRail(receipt, side: rail.side.rawValue, in: window)
-            ? authority : "inert:unproven"
-    }
 
     private static func measuredPlacement(
         rail: DateSelectionSheetRail, windowFrame: CGRect, hostFrame: CGRect,
-        hostBounds: CGRect, safe: CGRect, authority: String? = nil,
+        hostBounds: CGRect, safe: CGRect, dockedKeyboard: CGRect? = nil,
     ) -> Placement? {
         guard abs(windowFrame.width - rail.windowWidth) <= 1,
               abs(windowFrame.height - rail.windowHeight) <= 1,
@@ -234,7 +224,12 @@ final class DateSelectionSheetActionHost: UIView {
         let safeEdge = rail.side == .left ? safe.minX - hostBounds.minX : hostBounds.maxX - safe.maxX
         let reserved = max(0, rail.laneWidth - safeEdge)
         let top = max(rail.top, safe.minY - hostBounds.minY)
-        let bottom = max(rail.bottom, hostBounds.maxY - safe.maxY)
+        var bottom = max(rail.bottom, hostBounds.maxY - safe.maxY)
+        let laneX = rail.side == .left ? windowFrame.minX : windowFrame.maxX - rail.laneWidth
+        let lane = CGRect(x: laneX, y: windowFrame.minY, width: rail.laneWidth, height: windowFrame.height)
+        if let dockedKeyboard, lane.intersects(dockedKeyboard) {
+            bottom = max(bottom, windowFrame.maxY - dockedKeyboard.minY)
+        }
         // Two top-pinned controls share one run. Its trailing spacer is elastic only.
         let required = NavigationRailActionPlacement.contiguousHeight(controlCount: 2, controlHeight: controlSize)
         guard safe.width - reserved >= calendarMinimumWidth,
@@ -242,7 +237,7 @@ final class DateSelectionSheetActionHost: UIView {
         else { return nil }
         return Placement(
             side: rail.side, inset: rail.railRightInset, top: top, bottom: bottom,
-            availableHeight: windowFrame.height, reserved: reserved, authority: authority,
+            availableHeight: windowFrame.height, reserved: reserved,
         )
     }
 }

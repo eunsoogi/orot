@@ -24,11 +24,12 @@ const onError = jest.fn();
 function present(
   layout: NavigationRootLayout = BOTTOM_NAVIGATION_ROOT_LAYOUT,
   remove?: () => void,
+  uri = photoURI,
 ) {
   return (
     <NavigationRootLayoutContext.Provider value={layout}>
       <FullScreenPhotoViewer
-        photoURI={photoURI}
+        photoURI={uri}
         onClose={close}
         onError={onError}
         deletePhoto={

@@ -17,7 +17,7 @@ import {
 } from './navigationLayout';
 import { NavigationRootLayoutContext } from './navigationRootLayout';
 import { useNavigationViewportRailLayout } from './useNavigationViewportRailLayout';
-import { NavigationViewportRailAuthority } from './useRetainedAttachedRail';
+import { ViewportRailKeyboardClear } from './useRetainedAttachedRail';
 import {
   NavigationContentFrameContext,
   resolveNavigationContentFrame,
@@ -62,7 +62,7 @@ export function NavigationViewport({
   const { viewportBounds, measureViewport } = useNavigationViewportMeasurement(
     geometry?.windowBounds,
   );
-  const { layout, authority } = useNavigationViewportRailLayout(
+  const { layout, keyboardClear } = useNavigationViewportRailLayout(
     geometry,
     active,
     Boolean(compact),
@@ -227,9 +227,9 @@ export function NavigationViewport({
                 }
               >
                 <NavigationOverlayLayoutContext.Provider value={actionFrame}>
-                  <NavigationViewportRailAuthority.Provider value={authority}>
+                  <ViewportRailKeyboardClear.Provider value={keyboardClear}>
                     {actionBar}
-                  </NavigationViewportRailAuthority.Provider>
+                  </ViewportRailKeyboardClear.Provider>
                 </NavigationOverlayLayoutContext.Provider>
               </View>
               {compact && (plan.height > 0 || compact.settings) ? (

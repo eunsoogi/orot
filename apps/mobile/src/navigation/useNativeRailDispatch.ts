@@ -1,29 +1,29 @@
-import { useLayoutEffect, useMemo, useRef } from 'react';
+import { useId, useLayoutEffect, useRef } from 'react';
 import type { NavigationGlassActionEventHandler } from './NavigationGlassSurface';
-import { isInertRail } from './useRetainedAttachedRail';
 
-/** An event was accepted by UIKit under one receipt. The JavaScript owner may
- * have changed before delivery, so a committed handler must still match. */
+/** UIKit proves the actual attached control. This opaque JS surface lease
+ * rejects events delivered to a replacement without depending on hinge data. */
 export function useNativeRailDispatch(
   handler: NavigationGlassActionEventHandler | undefined,
-  authority: string | undefined,
-): NavigationGlassActionEventHandler | undefined {
-  const owner = useMemo(() => ({ authority, handler }), [authority, handler]);
-  const committed = useRef<typeof owner | null>(null);
+  measured: boolean,
+) {
+  const id = useId();
+  const actionOwner = measured ? id : undefined;
+  const committed = useRef<{
+    actionOwner?: string;
+    handler?: NavigationGlassActionEventHandler;
+  } | null>(null);
   useLayoutEffect(() => {
+    const owner = { actionOwner, handler };
     committed.current = owner;
     return () => {
-      committed.current = null;
+      if (committed.current === owner) committed.current = null;
     };
-  }, [owner]);
-
-  if (!handler) return;
-  return event => {
-    if (
-      committed.current === owner &&
-      !isInertRail(authority) &&
-      event.nativeEvent.railAuthority === authority
-    )
-      handler(event);
+  }, [actionOwner, handler]);
+  const dispatch: NavigationGlassActionEventHandler = event => {
+    const owner = committed.current;
+    if (owner && owner.actionOwner === event.nativeEvent.railActionOwner)
+      owner.handler?.(event);
   };
+  return { actionOwner, dispatch: handler ? dispatch : undefined };
 }

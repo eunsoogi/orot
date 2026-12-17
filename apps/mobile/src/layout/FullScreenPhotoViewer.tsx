@@ -58,6 +58,7 @@ export function FullScreenPhotoViewer({
       <SafeAreaProvider>
         <NavigationGeometryProvider>
           <PhotoViewerStage
+            key={photoURI}
             photoURI={photoURI}
             imageCache={imageCache}
             onClose={onClose}
@@ -88,7 +89,6 @@ function PhotoViewerStage({
 }) {
   const insets = useSafeAreaInsets();
   const rail = useRetainedMeasuredModalRail(insets);
-  const inert = rail?.authority?.startsWith('inert:') === true;
   const compact = useModalCompactActionLane();
   const top = !rail && compact.top;
   const isDark = useColorScheme() === 'dark';
@@ -113,11 +113,8 @@ function PhotoViewerStage({
           testID: testID + '-delete',
         }
       : undefined;
-  const actions = (remove ? [action, remove] : [action]).map(item =>
-    inert ? { ...item, disabled: true } : item,
-  );
+  const actions = remove ? [action, remove] : [action];
   const activate = (id: string) => {
-    if (inert) return;
     if (id === closeActionId) onClose();
     if (id === deleteActionId && remove) deletePhoto?.onPress();
   };
@@ -126,7 +123,6 @@ function PhotoViewerStage({
       actions={actions}
       isPageDock
       {...modalGlassRailProps(rail)}
-      dispatchRailAuthority={rail?.authority}
       onAction={({ nativeEvent }) => activate(nativeEvent.id)}
       style={
         rail
@@ -152,7 +148,7 @@ function PhotoViewerStage({
       >
         <NavigationActionButton
           accessibilityLabel={closeLabel}
-          disabled={inert}
+          disabled={Boolean(action.disabled)}
           isDarkAppearance={isDark}
           onPress={() => activate(closeActionId)}
           symbol={action.systemImageName}
@@ -163,7 +159,7 @@ function PhotoViewerStage({
         {remove && deletePhoto ? (
           <NavigationActionButton
             accessibilityLabel={remove.accessibilityLabel}
-            disabled={inert}
+            disabled={Boolean(remove.disabled)}
             isDarkAppearance={isDark}
             onPress={() => activate(deleteActionId)}
             symbol={remove.systemImageName}

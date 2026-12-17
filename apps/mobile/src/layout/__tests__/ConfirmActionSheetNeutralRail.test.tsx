@@ -74,28 +74,30 @@ test.each(['left', 'right'] as const)(
     const receipt = '788359e3-eaaa-44b6-adf2-343a921ea405';
     await measure({ ...physical, hasHinge: true });
     expect(dock()).toHaveProp('layoutMode', side);
-    expect(dock()).toHaveProp('dispatchRailAuthority', 'inert:unproven');
+    const owner = dock().props.railActionOwner;
+    expect(owner).toEqual(expect.any(String));
     expect(dock().props.actions[1]).toMatchObject({
       primary: true,
       clearChrome: true,
-      disabled: true,
+      disabled: false,
     });
     expect(mockFallbackChrome.get('confirm')).toBe(true);
     await fireEvent.press(button());
-    expect(confirm).not.toHaveBeenCalled();
+    expect(confirm).toHaveBeenCalledTimes(1);
 
     await measure({
       ...physical,
       hasHinge: true,
       attachedRailReceipt: receipt,
     });
+    expect(dock()).toHaveProp('railActionOwner', owner);
     expect(button()).toBeEnabled();
     expect(dock().props.actions[1]).toMatchObject({
       primary: true,
       clearChrome: true,
     });
     await fireEvent.press(button());
-    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(confirm).toHaveBeenCalledTimes(2);
 
     await measure({ ...physical, hasHinge: false });
     expect(screen.queryByTestId('confirmation-dock')).toBeNull();
@@ -103,6 +105,6 @@ test.each(['left', 'right'] as const)(
     expect(button().props.navigationAction).toMatchObject({ primary: true });
     expect(button().props.navigationAction.clearChrome).toBeUndefined();
     await fireEvent.press(button());
-    expect(confirm).toHaveBeenCalledTimes(2);
+    expect(confirm).toHaveBeenCalledTimes(3);
   },
 );

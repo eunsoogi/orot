@@ -12,7 +12,7 @@ final class NavigationGlassSurfaceView: UIView {
     }
 
     @objc var onAction: RCTBubblingEventBlock?
-    @objc var dispatchRailAuthority: String?
+    @objc var railActionOwner: String?
     @objc var pageMetricsRequest: NSDictionary = [:] {
         didSet { setNeedsLayout() }
     }
@@ -73,7 +73,7 @@ final class NavigationGlassSurfaceView: UIView {
     // The shared renderer keeps its flexible gap behind root tabs when Back is split out.
     let innerActionsSpacer = UIView()
     var renderedActions: [NavigationActionDescriptor] = []
-    private var actionDispatcher: ((String) -> Void)?
+    private var actionDispatcher: ((String, UIButton) -> Void)?
     var contextualButtons: [String: UIButton] = [:]
     var contextualButtonWidthConstraints: [String: NSLayoutConstraint] = [:]
     var contextualButtonFixedWidthConstraints: [String: NSLayoutConstraint] = [:]
@@ -149,7 +149,7 @@ final class NavigationGlassSurfaceView: UIView {
         let isRoot = descriptors.contains(where: \.rootTab)
         let animated = !renderedActions.isEmpty
         renderedActions = descriptors
-        let dispatch: (String) -> Void = { [weak self] id in self?.dispatchOwnedRailAction(id) }
+        let dispatch: (String, UIButton) -> Void = { [weak self] id, button in self?.dispatchOwnedRailAction(id, button: button) }
         actionDispatcher = dispatch
         // Selection updates retain the same indicator rather than fading recreated button backgrounds.
         if wasRoot, isRoot {

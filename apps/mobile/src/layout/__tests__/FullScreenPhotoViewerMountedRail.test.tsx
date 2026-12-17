@@ -9,65 +9,70 @@ import {
   expectCloseOutsideZoom,
   modalGeometry,
   modalSensor,
-  observeModal,
   present,
   rail,
   setPhotoRailViewport,
 } from '../testSupport/fullScreenPhotoRailFixture';
 
-test('fullscreen Close stays singular and does not guess a side after the mounted rail receipt retires', async () => {
+test('fullscreen Close stays singular through a missing presenter receipt and accepts positive loss of its side', async () => {
   setPhotoRailViewport({ width: 880, height: 760, fontScale: 1, scale: 2 });
   await render(present(rail('right')));
-  await observeModal('right');
+  await fireEvent(modalSensor(), 'geometryChange', {
+    nativeEvent: { ...modalGeometry('right'), navigationWidth: 48 },
+  });
   expectCloseOutsideZoom('right');
   await fireEvent(modalSensor(), 'geometryChange', {
     nativeEvent: {
       ...modalGeometry('right'),
       hingeObservationPending: true,
+      navigationWidth: undefined,
+      navigationSide: undefined,
+      navigationFrame: undefined,
       attachedRailReceipt: undefined,
     },
   });
-  expectCloseOutsideZoom('top');
-  await observeModal('right');
-  expectCloseOutsideZoom('right');
+  await fireEvent.press(expectCloseOutsideZoom('right'));
+  expect(close).toHaveBeenCalledTimes(1);
   await fireEvent(modalSensor(), 'geometryChange', {
     nativeEvent: {
       ...modalGeometry('right'),
+      hasHinge: false,
       navigationFrame: undefined,
       navigationSide: undefined,
     },
   });
-  const button = expectCloseOutsideZoom('bottom');
+  const button = expectCloseOutsideZoom('top');
   await fireEvent.press(button);
-  expect(close).toHaveBeenCalledTimes(1);
+  expect(close).toHaveBeenCalledTimes(2);
 });
 
 test.each(['left', 'right'] as const)(
-  'is inert on one same-window %s pending observation and rejects true rotation',
+  'current %s photo actions keep their mounted lease when measurements are pending',
   async side => {
     setPhotoRailViewport({ width: 880, height: 760, fontScale: 1, scale: 2 });
     await render(present(rail(side)));
     expect(screen.getAllByRole('button')).toHaveLength(1);
-    const receipt = 'c1234b85-1234-1234-1234-c1234b851234';
-    const base = { ...modalGeometry(side), attachedRailReceipt: receipt };
+    const base = modalGeometry(side);
     const emit = (nativeEvent: object) =>
       fireEvent(modalSensor(), 'geometryChange', { nativeEvent });
-    await emit(base);
-    expectCloseOutsideZoom(side);
+    await emit({ ...base, attachedRailReceipt: undefined });
+    const surface = () => screen.getByTestId(key + '-close-surface');
+    const owner = surface().props.railActionOwner;
+    expect(owner).toEqual(expect.any(String));
     const pending = {
       ...base,
       hasHinge: undefined,
       hingeObservationPending: true,
     };
     await emit(pending);
-    const button = expectCloseOutsideZoom(side);
-    expect(button).toBeDisabled();
-    const surface = screen.getByTestId(key + '-close-surface');
-    expect(surface).toHaveProp('dispatchRailAuthority', 'inert:' + receipt);
-    await fireEvent(surface, 'action', {
+    expect(surface()).toHaveProp('railActionOwner', owner);
+    expect(expectCloseOutsideZoom(side)).toBeEnabled();
+    await fireEvent(surface(), 'action', {
       nativeEvent: { id: 'page:close-photo' },
     });
     expect(close).not.toHaveBeenCalled();
+    await fireEvent.press(expectCloseOutsideZoom(side));
+    expect(close).toHaveBeenCalledTimes(1);
     await emit({
       ...pending,
       windowBounds: { ...base.windowBounds, width: 760, height: 880 },
@@ -77,58 +82,51 @@ test.each(['left', 'right'] as const)(
   },
 );
 
-function PhotoAfterPresenterMeasurement() {
-  return useNavigationGeometry() ? present(rail('right')) : null;
+function PhotoAfterPresenterMeasurement({
+  uri,
+  remove,
+}: {
+  uri: string;
+  remove: () => void;
+}) {
+  return useNavigationGeometry() ? present(rail('right'), remove, uri) : null;
 }
 
-test('a full-window photo cannot dispatch from a detached or replaced presenter', async () => {
+test('a covered presenter cannot lend a callback to a replaced photo; the current Delete and Close still work', async () => {
   setPhotoRailViewport({ width: 880, height: 760, fontScale: 1, scale: 2 });
-  const first = 'c1234b85-1234-1234-1234-c1234b851234';
-  const fresh = 'c1234b85-1234-1234-1234-c1234b851235';
-  const geometry = modalGeometry('right');
-  await render(
+  const first = jest.fn();
+  const next = jest.fn();
+  const subject = (uri: string, remove: () => void) => (
     <NavigationGeometryProvider>
-      <PhotoAfterPresenterMeasurement />
-    </NavigationGeometryProvider>,
+      <PhotoAfterPresenterMeasurement uri={uri} remove={remove} />
+    </NavigationGeometryProvider>
   );
+  const view = await render(subject('file:///synthetic-first.jpg', first));
+  const geometry = modalGeometry('right');
   await fireEvent(
     screen.getByTestId('navigation-window-geometry-sensor', {
       includeHiddenElements: true,
     }),
     'geometryChange',
-    {
-      nativeEvent: { ...geometry, attachedRailReceipt: first },
-    },
+    { nativeEvent: geometry },
   );
   expect(screen.getByTestId(key).props.presentationStyle).toBe(
     'overFullScreen',
   );
-  const emit = (attachedRailReceipt?: string) =>
-    fireEvent(modalSensor(), 'geometryChange', {
-      nativeEvent: { ...geometry, attachedRailReceipt },
-    });
-  const nativeButton = () => screen.getByTestId(key + '-close-surface');
-  const dispatch = (railAuthority: string) =>
-    fireEvent(nativeButton(), 'action', {
-      nativeEvent: { id: 'page:close-photo', railAuthority },
-    });
-  await emit();
-  expect(expectCloseOutsideZoom('right')).toBeDisabled();
-  expect(nativeButton()).toHaveProp('dispatchRailAuthority', 'inert:unproven');
-  await dispatch(first);
-  expect(close).not.toHaveBeenCalled();
-
-  await emit(first);
-  expect(expectCloseOutsideZoom('right')).toBeEnabled();
-  const agedDispatch = nativeButton().props.onAction;
-  await emit(fresh);
-  await act(() =>
-    agedDispatch({
-      nativeEvent: { id: 'page:close-photo', railAuthority: first },
-    }),
-  );
-  await dispatch(first);
-  expect(close).not.toHaveBeenCalled();
-  await dispatch(fresh);
+  await fireEvent(modalSensor(), 'geometryChange', {
+    nativeEvent: { ...geometry, attachedRailReceipt: undefined },
+  });
+  const native = () => screen.getByTestId(key + '-close-surface');
+  const { railActionOwner, onAction: aged } = native().props;
+  await view.rerender(subject('file:///synthetic-replacement.jpg', next));
+  expect(native()).not.toHaveProp('railActionOwner', railActionOwner);
+  const stale = { nativeEvent: { id: 'page:delete-photo', railActionOwner } };
+  await act(() => aged(stale));
+  await fireEvent(native(), 'action', stale);
+  expect(first).not.toHaveBeenCalled();
+  expect(next).not.toHaveBeenCalled();
+  await fireEvent.press(screen.getByTestId(key + '-delete'));
+  await fireEvent.press(screen.getByTestId(key + '-close'));
+  expect(next).toHaveBeenCalledTimes(1);
   expect(close).toHaveBeenCalledTimes(1);
 });

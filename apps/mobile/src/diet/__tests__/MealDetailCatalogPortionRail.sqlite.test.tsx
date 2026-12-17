@@ -62,7 +62,7 @@ test.each(cases)(
       expect(dock().props.actions[1].primary).toBeUndefined();
       expect(bodySave('queryByRole')).toBeNull();
       expect(screen.getAllByRole('button', { name: '저장' })).toHaveLength(1);
-      const staleAction = dock().props.onAction;
+      const { onAction: staleAction, railActionOwner } = dock().props;
       const amount = () => screen.getByLabelText('내가 먹은 양');
       await fireEvent.changeText(amount(), '0');
       await fireEvent.press(screen.getByTestId('diet-food-portion-rail-save'));
@@ -88,7 +88,7 @@ test.each(cases)(
         staleAction({
           nativeEvent: {
             id: 'page:save-food-portion',
-            railAuthority: geometry.attachedRailReceipt,
+            railActionOwner,
           },
         }),
       );

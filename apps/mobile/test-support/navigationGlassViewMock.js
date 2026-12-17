@@ -120,7 +120,7 @@ jest.mock('react-native/Libraries/ReactNative/requireNativeComponent', () => {
                   onAction?.({
                     nativeEvent: {
                       id: action.id,
-                      railAuthority: props.dispatchRailAuthority,
+                      railActionOwner: props.railActionOwner,
                     },
                   }),
                 testID: action.testID,

@@ -106,21 +106,17 @@ function ConfirmActionSheetBody({
       testID: confirm.testID,
     });
   }
-  const inert = rail?.authority?.startsWith('inert:') === true;
   const activate = (id: string) => {
-    if (inert) return;
     if (id === cancel.id) onCancel();
     if (confirm && id === confirm.id && !confirmDisabled) onConfirm?.();
   };
   const dock = (
     <NavigationGlassSurface
+      key={JSON.stringify([cancel.id, confirm?.id])}
       clearChrome={Boolean(rail)}
-      actions={
-        inert ? actions.map(action => ({ ...action, disabled: true })) : actions
-      }
+      actions={actions}
       isPageDock
       {...modalGlassRailProps(rail)}
-      dispatchRailAuthority={rail?.authority}
       onAction={({ nativeEvent }) => activate(nativeEvent.id)}
       style={rail && [styles.railSurface, { width: rail.controlWidth }]}
       testID={dockTestID}
@@ -144,7 +140,7 @@ function ConfirmActionSheetBody({
           <NavigationActionButton
             key={action.id}
             accessibilityLabel={action.accessibilityLabel}
-            disabled={inert || Boolean(action.disabled)}
+            disabled={Boolean(action.disabled)}
             isDarkAppearance={isDark}
             onPress={() => activate(action.id)}
             primary={action.primary}
@@ -188,11 +184,7 @@ function ConfirmActionSheetBody({
       </SafeAreaView>
       {!rail && compactTop ? (
         <FloatingModalPageActions
-          actions={
-            inert
-              ? actions.map(action => ({ ...action, disabled: true }))
-              : actions
-          }
+          actions={actions}
           onAction={activate}
           insets={insets}
           testID={dockTestID + '-top-lane'}

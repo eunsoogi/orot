@@ -72,6 +72,9 @@ export function createNativeNavigationBindings<Name extends string>({
   }
 
   const onAction: NavigationGlassActionEventHandler = ({ nativeEvent }) => {
+    const live = controller.getSnapshot();
+    if (live.currentRoute !== snapshot.currentRoute || live.isTransitioning)
+      return;
     if (
       nativeEvent.id === 'back' &&
       (snapshot.canGoBack || routeBackAction) &&

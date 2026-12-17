@@ -118,10 +118,15 @@ test.each(cases)(
       await measurePortion(geometry);
       expect(form().getByLabelText('열량 (kcal)')).toHaveDisplayValue('2');
       await fireEvent.changeText(form().getByLabelText('열량 (kcal)'), '0');
+      // An ownerless synthetic callback must not write; the mounted control supplies the owner.
       await act(() =>
         dock().props.onAction({
           nativeEvent: { id: 'page:save-food-nutrition' },
         }),
+      );
+      expect(await f.item()).toMatchObject(item);
+      await fireEvent.press(
+        screen.getByTestId('diet-food-nutrition-rail-save'),
       );
       expect(await f.item()).toMatchObject({
         enteredQuantity: item.enteredQuantity,

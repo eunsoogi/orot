@@ -59,6 +59,7 @@ extension NavigationGlassSurfaceView {
         }
         return fit
     }
+
     /// Emit only distinct fixed categories on the normal explicit local diagnostic launch.
     private func observeContextualBackResolution(_ resolution: String?) {
         guard ProcessInfo.processInfo.arguments.contains("-OROT_PROVIDER_DIAGNOSTICS"),
@@ -69,6 +70,7 @@ extension NavigationGlassSurfaceView {
             NSLog("OROT_NAVIGATION_RIGHT_BACK resolution=%@", resolution)
         }
     }
+
     /// Invalidate both native labels and exported metrics when the system text size changes.
     func observeNavigationTextSize() {
         if #available(iOS 17.0, *) {
@@ -124,19 +126,6 @@ final class NavigationGlassViewManager: RCTViewManager {
     }
 }
 
-extension NavigationGlassSurfaceView {
-    /// Revalidate the current mounted window before forwarding a rail button.
-    @MainActor func dispatchOwnedRailAction(_ id: String) {
-        var event = ["id": id]
-        if let dispatchRailAuthority {
-            guard !dispatchRailAuthority.hasPrefix("inert:"), let window,
-                  NavigationSurfaceGeometry.matchesAttachedRail(dispatchRailAuthority, side: layoutMode, in: window)
-            else { return }
-            event["railAuthority"] = dispatchRailAuthority
-        }
-        onAction?(event)
-    }
-}
 enum NavigationSurfaceGeometry {
     @MainActor private final class MountedFrame: NSObject {
         weak var source: UIView?
@@ -153,6 +142,7 @@ enum NavigationSurfaceGeometry {
             self.frame = frame
         }
     }
+
     @MainActor private static let mountedFrames = NSMapTable<UIWindow, MountedFrame>.weakToStrongObjects()
 
     /// A newly attached modal sensor can replay the same UIWindow's last mounted navigation frame.
@@ -178,10 +168,6 @@ enum NavigationSurfaceGeometry {
         return (mounted.side, mounted.frame)
     }
 
-    /// Detached or geometrically changed rail sources cannot grant dispatch authority.
-    @MainActor static func matchesAttachedRail(_ authority: String, side: String, in window: UIWindow) -> Bool {
-        mountedFrames.object(forKey: window)?.side == side && attachedRailReceipt(in: window) == authority
-    }
     @MainActor static func attachedRailReceipt(in window: UIWindow) -> String? {
         guard let mounted = mountedFrames.object(forKey: window),
               let source = mounted.source, source.window === window, isVisible(source),
@@ -192,6 +178,7 @@ enum NavigationSurfaceGeometry {
         else { return nil }
         return mounted.receipt
     }
+
     static func isVisible(_ view: UIView) -> Bool {
         var ancestor: UIView? = view
         while let current = ancestor {

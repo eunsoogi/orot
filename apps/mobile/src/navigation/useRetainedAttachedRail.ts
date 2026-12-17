@@ -6,11 +6,10 @@ type Observation<T> = {
   geometry: NavigationGeometrySnapshot;
   placement: NonNullable<T>;
   scope: string | number;
-  pending?: NavigationGeometrySnapshot;
 };
 
-/** A settled, locally admitted placement may remain visible across one identical
- * pending native sample. An owner change or new local geometry retires it. */
+/** Only the settled layout is retained. The actual button's native host and
+ * the active route/sheet own dispatch independently of these measurements. */
 export function useRetainedAttachedRail<T>(
   geometry: NavigationGeometrySnapshot | null,
   measured: T,
@@ -20,41 +19,20 @@ export function useRetainedAttachedRail<T>(
   const prior = retained.current;
   const settled = geometry?.hingeObservationPending ? undefined : measured;
   const keep =
-    prior?.scope === scope &&
-    pendingAttachedRail(
-      prior.geometry,
-      geometry,
-      prior.pending !== undefined && prior.pending !== geometry,
-    );
+    prior?.scope === scope && pendingAttachedRail(prior.geometry, geometry);
 
   useLayoutEffect(() => {
-    if (settled != null && geometry?.attachedRailReceipt) {
+    if (settled != null && geometry)
       retained.current = { geometry, placement: settled, scope };
-    } else if (geometry && prior && keep) {
-      retained.current = { ...prior, pending: geometry };
-    } else {
-      retained.current = undefined;
-    }
+    else if (!keep) retained.current = undefined;
   }, [geometry, keep, prior, scope, settled]);
 
-  if (settled != null)
-    return {
-      placement: settled,
-      authority: geometry?.attachedRailReceipt ?? unprovenRailAuthority,
-    };
+  if (settled != null && geometry) return { placement: settled, geometry };
   if (prior && keep)
-    return {
-      placement: prior.placement,
-      authority: 'inert:' + prior.geometry.attachedRailReceipt,
-    };
+    return { placement: prior.placement, geometry: prior.geometry };
 }
 
-// A measured placement may remain visible even when its presenter detached.
-export const unprovenRailAuthority = 'inert:unproven';
-export const isInertRail = (authority?: string) =>
-  authority?.startsWith('inert:') === true;
-
-/** The active route viewport lends authority only to its own two rail surfaces. */
-export const NavigationViewportRailAuthority = createContext<
-  string | undefined
->(undefined);
+/** The registered viewport can prove keyboard clearance across sensor gaps. */
+export const ViewportRailKeyboardClear = createContext<boolean | undefined>(
+  undefined,
+);

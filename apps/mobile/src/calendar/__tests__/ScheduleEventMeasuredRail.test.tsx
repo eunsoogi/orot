@@ -35,12 +35,15 @@ test('a measured schedule preview keeps one accessible close on a proven axis an
     screen.getByTestId('schedule-event-sheet-close-surface');
   await measure({ ...geometry, hasHinge: true });
   expect(closeRail()).toHaveProp('layoutMode', 'right');
-  await measure({ ...geometry, hingeObservationPending: true });
-  expect(closeRail()).toHaveProp('dispatchRailAuthority', 'inert:' + receipt);
-  await fireEvent(closeRail(), 'action', {
-    nativeEvent: { id: 'page:measured-modal-close' },
+  const owner = closeRail().props.railActionOwner;
+  await measure({
+    ...geometry,
+    hingeObservationPending: true,
+    attachedRailReceipt: undefined,
   });
-  expect(close).not.toHaveBeenCalled();
+  expect(closeRail()).toHaveProp('railActionOwner', owner);
+  await fireEvent.press(screen.getByTestId('schedule-event-sheet-close'));
+  expect(close).toHaveBeenCalledTimes(1);
   expect(screen.getAllByTestId('schedule-event-sheet-close')).toHaveLength(1);
   await measure({
     ...geometry,
@@ -49,5 +52,5 @@ test('a measured schedule preview keeps one accessible close on a proven axis an
   });
   expect(screen.queryByTestId('schedule-event-sheet-close-surface')).toBeNull();
   await fireEvent.press(screen.getByTestId('schedule-event-sheet-close'));
-  expect(close).toHaveBeenCalledTimes(1);
+  expect(close).toHaveBeenCalledTimes(2);
 });

@@ -16,7 +16,6 @@ export interface NavigationActionBarPresentationProps {
   readonly isDarkAppearance: boolean;
   readonly keyboardHeight: number;
   readonly keyboardVisible: boolean;
-  readonly dispatchRailAuthority?: string;
   readonly onAction: NavigationGlassActionEventHandler;
   readonly primaryAction?: NavigationPrimaryAction;
   readonly pageActions?: readonly NavigationRouteAction[];

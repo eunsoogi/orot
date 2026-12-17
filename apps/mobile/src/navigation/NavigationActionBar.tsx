@@ -24,10 +24,7 @@ import type {
 import { NavigationCompactChromeContext } from './NavigationTopChrome';
 import { useNavigationGeometry } from './NavigationGeometryProvider';
 import { keyboardOutsideNavigationRail } from './keyboardOutsideNavigationRail';
-import {
-  NavigationViewportRailAuthority,
-  isInertRail,
-} from './useRetainedAttachedRail';
+import { ViewportRailKeyboardClear } from './useRetainedAttachedRail';
 import { appSpacing } from '../layout/appSpacing';
 
 export type NavigationSurfaceProps = NavigationGlassSurfaceProps;
@@ -89,15 +86,10 @@ export function NavigationActionBar<Name extends string>({
   const rootKeyboard = useContext(DockedKeyboardContext);
   const isKeyboardVisible =
     keyboardVisible ?? rootKeyboard?.visible ?? systemKeyboardHeight > 0;
-  const authority = useContext(NavigationViewportRailAuthority);
-  const inert = isInertRail(authority);
+  const viewportClear = useContext(ViewportRailKeyboardClear);
   const geometry = useNavigationGeometry();
-  const railKeyboardClear = keyboardOutsideNavigationRail(
-    // The viewport admitted only the exact keyboard and physical axis.
-    inert && geometry
-      ? { ...geometry, hasHinge: true, hingeObservationPending: false }
-      : geometry,
-  );
+  const railKeyboardClear =
+    viewportClear ?? keyboardOutsideNavigationRail(geometry);
   const keyboardHeight = rootKeyboard?.height ?? systemKeyboardHeight;
 
   useEffect(() => {
@@ -113,7 +105,7 @@ export function NavigationActionBar<Name extends string>({
     };
   }, []);
 
-  const backDisabled = inert || snapshot.isTransitioning || leaveDisabled;
+  const backDisabled = snapshot.isTransitioning || leaveDisabled;
   if (
     !snapshot.canGoBack &&
     !routeBackAction &&
@@ -132,13 +124,17 @@ export function NavigationActionBar<Name extends string>({
     rootTabs,
   });
 
+  const currentRoute = () => {
+    const live = controller.getSnapshot();
+    return live.currentRoute === snapshot.currentRoute && !live.isTransitioning;
+  };
   const fallbackBack = {
     accessibilityLabel: navigationText.back.accessibilityLabel,
     disabled: backDisabled,
     isDarkAppearance,
     symbol: 'chevron.backward',
     onPress: () =>
-      !inert &&
+      currentRoute() &&
       settleNavigationRequest(
         routeBackAction
           ? Promise.resolve(routeBackAction.onPress())
@@ -203,10 +199,9 @@ export function NavigationActionBar<Name extends string>({
       }
       keyboardVisible={isKeyboardVisible}
       onAction={nativeBindings.onAction}
-      dispatchRailAuthority={authority}
       primaryAction={directPrimary}
       pageActions={directPages}
-      pageActionsDisabled={inert || snapshot.isTransitioning}
+      pageActionsDisabled={snapshot.isTransitioning}
       routeKey={routeKey}
       reclaimRootTabInset={Boolean(reclaimRootTabInset)}
       safeAreaHandledByParent={safeAreaHandledByParent}

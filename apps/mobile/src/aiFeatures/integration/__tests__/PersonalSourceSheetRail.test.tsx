@@ -149,7 +149,7 @@ test.each(['left', 'right'] as const)(
     await fireEvent(surface(), 'action', {
       nativeEvent: {
         id: 'page:close-personal-source',
-        railAuthority: liveRailReceipt,
+        railActionOwner: surface().props.railActionOwner,
       },
     });
     await fireEvent(screen.getByTestId(sheetID), 'requestClose');
@@ -215,7 +215,7 @@ test('an initially compact sheet follows a later measured rail only when that ax
   await fireEvent(screen.getByTestId(surfaceID), 'action', {
     nativeEvent: {
       id: 'page:close-personal-source',
-      railAuthority: liveRailReceipt,
+      railActionOwner: screen.getByTestId(surfaceID).props.railActionOwner,
     },
   });
   await fireEvent(sheet, 'requestClose');

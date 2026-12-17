@@ -1,8 +1,6 @@
 import { measuredModalStyle } from '../layout/useRailPreservingModal';
 import { useState } from 'react';
-import { keyboardOutsideNavigationRail } from '../navigation/keyboardOutsideNavigationRail';
 import { useRetainedMeasuredModalRail } from '../layout/useRetainedMeasuredModalRail';
-import { isInertRail } from '../navigation/useRetainedAttachedRail';
 import { usePhotoViewerRail } from '../layout/usePhotoViewerRail';
 import {
   fitsNavigationRailSegment,
@@ -83,11 +81,6 @@ export function useDietFoodSearchRail(
   )
     return;
   const shorterHeight = Math.min(frame.height, rail.height);
-  const keyboardOutsideRail = keyboardOutsideNavigationRail(
-    isInertRail(rail.authority) && geometry
-      ? { ...geometry, hasHinge: true, hingeObservationPending: false }
-      : geometry,
-  );
   const controls = editRailControls ?? 1;
   const minimum =
     controls * NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT +
@@ -95,6 +88,6 @@ export function useDietFoodSearchRail(
   const fits = (height: number) =>
     fitsNavigationRailSegment(height, rail.top, rail.bottom, minimum);
   const height = fits(shorterHeight) ? shorterHeight : rail.height;
-  if ((!fits(shorterHeight) && !keyboardOutsideRail) || !fits(height)) return;
+  if ((!fits(shorterHeight) && !rail.keyboardClear) || !fits(height)) return;
   return { ...rail, height };
 }

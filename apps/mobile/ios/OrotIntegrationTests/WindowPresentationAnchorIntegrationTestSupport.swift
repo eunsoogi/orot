@@ -110,4 +110,50 @@ extension WindowPresentationAnchorIntegrationTests {
         wait(for: [modalDismissed], timeout: 5)
         XCTAssertNil(visiblePresenter.presentingViewController)
     }
+
+    @MainActor
+    func assertDateAnchorOwnsTheCurrentRequest() throws {
+        let fixture = try WindowPresentationAnchorTestWindow()
+        defer { fixture.restore() }
+        let root = try XCTUnwrap(fixture.window.rootViewController)
+        root.loadViewIfNeeded()
+        let picker = DateSelectionSheetAnchor(frame: CGRect(x: 12, y: 18, width: 200, height: 230))
+        let keys = ["title", "cancel", "done", "preserveOriginal", "invalidTitle", "invalidMessage", "confirm",
+                    "previousMonth", "nextMonth", "chooseMonthYear", "expanded", "collapsed", "today", "monthColumn", "yearColumn"]
+        let copy = Dictionary(uniqueKeysWithValues: keys.map { ($0, $0) })
+        func request(_ id: Int) -> NSDictionary {
+            ["id": id, "date": "", "initial": "2035-06-04", "locale": "en-US", "copy": copy]
+        }
+        var events: [[AnyHashable: Any]] = []
+        let completed = expectation(description: "Only the currently owned native request completes")
+        picker.onResult = {
+            if let value = $0 {
+                events.append(value)
+                if value["id"] as? Int == 2 {
+                    completed.fulfill()
+                }
+            }
+        }
+        picker.request = request(1)
+        XCTAssertTrue(events.isEmpty)
+        XCTAssertNil(root.presentedViewController)
+
+        root.view.addSubview(picker)
+        picker.layoutIfNeeded()
+        let first = try XCTUnwrap(root.presentedViewController as? DateSelectionSheetController)
+        picker.request = request(2)
+        let replaced = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            MainActor.assumeIsolated {
+                guard let second = root.presentedViewController as? DateSelectionSheetController else { return false }
+                return second !== first && !second.isBeingPresented
+            }
+        }, object: nil)
+        wait(for: [replaced], timeout: 5)
+        let second = try XCTUnwrap(root.presentedViewController as? DateSelectionSheetController)
+        XCTAssertFalse(first.accessibilityPerformEscape())
+        XCTAssertTrue(second.accessibilityPerformEscape())
+        wait(for: [completed], timeout: 5)
+        XCTAssertEqual(events.compactMap { $0["id"] as? Int }, [2])
+        XCTAssertNil(events.first?["error"])
+    }
 }

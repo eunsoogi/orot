@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useLayoutEffect, useMemo, useRef } from 'react';
 import { requireNativeComponent, StyleSheet } from 'react-native';
 import type { NativeSyntheticEvent, ViewProps } from 'react-native';
 import { appLocaleTag, t } from '../i18n';
@@ -35,7 +35,6 @@ export type DateSelectionResult = { date?: string; error?: string };
 interface NativeDateSelectionRequest extends DateSelectionRequest {
   readonly locale: string;
   readonly rail: {
-    readonly authority?: string;
     readonly side: 'left' | 'right';
     readonly laneWidth: number;
     readonly railRightInset: number;
@@ -49,7 +48,9 @@ interface NativeDateSelectionRequest extends DateSelectionRequest {
 
 interface DateSelectionSheetAnchorProps extends ViewProps {
   readonly request: NativeDateSelectionRequest;
-  readonly onResult: (event: NativeSyntheticEvent<DateSelectionResult>) => void;
+  readonly onResult: (
+    event: NativeSyntheticEvent<DateSelectionResult & { id: number }>,
+  ) => void;
 }
 
 const NativeDateSelectionSheetAnchor =
@@ -79,6 +80,13 @@ export function DateSelectionSheet({
   readonly onResult: (result: DateSelectionResult) => void;
   readonly testID?: string;
 }) {
+  const currentRequest = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    currentRequest.current = request.id;
+    return () => {
+      currentRequest.current = null;
+    };
+  }, [request.id]);
   const locale = appLocaleTag();
   const geometry = useNavigationGeometry();
   // The native date host presents over the full window, even from a nested
@@ -113,7 +121,7 @@ export function DateSelectionSheet({
     return {
       ...request,
       locale,
-      rail: proof ? { ...proof.placement, authority: proof.authority } : null,
+      rail: proof?.placement ?? null,
       copy: {
         title: request.title ?? t('dateSelection.referenceDate'),
         cancel: t('dateSelection.cancel'),
@@ -139,7 +147,11 @@ export function DateSelectionSheet({
       accessibilityElementsHidden
       style={StyleSheet.absoluteFill}
       request={native}
-      onResult={event => onResult(event.nativeEvent)}
+      onResult={event => {
+        const { id, ...result } = event.nativeEvent;
+        if (id > 0 && id === request.id && currentRequest.current === id)
+          onResult(result);
+      }}
       testID={testID}
     />
   );

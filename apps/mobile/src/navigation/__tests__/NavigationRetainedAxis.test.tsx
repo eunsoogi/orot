@@ -1,58 +1,57 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import '../../../test-support/mocks/safeArea';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { View } from 'react-native';
-import {
-  NavigationActionBar,
-  type NavigationSurfaceProps,
-} from '../NavigationActionBar';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { NavigationActionBar } from '../NavigationActionBar';
 import { NavigationGeometryProvider } from '../NavigationGeometryProvider';
 import { NavigationViewport } from '../NavigationViewport';
 import { createNavigationController } from '../navigationController';
-
-function Surface({
-  actions,
-  dispatchRailAuthority,
-  onAction,
-  testID,
-  layoutMode,
-}: NavigationSurfaceProps) {
-  return (
-    <View
-      testID={testID}
-      accessibilityHint={[layoutMode, dispatchRailAuthority].join(':')}
-      accessibilityLabel={actions?.map(action => action.disabled).join(',')}
-      onTouchEnd={() =>
-        onAction?.({ nativeEvent: { id: actions?.[0]?.id ?? '' } } as never)
-      }
-    />
-  );
-}
+import { useNavigationSnapshot } from '../useNavigationSnapshot';
+import { DockedKeyboardContext } from '../useDockedKeyboardPadding';
 
 test.each(['left', 'right'] as const)(
-  'retains the registered %s rail once, without permitting navigation or page dispatch',
+  'a registered %s rail retains its actions through missing receipts and rejects a replaced route',
   async side => {
-    const onSelect = jest.fn();
-    const onPress = jest.fn();
-    await render(
-      <NavigationGeometryProvider>
+    const controller = createNavigationController('home');
+    controller.registerLeaveGuard(
+      controller.getSnapshot().currentRoute.key,
+      async () => true,
+    );
+    const select = jest.fn();
+    const press = jest.fn();
+    function Registered() {
+      const route = useNavigationSnapshot(controller).currentRoute;
+      return (
         <NavigationViewport
           childHandlesSafeArea
           actionBar={
             <NavigationActionBar
-              controller={createNavigationController('home')}
-              rootTabs={{ activeTab: 'diet', onSelect }}
+              controller={controller}
+              routeKey={route.key}
+              rootTabs={{ activeTab: 'diet', onSelect: select }}
               primaryAction={{
                 accessibilityLabel: 'Add',
                 label: 'Add',
                 testID: 'add-meal',
-                onPress,
+                onPress: press,
               }}
-              surface={Surface}
             />
           }
         >
           <View />
         </NavigationViewport>
-      </NavigationGeometryProvider>,
+      );
+    }
+    await render(
+      <SafeAreaProvider>
+        <NavigationGeometryProvider>
+          <DockedKeyboardContext.Provider
+            value={{ visible: true, height: 324 }}
+          >
+            <Registered />
+          </DockedKeyboardContext.Provider>
+        </NavigationGeometryProvider>
+      </SafeAreaProvider>,
     );
     const sensor = screen.getByTestId('navigation-window-geometry-sensor', {
       includeHiddenElements: true,
@@ -60,7 +59,7 @@ test.each(['left', 'right'] as const)(
     const measure = (nativeEvent: object) =>
       fireEvent(sensor, 'geometryChange', { nativeEvent });
     const geometry = {
-      windowBounds: { x: 0, y: 0, width: 1000, height: 760 },
+      windowBounds: { x: 0, y: 0, width: 1000, height: 600 },
       safeAreaInsets: {
         top: 34,
         right: 0,
@@ -70,48 +69,72 @@ test.each(['left', 'right'] as const)(
       reservedRegionsSupported: true,
       reservedRegions: [],
       navigationSide: side,
+      navigationWidth: 48,
+      dockedKeyboardFrame: { x: 100, y: 276, width: 800, height: 324 },
       navigationFrame: {
         x: side === 'left' ? 12 : 940,
         y: 90,
         width: 48,
-        height: 620,
+        height: 440,
       },
-      attachedRailReceipt: '788359e3-eaaa-44b6-adf2-343a921ea408',
     };
     const tab = () => screen.getByTestId('navigation-right-rail');
     const page = () => screen.getByTestId('navigation-page-action-surface');
+    await measure({ ...geometry, hasHinge: true });
+    const tabOwner = tab().props.railActionOwner;
+    const pageOwner = page().props.railActionOwner;
+    expect(tabOwner).toEqual(expect.any(String));
+    expect(pageOwner).not.toEqual(tabOwner);
+    expect(tab()).toHaveProp('layoutMode', side);
+    expect(page()).toHaveProp('layoutMode', side);
+    await fireEvent.press(screen.getByTestId('add-meal'));
+    expect(press).toHaveBeenCalledTimes(1);
+
+    const pending = { ...geometry, hingeObservationPending: true };
+    await measure(pending);
+    await measure({
+      ...pending,
+      navigationSide: undefined,
+      navigationWidth: undefined,
+      navigationFrame: undefined,
+      attachedRailReceipt: '788359e3-eaaa-44b6-adf2-343a921ea409',
+    });
+    expect(tab()).toHaveProp('railActionOwner', tabOwner);
+    expect(page()).toHaveProp('railActionOwner', pageOwner);
     await measure({
       ...geometry,
       hasHinge: true,
-      attachedRailReceipt: undefined,
+      navigationSide: undefined,
+      navigationWidth: undefined,
+      navigationFrame: undefined,
     });
-    expect(tab().props.accessibilityHint).toBe(side + ':inert:unproven');
-    expect(page().props.accessibilityHint).toBe(side + ':inert:unproven');
-    await fireEvent(tab(), 'touchEnd');
-    await fireEvent(page(), 'touchEnd');
-    expect(onSelect).not.toHaveBeenCalled();
-    expect(onPress).not.toHaveBeenCalled();
-    await measure({ ...geometry, hasHinge: true });
-    expect(tab().props.accessibilityHint).toBe(
-      side + ':788359e3-eaaa-44b6-adf2-343a921ea408',
-    );
-    await measure({ ...geometry, hingeObservationPending: true });
-    expect(tab().props.accessibilityHint).toBe(
-      side + ':inert:788359e3-eaaa-44b6-adf2-343a921ea408',
-    );
-    expect(page().props.accessibilityHint).toBe(
-      side + ':inert:788359e3-eaaa-44b6-adf2-343a921ea408',
-    );
-    await fireEvent(tab(), 'touchEnd');
-    await fireEvent(page(), 'touchEnd');
-    expect(onPress).not.toHaveBeenCalled();
-    expect(onSelect).not.toHaveBeenCalled();
-    expect(tab().props.accessibilityLabel).not.toContain('false');
+    expect(tab()).toHaveProp('layoutMode', side);
+    expect(page()).toHaveProp('railActionOwner', pageOwner);
+    await fireEvent.press(screen.getByTestId('add-meal'));
+    await fireEvent.press(screen.getByTestId('navigation-tab-overview'));
+    expect(press).toHaveBeenCalledTimes(2);
+    expect(select).toHaveBeenCalledWith('overview');
+
+    const stale = page().props.onAction;
+    const event = {
+      nativeEvent: { id: 'page:primary', railActionOwner: pageOwner },
+    };
+    await act(() => {
+      controller.push('home');
+    });
+    await act(() => stale(event));
+    await fireEvent(page(), 'action', event);
+    expect(press).toHaveBeenCalledTimes(2);
+    await fireEvent.press(screen.getByTestId('add-meal'));
+    expect(press).toHaveBeenCalledTimes(3);
+
     await measure({
       ...geometry,
-      attachedRailReceipt: '788359e3-eaaa-44b6-adf2-343a921ea409',
-      hingeObservationPending: true,
+      hasHinge: true,
+      dockedKeyboardFrame: { x: 0, y: 276, width: 1000, height: 324 },
     });
+    expect(screen.queryByTestId('navigation-page-action-surface')).toBeNull();
+    await measure({ ...pending, navigationWidth: 52 });
     expect(screen.queryByTestId('navigation-right-rail')).toBeNull();
     await measure({ ...geometry, hasHinge: false });
     expect(screen.queryByTestId('navigation-right-rail')).toBeNull();

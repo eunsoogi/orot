@@ -31,6 +31,7 @@ test.each(['left', 'right'] as const)(
       reservedRegionsSupported: true,
       reservedRegions: [],
       navigationSide: side,
+      navigationWidth: 48,
       navigationFrame: {
         x: side === 'left' ? 16 : 816,
         y: 42,
@@ -52,41 +53,51 @@ test.each(['left', 'right'] as const)(
       screen.getByTestId('diet-food-search-surface-stage'),
       'layout',
       {
-        nativeEvent: { layout: { ...geometry.windowBounds, height: 442 } },
+        // The editor's content is shorter than a control; the usable axis is
+        // owned by its window outside the same, still-visible keyboard.
+        nativeEvent: { layout: { ...geometry.windowBounds, height: 32 } },
       },
     );
     await emit({ ...geometry, hasHinge: true, attachedRailReceipt: undefined });
-    expect(screen.getByTestId('diet-food-search-close-surface')).toHaveProp(
-      'dispatchRailAuthority',
-      'inert:unproven',
-    );
-    expect(screen.getByTestId('diet-food-search-close')).toBeDisabled();
-    await emit({ ...geometry, hasHinge: true });
     const getRail = () => screen.getByTestId('diet-food-search-close-surface');
+    const owner = getRail().props.railActionOwner;
+    expect(owner).toEqual(expect.any(String));
+    expect(screen.getByTestId('diet-food-search-close')).toBeEnabled();
+    await emit({ ...geometry, hasHinge: true });
     expect(getRail()).toHaveProp('layoutMode', side);
-    expect(getRail()).toHaveProp('dispatchRailAuthority', receipt);
     const priorDispatch = getRail().props.onAction;
-    await emit({ ...geometry, hingeObservationPending: true });
-    expect(getRail()).toHaveProp('layoutMode', side);
-    expect(getRail()).toHaveProp('dispatchRailAuthority', 'inert:' + receipt);
-    await fireEvent(getRail(), 'action', {
-      nativeEvent: { id: 'page:close-food-search', railAuthority: receipt },
+    await emit({
+      ...geometry,
+      hingeObservationPending: true,
+      navigationSide: undefined,
+      navigationWidth: undefined,
+      navigationFrame: undefined,
+      attachedRailReceipt: undefined,
     });
+    expect(getRail()).toHaveProp('layoutMode', side);
+    expect(getRail()).toHaveProp('railActionOwner', owner);
+    await fireEvent.press(screen.getByTestId('diet-food-search-close'));
     await act(() =>
       priorDispatch({ nativeEvent: { id: 'page:close-food-search' } }),
     );
-    expect(close).not.toHaveBeenCalled();
+    expect(close).toHaveBeenCalledTimes(1);
     expect(screen.getAllByTestId('diet-food-search-close')).toHaveLength(1);
     expect(screen.getByTestId('diet-food-search-input')).toBeVisible();
     await emit({ ...geometry, hasHinge: true });
     await fireEvent(getRail(), 'action', {
-      nativeEvent: { id: 'page:close-food-search', railAuthority: receipt },
+      nativeEvent: { id: 'page:close-food-search', railActionOwner: owner },
     });
-    expect(close).toHaveBeenCalledTimes(1);
+    expect(close).toHaveBeenCalledTimes(2);
+    await emit({
+      ...geometry,
+      hasHinge: true,
+      dockedKeyboardFrame: { x: 0, y: 442, width: 880, height: 318 },
+    });
+    expect(screen.queryByTestId('diet-food-search-close-surface')).toBeNull();
     await emit({ ...geometry, hasHinge: false });
     expect(screen.queryByTestId('diet-food-search-close-surface')).toBeNull();
     await fireEvent.press(screen.getByTestId('diet-food-search-close'));
-    expect(close).toHaveBeenCalledTimes(2);
+    expect(close).toHaveBeenCalledTimes(3);
     await tree.unmount();
   },
 );

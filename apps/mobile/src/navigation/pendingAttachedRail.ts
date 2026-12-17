@@ -7,20 +7,23 @@ const same = (a: object | undefined, b: object | undefined) =>
     Object.keys(a).length === Object.keys(b).length &&
     Object.entries(a).every(([key, value]) => Reflect.get(b, key) === value));
 
-/** Admission for an inert presentation only. The second pending measurement
- * must await a fresh authoritative hinge read rather than reusing again. */
+/** Preserve placement through unresolved readings from this viewport. A
+ * different side, dimensions or exclusion is positive layout evidence. */
 export function pendingAttachedRail(
   committed: NavigationGeometrySnapshot | undefined,
   incoming: NavigationGeometrySnapshot | null,
-  pendingAlreadyUsed: boolean,
 ) {
-  return !pendingAlreadyUsed &&
+  return (
     committed?.hasHinge === true &&
     committed.hingeObservationPending !== true &&
-    incoming?.hingeObservationPending === true &&
+    incoming !== null &&
     incoming.hasHinge !== false &&
+    // UIKit can know the hinge while momentarily omitting the mounted frame.
+    (incoming.hingeObservationPending === true ||
+      (incoming.hasHinge === true && incoming.navigationFrame === undefined)) &&
     incoming.reservedRegionsSupported === committed.reservedRegionsSupported &&
-    incoming.navigationWidth === committed.navigationWidth &&
+    (incoming.navigationWidth === undefined ||
+      incoming.navigationWidth === committed.navigationWidth) &&
     incoming.reservedRegions.length === committed.reservedRegions.length &&
     incoming.reservedRegions.every((region, index) => {
       const previous = committed.reservedRegions[index];
@@ -33,23 +36,21 @@ export function pendingAttachedRail(
         same(region.margins, previous.margins)
       );
     }) &&
-    committed.attachedRailReceipt !== undefined &&
-    incoming.attachedRailReceipt === committed.attachedRailReceipt &&
     (committed.navigationSide === 'left' ||
       committed.navigationSide === 'right') &&
-    incoming.navigationSide === committed.navigationSide &&
-    incoming.navigationFrame !== undefined &&
+    (incoming.navigationSide === undefined ||
+      incoming.navigationSide === committed.navigationSide) &&
     same(incoming.windowBounds, committed.windowBounds) &&
     same(incoming.viewportBounds, committed.viewportBounds) &&
-    same(incoming.navigationFrame, committed.navigationFrame) &&
+    (incoming.navigationFrame === undefined ||
+      same(incoming.navigationFrame, committed.navigationFrame)) &&
     same(incoming.safeAreaInsets, committed.safeAreaInsets) &&
     same(incoming.dockedKeyboardFrame, committed.dockedKeyboardFrame) &&
     same(incoming.systemTopBarFrame, committed.systemTopBarFrame)
-    ? ({ side: committed.navigationSide, disabled: true } as const)
-    : undefined;
+  );
 }
 
-/** UIKit encodes these as opaque UUIDs; malformed input cannot acquire authority. */
+/** UIKit uses these UUIDs only to identify mounted geometry observations. */
 export function isAttachedRailReceipt(value: unknown): boolean {
   return (
     value === undefined ||

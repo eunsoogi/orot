@@ -7,7 +7,6 @@ import {
   key,
   modalGeometry,
   geometryID,
-  liveRailReceipt,
   modalSensor,
   observeModal,
   onError,
@@ -92,7 +91,10 @@ test('edit-authorized removal follows the side rail or compact top lane', async 
     }),
   ]);
   await fireEvent(dock, 'action', {
-    nativeEvent: { id: 'page:delete-photo', railAuthority: liveRailReceipt },
+    nativeEvent: {
+      id: 'page:delete-photo',
+      railActionOwner: dock.props.railActionOwner,
+    },
   });
   expect(remove).toHaveBeenCalledTimes(1);
   expect(close).not.toHaveBeenCalled();
@@ -100,7 +102,10 @@ test('edit-authorized removal follows the side rail or compact top lane', async 
   const readOnly = screen.getByTestId(key + '-close-surface');
   expect(readOnly.props.actions).toHaveLength(1);
   await fireEvent(readOnly, 'action', {
-    nativeEvent: { id: 'page:delete-photo', railAuthority: liveRailReceipt },
+    nativeEvent: {
+      id: 'page:delete-photo',
+      railActionOwner: readOnly.props.railActionOwner,
+    },
   });
   expect(remove).toHaveBeenCalledTimes(1);
   setPhotoRailViewport({ width: 320, height: 640, fontScale: 1, scale: 2 });
