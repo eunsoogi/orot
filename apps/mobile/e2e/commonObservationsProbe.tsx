@@ -28,6 +28,7 @@ export function CommonObservationsProbe() {
   const recovery = settings?.OROT_HEALTH_FIXTURE_WORKOUT_RECOVERY;
   return (
     <HealthKitFixtureApp
+      stepsTimeout={settings?.OROT_TEST_RECORDS_STEPS_TIMEOUT === 'YES'}
       features={
         recovery === 'YES' || recovery === true
           ? workoutRecoveryFeatures

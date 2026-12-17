@@ -54,6 +54,9 @@ export const reviewedScreenObservers = {
   'src/aiFeatures/integration/ownedHealthPatternRoute.ts': 'lock phase',
   'src/aiFeatures/integration/useEvidenceSourceDetailRead.ts': 'pending phase',
   'src/healthkit/WorkoutHeartRateAction.tsx': 'lock phase',
+  // Actual protected-data loss retires pending reads and Retry, not settled charts.
+  // Ordinary phase events do not change the chart or start another read.
+  'src/healthkit/useHealthRecordsMonthRead.ts': 'execution',
   'src/healthkit/useRecordsWorkoutMonthHeartRate.ts': 'execution',
   'src/recording/useRecordingTitleEligibility.ts': 'lock phase',
   'src/routes/overview/OverviewOwnedAnalysisRoute.tsx': 'phase',

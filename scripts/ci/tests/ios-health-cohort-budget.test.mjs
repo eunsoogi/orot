@@ -26,6 +26,8 @@ const original = [
 ];
 const deadline =
   'OrotUITests/HealthImportUITests/testRecordsWorkoutNativeDeadlineRequiresExplicitRetry';
+const ordinaryChart =
+  'OrotUITests/HealthImportUITests/testRecordsOwnedChartRetryAndDisplaySurviveAppSwitch';
 const documentJourneys = [
   'OrotUITests/MedicalDocumentImportJourneyUITests/testTextBasedPdfCanBeReviewedSavedAndOpenedWithProvenance',
   'OrotUITests/MedicalDocumentImportJourneyUITests/testDuplicateImportKeepsSavedOriginalAndProvenance',
@@ -56,6 +58,7 @@ test('Health cohorts retain their original cases and deadline while both import 
   assert.deepEqual(iosTestInventory('health-import'), [
     ...original.slice(0, 3),
     deadline,
+    ordinaryChart,
     ...original.slice(3),
     ...documentJourneys,
   ]);
@@ -74,6 +77,7 @@ test('Health cohorts retain their original cases and deadline while both import 
   assert.deepEqual(iosTestCohortTasks(cohorts[1])[0].identifiers, [
     original[0],
     deadline,
+    ordinaryChart,
     original[4],
   ]);
   const full = iosTestExecutionPlan();
@@ -103,11 +107,11 @@ test('Health cohorts retain their original cases and deadline while both import 
       assert.equal(task.profile, 'health-import');
       assert.equal(task.suite, 'all');
       assert.equal(task.mode, 'fixture');
-      assert.equal(task.identifiers.length, 3);
+      assert.equal(task.identifiers.length, cohort === 'health-recovery' ? 4 : 3);
       return task.identifiers;
     });
-    assert.deepEqual(actual.slice().sort(), [...original, deadline].sort());
-    assert.equal(new Set(actual).size, original.length + 1);
+    assert.deepEqual(actual.slice().sort(), [...original, deadline, ordinaryChart].sort());
+    assert.equal(new Set(actual).size, original.length + 2);
   }
 });
 
@@ -146,7 +150,10 @@ test('each Health leaf has its own capped job, diagnostics and Simulator ownersh
 
 for (const cohort of cohorts) {
   test(`${cohort} accepts only its complete independent first-execution result`, () => {
-    assert.equal(verifyIosTestCohortResults(report(cohort), cohort, context).length, 3);
+    assert.equal(
+      verifyIosTestCohortResults(report(cohort), cohort, context).length,
+      cohort === 'health-recovery' ? 4 : 3,
+    );
     const cleanupFailure = report(cohort);
     cleanupFailure.passed = false;
     assert.throws(() => verifyIosTestCohortResults(cleanupFailure, cohort, context));
@@ -220,7 +227,7 @@ for (const failure of [undefined, 'missing', 'swapped', 'cancelled', 'failed', '
       assert.deepEqual(complete.notExecutedCohorts, []);
       assert.deepEqual(
         complete.observations.map(({ identifier }) => identifier).sort(),
-        [...original, deadline].sort(),
+        [...original, deadline, ordinaryChart].sort(),
       );
     }
   });
