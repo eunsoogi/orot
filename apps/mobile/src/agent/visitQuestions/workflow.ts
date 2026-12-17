@@ -99,10 +99,9 @@ export async function runVisitQuestionWorkflow(input: {
   }
   const recipient = remoteProcessing ? (requestedRecipient ?? '') : 'on-device';
   const budget = visitTaskBudget(selectedOption);
-  const overview = createOverviewVisitRecovery(input.directOverview === true);
-  const aliases = createVisitQuestionEvidenceAliases(
-    input.prepared.evidence.batch,
-  );
+  const overview = createOverviewVisitRecovery(input, remoteProcessing);
+  const { evidence } = input.prepared;
+  const aliases = createVisitQuestionEvidenceAliases(evidence.batch);
   const periodContent = new Map<string, string>();
   const mapToolEvent = input.registerToolSource
     ? createVisitToolEventMapper({
@@ -216,17 +215,16 @@ export async function runVisitQuestionWorkflow(input: {
         ...(input.observer?.onTaskStreamEvent
           ? { onTaskStreamEvent: input.observer.onTaskStreamEvent }
           : {}),
-        onToolEvent: event =>
+        onToolEvent: overview.observe(event =>
           input.observer?.onToolEvent?.(
             mapToolEvent ? mapToolEvent(event) : event,
           ),
+        ),
       },
     );
     if (run.kind === 'early') return run.early;
     if (run.kind === 'stale')
-      return directVisit.staleVisitPrefetch(
-        input.prepared.evidence.memoryStatus,
-      );
+      return directVisit.staleVisitPrefetch(evidence.memoryStatus);
     const { result } = run;
     reportWorkflowOutcome(
       'visit',
@@ -234,11 +232,14 @@ export async function runVisitQuestionWorkflow(input: {
       'providerErrorCode' in result ? result.providerErrorCode : undefined,
       'reason' in result ? result.reason : undefined,
     );
-    return await mapVisitQuestionWorkflowResult({
-      result,
-      aliases,
-      prepared: input.prepared,
-    });
+    return (
+      overview.empty(result) ??
+      (await mapVisitQuestionWorkflowResult({
+        result,
+        aliases,
+        prepared: input.prepared,
+      }))
+    );
   } catch (error) {
     reportProviderException('visit', error);
     throw error;

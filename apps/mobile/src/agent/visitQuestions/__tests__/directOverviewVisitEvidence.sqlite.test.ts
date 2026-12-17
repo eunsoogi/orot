@@ -47,7 +47,7 @@ test.each(['qualified', 'stale', 'cancelled'] as const)(
         request => {
           expect(read).toHaveBeenCalledTimes(1);
           expect(prove).toHaveBeenCalled();
-          expect(request.tools?.map(tool => tool.name)).toContain(
+          expect(request.tools?.map(offered => offered.name)).toContain(
             'visit-question-personal-record-search',
           );
           expect(request.toolChoice).not.toBe('required');
@@ -199,7 +199,7 @@ test.each([
           suggestionOutput('검사 결과를 다음 진료에서 어떻게 확인할까요?'),
         ],
         request => {
-          expect(request.tools?.map(tool => tool.name)).toContain(
+          expect(request.tools?.map(offered => offered.name)).toContain(
             'visit-question-personal-record-search',
           );
         },

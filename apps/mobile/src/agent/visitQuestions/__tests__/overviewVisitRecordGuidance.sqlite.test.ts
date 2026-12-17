@@ -1,3 +1,4 @@
+import { providerDiagnostic } from '../../../providers/diagnostics';
 import { appleRequestPieces } from '../../../providers/apple/contextTokenCounter';
 import {
   providerSuccess,
@@ -21,7 +22,7 @@ const fact = {
   evidenceIds: ['evidence-1'],
 };
 
-test.each([
+const modes = [
   'corrects',
   'repeated clarifications',
   'partial mixed',
@@ -29,11 +30,52 @@ test.each([
   'short correction',
   'repeated invalid text',
   'foreign nested citation',
-] as const)(
+  'unknown quantity correction',
+  'rationale quantity correction',
+  'repeated unknown quantity',
+] as const;
+
+function questionsFor(mode: (typeof modes)[number], call: number) {
+  if (mode === 'foreign nested citation')
+    return [{ ...fact, evidenceIds: ['unapproved-id'] }];
+  if (
+    mode === 'repeated invalid text' ||
+    (!call && mode === 'English correction')
+  )
+    return [{ ...fact, questionText: 'What should I ask about sleep?' }];
+  if (!call && mode === 'short correction')
+    return [{ ...fact, questionText: '잠' }];
+  if (
+    mode === 'repeated unknown quantity' ||
+    (!call && mode === 'unknown quantity correction')
+  )
+    return [
+      {
+        ...fact,
+        questionText: '수면 중 999분 깨어난 기록은 진료에서 어떻게 설명할까요?',
+      },
+    ];
+  if (!call && mode === 'rationale quantity correction')
+    return [
+      { ...fact, rationale: '수면 중 깨어난 시간이 999분으로 기록됐어요.' },
+    ];
+  if (call && mode === 'partial mixed')
+    return [fact, clarification('careOptions')];
+  if (call && mode !== 'repeated clarifications') return [fact];
+  return [clarification('careOptions'), clarification('followUp')];
+}
+
+jest.mock('../../../providers/diagnostics', () => ({
+  ...jest.requireActual('../../../providers/diagnostics'),
+  providerDiagnostic: jest.fn(),
+}));
+
+test.each(modes)(
   'direct seeded Overview structures the actual first and correction requests: %s',
   async mode => {
     jest.useFakeTimers({ now: new Date(now) });
     const f = await visitHealthFixture('sleep');
+    jest.mocked(providerDiagnostic).mockClear();
     try {
       const { provider: base, requests } = makeProvider([]);
       const provider: NativeContextTokenSource = {
@@ -52,24 +94,7 @@ test.each([
         },
         async generate(request) {
           const call = requests.push(request) - 1;
-          const invalidQuestion =
-            mode === 'short correction'
-              ? '잠'
-              : 'What should I ask about sleep?';
-          const invalidForm =
-            mode === 'English correction' ||
-            mode === 'short correction' ||
-            mode === 'repeated invalid text';
-          const questions =
-            mode === 'foreign nested citation'
-              ? [{ ...fact, evidenceIds: ['unapproved-id'] }]
-              : invalidForm && (!call || mode === 'repeated invalid text')
-                ? [{ ...fact, questionText: invalidQuestion }]
-                : call && mode !== 'repeated clarifications'
-                  ? mode === 'partial mixed'
-                    ? [fact, clarification('careOptions')]
-                    : [fact]
-                  : [clarification('careOptions'), clarification('followUp')];
+          const questions = questionsFor(mode, call);
           return providerSuccess({
             text: '',
             toolCalls: [],
@@ -123,6 +148,20 @@ test.each([
         expect(JSON.stringify(requests[1]?.messages)).toContain(
           'Rewrite the entire response, preserving only exact current evidence IDs',
         );
+      if (
+        mode === 'unknown quantity correction' ||
+        mode === 'rationale quantity correction' ||
+        mode === 'repeated unknown quantity'
+      ) {
+        expect(providerDiagnostic).toHaveBeenCalledWith(
+          'visit',
+          'validation',
+          'task_quantity_value',
+        );
+        expect(JSON.stringify(requests[1]?.messages)).toContain(
+          'with no dates, measurements, counts, numeric values, or units in questionText or rationale',
+        );
+      }
       for (const request of requests) {
         const schema = JSON.stringify(request.responseFormat?.schema);
         expect(schema).toContain('confirmed_fact');
@@ -133,6 +172,9 @@ test.each([
         const wire = JSON.stringify(request.messages);
         expect(wire).toContain('at least one distinct confirmed_fact');
         expect(wire).toContain(
+          'Prefer words, not numbers, in both questionText and rationale.',
+        );
+        expect(wire).toContain(
           'one short, natural Korean question written in Hangul',
         );
         expect(wire).toContain(
@@ -142,6 +184,7 @@ test.each([
       if (
         mode === 'repeated clarifications' ||
         mode === 'repeated invalid text' ||
+        mode === 'repeated unknown quantity' ||
         mode === 'foreign nested citation'
       ) {
         expect(result.status).toBe('rejected_output');

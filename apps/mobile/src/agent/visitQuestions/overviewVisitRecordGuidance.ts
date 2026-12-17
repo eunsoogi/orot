@@ -1,3 +1,4 @@
+import { UNSUPPORTED_QUESTION_FACTS_REASON } from './taskValidation';
 import type {
   EvidenceBatch,
   TaskResponderContract,
@@ -60,7 +61,7 @@ function groundedInstructions(input: TaskResponderInput, seed: EvidenceBatch) {
       ? 'Also select at least one currently allowed app-owned clarification using the unchanged schema; do not present it as a fact.'
       : 'Return confirmed_fact questions only; do not return generic app clarification choices when the current coverage is sufficient.',
     koreanQuestionForm,
-    'Use only supported facts and copy exact citations into the envelope union. Omit unnecessary dates or values. No unsupported health claims.',
+    'Prefer words, not numbers, in both questionText and rationale. Mention a date or measurement only if essential and copied verbatim with its full unit from the same cited item. Never treat a count, code, total, bound or metadata as a measurement. Keep exact citations; no unsupported claims.',
   ].join(' ');
 }
 
@@ -120,6 +121,8 @@ export function withOverviewRecordGuidance(
   return {
     ...task,
     correctionInstructionForInvalidResult(reason) {
+      if (reason === UNSUPPORTED_QUESTION_FACTS_REASON)
+        return 'Rewrite the entire response with no dates, measurements, counts, numeric values, or units in questionText or rationale. Name the actual cited observation in words and ask a useful clinician question without asserting a trend, severity or cause. Keep the same available aliases, exact envelope citation union, Korean question form, and all coverage and safety constraints. Do not invent a replacement fact.';
       if (reason !== 'A question text is invalid.')
         return task.correctionInstructionForInvalidResult?.(reason);
       return (
