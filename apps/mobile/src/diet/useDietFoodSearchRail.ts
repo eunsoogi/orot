@@ -1,5 +1,8 @@
+import { measuredModalStyle } from '../layout/useRailPreservingModal';
 import { useState } from 'react';
 import { keyboardOutsideNavigationRail } from '../navigation/keyboardOutsideNavigationRail';
+import { useRetainedMeasuredModalRail } from '../layout/useRetainedMeasuredModalRail';
+import { isInertRail } from '../navigation/useRetainedAttachedRail';
 import { usePhotoViewerRail } from '../layout/usePhotoViewerRail';
 import {
   fitsNavigationRailSegment,
@@ -13,11 +16,11 @@ import { useNavigationGeometry } from '../navigation/NavigationGeometryProvider'
 
 type Frame = { readonly width: number; readonly height: number };
 type Inset = { readonly top: number; readonly bottom: number };
-type Presentation = 'fullScreen' | 'pageSheet';
+type Presentation = ReturnType<typeof measuredModalStyle>;
 const noInsets = { top: 0, bottom: 0 };
 
 export type DietFoodSearchRail = NonNullable<
-  ReturnType<typeof usePhotoViewerRail>
+  ReturnType<typeof useRetainedMeasuredModalRail>
 >;
 
 /** Keep UIKit's presentation fixed for the lifetime of this editor sheet. */
@@ -44,9 +47,9 @@ export function useDietFoodSearchPresentation(open: boolean) {
     prepare(savedPortion = false) {
       if (!open)
         setStyle(
-          presenterRail || (savedPortion && fullEditor)
-            ? 'fullScreen'
-            : 'pageSheet',
+          measuredModalStyle(
+            Boolean(presenterRail || (savedPortion && fullEditor)),
+          ),
         );
     },
   };
@@ -60,8 +63,13 @@ export function useDietFoodSearchRail(
   insets: Inset,
   editRailControls?: 2 | 3,
   showRail = true,
+  scope?: string,
 ) {
-  const rail = usePhotoViewerRail(insets, true, true);
+  const rail = useRetainedMeasuredModalRail(
+    insets,
+    true,
+    JSON.stringify([frame, editRailControls, showRail, scope]),
+  );
   const geometry = useNavigationGeometry();
   const viewportWidth =
     geometry?.viewportBounds?.width ?? geometry?.windowBounds.width;
@@ -75,9 +83,14 @@ export function useDietFoodSearchRail(
   )
     return;
   const shorterHeight = Math.min(frame.height, rail.height);
-  const keyboardOutsideRail = keyboardOutsideNavigationRail(geometry);
+  const keyboardOutsideRail = keyboardOutsideNavigationRail(
+    isInertRail(rail.authority) && geometry
+      ? { ...geometry, hasHinge: true, hingeObservationPending: false }
+      : geometry,
+  );
   const controls = editRailControls ?? 1;
-  const minimum = controls * NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT +
+  const minimum =
+    controls * NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT +
     (controls - 1) * NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING;
   const fits = (height: number) =>
     fitsNavigationRailSegment(height, rail.top, rail.bottom, minimum);

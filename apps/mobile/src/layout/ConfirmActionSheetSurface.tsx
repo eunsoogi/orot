@@ -26,7 +26,8 @@ import {
   type NavigationGlassAction,
 } from '../navigation/NavigationGlassSurface';
 import { NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING } from '../navigation/navigationRootLayout';
-import { modalGlassRailProps, usePhotoViewerRail } from './usePhotoViewerRail';
+import { modalGlassRailProps } from './usePhotoViewerRail';
+import { useRetainedMeasuredModalRail } from './useRetainedMeasuredModalRail';
 
 export type ConfirmActionSheetAction = {
   readonly id: `page:${string}`;
@@ -77,7 +78,7 @@ function ConfirmActionSheetBody({
   const insets = useSafeAreaInsets();
   const compactTop = useModalCompactActionLane().top;
   // Page sheets can own the native axis when their measured viewport includes it.
-  const measured = usePhotoViewerRail(insets, true, true);
+  const measured = useRetainedMeasuredModalRail(insets, true);
   const rail =
     measured && canFitModalRailActions(measured, confirm ? 2 : 1)
       ? measured
@@ -105,15 +106,21 @@ function ConfirmActionSheetBody({
       testID: confirm.testID,
     });
   }
+  const inert = rail?.authority?.startsWith('inert:') === true;
   const activate = (id: string) => {
+    if (inert) return;
     if (id === cancel.id) onCancel();
     if (confirm && id === confirm.id && !confirmDisabled) onConfirm?.();
   };
   const dock = (
     <NavigationGlassSurface
-      actions={actions}
+      clearChrome={Boolean(rail)}
+      actions={
+        inert ? actions.map(action => ({ ...action, disabled: true })) : actions
+      }
       isPageDock
       {...modalGlassRailProps(rail)}
+      dispatchRailAuthority={rail?.authority}
       onAction={({ nativeEvent }) => activate(nativeEvent.id)}
       style={rail && [styles.railSurface, { width: rail.controlWidth }]}
       testID={dockTestID}
@@ -137,10 +144,11 @@ function ConfirmActionSheetBody({
           <NavigationActionButton
             key={action.id}
             accessibilityLabel={action.accessibilityLabel}
-            disabled={Boolean(action.disabled)}
+            disabled={inert || Boolean(action.disabled)}
             isDarkAppearance={isDark}
             onPress={() => activate(action.id)}
             primary={action.primary}
+            clearChrome={Boolean(rail)}
             circular={!rail}
             rail={Boolean(rail)}
             symbol={action.systemImageName}
@@ -180,7 +188,11 @@ function ConfirmActionSheetBody({
       </SafeAreaView>
       {!rail && compactTop ? (
         <FloatingModalPageActions
-          actions={actions}
+          actions={
+            inert
+              ? actions.map(action => ({ ...action, disabled: true }))
+              : actions
+          }
           onAction={activate}
           insets={insets}
           testID={dockTestID + '-top-lane'}
