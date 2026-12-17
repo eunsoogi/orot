@@ -6,8 +6,7 @@ import {
   type MultiAgentWorkflowOptions,
   type TaskResponderInput,
 } from '@orot/agent-runtime';
-import { nativeContextTokenCounter } from '@orot/model-runtime';
-import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
+import { supportsLocalStagedAnalysisProvider } from '../../providers/localStagedAnalysisProvider';
 import {
   conversationIntentRequests,
   directOverviewVisitRequestText,
@@ -45,11 +44,7 @@ export function ownedDirectOverviewVisitTask(
     options.checkpointer ||
     execution.remoteProcessing ||
     execution.recipient !== 'on-device' ||
-    execution.providerId !== APPLE_PROVIDER_ID ||
-    provider.id !== APPLE_PROVIDER_ID ||
-    provider.capabilities.processing !== 'on-device' ||
-    provider.capabilities.structuredOutput !== true ||
-    provider.capabilities.toolCalling !== true ||
+    !supportsLocalStagedAnalysisProvider(provider, execution.providerId) ||
     budget.contextProfile !== 'analysis_8k' ||
     budget.contextWindowTokens !== ANALYSIS_CONTEXT_TOKENS ||
     analysisContextWindow(
@@ -60,8 +55,6 @@ export function ownedDirectOverviewVisitTask(
     consentScope?.purpose !== 'visit_questions' ||
     !consentScope.dataCategories.includes('health_records') ||
     !execution.allowedScope.sourceKinds.includes('personal_record') ||
-    !nativeContextTokenCounter(provider) ||
-    typeof provider.retireToolCallback !== 'function' ||
     !hasSufficientEvidence({ request: options.request, evidence: seed })
   )
     return task;
