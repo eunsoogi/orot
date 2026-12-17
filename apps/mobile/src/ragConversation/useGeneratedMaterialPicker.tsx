@@ -178,7 +178,7 @@ export function useGeneratedMaterialPicker(
       const choice = ticket.selection;
       if (!selected || ticket.sending) return true;
       // Report a retired selection only on Send; the draft stays thumbnail-only.
-      if (!choice?.read && current('display', true))
+      if (!choice?.read && current(undefined, true))
         Alert.alert(t('ragConversation.material.blocked'));
       if (!choice || !current()) return true;
       sendSelectedMaterial(
