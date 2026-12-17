@@ -148,7 +148,9 @@ test.each(['period', 'account', 'revoked', 'background', 'lock'] as const)(
       f.generate.mockReturnValueOnce(pending.promise);
       await ask();
       await waitFor(() => expect(f.generate).toHaveBeenCalledTimes(1));
-      expect(rows()).toHaveLength(3);
+      // The pressure fixture has only supported weight and blood-pressure plans.
+      const backedLabels = rows().map(row => row.props.accessibilityLabel);
+      expect(backedLabels).toHaveLength(2);
       const request = f.recommend.mock.calls[0]![0];
       expect(request.isCurrent()).toBe(true);
       if (edge === 'period') {
@@ -166,7 +168,9 @@ test.each(['period', 'account', 'revoked', 'background', 'lock'] as const)(
         await act(async () =>
           edge === 'lock' ? f.lock() : f.setPhase('background'),
         );
-        expect(rows()).toHaveLength(3);
+        expect(rows().map(row => row.props.accessibilityLabel)).toEqual(
+          backedLabels,
+        );
         await act(async () =>
           edge === 'lock' ? f.unlock() : f.setPhase('active'),
         );
@@ -176,7 +180,11 @@ test.each(['period', 'account', 'revoked', 'background', 'lock'] as const)(
       expect(request.isCurrent()).toBe(false);
       await act(async () => pending.resolve(valid));
       expect(screen.queryByText(worded)).toBeNull();
-      expect(rows()).toHaveLength(losesOwner ? 0 : 3);
+      if (edge === 'period') expect(rows()).toHaveLength(2);
+      else
+        expect(rows().map(row => row.props.accessibilityLabel)).toEqual(
+          losesOwner ? [] : backedLabels,
+        );
       expect(f.generate).toHaveBeenCalledTimes(1);
       expect(f.summary).toHaveBeenCalledTimes(edge === 'period' ? 2 : 1);
       expect(f.launch).not.toHaveBeenCalled();
