@@ -70,7 +70,7 @@ function createMenuResponsesOption(
   const provider: LanguageModelProvider = {
     id: OPENAI_RESPONSES_PROVIDER_ID,
     kind: 'language-model',
-    displayName: 'OpenAI API - Responses',
+    displayName: 'OpenAI API (Responses)',
     capabilities: {
       inputTypes: ['text', 'image'],
       structuredOutput: false,
@@ -118,7 +118,7 @@ function createMenuResponsesOption(
           !live()
         )
           return null;
-        const key = await voiceSettingsStore.menuResponsesCredentials(
+        const key = await voiceSettingsStore.responsesCredentials(
           revision,
           controller.signal,
         );

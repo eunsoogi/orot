@@ -115,8 +115,8 @@ test('Day grant is not a Menu grant; an exact selected Menu keeps a pending key 
   const writerEntered = deferred();
   let replacement: Promise<void> | undefined;
   let pending: ReturnType<typeof runMealMenuRecognition> | undefined;
-  const method = voiceSettingsStore.menuResponsesCredentials;
-  const access = jest.spyOn(voiceSettingsStore, 'menuResponsesCredentials');
+  const method = voiceSettingsStore.responsesCredentials;
+  const access = jest.spyOn(voiceSettingsStore, 'responsesCredentials');
   try {
     const day = localMealMenuRecognitionConsent(dayPhotoScope);
     expect(await day.grant(target)).toMatch(/^[a-f0-9]{64}$/);
