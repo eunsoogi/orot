@@ -1,3 +1,5 @@
+import { loadSavedConversationResponsesOption } from '../openAiResponses/openAiResponsesConversationOptions';
+import { OPENAI_RESPONSES_PROVIDER_ID } from '../openAiResponses/openAiResponsesIdentity';
 import { rememberTextModel } from './savedTextModel';
 import { savedConversationProvider as savedText } from './savedConversationProvider';
 import { readySelection } from './selectedAiProviderResolution';
@@ -133,6 +135,15 @@ export async function resolveSelectedAiProvider(
         [await (options.loadPccOption ?? loadPrivateCloudComputeOption)()],
         Boolean(display),
       );
+    } catch {
+      return { status: 'unavailable' };
+    }
+  }
+
+  if (selection.providerId === OPENAI_RESPONSES_PROVIDER_ID) {
+    try {
+      const option = await loadSavedConversationResponsesOption(selection);
+      return readySelection(selection, option ? [option] : []);
     } catch {
       return { status: 'unavailable' };
     }

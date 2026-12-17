@@ -16,6 +16,11 @@ import {
 import { projectOverviewMetric } from './metricProjection';
 import { overviewSameTimeSteps } from './overviewSameTimeSteps';
 import { t } from '../../i18n';
+import {
+  overviewStepPacketEndField as endedAt,
+  overviewStepPacketEvidence,
+  overviewStepPacketStart as start,
+} from './overviewStepPacketSql';
 
 // SQLite lower() folds ASCII only. Enumerate the existing predicate's full
 // equivalent raw-concept set for the existing covering index prefix.
@@ -42,8 +47,6 @@ export async function projectOverviewDisplaySteps(
     item => item.concept === 'step_count' && item.unit === 'count',
   );
   if (!report.days.length) return null;
-  const start = localQueryTimestampKeyExpression('r.effective_at');
-  const endedAt = "json_extract(r.payload_json, '$.endedAt')";
   const end = `CASE WHEN typeof(${endedAt}) = 'text'
     THEN ${localQueryTimestampKeyExpression(endedAt)} ELSE ${start} END`;
   const hasCoveringIndex =
@@ -70,12 +73,7 @@ export async function projectOverviewDisplaySteps(
       FROM health_observations r
       WHERE ${start} >= (SELECT lower FROM bounds)
         AND ${start} < (SELECT upper FROM bounds)
-        AND ${currentEvidenceCondition('health_observation')}
-        AND lower(json_extract(r.payload_json, '$.concept')) = 'step_count'
-        AND lower(json_extract(r.payload_json, '$.concept')) IN ('step_count', 'workout_duration')
-        AND json_extract(r.payload_json, '$.observationKind') = 'measurement'
-        AND json_extract(r.payload_json, '$.value.kind') = 'quantity'
-        AND json_extract(r.payload_json, '$.value.unit') = 'count'
+        AND ${overviewStepPacketEvidence}
       ),
       prior_overlap AS MATERIALIZED (
       SELECT max(${localQueryTimestampKeyExpression(endedAt)}) AS latest_end

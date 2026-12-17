@@ -75,6 +75,9 @@ export function createChatGPTPlanProvider(
       // expose its prefix, and closing the iterator cancels that response.
       orderedStructuredStream: true,
       toolCalling: true,
+      orderedConversationPrefix: true,
+      toolChoiceNone: true,
+      reportsCacheReadStatus: true,
       ...(supportsMidTurnSteering(options) ? { midTurnSteering: true } : {}),
     },
     ...(options.bridge.startPublicWebSearch

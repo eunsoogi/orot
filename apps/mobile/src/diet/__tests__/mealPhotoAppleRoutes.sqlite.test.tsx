@@ -174,7 +174,6 @@ test.each(['onDevice', 'privateCloud'] as const)(
           onSkip={jest.fn()}
         />
         <DietMenuAnalysisProgress
-          input={gate.input}
           total={1}
           finished={0}
           photoCount={4}
@@ -188,10 +187,7 @@ test.each(['onDevice', 'privateCloud'] as const)(
       expect(view.getByText(t('diet.consent.cautionOnDevice'))).toBeTruthy();
       // No visible text, announcement or label implies a send off the iPhone.
       expect(view.queryAllByText(/보내|전송|받는 곳/)).toEqual([]);
-      expect(
-        view.getByTestId('diet-analysis-recipient').props.accessibilityLabel ??
-          '',
-      ).not.toMatch(/받는 곳/);
+      expect(view.queryByTestId('diet-analysis-recipient')).toBeNull();
       expect(
         AccessibilityInfo.announceForAccessibility,
       ).not.toHaveBeenCalledWith(expect.stringMatching(/보내/));

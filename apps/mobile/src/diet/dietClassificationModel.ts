@@ -1,3 +1,4 @@
+import { requiresClassificationReselection } from '../providers/selection/classificationRoutePolicy';
 import { calendarModelStore } from '../calendarModelSettings/calendarModelStore';
 import { isLegacyLocalClassificationOption } from '../providers/selection/featurePhotoSelectionPolicy';
 import { resolveFeaturePhotoInput } from '../aiFeatures/integration/featurePhotoInput';
@@ -14,6 +15,12 @@ import {
   resolveMealPhotoDecisions,
 } from '../providers/calendarDecisions/mealPhotoDecisionsAdapter';
 
+import { isCatalogDecisionsModel } from '../providers/apiKey/closedDecisions/identity';
+import {
+  isCatalogDietDecisionsOption,
+  resolveCatalogDietDecisions,
+} from '../providers/apiKey/closedDecisions/dietPhotoAdapter';
+
 export const dietClassificationModelStore = new KeychainProviderSelectionStore(
   'com.orot.mobile.diet-classification-selection.v1',
 );
@@ -21,9 +28,15 @@ export const dietClassificationModelStore = new KeychainProviderSelectionStore(
 /** Only photo-capable routes can be selected. The live adapter rechecks model
  * availability and the original day-photo grant again at send time. */
 export function dietClassificationOption(option: ProviderSelectionOption) {
-  if (option.availability.status !== 'available') return false;
+  if (
+    option.availability.status !== 'available' ||
+    requiresClassificationReselection(option.provider.id, option.modelId)
+  )
+    return false;
   if (isCalendarDecisionsProvider(option.provider.id))
     return isMealPhotoDecisionsOption(option);
+  if (isCatalogDecisionsModel(option.provider.id, option.modelId))
+    return isCatalogDietDecisionsOption(option);
   const imagePort = imageInputPort(option.provider, option.recipient ?? '');
   return imagePort?.port.model === option.modelId;
 }
@@ -71,9 +84,15 @@ export async function resolveDietClassificationPhoto() {
   try {
     const { selected, owns, legacyLocal } = await readOwnedDietSelection();
     if (!owns()) return { status: 'unavailable' } as const;
-    if (!selected) return { status: 'unselected' } as const;
+    if (
+      !selected ||
+      requiresClassificationReselection(selected.providerId, selected.modelId)
+    )
+      return { status: 'unselected' } as const;
     if (isCalendarDecisionsProvider(selected.providerId))
       return await resolveMealPhotoDecisions(selected, owns);
+    if (isCatalogDecisionsModel(selected.providerId, selected.modelId))
+      return await resolveCatalogDietDecisions(selected, owns);
     const noWrite = async (): Promise<never> => {
       throw new Error('Legacy Diet choice is read-only');
     };

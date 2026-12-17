@@ -9,8 +9,9 @@ import UIKit
 /// JavaScript receives photo ids, content hashes, sizes, and capture-time fields, plus
 /// file URLs only for displaying stored copies. It never receives originals or metadata.
 @objc(MealPhotoModule)
-public final class MealPhotoModule: NSObject {
+public final class MealPhotoModule: RCTEventEmitter {
     let store = MealPhotoFileStore()
+    let cardStamps = MealPhotoCardBatch()
     private let capture = MealPhotoCapture()
     let work = DispatchQueue(label: "orot.meal-photo", qos: .userInitiated)
     let previewQueue = DispatchQueue(label: "orot.meal-photo.preview", qos: .userInitiated, attributes: .concurrent)
@@ -32,7 +33,11 @@ public final class MealPhotoModule: NSObject {
         return previewGeneration
     }
 
-    @objc public static func requiresMainQueueSetup() -> Bool {
+    override public func supportedEvents() -> [String]! {
+        ["MealPhotoCardStamp"]
+    }
+
+    @objc override public static func requiresMainQueueSetup() -> Bool {
         false
     }
 
@@ -138,8 +143,9 @@ public final class MealPhotoModule: NSObject {
         rejecter reject: @escaping RCTPromiseRejectBlock,
     ) {
         perform(resolve, reject) {
-            for id in ids {
-                try self.store.discard(id)
+            let affected = Set(ids.compactMap { try? self.store.normalizedIdentifier($0) })
+            try MealPhotoCardDecodedImages.shared.mutateFiles(.touch(affected)) {
+                try ids.forEach(self.store.discard)
             }
             return NSNull()
         }
@@ -148,8 +154,9 @@ public final class MealPhotoModule: NSObject {
     @objc(stagePhotoDeletion:resolver:rejecter:)
     public func stagePhotoDeletion(_ ids: [String], resolver resolve: @escaping RCTPromiseResolveBlock, rejecter reject: @escaping RCTPromiseRejectBlock) {
         perform(resolve, reject) {
-            for id in ids {
-                try self.store.stage(id)
+            let affected = Set(ids.compactMap { try? self.store.normalizedIdentifier($0) })
+            try MealPhotoCardDecodedImages.shared.mutateFiles(.touch(affected)) {
+                try ids.forEach(self.store.stage)
             }
             return NSNull()
         }
@@ -158,8 +165,9 @@ public final class MealPhotoModule: NSObject {
     @objc(restorePhotoDeletion:resolver:rejecter:)
     public func restorePhotoDeletion(_ ids: [String], resolver resolve: @escaping RCTPromiseResolveBlock, rejecter reject: @escaping RCTPromiseRejectBlock) {
         perform(resolve, reject) {
-            for id in ids {
-                try self.store.restore(id)
+            let affected = Set(ids.compactMap { try? self.store.normalizedIdentifier($0) })
+            try MealPhotoCardDecodedImages.shared.mutateFiles(.touch(affected)) {
+                try ids.forEach(self.store.restore)
             }
             return NSNull()
         }
@@ -179,7 +187,10 @@ public final class MealPhotoModule: NSObject {
     @objc(reconcilePhotoFiles:resolver:rejecter:)
     public func reconcilePhotoFiles(_ retainedIDs: [String], resolver resolve: @escaping RCTPromiseResolveBlock, rejecter reject: @escaping RCTPromiseRejectBlock) {
         perform(resolve, reject) {
-            try self.store.reconcile(retainedIDs: retainedIDs)
+            let retained = try Set(retainedIDs.map(self.store.normalizedIdentifier))
+            try MealPhotoCardDecodedImages.shared.mutateFiles(.retain(retained)) {
+                try self.store.reconcile(retainedIDs: retainedIDs)
+            }
             return NSNull()
         }
     }

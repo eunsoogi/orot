@@ -132,13 +132,14 @@ export async function classifyCalendarEventsIncrementally(
     ? await classifyCalendarEvents({
         ...input,
         events: missing.map(({ event }) => event),
-        provider: guardCacheOwner(
-          input.provider,
-          cache,
-          generation,
-          input.signal,
-          hasReused ? reproveReused : undefined,
-        ),
+        guardProvider: provider =>
+          guardCacheOwner(
+            provider,
+            cache,
+            generation,
+            input.signal,
+            hasReused ? reproveReused : undefined,
+          ),
         onProgress: progress => input.onProgress?.(compose(progress, false)),
       })
     : {

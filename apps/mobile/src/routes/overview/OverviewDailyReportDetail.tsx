@@ -12,7 +12,8 @@ import { t } from '../../i18n';
 import { generatedMaterialDate } from '../../generatedReports/generatedMaterialDate';
 import { AppText } from '../../layout/AppText';
 import { appColors } from '../../layout/appColors';
-import { AppButton } from '../../layout/AppButton';
+import { FloatingModalActionHeader } from '../../layout/FloatingModalActionHeader';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { ReportActionButton } from '../../layout/ReportActionButton';
 import SafeAreaLayout from '../../layout/SafeAreaLayout';
 import { NavigationModal } from '../../navigation/NavigationModal';
@@ -54,31 +55,26 @@ export function OverviewDailyReportDetail({
       {report ? (
         <MeasuredModalGeometry>
           <OverviewDailyReportModalFrame onClose={onClose}>
-            {inlineClose => (
-              <SafeAreaLayout
-                scrollable
-                outerScrollIndicator
-                scrollTestID="overview-daily-report-detail"
+            <SafeAreaLayout
+              scrollable
+              outerScrollIndicator
+              scrollTestID="overview-daily-report-detail"
+            >
+              <SavedReportDetail
+                testID="overview-daily-report-reading-column"
+                focusKey={revision}
+                kind="daily_report"
+                metadata={<AppText style={styles.subtitle}>{subtitle}</AppText>}
               >
-                <SavedReportDetail
-                  testID="overview-daily-report-reading-column"
-                  focusKey={revision}
-                  kind="daily_report"
-                  leading={inlineClose}
-                  metadata={
-                    <AppText style={styles.subtitle}>{subtitle}</AppText>
-                  }
-                >
-                  <OverviewDailyReportContent
-                    report={report}
-                    savedSources={savedSources}
-                    sourceTimeZone={sourceTimeZone}
-                    sources={sources}
-                    onRegenerate={onRegenerate}
-                  />
-                </SavedReportDetail>
-              </SafeAreaLayout>
-            )}
+                <OverviewDailyReportContent
+                  report={report}
+                  savedSources={savedSources}
+                  sourceTimeZone={sourceTimeZone}
+                  sources={sources}
+                  onRegenerate={onRegenerate}
+                />
+              </SavedReportDetail>
+            </SafeAreaLayout>
           </OverviewDailyReportModalFrame>
         </MeasuredModalGeometry>
       ) : null}
@@ -91,7 +87,7 @@ function OverviewDailyReportModalFrame({
   children,
 }: {
   readonly onClose: () => void;
-  readonly children: (inlineClose: ReactNode) => ReactNode;
+  readonly children: ReactNode;
 }) {
   const rail = useMeasuredModalCloseRail(0);
   const label = t('dailyReport.overview.closeDetails');
@@ -101,19 +97,12 @@ function OverviewDailyReportModalFrame({
       accessibilityViewIsModal
       onAccessibilityEscape={onClose}
     >
-      <View style={[styles.window, rail?.content]}>
-        {children(
-          rail ? null : (
-            <AppButton
-              title={label}
-              size="compact"
-              variant="text"
-              style={styles.close}
-              onPress={onClose}
-            />
-          ),
-        )}
-      </View>
+      {!rail ? (
+        <SafeAreaView edges={['top', 'left', 'right']}>
+          <FloatingModalActionHeader label={label} onPress={onClose} />
+        </SafeAreaView>
+      ) : null}
+      <View style={[styles.window, rail?.content]}>{children}</View>
       {rail ? (
         <Pressable
           accessibilityRole="button"
@@ -173,6 +162,5 @@ export function OverviewDailyReportContent({
 const styles = StyleSheet.create({
   window: { flex: 1, backgroundColor: appColors.background },
   railClose: { alignItems: 'center', justifyContent: 'center' },
-  close: { alignSelf: 'flex-start' },
   subtitle: { color: appColors.secondary },
 });

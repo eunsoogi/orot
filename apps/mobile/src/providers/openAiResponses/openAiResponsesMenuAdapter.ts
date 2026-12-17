@@ -15,7 +15,6 @@ import type { ProviderSelectionOption } from '../selection/types';
 import {
   OPENAI_RESPONSES_PROVIDER_ID,
   OPENAI_RESPONSES_RECIPIENT,
-  isDocumentedResponsesImageModel,
 } from './openAiResponsesIdentity';
 import {
   readResponsesPhoto,
@@ -45,7 +44,7 @@ export function hasMenuResponsesTransport() {
 }
 
 /** Only the Menu picker/loader ask for this provider. Catalog presence proves
- * eligibility, not authority to resolve the key or send a meal photo. */
+ * account availability, not media support or authority to send a meal photo. */
 export async function loadMenuResponsesOptions(
   account?: Account,
 ): Promise<ProviderSelectionOption[]> {
@@ -58,9 +57,9 @@ export async function loadMenuResponsesOptions(
   const ids = await voiceSettingsStore.loadMenuResponsesCatalog(revision);
   if (!credential() || !voiceSettingsStore.accountRevisionMatches(revision))
     return [];
-  return ids
-    .filter(isDocumentedResponsesImageModel)
-    .map(modelId => createMenuResponsesOption(modelId, revision, credential));
+  return ids.map(modelId =>
+    createMenuResponsesOption(modelId, revision, credential),
+  );
 }
 
 function createMenuResponsesOption(
@@ -71,7 +70,7 @@ function createMenuResponsesOption(
   const provider: LanguageModelProvider = {
     id: OPENAI_RESPONSES_PROVIDER_ID,
     kind: 'language-model',
-    displayName: 'OpenAI API - Responses',
+    displayName: 'OpenAI API (Responses)',
     capabilities: {
       inputTypes: ['text', 'image'],
       structuredOutput: false,
@@ -119,7 +118,7 @@ function createMenuResponsesOption(
           !live()
         )
           return null;
-        const key = await voiceSettingsStore.menuResponsesCredentials(
+        const key = await voiceSettingsStore.responsesCredentials(
           revision,
           controller.signal,
         );

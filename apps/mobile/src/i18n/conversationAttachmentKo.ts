@@ -6,8 +6,6 @@ export const conversationAttachmentKo = {
     '질문과 선택한 자료의 텍스트를 이 수신자에게 보내요. 녹음은 전사 내용만 사용해요.',
   'ragConversation.attachment.local':
     '질문과 선택한 자료의 텍스트를 이 기기에서 처리해요. 녹음은 전사 내용만 사용해요.',
-  'ragConversation.material.review':
-    '보내기를 누르면 처리할 모델과 수신자를 확인할 수 있어요.',
   'ragConversation.attachment.open': '첨부 항목 선택',
   'ragConversation.attachment.photos': '사진',
   'ragConversation.attachment.files': '파일',
@@ -39,8 +37,6 @@ export const conversationAttachmentKo = {
   'ragConversation.photo.retryCleanup': '임시 사진 정리 다시 시도',
   'ragConversation.photo.cleanupFailed':
     '이전 임시 사진을 정리하지 못했어요. 다시 시도해 주세요.',
-  'ragConversation.photo.ocrDisclosure':
-    '사진에서 추출한 글자를 보내요. 사진 자체는 보내지 않아요.',
   'ragConversation.photo.consentTitle':
     '{provider}에서 사진의 글자를 처리해요.',
   'ragConversation.photo.consentDestination':

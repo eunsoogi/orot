@@ -116,6 +116,7 @@ export async function runVisitQuestionWorkflow(input: {
     : undefined;
   const guidedTools =
     resolution.provider.capabilities.nativeVisitToolGuidance === true;
+  const healthContext = input.prepared.healthContextTool;
   const tools = createVisitQuestionEvidenceSearchTools({
     aliases,
     searchEvidence: (query, maxEvidenceItems, sourceKind, signal, runtime) =>
@@ -130,9 +131,10 @@ export async function runVisitQuestionWorkflow(input: {
     nativeQueryGuidance:
       guidedTools && selectedOption.provider.capabilities.toolCalling === true,
     maxEvidenceItems: budget.maxEvidenceItems,
+    // Local Foundation Models cannot generate the guided ISO regex. Keep strict local parsing.
     healthContextTool: guidedTools
-      ? taggedVisitPeriodTool(input.prepared.healthContextTool)
-      : input.prepared.healthContextTool,
+      ? taggedVisitPeriodTool(healthContext, !remoteProcessing)
+      : healthContext,
     generatedTools: input.generatedTools,
     notePeriodEvidence: item =>
       periodContent.set(item.evidenceId, item.content),

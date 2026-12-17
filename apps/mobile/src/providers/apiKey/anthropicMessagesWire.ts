@@ -17,7 +17,7 @@ import {
   isRecord,
   isSafeModelId,
   malformed,
-  usageFrom,
+  splitInputUsageFrom,
 } from './wireJson';
 
 /** Anthropic Messages API wire format.
@@ -197,7 +197,7 @@ export const anthropicMessagesWire: ApiKeyWireFormat = {
       }
     }
     const usage = isRecord(json.usage)
-      ? usageFrom(json.usage.input_tokens, json.usage.output_tokens)
+      ? splitInputUsageFrom(json.usage)
       : undefined;
     return completeResponse(
       { text, toolCalls, finishReason, ...(usage ? { usage } : {}) },

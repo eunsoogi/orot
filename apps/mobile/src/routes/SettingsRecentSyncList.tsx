@@ -26,6 +26,7 @@ interface RecentSyncListProps {
   readonly calendar: CalendarAutoSyncActions;
   readonly calendarBusy?: boolean;
   readonly message: string;
+  readonly selectionKnown: boolean;
   readonly selected: readonly HealthKitAutoSyncFeature[];
   readonly snapshot: {
     readonly updatedAt: string;
@@ -49,6 +50,7 @@ export function SettingsRecentSyncList({
   calendarBusy,
   message,
   selected,
+  selectionKnown,
   snapshot,
   progress,
   readbackFailed,
@@ -71,10 +73,15 @@ export function SettingsRecentSyncList({
             key={feature}
             id={`settings-sync-category-${feature}`}
             state={
-              selected.includes(feature)
-                ? (progress.features.find(item => item.feature === feature)
-                    ?.state ?? 'pending')
-                : 'pending'
+              !selectionKnown
+                ? 'indeterminate'
+                : !selected.includes(feature)
+                  ? 'disabled'
+                  : (progress.features.find(item => item.feature === feature)
+                      ?.state ??
+                    (snapshot || readbackFailed || loadFailed
+                      ? 'indeterminate'
+                      : 'pending'))
             }
             title={t(`healthkit.unifiedImport.feature.${feature}`)}
             selection={
@@ -109,12 +116,9 @@ export function SettingsRecentSyncList({
         </Text>
         {snapshot ? (
           <Text style={styles.note} testID="settings-sync-status-updated-at">
-            {t(
-              snapshot.status === 'complete'
-                ? 'settings.syncStatus.completedAt'
-                : 'settings.syncStatus.updatedAt',
-              { timestamp: formatDateTime(new Date(snapshot.updatedAt)) },
-            )}
+            {t('settings.syncStatus.savedCheckpointAt', {
+              timestamp: formatDateTime(new Date(snapshot.updatedAt)),
+            })}
           </Text>
         ) : null}
         {readbackFailed ? (

@@ -41,6 +41,7 @@ export function installSyntheticKeychain() {
  * publication APIs. Only the OS storage and authority persistence are faked. */
 export async function publishSavedPair(
   store: ReturnType<typeof createSettingsConsentStorage>,
+  tool: SettingsVoicePairSelection['backendModel'] = 'gpt-6-sol',
 ) {
   await voiceSettingsStore.setAccountKey(key);
   const credentialEpoch = await voiceSettingsStore.consentAccountEpoch();
@@ -49,7 +50,7 @@ export async function publishSavedPair(
   const pair: SettingsVoicePairSelection = {
     version: 1,
     speechModel: liveVoiceModelId,
-    backendModel: 'gpt-6-sol',
+    backendModel: tool,
     credentialEpoch,
     voiceGeneration: 'a'.repeat(64),
     responsesGeneration: 'b'.repeat(64),
@@ -68,16 +69,24 @@ export async function publishSavedPair(
       liveResponsesRecipient,
     ],
   } as const;
-  const owner = (generation: string) =>
-    createConsentAuthority(
+  const owner = (generation: string) => {
+    let state: Awaited<
+      ReturnType<Parameters<typeof createConsentAuthority>[0]['read']>
+    > = {
+      version: 1,
+      status: 'active',
+      generation,
+    };
+    return createConsentAuthority(
       {
-        read: async () => ({ version: 1, status: 'active', generation }),
-        write: async () => {
-          throw new Error('Unexpected authority write');
+        read: async () => state,
+        write: async next => {
+          state = next;
         },
       },
       () => 'c'.repeat(64),
     );
+  };
   const audio = owner(pair.voiceGeneration);
   const tools = owner(pair.responsesGeneration);
   jest.mocked(settingsConsentAuthority).mockImplementation(slot => {

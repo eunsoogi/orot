@@ -1,3 +1,5 @@
+import { readOverviewStepsClockFacet } from '../routes/overview/readOverviewStepsClockFacet';
+import { createSecureOverviewChartReads } from './secureOverviewChartReads';
 import { observeColdOverview } from '../appEntry/coldOverviewTrace';
 import {
   isOverviewKeychainTemporarilyLocked,
@@ -7,7 +9,6 @@ import { projectOverviewDisplaySteps } from '../routes/overview/overviewDisplayS
 import type { OverviewStepReadPlan } from '../routes/overview/overviewStepReadPlan';
 import type { OverviewProjectionPublication } from './overviewReadContinuity';
 import { readSelectedOverviewWorkoutDurationEvidence } from '../routes/overview/selectedOverviewWorkoutDurationEvidence';
-import { readSelectedOverviewSleepEpisode } from '../routes/overview/selectedOverviewSleepEpisode';
 import { readSelectedOverviewBodyMass } from '../routes/overview/selectedOverviewBodyMass';
 import { readSelectedOverviewStepChange } from '../routes/overview/selectedOverviewStepChange';
 import { readSelectedOverviewStepEvidence } from '../routes/overview/selectedOverviewStepEvidence';
@@ -16,11 +17,7 @@ import { AppState, Platform } from 'react-native';
 import { isSQLCipher, type DB } from '@op-engineering/op-sqlite';
 import type { SqlExecutor } from '@orot/storage';
 import { openProtectedOverviewReader } from './openProtectedOverviewReader';
-import {
-  readSelectedOverviewProjection,
-  readOverviewPreferenceProof,
-  type SelectedOverviewSnapshot,
-} from '../routes/overview/selectedOverviewSnapshot';
+import { readOverviewPreferenceProof } from '../routes/overview/selectedOverviewSnapshot';
 import {
   selectedWorkoutChoiceProof,
   type WorkoutChoiceReceipt,
@@ -50,8 +47,9 @@ export function createSecureOverviewReader(
     onInitialProtectionDenied?: ObserveOverviewProtectionRefusal,
     reborrow?: OpenOverviewReborrow,
     retryInitialContention = false,
+    scope?: { beforeRead?: (owner: DB) => void; current?: () => boolean },
   ): Promise<OverviewReadOutcome> => {
-    if (signal.aborted) return 'discarded';
+    if (signal.aborted || scope?.current?.() === false) return 'discarded';
     if (Platform.OS !== 'ios') return 'unavailable';
     // Do not spend the chart's recovery attempts before this process has an
     // actual foreground phase. The independent native witness still gates SQL.
@@ -72,7 +70,10 @@ export function createSecureOverviewReader(
     const owner = currentWriter();
     if (!owner || !isSQLCipher())
       return protectedChart ? protectedOverviewUnavailable() : 'unavailable';
-    const ownerIsCurrent = () => currentWriter() === owner;
+    const ownerIsCurrent = () =>
+      currentWriter() === owner && scope?.current?.() !== false;
+    if (!ownerIsCurrent()) return 'discarded';
+    scope?.beforeRead?.(owner);
     let encryptionKey: string | null;
     try {
       encryptionKey = await (protectedChart
@@ -107,24 +108,14 @@ export function createSecureOverviewReader(
       reborrow,
     });
   };
-  const chart =
-    (mode: 'ordinary' | 'initial' | 'committed') =>
-    (
-      now: Date,
-      signal: AbortSignal,
-      publish: OverviewProjectionPublication<SelectedOverviewSnapshot>,
-      onInitialProtectionDenied?: ObserveOverviewProtectionRefusal,
-      reborrow?: OpenOverviewReborrow,
-    ) =>
-      run(
-        tx => readSelectedOverviewProjection(tx, now, mode !== 'ordinary'),
-        signal,
-        publish,
-        true,
-        onInitialProtectionDenied,
-        reborrow,
-        mode === 'initial',
-      );
+  const {
+    chart,
+    readSleepDisplay,
+    readBodyMassDisplay,
+    readWorkoutsDisplay,
+    readBloodPressureDisplay,
+    readSleepEpisode,
+  } = createSecureOverviewChartReads(run);
   const readWorkoutChoice = (
     signal: AbortSignal,
     publish: (receipt: WorkoutChoiceReceipt) => void,
@@ -165,6 +156,33 @@ export function createSecureOverviewReader(
       signal,
       publish,
     );
+  const readStepsClockDisplay = (
+    now: Date,
+    signal: AbortSignal,
+    current: () => boolean,
+    expected: string | null,
+    publish: OverviewProjectionPublication<
+      Awaited<ReturnType<typeof readOverviewStepsClockFacet>>
+    >,
+  ) =>
+    run(
+      tx =>
+        expected === null
+          ? Promise.resolve(undefined)
+          : readOverviewStepsClockFacet(
+              tx,
+              now,
+              expected,
+              () => !signal.aborted && current(),
+            ),
+      signal,
+      publish,
+      true,
+      undefined,
+      undefined,
+      false,
+      { current },
+    );
   const readBodyMass = (
     now: Date,
     signal: AbortSignal,
@@ -173,18 +191,6 @@ export function createSecureOverviewReader(
     ) => void,
   ) =>
     run(tx => readSelectedOverviewBodyMass(tx, now, signal), signal, publish);
-  const readSleepEpisode = (
-    now: Date,
-    signal: AbortSignal,
-    publish: (
-      value: Awaited<ReturnType<typeof readSelectedOverviewSleepEpisode>>,
-    ) => void,
-  ) =>
-    run(
-      tx => readSelectedOverviewSleepEpisode(tx, now, signal),
-      signal,
-      publish,
-    );
   const readWorkoutDuration = (
     now: Date,
     signal: AbortSignal,
@@ -217,6 +223,11 @@ export function createSecureOverviewReader(
     readCommitted: chart('committed'),
     readHeartRate,
     readSleepEpisode,
+    readSleepDisplay,
+    readBodyMassDisplay,
+    readWorkoutsDisplay,
+    readStepsClockDisplay,
+    readBloodPressureDisplay,
     readWorkoutDuration,
     readBodyMass,
     readWorkoutChoice,

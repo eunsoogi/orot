@@ -61,6 +61,7 @@ export function NavigationActionBarPresentation({
   const {
     rightLayout,
     keyboardSuspended,
+    pinRightBack,
     pageLayout,
     pageDock: anchorDock,
     height: railHeight,
@@ -154,7 +155,7 @@ export function NavigationActionBarPresentation({
     railHeight,
     railBottomInset,
     keyboardSuspended ? undefined : pageLayout?.navigationTopInset,
-    showRailBack,
+    showRailBack && pinRightBack,
   );
   const hostStyle = isRightRail
     ? [styles.railHost, railFrameStyle]

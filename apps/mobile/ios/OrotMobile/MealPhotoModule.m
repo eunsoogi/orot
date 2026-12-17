@@ -1,6 +1,8 @@
 #import <React/RCTBridgeModule.h>
+#import <React/RCTEventEmitter.h>
+#import <React/RCTViewManager.h>
 
-@interface RCT_EXTERN_MODULE (MealPhotoModule, NSObject)
+@interface RCT_EXTERN_MODULE (MealPhotoModule, RCTEventEmitter)
 RCT_EXTERN_METHOD(dayPhotos : (NSString *)day resolver : (RCTPromiseResolveBlock)
                       resolve rejecter : (RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(dayPhoto : (NSString *)identifier day : (NSString *)day saveHash : (NSString *)
@@ -28,11 +30,15 @@ RCT_EXTERN_METHOD(matchMealPhotoExamples : (NSString *)id examples : (NSArray<NS
                           resolve rejecter : (RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(ensureStampedPhotos : (NSArray<NSDictionary *> *)requests resolver : (
     RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(prepareCardStamps : (NSArray<NSDictionary *> *)requests batch : (NSString *)
+                      batch resolver : (RCTPromiseResolveBlock)
+                          resolve rejecter : (RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(exportStampedPhotos : (NSArray<NSDictionary *> *)items anchor : (NSString *)
                       anchor resolver : (RCTPromiseResolveBlock)
                           resolve rejecter : (RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(cancelStampedPhotoExport : (RCTPromiseResolveBlock)
                       resolve rejecter : (RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(invalidateCardDecodes)
 RCT_EXTERN_METHOD(discardPhotos : (NSArray<NSString *> *)ids resolver : (RCTPromiseResolveBlock)
                       resolve rejecter : (RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(stagePhotoDeletion : (NSArray<NSString *> *)ids resolver : (
@@ -43,4 +49,10 @@ RCT_EXTERN_METHOD(commitPhotoDeletion : (NSArray<NSString *> *)ids resolver : (
     RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(reconcilePhotoFiles : (NSArray<NSString *> *)retainedIDs resolver : (
     RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)reject)
+@end
+
+@interface RCT_EXTERN_MODULE (MealPhotoCardImageManager, RCTViewManager)
+RCT_EXPORT_VIEW_PROPERTY(request, NSDictionary)
+RCT_EXPORT_VIEW_PROPERTY(onDecodeFailure, RCTDirectEventBlock)
+RCT_EXPORT_VIEW_PROPERTY(onDecodeReady, RCTDirectEventBlock)
 @end

@@ -1,3 +1,4 @@
+import { reportOrdinaryPhoneGeometry } from '../test-support/reportOrdinaryPhoneGeometry';
 import {
   expectSharedBackEnabled,
   getSharedBack,
@@ -112,6 +113,7 @@ test('keeps the health library in its own scroller beside shared navigation', as
   await openHealthRecords();
 
   expect(await screen.findByRole('header', { name: '건강 기록' })).toBeTruthy();
+  await reportOrdinaryPhoneGeometry();
   await waitForNavigationBackEnabled();
   const routeRoot = screen.getByTestId('navigation-keyboard-avoiding-root');
   const routeContents = within(routeRoot);

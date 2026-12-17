@@ -119,7 +119,7 @@ public enum ChatGPTResponsesRequestDecoder {
             )
         }
         let toolChoice = value["toolChoice"] as? String
-        if value["toolChoice"] != nil, toolChoice != "required" || tools.isEmpty {
+        if value["toolChoice"] != nil, (toolChoice != "required" && toolChoice != "none") || tools.isEmpty {
             throw ResponsesRequestValidationDiagnostics.failure(.toolChoice)
         }
         let scope = value["transportScope"] as? String

@@ -42,6 +42,7 @@ const catalogs = {
 } as const;
 
 beforeEach(() => {
+  jest.clearAllMocks();
   mockKeychain.items.clear();
   jest.mocked(calendarModelStore.load).mockResolvedValue(null);
   jest.mocked(calendarModelStore.save).mockResolvedValue();
@@ -80,9 +81,7 @@ const renderScreen = (
     />,
   );
 
-// The settings card, the Calendar tab, the consent catalog and routing all read the
-// same derived registry value, so connecting a key opens the Calendar tab too.
-it('offers connected API-key models in the Calendar tab without saving a choice', async () => {
+it('offers connected Claude and excludes generic Gemini from Calendar without saving a choice', async () => {
   const options = await connectedOptions();
   expect(options.map(option => option.provider.id)).toEqual([
     'anthropic-api',
@@ -92,13 +91,15 @@ it('offers connected API-key models in the Calendar tab without saving a choice'
   await renderScreen(options, refresh);
   await fireEvent.press(screen.getByTestId('model-tab-calendar'));
   const calendar = within(await screen.findByTestId('calendar-model-settings'));
-  for (const id of ['anthropic-api', 'gemini-api'])
-    expect(
-      calendar.getByTestId(`settings-provider-api-panel-${id}`),
-    ).toBeTruthy();
+  expect(
+    calendar.getByTestId('settings-provider-api-panel-anthropic-api'),
+  ).toBeTruthy();
+  expect(
+    calendar.queryByTestId('settings-provider-api-panel-gemini-api'),
+  ).toBeNull();
   // A catalog entry without a display name shows its id as title and detail.
   expect(calendar.getAllByText('claude-synthetic').length).toBeGreaterThan(0);
-  expect(calendar.getAllByText('gemini-synthetic').length).toBeGreaterThan(0);
+  expect(calendar.queryByText('gemini-synthetic')).toBeNull();
   // The compact header reloads the same shared catalog as the language tab.
   await fireEvent.press(calendar.getByTestId('anthropic-api-model-refresh'));
   expect(refresh).toHaveBeenCalledTimes(1);
@@ -116,20 +117,18 @@ it('shows no API-key models in the Calendar tab when no key is connected', async
   expect(calendar.queryByText(/claude-synthetic|gemini-synthetic/)).toBeNull();
 });
 
-it.each(
-  apiKeyProviders.map(descriptor => [descriptor.id, descriptor] as const),
-)(
-  'a stored %s calendar choice resolves to its own recipient and calendar permission',
-  async (providerId, descriptor) => {
-    const fetchSpy = jest.spyOn(globalThis, 'fetch');
+it('resolves a saved Claude Calendar choice to its exact recipient and permission', async () => {
+  const descriptor = anthropic!;
+  const providerId = descriptor.id;
+  const modelId = 'claude-synthetic';
+  const fetchSpy = jest.spyOn(globalThis, 'fetch');
+  try {
     const loadApiKeyOptions = jest.fn(async () => ({
       state: { status: 'connected' } as never,
       options: (await connectedOptions()).filter(
         option => option.provider.id === providerId,
       ),
     }));
-    const modelId =
-      providerId === 'anthropic-api' ? 'claude-synthetic' : 'gemini-synthetic';
     const resolved = await resolveCalendarModel({
       loadApiKeyOptions,
       selectionStore: {
@@ -145,29 +144,41 @@ it.each(
       remoteProcessing: true,
     });
     expect(loadApiKeyOptions).toHaveBeenCalledWith(descriptor);
-    // Resolving never sends calendar data; only the consented run does.
     expect(fetchSpy).not.toHaveBeenCalled();
+  } finally {
     fetchSpy.mockRestore();
+  }
+  const [calendarPermission] = settingsPermissionsForFeature('calendar');
+  expect(settingsPermissionsForFeature('calendar', providerId)).toEqual([
+    calendarPermission,
+  ]);
+  for (const id of [providerId, 'openai-api-decisions', 'gemini-api'])
+    expect(
+      isCatalogDomainPermission('calendar', 'model', calendarPermission!, id),
+    ).toBe(true);
+});
 
-    const [calendarPermission] = settingsPermissionsForFeature('calendar');
-    expect(settingsPermissionsForFeature('calendar', providerId)).toEqual([
-      calendarPermission,
-    ]);
-    expect(
-      isCatalogDomainPermission(
-        'calendar',
-        'model',
-        calendarPermission!,
-        providerId,
-      ),
-    ).toBe(true);
-    expect(
-      isCatalogDomainPermission(
-        'calendar',
-        'model',
-        calendarPermission!,
-        'openai-api-decisions',
-      ),
-    ).toBe(true);
-  },
-);
+it('requires reselection of a saved generic Gemini model without a lookup, network, or write', async () => {
+  const stored = { providerId: 'gemini-api', modelId: 'gemini-synthetic' };
+  const selectionStore = {
+    load: jest.fn(async () => stored),
+    save: jest.fn(async () => undefined),
+    clear: jest.fn(async () => undefined),
+  };
+  const loadApiKeyOptions = jest.fn();
+  const fetchSpy = jest.spyOn(globalThis, 'fetch');
+  try {
+    const resolved = await resolveCalendarModel({
+      loadApiKeyOptions,
+      selectionStore,
+    });
+    expect(resolved).toEqual({ status: 'selection-required' });
+    expect(selectionStore.load).toHaveBeenCalledTimes(1);
+    expect(loadApiKeyOptions).not.toHaveBeenCalled();
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(selectionStore.save).not.toHaveBeenCalled();
+    expect(selectionStore.clear).not.toHaveBeenCalled();
+  } finally {
+    fetchSpy.mockRestore();
+  }
+});

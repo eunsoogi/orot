@@ -60,3 +60,71 @@ test('pages the complete local review without silently selecting off-screen rows
   );
   controller.dispose();
 });
+
+test('multiline edits through one native field per candidate preserve selection and field bounds', async () => {
+  const pending: EncounterPending = {
+    sourceId: 'synthetic-encounter',
+    threadId: 'synthetic-encounter-review',
+    segments: [],
+    conflicts: [],
+    candidates: [
+      {
+        id: 'candidate-0',
+        kind: 'medication',
+        speaker: 'unknown',
+        text: 'Synthetic candidate',
+        dosageInstruction: 'Synthetic instruction',
+        evidence: [],
+      },
+      {
+        id: 'candidate-1',
+        kind: 'plan',
+        speaker: 'unknown',
+        text: 'Synthetic plan',
+        evidence: [],
+      },
+    ],
+  };
+  const decide = jest.fn(async () => ({ status: 'unavailable' as const }));
+  const controller = new EncounterReviewController(
+    pending.sourceId,
+    {
+      restore: async () => ({ status: 'pending', pending }),
+      start: async () => ({ status: 'idle' }),
+      decide,
+    },
+    jest.fn(),
+  );
+  const page = () => (
+    <EncounterCandidatePages
+      pending={controller.state.pending!}
+      state={controller.state}
+      controller={controller}
+      disabled={false}
+    />
+  );
+  await controller.restore();
+  const view = await render(page());
+  const text = screen.getByTestId('encounter-text-candidate-0');
+  const dose = screen.getByTestId('encounter-dosage-candidate-0');
+  expect(screen.queryByTestId('encounter-dosage-candidate-1')).toBeNull();
+  for (const input of [text, dose]) {
+    expect(input).toHaveProp('multiline', true);
+    expect(input).toHaveStyle({ minHeight: 72, textAlignVertical: 'top' });
+  }
+  expect(text).toHaveProp('maxLength', 2000);
+  expect(dose).toHaveProp('maxLength', 1000);
+  await fireEvent.changeText(text, 'Edited statement\nSynthetic line two');
+  await view.rerender(page());
+  await fireEvent.changeText(dose, 'Edited instruction\nSynthetic line two');
+  await view.rerender(page());
+  expect(screen.getByTestId('encounter-text-candidate-0')).toBe(text);
+  expect(screen.getByTestId('encounter-dosage-candidate-0')).toBe(dose);
+  expect(text).toHaveDisplayValue('Edited statement\nSynthetic line two');
+  expect(dose).toHaveDisplayValue('Edited instruction\nSynthetic line two');
+  expect(controller.state.selected).toEqual(['candidate-0', 'candidate-1']);
+  await fireEvent.press(screen.getByTestId('encounter-select-candidate-0'));
+  expect(controller.state.selected).toEqual(['candidate-1']);
+  expect(decide).not.toHaveBeenCalled();
+  controller.dispose();
+});

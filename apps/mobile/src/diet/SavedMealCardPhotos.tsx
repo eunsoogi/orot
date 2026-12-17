@@ -1,4 +1,4 @@
-import { useLayoutEffect } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import type { StoredMeal } from '@orot/storage';
 import { View } from 'react-native';
 import type { DietRepository } from './dietRepository';
@@ -8,7 +8,8 @@ import { mealPhotoStampRequest } from './mealPhotoStamps';
 import type { MealPhotoFiles } from './mealPhotoNative';
 import { useMealCardStampViewport } from './useMealCardStampViewport';
 import type { useMealPhotoPager } from './useMealPhotoPager';
-import { useMealPhotoStamps } from './useMealPhotoStamps';
+import type { MealCardCacheScope } from './useRecentDietDays';
+import { useMealCardStamp } from './useMealCardStamp';
 
 type Props = {
   repository: DietRepository | undefined;
@@ -16,8 +17,10 @@ type Props = {
   files: Record<string, MealPhotoFiles> | null;
   pager: ReturnType<typeof useMealPhotoPager>;
   selected?: boolean;
-  current: (() => boolean) | undefined;
+  stampRetention?: MealCardCacheScope;
   retainSettled?: () => boolean;
+  onPhotoReadiness?: (ready: boolean) => void;
+  current: (() => boolean) | undefined;
   onDragStart: () => void;
   onPhotoLoading: (loading: boolean) => void;
 };
@@ -49,8 +52,10 @@ function SavedMealCardPhotos({
   files,
   pager,
   selected,
-  current,
+  stampRetention,
   retainSettled,
+  onPhotoReadiness,
+  current,
   onDragStart,
   onPhotoLoading,
 }: {
@@ -59,34 +64,73 @@ function SavedMealCardPhotos({
   files: Record<string, MealPhotoFiles> | null;
   pager: ReturnType<typeof useMealPhotoPager>;
   selected?: boolean;
-  current: () => boolean;
+  stampRetention?: MealCardCacheScope;
   retainSettled?: () => boolean;
+  onPhotoReadiness?: (ready: boolean) => void;
+  current: () => boolean;
   onDragStart: () => void;
   onPhotoLoading: (loading: boolean) => void;
 }) {
   const viewport = useMealCardStampViewport(current);
   const currentPhoto = stored.photos[pager.page];
   const photoId = currentPhoto?.id;
-  const stamps = useMealPhotoStamps(repository, stored, {
-    photoId,
+  const request = currentPhoto
+    ? mealPhotoStampRequest(currentPhoto, stored.meal)
+    : undefined;
+  const warmStamp =
+    request &&
+    stampRetention?.cache.warmStamp({
+      repository,
+      revision: stampRetention.revision,
+      date: stampRetention.day,
+      mealId: stored.meal.id,
+      photoId: request.id,
+      stamp: request.key,
+      current,
+    });
+  const stamps = useMealCardStamp(repository, {
+    request,
     enabled: Boolean(
       currentPhoto &&
-      mealPhotoStampRequest(currentPhoto, stored.meal) &&
-      files?.[currentPhoto.id] &&
+      (files === null || files[currentPhoto.id]) &&
       viewport.visible,
     ),
     current: viewport.isCurrent,
+    retention: stampRetention?.cache,
     retainSettled,
+    warmStamp,
+    warmCurrent: current,
   });
   const currentStamp = currentPhoto
     ? mealPhotoPresentationStamp(
         currentPhoto,
         stored.meal,
         stamps,
-        files === null ? null : files[currentPhoto.id],
+        stamps.results || files === null ? null : files[currentPhoto.id],
       )
     : undefined;
   const loading = currentStamp?.status === 'preparing';
+  const [decoded, setDecoded] = useState<string>();
+  const stampVersion =
+    currentStamp?.status === 'ready' ? currentStamp.version : undefined;
+  const requestedDecode =
+    stampVersion ??
+    (photoId && !currentStamp ? files?.[photoId]?.thumbnail : undefined);
+  // Only a measured, non-visible card may be ignored. Newly visible photos
+  // cancel optional adjacent work until their own decode settles.
+  const settled =
+    viewport.measured &&
+    (!viewport.visible ||
+      !currentPhoto ||
+      currentStamp?.status === 'missing' ||
+      currentStamp?.status === 'failed' ||
+      (requestedDecode
+        ? decoded === requestedDecode
+        : !currentStamp && files !== null));
+  useLayoutEffect(() => {
+    onPhotoReadiness?.(settled);
+    return () => onPhotoReadiness?.(false);
+  }, [onPhotoReadiness, settled]);
   // Carousel children are hidden to VoiceOver; the grouped card owns status.
   useLayoutEffect(() => {
     onPhotoLoading(loading);
@@ -105,6 +149,13 @@ function SavedMealCardPhotos({
         pager={pager}
         selected={selected}
         animateLoading={viewport.visible}
+        decodedScope={stampRetention?.cache.scope}
+        decodePolicy={
+          viewport.visible && viewport.isCurrent() ? 'measured' : 'cached-only'
+        }
+        onDecoded={id => {
+          if (id === photoId) setDecoded(requestedDecode);
+        }}
         onDragStart={onDragStart}
         stampForPhoto={id => {
           if (id === photoId) return currentStamp;

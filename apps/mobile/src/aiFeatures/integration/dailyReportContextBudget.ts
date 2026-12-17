@@ -2,7 +2,7 @@ import {
   analysisContextWindow,
   ANALYSIS_RESPONSE_RESERVE,
   AnalysisContextBudgetError,
-  fitsAnalysisContext,
+  fitsRoutedAnalysisContext,
   invokeProductionRequest,
 } from '@orot/agent-runtime';
 import type {
@@ -48,8 +48,9 @@ export function fitsDailyAnalysisContext(
   selected: AnalysisSelection,
 ): boolean {
   if (dailyNativeContextWindow(selected) !== undefined) return true;
-  return fitsAnalysisContext(
+  return fitsRoutedAnalysisContext(
     request,
+    selected.remoteProcessing,
     selected.provider.capabilities.contextWindowTokens,
     selected.option.contextWindowTokens,
   );

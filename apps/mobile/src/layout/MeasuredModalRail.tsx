@@ -9,8 +9,16 @@ import {
   SafeAreaProvider,
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
-import { NavigationGeometryProvider } from '../navigation/NavigationGeometryProvider';
-import { NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT } from '../navigation/navigationRootLayout';
+import {
+  NavigationGeometryProvider,
+  useNavigationGeometry,
+} from '../navigation/NavigationGeometryProvider';
+import { navigationPageActionPlacement } from '../navigation/navigationDuoGeometry';
+import {
+  fitsNavigationRailSegment,
+  NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT,
+  NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING,
+} from '../navigation/navigationRootLayout';
 import { usePhotoViewerRail } from './usePhotoViewerRail';
 
 const fullWindowOrientations: ModalProps['supportedOrientations'] = [
@@ -57,10 +65,11 @@ export function useMeasuredModalPresentation() {
   return { fullWindow, modalProps };
 }
 
-/** Read only the active modal viewport; an unmeasured or hosted compact sheet stays inline. */
-export function useMeasuredModalCloseRail(gutter: number, fullWindow = true) {
-  const rail = usePhotoViewerRail(useSafeAreaInsets());
-  if (!fullWindow || !rail) return;
+/** UIKit style is fixed at mount. The active measured host independently owns
+ * its close action, including a contained sheet that still spans the axis. */
+export function useMeasuredModalCloseRail(gutter: number) {
+  const rail = usePhotoViewerRail(useSafeAreaInsets(), true, true);
+  if (!rail) return;
   const width = rail.controlWidth - rail.edge;
   const physicalEdge =
     rail.side === 'left' ? rail.edge : rail.laneWidth - rail.controlWidth;
@@ -77,4 +86,30 @@ export function useMeasuredModalCloseRail(gutter: number, fullWindow = true) {
       rail.laneWidth + gutter,
   };
   return { control, content };
+}
+
+/** Compact modal actions start in a separate top lane while awaiting the
+ * modal's own geometry; a settled landscape exception keeps its known dock. */
+export function useModalCompactActionLane() {
+  const geometry = useNavigationGeometry();
+  return {
+    measured: Boolean(geometry && !geometry.hingeObservationPending),
+    top:
+      !geometry ||
+      geometry.hingeObservationPending === true ||
+      navigationPageActionPlacement(geometry, 'bottom') === 'header',
+  };
+}
+
+export function canFitModalRailActions(
+  rail: NonNullable<ReturnType<typeof usePhotoViewerRail>>,
+  count: number,
+) {
+  return fitsNavigationRailSegment(
+    rail.height,
+    rail.top,
+    rail.bottom,
+    count * NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT +
+      Math.max(0, count - 1) * NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING,
+  );
 }

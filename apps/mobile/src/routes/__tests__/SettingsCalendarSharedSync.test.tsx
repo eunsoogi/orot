@@ -112,7 +112,7 @@ test.each(['noDecision', 'nativeError'] as const)(
     await render(
       <Harness calendar={calendar.value} requestSync={requestSync} />,
     );
-    expect(status().props.accessibilityLabel).toMatch(/대기$/);
+    expect(status().props.accessibilityLabel).toMatch(/확인 전$/);
     await fireEvent.press(sync());
     expect(status().props.accessibilityLabel).toMatch(/다시 시도 필요$/);
     expect(requestEventAccess).toHaveBeenCalledTimes(1);
@@ -241,7 +241,7 @@ test.each([
     expect(listUpcomingEvents).toHaveBeenCalledTimes(2);
     expect(readEventSourceState).toHaveBeenCalledTimes(returned ? 1 : 0);
     expect(status().props.accessibilityLabel).toMatch(
-      returned ? /다시 시도 필요$/ : /대기$/,
+      returned ? /다시 시도 필요$/ : /확인 전$/,
     );
     expect(sync().props.accessibilityState.busy).toBe(false);
   },

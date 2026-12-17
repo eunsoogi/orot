@@ -229,3 +229,19 @@ it('checks the model row rather than showing a duplicate selection card, includi
   ).toBe(true);
   expect(screen.queryByTestId('calendar-current-model-card')).toBeNull();
 });
+
+it.each([
+  { providerId: 'gemini-api', modelId: 'gemini-ordinary-synthetic' },
+  { providerId: 'openai-api-responses', modelId: 'openai-ordinary-synthetic' },
+])(
+  'requires a fresh Calendar decision for $providerId without rewriting the pair',
+  async pair => {
+    store.load.mockResolvedValue(pair);
+    await expect(resolveCalendarModel()).resolves.toEqual({
+      status: 'selection-required',
+    });
+    expect(resolveSelectedAiProvider).not.toHaveBeenCalled();
+    expect(store.save).not.toHaveBeenCalled();
+    await expect(store.load()).resolves.toEqual(pair);
+  },
+);

@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { t } from '../i18n';
 import { StyleSheet, View } from 'react-native';
-import { SelectedModelControl } from '../layout/SelectedModelControl';
 import { appColors } from '../layout/appColors';
 import { AdaptiveColumns } from '../layout/AdaptiveColumns';
 import { useNavigationContentInset } from '../navigation/useNavigationContentInset';
@@ -40,7 +39,6 @@ interface Props {
   /** Set after a run saw changed events; classification waits for a reload. */
   readonly reloadRequired?: boolean;
   readonly onReloadCalendar?: () => void;
-  readonly onOpenProviderSelection?: () => void;
 }
 
 /** Three full-height stages share one native usable region; only validated results enter the final stage. */
@@ -206,14 +204,6 @@ export function MedicalAppointmentReviewView(props: Props) {
             testID="medical-appointment-columns"
             onLayout={event => setLaneWidth(event.nativeEvent.layout.width)}
           >
-            <SelectedModelControl
-              name={props.provider?.displayName ?? copy.chooseProvider}
-              nameNumberOfLines={1}
-              local={props.provider?.privacyBoundary === 'on-device'}
-              onPress={props.onOpenProviderSelection}
-              label={`${t('medicalAppointments.chooseClassifier')}: ${props.provider?.displayName ?? copy.chooseProvider}`}
-              testID="medical-appointment-select-provider"
-            />
             <ClassificationMovingStage
               stage={stage}
               classified={classified - reused}

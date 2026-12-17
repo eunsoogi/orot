@@ -59,11 +59,11 @@ export async function verifyDietDecisionsSelection(
         expect(screen.getByTestId(control)).toBeEnabled();
         const labels = systemChoices(control).map(option => option.label);
         expect(labels).toContain('Apple');
-        for (const [owner, label] of [
-          ['diet', 'OpenAI API - Decisions'],
-          ['menu', 'OpenAI API - Responses'],
-        ]) {
-          if (feature === owner)
+        for (const [expected, label] of [
+          [feature !== 'menu', 'OpenAI API (Decisions)'],
+          [feature === 'menu', 'OpenAI API (Responses)'],
+        ] as const) {
+          if (expected)
             expect(systemChoices(control)).toContainEqual(
               expect.objectContaining({ label, disabled: true }),
             );
@@ -85,12 +85,12 @@ export async function verifyDietDecisionsSelection(
       await waitFor(() => {
         const labels = systemChoices(control).map(option => option.label);
         expect(labels).toEqual(
-          expect.arrayContaining(['Apple', 'OpenAI API - Decisions']),
+          expect.arrayContaining(['Apple', 'OpenAI API (Decisions)']),
         );
         expect(labels).toEqual([...labels].sort());
       });
     }
-    await chooseSystemOption(provider, 'OpenAI API - Decisions');
+    await chooseSystemOption(provider, 'OpenAI API (Decisions)');
     expect(discover).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByTestId('diet-decisions-refresh'));
     await chooseSystemOption('diet-feature-model-model', 'GPT-6 Luna');

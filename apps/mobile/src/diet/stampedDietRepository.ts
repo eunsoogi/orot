@@ -2,7 +2,12 @@ import type { StoredMeal } from '@orot/storage';
 import { providerDiagnostic } from '../providers/diagnostics';
 import type { Outcome } from '../providers/diagnosticTypes';
 import type { DietRepository } from './dietRepository';
-import type { MealPhotoNative, MealPhotoStampResult } from './mealPhotoNative';
+import {
+  prepareMealPhotoCardStamps,
+  type MealPhotoNative,
+  type MealPhotoStampRequest,
+  type MealPhotoStampResult,
+} from './mealPhotoNative';
 import { stampMealPhotos } from './mealPhotoStamps';
 
 /** One-time news from the latest save: stamping was put off because the device was full. */
@@ -23,6 +28,10 @@ export interface StampedDietRepository extends DietRepository {
     stored: StoredMeal,
     photoId?: string,
   ): Promise<Record<string, MealPhotoStampResult>>;
+  stampedCardPhotos(
+    requests: readonly MealPhotoStampRequest[],
+    onResult: (id: string, result: MealPhotoStampResult) => void,
+  ): Promise<void>;
   readonly stampNotices: MealStampNotices;
 }
 
@@ -131,6 +140,8 @@ export function withMealPhotoStamps(
           : stored.photos,
         stored.meal,
       ),
+    stampedCardPhotos: (requests, onResult) =>
+      prepareMealPhotoCardStamps(native, requests, onResult),
     stampNotices: {
       takeStorageFull(mealId) {
         if (!storageFull || (mealId && !storageFull.includes(mealId)))

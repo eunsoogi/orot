@@ -43,22 +43,22 @@ const deleteAction = action('delete', {
   railAnchor: 'bottom',
 });
 
-test('a top export and a bottom delete split only from 434pt on the right rail', () => {
+test('a top export and a bottom delete split only from 422pt on the right rail', () => {
   const fits = (windowHeight: number, railSide?: 'left' | 'right') =>
     fitsRailAnchorSplit({
       layout: { ...duo, windowHeight, railSide },
       actionCount: 2,
     });
-  // 192 + 48 + 24 (below Back) + 2 × 60 + 12 + 38 = 434.
-  expect(fits(434)).toBe(true);
-  for (const height of [358, 400, 433]) expect(fits(height)).toBe(false);
+  // 192 + 60 (Back and next-control pitch) + 2 × 60 + 12 + 38 = 422.
+  expect(fits(422)).toBe(true);
+  for (const height of [358, 400, 421]) expect(fits(height)).toBe(false);
   expect(fits(678, 'left')).toBe(false);
   expect(
     fitsRailAnchorSplit({ layout: duo, actionCount: 1, height: 374 }),
   ).toBe(true);
 });
 
-test.each([358, 400, 433])(
+test.each([358, 400, 421])(
   'at %ipt the export moves to the body and the rail keeps only the delete at its end',
   async windowHeight => {
     const layout = { ...duo, windowHeight };
@@ -83,7 +83,7 @@ test.each([358, 400, 433])(
       expect.objectContaining({ id: 'page:delete', destructive: true }),
     ]);
     expect(dock.props.railBottomInset).toBe(38);
-    expect(dock.props.railTopInset).toBe(windowHeight - 38 - 60);
+    expect(dock.props.railTopInset).toBe(windowHeight - 38 - 48);
   },
 );
 

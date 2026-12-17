@@ -1,3 +1,4 @@
+import type { CatalogDecisionsNativeMethods } from '../apiKey/closedDecisions/nativeMethods';
 import { optionalNativeModule } from '../../native/requireNativeModule';
 import {
   calendarDecisionsModelLabel,
@@ -14,7 +15,7 @@ import { voiceSettingsStore } from '../../voiceSettings/voiceSettingsStore';
 import { calendarCandidatesFromRequest } from './calendarDecisionsRequest';
 import { CALENDAR_DECISIONS_PROVIDER_ID } from './calendarDecisionsIdentity';
 
-interface NativeDecisionsTransport {
+interface NativeDecisionsTransport extends CatalogDecisionsNativeMethods {
   post(body: string, apiKey: string, requestId: string): Promise<string>;
   cancel(requestId: string): void;
   postMealPhotos?(
@@ -46,7 +47,7 @@ export function createCalendarDecisionsOption(
   return {
     modelId,
     // Decisions is the service; preserve its documented model and stored identity.
-    displayName: `${calendarDecisionsProviderLabel} - ${calendarDecisionsModelLabel}`,
+    displayName: `${calendarDecisionsProviderLabel} ${calendarDecisionsModelLabel}`,
     privacyBoundary: 'selected-context-remote',
     availability: available
       ? { status: 'available' }

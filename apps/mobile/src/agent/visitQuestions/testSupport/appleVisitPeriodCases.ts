@@ -55,6 +55,38 @@ export const appleVisitPeriodCases = [
     { window: { ...rawWindow, fromInclusive: '2026-01-03T00:00+0900' } },
     undefined,
   ],
+  [
+    'Apple native numeric object reaches the same scoped callback',
+    true,
+    {
+      ...relative,
+      numeric: {
+        threshold: {
+          concept: 'sleep_asleep',
+          unit: 'min',
+          operator: 'gte',
+          value: 360,
+        },
+      },
+    },
+    {
+      days: 3,
+      numeric: {
+        threshold: {
+          concept: 'sleep_asleep',
+          unit: 'min',
+          operator: 'gte',
+          value: 360,
+        },
+      },
+    },
+  ],
+  [
+    'Apple native numeric placeholder never dispatches',
+    true,
+    { ...relative, numeric: {} },
+    undefined,
+  ],
   ['Apple relative period', true, relative, { days: 3 }],
   ['Apple omitted period', true, {}, {}],
   ['non-Apple basic offset', false, { window: rawWindow }, undefined],

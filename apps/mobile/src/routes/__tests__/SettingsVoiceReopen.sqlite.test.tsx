@@ -107,8 +107,8 @@ test.each([
         screen.queryByTestId('voice-feature-model-tool-choices'),
       ).toBeNull();
       const save = screen.getByTestId('voice-settings-save');
-      expect(language).toBeDisabled();
-      expect(voice).toBeDisabled();
+      expect(language).toBeEnabled();
+      expect(voice).toBeEnabled();
       expect(save).toBeDisabled();
       await fireEvent.press(language);
       await fireEvent.press(save);
@@ -123,7 +123,7 @@ test.each([
         },
       });
       await fireEvent.press(screen.getByTestId('voice-model-refresh'));
-      expect(screen.getByTestId('live-voice-voice')).toBeDisabled();
+      expect(screen.getByTestId('live-voice-voice')).toBeEnabled();
       expect(screen.getByTestId('voice-settings-save')).toBeDisabled();
       if (catalog === 'catalog missing saved tool') {
         fetch.mockResolvedValueOnce({

@@ -171,18 +171,6 @@ export const transcriptEvidenceStyles = StyleSheet.create({
     fontSize: appFontSizes.title1,
     fontWeight: '700',
   },
-  input: {
-    minHeight: 96,
-    borderWidth: 1.5,
-    borderColor: appColors.primary,
-    borderRadius: appRadii.control,
-    padding: appSpacing.md,
-    backgroundColor: appColors.surface,
-    color: appColors.text,
-    fontSize: appFontSizes.body,
-    lineHeight: appLineHeights.body,
-    textAlignVertical: 'top',
-  },
   editorActions: { flexDirection: 'row', gap: appSpacing.sm },
   editorAction: { flex: 1 },
   history: {
