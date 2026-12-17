@@ -76,7 +76,11 @@ test('keeps one mounted search Close on the measured Duo rail through keyboard l
     fireEvent(stage, 'layout', {
       nativeEvent: { layout: { x: 0, y: 0, width, height: stageHeight } },
     });
-  const nativeViewport = (viewportHeight: number) =>
+  const mountedFrame = { x: width - 66, y: 130, width: 48, height: 400 };
+  const nativeViewport = (
+    viewportHeight: number,
+    navigationFrame = mountedFrame,
+  ) =>
     fireEvent(sensor, 'geometryChange', {
       nativeEvent: {
         ...openGeometry,
@@ -85,7 +89,7 @@ test('keeps one mounted search Close on the measured Duo rail through keyboard l
           height: viewportHeight,
         },
         navigationSide: 'right',
-        navigationFrame: { x: width - 66, y: 130, width: 48, height: 400 },
+        navigationFrame,
       },
     });
 
@@ -96,6 +100,16 @@ test('keeps one mounted search Close on the measured Duo rail through keyboard l
   expect(closeButton()).toBeVisible();
   expect(screen.queryByTestId('search-close-surface')).toBeNull();
   await layout(height);
+  for (const frame of [
+    { ...mountedFrame, height: 0 },
+    { ...mountedFrame, height: 24 },
+    { ...mountedFrame, y: -20 },
+    { ...mountedFrame, y: height - 70, height: 100 },
+  ]) {
+    await nativeViewport(height, frame);
+    expect(screen.queryByTestId('search-close-surface')).toBeNull();
+    expect(closeButton()).toBeVisible();
+  }
   await nativeViewport(height);
   expect(screen.getByTestId('search-close-surface')).toHaveProp(
     'layoutMode',
