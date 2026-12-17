@@ -5,6 +5,7 @@ import {
   View,
   type TextInputProps,
   type TextStyle,
+  type ViewProps,
 } from 'react-native';
 import { appColors } from './appColors';
 import { appRadii } from './appRadii';
@@ -73,7 +74,22 @@ export function PillTextInputShell({
   containerTestID,
   standaloneSingleLine = false,
   children,
-}: ShellProps & { readonly children: ReactNode }) {
+  nativeGlass,
+}: ShellProps & {
+  readonly children: ReactNode;
+  /** Keep the caller's passive native material and layout owner on one host. */
+  readonly nativeGlass?: { readonly onLayout: ViewProps['onLayout'] };
+}) {
+  if (nativeGlass)
+    return (
+      <View
+        style={styles.glassField}
+        testID={containerTestID}
+        onLayout={nativeGlass.onLayout}
+      >
+        {children}
+      </View>
+    );
   return (
     <View
       style={[
@@ -142,6 +158,14 @@ const styles = StyleSheet.create({
     backgroundColor: appColors.surface,
     minHeight: pillTextInputMinimumHeight,
     paddingHorizontal: appSpacing.md,
+  },
+  // A material-backed multiline field clips existing glass and action siblings;
+  // it never inherits the filled row's padding, tint, or single-line metrics.
+  glassField: {
+    position: 'relative',
+    borderWidth: 0,
+    borderRadius: appRadii.glass,
+    overflow: 'hidden',
   },
   backgroundField: { backgroundColor: appColors.background },
   focused: { backgroundColor: appColors.primarySoft },
