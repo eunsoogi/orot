@@ -189,7 +189,7 @@ export async function readOverviewHeartWorkout(
             if (recoveryClaimed || !owned()) return;
             recoveryClaimed = true;
             try {
-              return await boundedOverviewWorkout(abort, async admitted => {
+              return await boundedOverviewWorkout(abort, async admitRetry => {
                 if (!(await confirm()) || !liveOwner()) return;
                 if (
                   nativeDeadline &&
@@ -204,7 +204,7 @@ export async function readOverviewHeartWorkout(
                   dispatchedOwner,
                   undefined,
                   manual,
-                  admitted,
+                  admitRetry,
                 );
               });
             } finally {
