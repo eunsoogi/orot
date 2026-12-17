@@ -40,7 +40,7 @@ export function featureModelFamily(
   if (item && isCatalogDecisionsModel(providerId, item.modelId))
     return catalogDietDecisionsFamily;
   return (
-    vendorFamilies.find(item => item.id === providerId) ??
+    vendorFamilies.find(vendor => vendor.id === providerId) ??
     (item
       ? { id: item.provider.id, label: item.provider.displayName }
       : undefined)

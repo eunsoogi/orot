@@ -231,7 +231,9 @@ test('photo provider menus name disconnected families without offering a new mod
     for (const label of [
       'ChatGPT',
       'Claude API (Messages)',
-      kind === 'diet' ? 'Gemini API (Decisions)' : 'Gemini API (Generate Content)',
+      kind === 'diet'
+        ? 'Gemini API (Decisions)'
+        : 'Gemini API (Generate Content)',
       'OpenAI API (' + route + ')',
     ])
       expect(choices).toContainEqual(
