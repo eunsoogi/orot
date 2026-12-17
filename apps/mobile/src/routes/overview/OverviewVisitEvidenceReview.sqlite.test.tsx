@@ -69,8 +69,14 @@ test.each(['populated', 'empty', 'read failed'] as const)(
         }),
       });
     let store = createStore();
-    const read = installOverviewVisitEvidenceContext(f, mode === 'read failed');
-    const { provider, requests, selection, option } = overviewVisitProvider();
+    const read = installOverviewVisitEvidenceContext(
+      f,
+      mode === 'read failed',
+      mode === 'populated',
+    );
+    const { provider, requests, selection, option } = overviewVisitProvider(
+      mode === 'populated',
+    );
     const loadSaved = (appointmentId: string) =>
       loadSavedVisitQuestionState({
         appointmentId,
@@ -166,7 +172,7 @@ test.each(['populated', 'empty', 'read failed'] as const)(
       );
       await waitFor(() => expect(button).toBeEnabled());
       await fireEvent.press(button);
-      const noEvidence = t('ragConversation.noEvidence');
+      const noEvidence = t('overview.widget.visit.recentHealthEmpty');
       if (mode === 'populated') {
         await visitCard.generated(question);
         const card = visitCard.card();
@@ -174,8 +180,8 @@ test.each(['populated', 'empty', 'read failed'] as const)(
         expect(card.getByTestId('inline-visit-select-1')).toBeVisible();
         expect(card.queryByTestId('overview-saved-visit-questions')).toBeNull();
         expect(await f.records.list('visit_question')).toEqual([]);
-        expect(requests).toHaveLength(3);
-        expect(JSON.stringify(requests[2])).toContain('same admitted evidence');
+        expect(requests).toHaveLength(2);
+        expect(JSON.stringify(requests[1])).toContain('same admitted evidence');
         for (const [index, shouldSave] of [true, false, false].entries()) {
           const select = card.getByTestId(`inline-visit-select-${index}`);
           if (

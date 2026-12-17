@@ -1,5 +1,3 @@
-import { t } from '../../i18n';
-import type { ConversationToolEvent } from '@orot/agent-runtime';
 import type { visitQuestionPromptFor } from './compactVisitQuestionPrompt';
 
 const retryReason =
@@ -8,73 +6,41 @@ const retryReason =
 /** One existing workflow recovery, with its original evidence and budgets.
  * Never interpret a provider question as proof that records are absent. */
 export function createOverviewVisitRecovery(enabled: boolean) {
-  let admittedEmptyClarification: string | undefined;
-  let readFailed = false;
   return {
-    observe(event: ConversationToolEvent) {
-      if (
-        event.status === 'failed' ||
-        event.status === 'interrupted' ||
-        event.status === 'cancelled'
-      )
-        readFailed = true;
-    },
-    empty(result: {
-      readonly status: string;
-      readonly message?: string;
-      readonly value?: { readonly status: string; readonly message?: string };
-    }) {
-      if (
-        enabled &&
-        admittedEmptyClarification &&
-        !readFailed &&
-        ((result.status === 'result' &&
-          result.value?.status === 'needs_clarification' &&
-          result.value.message === admittedEmptyClarification) ||
-          (result.status === 'needs_clarification' &&
-            result.message === admittedEmptyClarification))
-      )
-        return {
-          status: 'no_evidence',
-          message: t('ragConversation.noEvidence'),
-        } as const;
-    },
     task(task: ReturnType<typeof visitQuestionPromptFor>) {
       if (!enabled) return task;
       return {
         ...task,
+        // The shared runtime admits only the already scoped tools and still
+        // distinguishes read failure from a completed empty search.
+        requiredToolEvidenceKinds: ['personal_record'] as const,
         validateResult(...args: Parameters<typeof task.validateResult>) {
-          admittedEmptyClarification = undefined;
           const result = task.validateResult(...args);
+          if (result.status !== 'valid') return result;
+          const { items, conflicts, coverage } = args[1].evidence;
+          const citedQuestion =
+            result.value.status === 'suggestions' &&
+            result.value.questions.some(
+              question =>
+                question.kind === 'confirmed_fact' &&
+                question.citations.some(
+                  citation =>
+                    citation.sourceKind === 'personal_record' ||
+                    citation.sourceKind === 'reviewed_memory',
+                ),
+            );
+          // A batch-wide conflict stays with the stock safe clarification
+          // policy; never turn it into factual output or a lack of records.
+          if (conflicts.length) return result;
           if (
-            result.status !== 'valid' ||
-            result.value.status !== 'needs_clarification'
+            citedQuestion &&
+            (coverage.some(
+              row => row.sourceKind === 'personal_record' && !row.unavailable,
+            ) ||
+              items.some(item => item.sourceKind === 'personal_record'))
           )
             return result;
-          const { items, conflicts, coverage } = args[1].evidence;
-          // Do not count an appointment-only or unrelated source as a visit topic.
-          if (
-            items.some(
-              item =>
-                item.sourceKind === 'personal_record' ||
-                item.sourceKind === 'reviewed_memory',
-            )
-          )
-            return { status: 'invalid', reason: retryReason } as const;
-          const emptyRead =
-            !items.length &&
-            !conflicts.length &&
-            coverage.some(row => row.sourceKind === 'personal_record') &&
-            coverage.every(
-              row =>
-                row.returnedCount === 0 &&
-                !row.gaps.length &&
-                !row.truncated &&
-                !row.unavailable &&
-                !row.nextCursor,
-            );
-          if (emptyRead) admittedEmptyClarification = result.value.message;
-          return result;
+          return { status: 'invalid', reason: retryReason } as const;
         },
         correctionInstructionForInvalidResult(reason: string) {
           return reason === retryReason

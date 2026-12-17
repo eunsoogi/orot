@@ -31,9 +31,9 @@ const lookup = JSON.stringify({
 export const question =
   '수면 중 깨어나는 변화는 다음 진료에서 어떻게 설명할까요?';
 
-export function overviewVisitProvider() {
+export function overviewVisitProvider(positiveSeed: boolean) {
   const { provider, requests } = makeProvider([
-    lookup,
+    ...(positiveSeed ? [] : [lookup]),
     clarification,
     suggestionOutput(question),
   ]);
@@ -46,13 +46,15 @@ export function overviewVisitProvider() {
 export function installOverviewVisitEvidenceContext(
   f: Awaited<ReturnType<typeof visitHealthFixture>>,
   failRead: boolean,
+  positiveSeed: boolean,
 ) {
   const row = f.prepared.appointment;
   const tool = f.prepared.healthContextTool!;
+  const ownerTool = f.prepared.overviewHealthContextTool!;
   const read = jest.fn((request: Parameters<typeof tool.search>[0]) =>
     failRead
       ? Promise.reject(new Error('Synthetic local database read failed'))
-      : tool.search(request),
+      : (positiveSeed ? ownerTool : tool).search(request),
   );
   type Source = Extract<
     Awaited<ReturnType<typeof prepareUpcomingVisitQuestionContext>>,
@@ -60,7 +62,10 @@ export function installOverviewVisitEvidenceContext(
   >;
   const source: Source = {
     ...f.prepared,
-    healthContextTool: { ...tool, search: read },
+    healthContextTool: positiveSeed ? tool : { ...tool, search: read },
+    overviewHealthContextTool: positiveSeed
+      ? { ...ownerTool, search: read }
+      : ownerTool,
     saveReviewedQuestions(
       questions,
       expectedSavedQuestions,

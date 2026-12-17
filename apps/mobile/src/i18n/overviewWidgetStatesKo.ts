@@ -5,6 +5,8 @@ import { generatedMaterialTitles } from './generatedMaterialTitles';
  * widget's saved artifact, and the action uses the widget title's noun. */
 export const overviewWidgetStatesKo = {
   'overview.widget.visit.empty': '아직 만든 진료 질문이 없어요.',
+  'overview.widget.visit.recentHealthEmpty':
+    '최근 30일의 건강 기록에서 진료 질문에 쓸 근거를 찾지 못했어요.',
   'overview.widget.visit.creating': '만드는 중',
   'overview.widget.visit.creatingEmpty':
     '다음 진료에 가져갈 질문을 만들고 있어요.',

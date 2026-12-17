@@ -40,7 +40,7 @@ export function OverviewVisitQuestionsSection({
     !actionBusy && generationFailed
       ? 'overview.artifact.error'
       : !actionBusy && generationNoEvidence
-        ? 'ragConversation.noEvidence'
+        ? 'overview.widget.visit.recentHealthEmpty'
         : undefined;
   const label = t(
     actionBusy
