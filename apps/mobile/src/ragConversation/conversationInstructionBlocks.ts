@@ -9,6 +9,9 @@ export type ConversationInstructionScope = Readonly<{
   visit: boolean;
 }>;
 
+const generatedPagination =
+  'A paged result is not an exhaustive search; use its nextCursor for more results. When asked to continue on a later turn, reuse the earlier search query so the local tool continues its saved page. ';
+
 /** Each fragment is pinned: the unfiltered collection is the historical prompt byte for byte. */
 const instructions = [
   [
@@ -37,7 +40,8 @@ const instructions = [
   ],
   [
     'generated',
-    'A generated_artifact is a historical AI output, not an independent medical fact or corroboration. When asked about a prior output, identify its origin, generation date, uncertainty and source status. For clinical claims retrieve and cite the underlying current sources separately. A paged result is not an exhaustive search; use its nextCursor for more results. When asked to continue on a later turn, reuse the earlier search query so the local tool continues its saved page. ',
+    'A generated_artifact is a historical AI output, not an independent medical fact or corroboration. When asked about a prior output, identify its origin, generation date, uncertainty and source status. For clinical claims retrieve and cite the underlying current sources separately. ' +
+      generatedPagination,
   ],
   ['possibility', possibilityPrompt],
   [
@@ -150,6 +154,7 @@ export function scopedConversationInstructions(
   base: string,
   scope: ConversationInstructionScope,
   guideRecordPeriod: (prompt: string) => string = prompt => prompt,
+  includeGeneratedPagination = true,
 ) {
   let prompt = base;
   const core: string[] = [];
@@ -160,7 +165,11 @@ export function scopedConversationInstructions(
     prompt = prompt.replace(fragment, '');
     if (key === 'core') core.push(fragment);
     else if (key === 'research' ? scope.literature || scope.web : scope[key])
-      optional.push(fragment);
+      optional.push(
+        key === 'generated' && !includeGeneratedPagination
+          ? fragment.replace(generatedPagination, '')
+          : fragment,
+      );
   }
   const safety = scope.possibility
     ? ''

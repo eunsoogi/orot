@@ -26,9 +26,16 @@ const scopedBases = new Set([
   '89-ordered-p1-prefix',
 ]);
 
-/** Decode only pinned Conversation bases and a canonical six-bit profile. */
+/** Existing six-bit profiles always retain their exact historical instructions. */
 export function scopedConversationVersion(version: string) {
-  const match = /^79:([^:]+):([01]{6})$/u.exec(version);
+  const match = /^79:([^:]+):([01]{6})(:no-page)?$/u.exec(version);
   if (!match || match[0] !== version || !scopedBases.has(match[1]!)) return;
-  return { base: match[1]!, profile: match[2]! };
+  const profile = match[2]!;
+  // The fourth bit is the persisted generated-evidence flag.
+  if (match[3] && profile[3] !== '1') return;
+  return {
+    base: match[1]!,
+    profile,
+    ...(match[3] ? { omitGeneratedPagination: true as const } : {}),
+  };
 }

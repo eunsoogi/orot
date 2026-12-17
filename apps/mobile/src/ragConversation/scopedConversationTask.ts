@@ -48,6 +48,11 @@ const bases: Readonly<Record<string, Task>> = {
   '85-ordered': orderedCompactEvidenceLookupTask,
 };
 const literatureSourceId = 'europe-pmc';
+const savedPageTools: ReadonlySet<string> = new Set([
+  conversationToolDeclarations.summaries.id,
+  conversationToolDeclarations.conversations.id,
+  conversationToolDeclarations.research.id,
+]);
 const scopedOwners = new WeakMap<
   Task,
   (resolve: LocalEvidenceIdentityResolver) => Task
@@ -63,11 +68,13 @@ function scopedTask(
   base: Task,
   scope: ConversationInstructionScope,
   version: string,
+  includeGeneratedPagination = true,
 ): Task {
   let prompt = scopedConversationInstructions(
     base.systemPrompt,
     scope,
     scopedGuidedLookupPrompt(base.taskVersion),
+    includeGeneratedPagination,
   );
   if (!scope.record) {
     prompt = prompt
@@ -97,7 +104,9 @@ function scopedTask(
   };
   scopedOwners.set(task, resolve => {
     const bound = bindPossibilityClinicalRelevance(base, resolve);
-    return bound === base ? task : scopedTask(bound, scope, version);
+    return bound === base
+      ? task
+      : scopedTask(bound, scope, version, includeGeneratedPagination);
   });
   return task;
 }
@@ -163,7 +172,15 @@ export function scopeConversationTask(
     visit: !!options.targetVisitEvidence,
   };
   const profile = keys.map(key => (scope[key] ? '1' : '0')).join('');
-  return scopedTask(task, scope, `79:${task.taskVersion}:${profile}`);
+  // The frozen profile separates retained provenance from paged tool guidance.
+  const omitGeneratedPagination =
+    scope.generated &&
+    !available.some(
+      tool =>
+        tool.sourceKind === 'generated_artifact' && savedPageTools.has(tool.id),
+    );
+  const version = `79:${task.taskVersion}:${profile}${omitGeneratedPagination ? ':no-page' : ''}`;
+  return scopedTask(task, scope, version, !omitGeneratedPagination);
 }
 
 /** Only pinned, app-authored profiles can reconstruct a new protected task. */
@@ -177,7 +194,7 @@ export function restoreScopedConversationTask(
   const scope = Object.fromEntries(
     keys.map((key, index) => [key, match.profile[index] === '1']),
   ) as ConversationInstructionScope;
-  return scopedTask(base, scope, version);
+  return scopedTask(base, scope, version, !match.omitGeneratedPagination);
 }
 
 /** Cold restoration binds only the underlying clinical task and keeps the saved prompt identity. */
