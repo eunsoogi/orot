@@ -1,3 +1,4 @@
+import { apiKeyRecipientDisplayName } from '../providers/apiKey/apiKeyProviderRegistry';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
@@ -60,7 +61,7 @@ export function DietMenuAnalysisConsent({
               ? 'diet.consent.recipientOnDevice'
               : 'diet.consent.recipient',
           )}
-          value={input.recipient}
+          value={apiKeyRecipientDisplayName(input.recipient)}
           testID="diet-analysis-consent-recipient"
         />
         <View style={styles.divider} />

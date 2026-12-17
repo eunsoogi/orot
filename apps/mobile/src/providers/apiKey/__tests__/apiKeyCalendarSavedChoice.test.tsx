@@ -148,8 +148,8 @@ it('names each vendor in its refresh label and locks the headers while saving', 
         .accessibilityLabel as string,
   );
   expect(labels).toEqual([
-    'Claude API 모델 새로고침',
-    'Gemini API 모델 새로고침',
+    'Anthropic API 모델 새로고침',
+    'Google Cloud API 모델 새로고침',
   ]);
   const all = screen
     .getAllByTestId(/-model-refresh$/)

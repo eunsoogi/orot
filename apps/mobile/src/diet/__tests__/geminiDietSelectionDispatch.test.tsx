@@ -86,7 +86,7 @@ test('real Diet model save/reopen dispatches only through Gemini Decisions after
   await fireEvent.press(screen.getByTestId('diet-feature-model-provider'));
   expect(systemChoices('diet-feature-model-provider')).toContainEqual(
     expect.objectContaining({
-      label: 'Gemini API (Decisions)',
+      label: 'Google Cloud API (Decisions)',
       disabled: true,
     }),
   );
@@ -108,7 +108,7 @@ test('real Diet model save/reopen dispatches only through Gemini Decisions after
   );
   expect(systemChoices('diet-feature-model-provider')).toContainEqual(
     expect.objectContaining({
-      label: 'Gemini API (Decisions)',
+      label: 'Google Cloud API (Decisions)',
       disabled: true,
     }),
   );
@@ -140,7 +140,7 @@ test('real Diet model save/reopen dispatches only through Gemini Decisions after
   );
   await chooseSystemOption(
     'diet-feature-model-provider',
-    'Gemini API (Decisions)',
+    'Google Cloud API (Decisions)',
   );
   await chooseSystemOption('diet-feature-model-model', 'Gemini Decision 2');
   expect(await dietClassificationModelStore.loadStrict()).toBeNull();
@@ -210,7 +210,7 @@ test('real Diet model save/reopen dispatches only through Gemini Decisions after
   await fireEvent.press(screen.getByTestId('menu-feature-model-provider'));
   expect(
     systemChoices('menu-feature-model-provider').map(row => row.label),
-  ).not.toContain('Gemini API (Decisions)');
+  ).not.toContain('Google Cloud API (Decisions)');
 });
 
 test.each([
