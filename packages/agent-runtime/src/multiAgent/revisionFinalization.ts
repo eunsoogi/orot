@@ -1,6 +1,6 @@
 import { bindModelToolOfferMessage } from './modelToolOffers';
 import type { LanguageModelRequest, LanguageModelResponse } from '@orot/model-runtime';
-import { fitsAnalysisContext, nativeAnalysisWindow } from './analysisContextBudget';
+import { fitsRoutedAnalysisContext, nativeAnalysisWindow } from './analysisContextBudget';
 import type { TaskResponderInput } from './contracts';
 import { executionLimit } from './executionLimits';
 import { callModelWithEvidenceFreshness } from './modelCallFreshness';
@@ -46,8 +46,9 @@ export async function prepareRevisionFinalization<TResult>(
     return;
   const original = withNativeTools(context, state, request);
   const fits = (value: LanguageModelRequest) =>
-    fitsAnalysisContext(
+    fitsRoutedAnalysisContext(
       value,
+      options.execution.remoteProcessing,
       options.provider.capabilities.contextWindowTokens,
       state.budget.contextWindowTokens,
     );

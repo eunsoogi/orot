@@ -1,4 +1,4 @@
-import { fitsAnalysisContext, nativeAnalysisWindow } from './analysisContextBudget';
+import { fitsRoutedAnalysisContext, nativeAnalysisWindow } from './analysisContextBudget';
 import { isExecutionConsentCurrent } from './consentCurrentness';
 import { executionLimit } from './executionLimits';
 import type { LanguageModelProvider, LanguageModelRequest } from '@orot/model-runtime';
@@ -62,7 +62,12 @@ export async function authorizeModelCall(
   if (
     execution.budget.contextProfile === 'analysis_8k' &&
     nativeAnalysisWindow(execution, contextWindowTokens) === undefined &&
-    !fitsAnalysisContext(request, contextWindowTokens, execution.budget.contextWindowTokens)
+    !fitsRoutedAnalysisContext(
+      request,
+      execution.remoteProcessing,
+      contextWindowTokens,
+      execution.budget.contextWindowTokens,
+    )
   )
     return { status: 'budget_exceeded' };
   if (
