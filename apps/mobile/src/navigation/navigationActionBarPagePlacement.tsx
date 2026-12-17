@@ -29,6 +29,7 @@ export function pageActionsForPlacement({
   hasContextualBack,
   railHeight,
   routeKey,
+  railAuthority,
 }: {
   Surface: NavigationSurface;
   taskActions: readonly NavigationRouteAction[];
@@ -48,6 +49,7 @@ export function pageActionsForPlacement({
   hasContextualBack: boolean;
   railHeight: number;
   routeKey: string;
+  railAuthority?: string;
 }) {
   if (keyboardSuspended) return null;
   if (managedBottom) {
@@ -93,6 +95,7 @@ export function pageActionsForPlacement({
         rightLayout
           ? {
               layoutMode: rightLayout.railSide ?? 'right',
+              dispatchRailAuthority: railAuthority,
               railTopInset: anchorDock.railTopInset,
               railBottomInset: anchorDock.railBottomInset,
               railRightInset: rightLayout.railRightInset,
