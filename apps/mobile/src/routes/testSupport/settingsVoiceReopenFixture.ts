@@ -41,6 +41,7 @@ export function installSyntheticKeychain() {
  * publication APIs. Only the OS storage and authority persistence are faked. */
 export async function publishSavedPair(
   store: ReturnType<typeof createSettingsConsentStorage>,
+  tool: SettingsVoicePairSelection['backendModel'] = 'gpt-6-sol',
 ) {
   await voiceSettingsStore.setAccountKey(key);
   const credentialEpoch = await voiceSettingsStore.consentAccountEpoch();
@@ -49,7 +50,7 @@ export async function publishSavedPair(
   const pair: SettingsVoicePairSelection = {
     version: 1,
     speechModel: liveVoiceModelId,
-    backendModel: 'gpt-6-sol',
+    backendModel: tool,
     credentialEpoch,
     voiceGeneration: 'a'.repeat(64),
     responsesGeneration: 'b'.repeat(64),

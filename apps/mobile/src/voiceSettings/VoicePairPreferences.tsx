@@ -15,6 +15,7 @@ export function VoicePairPreferences({
   saved,
   cached,
   editable,
+  committedEpoch,
   featureRows,
   busy,
   override,
@@ -26,6 +27,7 @@ export function VoicePairPreferences({
   readonly saved?: RestorableLiveResponsesSettings;
   readonly cached: boolean;
   readonly editable: boolean;
+  readonly committedEpoch?: string;
   readonly featureRows: boolean;
   readonly busy: boolean;
   readonly override?: ComponentProps<typeof LiveVoicePreferencesPanel>;
@@ -34,8 +36,8 @@ export function VoicePairPreferences({
   readonly onDraftChange: (draft: LiveVoicePreferencesDraft | null) => void;
 }) {
   const reader = useMemo(
-    () => openAiVoicePreferencesDraftReader(revision),
-    [revision],
+    () => openAiVoicePreferencesDraftReader(revision, committedEpoch),
+    [revision, committedEpoch],
   );
   const preferences = !editable ? (
     cached ? (
