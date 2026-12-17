@@ -17,7 +17,11 @@ export interface VisitQuestionEvidenceAliases {
   aliasBatch(
     batch: VisitQuestionEvidenceBatch,
     alreadyRedacted?: boolean,
+    projectionOf?: (
+      item: VisitQuestionEvidenceItem,
+    ) => 'daily' | 'weekly' | undefined,
   ): VisitQuestionEvidenceBatch;
+  isPeriodProjection?(reference: EvidenceIdentity): boolean;
   aliasOf(
     item: VisitQuestionEvidenceItem,
   ): VisitQuestionEvidenceItem | undefined;
@@ -83,6 +87,8 @@ export function createVisitQuestionEvidenceAliases(
   const sourceRevisionAliases = new Map<string, string>();
   const aliasToOriginal = new Map<string, VisitQuestionEvidenceItem>();
   const originalToAlias = new Map<string, VisitQuestionEvidenceItem>();
+  const projected = new Map<string, VisitQuestionEvidenceItem>();
+  const projectedKeys = new Set<string>();
   let nextEvidenceIndex = 0;
 
   const aliasSource = (sourceKind: string, sourceId: string): string => {
@@ -110,11 +116,28 @@ export function createVisitQuestionEvidenceAliases(
   const aliasBatch = (
     batch: VisitQuestionEvidenceBatch,
     alreadyRedacted = false,
+    projectionOf?: (
+      item: VisitQuestionEvidenceItem,
+    ) => 'daily' | 'weekly' | undefined,
   ): VisitQuestionEvidenceBatch => {
     const items = batch.items.map(item => {
       const originalKey = visitQuestionEvidenceIdentityKey(item);
-      const existing = originalToAlias.get(originalKey);
-      if (existing) return existing;
+      const projection = projectionOf?.(item);
+      const projectionKey = projection
+        ? JSON.stringify([originalKey, projection])
+        : undefined;
+      const existing = projectionKey
+        ? projected.get(projectionKey)
+        : originalToAlias.get(originalKey);
+      if (existing) {
+        if (
+          projectionKey &&
+          aliasToOriginal.get(visitQuestionEvidenceIdentityKey(existing))
+            ?.content !== item.content
+        )
+          throw new Error('The admitted Visit period projection changed.');
+        return existing;
+      }
       nextEvidenceIndex += 1;
       const evidenceAlias = `evidence-${nextEvidenceIndex}`;
       const alias: VisitQuestionEvidenceItem = {
@@ -133,7 +156,10 @@ export function createVisitQuestionEvidenceAliases(
           : providerEvidenceContent(item.content),
       };
       aliasToOriginal.set(visitQuestionEvidenceIdentityKey(alias), item);
-      originalToAlias.set(originalKey, alias);
+      if (projectionKey) {
+        projected.set(projectionKey, alias);
+        projectedKeys.add(visitQuestionEvidenceIdentityKey(alias));
+      } else originalToAlias.set(originalKey, alias);
       return alias;
     });
     const coverage = batch.coverage.map(item => ({
@@ -158,6 +184,8 @@ export function createVisitQuestionEvidenceAliases(
   return {
     batch,
     aliasBatch,
+    isPeriodProjection: reference =>
+      projectedKeys.has(visitQuestionEvidenceIdentityKey(reference)),
     aliasOf(
       item: VisitQuestionEvidenceItem,
     ): VisitQuestionEvidenceItem | undefined {

@@ -166,7 +166,10 @@ export function useOverviewPossibilityGeneration({
       session.id,
       {
         possibilities: () => {
-          selectConversationChoice(store, 'possibilities', current, keepDrafts);
+          selectConversationChoice(store, 'possibilities', current, {
+            ...keepDrafts,
+            directOverviewPossibilityRequest: true,
+          });
         },
       },
       send,

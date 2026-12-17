@@ -22,9 +22,9 @@ import { toolProviderStop } from './evidenceToolModelBudget';
 import { deferEvidenceAdapter } from './modelCallFreshness';
 import { observeUntilAbort } from './modelCall';
 import type { Runtime } from '@langchain/langgraph/web';
+import { rememberAcceptedStagedRead } from './stagedRepeatedLocalRead';
 import { appendNativeToolResultMessage } from './nativeTools';
 import { evidenceIsFresh } from './toolResultEvidenceFreshness';
-// Search remains read-only; the external adapter verifies the declared outbound permission before networking.
 export function createSearchNodes<TResult>(context: RuntimeContext<TResult>) {
   const executeSearch = async (state: WorkflowState, runtime: Runtime) => {
     if (context.signal.aborted) {
@@ -124,6 +124,7 @@ export function createSearchNodes<TResult>(context: RuntimeContext<TResult>) {
       canceled(context, toolProviderStop(tool));
       return completeState();
     }
+    const normalizedInput = context.researchInput;
     context.researchInput = undefined;
     const invalid = validateEvidenceBatch(
       batch,
@@ -134,11 +135,9 @@ export function createSearchNodes<TResult>(context: RuntimeContext<TResult>) {
       stop(context, 'The evidence result exceeded the payload limit.', 'budget_exceeded');
       return completeState();
     }
-    // A completed lookup can persist a known retrieval failure without claiming success.
     const toolStatus = searchToolStatus(batch);
     const prior = referencesFromBatch(context.currentEvidence);
     const next = referencesFromBatch(batch);
-    // Compare projected references canonically so reordered locator keys cannot make a known revision appear new.
     const priorKeys = new Set(prior.map(serializedReferenceKey));
     const hasDuplicate = next.some((reference) => priorKeys.has(serializedReferenceKey(reference)));
     if (
@@ -159,8 +158,6 @@ export function createSearchNodes<TResult>(context: RuntimeContext<TResult>) {
       stop(context, 'The evidence item budget was exceeded.', 'budget_exceeded');
       return completeState();
     }
-    // Even an empty or incomplete search is a tool result. Let the model see it;
-    // final coverage and citation validation still prevent unsupported answers.
     if (context.pendingNativeToolCallId) {
       const combined = {
         items: [...context.currentEvidence.items, ...batch.items],
@@ -190,8 +187,8 @@ export function createSearchNodes<TResult>(context: RuntimeContext<TResult>) {
         stop(context, 'The evidence result did not match one pending tool call.', 'invalid_output');
         return completeState();
       }
-      // The full batch is already checked and remains in currentEvidence; the ToolMessage carries only its call identity and result.
       context.pendingNativeToolCallId = undefined;
+      rememberAcceptedStagedRead(context, state, normalizedInput, batch);
       if (toolStatus === 'completed') reportAcceptedSearch(context);
       finishToolEvent(context, toolStatus, next);
       context.currentEvidence = combined;
@@ -235,7 +232,10 @@ export function createSearchNodes<TResult>(context: RuntimeContext<TResult>) {
         reason: 'The available evidence has gaps, conflicts, or truncation.',
         coverage: combined.coverage,
       };
-      return { ...completeState(), evidenceReferences: referencesFromBatch(combined) };
+      return {
+        ...completeState(),
+        evidenceReferences: referencesFromBatch(combined),
+      };
     }
     return {
       phase: 'revised_response' as const,

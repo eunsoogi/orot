@@ -1,6 +1,7 @@
 import type { TaskResponderInput } from './contracts';
 import type { ModelCallOutcome } from './modelCall';
 import { callModelWithEvidenceFreshness } from './modelCallFreshness';
+import { buildAdmittedStagedFinal, usesStructuredStagedAdmission } from './stagedFinalAdmission';
 import { buildTaskRequest } from './requests';
 import { consumeResponderResponse } from './responses';
 import {
@@ -24,14 +25,33 @@ export async function runTaskCorrection<TResult>(
   instruction: string,
   precedingResponse: Extract<ModelCallOutcome, { status: 'response' }>['response'],
 ): Promise<Partial<WorkflowState>> {
-  const correctionRequest = await buildTaskRequest(
-    context.options.provider,
-    context.options.task,
-    input,
-    state.budget,
-    instruction,
-    context.options.journalVerifiedModelDecisions ? undefined : precedingResponse,
-  );
+  const previous = context.options.journalVerifiedModelDecisions ? undefined : precedingResponse;
+  const measured =
+    context.options.task.preferStructuredStagedFinal === 'final_and_correction' &&
+    input.research?.canRequestEvidence === false &&
+    !input.research.candidateTools.length &&
+    usesStructuredStagedAdmission(context);
+  const correctionRequest = measured
+    ? await buildAdmittedStagedFinal(context, state, input, {
+        instruction,
+        precedingResponse: previous,
+      })
+    : await buildTaskRequest(
+        context.options.provider,
+        context.options.task,
+        input,
+        state.budget,
+        instruction,
+        previous,
+      );
+  if (measured && context.signal.aborted) {
+    canceled(context);
+    return { ...completeState(), modelCalls: state.modelCalls };
+  }
+  if (correctionRequest.status === 'budget_exceeded') {
+    stop(context, 'The model request exceeded the payload limit.', 'budget_exceeded');
+    return { ...completeState(), modelCalls: state.modelCalls };
+  }
   if (correctionRequest.status === 'unsupported_input') {
     context.outcome = {
       status: 'unavailable',

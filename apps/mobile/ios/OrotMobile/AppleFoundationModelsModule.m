@@ -14,6 +14,8 @@ RCT_EXTERN_METHOD(generateEncounterPage : (NSDictionary *)payload requestId : (N
                           RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(startStream : (NSDictionary *)payload requestId : (NSString *)requestId)
 RCT_EXTERN_METHOD(cancel : (NSString *)requestId)
+RCT_EXTERN_METHOD(retireToolCallback : (NSString *)requestId callId : (NSString *)callId
+                     resolver : (RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(countTokens : (NSArray *)pieces resolver : (RCTPromiseResolveBlock)
                       resolve rejecter : (RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(getImageInputSupport : (NSString *)route resolver : (RCTPromiseResolveBlock)

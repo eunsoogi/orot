@@ -41,6 +41,11 @@ export type {
 } from './encounter/contracts';
 export { runMultiAgentWorkflow } from './multiAgent/workflow';
 export {
+  withAuditedLocalStagedCompletion,
+  type AuditedLocalStagedCompletion,
+} from './multiAgent/auditedLocalStagedCompletion';
+export type { AuditedOwnerPeriodProof } from './multiAgent/auditedKnownReadCoverage';
+export {
   bindOwnedLiveFinalizedRequest,
   canPrepareLiveActions,
   runOwnedLiveGraphTool,

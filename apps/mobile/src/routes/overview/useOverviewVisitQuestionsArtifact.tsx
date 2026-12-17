@@ -141,34 +141,35 @@ export function useOverviewVisitQuestionsArtifact(
     access.canAct() &&
     store.getSnapshot().activeId === session?.id &&
     matches(expected);
-  const { pending, start, noEvidence } = useOverviewVisitAction({
-    appointment,
-    prepare,
-    session,
-    store,
-    allowed: canCreate,
-    current: canAct,
-    signal: controller.signal,
-    loadAppointment,
-    invalidate,
-    failed: () => setFailed(true),
-    clearFailure: () => setFailed(false),
-    // A generation is complete only after its new turn's citations hold.
-    // Read the store directly: the completed turn may not have rendered yet.
-    async settle(previous) {
-      const snapshot = store.getSnapshot();
-      if (!session || snapshot.activeId !== session.id) return false;
-      const selected = snapshot.sessions.find(item => item.id === session.id);
-      const latestVisit = latestOverviewVisitMessage(
-        selected?.messages,
-        owner.current,
-      );
-      return latestVisit?.retainedTurnId === undefined ||
-        latestVisit.retainedTurnId === previous
-        ? false
-        : checkCitations(latestVisit);
-    },
-  });
+  const { pending, start, noEvidence, noSupportedTopic } =
+    useOverviewVisitAction({
+      appointment,
+      prepare,
+      session,
+      store,
+      allowed: canCreate,
+      current: canAct,
+      signal: controller.signal,
+      loadAppointment,
+      invalidate,
+      failed: () => setFailed(true),
+      clearFailure: () => setFailed(false),
+      // A generation is complete only after its new turn's citations hold.
+      // Read the store directly: the completed turn may not have rendered yet.
+      async settle(previous) {
+        const snapshot = store.getSnapshot();
+        if (!session || snapshot.activeId !== session.id) return false;
+        const selected = snapshot.sessions.find(item => item.id === session.id);
+        const latestVisit = latestOverviewVisitMessage(
+          selected?.messages,
+          owner.current,
+        );
+        return latestVisit?.retainedTurnId === undefined ||
+          latestVisit.retainedTurnId === previous
+          ? false
+          : checkCitations(latestVisit);
+      },
+    });
   const removed = !!receipt && withdrawn === receipt;
   // While an explicit generation settles, keep showing what was there before.
   const startReceipt = useRef<string | undefined>(undefined);
@@ -227,6 +228,7 @@ export function useOverviewVisitQuestionsArtifact(
       actionBusy={pending}
       generationFailed={failed}
       generationNoEvidence={noEvidence}
+      generationNoSupportedTopic={noSupportedTopic}
       onCreate={() => {
         if (!saving) start();
       }}

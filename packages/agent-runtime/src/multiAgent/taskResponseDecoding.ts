@@ -19,10 +19,14 @@ export async function decodeTaskResponse<TResult>(
     readonly structuredOutput?: unknown;
   },
   probe?: DecodedPropertyProbe,
+  canonicalize?: (value: unknown) => unknown,
 ): Promise<{ output?: TaskRoleOutput<TResult>; reason?: string }> {
   if (response.structuredOutput !== undefined) {
-    const output = parseTaskOutput<TResult>(response.structuredOutput);
-    return output ? { output } : rejected(classifyFailure(response.structuredOutput));
+    const value = canonicalize
+      ? canonicalize(response.structuredOutput)
+      : response.structuredOutput;
+    const output = parseTaskOutput<TResult>(value);
+    return output ? { output } : rejected(classifyFailure(value));
   }
 
   let rawPresence: boolean | undefined;
@@ -39,7 +43,8 @@ export async function decodeTaskResponse<TResult>(
     '~standard': {
       version: 1 as const,
       vendor: 'orot-agent-runtime',
-      validate(value: unknown) {
+      validate(raw: unknown) {
+        const value = canonicalize ? canonicalize(raw) : raw;
         if (
           probe &&
           value &&
@@ -90,5 +95,7 @@ function classifyFailure(value: unknown): Exclude<ResponseFailureCode, 'json'> {
 }
 
 function rejected(code: ResponseFailureCode) {
-  return { reason: `The task responder returned an invalid envelope: ${code}.` };
+  return {
+    reason: `The task responder returned an invalid envelope: ${code}.`,
+  };
 }

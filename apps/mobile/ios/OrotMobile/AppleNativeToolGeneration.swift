@@ -87,7 +87,6 @@ final class AppleNativeToolGeneration: @unchecked Sendable {
             }
         } onCancel: { self.cancel(CancellationError()) }
     }
-
     func invoke(name: String, arguments: [String: Any]) async throws -> String {
         try await withCheckedThrowingContinuation { continuation in
             lock.lock()
@@ -153,7 +152,6 @@ final class AppleNativeToolGeneration: @unchecked Sendable {
         analysisCallbackCheck = check
         return true
     }
-
     private func callbackCheck(for expected: Response) throws -> ((String) async throws -> Void)? {
         lock.lock(); defer { lock.unlock() }
         guard let analysisCallbackCheck else { return nil }
@@ -181,12 +179,10 @@ final class AppleNativeToolGeneration: @unchecked Sendable {
             throw ResultDelivered()
         }
     }
-
     func permitsSnapshot() -> Bool {
         lock.lock(); defer { lock.unlock() }
         return phase == .generating
     }
-
     func hasInvokedTool() -> Bool {
         lock.lock(); defer { lock.unlock() }
         return call != nil
@@ -196,9 +192,16 @@ final class AppleNativeToolGeneration: @unchecked Sendable {
         finish(.failure(error), cancelProducer: true)
     }
 
-    private func finish(_ result: Result<Response, Error>, cancelProducer: Bool = false) {
+    @discardableResult
+    func finish(_ result: Result<Response, Error>, cancelProducer: Bool = false,
+                retireWaitingCall expected: String? = nil) -> Task<Void, Never>? {
         lock.lock()
-        guard phase != .terminated else { lock.unlock(); return }
+        guard phase != .terminated else { lock.unlock(); return nil }
+        if let expected, !(cancelProducer && phase == .waiting && toolResult != nil &&
+                           callId == expected && dailyOwner == nil && modelRoute == "on-device" &&
+                           !stopAfterResult && admitted() && producer != nil) {
+            lock.unlock(); return nil
+        }
         let previous = phase
         phase = .terminated
         let stopped: Bool = if case .failure(is ResultDelivered) = result {
@@ -233,8 +236,8 @@ final class AppleNativeToolGeneration: @unchecked Sendable {
         if previous == .draining {
             pendingDrain?.resume(with: stopped ? .success(next) : result.map { _ in nil })
         }
+        return task
     }
-
     private func failure(_ message: String) -> NSError {
         Self.failure(message)
     }

@@ -1,3 +1,4 @@
+import { prepareInitialStagedLocalRead } from './initialStagedLocalRead';
 import { createWorkflowRunControl, type WorkflowRunControl } from './workflowRunControl';
 import { invokeWithPause } from './workflowPause';
 import type { JsonValue } from '@orot/model-runtime';
@@ -67,6 +68,19 @@ async function runMultiAgentWorkflowUnlocked<TResult = JsonValue>(
       status: 'invalid_output',
       reason: 'The run configuration was invalid.',
       checkpoint: checkpointFromState(initialState(options)),
+    };
+  }
+  if (
+    options.task.retireStagedNativeCallback &&
+    (invocation.resumeFrom ||
+      options.execution.remoteProcessing ||
+      options.initialSearch ||
+      options.initialEvidence.items.some((item) => item.sourceKind === 'external_medical'))
+  ) {
+    return {
+      status: 'stale_evidence',
+      reason: 'Start a fresh local analysis without a retained native tool producer.',
+      checkpoint: nonResumableCheckpoint(initialState(options)),
     };
   }
   if (
@@ -194,6 +208,8 @@ async function runMultiAgentWorkflowUnlocked<TResult = JsonValue>(
       }
     }
 
+    if (options.task.prepareStagedInitialLocalRead && !resumed && !persistedGraphResume)
+      start = await prepareInitialStagedLocalRead(context, start);
     if (runControl.signal.aborted) canceled(context);
     else {
       if (persistedGraphResume) context.pause?.boundary(start, context);
