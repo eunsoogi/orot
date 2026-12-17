@@ -155,6 +155,10 @@ test('ordinary no-lookup turns do not imply access to a configured but excluded 
   expect(task.systemPrompt).not.toContain('Choose answerKind=prior_output');
   expect(task.systemPrompt).toContain('Choose answerKind=grounded');
   expect(task.systemPrompt).toContain('attributed user reports');
+  expect(task.systemPrompt).toContain(
+    'For clinical questions, offer only tentative, evidence-supported explanations.',
+  );
+  expect(task.systemPrompt).not.toContain('Discuss only tentative');
 });
 
 test('ordinary and mixed symptom turns keep the clinical attribution rules', () => {
