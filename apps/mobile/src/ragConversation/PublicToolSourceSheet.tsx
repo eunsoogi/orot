@@ -8,8 +8,8 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AppSymbol } from '../layout/AppSymbol';
 import {
+  MeasuredModalCloseButton,
   MeasuredModalGeometry,
   useMeasuredModalCloseRail,
   useMeasuredModalPresentation,
@@ -162,23 +162,20 @@ function PublicToolSourceSheetBody({
           />
         ) : null}
       </ScrollView>
-      {rail ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={navigationText.close.accessibilityLabel}
-          onPress={close}
-          style={[styles.railClose, rail.control]}
-        >
-          <AppSymbol name="xmark" size={20} />
-        </Pressable>
-      ) : null}
+      {rail && (
+        <MeasuredModalCloseButton
+          measurement={rail}
+          close={close}
+          label={navigationText.close.accessibilityLabel}
+          testID="public-tool-source-close"
+        />
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   window: { flex: 1, backgroundColor: appColors.background },
-  railClose: { alignItems: 'center', justifyContent: 'center' },
   content: {
     padding: appSpacing.xxl,
     gap: appSpacing.lg,
