@@ -1,14 +1,14 @@
-import { observeColdOverview } from "../../appEntry/coldOverviewTrace";
+import { observeColdOverview } from '../../appEntry/coldOverviewTrace';
 import {
   readOverviewHeartWorkout,
   unavailableOverviewWorkout,
-} from "./readOverviewHeartWorkout";
-import { createHealthMetricReadOwner } from "../../healthkit/healthMetricReadOwner";
+} from './readOverviewHeartWorkout';
+import { createHealthMetricReadOwner } from '../../healthkit/healthMetricReadOwner';
 import {
   executeHealthMetricRead,
   externalHealthMetricReadBudget,
-} from "../../healthkit/executeHealthMetricRead";
-import type { WorkoutPeriodResult } from "../../healthkit/workoutPeriodNativeRead";
+} from '../../healthkit/executeHealthMetricRead';
+import type { WorkoutPeriodResult } from '../../healthkit/workoutPeriodNativeRead';
 
 export type OverviewHeartWorkoutSnapshot = Readonly<{
   workout: WorkoutPeriodResult;
@@ -31,14 +31,14 @@ export function createOverviewHeartGeneration(
     owner.begin(current);
   const retire = owner.dispose;
   if (signal.aborted) retire();
-  else signal.addEventListener("abort", retire, { once: true });
+  else signal.addEventListener('abort', retire, { once: true });
   const workout = observeColdOverview(
-    "workoutHeart",
-    "read",
+    'workoutHeart',
+    'read',
     () =>
       executeHealthMetricRead(
         workoutOwner,
-        (admitted) =>
+        admitted =>
           readOverviewHeartWorkout(
             workoutOwner,
             workoutCurrent,
@@ -50,12 +50,12 @@ export function createOverviewHeartGeneration(
           ),
         externalHealthMetricReadBudget,
       ),
-    (read) =>
-      read?.result.status === "available"
-        ? "ready"
-        : read?.result.status === "emptyVisible"
-          ? "verified-empty"
-          : "unavailable",
+    read =>
+      read?.result.status === 'available'
+        ? 'ready'
+        : read?.result.status === 'emptyVisible'
+          ? 'verified-empty'
+          : 'unavailable',
   );
   const snapshotOf = (
     result: NonNullable<Awaited<typeof workout>>,
@@ -88,9 +88,9 @@ export function createOverviewHeartGeneration(
 /** A compatibility projection sharing the writer connection can hold admission. */
 export function createCompatibilityWorkoutGate(signal: AbortSignal) {
   let accept!: (selected: boolean) => void;
-  const ready = new Promise<boolean>((resolve) => {
+  const ready = new Promise<boolean>(resolve => {
     accept = resolve;
-    signal.addEventListener("abort", () => resolve(false), { once: true });
+    signal.addEventListener('abort', () => resolve(false), { once: true });
   });
   return { ready, accept };
 }

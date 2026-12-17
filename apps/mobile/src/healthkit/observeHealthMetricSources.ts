@@ -2,7 +2,7 @@ import {
   sourceDeletionDetailsInDispatch,
   subscribeLocalDataClear,
   subscribeLocalSourceDeletion,
-} from "../storage/localDataClearEvents";
+} from '../storage/localDataClearEvents';
 
 /** Observe durable source changes, not app foreground / screen appearance. */
 export function observeHealthMetricSources(input: {
@@ -20,13 +20,13 @@ export function observeHealthMetricSources(input: {
 }
 
 const directCategory = new Map<string, string>([
-  ["heart_rate", "heart_rate"],
-  ["resting_heart_rate", "resting_heart_rate"],
-  ["walking_heart_rate_average", "walking_heart_rate_average"],
-  ["step_count", "steps"],
-  ["body_mass", "body_mass"],
-  ["workout_duration", "workouts"],
-  ["HKCategoryTypeIdentifierSleepAnalysis", "sleep"],
+  ['heart_rate', 'heart_rate'],
+  ['resting_heart_rate', 'resting_heart_rate'],
+  ['walking_heart_rate_average', 'walking_heart_rate_average'],
+  ['step_count', 'steps'],
+  ['body_mass', 'body_mass'],
+  ['workout_duration', 'workouts'],
+  ['HKCategoryTypeIdentifierSleepAnalysis', 'sleep'],
 ]);
 
 /** Known different observation families cannot affect this chart. Unknown
@@ -37,11 +37,11 @@ export function canAffectHealthMetric(
 ) {
   const facts = sourceDeletionDetailsInDispatch()?.records;
   if (!ids || !facts) return true;
-  return [...ids].some((id) => {
+  return [...ids].some(id => {
     const record = facts.get(id);
     if (!record) return true;
-    return [record, ...(record.later ?? [])].some((entry) => {
-      if (entry.kind !== "health_observation") return false;
+    return [record, ...(record.later ?? [])].some(entry => {
+      if (entry.kind !== 'health_observation') return false;
       const related = entry.concept && directCategory.get(entry.concept);
       return !related || related === category;
     });

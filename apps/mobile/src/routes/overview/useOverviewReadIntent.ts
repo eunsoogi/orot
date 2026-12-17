@@ -10,13 +10,15 @@ export function useOverviewReadIntent(
 ) {
   const [attempt, setAttempt] = useState(0);
   const admitted = useRef<
-    { revision: number; scope: string; proof: OverviewReadContinuity } | undefined
+    | { revision: number; scope: string; proof: OverviewReadContinuity }
+    | undefined
   >(undefined);
   const intent = useRef({
     first: true,
     committed: false,
     steps: undefined as
-      { scope: string; revision: number; proof: OverviewReadContinuity } | undefined,
+      | { scope: string; revision: number; proof: OverviewReadContinuity }
+      | undefined,
   });
   const retry = useCallback(
     (cause?: 'committed') => {
@@ -36,8 +38,16 @@ export function useOverviewReadIntent(
       now: Date,
     ) => {
       admitted.current =
-        proof?.ownerCurrent?.() === true ? { revision, scope: metricScope(now), proof } : undefined;
-      return acceptOverviewRead(intent.current, snapshot, proof, revision, keep);
+        proof?.ownerCurrent?.() === true
+          ? { revision, scope: metricScope(now), proof }
+          : undefined;
+      return acceptOverviewRead(
+        intent.current,
+        snapshot,
+        proof,
+        revision,
+        keep,
+      );
     },
     [],
   );

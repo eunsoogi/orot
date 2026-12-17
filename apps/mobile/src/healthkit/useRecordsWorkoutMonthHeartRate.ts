@@ -58,7 +58,7 @@ export function useRecordsWorkoutMonthHeartRate(
       lane.retire();
       active = undefined;
       if (mounted)
-        setState(state => retireHealthMetricRead(state, retainVisible));
+        setState(value => retireHealthMetricRead(value, retainVisible));
     }
     async function read(
       cause: workoutTrace.WorkoutReadCause,
@@ -178,7 +178,7 @@ export function useRecordsWorkoutMonthHeartRate(
               next = {
                 status: 'unavailable',
                 retry: () => {
-                  void retry.run();
+                  retry.run();
                 },
               };
             } else if (value.status === 'available') {

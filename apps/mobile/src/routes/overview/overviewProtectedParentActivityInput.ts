@@ -1,4 +1,4 @@
-import type { StartupOverviewProtection } from "./startupOverviewProtection";
+import type { StartupOverviewProtection } from './startupOverviewProtection';
 
 export type OverviewProtectedParentActivityInput = {
   focused: boolean;

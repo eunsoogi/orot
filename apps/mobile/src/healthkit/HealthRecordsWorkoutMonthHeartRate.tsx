@@ -64,7 +64,9 @@ export function HealthRecordsWorkoutMonthHeartRate({
   const [width, setWidth] = useState(0);
   const state = useRecordsWorkoutMonthHeartRate(window, refreshRevision);
   const available =
-    state.status === 'ready' || state.status === 'refreshing' || state.status === 'refresh-failed'
+    state.status === 'ready' ||
+    state.status === 'refreshing' ||
+    state.status === 'refresh-failed'
       ? state.value
       : undefined;
   const title = t('healthRecords.workoutHeartRate.overviewTitle');
@@ -72,7 +74,9 @@ export function HealthRecordsWorkoutMonthHeartRate({
   // must not imply HealthKit returned measurements when no read was proved.
   const accessibleTitle = [
     title,
-    available ? t('healthRecords.workoutHeartRate.recordsSource') : t('healthRecords.period.month'),
+    available
+      ? t('healthRecords.workoutHeartRate.recordsSource')
+      : t('healthRecords.period.month'),
     available ? formatHeartRateBpm(available.mean) : null,
   ]
     .filter(Boolean)
@@ -101,7 +105,9 @@ export function HealthRecordsWorkoutMonthHeartRate({
               testID="health-records-workout-heart-rate-chart"
             />
           ) : (
-            <Text>{t('healthRecords.workoutHeartRate.recordsChartUnavailable')}</Text>
+            <Text>
+              {t('healthRecords.workoutHeartRate.recordsChartUnavailable')}
+            </Text>
           )}
         </>
       ) : state.status === 'reading' ? (
@@ -113,7 +119,8 @@ export function HealthRecordsWorkoutMonthHeartRate({
             : t('healthRecords.workoutHeartRate.periodUnavailable')}
         </Text>
       )}
-      {(state.status === 'unavailable' || state.status === 'refresh-failed') && state.retry ? (
+      {(state.status === 'unavailable' || state.status === 'refresh-failed') &&
+      state.retry ? (
         <AppButton
           title={t('healthRecords.retry')}
           variant="secondary"

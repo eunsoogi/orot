@@ -13,7 +13,7 @@ export async function executeHealthMetricRead<T>(
   let timer: Clock | undefined;
   let dispatched = false;
   let finish!: (value: undefined) => void;
-  const stopped = new Promise<undefined>((resolve) => {
+  const stopped = new Promise<undefined>(resolve => {
     finish = resolve;
   });
   const stop = () => finish(undefined);
@@ -24,13 +24,13 @@ export async function executeHealthMetricRead<T>(
     clearTimeout(timer);
     if (budget) timer = setTimeout(expire, budget.transportMs);
   };
-  signal.addEventListener("abort", stop, { once: true });
+  signal.addEventListener('abort', stop, { once: true });
   if (budget) timer = setTimeout(expire, budget.setupMs);
   try {
     return await Promise.race([start(admitted), stopped]);
   } finally {
     clearTimeout(timer);
-    signal.removeEventListener("abort", stop);
+    signal.removeEventListener('abort', stop);
   }
 }
 
