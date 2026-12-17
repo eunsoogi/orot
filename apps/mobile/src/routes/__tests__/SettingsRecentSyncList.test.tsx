@@ -127,11 +127,20 @@ test('reports mixed per-category states, keeps unknown rows neutral and exposes 
   expect(requestAccess).not.toHaveBeenCalled();
 });
 
+function inactiveCalendar() {
+  return {
+    ...emptyCalendarAutoSyncState,
+    refresh: jest.fn(async () => {}),
+    requestAccess: jest.fn(async () => null),
+  };
+}
+
 test('reopening an older aggregate does not guess item outcomes or trigger sync', async () => {
   const onRetry = jest.fn();
+  const calendar = inactiveCalendar();
   const view = (snapshot: { updatedAt: string; status: 'complete' } | null) => (
     <SettingsRecentSyncList
-      calendar={emptyCalendarAutoSyncState}
+      calendar={calendar}
       selected={['steps']}
       selectionKnown
       progress={{
@@ -164,6 +173,8 @@ test('reopening an older aggregate does not guess item outcomes or trigger sync'
     screen.getByTestId('settings-sync-status-updated-at'),
   ).toHaveTextContent(/^저장된 동기화:/);
   expect(onRetry).not.toHaveBeenCalled();
+  expect(calendar.refresh).not.toHaveBeenCalled();
+  expect(calendar.requestAccess).not.toHaveBeenCalled();
 });
 
 test.each([
@@ -175,9 +186,10 @@ test.each([
     const at = '2026-12-10T14:00:00.000Z';
     const later = '2026-12-11T14:00:00.000Z';
     const onRetry = jest.fn();
+    const calendar = inactiveCalendar();
     const view = (updatedAt: string) => (
       <SettingsRecentSyncList
-        calendar={emptyCalendarAutoSyncState}
+        calendar={calendar}
         selected={['steps']}
         selectionKnown
         progress={{
@@ -208,5 +220,7 @@ test.each([
       `저장된 동기화: ${formatDateTime(new Date(later))}`,
     );
     expect(onRetry).not.toHaveBeenCalled();
+    expect(calendar.refresh).not.toHaveBeenCalled();
+    expect(calendar.requestAccess).not.toHaveBeenCalled();
   },
 );
