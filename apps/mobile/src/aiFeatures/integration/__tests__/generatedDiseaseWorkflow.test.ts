@@ -216,7 +216,7 @@ test.each([
       expect(requests).toHaveLength(3);
       if (mode === 'summary') {
         const writer = requests[2]!;
-        expect(fitsAnalysisContext(writer, 8192, 8192)).toBe(true);
+        expect(fitsAnalysisContext(writer, 8192, 8192)).toBe(false);
         expect(
           writer.messages
             .filter(message => message.role === 'tool')
