@@ -1,6 +1,8 @@
 import { useContext, useState, type ReactNode } from 'react';
 import {
+  StyleSheet,
   useWindowDimensions,
+  View,
   type ModalProps,
   type ViewStyle,
 } from 'react-native';
@@ -20,8 +22,11 @@ import {
   NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING,
 } from '../navigation/navigationRootLayout';
 import { usePhotoViewerRail } from './usePhotoViewerRail';
+import { useRetainedMeasuredModalRail } from './useRetainedMeasuredModalRail';
+import { ModalGlassCloseAction } from './ModalGlassCloseAction';
+import { measuredModalStyle } from './useRailPreservingModal';
 
-const fullWindowOrientations: ModalProps['supportedOrientations'] = [
+export const fullWindowOrientations: ModalProps['supportedOrientations'] = [
   'portrait',
   'portrait-upside-down',
   'landscape-left',
@@ -59,7 +64,7 @@ export function useMeasuredModalPresentation() {
     ModalProps,
     'presentationStyle' | 'supportedOrientations'
   > = {
-    presentationStyle: fullWindow ? 'fullScreen' : 'pageSheet',
+    presentationStyle: measuredModalStyle(fullWindow),
     supportedOrientations: fullWindow ? fullWindowOrientations : undefined,
   };
   return { fullWindow, modalProps };
@@ -68,24 +73,45 @@ export function useMeasuredModalPresentation() {
 /** UIKit style is fixed at mount. The active measured host independently owns
  * its close action, including a contained sheet that still spans the axis. */
 export function useMeasuredModalCloseRail(gutter: number) {
-  const rail = usePhotoViewerRail(useSafeAreaInsets(), true, true);
+  const rail = useRetainedMeasuredModalRail(useSafeAreaInsets(), true);
   if (!rail) return;
-  const width = rail.controlWidth - rail.edge;
-  const physicalEdge =
-    rail.side === 'left' ? rail.edge : rail.laneWidth - rail.controlWidth;
-  if (width <= 0 || physicalEdge < 0) return;
-  const control: ViewStyle = {
-    position: 'absolute',
-    [rail.side]: physicalEdge,
-    top: rail.top,
-    width,
-    height: NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT,
-  };
   const content: ViewStyle = {
     [rail.side === 'left' ? 'paddingLeft' : 'paddingRight']:
       rail.laneWidth + gutter,
   };
-  return { control, content };
+  return { rail, content };
+}
+
+/** The visible measured rail, unlike the ordinary phone header, dispatches
+ * through the native same-window owner. It never adds a second Close button. */
+export function MeasuredModalCloseButton({
+  measurement: { rail },
+  close,
+  label,
+  testID,
+  disabled,
+}: {
+  measurement: NonNullable<ReturnType<typeof useMeasuredModalCloseRail>>;
+  close: () => void;
+  label: string;
+  testID: string;
+  disabled?: boolean;
+}) {
+  return (
+    <View
+      pointerEvents="box-none"
+      style={[styles.closeRail, styles[rail.side]]}
+    >
+      <ModalGlassCloseAction
+        actionId="page:measured-modal-close"
+        close={close}
+        disabled={disabled}
+        closeAccessibilityLabel={label}
+        testID={testID}
+        rail={rail}
+      />
+    </View>
+  );
 }
 
 /** Compact modal actions start in a separate top lane while awaiting the
@@ -113,3 +139,9 @@ export function canFitModalRailActions(
       Math.max(0, count - 1) * NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING,
   );
 }
+
+const styles = StyleSheet.create({
+  closeRail: { position: 'absolute', top: 0, bottom: 0, zIndex: 1 },
+  left: { left: 0 },
+  right: { right: 0 },
+});
