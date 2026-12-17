@@ -234,17 +234,11 @@ it.each([
 
 it.each([undefined, 32000])(
   'authorizes the unchanged cited remote continuation that exceeds the local analysis window (%s)',
-  async (contextWindowTokens) => {
+  async (window) => {
     const signal = new AbortController().signal;
     const consent = { authorize: jest.fn(async () => 'authorized' as const) };
     for (const request of [initial, followUp(1200)]) {
-      const grant = await authorizeModelCall(
-        request,
-        execution,
-        consent,
-        signal,
-        contextWindowTokens,
-      );
+      const grant = await authorizeModelCall(request, execution, consent, signal, window);
       expect(grant).toMatchObject({ status: 'authorized' });
       if (grant.status !== 'authorized') throw new Error('Expected a fresh exact grant');
       expect(grant.consume(request, execution, signal)).toBe(true);
