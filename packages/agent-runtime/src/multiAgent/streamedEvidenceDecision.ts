@@ -65,6 +65,9 @@ export function guidedStreamObserver(
   const display = provider.capabilities.structuredOutputStreaming;
   if (display !== false && (display !== true || onTextEvent !== undefined))
     return { observer: onTextEvent };
+  // A watched lookup answer is private and needs the stream for its limits.
+  if (onTextEvent?.watchLookupAnswer && provider.capabilities.lookupAnswerWatchdog)
+    return { observer: Object.assign(() => undefined, { ...onTextEvent }) };
   if (!onTextEvent?.requiresEvidenceFromStream || !canStreamOrderedResult(provider)) return;
   return { observer: Object.assign(() => undefined, { ...onTextEvent }) };
 }

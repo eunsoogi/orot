@@ -1,6 +1,12 @@
 export * from './contracts';
+export type { LanguageModelProgressKind } from './execution-options';
+export {
+  canStreamOrderedResult,
+  eitherAbortSignal,
+  REMOTE_LOOKUP_ANSWER_WATCHDOG,
+  type LookupAnswerWatchdog,
+} from './languageModelGuidance';
 export { reportedCacheTokens, tokenCount, type TokenUsage } from './tokenUsage';
-export { canStreamOrderedResult } from './languageModelGuidance';
 export { providerProcessingLocation } from './processing';
 export type { ProviderProcessingLocation } from './processing';
 export { nativeContextTokenCounter } from './contextTokens';

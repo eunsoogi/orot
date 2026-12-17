@@ -1,4 +1,7 @@
-import type { LanguageModelCapabilities } from '@orot/model-runtime';
+import {
+  REMOTE_LOOKUP_ANSWER_WATCHDOG,
+  type LanguageModelCapabilities,
+} from '@orot/model-runtime';
 import { anthropicMessagesWire } from './anthropicMessagesWire';
 import { geminiGenerateContentWire } from './geminiGenerateContentWire';
 import { unsupportedApiKeyFeatures } from './apiKeyFeatureSupport';
@@ -21,6 +24,8 @@ const sharedCapabilities: LanguageModelCapabilities = {
   orderedConversationPrefix: true,
   toolChoiceNone: true,
   requestControls: ['maxOutputTokens', 'temperature'],
+  // Text, thinking and tool-argument frames are progress; pings are not.
+  lookupAnswerWatchdog: REMOTE_LOOKUP_ANSWER_WATCHDOG,
 };
 
 /** Anthropic API version 2026-10-21 rejects `temperature` on every model. */

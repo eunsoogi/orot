@@ -47,6 +47,7 @@ describe.each(
       structuredOutputStreaming: false,
       orderedStructuredStream: true,
       toolCalling: true,
+      lookupAnswerWatchdog: { firstProgressMs: 120_000, progressGapMs: 30_000 },
       orderedConversationPrefix: true,
       toolChoiceNone: true,
       // Anthropic API version 2026-10-21 removes `temperature`.

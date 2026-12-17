@@ -6,14 +6,14 @@ import type { JsonValue, LanguageModelRequest, LanguageModelResponse } from '@or
 import type { TaskResponderInput } from './contracts';
 import { isEvidenceIndependentResult } from './evidenceIndependentResult';
 import { callModelWithEvidenceFreshness } from './modelCallFreshness';
-import { callLookupAnswer, isLocalLookupAnswer } from './lookupAnswer';
+import { callLookupAnswer, isLookupAnswer } from './lookupAnswer';
 import { withNativeTools } from './nativeTools';
 import { reportProgress, stop } from './runtimeContext';
 import type { RuntimeContext } from './runtimeContext';
 import type { WorkflowState } from './state';
 import { decodeTaskResponse } from './taskResponseDecoding';
 import { canonicalJson, utf8ByteLength } from './protocol';
-import type { createTaskTextObserver } from './taskTextObserver';
+import { createTaskTextObserver } from './taskTextObserver';
 import { isRepairableCitationEnvelope, type VerifiedModelReplay } from './verifiedModelReplay';
 import { outputExceedsLimit } from './researchResponse';
 
@@ -53,8 +53,11 @@ export async function callConversationalResponder<TResult>(
   const compact = lookup
     ? undefined
     : await buildOverflowPortableResult(context, state, offered, input);
-  if (!lookup && !compact && isLocalLookupAnswer(context, offered))
-    return callLookupAnswer(context, state, offered, request, replay);
+  if (!lookup && !compact && isLookupAnswer(context, offered))
+    return callLookupAnswer(context, state, offered, request, replay, {
+      current: onTaskText,
+      next: () => createTaskTextObserver(context, input),
+    });
   const retry =
     !lookup && !compact && !offered.toolChoice && canRequireEvidence(context, state, input)
       ? prepareEvidenceRetry(context, state, request, input)
