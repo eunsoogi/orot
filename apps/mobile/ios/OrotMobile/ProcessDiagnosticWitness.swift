@@ -4,7 +4,7 @@ import Foundation
 final class ProcessDiagnosticWitness: @unchecked Sendable {
     enum WorkoutNative: String {
         case bridgeReceived, requestRejected, bridgeBusy, started, unavailable, empty, available, cancelled, timeout
-        case nativeGateRejected, workoutObjectsRead, associatedParentsRead, quantitiesRead
+        case nativeGateRejected, workoutObjectsRead, associatedParentsRead, quantitiesRead, overviewBridgeReceived
     }
 
     private enum RecordsStage: String {

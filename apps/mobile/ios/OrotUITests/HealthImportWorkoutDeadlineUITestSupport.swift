@@ -58,6 +58,7 @@ extension HealthImportUITests {
         XCTAssertLessThan(receipts.count, 32)
         let observed = receipts.filter { $0.hasPrefix("workout native ") }
             .map { String($0.dropFirst("workout native ".count)) }
+            .filter { $0 != "overviewBridgeReceived" }
         XCTAssertEqual(observed.count, 7, observed.joined(separator: ", "))
         XCTAssertEqual(observed.filter { $0 != "cancelled" }, [
             "bridgeReceived", "started", "timeout", "bridgeReceived", "started", "available",

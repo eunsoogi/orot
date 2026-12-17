@@ -57,6 +57,7 @@ test('diagnostic launch exposes fixed receipts only after an explicit read', asy
         'workout native available',
         'workout native bridgeReceived',
         'records recent_records_source_read failed',
+        'workout native overviewBridgeReceived',
       ],
     });
   setDiagnostics({
@@ -88,6 +89,9 @@ test('diagnostic launch exposes fixed receipts only after an explicit read', asy
   ).toHaveTextContent('workout native bridgeReceived');
   expect(
     screen.getByText('records recent_records_source_read failed'),
+  ).toBeVisible();
+  expect(
+    screen.getByText('workout native overviewBridgeReceived'),
   ).toBeVisible();
   expect(readProcessWitness).toHaveBeenCalledTimes(2);
 });

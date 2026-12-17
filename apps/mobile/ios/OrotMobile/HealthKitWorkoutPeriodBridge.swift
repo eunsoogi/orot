@@ -9,7 +9,17 @@ public extension HealthKitModule {
         resolver resolve: @escaping RCTPromiseResolveBlock,
         rejecter _: @escaping RCTPromiseRejectBlock,
     ) {
-        WorkoutPeriodDiagnostics.report(.bridgeReceived)
+        var ingress = WorkoutPeriodDiagnostics.Mark.bridgeReceived
+        #if DEBUG && OROT_TESTS && targetEnvironment(simulator)
+            // A valid Overview request can reach the bridge but never enters the fixture's Records scheduler.
+            if hasSyntheticFixture, RecordsWorkoutHeartRateFixture.usesDeadlineScheduler,
+               request["recordsMonthChart"] == nil,
+               let overview = WorkoutPeriodReadCall(request, resolve: resolve), overview.requestedTimeZone == nil
+            {
+                ingress = .overviewBridgeReceived
+            }
+        #endif
+        WorkoutPeriodDiagnostics.report(ingress)
         #if DEBUG && targetEnvironment(simulator)
             if hasSyntheticFixture {
                 if RecordsWorkoutHeartRateFixture.enabled {
