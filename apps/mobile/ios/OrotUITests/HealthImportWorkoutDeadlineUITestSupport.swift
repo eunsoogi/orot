@@ -13,7 +13,9 @@ extension HealthImportUITests {
         let declined = alerts.firstMatch.buttons.matching(NSPredicate(
             format: "label IN %@", ["허용 안 함", "허용하지 않음", "Don’t Allow", "Don't Allow"],
         )).firstMatch
-        if declined.waitForExistence(timeout: 8) { declined.tap() }
+        if declined.waitForExistence(timeout: 8) {
+            declined.tap()
+        }
     }
 
     /// The real deadline must end the first capture before the one user-triggered retry can publish.
@@ -41,6 +43,8 @@ extension HealthImportUITests {
         XCTAssertFalse(retry.exists)
         _ = assertWorkoutChartPlot(app)
 
+        try NavigationUITestConditions.tapNavigation(app, "navigation-back")
+        NavigationUITestConditions.route(app, markers: ["records-title"])
         try NavigationUITestConditions.openTab(app, "settings", markers: ["settings-title"])
         tap(app, "settings-read-process-diagnostic-witness")
         let cancellation = app.staticTexts["workout native cancelled"]

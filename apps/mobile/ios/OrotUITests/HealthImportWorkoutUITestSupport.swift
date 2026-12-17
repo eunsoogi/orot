@@ -45,7 +45,7 @@ extension HealthImportUITests {
         fromHealthDataSettings: Bool = true,
     ) throws {
         if fromHealthDataSettings {
-            tap(app, "navigation-back")
+            try NavigationUITestConditions.tapNavigation(app, "navigation-back")
             NavigationUITestConditions.route(app, markers: ["settings-title"])
         } else {
             try NavigationUITestConditions.openTab(app, "settings", markers: ["settings-title"])
@@ -58,7 +58,7 @@ extension HealthImportUITests {
             UITestConditions.text(message).contains("동기화 완료"),
             app.debugDescription,
         )
-        tap(app, "navigation-back")
+        try NavigationUITestConditions.tapNavigation(app, "navigation-back")
         NavigationUITestConditions.route(app, markers: ["settings-title"])
     }
 
