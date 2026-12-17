@@ -54,27 +54,30 @@ test('opens a cancellable source window before a retained lookup finishes, ignor
     />,
   );
   const chip = screen.getByRole('button', { name: /원문 출처 확인/u });
-  await fireEvent.press(chip);
-  await fireEvent.press(chip);
-  const sheet = await screen.findByTestId(
-    'conversation-public-tool-source-sheet',
-  );
-  expect(within(sheet).getByRole('progressbar')).toBeTruthy();
-  expect(within(sheet).queryByRole('link')).toBeNull();
-  // The app's actual modal first owns the generic progress frame.
-  expect(resolve).not.toHaveBeenCalled();
-  await fireEvent(sheet, 'show');
-  await fireEvent(sheet, 'show');
-  expect(resolve).toHaveBeenCalledTimes(1);
-  await fireEvent.press(
-    within(sheet).getByRole('button', { name: '현재 화면 닫기' }),
-  );
-  expect(resolve.mock.calls[0]![1].aborted).toBe(true);
-  await act(async () => finish(publicRef));
-  expect(
-    screen.queryByTestId('conversation-public-tool-source-sheet'),
-  ).toBeNull();
-  expect(url).not.toHaveBeenCalled();
+  jest.useFakeTimers();
+  try {
+    await fireEvent.press(chip);
+    await fireEvent.press(chip);
+    const sheet = screen.getByTestId('conversation-public-tool-source-sheet');
+    expect(within(sheet).getByRole('progressbar')).toBeTruthy();
+    expect(within(sheet).queryByRole('link')).toBeNull();
+    // The app's actual modal first owns the generic progress frame.
+    expect(resolve).not.toHaveBeenCalled();
+    await fireEvent(sheet, 'show');
+    await fireEvent(sheet, 'show');
+    expect(resolve).toHaveBeenCalledTimes(1);
+    await fireEvent.press(
+      within(sheet).getByRole('button', { name: '현재 화면 닫기' }),
+    );
+    expect(resolve.mock.calls[0]![1].aborted).toBe(true);
+    await act(async () => finish(publicRef));
+    expect(
+      screen.queryByTestId('conversation-public-tool-source-sheet'),
+    ).toBeNull();
+    expect(url).not.toHaveBeenCalled();
+  } finally {
+    jest.useRealTimers();
+  }
 });
 
 test.each(['revoked', 'changed', 'unsafe'] as const)(

@@ -60,6 +60,8 @@ export function useDietHomeSidebar({
   ];
   const { admitted, capacity } = useNavigationPageRailCapacity({
     rootTabs: true,
+    // Diet's root actions must remain at the top on wide no-rail layouts too.
+    floatWithoutRail: 'all',
     actionCount: actions.length,
   });
   const priority =

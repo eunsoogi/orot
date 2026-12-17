@@ -65,7 +65,9 @@ test.each([
           );
         };
         await open();
-        expect(view.queryByTestId('settings-consent-mealRecords')).toBeNull();
+        expect(
+          view.queryByTestId('settings-diet-record-sharing-toggle'),
+        ).toBeNull();
         if (files)
           await fireEvent(
             view.getByTestId('settings-consent-selected-file'),
@@ -86,11 +88,11 @@ test.each([
           await view.rerender(<SettingsDietRecordSharingSection />);
           await waitFor(() =>
             expect(
-              view.getByTestId('settings-consent-mealRecords'),
+              view.getByTestId('settings-diet-record-sharing-toggle'),
             ).toBeEnabled(),
           );
           await fireEvent(
-            view.getByTestId('settings-consent-mealRecords'),
+            view.getByTestId('settings-diet-record-sharing-toggle'),
             'valueChange',
             true,
           );
@@ -99,10 +101,9 @@ test.each([
           ).toHaveTextContent(mealCopy);
           await press('inference-disclosure-allow');
           await waitFor(() =>
-            expect(view.getByTestId('settings-consent-mealRecords')).toHaveProp(
-              'value',
-              true,
-            ),
+            expect(
+              view.getByTestId('settings-diet-record-sharing-toggle'),
+            ).toHaveProp('value', true),
           );
         }
         const saved = await reloaded.read('conversation');
@@ -140,17 +141,18 @@ test.each([
             view.getByTestId('settings-consent-selected-file').props.value,
           ).toBe(files),
         );
-        expect(view.queryByTestId('settings-consent-mealRecords')).toBeNull();
+        expect(
+          view.queryByTestId('settings-diet-record-sharing-toggle'),
+        ).toBeNull();
         await view.rerender(<SettingsDietRecordSharingSection />);
         await waitFor(() =>
           expect(
-            view.getByTestId('settings-consent-mealRecords'),
+            view.getByTestId('settings-diet-record-sharing-toggle'),
           ).toBeEnabled(),
         );
-        expect(view.getByTestId('settings-consent-mealRecords')).toHaveProp(
-          'value',
-          meals,
-        );
+        expect(
+          view.getByTestId('settings-diet-record-sharing-toggle'),
+        ).toHaveProp('value', meals);
         expect(await reloaded.read('conversation')).toEqual(saved);
         expect(http.requests).toHaveLength(0);
       } finally {

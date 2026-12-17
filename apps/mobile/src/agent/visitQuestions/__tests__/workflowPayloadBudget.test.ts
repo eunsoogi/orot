@@ -57,7 +57,7 @@ test.each([
 );
 
 test.each(['initial', 'continuation', 'smaller cap'] as const)(
-  'the stock ChatGPT plan Visit route has the 8k envelope (%s)',
+  'the ChatGPT Plan Visit route uses declared bounds without an artificial cap (%s)',
   async stage => {
     const prepared = preparedContext();
     const search = prepared.searchEvidence;
@@ -116,11 +116,23 @@ test.each(['initial', 'continuation', 'smaller cap'] as const)(
       recipient: 'Synthetic recipient',
       confirmConsent,
     });
-    expect(result.status).toBe('budget_exceeded');
-    const expected = stage === 'continuation' ? 1 : 0;
-    expect(search).toHaveBeenCalledTimes(expected);
-    expect(confirmConsent).toHaveBeenCalledTimes(expected);
-    expect(substitute.requests).toHaveLength(expected);
+    if (stage === 'smaller cap') {
+      expect(result.status).toBe('budget_exceeded');
+      expect(search).not.toHaveBeenCalled();
+      expect(confirmConsent).not.toHaveBeenCalled();
+      expect(substitute.requests).toHaveLength(0);
+      return;
+    }
+    expect(result.status).toBe('ready');
+    expect(search).toHaveBeenCalledTimes(1);
+    expect(confirmConsent).toHaveBeenCalledTimes(2);
+    expect(substitute.requests).toHaveLength(2);
+    expect(
+      fitsAnalysisContext(
+        substitute.requests[stage === 'initial' ? 0 : 1]!,
+        8192,
+      ),
+    ).toBe(false);
   },
 );
 

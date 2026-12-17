@@ -131,7 +131,7 @@ export function DietHomeRoute({
     ),
   );
   const onExport = guard(exporting.rail.onSelect);
-  const canFloat = useNavigationRouteFloatingHeaderAvailable();
+  const canFloat = useNavigationRouteFloatingHeaderAvailable('all');
   const sidebar = useDietHomeSidebar({
     floatingHomeActions: active && canFloat,
     addBusy: busy,

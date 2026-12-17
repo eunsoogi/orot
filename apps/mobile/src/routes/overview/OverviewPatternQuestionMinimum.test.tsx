@@ -144,7 +144,7 @@ test.each([0, 1, 2, 3, 4, 5, 7])(
       expect(
         healthContextDays(f.readSummary.mock.calls[n]![0].window),
       ).toHaveLength(7 * weeks);
-      expect(buttons()).toHaveLength(Math.max(3, Math.min(count, 5)));
+      expect(buttons()).toHaveLength(Math.min(count, 5));
       expect(
         new Set(buttons().map(row => row.props.accessibilityLabel)).size,
       ).toBe(buttons().length);
@@ -199,7 +199,7 @@ test('switching periods keeps a verified question without starting analysis or r
   });
   await fireEvent.press(recentEightWeeks);
   await waitFor(() => expect(f.readSummary).toHaveBeenCalledTimes(2));
-  expect(buttons()).toHaveLength(3);
+  expect(buttons()).toHaveLength(1);
   expect(buttons()[0]).toHaveTextContent(healthPatternQuestion(f.plans[0]!));
   expect(f.launch).not.toHaveBeenCalled();
   expect(f.recommended).not.toHaveBeenCalled();

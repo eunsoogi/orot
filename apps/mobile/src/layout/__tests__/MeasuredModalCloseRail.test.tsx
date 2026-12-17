@@ -1,0 +1,88 @@
+import { renderHook } from '@testing-library/react-native';
+import { useNavigationGeometry } from '../../navigation/NavigationGeometryProvider';
+import { createNavigationGeometrySnapshot } from '../../navigation/navigationGeometry';
+import { leftSplitGeometry } from '../../navigation/testSupport/navigationSplitGeometry';
+import {
+  useMeasuredModalCloseRail,
+  useMeasuredModalPresentation,
+} from '../MeasuredModalRail';
+
+jest.mock('../../navigation/NavigationGeometryProvider');
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
+}));
+
+const left = {
+  ...leftSplitGeometry,
+  navigationSide: 'left' as const,
+  navigationFrame: { x: 12, y: 10, width: 48, height: 250 },
+};
+
+function host(payload: Parameters<typeof createNavigationGeometrySnapshot>[0]) {
+  jest
+    .mocked(useNavigationGeometry)
+    .mockReturnValue(createNavigationGeometrySnapshot(payload));
+}
+
+function useHost() {
+  return {
+    style: useMeasuredModalPresentation().modalProps.presentationStyle,
+    rail: useMeasuredModalCloseRail(8),
+  };
+}
+
+test('measured modal adopts its owned rail without changing UIKit style or jumping for keyboard', async () => {
+  jest.mocked(useNavigationGeometry).mockReturnValue(null);
+  const { result, rerender } = await renderHook(useHost);
+  expect(result.current).toEqual({ style: 'pageSheet', rail: undefined });
+
+  host({ ...left, viewportBounds: { x: 0, y: 0, width: 440, height: 665 } });
+  await rerender(undefined);
+  const baseline = result.current;
+  expect(baseline).toMatchObject({
+    style: 'pageSheet',
+    rail: { control: { left: 12 }, content: { paddingLeft: 80 } },
+  });
+  host({
+    ...left,
+    viewportBounds: { x: 0, y: 0, width: 440, height: 310 },
+    dockedKeyboardFrame: { x: 0, y: 310, width: 469, height: 359 },
+  });
+  await rerender(undefined);
+  expect(result.current).toEqual(baseline);
+});
+
+test.each([
+  [{ x: 20, y: 0, width: 420, height: 500 }, left.navigationFrame],
+  [{ x: 0, y: 0, width: 350, height: 500 }, left.navigationFrame],
+  [{ x: 0, y: 0, width: 440, height: 46 }, left.navigationFrame],
+  [{ x: 0, y: 0, width: 440, height: 500 }, undefined],
+] as const)(
+  'rejects clipped, undersized or unmeasured axis %o',
+  async (viewport, frame) => {
+    host({ ...left, viewportBounds: viewport, navigationFrame: frame });
+    const { result } = await renderHook(useHost);
+    expect(result.current.rail).toBeUndefined();
+  },
+);
+
+test('right rail uses the measured edge and declines a clipped host', async () => {
+  const windowBounds = { x: 0, y: 0, width: 700, height: 466 };
+  const right = {
+    ...left,
+    windowBounds,
+    reservedRegions: [],
+    navigationSide: 'right' as const,
+    navigationFrame: { x: 640, y: 10, width: 48, height: 250 },
+  };
+  host({ ...right, viewportBounds: { ...windowBounds, height: 450 } });
+  const { result, rerender } = await renderHook(useHost);
+  const first = result.current.rail;
+  expect(first?.control).toMatchObject({ right: 12 });
+  host({ ...right, viewportBounds: { ...windowBounds, height: 260 } });
+  await rerender(undefined);
+  expect(result.current.rail).toEqual(first);
+  host({ ...right, viewportBounds: { ...windowBounds, width: 680 } });
+  await rerender(undefined);
+  expect(result.current.rail).toBeUndefined();
+});

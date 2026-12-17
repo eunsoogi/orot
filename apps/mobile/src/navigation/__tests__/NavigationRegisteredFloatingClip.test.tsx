@@ -95,6 +95,14 @@ test('registered History + stays outside its own actual scroll clip while creati
 test.each([
   ['compact', ordinaryGeometry],
   ['duo bottom', openGeometry],
+  [
+    'duo portrait',
+    {
+      ...ordinaryGeometry,
+      hasHinge: true,
+      windowBounds: { x: 0, y: 0, width: 765, height: 936 },
+    },
+  ],
   ['left', leftSplitGeometry],
   ['right', openGeometry],
 ] as const)(
@@ -133,7 +141,11 @@ test.each([
           nativeEvent: {
             ...geometry,
             navigationSide:
-              mode === 'duo bottom' || mode === 'compact' ? 'bottom' : mode,
+              mode === 'duo bottom' ||
+              mode === 'duo portrait' ||
+              mode === 'compact'
+                ? 'bottom'
+                : mode,
             ...(mode === 'duo bottom' && {
               systemTopBarFrame: { x: 0, y: 0, width: 951, height: 42 },
             }),
@@ -141,7 +153,7 @@ test.each([
         },
       );
     await screen.findByTestId('route-load-error-content');
-    if (mode === 'compact') {
+    if (mode === 'compact' || mode === 'duo portrait') {
       expect(upper()).toMatchObject({ overflow: 'hidden' });
       expect(within(region()).queryByTestId('route-load-retry')).toBeNull();
       expect(within(top()).getByTestId('route-load-retry')).toBeVisible();

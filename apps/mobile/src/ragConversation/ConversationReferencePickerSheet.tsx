@@ -49,7 +49,6 @@ export function ConversationReferencePickerSheet({
     >
       <ConfirmActionSheetSurface
         backgroundColor={appColors.surface}
-        railWithinSheet
         cancel={{ ...cancel, label: t('ragConversation.recording.close') }}
         onCancel={closeCurrent}
         dockTestID={dockTestID}

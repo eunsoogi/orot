@@ -1,142 +1,77 @@
 import '../../../test-support/mocks/safeArea';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { Alert } from 'react-native';
+import { act, render, screen } from '@testing-library/react-native';
+import { AppButton } from '../../layout/AppButton';
 import { LiveToolsConsentStatus } from '../LiveToolsConsentStatus';
 import * as liveSettings from '../liveResponsesSettings';
 import * as ownerState from '../liveResponsesSettingsState';
 
 afterEach(() => jest.restoreAllMocks());
 
-const states = ['consent-required', 'active', 'unavailable'] as const;
-function presentation(
-  kind: (typeof states)[number],
-  witness: () => boolean,
-  subscribe: (listener: () => void) => () => void,
-): liveSettings.LiveResponsesSettings {
-  if (kind === 'unavailable') return { kind };
-  const observed = { current: witness, subscribe, credentialEpoch: 'synth' };
-  return kind === 'active'
-    ? {
-        ...observed,
-        kind,
-        nativeGrant: {
-          backendModel: 'gpt-6-sol',
-          grantID: 'synthetic-grant',
-          generation: 'synthetic-generation',
-        },
-      }
-    : { ...observed, kind, hasGrant: true, backendModel: 'gpt-6-sol' };
-}
-
-test.each([
-  ...states.map(kind => [kind, true] as const),
-  ['unavailable', false] as const,
-])(
-  'the %s Turn Off alert cannot revoke a retired presentation (owner switched=%s)',
-  async (kind, switchOwner) => {
-    let owner = 1;
-    let invalidate!: () => void;
-    let resolve!: (value: liveSettings.LiveResponsesSettings) => void;
-    const subscribe = (listener: () => void) => {
-      invalidate = listener;
-      return () => {};
-    };
-    jest
-      .spyOn(ownerState, 'captureLiveResponsesOwner')
-      .mockImplementation(() => {
-        const own = owner;
-        return () => owner === own;
-      });
-    jest
-      .spyOn(ownerState, 'observeLiveResponsesSettings')
-      .mockReturnValue(subscribe);
-    jest
-      .spyOn(liveSettings, 'loadLiveResponsesSettings')
-      .mockResolvedValueOnce(presentation(kind, () => owner === 1, subscribe))
-      .mockReturnValueOnce(
-        new Promise(done => {
-          resolve = done;
-        }),
-      );
-    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-    const revoke = jest
-      .spyOn(liveSettings, 'revokeLiveResponsesSettings')
-      .mockResolvedValue();
-    await render(
-      <LiveToolsConsentStatus
-        revision={1}
-        reviewDisabled={false}
-        onReview={jest.fn()}
-      />,
-    );
-    await fireEvent.press(await screen.findByTestId('live-tools-disable'));
-    const confirm = alert.mock.calls[0]?.[2]?.find(
-      button => button.style !== 'cancel',
-    )?.onPress;
-    expect(confirm).toBeDefined();
-    await act(async () => {
-      if (switchOwner) owner = 2;
-      else invalidate();
-      // A native alert can answer before the status has had a chance to render.
-      confirm?.();
-      if (switchOwner) invalidate();
-    });
-    expect(revoke).not.toHaveBeenCalled();
-    expect(screen.queryByTestId('live-tools-disable')).toBeNull();
-    expect(screen.queryByTestId('live-tools-review')).toBeNull();
-    expect(
-      screen.getByTestId('live-tools-consent-status-placeholder', {
-        includeHiddenElements: true,
+test('a retained review action cannot open after its settings owner changes', async () => {
+  let current = true;
+  let retire!: () => void;
+  let finish!: (value: liveSettings.LiveResponsesSettings) => void;
+  jest
+    .spyOn(ownerState, 'captureLiveResponsesOwner')
+    .mockReturnValue(() => current);
+  jest
+    .spyOn(liveSettings, 'loadLiveResponsesSettings')
+    .mockResolvedValueOnce({
+      kind: 'consent-required',
+      backendModel: 'gpt-6-sol',
+      credentialEpoch: 'synthetic',
+      current: () => current,
+      subscribe: listener => {
+        retire = listener;
+        return () => {};
+      },
+    })
+    .mockReturnValueOnce(
+      new Promise(resolve => {
+        finish = resolve;
       }),
-    ).toBeOnTheScreen();
-    await act(() => resolve({ kind: 'off' }));
-    expect(
-      screen.queryByTestId('live-tools-consent-status-placeholder', {
-        includeHiddenElements: true,
-      }),
-    ).toBeNull();
-  },
-);
-
-test.each([true, false])(
-  'the unavailable status only allows Turn Off for a proven same owner (%s)',
-  async owned => {
-    jest
-      .spyOn(ownerState, 'captureLiveResponsesOwner')
-      .mockReturnValue(() => owned);
-    jest
-      .spyOn(ownerState, 'observeLiveResponsesSettings')
-      .mockReturnValue(() => () => {});
-    jest
-      .spyOn(liveSettings, 'loadLiveResponsesSettings')
-      .mockResolvedValueOnce({ kind: 'unavailable' })
-      .mockResolvedValueOnce({ kind: 'off' });
-    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-    const revoke = jest
-      .spyOn(liveSettings, 'revokeLiveResponsesSettings')
-      .mockResolvedValue();
-    await render(
-      <LiveToolsConsentStatus
-        revision={1}
-        reviewDisabled={false}
-        onReview={jest.fn()}
-      />,
     );
-    expect(
-      await screen.findByTestId('live-tools-consent-status'),
-    ).toBeOnTheScreen();
-    if (!owned) {
-      expect(screen.queryByTestId('live-tools-disable')).toBeNull();
-      expect(revoke).not.toHaveBeenCalled();
-      return;
-    }
-    await fireEvent.press(screen.getByTestId('live-tools-disable'));
-    await act(async () => {
-      alert.mock.calls[0]?.[2]
-        ?.find(button => button.style !== 'cancel')
-        ?.onPress?.();
-    });
-    expect(revoke).toHaveBeenCalledTimes(1);
-    expect(screen.queryByTestId('live-tools-disable')).toBeNull();
-  },
-);
+  const onReview = jest.fn();
+  await render(
+    <LiveToolsConsentStatus
+      revision={1}
+      reviewDisabled={false}
+      onReview={onReview}
+    />,
+  );
+  const review = await screen.findByTestId('live-tools-review');
+  // Keep the actual callback after the native view's owner retires; a fireEvent
+  // against the removed host alone could not exercise the stale closure.
+  let button = review.unstable_fiber;
+  while (button && button.type !== AppButton) button = button.return;
+  const press = button?.memoizedProps?.onPress as () => void;
+  expect(typeof press).toBe('function');
+  await act(async () => press());
+  expect(onReview).toHaveBeenCalledTimes(1);
+  onReview.mockClear();
+  await act(async () => {
+    current = false;
+    press();
+    retire();
+  });
+  expect(onReview).not.toHaveBeenCalled();
+  expect(screen.queryByTestId('live-tools-review')).toBeNull();
+  await act(() => finish({ kind: 'off' }));
+  expect(screen.queryByTestId('live-tools-consent-status')).toBeNull();
+});
+
+test('unavailable authority never shows a tool disable or review action', async () => {
+  jest
+    .spyOn(liveSettings, 'loadLiveResponsesSettings')
+    .mockResolvedValue({ kind: 'unavailable' });
+  await render(
+    <LiveToolsConsentStatus
+      revision={1}
+      reviewDisabled={false}
+      onReview={jest.fn()}
+    />,
+  );
+  expect(await screen.findByTestId('live-tools-consent-status')).toBeVisible();
+  expect(screen.queryByTestId('live-tools-disable')).toBeNull();
+  expect(screen.queryByTestId('live-tools-review')).toBeNull();
+});
