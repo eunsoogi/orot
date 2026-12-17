@@ -181,12 +181,14 @@ test('restores the exact saved preference when central revocation lands during t
       { schema: 1, language: 'en', voice: 'quartz' },
       pin,
     );
-    const rejected = expect(save).rejects.toThrow();
+    const outcome = save.catch((error: unknown) => error);
     await writing;
     const owner = settingsConsentAuthority('voice-responses');
     await owner.revoke();
     release();
-    await rejected;
+    expect(await outcome).toEqual(
+      new Error('Voice preference publication unavailable'),
+    );
     expect(await voiceSettingsStore.loadCommittedVoicePair()).toEqual(expected);
     expect(await owner.reviewState(false)).toMatchObject({ kind: 'revoked' });
     expect(alerts).not.toHaveBeenCalled();
