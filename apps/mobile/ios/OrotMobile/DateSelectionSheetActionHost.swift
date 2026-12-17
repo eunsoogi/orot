@@ -53,6 +53,7 @@ final class DateSelectionSheetActionHost: UIView {
     private static let grabberClearance: CGFloat = 16
     private static let calendarMinimumWidth: CGFloat = 7 * 44 + 12
     private static let controlSize = NavigationRootGlassBar.exteriorWidth
+    private let keyboard = NavigationDockedKeyboard()
     private let actions = NavigationGlassSurfaceView(frame: .zero)
     private var placement: Placement?
     private var bodyLeft: NSLayoutConstraint?
@@ -136,6 +137,8 @@ final class DateSelectionSheetActionHost: UIView {
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
+        keyboard.changed = { [weak self] in self?.setNeedsLayout() }
+        keyboard.attach(to: window)
         setNeedsLayout()
     }
 
@@ -169,7 +172,7 @@ final class DateSelectionSheetActionHost: UIView {
 
     /// Choose the UIKit style once. The mounted owner still has to prove the full physical viewport.
     static func canPresentOnPhysicalRail(_ rail: DateSelectionSheetRail?, in window: UIWindow) -> Bool {
-        guard let rail else { return false }
+        guard let rail, NavigationSurfaceGeometry.mountedFrame(in: window)?.side == rail.side.rawValue else { return false }
         return measuredPlacement(
             rail: rail, windowFrame: window.bounds, hostFrame: window.bounds,
             hostBounds: window.bounds, safe: window.safeAreaLayoutGuide.layoutFrame,
@@ -177,7 +180,9 @@ final class DateSelectionSheetActionHost: UIView {
     }
 
     private func measuredPlacement() -> Placement? {
-        guard let rail, let window else { return nil }
+        guard let rail, let window,
+              NavigationSurfaceGeometry.mountedFrame(in: window, dockedKeyboard: keyboard.frame(in: window))?.side == rail.side.rawValue
+        else { return nil }
         return Self.measuredPlacement(
             rail: rail, windowFrame: window.bounds, hostFrame: convert(bounds, to: window),
             hostBounds: bounds, safe: safeAreaLayoutGuide.layoutFrame,
