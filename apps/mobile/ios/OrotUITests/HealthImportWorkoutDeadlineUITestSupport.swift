@@ -1,6 +1,21 @@
 import XCTest
 
 extension HealthImportUITests {
+    @MainActor
+    func tapHealthFixtureSync(_ app: XCUIApplication, declineCalendar: Bool) {
+        tap(app, "settings-sync-retry")
+        guard declineCalendar else { return }
+        // The shared Sync action may also ask for Calendar. This fixture must not grant it.
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let alerts = springboard.alerts.matching(NSPredicate(
+            format: "label CONTAINS[c] %@ OR label CONTAINS[c] %@", "캘린더", "calendar",
+        ))
+        let declined = alerts.firstMatch.buttons.matching(NSPredicate(
+            format: "label IN %@", ["허용 안 함", "허용하지 않음", "Don’t Allow", "Don't Allow"],
+        )).firstMatch
+        if declined.waitForExistence(timeout: 8) { declined.tap() }
+    }
+
     /// The real deadline must end the first capture before the one user-triggered retry can publish.
     @MainActor
     func assertRecordsWorkoutNativeDeadlineRequiresExplicitRetry() throws {
@@ -9,7 +24,7 @@ extension HealthImportUITests {
         let midnight = Int64(floor(Date().timeIntervalSince1970 / 86400)) * 86400
         launch(app, scenario: "common-observations", arguments: ["-OROT_PROVIDER_DIAGNOSTICS"],
                workoutFixture: ("deadline", midnight))
-        try saveAutoSyncSelection(app, features: ["workouts", "heartRate"])
+        try saveAutoSyncSelection(app, features: ["workouts", "heartRate"], declineCalendar: true)
         try assertCompletedSyncStatus(app)
         try openHealthLibrary(app)
         try HealthRecordsBoundaryUITestConditions.tap(app, identifier: "health-record-filter-workouts", owners: [

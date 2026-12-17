@@ -154,13 +154,13 @@ final class HealthImportUITests: OrotFailFastTestCase {
     @MainActor
     func saveAutoSyncSelection(
         _ app: XCUIApplication,
-        features: [String],
+        features: [String], declineCalendar: Bool = false,
     ) throws {
         try openHealthDataSettings(app)
         for feature in features {
             HealthImportSelectionUITestConditions.set(feature, enabled: true, in: app)
         }
-        tap(app, "settings-sync-retry")
+        tapHealthFixtureSync(app, declineCalendar: declineCalendar)
         let status = node(app, "settings-sync-status-message")
         var message = ""
         let completed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
