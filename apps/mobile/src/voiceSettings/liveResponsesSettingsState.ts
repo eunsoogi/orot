@@ -38,7 +38,6 @@ export type LiveResponsesSettings =
       readonly kind: 'consent-required';
       /** An older grant remains and can still be turned off. False after
        * the user turned tools off or cleared every transfer consent. */
-      readonly hasGrant: boolean;
       readonly searchUpgrade?: boolean;
       readonly backendModel: LiveResponsesBackend;
       readonly credentialEpoch: string;
