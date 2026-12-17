@@ -1,6 +1,7 @@
 import { Alert } from 'react-native';
 import { t } from '../../i18n';
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { readMealRecordSharingWithoutDestination } from '../../agent/execution/readMealRecordSharingWithoutDestination';
 import { readSavedMealRecordSettings } from '../../agent/execution/savedMealRecordSettings';
 import { SettingsDietRecordSharingSection } from '../SettingsDietRecordSharingSection';
 
@@ -15,6 +16,13 @@ jest.mock('../../agent/execution/savedMealRecordSettings', () => ({
   readSavedMealRecordSettings: jest.fn(),
   subscribeSavedMealRecordSettings: () => () => undefined,
 }));
+
+jest.mock(
+  '../../agent/execution/readMealRecordSharingWithoutDestination',
+  () => ({
+    readMealRecordSharingWithoutDestination: jest.fn(async () => null),
+  }),
+);
 
 function saved(searchFault: boolean) {
   const write = jest.fn(async () => true);
@@ -36,7 +44,9 @@ test('a partial receipt shows scope status and only an explicit Off action', asy
   const write = saved(false);
   await render(<SettingsDietRecordSharingSection />);
   expect(
-    await screen.findByTestId('settings-diet-record-sharing-status'),
+    await screen.findByTestId(
+      'settings-diet-record-sharing-unavailable-toggle',
+    ),
   ).toBeVisible();
   expect(
     screen.queryByTestId('settings-diet-record-sharing-toggle'),
@@ -51,9 +61,9 @@ test('an unreadable neighboring grant offers Privacy navigation without changing
   const open = jest.fn();
   await render(<SettingsDietRecordSharingSection onOpenPrivacyPolicy={open} />);
   const link = await screen.findByTestId('diet-record-sharing-open-privacy');
-  expect(screen.getByRole('alert')).toHaveTextContent(
-    /기존 전송 동의를 직접 철회/u,
-  );
+  expect(
+    screen.queryByTestId('settings-diet-record-sharing-status'),
+  ).toBeNull();
   expect(
     screen.queryByTestId('settings-diet-record-sharing-toggle'),
   ).toBeNull();
@@ -107,7 +117,31 @@ test('an unverified owner never appears as Off and cannot change permission', as
   expect(
     screen.queryByTestId('settings-diet-record-sharing-toggle'),
   ).toBeNull();
+  const neutral = screen.getByTestId(
+    'settings-diet-record-sharing-unavailable-toggle',
+  );
+  expect(neutral).toBeDisabled();
+  expect(neutral.props.accessibilityState.checked).toBeUndefined();
   expect(
-    screen.getByTestId('settings-diet-record-sharing-recover'),
-  ).toBeDisabled();
+    screen.queryByTestId('settings-diet-record-sharing-recover'),
+  ).toBeNull();
 });
+
+test.each([true, false])(
+  'a verified local or absent destination shows %s without writes',
+  async enabled => {
+    jest.mocked(readSavedMealRecordSettings).mockResolvedValue(null);
+    jest
+      .mocked(readMealRecordSharingWithoutDestination)
+      .mockResolvedValueOnce({ enabled, current: () => true });
+    await render(<SettingsDietRecordSharingSection />);
+    const toggle = await screen.findByTestId(
+      'settings-diet-record-sharing-toggle',
+    );
+    expect(toggle).toHaveProp('value', enabled);
+    expect(toggle).toBeDisabled();
+    expect(
+      screen.queryByTestId('settings-diet-record-sharing-status'),
+    ).toBeNull();
+  },
+);

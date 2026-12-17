@@ -219,6 +219,9 @@ export async function readSavedMealRecordSettings(
   };
 }
 
-export function subscribeSavedMealRecordSettings(listener: () => void) {
-  return providerSelectionStore.subscribeChanges(listener);
+export function subscribeSavedMealRecordSettings(
+  listener: () => void,
+  settled?: () => void,
+) {
+  return providerSelectionStore.subscribeChanges(listener, settled);
 }

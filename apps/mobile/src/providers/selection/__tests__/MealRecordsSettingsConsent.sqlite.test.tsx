@@ -104,7 +104,7 @@ test('Diet owns explicit meal review, durable switch and revocation, with no mod
     expect(view.queryByTestId('inference-disclosure-sheet')).toBeNull();
     expect(view.queryByTestId(toggle)).toBeNull();
     const unavailable = view.getByTestId(
-      'settings-diet-record-sharing-recover',
+      'settings-diet-record-sharing-unavailable-toggle',
     );
     expect(unavailable).toBeDisabled();
     await fireEvent.press(unavailable);
