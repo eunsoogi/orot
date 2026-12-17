@@ -1,5 +1,6 @@
 import { useContext, useMemo, useState, type ReactNode } from 'react';
 import { NavigationGlassFallbackSurface } from './NavigationGlassFallbackSurface';
+import { useNativeRailDispatch } from './useNativeRailDispatch';
 import { useNavigationGeometry } from './NavigationGeometryProvider';
 import type { NavigationGeometryRect } from './navigationGeometry';
 import { NavigationOverlayLayoutContext } from './navigationOverlayLayout';
@@ -41,6 +42,7 @@ export interface NavigationGlassAction {
 
 export interface NavigationGlassActionEvent {
   readonly id: string;
+  readonly railAuthority?: string;
 }
 
 export type NavigationGlassActionEventHandler = (
@@ -62,6 +64,7 @@ export interface NavigationGlassSurfaceProps {
   readonly railRightInset?: number;
   /** Explicit window extent after keyboard avoidance, independent of React host bounds. */
   readonly railAvailableHeight?: number;
+  readonly dispatchRailAuthority?: string;
   readonly bottomHeight?: number;
   readonly isPageDock?: boolean;
   readonly pageMetricsRequest?: {
@@ -90,6 +93,7 @@ interface NavigationGlassNativeProps extends ViewProps {
   readonly railBottomInset?: number;
   readonly railRightInset?: number;
   readonly railAvailableHeight?: number;
+  readonly dispatchRailAuthority?: string;
   readonly bottomHeight?: number;
   readonly isPageDock?: boolean;
   readonly pageMetricsRequest?: NavigationGlassSurfaceProps['pageMetricsRequest'];
@@ -121,6 +125,7 @@ export function NavigationGlassSurface({
   railTopInset,
   railBackTopInset,
   railAvailableHeight,
+  dispatchRailAuthority,
   bottomHeight,
   isPageDock,
   pageMetricsRequest,
@@ -129,12 +134,11 @@ export function NavigationGlassSurface({
   fallbackStyle,
   testID,
 }: NavigationGlassSurfaceProps) {
+  const dispatch = useNativeRailDispatch(onAction, dispatchRailAuthority);
   const overlay = useContext(NavigationOverlayLayoutContext);
   const geometry = useNavigationGeometry();
-  // The overlay commits its own position before any measurement request. An
-  // admitted right rail also needs to retry native window containment when the
-  // physical viewport recovers but its local overlay hasn't moved. Exclude
-  // measured navigation frames so publishing a Back frame cannot self-invalidate.
+  // Retry native containment when the viewport changes without a new overlay frame.
+  // Exclude Back frames so publication cannot self-invalidate.
   const overlayFrame = overlay && coordinates(overlay);
   const physicalFrames =
     layoutMode === 'right' && geometry
@@ -143,7 +147,6 @@ export function NavigationGlassSurface({
           coordinates(geometry.viewportBounds ?? geometry.windowBounds),
         ]
       : undefined;
-  // A window-owned Back can recover before the new route's overlay delivers layout.
   const geometryLayoutRevision =
     physicalFrames && (overlayFrame || railBackTopInset !== undefined)
       ? JSON.stringify([overlayFrame ?? null, ...physicalFrames])
@@ -204,12 +207,13 @@ export function NavigationGlassSurface({
         }
         actions={nativeActions}
         layoutMode={layoutMode}
-        onAction={onAction}
+        onAction={dispatch}
         railBottomInset={railBottomInset}
         railRightInset={railRightInset}
         railTopInset={railTopInset}
         railBackTopInset={railBackTopInset}
         railAvailableHeight={railAvailableHeight}
+        dispatchRailAuthority={dispatchRailAuthority}
         bottomHeight={isBottom ? resolvedHeight : undefined}
         style={[
           styles.surface,
