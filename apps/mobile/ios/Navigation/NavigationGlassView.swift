@@ -12,6 +12,7 @@ final class NavigationGlassSurfaceView: UIView {
     }
 
     @objc var onAction: RCTBubblingEventBlock?
+    @objc var dispatchRailAuthority: String?
     @objc var pageMetricsRequest: NSDictionary = [:] {
         didSet { setNeedsLayout() }
     }
@@ -148,7 +149,7 @@ final class NavigationGlassSurfaceView: UIView {
         let isRoot = descriptors.contains(where: \.rootTab)
         let animated = !renderedActions.isEmpty
         renderedActions = descriptors
-        let dispatch: (String) -> Void = { [weak self] id in self?.onAction?(["id": id]) }
+        let dispatch: (String) -> Void = { [weak self] id in self?.dispatchOwnedRailAction(id) }
         actionDispatcher = dispatch
         // Selection updates retain the same indicator rather than fading recreated button backgrounds.
         if wasRoot, isRoot {
