@@ -9,7 +9,7 @@ import {
 import { ModalGlassCloseAction } from '../../layout/ModalGlassCloseAction';
 import { PageHeading } from '../../layout/PageHeading';
 import { pageHeadingStyles } from '../../layout/pageHeadingPresentation';
-import { usePhotoViewerRail } from '../../layout/usePhotoViewerRail';
+import { useRetainedMeasuredModalRail } from '../../layout/useRetainedMeasuredModalRail';
 import {
   MeasuredModalGeometry,
   useMeasuredModalPresentation,
@@ -70,7 +70,7 @@ function PersonalSourceSheetBody({
   const insets = useSafeAreaInsets();
   // UIKit presentation and swipe policy stay fixed, but the sheet's own
   // viewport and mounted axis decide where Close belongs.
-  const rail = usePhotoViewerRail(insets, true, true);
+  const rail = useRetainedMeasuredModalRail(insets, true);
   const close = (
     <ModalGlassCloseAction
       actionId="page:close-personal-source"
