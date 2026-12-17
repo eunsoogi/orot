@@ -24,6 +24,10 @@ import type {
 import { NavigationCompactChromeContext } from './NavigationTopChrome';
 import { useNavigationGeometry } from './NavigationGeometryProvider';
 import { keyboardOutsideNavigationRail } from './keyboardOutsideNavigationRail';
+import {
+  NavigationViewportRailAuthority,
+  isInertRail,
+} from './useRetainedAttachedRail';
 import { appSpacing } from '../layout/appSpacing';
 
 export type NavigationSurfaceProps = NavigationGlassSurfaceProps;
@@ -85,7 +89,15 @@ export function NavigationActionBar<Name extends string>({
   const rootKeyboard = useContext(DockedKeyboardContext);
   const isKeyboardVisible =
     keyboardVisible ?? rootKeyboard?.visible ?? systemKeyboardHeight > 0;
-  const railKeyboardClear = keyboardOutsideNavigationRail(useNavigationGeometry());
+  const authority = useContext(NavigationViewportRailAuthority);
+  const inert = isInertRail(authority);
+  const geometry = useNavigationGeometry();
+  const railKeyboardClear = keyboardOutsideNavigationRail(
+    // The viewport admitted only the exact keyboard and physical axis.
+    inert && geometry
+      ? { ...geometry, hasHinge: true, hingeObservationPending: false }
+      : geometry,
+  );
   const keyboardHeight = rootKeyboard?.height ?? systemKeyboardHeight;
 
   useEffect(() => {
@@ -101,7 +113,7 @@ export function NavigationActionBar<Name extends string>({
     };
   }, []);
 
-  const backDisabled = snapshot.isTransitioning || leaveDisabled;
+  const backDisabled = inert || snapshot.isTransitioning || leaveDisabled;
   if (
     !snapshot.canGoBack &&
     !routeBackAction &&
@@ -126,6 +138,7 @@ export function NavigationActionBar<Name extends string>({
     isDarkAppearance,
     symbol: 'chevron.backward',
     onPress: () =>
+      !inert &&
       settleNavigationRequest(
         routeBackAction
           ? Promise.resolve(routeBackAction.onPress())
@@ -185,12 +198,15 @@ export function NavigationActionBar<Name extends string>({
         <NavigationActionButton clearChrome {...fallbackBack} rail />
       }
       isDarkAppearance={isDarkAppearance}
-      keyboardHeight={isKeyboardVisible && !railKeyboardClear ? keyboardHeight : 0}
+      keyboardHeight={
+        isKeyboardVisible && !railKeyboardClear ? keyboardHeight : 0
+      }
       keyboardVisible={isKeyboardVisible}
       onAction={nativeBindings.onAction}
+      dispatchRailAuthority={authority}
       primaryAction={directPrimary}
       pageActions={directPages}
-      pageActionsDisabled={snapshot.isTransitioning}
+      pageActionsDisabled={inert || snapshot.isTransitioning}
       routeKey={routeKey}
       reclaimRootTabInset={Boolean(reclaimRootTabInset)}
       safeAreaHandledByParent={safeAreaHandledByParent}
