@@ -47,7 +47,10 @@ test.each(providerDestinations)(
     const localStatus = jest
       .spyOn(adapter, 'status')
       .mockResolvedValue({ connected: true });
-    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    const open = jest
+      .spyOn(Linking, 'openURL')
+      .mockClear()
+      .mockResolvedValue(undefined);
     await render(<SettingsApiAccountRoute route={`settings-account-${id}`} />);
     expect(
       await screen.findByTestId('settings-api-account-screen'),
@@ -64,7 +67,7 @@ test.each(providerDestinations)(
     const expected: string[][] = [[usage], [credits]];
     if (id === 'gemini-api') {
       await fireEvent.press(
-        screen.getByTestId('provider-usage-gemini-billing'),
+        screen.getByTestId('provider-usage-provider-billing'),
       );
       expected.push(['https://aistudio.google.com/billing']);
     }
@@ -98,7 +101,10 @@ test('the provider list and a disconnected detail retain their existing connecti
 });
 
 test('the actual ChatGPT account route keeps both unknown windows and retires the section when the connection changes', async () => {
-  const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+  const open = jest
+    .spyOn(Linking, 'openURL')
+    .mockClear()
+    .mockResolvedValue(undefined);
   const actions: NavigationRouteActions<AppNavigationRoute> = {
     route: { key: 'test-account-usage', name: 'settings-account-chatgpt' },
     onBack: jest.fn(async () => true),

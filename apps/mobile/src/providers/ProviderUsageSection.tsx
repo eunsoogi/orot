@@ -6,12 +6,10 @@ import { ExternalLink } from '../layout/ExternalLink';
 import { appColors } from '../layout/appColors';
 import { appSpacing } from '../layout/appSpacing';
 import { providerSettingsStyles } from '../layout/providerSettingsPresentation';
+import { providerUsageDashboards } from './apiKey/providerUsageDashboards';
 import {
   currentProviderUsage,
-  officialGeminiBillingPage,
-  officialProviderCreditPages,
   providerUsageNextExpiry,
-  officialProviderUsagePages,
   providerUsageMeters,
   type UsageMeter,
   type ProviderUsageOwner,
@@ -23,6 +21,20 @@ const headings = {
   fiveHour: 'provider.usage.fiveHour',
   weekly: 'provider.usage.weekly',
   billing: 'provider.usage.billing',
+} as const;
+
+const dashboardLabels = {
+  usage: 'provider.usage.open',
+  credits: 'provider.usage.openCredits',
+  billing: 'provider.usage.openProviderBilling',
+  promotionalCredits: 'provider.usage.openPromotionalCredits',
+} as const;
+
+const dashboardTestIDs = {
+  usage: 'provider-usage-official',
+  credits: 'provider-usage-official-credits',
+  billing: 'provider-usage-provider-billing',
+  promotionalCredits: 'provider-usage-official-credits',
 } as const;
 
 function amount(
@@ -95,8 +107,6 @@ export function ProviderUsageSection({
     );
     return () => clearTimeout(timer);
   }, [next, wake]);
-  const label = t('provider.usage.open');
-  const creditPage = officialProviderCreditPages[provider];
   return (
     <View style={styles.group} testID="provider-usage-section">
       <Text accessibilityRole="header" style={providerSettingsStyles.heading}>
@@ -156,32 +166,19 @@ export function ProviderUsageSection({
             </View>
           );
         })}
-        <ExternalLink
-          url={officialProviderUsagePages[provider]}
-          label={label}
-          hint={t('provider.usage.openHint')}
-          testID="provider-usage-official"
-        />
-        {provider === 'gemini-api' ? (
+        {providerUsageDashboards[provider].map(({ kind, url, brand }) => (
           <ExternalLink
-            url={officialGeminiBillingPage}
-            label={t('provider.usage.openGeminiBilling')}
+            key={kind}
+            url={url}
+            label={
+              kind === 'billing' || kind === 'promotionalCredits'
+                ? t(dashboardLabels[kind], { brand })
+                : t(dashboardLabels[kind])
+            }
             hint={t('provider.usage.openHint')}
-            testID="provider-usage-gemini-billing"
+            testID={dashboardTestIDs[kind]}
           />
-        ) : null}
-        {creditPage ? (
-          <ExternalLink
-            url={creditPage}
-            label={t(
-              provider === 'gemini-api'
-                ? 'provider.usage.openPromotionalCredits'
-                : 'provider.usage.openCredits',
-            )}
-            hint={t('provider.usage.openHint')}
-            testID="provider-usage-official-credits"
-          />
-        ) : null}
+        ))}
       </View>
     </View>
   );

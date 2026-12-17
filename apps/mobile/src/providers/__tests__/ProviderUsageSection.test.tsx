@@ -1,9 +1,7 @@
 import { act, render, screen } from '@testing-library/react-native';
 import { ProviderUsageSection } from '../ProviderUsageSection';
-import {
-  createProviderUsageOwner,
-  officialProviderUsagePages,
-} from '../providerUsage';
+import { createProviderUsageOwner } from '../providerUsage';
+import { providerUsageDashboards } from '../apiKey/providerUsageDashboards';
 import { formatDateTime } from '../../i18n';
 
 test('without an admitted meter, connected details preserve both unknown rows and a provider link', async () => {
@@ -14,7 +12,7 @@ test('without an admitted meter, connected details preserve both unknown rows an
     screen.getByRole('link', { name: '제공자에서 사용량 확인' }),
   ).toBeVisible();
   expect(screen.queryByRole('progressbar')).toBeNull();
-  expect(officialProviderUsagePages.chatgpt).toBe(
+  expect(providerUsageDashboards.chatgpt[0]?.url).toBe(
     'https://chatgpt.com/settings/usage',
   );
 });

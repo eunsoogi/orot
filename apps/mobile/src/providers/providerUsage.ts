@@ -1,25 +1,8 @@
-export type UsageProvider =
-  'chatgpt' | 'openai-api' | 'anthropic-api' | 'gemini-api';
-
-export const officialProviderUsagePages: Record<UsageProvider, string> = {
-  chatgpt: 'https://chatgpt.com/settings/usage',
-  'openai-api': 'https://platform.openai.com/usage',
-  'anthropic-api': 'https://platform.claude.com/spending/api-usage',
-  'gemini-api': 'https://aistudio.google.com/usage',
-};
-
-/** Credits are a different view from usage or spend. These official public
- * destinations are never parameterized with account or device data. */
-export const officialProviderCreditPages: Partial<
-  Record<UsageProvider, string>
-> = {
-  'openai-api':
-    'https://platform.openai.com/settings/organization/billing/credit-grants',
-  'anthropic-api': 'https://platform.claude.com/spending/billing',
-  'gemini-api': 'https://console.cloud.google.com/billing/credits',
-};
-
-export const officialGeminiBillingPage = 'https://aistudio.google.com/billing';
+import {
+  isWindowedUsageProvider,
+  type UsageProvider,
+} from './apiKey/providerUsageDashboards';
+export type { UsageProvider } from './apiKey/providerUsageDashboards';
 
 const usageOwner = Symbol('providerUsageOwner');
 
@@ -201,7 +184,7 @@ export function providerUsageMeters(
     now,
     invalidatedAt,
   );
-  if (provider === 'chatgpt') {
+  if (isWindowedUsageProvider(provider)) {
     const usage =
       current?.status === 'ready' && current.kind === 'chatgpt_windows'
         ? current
