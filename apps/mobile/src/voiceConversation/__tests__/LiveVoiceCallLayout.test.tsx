@@ -93,6 +93,7 @@ function expectHeroStack(status: string) {
 }
 
 test.each([
+  { width: 466, height: 370, safeWidth: 382, safeHeight: 320, fontScale: 2 },
   { width: 466, height: 678, safeWidth: 382, safeHeight: 590, fontScale: 2 },
   { width: 760, height: 520, safeWidth: 686, safeHeight: 466, fontScale: 1 },
   { width: 951, height: 669, safeWidth: 867, safeHeight: 600, fontScale: 1 },
@@ -133,6 +134,16 @@ test.each([
     const shell = screen.getByTestId('voice-call-screen');
     expect(shell.type).not.toBe(transcript.type);
     await insetLayout(safeWidth, safeHeight);
+    if (safeHeight === 320) {
+      const report = (viewportWidth: number) =>
+        fireEvent(transcript, 'layout', {
+          nativeEvent: { layout: { width: viewportWidth, height: 0 } },
+        });
+      await report(0);
+      expect(shell).toHaveStyle({ gap: 8 });
+      await report(safeWidth);
+      expect(shell).toHaveStyle({ gap: 0 });
+    }
     expectHeroStack('Synthetic listening');
     expect(screen.getByTestId('voice-transcript-viewport')).toHaveStyle({
       flexShrink: 1,
