@@ -140,6 +140,7 @@ test.each([
       await selectPatternFromComposer(mode === 'ready' ? date : undefined);
       await screen.findByRole('button', { name: /^선택한 생성 자료 제거,/ });
       expect(lookup).not.toHaveBeenCalled();
+      expect(screen.queryByText(/^보내기를 누르면/)).toBeNull();
       expect(fake.authorize).not.toHaveBeenCalled();
       if (mode === 'revision')
         await f.db.execute(

@@ -148,11 +148,6 @@ export function ConversationPhotoAttachment({
           {t('ragConversation.photo.unavailable')}
         </Text>
       ) : null}
-      {status === 'ready' && deliveryReady && deliveryMode === 'ocr' ? (
-        <Text style={styles.status}>
-          {t('ragConversation.photo.ocrDisclosure')}
-        </Text>
-      ) : null}
       {cleanupPending && onRetryCleanup ? (
         <View>
           <Text accessibilityLiveRegion="polite" style={styles.status}>

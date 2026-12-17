@@ -2,6 +2,7 @@ import { ownGeneratedMaterialPickerScope } from './generatedMaterialPickerScope'
 import { sendSelectedMaterial } from './sendSelectedMaterial';
 import type { ConversationScreenProps } from './ConversationScreenProps';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { Alert } from 'react-native';
 import { GeneratedMaterialPickerBody } from './GeneratedMaterialPickerBody';
 import { generatedMaterialTitle } from './savedAttachmentLabel';
 import { t } from '../i18n';
@@ -175,7 +176,11 @@ export function useGeneratedMaterialPicker(
       const ticket = active.current;
       if (!ticket) return false;
       const choice = ticket.selection;
-      if (!choice || !selected || ticket.sending || !current()) return true;
+      if (!selected || ticket.sending) return true;
+      // Report a retired selection only on Send; the draft stays thumbnail-only.
+      if (!choice?.read && current('display', true))
+        Alert.alert(t('ragConversation.material.blocked'));
+      if (!choice || !current()) return true;
       sendSelectedMaterial(
         store,
         id,
@@ -209,11 +214,6 @@ export function useGeneratedMaterialPicker(
             ' ' +
             selected.summary,
           onRemove: clear,
-          status: t(
-            active.current?.selection?.read
-              ? 'ragConversation.material.review'
-              : 'ragConversation.material.blocked',
-          ),
         }
       : undefined,
   };
