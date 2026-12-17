@@ -55,6 +55,8 @@ export type VisitQuestionContextResult =
       readonly query: string;
       readonly evidence: VisitQuestionEvidenceCollection;
       readonly healthContextTool?: EvidenceSearchTool;
+      readonly overviewHealthContextTool?: EvidenceSearchTool;
+      readonly captureOverviewEmptyPeriod?: import('./overviewVisitPeriodEmptyProof').CaptureVisitPeriodEmpty;
       readonly searchEvidence: (
         query: string,
         maxEvidenceItems: number,
@@ -70,7 +72,6 @@ export type VisitQuestionContextResult =
         reference: EvidenceReference,
       ) => Promise<VisitQuestionEvidenceItem | undefined>;
     };
-/** Loads only the chosen appointment; clinical evidence is fetched by subsequent model tool calls. */
 export async function prepareVisitQuestionContext(input: {
   readonly now: string;
   readonly appointmentId?: string;
@@ -211,7 +212,7 @@ export async function prepareVisitQuestionContext(input: {
     appointmentContext: context,
     query,
     evidence,
-    ...(healthContext ? { healthContextTool: healthContext.tool } : {}),
+    ...healthContext?.visitTools,
     searchEvidence,
     async reloadPersonalEvidence(reference) {
       if (parseHealthContextScope(reference.locator))
