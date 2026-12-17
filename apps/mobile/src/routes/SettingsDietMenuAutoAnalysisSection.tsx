@@ -144,13 +144,7 @@ export function SettingsDietMenuAutoAnalysisSection({
     <>
       <SettingsMemoryControl
         title={t('settings.dietMenuAuto.title')}
-        description={[
-          t(
-            onDevice
-              ? 'settings.dietMenuAuto.infoOnDevice'
-              : 'settings.dietMenuAuto.info',
-          ),
-        ]}
+        description={[t('settings.dietMenuAuto.info')]}
         testID="settings-diet-menu-auto"
         value={state.status === 'checking' ? undefined : on}
         disabled={disabled}
