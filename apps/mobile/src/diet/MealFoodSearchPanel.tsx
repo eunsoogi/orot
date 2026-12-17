@@ -9,6 +9,7 @@ import {
 import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
+import { PillTextInput } from '../layout/PillTextInput';
 import { SectionGlassSelector } from '../layout/SectionGlassSelector';
 import { AppSymbol } from '../layout/AppSymbol';
 import { AppText as Text } from '../layout/AppText';
@@ -101,7 +102,6 @@ export function MealFoodSearchPanel({
       active = false;
     };
   }, [query, filter, attempt, nonEmpty, linking]);
-
   return (
     <>
       {!inline && !hideTitle && (
@@ -109,26 +109,26 @@ export function MealFoodSearchPanel({
           {t('diet.food.search')}
         </Text>
       )}
-      <View style={searchStyles.field} testID="diet-food-search-field">
-        <AppSymbol
-          name="magnifyingglass"
-          size={16}
-          color={appColors.secondary}
-        />
-        <TextInput
-          accessibilityLabel={t('diet.food.search')}
-          clearButtonMode="while-editing"
-          editable={!disabled}
-          maxLength={MEAL_LIMITS.menuNameLength}
-          onChangeText={setQuery}
-          placeholder={t('diet.food.query')}
-          placeholderTextColor={appColors.secondary}
-          ref={inputRef}
-          style={searchStyles.input}
-          testID="diet-food-search-input"
-          value={query}
-        />
-      </View>
+      <PillTextInput
+        containerTestID="diet-food-search-field"
+        leading={
+          <AppSymbol
+            name="magnifyingglass"
+            size={16}
+            color={appColors.secondary}
+          />
+        }
+        accessibilityLabel={t('diet.food.search')}
+        clearButtonMode="while-editing"
+        editable={!disabled}
+        maxLength={MEAL_LIMITS.menuNameLength}
+        onChangeText={setQuery}
+        placeholder={t('diet.food.query')}
+        placeholderTextColor={appColors.secondary}
+        inputRef={inputRef}
+        testID="diet-food-search-input"
+        value={query}
+      />
       {afterInput}
       {(!inline || nonEmpty) && (
         <ScrollView

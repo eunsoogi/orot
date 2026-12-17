@@ -79,6 +79,7 @@ const surfaces: readonly [string, () => ReactElement, number][] = [
           toolIds: [],
           fresh: true,
           message: '',
+          issue: undefined,
           revision: 1,
           refresh: async () => {},
         }}

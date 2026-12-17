@@ -1,3 +1,4 @@
+import { FloatingModalActionHeader } from '../layout/FloatingModalActionHeader';
 import {
   createContext,
   useCallback,
@@ -172,7 +173,7 @@ function ConversationA2UIModalBody({
   readonly fullWindow: boolean;
 }) {
   const insets = useSafeAreaInsets();
-  const rail = useMeasuredModalCloseRail(appSpacing.xl, fullWindow);
+  const rail = useMeasuredModalCloseRail(appSpacing.xl);
   const label = t('savedMemory.close');
   const closeControl = (
     <Pressable
@@ -205,7 +206,14 @@ function ConversationA2UIModalBody({
           rail?.content,
         ]}
       >
-        {!rail && closeControl}
+        {!rail && (
+          <FloatingModalActionHeader
+            includeSideInsets
+            label={label}
+            onPress={close}
+            testID="conversation-a2ui-close-modal"
+          />
+        )}
         <ScrollView>{panel}</ScrollView>
       </View>
       {rail && closeControl}

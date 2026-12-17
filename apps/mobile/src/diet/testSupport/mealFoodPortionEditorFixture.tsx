@@ -4,7 +4,13 @@ import {
   type MealMenuItem,
 } from '@orot/domain';
 import { insertMeal, readMeal } from '@orot/storage';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
+import {
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native';
 import type { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { MealFoodEditor } from '../MealFoodEditor';
 import { preparedPhoto } from './dietTestSupport';
@@ -58,4 +64,27 @@ export const personalAmount = (portion: string) =>
 export async function openAmount(label: string) {
   await fireEvent.press(screen.getByRole('button', { name: label }));
   await screen.findByRole('button', { name: '저장' });
+}
+
+export function expectMatchingRecordedAmount(
+  input: ReturnType<typeof screen.getByLabelText>,
+) {
+  const entered = StyleSheet.flatten(input.props.style);
+  const recorded = screen.getByTestId('diet-food-personal-amount', {
+    includeHiddenElements: true,
+  });
+  expect(recorded).toHaveStyle({
+    fontSize: entered.fontSize,
+    fontWeight: entered.fontWeight,
+    textAlign: 'left',
+  });
+  expect(recorded.parent).toHaveStyle({ alignItems: 'flex-start' });
+}
+
+export function expectPortionPillInput(
+  input: ReturnType<typeof screen.getByLabelText>,
+) {
+  const pill = within(screen.getByTestId('diet-food-amount-pill'));
+  expect(pill.getByLabelText(portionLabel)).toBe(input);
+  expect(input).toHaveProp('keyboardType', 'decimal-pad');
 }

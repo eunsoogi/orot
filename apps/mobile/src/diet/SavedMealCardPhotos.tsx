@@ -8,7 +8,7 @@ import { mealPhotoStampRequest } from './mealPhotoStamps';
 import type { MealPhotoFiles } from './mealPhotoNative';
 import { useMealCardStampViewport } from './useMealCardStampViewport';
 import type { useMealPhotoPager } from './useMealPhotoPager';
-import type { createRecentDietDays } from './useRecentDietDays';
+import type { MealCardCacheScope } from './useRecentDietDays';
 import { useMealCardStamp } from './useMealCardStamp';
 
 type Props = {
@@ -17,7 +17,8 @@ type Props = {
   files: Record<string, MealPhotoFiles> | null;
   pager: ReturnType<typeof useMealPhotoPager>;
   selected?: boolean;
-  stampRetention?: ReturnType<typeof createRecentDietDays>;
+  stampRetention?: MealCardCacheScope;
+  retainSettled?: () => boolean;
   onPhotoReadiness?: (ready: boolean) => void;
   current: (() => boolean) | undefined;
   onDragStart: () => void;
@@ -52,6 +53,7 @@ function SavedMealCardPhotos({
   pager,
   selected,
   stampRetention,
+  retainSettled,
   onPhotoReadiness,
   current,
   onDragStart,
@@ -62,7 +64,8 @@ function SavedMealCardPhotos({
   files: Record<string, MealPhotoFiles> | null;
   pager: ReturnType<typeof useMealPhotoPager>;
   selected?: boolean;
-  stampRetention?: ReturnType<typeof createRecentDietDays>;
+  stampRetention?: MealCardCacheScope;
+  retainSettled?: () => boolean;
   onPhotoReadiness?: (ready: boolean) => void;
   current: () => boolean;
   onDragStart: () => void;
@@ -71,17 +74,32 @@ function SavedMealCardPhotos({
   const viewport = useMealCardStampViewport(current);
   const currentPhoto = stored.photos[pager.page];
   const photoId = currentPhoto?.id;
+  const request = currentPhoto
+    ? mealPhotoStampRequest(currentPhoto, stored.meal)
+    : undefined;
+  const warmStamp =
+    request &&
+    stampRetention?.cache.warmStamp({
+      repository,
+      revision: stampRetention.revision,
+      date: stampRetention.day,
+      mealId: stored.meal.id,
+      photoId: request.id,
+      stamp: request.key,
+      current,
+    });
   const stamps = useMealCardStamp(repository, {
-    request: currentPhoto
-      ? mealPhotoStampRequest(currentPhoto, stored.meal)
-      : undefined,
+    request,
     enabled: Boolean(
       currentPhoto &&
       (files === null || files[currentPhoto.id]) &&
       viewport.visible,
     ),
     current: viewport.isCurrent,
-    retention: stampRetention,
+    retention: stampRetention?.cache,
+    retainSettled,
+    warmStamp,
+    warmCurrent: current,
   });
   const currentStamp = currentPhoto
     ? mealPhotoPresentationStamp(
@@ -131,7 +149,10 @@ function SavedMealCardPhotos({
         pager={pager}
         selected={selected}
         animateLoading={viewport.visible}
-        decodedScope={stampRetention?.scope}
+        decodedScope={stampRetention?.cache.scope}
+        decodePolicy={
+          viewport.visible && viewport.isCurrent() ? 'measured' : 'cached-only'
+        }
         onDecoded={id => {
           if (id === photoId) setDecoded(requestedDecode);
         }}

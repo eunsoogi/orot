@@ -21,7 +21,11 @@ const chatGPTAdapter: ProviderConformanceAdapter = {
     inputTypes: ['text'],
     streaming: true,
     structuredOutput: false,
+    orderedStructuredStream: true,
     toolCalling: true,
+    orderedConversationPrefix: true,
+    toolChoiceNone: true,
+    reportsCacheReadStatus: true,
   },
   createCase(scenario: ProviderConformanceScenario) {
     const bridge = new FakeBridge(async (requestID, target) => {

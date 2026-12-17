@@ -1,3 +1,4 @@
+import { requestSharedBack } from '../test-support/requestSharedBack';
 import '../test-support/mocks/backupReady';
 import '../test-support/mocks/bloodPressureImport';
 import '../test-support/mocks/observationImport';
@@ -69,7 +70,7 @@ test('shows concrete permission guidance and opens the iOS app settings page', a
   expect(
     await screen.findByTestId('privacy-open-system-settings-error'),
   ).toBeTruthy();
-  await fireEvent.press(screen.getByTestId('navigation-back'));
+  await requestSharedBack();
   await waitFor(() =>
     expect(screen.getByTestId('settings-title')).toBeTruthy(),
   );

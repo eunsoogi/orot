@@ -5,34 +5,36 @@ import XCTest
 /// Exercises the page-only native dock with the segment allocated by the JS rail policy.
 @MainActor
 func verifyTopAlignedPageDock(in window: UIWindow, controller: UIViewController) throws {
-    for count in [1, 2] {
-        let top: CGFloat = 192
-        let step: CGFloat = 60 // 48pt target plus the existing 12pt stack interval.
+    let top: CGFloat = 192
+    let step: CGFloat = 60 // 48pt target plus the 12pt action interval.
+    for (side, anchor, span) in [("left", "top", CGFloat(108)), ("right", "top", 108), ("left", "default", 108), ("right", "default", 108)] {
         let surface = NavigationGlassSurfaceView(frame: controller.view.bounds)
         controller.view.addSubview(surface)
         defer { surface.removeFromSuperview() }
+        surface.isPageDock = true
         surface.railAvailableHeight = window.bounds.height
-        surface.layoutMode = "right"
+        surface.layoutMode = side
         surface.railRightInset = 12
         surface.railTopInset = top
-        surface.railBottomInset = window.bounds.height - top - CGFloat(count) * step
-        surface.actions = (0 ..< count).map { index in
+        surface.railBottomInset = window.bounds.height - top - span
+        surface.actions = (0 ..< 2).map { index in
             ["id": "page-\(index)", "label": "Synthetic action \(index)",
-             "accessibilityLabel": "Synthetic action \(index)", "testID": "page-\(index)"]
+             "accessibilityLabel": "Synthetic action \(index)", "testID": "page-\(index)",
+             "railAnchor": anchor]
         } as NSArray
         surface.layoutIfNeeded()
         let portal = try XCTUnwrap(controller.view.subviews.compactMap { $0 as? NavigationWindowRailHost }.first)
         portal.layoutIfNeeded()
-        let stack = try XCTUnwrap(portal.subviews.compactMap { $0 as? UIStackView }.first)
-        stack.layoutIfNeeded()
+        let stack = surface.innerActions
+        XCTAssertTrue(stack.superview === portal)
         let buttons = stack.arrangedSubviews.compactMap { $0 as? UIButton }
-        XCTAssertEqual(buttons.count, count)
+        XCTAssertEqual(buttons.count, 2)
         for (index, button) in buttons.enumerated() {
             let frame = button.convert(button.bounds, to: window)
-            XCTAssertEqual(frame.minY, top + 12 + CGFloat(index) * step, accuracy: 0.5)
+            XCTAssertEqual(frame.midY, top + 24 + CGFloat(index) * step, accuracy: 0.5)
             XCTAssertEqual(frame.width, 48, accuracy: 0.5)
             XCTAssertEqual(frame.height, 48, accuracy: 0.5)
-            XCTAssertEqual(frame.maxX, window.bounds.width - 12, accuracy: 0.5)
+            XCTAssertEqual(side == "left" ? frame.minX : window.bounds.width - frame.maxX, 12, accuracy: 0.5)
             XCTAssertTrue(window.bounds.contains(frame))
             XCTAssertTrue(window.hitTest(CGPoint(x: frame.midX, y: frame.midY), with: nil) === button)
         }
@@ -92,8 +94,8 @@ func verifyWindowTopBack(in window: UIWindow, controller: UIViewController) thro
     dock.isPageDock = true
     dock.railAvailableHeight = window.bounds.height
     dock.railRightInset = 12
-    dock.railTopInset = safeTop + NavigationRootGlassBar.contextualBackGroupHeight
-    dock.railBottomInset = window.bounds.height - dock.railTopInset - 60
+    dock.railTopInset = safeTop + 60
+    dock.railBottomInset = window.bounds.height - dock.railTopInset - 48
     dock.layoutMode = "right"
     dock.actions = [
         ["id": "page:save", "label": "Save", "accessibilityLabel": "Save", "testID": "page-save"],
@@ -101,8 +103,8 @@ func verifyWindowTopBack(in window: UIWindow, controller: UIViewController) thro
     controller.view.layoutIfNeeded()
     let save = try XCTUnwrap(dock.innerActions.arrangedSubviews.compactMap { $0 as? UIButton }.first)
     let saveFrame = save.convert(save.bounds, to: window)
-    XCTAssertEqual(saveFrame.minY, dock.railTopInset + 12, accuracy: 0.5)
-    XCTAssertGreaterThanOrEqual(saveFrame.minY - frame.maxY, 4)
+    XCTAssertEqual(saveFrame.minY, dock.railTopInset, accuracy: 0.5)
+    XCTAssertEqual(saveFrame.minY - frame.maxY, 12, accuracy: 0.5)
     XCTAssertTrue(window.hitTest(CGPoint(x: saveFrame.midX, y: saveFrame.midY), with: nil) === save)
     XCTAssertTrue(window.hitTest(CGPoint(x: frame.midX, y: frame.midY), with: nil) === button)
 

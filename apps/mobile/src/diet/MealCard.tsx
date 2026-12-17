@@ -20,7 +20,7 @@ import { mealCardStyles as styles } from './mealCardStyles';
 import { MealCardMedia } from './SavedMealCardPhotos';
 import type { DietRepository } from './dietRepository';
 import type { MealCardSelection } from './useDietExportSelection';
-import type { createRecentDietDays } from './useRecentDietDays';
+import type { MealCardCacheScope } from './useRecentDietDays';
 import { useMealPhotoPager } from './useMealPhotoPager';
 import { acceptedGestureFeedback } from '../layout/acceptedGestureFeedback';
 import { useAccessibilityFocus } from '../layout/useAccessibilityFocus';
@@ -50,6 +50,7 @@ export function MealCard({
   stampRetention,
   photoReadiness,
   stampCurrent,
+  stampSettledCurrent,
   onMediaDragStart,
 }: {
   readonly stored: StoredMeal;
@@ -61,9 +62,10 @@ export function MealCard({
   readonly focusKey?: string | null;
   readonly mediaCurrent?: () => boolean;
   readonly stampRepository?: DietRepository;
-  readonly stampRetention?: ReturnType<typeof createRecentDietDays>;
+  readonly stampRetention?: MealCardCacheScope;
   readonly photoReadiness?: (mealId: string, ready: boolean) => void;
   readonly stampCurrent?: () => boolean;
+  readonly stampSettledCurrent?: () => boolean;
   readonly onMediaDragStart?: () => void;
 }) {
   const { meal, photos } = stored;
@@ -199,6 +201,7 @@ export function MealCard({
         pager={pager}
         selected={selection?.selected}
         current={stampCurrent ?? mediaCurrent}
+        retainSettled={stampSettledCurrent}
         onDragStart={mediaDragStart}
         onPhotoLoading={setPhotoLoading}
       />

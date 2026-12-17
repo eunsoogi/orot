@@ -51,6 +51,8 @@ export async function invokeProductionRequest(
             wire = restoreApprovedPlainTextIdentity(request, wire);
             const iterator = provider.stream!(wire, {
               ...options,
+              // Only this buffered path accepts unvalidated JSON fragments.
+              ...(wire.responseFormat ? { privateStructuredDeltas: true } : {}),
               ...(watchLookupAnswer ? { watchLookupAnswer } : {}),
               ...(analysisContextWindow === undefined ? {} : { analysisContextWindow }),
             })[Symbol.asyncIterator]();
@@ -74,6 +76,7 @@ export async function invokeProductionRequest(
                   // projection is allowed to observe owned native text before completion.
                   if (
                     !signal?.aborted &&
+                    !wire.responseFormat &&
                     (event.type === 'text_delta' || event.type === 'text_snapshot')
                   ) {
                     try {
@@ -131,6 +134,8 @@ function restoreEmptyCollections(
 ): LanguageModelRequest {
   return {
     ...wire,
+    // This boundary belongs to the approved app request, never the model or a message string.
+    ...(approved.conversationPrefix ? { conversationPrefix: approved.conversationPrefix } : {}),
     ...(approved.tools?.length === 0 && wire.tools === undefined ? { tools: [] } : {}),
     messages: wire.messages.map((message, index) => {
       const original = approved.messages[index];
@@ -150,6 +155,7 @@ function assertSameRequest(approved: LanguageModelRequest, wire: LanguageModelRe
     'messages',
     'tools',
     'toolChoice',
+    'conversationPrefix',
     'responseFormat',
     'maxOutputTokens',
     'temperature',

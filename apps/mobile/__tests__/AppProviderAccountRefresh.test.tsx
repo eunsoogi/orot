@@ -1,3 +1,5 @@
+import { systemChoices } from '../src/layout/testSupport/systemSelectionTestSupport';
+import { requestSharedBack } from '../test-support/requestSharedBack';
 import '../test-support/mocks/backupReady';
 import '../test-support/mocks/bloodPressureImport';
 import '../test-support/mocks/observationImport';
@@ -10,7 +12,6 @@ import {
   render,
   screen,
   waitFor,
-  within,
 } from '@testing-library/react-native';
 import { providerSuccess } from '@orot/model-runtime';
 import App from '../App';
@@ -74,9 +75,9 @@ test('refreshes provider state after connected accounts sign in and sign out', a
     await screen.findByTestId('chatgpt-account-setup');
   };
   const returnToSettings = async (label: string) => {
-    await fireEvent.press(screen.getByTestId('navigation-back'));
+    await requestSharedBack();
     await screen.findByRole('button', { name: label });
-    await fireEvent.press(screen.getByTestId('navigation-back'));
+    await requestSharedBack();
     await screen.findByTestId('settings-title');
   };
   const openModelsAfterCredentialChange = async () => {
@@ -103,10 +104,16 @@ test('refreshes provider state after connected accounts sign in and sign out', a
   const refresh = await screen.findByTestId('settings-provider-load-models');
   await waitFor(() => expect(refresh).toBeEnabled());
   await fireEvent.press(refresh);
-  await screen.findByText('GPT Synthetic');
+  await waitFor(() =>
+    expect(systemChoices('conversation-feature-model-model')).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ label: 'GPT Synthetic' }),
+      ]),
+    ),
+  );
   expect(services.listModels).toHaveBeenCalledWith(account.issuedClientID);
 
-  await fireEvent.press(screen.getByTestId('navigation-back'));
+  await requestSharedBack();
   await openChatGPTDetail();
   await waitFor(() =>
     expect(screen.getByTestId('chatgpt-account-sign-out')).toBeEnabled(),
@@ -128,14 +135,17 @@ test('refreshes provider state after connected accounts sign in and sign out', a
   await openModelsAfterCredentialChange();
   const providers = screen.getByTestId('conversation-feature-model-provider');
   await waitFor(() => expect(providers).toBeEnabled());
-  await fireEvent.press(providers);
   expect(
-    within(
-      await screen.findByTestId('conversation-feature-model-provider-choices'),
-    ).queryByText('ChatGPT'),
-  ).toBeNull();
+    systemChoices('conversation-feature-model-provider').some(
+      item => item.label === 'ChatGPT',
+    ),
+  ).toBe(false);
   expect(screen.queryByTestId('settings-provider-load-models')).toBeNull();
-  expect(screen.queryByText('GPT Synthetic')).toBeNull();
+  expect(
+    systemChoices('conversation-feature-model-model').some(
+      item => item.label === 'GPT Synthetic',
+    ),
+  ).toBe(false);
 });
 
 function providerDependencies(

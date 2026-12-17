@@ -81,6 +81,7 @@ test('saved stamped photos do not wait for unrelated recognition recovery', asyn
       id: photo.id,
       stamp: mealPhotoStampRequest(photo, stored.meal)?.key,
       scope: expect.any(String),
+      decodePolicy: 'measured',
     });
     expect(fixture.native.prepareCardStamps).toHaveBeenCalledWith(
       [mealPhotoStampRequest(photo, stored.meal)],

@@ -14,6 +14,8 @@ import {
 import type { RuntimeContext } from './runtimeContext';
 import type { WorkflowState } from './state';
 import { createTaskTextObserver } from './taskTextObserver';
+import { isSourceAllowed } from './evidence';
+import { reportNativeToolDenial } from './nativeToolAdmissionDiagnostic';
 
 export async function runTaskCorrection<TResult>(
   context: RuntimeContext<TResult>,
@@ -103,6 +105,21 @@ export function finishModelFailure<TResult>(
     // Keep the local payload ceiling distinct from provider-side invalid requests and settings errors.
     stop(context, 'The model request exceeded the payload limit.', 'budget_exceeded');
   } else if (outcome.status === 'unavailable') {
+    const rejectedLookup =
+      outcome.errorCode === 'malformed_response' &&
+      outcome.rejectedToolSchema !== undefined &&
+      context.options.tools.some(
+        (tool) =>
+          tool.id === outcome.rejectedToolSchema &&
+          tool.execution === 'local_read_only' &&
+          tool.nativeArgumentCorrection !== undefined &&
+          isSourceAllowed(context.options.execution.allowedScope, tool.sourceKind),
+      );
+    if (rejectedLookup) {
+      reportNativeToolDenial(context, 'arguments_rejected');
+      stop(context, 'The model requested an invalid or unavailable tool.', 'invalid_output');
+      return completeState();
+    }
     context.outcome = {
       status: 'unavailable',
       reason: 'The selected model could not complete the request.',

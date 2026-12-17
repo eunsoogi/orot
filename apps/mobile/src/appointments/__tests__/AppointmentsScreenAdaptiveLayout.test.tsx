@@ -1,6 +1,7 @@
 import { mockMeasureInWindow } from '../../../test-support/measureInWindow';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { StyleSheet, View } from 'react-native';
+import { expectAppointmentPills } from '../testSupport/appointmentPills';
 import AppointmentsScreen from '../AppointmentsScreen';
 import { appContentLayoutOwner } from '../../navigation/appContentLayoutPolicy';
 import type { NavigationRoute } from '../../navigation/navigationController';
@@ -136,6 +137,7 @@ test('keeps the appointment form readable and intact when its measured parent na
       },
     },
   );
+  expectAppointmentPills();
   const formStyle = () =>
     StyleSheet.flatten(screen.getByTestId('appointment-form').props.style);
   expect(formStyle()).toMatchObject({
@@ -156,6 +158,7 @@ test('keeps the appointment form readable and intact when its measured parent na
   measuredContentWidth = 320;
   setWindowBounds('appointments-columns-frame-host', 0, measuredContentWidth);
   await rendered.rerender(tree());
+  expectAppointmentPills();
   await fireEvent(
     screen.getByTestId('appointments-columns-frame-host'),
     'layout',

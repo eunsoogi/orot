@@ -8,7 +8,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+import { Alert, StyleSheet } from 'react-native';
 import {
   providerCatalogContentInset,
   providerSettingsStyles,
@@ -167,29 +167,42 @@ it('marks each draft and saved state using the model rows, not a separate card',
 });
 
 test('an exact commit receipt that expires before Save continuation does not mark the pair active', async () => {
-  jest.mocked(saveReviewedOpenAiVoicePair).mockResolvedValueOnce(() => false);
-  await render(
-    <VoiceSettingsDockFixture livePreferences={voicePreferences()} />,
-  );
-  const refresh = () => screen.getByTestId('voice-model-refresh');
-  await waitFor(() => expect(refresh()).toBeEnabled());
-  await fireEvent.press(refresh());
-  await fireEvent.press(await screen.findByTestId('voice-model-gpt-live-1.1'));
-  await fireEvent.press(screen.getByTestId('voice-tool-model-gpt-6-sol'));
-  await fireEvent.press(screen.getByTestId('voice-settings-shared-dock-save'));
-  await fireEvent.press(
-    await screen.findByTestId('inference-disclosure-allow'),
-  );
-  await waitFor(() =>
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+  try {
+    jest.mocked(saveReviewedOpenAiVoicePair).mockResolvedValueOnce(() => false);
+    await render(
+      <VoiceSettingsDockFixture livePreferences={voicePreferences()} />,
+    );
+    const refresh = () => screen.getByTestId('voice-model-refresh');
+    await waitFor(() => expect(refresh()).toBeEnabled());
+    await fireEvent.press(refresh());
+    await fireEvent.press(
+      await screen.findByTestId('voice-model-gpt-live-1.1'),
+    );
+    await fireEvent.press(screen.getByTestId('voice-tool-model-gpt-6-sol'));
+    await fireEvent.press(
+      screen.getByTestId('voice-settings-shared-dock-save'),
+    );
+    await fireEvent.press(
+      await screen.findByTestId('inference-disclosure-allow'),
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByTestId('inference-disclosure-recipient'),
+      ).toHaveTextContent(/OpenAI Responses/),
+    );
+    await fireEvent.press(screen.getByTestId('inference-disclosure-allow'));
     expect(
-      screen.getByTestId('inference-disclosure-recipient'),
-    ).toHaveTextContent(/OpenAI Responses/),
-  );
-  await fireEvent.press(screen.getByTestId('inference-disclosure-allow'));
-  expect(
-    await screen.findByText(/음성 모델 설정이 완료되지 않았어요/),
-  ).toBeVisible();
-  expect(screen.queryByTestId('voice-current-model')).toBeNull();
+      await screen.findByText(t('modelSettings.voiceSaveFailed')),
+    ).toBeVisible();
+    expect(screen.queryByText(/음성 모델 설정이 완료되지 않았어요/)).toBeNull();
+    expect(screen.queryByTestId('voice-current-model')).toBeNull();
+    expect(saveReviewedOpenAiVoicePair).toHaveBeenCalledTimes(1);
+    expect(voiceSettingsStore.save).not.toHaveBeenCalled();
+    expect(alert).not.toHaveBeenCalled();
+  } finally {
+    alert.mockRestore();
+  }
 });
 
 test('the OpenAI catalog card contains all refreshed voice controls', async () => {

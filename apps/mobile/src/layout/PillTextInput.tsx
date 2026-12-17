@@ -1,0 +1,154 @@
+import type { ComponentRef, ReactNode, Ref } from 'react';
+import {
+  StyleSheet,
+  TextInput,
+  View,
+  type TextInputProps,
+  type TextStyle,
+} from 'react-native';
+import { appColors } from './appColors';
+import { appRadii } from './appRadii';
+import { appSpacing } from './appSpacing';
+import { appFontSizes, appLineHeights } from './appTypography';
+
+export const pillTextInputMinimumHeight = 44;
+export const pillTextEditingStyle = {
+  minHeight: pillTextInputMinimumHeight,
+  color: appColors.text,
+  fontSize: appFontSizes.body,
+} satisfies TextStyle;
+
+type EditingInputProps = TextInputProps & {
+  readonly inputRef?: Ref<ComponentRef<typeof TextInput>>;
+};
+
+/** The native editing surface only. Its parent owns paint and action layout. */
+export function PillTextEditingInput({
+  inputRef,
+  style,
+  ...input
+}: EditingInputProps) {
+  return (
+    <TextInput
+      {...input}
+      ref={inputRef}
+      style={[pillTextEditingStyle, style]}
+    />
+  );
+}
+
+type ShellProps = {
+  readonly leading?: ReactNode;
+  readonly tone?: 'surface' | 'background';
+  readonly focused?: boolean;
+  readonly containerTestID?: string;
+};
+
+type PillTextInputProps = Omit<TextInputProps, 'style'> &
+  ShellProps & {
+    readonly inputTypography?: Pick<
+      TextStyle,
+      'fontSize' | 'fontWeight' | 'textAlign'
+    >;
+    readonly inputRef?: EditingInputProps['inputRef'];
+    readonly multilineMinHeight?: number;
+    readonly multilineMaxHeight?: number;
+  };
+
+/** Keep specialized native editors and their measurements inside the same visual field. */
+export function PillTextInputShell({
+  leading,
+  tone = 'surface',
+  focused = false,
+  containerTestID,
+  children,
+}: ShellProps & { readonly children: ReactNode }) {
+  return (
+    <View
+      style={[
+        styles.field,
+        tone === 'background' && styles.backgroundField,
+        focused && styles.focused,
+      ]}
+      testID={containerTestID}
+    >
+      {focused ? <View pointerEvents="none" style={styles.focusMark} /> : null}
+      {leading}
+      {children}
+    </View>
+  );
+}
+
+/** One borderless input shell without changing its native editing, ref, or keyboard. */
+export function PillTextInput({
+  leading,
+  tone,
+  focused,
+  inputTypography,
+  containerTestID,
+  inputRef,
+  multilineMinHeight,
+  multilineMaxHeight,
+  ...input
+}: PillTextInputProps) {
+  const minimum =
+    multilineMinHeight === undefined || !Number.isFinite(multilineMinHeight)
+      ? pillTextInputMinimumHeight
+      : Math.max(pillTextInputMinimumHeight, multilineMinHeight);
+  const maximum =
+    multilineMaxHeight === undefined || !Number.isFinite(multilineMaxHeight)
+      ? undefined
+      : Math.max(minimum, multilineMaxHeight);
+  return (
+    <PillTextInputShell
+      leading={leading}
+      tone={tone}
+      focused={focused}
+      containerTestID={containerTestID}
+    >
+      <PillTextEditingInput
+        {...input}
+        inputRef={inputRef}
+        style={[
+          styles.input,
+          input.multiline && styles.multiline,
+          input.multiline && { minHeight: minimum, maxHeight: maximum },
+          inputTypography,
+        ]}
+      />
+    </PillTextInputShell>
+  );
+}
+
+const styles = StyleSheet.create({
+  field: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: appSpacing.sm,
+    borderRadius: appRadii.full,
+    backgroundColor: appColors.surface,
+    minHeight: pillTextInputMinimumHeight,
+    paddingHorizontal: appSpacing.md,
+  },
+  backgroundField: { backgroundColor: appColors.background },
+  focused: { backgroundColor: appColors.primarySoft },
+  // Native caret remains in the input; this mark does not intercept touches or
+  // change the layout of the input or its accessories.
+  focusMark: {
+    position: 'absolute',
+    start: 8,
+    width: 2,
+    height: 16,
+    borderRadius: appRadii.full,
+    backgroundColor: appColors.primaryText,
+  },
+  input: {
+    flex: 1,
+    minWidth: 0,
+    lineHeight: appLineHeights.body,
+  },
+  multiline: {
+    textAlignVertical: 'top',
+    paddingVertical: appSpacing.compact,
+  },
+});

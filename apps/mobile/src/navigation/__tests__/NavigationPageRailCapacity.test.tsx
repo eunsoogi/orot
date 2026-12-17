@@ -96,7 +96,6 @@ function Example({ side }: { readonly side: 'left' | 'right' }) {
         isDarkAppearance={false}
         isRail
         routeKey="detail"
-        splitRail={rail.pageDock.split}
         surface={Surface}
         surfaceProps={{
           layoutMode: side,
@@ -126,9 +125,9 @@ test.each(['left', 'right'] as const)(
     expect(position('test-route-back')).toMatchObject({ [side]: 12 });
     expect(position('test-route-share')).toMatchObject({ [side]: 12 });
     expect(position('test-route-delete')).toMatchObject({ [side]: 12 });
-    expect(position('test-route-delete').bottom !== undefined).toBe(
-      side === 'right',
-    );
+    expect(position('test-route-share').top).toEqual(expect.any(Number));
+    expect(position('test-route-delete').bottom).toEqual(expect.any(Number));
+    expect(position('test-route-delete').top).toBeUndefined();
     await fireEvent.press(screen.getByTestId('test-route-share'));
     expect(press).toHaveBeenCalledTimes(1);
     press.mockClear();

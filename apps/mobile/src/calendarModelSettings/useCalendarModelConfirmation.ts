@@ -1,3 +1,4 @@
+import { calendarChoiceIsCurrent } from './useCatalogCalendarOption';
 import { useModelSettingsReview } from '../agent/execution/useModelSettingsReview';
 import { useModelConsentSave } from '../agent/execution/useModelConsentSave';
 import { t } from '../i18n';
@@ -61,7 +62,10 @@ export function useCalendarModelConfirmation({
       loadError
     )
       return;
+    const exactOptionCurrent = () => calendarChoiceIsCurrent(pending, current);
+    if (!exactOptionCurrent()) return;
     const owner = generation.current;
+    let checkingAccount = false;
     setSaving(true);
     try {
       const selection = {
@@ -72,8 +76,10 @@ export function useCalendarModelConfirmation({
         current,
         undefined,
         async isCurrent => {
-          const owned = () => isCurrent() && owner === generation.current;
+          const owned = () =>
+            isCurrent() && owner === generation.current && exactOptionCurrent();
           if (isCalendarDecisionsProvider(current.provider.id)) {
+            checkingAccount = true;
             const account = await voiceSettingsStore.accountStatus();
             if (
               !owned() ||
@@ -81,6 +87,7 @@ export function useCalendarModelConfirmation({
               account.revision !== accountRevision.current
             )
               throw new Error('Account unavailable');
+            checkingAccount = false;
           }
           await saveConsent(current, undefined, owned);
         },
@@ -92,7 +99,13 @@ export function useCalendarModelConfirmation({
       setMessage('');
     } catch {
       if (owner === generation.current)
-        setMessage(t('modelSettings.accountReadFailed'));
+        setMessage(
+          t(
+            checkingAccount
+              ? 'modelSettings.accountReadFailed'
+              : 'provider.selection.storageSaveError',
+          ),
+        );
     } finally {
       if (owner === generation.current) setSaving(false);
     }

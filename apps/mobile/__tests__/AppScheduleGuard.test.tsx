@@ -1,3 +1,4 @@
+import { requestSharedBack } from '../test-support/requestSharedBack';
 import '../test-support/mocks/backupReady';
 import '../test-support/mocks/bloodPressureImport';
 import '../test-support/mocks/observationImport';
@@ -84,7 +85,7 @@ test('guards a calendar draft and allows navigation after explicit save', async 
   expect(screen.queryByTestId('navigation-tab-records')).toBeNull();
   expect(screen.queryByTestId('navigation-tab-overview')).toBeNull();
   for (let attempt = 1; attempt <= 2; attempt += 1) {
-    await fireEvent.press(screen.getByTestId('navigation-back'));
+    await requestSharedBack();
     await waitFor(() => expect(alert).toHaveBeenCalledTimes(attempt));
     expect(alert.mock.calls[0]?.[0]).toBe(navigationText.leaveUnsaved.title);
     await pressAlertButton(alert, 0);
@@ -94,7 +95,7 @@ test('guards a calendar draft and allows navigation after explicit save', async 
   await fireEvent.press(screen.getByTestId('calendar-confirm-selected'));
   expect(await screen.findByText('다음 외래 방문을 저장했어요.')).toBeTruthy();
   expect(screen.getByTestId('schedule-open-appointments')).toBeEnabled();
-  await fireEvent.press(screen.getByTestId('navigation-back'));
+  await requestSharedBack();
   expect(await screen.findByTestId('records-title')).toBeVisible();
   await fireEvent.press(screen.getByTestId('navigation-tab-overview'));
   await waitFor(() =>

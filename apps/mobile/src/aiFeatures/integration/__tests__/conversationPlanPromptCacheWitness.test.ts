@@ -19,7 +19,8 @@ import { publicEvidenceFixture } from '../testSupport/publicWebEvidenceTestSuppo
 
 test('repeated compatible Conversation requests report only accepted Plan terminal cache usage separately from restore', async () => {
   const report = jest.fn();
-  const restoreDiagnostics = installProviderDiagnosticsBridge(report);
+  const cache = jest.fn();
+  const restoreDiagnostics = installProviderDiagnosticsBridge(report, cache);
   const listeners = new Set<(event: ChatGPTPlanNativeEvent) => void>();
   const requests: ChatGPTPlanRequest[] = [];
   const cases = [
@@ -225,6 +226,10 @@ test('repeated compatible Conversation requests report only accepted Plan termin
         }
       }
     }
+    expect(cache.mock.calls).toEqual([
+      [0, null],
+      [19, null],
+    ]);
     expect(terminalCounts).toEqual(
       cases.map(expected => expected.observedCount),
     );

@@ -6,6 +6,7 @@ import {
 } from '../storage/localDataClearEvents';
 import { dietDayOwnerCurrent } from './dietDayHandoff';
 import type { DietRepository } from './dietRepository';
+import { mealPhotoStampKey } from './mealPhotoStamps';
 import {
   invalidateMealPhotoCardDecodes,
   type MealPhotoStampResult,
@@ -19,7 +20,10 @@ let nextScope = 0;
 type ReadyDay = Extract<DietDayState, { status: 'ready' }>;
 
 /** Screen-private LRU. No database or file access is ever initiated by lookup. */
-export function createRecentDietDays() {
+export function createRecentDietDays(owner?: {
+  readonly repository: DietRepository;
+  readonly revision: number;
+}) {
   const days = new Map<string, ReadyDay>();
   const photos = new Map<string, Record<string, MealPhotoFiles>>();
   const stamps = new Map<
@@ -36,6 +40,38 @@ export function createRecentDietDays() {
     },
     stamp(key: string) {
       return retired ? undefined : stamps.get(key);
+    },
+    warmStamp(input: {
+      readonly repository: DietRepository;
+      readonly revision: number;
+      readonly date: string;
+      readonly mealId: string;
+      readonly photoId: string;
+      readonly stamp: string;
+      current(): boolean;
+    }) {
+      // A warm receipt is subordinate to the active route and the exact cached
+      // day. It is not permission to query SQLite or decode a missing image.
+      if (
+        retired ||
+        !owner ||
+        owner.repository !== input.repository ||
+        owner.revision !== input.revision ||
+        !input.current()
+      )
+        return;
+      const day = days.get(input.date);
+      if (!day || !dietDayOwnerCurrent(day.day)) return;
+      if (!photos.get(input.date)?.[input.photoId]) return;
+      const meal = day.day.meals.find(({ meal }) => meal.id === input.mealId);
+      const photo = meal?.photos.find(({ id }) => id === input.photoId);
+      if (
+        !meal ||
+        !photo ||
+        mealPhotoStampKey(photo, meal.meal) !== input.stamp
+      )
+        return;
+      return input.current() ? stamps.get(input.stamp) : undefined;
     },
     putStamp(key: string, result: MealPhotoStampResult) {
       if (retired || result.status !== 'ready') return;
@@ -94,7 +130,11 @@ export function useRecentDietDays(
   // Writes and repository replacement get empty generations. App phase never does.
   // The render identity check avoids a layout-effect gap on generation replacement.
   const cache = useMemo(
-    () => ({ repository, revision, days: createRecentDietDays() }),
+    () => ({
+      repository,
+      revision,
+      days: createRecentDietDays({ repository, revision }),
+    }),
     [repository, revision],
   );
   useLayoutEffect(() => {
@@ -114,3 +154,10 @@ export function useRecentDietDays(
   }, [cache, enabled]);
   return enabled ? cache.days : undefined;
 }
+
+/** Route-bound input to the current card's warm-only lookup. */
+export type MealCardCacheScope = Readonly<{
+  day: string;
+  revision: number;
+  cache: ReturnType<typeof createRecentDietDays>;
+}>;

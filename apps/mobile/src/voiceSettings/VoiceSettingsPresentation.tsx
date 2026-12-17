@@ -1,8 +1,7 @@
 import type { ComponentProps, ReactNode } from 'react';
 import { View } from 'react-native';
-import { t } from '../i18n';
-import { AppText as Text } from '../layout/AppText';
 import type { FeatureSectionState } from '../providers/selection/FeatureSectionState';
+import { UnavailableLiveVoicePreferences } from './LiveVoiceCatalogSelect';
 import { FeatureVoiceModelPicker } from './FeatureVoiceModelPicker';
 import { VoiceModelGroups } from './VoiceModelGroups';
 import { VoiceSettingsSaveSection } from './VoiceSettingsSaveSection';
@@ -10,7 +9,6 @@ import { VoiceSettingsSaveSection } from './VoiceSettingsSaveSection';
 export function VoiceSettingsPresentation({
   section,
   active,
-  unavailable,
   overlay,
   compact,
   compactDetails,
@@ -19,7 +17,6 @@ export function VoiceSettingsPresentation({
 }: {
   readonly section?: FeatureSectionState;
   readonly active: boolean;
-  readonly unavailable: boolean;
   readonly overlay: ReactNode;
   readonly compact: Omit<
     ComponentProps<typeof FeatureVoiceModelPicker>,
@@ -31,17 +28,17 @@ export function VoiceSettingsPresentation({
 }) {
   return (
     <View testID="voice-settings-panel">
-      {unavailable ? (
-        <Text accessibilityRole="alert">
-          {t('modelSettings.liveVoicePairRecovery')}
-        </Text>
-      ) : null}
       {active ? overlay : null}
       {section ? (
-        <>
-          <FeatureVoiceModelPicker {...compact} section={section} />
-          {compact.mode === 'openai-api' ? compactDetails : null}
-        </>
+        <FeatureVoiceModelPicker
+          {...compact}
+          section={section}
+          details={
+            (compact.mode === 'openai-api' && compactDetails) || (
+              <UnavailableLiveVoicePreferences />
+            )
+          }
+        />
       ) : (
         <VoiceModelGroups {...legacy} />
       )}

@@ -1,16 +1,11 @@
 import { t } from '../i18n';
 import { useEffect, useRef, useState } from 'react';
-import {
-  AccessibilityInfo,
-  Animated,
-  Settings,
-  StyleSheet,
-  View,
-} from 'react-native';
+import { AccessibilityInfo, Animated, Settings, View } from 'react-native';
 import { AppText as Text } from '../layout/AppText';
 import {
   LiveVoiceCatalogSelect,
-  liveVoiceSelectBoxInset,
+  legacyVoicePreferenceGroup,
+  UnavailableLiveVoicePreferences,
 } from './LiveVoiceCatalogSelect';
 import {
   catalogVoiceLanguage,
@@ -21,7 +16,6 @@ import {
   type LiveVoiceLanguage,
 } from './liveVoicePreferences';
 import type { LiveVoicePreferenceStore } from './liveVoicePreferenceStore';
-import { appSpacing } from '../layout/appSpacing';
 
 export function voiceLabel(voice: LiveVoice) {
   if (voice === 'default') return t('modelSettings.liveVoiceDefaultVoice');
@@ -58,6 +52,7 @@ export function LiveVoicePreferencesPanel({
   authorityRevision,
   onDraftChange,
   busy = false,
+  featureRows = false,
   saveRevision = 0,
   systemLanguage = systemVoiceLanguage(),
 }: {
@@ -66,6 +61,7 @@ export function LiveVoicePreferencesPanel({
   readonly authorityRevision: number;
   readonly onDraftChange?: (draft: LiveVoicePreferencesDraft | null) => void;
   readonly busy?: boolean;
+  readonly featureRows?: boolean;
   readonly saveRevision?: number;
   readonly systemLanguage?: LiveVoiceLanguage | null;
 }) {
@@ -73,7 +69,7 @@ export function LiveVoicePreferencesPanel({
     useState<Awaited<ReturnType<typeof store.load>>>();
   const [draft, setDraft] = useState<Preferences>();
   const [manualGroup, setManualGroup] = useState(false);
-  const [open, setOpen] = useState<'language' | 'voice'>();
+
   const [motionAllowed, setMotionAllowed] = useState(false);
   const opacity = useRef(new Animated.Value(1)).current;
   useEffect(() => {
@@ -121,7 +117,6 @@ export function LiveVoicePreferencesPanel({
     setLoaded(undefined);
     setDraft(undefined);
     setManualGroup(false);
-    setOpen(undefined);
     opacity.setValue(1);
     if (ready)
       store.load().then(
@@ -171,6 +166,8 @@ export function LiveVoicePreferencesPanel({
         draft.voice !== currentLoad.preferences.voice,
     });
   }, [currentLoad, draft, compatible]);
+  if (featureRows && (!ready || currentLoad?.kind !== 'ready' || !draft))
+    return <UnavailableLiveVoicePreferences />;
   if (!ready) return null;
   if (!currentLoad)
     return (
@@ -197,36 +194,36 @@ export function LiveVoicePreferencesPanel({
     }
     setManualGroup(true);
     setDraft({ ...draft, language: value });
-    setOpen(undefined);
   };
   return (
-    <View style={styles.group} testID="live-voice-preferences">
+    <View
+      style={featureRows ? undefined : legacyVoicePreferenceGroup}
+      testID="live-voice-preferences"
+    >
       <LiveVoiceCatalogSelect
         label={t('modelSettings.liveVoiceLanguage')}
         testID="live-voice-language"
+        featureRows={featureRows}
         options={languages}
         value={language}
-        expanded={open === 'language'}
         busy={busy}
-        onToggle={() => setOpen(open === 'language' ? undefined : 'language')}
         onSelect={selectLanguage}
       />
       <Animated.View style={voiceOpacity}>
         <LiveVoiceCatalogSelect
           label={t('modelSettings.liveVoiceName')}
           testID="live-voice-voice"
+          featureRows={featureRows}
+          last
           options={visibleVoices.map(id => [id, voiceLabel(id)] as const)}
           value={compatible ? draft.voice : undefined}
-          expanded={open === 'voice'}
           busy={busy || !language}
-          onToggle={() => setOpen(open === 'voice' ? undefined : 'voice')}
           onSelect={(voice: LiveVoice) => {
             if (!language) return;
             setDraft({ ...draft, language, voice });
-            setOpen(undefined);
           }}
         />
-        {language && !compatible ? (
+        {!featureRows && language && !compatible ? (
           <Text>
             {t('modelSettings.liveVoiceSavedLabel', {
               voice: voiceLabel(draft.voice),
@@ -237,11 +234,3 @@ export function LiveVoicePreferencesPanel({
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  group: {
-    gap: appSpacing.sm,
-    paddingHorizontal: liveVoiceSelectBoxInset,
-    paddingBottom: appSpacing.sm,
-  },
-});

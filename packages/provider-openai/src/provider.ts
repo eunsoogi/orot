@@ -71,7 +71,13 @@ export function createChatGPTPlanProvider(
       inputTypes: ['text'],
       streaming: true,
       structuredOutput: false,
+      // The JSON contract travels as a message. Native text deltas still
+      // expose its prefix, and closing the iterator cancels that response.
+      orderedStructuredStream: true,
       toolCalling: true,
+      orderedConversationPrefix: true,
+      toolChoiceNone: true,
+      reportsCacheReadStatus: true,
       ...(supportsMidTurnSteering(options) ? { midTurnSteering: true } : {}),
     },
     ...(options.bridge.startPublicWebSearch

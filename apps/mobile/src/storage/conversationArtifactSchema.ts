@@ -33,6 +33,7 @@ import {
   markerMatchesArtifactSource,
 } from './typedDeletionMarkers';
 import { setupConversationTaskCards } from './conversationTaskCards';
+import { setupConversationDerivedIndexes } from './conversationDerivedIndexes';
 import { setupConversationRequests } from './conversationRequestSchema';
 import { setupOrdinaryConversationMemoryNotes } from './ordinaryConversationMemoryNoteSchema';
 import { setupDirectPhotoReplies } from './conversationDirectPhotoReplies';
@@ -243,4 +244,5 @@ export async function setupConversationArtifactSchema(tx: SqlExecutor) {
   await setupReportDocumentNotices(tx);
   // Derived prompt checkpoints depend on the owner, request, and withdrawal tables above.
   await setupConversationPromptCheckpoints(tx);
+  await setupConversationDerivedIndexes(tx);
 }

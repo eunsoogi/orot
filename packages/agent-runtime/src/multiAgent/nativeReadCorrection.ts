@@ -97,6 +97,16 @@ export async function correctNativeRead<T>(
           ? 'not_available'
           : 'identity_reused',
     );
+    // A complete text reply to the dedicated correction omitted the required
+    // read. A partial/failed provider response keeps its distinct failure.
+    if (!replacement && result.response.finishReason === 'complete')
+      return {
+        ...finishModelFailure(context, {
+          status: 'unavailable',
+          errorCode: 'required_tool_missing',
+        }),
+        modelCalls,
+      };
     stop(context, 'The model did not correct the requested lookup.', 'invalid_output');
     return { ...completeState(), modelCalls };
   }

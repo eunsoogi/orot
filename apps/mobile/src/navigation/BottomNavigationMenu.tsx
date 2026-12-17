@@ -77,6 +77,7 @@ export function BottomNavigationMenu({
   const actions = (
     <View style={styles.actions} testID="bottom-navigation-action-bar">
       <NavigationActionButton
+        clearChrome
         accessibilityLabel={navigationText.back.accessibilityLabel}
         disabled={disabled}
         isDarkAppearance={isDarkAppearance}
@@ -86,6 +87,7 @@ export function BottomNavigationMenu({
       />
       {primaryAction ? (
         <NavigationActionButton
+          clearChrome
           accessibilityLabel={primaryAction.accessibilityLabel}
           disabled={disabled || primaryAction.disabled === true}
           isDarkAppearance={isDarkAppearance}
@@ -127,6 +129,7 @@ export function BottomNavigationMenu({
       </NavigationRootLayoutContext.Provider>
     ) : (
       <Surface
+        clearChrome
         actions={nativeActions}
         onAction={handleNativeAction}
         testID={

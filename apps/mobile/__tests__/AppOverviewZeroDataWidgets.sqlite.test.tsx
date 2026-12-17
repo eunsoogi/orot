@@ -1,3 +1,4 @@
+import { requestSharedBack } from '../test-support/requestSharedBack';
 import {
   act,
   fireEvent,
@@ -66,7 +67,7 @@ test('zero data keeps the pattern route idle and Disease Possibility usable afte
       expect(screen.queryByTestId(legacyCreate, hidden)).toBeNull();
       expect(screen.queryByTestId(possibilityCreate, hidden)).toBeNull();
     };
-    const back = () => fireEvent.press(screen.getByTestId('navigation-back'));
+    const back = () => requestSharedBack();
     noInlineCreate();
     await fireEvent.press(screen.getByTestId(patternLauncher));
     const pattern = await screen.findByTestId('overview-health-pattern');

@@ -15,6 +15,7 @@ import {
 import { readHealthContextGeneration } from './generation';
 import { dailyReportGenerationPreparation } from './dailyReportGenerationPreparation';
 import { readDailyReportPrimarySources } from './dailyReportPrimarySources';
+import { classifyDailyParentSources } from './dailyReportParentSources';
 import { ownedTransactionReadEpoch } from '../../storage/guardedRecordTransaction';
 import { independentReadMutation } from '../../storage/protectedReadEpoch';
 import {
@@ -116,9 +117,45 @@ export async function readDailyReportSnapshot(
       signal,
     );
     coverage.push(...history.coverage);
+    // Resolve only identities already present in the admitted evidence. No
+    // document payload is fetched to attribute an out-of-window parent.
+    const rows = [
+      ...values,
+      ...history.baselineValues,
+      ...history.behaviorValues,
+    ];
+    const present = new Set(rows.map(row => row.record.id));
+    const missingParents = rows.flatMap(row => [
+      ...row.record.provenance.sourceRecordIds.filter(id => !present.has(id)),
+      ...(row.kind === 'transcript_segment'
+        ? [row.record.recordingSourceId]
+        : []),
+    ]);
+    const parents = await classifyDailyParentSources(
+      tx,
+      missingParents,
+      signal,
+    ).catch(error => {
+      if (signal?.aborted) throw error;
+      // Unknown parents are not eligible for external use. Local evidence
+      // and independently rooted rows do not require this optional proof.
+      return [];
+    });
     output = {
       baselineValues: history.baselineValues,
       behaviorValues: history.behaviorValues,
+      ...(parents.length
+        ? {
+            recipientProvenance: {
+              opaqueParentIds: parents.flatMap(([id, kind]) =>
+                kind === 'opaque' ? [id] : [],
+              ),
+              audioParentIds: parents.flatMap(([id, kind]) =>
+                kind === 'audio' ? [id] : [],
+              ),
+            },
+          }
+        : {}),
       values,
       lineage: history.lineage,
       sourceSnapshot: {

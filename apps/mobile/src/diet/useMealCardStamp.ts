@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { DietRepository } from './dietRepository';
 import { useDietSession } from './dietSession';
 import { createMealCardStampBatch } from './mealCardStampBatch';
@@ -15,50 +15,105 @@ const batches = new WeakMap<
   ReturnType<typeof createMealCardStampBatch>
 >();
 
+type RecentDays = ReturnType<typeof createRecentDietDays>;
+type StampReceipt = Readonly<{
+  repository: DietRepository;
+  key: string;
+  revision: number;
+  retention?: RecentDays;
+  result: MealPhotoStampResult;
+}>;
+
 export function useMealCardStamp(
   repository: DietRepository,
   {
     request,
     enabled,
     current,
+    retainSettled,
     retention,
+    warmStamp,
+    warmCurrent,
   }: {
     request?: MealPhotoStampRequest;
     enabled: boolean;
     current: () => boolean;
-    retention?: ReturnType<typeof createRecentDietDays>;
+    retainSettled?: () => boolean;
+    retention?: RecentDays;
+    warmStamp?: MealPhotoStampResult;
+    warmCurrent?: () => boolean;
   },
 ): MealPhotoStamps {
   const [{ revision }] = useDietSession();
   const id = request?.id;
   const key = request?.key;
-  const [settled, setSettled] = useState<{
-    repository: DietRepository;
-    key: string;
-    revision: number;
-    result: MealPhotoStampResult;
-  }>();
+  const [settled, setSettled] = useState<StampReceipt>();
   const stamp = (repository as Partial<StampedDietRepository>)
     .stampedCardPhotos;
-  const cached = key ? retention?.stamp(key) : undefined;
+  const eligible = enabled && current();
+  const canRetain = retainSettled?.() === true;
+  const committed = useRef<StampReceipt>(undefined);
+  const matches = (receipt: StampReceipt | undefined) =>
+    receipt?.repository === repository &&
+    receipt.key === key &&
+    receipt.revision === revision &&
+    receipt.retention === retention;
+  const retained =
+    canRetain && matches(committed.current) ? committed.current : undefined;
   const match =
-    cached ??
-    (settled?.repository === repository &&
-    settled.key === key &&
-    settled.revision === revision
-      ? settled.result
-      : undefined);
-  const live = useRef({ current, request, repository, revision });
-  live.current = { current, request, repository, revision };
+    (matches(settled) ? settled?.result : undefined) ??
+    warmStamp ??
+    retained?.result;
+  const live = useRef({
+    current,
+    request,
+    repository,
+    revision,
+    retention,
+    eligible,
+  });
+  live.current = {
+    current,
+    request,
+    repository,
+    revision,
+    retention,
+    eligible,
+  };
+  const mayUseWarm = warmStamp && warmCurrent?.() === true;
+  useLayoutEffect(() => {
+    // A replacement or warm cache item is not a committed image. Keep the
+    // last eligible identity through cache pressure without admitting new pixels.
+    if (!canRetain || retainSettled?.() !== true) {
+      committed.current = undefined;
+    } else if (
+      key &&
+      match &&
+      ((eligible && current()) ||
+        (mayUseWarm && warmStamp === match && warmCurrent?.() === true))
+    ) {
+      committed.current = {
+        repository,
+        key,
+        revision,
+        retention,
+        result: match,
+      };
+    } else if (!matches(committed.current)) {
+      committed.current = undefined;
+    }
+  });
   useEffect(() => {
     const exact = live.current.request;
-    if (!exact || !enabled || !key || match || !stamp) return;
+    if (!exact || !eligible || !key || match || !stamp) return;
     let active = true;
     const owns = () =>
       active &&
+      live.current.eligible &&
       live.current.repository === repository &&
       live.current.request?.key === key &&
       live.current.revision === revision &&
+      live.current.retention === retention &&
       live.current.current();
     let batch = batches.get(repository);
     if (!batch) {
@@ -69,18 +124,24 @@ export function useMealCardStamp(
       request: exact,
       current: owns,
       deliver: result => {
+        if (!owns()) return;
         retention?.putStamp(key, result);
-        setSettled({ repository, key, revision, result });
+        setSettled({ repository, key, revision, retention, result });
       },
     });
     return () => {
       active = false;
     };
-  }, [enabled, key, match, repository, retention, revision, stamp]);
+  }, [eligible, key, match, repository, revision, retention, stamp]);
+  const presentable = eligible
+    ? match
+    : mayUseWarm
+      ? warmStamp
+      : retained?.result;
   return {
-    results: id && match ? { [id]: match } : null,
-    pending: enabled && !!stamp && !match,
+    results: id && presentable ? { [id]: presentable } : null,
+    pending: eligible && !!stamp && !match,
     slow: false,
-    failed: enabled && !stamp,
+    failed: eligible && !stamp,
   };
 }

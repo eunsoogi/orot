@@ -8,8 +8,8 @@ import {
   connectionErrorKind,
   providerErrorFor,
 } from './apiKeyHttp';
-import type { ApiKeyProviderOptions } from './apiKeyLanguageModelProvider';
 import type {
+  ApiConnectionErrorKind,
   ApiHttpStreamTransport,
   ApiKeyStreamWire,
 } from './apiKeyProviderTypes';
@@ -18,10 +18,18 @@ import { nativeApiHttpStreamTransport } from './nativeApiHttpStream';
 import { checkResponseSchemas } from './responseSchemaCheck';
 import { hasNonTextInput, isRecord, malformed } from './wireJson';
 
-type ApiKeyStreamOptions = Pick<
-  ApiKeyProviderOptions,
-  'descriptor' | 'modelId' | 'requestKey'
-> & {
+type ApiKeyStreamOptions = {
+  readonly descriptor: {
+    readonly displayName: string;
+    readonly wire: {
+      readonly classifyFailure: (
+        status: number,
+        json: unknown,
+      ) => ApiConnectionErrorKind;
+    };
+  };
+  readonly modelId: string;
+  readonly requestKey: () => Promise<string | null>;
   readonly streamTransport?: ApiHttpStreamTransport;
 };
 
@@ -104,8 +112,12 @@ export function streamApiKeyResponse(
               );
             for (const delta of decoder.push(json)) {
               if (signal?.aborted) throw new ApiConnectionError('cancelled');
-              // Partial JSON is neither a displayable answer nor a validated tool input.
-              if (delta && !request.responseFormat) {
+              // The buffered runtime can stop a request while the discriminator
+              // is arriving. Other consumers still see only validated JSON.
+              if (
+                delta &&
+                (!request.responseFormat || execution?.privateStructuredDeltas)
+              ) {
                 markStarted();
                 yield providerSuccess({ type: 'text_delta', text: delta });
               }

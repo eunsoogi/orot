@@ -11,6 +11,8 @@
 #include <string.h>
 #include "CanonicalStartupOffer.h"
 
+// Defined by the pinned SQLCipher amalgamation: drops every key derived in this process.
+extern "C" void orot_sqlcipher_forget_derived_keys(void);
 using namespace facebook;
 
 namespace {
@@ -89,6 +91,9 @@ jsi::Object offer(jsi::Runtime &runtime, const std::shared_ptr<Pending> &pending
 
 void OrotSetCanonicalStartupProtected(BOOL available) {
     std::lock_guard lock(protectionPublicationMutex);
+    // A derived database key never outlives protected-data or scene availability.
+    if (!available)
+        orot_sqlcipher_forget_derived_keys();
     const auto epoch = protectionEpoch.load();
     if (static_cast<bool>(epoch & 1) != static_cast<bool>(available))
         protectionEpoch.store(epoch + 1);

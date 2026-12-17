@@ -1,90 +1,18 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { t } from '../i18n';
-import { pendingPresentationRead } from '../storage/pendingPresentationRead';
 import { AppText as Text } from '../layout/AppText';
 import { PulsingSkeleton } from '../layout/PulsingSkeleton';
 import { appColors } from '../layout/appColors';
-import type { DietRepository } from './dietRepository';
-import { MealPhotoDecodedAsset } from './MealPhotoCardImage';
-import { useDietSession } from './dietSession';
+import {
+  MealPhotoDecodedAsset,
+  type DecodedMealCardRequest,
+} from './MealPhotoCardImage';
 import type { MealPhotoFiles } from './mealPhotoNative';
-import type { createRecentDietDays } from './useRecentDietDays';
 import { appSpacing } from '../layout/appSpacing';
 import { appFontSizes } from '../layout/appTypography';
 
-/**
- * Loads display URLs for the given photo ids; missing files are absent from the map.
- * The lookup runs again after every stored change (session revision), not only when the
- * ids change, so the screen always reflects the files that exist now (#3247).
- */
-export function useMealPhotoFiles(
-  repository: DietRepository,
-  ids: readonly string[],
-  enabled = true,
-  retained?: {
-    readonly revision: number;
-    readonly enabled: boolean;
-    readonly current: () => boolean;
-  },
-  recent?: {
-    readonly day: string;
-    readonly cache: ReturnType<typeof createRecentDietDays>;
-  },
-): Record<string, MealPhotoFiles> | null {
-  const [found, setFound] = useState<{
-    repository: DietRepository;
-    key: string;
-    revision: number;
-    files: Record<string, MealPhotoFiles>;
-  }>();
-  const [{ revision: liveRevision }] = useDietSession();
-  const revision = retained?.revision ?? liveRevision;
-  const allowed = enabled && (retained?.enabled ?? true);
-  const currentOwner = useRef(retained?.current);
-  currentOwner.current = retained?.current;
-  const last = useRef(found);
-  last.current = found;
-  const key = ids.join(',');
-  const cached = recent?.cache.files(recent.day);
-  useEffect(() => {
-    if (!allowed || cached) return;
-    const previous = last.current;
-    // Resume a dispatch deferred while covered, but never reread a settled
-    // map simply because the same retained day becomes visible again.
-    if (
-      currentOwner.current &&
-      previous?.repository === repository &&
-      previous.key === key &&
-      previous.revision === revision
-    )
-      return;
-    const finish = (files: Record<string, MealPhotoFiles>) => {
-      setFound({ repository, key, revision, files });
-    };
-    return pendingPresentationRead(
-      async signal => {
-        if (currentOwner.current?.() === false) return;
-        const files = await repository.photoFiles(key ? key.split(',') : []);
-        if (!signal.aborted && currentOwner.current?.() !== false) {
-          recent?.cache.putFiles(recent.day, files);
-          finish(files);
-        }
-      },
-      () => finish({}),
-      true,
-    );
-  }, [repository, key, revision, allowed, cached, recent?.cache, recent?.day]);
-  if (!enabled) return null;
-  return (
-    cached ??
-    (found?.repository === repository &&
-    found.key === key &&
-    (!recent || found.revision === revision)
-      ? found.files
-      : null)
-  );
-}
+export { useMealPhotoFiles } from './useMealPhotoFiles';
 
 export type MealPhotoDisplayStamp =
   | {
@@ -103,7 +31,7 @@ type MealPhotoViewProps = {
   /** null while loading; undefined when the file is missing. */
   readonly files: MealPhotoFiles | null | undefined;
   readonly variant?: 'thumbnail' | 'display';
-  readonly decodedCard?: { readonly id: string; readonly scope: string };
+  readonly decodedCard?: DecodedMealCardRequest;
   readonly onDecoded?: () => void;
   readonly stamp?: MealPhotoDisplayStamp;
   readonly animateLoading?: boolean;

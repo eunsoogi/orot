@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppButton } from '../layout/AppButton';
 import { t } from '../i18n';
 import { useDietMenuAnalysis } from '../diet/dietMenuAnalysisPorts';
 import { useDietSession } from '../diet/dietSession';
@@ -20,14 +19,11 @@ type AutoAnalysisState =
 /**
  * "식사를 등록할 때 메뉴 자동 분석" (DESIGN_SPEC 7, SPEC 6.2). Turning it on without a receipt
  * for the selected account and model opens the consent step first; skipping there keeps it
- * off. Turning it off never asks. Revoking the receipt below reads as off here.
+ * off. Turning it off never asks. The preference does not grant permission.
  */
 export function SettingsDietMenuAutoAnalysisSection({
-  refreshKey,
   onOpenConsent,
 }: {
-  /** Changes when the consent list below may have revoked a receipt. */
-  readonly refreshKey?: unknown;
   /** Opens the analysis screen at its consent step; absent where navigation is not owned. */
   readonly onOpenConsent?: () => void;
 }) {
@@ -72,7 +68,7 @@ export function SettingsDietMenuAutoAnalysisSection({
     return () => {
       current = false;
     };
-  }, [analysis, checks, ports, refreshKey]);
+  }, [analysis, checks, ports]);
   useEffect(
     () => ports.subscribeModel(() => setChecks(count => count + 1)),
     [ports],
@@ -118,34 +114,7 @@ export function SettingsDietMenuAutoAnalysisSection({
     [changing, onOpenConsent, ports, session, state],
   );
 
-  const on = state.status === 'supported' && state.consented && state.on;
-  // An on-device route keeps photos on this iPhone, so its copy never reads as a send.
-  const onDevice =
-    state.status === 'supported' && state.input.destination === 'on-device';
-  const pending = state.status !== 'checking' && state.on && !on;
-  const status =
-    state.status === 'checking'
-      ? t('settings.dietMenuAuto.checking')
-      : state.status === 'unsupported'
-        ? t('settings.dietMenuAuto.unsupported')
-        : state.status === 'unavailable'
-          ? t('settings.dietMenuAuto.unavailable')
-          : pending
-            ? t(
-                onDevice
-                  ? 'settings.dietMenuAuto.pendingOnDevice'
-                  : 'settings.dietMenuAuto.pending',
-              )
-            : on
-              ? t('settings.dietMenuAuto.on', {
-                  provider: state.input.providerName,
-                  model: state.input.modelName,
-                })
-              : t(
-                  onDevice
-                    ? 'settings.dietMenuAuto.offOnDevice'
-                    : 'settings.dietMenuAuto.off',
-                );
+  const on = state.status !== 'checking' && state.on;
   // Off can always be chosen; on needs a model that accepts photos.
   const disabled =
     changing ||
@@ -153,36 +122,17 @@ export function SettingsDietMenuAutoAnalysisSection({
     ((state.status === 'unsupported' || state.status === 'unavailable') && !on);
 
   return (
-    <>
-      <SettingsMemoryControl
-        title={t('settings.dietMenuAuto.title')}
-        description={[
-          t(
-            onDevice
-              ? 'settings.dietMenuAuto.infoOnDevice'
-              : 'settings.dietMenuAuto.info',
-          ),
-        ]}
-        testID="settings-diet-menu-auto"
-        value={state.status === 'checking' ? undefined : on}
-        disabled={disabled}
-        error={Boolean(error)}
-        status={error ?? status ?? undefined}
-        onValueChange={next => {
-          change(next).catch(() => undefined);
-        }}
-      />
-      {pending ? (
-        <AppButton
-          title={t('settings.dietMenuAuto.disable')}
-          testID="settings-diet-menu-disable"
-          disabled={changing}
-          variant="secondary"
-          onPress={() => {
-            change(false).catch(() => undefined);
-          }}
-        />
-      ) : null}
-    </>
+    <SettingsMemoryControl
+      title={t('settings.dietMenuAuto.title')}
+      description={[t('settings.dietMenuAuto.info')]}
+      testID="settings-diet-menu-auto"
+      value={state.status === 'checking' ? undefined : on}
+      disabled={disabled}
+      error={Boolean(error)}
+      status={error ?? undefined}
+      onValueChange={next => {
+        change(next).catch(() => undefined);
+      }}
+    />
   );
 }

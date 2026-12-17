@@ -29,12 +29,14 @@ export function useDietHomeSidebar({
   pendingUndo,
   onUndo,
   exportRail,
+  floatingHomeActions = false,
 }: {
   addBusy: boolean;
   onAdd: () => void;
   pendingUndo: boolean;
   onUndo: () => void;
   exportRail: DietHomeExportRail;
+  floatingHomeActions?: boolean;
 }) {
   const add: NavigationRouteAction = {
     id: 'diet-add',
@@ -58,6 +60,8 @@ export function useDietHomeSidebar({
   ];
   const { admitted, capacity } = useNavigationPageRailCapacity({
     rootTabs: true,
+    // Diet's root actions must remain at the top on wide no-rail layouts too.
+    floatWithoutRail: 'all',
     actionCount: actions.length,
   });
   const priority =
@@ -71,7 +75,8 @@ export function useDietHomeSidebar({
     priority
       ? [priority, ...actions.filter(action => action !== priority)]
       : actions,
-    admitted,
+    // A verified bottom viewport can own this group's shared floating title lane.
+    admitted && !floatingHomeActions,
   );
   const headerSelection = exportRail.selecting && !hasDock ? exports : [];
   return {

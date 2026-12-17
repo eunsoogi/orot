@@ -14,6 +14,8 @@ test('Duo uses an isolated build profile with the same build inputs as core', ()
     'backup',
     'fixtures',
     'local-model',
+    'compact',
+    'wide',
   ]);
   assert.deepEqual(iosTestBuildSpec('provider-data').compatibleExecutions, [
     'provider-data',

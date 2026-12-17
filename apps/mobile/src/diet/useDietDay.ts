@@ -75,7 +75,9 @@ export function useDietDay(
     (!remember || settled.revision === revision)
       ? settled
       : undefined;
-  const cached = matching ? undefined : recent?.get(date);
+  // A cached date is a new presentation, unlike an already-committed view.
+  const cached =
+    matching || canPresent?.() === false ? undefined : recent?.get(date);
   const admission = matching?.admission ?? matching?.presentation;
   const admitted = useSyncExternalStore(
     admission?.subscribe ?? defaultSubscribe,

@@ -3,6 +3,7 @@ import {
   LiveVoicePreferencesPanel,
   type LiveVoicePreferencesDraft,
 } from './LiveVoicePreferencesPanel';
+import { UnavailableLiveVoicePreferences } from './LiveVoiceCatalogSelect';
 import { SavedLiveVoicePreferences } from './SavedLiveVoicePreferences';
 import type { RestorableLiveResponsesSettings } from './liveResponsesSettingsState';
 import { openAiVoicePreferencesDraftReader } from './openAiVoiceFormRead';
@@ -14,6 +15,8 @@ export function VoicePairPreferences({
   saved,
   cached,
   editable,
+  committedEpoch,
+  featureRows,
   busy,
   override,
   status,
@@ -24,6 +27,8 @@ export function VoicePairPreferences({
   readonly saved?: RestorableLiveResponsesSettings;
   readonly cached: boolean;
   readonly editable: boolean;
+  readonly committedEpoch?: string;
+  readonly featureRows: boolean;
   readonly busy: boolean;
   readonly override?: ComponentProps<typeof LiveVoicePreferencesPanel>;
   /** Live tools consent state, below language and voice in both branches. */
@@ -31,12 +36,14 @@ export function VoicePairPreferences({
   readonly onDraftChange: (draft: LiveVoicePreferencesDraft | null) => void;
 }) {
   const reader = useMemo(
-    () => openAiVoicePreferencesDraftReader(revision),
-    [revision],
+    () => openAiVoicePreferencesDraftReader(revision, committedEpoch),
+    [revision, committedEpoch],
   );
   const preferences = !editable ? (
     cached ? (
-      <SavedLiveVoicePreferences settings={saved} />
+      <SavedLiveVoicePreferences settings={saved} featureRows={featureRows} />
+    ) : featureRows ? (
+      <UnavailableLiveVoicePreferences />
     ) : null
   ) : (
     <LiveVoicePreferencesPanel
@@ -48,6 +55,7 @@ export function VoicePairPreferences({
         store: reader,
         authorityRevision: revision,
       })}
+      featureRows={featureRows}
       saveRevision={saveRevision ?? override?.saveRevision}
     />
   );

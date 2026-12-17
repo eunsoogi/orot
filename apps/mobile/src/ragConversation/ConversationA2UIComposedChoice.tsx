@@ -1,5 +1,6 @@
+import { PillTextInput } from '../layout/PillTextInput';
 import { useLayoutEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
 import { AppSymbol } from '../layout/AppSymbol';
 import { AppText } from '../layout/AppText';
@@ -59,7 +60,8 @@ export function ConversationA2UIComposedChoice({
   return (
     <>
       {control.filterable && (
-        <TextInput
+        <PillTextInput
+          containerTestID="a2ui-choice-filter-pill"
           accessibilityLabel={queryLabel}
           autoComplete="off"
           autoCorrect={false}
@@ -67,7 +69,6 @@ export function ConversationA2UIComposedChoice({
           maxLength={maxQueryUnits}
           placeholder={queryLabel}
           spellCheck={false}
-          style={styles.field}
           textContentType="none"
           value={query}
           onChangeText={next => {
@@ -131,12 +132,6 @@ export function ConversationA2UIComposedChoice({
   );
 }
 const styles = StyleSheet.create({
-  field: {
-    minHeight: 44,
-    paddingHorizontal: appSpacing.md,
-    borderRadius: appRadii.sm,
-    backgroundColor: appColors.primarySoft,
-  },
   wrapping: { flexDirection: 'row', flexWrap: 'wrap', gap: appSpacing.sm },
   chip: {
     flexDirection: 'row',

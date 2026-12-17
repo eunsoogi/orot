@@ -61,12 +61,20 @@ export function createMealCardStampBatch(prepare: Prepare) {
           if (target.current()) target.deliver(result);
       };
       Promise.resolve()
-        .then(() =>
-          prepare(
-            [...group.values()].map(targets => targets[0]!.request),
-            receive,
-          ),
-        )
+        .then(() => {
+          const owned: MealPhotoStampRequest[] = [];
+          for (const [id, targets] of group) {
+            // Ownership can retire after the frame but before this dispatch.
+            // Do not start a protected read for an abandoned card.
+            const target = targets.find(candidate => candidate.current());
+            if (target) owned.push(target.request);
+            else {
+              group.delete(id);
+              if (inFlight.get(id) === targets) inFlight.delete(id);
+            }
+          }
+          if (owned.length) return prepare(owned, receive);
+        })
         .catch(() => {})
         .finally(() => {
           for (const id of group.keys()) receive(id, unavailable);

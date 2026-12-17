@@ -17,6 +17,7 @@ struct NavigationActionDescriptor: Equatable {
     let railAnchor: String
     let selected: Bool
     let rootTab: Bool
+    let clearChrome: Bool
     let showsTitleWithSystemImage: Bool
     let titleBelowImage: Bool
     let layoutWidth: CGFloat?
@@ -45,6 +46,7 @@ struct NavigationActionDescriptor: Equatable {
         railAnchor = payload["railAnchor"] as? String ?? "default"
         selected = payload["selected"] as? Bool ?? false
         rootTab = payload["rootTab"] as? Bool ?? false
+        clearChrome = payload["clearChrome"] as? Bool ?? false
         showsTitleWithSystemImage = payload["showsTitleWithSystemImage"] as? Bool ?? false
         titleBelowImage = payload["titleBelowImage"] as? Bool ?? false
         layoutWidth = (payload["layoutWidth"] as? NSNumber).map { CGFloat(truncating: $0) }

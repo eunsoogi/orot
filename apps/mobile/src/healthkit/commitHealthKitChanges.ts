@@ -1,3 +1,4 @@
+import { readRecentCatalogMutationReceipt } from '../storage/recentCatalogMutationReceipt';
 import { observeDatabaseOwner } from '../storage/databaseOwnerDiagnostics';
 import type {
   RecordRepository,
@@ -44,11 +45,19 @@ export async function commitHealthKitChanges(
   let sqlAvailable = false;
   let summaryIds: ReadonlySet<string> | undefined;
   let artifactIds: ReadonlySet<string> | undefined;
+  let recentCatalogUnchanged = false;
   const deleted = await repository.transaction((writer, sql) =>
     observeDatabaseOwner('healthkit', async () => {
       sqlAvailable = !!sql;
       const capture = sql ? createDeletedRowCapture(sql) : undefined;
       const derived = removedDerivedResults(sql);
+      let recentBefore:
+        ReturnType<typeof readRecentCatalogMutationReceipt> | undefined;
+      const beforeWrite = async () => {
+        recentBefore ??= readRecentCatalogMutationReceipt(sql);
+        await recentBefore;
+        return derived.beforeWrite();
+      };
       // Track the whole wrapped mutation: it may still be taking its
       // pre-write snapshot when the caller returns.
       let pendingWrites = 0;
@@ -82,7 +91,7 @@ export async function commitHealthKitChanges(
               },
               put: (kind, record) =>
                 trackWrite(async () => {
-                  await derived.beforeWrite();
+                  await beforeWrite();
                   checkWriting();
                   await writer.put(kind, record);
                   const known = versions.get(record.id);
@@ -98,7 +107,7 @@ export async function commitHealthKitChanges(
                     await capture?.arm();
                     checkWriting();
                   }
-                  await derived.beforeWrite();
+                  await beforeWrite();
                   checkWriting();
                   const removed = await writer.delete(kind, id);
                   if (removed) {
@@ -111,7 +120,7 @@ export async function commitHealthKitChanges(
             sql,
             // Pure inserts cannot edit/delete the old rows captured by the typed
             // writer. They still need the same before/after derived-report fence.
-            derived.beforeWrite,
+            beforeWrite,
           );
         } finally {
           writing = false;
@@ -125,6 +134,12 @@ export async function commitHealthKitChanges(
       await derived.collect();
       summaryIds = derived.summaryIds();
       artifactIds = derived.artifactIds();
+      const before = await recentBefore;
+      if (before) {
+        const after = await readRecentCatalogMutationReceipt(sql);
+        recentCatalogUnchanged =
+          after?.schema === before.schema && after.revision === before.revision;
+      }
       return count;
     }),
   );
@@ -151,6 +166,7 @@ export async function commitHealthKitChanges(
       records,
       summaryIds,
       artifactIds,
+      ...(recentCatalogUnchanged ? { recentCatalogUnchanged: true } : {}),
     });
     // It covers any earlier upserts from this import and the current commit.
     onDeletionAnnounced?.();

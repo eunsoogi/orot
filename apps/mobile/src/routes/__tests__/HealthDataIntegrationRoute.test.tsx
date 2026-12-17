@@ -57,7 +57,7 @@ test('keeps outcome independent and gates Back only until the explicit checkbox 
   expect(selection('sleep')).toBeChecked();
   expect(screen.getByTestId('settings-sync-category-sleep-status')).toHaveProp(
     'accessibilityLabel',
-    '수면, 대기',
+    '수면, 확인 전',
   );
   expect(screen.queryByTestId('health-data-save')).toBeNull();
   expect(screen.queryByTestId('health-data-feature-calendar')).toBeNull();

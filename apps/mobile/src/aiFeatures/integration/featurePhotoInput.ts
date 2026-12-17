@@ -1,3 +1,7 @@
+import {
+  OPENAI_RESPONSES_PROVIDER_ID,
+  OPENAI_RESPONSES_RECIPIENT,
+} from '../../providers/openAiResponses/openAiResponsesIdentity';
 import { imageInputPort } from '../../providers/imageInputPort';
 import {
   conversationModelPhotoInput,
@@ -27,6 +31,15 @@ export async function resolveFeaturePhotoInput(
   if (remote.status !== 'unsupported' || selected.status !== 'ready')
     return remote;
   const { provider, modelId, option, selection } = selected;
+  if (provider.id === OPENAI_RESPONSES_PROVIDER_ID) {
+    const { isMenuResponsesOption } =
+      require('../../providers/openAiResponses/openAiResponsesMenuAdapter') as typeof import('../../providers/openAiResponses/openAiResponsesMenuAdapter');
+    if (
+      selected.recipient !== OPENAI_RESPONSES_RECIPIENT ||
+      !isMenuResponsesOption(option)
+    )
+      return remote;
+  }
   const resolved = imageInputPort(provider, selected.recipient);
   // Account ports already answered through the conversation rules above.
   if (!resolved || resolved.recipient !== undefined) return remote;

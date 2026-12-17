@@ -1,3 +1,4 @@
+import { createCommittedVoicePreferenceWriter } from './createCommittedVoicePreferenceWriter';
 import type { SettingsVoicePairSelection } from '../storage/settingsVoicePairSelection';
 import {
   matchVoicePairDeviceCandidate,
@@ -115,6 +116,11 @@ export function createVoicePairSettingsAdapter(input: {
           }
         : value;
     },
+    saveCommittedVoicePairPreferences: createCommittedVoicePreferenceWriter(
+      input,
+      readCurrent,
+      captureDisplayWitness,
+    ),
     /** Stable raw legacy owner; never treat an interrupted pair as legacy. */
     async legacyVoiceRollbackEpoch() {
       await input.settle();

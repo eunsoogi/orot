@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { appRadii } from '../../../layout/appRadii';
 import { t } from '../../../i18n';
 import type {
   VisitQuestionCandidate,
@@ -46,6 +47,27 @@ describe('VisitQuestionReview', () => {
     );
 
     expect(screen.getAllByText('Synthetic reviewed evidence')).toHaveLength(2);
+    const question = screen.getByLabelText('질문 1');
+    const rationale = screen.getByLabelText(
+      t('visitQuestions.review.question.rationale', { number: 1 }),
+    );
+    expect(
+      screen.getByTestId('visit-question-prompt-field-0'),
+    ).toContainElement(question);
+    expect(
+      screen.getByTestId('visit-question-rationale-field-0'),
+    ).toContainElement(rationale);
+    for (const id of [
+      'visit-question-prompt-field-0',
+      'visit-question-rationale-field-0',
+    ]) {
+      const field = screen.getByTestId(id);
+      expect(field).toHaveStyle({ borderRadius: appRadii.full });
+      expect(field).not.toHaveStyle({ borderWidth: 1 });
+    }
+    expect(question).toHaveProp('multiline', true);
+    expect(rationale).toHaveProp('multiline', true);
+    await fireEvent.changeText(rationale, '합성 근거의 새 문장입니다.');
     await fireEvent.changeText(
       screen.getByLabelText('질문 1'),
       '이 검사를 다음 진료에서 어떻게 확인하면 좋을까요? ',
@@ -60,6 +82,7 @@ describe('VisitQuestionReview', () => {
         ...questions[0],
         questionText: '이 검사를 다음 진료에서 어떻게 확인하면 좋을까요?',
         priority: 'important',
+        rationale: '합성 근거의 새 문장입니다.',
       },
     ]);
   });

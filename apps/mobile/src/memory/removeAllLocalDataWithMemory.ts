@@ -19,6 +19,7 @@ import {
   openLocalAgentMemoryDatabase,
   openLocalStorage,
 } from '../storage/secureDatabase';
+import { forgetDerivedDatabaseKeys } from '../storage/derivedDatabaseKeys';
 import { notifyLocalDataCleared } from '../storage/localDataClearEvents';
 
 export type AllLocalDataDeletionResult = Awaited<
@@ -91,6 +92,8 @@ export async function removeAllLocalDataWithMemory(
       (transaction, _deletedSourceIds, deletedLocalRecordIds) =>
         rag.clear(deletedLocalRecordIds, transaction),
     );
+    // A cleared store never reuses a key derived before the clear.
+    forgetDerivedDatabaseKeys();
     notifyLocalDataCleared();
 
     // Database deletion owns the lifecycle; retire the whole batch before any asynchronous file cleanup.

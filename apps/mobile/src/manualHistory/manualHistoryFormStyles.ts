@@ -25,16 +25,5 @@ export const styles = StyleSheet.create({
     fontSize: appFontSizes.body,
     fontWeight: '600',
   },
-  input: {
-    backgroundColor: appColors.surface,
-    color: appColors.text,
-    borderColor: appColors.border,
-    borderRadius: appRadii.md,
-    borderWidth: 1,
-    minHeight: 48,
-    padding: appSpacing.md,
-    fontSize: appFontSizes.body,
-  },
-  detailsInput: { textAlignVertical: 'top' },
   error: { color: appColors.danger },
 });

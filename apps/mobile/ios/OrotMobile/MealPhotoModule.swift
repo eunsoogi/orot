@@ -143,9 +143,9 @@ public final class MealPhotoModule: RCTEventEmitter {
         rejecter reject: @escaping RCTPromiseRejectBlock,
     ) {
         perform(resolve, reject) {
-            MealPhotoCardDecodedImages.shared.invalidate()
-            for id in ids {
-                try self.store.discard(id)
+            let affected = Set(ids.compactMap { try? self.store.normalizedIdentifier($0) })
+            try MealPhotoCardDecodedImages.shared.mutateFiles(.touch(affected)) {
+                for id in ids { try self.store.discard(id) }
             }
             return NSNull()
         }
@@ -154,9 +154,9 @@ public final class MealPhotoModule: RCTEventEmitter {
     @objc(stagePhotoDeletion:resolver:rejecter:)
     public func stagePhotoDeletion(_ ids: [String], resolver resolve: @escaping RCTPromiseResolveBlock, rejecter reject: @escaping RCTPromiseRejectBlock) {
         perform(resolve, reject) {
-            MealPhotoCardDecodedImages.shared.invalidate()
-            for id in ids {
-                try self.store.stage(id)
+            let affected = Set(ids.compactMap { try? self.store.normalizedIdentifier($0) })
+            try MealPhotoCardDecodedImages.shared.mutateFiles(.touch(affected)) {
+                for id in ids { try self.store.stage(id) }
             }
             return NSNull()
         }
@@ -165,8 +165,9 @@ public final class MealPhotoModule: RCTEventEmitter {
     @objc(restorePhotoDeletion:resolver:rejecter:)
     public func restorePhotoDeletion(_ ids: [String], resolver resolve: @escaping RCTPromiseResolveBlock, rejecter reject: @escaping RCTPromiseRejectBlock) {
         perform(resolve, reject) {
-            for id in ids {
-                try self.store.restore(id)
+            let affected = Set(ids.compactMap { try? self.store.normalizedIdentifier($0) })
+            try MealPhotoCardDecodedImages.shared.mutateFiles(.touch(affected)) {
+                for id in ids { try self.store.restore(id) }
             }
             return NSNull()
         }
@@ -186,8 +187,10 @@ public final class MealPhotoModule: RCTEventEmitter {
     @objc(reconcilePhotoFiles:resolver:rejecter:)
     public func reconcilePhotoFiles(_ retainedIDs: [String], resolver resolve: @escaping RCTPromiseResolveBlock, rejecter reject: @escaping RCTPromiseRejectBlock) {
         perform(resolve, reject) {
-            MealPhotoCardDecodedImages.shared.invalidate()
-            try self.store.reconcile(retainedIDs: retainedIDs)
+            let retained = try Set(retainedIDs.map(self.store.normalizedIdentifier))
+            try MealPhotoCardDecodedImages.shared.mutateFiles(.retain(retained)) {
+                try self.store.reconcile(retainedIDs: retainedIDs)
+            }
             return NSNull()
         }
     }

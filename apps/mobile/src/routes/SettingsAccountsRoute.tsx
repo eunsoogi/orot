@@ -15,7 +15,6 @@ import { apiKeyCredentialStore } from '../providers/apiKey/apiKeyCredentialStore
 import { OpenAIApiKeyAccountCard } from '../voiceSettings/OpenAIApiKeyAccountCard';
 import { RegistryApiKeyAccountCard } from '../providers/apiKey/RegistryApiKeyAccountCard';
 import { openAIApiKeyAccountAdapter } from '../voiceSettings/openAIApiKeyAccount';
-import { apiKeyAccountSymbol } from '../providers/apiKey/apiKeyAccountNavigation';
 import type { ApiKeyProviderId } from '../providers/apiKey/apiKeyProviderTypes';
 import type { AiFeatureServiceDependencies } from '../aiFeatures/integration/featureServices';
 import { SettingsRouteRow } from './SettingsRouteRows';
@@ -30,13 +29,11 @@ type ChatGPTServices = NonNullable<
 >;
 
 const providers = [
-  { id: 'chatgpt', name: 'ChatGPT', symbol: 'bubble.left', tone: 'purple' },
-  { id: 'openai-api', name: 'OpenAI API', symbol: 'key.fill', tone: 'blue' },
+  { id: 'chatgpt', name: 'ChatGPT' },
+  { id: 'openai-api', name: 'OpenAI API' },
   ...apiKeyProviders.map(descriptor => ({
     id: descriptor.id,
     name: descriptor.displayName,
-    symbol: apiKeyAccountSymbol(descriptor.id),
-    tone: 'purple' as const,
   })),
 ] as const;
 
@@ -141,7 +138,7 @@ export function SettingsAccountsRoute({
         style={settingsListSurface}
         testID="settings-external-provider-list"
       >
-        {providers.map(({ id, name, symbol, tone }, index) => {
+        {providers.map(({ id, name }, index) => {
           const value =
             (states.owner === chatGPTServices
               ? states.values[id]
@@ -152,8 +149,8 @@ export function SettingsAccountsRoute({
               key={id}
               testID={`settings-external-provider-${id}`}
               title={name}
-              symbol={symbol}
-              tone={tone}
+              symbol="link"
+              tone="neutral"
               last={index === providers.length - 1}
               accessibilityLabel={t('provider.accounts.rowLabel', {
                 name,

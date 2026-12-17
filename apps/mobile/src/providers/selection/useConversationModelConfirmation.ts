@@ -26,7 +26,7 @@ export function useConversationModelConfirmation({
   currentPendingOption,
   confirmationOption,
   searchChoices,
-  mealRecords,
+  mealGeneration,
   saving,
   setSaving,
   setSaveError,
@@ -45,7 +45,7 @@ export function useConversationModelConfirmation({
   currentPendingOption: ProviderSelectionOption | undefined;
   confirmationOption: ProviderSelectionOption | null;
   searchChoices: SettingsSearchChoices;
-  mealRecords: boolean;
+  mealGeneration?: string;
   saving: boolean;
   setSaving: (value: boolean) => void;
   setSaveError: (value: boolean) => void;
@@ -70,7 +70,7 @@ export function useConversationModelConfirmation({
       confirmationOption?.privacyBoundary,
       Boolean(confirmationOption?.provider.searchPublicWeb),
       searchChoices,
-      mealRecords,
+      mealGeneration,
       selectedFile.enabled,
     ]),
     selectionStore,
@@ -114,7 +114,7 @@ export function useConversationModelConfirmation({
         (isCurrent, reviewed) =>
           saveConsent(currentPendingOption, search, isCurrent, reviewed),
         {
-          mealRecords: unifiedReview && remote && mealRecords,
+          mealGeneration: unifiedReview && remote ? mealGeneration : undefined,
           selectedFile: unifiedReview ? selectedFile.enabled : undefined,
         },
       );

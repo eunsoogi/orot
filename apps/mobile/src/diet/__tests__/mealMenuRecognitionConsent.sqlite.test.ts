@@ -7,6 +7,7 @@ import {
   beginConsentReset,
   finishConsentReset,
 } from '../../agent/execution/consentRevision';
+import { t } from '../../i18n';
 import type { SelectedAiResolution } from '../../aiFeatures/integration/provider';
 import { createAppleSelectionOption } from '../../providers/selection/options';
 import {
@@ -21,7 +22,6 @@ import {
   lookupFixture,
   sha256,
 } from '../testSupport/mealMenuRecognitionTestSupport';
-
 type Fixture = Awaited<ReturnType<typeof lookupFixture>>;
 let f: Fixture;
 beforeEach(async () => {
@@ -31,21 +31,19 @@ afterEach(() => {
   finishConsentReset();
   f.close();
 });
-
 const accountA = {
   providerId: 'chatgpt-plan:a:gpt-6.2-sol',
   modelId: 'gpt-6.2-sol',
-  recipient: 'R',
+  recipient: t('nextVisit.recipient.chatgpt'),
 };
 const accountB = { ...accountA, providerId: 'chatgpt-plan:b:gpt-6.2-sol' };
 const otherModel = {
   providerId: 'chatgpt-plan:a:gpt-6.2-astra',
   modelId: 'gpt-6.2-astra',
-  recipient: 'R',
+  recipient: accountA.recipient,
 };
 const resolve = (target = accountA) =>
   resolveMealMenuAutoAnalysis({ store: f.setting, consent: f.consent, target });
-
 describe('consent scope', () => {
   test('is its own purpose and data category, separate from conversation photos', () => {
     expect(mealMenuRecognitionConsentScope.purpose).toBe(
@@ -58,7 +56,6 @@ describe('consent scope', () => {
       directPhotoConsentScope.purpose,
     );
   });
-
   test('a receipt covers only the same account, model and recipient', async () => {
     expect(await f.consent.has(accountA)).toBe(false);
     expect(await f.consent.grant(accountA)).toMatch(/^[a-f0-9]{64}$/);
@@ -69,7 +66,6 @@ describe('consent scope', () => {
       false,
     );
   });
-
   test('nothing counts as agreed while a revocation is clearing receipts', async () => {
     await f.consent.grant(accountA);
     beginConsentReset();
@@ -77,7 +73,6 @@ describe('consent scope', () => {
     expect(await f.consent.grant(accountA)).toBeNull();
   });
 });
-
 describe('automatic analysis setting', () => {
   test('starts unasked, turns on with consent, and stays on for the same target', async () => {
     expect(await resolve()).toBe('unasked');
@@ -90,13 +85,11 @@ describe('automatic analysis setting', () => {
     ).toBe(true);
     expect(await resolve()).toBe('on');
   });
-
   test('skipping the consent step turns it off without writing a receipt', async () => {
     await declineMealMenuAutoAnalysis(f.setting);
     expect(await resolve()).toBe('off');
     expect(f.receipts.digests.size).toBe(0);
   });
-
   test('a changed account or model asks again', async () => {
     await agreeToMealMenuAutoAnalysis({
       store: f.setting,
@@ -107,7 +100,6 @@ describe('automatic analysis setting', () => {
     expect(await resolve(otherModel)).toBe('unasked');
     expect(await resolve(accountA)).toBe('on');
   });
-
   test('revoked consent becomes off, not unasked, and stays off after a model change', async () => {
     await agreeToMealMenuAutoAnalysis({
       store: f.setting,
@@ -120,7 +112,6 @@ describe('automatic analysis setting', () => {
     expect(await resolve(otherModel)).toBe('off');
   });
 });
-
 describe('check before the analysis screen', () => {
   const bridge: ChatGPTPlanNativeBridge = {
     startResponse: async () => {},
@@ -132,7 +123,7 @@ describe('check before the analysis screen', () => {
   function ready(
     slug: string,
     supportsDirectPhoto: boolean,
-  ): SelectedAiResolution {
+  ): Extract<SelectedAiResolution, { status: 'ready' }> {
     const provider = createChatGPTPlanProvider({
       bridge,
       issuedClientID: 'a',
@@ -142,7 +133,7 @@ describe('check before the analysis screen', () => {
       status: 'ready',
       provider,
       modelId: slug,
-      recipient: 'R',
+      recipient: accountA.recipient,
       remoteProcessing: true,
       option: {
         provider,
@@ -188,6 +179,11 @@ describe('check before the analysis screen', () => {
     });
     expect(await check({ status: 'unavailable' })).toEqual({
       status: 'unavailable',
+    });
+    expect(
+      await check({ ...photoModel, recipient: 'Wrong recipient' }),
+    ).toEqual({
+      status: 'unsupported',
     });
     expect(await check(photoModel, 'registration', async () => true)).toEqual({
       status: 'offline',
@@ -241,7 +237,7 @@ describe('check before the analysis screen', () => {
       target: {
         providerId: input.input.providerId,
         modelId: input.input.modelId,
-        recipient: 'R',
+        recipient: accountA.recipient,
       },
     });
     expect((await check(photoModel)).status).toBe('ready');

@@ -1,3 +1,4 @@
+import type { ComponentRef, Ref } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../layout/AppText';
 import { AppSymbol } from '../layout/AppSymbol';
@@ -14,6 +15,8 @@ interface RecordsRecentSourceEntryProps {
   readonly documentsOpening: boolean;
   readonly disabled?: boolean;
   readonly onOpen: () => void;
+  readonly rowRef?: Ref<ComponentRef<typeof Pressable>>;
+  readonly onLayout?: () => void;
 }
 
 /** Renders a real local source and routes each record type to its existing destination. */
@@ -24,6 +27,8 @@ export function RecordsRecentSourceEntry({
   documentsOpening,
   disabled = false,
   onOpen,
+  rowRef,
+  onLayout,
 }: RecordsRecentSourceEntryProps) {
   const time = formatRecentTime(record.timestamp);
   const testID =
@@ -42,6 +47,8 @@ export function RecordsRecentSourceEntry({
 
   return (
     <Pressable
+      ref={rowRef}
+      onLayout={onLayout}
       accessibilityRole="button"
       accessibilityLabel={label}
       disabled={

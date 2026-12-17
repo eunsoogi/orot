@@ -1,8 +1,11 @@
+import { useVoiceSettingsDrafts } from './useVoiceSettingsDrafts';
+import { useCommittedVoicePreferenceForm } from './useCommittedVoicePreferenceSave';
 import { buildVoiceSettingsOptions } from './buildVoiceSettingsOptions';
-import type { FeatureSectionState } from '../providers/selection/FeatureSectionState';
-import { t } from '../i18n';
-import { useEffect, useState, type ComponentProps } from 'react';
-import { useVoiceSettingsRouteSave } from './useVoiceSettingsRouteSave';
+import { useEffect, type ComponentProps } from 'react';
+import {
+  useVoiceSettingsSavePresentation,
+  type VoiceSettingsPanelProps,
+} from './useVoiceSettingsSavePresentation';
 import { useVoiceCatalog } from './useVoiceCatalog';
 import { useVoiceSelection } from './useVoiceSelection';
 import {
@@ -13,24 +16,14 @@ import { liveModel } from './liveVoicePreferences';
 import { useModelSettingsServices } from '../agent/execution/ModelSettingsServices';
 import { voiceSettingsStore } from './voiceSettingsStore';
 import { VoiceModelChoices } from './VoiceModelChoices';
-import { LiveVoicePreferencesPanel } from './LiveVoicePreferencesPanel';
-import type { LiveVoicePreferencesDraft } from './LiveVoicePreferencesPanel';
-import type { LiveResponsesBackend } from './liveResponsesSettingsIdentity';
-import { selectOpenAiVoicePair } from './reviewOpenAiVoicePair';
 import {
   useCurrentVoicePairPreview,
   usePreviouslyReviewedVoicePair,
 } from './usePreviouslyReviewedVoicePair';
-import {
-  restoredToolModel,
-  type RestorableLiveResponsesSettings,
-} from './liveResponsesSettingsState';
+import { restoredToolModel } from './liveResponsesSettingsState';
 import { useOpenAiVoicePairSave } from './useOpenAiVoicePairSave';
 import { VoiceSettingsPresentation } from './VoiceSettingsPresentation';
-import {
-  hasVoicePairEdits,
-  type ReviewedVoiceTool,
-} from './voiceFeatureDraftState';
+import { resolveVoiceFeatureDraft } from './voiceFeatureDraftState';
 /** Local and API providers are sibling sections; a hidden tab must not own navigation actions. */
 export function VoiceSettingsPanel({
   onOpenAccounts,
@@ -38,34 +31,20 @@ export function VoiceSettingsPanel({
   livePreferences,
   featureSection,
   onFeatureBusy,
-}: {
-  readonly onOpenAccounts?: () => void;
-  readonly active?: boolean;
-  readonly onFeatureBusy?: (pending: boolean, saving: boolean) => void;
-  readonly featureSection?: FeatureSectionState;
-  readonly livePreferences?: ComponentProps<typeof LiveVoicePreferencesPanel>;
-}) {
+}: VoiceSettingsPanelProps) {
   const { voice, voicePair } = useModelSettingsServices();
   const catalog = useVoiceCatalog();
   const selection = useVoiceSelection(catalog);
   const { mode, model, savedModel, savedMode, busy, failedLoad, message } =
     selection;
-  const [tool, setTool] = useState<{
-    revision: number;
-    model: LiveResponsesBackend;
-    restored?: RestorableLiveResponsesSettings;
-  }>();
-  const [preferences, setPrefs] = useState<{
-    revision: number;
-    draft: LiveVoicePreferencesDraft | null;
-  }>();
-  const [speechRevision, setSpeechRevision] = useState<number>();
-  const [completedReview, setCompletedReview] = useState<{
-    revision: number;
-    backend: LiveResponsesBackend;
-  }>();
-  const [reviewedTool, setReviewedTool] = useState<ReviewedVoiceTool>();
-  const [preferencesRevision, setPreferencesRevision] = useState(0);
+  const {
+    tool: [tool, setTool],
+    preferences: [preferences, setPrefs],
+    speech: [speechRevision, setSpeechRevision],
+    reviewed: [reviewedTool, setReviewedTool],
+    revision: preferencesRevision,
+    reloadPreferences,
+  } = useVoiceSettingsDrafts();
   const revision = catalog.revision;
   const knownPair =
     catalog.ids.includes(liveModel) && catalog.toolIds.length > 0;
@@ -81,14 +60,14 @@ export function VoiceSettingsPanel({
       : undefined,
     revision,
   );
-  // A partial cache can omit either saved model. Add the proven pair to the
-  // read-only view while fresh selection and Save still use the catalog alone.
+  // Show the proven pair despite partial cache; only new models require fresh discovery.
   const preview =
     catalog.fresh || !saved ? undefined : restoredToolModel(saved);
   usePreviouslyReviewedVoicePair({
     revision,
     eligible:
-      active &&
+      // Compact feature cards remain visible before their draft is engaged.
+      (active || Boolean(featureSection)) &&
       (knownPair || !catalog.fresh) &&
       catalog.connected &&
       !selection.pairAwaitingActivation &&
@@ -97,10 +76,12 @@ export function VoiceSettingsPanel({
       mode === savedMode &&
       model === savedModel &&
       voice === voiceSettingsStore,
-    hasDraft: speechRevision === revision || tool?.revision === revision,
+    hasSpeechDraft: speechRevision === revision,
+    hasToolDraft: tool?.revision === revision,
     freshToolModels: catalog.fresh ? catalog.toolIds : null,
-    restore: (owner, restored) => {
-      setSpeechRevision(owner);
+    restore: (owner, restored, fields) => {
+      if (fields.speech) setSpeechRevision(owner);
+      if (!fields.tool) return;
       setReviewedTool({ revision: owner, model: restoredToolModel(restored) });
       setTool({
         revision: owner,
@@ -109,17 +90,33 @@ export function VoiceSettingsPanel({
       });
     },
   });
-  const pair = selectOpenAiVoicePair({
-    revision,
-    fresh: apiSelectable,
-    speechIds: catalog.ids,
-    toolIds: catalog.toolIds,
-    speechModel:
-      mode === 'openai-api' && speechRevision === revision ? model : undefined,
-    backendModel: tool?.revision === revision ? tool.model : undefined,
+  const { pair, apiDraft, draftDirty, blockedField } = resolveVoiceFeatureDraft(
+    selection,
+    catalog,
+    apiSelectable,
+    speechRevision,
+    tool,
+    reviewedTool,
+    preferences,
+  );
+  const savedPreferenceWrite = useCommittedVoicePreferenceForm({
+    feature: Boolean(featureSection),
+    owned: voice === voiceSettingsStore,
+    catalog,
+    selection,
+    active,
+    tool,
+    saved,
+    preferences,
+    onSaved: target => {
+      reloadPreferences({
+        owner: target.revision,
+        receipt: target.saved,
+        preferences: target.draft.preferences,
+      });
+      selection.markPairSaved(liveModel, true);
+    },
   });
-  const apiDraft =
-    mode === 'openai-api' || (revision !== null && tool?.revision === revision);
   const pairedSave = useOpenAiVoicePairSave({
     active: active && !failedLoad && !busy,
     pair,
@@ -131,45 +128,42 @@ export function VoiceSettingsPanel({
         : undefined,
     onStarted: selection.clearSaveMessage,
     onSaved: value => {
-      selection.markPairSaved(value.speechModel);
+      selection.markPairSaved(
+        value.speechModel,
+        draftDirty || selection.pairAwaitingActivation,
+      );
       setReviewedTool({
         revision: value.accountRevision,
         model: value.backendModel,
       });
-      if (featureSection) {
-        setPrefs(undefined);
-        setPreferencesRevision(previous => previous + 1);
-      }
-      setCompletedReview({
-        revision: value.accountRevision,
-        backend: value.backendModel,
-      });
+      if (featureSection) reloadPreferences();
     },
     onUnavailable: selection.markPairUnavailable,
   });
   const saveDisabled =
-    busy || failedLoad || pairedSave.busy || (apiDraft && !pair);
-  const draftDirty =
-    (savedMode !== undefined && (mode !== savedMode || model !== savedModel)) ||
-    (mode === 'openai-api' &&
-      hasVoicePairEdits(revision, tool, reviewedTool, preferences));
-  const saving = pairedSave.busy || selection.saving;
+    busy ||
+    failedLoad ||
+    pairedSave.busy ||
+    savedPreferenceWrite.busy ||
+    (apiDraft ? !pair && !savedPreferenceWrite.onlyPreferences : !draftDirty);
+  const saving =
+    pairedSave.busy || selection.saving || savedPreferenceWrite.busy;
   useEffect(() => {
     onFeatureBusy?.(draftDirty, saving);
   }, [draftDirty, saving, onFeatureBusy]);
-  const saveLabel = t('modelSettings.confirmVoice');
-  const requestSave = () => {
-    if (!saveDisabled) {
-      if (apiDraft) pairedSave.save();
-      else selection.save();
-    }
-  };
-  const hasDock = useVoiceSettingsRouteSave({
+  const { saveLabel, requestSave, inline } = useVoiceSettingsSavePresentation({
     active,
-    label: saveLabel,
-    disabled: saveDisabled,
-    busy: busy || pairedSave.busy,
-    onPress: requestSave,
+    featureSection,
+    saveDisabled,
+    failedLoad,
+    blockedField,
+    apiDraft,
+    saving,
+    selection,
+    pairedSave,
+    preferenceSave: savedPreferenceWrite.onlyPreferences
+      ? savedPreferenceWrite.save
+      : undefined,
   });
   const choose: ComponentProps<typeof VoiceModelChoices>['onChoose'] = (
     nextMode,
@@ -201,9 +195,9 @@ export function VoiceSettingsPanel({
         livePreferences,
         preferencesRevision: featureSection ? preferencesRevision : undefined,
         canEditPreferences: voice === voiceSettingsStore,
+        savedPreferencesEditable: savedPreferenceWrite.editable,
         pairedSave,
         saveDisabled,
-        completedReview,
         tool,
         setPrefs,
         setTool,
@@ -216,7 +210,6 @@ export function VoiceSettingsPanel({
     <VoiceSettingsPresentation
       section={featureSection}
       active={active}
-      unavailable={selection.pairAwaitingActivation}
       overlay={pairedSave.disclosureSheet}
       compactDetails={compactDetails}
       compact={{
@@ -237,10 +230,13 @@ export function VoiceSettingsPanel({
       }}
       save={{
         label: saveLabel,
-        inline: !hasDock,
+        inline,
         disabled: saveDisabled,
         declined: pairedSave.declined,
-        message: pairedSave.error || message,
+        message:
+          savedPreferenceWrite.error ||
+          pairedSave.error ||
+          (featureSection && failedLoad ? '' : message),
         onSave: requestSave,
       }}
     />

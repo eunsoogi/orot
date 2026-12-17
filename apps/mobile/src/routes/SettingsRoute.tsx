@@ -25,6 +25,7 @@ interface SettingsRouteProps {
   readonly selectedAiResolverOptions?: SelectedAiResolverOptions;
   readonly onOpenProviderSettings: () => void;
   readonly onOpenAccounts: () => void;
+  readonly onOpenDiet?: () => void;
   readonly onOpenPrivacy: () => void;
   readonly onOpenPrivacyPolicy: () => void;
   readonly onOpenDisplayMode: () => void;
@@ -40,6 +41,7 @@ interface SettingsRouteProps {
 export function SettingsRoute({
   onOpenProviderSettings,
   onOpenAccounts,
+  onOpenDiet,
   onOpenPrivacy,
   onOpenPrivacyPolicy,
   onOpenDisplayMode,
@@ -96,6 +98,15 @@ export function SettingsRoute({
                 onPress={onOpenProviderSettings}
                 testID="settings-open-provider"
               />
+              {onOpenDiet ? (
+                <SettingsRouteRow
+                  symbol="fork.knife"
+                  tone="purple"
+                  title={t('navigation.tabs.diet')}
+                  onPress={onOpenDiet}
+                  testID="settings-open-diet"
+                />
+              ) : null}
               <SettingsRouteRow
                 symbol="bookmark.fill"
                 tone="purple"

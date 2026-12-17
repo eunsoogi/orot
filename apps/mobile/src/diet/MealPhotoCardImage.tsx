@@ -5,9 +5,13 @@ import {
   type ViewProps,
 } from 'react-native';
 
-type Card = { readonly id: string; readonly scope: string };
+export type DecodedMealCardRequest = {
+  readonly id: string;
+  readonly scope: string;
+  readonly decodePolicy?: 'cached-only' | 'measured';
+};
 interface NativeProps extends ViewProps {
-  readonly request: Card & { readonly stamp: string };
+  readonly request: DecodedMealCardRequest & { readonly stamp: string };
   readonly onDecodeFailure: () => void;
   readonly onDecodeReady?: () => void;
 }
@@ -26,7 +30,7 @@ export function MealPhotoDecodedAsset({
   ready,
   failed,
 }: {
-  readonly card?: Card;
+  readonly card?: DecodedMealCardRequest;
   readonly stamped?: string;
   readonly uri: string;
   readonly reload: boolean;
@@ -37,7 +41,11 @@ export function MealPhotoDecodedAsset({
 }) {
   return card && stamped ? (
     <NativeCardImage
-      request={{ ...card, stamp: stamped }}
+      request={{
+        ...card,
+        stamp: stamped,
+        decodePolicy: card.decodePolicy ?? 'measured',
+      }}
       onDecodeFailure={failed}
       onDecodeReady={ready}
       style={StyleSheet.absoluteFill}

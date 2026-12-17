@@ -8,6 +8,7 @@ import {
   rmSync,
   tmpdir,
 } from '../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
+import { appRadii } from '../../layout/appRadii';
 import { ManualVisitRecords } from '../ManualVisitRecords';
 import { createManualVisitRecords } from '../manualVisitRecordService';
 
@@ -48,10 +49,13 @@ test('confirms an asked question and answer without a recording and reopens them
     await screen.findByText('합성 질문을 어떻게 확인할까요?');
     expect((await service.load('visit-synthetic'))[0]!.records).toEqual([]);
     await fireEvent.press(screen.getByText('실제로 물어봤어요'));
-    await fireEvent.changeText(
-      screen.getByLabelText('의료진 답변'),
-      '합성 답변을 확인했어요.',
-    );
+    const answer = screen.getByLabelText('의료진 답변');
+    const field = screen.getByTestId('manual-visit-answer-field');
+    expect(field).toContainElement(answer);
+    expect(field).toHaveStyle({ borderRadius: appRadii.full });
+    expect(field).not.toHaveStyle({ borderWidth: 1 });
+    expect(answer).toHaveProp('multiline', true);
+    await fireEvent.changeText(answer, '합성 답변을 확인했어요.');
     await fireEvent.press(screen.getByText('저장'));
     await screen.findByText('합성 답변을 확인했어요.');
     await screen.findByText('질문을 물어봤어요');

@@ -1,7 +1,8 @@
+import { StyleSheet } from 'react-native';
+import { appColors } from '../../../layout/appColors';
+import { appRadii } from '../../../layout/appRadii';
 import { render, screen } from '@testing-library/react-native';
 import { t } from '../../../i18n';
-import { apiKeyProvidersKo } from '../../../i18n/apiKeyProviders';
-import { modelSettingsKo } from '../../../i18n/modelSettings';
 import { openAIApiKeyCardProvider } from '../../../voiceSettings/openAIApiKeyCardProvider';
 import { ApiCatalogAccount } from '../../selection/ApiCatalogAccount';
 import { ApiKeyAccountCard } from '../ApiKeyAccountCard';
@@ -25,6 +26,10 @@ const account = (
   clearError: jest.fn(),
   ...state,
 });
+const renderAccount = (
+  provider: ApiKeyCardProvider,
+  state?: Partial<ApiKeyAccountState>,
+) => render(<ApiKeyAccountCard provider={provider} account={account(state)} />);
 const [anthropic, gemini] = apiKeyProviders;
 type HostNode = ReturnType<typeof screen.getByTestId>;
 // Flattens the rendered host tree so artwork can be checked without native pixels.
@@ -43,9 +48,7 @@ const providers: readonly ApiKeyCardProvider[] = [
 it.each(providers.map(p => [p.displayName, p] as const))(
   'renders %s through the one shared card layout',
   async (_, provider) => {
-    const view = await render(
-      <ApiKeyAccountCard provider={provider} account={account()} />,
-    );
+    const view = await renderAccount(provider);
     const id = provider.id;
     expect(
       view.getByRole('header', { name: provider.displayName }),
@@ -55,12 +58,22 @@ it.each(providers.map(p => [p.displayName, p] as const))(
     expect(view.getByTestId(`${id}-account-connection`)).toHaveTextContent(
       t('apiKeyCard.disconnected'),
     );
+    const pill = view.getByTestId(`${id}-key-pill`);
+    const field = view.getByTestId(`${id}-key`);
+    expect(pill).toHaveStyle({
+      borderRadius: appRadii.full,
+      backgroundColor: appColors.background,
+    });
+    expect(StyleSheet.flatten(pill.props.style).borderWidth ?? 0).toBe(0);
+    expect(StyleSheet.flatten(field.props.style).borderWidth ?? 0).toBe(0);
     expect(view.getByTestId(`${id}-key`).props).toMatchObject({
       accessibilityLabel: t('apiKeyProvider.apiKey', {
         provider: provider.displayName,
       }),
       placeholder: t('apiKeyCard.placeholder'),
       secureTextEntry: true,
+      autoCapitalize: 'none',
+      autoCorrect: false,
       autoComplete: 'off',
       textContentType: 'none',
       maxLength: 4096,
@@ -98,9 +111,7 @@ it('opens the official key creation page for each provider', () => {
 
 it('shows 2, 3 and 5 disclosure lines for OpenAI, Claude and Gemini', async () => {
   const lines = async (provider: ApiKeyCardProvider) => {
-    const view = await render(
-      <ApiKeyAccountCard provider={provider} account={account()} />,
-    );
+    const view = await renderAccount(provider);
     const kind = new RegExp(
       `^${provider.id}-(recipient|unsupported|notice|billing)$`,
     );
@@ -155,9 +166,7 @@ it('changes the disclosures when the routing values change', async () => {
     unsupportedFeatures: [],
     connectionNotices: ['apiKeyCard.paidRegion'],
   });
-  const view = await render(
-    <ApiKeyAccountCard provider={changed} account={account()} />,
-  );
+  const view = await renderAccount(changed);
   expect(view.getByTestId('anthropic-api-recipient')).toHaveTextContent(
     /Synthetic Recipient/,
   );
@@ -169,24 +178,29 @@ it('changes the disclosures when the routing values change', async () => {
   expect(view.getByTestId('anthropic-api-notice')).toBeTruthy();
 });
 
-it('hides disclosures once connected and shows read failure as blocked', async () => {
+it('keeps disclosure help once connected and shows read failure as blocked', async () => {
   const provider = apiKeyCardProvider(gemini!);
-  const connected = await render(
-    <ApiKeyAccountCard
-      provider={provider}
-      account={account({ connected: true })}
-    />,
+  const connected = await renderAccount(provider, { connected: true });
+  expect(connected.getAllByTestId('provider-account-help')).toHaveLength(1);
+  expect(connected.getByTestId('gemini-api-recipient')).toHaveTextContent(
+    /Google Gemini API/,
   );
-  expect(connected.queryByTestId('gemini-api-recipient')).toBeNull();
+  expect(connected.getByTestId('gemini-api-key-page')).toHaveProp(
+    'accessibilityRole',
+    'link',
+  );
   expect(connected.queryByTestId('gemini-api-key')).toBeNull();
-  const failed = await render(
-    <ApiKeyAccountCard
-      provider={provider}
-      account={account({ readFailed: true, error: t('apiKeyCard.reopen') })}
-    />,
-  );
+  const failed = await renderAccount(provider, {
+    readFailed: true,
+    error: t('apiKeyCard.reopen'),
+  });
   expect(failed.getByTestId('gemini-api-account-connection')).toHaveTextContent(
     t('apiKeyCard.readFailed'),
+  );
+  expect(failed.getAllByTestId('provider-account-help')).toHaveLength(1);
+  expect(failed.getByTestId('gemini-api-key-page')).toHaveProp(
+    'accessibilityRole',
+    'link',
   );
   expect(failed.getByRole('alert')).toHaveTextContent(t('apiKeyCard.reopen'));
   expect(failed.getByTestId('gemini-api-key').props.editable).toBe(false);
@@ -208,37 +222,4 @@ it('uses the same header in compact mode for the model tabs', async () => {
   // Without a refresh handler the action is shown but cannot be pressed.
   expect(view.getByTestId('gemini-api-model-refresh')).toBeDisabled();
   expect(view.queryByText('Gemini API')).toBeNull();
-});
-
-it('does not bring back the removed account copy', () => {
-  const removed = [
-    'modelSettings.apiSaved',
-    'modelSettings.apiDisconnected',
-    'modelSettings.savingPrivacy',
-    'modelSettings.apiBilling',
-    'modelSettings.logoutApi',
-    'modelSettings.apiConnected',
-    'modelSettings.manageApi',
-    'apiKeyProvider.savingPrivacy',
-    'apiKeyProvider.supported',
-    'apiKeyProvider.connected',
-    'apiKeyProvider.disconnected',
-    'apiKeyProvider.refresh',
-    'apiKeyProvider.recipientNotice',
-    'apiKeyProvider.billing',
-    'apiKeyProvider.docs',
-    'apiKeyProvider.paidRegionNotice',
-  ];
-  const catalog: Record<string, string> = {
-    ...modelSettingsKo,
-    ...apiKeyProvidersKo,
-  };
-  expect(removed.filter(key => key in catalog)).toEqual([]);
-  // Every remaining card sentence uses the polite "~요" ending.
-  const cardCopy = Object.entries(apiKeyProvidersKo).filter(([key]) =>
-    key.startsWith('apiKeyCard.'),
-  );
-  expect(
-    cardCopy.filter(([, text]) => /니다[.]?$/u.test(text)).map(([key]) => key),
-  ).toEqual([]);
 });

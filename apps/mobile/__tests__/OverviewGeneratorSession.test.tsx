@@ -1,3 +1,4 @@
+import { requestSharedBack } from '../test-support/requestSharedBack';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { AccessibilityInfo, AppState } from 'react-native';
 
@@ -84,7 +85,7 @@ test('model Settings detours preserve the existing conversation after Overview a
   await fireEvent.press(screen.getByTestId('navigation-tab-settings'));
   await fireEvent.press(await screen.findByTestId('settings-open-provider'));
   expect(await screen.findByTestId('settings-provider-screen')).toBeTruthy();
-  await fireEvent.press(screen.getByTestId('navigation-back'));
+  await requestSharedBack();
   await fireEvent.press(screen.getByTestId('navigation-tab-overview'));
   expect(screen.getByTestId('rag-conversation-input')).toHaveDisplayValue(
     'A만의 준비 초안',
@@ -92,7 +93,7 @@ test('model Settings detours preserve the existing conversation after Overview a
   await fireEvent.press(screen.getByTestId('navigation-tab-settings'));
   await fireEvent.press(await screen.findByTestId('settings-open-provider'));
   expect(await screen.findByTestId('settings-provider-screen')).toBeTruthy();
-  await fireEvent.press(screen.getByTestId('navigation-back'));
+  await requestSharedBack();
   await fireEvent.press(screen.getByTestId('navigation-tab-overview'));
   await fireEvent.press(screen.getByTestId('rag-conversation-send'));
   await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
@@ -111,7 +112,7 @@ test('model Settings detours preserve the existing conversation after Overview a
   expect(await screen.findByText('A만의 준비 초안')).toBeVisible();
   expect(screen.queryByTestId('rag-conversation-input')).toBeNull();
   expect(send).toHaveBeenCalledTimes(1);
-  await fireEvent.press(screen.getByTestId('navigation-back'));
+  await requestSharedBack();
   expect(await screen.findByTestId('overview-overview-sections')).toBeVisible();
   await fireEvent.changeText(
     screen.getByTestId('rag-conversation-input'),
@@ -168,7 +169,7 @@ test('an in-flight reply remains in the same conversation after Overview reentry
   await fireEvent.press(screen.getByTestId('navigation-tab-settings'));
   await fireEvent.press(await screen.findByTestId('settings-open-provider'));
   await screen.findByTestId('settings-provider-screen');
-  await fireEvent.press(screen.getByTestId('navigation-back'));
+  await requestSharedBack();
   await fireEvent.press(screen.getByTestId('navigation-tab-overview'));
   await enterHomeConversation();
   const reply = screen.getByRole('button', {
@@ -185,7 +186,7 @@ test('an in-flight reply remains in the same conversation after Overview reentry
   expect(screen.queryByTestId('rag-conversation-input')).toBeNull();
   expect(await screen.findByText('A에게만 속한 늦은 답변')).toBeVisible();
   expect(send).toHaveBeenCalledTimes(1);
-  await fireEvent.press(screen.getByTestId('navigation-back'));
+  await requestSharedBack();
   await enterHomeConversation();
   // Provider selection return must not attach the Overview appointment to an ordinary conversation.
   await fireEvent.changeText(

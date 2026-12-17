@@ -66,7 +66,11 @@ describe('ChatGPT plan model adapter', () => {
       inputTypes: ['text'],
       streaming: true,
       structuredOutput: false,
+      orderedStructuredStream: true,
       toolCalling: true,
+      orderedConversationPrefix: true,
+      toolChoiceNone: true,
+      reportsCacheReadStatus: true,
     });
     await expect(provider.generate(baseRequest)).resolves.toEqual({
       ok: true,

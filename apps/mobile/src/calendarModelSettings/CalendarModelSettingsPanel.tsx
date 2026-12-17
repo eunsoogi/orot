@@ -1,12 +1,17 @@
+import {
+  calendarPendingChoice,
+  readOnlyCalendarOption,
+  useCalendarSelectableOptions,
+} from './useCatalogCalendarOption';
 import { calendarApiProvider } from './calendarCatalogCache';
 import { readCalendarCatalogDisplay } from './readCalendarCatalogDisplay';
 import type { CalendarModelSettingsPanelProps } from './CalendarModelSettingsPanel.types';
 import { refreshCalendarModels } from './refreshCalendarModels';
 import { useCalendarModelConfirmation } from './useCalendarModelConfirmation';
 import { useEffect, useRef, useState } from 'react';
+import { useFeatureModelCommit } from '../providers/selection/FeatureModelCommitSurface';
 import { useCalendarModelActions } from './useCalendarModelActions';
 import { View } from 'react-native';
-
 import { AppText as Text } from '../layout/AppText';
 import { t } from '../i18n';
 import type {
@@ -15,10 +20,7 @@ import type {
 } from '../providers/selection/types';
 import { CalendarModelCatalog } from './CalendarModelCatalog';
 import ProviderSelectionConfirmation from '../providers/selection/ProviderSelectionConfirmation';
-import { resolveProviderSelection } from '../providers/selection/providerSelection';
 import { useModelSettingsServices } from '../agent/execution/ModelSettingsServices';
-import { savedApiKeySelectionOption } from '../providers/apiKey/apiKeySelectionOptions';
-import { calendarModelRequirements as requirements } from './CalendarApiCatalogChoices';
 /** All three destinations share a separate selection, never the conversation store. */
 export function CalendarModelSettingsPanel({
   options,
@@ -66,10 +68,7 @@ export function CalendarModelSettingsPanel({
         if (active) setSaved(value);
       })
       .catch(() => {
-        if (active) {
-          setLoadError(true);
-          setMessage(t('modelSettings.accountReadFailed'));
-        }
+        if (active) setLoadError(true);
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -128,19 +127,8 @@ export function CalendarModelSettingsPanel({
       true,
     );
   }, [pending, saving, onBusyChange, onStateChange]);
-  const all = [...options, ...apiOptions];
-  const current = all.find(
-    option =>
-      option.provider.id === pending?.provider.id &&
-      option.modelId === pending.modelId,
-  );
-  const resolution = pending
-    ? resolveProviderSelection(
-        { providerId: pending.provider.id, modelId: pending.modelId },
-        all,
-        requirements,
-      )
-    : null;
+  const all = useCalendarSelectableOptions(options, apiOptions, setPending);
+  const { current, resolution } = calendarPendingChoice(all, pending);
   async function refresh() {
     if (refreshing || !connected) return;
     await refreshCalendarModels({
@@ -168,23 +156,42 @@ export function CalendarModelSettingsPanel({
     setPending,
     setMessage,
   });
+  const canConfirm = resolution?.ok === true && !loadError;
+  const featureCommit = useFeatureModelCommit(
+    featureSection?.active && pending
+      ? {
+          label: t('modelSettings.confirmLanguage'),
+          id: 'confirm-calendar-model',
+          testID: 'provider-selection-confirm',
+          blocked: !canConfirm,
+          busy: saving,
+          onSave: confirm,
+        }
+      : undefined,
+  );
   const hasDock = useCalendarModelActions(
     pending !== null,
     saving,
     resolution?.ok === true && !loadError,
     confirm,
     () => setPending(null),
-    featureSection?.active ?? true,
+    !featureCommit && (featureSection?.active ?? true),
+    !featureSection,
   );
   const savedOption = all.find(
     option =>
       option.provider.id === saved?.providerId &&
       option.modelId === saved.modelId,
   );
-  // A saved API-key choice stays visible read-only while its catalog is unavailable.
-  const savedReadOnly = savedOption
-    ? undefined
-    : savedApiKeySelectionOption(saved, apiKeyCatalog?.states);
+  const savedReadOnly = readOnlyCalendarOption(
+    saved,
+    savedOption,
+    apiKeyCatalog,
+  );
+  const footer =
+    !featureSection && loadError
+      ? t('modelSettings.accountReadFailed')
+      : message;
   return (
     <View testID="calendar-model-settings">
       <CalendarModelCatalog
@@ -209,20 +216,24 @@ export function CalendarModelSettingsPanel({
         choose={setPending}
       />
       {disclosureSheet}
-      {message ? <Text accessibilityRole="alert">{message}</Text> : null}
+      {footer ? <Text accessibilityRole="alert">{footer}</Text> : null}
       {pending ? (
         <ProviderSelectionConfirmation
           inlineConsent={false}
+          hideHelperCopy={Boolean(featureSection)}
           summaryAbove
-          hasActionDock={hasDock}
+          hasActionDock={featureCommit || hasDock}
           option={current ?? pending}
           blockedMessage={
-            resolution?.ok ? null : t('modelSettings.accountReadFailed')
+            featureCommit || canConfirm
+              ? null
+              : t('modelSettings.accountReadFailed')
           }
-          canConfirm={resolution?.ok === true}
+          canConfirm={canConfirm}
           saving={saving}
           onConfirm={confirm}
           onCancel={() => setPending(null)}
+          allowInlineCancel={!featureSection}
         />
       ) : null}
     </View>

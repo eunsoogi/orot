@@ -73,20 +73,16 @@ export interface ConversationSessionOptions {
     typeof import('../aiFeatures/integration/conversationPhotoPreparation').createConversationPhotoPreparation
   >;
   readonly execution?: import('./conversationExecutionLease').ConversationExecutionAdapter;
-  readonly listSessions?: (cursor?: {
-    readonly updatedAt: string;
-    readonly id: string;
-  }) => Promise<{
-    readonly items: readonly {
-      readonly id: string;
-      readonly updatedAt: string;
-      readonly version: number;
-    }[];
-    readonly nextCursor: {
-      readonly updatedAt: string;
-      readonly id: string;
-    } | null;
-  }>;
+  readonly listSessions?: import('./conversationHistoryLoader').ListConversationSessions;
+  /** Saved titles of at most 50 conversations, keyed by durable id. */
+  readonly readSessionTitles?: (
+    sessions: readonly { readonly id: string; readonly version: number }[],
+  ) => Promise<
+    ReadonlyMap<
+      string,
+      import('../storage/conversationSessionTitles').SavedSessionTitle
+    >
+  >;
   readonly restoreTasks?: (
     id: string,
     signal: AbortSignal,
@@ -106,6 +102,7 @@ export interface ConversationSessionOptions {
     | 'releaseAdoptedTurn'
     | 'prepareInitialPossibilityHide'
     | 'readmitExactPossibilityRollback'
+    | 'attachListed'
   > &
     Partial<
       Pick<
@@ -120,6 +117,7 @@ export interface ConversationSessionOptions {
         | 'releaseAdoptedTurn'
         | 'prepareInitialPossibilityHide'
         | 'readmitExactPossibilityRollback'
+        | 'attachListed'
       >
     >;
   readonly restoreSession?: (
@@ -222,6 +220,8 @@ export interface ConversationSession {
   readonly restoreFailed?: boolean;
   readonly historyRetryPending?: boolean;
   readonly restoring?: boolean;
+  /** A saved conversation listed in History; it restores only once active. */
+  readonly listed?: { readonly id: string; readonly version: number };
   readonly savedHistoryDisplay?: readonly import('./conversationSavedHistoryDisplay').SavedHistoryDisplayItem[];
   readonly historyHasMore?: boolean;
   readonly historyLoading?: boolean;

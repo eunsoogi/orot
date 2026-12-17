@@ -1,7 +1,9 @@
+import { observedNavigationSide } from '../navigation/navigationDuoGeometry';
 import { useNavigationGeometry } from '../navigation/NavigationGeometryProvider';
 import {
   fitsNavigationRailSegment,
   NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT,
+  NAVIGATION_MINIMUM_COLUMN_WIDTH,
   navigationSideLane,
   resolveNavigationRootLayout,
 } from '../navigation/navigationRootLayout';
@@ -10,25 +12,33 @@ import {
 export function usePhotoViewerRail(
   insets: { readonly top: number; readonly bottom: number },
   requireMountedAxis = false,
+  allowContainedSheet = false,
 ) {
   const geometry = useNavigationGeometry();
   if (!geometry) return;
-  const layout = resolveNavigationRootLayout(geometry);
-  if (layout.placement !== 'right') return;
   const { windowBounds: window, viewportBounds: viewport = window } = geometry;
-  // A scene's full-screen rail may not be applied to a contracted presentation.
+  // A UIKit pageSheet may shorten the visible presentation. Derive the
+  // canonical side from the physical window, not the sheet's clipped content.
+  const layout = resolveNavigationRootLayout(
+    allowContainedSheet ? { ...geometry, viewportBounds: window } : geometry,
+  );
+  if (layout.placement !== 'right') return;
+  // Other consumers retain the full-window admission rule.
   if (
-    Math.abs(viewport.x - window.x) > 1 ||
-    Math.abs(viewport.y - window.y) > 1 ||
-    Math.abs(viewport.width - window.width) > 1 ||
-    Math.abs(viewport.height - window.height) > 1
+    !allowContainedSheet &&
+    (Math.abs(viewport.x - window.x) > 1 ||
+      Math.abs(viewport.y - window.y) > 1 ||
+      Math.abs(viewport.width - window.width) > 1 ||
+      Math.abs(viewport.height - window.height) > 1)
   )
     return;
   const side = layout.railSide ?? 'right';
   const { laneWidth, width } = navigationSideLane(geometry, side);
   const mounted = geometry.navigationFrame;
+  // An edge inset is not evidence of a mounted vertical control. Reuse
+  // the native frame admission before using its axis in a nested modal.
   const actualInset =
-    geometry.navigationSide === side && mounted
+    observedNavigationSide(geometry) === side && mounted
       ? side === 'left'
         ? mounted.x - window.x
         : window.x + window.width - mounted.x - mounted.width
@@ -40,10 +50,35 @@ export function usePhotoViewerRail(
       ? actualInset
       : undefined;
   if (requireMountedAxis && mountedInset === undefined) return;
-  const edge = mountedInset ?? layout.railRightInset;
-  const { height } = window;
-  const top = Math.max(insets.top, layout.railTopInset);
-  const bottom = Math.max(insets.bottom, layout.railBottomInset);
+  const windowEdge = mountedInset ?? layout.railRightInset;
+  const trailing = window.x + window.width - viewport.x - viewport.width;
+  const inset = side === 'left' ? viewport.x - window.x : trailing;
+  const viewportTop = viewport.y - window.y;
+  const viewportBottom = window.height - viewportTop - viewport.height;
+  // Keep the actual button axis only if this sheet can physically contain it.
+  // A centered or otherwise clipped rail keeps the existing reachable dock.
+  if (
+    allowContainedSheet &&
+    (mountedInset === undefined ||
+      inset < -1 ||
+      windowEdge < inset ||
+      viewport.x < window.x - 1 ||
+      viewport.x + viewport.width > window.x + window.width + 1 ||
+      viewportTop < -1 ||
+      viewportBottom < -1 ||
+      viewport.width - (laneWidth - inset) < NAVIGATION_MINIMUM_COLUMN_WIDTH)
+  )
+    return;
+  const edge = windowEdge - (allowContainedSheet ? inset : 0);
+  const height = allowContainedSheet ? viewport.height : window.height;
+  const top = Math.max(
+    insets.top,
+    layout.railTopInset - (allowContainedSheet ? viewportTop : 0),
+  );
+  const bottom = Math.max(
+    insets.bottom,
+    layout.railBottomInset - (allowContainedSheet ? viewportBottom : 0),
+  );
   if (
     !fitsNavigationRailSegment(
       height,
@@ -60,6 +95,19 @@ export function usePhotoViewerRail(
     bottom,
     height,
     controlWidth: width + edge,
-    laneWidth,
+    laneWidth: laneWidth - (allowContainedSheet ? inset : 0),
+  };
+}
+
+/** Give modal glass controls the same measured rail coordinate space. */
+export function modalGlassRailProps(
+  rail: ReturnType<typeof usePhotoViewerRail>,
+) {
+  return {
+    layoutMode: rail?.side ?? ('bottom' as const),
+    railTopInset: rail?.top,
+    railBottomInset: rail?.bottom,
+    railRightInset: rail?.edge,
+    railAvailableHeight: rail?.height,
   };
 }
