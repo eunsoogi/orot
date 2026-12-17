@@ -2,7 +2,7 @@ import type {
   HealthObservationMonthChart,
   HealthObservationMonthWindow,
 } from '@orot/storage';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { conversationExecutionNative } from '../ragConversation/conversationExecutionNative';
 import {
@@ -30,7 +30,7 @@ import type {
 
 type State = HealthMetricReadState<HealthObservationMonthChart>;
 type Category = Parameters<HealthMonthChartLoader>[0];
-type Display = { key: string; state: State; lease?: OwnedHealthMonthChart };
+type Display = { key: object; state: State; lease?: OwnedHealthMonthChart };
 
 /** Keep one source/date owner; only certified local waits are deadline eligible. */
 export function useHealthRecordsMonthRead(
@@ -40,18 +40,27 @@ export function useHealthRecordsMonthRead(
   refreshRevision: number,
 ) {
   const { fromInclusive, toInclusive } = window;
-  const key = JSON.stringify([category, fromInclusive, toInclusive]);
+  // The injected path owns its callback, never a protected repository.
+  const acquire = load.openOwnedRead;
+  const unowned = acquire ? undefined : load;
+  const key = useMemo(
+    () => ({ category, fromInclusive, toInclusive, acquire, unowned }),
+    [category, fromInclusive, toInclusive, acquire, unowned],
+  );
   const [result, setResult] = useState<Display>();
   const displayed = useRef<Display>(undefined);
   useLayoutEffect(() => {
     displayed.current = result;
   }, [result]);
   useEffect(() => {
+    const { category, fromInclusive, toInclusive, acquire } = key;
     const scope = { fromInclusive, toInclusive };
     const owner = createHealthMetricReadOwner();
     let generation = 0;
     async function run(stamp: number, expected?: OwnedHealthMonthChart) {
-      const active = () => stamp === generation;
+      const active = () =>
+        stamp === generation && load.openOwnedRead === acquire;
+      if (!active()) return;
       const visible = () => active() && AppState.currentState === 'active';
       const { controller, current } = owner.begin(active);
       let scoped = expected;
@@ -61,12 +70,15 @@ export function useHealthRecordsMonthRead(
       const publish = (next: State) => {
         if (!active()) return;
         setResult(previous => {
+          if (!active()) return previous;
           const same =
             retained &&
             previous?.key === key &&
-            previous.lease?.identity === scoped?.identity &&
-            previous.lease?.current() === true &&
-            scoped?.current() === true;
+            (scoped
+              ? previous.lease?.identity === scoped.identity &&
+                previous.lease?.current() === true &&
+                scoped.current()
+              : !acquire && !previous.lease);
           return {
             key,
             lease: scoped,
@@ -111,8 +123,9 @@ export function useHealthRecordsMonthRead(
         const data = await executeHealthMetricRead(
           controller,
           async admitted => {
-            if (!scoped && load.openOwnedRead) {
-              const acquired = await load.openOwnedRead(
+            if (!scoped && acquire) {
+              const acquired = await acquire.call(
+                load,
                 category,
                 scope,
                 current,
@@ -138,6 +151,7 @@ export function useHealthRecordsMonthRead(
             }
             if (!accepted()) return;
             const prior = displayed.current;
+            retained = !acquire && prior?.key === key && !prior.lease;
             // A reused month and loader are not proof that the old database is
             // still authorized. Reprove its sticky epoch before retaining paint.
             if (
@@ -174,7 +188,7 @@ export function useHealthRecordsMonthRead(
             }
             return accepted() ? projection : undefined;
           },
-          load.openOwnedRead || expected
+          acquire || expected
             ? {
                 ...externalHealthMetricReadBudget,
                 onDeadline: () => {
@@ -198,7 +212,7 @@ export function useHealthRecordsMonthRead(
       reload();
     };
     const stopProtection =
-      load.openOwnedRead &&
+      acquire &&
       conversationExecutionNative()?.subscribe(event => {
         // Background and App Switcher are not a loss of database authority.
         if (event.kind !== 'protectedData' || event.available) return;
@@ -229,7 +243,7 @@ export function useHealthRecordsMonthRead(
       stopProtection?.();
       stopSource();
     };
-  }, [category, load, key, fromInclusive, toInclusive, refreshRevision]);
+  }, [load, key, refreshRevision]);
   return result?.key === key && result.lease?.current() !== false
     ? result.state
     : undefined;

@@ -37,8 +37,9 @@ async function readPage(
 /** Keep product overview and detail on one protected repository without
  * installing a chart reader on injected raw-page fixtures. */
 export const listLocalHealthObservationPage: HealthObservationPageLoader =
-  Object.assign(readPage, {
-    readMonthChart: Object.assign(
+  Object.defineProperty(readPage, 'readMonthChart', {
+    enumerable: true,
+    value: Object.defineProperty(
       (async (category, window) => {
         const { openLocalStorage } = await import('../storage/secureDatabase');
         return (await openLocalStorage()).listHealthObservationMonthChart(
@@ -46,6 +47,7 @@ export const listLocalHealthObservationPage: HealthObservationPageLoader =
           window,
         );
       }) satisfies HealthMonthChartLoader,
-      { openOwnedRead: openOwnedHealthMonthChart },
+      'openOwnedRead',
+      { enumerable: true, value: openOwnedHealthMonthChart },
     ),
   });
