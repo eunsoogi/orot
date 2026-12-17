@@ -1,7 +1,6 @@
 import { navigationKeyboardRailActions } from './navigationKeyboardRailActions';
 import { useContext } from 'react';
 import { NavigationCompactChromeContext } from './NavigationTopChrome';
-import { Platform } from 'react-native';
 import { NavigationGlassSurface } from './NavigationGlassSurface';
 import { navigationActionBarStyles as styles } from './navigationActionBarStyles';
 import { NavigationRootLayoutContext } from './navigationRootLayout';
@@ -21,6 +20,7 @@ import {
   navigationRailPresentation,
 } from './navigationRailPresentation';
 import { useNavigationAllocationObservation } from './useNavigationAllocationObservation';
+import * as railSurface from './navigationRailActionProps';
 import type { NavigationActionBarPresentationProps } from './NavigationActionBarPresentationProps';
 export function NavigationActionBarPresentation({
   actions,
@@ -30,6 +30,7 @@ export function NavigationActionBarPresentation({
   keyboardHeight,
   keyboardVisible,
   onAction,
+  dispatchRailAuthority,
   primaryAction,
   pageActions = [],
   pageActionsDisabled = false,
@@ -77,6 +78,7 @@ export function NavigationActionBarPresentation({
     chrome.moveSettings,
   );
   const isRightRail = rightLayout !== undefined;
+  const railAuthority = isRightRail ? dispatchRailAuthority : undefined;
   const laneActions = actions.some(action => action.id === 'primary')
     ? actions.filter(action => action.id !== 'primary')
     : actions;
@@ -89,10 +91,7 @@ export function NavigationActionBarPresentation({
   const hasSurface =
     !chrome.moveSettings || Boolean(actions.length + taskActions.length);
   const managedBottom =
-    hasSurface &&
-    !isRightRail &&
-    Platform.OS === 'ios' &&
-    Surface === NavigationGlassSurface;
+    hasSurface && !isRightRail && railSurface.isNative(Surface);
   const row = useBottomNavigationRow({
     actions: laneActions,
     taskActions,
@@ -145,10 +144,6 @@ export function NavigationActionBarPresentation({
         : row.directNavigation
       : laneActions;
   const railFrameStyle = navigationRailFrameStyle(rightLayout, railHeight);
-  const surfaceTestID =
-    Surface === NavigationGlassSurface && Platform.OS === 'ios'
-      ? 'navigation-bar-native-surface'
-      : 'navigation-bar-fallback';
   const showRailBack = displayedNavigation.some(action => action.id === 'back');
   const railProps = navigationRailSurfaceProps(
     rightLayout,
@@ -179,6 +174,7 @@ export function NavigationActionBarPresentation({
     hasContextualBack,
     railHeight,
     routeKey,
+    railAuthority,
   });
   const surfacePosition = (
     <NavigationSurfacePosition
@@ -193,13 +189,15 @@ export function NavigationActionBarPresentation({
     >
       <Surface
         clearChrome
-        actions={displayedNavigation}
-        onAction={event =>
-          event.nativeEvent.id === 'navigation-overflow'
-            ? showMore()
-            : onAction(event)
-        }
-        testID={isRightRail ? 'navigation-right-rail' : surfaceTestID}
+        {...railSurface.navigationRailActionProps(
+          displayedNavigation,
+          onAction,
+          showMore,
+          isRightRail
+            ? 'navigation-right-rail'
+            : railSurface.surfaceTestID(Surface),
+          railAuthority,
+        )}
         style={isRightRail ? styles.railSurface : undefined}
         bottomHeight={managedBottom ? row.navigationHeight : undefined}
         pageMetricsRequest={row.measurement}
