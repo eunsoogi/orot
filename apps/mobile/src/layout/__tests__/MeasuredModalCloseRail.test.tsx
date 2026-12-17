@@ -37,7 +37,7 @@ test('measured modal adopts its owned rail without changing UIKit style or jumpi
   expect(result.current).toEqual({ style: 'pageSheet', rail: undefined });
 
   host({ ...left, viewportBounds: { x: 0, y: 0, width: 440, height: 665 } });
-  await rerender();
+  await rerender(undefined);
   const baseline = result.current;
   expect(baseline).toMatchObject({
     style: 'pageSheet',
@@ -48,7 +48,7 @@ test('measured modal adopts its owned rail without changing UIKit style or jumpi
     viewportBounds: { x: 0, y: 0, width: 440, height: 310 },
     dockedKeyboardFrame: { x: 0, y: 310, width: 469, height: 359 },
   });
-  await rerender();
+  await rerender(undefined);
   expect(result.current).toEqual(baseline);
 });
 
@@ -80,9 +80,9 @@ test('right rail uses the measured edge and declines a clipped host', async () =
   const first = result.current.rail;
   expect(first?.control).toMatchObject({ right: 12 });
   host({ ...right, viewportBounds: { ...windowBounds, height: 260 } });
-  await rerender();
+  await rerender(undefined);
   expect(result.current.rail).toEqual(first);
   host({ ...right, viewportBounds: { ...windowBounds, width: 680 } });
-  await rerender();
+  await rerender(undefined);
   expect(result.current.rail).toBeUndefined();
 });
