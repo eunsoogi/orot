@@ -41,7 +41,6 @@ type Props = {
   readonly children: ReactNode;
 };
 
-/** Use a single sheet background and a bounded action header inside the modal. */
 export function DietEditorSheetSurface(props: Props) {
   const geometry = useNavigationGeometry();
   const presenterDuo = hasNavigationDuoGeometry(geometry);
@@ -97,6 +96,7 @@ function DietEditorSheetStage({
     insets,
     editRail === 'custom' ? 3 : editRail ? 2 : undefined,
     glassClose && !hideHeader,
+    activeCommitId ?? editRail,
   );
   const { host, actions } = useNavigationPrimaryActionHost(
     'diet-food-editor-modal',
@@ -145,11 +145,17 @@ function DietEditorSheetStage({
       rail={rail}
     />
   ) : null;
-  // A sheet can be substantially narrower than the window on unfolded devices.
   const laneWidth = Math.min(width, maxWidth, measuredWidth ?? width);
   const stacked = laneWidth < 380 || fontScale >= 1.5;
   return (
-    <View style={styles.surface} testID={testID}>
+    <View
+      style={styles.surface}
+      testID={testID}
+      accessibilityViewIsModal={glassClose}
+      onAccessibilityEscape={
+        glassClose && !cancelDisabled ? onCancel : undefined
+      }
+    >
       <View
         style={styles.screen}
         testID={testID ? testID + '-stage' : undefined}
