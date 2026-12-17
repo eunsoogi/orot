@@ -17,7 +17,7 @@ import {
 } from '../navigation/NavigationGlassSurface';
 import { PhotoZoomViewport } from './PhotoZoomViewport';
 import { FloatingModalPageActions } from './FloatingModalActionHeader';
-import { usePhotoViewerRail } from './usePhotoViewerRail';
+import { modalGlassRailProps, usePhotoViewerRail } from './usePhotoViewerRail';
 import { NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING } from '../navigation/navigationRootLayout';
 const closeActionId = 'page:close-photo';
 const deleteActionId = 'page:delete-photo';
@@ -122,12 +122,8 @@ function PhotoViewerStage({
     <NavigationGlassSurface
       actions={actions}
       isPageDock
-      layoutMode={rail?.side ?? 'bottom'}
+      {...modalGlassRailProps(rail)}
       onAction={({ nativeEvent }) => activate(nativeEvent.id)}
-      railTopInset={rail?.top}
-      railBottomInset={rail?.bottom}
-      railRightInset={rail?.edge}
-      railAvailableHeight={rail?.height}
       style={
         rail
           ? [styles.railSurface, { width: rail.controlWidth }]

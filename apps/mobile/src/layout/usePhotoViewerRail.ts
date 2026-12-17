@@ -95,3 +95,16 @@ export function usePhotoViewerRail(
     laneWidth: laneWidth - (allowContainedSheet ? inset : 0),
   };
 }
+
+/** Give modal glass controls the same measured rail coordinate space. */
+export function modalGlassRailProps(
+  rail: ReturnType<typeof usePhotoViewerRail>,
+) {
+  return {
+    layoutMode: rail?.side ?? ('bottom' as const),
+    railTopInset: rail?.top,
+    railBottomInset: rail?.bottom,
+    railRightInset: rail?.edge,
+    railAvailableHeight: rail?.height,
+  };
+}

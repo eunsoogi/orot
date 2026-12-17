@@ -26,7 +26,7 @@ import {
   type NavigationGlassAction,
 } from '../navigation/NavigationGlassSurface';
 import { NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING } from '../navigation/navigationRootLayout';
-import { usePhotoViewerRail } from './usePhotoViewerRail';
+import { modalGlassRailProps, usePhotoViewerRail } from './usePhotoViewerRail';
 
 export type ConfirmActionSheetAction = {
   readonly id: `page:${string}`;
@@ -114,12 +114,8 @@ function ConfirmActionSheetBody({
     <NavigationGlassSurface
       actions={actions}
       isPageDock
-      layoutMode={rail?.side ?? 'bottom'}
+      {...modalGlassRailProps(rail)}
       onAction={({ nativeEvent }) => activate(nativeEvent.id)}
-      railTopInset={rail?.top}
-      railBottomInset={rail?.bottom}
-      railRightInset={rail?.edge}
-      railAvailableHeight={rail?.height}
       style={rail && [styles.railSurface, { width: rail.controlWidth }]}
       testID={dockTestID}
     >
