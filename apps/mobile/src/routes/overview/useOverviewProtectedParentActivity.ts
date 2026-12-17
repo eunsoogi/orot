@@ -16,7 +16,6 @@ export function useOverviewProtectedParentActivity(
     activeRead,
     hasSnapshot,
     deferredRead,
-    interruptedWorkout,
     retry,
     startupProtection,
   } = input;
@@ -50,7 +49,7 @@ export function useOverviewProtectedParentActivity(
             loadGeneration.current,
           );
         // Only a read that has yet to publish needs to resume.
-        if (!interruptedWorkout.current?.pause() && activeRead.current) {
+        if (!hasSnapshot.current && activeRead.current) {
           deferredRead.current ??= 0;
           activeRead.current.abort();
           activeRead.current = undefined;
@@ -60,9 +59,6 @@ export function useOverviewProtectedParentActivity(
           resumed = true;
           offset = undefined;
           retry();
-        } else if (interruptedWorkout.current?.resume()) {
-          resumed = true;
-          offset = undefined;
         } else if (offset) {
           const saved = offset;
           const revision = phaseRevision;
@@ -104,7 +100,6 @@ export function useOverviewProtectedParentActivity(
     activeRead,
     hasSnapshot,
     deferredRead,
-    interruptedWorkout,
     retry,
     startupProtection,
     position,

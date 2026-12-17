@@ -90,10 +90,10 @@ extension NavigationUITestConditions {
         let query = app.buttons.matching(identifier: identifier)
         XCTAssertTrue(UITestConditions.exists(query.firstMatch), app.debugDescription)
         if identifier == "navigation-tab-settings" {
-            // Only the moved Settings shortcut may use the top chrome container.
+            // A Settings-only floating host may render with no other top chrome.
             // Other rail assertions must still use the physical glass host.
-            let top = UITestConditions.element(app, "navigation-top-chrome")
-            if top.exists {
+            let containers = ["navigation-top-chrome", "navigation-floating-settings"]
+            for top in containers.map({ UITestConditions.element(app, $0) }) where top.exists {
                 let barFrame = top.frame
                 for control in query.allElementsBoundByIndex where control.isHittable {
                     let frame = control.frame

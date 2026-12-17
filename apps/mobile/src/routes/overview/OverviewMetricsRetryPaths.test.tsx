@@ -40,6 +40,7 @@ function read(state: 'loading' | 'failed' | 'ready', retry = jest.fn()) {
     selection: ['heartRate'] as const,
     metrics: {},
     quantityTruncated: false,
+    workoutRead: { status: 'reading' as const },
     state,
     retry,
     save: jest.fn(),
@@ -98,7 +99,7 @@ test('a transient workout failure uses the section action without a chart read',
       retire: jest.fn(),
       retryWorkout: jest.fn(),
     },
-    workoutRetry,
+    workoutRead: { status: 'unavailable', retry: workoutRetry },
   });
   await render(<OverviewMetrics />);
   expect(buttons()).toEqual({ section: true, row: false });
@@ -121,23 +122,22 @@ test('an ignored section tap keeps its button and moves no focus', async () => {
 });
 
 test('a section failure beside a workout value names the failure once per place', async () => {
+  const workout = {
+    status: 'available' as const,
+    minimum: 100,
+    mean: 123.8,
+    maximum: 140,
+    sampleCount: 3,
+    firstSampleAtMs: 111,
+    lastSampleAtMs: 222,
+    fromInclusive: '2035-01-01T00:00:00.000Z',
+    toExclusive: '2035-01-08T00:00:00.000Z',
+    membershipRevision: 'v1:' + '0'.repeat(64),
+  };
   mocked.mockReturnValue({
     ...read('failed'),
-    heart: {
-      workout: {
-        status: 'available' as const,
-        minimum: 100,
-        mean: 123.8,
-        maximum: 140,
-        sampleCount: 3,
-        firstSampleAtMs: 111,
-        lastSampleAtMs: 222,
-        fromInclusive: '2035-01-01T00:00:00.000Z',
-        toExclusive: '2035-01-08T00:00:00.000Z',
-        membershipRevision: 'v1:' + '0'.repeat(64),
-      },
-      retire: jest.fn(),
-    },
+    workoutRead: { status: 'ready', value: workout },
+    heart: { workout, retire: jest.fn() },
   });
   await render(<OverviewMetrics />);
   // The section alert alone says the section failed; the panel says it quietly.
@@ -155,8 +155,12 @@ test('a workout retry that settles with a refusal leaves no retry action', async
   const workoutRetry = jest.fn(() => true);
   const snapshot = (transient: boolean, pending: boolean) => ({
     ...read('ready'),
-    workoutRetry,
-    workoutRetryPending: pending,
+    workoutRead: pending
+      ? ({ status: 'reading' } as const)
+      : ({
+          status: 'unavailable',
+          retry: transient ? workoutRetry : undefined,
+        } as const),
     heart: {
       workout: { status: 'unavailable' as const },
       retire: jest.fn(),

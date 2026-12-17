@@ -197,6 +197,7 @@ export function HealthRecordsLibraryScreen({
                       loadObservations.readMonthChart && {
                         load: loadObservations.readMonthChart,
                         window: monthWindow,
+                        refreshRevision,
                       }
                     }
                     workoutMonthSelected={selectedCategory === 'workouts'}

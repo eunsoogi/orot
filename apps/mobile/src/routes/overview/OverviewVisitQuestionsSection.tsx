@@ -21,7 +21,7 @@ export function OverviewVisitQuestionsSection({
   blocked,
   actionBusy,
   generationFailed = false,
-  generationNoEvidence = false,
+  generationNoEvidence,
   onCreate,
   onRetry,
 }: {
@@ -31,7 +31,7 @@ export function OverviewVisitQuestionsSection({
   readonly blocked?: OverviewWidgetBlockedState;
   readonly actionBusy: boolean;
   readonly generationFailed?: boolean;
-  readonly generationNoEvidence?: boolean;
+  readonly generationNoEvidence?: 'generic' | 'recent_local_health';
   readonly onCreate: () => void;
   readonly onRetry?: () => void;
 }) {
@@ -40,7 +40,9 @@ export function OverviewVisitQuestionsSection({
     !actionBusy && generationFailed
       ? 'overview.artifact.error'
       : !actionBusy && generationNoEvidence
-        ? 'ragConversation.noEvidence'
+        ? generationNoEvidence === 'recent_local_health'
+          ? 'overview.widget.visit.recentHealthEmpty'
+          : 'ragConversation.noEvidence'
         : undefined;
   const label = t(
     actionBusy

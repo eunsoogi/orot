@@ -36,7 +36,6 @@ import {
   question,
 } from './testSupport/overviewVisitEvidenceFixture';
 import { visitCard } from './testSupport/overviewVisitCardAssertions';
-
 jest.mock('../../aiFeatures/integration/visitQuestionsContextLoader', () => ({
   loadVisitQuestionsContext: async () =>
     require('../../agent/visitQuestions/localContext'),
@@ -44,10 +43,13 @@ jest.mock('../../aiFeatures/integration/visitQuestionsContextLoader', () => ({
 jest.mock('../../agent/visitQuestions/localContext', () => ({
   prepareUpcomingVisitQuestionContext: jest.fn(),
 }));
-
 beforeAll(installFingerprint);
-
-test.each(['populated', 'empty', 'read failed'] as const)(
+test.each([
+  'populated',
+  'empty',
+  'remote generic empty',
+  'read failed',
+] as const)(
   'Overview Visit uses the authorized SQLite result before showing review: %s',
   async mode => {
     const prior = AppState.currentState;
@@ -69,8 +71,15 @@ test.each(['populated', 'empty', 'read failed'] as const)(
         }),
       });
     let store = createStore();
-    const read = installOverviewVisitEvidenceContext(f, mode === 'read failed');
-    const { provider, requests, selection, option } = overviewVisitProvider();
+    const read = installOverviewVisitEvidenceContext(
+      f,
+      mode === 'read failed',
+      mode === 'populated',
+    );
+    const { provider, requests, selection, option } = overviewVisitProvider(
+      mode === 'populated',
+      mode === 'remote generic empty',
+    );
     const loadSaved = (appointmentId: string) =>
       loadSavedVisitQuestionState({
         appointmentId,
@@ -92,7 +101,7 @@ test.each(['populated', 'empty', 'read failed'] as const)(
       loadSaved,
       registerSource: register,
     });
-    const confirm = jest.fn(async () => false);
+    const confirm = jest.fn(async () => mode === 'remote generic empty');
     const prepare: NonNullable<
       ConversationScreenProps['prepareVisitQuestions']
     > = (request, _history, signal, observer, context) =>
@@ -107,7 +116,10 @@ test.each(['populated', 'empty', 'read failed'] as const)(
           option,
           modelId: option.modelId,
           selection,
-          recipient: 'Synthetic on-device',
+          recipient:
+            mode === 'remote generic empty'
+              ? 'Synthetic remote'
+              : 'Synthetic on-device',
           remoteProcessing: false,
         }),
         confirmConsent: confirm,
@@ -166,7 +178,8 @@ test.each(['populated', 'empty', 'read failed'] as const)(
       );
       await waitFor(() => expect(button).toBeEnabled());
       await fireEvent.press(button);
-      const noEvidence = t('ragConversation.noEvidence');
+      const scopedNotice = t('overview.widget.visit.recentHealthEmpty');
+      const genericNotice = t('ragConversation.noEvidence');
       if (mode === 'populated') {
         await visitCard.generated(question);
         const card = visitCard.card();
@@ -174,8 +187,8 @@ test.each(['populated', 'empty', 'read failed'] as const)(
         expect(card.getByTestId('inline-visit-select-1')).toBeVisible();
         expect(card.queryByTestId('overview-saved-visit-questions')).toBeNull();
         expect(await f.records.list('visit_question')).toEqual([]);
-        expect(requests).toHaveLength(3);
-        expect(JSON.stringify(requests[2])).toContain('same admitted evidence');
+        expect(requests).toHaveLength(2);
+        expect(JSON.stringify(requests[1])).toContain('same admitted evidence');
         for (const [index, shouldSave] of [true, false, false].entries()) {
           const select = card.getByTestId(`inline-visit-select-${index}`);
           if (
@@ -200,12 +213,22 @@ test.each(['populated', 'empty', 'read failed'] as const)(
         view = await mount();
         await visitCard.saved(question);
       } else {
-        if (mode === 'empty')
-          expect(await visitCard.card().findByText(noEvidence)).toBeVisible();
-        else {
+        if (mode === 'empty') {
+          expect(await visitCard.card().findByText(scopedNotice)).toBeVisible();
+          expect(visitCard.card().queryByText(genericNotice)).toBeNull();
+        } else if (mode === 'remote generic empty') {
+          expect(
+            await visitCard.card().findByText(genericNotice),
+          ).toBeVisible();
+          expect(visitCard.card().queryByText(scopedNotice)).toBeNull();
+        } else {
           await visitCard.failedGeneration(false);
-          expect(visitCard.card().queryByText(noEvidence)).toBeNull();
+          expect(visitCard.card().queryByText(scopedNotice)).toBeNull();
+          expect(visitCard.card().queryByText(genericNotice)).toBeNull();
         }
+        expect(
+          visitCard.card().queryByText('진료 목표를 알려 주시겠어요?'),
+        ).toBeNull();
         expect(
           visitCard.card().queryByTestId('inline-visit-review'),
         ).toBeNull();
@@ -213,7 +236,8 @@ test.each(['populated', 'empty', 'read failed'] as const)(
         expect(await f.records.list('visit_question')).toEqual([]);
       }
       expect(read).toHaveBeenCalledTimes(1);
-      expect(confirm).not.toHaveBeenCalled();
+      if (mode === 'remote generic empty') expect(confirm).toHaveBeenCalled();
+      else expect(confirm).not.toHaveBeenCalled();
     } finally {
       await view?.unmount();
       store.dispose();

@@ -44,6 +44,7 @@ test('formats recent comparison units without exposing projection provenance', a
     selection: ['steps', 'sleep'],
     metrics: { steps: projection },
     quantityTruncated: false,
+    workoutRead: { status: 'reading' as const },
     state: 'ready',
     retry: jest.fn(),
     save: jest.fn(),
@@ -92,6 +93,7 @@ test('shows accessible gaps and delegates editing to a separate route', async ()
     },
     state: 'ready',
     quantityTruncated: false,
+    workoutRead: { status: 'reading' as const },
     retry: jest.fn(),
     save: jest.fn(),
   });
@@ -118,6 +120,7 @@ test('owned report slots keep their identity and order independent of old report
     selection: ['sleep'] as const,
     metrics: {},
     quantityTruncated: false,
+    workoutRead: { status: 'reading' as const },
     retry: jest.fn(),
     save: jest.fn(),
   };
@@ -187,6 +190,7 @@ test('links to health data for a confirmed empty snapshot, not a failed read', a
     selection: ['sleep'] as const,
     metrics: {},
     quantityTruncated: false,
+    workoutRead: { status: 'reading' as const },
     retry: jest.fn(),
     save: jest.fn(),
   };

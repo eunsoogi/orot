@@ -43,6 +43,7 @@ export const healthImportTests = [
   'OrotUITests/HealthImportUITests/testSyntheticBloodPressurePersistsAndReplaysAfterProcessRestart',
   'OrotUITests/HealthImportUITests/testCommonObservationsUseEncryptedStorageAndIdempotentReplay',
   'OrotUITests/HealthImportUITests/testWorkoutHeartRateChartReportsLinkedRangesSingletonsAndMissingDays',
+  'OrotUITests/HealthImportUITests/testRecordsWorkoutNativeDeadlineRequiresExplicitRetry',
   'OrotUITests/UnifiedImportUITests/testSyntheticConsentMeasurementsAndExplicitCalendarConfirmation',
   'OrotUITests/UnifiedImportUITests/testCancellationPreventsQueriesAndPersistenceBeforeSameSelectionRetry',
   // Real document-picker journeys run in both the Debug import suite and Release fixture suite.
@@ -234,8 +235,7 @@ export function iosTestInventory(profile, suite = 'all') {
                     : providerTests),
   ];
   if (profile === 'fixtures') return selectIosFixtureGroup(inventory, suite);
-  // Core and Speech integration and UI retain distinct result boundaries in their shared hosted cohort.
-  // Both subsets remain mandatory and their union is the original complete inventory.
+  // Core and Speech keep separate mandatory integration and UI result boundaries.
   if (suite === 'all') return inventory;
   const target = suite === 'integration' ? spec.integrationTarget : spec.uiTarget;
   return inventory.filter(

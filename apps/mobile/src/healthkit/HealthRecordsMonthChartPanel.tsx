@@ -1,3 +1,9 @@
+import { executeHealthMetricRead } from './executeHealthMetricRead';
+import {
+  createHealthMetricReadOwner,
+  type HealthMetricReadState,
+  retireHealthMetricRead,
+} from './healthMetricReadOwner';
 import {
   isAppleDerivedHeartRateCategory,
   type HealthObservationMonthChart,
@@ -8,42 +14,61 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { ChartPlot } from '../ui/charts';
 import {
-  subscribeLocalDataClear,
-  subscribeLocalSourceDeletion,
-} from '../storage/localDataClearEvents';
+  canAffectHealthMetric,
+  observeHealthMetricSources,
+} from './observeHealthMetricSources';
 import { healthRecordCategoryTitle } from './healthRecordsLibraryModel';
 import { buildHealthRecordsMonthChart } from './healthRecordsMonthChart';
 
 export type HealthRecordsMonthChartInput = {
   readonly load: HealthObservationMonthChartLoader;
   readonly window: HealthObservationMonthWindow;
+  readonly refreshRevision?: number;
 };
 type Category = Parameters<HealthObservationMonthChartLoader>[0];
 type Result = {
   key: string;
-  projection?: HealthObservationMonthChart;
-  failed?: boolean;
+  state: HealthMetricReadState<HealthObservationMonthChart>;
 };
 
 export function HealthRecordsMonthChartPanel({
   category,
   load,
   window,
+  refreshRevision = 0,
 }: HealthRecordsMonthChartInput & { category: Category }) {
   const [measuredWidth, setMeasuredWidth] = useState(0);
   const [result, setResult] = useState<Result>();
   const { fromInclusive, toInclusive } = window;
   const key = JSON.stringify([category, fromInclusive, toInclusive]);
   useEffect(() => {
-    let owner = 0;
+    const owner = createHealthMetricReadOwner();
     const reload = () => {
-      const request = ++owner;
-      load(category, { fromInclusive, toInclusive })
+      const { controller, current } = owner.begin();
+      setResult(previous =>
+        previous?.key === key && previous.state.status === 'ready'
+          ? {
+              key,
+              state: { status: 'refreshing', value: previous.state.value },
+            }
+          : previous,
+      );
+      executeHealthMetricRead(controller, () =>
+        load(category, { fromInclusive, toInclusive }),
+      )
         .then(projection => {
-          if (request === owner) setResult({ key, projection });
+          if (current() && projection !== undefined)
+            setResult({ key, state: { status: 'ready', value: projection } });
         })
         .catch(() => {
-          if (request === owner) setResult({ key, failed: true });
+          if (current())
+            setResult(previous => ({
+              key,
+              state:
+                previous?.key === key
+                  ? retireHealthMetricRead(previous.state, true)
+                  : { status: 'unavailable' },
+            }));
         });
     };
     const invalidate = () => {
@@ -51,20 +76,25 @@ export function HealthRecordsMonthChartPanel({
       reload();
     };
     reload();
-    const stopClear = subscribeLocalDataClear(invalidate);
-    const stopDeletion = subscribeLocalSourceDeletion(invalidate);
+    const stopSource = observeHealthMetricSources({
+      clear: invalidate,
+      remove: ids => {
+        if (canAffectHealthMetric(ids, category)) invalidate();
+      },
+    });
     return () => {
-      owner += 1;
-      stopClear();
-      stopDeletion();
+      owner.dispose();
+      stopSource();
     };
-  }, [category, load, key, fromInclusive, toInclusive]);
-  const active = result?.key === key ? result : undefined;
+  }, [category, load, key, fromInclusive, toInclusive, refreshRevision]);
+  const active = result?.key === key ? result.state : undefined;
   const { data, kind } = buildHealthRecordsMonthChart(
     category,
     window,
-    active?.projection,
-    active?.failed,
+    active?.status === 'ready' || active?.status === 'refreshing'
+      ? active.value
+      : undefined,
+    active?.status === 'unavailable',
   );
   const dailyLine =
     category === 'steps' || isAppleDerivedHeartRateCategory(category);

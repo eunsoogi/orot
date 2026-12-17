@@ -1,3 +1,7 @@
+import {
+  createOverviewVisitPeriodEmptyProof,
+  visitPeriodHasData,
+} from './overviewVisitPeriodEmptyProof';
 import type { ResolveHealthContextWindow } from '../../healthEvidence/healthContext/availableWindow';
 import { providerDiagnostic } from '../../providers/diagnostics';
 import type { EvidenceReference } from '@orot/agent-runtime';
@@ -54,53 +58,66 @@ export function createVisitHealthContext(
         deletionGeneration: report.deletionGeneration,
       },
     });
-    return { item, limitations: report.limitations };
+    return {
+      item,
+      limitations: report.limitations,
+      hasData: visitPeriodHasData(report),
+    };
   };
-  return {
-    tool: {
-      ...source,
-      async search(request: Parameters<typeof source.search>[0]) {
-        const batch = await source.search(request);
-        if ('status' in batch) return batch;
-        const items: VisitQuestionEvidenceItem[] = [];
-        const gaps = new Set<string>();
-        let truncated = false;
-        for (const item of batch.items) {
-          if (request.signal.aborted)
-            throw new Error('The health period read was cancelled.');
-          const original = registry.resolve(item);
-          const current =
-            original && (await capture(original, item.content, request.signal));
-          if (!current)
-            throw new Error('The health period changed during retrieval.');
-          items.push(current.item);
-          // Reader caps and unsupported categories are real coverage gaps. Unknown future
-          // diagnostics must not silently become user-facing claims about missing records.
-          for (const limitation of current.limitations) {
-            if (
-              limitation === 'quantity_sensor_series_limit_reached' ||
-              limitation === 'medication_catalog_limit_reached'
-            ) {
-              gaps.add(limitation);
-              truncated = true;
-            } else if (
-              limitation ===
-              'unsupported_sleep_categories_excluded_from_duration'
-            )
-              gaps.add(limitation);
-          }
+  const forVisit = (dropConfirmedEmpty = false) => ({
+    ...source,
+    async search(request: Parameters<typeof source.search>[0]) {
+      const batch = await source.search(request);
+      if ('status' in batch) return batch;
+      const items: VisitQuestionEvidenceItem[] = [];
+      const gaps = new Set<string>();
+      let truncated = false;
+      for (const item of batch.items) {
+        if (request.signal.aborted)
+          throw new Error('The health period read was cancelled.');
+        const original = registry.resolve(item);
+        const current =
+          original && (await capture(original, item.content, request.signal));
+        if (!current)
+          throw new Error('The health period changed during retrieval.');
+        if (!dropConfirmedEmpty || current.hasData) items.push(current.item);
+        else if (current.limitations.length)
+          gaps.add('overview_empty_period_unconfirmed');
+        // Reader caps and unsupported categories are real coverage gaps. Unknown future
+        // diagnostics must not silently become user-facing claims about missing records.
+        for (const limitation of current.limitations) {
+          if (
+            limitation === 'quantity_sensor_series_limit_reached' ||
+            limitation === 'medication_catalog_limit_reached'
+          ) {
+            gaps.add(limitation);
+            truncated = true;
+          } else if (
+            limitation === 'unsupported_sleep_categories_excluded_from_duration'
+          )
+            gaps.add(limitation);
         }
-        return {
-          ...batch,
-          items,
-          coverage: batch.coverage.map(value => ({
-            ...value,
-            searchedSourceIds: items.map(item => item.sourceId),
-            gaps: [...new Set([...value.gaps, ...gaps])],
-            truncated: value.truncated || truncated,
-          })),
-        };
-      },
+      }
+      return {
+        ...batch,
+        items,
+        coverage: batch.coverage.map(value => ({
+          ...value,
+          searchedSourceIds: items.map(item => item.sourceId),
+          ...(dropConfirmedEmpty ? { returnedCount: items.length } : {}),
+          gaps: [...new Set([...value.gaps, ...gaps])],
+          truncated: value.truncated || truncated,
+        })),
+      };
+    },
+  });
+  const tool = forVisit();
+  return {
+    tool,
+    visitTools: {
+      healthContextTool: tool,
+      overviewHealthContextTool: forVisit(true),
+      captureOverviewEmptyPeriod: createOverviewVisitPeriodEmptyProof(read),
     },
     async reload(reference: EvidenceReference) {
       const scope = parseHealthContextScope(reference.locator);

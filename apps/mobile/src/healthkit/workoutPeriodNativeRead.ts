@@ -26,6 +26,9 @@ export type WorkoutPeriodResult =
       days?: readonly RecordsWorkoutDay[];
     };
 
+// Only exact native scheduling statuses and wrapper failures are transient.
+export type WorkoutBridgeRetryCause = 'busy' | 'timeout' | 'bridge_error';
+
 let nextCall = 0;
 const unavailable = { status: 'unavailable' } as const;
 const exactCohortPolicy = 'exact-visible-native-cohort';
@@ -43,7 +46,7 @@ export async function readWorkoutPeriodHeartRate(
   cohort: readonly PeriodWorkout[],
   signal: AbortSignal,
   contract?: WorkoutReadContract,
-  noteTransientBridgeFailure?: () => void,
+  noteTransientBridgeFailure?: (cause: WorkoutBridgeRetryCause) => void,
 ): Promise<WorkoutPeriodResult> {
   if (signal.aborted || Platform.OS !== 'ios') {
     trace.report('bridge', signal.aborted ? 'cancelled' : 'skipped');
@@ -87,8 +90,9 @@ export async function readWorkoutPeriodHeartRate(
     > & { status?: unknown };
     const status = (result as { status?: unknown }).status;
     if (status === 'unavailable') {
-      if ((result as { reason?: unknown }).reason === 'busy')
-        noteTransientBridgeFailure?.();
+      const reason = (result as { reason?: unknown }).reason;
+      if (reason === 'busy' || reason === 'timeout')
+        noteTransientBridgeFailure?.(reason);
       return reject('native_unavailable');
     }
     // Both available and emptyVisible strict replies prove complete visible cohort
@@ -172,7 +176,7 @@ export async function readWorkoutPeriodHeartRate(
       membershipRevision,
     };
   } catch {
-    if (!signal.aborted) noteTransientBridgeFailure?.();
+    if (!signal.aborted) noteTransientBridgeFailure?.('bridge_error');
     trace.report('bridge', signal.aborted ? 'cancelled' : 'failed');
     return unavailable;
   } finally {

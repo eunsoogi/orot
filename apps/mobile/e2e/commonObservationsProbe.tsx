@@ -17,7 +17,12 @@ export function CommonObservationsProbe() {
     TestEntrySettingsManager | undefined;
   const settings = manager?.settings ?? manager?.getConstants?.()?.settings;
   const recordsMode = settings?.OROT_RECORDS_WORKOUT_FIXTURE;
-  if (recordsMode === 'linked' || recordsMode === 'empty') {
+  // The deadline case uses the same synthetic authorization cohort as the other Records modes.
+  if (
+    recordsMode === 'linked' ||
+    recordsMode === 'empty' ||
+    recordsMode === 'deadline'
+  ) {
     return <HealthKitFixtureApp features={recordsWorkoutFeatures} />;
   }
   const recovery = settings?.OROT_HEALTH_FIXTURE_WORKOUT_RECOVERY;

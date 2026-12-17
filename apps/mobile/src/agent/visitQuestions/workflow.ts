@@ -2,11 +2,10 @@ import {
   visitTaskBudget,
   visitQuestionPromptFor,
 } from './compactVisitQuestionPrompt';
-import { bindScopedAppReads } from '../../aiFeatures/integration/scopedAppReads';
 import type { ExecutionConsentPort } from '@orot/agent-runtime';
 import { visitBaseConsentScope } from '../execution/inferenceConsentScopes';
 import { withMealRecordScope } from '../execution/conversationSettingsPermissions';
-import { runMultiAgentWorkflow } from '@orot/agent-runtime';
+import * as directVisit from './directOverviewVisitEvidence';
 import type {
   MultiAgentWorkflowOptions,
   OutboundProcessingRequest,
@@ -40,7 +39,6 @@ import { taggedVisitPeriodTool } from './taggedVisitPeriodTool';
 import { createOverviewVisitRecovery } from './overviewVisitRecovery';
 import { visitNativeToolDenialObserver } from './visitNativeToolDenialObserver';
 type ReadyContext = Extract<VisitQuestionContextResult, { status: 'ready' }>;
-/** Runs visit preparation through the shared handoff; consent precedes each remote payload. */
 export async function runVisitQuestionWorkflow(input: {
   readonly prepared: ReadyContext;
   readonly request?: string;
@@ -60,7 +58,6 @@ export async function runVisitQuestionWorkflow(input: {
     validate: (signal: AbortSignal) => Promise<boolean>,
   ) => EvidenceItem;
   readonly reservedPublicSearchCall?: boolean;
-  /** Its Conversation period tool may send meal text under the meal row. */
   readonly includesMeals?: boolean;
 }) {
   if (!input.selection)
@@ -102,10 +99,9 @@ export async function runVisitQuestionWorkflow(input: {
   }
   const recipient = remoteProcessing ? (requestedRecipient ?? '') : 'on-device';
   const budget = visitTaskBudget(selectedOption);
-  const overview = createOverviewVisitRecovery(input.directOverview === true);
-  const aliases = createVisitQuestionEvidenceAliases(
-    input.prepared.evidence.batch,
-  );
+  const overview = createOverviewVisitRecovery(input, remoteProcessing);
+  const { evidence } = input.prepared;
+  const aliases = createVisitQuestionEvidenceAliases(evidence.batch);
   const periodContent = new Map<string, string>();
   const mapToolEvent = input.registerToolSource
     ? createVisitToolEventMapper({
@@ -116,29 +112,29 @@ export async function runVisitQuestionWorkflow(input: {
     : undefined;
   const guidedTools =
     resolution.provider.capabilities.nativeVisitToolGuidance === true;
-  const healthContext = input.prepared.healthContextTool;
-  const tools = createVisitQuestionEvidenceSearchTools({
-    aliases,
-    searchEvidence: (query, maxEvidenceItems, sourceKind, signal, runtime) =>
-      input.prepared.searchEvidence(
-        query,
-        maxEvidenceItems,
-        sourceKind,
-        signal,
-        runtime,
-      ),
-    initialEvidenceCount: aliases.batch.items.length,
-    nativeQueryGuidance:
-      guidedTools && selectedOption.provider.capabilities.toolCalling === true,
-    maxEvidenceItems: budget.maxEvidenceItems,
-    // Local Foundation Models cannot generate the guided ISO regex. Keep strict local parsing.
-    healthContextTool: guidedTools
-      ? taggedVisitPeriodTool(healthContext, !remoteProcessing)
-      : healthContext,
-    generatedTools: input.generatedTools,
-    notePeriodEvidence: item =>
-      periodContent.set(item.evidenceId, item.content),
-  });
+  const buildTools = (healthContext: EvidenceSearchTool | undefined) =>
+    createVisitQuestionEvidenceSearchTools({
+      aliases,
+      searchEvidence: (query, maxEvidenceItems, sourceKind, signal, runtime) =>
+        input.prepared.searchEvidence(
+          query,
+          maxEvidenceItems,
+          sourceKind,
+          signal,
+          runtime,
+        ),
+      initialEvidenceCount: aliases.batch.items.length,
+      nativeQueryGuidance:
+        guidedTools &&
+        selectedOption.provider.capabilities.toolCalling === true,
+      maxEvidenceItems: budget.maxEvidenceItems,
+      healthContextTool: guidedTools
+        ? taggedVisitPeriodTool(healthContext, !remoteProcessing)
+        : healthContext,
+      generatedTools: input.generatedTools,
+      notePeriodEvidence: item =>
+        periodContent.set(item.evidenceId, item.content),
+    });
   const operationRunId = createQuestionIdentity();
   const legacyConsent = createExecutionConsentRegistry(
     input.confirmConsent ?? (async () => false),
@@ -150,7 +146,6 @@ export async function runVisitQuestionWorkflow(input: {
       modelId: input.selection.modelId,
       recipient: recipient!,
       remoteProcessing,
-      // Meal text moves the request to the exact meal row of the visit scope.
       consentScope: withMealRecordScope(
         visitBaseConsentScope(
           input.generatedTools?.some(
@@ -191,7 +186,7 @@ export async function runVisitQuestionWorkflow(input: {
       ),
     ),
     initialEvidence: aliases.batch,
-    tools,
+    tools: buildTools(input.prepared.healthContextTool),
     ...(input.prepared.store ? { store: input.prepared.store } : {}),
     consent: input.consent ?? legacyConsent,
     async revalidateEvidence(references, signal) {
@@ -209,8 +204,9 @@ export async function runVisitQuestionWorkflow(input: {
   };
   try {
     providerDiagnostic('visit', 'workflow', 'started');
-    const result = await runMultiAgentWorkflow(
-      { ...options, tools: bindScopedAppReads(options) },
+    const run = await directVisit.runVisitWithDirectEvidence(
+      options,
+      directVisit.overviewVisitPrefetch(input, buildTools, remoteProcessing),
       {
         ...(input.signal ? { signal: input.signal } : {}),
         ...(input.observer?.onProgress
@@ -219,27 +215,31 @@ export async function runVisitQuestionWorkflow(input: {
         ...(input.observer?.onTaskStreamEvent
           ? { onTaskStreamEvent: input.observer.onTaskStreamEvent }
           : {}),
-        onToolEvent: event => {
-          overview.observe(event);
+        onToolEvent: overview.observe(event =>
           input.observer?.onToolEvent?.(
             mapToolEvent ? mapToolEvent(event) : event,
-          );
-        },
+          ),
+        ),
       },
     );
+    if (run.kind === 'early') return run.early;
+    if (run.kind === 'stale')
+      return directVisit.staleVisitPrefetch(evidence.memoryStatus);
+    const { result } = run;
     reportWorkflowOutcome(
       'visit',
       result.status,
       'providerErrorCode' in result ? result.providerErrorCode : undefined,
       'reason' in result ? result.reason : undefined,
     );
-    const empty = overview.empty(result);
-    if (empty) return empty;
-    return await mapVisitQuestionWorkflowResult({
-      result,
-      aliases,
-      prepared: input.prepared,
-    });
+    return (
+      overview.empty(result) ??
+      (await mapVisitQuestionWorkflowResult({
+        result,
+        aliases,
+        prepared: input.prepared,
+      }))
+    );
   } catch (error) {
     reportProviderException('visit', error);
     throw error;

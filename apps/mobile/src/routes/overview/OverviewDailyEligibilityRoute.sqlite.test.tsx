@@ -28,7 +28,6 @@ import {
   identity,
 } from './testSupport/overviewDailyArtifactTestFixture';
 import { captureOverviewAppState } from './testSupport/overviewHeartForegroundFixture';
-
 jest.mock('../../ragConversation/ConversationSessionsContext', () => ({
   ...jest.requireActual('../../ragConversation/ConversationSessionsContext'),
   useConversationSessions: jest.fn(),
@@ -57,6 +56,7 @@ jest.mock('./OverviewMetrics', () => ({
             selection: [],
             metrics: {},
             quantityTruncated: false,
+            workoutRead: { status: 'reading' as const },
             retry: jest.fn(),
             save: jest.fn(),
           }}
