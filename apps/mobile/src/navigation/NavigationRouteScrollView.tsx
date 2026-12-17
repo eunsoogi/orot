@@ -28,11 +28,13 @@ import {
   type RouteScrollViewport,
 } from './navigationRouteScrollViewport';
 
+import type { createRouteDragScroll } from './createRouteDragScroll';
 import { useRouteScrollSuspension } from './useRouteScrollSuspension';
 
 interface NavigationRouteScrollPosition {
   readonly beginDragScroll: () =>
-    { release: () => void; edge: (y: number) => void } | undefined;
+    | { release: () => void; edge: ReturnType<typeof createRouteDragScroll> }
+    | undefined;
   readonly readOffset: () => number;
   readonly preserve: () => void;
   readonly restore: () => void;

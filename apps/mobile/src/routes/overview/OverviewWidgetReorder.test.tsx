@@ -160,7 +160,7 @@ test.each([320, 654])(
       await act(async () => grip().props.onResponderMove(pointer(160, 60)));
       offset = width === 320 ? 225 : 115;
       await tick();
-      expect(edge).toHaveBeenCalledWith(60);
+      expect(edge).toHaveBeenCalledWith(60, expect.any(Function));
       expect(
         screen.getByTestId('overview-widget-insertion-slot').props
           .accessibilityLabel,

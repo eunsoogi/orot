@@ -16,6 +16,7 @@ import {
   readOverviewDragGeometry,
   measureOverviewWidgetGrid,
   sameOverviewDragOrigin,
+  scrollWithinOverviewWidgetLane,
   type OverviewDragGeometry,
   type OverviewWidgetGridHost,
 } from './overviewWidgetGridMeasurement';
@@ -179,30 +180,31 @@ export function useOverviewWidgetReorder(
     if (edgeLease) {
       const tick = () => {
         if (state.current !== current) return;
-        setTarget(current, current.point);
-        if (state.current !== current) return;
-        edgeLease.edge(current.point.y);
+        const sample = readCurrentGeometry(current);
+        if (!sample) return stop();
+        setTarget(current, sample);
+        const { point } = current;
+        scrollWithinOverviewWidgetLane(edgeLease.edge, point, sample, () =>
+          current.point === point ? readCurrentGeometry(current) : undefined,
+        );
         current.raf = requestAnimationFrame(tick);
       };
       current.raf = requestAnimationFrame(tick);
     }
     return true;
   };
-  const readTarget = (current: Drag, point: Drag['point']) => {
+  const readCurrentGeometry = (current: Drag) => {
+    if (state.current !== current || !routeActive()) return;
     const sample = readGeometry(current);
-    if (
-      !routeActive() ||
-      !sample ||
-      !sameOverviewDragOrigin(current.origin, sample)
-    ) {
-      stop();
-      return;
-    }
-    return overviewDropTarget(current, point, width, sample);
+    return sample &&
+      state.current === current &&
+      routeActive() &&
+      sameOverviewDragOrigin(current.origin, sample)
+      ? sample
+      : undefined;
   };
-  const setTarget = (current: Drag, point: Drag['point']) => {
-    const target = readTarget(current, point);
-    if (state.current !== current) return;
+  const setTarget = (current: Drag, sample: OverviewDragGeometry) => {
+    const target = overviewDropTarget(current, current.point, width, sample);
     if (target === current.target) return;
     current.target = target;
     setPreview(
@@ -224,12 +226,10 @@ export function useOverviewWidgetReorder(
     }
     const point = { x: pointer.pageX, y: pointer.pageY };
     current.point = point;
-    if (!drop) {
-      setTarget(current, point);
-      return;
-    }
-    const target = readTarget(current, point);
-    if (state.current !== current) return;
+    const sample = readCurrentGeometry(current);
+    if (!sample) return stop();
+    if (!drop) return setTarget(current, sample);
+    const target = overviewDropTarget(current, point, width, sample);
     stop();
     if (target === undefined) return;
     const { from, captured, origin } = current;

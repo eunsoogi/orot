@@ -8,7 +8,7 @@ export function createRouteDragScroll(
   scrollTo: (offset: number) => void,
 ) {
   let pendingOffset: number | undefined;
-  return (pointerY: number) => {
+  return (pointerY: number, mayScroll?: () => boolean) => {
     if (!current() || !Number.isFinite(pointerY)) return;
     const view = readViewport();
     if (!view || pointerY < view.y || pointerY > view.y + view.height) return;
@@ -39,7 +39,8 @@ export function createRouteDragScroll(
         actual.x !== view.x ||
         actual.y !== view.y ||
         actual.height !== view.height ||
-        actual.width !== view.width
+        actual.width !== view.width ||
+        mayScroll?.() === false
       )
         return;
       const maximum = Math.max(0, contentHeight - view.height);

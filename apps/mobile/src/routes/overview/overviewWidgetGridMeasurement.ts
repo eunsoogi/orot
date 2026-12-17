@@ -5,6 +5,7 @@ import {
   pickOverviewWidgetInsertion,
   type overviewWidgetInsertionSlots,
 } from './overviewWidgetInsertionSlots';
+import type { createRouteDragScroll } from '../../navigation/createRouteDragScroll';
 import type { RouteScrollViewport } from '../../navigation/navigationRouteScrollViewport';
 
 /** The React ref resolves to the measured native host, not the View component. */
@@ -115,6 +116,7 @@ export function readOverviewDragGeometry(
   return {
     host,
     viewport,
+    edgeContent: content?.width === contentAfter?.width ? content : undefined,
     frame,
     renderedMarker,
     anchor: { x: frame.x - (content?.x ?? 0), y: frame.y - (content?.y ?? 0) },
@@ -138,6 +140,39 @@ export function sameOverviewDragOrigin(
     Math.abs(start.anchor.x - current.anchor.x) < 1 &&
     Math.abs(start.anchor.y - current.anchor.y) < 1
   );
+}
+
+/** The measured content and viewport authorize only a physical x lane. Do not
+ * impose the grid's vertical hit bounds on scrolling toward another row. */
+export function scrollWithinOverviewWidgetLane(
+  edge: ReturnType<typeof createRouteDragScroll>,
+  point: { readonly x: number; readonly y: number },
+  initial: OverviewDragGeometry,
+  recheck: () => OverviewDragGeometry | undefined,
+) {
+  const ownsColumn = ({ frame, viewport, edgeContent }: OverviewDragGeometry) =>
+    Boolean(
+      viewport &&
+      edgeContent &&
+      point.x >= Math.max(frame.x, viewport.x, edgeContent.x) &&
+      point.x <=
+        Math.min(
+          frame.x + frame.width,
+          viewport.x + viewport.width,
+          edgeContent.x + edgeContent.width,
+        ),
+    );
+  if (!ownsColumn(initial)) return;
+  edge(point.y, () => {
+    // Native content measurement may finish after this pointer has moved or
+    // after the route has retired. The lease must not scroll the old sample.
+    const current = recheck();
+    return (
+      !!current &&
+      initial.viewport?.offset === current.viewport?.offset &&
+      ownsColumn(current)
+    );
+  });
 }
 
 export function overviewDropTarget(
