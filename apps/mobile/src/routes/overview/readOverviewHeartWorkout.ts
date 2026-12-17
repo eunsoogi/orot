@@ -1,10 +1,8 @@
-import { createRecordRepository, type SqlDatabase } from '@orot/storage';
-import type {
-  PeriodWorkout,
-  WorkoutPeriod,
-} from '../../healthkit/workoutPeriodCohort';
+import type { PeriodWorkout } from '../../healthkit/workoutPeriodCohort';
+import { boundedOverviewWorkout } from './overviewWorkoutDeadline';
+import type { Read, PreviousWorkoutOwner } from './overviewWorkoutReadTypes';
+import { createRecordRepository } from '@orot/storage';
 import { workoutReadDiagnostics } from '../../healthkit/workoutReadDiagnostics';
-import type { WorkoutPeriodResult } from '../../healthkit/workoutPeriodNativeRead';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
 import {
   acquireWorkoutReadEpoch,
@@ -26,20 +24,6 @@ import {
 } from './readOverviewWorkoutChoicePeriod';
 
 export const unavailableOverviewWorkout = { status: 'unavailable' } as const;
-type Read = {
-  result: WorkoutPeriodResult;
-  recoveryOwnerCurrent?: () => boolean;
-  snapshotCurrent?: () => boolean;
-  recoverWorkoutOnForeground?: () => Promise<Read | undefined>;
-  retryWorkout?: () => Promise<Read | undefined>;
-};
-type PreviousWorkoutOwner = Readonly<{
-  database: SqlDatabase;
-  period: WorkoutPeriod;
-  cohort: readonly PeriodWorkout[];
-  choice: string | null;
-  nativeDeadlineRecovery?: true;
-}>;
 const trace = workoutReadDiagnostics('overview');
 const unavailable: Read = { result: unavailableOverviewWorkout };
 
@@ -52,6 +36,7 @@ export async function readOverviewHeartWorkout(
   previous?: PreviousWorkoutOwner,
   compatibilityReady?: Promise<boolean>,
   manualRetry = false,
+  admitted?: () => void,
 ): Promise<Read> {
   const { signal } = abort;
   const native = conversationExecutionNative();
@@ -129,9 +114,15 @@ export async function readOverviewHeartWorkout(
             observeReadCohort: value => {
               observed = value;
             },
-            admitNativeCohort: value =>
-              (priorChoice === undefined || observedChoice === priorChoice) &&
-              cohort.admit(value),
+            admitNativeCohort: value => {
+              if (
+                (priorChoice !== undefined && observedChoice !== priorChoice) ||
+                !cohort.admit(value)
+              )
+                return false;
+              admitted?.();
+              return true;
+            },
           });
         // The active database epoch and exact dispatched cohort fence this read.
         const resultCurrent = async () =>
@@ -198,22 +189,26 @@ export async function readOverviewHeartWorkout(
             if (recoveryClaimed || !owned()) return;
             recoveryClaimed = true;
             try {
-              if (!(await confirm()) || !liveOwner()) return;
-              if (
-                nativeDeadline &&
-                ((await native?.protectedDataAvailable()) !== true || !owned())
-              )
-                return;
-              return await readOverviewHeartWorkout(
-                abort,
-                parentCurrent,
-                now,
-                dispatchedOwner,
-                undefined,
-                manual,
-              );
+              return await boundedOverviewWorkout(abort, async admitted => {
+                if (!(await confirm()) || !liveOwner()) return;
+                if (
+                  nativeDeadline &&
+                  ((await native?.protectedDataAvailable()) !== true ||
+                    !owned())
+                )
+                  return;
+                return readOverviewHeartWorkout(
+                  abort,
+                  parentCurrent,
+                  now,
+                  dispatchedOwner,
+                  undefined,
+                  manual,
+                  admitted,
+                );
+              });
             } finally {
-              if (manual) recoveryClaimed = false;
+              if (manual && !nativeDeadline) recoveryClaimed = false;
             }
           };
           // Explicit retry uses the same guarded owner, selection and cohort.

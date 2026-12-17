@@ -128,7 +128,7 @@ test.each([
   let deadline: (() => void) | undefined;
   globalThis.setTimeout = new Proxy(stockSetTimeout, {
     apply(target, receiver, args) {
-      if (args[1] === 15_000 && mode === 'presentation deadline')
+      if (args[1] === 35_000 && mode === 'presentation deadline')
         deadline = args[0];
       return Reflect.apply(target, receiver, args);
     },

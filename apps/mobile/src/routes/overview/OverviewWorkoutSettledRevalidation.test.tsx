@@ -154,7 +154,6 @@ test('offers scoped section retry when a resumed workout revalidation times out'
       lane.transition(phase);
     });
   let interruptedRead: ReturnType<typeof lane.holdNativeQuery> | undefined;
-  let timedOutResume: ReturnType<typeof lane.holdNativeQuery> | undefined;
   try {
     expect(await screen.findByText('121 BPM')).toBeVisible();
     interruptedRead = lane.holdNativeQuery();
@@ -166,11 +165,16 @@ test('offers scoped section retry when a resumed workout revalidation times out'
 
     // Backgrounding pauses the in-flight revalidation; returning starts a
     // resumed read that times out and must expose the scoped section retry.
-    timedOutResume = lane.holdNativeQuery();
+    lane.queryWorkoutPeriodHeartRate.mockImplementationOnce(async q => {
+      await new Promise(resolve => setTimeout(resolve, 15_000));
+      return { ...resultFor(q), status: 'unavailable', reason: 'timeout' };
+    });
     await move('background');
     await move('active');
-    await act(async () => timedOutResume?.entered);
-    await act(() => jest.advanceTimersByTime(15_000));
+    await waitFor(() =>
+      expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(3),
+    );
+    await act(async () => jest.advanceTimersByTimeAsync(15_000));
 
     expect(await screen.findByTestId(sectionRetry)).toBeVisible();
     expect(screen.getByTestId(sectionError)).toHaveTextContent(
@@ -199,7 +203,6 @@ test('offers scoped section retry when a resumed workout revalidation times out'
     expect(lane.requestReadAuthorizations).not.toHaveBeenCalled();
   } finally {
     interruptedRead?.release(false);
-    timedOutResume?.release(false);
     await view.unmount();
     jest.useRealTimers();
     app.restore();

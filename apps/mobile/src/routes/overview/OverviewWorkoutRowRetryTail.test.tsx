@@ -199,7 +199,10 @@ test.each(['same owner', 'retired'] as const)(
       );
       return 'published';
     });
-    const held = lane.holdNativeQuery();
+    lane.queryWorkoutPeriodHeartRate.mockImplementationOnce(async q => {
+      await new Promise(resolve => setTimeout(resolve, 15_000));
+      return { ...resultFor(q), status: 'unavailable', reason: 'timeout' };
+    });
     const view = await render(
       <ConversationOverviewVisibility.Provider value={true}>
         <OverviewMetrics onEdit={jest.fn()} />
@@ -209,7 +212,7 @@ test.each(['same owner', 'retired'] as const)(
       await waitFor(() =>
         expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1),
       );
-      await act(() => jest.advanceTimersByTime(15_000));
+      await act(async () => jest.advanceTimersByTimeAsync(15_000));
       const action = await screen.findByTestId(retry);
       expect(
         screen.getByTestId('overview-fixture-ordinary-heart-value'),
@@ -222,14 +225,12 @@ test.each(['same owner', 'retired'] as const)(
       await fireEvent.press(action);
       if (mode === 'same owner') await screen.findByText(/120\s*BPM/u);
       else expect(screen.queryByText(/120\s*BPM/u)).toBeNull();
-      await act(async () => held.release(true));
       expect(screen.queryByTestId(retiredRowAction)).toBeNull();
       expect(ordinary).toHaveBeenCalledTimes(1);
       expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(
         mode === 'same owner' ? 2 : 1,
       );
     } finally {
-      held.release(true);
       await view.unmount();
       jest.useRealTimers();
       app.restore();

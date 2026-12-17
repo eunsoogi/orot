@@ -3,6 +3,7 @@ import {
   readOverviewHeartWorkout,
   unavailableOverviewWorkout,
 } from './readOverviewHeartWorkout';
+import { boundedOverviewWorkout } from './overviewWorkoutDeadline';
 import type { WorkoutPeriodResult } from '../../healthkit/workoutPeriodNativeRead';
 
 export type OverviewHeartWorkoutSnapshot = Readonly<{
@@ -10,7 +11,6 @@ export type OverviewHeartWorkoutSnapshot = Readonly<{
   retire: () => void;
   recoveryOwnerCurrent?: () => boolean;
   snapshotCurrent?: () => boolean;
-  timedOut?: boolean;
   retryWorkout?: () => Promise<OverviewHeartWorkoutSnapshot | undefined>;
   recoverWorkoutOnForeground?: () => Promise<
     OverviewHeartWorkoutSnapshot | undefined
@@ -27,34 +27,32 @@ export function createOverviewHeartGeneration(
 ) {
   const workoutOwner = new AbortController();
   const retire = () => workoutOwner.abort();
-  const ownerRetired = new Promise<undefined>(resolve => {
-    const cancel = () => {
-      retire();
-      resolve(undefined);
-    };
-    if (signal.aborted) cancel();
-    else signal.addEventListener('abort', cancel, { once: true });
-  });
+  if (signal.aborted) retire();
+  else signal.addEventListener('abort', retire, { once: true });
   const workout = observeColdOverview(
     'workoutHeart',
     'read',
     () =>
-      readOverviewHeartWorkout(
-        workoutOwner,
-        current,
-        now,
-        undefined,
-        compatibilityReady,
+      boundedOverviewWorkout(workoutOwner, admitted =>
+        readOverviewHeartWorkout(
+          workoutOwner,
+          current,
+          now,
+          undefined,
+          compatibilityReady,
+          false,
+          admitted,
+        ),
       ),
     read =>
-      read.result.status === 'available'
+      read?.result.status === 'available'
         ? 'ready'
-        : read.result.status === 'emptyVisible'
+        : read?.result.status === 'emptyVisible'
           ? 'verified-empty'
           : 'unavailable',
   );
   const snapshotOf = (
-    result: Awaited<typeof workout>,
+    result: NonNullable<Awaited<typeof workout>>,
   ): OverviewHeartWorkoutSnapshot => ({
     workout: result.result,
     retire,
@@ -80,28 +78,11 @@ export function createOverviewHeartGeneration(
   const settle = async (): Promise<
     OverviewHeartWorkoutSnapshot | undefined
   > => {
-    let timeout: ReturnType<typeof setTimeout> | undefined;
-    let timedOut = false;
-    try {
-      const result = await Promise.race([
-        workout,
-        ownerRetired,
-        new Promise<Awaited<typeof workout>>(resolve => {
-          timeout = setTimeout(() => {
-            timedOut = true;
-            retire();
-            resolve({ result: unavailableOverviewWorkout });
-          }, 15_000);
-        }),
-      ]);
-      return result && current() && !signal.aborted
-        ? timedOut
-          ? { ...snapshotOf(result), timedOut: true }
-          : snapshotOf(result)
-        : undefined;
-    } finally {
-      clearTimeout(timeout);
-    }
+    const result = await workout;
+    if (!current() || signal.aborted) return;
+    return result
+      ? snapshotOf(result)
+      : { workout: unavailableOverviewWorkout, retire };
   };
   return { now, retire, settled: settle() };
 }
