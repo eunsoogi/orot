@@ -8,12 +8,16 @@ import {
 } from 'react';
 import { NavigationContext } from '@react-navigation/native';
 import type { GestureResponderEvent } from 'react-native';
+import { ConversationOverviewVisibility } from '../../ragConversation/ConversationOverviewContent';
 import { useNavigationRouteScrollPosition } from '../../navigation/NavigationRouteScrollView';
 import type { RouteScrollViewport } from '../../navigation/navigationRouteScrollViewport';
 import {
   overviewDropTarget,
   sameOverviewViewport,
+  readOverviewDragGeometry,
   measureOverviewWidgetGrid,
+  sameOverviewDragOrigin,
+  type OverviewDragGeometry,
   type OverviewWidgetGridHost,
 } from './overviewWidgetGridMeasurement';
 import type { OverviewWidgetChoice } from './metricSelection';
@@ -31,11 +35,10 @@ type Drag = {
   readonly pointer: Pointer['identifier'];
   readonly slots: Slots;
   readonly captured: Capture;
-  readonly viewport?: RouteScrollViewport;
+  readonly origin: OverviewDragGeometry;
   readonly releaseScroll?: () => void;
-  frame?: { x: number; y: number; height: number; offset: number };
   raf?: number;
-  point?: { x: number; y: number };
+  point: { x: number; y: number };
   target?: number;
 };
 
@@ -51,9 +54,13 @@ export function useOverviewWidgetReorder(
   windowHeight: number,
 ) {
   const navigation = useContext(NavigationContext);
-  const [focused, setFocused] = useState(
-    () => navigation?.isFocused() ?? false,
-  );
+  const visible = useContext(ConversationOverviewVisibility);
+  const liveRoute = useRef({ navigation, visible });
+  liveRoute.current = { navigation, visible };
+  const routeActive = () =>
+    liveRoute.current.visible &&
+    liveRoute.current.navigation?.isFocused() === true;
+  const [focused, setFocused] = useState(() => navigation?.isFocused());
   useEffect(() => {
     if (!navigation) return;
     const update = () => setFocused(navigation.isFocused());
@@ -96,7 +103,16 @@ export function useOverviewWidgetReorder(
   }, [stop]);
   useLayoutEffect(
     () => invalidateGeometry(),
-    [focused, choices, width, fontScale, windowHeight, invalidateGeometry],
+    [
+      navigation,
+      focused,
+      visible,
+      choices,
+      width,
+      fontScale,
+      windowHeight,
+      invalidateGeometry,
+    ],
   );
 
   const move = async (
@@ -105,12 +121,13 @@ export function useOverviewWidgetReorder(
     captured = captureOverviewWidgetOwner().catch(() => undefined),
     viewport = scroll?.readViewport() ?? undefined,
   ) => {
-    if (!focused || from === to || saving.current) return;
+    if (!routeActive() || from === to || saving.current) return;
     const version = geometry.current;
     saving.current = true;
     setFailed(false);
     const routeCurrent = () =>
       mounted.current &&
+      routeActive() &&
       geometry.current === version &&
       sameOverviewViewport(scroll?.readViewport() ?? undefined, viewport);
     try {
@@ -131,70 +148,60 @@ export function useOverviewWidgetReorder(
     }
   };
 
+  const readGeometry = () =>
+    readOverviewDragGeometry(
+      () => grid.current,
+      scroll,
+      measureOverviewWidgetGrid,
+    );
+
+  const canStart = () =>
+    Boolean(routeActive() && !saving.current && !state.current);
   const begin = (from: number, pointer: Pointer, slots: Slots) => {
-    if (
-      !focused ||
-      saving.current ||
-      state.current ||
-      !slots[from] ||
-      pointer.touches.length !== 1
-    )
+    if (!canStart() || !slots[from] || pointer.touches.length !== 1)
       return false;
-    const viewport = scroll?.readViewport() ?? undefined;
-    if (scroll && !viewport) return false;
+    const origin = readGeometry();
+    if (!origin) return false;
     const edgeLease = scroll?.beginDragScroll();
     const current: Drag = {
       from,
       captured: captureOverviewWidgetOwner().catch(() => undefined),
       pointer: pointer.identifier,
       slots,
-      viewport,
+      origin,
       releaseScroll: edgeLease?.release ?? scroll?.suspendScroll(),
       point: { x: pointer.pageX, y: pointer.pageY },
     };
     state.current = current;
-    measureOverviewWidgetGrid(
-      grid.current,
-      (_x, _y, _width, height, pageX, pageY) => {
-        if (state.current !== current) return;
-        if (!Number.isFinite(height) || height <= 0) {
-          stop();
-          return;
-        }
-        current.frame = {
-          x: pageX,
-          y: pageY,
-          height,
-          offset: scroll?.readOffset() ?? 0,
-        };
-        current.target = from;
-        setPreview({ from, slot: slots[from]! });
-      },
-    );
+    current.target = from;
+    setPreview({ from, slot: slots[from]! });
     if (edgeLease) {
       const tick = () => {
-        if (
-          state.current !== current ||
-          !sameOverviewViewport(
-            scroll?.readViewport() ?? undefined,
-            current.viewport,
-          )
-        ) {
-          if (state.current === current) stop();
-          return;
-        }
-        if (current.point && current.frame) {
-          edgeLease.edge(current.point.y);
-          setTarget(current, current.point);
-        }
+        if (state.current !== current) return;
+        setTarget(current, current.point);
+        if (state.current !== current) return;
+        edgeLease.edge(current.point.y);
         current.raf = requestAnimationFrame(tick);
       };
       current.raf = requestAnimationFrame(tick);
     }
     return true;
   };
-  const setTarget = (current: Drag, point: NonNullable<Drag['point']>) => {
-    const target = overviewDropTarget(current, point, width, scroll);
+  const readTarget = (current: Drag, point: Drag['point']) => {
+    const sample = readGeometry();
+    if (
+      !routeActive() ||
+      !sample ||
+      !sameOverviewDragOrigin(current.origin, sample)
+    ) {
+      stop();
+      return;
+    }
+    return overviewDropTarget(current, point, width, sample);
+  };
+  const setTarget = (current: Drag, point: Drag['point']) => {
+    const target = readTarget(current, point);
+    if (state.current !== current) return;
     if (target === current.target) return;
     current.target = target;
     setPreview(
@@ -207,7 +214,7 @@ export function useOverviewWidgetReorder(
     const current = state.current;
     if (!current) return;
     if (
-      !focused ||
+      !routeActive() ||
       pointer.identifier !== current.pointer ||
       pointer.touches.length > 1
     ) {
@@ -220,12 +227,12 @@ export function useOverviewWidgetReorder(
       setTarget(current, point);
       return;
     }
-    const target = overviewDropTarget(current, point, width, scroll);
+    const target = readTarget(current, point);
+    if (state.current !== current) return;
     stop();
-    if (target !== undefined)
-      move(current.from, target, current.captured, current.viewport).catch(
-        () => {},
-      );
+    if (target === undefined) return;
+    const { from, captured, origin } = current;
+    move(from, target, captured, origin.viewport).catch(() => {});
   };
   return {
     grid,
@@ -236,6 +243,6 @@ export function useOverviewWidgetReorder(
     stop,
     invalidateGeometry,
     move,
-    canStart: () => focused && !saving.current && !state.current,
+    canStart,
   };
 }
