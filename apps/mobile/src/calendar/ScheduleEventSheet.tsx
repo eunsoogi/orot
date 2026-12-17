@@ -1,3 +1,4 @@
+import { FloatingModalActionHeader } from '../layout/FloatingModalActionHeader';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppSymbol } from '../layout/AppSymbol';
@@ -66,7 +67,7 @@ function ScheduleEventSheetBody({
   fullWindow,
 }: ScheduleEventSheetProps & { readonly fullWindow: boolean }) {
   const insets = useSafeAreaInsets();
-  const rail = useMeasuredModalCloseRail(0, fullWindow);
+  const rail = useMeasuredModalCloseRail(0);
   const closeControl = (
     <Pressable
       accessibilityRole="button"
@@ -75,7 +76,7 @@ function ScheduleEventSheetBody({
       onPress={close}
       testID="schedule-event-sheet-close"
     >
-      {fullWindow ? (
+      {fullWindow || rail ? (
         <AppSymbol name="xmark" size={20} />
       ) : (
         <View accessible={false} pointerEvents="none" style={styles.grabber} />
@@ -98,7 +99,17 @@ function ScheduleEventSheetBody({
           rail?.content,
         ]}
       >
-        {!rail && closeControl}
+        {!rail &&
+          (fullWindow ? (
+            <FloatingModalActionHeader
+              includeSideInsets
+              label={navigationText.close.accessibilityLabel}
+              onPress={close}
+              testID="schedule-event-sheet-close"
+            />
+          ) : (
+            closeControl
+          ))}
         <ScrollView contentContainerStyle={styles.content}>
           <Text accessibilityRole="header" style={styles.title}>
             {event ? titleFor(event) : formatCalendarDate(date)}

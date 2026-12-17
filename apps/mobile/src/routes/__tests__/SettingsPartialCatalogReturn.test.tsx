@@ -32,7 +32,7 @@ test('returns from Schedule with an exact saved Conversation row beside a partia
   const row = (title: string) =>
     systemChoices(modelId).find(item => item.label === title);
   await waitFor(() => expect(row(cachedTitle)).toBeDefined());
-  await openFeatureModelChoices('calendar', 'OpenAI API - Decisions');
+  await openFeatureModelChoices('calendar', 'OpenAI API (Decisions)');
   await waitFor(() =>
     expect(screen.getByTestId('calendar-model-refresh')).toBeEnabled(),
   );

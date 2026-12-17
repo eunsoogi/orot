@@ -1,7 +1,7 @@
 import { createVoiceConsentIdentity } from './voiceConsentIdentity';
 import { createConsentGeneration } from '../agent/execution/consentGeneration';
 import { createVoiceCatalogDisplayStore } from './voiceCatalogDisplayStore';
-import { supportedMenuResponsesModelIds } from '../providers/openAiResponses/openAiResponsesIdentity';
+import { menuResponsesCatalogIds } from '../providers/openAiResponses/openAiResponsesIdentity';
 import { validVoiceModel } from './voiceModels';
 import {
   legacyVoiceCredentials,
@@ -44,7 +44,7 @@ export function createVoiceSettingsStore(input: {
     read,
     enqueue,
     catalogPurpose: 'meal-menu',
-    acceptedIds: supportedMenuResponsesModelIds,
+    acceptedIds: menuResponsesCatalogIds,
   });
   async function readOwnedApiKey(
     expectedRevision: number,
@@ -76,7 +76,6 @@ export function createVoiceSettingsStore(input: {
     currentRevision: () => accountRevision,
     beginMutation: () => input.beginSettingsMutation(false),
   });
-
   const readAfterSettings = async () => {
     await saving.catch(() => undefined);
     return paired.readEffective();
@@ -98,6 +97,7 @@ export function createVoiceSettingsStore(input: {
     ...consentIdentity,
     stageVoicePair: paired.stageVoicePair,
     loadCommittedVoicePair: paired.loadCommittedVoicePair,
+    saveCommittedVoicePairPreferences: paired.saveCommittedVoicePairPreferences,
     legacyVoiceRollbackEpoch: paired.legacyVoiceRollbackEpoch,
     activateVoicePair: paired.activateVoicePair,
     captureVoicePairPublication: paired.captureVoicePairPublication,
@@ -224,7 +224,7 @@ export function createVoiceSettingsStore(input: {
       }
     },
     /** The photo adapter calls this only after a current Menu grant and catalog proof. */
-    menuResponsesCredentials: readOwnedApiKey,
+    responsesCredentials: readOwnedApiKey,
     loadMenuResponsesCatalog: menuCatalog.loadDisplayModelCatalog,
     async refreshMenuResponsesCatalog(
       signal: AbortSignal,

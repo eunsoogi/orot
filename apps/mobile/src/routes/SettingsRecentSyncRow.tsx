@@ -21,7 +21,7 @@ export function SettingsRecentSyncRow({
 }: {
   readonly id: string;
   readonly title: string;
-  readonly state: HealthKitSyncFeatureState;
+  readonly state: HealthKitSyncFeatureState | 'disabled';
   readonly children?: ReactNode;
   readonly selection?: {
     readonly id: string;

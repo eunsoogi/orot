@@ -1,7 +1,10 @@
 import type { NavigationContentFrame } from './navigationContentFrame';
 import { useContext } from 'react';
 import type { EdgeInsets } from 'react-native-safe-area-context';
-import { hasNavigationDuoGeometry } from './navigationDuoGeometry';
+import {
+  navigationActionPlacement,
+  navigationPageActionPlacement,
+} from './navigationDuoGeometry';
 import type {
   NavigationGeometryRect,
   NavigationGeometrySnapshot,
@@ -30,7 +33,10 @@ export function useCompactChromeGeometry(
   safeArea: EdgeInsets | null,
 ) {
   const keyboard = useContext(DockedKeyboardContext);
-  const directCount = compact
+  const compactPageOwner =
+    compact &&
+    navigationPageActionPlacement(geometry, layout.placement) === 'header';
+  const directCount = compactPageOwner
     ? compactRailActionCount(
         layout,
         compact,
@@ -38,7 +44,9 @@ export function useCompactChromeGeometry(
       )
     : 0;
   const pages = compact?.pages ?? [];
-  const inline = pages.slice(directCount);
+  // A side rail owns registered controls only when admitted. Settings and
+  // Back retain their independent behavior.
+  const inline = compactPageOwner ? pages.slice(directCount) : [];
   const width =
     physical?.width ??
     fallbackWidth ??
@@ -71,7 +79,7 @@ export function useCompactChromeGeometry(
     : fitsRailAlone
       ? pages.slice(0, directCount)
       : [];
-  const commit = compact
+  const commit = compactPageOwner
     ? navigationDirectCommitPlan({
         actions: pages,
         directBottom,
@@ -106,6 +114,7 @@ export function useCompactChromeGeometry(
     floatingSettings: {
       viewport: title.viewport,
       measureTitle: title.measureTitle,
+      // The route body already starts below measured registered top actions.
       clearBelow: compact?.settings
         ? Math.max(
             0,
@@ -125,9 +134,11 @@ export function useCompactChromeGeometry(
     topPages,
     chrome: {
       moveSettings: Boolean(compact),
-      directCount: compact ? directCount : null,
+      directCount: compactPageOwner ? directCount : null,
       commit,
-      hideBack: Boolean(compact && !hasNavigationDuoGeometry(geometry)),
+      hideBack: Boolean(
+        compact && navigationActionPlacement(geometry) === 'header',
+      ),
     },
     frame: {
       position: 'absolute' as const,

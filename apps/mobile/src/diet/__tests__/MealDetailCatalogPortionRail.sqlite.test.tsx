@@ -80,7 +80,8 @@ test.each(cases)(
           viewportBounds: { ...base.windowBounds, height: 80 },
         });
       }
-      expect(dock()).toHaveProp('layoutMode', 'bottom');
+      expect(screen.queryByTestId('diet-food-editor-back-surface')).toBeNull();
+      expect(screen.getByTestId('floating-modal-action-overlay')).toBeVisible();
       expect(bodySave('getByRole')).toBeEnabled();
       await act(() =>
         staleAction({ nativeEvent: { id: 'page:save-food-portion' } }),
@@ -118,10 +119,8 @@ test('compact existing portion keeps the original body Save', async () => {
   const fixture = await mountMeal();
   try {
     await openPortion();
-    expect(screen.getByTestId('diet-food-editor-back-surface')).toHaveProp(
-      'layoutMode',
-      'bottom',
-    );
+    expect(screen.queryByTestId('diet-food-editor-back-surface')).toBeNull();
+    expect(screen.getByTestId('floating-modal-action-overlay')).toBeVisible();
     expect(screen.queryByTestId('diet-food-portion-rail-save')).toBeNull();
     expect(bodySave('getByRole')).toBeEnabled();
   } finally {

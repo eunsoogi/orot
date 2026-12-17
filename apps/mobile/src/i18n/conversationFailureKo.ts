@@ -30,8 +30,7 @@ export const conversationFailureKo = {
     '진료 예약을 확인할 수 없어요. 일정에서 예정된 진료를 확인하고 다시 시도해 주세요.',
   'ragConversation.failureVisitSavedUnavailable':
     '저장된 진료 질문을 확인하지 못했어요. 다시 불러온 뒤 시도해 주세요.',
-  'ragConversation.failureBudget':
-    '질문을 한 번에 처리하지 못했어요. 질문을 나누어 다시 시도해 주세요.',
+  'ragConversation.failureBudget': '요청을 처리하는 중 한도에 도달했어요.',
   'ragConversation.possibilityContextLimit':
     '이 요청은 선택한 모델이 한 번에 처리할 수 있는 범위를 넘었어요.',
 } as const;

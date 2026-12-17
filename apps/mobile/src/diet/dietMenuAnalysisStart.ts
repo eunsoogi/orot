@@ -17,7 +17,11 @@ export async function prepareDietMenuAnalysis(
   const gate = await ports
     .check(request.trigger)
     .catch(() => ({ status: 'unavailable' }) as const);
-  if (gate.status !== 'ready' && gate.status !== 'consent_required')
+  // Registration saves without analysis unless the current transfer is already authorized.
+  if (
+    gate.status !== 'ready' &&
+    !(request.trigger === 'manual' && gate.status === 'consent_required')
+  )
     return false;
   if (!current()) return false;
   session.update({ analysis: { ...request, gate } });

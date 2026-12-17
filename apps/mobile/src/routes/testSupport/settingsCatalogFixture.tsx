@@ -96,6 +96,30 @@ export function settingsCatalogFixture() {
     modelId: 'gpt-6-luna',
   });
   let grantCurrent = true;
+  const savedPreferences = {
+    schema: 1,
+    language: 'ko',
+    voice: 'noeul',
+  } as const;
+  const committedEpoch = epoch;
+  const responsesGeneration = 'c'.repeat(64);
+  jest
+    .mocked(voiceSettingsStore.loadCommittedVoicePair)
+    .mockImplementation(async () =>
+      grantCurrent && epoch === committedEpoch
+        ? {
+            pair: {
+              version: 1,
+              speechModel: 'gpt-live-1.1',
+              backendModel: 'gpt-6-sol',
+              credentialEpoch: committedEpoch,
+              voiceGeneration: 'a'.repeat(64),
+              responsesGeneration,
+            },
+            preferences: savedPreferences,
+          }
+        : null,
+    );
   let invalidateGrant: (() => void) | undefined;
   jest.mocked(loadLiveResponsesSettings).mockResolvedValue({
     kind: 'active',
@@ -103,9 +127,9 @@ export function settingsCatalogFixture() {
     nativeGrant: {
       backendModel: 'gpt-6-sol',
       grantID: 'synthetic',
-      generation: 'synthetic',
+      generation: responsesGeneration,
     },
-    savedPreferences: { schema: 1, language: 'ko', voice: 'noeul' },
+    savedPreferences,
     current: () => grantCurrent,
     subscribe: listener => {
       invalidateGrant = listener;

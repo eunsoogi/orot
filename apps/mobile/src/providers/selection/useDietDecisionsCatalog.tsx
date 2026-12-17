@@ -5,6 +5,10 @@ import { t } from '../../i18n';
 import { voiceSettingsStore as voice } from '../../voiceSettings/voiceSettingsStore';
 import { calendarDecisionsCatalogIds } from '../calendarDecisions/calendarDecisionsIdentity';
 import { createMealPhotoDecisionsOption } from '../calendarDecisions/mealPhotoDecisionsAdapter';
+import {
+  loadCatalogDietDecisionsOption,
+  subscribeCatalogDietDecisions,
+} from '../apiKey/closedDecisions/dietPhotoAdapter';
 import type { ProviderSelectionOption } from './types';
 
 /** Fresh metadata belongs to one account generation. No network call happens
@@ -93,14 +97,47 @@ function useDietDecisionsCatalog(enabled: boolean) {
   };
 }
 
+function useCatalogDietDecisions(enabled: boolean) {
+  const [option, setOption] = useState<ProviderSelectionOption>();
+  useEffect(() => {
+    if (!enabled) return;
+    let retired = false;
+    let generation = 0;
+    const refresh = () => {
+      const current = ++generation;
+      setOption(undefined);
+      loadCatalogDietDecisionsOption().then(
+        next => {
+          if (!retired && generation === current) setOption(next);
+        },
+        () => undefined,
+      );
+    };
+    const stop = subscribeCatalogDietDecisions(refresh);
+    refresh();
+    return () => {
+      retired = true;
+      stop();
+    };
+  }, [enabled]);
+  return enabled ? option : undefined;
+}
+
 /** Compose with the shared selector; no control or route is added to Menu. */
 export function useDietDecisionsPicker(
   enabled: boolean,
   base: readonly ProviderSelectionOption[],
 ) {
   const decisions = useDietDecisionsCatalog(enabled);
+  const closedCatalogOption = useCatalogDietDecisions(enabled);
   return {
-    options: enabled ? [...base, ...decisions.options] : base,
+    options: enabled
+      ? [
+          ...base,
+          ...decisions.options,
+          ...(closedCatalogOption ? [closedCatalogOption] : []),
+        ]
+      : base,
     pickerProps: {
       extraFamily: decisions.connected
         ? { id: 'calendar-decisions', label: calendarDecisionsProviderLabel }

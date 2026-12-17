@@ -1,3 +1,4 @@
+import { appColors } from '../../layout/appColors';
 import { StyleSheet } from 'react-native';
 import { appSpacing } from '../../layout/appSpacing';
 import { appFontSizes, appLineHeights } from '../../layout/appTypography';
@@ -44,23 +45,21 @@ export const visitQuestionReviewStyles = StyleSheet.create({
     paddingVertical: appSpacing.sm,
   },
   questionInput: {
-    borderColor: '#94a3b8',
-    borderRadius: appRadii.md,
-    borderWidth: 1,
-    color: '#0f172a',
+    flex: 1,
+    minWidth: 0,
+    color: appColors.text,
     fontSize: appFontSizes.body,
     minHeight: 58,
-    padding: appSpacing.compact,
+    paddingVertical: appSpacing.compact,
     textAlignVertical: 'top',
   },
   rationaleInput: {
-    borderColor: '#cbd5e1',
-    borderRadius: appRadii.md,
-    borderWidth: 1,
-    color: '#334155',
+    flex: 1,
+    minWidth: 0,
+    color: appColors.secondary,
     fontSize: appFontSizes.subhead,
     minHeight: 48,
-    padding: appSpacing.compact,
+    paddingVertical: appSpacing.compact,
     textAlignVertical: 'top',
   },
   priorityButton: {

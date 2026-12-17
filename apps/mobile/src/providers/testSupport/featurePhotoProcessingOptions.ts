@@ -3,10 +3,11 @@ import { installNativeModule } from '../../../test-support/installNativeModule';
 import { voiceSettingsStore } from '../../voiceSettings/voiceSettingsStore';
 import { apiCredentialMutation } from '../../voiceSettings/voiceConsentIdentity';
 import { createMealPhotoDecisionsOption } from '../calendarDecisions/mealPhotoDecisionsAdapter';
+import { loadConversationResponsesOptions } from '../openAiResponses/openAiResponsesConversationOptions';
 import { loadMenuResponsesOptions } from '../openAiResponses/openAiResponsesMenuAdapter';
 
 /** Catalog entries only. Neither this fixture nor the option registers a grant. */
-export async function featurePhotoProcessingOptions() {
+export async function featureResponsesProcessingOptions() {
   const restoreDecisions = installNativeModule('CalendarDecisionsTransport', {
     postMealPhotos: jest.fn(),
     cancel: jest.fn(),
@@ -31,7 +32,12 @@ export async function featurePhotoProcessingOptions() {
     if (!diet) throw new Error('Missing legitimate Diet Decisions option.');
     const menu = await loadMenuResponsesOptions({ connected: true, revision });
     expect(menu).toHaveLength(1);
-    return [diet, ...menu];
+    const conversation = await loadConversationResponsesOptions({
+      connected: true,
+      revision,
+    });
+    expect(conversation).toHaveLength(1);
+    return [diet, ...menu, ...conversation];
   } finally {
     restoreResponses();
     restoreDecisions();

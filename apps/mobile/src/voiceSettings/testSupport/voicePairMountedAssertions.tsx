@@ -9,7 +9,6 @@ const model = { backendModel: 'gpt-6-sol' } as const;
 const legacyTools = {
   ...model,
   kind: 'consent-required',
-  hasGrant: true,
 } as const;
 const grant = { ...model, grantID: 'synthetic-model', generation: 'synthetic' };
 const activeTools = { kind: 'active', nativeGrant: grant } as const;
@@ -96,7 +95,6 @@ export async function assertVerifiedVoicePairRows(
     if (mode === 'revoked') {
       jest.mocked(loadLiveResponsesSettings).mockResolvedValue({
         ...legacyTools,
-        hasGrant: false,
         credentialEpoch: 'a'.repeat(64),
         savedPreferences: { schema: 1, language: 'ko', voice: 'noeul' },
         current: () => true,

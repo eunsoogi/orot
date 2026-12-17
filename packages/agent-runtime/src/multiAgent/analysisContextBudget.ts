@@ -73,11 +73,40 @@ export function fitsAnalysisContext(
   contextWindowTokens = ANALYSIS_CONTEXT_TOKENS,
   selectedWindowTokens = ANALYSIS_CONTEXT_TOKENS,
 ): boolean {
-  const configured = request.maxOutputTokens ?? ANALYSIS_RESPONSE_RESERVE;
-  if (!Number.isSafeInteger(configured) || configured <= 0) return false;
   const window = analysisContextWindow(contextWindowTokens, selectedWindowTokens);
-  if (window === undefined) return false;
-  const reserve = Math.max(ANALYSIS_RESPONSE_RESERVE, configured);
+  return window !== undefined && fitsAnalysisWindow(request, window);
+}
+
+/** The compact report contract is shared; the local SDK ceiling is not a
+ * capability of a remote model. Use only selection/adapter limits actually
+ * declared for that request. Without either, the remote adapter is authoritative. */
+export function fitsRoutedAnalysisContext(
+  request: LanguageModelRequest,
+  remoteProcessing: boolean,
+  adapterWindow?: number,
+  selectedWindow?: number,
+): boolean {
+  if (!remoteProcessing) return fitsAnalysisContext(request, adapterWindow, selectedWindow);
+  if (analysisOutputReserve(request) === undefined) return false;
+  const windows = [adapterWindow, selectedWindow].filter(
+    (window): window is number => window !== undefined,
+  );
+  return (
+    windows.length === 0 ||
+    (windows.every((window) => Number.isSafeInteger(window) && window > 0) &&
+      fitsAnalysisWindow(request, Math.min(...windows)))
+  );
+}
+
+function analysisOutputReserve(request: LanguageModelRequest): number | undefined {
+  const configured = request.maxOutputTokens ?? ANALYSIS_RESPONSE_RESERVE;
+  if (!Number.isSafeInteger(configured) || configured <= 0) return undefined;
+  return Math.max(ANALYSIS_RESPONSE_RESERVE, configured);
+}
+
+function fitsAnalysisWindow(request: LanguageModelRequest, window: number): boolean {
+  const reserve = analysisOutputReserve(request);
+  if (reserve === undefined) return false;
   const messages = estimatedMessagesTokens(request.messages);
   const contract = { ...request };
   Reflect.deleteProperty(contract, 'messages');

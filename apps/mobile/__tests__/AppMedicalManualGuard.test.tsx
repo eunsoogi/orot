@@ -1,3 +1,4 @@
+import { reportOrdinaryPhoneGeometry } from '../test-support/reportOrdinaryPhoneGeometry';
 import {
   requestSharedBack,
   expectSharedBackEnabled,
@@ -53,8 +54,10 @@ test.each([false, true])(
       screen.getByTestId('appointment-clinic-input'),
       '새봄의원',
     );
-    if (compactChrome)
+    if (compactChrome) {
+      await reportOrdinaryPhoneGeometry();
       expect(screen.queryByTestId('navigation-back')).toBeNull();
+    }
     expect(getSharedBack().kind).toBe(compactChrome ? 'gesture' : 'visible');
     await requestSharedBack();
     await waitFor(() => expect(alert).toHaveBeenCalledTimes(1));

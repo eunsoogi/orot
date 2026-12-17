@@ -1,5 +1,5 @@
+import { saveAutoSyncStatusReceipt } from './autoSyncStatusReceipt';
 import { beginAggregateSyncStatus } from './aggregateSyncStatusOrder';
-import { reportHealthImportDiagnostic } from './healthImportDiagnostic';
 import { reportHealthSyncTiming } from './syncTimingDiagnostic';
 import {
   bindHealthKitSyncResultProgress,
@@ -8,7 +8,6 @@ import {
 } from './syncProgress';
 import {
   healthKitAutoSyncFeatures,
-  saveHealthKitAutoSyncStatus,
   type HealthKitAutoSyncFeature,
 } from './autoSyncCheckpoint';
 import type {
@@ -215,31 +214,23 @@ async function runPasses(
   if (activeRuns.get(options.repository) === run) {
     activeRuns.delete(options.repository);
   }
-  const settled = await saveStatus(result, options, run.settleStatus);
+  const settled = await saveAutoSyncStatusReceipt(
+    result,
+    options,
+    run.settleStatus,
+    run.publish,
+  );
+  if (!settled) {
+    const retired = {
+      status: 'skipped' as const,
+      attemptedFeatures: result.attemptedFeatures,
+    };
+    bindHealthKitSyncResultProgress(retired, run.publish, false);
+    run.publish({ type: 'runRetired' });
+    return retired;
+  }
   // Publish only if no later shared progress owner took over while this write settled.
   bindHealthKitSyncResultProgress(settled, run.publish);
   run.publish({ type: 'runSettled', status: settled.status });
   return settled;
-}
-
-async function saveStatus(
-  result: HealthKitAutoSyncResult,
-  options: RunHealthKitAutoSyncOptions,
-  settleStatus: ActiveRun['settleStatus'],
-): Promise<HealthKitAutoSyncResult> {
-  if (result.status === 'skipped') return result;
-  try {
-    // Settings can recover from the most recent status without exposing health rows or grant state.
-    await saveHealthKitAutoSyncStatus(
-      options.repository,
-      result.status,
-      options.now,
-      undefined,
-      settleStatus,
-    );
-  } catch {
-    reportHealthImportDiagnostic('status_write_failed');
-    return { status: 'retryable', attemptedFeatures: result.attemptedFeatures };
-  }
-  return result;
 }

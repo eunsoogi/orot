@@ -131,6 +131,10 @@ export const dietKo = {
   'diet.menuFind.openModelSettings': '모델 설정 열기',
   'diet.menu.aiBadge': 'AI',
   'diet.menu.aiItem': 'AI가 찾은 메뉴, {name}',
+  'settings.dietRecordSharing.onDevice': '기기 안에서만 기록을 사용해요.',
+  'settings.dietRecordSharing.checking': '공유 설정을 확인하는 중이에요.',
+  'settings.dietRecordSharing.unavailable':
+    '지금은 공유 상태를 확인할 수 없어요.',
   'settings.dietRecordSharing.partial':
     '일부 분석에 식단 기록 공유가 켜져 있어요.',
   'settings.dietRecordSharing.turnOff': '식단 기록 공유 끄기',
@@ -140,7 +144,7 @@ export const dietKo = {
     '식단 기록 공유 설정을 저장하지 못했어요. 다시 시도해 주세요.',
   'settings.dietMenuAuto.title': '식사를 등록할 때 메뉴 자동 분석',
   'settings.dietMenuAuto.info':
-    '새 식사를 등록하면 저장한 사진(식사당 최대 3장)을 선택한 AI로 보내 메뉴 이름을 자동으로 채워요. 위치, 시각, 인원, 건강 기록은 보내지 않아요.',
+    '식사를 등록하면 AI가 저장한 사진을 식사당 최대 3장까지 분석해 메뉴 이름을 채워요.',
   'settings.dietMenuAuto.checking': '메뉴 자동 분석 설정을 확인하는 중…',
   'settings.dietMenuAuto.pending': '다음 등록 때 전송 동의를 확인해요.',
   'settings.dietMenuAuto.disable': '자동 분석 끄기',

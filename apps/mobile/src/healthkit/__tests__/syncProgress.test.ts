@@ -67,7 +67,7 @@ test('the runner emits one start and one settle per requested category, in order
     { type: 'featureStarted', feature: 'heartRate' },
     { type: 'featureSettled', feature: 'heartRate', outcome: 'retryable' },
     { type: 'featureStarted', feature: 'steps' },
-    { type: 'featureSettled', feature: 'steps', outcome: 'complete' },
+    { type: 'featureSettled', feature: 'steps', outcome: 'noChange' },
     { type: 'runSettled', status: 'retryable' },
   ]);
   expect(getHealthKitSyncProgress()).toEqual({
@@ -76,7 +76,7 @@ test('the runner emits one start and one settle per requested category, in order
     runSettlement: { status: 'retryable' },
     features: [
       { feature: 'heartRate', state: 'retryable' },
-      { feature: 'steps', state: 'complete' },
+      { feature: 'steps', state: 'noChange' },
     ],
     succeededCount: 1,
     failedCount: 1,
@@ -129,7 +129,7 @@ async function readsWithoutWaiting(
   return { repository, options };
 }
 
-test('a category whose request marker cannot be read counts as a failed unit', async () => {
+test('an unreadable request marker is not a confirmed read or an opt-out', async () => {
   const { repository, options } = await readsWithoutWaiting([
     'heartRate',
     'steps',
@@ -144,14 +144,14 @@ test('a category whose request marker cannot be read counts as a failed unit', a
   await expect(runHealthKitAutoSync(options)).resolves.toMatchObject({
     status: 'retryable',
   });
-  // Progress must not reach 100% while a unit is still failing.
+  // It is not a completed or failed HealthKit attempt.
   expect(getHealthKitSyncProgress()).toMatchObject({
     features: [
-      { feature: 'heartRate', state: 'retryable' },
-      { feature: 'steps', state: 'complete' },
+      { feature: 'heartRate', state: 'indeterminate' },
+      { feature: 'steps', state: 'noChange' },
     ],
     succeededCount: 1,
-    failedCount: 1,
+    failedCount: 0,
   });
 });
 

@@ -1,3 +1,4 @@
+import { calendarBatchModel } from '../calendarModelSettings/calendarBatchModel';
 import { calendarConsentScope } from '../agent/execution/inferenceConsentScopes';
 import { runMultiAgentWorkflow } from '@orot/agent-runtime';
 import { calendarClassificationRequest } from '@orot/domain';
@@ -58,6 +59,9 @@ export interface ClassifyCalendarEventsInput extends ClassificationExecutionServ
   readonly bridge: CalendarBridge;
   readonly events: readonly CalendarEvent[];
   readonly signal: AbortSignal;
+  readonly guardProvider?: (
+    provider: LanguageModelProvider,
+  ) => LanguageModelProvider;
   readonly onProgress?: (progress: ClassificationProgress) => void;
   readonly createOperationRunId?: () => string;
 }
@@ -112,12 +116,15 @@ export async function classifyCalendarEvents(
     const startedAt = Date.now();
     let validationReason: string | undefined;
     try {
+      const operationRunId =
+        input.createOperationRunId?.() ?? nextOperationRunId();
+      const model = calendarBatchModel(input, operationRunId);
+      if (!model) break;
       // Consent and every provider call in this batch share the caller's abort boundary.
       run = await runMultiAgentWorkflow(
         {
           execution: {
-            operationRunId:
-              input.createOperationRunId?.() ?? nextOperationRunId(),
+            operationRunId,
             providerId: input.provider.id,
             modelId: input.modelId,
             recipient: input.recipient,
@@ -132,7 +139,8 @@ export async function classifyCalendarEvents(
             // Interactive consent and provider latency must not expire an otherwise valid batch.
             budget: EVIDENCE_WORKFLOW_BUDGET,
           },
-          provider: input.provider,
+          provider: input.guardProvider?.(model.provider) ?? model.provider,
+          consent: model.consent,
           request: calendarClassificationRequest,
           task: createAppointmentClassificationTask(
             batch.evidence.items.map(item => item.evidenceId),
@@ -142,7 +150,6 @@ export async function classifyCalendarEvents(
           ),
           initialEvidence: batch.evidence,
           tools: [],
-          consent: input.consent,
           revalidateEvidence: batch.revalidateEvidence,
         },
         { signal: input.signal },

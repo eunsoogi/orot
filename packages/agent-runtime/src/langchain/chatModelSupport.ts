@@ -13,11 +13,13 @@ export interface NativeChatModelCallOptions extends BaseChatModelCallOptions {
 export class NativeChatModelError extends Error {
   readonly code: ProviderErrorCode;
   readonly retryable: boolean;
+  readonly rejectedToolSchema?: string;
   constructor(error: ProviderError) {
     super(`Native model invocation failed (${error.code}).`);
     this.name = 'NativeChatModelError';
     this.code = error.code;
     this.retryable = error.retryable;
+    this.rejectedToolSchema = error.rejectedToolSchema;
   }
 }
 
@@ -28,4 +30,13 @@ export function unsupportedNativeCallOption(): never {
     message: 'The invocation adapter does not support this option.',
     retryable: false,
   });
+}
+
+export function nativeModelFailure(error: unknown): {
+  readonly errorCode: ProviderErrorCode;
+  readonly rejectedToolSchema?: string;
+} {
+  if (!(error instanceof NativeChatModelError)) return { errorCode: 'internal_error' };
+  const { code: errorCode, rejectedToolSchema } = error;
+  return rejectedToolSchema ? { errorCode, rejectedToolSchema } : { errorCode };
 }

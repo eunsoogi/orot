@@ -1,3 +1,4 @@
+import { PillTextInput } from '../layout/PillTextInput';
 import { ConversationA2UITemporaryDateTime } from './ConversationA2UITemporaryDateTime';
 import { ConversationA2UIComposedChoice } from './ConversationA2UIComposedChoice';
 import {
@@ -13,14 +14,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import {
-  Platform,
-  Pressable,
-  StyleSheet,
-  Switch,
-  TextInput,
-  View,
-} from 'react-native';
+import { Platform, Pressable, StyleSheet, Switch, View } from 'react-native';
 import { AppText } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { ConversationA2UITemporaryDate } from './ConversationA2UITemporaryDate';
@@ -146,7 +140,8 @@ function MountedControl({
           }}
         />
       ) : control.kind === 'text' ? (
-        <TextInput
+        <PillTextInput
+          containerTestID="a2ui-composed-text-pill"
           accessibilityLabel={control.label}
           autoComplete="off"
           autoCorrect={false}
@@ -161,9 +156,8 @@ function MountedControl({
           spellCheck={false}
           textContentType="none"
           value={text}
-          style={
-            control.multiline ? [styles.field, styles.multiline] : styles.field
-          }
+          multilineMinHeight={control.multiline ? 88 : undefined}
+          multilineMaxHeight={control.multiline ? 180 : undefined}
           placeholder={control.placeholder}
           onChangeText={next => {
             if (
@@ -224,19 +218,6 @@ function MountedControl({
 
 const styles = StyleSheet.create({
   control: { gap: appSpacing.tight },
-  field: {
-    minHeight: 44,
-    paddingHorizontal: appSpacing.md,
-    borderRadius: appRadii.sm,
-    backgroundColor: appColors.primarySoft,
-  },
-  // Leave a visible note area without growing the bubble unbounded.
-  multiline: {
-    minHeight: 88,
-    maxHeight: 180,
-    paddingVertical: appSpacing.compact,
-    textAlignVertical: 'top',
-  },
   slider: { alignSelf: 'stretch', minHeight: 44 },
   option: {
     minHeight: 44,

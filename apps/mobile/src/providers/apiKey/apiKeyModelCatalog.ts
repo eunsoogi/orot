@@ -19,7 +19,11 @@ export type ApiModelCatalogResult =
 export async function loadApiKeyModelCatalog(
   descriptor: ApiKeyProviderDescriptor,
   apiKey: string,
-  options: { transport?: ApiHttpTransport; signal?: AbortSignal } = {},
+  options: {
+    transport?: ApiHttpTransport;
+    signal?: AbortSignal;
+    observeModelPage?: (json: unknown) => void;
+  } = {},
 ): Promise<ApiModelCatalogResult> {
   const transport = options.transport ?? fetchApiHttpTransport;
   const models = new Map<string, ApiModelSummary>();
@@ -42,6 +46,7 @@ export async function loadApiKeyModelCatalog(
       };
     const parsed = descriptor.wire.parseModels(response.json);
     if (!parsed) return { ok: false, kind: 'malformed' };
+    options.observeModelPage?.(response.json);
     for (const model of parsed.models)
       if (!models.has(model.id)) models.set(model.id, model);
     pageToken = parsed.nextPageToken;

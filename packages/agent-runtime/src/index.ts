@@ -195,6 +195,7 @@ export {
   estimatedMessagesTokens,
   estimatedTextTokens,
   fitsAnalysisContext,
+  fitsRoutedAnalysisContext,
 } from './multiAgent/analysisContextBudget';
 export {
   NativeContextTokenMeter,
