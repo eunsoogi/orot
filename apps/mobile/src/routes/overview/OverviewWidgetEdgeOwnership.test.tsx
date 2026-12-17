@@ -66,7 +66,7 @@ test.each([
   ['cancelled before reply', 175, 665, 800, 'late cancel', false],
 ] as const)(
   'native edge scrolling stays in the owned horizontal lane: %s',
-  async (_mode, x, y, width, phase, allow) => {
+  async (_mode, x, y, viewportWidth, phase, allow) => {
     if (typeof cardWidth !== 'number') throw Error('Missing two-column size.');
     const db = await openMigratedMemoryDatabase();
     mockRecords = createRecordRepository(db.database);
@@ -102,7 +102,7 @@ test.each([
     const readViewport = () => ({
       x: 0,
       y: 20,
-      width,
+      width: viewportWidth,
       height: 650,
       offset: 0,
       content,
