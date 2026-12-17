@@ -91,6 +91,7 @@ test.each([
           content: scrollContent,
         },
         edgeContent: { x: 0, y: contentY, width: 720, height: 950 },
+        renderedMarker: undefined,
         anchor: { x, y: y - contentY },
       };
     };
