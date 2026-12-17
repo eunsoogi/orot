@@ -131,8 +131,7 @@ export const dietKo = {
   'diet.menuFind.openModelSettings': '모델 설정 열기',
   'diet.menu.aiBadge': 'AI',
   'diet.menu.aiItem': 'AI가 찾은 메뉴, {name}',
-  'settings.dietRecordSharing.onDevice':
-    '기기 안에서 기록을 사용해요. 외부로 보내지 않아요.',
+  'settings.dietRecordSharing.onDevice': '기기 안에서만 기록을 사용해요.',
   'settings.dietRecordSharing.checking': '공유 설정을 확인하는 중이에요.',
   'settings.dietRecordSharing.unavailable':
     '지금은 공유 상태를 확인할 수 없어요.',
