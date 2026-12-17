@@ -104,7 +104,7 @@ test('a stored general pulse never enters the cohort that publishes linked worko
       useRecordsWorkoutMonthHeartRate(window),
     );
     try {
-      await waitFor(() => expect(view.result.current.status).toBe('available'));
+      await waitFor(() => expect(view.result.current.status).toBe('ready'));
       expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
       expect(
         lane.queryWorkoutPeriodHeartRate.mock.calls[0]?.[0].workouts,
@@ -123,10 +123,9 @@ test('a stored general pulse never enters the cohort that publishes linked worko
       ).toHaveLength(2);
       expect(lane.querySamples).not.toHaveBeenCalled();
       const result = view.result.current;
-      if (result.status !== 'available')
-        throw new Error('Missing workout receipt');
-      expect(result.mean).toBeCloseTo(344 / 3);
-      expect(result.days?.filter(day => day.statistics)).toEqual(
+      if (result.status !== 'ready') throw new Error('Missing workout receipt');
+      expect(result.value.mean).toBeCloseTo(344 / 3);
+      expect(result.value.days?.filter(day => day.statistics)).toEqual(
         days.map(({ date, ...statistics }) => ({ date, statistics })),
       );
     } finally {

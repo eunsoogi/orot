@@ -1,13 +1,7 @@
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/focusedNavigator';
 import '../../../test-support/mocks/overviewDatabase';
-import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { notifyWorkoutImportCommitted } from '../../healthkit/workoutImportEvents';
 import { t } from '../../i18n';
@@ -123,7 +117,7 @@ test.each(['busy', 'refused'] as const)(
   },
 );
 
-test('offers scoped section retry when a resumed workout revalidation times out', async () => {
+test('does not relaunch an interrupted source read on foreground alone', async () => {
   const lane = await setup();
   const previous = AppState.currentState;
   AppState.currentState = 'active';
@@ -163,43 +157,15 @@ test('offers scoped section retry when a resumed workout revalidation times out'
     });
     await act(async () => interruptedRead?.entered);
 
-    // Backgrounding pauses the in-flight revalidation; returning starts a
-    // resumed read that times out and must expose the scoped section retry.
-    lane.queryWorkoutPeriodHeartRate.mockImplementationOnce(async q => {
-      await new Promise(resolve => setTimeout(resolve, 15_000));
-      return { ...resultFor(q), status: 'unavailable', reason: 'timeout' };
-    });
+    const ordinaryReadsBeforeForeground = ordinary.mock.calls.length;
     await move('background');
     await move('active');
-    await waitFor(() =>
-      expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(3),
-    );
-    await act(async () => jest.advanceTimersByTimeAsync(15_000));
-
-    expect(await screen.findByTestId(sectionRetry)).toBeVisible();
-    expect(screen.getByTestId(sectionError)).toHaveTextContent(
-      partialErrorText,
-    );
-    expect(
-      screen.getByTestId('overview-workout-heart-rate-result'),
-    ).toHaveTextContent(transientRowText);
+    await act(async () => jest.advanceTimersByTimeAsync(35_000));
+    expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(2);
+    expect(ordinary).toHaveBeenCalledTimes(ordinaryReadsBeforeForeground);
     expect(screen.queryByText('121 BPM')).toBeNull();
     expect(screen.getByText('70 BPM')).toBeVisible();
-
-    const ordinaryReadsBeforeRetry = ordinary.mock.calls.length;
-    lane.queryWorkoutPeriodHeartRate.mockImplementationOnce(async q => ({
-      ...resultFor(q),
-      mean: 123,
-    }));
-    await fireEvent.press(screen.getByTestId(sectionRetry));
-
-    expect(await screen.findByText('123 BPM')).toBeVisible();
     expect(screen.queryByTestId(sectionRetry)).toBeNull();
-    expect(screen.queryByTestId(sectionError)).toBeNull();
-    expect(ordinary).toHaveBeenCalledTimes(ordinaryReadsBeforeRetry);
-    await waitFor(() =>
-      expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(4),
-    );
     expect(lane.requestReadAuthorizations).not.toHaveBeenCalled();
   } finally {
     interruptedRead?.release(false);

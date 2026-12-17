@@ -45,6 +45,7 @@ test.each([
       selection: [metric, metric === 'sleep' ? 'heartRate' : 'sleep'],
       metrics: { [metric]: projection },
       quantityTruncated: false,
+      workoutRead: { status: 'reading' as const },
       state: 'ready',
       retry: jest.fn(),
       save: jest.fn(),

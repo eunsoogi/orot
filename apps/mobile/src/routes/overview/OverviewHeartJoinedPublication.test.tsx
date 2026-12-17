@@ -183,15 +183,10 @@ test.each([
       });
       const phase = bindFixturePhase(lane.transition);
       try {
-        lane.queryWorkoutPeriodHeartRate
-          .mockImplementationOnce(async input => {
-            await pending;
-            return { ...resultFor(input), mean: 146 };
-          })
-          .mockImplementationOnce(async input => ({
-            ...resultFor(input),
-            mean: 153,
-          }));
+        lane.queryWorkoutPeriodHeartRate.mockImplementationOnce(async input => {
+          await pending;
+          return { ...resultFor(input), mean: 146 };
+        });
         await act(async () => notifyWorkoutImportCommitted());
         await waitFor(() =>
           expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(2),
@@ -204,10 +199,12 @@ test.each([
         await act(async () => {
           phase('active');
         });
-        expect(await screen.findByText('153 BPM')).toBeVisible();
+        expect(screen.getByText('120 BPM')).toBeVisible();
+        expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(2);
         await act(async () => release());
-        expect(screen.queryByText('146 BPM')).toBeNull();
-        expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(3);
+        expect(await screen.findByText('146 BPM')).toBeVisible();
+        expect(screen.queryByText('120 BPM')).toBeNull();
+        expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(2);
       } finally {
         release();
       }

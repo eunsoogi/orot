@@ -39,7 +39,7 @@ const skeleton = () =>
   });
 test.each([
   ['value', '120'],
-  ['busy', busyText],
+  ['busy', refusedText],
   ['permanent', refusedText],
 ] as const)(
   'the section retry reads only the failed workout lane -> %s',
@@ -95,9 +95,7 @@ test.each([
       await tick();
       expect(skeleton()).toBeNull();
       expect(screen.getByText(new RegExp(shown))).toBeOnTheScreen();
-      expect(screen.queryAllByTestId(retry)).toHaveLength(
-        outcome === 'busy' ? 1 : 0,
-      );
+      expect(screen.queryAllByTestId(retry)).toHaveLength(0);
       expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(reads);
     } finally {
       await view.unmount();

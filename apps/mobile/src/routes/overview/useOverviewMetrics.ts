@@ -177,9 +177,10 @@ export function useOverviewMetrics() {
             () => reborrowScope(selectionCurrent),
           ),
         );
-        if (result === undefined) return;
-        if (result === 'published' || controller.signal.aborted)
-          return await finish();
+        // A current read with no isolated reader continues through the existing
+        // compatibility projection. An abandoned executor must not start that read.
+        if (!current()) return;
+        if (result === 'published') return await finish();
         if (result === 'discarded' && canKeepPaint()) return fail();
         if (result === 'discarded' || discardRetries > 0)
           return retries.discard(discardRetries);

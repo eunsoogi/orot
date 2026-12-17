@@ -13,6 +13,7 @@ function read(state: 'loading' | 'failed', retry: () => void) {
     selection: ['steps', 'sleep', 'heartRate'] as const,
     metrics: {},
     quantityTruncated: false,
+    workoutRead: { status: 'reading' as const },
     state,
     retry,
     save: jest.fn(),
