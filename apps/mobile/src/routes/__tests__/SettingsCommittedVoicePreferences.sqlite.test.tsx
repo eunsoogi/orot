@@ -15,6 +15,8 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { Alert } from 'react-native';
+import { setGenericPassword } from 'react-native-keychain';
+import { settingsConsentAuthority } from '../../storage/settingsConsentAuthority';
 import { chooseSystemOption } from '../../layout/testSupport/systemSelectionTestSupport';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { openLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
@@ -136,6 +138,60 @@ test('cold GPT-Live and Luna edit both native menus, save exactly once, reopen a
   } finally {
     alerts.mockRestore();
     requests.mockRestore();
+    random.mockRestore();
+    db.close();
+  }
+});
+
+test('restores the exact saved preference when central revocation lands during the native write', async () => {
+  const db = openSqliteTestDatabase(':memory:');
+  const grants = createSettingsConsentStorage(db.database);
+  jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue(db.database);
+  jest.mocked(settingsConsentRepository).mockResolvedValue(grants);
+  installSyntheticKeychain();
+  const random = mockSettingsRandom();
+  const alerts = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  try {
+    await publishSavedPair(grants, 'gpt-6-luna');
+    const expected = await voiceSettingsStore.loadCommittedVoicePair();
+    if (!expected) throw new Error('missing committed fixture');
+    const { revision } = await voiceSettingsStore.accountStatus();
+    const pin = await voiceSettingsStore.captureVoicePairPublication(
+      expected.pair,
+      revision,
+    );
+    if (!pin) throw new Error('missing owner fence');
+    const set = jest.mocked(setGenericPassword);
+    const original = set.getMockImplementation()!;
+    let release!: () => void;
+    let entered!: () => void;
+    const writing = new Promise<void>(resolve => {
+      entered = resolve;
+    });
+    set.mockImplementationOnce(async (...args) => {
+      await new Promise<void>(resolve => {
+        release = resolve;
+        entered();
+      });
+      return original(...args);
+    });
+    const save = voiceSettingsStore.saveCommittedVoicePairPreferences(
+      expected,
+      revision,
+      { schema: 1, language: 'en', voice: 'quartz' },
+      pin,
+    );
+    const rejected = expect(save).rejects.toThrow();
+    await writing;
+    const owner = settingsConsentAuthority('voice-responses');
+    await owner.revoke();
+    release();
+    await rejected;
+    expect(await voiceSettingsStore.loadCommittedVoicePair()).toEqual(expected);
+    expect(await owner.reviewState(false)).toMatchObject({ kind: 'revoked' });
+    expect(alerts).not.toHaveBeenCalled();
+  } finally {
+    alerts.mockRestore();
     random.mockRestore();
     db.close();
   }

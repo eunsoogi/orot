@@ -43,7 +43,6 @@ export function useVoiceSettingsDrafts() {
     revision: revision[0],
     reloadPreferences,
     speech: useState<number>(),
-    review: useState<{ revision: number; backend: LiveResponsesBackend }>(),
     reviewed: useState<ReviewedVoiceTool>(),
   };
 }

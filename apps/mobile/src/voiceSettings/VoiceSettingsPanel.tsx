@@ -41,7 +41,6 @@ export function VoiceSettingsPanel({
     tool: [tool, setTool],
     preferences: [preferences, setPrefs],
     speech: [speechRevision, setSpeechRevision],
-    review: [completedReview, setCompletedReview],
     reviewed: [reviewedTool, setReviewedTool],
     revision: preferencesRevision,
     reloadPreferences,
@@ -138,10 +137,6 @@ export function VoiceSettingsPanel({
         model: value.backendModel,
       });
       if (featureSection) reloadPreferences();
-      setCompletedReview({
-        revision: value.accountRevision,
-        backend: value.backendModel,
-      });
     },
     onUnavailable: selection.markPairUnavailable,
   });
@@ -203,7 +198,6 @@ export function VoiceSettingsPanel({
         savedPreferencesEditable: savedPreferenceWrite.editable,
         pairedSave,
         saveDisabled,
-        completedReview,
         tool,
         setPrefs,
         setTool,

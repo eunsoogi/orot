@@ -69,16 +69,24 @@ export async function publishSavedPair(
       liveResponsesRecipient,
     ],
   } as const;
-  const owner = (generation: string) =>
-    createConsentAuthority(
+  const owner = (generation: string) => {
+    let state: Awaited<
+      ReturnType<Parameters<typeof createConsentAuthority>[0]['read']>
+    > = {
+      version: 1,
+      status: 'active',
+      generation,
+    };
+    return createConsentAuthority(
       {
-        read: async () => ({ version: 1, status: 'active', generation }),
-        write: async () => {
-          throw new Error('Unexpected authority write');
+        read: async () => state,
+        write: async next => {
+          state = next;
         },
       },
       () => 'c'.repeat(64),
     );
+  };
   const audio = owner(pair.voiceGeneration);
   const tools = owner(pair.responsesGeneration);
   jest.mocked(settingsConsentAuthority).mockImplementation(slot => {

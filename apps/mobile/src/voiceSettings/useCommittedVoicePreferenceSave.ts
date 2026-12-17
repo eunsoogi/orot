@@ -8,6 +8,12 @@ import {
 import { liveModel } from './liveVoicePreferences';
 import { voiceSettingsStore } from './voiceSettingsStore';
 
+function preferencesGrantGeneration(saved: RestorableLiveResponsesSettings) {
+  return saved.kind === 'active'
+    ? saved.nativeGrant.generation
+    : saved.preferenceGrantGeneration;
+}
+
 type Target = {
   revision: number;
   saved: RestorableLiveResponsesSettings;
@@ -65,8 +71,8 @@ export function useCommittedVoicePreferenceSave(
           paired.pair.credentialEpoch !== draft.owner ||
           paired.pair.credentialEpoch !== saved.credentialEpoch ||
           paired.pair.backendModel !== restoredToolModel(saved) ||
-          (saved.kind === 'active' &&
-            paired.pair.responsesGeneration !== saved.nativeGrant.generation) ||
+          paired.pair.responsesGeneration !==
+            preferencesGrantGeneration(saved) ||
           JSON.stringify(paired.preferences) !==
             JSON.stringify(saved.savedPreferences)
         )
@@ -134,7 +140,8 @@ export function useCommittedVoicePreferenceForm(input: {
     selection.mode === 'openai-api' &&
     selection.mode === selection.savedMode &&
     selection.model === selection.savedModel &&
-    (saved?.kind === 'active' || saved?.hasGrant === true) &&
+    saved !== undefined &&
+    Boolean(preferencesGrantGeneration(saved)) &&
     saved.current() &&
     Boolean(saved.savedPreferences) &&
     tool?.revision === revision &&

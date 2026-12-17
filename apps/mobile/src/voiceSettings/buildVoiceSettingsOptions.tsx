@@ -33,9 +33,6 @@ type Pair = {
   savedPreferencesEditable: boolean;
   pairedSave: ReturnType<typeof useOpenAiVoicePairSave>;
   saveDisabled: boolean;
-  completedReview?: ComponentProps<
-    typeof LiveToolsConsentStatus
-  >['completedReview'];
   tool?: { revision: number; model: LiveResponsesBackend };
   setPrefs: (value: {
     revision: number;
@@ -72,7 +69,6 @@ export function buildVoiceSettingsOptions({
     preferencesRevision,
     pairedSave,
     saveDisabled,
-    completedReview,
     tool,
     setPrefs,
     setTool,
@@ -115,7 +111,6 @@ export function buildVoiceSettingsOptions({
         status={
           <LiveToolsConsentStatus
             revision={revision}
-            completedReview={completedReview}
             unavailableOffline={!catalog.fresh}
             showReview={!compact}
             reviewDisabled={saveDisabled}
