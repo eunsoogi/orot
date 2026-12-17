@@ -120,7 +120,6 @@ it('opens both protected lists on one draft and blocks unsupported material send
     await view.unmount();
   }
 });
-
 it('passes the exact selection to the stock sender only after a send tap', async () => {
   mockSupported = true;
   const send = jest.fn(async () => ({ status: 'unavailable' as const }));
