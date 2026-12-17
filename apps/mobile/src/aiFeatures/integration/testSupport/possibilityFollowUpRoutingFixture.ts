@@ -120,13 +120,14 @@ export async function mountPossibilityReportFeature(
     },
     options.mount ?? { archiveOwner: true, overview: true },
   );
+  const protectedDataAvailable = async () => true;
   const activeDevice = protectedExecutionMock(
-    () => async () => true,
-    () => true,
-    true,
-  );
+    () => protectedDataAvailable,
+  ).conversationExecutionNative();
   jest.mocked(conversationExecutionNative).mockReturnValue({
-    ...activeDevice.conversationExecutionNative(),
+    ...activeDevice,
+    protectedDataAvailable,
+    subscribe: () => () => {},
     currentPhase: () => 'active',
     begin: async () => true,
     isActive: async () => true,
