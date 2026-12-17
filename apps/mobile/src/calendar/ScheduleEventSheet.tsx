@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppSymbol } from '../layout/AppSymbol';
 import {
+  MeasuredModalCloseButton,
   MeasuredModalGeometry,
   useMeasuredModalCloseRail,
   useMeasuredModalPresentation,
@@ -72,11 +73,11 @@ function ScheduleEventSheetBody({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={navigationText.close.accessibilityLabel}
-      style={[styles.close, rail?.control]}
+      style={styles.close}
       onPress={close}
       testID="schedule-event-sheet-close"
     >
-      {fullWindow || rail ? (
+      {fullWindow ? (
         <AppSymbol name="xmark" size={20} />
       ) : (
         <View accessible={false} pointerEvents="none" style={styles.grabber} />
@@ -158,7 +159,14 @@ function ScheduleEventSheetBody({
           )}
         </ScrollView>
       </View>
-      {rail && closeControl}
+      {rail && (
+        <MeasuredModalCloseButton
+          measurement={rail}
+          close={close}
+          label={navigationText.close.accessibilityLabel}
+          testID="schedule-event-sheet-close"
+        />
+      )}
     </View>
   );
 }
