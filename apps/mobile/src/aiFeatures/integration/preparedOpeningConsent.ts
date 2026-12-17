@@ -3,7 +3,10 @@ import { reportOpening } from './openingObservation';
 import { startRagConversationOpening } from './contextualConversationOpening';
 import type { ExecutionConsentPort } from '@orot/agent-runtime';
 import type { LanguageModelProvider } from '@orot/model-runtime';
-import { guardConversationHistoryProvider } from './conversationHistoryProviderGuard';
+import {
+  observePreparedMainHandoff,
+  onceAncillaryRetirement,
+} from './observePreparedMainHandoff';
 import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
 import type { ConversationEntryContext } from './conversationIntent';
 
@@ -94,6 +97,7 @@ export function startPreparedRagOpening(
     ordinaryEntry,
     markReviewDispatch,
   );
+  const retire = onceAncillaryRetirement(opening.dispose);
   return {
     done: opening.done,
     // The combined proposal already owns the initial model dispatch. Its
@@ -105,11 +109,8 @@ export function startPreparedRagOpening(
       ): T {
         return {
           ...execution,
-          provider: guardConversationHistoryProvider(execution.provider, () => {
-            // This runs only when the model is ready to dispatch the main
-            // request. A preview already in flight cannot block it.
-            if (!reviewDispatched) opening.dispose();
-            return true;
+          provider: observePreparedMainHandoff(execution.provider, () => {
+            if (!reviewDispatched) retire();
           }),
         };
       },
@@ -123,13 +124,25 @@ export function startPreparedRagOpening(
             >[0],
           ) {
             // Close synchronously before any answer text can become visible.
-            if (event.type === 'text_delta' || event.type === 'text_snapshot')
-              opening.dispose();
+            if (
+              (event.type === 'text_delta' || event.type === 'text_snapshot') &&
+              event.text.length > 0
+            )
+              retire();
             current.onTaskStreamEvent?.(event);
           },
         };
       },
     }),
+    finalize(disposeAnswerMemory: () => void) {
+      return () => {
+        try {
+          if (observer?.preparedTemplateOpening) retire();
+        } finally {
+          disposeAnswerMemory();
+        }
+      };
+    },
     ready: () => gate.release(true),
     dispose() {
       gate.release(false);

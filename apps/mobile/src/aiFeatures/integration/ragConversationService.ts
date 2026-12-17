@@ -224,7 +224,7 @@ export function createRagConversationService(
           { providerId: selected.provider.id, modelId: selected.modelId },
           run.modelCheckpointScope(signal, deps.consent, entryContext, photo),
         ),
-      ).finally(mutation.disposeAnswerMemory);
+      ).finally(opening.finalize(mutation.disposeAnswerMemory));
       return await finish.finishConversationWorkflow({
         outcome: finish.answerMemoryOutcome(outcome, mutation.memorySaved()),
         priorDialogueOmitted: history.omitted,

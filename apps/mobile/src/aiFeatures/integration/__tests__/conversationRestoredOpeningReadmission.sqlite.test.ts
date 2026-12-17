@@ -36,7 +36,12 @@ test.each([
     const dispose = jest.fn();
     jest
       .mocked(startPreparedRagOpening)
-      .mockReturnValue({ done: pending, ready, dispose });
+      .mockReturnValue({
+        done: pending,
+        ready,
+        dispose,
+        finalize: cleanup => cleanup,
+      });
     const recheck = jest.spyOn(f.storage, 'readProtectedPromptHistoryWindow');
     const provider = publicEvidenceFixture();
     const generate = jest.fn(async () => {
