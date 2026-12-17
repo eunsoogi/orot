@@ -77,7 +77,9 @@ it('blocks oversized new contracts and accumulated tool output before consent, n
   ] satisfies LanguageModelRequest[];
   for (const request of tooLarge) {
     expect(fitsAnalysisContext(request)).toBe(false);
-    await expect(authorizeModelCall(request, execution, { authorize }, signal)).resolves.toEqual({
+    await expect(
+      authorizeModelCall(request, { ...execution, remoteProcessing: false }, { authorize }, signal),
+    ).resolves.toEqual({
       status: 'budget_exceeded',
     });
   }
@@ -103,7 +105,7 @@ it('does not change ordinary chat, or report overflow instead of prior cancellat
   expect(authorize).toHaveBeenCalledTimes(1);
 });
 
-it('honors a smaller trusted capability and never increases the 8k service ceiling', async () => {
+it('honors a smaller trusted remote capability and retains the local 8k ceiling', async () => {
   const authorize = jest.fn(async () => 'authorized' as const);
   const signal = new AbortController().signal;
   const request = followUp(500);
@@ -114,6 +116,19 @@ it('honors a smaller trusted capability and never increases the 8k service ceili
     status: 'budget_exceeded',
   });
   expect(fitsAnalysisContext(followUp(1200), 32000)).toBe(false);
+  expect(authorize).not.toHaveBeenCalled();
+});
+
+it('checks selected-only remote limits and never admits an invalid output reserve', async () => {
+  const authorize = jest.fn(async () => 'authorized' as const);
+  const signal = new AbortController().signal;
+  const selected = { ...execution, budget: { ...execution.budget, contextWindowTokens: 4096 } };
+  await expect(authorizeModelCall(followUp(500), selected, { authorize }, signal)).resolves.toEqual(
+    { status: 'budget_exceeded' },
+  );
+  await expect(
+    authorizeModelCall({ ...initial, maxOutputTokens: -1 }, execution, { authorize }, signal),
+  ).resolves.toEqual({ status: 'budget_exceeded' });
   expect(authorize).not.toHaveBeenCalled();
 });
 
@@ -214,5 +229,28 @@ it.each([
     expect(admitted).toBe(
       expected !== undefined || (adapter === undefined && selected === undefined),
     );
+  },
+);
+
+it.each([undefined, 32000])(
+  'authorizes the unchanged cited remote continuation that exceeds the local analysis window (%s)',
+  async (contextWindowTokens) => {
+    const signal = new AbortController().signal;
+    const consent = { authorize: jest.fn(async () => 'authorized' as const) };
+    for (const request of [initial, followUp(1200)]) {
+      const grant = await authorizeModelCall(
+        request,
+        execution,
+        consent,
+        signal,
+        contextWindowTokens,
+      );
+      expect(grant).toMatchObject({ status: 'authorized' });
+      if (grant.status !== 'authorized') throw new Error('Expected a fresh exact grant');
+      expect(grant.consume(request, execution, signal)).toBe(true);
+      expect(consent.authorize).toHaveBeenLastCalledWith(
+        expect.objectContaining({ recipient: execution.recipient, payload: request }),
+      );
+    }
   },
 );

@@ -119,7 +119,7 @@ final class ProductionRagConversationUITests: XCTestCase {
             ("저장된 기록을 확인하지 못했어요. 잠시 후 다시 시도해 주세요.", "retrieval_failed"),
             ("답변을 확인하지 못해 표시하지 않았어요. 질문을 바꾸거나 다시 시도해 주세요.", "validation_failed"),
             ("기록이 변경되어 답변을 확인하지 못했어요. 다시 시도해 주세요.", "stale_evidence"),
-            ("질문을 한 번에 처리하지 못했어요. 질문을 나누어 다시 시도해 주세요.", "budget_exceeded"),
+            ("요청을 처리하는 중 한도에 도달했어요.", "budget_exceeded"),
         ]
         let newSources = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             sourceLists.count > 0 || self.node(app, "inference-disclosure-sheet").exists ||
