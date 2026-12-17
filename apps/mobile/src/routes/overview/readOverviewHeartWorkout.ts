@@ -214,7 +214,9 @@ export async function readOverviewHeartWorkout(
           // Explicit retry uses the same guarded owner, selection and cohort.
           return {
             result: unavailable.result,
-            recoveryOwnerCurrent,
+            recoveryOwnerCurrent: () =>
+              (!nativeDeadline || (!recoveryClaimed && !signal.aborted)) &&
+              recoveryOwnerCurrent(),
             retryWorkout: () => recover(true),
             ...(!previous &&
               !nativeDeadline && {

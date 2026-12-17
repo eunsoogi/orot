@@ -37,8 +37,6 @@ const skeleton = () =>
   screen.queryByTestId('overview-widget-skeleton-workoutHeartRate', {
     includeHiddenElements: true,
   });
-// The producer publishes the ordinary chart ready first; the workout read
-// follows it. The row re-read must last until that workout result arrives.
 test.each([
   ['value', '120'],
   ['busy', busyText],
@@ -86,7 +84,6 @@ test.each([
         await enteredTail;
       });
       await tick();
-      // The chart is ready and the workout read is held: still reading.
       const reads = lane.queryWorkoutPeriodHeartRate.mock.calls.length;
       expect(screen.queryByTestId(retry)).toBeNull();
       expect(ordinary).toHaveBeenCalledTimes(1);
@@ -101,7 +98,6 @@ test.each([
       expect(screen.queryAllByTestId(retry)).toHaveLength(
         outcome === 'busy' ? 1 : 0,
       );
-      // No second read started behind the held one.
       expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(reads);
     } finally {
       await view.unmount();
@@ -139,8 +135,6 @@ test('an unproved full-read failure withdraws the workout row and retries from t
     );
     await act(async () => notifyOverviewHeartRateImportCommitted());
     await screen.findByTestId('overview-metric-load-error');
-    // With no positively owned replacement, the section is the only retry
-    // and the earlier workout row must not keep its own error or action.
     expect(screen.getByRole('alert')).toHaveTextContent(
       t('overview.metricError'),
     );
@@ -172,7 +166,12 @@ test('an unproved full-read failure withdraws the workout row and retries from t
     lane.close();
   }
 });
-test.each(['same owner', 'retired'] as const)(
+test.each([
+  'same owner',
+  'retired',
+  'protection denied',
+  'protection stalled',
+] as const)(
   'the section retry after the workout deadline protects the %s scope',
   async mode => {
     const lane = await setup();
@@ -222,7 +221,17 @@ test.each(['same owner', 'retired'] as const)(
         current = false;
         lane.replaceOwner();
       }
+      const probe =
+        mode.startsWith('protection') && lane.holdFirstProtectionProbe();
       await fireEvent.press(action);
+      if (probe)
+        await act(async () => {
+          await probe.entered;
+          if (mode === 'protection denied') probe.release(false);
+          else await jest.advanceTimersByTimeAsync(15_000);
+        });
+      await waitFor(() => expect(screen.queryByTestId(retry)).toBeNull());
+      if (probe) probe.release(false);
       if (mode === 'same owner') await screen.findByText(/120\s*BPM/u);
       else expect(screen.queryByText(/120\s*BPM/u)).toBeNull();
       expect(screen.queryByTestId(retiredRowAction)).toBeNull();
