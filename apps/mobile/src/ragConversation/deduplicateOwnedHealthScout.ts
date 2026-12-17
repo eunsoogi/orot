@@ -41,7 +41,9 @@ export function deduplicateOwnedHealthScout(
         original.evidenceRevision &&
         parseHealthContextScope(original.locator)
       ) {
-        const { evidenceId: _alias, ...projected } = row;
+        const projected = Object.fromEntries(
+          Object.entries(row).filter(([key]) => key !== 'evidenceId'),
+        );
         const key = JSON.stringify([
           stableJson(original),
           JSON.stringify(projected),

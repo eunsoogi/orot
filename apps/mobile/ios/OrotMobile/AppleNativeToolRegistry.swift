@@ -170,7 +170,10 @@ final class AppleNativeToolCallback: @unchecked Sendable {
 private final class AppleExactDrainReceipt: @unchecked Sendable {
     private let lock = NSLock()
     private var completion: CheckedContinuation<String, Never>?
-    init(_ completion: CheckedContinuation<String, Never>) { self.completion = completion }
+    init(_ completion: CheckedContinuation<String, Never>) {
+        self.completion = completion
+    }
+
     func finish(_ outcome: String) {
         lock.lock()
         let exact = completion

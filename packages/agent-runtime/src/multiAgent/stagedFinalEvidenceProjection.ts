@@ -28,7 +28,7 @@ const pending = new WeakMap<
   }
 >();
 
-const exactIdentity = <T,>(context: RuntimeContext<T>) => {
+const exactIdentity = <T>(context: RuntimeContext<T>) => {
   const {
     operationRunId,
     providerId,

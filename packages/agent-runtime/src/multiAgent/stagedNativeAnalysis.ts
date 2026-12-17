@@ -202,8 +202,8 @@ export async function runStagedNativeAnalysis<TResult>(
   if (!hasEvidence) return fail('invalid_output', 'A grounded result still requires evidence.');
   return finish(next);
 
-  async function finish(next: WorkflowState) {
-    if (next.modelCalls > executionLimit(state.budget, 'maxModelCalls'))
+  async function finish(finalizing: WorkflowState) {
+    if (finalizing.modelCalls > executionLimit(state.budget, 'maxModelCalls'))
       return fail('budget_exceeded', 'The model call budget was exhausted.');
     const finalInput = {
       ...input,
@@ -224,7 +224,7 @@ export async function runStagedNativeAnalysis<TResult>(
       );
     const outcome = await callModelWithEvidenceFreshness(context, final.request);
     if (outcome?.status === 'response' && outcome.response.toolCalls.length)
-      return fail('invalid_output', 'Finalization cannot request a read.', next.modelCalls);
-    return { finalState: next, outcome, finalInput };
+      return fail('invalid_output', 'Finalization cannot request a read.', finalizing.modelCalls);
+    return { finalState: finalizing, outcome, finalInput };
   }
 }

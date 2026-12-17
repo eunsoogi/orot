@@ -1,3 +1,4 @@
+import type { JsonObject } from '@orot/model-runtime';
 import { now } from '../testSupport/persistenceFixtures';
 import { visitHealthFixture } from '../testSupport/healthContextFixture';
 import { createOverviewVisitPeriodEmptyProof } from '../overviewVisitPeriodEmptyProof';
@@ -56,6 +57,11 @@ test.each(['exact empty', 'other tool', 'changed window'] as const)(
       const transport = scriptedProvider(async (_wire, call) => {
         if (call === 0) {
           const canonical = mode !== 'other tool';
+          const period: JsonObject = {
+            period: { mode: 'relative', days: 30 },
+            detail: 'summary',
+          };
+          const ranked: JsonObject = { query: '합성 수면 기록' };
           return {
             text: '',
             finishReason: 'tool_calls',
@@ -65,12 +71,7 @@ test.each(['exact empty', 'other tool', 'changed window'] as const)(
                 name: canonical
                   ? 'local-health-context'
                   : 'visit-question-personal-record-search',
-                arguments: canonical
-                  ? {
-                      period: { mode: 'relative', days: 30 },
-                      detail: 'summary',
-                    }
-                  : { query: '합성 수면 기록' },
+                arguments: canonical ? period : ranked,
               },
             ],
           };

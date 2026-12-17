@@ -63,7 +63,9 @@ export function createOwnedRepeatedHealthReadProof(
       facts.push([original, item.content]);
     }
     if (!observed) return;
-    const { searchedSourceIds: _aliases, ...metadata } = coverage;
+    const metadata = Object.fromEntries(
+      Object.entries(coverage).filter(([key]) => key !== 'searchedSourceIds'),
+    );
     return stableJson({ facts, metadata });
   };
 }

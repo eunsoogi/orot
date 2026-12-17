@@ -190,11 +190,13 @@ export function createDirectVisitToolSeed(
               const prior = filtered.items.length
                 ? undefined
                 : aliasBatch(value, false, true);
-              const period = prior && ownedPeriod(request, value);
+              const attestedPeriod = prior && ownedPeriod(request, value);
               finish(
                 prior,
                 item => exact(item, value),
-                period ? { batch: filtered, period } : undefined,
+                attestedPeriod
+                  ? { batch: filtered, period: attestedPeriod }
+                  : undefined,
               );
             }
             // Keep the runtime's existing new-item delta. Positive prior coverage

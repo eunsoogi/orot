@@ -159,7 +159,7 @@ public extension AppleFoundationModelsModule {
                             resolver resolve: @escaping RCTPromiseResolveBlock,
                             rejecter _: @escaping RCTPromiseRejectBlock)
     {
-        Task { resolve(await AppleNativeToolRegistry.shared.retireAndWait(requestId, callId: callId)) }
+        Task { await resolve(AppleNativeToolRegistry.shared.retireAndWait(requestId, callId: callId)) }
     }
 
     /// Native counts for on-device packing. Any failure leaves JS on its estimate;

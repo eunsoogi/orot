@@ -21,7 +21,7 @@ export function rememberAcceptedStagedRead<T>(
   if (!prove) return;
   const prior = recent.get(context);
   recent.delete(context);
-  const tool = context.options.tools.find((tool) => tool.id === state.selectedToolId);
+  const tool = context.options.tools.find((candidate) => candidate.id === state.selectedToolId);
   if (
     !input ||
     tool?.id !== 'local-health-context' ||

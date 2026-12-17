@@ -67,7 +67,7 @@ export async function journaledModelCall<TResult>(
     if (offer.accepts && !(await offer.accepts(outcome.response)))
       return { status: 'unavailable', errorCode: 'invalid_request' };
     if (offer.current?.() === false) return { status: 'consent_required' };
-    if (live && options.task.retireStagedNativeCallback && offer.current)
+    if (live && offer.current && options.task?.retireStagedNativeCallback)
       bindLiveScoutGrant(outcome.response, offer.current);
     return outcome;
   };

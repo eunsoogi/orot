@@ -13,6 +13,7 @@ import {
 import { LocalEvidenceReferenceRegistry } from '../../../aiFeatures/integration/evidenceRegistry';
 import { localData } from '../../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { appleRequestPieces } from '../../../providers/apple/contextTokenCounter';
+import type { ProviderSelectionOption } from '../../../providers/selection/types';
 import { createPassiveVisitGeneratedDiscovery } from '../overviewVisitPrefetch';
 import { visitHealthFixture } from './healthContextFixture';
 import { now } from './persistenceFixtures';
@@ -64,7 +65,11 @@ export function scriptedProvider(
     requests,
     selection,
     options: [
-      { ...option, contextWindowTokens: 8192, nativeContextAdmission: true },
+      {
+        ...option,
+        contextWindowTokens: 8192,
+        nativeContextAdmission: true,
+      } satisfies ProviderSelectionOption,
     ],
   };
 }
