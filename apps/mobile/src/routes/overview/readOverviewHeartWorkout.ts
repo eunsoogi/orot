@@ -1,5 +1,12 @@
+import {
+  singleHealthMetricRetry,
+  isRetryableHealthMetricRead,
+} from '../../healthkit/healthMetricReadOwner';
 import type { PeriodWorkout } from '../../healthkit/workoutPeriodCohort';
-import { boundedOverviewWorkout } from './overviewWorkoutDeadline';
+import {
+  executeHealthMetricRead,
+  externalHealthMetricReadBudget,
+} from '../../healthkit/executeHealthMetricRead';
 import type { Read, PreviousWorkoutOwner } from './overviewWorkoutReadTypes';
 import { createRecordRepository } from '@orot/storage';
 import { workoutReadDiagnostics } from '../../healthkit/workoutReadDiagnostics';
@@ -35,7 +42,7 @@ export async function readOverviewHeartWorkout(
   now: Date,
   previous?: PreviousWorkoutOwner,
   compatibilityReady?: Promise<boolean>,
-  manualRetry = false,
+  _manualRetry = false,
   admitted?: () => void,
 ): Promise<Read> {
   const { signal } = abort;
@@ -170,9 +177,8 @@ export async function readOverviewHeartWorkout(
           // Generic native refusal and a second deadline attempt are terminal.
           // Unlike a legacy busy result, a deadline never schedules a foreground read.
           if (
-            previous?.nativeDeadlineRecovery ||
-            (previous && !manualRetry) ||
-            !transientBridgeFailure ||
+            previous ||
+            !isRetryableHealthMetricRead(transientBridgeFailure) ||
             !dispatched?.length ||
             observedChoice === undefined
           )
@@ -184,44 +190,37 @@ export async function readOverviewHeartWorkout(
             cohort: dispatched.map(workout => ({ ...workout })),
             ...(nativeDeadline && { nativeDeadlineRecovery: true as const }),
           };
-          let recoveryClaimed = false;
-          const recover = async (manual: boolean) => {
-            if (recoveryClaimed || !owned()) return;
-            recoveryClaimed = true;
-            try {
-              return await boundedOverviewWorkout(abort, async admitRetry => {
-                if (!(await confirm()) || !liveOwner()) return;
-                if (
-                  nativeDeadline &&
-                  ((await native?.protectedDataAvailable()) !== true ||
-                    !owned())
-                )
-                  return;
-                return readOverviewHeartWorkout(
-                  abort,
-                  parentCurrent,
-                  now,
-                  dispatchedOwner,
-                  undefined,
-                  manual,
-                  admitRetry,
-                );
-              });
-            } finally {
-              if (manual && !nativeDeadline) recoveryClaimed = false;
-            }
-          };
-          // Explicit retry uses the same guarded owner, selection and cohort.
+          const retry = singleHealthMetricRetry(
+            () => !signal.aborted && parentCurrent() && liveOwner(),
+            owned,
+            async () =>
+              executeHealthMetricRead(
+                abort,
+                async admitRetry => {
+                  if (!(await confirm()) || !liveOwner()) return;
+                  if (
+                    nativeDeadline &&
+                    ((await native?.protectedDataAvailable()) !== true ||
+                      !owned())
+                  )
+                    return;
+                  return readOverviewHeartWorkout(
+                    abort,
+                    parentCurrent,
+                    now,
+                    dispatchedOwner,
+                    undefined,
+                    true,
+                    admitRetry,
+                  );
+                },
+                externalHealthMetricReadBudget,
+              ),
+          );
           return {
             result: unavailable.result,
-            recoveryOwnerCurrent: () =>
-              (!nativeDeadline || (!recoveryClaimed && !signal.aborted)) &&
-              recoveryOwnerCurrent(),
-            retryWorkout: () => recover(true),
-            ...(!previous &&
-              !nativeDeadline && {
-                recoverWorkoutOnForeground: () => recover(false),
-              }),
+            recoveryOwnerCurrent: retry.available,
+            retryWorkout: async () => retry.run(),
           };
         }
         target.settled = true;

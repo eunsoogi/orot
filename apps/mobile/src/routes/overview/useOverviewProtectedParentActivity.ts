@@ -1,11 +1,11 @@
-import { useNavigationRouteScrollPosition } from '../../navigation/NavigationRouteScrollView';
-import { captureOverviewForegroundOffset } from './overviewForegroundReadPolicy';
-import { retireCoveredOverviewRead } from './useOverviewPendingTabRead';
-import { useEffect, useRef } from 'react';
-import { AppState } from 'react-native';
-import { subscribeToAppStateChanges } from '../../appEntry/appForeground';
-import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
-import type { OverviewProtectedParentActivityInput } from './overviewProtectedParentActivityInput';
+import { useNavigationRouteScrollPosition } from "../../navigation/NavigationRouteScrollView";
+import { captureOverviewForegroundOffset } from "./overviewForegroundReadPolicy";
+import { retireCoveredOverviewRead } from "./useOverviewPendingTabRead";
+import { useEffect, useRef } from "react";
+import { AppState } from "react-native";
+import { subscribeToAppStateChanges } from "../../appEntry/appForeground";
+import { conversationExecutionNative } from "../../ragConversation/conversationExecutionNative";
+import type { OverviewProtectedParentActivityInput } from "./overviewProtectedParentActivityInput";
 /** Reconcile foreground signals without rereading a settled owned panel. */
 export function useOverviewProtectedParentActivity(
   input: OverviewProtectedParentActivityInput,
@@ -16,7 +16,6 @@ export function useOverviewProtectedParentActivity(
     activeRead,
     hasSnapshot,
     deferredRead,
-    interruptedWorkout,
     retry,
     startupProtection,
   } = input;
@@ -30,8 +29,8 @@ export function useOverviewProtectedParentActivity(
     let phaseRevision = 0;
     let offset: ReturnType<typeof captureOverviewForegroundOffset>;
     const foreground = () =>
-      AppState.currentState === 'active' &&
-      (native?.currentPhase?.() ?? 'active') === 'active';
+      AppState.currentState === "active" &&
+      (native?.currentPhase?.() ?? "active") === "active";
     const takeStartupWake = () =>
       focused &&
       presentationFocused.current &&
@@ -41,7 +40,7 @@ export function useOverviewProtectedParentActivity(
       if (!presentationFocused.current)
         return retireCoveredOverviewRead(phase, activeRead.current, retry);
       if (!focused) return;
-      if (phase === 'inactive' || phase === 'background') {
+      if (phase === "inactive" || phase === "background") {
         resumed = false;
         phaseRevision++;
         if (hasSnapshot.current)
@@ -50,19 +49,16 @@ export function useOverviewProtectedParentActivity(
             loadGeneration.current,
           );
         // Only a read that has yet to publish needs to resume.
-        if (!interruptedWorkout.current?.pause() && activeRead.current) {
+        if (!hasSnapshot.current && activeRead.current) {
           deferredRead.current ??= 0;
           activeRead.current.abort();
           activeRead.current = undefined;
         }
-      } else if (phase === 'active' && !resumed && foreground()) {
+      } else if (phase === "active" && !resumed && foreground()) {
         if (deferredRead.current !== undefined || takeStartupWake()) {
           resumed = true;
           offset = undefined;
           retry();
-        } else if (interruptedWorkout.current?.resume()) {
-          resumed = true;
-          offset = undefined;
         } else if (offset) {
           const saved = offset;
           const revision = phaseRevision;
@@ -80,11 +76,11 @@ export function useOverviewProtectedParentActivity(
     };
     const app = subscribeToAppStateChanges(phaseChanged);
     const unsubscribe = native?.bridgeAvailable
-      ? native.subscribe(event => {
-          if (event.kind === 'phase' || event.kind === 'foreground') {
-            phaseChanged(native.currentPhase?.() ?? 'unknown');
+      ? native.subscribe((event) => {
+          if (event.kind === "phase" || event.kind === "foreground") {
+            phaseChanged(native.currentPhase?.() ?? "unknown");
           } else if (
-            event.kind === 'protectedData' &&
+            event.kind === "protectedData" &&
             event.available &&
             !hasSnapshot.current
           ) {
@@ -104,7 +100,6 @@ export function useOverviewProtectedParentActivity(
     activeRead,
     hasSnapshot,
     deferredRead,
-    interruptedWorkout,
     retry,
     startupProtection,
     position,

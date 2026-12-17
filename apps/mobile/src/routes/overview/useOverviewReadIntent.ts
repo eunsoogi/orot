@@ -1,3 +1,4 @@
+import { overviewMetricWindow } from './overviewMetricWindow';
 import { useCallback, useRef, useState, type RefObject } from 'react';
 import type { SelectedOverviewSnapshot } from './selectedOverviewSnapshot';
 import type { OverviewReadContinuity } from '../../storage/overviewReadContinuity';
@@ -8,12 +9,14 @@ export function useOverviewReadIntent(
   currentRead: RefObject<'pending' | (() => boolean) | null>,
 ) {
   const [attempt, setAttempt] = useState(0);
+  const admitted = useRef<
+    { revision: number; scope: string; proof: OverviewReadContinuity } | undefined
+  >(undefined);
   const intent = useRef({
     first: true,
     committed: false,
     steps: undefined as
-      | { scope: string; revision: number; proof: OverviewReadContinuity }
-      | undefined,
+      { scope: string; revision: number; proof: OverviewReadContinuity } | undefined,
   });
   const retry = useCallback(
     (cause?: 'committed') => {
@@ -30,10 +33,23 @@ export function useOverviewReadIntent(
       proof: OverviewReadContinuity | undefined,
       revision: number,
       keep: boolean,
-    ) => acceptOverviewRead(intent.current, snapshot, proof, revision, keep),
+      now: Date,
+    ) => {
+      admitted.current =
+        proof?.ownerCurrent?.() === true ? { revision, scope: metricScope(now), proof } : undefined;
+      return acceptOverviewRead(intent.current, snapshot, proof, revision, keep);
+    },
     [],
   );
-  return { attempt, retry, intent, accept };
+  const canRetain = useCallback((revision: number, now: Date) => {
+    const previous = admitted.current;
+    return (
+      previous?.revision === revision &&
+      previous.scope === metricScope(now) &&
+      previous.proof.ownerCurrent?.() === true
+    );
+  }, []);
+  return { attempt, retry, intent, accept, canRetain };
 }
 
 /** A Steps-only error may show the previous exact snapshot as stale
@@ -65,4 +81,9 @@ function acceptOverviewRead(
         ? { scope, revision, proof }
         : undefined;
   return keep;
+}
+
+function metricScope(now: Date) {
+  const { fromInclusive, timeZone } = overviewMetricWindow(now);
+  return JSON.stringify([fromInclusive, timeZone]);
 }

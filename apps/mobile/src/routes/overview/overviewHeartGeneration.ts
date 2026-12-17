@@ -1,10 +1,14 @@
-import { observeColdOverview } from '../../appEntry/coldOverviewTrace';
+import { observeColdOverview } from "../../appEntry/coldOverviewTrace";
 import {
   readOverviewHeartWorkout,
   unavailableOverviewWorkout,
-} from './readOverviewHeartWorkout';
-import { boundedOverviewWorkout } from './overviewWorkoutDeadline';
-import type { WorkoutPeriodResult } from '../../healthkit/workoutPeriodNativeRead';
+} from "./readOverviewHeartWorkout";
+import { createHealthMetricReadOwner } from "../../healthkit/healthMetricReadOwner";
+import {
+  executeHealthMetricRead,
+  externalHealthMetricReadBudget,
+} from "../../healthkit/executeHealthMetricRead";
+import type { WorkoutPeriodResult } from "../../healthkit/workoutPeriodNativeRead";
 
 export type OverviewHeartWorkoutSnapshot = Readonly<{
   workout: WorkoutPeriodResult;
@@ -12,9 +16,6 @@ export type OverviewHeartWorkoutSnapshot = Readonly<{
   recoveryOwnerCurrent?: () => boolean;
   snapshotCurrent?: () => boolean;
   retryWorkout?: () => Promise<OverviewHeartWorkoutSnapshot | undefined>;
-  recoverWorkoutOnForeground?: () => Promise<
-    OverviewHeartWorkoutSnapshot | undefined
-  >;
 }>;
 
 /** Join the ordinary and workout reads once under their parent's generation.
@@ -25,31 +26,36 @@ export function createOverviewHeartGeneration(
   now = new Date(),
   compatibilityReady?: Promise<boolean>,
 ) {
-  const workoutOwner = new AbortController();
-  const retire = () => workoutOwner.abort();
+  const owner = createHealthMetricReadOwner();
+  const { controller: workoutOwner, current: workoutCurrent } =
+    owner.begin(current);
+  const retire = owner.dispose;
   if (signal.aborted) retire();
-  else signal.addEventListener('abort', retire, { once: true });
+  else signal.addEventListener("abort", retire, { once: true });
   const workout = observeColdOverview(
-    'workoutHeart',
-    'read',
+    "workoutHeart",
+    "read",
     () =>
-      boundedOverviewWorkout(workoutOwner, admitted =>
-        readOverviewHeartWorkout(
-          workoutOwner,
-          current,
-          now,
-          undefined,
-          compatibilityReady,
-          false,
-          admitted,
-        ),
+      executeHealthMetricRead(
+        workoutOwner,
+        (admitted) =>
+          readOverviewHeartWorkout(
+            workoutOwner,
+            workoutCurrent,
+            now,
+            undefined,
+            compatibilityReady,
+            false,
+            admitted,
+          ),
+        externalHealthMetricReadBudget,
       ),
-    read =>
-      read?.result.status === 'available'
-        ? 'ready'
-        : read?.result.status === 'emptyVisible'
-          ? 'verified-empty'
-          : 'unavailable',
+    (read) =>
+      read?.result.status === "available"
+        ? "ready"
+        : read?.result.status === "emptyVisible"
+          ? "verified-empty"
+          : "unavailable",
   );
   const snapshotOf = (
     result: NonNullable<Awaited<typeof workout>>,
@@ -61,14 +67,6 @@ export function createOverviewHeartGeneration(
     retryWorkout: result.retryWorkout
       ? async () => {
           const next = await result.retryWorkout?.();
-          return next && current() && !signal.aborted
-            ? snapshotOf(next)
-            : undefined;
-        }
-      : undefined,
-    recoverWorkoutOnForeground: result.recoverWorkoutOnForeground
-      ? async () => {
-          const next = await result.recoverWorkoutOnForeground?.();
           return next && current() && !signal.aborted
             ? snapshotOf(next)
             : undefined;
@@ -90,9 +88,9 @@ export function createOverviewHeartGeneration(
 /** A compatibility projection sharing the writer connection can hold admission. */
 export function createCompatibilityWorkoutGate(signal: AbortSignal) {
   let accept!: (selected: boolean) => void;
-  const ready = new Promise<boolean>(resolve => {
+  const ready = new Promise<boolean>((resolve) => {
     accept = resolve;
-    signal.addEventListener('abort', () => resolve(false), { once: true });
+    signal.addEventListener("abort", () => resolve(false), { once: true });
   });
   return { ready, accept };
 }

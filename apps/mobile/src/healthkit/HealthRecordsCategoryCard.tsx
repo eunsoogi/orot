@@ -1,37 +1,37 @@
 import {
   HealthRecordsMonthChartPanel,
   type HealthRecordsMonthChartInput,
-} from './HealthRecordsMonthChartPanel';
-import { StyleSheet, View } from 'react-native';
-import type { HealthObservation } from '@orot/domain';
-import { HealthRecordsWorkoutMonthHeartRate } from './HealthRecordsWorkoutMonthHeartRate';
-import { HealthRecordsSleepChart } from './HealthRecordsSleepChart';
-import { AppButton } from '../layout/AppButton';
-import { AppText as Text } from '../layout/AppText';
-import { AppSymbol } from '../layout/AppSymbol';
-import { appColors } from '../layout/appColors';
-import { t } from '../i18n';
-import { healthRecordCategoryPresentation } from './healthRecordCategoryPresentation';
-import { HealthRecordsCategoryCharts } from './HealthRecordsCategoryCharts';
-import { HealthRecordsCategoryHeading } from './HealthRecordsCategoryHeading';
+} from "./HealthRecordsMonthChartPanel";
+import { StyleSheet, View } from "react-native";
+import type { HealthObservation } from "@orot/domain";
+import { HealthRecordsWorkoutMonthHeartRate } from "./HealthRecordsWorkoutMonthHeartRate";
+import { HealthRecordsSleepChart } from "./HealthRecordsSleepChart";
+import { AppButton } from "../layout/AppButton";
+import { AppText as Text } from "../layout/AppText";
+import { AppSymbol } from "../layout/AppSymbol";
+import { appColors } from "../layout/appColors";
+import { t } from "../i18n";
+import { healthRecordCategoryPresentation } from "./healthRecordCategoryPresentation";
+import { HealthRecordsCategoryCharts } from "./HealthRecordsCategoryCharts";
+import { HealthRecordsCategoryHeading } from "./HealthRecordsCategoryHeading";
 import type {
   HealthObservationCategory,
   HealthRecordsDetailSelection,
-} from './healthRecordsLibraryModel';
+} from "./healthRecordsLibraryModel";
 import {
   healthRecordCategoryTitle,
   filterObservationsByPeriod,
-} from './healthRecordsLibraryModel';
-import { appRadii } from '../layout/appRadii';
-import { appSpacing } from '../layout/appSpacing';
-import { appFontSizes, appLineHeights } from '../layout/appTypography';
+} from "./healthRecordsLibraryModel";
+import { appRadii } from "../layout/appRadii";
+import { appSpacing } from "../layout/appSpacing";
+import { appFontSizes, appLineHeights } from "../layout/appTypography";
 
 interface HealthRecordsCategoryCardProps {
   readonly category: HealthObservationCategory;
   readonly hasMore?: boolean;
   readonly monthChart?: HealthRecordsMonthChartInput;
   readonly workoutMonthSelected?: boolean;
-  readonly loadState: 'loading' | 'ready' | 'failed';
+  readonly loadState: "loading" | "ready" | "failed";
   readonly observations: readonly HealthObservation[];
   readonly onOpenDetail: (selection: HealthRecordsDetailSelection) => void;
 }
@@ -51,12 +51,12 @@ export function HealthRecordsCategoryCard({
   const now = new Date();
   const recentObservations = filterObservationsByPeriod(
     observations,
-    'month',
+    "month",
     now.toISOString(),
   );
 
   return (
-    <View style={styles.card} testID={'health-record-category-' + category}>
+    <View style={styles.card} testID={"health-record-category-" + category}>
       <HealthRecordsCategoryHeading
         icon={
           <View
@@ -67,46 +67,46 @@ export function HealthRecordsCategoryCard({
         }
         action={
           <AppButton
-            accessibilityHint={t('healthRecords.detailHint', { title })}
-            onPress={() => onOpenDetail({ category, period: 'month' })}
-            testID={'health-record-open-detail-' + category}
-            title={t('healthRecords.detail')}
+            accessibilityHint={t("healthRecords.detailHint", { title })}
+            onPress={() => onOpenDetail({ category, period: "month" })}
+            testID={"health-record-open-detail-" + category}
+            title={t("healthRecords.detail")}
             variant="secondary"
           />
         }
         body={
           <>
             {recentObservations.length === 0 &&
-            (!monthChart || category === 'other') ? (
+            (!monthChart || category === "other") ? (
               <Text
                 style={styles.eventSummary}
-                testID={'health-record-category-empty-' + category}
+                testID={"health-record-category-empty-" + category}
               >
-                {loadState === 'loading'
-                  ? t('healthRecords.loading')
-                  : loadState === 'failed'
-                    ? t('healthRecords.error')
+                {loadState === "loading"
+                  ? t("healthRecords.loading")
+                  : loadState === "failed"
+                    ? t("healthRecords.error")
                     : t(
                         hasMore
-                          ? 'healthRecords.categoryNotLoaded'
-                          : 'healthRecords.categoryEmpty',
+                          ? "healthRecords.categoryNotLoaded"
+                          : "healthRecords.categoryEmpty",
                         { title },
                       )}
               </Text>
             ) : null}
-            {monthChart && category !== 'other' ? (
+            {monthChart && category !== "other" ? (
               <HealthRecordsMonthChartPanel
                 category={category}
                 {...monthChart}
               />
-            ) : recentObservations.length > 0 && category === 'sleep' ? (
+            ) : recentObservations.length > 0 && category === "sleep" ? (
               <HealthRecordsSleepChart
                 observations={recentObservations}
                 hasMore={hasMore}
                 loadState={loadState}
                 now={now}
               />
-            ) : recentObservations.length > 0 && category !== 'other' ? (
+            ) : recentObservations.length > 0 && category !== "other" ? (
               <HealthRecordsCategoryCharts
                 category={category}
                 observations={recentObservations}
@@ -114,14 +114,15 @@ export function HealthRecordsCategoryCard({
                 loadState={loadState}
               />
             ) : null}
-            {category === 'workouts' && workoutMonthSelected && monthChart ? (
+            {category === "workouts" && workoutMonthSelected && monthChart ? (
               <HealthRecordsWorkoutMonthHeartRate
                 key={
                   monthChart.window.fromInclusive +
-                  '/' +
+                  "/" +
                   monthChart.window.toInclusive
                 }
                 window={monthChart.window}
+                refreshRevision={monthChart.refreshRevision}
               />
             ) : null}
           </>
@@ -145,17 +146,17 @@ const styles = StyleSheet.create({
     padding: appSpacing.lg,
   },
   icon: {
-    alignItems: 'center',
+    alignItems: "center",
     backgroundColor: appColors.dangerSurface,
     borderRadius: appRadii.control,
     height: 52,
-    justifyContent: 'center',
+    justifyContent: "center",
     width: 52,
   },
   title: {
     color: appColors.text,
     fontSize: appFontSizes.headline,
-    fontWeight: '700',
+    fontWeight: "700",
   },
   eventSummary: {
     color: appColors.text,

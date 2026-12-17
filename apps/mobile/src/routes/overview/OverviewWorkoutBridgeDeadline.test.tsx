@@ -1,3 +1,5 @@
+import { notifyOverviewHeartRateImportCommitted } from '../../healthkit/workoutImportEvents';
+import { deferred } from '../../calendar/testSupport/calendarAutoSyncFixtures';
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/focusedNavigator';
 import '../../../test-support/mocks/overviewDatabase';
@@ -18,6 +20,8 @@ test.each([
   'locked',
   'cohort-changed',
   'during-read',
+  'bridge-rejection',
+  'busy-twice',
 ] as const)(
   'native-first deadline permits only a protected scoped replacement: %s',
   async mode => {
@@ -36,9 +40,18 @@ test.each([
     });
     const read = lane.queryWorkoutPeriodHeartRate;
     read.mockImplementationOnce(async q => ({ ...resultFor(q), mean: 121 }));
-    read.mockResolvedValueOnce({ status: 'unavailable', reason: 'timeout' });
-    if (mode === 'bounded')
-      read.mockResolvedValueOnce({ status: 'unavailable', reason: 'timeout' });
+    if (mode === 'bridge-rejection')
+      read.mockRejectedValueOnce(new Error('Synthetic transport error'));
+    else
+      read.mockResolvedValueOnce({
+        status: 'unavailable',
+        reason: mode === 'busy-twice' ? 'busy' : 'timeout',
+      });
+    if (mode === 'bounded' || mode === 'busy-twice')
+      read.mockResolvedValueOnce({
+        status: 'unavailable',
+        reason: mode === 'busy-twice' ? 'busy' : 'timeout',
+      });
     else
       read.mockImplementationOnce(async q => {
         if (mode === 'during-read')
@@ -71,6 +84,15 @@ test.each([
         await lane.repository.delete('health_observation', lane.second.id);
         notifyLocalSourceDeleted('local', new Set([lane.second.id]));
       });
+      if (mode === 'bridge-rejection') {
+        expect(
+          await screen.findByText('운동 기록에 접근할 수 없어요.'),
+        ).toBeVisible();
+        expect(screen.getByText('70 BPM')).toBeVisible();
+        expect(screen.queryByTestId(retry)).toBeNull();
+        expect(read).toHaveBeenCalledTimes(2);
+        return;
+      }
       expect(await screen.findByTestId(retry)).toBeVisible();
       // Native settlement beats the outer JS timer. The timeout is not the
       // JS deadline and cannot keep the source-deleted workout on screen.
@@ -87,7 +109,11 @@ test.each([
       if (mode === 'recovered') {
         expect(await screen.findByText('123 BPM')).toBeVisible();
         expect(read).toHaveBeenCalledTimes(3);
-      } else if (mode === 'bounded' || mode === 'during-read') {
+      } else if (
+        mode === 'bounded' ||
+        mode === 'during-read' ||
+        mode === 'busy-twice'
+      ) {
         expect(
           await screen.findByText('운동 기록에 접근할 수 없어요.'),
         ).toBeVisible();
@@ -115,3 +141,74 @@ test.each([
     }
   },
 );
+
+test('retains an admitted Overview chart when a same-owner quiet refresh is discarded during lock', async () => {
+  const lane = await setup();
+  const previous = AppState.currentState;
+  AppState.currentState = 'active';
+  const app = captureOverviewAppState();
+  const quiet = deferred<'discarded'>();
+  const begin = deferred<undefined>();
+  let owner = true;
+  const proof = Object.assign(async () => owner, { ownerCurrent: () => owner });
+  const ordinary = jest.mocked(readIsolatedOverview).mockClear();
+  ordinary
+    .mockImplementationOnce(async (_date, _signal, publish) => {
+      publish(
+        {
+          selection: ['heartRate'],
+          chart: { metrics: { heartRate }, quantityTruncated: false },
+        },
+        proof,
+      );
+      return 'published';
+    })
+    .mockImplementationOnce(async () => {
+      begin.resolve(undefined);
+      return quiet.promise;
+    });
+  const native = lane.queryWorkoutPeriodHeartRate;
+  native.mockImplementationOnce(async q => ({ ...resultFor(q), mean: 121 }));
+  native.mockImplementationOnce(async () => new Promise(() => {}));
+  const view = await render(
+    <OverviewRoute
+      appointment={null}
+      appointmentState="ready"
+      onOpenSchedule={jest.fn()}
+      onEditMetricSelection={jest.fn()}
+    />,
+  );
+  try {
+    expect(await screen.findByText('121 BPM')).toBeVisible();
+    expect(screen.getByText('70 BPM')).toBeVisible();
+    await act(() => notifyOverviewHeartRateImportCommitted());
+    await begin.promise;
+    const authorizedQueries = native.mock.calls.length;
+    await act(async () => {
+      app.move('background');
+      lane.transition('background');
+      lane.revoke();
+      quiet.resolve('discarded');
+    });
+    expect(
+      screen.getByText('70 BPM', { includeHiddenElements: true }),
+    ).toBeTruthy();
+    await act(async () => {
+      lane.restoreProtection();
+      app.move('active');
+      lane.transition('active');
+    });
+    expect(screen.getByText('70 BPM')).toBeVisible();
+    expect(ordinary).toHaveBeenCalledTimes(2);
+    expect(native).toHaveBeenCalledTimes(authorizedQueries);
+    expect(screen.getByText('121 BPM')).toBeVisible();
+    expect(screen.queryByTestId(retry)).toBeNull();
+  } finally {
+    quiet.resolve('discarded');
+    owner = false;
+    await view.unmount();
+    await lane.close();
+    app.restore();
+    AppState.currentState = previous;
+  }
+});

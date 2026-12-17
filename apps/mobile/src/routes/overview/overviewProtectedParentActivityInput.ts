@@ -1,5 +1,4 @@
-import type { StartupOverviewProtection } from './startupOverviewProtection';
-import type { OverviewInterruptedWorkout } from './overviewInterruptedWorkout';
+import type { StartupOverviewProtection } from "./startupOverviewProtection";
 
 export type OverviewProtectedParentActivityInput = {
   focused: boolean;
@@ -7,7 +6,6 @@ export type OverviewProtectedParentActivityInput = {
   loadGeneration: { current: number };
   hasSnapshot: { current: boolean };
   activeRead: { current: AbortController | undefined };
-  interruptedWorkout: { current: OverviewInterruptedWorkout | undefined };
   deferredRead: { current: number | undefined };
   retry: () => void;
 };

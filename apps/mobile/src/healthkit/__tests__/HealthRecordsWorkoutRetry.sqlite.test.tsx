@@ -1,29 +1,18 @@
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/ownedMemoryDatabase';
 import { AppState } from 'react-native';
-import {
-  act,
-  fireEvent,
-  screen,
-  waitFor,
-  within,
-} from '@testing-library/react-native';
-import type { HealthObservationPageLoader } from '@orot/storage';
-import { renderWithRootSafeArea } from '../../../test-support/safeAreaTestProviders';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import {
   resultFor,
   setup,
 } from '../../routes/overview/testSupport/overviewWorkoutCardHarness';
 import { notifyLocalDataCleared } from '../../storage/localDataClearEvents';
-import { HealthRecordsLibraryScreen } from '../HealthRecordsLibraryScreen';
+import {
+  chart,
+  openWorkoutFilter,
+  retry,
+} from '../testSupport/workoutMonthChartPanelFixture';
 
-const loader: HealthObservationPageLoader = Object.assign(
-  jest.fn(async () => ({ records: [], nextCursor: null })),
-  { readMonthChart: jest.fn(async () => new Promise<never>(() => {})) },
-);
-const chart = () =>
-  within(screen.getByTestId('health-records-workout-month-heart-rate'));
-const retry = 'health-records-workout-heart-rate-retry';
 const unavailable = /운동과 연결된 심박수를 확인할 수 없어요/;
 let mockRetryPress: (() => void) | undefined;
 jest.mock('../../layout/AppButton', () => {
@@ -42,19 +31,6 @@ jest.mock('../../layout/AppButton', () => {
     },
   };
 });
-
-async function openWorkoutFilter() {
-  const view = await renderWithRootSafeArea(
-    <HealthRecordsLibraryScreen
-      loadObservations={loader}
-      onBack={jest.fn()}
-      onOpenHealthImport={jest.fn()}
-      onOpenDetail={jest.fn()}
-    />,
-  );
-  await fireEvent.press(screen.getByTestId('health-record-filter-workouts'));
-  return view;
-}
 
 test('a typed native busy reply permits one explicit same-cohort recovery through Records', async () => {
   const prior = AppState.currentState;
@@ -113,9 +89,12 @@ test.each([
       const view = await openWorkoutFilter();
       expect(await chart().findByText(unavailable)).toBeVisible();
       if (mode === 'lock') {
+        expect(chart().getByTestId(retry)).toBeVisible();
+        const stale = mockRetryPress!;
         await act(() => lane.revoke());
-        await fireEvent.press(chart().getByTestId(retry));
+        expect(chart().queryByTestId(retry)).toBeNull();
         await act(() => lane.restoreProtection());
+        await act(stale);
       } else if (mode === 'clear') {
         expect(chart().getByTestId(retry)).toBeVisible();
         const stale = mockRetryPress!;

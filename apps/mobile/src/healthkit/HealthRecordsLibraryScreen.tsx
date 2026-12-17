@@ -1,35 +1,35 @@
-import { ChartTooltipHost } from '../ui/charts/ChartTooltipHost';
-import { useState } from 'react';
+import { ChartTooltipHost } from "../ui/charts/ChartTooltipHost";
+import { useState } from "react";
 import {
   useNavigationEdgeMenu,
   useNavigationEdgeVerticalScroll,
-} from '../navigation/navigationEdgeScroll';
-import { FlatList, StyleSheet, View } from 'react-native';
-import type { HealthObservationPageLoader } from '@orot/storage';
-import { AdaptiveColumns } from '../layout/AdaptiveColumns';
-import { AppButton } from '../layout/AppButton';
-import { settingsListColors } from '../routes/settingsListColors';
-import { useNavigationLeaveStateRegistration } from '../navigation';
-import { useNavigationContentInset } from '../navigation/useNavigationContentInset';
-import { t } from '../i18n';
-import type { HealthRecordFilter } from './HealthRecordsCategoryFilter';
-import { HealthRecordsLibraryHeader } from './HealthRecordsLibraryHeader';
-import { HealthRecordsCategoryCard } from './HealthRecordsCategoryCard';
-import { HealthRecordsMedicationCategoryCard } from './HealthRecordsMedicationCategoryCard';
-import type { HealthRecordsMedicationLoader } from './healthRecordsMedicationLibrary';
-import { useHealthRecordsMedicationSummary } from './useHealthRecordsMedicationSummary';
-import type { HealthRecordsDetailSelection } from './healthRecordsLibraryModel';
+} from "../navigation/navigationEdgeScroll";
+import { FlatList, StyleSheet, View } from "react-native";
+import type { HealthObservationPageLoader } from "@orot/storage";
+import { AdaptiveColumns } from "../layout/AdaptiveColumns";
+import { AppButton } from "../layout/AppButton";
+import { settingsListColors } from "../routes/settingsListColors";
+import { useNavigationLeaveStateRegistration } from "../navigation";
+import { useNavigationContentInset } from "../navigation/useNavigationContentInset";
+import { t } from "../i18n";
+import type { HealthRecordFilter } from "./HealthRecordsCategoryFilter";
+import { HealthRecordsLibraryHeader } from "./HealthRecordsLibraryHeader";
+import { HealthRecordsCategoryCard } from "./HealthRecordsCategoryCard";
+import { HealthRecordsMedicationCategoryCard } from "./HealthRecordsMedicationCategoryCard";
+import type { HealthRecordsMedicationLoader } from "./healthRecordsMedicationLibrary";
+import { useHealthRecordsMedicationSummary } from "./useHealthRecordsMedicationSummary";
+import type { HealthRecordsDetailSelection } from "./healthRecordsLibraryModel";
 import {
   healthRecordCategories,
   filterHealthRecordCategories,
-} from './healthRecordsLibraryModel';
+} from "./healthRecordsLibraryModel";
 import {
   observationCategories,
   useHealthRecordCategoryPages,
-} from './useHealthRecordCategoryPages';
-import { useNavigationRouteActions } from '../navigation/useNavigationRouteActions';
-import { pageHeadingStyles } from '../layout/pageHeadingPresentation';
-import { appSpacing } from '../layout/appSpacing';
+} from "./useHealthRecordCategoryPages";
+import { useNavigationRouteActions } from "../navigation/useNavigationRouteActions";
+import { pageHeadingStyles } from "../layout/pageHeadingPresentation";
+import { appSpacing } from "../layout/appSpacing";
 
 interface HealthRecordsLibraryScreenProps {
   readonly loadObservations: HealthObservationPageLoader;
@@ -62,7 +62,7 @@ export function HealthRecordsLibraryScreen({
     trailingGutter: navigationInset.paddingRight ?? libraryGutter,
   });
   const [selectedCategory, setSelectedCategory] =
-    useState<HealthRecordFilter>('blood_pressure');
+    useState<HealthRecordFilter>("blood_pressure");
   const { read, reload, revision, monthWindow } = useHealthRecordCategoryPages(
     loadObservations,
     refreshRevision,
@@ -73,42 +73,42 @@ export function HealthRecordsLibraryScreen({
     refreshRevision,
   );
   const active =
-    selectedCategory === 'all'
+    selectedCategory === "all"
       ? observationCategories
-      : selectedCategory === 'medications'
+      : selectedCategory === "medications"
         ? []
         : [selectedCategory];
   const states = active.map(read);
   const includesMedication =
-    selectedCategory === 'all' || selectedCategory === 'medications';
+    selectedCategory === "all" || selectedCategory === "medications";
   const statuses = [
-    ...states.map(state => state.loadState),
+    ...states.map((state) => state.loadState),
     ...(includesMedication ? [medication.status] : []),
   ];
-  const loadState = statuses.includes('failed')
-    ? 'failed'
-    : statuses.includes('loading')
-      ? 'loading'
-      : 'ready';
+  const loadState = statuses.includes("failed")
+    ? "failed"
+    : statuses.includes("loading")
+      ? "loading"
+      : "ready";
   const observationCount =
     states.reduce((count, state) => count + state.records.length, 0) +
     (includesMedication
-      ? medication.status === 'ready' &&
-        medication.data.monthlyTaken?.status === 'complete'
+      ? medication.status === "ready" &&
+        medication.data.monthlyTaken?.status === "complete"
         ? medication.data.monthlyTaken.observedCount
         : 0
       : 0);
-  const hasMore = states.some(state => state.cursor !== null);
+  const hasMore = states.some((state) => state.cursor !== null);
   const retryInDock =
     states.some(
-      state => state.loadState === 'failed' && state.retryCursor == null,
+      (state) => state.loadState === "failed" && state.retryCursor == null,
     ) ||
-    (includesMedication && medication.status === 'failed');
+    (includesMedication && medication.status === "failed");
   const retry = () => {
     for (const category of active)
-      if (read(category).loadState === 'failed')
+      if (read(category).loadState === "failed")
         reload(category, read(category).retryCursor ?? null);
-    if (includesMedication && medication.status === 'failed')
+    if (includesMedication && medication.status === "failed")
       medication.reload();
   };
   const hasSharedNavigation = useNavigationLeaveStateRegistration({
@@ -119,14 +119,14 @@ export function HealthRecordsLibraryScreen({
     revision,
     inputRevision: 0,
   });
-  const healthSettingsLabel = t('healthRecords.openHealthDataSettings');
+  const healthSettingsLabel = t("healthRecords.openHealthDataSettings");
   const hasDock = useNavigationRouteActions([
     {
-      id: 'open-health-data-settings',
+      id: "open-health-data-settings",
       label: healthSettingsLabel,
       accessibilityLabel: healthSettingsLabel,
-      testID: 'health-records-open-health-import',
-      systemImageName: 'arrow.down',
+      testID: "health-records-open-health-import",
+      systemImageName: "arrow.down",
       onPress: onOpenHealthImport,
     },
   ]);
@@ -142,12 +142,12 @@ export function HealthRecordsLibraryScreen({
         primary={
           <View
             style={styles.scroll}
-            onLayout={event => setPanelWidth(event.nativeEvent.layout.width)}
+            onLayout={(event) => setPanelWidth(event.nativeEvent.layout.width)}
             testID="health-records-primary-scroll-host"
           >
             <FlatList
               data={displayedCategories}
-              keyExtractor={category => category}
+              keyExtractor={(category) => category}
               {...edge.indicatorProps}
               contentContainerStyle={[
                 styles.container,
@@ -161,7 +161,7 @@ export function HealthRecordsLibraryScreen({
                       <AppButton
                         onPress={onOpenHealthImport}
                         testID="health-records-open-health-import"
-                        title={t('healthRecords.openHealthDataSettings')}
+                        title={t("healthRecords.openHealthDataSettings")}
                       />
                     ) : null
                   }
@@ -180,10 +180,10 @@ export function HealthRecordsLibraryScreen({
               }
               ListHeaderComponentStyle={styles.listHeader}
               ItemSeparatorComponent={
-                selectedCategory === 'all' ? CategoryDivider : undefined
+                selectedCategory === "all" ? CategoryDivider : undefined
               }
               renderItem={({ item: category }) =>
-                category === 'medications' ? (
+                category === "medications" ? (
                   <HealthRecordsMedicationCategoryCard
                     summary={medication}
                     onOpenDetail={onOpenDetail}
@@ -197,9 +197,10 @@ export function HealthRecordsLibraryScreen({
                       loadObservations.readMonthChart && {
                         load: loadObservations.readMonthChart,
                         window: monthWindow,
+                        refreshRevision,
                       }
                     }
-                    workoutMonthSelected={selectedCategory === 'workouts'}
+                    workoutMonthSelected={selectedCategory === "workouts"}
                     observations={read(category).records}
                     onOpenDetail={onOpenDetail}
                   />

@@ -1,11 +1,11 @@
 import {
   armColdOverviewSteps,
   markColdOverview,
-} from '../../appEntry/coldOverviewTrace';
-import type { OverviewReadContinuity } from '../../storage/overviewReadContinuity';
-import { useCallback, useMemo, useRef, useState } from 'react';
-import type { OverviewHeartWorkoutSnapshot } from './overviewHeartGeneration';
-import { unavailableOverviewWorkout } from './readOverviewHeartWorkout';
+} from "../../appEntry/coldOverviewTrace";
+import type { OverviewReadContinuity } from "../../storage/overviewReadContinuity";
+import { useCallback, useMemo, useRef, useState } from "react";
+import type { OverviewHeartWorkoutSnapshot } from "./overviewHeartGeneration";
+import { unavailableOverviewWorkout } from "./readOverviewHeartWorkout";
 import {
   appendDefaultOverviewArtifacts,
   coalesceOverviewHeartSelection,
@@ -14,16 +14,16 @@ import {
   type OverviewMetric,
   type OverviewMetricChoice,
   type OverviewWidgetChoice,
-} from './metricSelection';
+} from "./metricSelection";
 import {
   useDeferredOverviewSteps,
   type OverviewStepRequest,
-} from './useDeferredOverviewSteps';
-import type { OverviewMetricProjection } from './metricProjection';
-import type { SelectedOverviewSnapshot } from './selectedOverviewSnapshot';
-import { useOverviewWorkoutSectionRetry } from './useOverviewWorkoutSectionRetry';
-type SecureDatabase = typeof import('../../storage/secureDatabase');
-declare const require: (path: '../../storage/secureDatabase') => SecureDatabase;
+} from "./useDeferredOverviewSteps";
+import type { OverviewMetricProjection } from "./metricProjection";
+import type { SelectedOverviewSnapshot } from "./selectedOverviewSnapshot";
+import { useOverviewWorkoutSectionRetry } from "./useOverviewWorkoutSectionRetry";
+type SecureDatabase = typeof import("../../storage/secureDatabase");
+declare const require: (path: "../../storage/secureDatabase") => SecureDatabase;
 const retiredWorkout: OverviewHeartWorkoutSnapshot = {
   workout: unavailableOverviewWorkout,
   retire: () => undefined,
@@ -40,11 +40,11 @@ export function useOverviewDisplayState(
   const [{ metrics, traceAttempt, bloodPressureEmpty }, setChart] = useState<{
     metrics: Partial<Record<OverviewMetric, OverviewMetricProjection>>;
     traceAttempt?: number | undefined;
-    bloodPressureEmpty?: 'unpaired' | 'truncated' | undefined;
+    bloodPressureEmpty?: "unpaired" | "truncated" | undefined;
   }>({ metrics: {} });
   const [unconfirmedSteps, setUnconfirmedSteps] = useState(false);
   const [settledSteps, setSettledSteps] =
-    useState<SelectedOverviewSnapshot['settledSteps']>();
+    useState<SelectedOverviewSnapshot["settledSteps"]>();
   const [stepRequest, setStepRequest] = useState<OverviewStepRequest>();
   const [quantityTruncated, setQuantityTruncated] = useState(false);
   const [heart, setHeart] = useState<OverviewHeartWorkoutSnapshot>();
@@ -52,30 +52,30 @@ export function useOverviewDisplayState(
     undefined,
   );
   const [state, setState] = useState<
-    'loading' | 'ready' | 'refreshing' | 'stale' | 'failed'
-  >('loading');
+    "loading" | "ready" | "refreshing" | "stale" | "failed"
+  >("loading");
   const selectionGeneration = useRef(0);
   const hasSnapshot = useRef(false);
   const mergedSteps = useDeferredOverviewSteps(
     stepRequest,
-    selection.includes('steps'),
+    selection.includes("steps"),
     focused,
     selectionGeneration,
   );
   const displayedMetrics = useMemo(() => {
-    if (mergedSteps?.status !== 'ready') return metrics;
-    if (mergedSteps.metric && mergedSteps.metric !== 'partial-empty')
+    if (mergedSteps?.status !== "ready") return metrics;
+    if (mergedSteps.metric && mergedSteps.metric !== "partial-empty")
       return { ...metrics, steps: mergedSteps.metric };
     const others = { ...metrics };
     delete others.steps;
     return others;
   }, [mergedSteps?.status, mergedSteps?.metric, metrics]);
   const stepsStatus =
-    mergedSteps?.metric === 'partial-empty'
-      ? ('partial-empty' as const)
+    mergedSteps?.metric === "partial-empty"
+      ? ("partial-empty" as const)
       : (mergedSteps?.status ??
         settledSteps ??
-        (unconfirmedSteps ? ('partial-empty' as const) : undefined));
+        (unconfirmedSteps ? ("partial-empty" as const) : undefined));
   const publishChart = useCallback(
     (
       snapshot: SelectedOverviewSnapshot,
@@ -96,7 +96,7 @@ export function useOverviewDisplayState(
               coalesceOverviewHeartSelection(snapshot.selection),
             ),
         );
-        setStepRequest(existing =>
+        setStepRequest((existing) =>
           !read
             ? undefined
             : existing?.plan === read.plan && existing.revision === revision
@@ -109,10 +109,10 @@ export function useOverviewDisplayState(
       if (plan) delete nextMetrics.steps;
       setUnconfirmedSteps(Boolean(plan));
       setSettledSteps(snapshot.settledSteps);
-      setChart(previous => ({
+      setChart((previous) => ({
         metrics:
           retainVerifiedSteps &&
-          snapshot.settledSteps === 'unavailable' &&
+          snapshot.settledSteps === "unavailable" &&
           previous.metrics.steps
             ? { ...nextMetrics, steps: previous.metrics.steps }
             : nextMetrics,
@@ -120,30 +120,30 @@ export function useOverviewDisplayState(
         bloodPressureEmpty: snapshot.chart.bloodPressureEmpty,
       }));
       if (attempt !== undefined)
-        markColdOverview('ordinary', 'publication', 'completed', attempt);
+        markColdOverview("ordinary", "publication", "completed", attempt);
       setQuantityTruncated(snapshot.chart.quantityTruncated);
       hasSnapshot.current = true;
-      setState('ready');
+      setState("ready");
     },
     [],
   );
   const publishLocalMetric = useCallback(
     (
-      metric: 'sleep' | 'bodyMass' | 'bloodPressure' | 'workouts' | 'steps',
+      metric: "sleep" | "bodyMass" | "bloodPressure" | "workouts" | "steps",
       value: OverviewMetricProjection | undefined,
-      empty?: typeof bloodPressureEmpty | 'partial-empty',
+      empty?: typeof bloodPressureEmpty | "partial-empty",
     ) => {
-      if (metric === 'steps') {
+      if (metric === "steps") {
         setStepRequest(undefined);
         setUnconfirmedSteps(false);
-        setSettledSteps(empty === 'partial-empty' ? empty : undefined);
+        setSettledSteps(empty === "partial-empty" ? empty : undefined);
       }
-      setChart(previous => ({
+      setChart((previous) => ({
         ...previous,
         metrics: { ...previous.metrics, [metric]: value },
-        ...(metric === 'bloodPressure'
+        ...(metric === "bloodPressure"
           ? {
-              bloodPressureEmpty: empty === 'partial-empty' ? undefined : empty,
+              bloodPressureEmpty: empty === "partial-empty" ? undefined : empty,
             }
           : {}),
       }));
@@ -180,7 +180,7 @@ export function useOverviewDisplayState(
       setUnconfirmedSteps(false);
       setSettledSteps(undefined);
       setQuantityTruncated(false);
-      setState('loading');
+      setState("loading");
     },
     [activeRead],
   );
@@ -191,8 +191,8 @@ export function useOverviewDisplayState(
       // existing explicit native refusal can retain its own later recovery.
       const park = pending !== undefined && receipt === pending;
       const refusal =
-        receipt?.workout.status === 'unavailable' &&
-        receipt.recoverWorkoutOnForeground !== undefined &&
+        receipt?.workout.status === "unavailable" &&
+        receipt.retryWorkout !== undefined &&
         receipt.recoveryOwnerCurrent?.() === true;
       clearSnapshot(false, park || refusal);
       if (park) heartReceipt.current = undefined;
@@ -201,11 +201,11 @@ export function useOverviewDisplayState(
     [clearSnapshot],
   );
   const save = useCallback(async (next: readonly OverviewMetricChoice[]) => {
-    const storage = require('../../storage/secureDatabase');
+    const storage = require("../../storage/secureDatabase");
     await saveOverviewMetricSelection(await storage.openLocalStorage(), next);
     selectionGeneration.current += 1;
     const revision = selectionGeneration.current;
-    setStepRequest(request => (request ? { ...request, revision } : request));
+    setStepRequest((request) => (request ? { ...request, revision } : request));
     setSelection(next);
   }, []);
   const workoutRecovery: {

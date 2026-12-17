@@ -56,20 +56,24 @@ function dataFor(days: readonly RecordsWorkoutDay[]): ChartData {
 /** Separate from workout duration and individual workout readouts. */
 export function HealthRecordsWorkoutMonthHeartRate({
   window,
+  refreshRevision,
 }: {
   readonly window: HealthObservationMonthWindow;
+  readonly refreshRevision?: number;
 }) {
   const [width, setWidth] = useState(0);
-  const state = useRecordsWorkoutMonthHeartRate(window);
+  const state = useRecordsWorkoutMonthHeartRate(window, refreshRevision);
+  const available =
+    state.status === 'ready' || state.status === 'refreshing' || state.status === 'refresh-failed'
+      ? state.value
+      : undefined;
   const title = t('healthRecords.workoutHeartRate.overviewTitle');
   // Announce the verified source and aggregate only after acceptance; a title
   // must not imply HealthKit returned measurements when no read was proved.
   const accessibleTitle = [
     title,
-    state.status === 'available'
-      ? t('healthRecords.workoutHeartRate.recordsSource')
-      : t('healthRecords.period.month'),
-    state.status === 'available' ? formatHeartRateBpm(state.mean) : null,
+    available ? t('healthRecords.workoutHeartRate.recordsSource') : t('healthRecords.period.month'),
+    available ? formatHeartRateBpm(available.mean) : null,
   ]
     .filter(Boolean)
     .join(', ');
@@ -81,11 +85,11 @@ export function HealthRecordsWorkoutMonthHeartRate({
       <Text accessibilityRole="header" accessibilityLabel={accessibleTitle}>
         {title}
       </Text>
-      {state.status === 'available' ? (
+      {available ? (
         <>
-          {state.days ? (
+          {available.days ? (
             <ChartPlot
-              data={dataFor(state.days)}
+              data={dataFor(available.days)}
               compact
               hideDetails
               barTooltip
@@ -97,21 +101,19 @@ export function HealthRecordsWorkoutMonthHeartRate({
               testID="health-records-workout-heart-rate-chart"
             />
           ) : (
-            <Text>
-              {t('healthRecords.workoutHeartRate.recordsChartUnavailable')}
-            </Text>
+            <Text>{t('healthRecords.workoutHeartRate.recordsChartUnavailable')}</Text>
           )}
         </>
       ) : state.status === 'reading' ? (
         <Text accessibilityRole="status">{t('healthRecords.loading')}</Text>
       ) : (
         <Text accessibilityRole="status">
-          {state.status === 'emptyVisible'
+          {state.status === 'empty'
             ? t('healthRecords.workoutHeartRate.periodEmpty')
             : t('healthRecords.workoutHeartRate.periodUnavailable')}
         </Text>
       )}
-      {state.status === 'retryable' ? (
+      {(state.status === 'unavailable' || state.status === 'refresh-failed') && state.retry ? (
         <AppButton
           title={t('healthRecords.retry')}
           variant="secondary"

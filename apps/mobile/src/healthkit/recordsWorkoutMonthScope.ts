@@ -1,3 +1,7 @@
+import {
+  awaitIndependentReadSettlement,
+  hasPendingWorkoutMetadata,
+} from '../storage/protectedReadEpoch';
 import { createRecordRepository, type SqlDatabase } from '@orot/storage';
 import { sourceDeletionDetailsInDispatch } from '../storage/localDataClearEvents';
 import {
@@ -102,4 +106,16 @@ export function bindRecordsWorkoutMonthCohort(
       () => loadWorkoutPeriodCohort(repository, period, current),
       current,
     );
+}
+
+export async function settleRecordsMetricWriter(
+  database: Parameters<typeof hasPendingWorkoutMetadata>[0],
+  current: () => boolean,
+  signal: AbortSignal,
+) {
+  while (current() && hasPendingWorkoutMetadata(database)) {
+    if (!(await awaitIndependentReadSettlement(database, 2_500, signal)))
+      return false;
+  }
+  return current();
 }
