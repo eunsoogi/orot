@@ -15,10 +15,9 @@ import {
   measureNavigationSafeBottom,
   resolveNavigationOcclusion,
 } from './navigationLayout';
-import {
-  NavigationRootLayoutContext,
-  resolveNavigationRootLayout,
-} from './navigationRootLayout';
+import { NavigationRootLayoutContext } from './navigationRootLayout';
+import { useNavigationViewportRailLayout } from './useNavigationViewportRailLayout';
+import { NavigationViewportRailAuthority } from './useRetainedAttachedRail';
 import {
   NavigationContentFrameContext,
   resolveNavigationContentFrame,
@@ -41,7 +40,6 @@ import {
   sameFrame,
   useNavigationViewportMeasurement,
 } from './navigationViewportMeasurement';
-/** Shares shell geometry with the bar, preserves routes beside reserved lanes, and separates scroll-only action overlap. */
 export function NavigationViewport({
   children,
   actionBar,
@@ -64,9 +62,11 @@ export function NavigationViewport({
   const { viewportBounds, measureViewport } = useNavigationViewportMeasurement(
     geometry?.windowBounds,
   );
-  const layout = useMemo(
-    () => resolveNavigationRootLayout(geometry, Boolean(compact)),
-    [geometry, compact],
+  const { layout, authority } = useNavigationViewportRailLayout(
+    geometry,
+    active,
+    Boolean(compact),
+    viewportBounds,
   );
   const sharedFrame = useMemo(
     () =>
@@ -227,7 +227,9 @@ export function NavigationViewport({
                 }
               >
                 <NavigationOverlayLayoutContext.Provider value={actionFrame}>
-                  {actionBar}
+                  <NavigationViewportRailAuthority.Provider value={authority}>
+                    {actionBar}
+                  </NavigationViewportRailAuthority.Provider>
                 </NavigationOverlayLayoutContext.Provider>
               </View>
               {compact && (plan.height > 0 || compact.settings) ? (
