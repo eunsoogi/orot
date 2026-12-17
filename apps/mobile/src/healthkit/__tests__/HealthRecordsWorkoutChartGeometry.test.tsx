@@ -10,7 +10,6 @@ import {
 import { NavigationContext } from '@react-navigation/native';
 import { useLayoutEffect, type ContextType } from 'react';
 import { Dimensions, StyleSheet } from 'react-native';
-import type { HealthObservationPageLoader } from '@orot/storage';
 import { captureDisplayTransitions } from '../../../test-support/displayTransitions';
 import { mockMeasureInWindow } from '../../../test-support/measureInWindow';
 import { renderWithRootSafeArea } from '../../../test-support/safeAreaTestProviders';
@@ -19,11 +18,12 @@ import {
   useNavigationGeometry,
 } from '../../navigation/NavigationGeometryProvider';
 import type { NavigationGeometrySnapshot } from '../../navigation/navigationGeometry';
-import {
-  resultFor,
-  setup,
-} from '../../routes/overview/testSupport/overviewWorkoutCardHarness';
+import { setup } from '../../routes/overview/testSupport/overviewWorkoutCardHarness';
 import { HealthRecordsLibraryScreen } from '../HealthRecordsLibraryScreen';
+import {
+  availableWorkoutMonthChart,
+  createWorkoutMonthChartLoader,
+} from '../testSupport/workoutMonthChartPanelFixture';
 
 const chart = 'health-records-workout-heart-rate-chart';
 const hidden = { includeHiddenElements: true };
@@ -64,34 +64,10 @@ test.each([
     await act(async () => Dimensions.set({ window: size, screen: size }));
     let view: Awaited<ReturnType<typeof renderWithRootSafeArea>> | undefined;
     try {
-      lane.queryWorkoutPeriodHeartRate.mockImplementationOnce(async request => {
-        const native = request as typeof request & {
-          recordsMonthChart: { timeZone: string };
-        };
-        const timeZone = native.recordsMonthChart.timeZone;
-        const first = Date.parse(native.fromInclusive) + 10_000;
-        const parts = new Intl.DateTimeFormat('en-US', {
-          timeZone,
-          year: 'numeric',
-          month: '2-digit',
-          day: '2-digit',
-        }).formatToParts(new Date(first));
-        const part = (type: string) =>
-          parts.find(item => item.type === type)?.value;
-        const date = [part('year'), part('month'), part('day')].join('-');
-        return {
-          ...resultFor(native),
-          mean: 120.99,
-          timeZone,
-          days: [
-            { date, sampleCount: 5, minimum: 60, mean: 120.99, maximum: 180 },
-          ],
-        };
-      });
-      const loader: HealthObservationPageLoader = Object.assign(
-        jest.fn(async () => ({ records: [], nextCursor: null })),
-        { readMonthChart: jest.fn(async () => new Promise<never>(() => {})) },
+      lane.queryWorkoutPeriodHeartRate.mockImplementationOnce(
+        availableWorkoutMonthChart,
       );
+      const loader = createWorkoutMonthChartLoader();
       const normalizedReading = jest.fn();
       let focused = true;
       const blur = new Set<() => void>();
