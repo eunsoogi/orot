@@ -11,7 +11,6 @@ import type { GestureResponderEvent } from 'react-native';
 import { ConversationOverviewVisibility } from '../../ragConversation/ConversationOverviewContent';
 import { useNavigationRouteScrollPosition } from '../../navigation/NavigationRouteScrollView';
 import {
-  overviewDropTarget,
   sameOverviewViewport,
   readOverviewDragGeometry,
   measureOverviewWidgetGrid,
@@ -26,11 +25,12 @@ import {
   commitOverviewWidgetMove,
 } from './commitOverviewWidgetMove';
 import type { overviewWidgetInsertionSlots } from './overviewWidgetInsertionSlots';
+import { overviewDragPointer } from './overviewWidgetDragPointer';
 
 type Slots = ReturnType<typeof overviewWidgetInsertionSlots>;
 type Pointer = GestureResponderEvent['nativeEvent'];
 type Capture = ReturnType<typeof captureOverviewWidgetOwner>;
-type Drag = {
+type Drag = ReturnType<typeof overviewDragPointer.start> & {
   readonly from: number;
   readonly pointer: Pointer['identifier'];
   readonly slots: Slots;
@@ -38,14 +38,8 @@ type Drag = {
   readonly origin: OverviewDragGeometry;
   readonly releaseScroll?: () => void;
   raf?: number;
-  point: { x: number; y: number };
   target?: number;
 };
-
-function releaseDrag(drag: Drag | null) {
-  if (drag?.raf !== undefined) cancelAnimationFrame(drag.raf);
-  drag?.releaseScroll?.();
-}
 
 export function useOverviewWidgetReorder(
   choices: readonly OverviewWidgetChoice[],
@@ -87,14 +81,14 @@ export function useOverviewWidgetReorder(
   const stop = useCallback(() => {
     const prior = state.current;
     state.current = null;
-    releaseDrag(prior);
+    overviewDragPointer.release(prior);
     if (mounted.current) setPreview(undefined);
   }, []);
   useEffect(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
-      releaseDrag(state.current);
+      overviewDragPointer.release(state.current);
       state.current = null;
     };
   }, []);
@@ -172,46 +166,43 @@ export function useOverviewWidgetReorder(
       slots,
       origin,
       releaseScroll: edgeLease?.release ?? scroll?.suspendScroll(),
-      point: { x: pointer.pageX, y: pointer.pageY },
+      ...overviewDragPointer.start(pointer.pageX, pointer.pageY),
+      target: from,
     };
     state.current = current;
-    current.target = from;
     setPreview({ from, slot: slots[from]! });
     if (edgeLease) {
       const tick = () => {
         if (state.current !== current) return;
         const sample = readCurrentGeometry(current);
         if (!sample) return stop();
+        current.raf = requestAnimationFrame(tick);
+        if (!current.hasTravel) return;
         setTarget(current, sample);
         const { point } = current;
         scrollWithinOverviewWidgetLane(edgeLease.edge, point, sample, () =>
           current.point === point ? readCurrentGeometry(current) : undefined,
         );
-        current.raf = requestAnimationFrame(tick);
       };
       current.raf = requestAnimationFrame(tick);
     }
     return true;
   };
   const readCurrentGeometry = (current: Drag) => {
-    if (state.current !== current || !routeActive()) return;
+    const active = () => state.current === current && routeActive();
+    if (!active()) return;
     const sample = readGeometry(current);
-    return sample &&
-      state.current === current &&
-      routeActive() &&
-      sameOverviewDragOrigin(current.origin, sample)
-      ? sample
-      : undefined;
+    if (!sample || !active() || !sameOverviewDragOrigin(current.origin, sample))
+      return;
+    overviewDragPointer.observeHome(current, sample);
+    return sample;
   };
   const setTarget = (current: Drag, sample: OverviewDragGeometry) => {
-    const target = overviewDropTarget(current, current.point, width, sample);
+    const target = overviewDragPointer.dropTarget(current, width, sample);
     if (target === current.target) return;
     current.target = target;
-    setPreview(
-      target === undefined
-        ? undefined
-        : { from: current.from, slot: current.slots[target]! },
-    );
+    const slot = target === undefined ? undefined : current.slots[target];
+    setPreview(slot && { from: current.from, slot });
   };
   const update = (pointer: Pointer, drop: boolean) => {
     const current = state.current;
@@ -224,12 +215,15 @@ export function useOverviewWidgetReorder(
       stop();
       return;
     }
-    const point = { x: pointer.pageX, y: pointer.pageY };
-    current.point = point;
+    overviewDragPointer.move(current, pointer.pageX, pointer.pageY);
     const sample = readCurrentGeometry(current);
     if (!sample) return stop();
+    if (!current.hasTravel) {
+      if (drop) stop();
+      return;
+    }
     if (!drop) return setTarget(current, sample);
-    const target = overviewDropTarget(current, point, width, sample);
+    const target = overviewDragPointer.dropTarget(current, width, sample);
     stop();
     if (target === undefined) return;
     const { from, captured, origin } = current;

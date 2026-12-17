@@ -50,7 +50,14 @@ function gridHeight() {
   return style.height;
 }
 
-test.each(['visible tail', 'other column', 'unmeasured marker'] as const)(
+test.each([
+  'visible tail',
+  'other column',
+  'unmeasured marker',
+  'stationary grip',
+  'slow movement from the grip',
+  'return to the grip',
+] as const)(
   'the rendered insertion slot owns the extended grid drop: %s',
   async mode => {
     const db = await openMigratedMemoryDatabase();
@@ -58,13 +65,18 @@ test.each(['visible tail', 'other column', 'unmeasured marker'] as const)(
     const dimensions = jest
       .spyOn(require('react-native'), 'useWindowDimensions')
       .mockReturnValue({ width: 720, height: 840, scale: 3, fontScale: 1 });
+    let frame: FrameRequestCallback | undefined;
     const raf = jest
       .spyOn(globalThis, 'requestAnimationFrame')
-      .mockReturnValue(1);
+      .mockImplementation(callback => {
+        frame = callback;
+        return 1;
+      });
     const cancelRaf = jest
       .spyOn(globalThis, 'cancelAnimationFrame')
       .mockImplementation(() => {});
     const release = jest.fn();
+    const edge = jest.fn();
     const markerReads = jest.fn();
     const content = {};
     const scroll = jest
@@ -78,7 +90,7 @@ test.each(['visible tail', 'other column', 'unmeasured marker'] as const)(
           offset: 0,
           content,
         }),
-        beginDragScroll: () => ({ edge: jest.fn(), release }),
+        beginDragScroll: () => ({ edge, release }),
       } as unknown as ReturnType<
         typeof routeScroll.useNavigationRouteScrollPosition
       >);
@@ -142,6 +154,44 @@ test.each(['visible tail', 'other column', 'unmeasured marker'] as const)(
       await fireEvent.press(screen.getByTestId('chart-sleep'));
       expect(tap).toHaveBeenCalledTimes(1);
       expect(drawnMarker()).toBeNull();
+      if (
+        mode === 'stationary grip' ||
+        mode === 'slow movement from the grip' ||
+        mode === 'return to the grip'
+      ) {
+        const last = () => screen.getByTestId('overview-widget-drag-bodyMass');
+        const press = (delta: number) => dragAt(698 - delta, 138);
+        const markerTop = () =>
+          StyleSheet.flatten(drawnMarker()!.props.style).top;
+        await act(async () => last().props.onResponderGrant(press(0)));
+        expect(markerTop()).toBe(116);
+        await act(async () => frame?.(16));
+        expect(markerTop()).toBe(116);
+        expect(edge).not.toHaveBeenCalled();
+        const moving = mode === 'slow movement from the grip';
+        const samples =
+          mode === 'return to the grip' ? [9, 0] : moving ? [3, 6, 9] : [];
+        for (const delta of samples) {
+          await act(async () => last().props.onResponderMove(press(delta)));
+          expect(markerTop()).toBe(delta === 9 ? 0 : 116);
+        }
+        const drop = press(moving ? 9 : 0);
+        await act(async () => {
+          last().props.onResponderRelease(drop);
+          last().props.onResponderRelease(drop);
+        });
+        await waitFor(async () =>
+          expect(await loadOverviewWidgetSelection(mockRecords)).toEqual(
+            moving
+              ? ['sleep', 'possibilities', 'bodyMass', 'steps']
+              : initialOrder,
+          ),
+        );
+        expect(save).toHaveBeenCalledTimes(moving ? 1 : 0);
+        expect(release).toHaveBeenCalledTimes(1);
+        expect(drawnMarker()).toBeNull();
+        return;
+      }
       await act(async () => grip().props.onResponderGrant(dragAt(175, 25)));
       await act(async () => grip().props.onResponderMove(dragAt(175, 240)));
       expect(gridHeight()).toBe(366);
