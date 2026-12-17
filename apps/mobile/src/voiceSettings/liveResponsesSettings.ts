@@ -139,6 +139,7 @@ export async function loadLiveResponsesSettings(
     if (presentation && permission !== 'common-tools-v5')
       return {
         kind: 'consent-required',
+        preferenceGrantGeneration: expected.generation,
         searchUpgrade: permission === 'common-tools-v4',
         backendModel: expected.backendModel,
         credentialEpoch: credential,

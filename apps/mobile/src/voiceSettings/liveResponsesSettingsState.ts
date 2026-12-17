@@ -36,6 +36,8 @@ export type LiveResponsesSettings =
        * but its tools need the current transfer review. This is display
        * identity, never a native grant or tool authority (#1131). */
       readonly kind: 'consent-required';
+      /** A positive verified legacy tool grant; revoked or absent cannot supply it. */
+      readonly preferenceGrantGeneration?: string;
       /** An older grant remains and can still be turned off. False after
        * the user turned tools off or cleared every transfer consent. */
       readonly searchUpgrade?: boolean;

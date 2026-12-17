@@ -30,6 +30,7 @@ type Pair = {
   livePreferences?: ComponentProps<typeof LiveVoicePreferencesPanel>;
   readonly preferencesRevision?: number;
   canEditPreferences: boolean;
+  savedPreferencesEditable: boolean;
   pairedSave: ReturnType<typeof useOpenAiVoicePairSave>;
   saveDisabled: boolean;
   tool?: { revision: number; model: LiveResponsesBackend };
@@ -64,6 +65,7 @@ export function buildVoiceSettingsOptions({
     saved,
     livePreferences,
     canEditPreferences,
+    savedPreferencesEditable,
     preferencesRevision,
     pairedSave,
     saveDisabled,
@@ -95,7 +97,13 @@ export function buildVoiceSettingsOptions({
         revision={revision}
         saveRevision={preferencesRevision}
         saved={saved}
-        editable={apiSelectable && !!(livePreferences || canEditPreferences)}
+        editable={
+          savedPreferencesEditable ||
+          (apiSelectable && !!(livePreferences || canEditPreferences))
+        }
+        committedEpoch={
+          savedPreferencesEditable ? saved?.credentialEpoch : undefined
+        }
         cached={!catalog.fresh}
         featureRows={compact}
         busy={busy || pairedSave.busy}
@@ -135,11 +143,12 @@ export function buildVoiceSettingsOptions({
   return {
     choices,
     apiOptions,
-    compactDetails: showApi ? (
-      preferences
-    ) : compact && catalog.connected && saved ? (
-      <SavedLiveVoicePreferences settings={saved} featureRows />
-    ) : null,
+    compactDetails:
+      showApi || savedPreferencesEditable ? (
+        preferences
+      ) : compact && catalog.connected && saved ? (
+        <SavedLiveVoicePreferences settings={saved} featureRows />
+      ) : null,
     tools,
   };
 }

@@ -76,7 +76,6 @@ export function createVoiceSettingsStore(input: {
     currentRevision: () => accountRevision,
     beginMutation: () => input.beginSettingsMutation(false),
   });
-
   const readAfterSettings = async () => {
     await saving.catch(() => undefined);
     return paired.readEffective();
@@ -98,6 +97,7 @@ export function createVoiceSettingsStore(input: {
     ...consentIdentity,
     stageVoicePair: paired.stageVoicePair,
     loadCommittedVoicePair: paired.loadCommittedVoicePair,
+    saveCommittedVoicePairPreferences: paired.saveCommittedVoicePairPreferences,
     legacyVoiceRollbackEpoch: paired.legacyVoiceRollbackEpoch,
     activateVoicePair: paired.activateVoicePair,
     captureVoicePairPublication: paired.captureVoicePairPublication,

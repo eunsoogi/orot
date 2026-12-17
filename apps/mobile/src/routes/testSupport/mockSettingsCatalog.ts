@@ -12,6 +12,7 @@ jest.mock('../../voiceSettings/liveResponsesSettings', () => ({
 jest.mock('../../voiceSettings/voiceSettingsStore', () => ({
   voiceSettingsStore: {
     load: jest.fn(),
+    loadCommittedVoicePair: jest.fn(),
     save: jest.fn(),
     accountStatus: jest.fn(),
     accountRevisionMatches: jest.fn(),

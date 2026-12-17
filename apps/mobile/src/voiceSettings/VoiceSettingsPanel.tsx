@@ -1,5 +1,7 @@
+import { useVoiceSettingsDrafts } from './useVoiceSettingsDrafts';
+import { useCommittedVoicePreferenceForm } from './useCommittedVoicePreferenceSave';
 import { buildVoiceSettingsOptions } from './buildVoiceSettingsOptions';
-import { useEffect, useState, type ComponentProps } from 'react';
+import { useEffect, type ComponentProps } from 'react';
 import {
   useVoiceSettingsSavePresentation,
   type VoiceSettingsPanelProps,
@@ -14,22 +16,14 @@ import { liveModel } from './liveVoicePreferences';
 import { useModelSettingsServices } from '../agent/execution/ModelSettingsServices';
 import { voiceSettingsStore } from './voiceSettingsStore';
 import { VoiceModelChoices } from './VoiceModelChoices';
-import type { LiveVoicePreferencesDraft } from './LiveVoicePreferencesPanel';
-import type { LiveResponsesBackend } from './liveResponsesSettingsIdentity';
 import {
   useCurrentVoicePairPreview,
   usePreviouslyReviewedVoicePair,
 } from './usePreviouslyReviewedVoicePair';
-import {
-  restoredToolModel,
-  type RestorableLiveResponsesSettings,
-} from './liveResponsesSettingsState';
+import { restoredToolModel } from './liveResponsesSettingsState';
 import { useOpenAiVoicePairSave } from './useOpenAiVoicePairSave';
 import { VoiceSettingsPresentation } from './VoiceSettingsPresentation';
-import {
-  resolveVoiceFeatureDraft,
-  type ReviewedVoiceTool,
-} from './voiceFeatureDraftState';
+import { resolveVoiceFeatureDraft } from './voiceFeatureDraftState';
 /** Local and API providers are sibling sections; a hidden tab must not own navigation actions. */
 export function VoiceSettingsPanel({
   onOpenAccounts,
@@ -43,18 +37,14 @@ export function VoiceSettingsPanel({
   const selection = useVoiceSelection(catalog);
   const { mode, model, savedModel, savedMode, busy, failedLoad, message } =
     selection;
-  const [tool, setTool] = useState<{
-    revision: number;
-    model: LiveResponsesBackend;
-    restored?: RestorableLiveResponsesSettings;
-  }>();
-  const [preferences, setPrefs] = useState<{
-    revision: number;
-    draft: LiveVoicePreferencesDraft | null;
-  }>();
-  const [speechRevision, setSpeechRevision] = useState<number>();
-  const [reviewedTool, setReviewedTool] = useState<ReviewedVoiceTool>();
-  const [preferencesRevision, setPreferencesRevision] = useState(0);
+  const {
+    tool: [tool, setTool],
+    preferences: [preferences, setPrefs],
+    speech: [speechRevision, setSpeechRevision],
+    reviewed: [reviewedTool, setReviewedTool],
+    revision: preferencesRevision,
+    reloadPreferences,
+  } = useVoiceSettingsDrafts();
   const revision = catalog.revision;
   const knownPair =
     catalog.ids.includes(liveModel) && catalog.toolIds.length > 0;
@@ -70,8 +60,7 @@ export function VoiceSettingsPanel({
       : undefined,
     revision,
   );
-  // A partial cache can omit either saved model. Add the proven pair to the
-  // read-only view while fresh selection and Save still use the catalog alone.
+  // Show the proven pair despite partial cache; only new models require fresh discovery.
   const preview =
     catalog.fresh || !saved ? undefined : restoredToolModel(saved);
   usePreviouslyReviewedVoicePair({
@@ -110,6 +99,24 @@ export function VoiceSettingsPanel({
     reviewedTool,
     preferences,
   );
+  const savedPreferenceWrite = useCommittedVoicePreferenceForm({
+    feature: Boolean(featureSection),
+    owned: voice === voiceSettingsStore,
+    catalog,
+    selection,
+    active,
+    tool,
+    saved,
+    preferences,
+    onSaved: target => {
+      reloadPreferences({
+        owner: target.revision,
+        receipt: target.saved,
+        preferences: target.draft.preferences,
+      });
+      selection.markPairSaved(liveModel, true);
+    },
+  });
   const pairedSave = useOpenAiVoicePairSave({
     active: active && !failedLoad && !busy,
     pair,
@@ -129,16 +136,18 @@ export function VoiceSettingsPanel({
         revision: value.accountRevision,
         model: value.backendModel,
       });
-      if (featureSection) {
-        setPrefs(undefined);
-        setPreferencesRevision(previous => previous + 1);
-      }
+      if (featureSection) reloadPreferences();
     },
     onUnavailable: selection.markPairUnavailable,
   });
   const saveDisabled =
-    busy || failedLoad || pairedSave.busy || (apiDraft ? !pair : !draftDirty);
-  const saving = pairedSave.busy || selection.saving;
+    busy ||
+    failedLoad ||
+    pairedSave.busy ||
+    savedPreferenceWrite.busy ||
+    (apiDraft ? !pair && !savedPreferenceWrite.onlyPreferences : !draftDirty);
+  const saving =
+    pairedSave.busy || selection.saving || savedPreferenceWrite.busy;
   useEffect(() => {
     onFeatureBusy?.(draftDirty, saving);
   }, [draftDirty, saving, onFeatureBusy]);
@@ -152,6 +161,9 @@ export function VoiceSettingsPanel({
     saving,
     selection,
     pairedSave,
+    preferenceSave: savedPreferenceWrite.onlyPreferences
+      ? savedPreferenceWrite.save
+      : undefined,
   });
   const choose: ComponentProps<typeof VoiceModelChoices>['onChoose'] = (
     nextMode,
@@ -183,6 +195,7 @@ export function VoiceSettingsPanel({
         livePreferences,
         preferencesRevision: featureSection ? preferencesRevision : undefined,
         canEditPreferences: voice === voiceSettingsStore,
+        savedPreferencesEditable: savedPreferenceWrite.editable,
         pairedSave,
         saveDisabled,
         tool,
@@ -221,7 +234,9 @@ export function VoiceSettingsPanel({
         disabled: saveDisabled,
         declined: pairedSave.declined,
         message:
-          pairedSave.error || (featureSection && failedLoad ? '' : message),
+          savedPreferenceWrite.error ||
+          pairedSave.error ||
+          (featureSection && failedLoad ? '' : message),
         onSave: requestSave,
       }}
     />

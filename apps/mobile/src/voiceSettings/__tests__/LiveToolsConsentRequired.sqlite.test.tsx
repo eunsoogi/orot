@@ -145,6 +145,9 @@ test('a previous tool revocation survives remount and keeps the authorized audio
     await expect(loadLiveResponsesSettings()).resolves.toMatchObject({
       kind: 'consent-required',
     });
+    expect(
+      await loadLiveResponsesSettings(undefined, 'settings-presentation'),
+    ).not.toHaveProperty('preferenceGrantGeneration');
     expect(await f.responses.current()).toBeNull();
     expect(await f.responses.reviewState(false)).toMatchObject({
       kind: 'revoked',
