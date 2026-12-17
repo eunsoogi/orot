@@ -1,3 +1,4 @@
+import { measuredModalStyle } from '../layout/useRailPreservingModal';
 import { MEAL_LIMITS } from '@orot/domain';
 import { useRef, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
@@ -47,7 +48,7 @@ export function MealPartyPicker({
     <NavigationModal
       visible
       onRequestClose={cancel}
-      presentationStyle={fullWindow ? 'fullScreen' : 'pageSheet'}
+      presentationStyle={measuredModalStyle(fullWindow)}
     >
       <ConfirmActionSheetSurface
         cancel={{
