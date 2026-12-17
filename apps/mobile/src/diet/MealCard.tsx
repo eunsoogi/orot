@@ -1,4 +1,4 @@
-import { useRef, useState, type ComponentRef } from 'react';
+import { useCallback, useRef, useState, type ComponentRef } from 'react';
 import {
   Pressable,
   StyleSheet,
@@ -6,23 +6,21 @@ import {
   type NativeTouchEvent,
 } from 'react-native';
 import type { StoredMeal } from '@orot/storage';
-import { MEAL_LIMITS, mealNutritionTotals } from '@orot/domain';
+import { mealNutritionTotals } from '@orot/domain';
 import { t } from '../i18n';
 import { AppText as Text } from '../layout/AppText';
 import { CheckboxIndicator } from '../layout/CheckboxIndicator';
-import { formatMealClock, partyLabel, slotLabel } from './dietFormat';
+import { partyLabel, slotLabel } from './dietFormat';
 import { displayedMealPartySize } from './mealEdits';
-import {
-  MealCardMenuPills,
-  MealCardPill,
-  mealCardMenuAccessibilityLabel,
-} from './MealCardMenuPills';
+import { MealCardMenuPills, MealCardPill } from './MealCardMenuPills';
+import { mealCardAccessibilityLabel } from './mealCardAccessibilityLabel';
 import { dietCompactNutrientNotes } from './dietNutrientPresentation';
 import type { MealPhotoFiles } from './mealPhotoNative';
 import { mealCardStyles as styles } from './mealCardStyles';
 import { MealCardMedia } from './SavedMealCardPhotos';
 import type { DietRepository } from './dietRepository';
 import type { MealCardSelection } from './useDietExportSelection';
+import type { MealCardCacheScope } from './useRecentDietDays';
 import { useMealPhotoPager } from './useMealPhotoPager';
 import { acceptedGestureFeedback } from '../layout/acceptedGestureFeedback';
 import { useAccessibilityFocus } from '../layout/useAccessibilityFocus';
@@ -32,27 +30,7 @@ import {
   dietNutrientPresentation,
 } from './DietNutritionSummary';
 
-export function mealCardAccessibilityLabel({
-  meal,
-  photos,
-}: StoredMeal): string {
-  const party = displayedMealPartySize(meal);
-  const items = meal.menuItems
-    .slice(0, MEAL_LIMITS.menuItemsPerMeal)
-    .map(mealCardMenuAccessibilityLabel)
-    .join('; ');
-  return t('diet.card.accessibility', {
-    slot: slotLabel(meal.slot),
-    time: formatMealClock(meal.occurredAt, meal.utcOffsetMinutes),
-    menu: items ? `, ${items}` : '',
-    energy: '',
-    party:
-      party === null
-        ? ''
-        : `, ${t('diet.party.accessibility', { count: party })}`,
-    count: photos.length,
-  });
-}
+export { mealCardAccessibilityLabel } from './mealCardAccessibilityLabel';
 
 /**
  * A meal on the 식단 home (DESIGN_SPEC area 3): photos with time and page badges, slot, party
@@ -69,6 +47,8 @@ export function MealCard({
   focusKey,
   mediaCurrent,
   stampRepository,
+  stampRetention,
+  photoReadiness,
   stampCurrent,
   stampSettledCurrent,
   onMediaDragStart,
@@ -82,6 +62,8 @@ export function MealCard({
   readonly focusKey?: string | null;
   readonly mediaCurrent?: () => boolean;
   readonly stampRepository?: DietRepository;
+  readonly stampRetention?: MealCardCacheScope;
+  readonly photoReadiness?: (mealId: string, ready: boolean) => void;
   readonly stampCurrent?: () => boolean;
   readonly stampSettledCurrent?: () => boolean;
   readonly onMediaDragStart?: () => void;
@@ -94,6 +76,10 @@ export function MealCard({
     stampCurrent !== undefined,
   );
   const [photoLoading, setPhotoLoading] = useState(false);
+  const reportReady = useCallback(
+    (ready: boolean) => photoReadiness?.(meal.id, ready),
+    [meal.id, photoReadiness],
+  );
   const card = useAccessibilityFocus<ComponentRef<typeof View>>(focusKey);
   const party = partyLabel(displayedMealPartySize(meal));
   const totals = mealNutritionTotals(meal.menuItems);
@@ -208,6 +194,8 @@ export function MealCard({
     >
       <MealCardMedia
         repository={stampRepository}
+        stampRetention={stampRetention}
+        onPhotoReadiness={reportReady}
         stored={stored}
         files={files}
         pager={pager}

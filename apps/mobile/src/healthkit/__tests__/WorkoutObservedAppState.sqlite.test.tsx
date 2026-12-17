@@ -118,8 +118,18 @@ test.each(['Overview', 'Records'] as const)(
         expect(cause()).toEqual(['initial']);
         expect(statements.slice(beforeReturn)).toEqual([]);
       }
+      lane.queryWorkoutPeriodHeartRate.mockImplementationOnce(
+        async request => ({
+          ...resultFor(request),
+          mean: 121,
+          workoutCohortPolicy: 'exact-visible-native-cohort',
+        }),
+      );
       await act(() => notifyWorkoutImportCommitted());
-      await waitFor(() => expect(calls()).toBe(2));
+      // A bridge call count only proves dispatch, not that the new snapshot settled.
+      const refreshed = await screen.findByLabelText(/121 BPM/);
+      expect(refreshed).toBeVisible();
+      expect(calls()).toBe(2);
       if (surface === 'Records')
         expect(cause()).toEqual(['initial', 'sourceCommit']);
       const beforeLock = statements.length;
@@ -132,7 +142,7 @@ test.each(['Overview', 'Records'] as const)(
           available: false,
         }),
       );
-      expect(screen.getByLabelText(/120 BPM/)).toBeVisible();
+      expect(screen.getByLabelText(/121 BPM/)).toBeVisible();
       protectedNow.mockResolvedValue(true);
       await phase('active');
       await act(() =>
@@ -142,7 +152,7 @@ test.each(['Overview', 'Records'] as const)(
         }),
       );
       await waitFor(() =>
-        expect(screen.queryByLabelText(/120 BPM/)).toBeTruthy(),
+        expect(screen.queryByLabelText(/121 BPM/)).toBe(refreshed),
       );
       expect(calls()).toBe(2);
       if (surface === 'Records')

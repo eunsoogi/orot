@@ -1,4 +1,7 @@
-import { fireEvent, render } from '@testing-library/react-native';
+import { HealthRecordsMonthChartPanel } from '../HealthRecordsMonthChartPanel';
+import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
+import { deferred } from '../../calendar/testSupport/calendarAutoSyncFixtures';
+import { act, fireEvent, render } from '@testing-library/react-native';
 import type { HealthObservationPageLoader } from '@orot/storage';
 import { HealthRecordsLibraryScreen } from '../HealthRecordsLibraryScreen';
 
@@ -72,4 +75,57 @@ test('records chart uses actual month projection while opening the ordinary inde
     category: 'blood_pressure',
     period: 'month',
   });
+});
+
+test('retains an ordinary chart during same-window refresh and ignores a proved unrelated deletion', async () => {
+  const window = {
+    fromInclusive: '2026-11-01T00:00:00Z',
+    toInclusive: '2026-11-30T00:00:00Z',
+  };
+  const row = {
+    effectiveAt: '2026-11-08T08:00:00Z',
+    concept: 'heart_rate',
+    unit: 'count/min',
+    source: '[]',
+    sampleCount: 1,
+    min: 70,
+    max: 70,
+    mean: 70,
+    sum: 70,
+  };
+  const result = { kind: 'quantity' as const, rows: [row] };
+  const held = deferred<typeof result>();
+  const load = jest
+    .fn(async () => result)
+    .mockImplementationOnce(async () => result)
+    .mockImplementationOnce(() => held.promise);
+  const page = (revision: number) => (
+    <HealthRecordsMonthChartPanel
+      window={window}
+      category="heart_rate"
+      load={load}
+      refreshRevision={revision}
+    />
+  );
+  const view = await render(page(0));
+  expect(await view.findByText('70')).toBeVisible();
+  await act(() =>
+    notifyLocalSourceDeleted('local', new Set(['unrelated']), {
+      records: new Map([
+        ['unrelated', { kind: 'health_observation', concept: 'body_mass' }],
+      ]),
+    }),
+  );
+  expect(load).toHaveBeenCalledTimes(1);
+  await view.rerender(page(1));
+  expect(load).toHaveBeenCalledTimes(2);
+  expect(view.getByText('70')).toBeVisible();
+  await act(() =>
+    held.resolve({
+      ...result,
+      rows: [{ ...row, min: 74, max: 74, mean: 74, sum: 74 }],
+    }),
+  );
+  expect(await view.findByText('74')).toBeVisible();
+  await view.unmount();
 });

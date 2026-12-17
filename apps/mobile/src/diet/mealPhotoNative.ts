@@ -76,6 +76,7 @@ export interface DayPhoto {
 }
 
 export interface MealPhotoNative {
+  invalidateCardDecodes?(): void;
   addListener?(event: string): void;
   removeListeners?(count: number): void;
   prepareCardStamps?(
@@ -163,6 +164,12 @@ export function mealPhotoNative(): MealPhotoNative {
     });
   }
   return module;
+}
+
+export function invalidateMealPhotoCardDecodes() {
+  optionalNativeModule<MealPhotoNative>(
+    'MealPhotoModule',
+  )?.invalidateCardDecodes?.();
 }
 
 function cardStampResult(value: unknown): MealPhotoStampResult | undefined {

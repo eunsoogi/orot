@@ -48,7 +48,11 @@ export function useOverviewVisitAction({
 }) {
   const starting = useRef(false);
   const [pending, setPending] = useState(false);
-  const [emptyResult, setEmptyResult] = useState<Appointment>();
+  type EmptyScope = 'generic' | 'recent_local_health';
+  const [emptyResult, setEmptyResult] = useState<{
+    appointment: Appointment;
+    scope: EmptyScope;
+  }>();
   const start = async () => {
     if (
       !allowed ||
@@ -78,14 +82,17 @@ export function useOverviewVisitAction({
         snapshot.sessions.find(item => item.id === session.id)?.messages,
         appointment,
       )?.retainedTurnId;
-      let noEvidence = false;
+      const observed: { scope?: EmptyScope } = {};
       await startOverviewVisitQuestions({
         store,
         appointment,
         sessionId: session.id,
         prepare: async (...args) => {
           const result = await prepare(...args);
-          noEvidence = result.status === 'no_evidence';
+          observed.scope =
+            result.status === 'no_evidence'
+              ? (result.visitEmptyScope ?? 'generic')
+              : undefined;
           return result;
         },
         current: () => current(appointment),
@@ -95,7 +102,8 @@ export function useOverviewVisitAction({
         store.getSnapshot().sessions.find(item => item.id === session.id)?.error
       )
         failed();
-      else if (noEvidence && current(appointment)) setEmptyResult(appointment);
+      else if (observed.scope && current(appointment))
+        setEmptyResult({ appointment, scope: observed.scope });
       else if (settle && !(await settle(previous)) && current(appointment))
         failed();
     } catch {
@@ -108,6 +116,7 @@ export function useOverviewVisitAction({
   return {
     pending,
     start,
-    noEvidence: emptyResult === appointment && !!appointment,
+    noEvidence:
+      emptyResult?.appointment === appointment ? emptyResult?.scope : undefined,
   };
 }

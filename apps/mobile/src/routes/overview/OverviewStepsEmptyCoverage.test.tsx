@@ -30,6 +30,7 @@ test.each([
       selection: ['steps'],
       metrics: {},
       quantityTruncated: false,
+      workoutRead: { status: 'reading' as const },
       state: 'ready',
       stepsStatus,
       retry: jest.fn(),

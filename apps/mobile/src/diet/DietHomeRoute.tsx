@@ -22,9 +22,12 @@ import { localDateKey, useDietRepository, useDietSession } from './dietSession';
 import { DietUndoBar } from './DietUndoBar';
 import { useDietHomeSidebar } from './useDietDuoSidebar';
 import { MealCard } from './MealCard';
-import { useMealPhotoFiles } from './MealPhotoView';
+import {
+  dietPhotoDateCurrent,
+  useDietHomeDay,
+  useDietHomePhotoPresentation,
+} from './useDietHomePhotoPresentation';
 import { useDietHomeNotice } from './useDietHomeNotice';
-import { useDietDay } from './useDietDay';
 import { useDietHomeAdd } from './useDietHomeAdd';
 import { useDietHomeExport } from './useDietHomeExport';
 import { selectedMealDeletionContext } from './useDietSelectedMealDeletion';
@@ -35,14 +38,12 @@ import { openMealDetail } from './dietMealNavigation';
 export function DietHomeRoute({
   actions,
   active = true,
-}: {
-  readonly actions: DietRouteActions;
-  readonly active?: boolean;
-}) {
+}: Readonly<{ actions: DietRouteActions; active?: boolean }>) {
   const repository = useDietRepository();
   const [state, session] = useDietSession();
   const { input, guard, canAct, canComplete, retained } =
     useDietHomeTabAuthority(active, repository, state);
+  const loaded = useDietHomeDay(input, retained ? session : undefined, canAct);
   const {
     state: day,
     settledRevision,
@@ -50,10 +51,7 @@ export function DietHomeRoute({
     retry,
     photoRecoverySettled,
     recoverySettled,
-  } = useDietDay(input.repository, input.state.date, input.state.revision, {
-    adopt: retained ? session : undefined,
-    canPresent: canAct,
-  });
+  } = loaded;
   const { admission, notice, setNotice } = useDietHomeNotice(
     repository,
     active,
@@ -71,20 +69,23 @@ export function DietHomeRoute({
   });
   const dayCanAct = () => canAct() && dayCurrent();
   const exportCurrent = () => admission.current && dayCanAct();
-  const stampCurrent = () => active && photoRecoverySettled && exportCurrent();
+  const stampCurrent = () =>
+    active &&
+    photoRecoverySettled &&
+    dietPhotoDateCurrent(session.getState(), input.state) &&
+    exportCurrent();
   const meals = day.status === 'ready' ? day.day.meals : [];
-  const files = useMealPhotoFiles(
-    input.repository,
-    meals.flatMap(stored => stored.photos.map(photo => photo.id)),
-    photoRecoverySettled,
-    retained
-      ? { revision: input.state.revision, enabled: active, current: dayCanAct }
-      : undefined,
+  const photos = useDietHomePhotoPresentation(
+    input,
+    loaded,
+    active,
+    retained,
+    dayCanAct,
   );
   const pendingUndo = input.state.pendingUndoMealId;
   const exporting = useDietHomeExport({
     admission,
-    files,
+    files: photos.files,
     meals,
     pendingUndoMealId: pendingUndo,
     canSelect:
@@ -216,7 +217,7 @@ export function DietHomeRoute({
               return (
                 <MealCard
                   disabled={!recoverySettled}
-                  files={files}
+                  {...photos}
                   focusKey={cardFocusKey(stored.meal.id)}
                   key={stored.meal.id}
                   mediaCurrent={() => recoverySettled && stampCurrent()}
@@ -229,11 +230,9 @@ export function DietHomeRoute({
                   onSelectForExport={
                     card.onSelectForExport &&
                     guard(() => {
-                      const live = session.getState();
                       if (
                         !active ||
-                        live.date !== input.state.date ||
-                        live.revision !== input.state.revision
+                        !dietPhotoDateCurrent(session.getState(), input.state)
                       )
                         return false;
                       return card.onSelectForExport?.();

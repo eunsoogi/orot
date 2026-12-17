@@ -43,7 +43,10 @@ export type CommittedConversationCitations = {
 };
 
 export type RagConversationOutcome =
-  | { readonly status: 'no_evidence' }
+  | {
+      readonly status: 'no_evidence';
+      readonly visitEmptyScope?: 'recent_local_health';
+    }
   | {
       readonly status: 'answer';
       readonly answer: string;

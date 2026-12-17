@@ -54,6 +54,13 @@ export type VisitQuestionRouteGeneration =
       /** Photo and meal omission lines, shown locally above the card. */
       readonly localNotices?: readonly string[];
     })
+  | (Extract<
+      GenerationOutcome<VisitQuestionEvidenceItem>,
+      { readonly message: string }
+    > & {
+      readonly status: 'no_evidence';
+      readonly emptyScope: 'recent_local_health';
+    })
   | Exclude<GenerationOutcome<VisitQuestionEvidenceItem>, { status: 'ready' }>;
 
 export interface VisitQuestionRouteGenerationInput {
