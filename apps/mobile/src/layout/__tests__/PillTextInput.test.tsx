@@ -4,7 +4,7 @@ import {
   screen,
   within,
 } from '@testing-library/react-native';
-import { StyleSheet, TextInput } from 'react-native';
+import { StyleSheet, Text, TextInput } from 'react-native';
 import { appColorPalettes, appColors } from '../appColors';
 import { appRadii } from '../appRadii';
 import { PillTextInput, PillTextInputShell } from '../PillTextInput';
@@ -16,6 +16,7 @@ test('keeps secure single-line callers on the unmodified borderless field', asyn
       containerTestID="field"
       testID="input"
       secureTextEntry
+      textContentType="password"
       autoCapitalize="none"
       autoCorrect={false}
       keyboardType="ascii-capable"
@@ -28,9 +29,13 @@ test('keeps secure single-line callers on the unmodified borderless field', asyn
     borderRadius: appRadii.full,
     backgroundColor: appColors.surface,
     minHeight: 44,
+    paddingHorizontal: 16,
   });
+  expect(input).toHaveStyle({ padding: 0, minHeight: 44 });
+  expect(StyleSheet.flatten(input.props.style).lineHeight).toBeUndefined();
   expect(StyleSheet.flatten(shell.props.style).borderWidth).toBeUndefined();
   expect(input).toHaveProp('secureTextEntry', true);
+  expect(input).toHaveProp('textContentType', 'password');
   expect(input).toHaveProp('autoCapitalize', 'none');
   expect(input).toHaveProp('autoCorrect', false);
   expect(input).toHaveProp('keyboardType', 'ascii-capable');
@@ -63,6 +68,7 @@ test('bounded multiline native input keeps callbacks and an opt-in focus mark', 
     minHeight: 88,
     maxHeight: 180,
     textAlignVertical: 'top',
+    paddingVertical: 10,
   });
   expect(StyleSheet.flatten(input.props.style).height).toBeUndefined();
   await fireEvent(input, 'focus');
@@ -121,5 +127,45 @@ test.each(['light', 'dark'] as const)(
     expect(
       contrast(colors.primaryText, colors.primarySoft),
     ).toBeGreaterThanOrEqual(3);
+  },
+);
+
+test.each([
+  ['한글 비서', 'default', false],
+  ['Assistant name', 'default', false],
+  ['검색어', 'web-search', true],
+  ['250', 'decimal-pad', true],
+] as const)(
+  'single-line %s uses native metrics, keeps selection and companion spacing',
+  async (value, keyboardType, companion) => {
+    await render(
+      <PillTextInput
+        containerTestID="field"
+        testID="input"
+        value={value}
+        keyboardType={keyboardType}
+        selection={{ start: 1, end: 2 }}
+        maxFontSizeMultiplier={2}
+        leading={companion ? <Text testID="companion">·</Text> : undefined}
+      />,
+    );
+    const shell = screen.getByTestId('field');
+    const input = within(shell).getByTestId('input');
+    expect(shell).toHaveStyle({
+      paddingHorizontal: 16,
+      gap: 8,
+      alignItems: 'center',
+    });
+    expect(input).toHaveProp('value', value);
+    expect(input).toHaveProp('keyboardType', keyboardType);
+    expect(input).toHaveProp('selection', { start: 1, end: 2 });
+    expect(input).toHaveProp('maxFontSizeMultiplier', 2);
+    expect(StyleSheet.flatten(input.props.style)).toMatchObject({
+      minHeight: 44,
+      padding: 0,
+    });
+    expect(StyleSheet.flatten(input.props.style).lineHeight).toBeUndefined();
+    expect(StyleSheet.flatten(input.props.style).textAlign).toBeUndefined();
+    expect(Boolean(within(shell).queryByTestId('companion'))).toBe(companion);
   },
 );
