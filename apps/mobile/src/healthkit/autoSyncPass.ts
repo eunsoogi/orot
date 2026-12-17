@@ -6,7 +6,7 @@ import {
   type HealthKitAutoSyncFeature,
 } from './autoSyncCheckpoint';
 import {
-  syncHealthKitAutoSyncFeature,
+  runHealthKitAutoSyncFeature,
   type HealthKitAutoSyncDemand,
   type RunHealthKitAutoSyncOptions,
 } from './autoSyncFeature';
@@ -100,7 +100,7 @@ export async function runAutoSyncPass(
       run.publish({
         type: 'featureSettled',
         feature,
-        outcome: 'retryable',
+        outcome: 'indeterminate',
       });
       continue;
     }
@@ -115,7 +115,8 @@ export async function runAutoSyncPass(
       request.checkpoint.updatedAt,
       stamp,
     );
-    let retryable = true;
+    let outcome: Awaited<ReturnType<typeof runHealthKitAutoSyncFeature>> =
+      'retryable';
     let attempted = false;
     try {
       const confirming = admission.recheck();
@@ -128,7 +129,7 @@ export async function runAutoSyncPass(
       run.publish({ type: 'featureStarted', feature });
       attempted = true;
       try {
-        retryable = await syncHealthKitAutoSyncFeature(
+        outcome = await runHealthKitAutoSyncFeature(
           feature,
           admission.requestedAt(),
           admission.options,
@@ -136,7 +137,7 @@ export async function runAutoSyncPass(
         );
         // Only a completed replay starts the manual window; a retryable one
         // leaves the next manual tap free to replay again.
-        if (replayRequested && demand.replayWorkouts && !retryable)
+        if (replayRequested && demand.replayWorkouts && outcome !== 'retryable')
           await recordWorkoutHistoryReplay(options.repository, options.now());
       } finally {
         // A dispatched read keeps its own cursor/commit. Its row can still
@@ -150,14 +151,14 @@ export async function runAutoSyncPass(
         run.publish({ type: 'featureExcluded', feature });
         continue;
       }
-      retryable = true;
+      outcome = 'retryable';
       reportHealthImportDiagnostic('import_failed');
     }
-    outcomes.set(feature, { attempted, retryable });
+    outcomes.set(feature, { attempted, retryable: outcome === 'retryable' });
     run.publish({
       type: 'featureSettled',
       feature,
-      outcome: retryable ? 'retryable' : 'complete',
+      outcome: attempted ? outcome : 'indeterminate',
     });
   }
 }

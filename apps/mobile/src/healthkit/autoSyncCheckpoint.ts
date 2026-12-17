@@ -33,12 +33,20 @@ export function healthKitAutoSyncCheckpointKey(
 /** Loads only explicit opt-ins; disabled markers keep a saved off choice stable. */
 export async function loadHealthKitAutoSyncSelection(
   repository: Pick<RecordRepository, 'getSyncCheckpoint'>,
+  { requireKnown = false }: { readonly requireKnown?: boolean } = {},
 ): Promise<HealthKitAutoSyncFeature[]> {
   const checkpoints = await Promise.all(
     healthKitAutoSyncFeatures.map(feature =>
       repository.getSyncCheckpoint(healthKitAutoSyncCheckpointKey(feature)),
     ),
   );
+  if (
+    requireKnown &&
+    checkpoints.some(
+      row => row && row.value !== 'requested' && row.value !== 'disabled',
+    )
+  )
+    throw new Error('HealthKit selection checkpoint is unknown.');
   return healthKitAutoSyncFeatures.filter(
     (_feature, index) => checkpoints[index]?.value === 'requested',
   );

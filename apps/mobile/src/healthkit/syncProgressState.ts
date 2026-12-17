@@ -74,7 +74,7 @@ function withFeatures(
   return {
     phase,
     features,
-    succeededCount: count('complete'),
+    succeededCount: count('complete') + count('noChange'),
     failedCount: count('retryable'),
   };
 }

@@ -6,7 +6,12 @@ import {
 import type { HealthKitAutoSyncFeature } from './autoSyncCheckpoint';
 
 export type HealthKitSyncFeatureState =
-  'pending' | 'running' | 'complete' | 'retryable';
+  | 'pending'
+  | 'running'
+  | 'complete'
+  | 'retryable'
+  | 'noChange'
+  | 'indeterminate';
 
 export interface HealthKitSyncFeatureProgress {
   readonly feature: HealthKitAutoSyncFeature;
@@ -58,7 +63,7 @@ export type HealthKitSyncProgressEvent =
   | {
       readonly type: 'featureSettled';
       readonly feature: HealthKitAutoSyncFeature;
-      readonly outcome: 'complete' | 'retryable';
+      readonly outcome: 'complete' | 'retryable' | 'noChange' | 'indeterminate';
     }
   | {
       readonly type: 'runSettled';

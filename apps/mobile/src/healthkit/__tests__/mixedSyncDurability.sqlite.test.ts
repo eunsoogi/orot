@@ -1,6 +1,7 @@
 import { createRecordRepository } from '@orot/storage';
 import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
 import { runHealthKitAutoSync } from '../autoSync';
+import { healthKitSample } from '../commonObservations/testSupport';
 import {
   healthKitAutoSyncCheckpointKey,
   healthKitAutoSyncStatusCheckpointKey,
@@ -65,7 +66,12 @@ test.each([0, 1, 2])(
           .mockImplementation(async ({ feature }) => {
             if (denyResting && feature === 'restingHeartRate')
               throw Error('Synthetic read failure');
-            return page({ cursor: 'synthetic-' + feature });
+            return page({
+              cursor: 'synthetic-' + feature,
+              ...(denyResting && feature === 'heartRate'
+                ? { addedSamples: [healthKitSample('heartRate')] }
+                : {}),
+            });
           });
         const first = await runHealthKitAutoSync({
           repository,
@@ -80,7 +86,7 @@ test.each([0, 1, 2])(
           expect.arrayContaining([
             { feature: 'heartRate', state: 'complete' },
             { feature: 'restingHeartRate', state: 'retryable' },
-            { feature: 'steps', state: 'complete' },
+            { feature: 'steps', state: 'noChange' },
           ]),
         );
         expect(await loadHealthKitAutoSyncStatus(repository)).toEqual({

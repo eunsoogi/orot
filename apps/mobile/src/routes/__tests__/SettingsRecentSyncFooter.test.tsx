@@ -101,7 +101,7 @@ test.each([true, false])(
       expect(screen.getByLabelText('캘린더, 완료')).toBeTruthy();
       expect(
         screen.getByTestId('settings-sync-status-updated-at'),
-      ).toHaveTextContent(/^마지막 동기화:/);
+      ).toHaveTextContent(/^저장된 동기화:/);
       expect(
         screen.getByTestId('settings-sync-status-message'),
       ).toHaveTextContent(/^마지막 동기화 중 문제가 있었어요/);
