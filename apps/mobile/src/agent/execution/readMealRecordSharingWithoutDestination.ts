@@ -1,4 +1,4 @@
-import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
+import { isLegacyLocalClassificationOption } from '../../providers/selection/featurePhotoSelectionPolicy';
 import { createNativeProtectedDataWitness } from '../../storage/nativeProtectedData';
 import { providerSelectionStore } from '../../providers/selection/keychainSelectionStore';
 import { canReuseConsent, consentRevision } from './consentRevision';
@@ -26,7 +26,7 @@ export async function readMealRecordSharingWithoutDestination(
     if (!current() || !(await protection?.confirmAvailable()) || !current())
       return null;
     const saved = await selection.loadStrict();
-    if (saved && saved.providerId !== APPLE_PROVIDER_ID) return null;
+    if (saved && !isLegacyLocalClassificationOption(saved)) return null;
     return current() && (await protection?.confirmAvailable()) && current()
       ? { enabled: saved !== null, current }
       : null;

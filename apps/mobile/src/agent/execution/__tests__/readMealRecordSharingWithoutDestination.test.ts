@@ -1,4 +1,5 @@
-import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
+import { APPLE_PCC_PROVIDER_ID, APPLE_PROVIDER_ID } from '@orot/provider-apple';
+import { APPLE_FOUNDATION_MODEL_SELECTION_ID } from '../../../providers/selection/options';
 import { readMealRecordSharingWithoutDestination } from '../readMealRecordSharingWithoutDestination';
 
 test('requires current protected storage and does not confuse PCC with on-device', async () => {
@@ -7,7 +8,7 @@ test('requires current protected storage and does not confuse PCC with on-device
     liveWitness: () => () => current,
     loadStrict: jest.fn(async () => ({
       providerId: APPLE_PROVIDER_ID,
-      modelId: 'fixture',
+      modelId: APPLE_FOUNDATION_MODEL_SELECTION_ID,
     })),
   };
   const signal = new AbortController().signal;
@@ -22,7 +23,7 @@ test('requires current protected storage and does not confuse PCC with on-device
   ).toBeNull();
   expect(selection.loadStrict).not.toHaveBeenCalled();
   selection.loadStrict.mockResolvedValueOnce({
-    providerId: 'apple-pcc',
+    providerId: APPLE_PCC_PROVIDER_ID,
     modelId: 'fixture',
   });
   expect(
