@@ -98,7 +98,13 @@ export function createConversationVisitTurn(deps: {
       },
     });
     if (result.status !== 'ready') {
-      if (result.status === 'no_evidence') return { status: 'no_evidence' };
+      if (result.status === 'no_evidence')
+        return {
+          status: 'no_evidence',
+          ...(directOverview && 'emptyScope' in result
+            ? { visitEmptyScope: result.emptyScope }
+            : {}),
+        };
       // Clarification can be about the purpose of the visit even with valid records.
       // Retain only an app-owned guidance key, never the provider's prose.
       if (result.status === 'needs_clarification') {

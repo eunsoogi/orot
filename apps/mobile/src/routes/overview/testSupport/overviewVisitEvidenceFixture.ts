@@ -31,13 +31,16 @@ const lookup = JSON.stringify({
 export const question =
   '수면 중 깨어나는 변화는 다음 진료에서 어떻게 설명할까요?';
 
-export function overviewVisitProvider(positiveSeed: boolean) {
+export function overviewVisitProvider(positiveSeed: boolean, remote: boolean) {
   const { provider, requests } = makeProvider([
     ...(positiveSeed ? [] : [lookup]),
     clarification,
     suggestionOutput(question),
   ]);
-  const { selection, option } = selectedOption(provider, 'on-device');
+  const { selection, option } = selectedOption(
+    provider,
+    remote ? 'selected-context-remote' : 'on-device',
+  );
   return { provider, requests, selection, option };
 }
 

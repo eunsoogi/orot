@@ -183,6 +183,7 @@ export async function runVisitWithDirectEvidence(
           kind: 'early',
           early: {
             status: 'no_evidence',
+            emptyScope: 'recent_local_health',
             message: t('overview.widget.visit.recentHealthEmpty'),
           },
         } as const;
