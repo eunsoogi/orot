@@ -13,7 +13,7 @@ jest.mock('../NavigationGlassSurface', () => ({
   ).NavigationGlassFallbackSurface,
 }));
 
-test('nonrail confirmation actions share a separated top lane and keep their authority', async () => {
+test('nonrail confirmation actions float outside the unchanged full-height body and keep their authority', async () => {
   const close = jest.fn();
   const save = jest.fn();
   await render(
@@ -29,23 +29,32 @@ test('nonrail confirmation actions share a separated top lane and keep their aut
       {null}
     </ConfirmActionSheetSurface>,
   );
-  await fireEvent(
-    screen.getByTestId('navigation-window-geometry-sensor', {
-      includeHiddenElements: true,
-    }),
-    'geometryChange',
-    {
-      nativeEvent: {
-        windowBounds: { x: 0, y: 0, width: 765, height: 936 },
-        safeAreaInsets: { top: 59, right: 0, bottom: 34, left: 0 },
-        reservedRegionsSupported: true,
-        reservedRegions: [],
-        hasHinge: true,
-        navigationSide: 'bottom',
-      },
-    },
-  );
-  const lane = within(screen.getByTestId('portrait-confirm-top-lane'));
+  const backdrop = screen.getByTestId('navigation-window-geometry-sensor', {
+    includeHiddenElements: true,
+  });
+  const nativeEvent = {
+    windowBounds: { x: 0, y: 0, width: 765, height: 936 },
+    safeAreaInsets: { top: 59, right: 0, bottom: 34, left: 0 },
+    reservedRegionsSupported: true,
+    reservedRegions: [],
+    hasHinge: true,
+    navigationSide: 'bottom',
+  };
+  const initial = screen.getByTestId('portrait-confirm-top-lane');
+  await fireEvent(backdrop, 'geometryChange', {
+    nativeEvent: { ...nativeEvent, hingeObservationPending: true },
+  });
+  expect(screen.getByTestId('portrait-confirm-top-lane')).toBe(initial);
+  expect(screen.getAllByTestId('portrait-close')).toHaveLength(1);
+  await fireEvent(backdrop, 'geometryChange', { nativeEvent });
+  const overlay = screen.getByTestId('portrait-confirm-top-lane');
+  expect(overlay).toBe(initial);
+  const body = screen.getByTestId('portrait-sheet-body');
+  expect(overlay).toHaveStyle({ position: 'absolute' });
+  expect(overlay).toHaveProp('pointerEvents', 'box-none');
+  expect(body).toHaveStyle({ flex: 1, paddingTop: 44, overflow: 'hidden' });
+  expect(within(body).queryByTestId('portrait-close')).toBeNull();
+  const lane = within(overlay);
   const closeAction = lane.getByTestId('portrait-close');
   const saveAction = lane.getByTestId('portrait-save');
   expect(saveAction).toBeDisabled();

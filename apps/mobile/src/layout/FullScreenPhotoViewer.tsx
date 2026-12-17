@@ -16,13 +16,12 @@ import {
   type NavigationGlassAction,
 } from '../navigation/NavigationGlassSurface';
 import { PhotoZoomViewport } from './PhotoZoomViewport';
+import { FloatingModalPageActions } from './FloatingModalActionHeader';
 import { usePhotoViewerRail } from './usePhotoViewerRail';
 import { NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING } from '../navigation/navigationRootLayout';
 const closeActionId = 'page:close-photo';
 const deleteActionId = 'page:delete-photo';
-
 type PhotoDelete = { readonly label: string; readonly onPress: () => void };
-
 type PhotoViewerProps = {
   readonly photoURI: string;
   readonly imageCache?: 'reload';
@@ -33,8 +32,6 @@ type PhotoViewerProps = {
   readonly deletePhoto?: PhotoDelete;
   readonly testID: string;
 };
-
-/** Presents already-admitted pixels. The caller owns source identity and dismissal. */
 export function FullScreenPhotoViewer({
   photoURI,
   imageCache,
@@ -90,7 +87,8 @@ function PhotoViewerStage({
   readonly onError: () => void;
   readonly closeLabel: string;
 }) {
-  const rail = usePhotoViewerRail(useSafeAreaInsets());
+  const insets = useSafeAreaInsets();
+  const rail = usePhotoViewerRail(insets);
   const compact = useModalCompactActionLane();
   const top = !rail && compact.top;
   const isDark = useColorScheme() === 'dark';
@@ -115,15 +113,17 @@ function PhotoViewerStage({
           testID: testID + '-delete',
         }
       : undefined;
+  const actions = remove ? [action, remove] : [action];
+  const activate = (id: string) => {
+    if (id === closeActionId) onClose();
+    if (id === deleteActionId && remove) deletePhoto?.onPress();
+  };
   const close = (
     <NavigationGlassSurface
-      actions={remove ? [action, remove] : [action]}
+      actions={actions}
       isPageDock
       layoutMode={rail?.side ?? 'bottom'}
-      onAction={({ nativeEvent }) => {
-        if (nativeEvent.id === closeActionId) onClose();
-        if (nativeEvent.id === deleteActionId && remove) deletePhoto?.onPress();
-      }}
+      onAction={({ nativeEvent }) => activate(nativeEvent.id)}
       railTopInset={rail?.top}
       railBottomInset={rail?.bottom}
       railRightInset={rail?.edge}
@@ -131,7 +131,7 @@ function PhotoViewerStage({
       style={
         rail
           ? [styles.railSurface, { width: rail.controlWidth }]
-          : { width: remove ? 128 : 72 }
+          : { width: 72 }
       }
       fallbackStyle={rail ? undefined : styles.compactFallback}
       testID={testID + '-close-surface'}
@@ -139,7 +139,7 @@ function PhotoViewerStage({
       <View
         style={[
           styles.fallbackClose,
-          rail ? styles.fallbackRail : styles.compactActions,
+          rail && styles.fallbackRail,
           rail
             ? {
                 paddingTop: rail.top,
@@ -179,7 +179,7 @@ function PhotoViewerStage({
   const controls = (
     <SafeAreaView
       pointerEvents="box-none"
-      edges={rail ? [] : [top ? 'top' : 'bottom', 'left', 'right']}
+      edges={rail ? [] : ['bottom', 'left', 'right']}
       style={
         rail
           ? [
@@ -187,9 +187,7 @@ function PhotoViewerStage({
               { width: rail.laneWidth },
               rail.side === 'left' ? styles.controlsLeft : styles.controlsRight,
             ]
-          : top
-            ? styles.compactTop
-            : styles.compactBar
+          : styles.compactBar
       }
       testID={testID + '-controls'}
     >
@@ -202,7 +200,6 @@ function PhotoViewerStage({
       accessibilityViewIsModal
       onAccessibilityEscape={onClose}
     >
-      {top ? controls : null}
       <View style={styles.stage} testID={testID + '-stage'}>
         <PhotoZoomViewport
           key={photoURI}
@@ -213,11 +210,19 @@ function PhotoViewerStage({
           testID={testID}
         />
       </View>
-      {!top ? controls : null}
+      {top ? (
+        <FloatingModalPageActions
+          actions={actions}
+          onAction={activate}
+          insets={insets}
+          testID={testID + '-controls'}
+        />
+      ) : (
+        controls
+      )}
     </View>
   );
 }
-
 const styles = StyleSheet.create({
   // eslint-disable-next-line orot-design/no-raw-color-literals -- Photos are viewed on a fixed black stage in both appearances.
   screen: { flex: 1, backgroundColor: '#000' },
@@ -233,12 +238,6 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     alignItems: 'center',
-  },
-  compactTop: { alignItems: 'center' },
-  compactActions: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    gap: NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING,
   },
   compactFallback: {
     width: undefined,

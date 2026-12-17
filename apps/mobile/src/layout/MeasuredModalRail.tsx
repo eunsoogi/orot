@@ -95,6 +95,7 @@ export function useModalCompactActionLane() {
     measured: Boolean(geometry && !geometry.hingeObservationPending),
     top:
       !geometry ||
+      geometry.hingeObservationPending === true ||
       navigationPageActionPlacement(geometry, 'bottom') === 'header',
   };
 }

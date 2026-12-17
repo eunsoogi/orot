@@ -15,6 +15,10 @@ import {
   useModalCompactActionLane,
 } from './MeasuredModalRail';
 import { appColors } from './appColors';
+import {
+  FloatingModalPageActions,
+  floatingModalActionTarget,
+} from './FloatingModalActionHeader';
 import { appSpacing } from './appSpacing';
 import { NavigationActionButton } from '../navigation/NavigationActionButton';
 import {
@@ -162,12 +166,10 @@ function ConfirmActionSheetBody({
       testID={windowTestID}
     >
       <SafeAreaView style={styles.body}>
-        {!rail && compactTop ? (
-          <View testID={dockTestID + '-top-lane'}>{dock}</View>
-        ) : null}
         <View
           style={[
             styles.body,
+            !rail && compactTop && styles.protectedBody,
             rail?.side === 'left' && {
               paddingLeft: Math.max(0, rail.laneWidth - insets.left),
             },
@@ -175,11 +177,20 @@ function ConfirmActionSheetBody({
               paddingRight: Math.max(0, rail.laneWidth - insets.right),
             },
           ]}
+          testID={windowTestID + '-body'}
         >
           {children}
         </View>
         {!rail && !compactTop ? dock : null}
       </SafeAreaView>
+      {!rail && compactTop ? (
+        <FloatingModalPageActions
+          actions={actions}
+          onAction={activate}
+          insets={insets}
+          testID={dockTestID + '-top-lane'}
+        />
+      ) : null}
       {rail ? (
         <View
           style={[
@@ -197,6 +208,7 @@ function ConfirmActionSheetBody({
 const styles = StyleSheet.create({
   window: { flex: 1 },
   body: { flex: 1, minWidth: 0 },
+  protectedBody: { paddingTop: floatingModalActionTarget, overflow: 'hidden' },
   rail: { position: 'absolute', top: 0, bottom: 0, zIndex: 1 },
   left: { left: 0 },
   right: { right: 0 },

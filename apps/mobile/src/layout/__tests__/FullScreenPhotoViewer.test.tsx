@@ -61,9 +61,7 @@ const rail = (side: 'left' | 'right'): NavigationRootLayout => ({
   windowHeight: 760,
   systemBottomInset: 20,
 });
-
 const geometryID = 'navigation-window-geometry-sensor';
-
 function modalSensor() {
   return within(screen.getByTestId(key)).getByTestId(geometryID, {
     includeHiddenElements: true,
@@ -96,19 +94,23 @@ async function observeModal(side: 'left' | 'right' | 'compact') {
   });
 }
 
-function expectCloseOutsideZoom(mode: 'left' | 'right' | 'bottom', count = 1) {
+function expectCloseOutsideZoom(
+  mode: 'left' | 'right' | 'bottom' | 'top',
+  count = 1,
+) {
   const stage = screen.getByTestId(key + '-stage');
   const dock = screen.getByTestId(key + '-controls');
   expect(within(stage).queryByRole('button')).toBeNull();
-  if (mode !== 'bottom')
-    expect(StyleSheet.flatten(dock.props.style).position).toBe('absolute');
+  expect(dock).toHaveStyle({ position: 'absolute' });
+  if (mode === 'top') expect(dock).toHaveProp('pointerEvents', 'box-none');
   expect(StyleSheet.flatten(stage.props.style).flex).toBe(1);
   const button = within(dock).getByRole('button', { name: '사진 닫기' });
   expect(screen.getAllByRole('button')).toHaveLength(count);
-  expect(screen.getByTestId(key + '-close-surface')).toHaveProp(
-    'layoutMode',
-    mode,
-  );
+  if (mode !== 'top')
+    expect(screen.getByTestId(key + '-close-surface')).toHaveProp(
+      'layoutMode',
+      mode,
+    );
   expect(screen.getByTestId(key + '-zoom')).toHaveProp('maximumZoomScale', 4);
   expect(screen.getByTestId(key + '-image')).toHaveProp('resizeMode', 'cover');
   expect(screen.getByTestId(key + '-image')).toHaveProp('source', {
@@ -125,7 +127,7 @@ beforeEach(() => {
 
 test('compact Close is accessible in a separate dock; image and system events keep their owners', async () => {
   await render(present());
-  const button = expectCloseOutsideZoom('bottom');
+  const button = expectCloseOutsideZoom('top');
   expect(screen.getByTestId(key + '-controls')).not.toHaveStyle({ bottom: 0 });
   await fireEvent.press(button);
   expect(close).toHaveBeenCalledTimes(1);
@@ -140,7 +142,7 @@ test.each(['left', 'right'] as const)(
   async side => {
     mockViewport = { width: 880, height: 760, fontScale: 2.8, scale: 2 };
     const view = await render(present(rail(side)));
-    expectCloseOutsideZoom('bottom');
+    expectCloseOutsideZoom('top');
     await observeModal(side);
     expectCloseOutsideZoom(side);
     expect(screen.getByTestId(key + '-controls')).toHaveStyle({
@@ -153,7 +155,7 @@ test.each(['left', 'right'] as const)(
     mockViewport = { width: 360, height: 640, fontScale: 2.8, scale: 2 };
     await view.rerender(present(rail(side)));
     await observeModal('compact');
-    await fireEvent.press(expectCloseOutsideZoom('bottom'));
+    await fireEvent.press(expectCloseOutsideZoom('top'));
     expect(close).toHaveBeenCalledTimes(1);
   },
 );
@@ -211,12 +213,8 @@ test('edit-authorized removal follows the side rail or compact top lane', async 
   mockViewport = { width: 320, height: 640, fontScale: 1, scale: 2 };
   await view.rerender(present(rail('right'), remove));
   await observeModal('compact');
-  expectCloseOutsideZoom('bottom', 2);
-  const compact = screen.getByTestId(key + '-close-surface');
-  expect(screen.getByTestId(key + '-controls')).not.toHaveStyle({ bottom: 0 });
-  await fireEvent(compact, 'action', {
-    nativeEvent: { id: 'page:delete-photo' },
-  });
+  expectCloseOutsideZoom('top', 2);
+  await fireEvent.press(screen.getByTestId(key + '-delete'));
   expect(remove).toHaveBeenCalledTimes(2);
 });
 test('ignores geometry from beneath the modal and bootstraps before rail controls report a side', async () => {
@@ -234,8 +232,9 @@ test('ignores geometry from beneath the modal and bootstraps before rail control
   await fireEvent(parentSensor, 'geometryChange', {
     nativeEvent: { ...modalGeometry('left'), navigationSide: 'left' },
   });
-  expectCloseOutsideZoom('bottom');
+  expectCloseOutsideZoom('top');
   const zoom = screen.getByTestId(key + '-zoom');
+  const stageStyle = screen.getByTestId(key + '-stage').props.style;
   await observeModal('right');
   expectCloseOutsideZoom('right');
   expect(screen.getByTestId(key + '-zoom')).toBe(zoom);
@@ -247,4 +246,5 @@ test('ignores geometry from beneath the modal and bootstraps before rail control
   });
   expectCloseOutsideZoom('bottom');
   expect(screen.getByTestId(key + '-zoom')).toBe(zoom);
+  expect(screen.getByTestId(key + '-stage').props.style).toEqual(stageStyle);
 });
