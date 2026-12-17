@@ -61,7 +61,7 @@ export function CalendarModelCatalog({
       {section ? (
         <FeatureLanguageModelPicker
           testID="calendar-feature-model"
-          showDisconnectedFamilies
+          feature="calendar"
           options={all}
           cached={
             savedReadOnly

@@ -17,7 +17,7 @@ import { catalogDecisionsModel, geminiDecisionsProvider } from './identity';
 
 export const catalogDietDecisionsFamily = {
   id: 'gemini-decisions',
-  label: 'Gemini API - Decisions',
+  label: 'Gemini API (Decisions)',
 } as const;
 const descriptor = () => apiKeyProviderDescriptor(geminiDecisionsProvider);
 const nativeReady = () => hasGeminiDecisionsNativePort('meal-photo');

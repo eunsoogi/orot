@@ -1,4 +1,4 @@
-import type { MealPhotoStampResult } from '../../diet/mealPhotoNative';
+import { DeviceEventEmitter } from 'react-native';
 import {
   act,
   fireEvent,
@@ -20,8 +20,20 @@ test('the admitted Diet card keeps its exact stamped image while covered, but no
   const f = await createHarness(true);
   const measure = mockMeasureInWindow(callback => callback(20, 100, 300, 225));
   const stamped = 'file:///synthetic/ready-stamped.jpg';
-  const ensure = jest.mocked(f.native.ensureStampedPhotos);
-  ensure.mockResolvedValue({ [f.photo.id]: { status: 'ready', stamped } });
+  const survivingStamp = 'file:///synthetic/surviving-stamped.jpg';
+  const prepare = jest.mocked(f.native.prepareCardStamps!);
+  prepare.mockImplementation(async (requests, batch) => {
+    for (const request of requests) {
+      DeviceEventEmitter.emit('MealPhotoCardStamp', {
+        batch,
+        id: request.id,
+        result: {
+          status: 'ready',
+          stamped: request.id === f.photo.id ? stamped : survivingStamp,
+        },
+      });
+    }
+  });
   const view = await render(f.root('diet'));
   const mealId = 'meal-' + f.photo.id;
   const wire = () => JSON.stringify(view.toJSON());
@@ -35,7 +47,7 @@ test('the admitted Diet card keeps its exact stamped image while covered, but no
     const counts = [
       f.days.mock.calls.length,
       f.files.mock.calls.length,
-      ensure.mock.calls.length,
+      prepare.mock.calls.length,
     ];
     const skeletons = () =>
       screen.queryAllByTestId('diet-meal-photo-skeleton', {
@@ -48,7 +60,7 @@ test('the admitted Diet card keeps its exact stamped image while covered, but no
       expect([
         f.days.mock.calls.length,
         f.files.mock.calls.length,
-        ensure.mock.calls.length,
+        prepare.mock.calls.length,
       ]).toEqual(counts);
     };
     for (const step of [
@@ -68,9 +80,10 @@ test('the admitted Diet card keeps its exact stamped image while covered, but no
       await f.repository.removePhoto(mealId, f.photo.id);
       f.session.changed();
     });
-    await waitFor(() =>
-      expect(JSON.stringify(view.toJSON())).not.toContain(stamped),
-    );
+    await waitFor(() => {
+      expect(wire()).not.toContain(stamped);
+      expect(wire()).toContain(survivingStamp);
+    });
   } finally {
     await view.unmount();
     measure.mockRestore();
@@ -81,29 +94,38 @@ test('the admitted Diet card keeps its exact stamped image while covered, but no
 test('a stamp completion batched with background never becomes newly visible', async () => {
   const f = await createHarness(true);
   const measure = mockMeasureInWindow(callback => callback(20, 100, 300, 225));
-  const ensure = jest.mocked(f.native.ensureStampedPhotos);
-  let finish!: (value: Record<string, MealPhotoStampResult>) => void;
-  const held = new Promise<Record<string, MealPhotoStampResult>>(resolve => {
+  const prepare = jest.mocked(f.native.prepareCardStamps!);
+  let finish!: () => void;
+  const held = new Promise<void>(resolve => {
     finish = resolve;
   });
-  ensure.mockImplementationOnce(() => held);
-  const view = await render(f.root('diet'));
   const late = 'file:///synthetic/late.jpg';
+  prepare.mockImplementationOnce(async (requests, batch) => {
+    await held;
+    for (const request of requests) {
+      DeviceEventEmitter.emit('MealPhotoCardStamp', {
+        batch,
+        id: request.id,
+        result: { status: 'ready', stamped: late },
+      });
+    }
+  });
+  const view = await render(f.root('diet'));
   try {
     await screen.findByTestId('diet-meal-card-meal-' + f.photo.id);
     await fireEvent(screen.getByTestId('diet-meal-stamp-viewport'), 'layout', {
       nativeEvent: { layout: { x: 20, y: 100, width: 300, height: 225 } },
     });
-    await waitFor(() => expect(ensure).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(prepare).toHaveBeenCalledTimes(1));
     await act(async () => {
-      finish({ [f.photo.id]: { status: 'ready', stamped: late } });
+      finish();
       await held;
       await Promise.resolve();
       expect(JSON.stringify(view.toJSON()).includes(late)).toBe(false);
       f.phase('background');
     });
     expect(JSON.stringify(view.toJSON()).includes(late)).toBe(false);
-    expect(ensure).toHaveBeenCalledTimes(1);
+    expect(prepare).toHaveBeenCalledTimes(1);
   } finally {
     await view.unmount();
     measure.mockRestore();
