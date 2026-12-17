@@ -49,10 +49,16 @@ extension HealthImportUITests {
         tap(app, "settings-read-process-diagnostic-witness")
         let cancellation = app.staticTexts["workout native cancelled"]
         XCTAssertTrue(cancellation.waitForAppearance(), app.debugDescription)
-        let receipts = app.staticTexts.allElementsBoundByIndex.map(\.label)
+        // Use one element per emitted receipt, not VoiceOver's duplicate text descendants.
+        // The native ring is bounded at 32; a full ring cannot prove no earlier extra reads.
+        let receipts = (0 ..< 32).compactMap { index -> String? in
+            let row = app.staticTexts["settings-process-diagnostic-receipt-\(index)"].firstMatch
+            return row.exists ? row.label : nil
+        }
+        XCTAssertLessThan(receipts.count, 32)
         let observed = receipts.filter { $0.hasPrefix("workout native ") }
             .map { String($0.dropFirst("workout native ".count)) }
-        XCTAssertEqual(observed.count, 7)
+        XCTAssertEqual(observed.count, 7, observed.joined(separator: ", "))
         XCTAssertEqual(observed.filter { $0 != "cancelled" }, [
             "bridgeReceived", "started", "timeout", "bridgeReceived", "started", "available",
         ])

@@ -53,7 +53,9 @@ test('diagnostic launch exposes fixed receipts only after an explicit read', asy
       launch: true,
       bridge: true,
       receipts: [
+        'workout native bridgeReceived',
         'workout native available',
+        'workout native bridgeReceived',
         'records recent_records_source_read failed',
       ],
     });
@@ -78,6 +80,12 @@ test('diagnostic launch exposes fixed receipts only after an explicit read', asy
   await fireEvent.press(screen.getByTestId(readAction));
   expect(await screen.findByText('JS 연결 확인')).toBeVisible();
   expect(screen.getByText('workout native available')).toBeVisible();
+  expect(
+    screen.getByTestId('settings-process-diagnostic-receipt-0'),
+  ).toHaveTextContent('workout native bridgeReceived');
+  expect(
+    screen.getByTestId('settings-process-diagnostic-receipt-2'),
+  ).toHaveTextContent('workout native bridgeReceived');
   expect(
     screen.getByText('records recent_records_source_read failed'),
   ).toBeVisible();
