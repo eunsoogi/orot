@@ -13,6 +13,7 @@ type Storage = ReturnType<typeof createSettingsConsentStorage>;
 type Target = {
   readonly slot: 'calendar' | 'conversation';
   readonly authority: Authority;
+  readonly expectedGeneration?: string;
   readonly ownerCurrent: () => boolean;
   readonly grants: (generation: string) => readonly {
     readonly domain: SettingsConsentDomain;
@@ -57,7 +58,10 @@ export async function commitJointExistingModelConsent(
   let publishing = false;
   try {
     for (const target of targets) {
-      const states = await target.authority.suspendForJointReplacement(current);
+      const states = await target.authority.suspendForJointReplacement(
+        current,
+        target.expectedGeneration,
+      );
       touched.push({ target, ...states });
     }
     for (const { target, next } of touched) {

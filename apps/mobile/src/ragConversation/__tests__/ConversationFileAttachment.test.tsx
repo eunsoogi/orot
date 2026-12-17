@@ -1,5 +1,11 @@
 import '../testSupport/mockDirectPhotoPorts';
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native';
 import { AttachmentChooserEnabled } from '../ConversationAttachmentChooser';
 import { ConversationRecordingComposer } from '../ConversationRecordingComposer';
 import * as fileNative from '../conversationFileNativeModule';
@@ -75,7 +81,12 @@ test('stages a selected file from the attachment chooser, preserves draft text, 
 
     expect(fileNative.pickConversationFile).toHaveBeenCalledTimes(1);
     const chip = await screen.findByTestId('conversation-file-selection');
-    expect(chip).toBeTruthy();
+    const field = within(screen.getByTestId('rag-conversation-composer-field'));
+    expect(
+      within(field.getByTestId('conversation-photo-tray')).getByTestId(
+        'conversation-file-selection',
+      ),
+    ).toBe(chip);
     expect(screen.getByText('PDF 파일 2 KB')).toBeTruthy();
     expect(
       store.getSnapshot().sessions.find(item => item.id === id)?.draft,

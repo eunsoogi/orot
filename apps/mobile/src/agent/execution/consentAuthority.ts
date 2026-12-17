@@ -141,18 +141,19 @@ export function createConsentAuthority(
       });
     },
     suspend: () => transition('suspended'),
-    /** Read rollback provenance inside the same serialized mutation that advances
-     * this owner. A prior snapshot taken before entering the queue can be stale. */
-    suspendForJointReplacement(stillValid: () => boolean) {
+    /** Check old generation and capture rollback provenance in the same queue operation. */
+    suspendForJointReplacement(valid: () => boolean, expected?: string) {
       return serialized(async owner => {
         const raw = await persistence.read();
         const previous = parse(raw);
+        const active = previous?.status === 'active' ? previous : null;
         if (
-          !stillValid() ||
+          !valid() ||
           owner !== revision ||
+          (expected !== undefined && active?.generation !== expected) ||
           (raw !== null && !previous)
         ) {
-          blocked = owner !== revision || previous?.status !== 'active';
+          blocked = owner !== revision || !active;
           throw new Error('Consent authority owner unavailable');
         }
         const next = parse({
@@ -163,11 +164,10 @@ export function createConsentAuthority(
         if (!next || next.generation === previous?.generation)
           throw new Error('Consent authority identity unavailable');
         await persistence.write(next);
-        return { prior: previous?.status === 'active' ? previous : null, next };
+        return { prior: active, next };
       });
     },
     revoke: () => transition('revoked'),
-    /** Only an explicit new settings decision may issue a fresh active generation. */
     activate: () => transition('active'),
     /** Activation is last: committed grant rows remain unusable while suspended.
      * The production composition must reuse this captured owner for all mutations. */

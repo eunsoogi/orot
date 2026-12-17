@@ -1,3 +1,4 @@
+import { captureOverviewSleepCommit } from '../routes/overview/overviewSleepCommits';
 import { currentCanonicalEvidenceOwner } from '../storage/canonicalEvidenceOwner';
 import type { HealthKitAutoSyncResult } from './autoSync';
 import { runPreviouslyRequestedHealthKit } from './autoSync';
@@ -38,6 +39,9 @@ async function syncLocalHealthKit(
         healthKit,
         now: () => new Date().toISOString(),
         progressOwnerCurrent: owns,
+        sleepImportCommit: captureOverviewSleepCommit(() =>
+          owns() ? currentCanonicalEvidenceOwner() : undefined,
+        ),
         ...(owner
           ? {
               medicationImportOwner: () =>

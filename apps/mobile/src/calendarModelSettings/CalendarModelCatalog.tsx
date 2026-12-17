@@ -1,3 +1,5 @@
+import { catalogCalendarOptionCurrent } from '../providers/apiKey/closedDecisions/calendarOption';
+import { isCatalogDecisionsModel } from '../providers/apiKey/closedDecisions/identity';
 import { FeatureCatalogRefreshButton } from '../providers/selection/SettingsFeatureCatalogAction';
 import { FeatureLanguageModelPicker } from '../providers/selection/FeatureLanguageModelPicker';
 import { resolveProviderSelection } from '../providers/selection/providerSelection';
@@ -7,6 +9,7 @@ import type {
 } from '../providers/selection/types';
 import type { CalendarModelSettingsPanelProps } from './CalendarModelSettingsPanel.types';
 import { calendarModelRequirements as requirements } from './CalendarApiCatalogChoices';
+import { calendarDecisionsProviderLabel } from './calendarDecisionsPresentation';
 import { calendarApiProvider } from './calendarCatalogCache';
 import { LegacyCalendarModelCatalog } from './LegacyCalendarModelCatalog';
 
@@ -58,6 +61,7 @@ export function CalendarModelCatalog({
       {section ? (
         <FeatureLanguageModelPicker
           testID="calendar-feature-model"
+          feature="calendar"
           options={all}
           cached={
             savedReadOnly
@@ -68,6 +72,10 @@ export function CalendarModelCatalog({
           pending={pending}
           disabled={loading || saving || section.disabled}
           allows={option =>
+            (isCatalogDecisionsModel(option.provider.id, option.modelId)
+              ? catalogCalendarOptionCurrent(option)
+              : apiKeyCatalog?.states?.[option.provider.id]?.status !==
+                'disconnected') &&
             resolveProviderSelection(
               { providerId: option.provider.id, modelId: option.modelId },
               all,
@@ -81,14 +89,17 @@ export function CalendarModelCatalog({
           apiKeyCatalog={apiKeyCatalog}
           extraFamily={
             connected
-              ? { id: 'calendar-decisions', label: 'OpenAI API' }
+              ? {
+                  id: 'calendar-decisions',
+                  label: calendarDecisionsProviderLabel,
+                }
               : undefined
           }
           extraCatalogAction={
             connected ? (
               <FeatureCatalogRefreshButton
                 testID="calendar-model-refresh"
-                provider="OpenAI API"
+                provider={calendarDecisionsProviderLabel}
                 busy={refreshing}
                 disabled={saving}
                 onRefresh={refresh}

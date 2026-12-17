@@ -72,21 +72,24 @@ test.each(cases)(
     };
     try {
       await openSnapshot();
-      expect(dock()).toHaveProp('layoutMode', 'bottom');
-      expect(save()).toBeEnabled();
+      expect(screen.queryByTestId('diet-food-editor-back-surface')).toBeNull();
+      expect(screen.queryByTestId('floating-modal-action-overlay')).toBeNull();
+      expect(screen.getByTestId('diet-food-editor-back')).toBeEnabled();
+      expect(form().getByRole('button', { name: '저장' })).toBeEnabled();
       expect(form().queryByLabelText('기준량 이름')).toBeNull();
       expect(form().queryByText(/더 보기|접기|영양 정보 수정/u)).toBeNull();
       expect(form().getByText('당류 (g)')).toBeVisible();
       expect(form().getByText('열량 (kcal)')).toBeVisible();
       expect(form().getByText('나트륨 (mg)')).toBeVisible();
       if (largeType)
-        expect(form().getByText('나트륨 (mg)').parent).toHaveStyle({
-          flexBasis: '100%',
-        });
+        expect(form().getByTestId('diet-food-snapshot-macro-strip')).toHaveProp(
+          'horizontal',
+          true,
+        );
       await measurePortion(geometry);
       expect(dock()).toHaveProp('layoutMode', side);
       expect(dock().props.actions).toEqual([
-        expect.objectContaining({ systemImageName: 'xmark' }),
+        expect.objectContaining({ systemImageName: 'chevron.backward' }),
         expect.objectContaining({
           systemImageName: 'checkmark',
           testID: 'diet-food-nutrition-rail-save',
@@ -102,12 +105,16 @@ test.each(cases)(
         ...geometry,
         viewportBounds: { ...base.windowBounds, height: 80 },
       });
-      expect(dock()).toHaveProp('layoutMode', 'bottom');
+      expect(screen.queryByTestId('floating-modal-action-overlay')).toBeNull();
+      expect(screen.getByTestId('diet-food-editor-back')).toBeEnabled();
       expect(save()).toBeEnabled();
       expect(form().getByLabelText('열량 (kcal)')).toHaveDisplayValue('13');
       await fireEvent.press(screen.getByTestId('diet-food-editor-back'));
       expect(await f.item()).toMatchObject(item);
-      await openSnapshot();
+      await screen.findByTestId('diet-food-quantity-controls');
+      await fireEvent.press(
+        screen.getByRole('button', { name: t('diet.food.editNutrition') }),
+      );
       await measurePortion(geometry);
       expect(form().getByLabelText('열량 (kcal)')).toHaveDisplayValue('2');
       await fireEvent.changeText(form().getByLabelText('열량 (kcal)'), '0');

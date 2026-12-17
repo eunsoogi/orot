@@ -20,16 +20,6 @@ jest.mock('../mealMenuRecognitionConsent', () => ({
   ...jest.requireActual('../mealMenuRecognitionConsent'),
   localMealMenuRecognitionConsent: jest.fn(),
 }));
-jest.mock('../../calendarModelSettings/resolveCalendarModel', () => ({
-  resolveCalendarModel: jest.fn(),
-}));
-jest.mock('../../aiFeatures/integration/conversationModelPhotoInput', () => ({
-  ...jest.requireActual(
-    '../../aiFeatures/integration/conversationModelPhotoInput',
-  ),
-  conversationModelPhotoInput: jest.fn(),
-}));
-
 let cleanup: (() => void) | undefined;
 afterEach(() => {
   cleanup?.();

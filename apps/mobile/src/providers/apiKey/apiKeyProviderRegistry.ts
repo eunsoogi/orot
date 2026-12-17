@@ -18,6 +18,8 @@ const sharedCapabilities: LanguageModelCapabilities = {
   structuredOutputStreaming: false,
   orderedStructuredStream: true,
   toolCalling: true,
+  orderedConversationPrefix: true,
+  toolChoiceNone: true,
   requestControls: ['maxOutputTokens', 'temperature'],
 };
 

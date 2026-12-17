@@ -5,7 +5,6 @@ import { AdaptiveColumns } from '../layout/AdaptiveColumns';
 import { AppText as Text } from '../layout/AppText';
 import { PageHeading } from '../layout/PageHeading';
 import { appColors } from '../layout/appColors';
-import { appSpacing } from '../layout/appSpacing';
 import { appFontSizes, appLineHeights } from '../layout/appTypography';
 import { settingsPageStyles } from '../layout/settingsPagePresentation';
 import { useNavigationLeaveStateRegistration } from '../navigation';
@@ -94,7 +93,7 @@ const styles = StyleSheet.create({
     // The AdaptiveColumns lane already excludes space reserved by navigation.
     width: '100%',
     minWidth: 0,
-    gap: appSpacing.xl,
+    ...settingsSubsectionStyles.stack,
     ...settingsPageStyles.inset,
     paddingBottom: 28 - NAVIGATION_CONTENT_GAP,
   },

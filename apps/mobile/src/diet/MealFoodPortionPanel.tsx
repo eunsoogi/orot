@@ -4,18 +4,19 @@ import {
   KeyboardAvoidingView,
   Platform,
   View,
+  type HostInstance,
   useWindowDimensions,
 } from 'react-native';
 import { t } from '../i18n';
 import { DietEditorEdgeScrollView } from './DietEditorEdgeScrollView';
 import { AppButton } from '../layout/AppButton';
+import { useAccessibilityFocus } from '../layout/useAccessibilityFocus';
 import { useNavigationRouteActions } from '../navigation/useNavigationRouteActions';
 import { AppText as Text } from '../layout/AppText';
 import { portionStyles } from './mealFoodPortionStyles';
 import { appTypography } from '../layout/appTypography';
 import { mealFoodPortionLabel, mealFoodUnitLabel } from './mealFoodDisplay';
 import { MealFoodPortionChoice } from './MealFoodPortionChoice';
-import { MealFoodUnitDial } from './MealFoodUnitDial';
 import { MealFoodSharingChoices } from './MealFoodSharingChoices';
 import {
   calculateMealFoodAmount,
@@ -28,7 +29,7 @@ import {
   type MealFoodAmountDraft,
   type MealFoodAmountUnit,
 } from './mealFoodPortion';
-import { MealFoodInlineNumber } from './MealFoodInlineNumber';
+import { MealFoodAmountField } from './MealFoodAmountField';
 import {
   MealFoodPortionFooter,
   MealFoodPortionNutritionPreview,
@@ -49,6 +50,7 @@ export function MealFoodPortionPanel({
   onEditNutrition,
   saving,
   allowModalSave = false,
+  returnFocusKey,
 }: {
   item: MealMenuItem;
   partySize: number | null;
@@ -56,8 +58,10 @@ export function MealFoodPortionPanel({
   onEditNutrition?(): void;
   saving: boolean;
   allowModalSave?: boolean;
+  returnFocusKey?: string;
 }) {
   const { fontScale } = useWindowDimensions();
+  const editFocus = useAccessibilityFocus<HostInstance>(returnFocusKey);
   const [amount, setAmount] = useState(() => initialMealFoodAmount(item));
   const [unit, setUnit] = useState(amount.unit);
   const [chosenPeople, setPeople] = useState(item.sharePeople ?? partySize);
@@ -168,27 +172,21 @@ export function MealFoodPortionPanel({
           <Text accessibilityRole="header" style={appTypography.headline}>
             {amountLabel}
           </Text>
-          <View style={portionStyles.amountLine} testID="diet-food-amount-bar">
-            <View style={portionStyles.amountInput}>
-              <MealFoodInlineNumber
-                label={t('diet.food.portion')}
-                value={entered}
-                saving={saving || !canEditAmount}
-                onChangeText={text => changeAmount({ text, unit })}
-              />
-            </View>
-            <MealFoodUnitDial
-              disabled={saving}
-              value={unit === 'servings' ? 'portion' : unit}
-              options={units.map(id => ({
-                value: id === 'servings' ? 'portion' : id,
-                label: unitLabel(id),
-              }))}
-              onChange={value =>
-                changeUnit(value === 'portion' ? 'servings' : value)
-              }
-            />
-          </View>
+          <MealFoodAmountField
+            label={t('diet.food.portion')}
+            value={entered}
+            amountDisabled={saving || !canEditAmount}
+            onChangeText={text => changeAmount({ text, unit })}
+            unitDisabled={saving}
+            unit={unit === 'servings' ? 'portion' : unit}
+            unitOptions={units.map(id => ({
+              value: id === 'servings' ? 'portion' : id,
+              label: unitLabel(id),
+            }))}
+            onUnitChange={value =>
+              changeUnit(value === 'portion' ? 'servings' : value)
+            }
+          />
           <View style={portionStyles.presets}>
             {presets.map(({ value, label, accessibilityLabel }) => {
               const selected = selectedPreset === value;
@@ -226,6 +224,7 @@ export function MealFoodPortionPanel({
         {onEditNutrition ? (
           <AppButton
             disabled={saving}
+            ref={editFocus}
             onPress={onEditNutrition}
             title={t('diet.food.editNutrition')}
             size="compact"

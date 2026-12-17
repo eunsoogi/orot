@@ -5,6 +5,7 @@ import {
 import { createConversationRetentionRemoval } from './conversationRetentionRemoval';
 import { createConversationRetentionReadActions } from './conversationRetentionReadActions';
 import { refreshConversationRetentionLease } from './refreshConversationRetentionLease';
+import { attachConversationRetentionSlot } from './conversationRetentionSlot';
 import type { createConversationArtifactStorage } from '../storage/conversationArtifactStorage';
 import {
   conversationSessionTurns,
@@ -152,6 +153,10 @@ export function createConversationSessionRetention(input: {
       for (const turn of slot.turns) turn.resume();
       return slot.id;
     },
+    /** A History row the user opens or deletes. The row came from the current
+     * listing; the first timeline read or hide proves its version. */
+    attachListed: (id: number, durableId: string, version: number) =>
+      attachConversationRetentionSlot(slots, id, durableId, version),
     async attachExisting(
       id: number,
       durableId: string,
@@ -171,18 +176,10 @@ export function createConversationSessionRetention(input: {
       if (
         (await storage.activeSessionVersion(durableId)) !== expectedVersion ||
         !isCurrent() ||
-        started !== lifecycle ||
-        slots.has(id) ||
-        [...slots.values()].some(slot => slot.id === durableId)
+        started !== lifecycle
       )
         throw new Error('Conversation is unavailable.');
-      slots.set(id, {
-        id: durableId,
-        version: expectedVersion,
-        hidden: false,
-        ready: Promise.resolve(),
-        turns: new Set(),
-      });
+      attachConversationRetentionSlot(slots, id, durableId, expectedVersion);
     },
     /** Drop an unpublished attachment without deleting its protected conversation. */
     discardUnpublished(id: number, durableId: string, version: number) {

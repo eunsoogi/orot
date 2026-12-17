@@ -111,9 +111,6 @@ extension AppointmentConsentUITests {
         if paging {
             actions += pagerIDs
         }
-        if phase == 0 {
-            actions.append("medical-appointment-select-provider")
-        }
         let viewportID = "classification-text-viewport"
         let resultListID = "classification-result-list"
         let listResults = phase == 2 && node(app, resultListID).exists

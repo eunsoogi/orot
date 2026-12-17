@@ -1,3 +1,4 @@
+import { DietEditorModalHeader } from './DietEditorModalHeader';
 import { useState, type ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import {
@@ -5,16 +6,18 @@ import {
   SafeAreaView,
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
-import { t } from '../i18n';
-import { AppButton } from '../layout/AppButton';
-import { AppText } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
-import { appSpacing } from '../layout/appSpacing';
-import { NavigationGeometryProvider } from '../navigation/NavigationGeometryProvider';
+import {
+  hasNavigationDuoGeometry,
+  navigationActionPlacement,
+} from '../navigation/navigationDuoGeometry';
+import {
+  NavigationGeometryProvider,
+  useNavigationGeometry,
+} from '../navigation/NavigationGeometryProvider';
 import { useDietFoodSearchRail } from './useDietFoodSearchRail';
 import { DietEditorScrollInsetsContext } from './DietEditorEdgeScrollView';
 import { DietFoodSearchClose } from './DietFoodSearchClose';
-import { appFontSizes } from '../layout/appTypography';
 import {
   NavigationPrimaryActionContext,
   useNavigationPrimaryActionHost,
@@ -33,19 +36,32 @@ type Props = {
   readonly glassClose?: boolean;
   readonly edgeScrollIndicators?: boolean;
   readonly editRail?: 'portion' | 'snapshot' | 'custom';
+  readonly compactModalCommit?: boolean;
+  readonly activeCommitId?: string;
   readonly children: ReactNode;
 };
 
 /** Use a single sheet background and a bounded action header inside the modal. */
 export function DietEditorSheetSurface(props: Props) {
+  const geometry = useNavigationGeometry();
+  const presenterDuo = hasNavigationDuoGeometry(geometry);
+  const presenterPhone = navigationActionPlacement(geometry) === 'header';
   return (
     <SafeAreaProvider>
       {props.glassClose ? (
         <NavigationGeometryProvider>
-          <DietEditorSheetStage {...props} />
+          <DietEditorSheetStage
+            {...props}
+            presenterDuo={presenterDuo}
+            presenterPhone={presenterPhone}
+          />
         </NavigationGeometryProvider>
       ) : (
-        <DietEditorSheetStage {...props} />
+        <DietEditorSheetStage
+          {...props}
+          presenterDuo={presenterDuo}
+          presenterPhone={presenterPhone}
+        />
       )}
     </SafeAreaProvider>
   );
@@ -64,8 +80,14 @@ function DietEditorSheetStage({
   glassBack = false,
   edgeScrollIndicators = false,
   editRail,
+  compactModalCommit,
+  activeCommitId,
+  presenterDuo,
+  presenterPhone,
   children,
-}: Props) {
+}: Props & { presenterDuo: boolean; presenterPhone: boolean }) {
+  const modalGeometry = useNavigationGeometry();
+  const modalDuo = hasNavigationDuoGeometry(modalGeometry);
   const { width, fontScale } = useWindowDimensions();
   const [measuredWidth, setMeasuredWidth] = useState<number>();
   const [frame, setFrame] = useState<{ width: number; height: number }>();
@@ -79,7 +101,22 @@ function DietEditorSheetStage({
   const { host, actions } = useNavigationPrimaryActionHost(
     'diet-food-editor-modal',
   );
-  const railActions = editRail && rail ? actions : undefined;
+  // The render can change route before the old host registration cleans up.
+  const visibleActions = activeCommitId
+    ? actions.filter(action => action.id === activeCommitId)
+    : actions;
+  const railActions = editRail && rail ? visibleActions : undefined;
+  // The modal owns its first hinge observation. Only an absent modal
+  // snapshot may borrow the presenter's confirmed phone placement.
+  const confirmedPhone =
+    !presenterDuo &&
+    !modalDuo &&
+    (modalGeometry
+      ? navigationActionPlacement(modalGeometry) === 'header'
+      : presenterPhone);
+  const compactHost =
+    compactModalCommit && !rail && confirmedPhone && glassClose && !hideHeader;
+  const legacyEscape = compactModalCommit && !rail && !confirmedPhone;
   const leftInset = Math.max(
     insets.left,
     rail?.side === 'left' ? rail.laneWidth : 0,
@@ -111,24 +148,6 @@ function DietEditorSheetStage({
   // A sheet can be substantially narrower than the window on unfolded devices.
   const laneWidth = Math.min(width, maxWidth, measuredWidth ?? width);
   const stacked = laneWidth < 380 || fontScale >= 1.5;
-  const heading = title ? (
-    <AppText
-      accessibilityRole="header"
-      style={[styles.title, !stacked && styles.titleInline]}
-    >
-      {title}
-    </AppText>
-  ) : null;
-  const cancel = (
-    <AppButton
-      disabled={cancelDisabled}
-      onPress={onCancel}
-      size="compact"
-      testID={cancelTestID}
-      title={t('diet.cancel')}
-      variant="cancel"
-    />
-  );
   return (
     <View style={styles.surface} testID={testID}>
       <View
@@ -174,27 +193,24 @@ function DietEditorSheetStage({
               }
               style={[styles.lane, { maxWidth }]}
             >
-              {!hideHeader && (!rail || heading || trailingAction) && (
-                <View style={styles.header}>
-                  {stacked && heading}
-                  <View style={styles.actions}>
-                    {glassClose ? (rail ? null : close) : cancel}
-                    {!stacked && heading}
-                    {trailingAction ??
-                      (heading && !stacked && !rail && (
-                        <View
-                          style={
-                            glassClose ? styles.glassSpacer : styles.spacer
-                          }
-                        />
-                      ))}
-                  </View>
-                </View>
+              {!hideHeader && (!rail || title || trailingAction) && (
+                <DietEditorModalHeader
+                  title={title}
+                  stacked={stacked}
+                  glassClose={glassClose && !legacyEscape}
+                  compactSave={compactHost ? visibleActions[0] : undefined}
+                  glassBack={glassBack}
+                  rail={Boolean(rail)}
+                  trailingAction={trailingAction}
+                  onCancel={onCancel}
+                  cancelDisabled={cancelDisabled}
+                  cancelTestID={cancelTestID}
+                />
               )}
               <DietEditorScrollInsetsContext.Provider value={scrollInsets}>
                 {editRail ? (
                   <NavigationPrimaryActionContext.Provider
-                    value={rail ? host : null}
+                    value={rail || compactHost ? host : null}
                   >
                     {children}
                   </NavigationPrimaryActionContext.Provider>
@@ -224,26 +240,4 @@ const styles = StyleSheet.create({
     flex: 1,
     width: '100%',
   },
-  header: {
-    gap: appSpacing.xs,
-    paddingHorizontal: appSpacing.lg,
-    paddingVertical: appSpacing.xs,
-  },
-  actions: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    gap: appSpacing.xs,
-  },
-  title: {
-    color: appColors.text,
-    flexShrink: 1,
-    fontSize: appFontSizes.headline,
-    fontWeight: '700',
-    textAlign: 'center',
-  },
-  titleInline: { flex: 1 },
-  spacer: { width: 60 },
-  glassSpacer: { width: 72 },
 });

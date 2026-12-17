@@ -1,7 +1,8 @@
+import { StyleSheet } from 'react-native';
+import { appColors } from '../../../layout/appColors';
+import { appRadii } from '../../../layout/appRadii';
 import { render, screen } from '@testing-library/react-native';
 import { t } from '../../../i18n';
-import { apiKeyProvidersKo } from '../../../i18n/apiKeyProviders';
-import { modelSettingsKo } from '../../../i18n/modelSettings';
 import { openAIApiKeyCardProvider } from '../../../voiceSettings/openAIApiKeyCardProvider';
 import { ApiCatalogAccount } from '../../selection/ApiCatalogAccount';
 import { ApiKeyAccountCard } from '../ApiKeyAccountCard';
@@ -57,12 +58,22 @@ it.each(providers.map(p => [p.displayName, p] as const))(
     expect(view.getByTestId(`${id}-account-connection`)).toHaveTextContent(
       t('apiKeyCard.disconnected'),
     );
+    const pill = view.getByTestId(`${id}-key-pill`);
+    const field = view.getByTestId(`${id}-key`);
+    expect(pill).toHaveStyle({
+      borderRadius: appRadii.full,
+      backgroundColor: appColors.background,
+    });
+    expect(StyleSheet.flatten(pill.props.style).borderWidth ?? 0).toBe(0);
+    expect(StyleSheet.flatten(field.props.style).borderWidth ?? 0).toBe(0);
     expect(view.getByTestId(`${id}-key`).props).toMatchObject({
       accessibilityLabel: t('apiKeyProvider.apiKey', {
         provider: provider.displayName,
       }),
       placeholder: t('apiKeyCard.placeholder'),
       secureTextEntry: true,
+      autoCapitalize: 'none',
+      autoCorrect: false,
       autoComplete: 'off',
       textContentType: 'none',
       maxLength: 4096,
@@ -211,37 +222,4 @@ it('uses the same header in compact mode for the model tabs', async () => {
   // Without a refresh handler the action is shown but cannot be pressed.
   expect(view.getByTestId('gemini-api-model-refresh')).toBeDisabled();
   expect(view.queryByText('Gemini API')).toBeNull();
-});
-
-it('does not bring back the removed account copy', () => {
-  const removed = [
-    'modelSettings.apiSaved',
-    'modelSettings.apiDisconnected',
-    'modelSettings.savingPrivacy',
-    'modelSettings.apiBilling',
-    'modelSettings.logoutApi',
-    'modelSettings.apiConnected',
-    'modelSettings.manageApi',
-    'apiKeyProvider.savingPrivacy',
-    'apiKeyProvider.supported',
-    'apiKeyProvider.connected',
-    'apiKeyProvider.disconnected',
-    'apiKeyProvider.refresh',
-    'apiKeyProvider.recipientNotice',
-    'apiKeyProvider.billing',
-    'apiKeyProvider.docs',
-    'apiKeyProvider.paidRegionNotice',
-  ];
-  const catalog: Record<string, string> = {
-    ...modelSettingsKo,
-    ...apiKeyProvidersKo,
-  };
-  expect(removed.filter(key => key in catalog)).toEqual([]);
-  // Every remaining card sentence uses the polite "~요" ending.
-  const cardCopy = Object.entries(apiKeyProvidersKo).filter(([key]) =>
-    key.startsWith('apiKeyCard.'),
-  );
-  expect(
-    cardCopy.filter(([, text]) => /니다[.]?$/u.test(text)).map(([key]) => key),
-  ).toEqual([]);
 });

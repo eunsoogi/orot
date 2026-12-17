@@ -35,7 +35,7 @@ test.each([320, 760])(
     await render(<View style={{ width }}>{route()}</View>);
     for (const [feature, family, refreshID] of [
       ['conversation', 'ChatGPT', 'settings-provider-load-models'],
-      ['calendar', 'OpenAI API', 'calendar-model-refresh'],
+      ['calendar', 'OpenAI API (Decisions)', 'calendar-model-refresh'],
       ['diet', 'ChatGPT', 'settings-provider-load-models'],
       ['voice', 'OpenAI API', 'voice-model-refresh'],
     ] as const) {
@@ -125,7 +125,7 @@ test.each([320, 760])(
         panel.queryByText(t('modelSettings.refreshAccountModels')),
       ).toBeNull();
     }
-    await openFeatureModelChoices('calendar', 'OpenAI API');
+    await openFeatureModelChoices('calendar', 'OpenAI API (Decisions)');
     await chooseSystemOption('calendar-feature-model-model', 'GPT-6 Luna');
     const calendar = within(
       screen.getByTestId('feature-model-section-calendar'),

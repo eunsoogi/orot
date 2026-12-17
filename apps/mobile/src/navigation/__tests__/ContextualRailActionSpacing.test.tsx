@@ -6,9 +6,10 @@ import {
   within,
 } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
+import { COMPACT_APP_SYMBOL_POINT_SIZE } from '../../layout/iconSizing';
 import { ConfirmActionSheetSurface } from '../../layout/ConfirmActionSheetSurface';
 import { FullScreenPhotoViewer } from '../../layout/FullScreenPhotoViewer';
-import type { NavigationGlassSurfaceProps } from '../NavigationGlassSurface';
+import { type NavigationGlassSurfaceProps } from '../NavigationGlassSurface';
 import { NavigationActionBar } from '../NavigationActionBar';
 import { createNavigationController } from '../navigationController';
 import {
@@ -28,9 +29,12 @@ import {
 } from '../testSupport/navigationOpenGeometry';
 import { leftSplitGeometry } from '../testSupport/navigationSplitGeometry';
 
+const mockRailSurfaces = new Map<string, NavigationGlassSurfaceProps>();
+
 // Render the production fallback selected by the shared surface without UIKit.
 jest.mock('../NavigationGlassSurface', () => ({
   NavigationGlassSurface: (props: NavigationGlassSurfaceProps) => {
+    mockRailSurfaces.set(props.testID, props);
     const { NavigationGlassFallbackSurface: Fallback } = jest.requireActual(
       '../NavigationGlassFallbackSurface',
     );
@@ -78,6 +82,14 @@ function expectPitch(surface: string, ids: readonly string[]) {
   const buttons = dock.getAllByRole('button');
   expect(buttons.map(button => button.props.testID)).toEqual(ids);
   const [first, second] = buttons;
+  for (const button of buttons) {
+    const glyph = button.children.find(
+      child => typeof child === 'object' && 'pointSize' in child.props,
+    );
+    expect(glyph && typeof glyph === 'object' && glyph.props.pointSize).toBe(
+      COMPACT_APP_SYMBOL_POINT_SIZE,
+    );
+  }
   expect(first?.parent).toBe(second?.parent);
   const height = StyleSheet.flatten(first?.props.style).minHeight as number;
   expect(height).toBe(NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT);
@@ -141,6 +153,17 @@ describe.each(routes)(
           'first-action',
           'second-action',
         ]);
+        const host = mockRailSurfaces.get('navigation-page-action-surface');
+        const { railTopInset, railBottomInset, railAvailableHeight } = host!;
+        const group = StyleSheet.flatten(first!.parent!.props.style);
+        expect(group.top).toBeUndefined();
+        expect(group.bottom).toBe(railBottomInset);
+        expect(group[side]).toBe(host!.railRightInset);
+        const end = railAvailableHeight! - group.bottom;
+        const centers = [end - 84, end - 24];
+        // Neither side reserves an interval for the non-action at the edge.
+        expect(centers).toEqual([railTopInset! + 24, railTopInset! + 84]);
+        expect(centers[1]! - centers[0]!).toBe(60);
         expect(second).toBeDisabled();
         await fireEvent.press(first!);
         expect(select).toHaveBeenCalledTimes(1);

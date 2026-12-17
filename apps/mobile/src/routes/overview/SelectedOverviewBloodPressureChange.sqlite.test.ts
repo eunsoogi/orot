@@ -5,6 +5,7 @@ import { saveOverviewMetricSelection } from './metricSelection';
 import { overviewBloodPressureMovement } from './overviewBloodPressureChange';
 import { readSelectedOverviewProjection } from './selectedOverviewSnapshot';
 import { readSelectedOverviewStepChange } from './selectedOverviewStepChange';
+import { readOverviewBloodPressureFacet } from './readOverviewBloodPressureFacet';
 
 jest.mock('../../ui/charts', () => ({ ChartPlot: () => null }));
 
@@ -59,10 +60,13 @@ async function compare(readings: readonly Reading[]) {
         });
       }
     }
-    const screen = (await readSelectedOverviewProjection(database, now)).chart
-      .metrics.bloodPressure?.bloodPressure;
+    const { chart } = await readSelectedOverviewProjection(database, now);
+    const screen = chart.metrics.bloodPressure?.bloodPressure;
     let fact: unknown;
     await database.transaction(async tx => {
+      const facet = await readOverviewBloodPressureFacet(tx, now);
+      expect(facet.metric).toEqual(chart.metrics.bloodPressure);
+      expect(facet.empty).toBe(chart.bloodPressureEmpty);
       fact = (
         await readSelectedOverviewStepChange(
           tx,

@@ -35,6 +35,7 @@ export interface ProviderError {
   readonly code: ProviderErrorCode;
   readonly message: string;
   readonly retryable: boolean;
+  readonly rejectedToolSchema?: string;
   /** Present only when a provider preserves an explicit OS no-internet error. */
   readonly connectivity?: 'offline';
 }
@@ -115,8 +116,13 @@ export interface StructuredOutputFormat {
 export interface LanguageModelRequest {
   readonly messages: readonly LanguageModelMessage[];
   readonly tools?: readonly ToolDefinition[];
-  /** Require one provider-selected tool before answering; omitted keeps normal provider selection. */
-  readonly toolChoice?: 'required';
+  /** A disabled declaration is not permission to call it. Omission keeps the normal selection. */
+  readonly toolChoice?: 'required' | 'none';
+  /** Only the versioned Conversation writer marks its leading user blocks as history or new input.
+   * `historyBlocks` counts the user messages after the system messages that carry history, one
+   * per earlier exchange, so a cache boundary of one turn stays a block boundary in the next turn.
+   * Omitted with history means one block. */
+  readonly conversationPrefix?: { readonly hasHistory: boolean; readonly historyBlocks?: number };
   readonly responseFormat?: StructuredOutputFormat;
   readonly maxOutputTokens?: number;
   readonly temperature?: number;
@@ -131,13 +137,7 @@ export interface LanguageModelResponse {
   readonly structuredOutput?: JsonValue;
   readonly finishReason: LanguageModelFinishReason;
   /** Provider-reported counts only. Absence means unavailable, never zero or an estimate. */
-  readonly usage?: {
-    readonly inputTokens: number;
-    readonly outputTokens: number;
-    readonly totalTokens: number;
-    /** Reported cache reads only. Missing or invalid means unknown, not zero. */
-    readonly cachedInputTokens?: number;
-  };
+  readonly usage?: import('./tokenUsage').TokenUsage;
 }
 
 export type LanguageModelStreamEvent =

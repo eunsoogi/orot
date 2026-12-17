@@ -25,13 +25,13 @@ export interface NavigationReservedRegion {
 /** Window, viewport and region frames share window coordinates; insets describe the window. */
 export interface NavigationGeometryPayload {
   readonly windowBounds: NavigationGeometryRect;
-  /** Older full-window payloads omit this; a contracted host must report its own bounds explicitly. */
   readonly viewportBounds?: NavigationGeometryRect;
   readonly safeAreaInsets: NavigationGeometryInsets;
   readonly reservedRegionsSupported: boolean;
   readonly reservedRegions: readonly NavigationReservedRegion[];
   /** UIKit hinge identity persists when the folded display has no division region. */
   readonly hasHinge?: boolean;
+  readonly hingeObservationPending?: boolean;
   /** Actual mounted side controls, reported after UIKit layout; defaults are used only before measurement. */
   readonly navigationWidth?: number;
   readonly navigationSide?: 'bottom' | 'left' | 'right';
@@ -180,6 +180,8 @@ export function createNavigationGeometrySnapshot(
       !['bottom', 'left', 'right'].includes(payload.navigationSide)) ||
     !Array.isArray(payload.reservedRegions) ||
     (payload.hasHinge !== undefined && typeof payload.hasHinge !== 'boolean') ||
+    (payload.hingeObservationPending !== undefined &&
+      typeof payload.hingeObservationPending !== 'boolean') ||
     (payload.navigationWidth !== undefined &&
       (!Number.isFinite(payload.navigationWidth) ||
         payload.navigationWidth <= 0)) ||

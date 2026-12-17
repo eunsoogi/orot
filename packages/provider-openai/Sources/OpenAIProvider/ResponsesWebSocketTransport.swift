@@ -86,11 +86,8 @@ public extension ChatGPTOAuthClient {
         try Task.checkCancellation()
         guard stored.hasDirectPlanAccess else { throw ChatGPTOAuthError.planPermissionMissing }
         guard let token = stored.credentials?.accessToken else { throw ChatGPTOAuthError.reauthorizationRequired }
-        let body = try ChatGPTResponsesRequestBuilder.build(request, accessToken: token).httpBody!
-        var payload = try JSONSerialization.jsonObject(with: body) as! [String: Any]
-        payload.removeValue(forKey: "stream")
-        payload["type"] = "response.create"
-        let encoded = try JSONSerialization.data(withJSONObject: payload)
+        // Re-encoding an unordered dictionary here would discard the prepared prefix.
+        let encoded = try ChatGPTResponsesRequestBuilder.build(request, accessToken: token, webSocket: true).httpBody!
         let key = request.transportScope.map {
             ResponsesConnectionPool.Key(scope: $0, account: issuedClientID, model: request.model, credential: token)
         }

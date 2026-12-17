@@ -4,6 +4,10 @@ import { hasSevereReportBloodPressure } from './dailyReportGuidance';
 import { prepareDailyReportFacts } from './dailyReportPreparedFacts';
 import { observeDailyReportData } from './dailyReportDataDiagnostics';
 import { selectDailyReportFacts } from './dailyReportModel';
+import {
+  dailyReportRemoteFacts,
+  remapDailyReportSelection,
+} from './dailyReportRecipientFacts';
 import { stableJson } from './evidenceUtils';
 import type { DailyReportSnapshotResult } from '../../healthEvidence/healthContext/dailyReportSnapshotResult';
 import type { createDailyReportCalendarWindow } from '../../healthEvidence/healthContext/dailyReportWindow';
@@ -93,8 +97,10 @@ export async function selectCurrentDailyReportFacts(
           return false;
         if (
           !refresh &&
-          stableJson(current.sourceSnapshot) !==
-            stableJson(snapshot.sourceSnapshot)
+          (stableJson(current.sourceSnapshot) !==
+            stableJson(snapshot.sourceSnapshot) ||
+            stableJson(current.recipientProvenance ?? null) !==
+              stableJson(snapshot.recipientProvenance ?? null))
         )
           return false;
         // No asynchronous check can keep a retired request current.
@@ -127,11 +133,24 @@ export async function selectCurrentDailyReportFacts(
             },
           })
         : undefined;
+    const recipientFacts = selected.remoteProcessing
+      ? dailyReportRemoteFacts(
+          prepared,
+          snapshot,
+          external,
+          input.conversationSupplement,
+        )
+      : undefined;
+    if (
+      recipientFacts &&
+      !recipientFacts.facts.some(fact => fact.role === 'evidence')
+    )
+      return { status: 'failed' as const, code: 'source_unavailable' as const };
     const selection = await selectDailyReportFacts({
       selected,
       consent: input.consent,
       runId,
-      facts: prepared.providerFacts,
+      facts: recipientFacts?.facts ?? prepared.providerFacts,
       allowAnalysis,
       reportContext: {
         localDate: calendar.context.identity.localDate,
@@ -153,7 +172,12 @@ export async function selectCurrentDailyReportFacts(
     if (selection.status === 'selected')
       return {
         status: 'selected' as const,
-        selection,
+        selection: recipientFacts
+          ? {
+              status: 'selected' as const,
+              ...remapDailyReportSelection(selection, recipientFacts.indexes),
+            }
+          : selection,
         snapshot,
         prepared,
         refresh,

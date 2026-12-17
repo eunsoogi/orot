@@ -1,6 +1,7 @@
 import { createVoiceConsentIdentity } from './voiceConsentIdentity';
 import { createConsentGeneration } from '../agent/execution/consentGeneration';
 import { createVoiceCatalogDisplayStore } from './voiceCatalogDisplayStore';
+import { menuResponsesCatalogIds } from '../providers/openAiResponses/openAiResponsesIdentity';
 import { validVoiceModel } from './voiceModels';
 import {
   legacyVoiceCredentials,
@@ -10,7 +11,6 @@ import {
 import { voiceSettingsKeychainRecord } from './voiceSettingsKeychainRecord';
 import { createVoicePairSettingsAdapter } from './createVoicePairSettingsAdapter';
 import type { SettingsVoicePairSelection } from '../storage/settingsVoicePairSelection';
-
 import type { VoiceMode, VoiceSettings } from './voiceSettingsTypes';
 
 /** Connection-local credential owner. Production supplies its unchanged service and
@@ -35,6 +35,35 @@ export function createVoiceSettingsStore(input: {
     saving = next;
     return next;
   };
+
+  const settle = () => saving.catch(() => undefined);
+  const menuCatalog = createVoiceCatalogDisplayStore({
+    service,
+    revision: () => accountRevision,
+    settle,
+    read,
+    enqueue,
+    catalogPurpose: 'meal-menu',
+    acceptedIds: menuResponsesCatalogIds,
+  });
+  async function readOwnedApiKey(
+    expectedRevision: number,
+    signal?: AbortSignal,
+  ) {
+    await settle();
+    if (signal?.aborted || expectedRevision !== accountRevision)
+      throw new Error('Unavailable');
+    const value = await read();
+    if (
+      signal?.aborted ||
+      expectedRevision !== accountRevision ||
+      !value.apiKey ||
+      value.apiKey.length > 4096 ||
+      !/^[\x21-\x7e]+$/.test(value.apiKey)
+    )
+      throw new Error('Unavailable');
+    return value.apiKey;
+  }
 
   const paired = createVoicePairSettingsAdapter({
     read,
@@ -64,8 +93,9 @@ export function createVoiceSettingsStore(input: {
     return { settings, pairPresentationCurrent: value.pairPresentationCurrent };
   }
   /** Keep credentials out of React state and saved-settings readbacks. No network validation occurs. */
+  const consentIdentity = createVoiceConsentIdentity({ read, enqueue, write });
   const store = {
-    ...createVoiceConsentIdentity({ read, enqueue, write }),
+    ...consentIdentity,
     stageVoicePair: paired.stageVoicePair,
     loadCommittedVoicePair: paired.loadCommittedVoicePair,
     legacyVoiceRollbackEpoch: paired.legacyVoiceRollbackEpoch,
@@ -186,24 +216,25 @@ export function createVoiceSettingsStore(input: {
       signal?: AbortSignal,
     ): Promise<string> {
       try {
-        await saving.catch(() => undefined);
-        if (signal?.aborted || expectedRevision !== accountRevision)
-          throw new Error('Unavailable');
-        const value = await read();
-        if (
-          signal?.aborted ||
-          expectedRevision !== accountRevision ||
-          !value.apiKey ||
-          value.apiKey.length > 4096 ||
-          !/^[\x21-\x7e]+$/.test(value.apiKey)
-        )
-          throw new Error('Unavailable');
-        return value.apiKey;
+        return await readOwnedApiKey(expectedRevision, signal);
       } catch {
         throw new Error(
           'Calendar API credentials unavailable or account changed',
         );
       }
+    },
+    /** The photo adapter calls this only after a current Menu grant and catalog proof. */
+    responsesCredentials: readOwnedApiKey,
+    loadMenuResponsesCatalog: menuCatalog.loadDisplayModelCatalog,
+    async refreshMenuResponsesCatalog(
+      signal: AbortSignal,
+      current: () => boolean,
+    ) {
+      // Explicit refresh can enroll a legacy key identity, never a transmission grant.
+      const live = () => !signal.aborted && current();
+      const epoch = await consentIdentity.consentAccountEpoch(true, live);
+      if (!epoch || !live()) throw new Error('account-changed');
+      return menuCatalog.refreshDisplayModels(signal);
     },
     accountRevisionMatches(revision: number): boolean {
       return revision === accountRevision;
@@ -215,6 +246,5 @@ export function createVoiceSettingsStore(input: {
       };
     },
   };
-
   return store;
 }

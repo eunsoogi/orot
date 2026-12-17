@@ -7,7 +7,14 @@ import type { SettingsConsentPermission } from '../../../agent/execution/setting
 import { calendarModelStore } from '../../../calendarModelSettings/calendarModelStore';
 import { createSelectedFileSettingsAuthorization } from '../../../ragConversation/conversationSelectedFileAuthorization';
 import { photoSelection } from '../../apiKey/testSupport/apiKeyPhotoSelection';
+import { SettingsDietRecordSharingSection } from '../../../routes/SettingsDietRecordSharingSection';
 import { providerSelectionStore } from '../keychainSelectionStore';
+
+// This fixture mounts the section directly; production Settings supplies the focused route.
+jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
+  useIsFocused: () => true,
+}));
 
 const meal = (rows: readonly SettingsConsentPermission[] = []) =>
   rows.some(row => row.dataCategories.includes('meal_records'));
@@ -16,8 +23,7 @@ const file = (rows: readonly SettingsConsentPermission[] = []) =>
 const image = (rows: readonly SettingsConsentPermission[] = []) =>
   rows.some(row => row.dataCategories.includes('sent_conversation_image'));
 
-// One integrated Settings review can offer meal text and a selected file. Each
-// saved choice stays its own row; neither one creates, removes or sends the other.
+// Independent Settings screens preserve each scope without widening any other grant.
 test.each([
   { meals: false, files: true, joint: false },
   { meals: true, files: false, joint: false },
@@ -59,12 +65,9 @@ test.each([
           );
         };
         await open();
-        if (meals)
-          await fireEvent(
-            view.getByTestId('settings-consent-mealRecords'),
-            'valueChange',
-            true,
-          );
+        expect(
+          view.queryByTestId('settings-diet-record-sharing-toggle'),
+        ).toBeNull();
         if (files)
           await fireEvent(
             view.getByTestId('settings-consent-selected-file'),
@@ -75,13 +78,34 @@ test.each([
         const scope = await view.findByTestId('inference-disclosure-scope');
         const mealCopy = /식단 기록/;
         const fileCopy = /PDF 또는 UTF-8 TXT/;
-        if (meals) expect(scope).toHaveTextContent(mealCopy);
-        else expect(scope).not.toHaveTextContent(mealCopy);
+        expect(scope).not.toHaveTextContent(mealCopy);
         if (files) expect(scope).toHaveTextContent(fileCopy);
         else expect(scope).not.toHaveTextContent(fileCopy);
         await press('inference-disclosure-allow');
         await waitFor(() => expect(commit).toHaveBeenCalledTimes(1));
 
+        if (meals) {
+          await view.rerender(<SettingsDietRecordSharingSection />);
+          await waitFor(() =>
+            expect(
+              view.getByTestId('settings-diet-record-sharing-toggle'),
+            ).toBeEnabled(),
+          );
+          await fireEvent(
+            view.getByTestId('settings-diet-record-sharing-toggle'),
+            'valueChange',
+            true,
+          );
+          expect(
+            await view.findByTestId('inference-disclosure-scope'),
+          ).toHaveTextContent(mealCopy);
+          await press('inference-disclosure-allow');
+          await waitFor(() =>
+            expect(
+              view.getByTestId('settings-diet-record-sharing-toggle'),
+            ).toHaveProp('value', true),
+          );
+        }
         const saved = await reloaded.read('conversation');
         expect(meal(saved?.permissions)).toBe(meals);
         expect(file(saved?.permissions)).toBe(files);
@@ -118,8 +142,17 @@ test.each([
           ).toBe(files),
         );
         expect(
-          view.getByTestId('settings-consent-mealRecords').props.value,
-        ).toBe(meals);
+          view.queryByTestId('settings-diet-record-sharing-toggle'),
+        ).toBeNull();
+        await view.rerender(<SettingsDietRecordSharingSection />);
+        await waitFor(() =>
+          expect(
+            view.getByTestId('settings-diet-record-sharing-toggle'),
+          ).toBeEnabled(),
+        );
+        expect(
+          view.getByTestId('settings-diet-record-sharing-toggle'),
+        ).toHaveProp('value', meals);
         expect(await reloaded.read('conversation')).toEqual(saved);
         expect(http.requests).toHaveLength(0);
       } finally {

@@ -66,17 +66,60 @@ function toAnthropicMessages(
   return converted;
 }
 
+/** Shared native JSON format for text and independently authorized photo requests. */
+export function anthropicResponseConfig(
+  format?: LanguageModelRequest['responseFormat'],
+) {
+  return format
+    ? {
+        output_config: {
+          format: {
+            type: 'json_schema',
+            schema: toAnthropicSchema(format.schema),
+          },
+        },
+      }
+    : {};
+}
+
 export function anthropicRequestBody(
   modelId: string,
   request: LanguageModelRequest,
 ) {
   const system = systemText(request.messages);
+  const messages = toAnthropicMessages(request.messages);
+  const first = messages[0];
+  // Every request that reaches this wire already passed the provider's
+  // existing permission check. An ordered Conversation request with tools gets
+  // one marker after tools + system and, with history, markers on its last two
+  // history blocks, by default (at most 3 of the 4 allowed). History is one
+  // block per earlier exchange in append order, so the last block of turn N is
+  // the second-to-last of turn N+1: the next turn reads turn N's history at the
+  // same boundary and writes its own. A continuation in the same turn repeats
+  // every block. No top-level auto marker, explicit TTL or marker on the
+  // current turn.
+  // https://platform.claude.com/docs/en/build-with-claude/prompt-caching
+  const prefix = request.conversationPrefix;
+  const cache =
+    prefix &&
+    request.tools?.length &&
+    system &&
+    first?.role === 'user' &&
+    first.content[0]?.type === 'text';
+  const cache_control = { type: 'ephemeral' };
+  const history = prefix?.hasHistory ? (prefix.historyBlocks ?? 1) : 0;
+  // Only text blocks that precede the current turn can be marked.
+  if (
+    cache &&
+    history > 0 &&
+    first.content.length > history &&
+    first.content.slice(0, history).every(block => block.type === 'text')
+  )
+    for (const at of [history - 2, history - 1].filter(index => index >= 0))
+      first.content[at] = { ...first.content[at]!, cache_control };
   const strict = (request.tools?.length ?? 0) <= anthropicStrictToolLimit;
   return {
     model: modelId,
-    max_tokens: request.maxOutputTokens ?? defaultMaxTokens,
-    ...(system ? { system } : {}),
-    messages: toAnthropicMessages(request.messages),
     // API version 2026-10-21: "The `temperature`, `top_p`, and `top_k` request
     // parameters are removed. A request that sends any of them returns a 400 error".
     ...(request.tools?.length
@@ -87,22 +130,27 @@ export function anthropicRequestBody(
             input_schema: toAnthropicSchema(tool.inputSchema),
             ...(strict ? { strict: true } : {}),
           })),
-          // define-tools: on current models "`any` and `tool` return a 400 error"; the
-          // documented alternative is "`auto` with strict tool use". `auto` is also the
-          // default, so a required choice is enforced when the response is parsed.
-          // https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools
-          tool_choice: { type: 'auto' },
         }
       : {}),
-    ...(request.responseFormat
+    ...(system
       ? {
-          output_config: {
-            format: {
-              type: 'json_schema',
-              schema: toAnthropicSchema(request.responseFormat.schema),
-            },
+          system: cache
+            ? [{ type: 'text', text: system, cache_control }]
+            : system,
+        }
+      : {}),
+    messages,
+    max_tokens: request.maxOutputTokens ?? defaultMaxTokens,
+    // Required selection is enforced at parse time because some models reject
+    // forced calls. A budget stop uses the supported explicit prohibition.
+    // https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools
+    ...(request.tools?.length
+      ? {
+          tool_choice: {
+            type: request.toolChoice === 'none' ? 'none' : 'auto',
           },
         }
       : {}),
+    ...anthropicResponseConfig(request.responseFormat),
   };
 }

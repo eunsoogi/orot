@@ -9,6 +9,11 @@ import type { DailyReportLineage } from '../../storage/dailyReportStorageTypes';
 export interface DailyReportSnapshotResult {
   behaviorValues?: LocalHealthEvidenceRecord[];
   baselineValues?: LocalHealthEvidenceRecord[];
+  /** Ephemeral metadata-only proof, tied to the same protected snapshot. */
+  recipientProvenance?: {
+    readonly opaqueParentIds: readonly string[];
+    readonly audioParentIds: readonly string[];
+  };
   values: LocalHealthEvidenceRecord[];
   lineage: DailyReportLineage[];
   sourceSnapshot: {

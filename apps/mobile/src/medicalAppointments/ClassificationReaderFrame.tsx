@@ -1,3 +1,4 @@
+import { FloatingModalActionHeader } from '../layout/FloatingModalActionHeader';
 import {
   createContext,
   useContext,
@@ -160,7 +161,14 @@ function ClassificationReaderBody({
       onAccessibilityEscape={closing ? undefined : close}
     >
       <SafeAreaView style={[styles.fill, rail?.content]}>
-        {!rail ? closeButton : null}
+        {!rail && (
+          <FloatingModalActionHeader
+            label={t('medicalAppointments.closeReader')}
+            onPress={close}
+            disabled={closing}
+            testID="classification-close-reader"
+          />
+        )}
         {children}
       </SafeAreaView>
       {rail ? closeButton : null}

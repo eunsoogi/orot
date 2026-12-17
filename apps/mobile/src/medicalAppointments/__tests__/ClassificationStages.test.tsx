@@ -35,7 +35,9 @@ test('shows only the current stage, with exact completed-event progress and no d
   expect(screen.getByTestId('medical-appointment-confirmation')).toBeTruthy();
   expect(screen.queryByTestId('medical-appointment-manual')).toBeNull();
   expect(JSON.stringify(view.toJSON())).not.toContain('RCTScrollView');
-  const selector = screen.getByTestId('medical-appointment-select-provider');
+  expect(
+    screen.queryByTestId('medical-appointment-select-provider'),
+  ).toBeNull();
   const button = screen.getByTestId('medical-appointment-import');
   // Busy state removes the repeat action; the existing synchronous owner also guards early duplicate events.
   await fireEvent.press(button);
@@ -74,9 +76,9 @@ test('shows only the current stage, with exact completed-event progress and no d
   expect(screen.queryByTestId('medical-appointment-results')).toBeNull();
   expect(screen.queryByText('첫 진료')).toBeNull();
   expect(screen.getByRole('progressbar').props.accessibilityValue.now).toBe(0);
-  expect(screen.getByTestId('medical-appointment-select-provider')).toBe(
-    selector,
-  );
+  expect(
+    screen.queryByTestId('medical-appointment-select-provider'),
+  ).toBeNull();
   await act(async () => finish(result(events)));
   expect(screen.getAllByTestId('classification-result-row')).toHaveLength(2);
 });
@@ -189,8 +191,8 @@ test.each([
     expect(captions.top).toBeGreaterThan(before.top + before.height);
     expect(screen.getByText('시작')).toBeTruthy();
     expect(
-      screen.getByTestId('medical-appointment-select-provider'),
-    ).toBeTruthy();
+      screen.queryByTestId('medical-appointment-select-provider'),
+    ).toBeNull();
     await view.rerender(control(true, false));
     expect(await slot('medical-appointment-progress')).toEqual(before);
     expect(screen.getByRole('progressbar').props.accessibilityValue.now).toBe(
