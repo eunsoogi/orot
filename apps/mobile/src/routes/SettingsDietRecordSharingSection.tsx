@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useIsFocused } from '@react-navigation/native';
+import { readMealRecordSharingWithoutDestination } from '../agent/execution/readMealRecordSharingWithoutDestination';
 import { SettingsMemoryControl } from './SettingsMemoryControl';
 import {
   readSavedMealRecordSettings,
@@ -9,7 +10,6 @@ import { conversationTransmissionCopy } from '../agent/execution/conversationTra
 import { useSettingsDisclosure } from '../agent/execution/useSettingsDisclosure';
 import { apiKeySelectionNotices } from '../providers/apiKey/ApiKeyVendorNotices';
 import { AppButton } from '../layout/AppButton';
-import { AppText } from '../layout/AppText';
 import { t } from '../i18n';
 
 type Operation = { phase: 'review' | 'commit' };
@@ -26,6 +26,11 @@ export function SettingsDietRecordSharingSection({
 } = {}) {
   const focused = useIsFocused();
   const [value, setValue] = useState<Saved | null>(null);
+  const [noDestination, setNoDestination] =
+    useState<
+      Awaited<ReturnType<typeof readMealRecordSharingWithoutDestination>>
+    >(null);
+  const [checking, setChecking] = useState(true);
   const [revision, setRevision] = useState(0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(false);
@@ -40,6 +45,8 @@ export function SettingsDietRecordSharingSection({
     scope.current = controller;
     let unsubscribe: null | (() => void) = null;
     setValue(null);
+    setNoDestination(null);
+    setChecking(true);
     setSaving(false);
     const invalidate = () => {
       controller.abort();
@@ -47,20 +54,35 @@ export function SettingsDietRecordSharingSection({
       setSaving(false);
       refresh();
     };
-    const unsubscribeSelection = subscribeSavedMealRecordSettings(invalidate);
-    readSavedMealRecordSettings(signal).then(
-      next => {
-        if (signal.aborted || !next?.isCurrent()) return;
-        unsubscribe =
-          next.subscribe?.(() => {
-            if (operation.current?.phase !== 'commit') invalidate();
-          }) ?? null;
-        if (next.isCurrent()) setValue(next);
-      },
-      () => {
-        if (!signal.aborted) setError(true);
-      },
+    const unsubscribeSelection = subscribeSavedMealRecordSettings(
+      invalidate,
+      refresh,
     );
+    (async () => {
+      // A verified device-local or absent selection takes precedence over any
+      // historical consent. This check does not change selection or grants.
+      const proof = await readMealRecordSharingWithoutDestination(signal);
+      if (signal.aborted) return;
+      if (proof?.current()) {
+        setNoDestination(proof);
+        setChecking(false);
+        return;
+      }
+      const next = await readSavedMealRecordSettings(signal);
+      if (signal.aborted) return;
+      if (!next?.isCurrent()) {
+        setChecking(false);
+        return;
+      }
+      unsubscribe =
+        next.subscribe?.(() => {
+          if (operation.current?.phase !== 'commit') invalidate();
+        }) ?? null;
+      if (next.isCurrent()) setValue(next);
+      setChecking(false);
+    })().catch(() => {
+      if (!signal.aborted) setChecking(false);
+    });
     return () => {
       controller.abort();
       unsubscribeSelection();
@@ -130,20 +152,34 @@ export function SettingsDietRecordSharingSection({
   ]
     .filter(Boolean)
     .join('\n');
+  const localOrAbsent = noDestination?.current() ? noDestination : undefined;
+  const status =
+    scopeStatus ||
+    (!known && !localOrAbsent
+      ? t(
+          checking
+            ? 'settings.dietRecordSharing.checking'
+            : 'settings.dietRecordSharing.unavailable',
+        )
+      : undefined);
   return (
     <>
       <SettingsMemoryControl
         title={t('modelSettings.consentMealRecordsTitle')}
-        description={[copy]}
+        description={
+          localOrAbsent?.enabled
+            ? [t('settings.dietRecordSharing.onDevice')]
+            : status
+              ? [copy, status]
+              : [copy]
+        }
         testID="settings-diet-record-sharing"
-        value={known?.enabled}
+        value={known?.enabled ?? localOrAbsent?.enabled}
+        unavailablePresentation="inactive-switch"
         disabled={saving || !focused || !known?.canChange(!known.enabled)}
         onValueChange={choose}
-        status={
-          scopeStatus ||
-          (error ? t('settings.dietRecordSharing.saveFailed') : undefined)
-        }
-        error={Boolean(value?.searchFault || (error && !scopeStatus))}
+        status={error ? t('settings.dietRecordSharing.saveFailed') : undefined}
+        error={error}
       />
       {value?.searchFault ? (
         onOpenPrivacyPolicy ? (
@@ -162,11 +198,6 @@ export function SettingsDietRecordSharingSection({
           onPress={() => choose(false)}
           testID="diet-record-sharing-partial-off"
         />
-      ) : null}
-      {error && scopeStatus ? (
-        <AppText accessibilityRole="alert">
-          {t('settings.dietRecordSharing.saveFailed')}
-        </AppText>
       ) : null}
       {disclosureSheet}
     </>

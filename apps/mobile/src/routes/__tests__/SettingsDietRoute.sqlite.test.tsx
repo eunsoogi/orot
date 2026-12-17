@@ -130,7 +130,7 @@ test.each(['compact', 'measured Duo'] as const)(
         screen.queryByTestId('settings-diet-record-sharing-toggle'),
       ).toBeNull();
       const mealRecords = screen.getByTestId(
-        'settings-diet-record-sharing-recover',
+        'settings-diet-record-sharing-unavailable-toggle',
       );
       expect(mealRecords).toBeDisabled();
       await fireEvent.press(mealRecords);
