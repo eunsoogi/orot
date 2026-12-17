@@ -105,7 +105,7 @@ export const reviewedScreenObservers = {
   'src/diet/useDietSelectedMealDeletion.ts': 'phase',
   'src/diet/useMealPhotoExport.ts': 'phase',
   // Gate new file reads and day handoffs. Keep committed meals, photos and tab state.
-  'src/diet/MealPhotoView.tsx': 'pending',
+  'src/diet/useMealPhotoFiles.ts': 'pending',
   'src/diet/dietDayHandoff.ts': 'lock phase',
   'src/diet/useDietDay.ts': 'pending',
   // Restrict new speculative reads and pending decoding; do not discard the rendered card.

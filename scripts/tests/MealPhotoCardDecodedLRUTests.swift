@@ -28,6 +28,7 @@ final class MealPhotoCardDecodedLRUTests: XCTestCase {
         cache.put(Pixels(), key: "too-big", bytes: 11)
         XCTAssertNil(cache.value(for: "too-big"))
     }
+
     func testHeldDecodeRetiresOldPixelsButCanRetryAnUnrelatedChangeOnlyOnce() {
         var gate = MealPhotoCardReadAuthority()
         let visible = gate.start("live")
@@ -57,6 +58,7 @@ final class MealPhotoCardDecodedLRUTests: XCTestCase {
         let new = gate.start("other")
         XCTAssertEqual(gate.check(new), .current)
     }
+
     func testChangingAnUnrelatedPhotoKeepsWarmPixelsAndEvictsOnlyAffectedID() {
         var cache = MealPhotoDecodedLRU<Pixels>(limit: 10)
         let live = Pixels()
@@ -67,6 +69,7 @@ final class MealPhotoCardDecodedLRUTests: XCTestCase {
         XCTAssertNil(cache.value(for: "opaque removed key"))
         XCTAssertEqual(cache.retainedBytes, 4)
     }
+
     func testQueuedChangesDoNotSpendDecodeRetryAndUndoDoesNotReviveOldTicket() {
         var gate = MealPhotoCardReadAuthority()
         let untouched = gate.start("warm")

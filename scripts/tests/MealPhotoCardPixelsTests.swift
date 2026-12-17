@@ -54,7 +54,9 @@ final class MealPhotoCardPixelsTests: XCTestCase {
             ) { visible = $0 }
         }
         func expectMiss(_ source: String, _ stamp: String, namespace: String? = nil) {
-            if case .cacheMiss = candidate(source, stamp, measured: false, namespace: namespace) { return }
+            if case .cacheMiss = candidate(source, stamp, measured: false, namespace: namespace) {
+                return
+            }
             XCTFail("Cache-only request must be silent without exact owned pixels")
         }
 

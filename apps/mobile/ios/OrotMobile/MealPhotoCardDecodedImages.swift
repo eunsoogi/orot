@@ -31,6 +31,7 @@ import Foundation
             defer { lock.withLock { cache.endMutation(token) } }
             try work()
         }
+
         enum Result { case decoded(UIImage?), retired }
         @discardableResult
         func read(
@@ -44,7 +45,9 @@ import Foundation
                   !stamp.isEmpty, stamp.utf8.count <= MealPhotoFileStore.maxStampKeyBytes,
                   !scope.isEmpty, scope.utf8.count <= 128
             else {
-                if permitsDiskDecode { assign(nil); result(.decoded(nil)) }
+                if permitsDiskDecode {
+                    assign(nil); result(.decoded(nil))
+                }
                 return false
             }
             guard Self.available, current() else { return false }
@@ -123,14 +126,18 @@ import Foundation
         private var inFlight: Int?
         @objc var request: NSDictionary? {
             didSet {
-                if request == oldValue { return }
+                if request == oldValue {
+                    return
+                }
                 let fields = ["id", "stamp", "scope"]
                 let replaced = fields.contains { request?[$0] as? String != oldValue?[$0] as? String }
                 if replaced || image == nil {
                     generation &+= 1
                     inFlight = nil
                 }
-                if replaced { image = nil }
+                if replaced {
+                    image = nil
+                }
                 loadIfNeeded()
             }
         }

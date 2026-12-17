@@ -17,7 +17,9 @@ struct MealPhotoCardPixelCache<Value> {
         pixels = limit.map { MealPhotoDecodedLRU<Value>(limit: $0) } ?? MealPhotoDecodedLRU<Value>()
     }
 
-    var retainedBytes: Int { pixels.retainedBytes }
+    var retainedBytes: Int {
+        pixels.retainedBytes
+    }
 
     mutating func admit(
         id: String,
@@ -40,7 +42,9 @@ struct MealPhotoCardPixelCache<Value> {
         authority.prepare(ticket) ? pressure : nil
     }
 
-    mutating func finish(_ ticket: UUID) { authority.finish(ticket) }
+    mutating func finish(_ ticket: UUID) {
+        authority.finish(ticket)
+    }
 
     /// End the ticket and assign while holding the same lock as a source mutation.
     /// A pressure change prevents re-insertion, not an admitted visible assignment.
@@ -55,7 +59,9 @@ struct MealPhotoCardPixelCache<Value> {
         assign: (Value?) -> Void,
     ) -> MealPhotoCardReadAuthority.Check {
         let check = authority.check(ticket)
-        if check != .retry { authority.finish(ticket) }
+        if check != .retry {
+            authority.finish(ticket)
+        }
         guard check == .current, let prepared else { return check == .retry ? .retry : .retired }
         if pressure == prepared, let (image, bytes) = output {
             let key = Self.key(id: id, rendition: rendition, stamp: stamp, scope: scope)
@@ -80,7 +86,9 @@ struct MealPhotoCardPixelCache<Value> {
         return authority.begin(change)
     }
 
-    mutating func endMutation(_ token: UUID) { authority.end(token) }
+    mutating func endMutation(_ token: UUID) {
+        authority.end(token)
+    }
 
     private static func key(id: String, rendition: String, stamp: String, scope: String) -> String {
         "\(scope)|\(id)|\(rendition)|\(stamp)"

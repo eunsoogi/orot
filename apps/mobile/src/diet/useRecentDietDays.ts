@@ -63,7 +63,7 @@ export function createRecentDietDays(owner?: {
       const day = days.get(input.date);
       if (!day || !dietDayOwnerCurrent(day.day)) return;
       if (!photos.get(input.date)?.[input.photoId]) return;
-      const meal = day.day.meals.find(({ meal }) => meal.id === input.mealId);
+      const meal = day.day.meals.find(entry => entry.meal.id === input.mealId);
       const photo = meal?.photos.find(({ id }) => id === input.photoId);
       if (
         !meal ||

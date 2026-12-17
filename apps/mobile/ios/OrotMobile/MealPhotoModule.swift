@@ -145,7 +145,7 @@ public final class MealPhotoModule: RCTEventEmitter {
         perform(resolve, reject) {
             let affected = Set(ids.compactMap { try? self.store.normalizedIdentifier($0) })
             try MealPhotoCardDecodedImages.shared.mutateFiles(.touch(affected)) {
-                for id in ids { try self.store.discard(id) }
+                try ids.forEach(self.store.discard)
             }
             return NSNull()
         }
@@ -156,7 +156,7 @@ public final class MealPhotoModule: RCTEventEmitter {
         perform(resolve, reject) {
             let affected = Set(ids.compactMap { try? self.store.normalizedIdentifier($0) })
             try MealPhotoCardDecodedImages.shared.mutateFiles(.touch(affected)) {
-                for id in ids { try self.store.stage(id) }
+                try ids.forEach(self.store.stage)
             }
             return NSNull()
         }
@@ -167,7 +167,7 @@ public final class MealPhotoModule: RCTEventEmitter {
         perform(resolve, reject) {
             let affected = Set(ids.compactMap { try? self.store.normalizedIdentifier($0) })
             try MealPhotoCardDecodedImages.shared.mutateFiles(.touch(affected)) {
-                for id in ids { try self.store.restore(id) }
+                try ids.forEach(self.store.restore)
             }
             return NSNull()
         }
