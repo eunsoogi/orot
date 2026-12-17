@@ -192,7 +192,7 @@ export function useOverviewDisplayState(
       const park = pending !== undefined && receipt === pending;
       const refusal =
         receipt?.workout.status === 'unavailable' &&
-        receipt.recoverWorkoutOnForeground !== undefined &&
+        receipt.retryWorkout !== undefined &&
         receipt.recoveryOwnerCurrent?.() === true;
       clearSnapshot(false, park || refusal);
       if (park) heartReceipt.current = undefined;

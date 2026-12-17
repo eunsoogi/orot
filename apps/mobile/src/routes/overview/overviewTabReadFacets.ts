@@ -1,3 +1,4 @@
+import { workoutMetricReadState } from './overviewHeartReading';
 import type { useOverviewDisplayState } from './useOverviewDisplayState';
 import { loadOverviewCompatibilityProjection } from './useOverviewPendingTabRead';
 
@@ -32,5 +33,13 @@ export function overviewDisplayFacet(
     ...(display.heart ? { heart: display.heart } : {}),
     save: display.save,
     ...display.workoutRecovery,
+    workoutRead: workoutMetricReadState(
+      display.heart?.workout,
+      display.workoutRecovery.workoutRetryPending,
+      display.heart?.retryWorkout &&
+        display.heart.recoveryOwnerCurrent?.() !== false
+        ? display.workoutRecovery.workoutRetry
+        : undefined,
+    ),
   };
 }

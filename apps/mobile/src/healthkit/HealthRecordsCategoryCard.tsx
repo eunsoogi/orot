@@ -122,6 +122,7 @@ export function HealthRecordsCategoryCard({
                   monthChart.window.toInclusive
                 }
                 window={monthChart.window}
+                refreshRevision={monthChart.refreshRevision}
               />
             ) : null}
           </>

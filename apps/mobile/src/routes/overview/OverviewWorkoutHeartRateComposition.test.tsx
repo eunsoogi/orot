@@ -71,6 +71,7 @@ test('keeps one heart choice in the editor and associates workout only in the gr
       selection: persisted,
       metrics: {},
       quantityTruncated: false,
+      workoutRead: { status: 'reading' as const },
       state: 'ready',
       retry: jest.fn(),
       save: jest.fn(),

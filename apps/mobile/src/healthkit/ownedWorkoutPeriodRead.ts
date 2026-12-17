@@ -8,6 +8,7 @@ import {
 import {
   readWorkoutPeriodHeartRate,
   type WorkoutPeriodResult,
+  type WorkoutBridgeRetryCause,
 } from './workoutPeriodNativeRead';
 
 type Owner = Readonly<{
@@ -31,7 +32,7 @@ export async function readOwnedWorkoutPeriod(
 ) {
   const scope = Object.freeze({ ...period });
   let nativeUnavailable = false;
-  let transientBridgeFailure = false;
+  let transientBridgeFailure: WorkoutBridgeRetryCause | undefined;
   type OwnedRead = { result: WorkoutPeriodResult; cohortKey?: string };
   const read = async (): Promise<OwnedRead | undefined> => {
     const current = () => !owner.signal.aborted && owner.current();
@@ -69,8 +70,8 @@ export async function readOwnedWorkoutPeriod(
         requireVisiblePeriodMatch
           ? { requireVisiblePeriodMatch: true }
           : undefined,
-        () => {
-          transientBridgeFailure = true;
+        cause => {
+          transientBridgeFailure = cause;
         },
       );
       // Settlement may be superseded, but an actual native rejection is not a writer wait.
@@ -120,7 +121,12 @@ export async function readOwnedWorkoutPeriod(
       owner.current()
     );
   };
-  return { result, reprove, nativeUnavailable, transientBridgeFailure };
+  return {
+    result,
+    reprove,
+    nativeUnavailable,
+    transientBridgeFailure,
+  };
 }
 
 /** Conversation requires a complete match against the visible native cohort.
