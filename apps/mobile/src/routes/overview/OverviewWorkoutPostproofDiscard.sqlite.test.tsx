@@ -107,7 +107,7 @@ test.each(['same', 'lock', 'choice'] as const)(
       if (mode !== 'lock') await act(async () => chartReplaced.reached);
       if (mode === 'same') {
         expect(outcomes).toEqual(['discarded', 'published']);
-        expect(screen.getByText('66 BPM')).toBeVisible();
+        expect(await screen.findByText('66 BPM')).toBeVisible();
         expect(await screen.findByText('120 BPM')).toBeVisible();
         expect(reproof?.probes()).toBe(0);
       } else {

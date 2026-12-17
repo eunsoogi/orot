@@ -11,7 +11,7 @@ import { captureOverviewAppState } from './testSupport/overviewHeartForegroundFi
 import { resultFor, setup } from './testSupport/overviewWorkoutCardHarness';
 
 const refused = '운동 기록에 접근할 수 없어요.';
-// A busy or failing bridge is temporary: a failed row with the section retry.
+// Only a typed transient result can offer the section Retry.
 const transient = '—';
 const retryButton = () => screen.queryByTestId('overview-metric-load-retry');
 
@@ -67,11 +67,10 @@ test.each(['same', 'deleted', 'selection', 'lock', 'bridge-error'] as const)(
         await legitimateWriter.release();
       }
       await act(async () => release());
-      const shown = scenario === 'bridge-error' ? transient : refused;
       expect(
         await screen.findByTestId('overview-workout-heart-rate-result'),
-      ).toHaveTextContent(shown);
-      expect(retryButton() !== null).toBe(scenario === 'bridge-error');
+      ).toHaveTextContent(refused);
+      expect(retryButton()).toBeNull();
       expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
       await act(async () => {
         app.move('background');

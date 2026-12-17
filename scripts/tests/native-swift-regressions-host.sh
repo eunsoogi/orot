@@ -29,7 +29,7 @@ mkdir -p "$orot_host_root/Sources/NativeSwiftRegressions" "$orot_host_root/Tests
 
 # The temporary package compiles shipping sources and original assertions without
 # changing the iOS inventory or leaving host build products in the checkout.
-for source in MedicationDoseCursor WorkoutPeriodQuantityAccumulator AppleNativeToolRegistry AppleNativeToolGeneration AppleNativeToolTrace ProcessDiagnosticWitness LiveContinuationAudioAttribution \
+for source in MedicationDoseCursor WorkoutPeriodQuantityAccumulator WorkoutPeriodDiagnostics AppleNativeToolRegistry AppleNativeToolGeneration AppleNativeToolTrace ProcessDiagnosticWitness LiveContinuationAudioAttribution \
   BackupEnvelopeFormat BackupEnvelope BackupKeyRing BackupKeychainStorage ICloudBackupFailure ICloudBackupRecords ICloudBackupOperationResults ICloudBackupStore ICloudBackupAvailability \
   ICloudBackupFileSets ICloudBackupManifest ICloudBackupLedger ICloudBackupRetention ICloudBackupRemote ICloudBackupStaging \
   ICloudBackupEngine ICloudBackupCleanup ICloudBackupSnapshotReader ICloudBackupRunner ICloudBackupRestore ICloudBackupRestorePlacement ICloudBackupRestorer; do

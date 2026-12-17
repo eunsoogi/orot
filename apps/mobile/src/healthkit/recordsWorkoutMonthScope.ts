@@ -1,0 +1,121 @@
+import {
+  awaitIndependentReadSettlement,
+  hasPendingWorkoutMetadata,
+} from '../storage/protectedReadEpoch';
+import { createRecordRepository, type SqlDatabase } from '@orot/storage';
+import { sourceDeletionDetailsInDispatch } from '../storage/localDataClearEvents';
+import {
+  loadWorkoutPeriodCohort,
+  type PeriodWorkout,
+  type WorkoutPeriod,
+} from './workoutPeriodCohort';
+import { workoutReadDiagnostics } from './workoutReadDiagnostics';
+
+/** Retry cannot introduce new authority. The visible month remains on its
+ * original database, time zone and complete protected SQL cohort. */
+export type RecordsWorkoutRetryOwner = Readonly<{
+  database: SqlDatabase;
+  timeZone: string;
+  cohortWitness: string;
+}>;
+
+export function createRecordsWorkoutRetryOwner(
+  database: SqlDatabase,
+  timeZone: string,
+  cohort: readonly PeriodWorkout[],
+): RecordsWorkoutRetryOwner {
+  return { database, timeZone, cohortWitness: JSON.stringify(cohort) };
+}
+
+/** The protected query emits the exact membership fields in stable order.
+ * Conservatively reject any byte change rather than admitting new workouts. */
+export function confirmRecordsWorkoutRetryCohort(
+  owner: RecordsWorkoutRetryOwner,
+  cohort: readonly PeriodWorkout[] | undefined,
+  isCurrent: () => boolean,
+  protectedDataAvailable: () => Promise<boolean | null | undefined>,
+): Promise<boolean> {
+  if (!cohort || owner.cohortWitness !== JSON.stringify(cohort)) {
+    return Promise.resolve(false);
+  }
+  return confirmRecordsWorkoutRetryProtection(
+    isCurrent,
+    protectedDataAvailable,
+  );
+}
+
+/** Recheck the original owner after a fresh protection witness, especially
+ * where SQLite settlement or HealthKit's asynchronous reply may interrupt it.
+ * The caller's predicate retains the guarded mutation generation through
+ * both cohorts and synchronous publication; this witness is not authority. */
+async function confirmRecordsWorkoutRetryProtection(
+  isCurrent: () => boolean,
+  protectedDataAvailable: () => Promise<boolean | null | undefined>,
+): Promise<boolean> {
+  return (
+    isCurrent() && (await protectedDataAvailable()) === true && isCurrent()
+  );
+}
+
+/** A Records month uses an inclusive SQL end but the native half-open range
+ * needs the next millisecond. Reject the same malformed input as the reader. */
+export function recordsWorkoutPeriodForWindow(
+  fromInclusive: string,
+  toInclusive: string,
+): WorkoutPeriod | undefined {
+  const end = Date.parse(toInclusive);
+  const from = Date.parse(fromInclusive);
+  if (!Number.isFinite(end) || !Number.isFinite(from) || !(from < end)) return;
+  return { fromInclusive, toExclusive: new Date(end + 1).toISOString() };
+}
+
+/** Trust only deletion facts supplied by this commit, including intermediate
+ * edits. Unscoped deletions and unknown IDs require fresh workout membership. */
+export function isUnrelatedRecordsWorkoutDeletion(ids?: ReadonlySet<string>) {
+  const records = sourceDeletionDetailsInDispatch()?.records;
+  return Boolean(
+    ids &&
+    records &&
+    [...ids].every(id => {
+      const row = records.get(id);
+      return (
+        row &&
+        [row, ...(row.later ?? [])].every(
+          version =>
+            version.kind === 'health_observation' &&
+            (version.concept === 'step_count' ||
+              version.concept === 'body_mass'),
+        )
+      );
+    }),
+  );
+}
+
+/** Keep enumeration and its diagnostics on the same Records database owner
+ * before native dispatch and during the explicit Retry's final proof. */
+export function bindRecordsWorkoutMonthCohort(
+  database: SqlDatabase,
+  period: WorkoutPeriod,
+  current: () => boolean,
+) {
+  const repository = createRecordRepository(database);
+  const trace = workoutReadDiagnostics('records');
+  return () =>
+    trace.observe(
+      'cohort',
+      () => loadWorkoutPeriodCohort(repository, period, current),
+      current,
+    );
+}
+
+export async function settleRecordsMetricWriter(
+  database: Parameters<typeof hasPendingWorkoutMetadata>[0],
+  current: () => boolean,
+  signal: AbortSignal,
+) {
+  while (current() && hasPendingWorkoutMetadata(database)) {
+    if (!(await awaitIndependentReadSettlement(database, 2_500, signal)))
+      return false;
+  }
+  return current();
+}

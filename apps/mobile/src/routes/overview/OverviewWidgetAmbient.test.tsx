@@ -40,6 +40,7 @@ test.each([
       selection: ['sleep', 'steps'],
       metrics: {},
       quantityTruncated: false,
+      workoutRead: { status: 'reading' as const },
       state: 'ready',
       retry: jest.fn(),
       save: jest.fn(),

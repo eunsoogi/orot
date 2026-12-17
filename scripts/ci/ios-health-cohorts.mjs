@@ -17,6 +17,7 @@ export const healthCohorts = {
     cases: [
       'HealthImportUITests/testSyntheticBloodPressurePersistsAndReplaysAfterProcessRestart',
       'UnifiedImportUITests/testCancellationPreventsQueriesAndPersistenceBeforeSameSelectionRetry',
+      'HealthImportUITests/testRecordsWorkoutNativeDeadlineRequiresExplicitRetry',
     ],
   },
 };
