@@ -21,6 +21,7 @@ jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
   default: () => mockViewport,
 }));
 
+const liveRailReceipt = '788359e3-eaaa-44b6-adf2-343a921ea405';
 const sheetID = 'conversation-personal-source-sheet';
 const surfaceID = 'conversation-personal-source-close-surface';
 const contentID = 'conversation-personal-source-content';
@@ -48,6 +49,7 @@ function geometry(side: 'left' | 'right', measured = true) {
             height: 680,
           },
           navigationSide: side,
+          attachedRailReceipt: liveRailReceipt,
         }
       : {}),
   };
@@ -84,7 +86,7 @@ test.each(['left', 'right'] as const)(
     );
     await rendered.rerender(host('loading'));
     const sheet = screen.getByTestId(sheetID);
-    expect(sheet).toHaveProp('presentationStyle', 'fullScreen');
+    expect(sheet).toHaveProp('presentationStyle', 'overFullScreen');
     expect(sheet).toHaveProp('allowSwipeDismissal', false);
     const modalSensor = () =>
       within(screen.getByTestId(sheetID)).getByTestId(sensorID, {
@@ -109,15 +111,23 @@ test.each(['left', 'right'] as const)(
     expect(within(content()).queryByTestId(surfaceID)).toBeNull();
     expect(surface()).toHaveProp('layoutMode', side);
     await fireEvent(modalSensor(), 'geometryChange', {
-      nativeEvent: { ...geometry(side), dockedKeyboardFrame: { x: 100, y: 70, width: 680, height: 690 } },
+      nativeEvent: {
+        ...geometry(side),
+        dockedKeyboardFrame: { x: 100, y: 70, width: 680, height: 690 },
+      },
     });
     expect(surface()).toHaveProp('layoutMode', side);
     await fireEvent(modalSensor(), 'geometryChange', {
-      nativeEvent: { ...geometry(side), dockedKeyboardFrame: { x: 0, y: 70, width: 880, height: 690 } },
+      nativeEvent: {
+        ...geometry(side),
+        dockedKeyboardFrame: { x: 0, y: 70, width: 880, height: 690 },
+      },
     });
     expect(screen.queryByTestId(surfaceID)).toBeNull();
     expect(screen.getByTestId('floating-modal-action-overlay')).toBeVisible();
-    await fireEvent(modalSensor(), 'geometryChange', { nativeEvent: geometry(side) });
+    await fireEvent(modalSensor(), 'geometryChange', {
+      nativeEvent: geometry(side),
+    });
     expect(surface()).toHaveProp('actions', [
       expect.objectContaining({
         systemImageName: 'xmark',
@@ -137,7 +147,10 @@ test.each(['left', 'right'] as const)(
     await rendered.rerender(host('populated'));
     expect(within(content()).getByTestId('synthetic-record')).toBeVisible();
     await fireEvent(surface(), 'action', {
-      nativeEvent: { id: 'page:close-personal-source' },
+      nativeEvent: {
+        id: 'page:close-personal-source',
+        railAuthority: liveRailReceipt,
+      },
     });
     await fireEvent(screen.getByTestId(sheetID), 'requestClose');
     expect(close).toHaveBeenCalledTimes(1);
@@ -200,7 +213,10 @@ test('an initially compact sheet follows a later measured rail only when that ax
   expect(sheet).toHaveProp('presentationStyle', 'pageSheet');
   expect(sheet).toHaveProp('allowSwipeDismissal', true);
   await fireEvent(screen.getByTestId(surfaceID), 'action', {
-    nativeEvent: { id: 'page:close-personal-source' },
+    nativeEvent: {
+      id: 'page:close-personal-source',
+      railAuthority: liveRailReceipt,
+    },
   });
   await fireEvent(sheet, 'requestClose');
   expect(close).toHaveBeenCalledTimes(1);
