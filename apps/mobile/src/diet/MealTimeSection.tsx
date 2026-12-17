@@ -1,3 +1,4 @@
+import { measuredModalStyle } from '../layout/useRailPreservingModal';
 import {
   applyManualMealTime,
   MealTimeInFutureError,
@@ -92,7 +93,7 @@ export function MealTimeSection({
       <NavigationModal
         onDismiss={() => setValue(null)}
         onRequestClose={() => setValue(null)}
-        presentationStyle={fullWindow ? 'fullScreen' : 'pageSheet'}
+        presentationStyle={measuredModalStyle(fullWindow)}
         supportedOrientations={
           fullWindow
             ? [

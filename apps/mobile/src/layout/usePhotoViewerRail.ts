@@ -1,3 +1,4 @@
+import type { NavigationGeometrySnapshot } from '../navigation/navigationGeometry';
 import { observedNavigationSide } from '../navigation/navigationDuoGeometry';
 import { useNavigationGeometry } from '../navigation/NavigationGeometryProvider';
 import {
@@ -8,14 +9,29 @@ import {
   resolveNavigationRootLayout,
 } from '../navigation/navigationRootLayout';
 
+type VerticalInsets = { readonly top: number; readonly bottom: number };
+
 /** Resolve the same app sidebar in the modal's own geometry, never its parent route. */
 export function usePhotoViewerRail(
-  insets: { readonly top: number; readonly bottom: number },
+  insets: VerticalInsets,
   requireMountedAxis = false,
   allowContainedSheet = false,
 ) {
-  const geometry = useNavigationGeometry();
-  if (!geometry) return;
+  return measurePhotoViewerRail(
+    useNavigationGeometry(),
+    insets,
+    requireMountedAxis,
+    allowContainedSheet,
+  );
+}
+
+export function measurePhotoViewerRail(
+  geometry: NavigationGeometrySnapshot | null,
+  insets: VerticalInsets,
+  requireMountedAxis: boolean,
+  allowContainedSheet = false,
+) {
+  if (!geometry || geometry.hingeObservationPending) return;
   const { windowBounds: window, viewportBounds: viewport = window } = geometry;
   // A UIKit pageSheet may shorten the visible presentation. Derive the
   // canonical side from the physical window, not the sheet's clipped content.
@@ -70,7 +86,22 @@ export function usePhotoViewerRail(
   )
     return;
   const edge = windowEdge - (allowContainedSheet ? inset : 0);
-  const height = allowContainedSheet ? viewport.height : window.height;
+  const measuredHeight = allowContainedSheet ? viewport.height : window.height;
+  const keyboard = geometry.dockedKeyboardFrame;
+  // A same-window keyboard shortens only the lane it physically overlaps.
+  // Keep the full status reservation; controls neither move into covered
+  // pixels nor surrender an unobscured opposing rail.
+  const overlapsMountedAxis =
+    mountedInset !== undefined &&
+    mounted &&
+    keyboard &&
+    keyboard.x < mounted.x + mounted.width &&
+    keyboard.x + keyboard.width > mounted.x &&
+    keyboard.y < viewport.y + measuredHeight &&
+    keyboard.y + keyboard.height > viewport.y;
+  const height = overlapsMountedAxis
+    ? Math.max(0, keyboard.y - viewport.y)
+    : measuredHeight;
   const top = Math.max(
     insets.top,
     layout.railTopInset - (allowContainedSheet ? viewportTop : 0),

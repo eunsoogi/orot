@@ -10,14 +10,13 @@ import {
 import type { ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AppSymbol } from '../layout/AppSymbol';
 import {
+  MeasuredModalCloseButton,
   MeasuredModalGeometry,
   useMeasuredModalCloseRail,
   useMeasuredModalPresentation,
 } from '../layout/MeasuredModalRail';
 import { appColors } from '../layout/appColors';
-import { AppText } from '../layout/AppText';
 import { t } from '../i18n';
 import { watchEncounterOperation } from '../encounterReview/encounterOperation';
 import {
@@ -175,21 +174,6 @@ function ConversationA2UIModalBody({
   const insets = useSafeAreaInsets();
   const rail = useMeasuredModalCloseRail(appSpacing.xl);
   const label = t('savedMemory.close');
-  const closeControl = (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={close}
-      testID="conversation-a2ui-close-modal"
-      style={rail && [styles.railClose, rail.control]}
-    >
-      {rail ? (
-        <AppSymbol name="xmark" size={20} />
-      ) : (
-        <AppText allowFontScaling>{label}</AppText>
-      )}
-    </Pressable>
-  );
   return (
     <View
       accessibilityViewIsModal
@@ -216,7 +200,14 @@ function ConversationA2UIModalBody({
         )}
         <ScrollView>{panel}</ScrollView>
       </View>
-      {rail && closeControl}
+      {rail && (
+        <MeasuredModalCloseButton
+          measurement={rail}
+          close={close}
+          label={label}
+          testID="conversation-a2ui-close-modal"
+        />
+      )}
     </View>
   );
 }
@@ -224,8 +215,4 @@ function ConversationA2UIModalBody({
 const styles = StyleSheet.create({
   window: { flex: 1, backgroundColor: appColors.background },
   sheet: { flex: 1, padding: appSpacing.xl },
-  railClose: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
 });

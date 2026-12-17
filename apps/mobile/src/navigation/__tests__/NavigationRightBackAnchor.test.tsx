@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { NavigationActionBar } from '../NavigationActionBar';
 import { createNavigationController } from '../navigationController';
 import {
@@ -45,13 +45,17 @@ test('anchors the solitary native Back to the safe upper rail without bypassing 
       disabled: true,
     }),
   ]);
-  await act(async () => rail.props.onAction({ nativeEvent: { id: 'back' } }));
+  await act(async () =>
+    rail.props.onAction({
+      nativeEvent: { id: 'back', railActionOwner: rail.props.railActionOwner },
+    }),
+  );
   expect(back).not.toHaveBeenCalled();
 
   await rerender(page(false));
   expect(screen.getByTestId('navigation-right-rail')).toBe(rail);
   expect(rail.props.railBackTopInset).toBe(192);
-  await act(async () => rail.props.onAction({ nativeEvent: { id: 'back' } }));
+  await fireEvent.press(screen.getByTestId('navigation-back'));
   expect(back).toHaveBeenCalledTimes(1);
 });
 
@@ -90,10 +94,8 @@ test('allocates the page dock below pinned Back without moving left or bottom co
   );
   expect(screen.getByTestId('navigation-tab-records')).toBeSelected();
 
-  await act(async () => {
-    dock.props.onAction({ nativeEvent: { id: 'page:record-save' } });
-    rail.props.onAction({ nativeEvent: { id: 'back' } });
-  });
+  await fireEvent.press(screen.getByTestId('save'));
+  await fireEvent.press(screen.getByTestId('navigation-back'));
   expect(save).toHaveBeenCalledTimes(1);
   expect(close).toHaveBeenCalledTimes(1);
 
@@ -158,10 +160,8 @@ test('keeps two mixed Diet-style actions reachable on a tight Duo beside the roo
   expect(dock.props.railTopInset).toBe(20);
   expect(dock.props.railAvailableHeight - dock.props.railBottomInset).toBe(140);
   expect(ids()).toEqual(['page:share', 'page:remove']);
-  await act(async () => {
-    dock.props.onAction({ nativeEvent: { id: 'page:share' } });
-    dock.props.onAction({ nativeEvent: { id: 'page:remove' } });
-  });
+  await fireEvent.press(screen.getByTestId('share'));
+  await fireEvent.press(screen.getByTestId('remove'));
   expect(share).toHaveBeenCalledTimes(1);
   expect(remove).toHaveBeenCalledTimes(1);
 

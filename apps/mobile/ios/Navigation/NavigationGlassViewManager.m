@@ -194,6 +194,7 @@ RCT_EXPORT_VIEW_PROPERTY(railBackTopInset, CGFloat)
 RCT_EXPORT_VIEW_PROPERTY(railBottomInset, CGFloat)
 RCT_EXPORT_VIEW_PROPERTY(railRightInset, CGFloat)
 RCT_EXPORT_VIEW_PROPERTY(railAvailableHeight, CGFloat)
+RCT_EXPORT_VIEW_PROPERTY(railActionOwner, NSString)
 RCT_EXPORT_VIEW_PROPERTY(bottomHeight, CGFloat)
 @end
 

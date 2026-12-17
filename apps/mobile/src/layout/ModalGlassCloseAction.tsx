@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react';
 import { StyleSheet, useColorScheme, View } from 'react-native';
 import { navigationText } from '../i18n/navigation';
 import type { usePhotoViewerRail } from './usePhotoViewerRail';
@@ -18,12 +19,14 @@ export function ModalGlassCloseAction({
   railActions = [],
   back = false,
   actionId,
+  closeAccessibilityLabel,
 }: {
   close: () => void;
   disabled?: boolean;
   testID: string;
   rail?: NonNullable<ReturnType<typeof usePhotoViewerRail>>;
   actionId: string;
+  closeAccessibilityLabel?: string;
   railActions?: readonly NavigationRouteAction[];
   back?: boolean;
 }) {
@@ -39,7 +42,7 @@ export function ModalGlassCloseAction({
     {
       id: actionId,
       label,
-      accessibilityLabel,
+      accessibilityLabel: closeAccessibilityLabel ?? accessibilityLabel,
       disabled,
       systemImageName: symbol,
       railAnchor: 'top',
@@ -59,13 +62,24 @@ export function ModalGlassCloseAction({
         destructive: action.destructive,
         railAnchor: 'top',
       });
+  const current = useRef<((id: string) => unknown) | null>(null);
   const activate = (id: string) => {
+    // A delayed callback may outlive the sheet, its rail, or an edit transition.
+    if (current.current !== activate) return;
     if (id === actionId) return dismiss();
     const action = rail && railActions.find(item => item.id === id);
     if (action && !action.disabled && !action.busy) return action.onPress();
   };
+  // Capture the exact committed callback on every render, not the next owner.
+  useLayoutEffect(() => {
+    current.current = activate;
+    return () => {
+      current.current = null;
+    };
+  });
   return (
     <NavigationGlassSurface
+      key={JSON.stringify([actionId, testID, railActions.map(item => item.id)])}
       actions={actions}
       clearChrome={railActions.length > 0 ? true : undefined}
       isPageDock

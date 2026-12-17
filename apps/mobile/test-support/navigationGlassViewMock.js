@@ -116,7 +116,13 @@ jest.mock('react-native/Libraries/ReactNative/requireNativeComponent', () => {
                 },
                 disabled: action.disabled === true,
                 key: action.id,
-                onPress: () => onAction?.({ nativeEvent: { id: action.id } }),
+                onPress: () =>
+                  onAction?.({
+                    nativeEvent: {
+                      id: action.id,
+                      railActionOwner: props.railActionOwner,
+                    },
+                  }),
                 testID: action.testID,
               },
               React.createElement('Text', null, action.label),

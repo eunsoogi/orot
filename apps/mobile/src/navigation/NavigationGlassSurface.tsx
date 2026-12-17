@@ -1,5 +1,6 @@
 import { useContext, useMemo, useState, type ReactNode } from 'react';
 import { NavigationGlassFallbackSurface } from './NavigationGlassFallbackSurface';
+import { useNativeRailDispatch } from './useNativeRailDispatch';
 import { useNavigationGeometry } from './NavigationGeometryProvider';
 import type { NavigationGeometryRect } from './navigationGeometry';
 import { NavigationOverlayLayoutContext } from './navigationOverlayLayout';
@@ -41,6 +42,7 @@ export interface NavigationGlassAction {
 
 export interface NavigationGlassActionEvent {
   readonly id: string;
+  readonly railActionOwner?: string;
 }
 
 export type NavigationGlassActionEventHandler = (
@@ -82,6 +84,7 @@ export interface NavigationGlassSurfaceProps {
 
 interface NavigationGlassNativeProps extends ViewProps {
   readonly geometryLayoutRevision?: string;
+  readonly railActionOwner?: string;
   readonly actions?: readonly NavigationGlassAction[];
   readonly onAction?: NavigationGlassActionEventHandler;
   readonly layoutMode?: 'bottom' | 'left' | 'right';
@@ -129,12 +132,13 @@ export function NavigationGlassSurface({
   fallbackStyle,
   testID,
 }: NavigationGlassSurfaceProps) {
+  const { dispatch, actionOwner } = useNativeRailDispatch(
+    onAction,
+    layoutMode === 'left' || layoutMode === 'right',
+  );
   const overlay = useContext(NavigationOverlayLayoutContext);
   const geometry = useNavigationGeometry();
-  // The overlay commits its own position before any measurement request. An
-  // admitted right rail also needs to retry native window containment when the
-  // physical viewport recovers but its local overlay hasn't moved. Exclude
-  // measured navigation frames so publishing a Back frame cannot self-invalidate.
+  // Retry viewport containment without making Back publication self-invalidate.
   const overlayFrame = overlay && coordinates(overlay);
   const physicalFrames =
     layoutMode === 'right' && geometry
@@ -143,7 +147,6 @@ export function NavigationGlassSurface({
           coordinates(geometry.viewportBounds ?? geometry.windowBounds),
         ]
       : undefined;
-  // A window-owned Back can recover before the new route's overlay delivers layout.
   const geometryLayoutRevision =
     physicalFrames && (overlayFrame || railBackTopInset !== undefined)
       ? JSON.stringify([overlayFrame ?? null, ...physicalFrames])
@@ -204,12 +207,13 @@ export function NavigationGlassSurface({
         }
         actions={nativeActions}
         layoutMode={layoutMode}
-        onAction={onAction}
+        onAction={dispatch}
         railBottomInset={railBottomInset}
         railRightInset={railRightInset}
         railTopInset={railTopInset}
         railBackTopInset={railBackTopInset}
         railAvailableHeight={railAvailableHeight}
+        railActionOwner={actionOwner}
         bottomHeight={isBottom ? resolvedHeight : undefined}
         style={[
           styles.surface,

@@ -126,7 +126,6 @@ final class NavigationGlassViewManager: RCTViewManager {
     }
 }
 
-/// Sends only physical control geometry; a sensor ignores notifications from other windows.
 enum NavigationSurfaceGeometry {
     @MainActor private final class MountedFrame: NSObject {
         weak var source: UIView?
@@ -134,7 +133,7 @@ enum NavigationSurfaceGeometry {
         let insets: UIEdgeInsets
         let side: String
         let frame: CGRect
-
+        let receipt = UUID().uuidString
         init(window: UIWindow, source: UIView, side: String, frame: CGRect) {
             self.source = source
             bounds = window.bounds
@@ -147,17 +146,37 @@ enum NavigationSurfaceGeometry {
     @MainActor private static let mountedFrames = NSMapTable<UIWindow, MountedFrame>.weakToStrongObjects()
 
     /// A newly attached modal sensor can replay the same UIWindow's last mounted navigation frame.
-    @MainActor static func mountedFrame(in window: UIWindow) -> (side: String, frame: CGRect)? {
+    @MainActor static func mountedFrame(in window: UIWindow, dockedKeyboard: CGRect? = nil) -> (side: String, frame: CGRect)? {
         guard let mounted = mountedFrames.object(forKey: window), let source = mounted.source,
-              mounted.bounds == window.bounds, mounted.insets == window.safeAreaInsets
-        else { return nil }
-        // A full-screen modal may temporarily detach its retained presenting view.
-        // Never use the receipt if that source moved to another window or changed frame.
+              mounted.bounds == window.bounds else { return nil }
+        // Retain the ordinary exact proof, including the detached presenting view.
+        // Only a live, unchanged side axis can survive a keyboard-only vertical-inset change.
         if let sourceWindow = source.window {
             guard sourceWindow === window, source.convert(source.bounds, to: window) == mounted.frame
             else { return nil }
         }
+        if mounted.insets != window.safeAreaInsets {
+            let insets = window.safeAreaInsets
+            guard source.window === window,
+                  mounted.side == "left" || mounted.side == "right",
+                  mounted.insets.left == insets.left, mounted.insets.right == insets.right,
+                  let keyboard = dockedKeyboard, !keyboard.isEmpty,
+                  window.bounds.intersects(keyboard), window.bounds.contains(mounted.frame),
+                  keyboard.maxX <= mounted.frame.minX || keyboard.minX >= mounted.frame.maxX
+            else { return nil }
+        }
         return (mounted.side, mounted.frame)
+    }
+
+    @MainActor static func attachedRailReceipt(in window: UIWindow) -> String? {
+        guard let mounted = mountedFrames.object(forKey: window),
+              let source = mounted.source, source.window === window, isVisible(source),
+              mounted.side == "left" || mounted.side == "right",
+              mounted.bounds == window.bounds, mounted.insets == window.safeAreaInsets,
+              source.convert(source.bounds, to: window) == mounted.frame,
+              window.bounds.contains(mounted.frame)
+        else { return nil }
+        return mounted.receipt
     }
 
     static func isVisible(_ view: UIView) -> Bool {
@@ -180,6 +199,13 @@ enum NavigationSurfaceGeometry {
         view.layoutIfNeeded()
         guard !view.isHidden, let window = view.window, !view.bounds.isEmpty else { return }
         let frame = view.convert(view.bounds, to: window)
+        if let existing = mountedFrames.object(forKey: window),
+           existing.source === view, existing.side == side, existing.frame == frame,
+           existing.bounds == window.bounds, existing.insets == window.safeAreaInsets
+        {
+            committed()
+            return
+        }
         mountedFrames.setObject(MountedFrame(window: window, source: view, side: side, frame: frame), forKey: window)
         committed()
         #if OROT_TESTS

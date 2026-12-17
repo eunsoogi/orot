@@ -53,7 +53,9 @@ final class DateSelectionSheetActionHost: UIView {
     private static let grabberClearance: CGFloat = 16
     private static let calendarMinimumWidth: CGFloat = 7 * 44 + 12
     private static let controlSize = NavigationRootGlassBar.exteriorWidth
+    private let keyboard = NavigationDockedKeyboard()
     private let actions = NavigationGlassSurfaceView(frame: .zero)
+    private let descriptors: [[String: Any]]
     private var placement: Placement?
     private var bodyLeft: NSLayoutConstraint?
     private var bodyRight: NSLayoutConstraint?
@@ -72,6 +74,10 @@ final class DateSelectionSheetActionHost: UIView {
         done: @escaping () -> Void,
     ) {
         self.rail = rail
+        descriptors = [
+            Self.action(id: "cancel", label: copy.cancel, symbol: "xmark", primary: false),
+            Self.action(id: "done", label: copy.done, symbol: "checkmark", primary: true),
+        ]
         super.init(frame: .zero)
         translatesAutoresizingMaskIntoConstraints = false
 
@@ -89,10 +95,7 @@ final class DateSelectionSheetActionHost: UIView {
             default: break
             }
         }
-        actions.actions = [
-            Self.action(id: "cancel", label: copy.cancel, symbol: "xmark", primary: false),
-            Self.action(id: "done", label: copy.done, symbol: "checkmark", primary: true),
-        ] as NSArray
+        actions.actions = descriptors as NSArray
         addSubview(actions)
 
         let safe = safeAreaLayoutGuide
@@ -136,6 +139,8 @@ final class DateSelectionSheetActionHost: UIView {
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
+        keyboard.changed = { [weak self] in self?.setNeedsLayout() }
+        keyboard.attach(to: window)
         setNeedsLayout()
     }
 
@@ -148,7 +153,13 @@ final class DateSelectionSheetActionHost: UIView {
         super.layoutSubviews()
         let next = measuredPlacement()
         guard next != placement else { return }
+        let onRail = next != nil
+        let chromeChanged = onRail != (placement != nil)
         placement = next
+        if chromeChanged {
+            let appearance: [String: Any] = ["clearChrome": onRail]
+            actions.actions = descriptors.map { $0.merging(appearance) { _, value in value } } as NSArray
+        }
         NSLayoutConstraint.deactivate(compactConstraints + surfaceRailConstraints)
         railBodyTop?.isActive = false
         bodyLeft?.constant = next?.side == .left ? next?.reserved ?? 0 : 0
@@ -167,9 +178,8 @@ final class DateSelectionSheetActionHost: UIView {
         }
     }
 
-    /// Choose the UIKit style once. The mounted owner still has to prove the full physical viewport.
     static func canPresentOnPhysicalRail(_ rail: DateSelectionSheetRail?, in window: UIWindow) -> Bool {
-        guard let rail else { return false }
+        guard let rail, matchesMountedRail(rail, in: window) else { return false }
         return measuredPlacement(
             rail: rail, windowFrame: window.bounds, hostFrame: window.bounds,
             hostBounds: window.bounds, safe: window.safeAreaLayoutGuide.layoutFrame,
@@ -177,16 +187,30 @@ final class DateSelectionSheetActionHost: UIView {
     }
 
     private func measuredPlacement() -> Placement? {
+        // The presented host owns its frame after the same-window presentation
+        // was admitted. A missing underlying measurement cannot disable this sheet.
         guard let rail, let window else { return nil }
         return Self.measuredPlacement(
             rail: rail, windowFrame: window.bounds, hostFrame: convert(bounds, to: window),
-            hostBounds: bounds, safe: safeAreaLayoutGuide.layoutFrame,
+            hostBounds: bounds, safe: safeAreaLayoutGuide.layoutFrame, dockedKeyboard: keyboard.frame(in: window),
         )
+    }
+
+    /// Geometry chooses placement without giving a detached source dispatch authority.
+    private static func matchesMountedRail(
+        _ rail: DateSelectionSheetRail, in window: UIWindow, dockedKeyboard: CGRect? = nil,
+    ) -> Bool {
+        guard let mounted = NavigationSurfaceGeometry.mountedFrame(in: window, dockedKeyboard: dockedKeyboard),
+              mounted.side == rail.side.rawValue else { return false }
+        let edge = rail.side == .left
+            ? mounted.frame.minX - window.bounds.minX
+            : window.bounds.maxX - mounted.frame.maxX
+        return abs(rail.railRightInset - edge) <= 1 && dockedKeyboard?.intersects(mounted.frame) != true
     }
 
     private static func measuredPlacement(
         rail: DateSelectionSheetRail, windowFrame: CGRect, hostFrame: CGRect,
-        hostBounds: CGRect, safe: CGRect,
+        hostBounds: CGRect, safe: CGRect, dockedKeyboard: CGRect? = nil,
     ) -> Placement? {
         guard abs(windowFrame.width - rail.windowWidth) <= 1,
               abs(windowFrame.height - rail.windowHeight) <= 1,
@@ -200,7 +224,12 @@ final class DateSelectionSheetActionHost: UIView {
         let safeEdge = rail.side == .left ? safe.minX - hostBounds.minX : hostBounds.maxX - safe.maxX
         let reserved = max(0, rail.laneWidth - safeEdge)
         let top = max(rail.top, safe.minY - hostBounds.minY)
-        let bottom = max(rail.bottom, hostBounds.maxY - safe.maxY)
+        var bottom = max(rail.bottom, hostBounds.maxY - safe.maxY)
+        let laneX = rail.side == .left ? windowFrame.minX : windowFrame.maxX - rail.laneWidth
+        let lane = CGRect(x: laneX, y: windowFrame.minY, width: rail.laneWidth, height: windowFrame.height)
+        if let dockedKeyboard, lane.intersects(dockedKeyboard) {
+            bottom = max(bottom, windowFrame.maxY - dockedKeyboard.minY)
+        }
         // Two top-pinned controls share one run. Its trailing spacer is elastic only.
         let required = NavigationRailActionPlacement.contiguousHeight(controlCount: 2, controlHeight: controlSize)
         guard safe.width - reserved >= calendarMinimumWidth,

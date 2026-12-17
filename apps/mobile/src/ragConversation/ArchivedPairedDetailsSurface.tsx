@@ -9,9 +9,9 @@ import {
 } from 'react';
 import { Modal, Pressable, View, ScrollView, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AppSymbol } from '../layout/AppSymbol';
 import { appColors } from '../layout/appColors';
 import {
+  MeasuredModalCloseButton,
   MeasuredModalGeometry,
   useMeasuredModalCloseRail,
   useMeasuredModalPresentation,
@@ -21,7 +21,6 @@ import { ConversationA2UILocalDraftOwner } from './conversationA2UILocalDraftOwn
 import { archivedPairedDetailsFor } from './archivedPairedDetailsBinding';
 import { openArchivedPairedDetail } from './openArchivedPairedDetail';
 import type { ConversationA2UINode } from './conversationA2UI';
-import { AppText } from '../layout/AppText';
 import { t } from '../i18n';
 import {
   subscribeLocalDataClear,
@@ -193,16 +192,6 @@ function ArchivedPairedDetailBody({
   const insets = useSafeAreaInsets();
   const rail = useMeasuredModalCloseRail(0);
   const label = t('savedMemory.close');
-  const closeControl = (
-    <Pressable
-      onPress={close}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      style={rail && [styles.control, rail.control]}
-    >
-      {rail ? <AppSymbol name="xmark" size={20} /> : <AppText>{label}</AppText>}
-    </Pressable>
-  );
   return (
     <View
       accessibilityViewIsModal
@@ -230,12 +219,18 @@ function ArchivedPairedDetailBody({
           <ConversationA2UISurface root={body} />
         </ScrollView>
       </View>
-      {rail && closeControl}
+      {rail && (
+        <MeasuredModalCloseButton
+          measurement={rail}
+          close={close}
+          label={label}
+          testID="saved-paired-details-close"
+        />
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   window: { flex: 1, backgroundColor: appColors.background },
-  control: { alignItems: 'center', justifyContent: 'center' },
 });

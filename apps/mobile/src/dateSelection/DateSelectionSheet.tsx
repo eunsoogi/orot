@@ -1,12 +1,11 @@
-import { useMemo } from 'react';
+import { useLayoutEffect, useMemo, useRef } from 'react';
 import { requireNativeComponent, StyleSheet } from 'react-native';
 import type { NativeSyntheticEvent, ViewProps } from 'react-native';
 import { appLocaleTag, t } from '../i18n';
+import { measurePhotoViewerRail } from '../layout/usePhotoViewerRail';
+import { useRetainedAttachedRail } from '../navigation/useRetainedAttachedRail';
+import { createNavigationGeometrySnapshot } from '../navigation/navigationGeometry';
 import { useNavigationGeometry } from '../navigation/NavigationGeometryProvider';
-import {
-  navigationSideLane,
-  resolveNavigationRootLayout,
-} from '../navigation/navigationRootLayout';
 
 /**
  * One request to open the shared monthly date sheet. Dates are civil
@@ -49,7 +48,9 @@ interface NativeDateSelectionRequest extends DateSelectionRequest {
 
 interface DateSelectionSheetAnchorProps extends ViewProps {
   readonly request: NativeDateSelectionRequest;
-  readonly onResult: (event: NativeSyntheticEvent<DateSelectionResult>) => void;
+  readonly onResult: (
+    event: NativeSyntheticEvent<DateSelectionResult & { id: number }>,
+  ) => void;
 }
 
 const NativeDateSelectionSheetAnchor =
@@ -79,29 +80,48 @@ export function DateSelectionSheet({
   readonly onResult: (result: DateSelectionResult) => void;
   readonly testID?: string;
 }) {
+  const currentRequest = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    currentRequest.current = request.id;
+    return () => {
+      currentRequest.current = null;
+    };
+  }, [request.id]);
   const locale = appLocaleTag();
   const geometry = useNavigationGeometry();
+  // The native date host presents over the full window, even from a nested
+  // presenter. It independently validates its own converted frame and axis.
+  const windowGeometry =
+    geometry &&
+    createNavigationGeometrySnapshot({
+      ...geometry,
+      viewportBounds: geometry.windowBounds,
+    });
+  const measured = measurePhotoViewerRail(
+    windowGeometry,
+    { top: 0, bottom: 0 },
+    true,
+  );
+  const proof = useRetainedAttachedRail(
+    geometry,
+    measured && geometry
+      ? {
+          side: measured.side,
+          laneWidth: measured.laneWidth,
+          railRightInset: measured.edge,
+          top: measured.top,
+          bottom: measured.bottom,
+          windowWidth: geometry.windowBounds.width,
+          windowHeight: geometry.windowBounds.height,
+        }
+      : undefined,
+    request.id,
+  );
   const native = useMemo<NativeDateSelectionRequest>(() => {
-    const layout = resolveNavigationRootLayout(geometry);
-    const side =
-      layout.placement === 'right' ? (layout.railSide ?? 'right') : null;
-    const lane = geometry && side ? navigationSideLane(geometry, side) : null;
     return {
       ...request,
       locale,
-      rail:
-        geometry && side && lane && layout.placement === 'right'
-          ? {
-              side,
-              laneWidth: lane.laneWidth,
-              // The native page capsule consumes the same inset as the app rail.
-              railRightInset: layout.railRightInset,
-              top: layout.railTopInset,
-              bottom: layout.railBottomInset,
-              windowWidth: geometry.windowBounds.width,
-              windowHeight: geometry.windowBounds.height,
-            }
-          : null,
+      rail: proof?.placement ?? null,
       copy: {
         title: request.title ?? t('dateSelection.referenceDate'),
         cancel: t('dateSelection.cancel'),
@@ -120,14 +140,18 @@ export function DateSelectionSheet({
         yearColumn: t('dateSelection.yearColumn'),
       },
     };
-  }, [request, locale, geometry]);
+  }, [request, locale, proof]);
   return (
     <NativeDateSelectionSheetAnchor
       pointerEvents="none"
       accessibilityElementsHidden
       style={StyleSheet.absoluteFill}
       request={native}
-      onResult={event => onResult(event.nativeEvent)}
+      onResult={event => {
+        const { id, ...result } = event.nativeEvent;
+        if (id > 0 && id === request.id && currentRequest.current === id)
+          onResult(result);
+      }}
       testID={testID}
     />
   );

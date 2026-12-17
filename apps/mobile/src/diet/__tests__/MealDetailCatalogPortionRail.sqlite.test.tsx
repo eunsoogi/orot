@@ -21,6 +21,7 @@ test.each(cases)(
     const geometry = {
       ...base,
       navigationSide: side,
+      attachedRailReceipt: '788359e3-eaaa-44b6-adf2-343a921ea405',
       navigationFrame: {
         x: side === 'left' ? 0 : width - 66,
         y: 64,
@@ -61,7 +62,7 @@ test.each(cases)(
       expect(dock().props.actions[1].primary).toBeUndefined();
       expect(bodySave('queryByRole')).toBeNull();
       expect(screen.getAllByRole('button', { name: '저장' })).toHaveLength(1);
-      const staleAction = dock().props.onAction;
+      const { onAction: staleAction, railActionOwner } = dock().props;
       const amount = () => screen.getByLabelText('내가 먹은 양');
       await fireEvent.changeText(amount(), '0');
       await fireEvent.press(screen.getByTestId('diet-food-portion-rail-save'));
@@ -84,7 +85,12 @@ test.each(cases)(
       expect(screen.getByTestId('floating-modal-action-overlay')).toBeVisible();
       expect(bodySave('getByRole')).toBeEnabled();
       await act(() =>
-        staleAction({ nativeEvent: { id: 'page:save-food-portion' } }),
+        staleAction({
+          nativeEvent: {
+            id: 'page:save-food-portion',
+            railActionOwner,
+          },
+        }),
       );
       expect((await fixture.item())?.enteredQuantity).toEqual(
         item.enteredQuantity,

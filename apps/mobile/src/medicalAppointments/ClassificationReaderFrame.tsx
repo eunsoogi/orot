@@ -1,3 +1,4 @@
+import { useRailPreservingFullscreen } from '../layout/useRailPreservingModal';
 import { FloatingModalActionHeader } from '../layout/FloatingModalActionHeader';
 import {
   createContext,
@@ -7,14 +8,14 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Modal, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { appColors } from '../layout/appColors';
-import { AppSymbol } from '../layout/AppSymbol';
 import { NavigationMotionContext } from '../navigation/NavigationMotionContext';
 import { t } from '../i18n';
 import { appSpacing } from '../layout/appSpacing';
 import {
+  MeasuredModalCloseButton,
   MeasuredModalGeometry,
   useMeasuredModalCloseRail,
 } from '../layout/MeasuredModalRail';
@@ -99,6 +100,7 @@ export function ClassificationReaderFrame({
   readonly dismissed: () => void;
   readonly children: ReactNode;
 }) {
+  const presentation = useRailPreservingFullscreen(expanded || closing);
   const reduceMotion = useContext(NavigationMotionContext);
   const observation = useContext(ClassificationReaderObservationContext);
   return (
@@ -107,7 +109,7 @@ export function ClassificationReaderFrame({
       <Modal
         visible={expanded}
         animationType={reduceMotion ? 'none' : 'fade'}
-        presentationStyle="fullScreen"
+        presentationStyle={presentation}
         supportedOrientations={[
           'portrait',
           'portrait-upside-down',
@@ -141,19 +143,6 @@ function ClassificationReaderBody({
   readonly closing: boolean;
 }) {
   const rail = useMeasuredModalCloseRail(appSpacing.lg);
-  const closeButton = (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={t('medicalAppointments.closeReader')}
-      accessibilityState={{ disabled: closing }}
-      disabled={closing}
-      onPress={close}
-      testID="classification-close-reader"
-      style={[styles.close, rail?.control]}
-    >
-      <AppSymbol name="xmark" size={20} />
-    </Pressable>
-  );
   return (
     <View
       style={styles.window}
@@ -171,7 +160,15 @@ function ClassificationReaderBody({
         )}
         {children}
       </SafeAreaView>
-      {rail ? closeButton : null}
+      {rail && (
+        <MeasuredModalCloseButton
+          measurement={rail}
+          close={close}
+          disabled={closing}
+          label={t('medicalAppointments.closeReader')}
+          testID="classification-close-reader"
+        />
+      )}
     </View>
   );
 }

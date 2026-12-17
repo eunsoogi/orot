@@ -37,7 +37,9 @@ test('the mounted date-only picker stays blank until a valid local gesture and r
       includeHiddenElements: true,
     });
   const deliver = (nativeEvent: { date?: string }) =>
-    fireEvent(sheet(), 'result', { nativeEvent });
+    fireEvent(sheet(), 'result', {
+      nativeEvent: { ...nativeEvent, id: sheet().props.request.id },
+    });
   expect(opener()).toHaveTextContent('날짜 선택');
   await fireEvent.press(opener());
   // The shared date-selection sheet opens on the first allowed day, in the app language.

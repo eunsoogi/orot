@@ -26,7 +26,8 @@ import {
   type NavigationGlassAction,
 } from '../navigation/NavigationGlassSurface';
 import { NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING } from '../navigation/navigationRootLayout';
-import { modalGlassRailProps, usePhotoViewerRail } from './usePhotoViewerRail';
+import { modalGlassRailProps } from './usePhotoViewerRail';
+import { useRetainedMeasuredModalRail } from './useRetainedMeasuredModalRail';
 
 export type ConfirmActionSheetAction = {
   readonly id: `page:${string}`;
@@ -77,7 +78,7 @@ function ConfirmActionSheetBody({
   const insets = useSafeAreaInsets();
   const compactTop = useModalCompactActionLane().top;
   // Page sheets can own the native axis when their measured viewport includes it.
-  const measured = usePhotoViewerRail(insets, true, true);
+  const measured = useRetainedMeasuredModalRail(insets, true);
   const rail =
     measured && canFitModalRailActions(measured, confirm ? 2 : 1)
       ? measured
@@ -111,6 +112,8 @@ function ConfirmActionSheetBody({
   };
   const dock = (
     <NavigationGlassSurface
+      key={JSON.stringify([cancel.id, confirm?.id])}
+      clearChrome={Boolean(rail)}
       actions={actions}
       isPageDock
       {...modalGlassRailProps(rail)}
@@ -141,6 +144,7 @@ function ConfirmActionSheetBody({
             isDarkAppearance={isDark}
             onPress={() => activate(action.id)}
             primary={action.primary}
+            clearChrome={Boolean(rail)}
             circular={!rail}
             rail={Boolean(rail)}
             symbol={action.systemImageName}

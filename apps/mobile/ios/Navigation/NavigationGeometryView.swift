@@ -155,10 +155,12 @@ final class NavigationGeometryView: UIView {
                 payload["hingeObservationPending"] = true
             }
         }
-        if let frame = keyboard.frame(in: window) {
+        let sameWindowKeyboard = keyboard.frame(in: window)
+        if let frame = sameWindowKeyboard {
             payload["dockedKeyboardFrame"] = rectPayload(frame)
         }
-        if let mounted = NavigationSurfaceGeometry.mountedFrame(in: window) {
+        if let mounted = NavigationSurfaceGeometry.mountedFrame(in: window, dockedKeyboard: sameWindowKeyboard) {
+            payload["attachedRailReceipt"] = NavigationSurfaceGeometry.attachedRailReceipt(in: window)
             payload["navigationFrame"] = rectPayload(mounted.frame)
             payload["navigationSide"] = mounted.side
             if mounted.side != "bottom" {

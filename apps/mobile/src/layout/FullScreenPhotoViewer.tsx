@@ -8,6 +8,7 @@ import { navigationText } from '../i18n/navigation';
 import { NavigationGeometryProvider } from '../navigation/NavigationGeometryProvider';
 import {
   canFitModalRailActions,
+  fullWindowOrientations,
   useModalCompactActionLane,
 } from './MeasuredModalRail';
 import { NavigationActionButton } from '../navigation/NavigationActionButton';
@@ -17,8 +18,10 @@ import {
 } from '../navigation/NavigationGlassSurface';
 import { PhotoZoomViewport } from './PhotoZoomViewport';
 import { FloatingModalPageActions } from './FloatingModalActionHeader';
-import { modalGlassRailProps, usePhotoViewerRail } from './usePhotoViewerRail';
+import { modalGlassRailProps } from './usePhotoViewerRail';
+import { useRetainedMeasuredModalRail } from './useRetainedMeasuredModalRail';
 import { NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING } from '../navigation/navigationRootLayout';
+import { useRailPreservingFullscreen } from './useRailPreservingModal';
 const closeActionId = 'page:close-photo';
 const deleteActionId = 'page:delete-photo';
 type PhotoDelete = { readonly label: string; readonly onPress: () => void };
@@ -42,23 +45,20 @@ export function FullScreenPhotoViewer({
   deletePhoto,
   testID,
 }: PhotoViewerProps) {
+  const presentation = useRailPreservingFullscreen(true);
   return (
     <Modal
       visible
-      presentationStyle="fullScreen"
+      presentationStyle={presentation}
       animationType="fade"
-      supportedOrientations={[
-        'portrait',
-        'portrait-upside-down',
-        'landscape-left',
-        'landscape-right',
-      ]}
+      supportedOrientations={fullWindowOrientations}
       onRequestClose={onClose}
       testID={testID}
     >
       <SafeAreaProvider>
         <NavigationGeometryProvider>
           <PhotoViewerStage
+            key={photoURI}
             photoURI={photoURI}
             imageCache={imageCache}
             onClose={onClose}
@@ -88,7 +88,7 @@ function PhotoViewerStage({
   readonly closeLabel: string;
 }) {
   const insets = useSafeAreaInsets();
-  const rail = usePhotoViewerRail(insets);
+  const rail = useRetainedMeasuredModalRail(insets);
   const compact = useModalCompactActionLane();
   const top = !rail && compact.top;
   const isDark = useColorScheme() === 'dark';
@@ -148,9 +148,9 @@ function PhotoViewerStage({
       >
         <NavigationActionButton
           accessibilityLabel={closeLabel}
-          disabled={false}
+          disabled={Boolean(action.disabled)}
           isDarkAppearance={isDark}
-          onPress={onClose}
+          onPress={() => activate(closeActionId)}
           symbol={action.systemImageName}
           circular={!rail}
           rail={!!rail}
@@ -159,9 +159,9 @@ function PhotoViewerStage({
         {remove && deletePhoto ? (
           <NavigationActionButton
             accessibilityLabel={remove.accessibilityLabel}
-            disabled={false}
+            disabled={Boolean(remove.disabled)}
             isDarkAppearance={isDark}
-            onPress={deletePhoto.onPress}
+            onPress={() => activate(deleteActionId)}
             symbol={remove.systemImageName}
             destructive
             circular={!rail}
