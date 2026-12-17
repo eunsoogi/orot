@@ -43,7 +43,6 @@ async function renderSection(
 const toggle = () => screen.getByTestId('settings-diet-menu-auto-toggle');
 const noPassiveStatus = () =>
   expect(screen.queryByTestId('settings-diet-menu-auto-status')).toBeNull();
-const status = () => screen.getByTestId('settings-diet-menu-auto-status');
 
 beforeEach(() => session.update({ analysis: null }));
 
@@ -89,9 +88,9 @@ test('turning it on without a receipt opens the consent step first', async () =>
   });
 });
 
-test('a model without photo input explains it and cannot switch on', async () => {
+test('a model without photo input cannot switch on and has no passive copy', async () => {
   await renderSection({ status: 'unsupported' }, false);
-  expect(status()).toHaveTextContent(/사진을 받을 수 없어요/);
+  noPassiveStatus();
   expect(toggle()).toBeDisabled();
 });
 
@@ -100,33 +99,28 @@ test('a model change re-reads the state', async () => {
   const listener = ports.subscribeModel.mock.calls[0]![0];
   ports.check.mockResolvedValue({ status: 'unselected' });
   await act(async () => listener());
-  await waitFor(() =>
-    expect(status()).toHaveTextContent(/사진을 받을 수 없어요/),
-  );
+  await waitFor(() => expect(toggle().props.value).toBe(true));
+  expect(toggle()).not.toBeDisabled();
+  noPassiveStatus();
 });
 
-test('an old receipt does not label a new recipient as enabled and can be switched off', async () => {
+test('the sole switch disables a saved preference without granting a new recipient', async () => {
   const { ports } = await renderSection(passedGate('ready'), true);
   ports.check.mockResolvedValue(passedGate('consent_required'));
   await act(async () => ports.subscribeModel.mock.calls[0]![0]());
-  await waitFor(() =>
-    expect(status()).toHaveTextContent('다음 등록 때 전송 동의를 확인해요.'),
-  );
-  expect(toggle().props.value).toBe(false);
+  await waitFor(() => expect(toggle().props.value).toBe(true));
+  noPassiveStatus();
+  expect(screen.queryByTestId('settings-diet-menu-disable')).toBeNull();
   ports.automatic.mockResolvedValue(false);
-  await fireEvent.press(screen.getByTestId('settings-diet-menu-disable'));
-  await waitFor(noPassiveStatus);
+  await fireEvent(toggle(), 'valueChange', false);
+  await waitFor(() => expect(toggle().props.value).toBe(false));
   expect(ports.decline).toHaveBeenCalledTimes(1);
   expect(ports.agree).not.toHaveBeenCalled();
 });
 
-test.each([
-  ['supported', null],
-  ['unsupportedOS', 'settings.dietMenuAuto.unavailable'],
-  ['modelUnsupported', 'settings.dietMenuAuto.unsupported'],
-] as const)(
-  'Apple on-device %s shows its own reason without transfer wording',
-  async (support, copy) => {
+test.each(['supported', 'unsupportedOS', 'modelUnsupported'] as const)(
+  'Apple on-device %s has no inline provider explanation',
+  async support => {
     const apple = appleImageInputFixture({ support: { 'on-device': support } });
     const input = await resolveFeaturePhotoInput(apple.onDevice);
     await renderSection(
@@ -135,12 +129,8 @@ test.each([
         : (input as MealMenuRecognitionGate),
       false,
     );
-    if (copy) {
-      expect(status()).toHaveTextContent(t(copy));
-      expect(status()).not.toHaveTextContent(/외부 전송/);
-    } else noPassiveStatus();
-    if (support === 'unsupportedOS')
-      expect(status()).not.toHaveTextContent(/모델로 바꿀/);
+    noPassiveStatus();
+    if (support !== 'supported') expect(toggle()).toBeDisabled();
   },
 );
 
@@ -172,7 +162,7 @@ test('menu analysis info describes AI without a provider or transfer claim', asy
   }
 });
 
-test('while checking, the row keeps a disabled neutral control and a checking status', async () => {
+test('while checking, the row keeps a disabled neutral control without inline status', async () => {
   const ports = fakeDietMenuAnalysis({
     gate: passedGate('ready'),
     automatic: true,
@@ -187,13 +177,12 @@ test('while checking, the row keeps a disabled neutral control and a checking st
       </DietMenuAnalysisContext.Provider>
     </DietSessionContext.Provider>,
   );
-  const checking = t('settings.dietMenuAuto.checking');
-  expect(status()).toHaveTextContent(checking);
+  noPassiveStatus();
   expect(screen.queryByTestId('settings-diet-menu-auto-toggle')).toBeNull();
   const control = screen.getByTestId('settings-diet-menu-auto-recover');
   expect(control).toBeDisabled();
   expect(control.props.accessibilityLabel).toBe(
-    `${t('settings.dietMenuAuto.title')}, ${checking}`,
+    t('settings.dietMenuAuto.title'),
   );
   expect(control.props.accessibilityValue?.text).toBeUndefined();
   await fireEvent.press(control);
