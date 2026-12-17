@@ -125,3 +125,109 @@ test.each(['exact empty', 'other tool', 'changed window'] as const)(
       expect(recheck).toHaveBeenCalledTimes(mode === 'other tool' ? 0 : 1);
     }),
 );
+
+test.each(['prefetch', 'revalidate', 'capture', 'recapture'] as const)(
+  'cancels Visit %s before a retired protected read returns',
+  async phase =>
+    withProtectedVisit(async fixture => {
+      const controller = new AbortController();
+      const { promise: entered, resolve: enter } =
+        Promise.withResolvers<void>();
+      const { promise: late, resolve: release } = Promise.withResolvers<void>();
+      const pauseAt = async (step: typeof phase) => {
+        if (step !== phase) return;
+        enter();
+        await late;
+      };
+      const prepared = fixture.prepared;
+      const periodTool = prepared.overviewHealthContextTool!;
+      if (phase === 'capture' || phase === 'recapture')
+        await fixture.records.delete(
+          'health_observation',
+          fixture.observation.id,
+        );
+      const transport = scriptedProvider(async (_wire, call) =>
+        call === 0
+          ? {
+              text: '',
+              finishReason: 'tool_calls',
+              toolCalls: [
+                {
+                  id: 'fixture-canonical-abort',
+                  name: 'local-health-context',
+                  arguments: {
+                    period: { mode: 'relative', days: 30 },
+                    detail: 'summary',
+                  },
+                },
+              ],
+            }
+          : complete({
+              type: 'result',
+              value: {
+                status: 'needs_clarification',
+                message: '무엇을 확인할까요?',
+              },
+              citations: [],
+            }),
+      );
+      let settled:
+        Awaited<ReturnType<typeof runVisitQuestionWorkflow>> | undefined;
+      const running = runVisitQuestionWorkflow({
+        prepared: {
+          ...prepared,
+          overviewHealthContextTool: {
+            ...periodTool,
+            async search(request) {
+              const batch = await periodTool.search(request);
+              if (request.operationKey === 'overview-visit-health-period')
+                await pauseAt('prefetch');
+              return batch;
+            },
+          },
+          async revalidateEvidence(references, options) {
+            const valid = await prepared.revalidateEvidence(
+              references,
+              options,
+            );
+            if (references.length) await pauseAt('revalidate');
+            return valid;
+          },
+          async captureOverviewEmptyPeriod(signal) {
+            const proof = await prepared.captureOverviewEmptyPeriod!(signal);
+            await pauseAt('capture');
+            return (
+              proof &&
+              (async () => {
+                const current = await proof();
+                await pauseAt('recapture');
+                return current;
+              })
+            );
+          },
+        },
+        selection: transport.selection,
+        providerOptions: transport.options,
+        generatedTools: passiveTools(),
+        directOverview: true,
+        request: canonicalVisitRequest,
+        signal: controller.signal,
+      }).then(value => {
+        settled = value;
+      });
+      try {
+        await entered;
+        const calls = phase === 'recapture' ? 2 : 0;
+        expect(transport.requests).toHaveLength(calls);
+        controller.abort();
+        // Only the JS abort boundary may resolve this run while the read is held.
+        for (let turn = 0; turn < 100 && !settled; turn += 1)
+          await Promise.resolve();
+        expect(settled).toEqual({ status: 'cancelled' });
+        expect(transport.requests).toHaveLength(calls);
+      } finally {
+        release();
+        await running;
+      }
+    }),
+);

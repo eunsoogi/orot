@@ -1,4 +1,6 @@
 import {
+  deferEvidenceAdapter,
+  observeUntilAbort,
   runMultiAgentWorkflow,
   type EvidenceSearchTool,
   type MultiAgentInvocation,
@@ -28,9 +30,14 @@ export async function runCheckedEmptyOverviewVisit(
   invocation: MultiAgentInvocation,
   signal: AbortSignal,
 ) {
-  const capture = await captureEmpty(signal).catch(() => undefined);
-  if (signal.aborted)
-    return { kind: 'early', early: { status: 'cancelled' } } as const;
+  const cancelled = () =>
+    ({ kind: 'early', early: { status: 'cancelled' } }) as const;
+  const captured = await observeUntilAbort(
+    deferEvidenceAdapter(signal, () => captureEmpty(signal)),
+    signal,
+  );
+  if (signal.aborted || captured.kind === 'cancelled') return cancelled();
+  const capture = captured.kind === 'value' ? captured.value : undefined;
   const stock = overviewLocalPeriodTool(owner.tools);
   const canonical = capture && stock && overviewLocalPeriodTool(prefetchTools);
   const checked = canonical
@@ -63,6 +70,7 @@ export async function runCheckedEmptyOverviewVisit(
       invocation.onToolEvent?.(event);
     },
   });
+  if (signal.aborted) return cancelled();
   if (
     capture &&
     result.status === 'needs_clarification' &&
@@ -80,11 +88,20 @@ export async function runCheckedEmptyOverviewVisit(
         !row.nextCursor,
     ) !== false
   ) {
-    const valid = await (async () =>
-      (await owner.revalidateEvidence([], signal)) &&
-      !signal.aborted &&
-      (await capture()))().catch(() => false);
-    if (valid && !signal.aborted)
+    // Recapturing protected state runs outside the graph as well. A late
+    // native answer cannot turn a cancelled operation into an empty result.
+    const proof = await observeUntilAbort(
+      deferEvidenceAdapter(
+        signal,
+        async () =>
+          (await owner.revalidateEvidence([], signal)) &&
+          !signal.aborted &&
+          (await capture()),
+      ),
+      signal,
+    );
+    if (signal.aborted || proof.kind === 'cancelled') return cancelled();
+    if (proof.kind === 'value' && proof.value)
       return {
         kind: 'early',
         early: {

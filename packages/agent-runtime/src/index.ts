@@ -40,6 +40,8 @@ export type {
   EncounterTranscript,
 } from './encounter/contracts';
 export { runMultiAgentWorkflow } from './multiAgent/workflow';
+export { observeUntilAbort } from './multiAgent/operationObservation';
+export { deferEvidenceAdapter } from './multiAgent/modelCallFreshness';
 export {
   withAuditedLocalStagedCompletion,
   type AuditedLocalStagedCompletion,

@@ -7,6 +7,8 @@ import {
   type CaptureVisitPeriodEmpty,
 } from './overviewVisitPeriodEmptyProof';
 import {
+  deferEvidenceAdapter,
+  observeUntilAbort,
   runMultiAgentWorkflow,
   validateEvidenceBatch,
   type EvidenceBatch,
@@ -57,16 +59,25 @@ export async function prepareDirectOverviewVisitEvidence(
   if (resultLimit < 1) return { status: 'unavailable' };
 
   try {
-    const batch = await tool.search({
-      operationRunId: execution.operationRunId,
-      operationKey: 'overview-visit-health-period',
-      allowedScope,
-      input,
-      resultLimit,
-      maxPayloadBytes: execution.budget.maxPayloadBytes,
+    // This app-owned read happens before the graph installs its abort boundary.
+    const read = await observeUntilAbort(
+      deferEvidenceAdapter(signal, () =>
+        tool.search({
+          operationRunId: execution.operationRunId,
+          operationKey: 'overview-visit-health-period',
+          allowedScope,
+          input,
+          resultLimit,
+          maxPayloadBytes: execution.budget.maxPayloadBytes,
+          signal,
+        }),
+      ),
       signal,
-    });
-    if (signal.aborted) return { status: 'cancelled' };
+    );
+    if (signal.aborted || read.kind === 'cancelled')
+      return { status: 'cancelled' };
+    if (read.kind !== 'value') return { status: 'unavailable' };
+    const batch = read.value;
     if (
       'status' in batch ||
       validateEvidenceBatch(batch, allowedScope, execution.budget) ||
@@ -90,11 +101,16 @@ export async function prepareDirectOverviewVisitEvidence(
     }
     // Only positive source revisions can become initial evidence. No negative
     // observation survives this optional read or authorizes a global absence.
-    if (!(await owner.revalidateEvidence(batch.items, signal)))
-      return { status: signal.aborted ? 'cancelled' : 'stale' };
-    return signal.aborted
-      ? { status: 'cancelled' }
-      : { status: 'ready', batch };
+    const proof = await observeUntilAbort(
+      deferEvidenceAdapter(signal, () =>
+        owner.revalidateEvidence(batch.items, signal),
+      ),
+      signal,
+    );
+    if (signal.aborted || proof.kind === 'cancelled')
+      return { status: 'cancelled' };
+    if (proof.kind !== 'value') return { status: 'unavailable' };
+    return proof.value ? { status: 'ready', batch } : { status: 'stale' };
   } catch {
     return { status: signal.aborted ? 'cancelled' : 'unavailable' };
   }
