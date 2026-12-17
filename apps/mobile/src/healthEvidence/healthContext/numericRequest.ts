@@ -111,6 +111,44 @@ export const healthNumericToolSchema = () => ({
     'Use computed facts. diff:beforeStart,beforeEnd,afterStart,afterEnd (YYYY-MM-DD, ends exclusive); count:concept,unit,gt|gte|lt|lte,value (sleep_asleep,min). Join with ;. Single-day value: request that day.',
 });
 
+/** The existing strict object grammar for local Apple Visit. This is not a new computed read. */
+export function healthNumericObjectToolSchema() {
+  const dateRange = {
+    type: 'object',
+    additionalProperties: false,
+    required: ['fromDate', 'toDateExclusive'],
+    properties: {
+      fromDate: { type: 'string', description: 'Inclusive YYYY-MM-DD.' },
+      toDateExclusive: { type: 'string', description: 'Exclusive YYYY-MM-DD.' },
+    },
+  };
+  return {
+    type: 'object',
+    description:
+      'Omit numeric unless the user explicitly requests a computed comparison or threshold count. Include before/after ranges for a comparison, or a concept, unit, operator and value for a count. Do not send empty objects, strings or placeholders.',
+    additionalProperties: false,
+    properties: {
+      comparison: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['before', 'after'],
+        properties: { before: dateRange, after: dateRange },
+      },
+      threshold: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['concept', 'unit', 'operator', 'value'],
+        properties: {
+          concept: { type: 'string' },
+          unit: { type: 'string' },
+          operator: { type: 'string', enum: [...operators] },
+          value: { type: 'number' },
+        },
+      },
+    },
+  };
+}
+
 type NumericFacts = {
   readonly thresholdDays?: { readonly matchingDays: number | null };
   readonly requestedComparison?: { readonly difference: number | null } | null;

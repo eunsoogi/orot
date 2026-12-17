@@ -80,9 +80,11 @@ test.each([
               (mode === 'next-lookup' || mode === 'next-lookup-fits') &&
               requests.length === 2
             )
+              // The callback ID alone must exceed the 8K continuation budget,
+              // regardless of changes to the surrounding guided schema.
               return lookup(
                 mode === 'next-lookup'
-                  ? 'second-period-' + 'r'.repeat(700)
+                  ? 'second-period-' + 'r'.repeat(16_384)
                   : 'second-period',
                 'sleep',
               );
