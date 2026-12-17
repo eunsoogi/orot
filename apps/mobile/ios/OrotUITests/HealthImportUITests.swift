@@ -165,7 +165,7 @@ final class HealthImportUITests: OrotFailFastTestCase {
         var message = ""
         let completed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             message = status.exists ? UITestConditions.text(status) : ""
-            return message == "동기화 완료" && node(app, "settings-sync-status-updated-at").exists
+            return message == "동기화 완료" && UITestConditions.element(app, "settings-sync-status-updated-at").exists
         }, object: nil)
         let result = UITestConditions.wait(for: [completed])
         recordHealthImportSaveOutcome(app, completed: result == .completed, message: message)
