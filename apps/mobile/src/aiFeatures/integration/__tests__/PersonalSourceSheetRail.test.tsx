@@ -108,6 +108,16 @@ test.each(['left', 'right'] as const)(
     );
     expect(within(content()).queryByTestId(surfaceID)).toBeNull();
     expect(surface()).toHaveProp('layoutMode', side);
+    await fireEvent(modalSensor(), 'geometryChange', {
+      nativeEvent: { ...geometry(side), dockedKeyboardFrame: { x: 100, y: 70, width: 680, height: 690 } },
+    });
+    expect(surface()).toHaveProp('layoutMode', side);
+    await fireEvent(modalSensor(), 'geometryChange', {
+      nativeEvent: { ...geometry(side), dockedKeyboardFrame: { x: 0, y: 70, width: 880, height: 690 } },
+    });
+    expect(screen.queryByTestId(surfaceID)).toBeNull();
+    expect(screen.getByTestId('floating-modal-action-overlay')).toBeVisible();
+    await fireEvent(modalSensor(), 'geometryChange', { nativeEvent: geometry(side) });
     expect(surface()).toHaveProp('actions', [
       expect.objectContaining({
         systemImageName: 'xmark',
