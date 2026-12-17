@@ -12,7 +12,11 @@ export function syntheticTemplateTransport(
   intent: string | (() => string),
   after: () => void,
   beforePlanReply?: () => Promise<void>,
-  prepared?: Readonly<{ opening: string; review: 'ALLOW' | 'DENY' }>,
+  prepared?: Readonly<{
+    opening: string;
+    review: 'ALLOW' | 'DENY';
+    finalText?: string;
+  }>,
 ) {
   const verdict = () => ({
     id: 'synthetic-function',
@@ -83,6 +87,7 @@ export function syntheticTemplateTransport(
     };
   }
   let receive: (event: ChatGPTPlanNativeEvent) => void = () => {};
+  let finalCalls = 0;
   const start = jest.fn(
     async (
       requestId: string,
@@ -90,6 +95,23 @@ export function syntheticTemplateTransport(
       _request: ChatGPTPlanRequest,
     ) => {
       if (beforePlanReply) await beforePlanReply();
+      const first = _request.messages[0];
+      if (
+        prepared?.finalText !== undefined &&
+        first &&
+        'role' in first &&
+        first.role === 'user' &&
+        !_request.tools?.length
+      ) {
+        finalCalls++;
+        receive({
+          requestId,
+          type: 'completed',
+          text: prepared.finalText,
+          toolCalls: [],
+        });
+        return;
+      }
       if (prepared && !_request.tools?.length) {
         receive({
           requestId,
@@ -130,7 +152,8 @@ export function syntheticTemplateTransport(
       start.mock.calls.filter(([, , request]) => Boolean(request.tools?.length))
         .length,
     reviews: () =>
-      start.mock.calls.filter(([, , request]) => !request.tools?.length).length,
+      start.mock.calls.filter(([, , request]) => !request.tools?.length)
+        .length - finalCalls,
     assertRequest(question: string, expectedGuidance?: string, index = 0) {
       const [, account, wire] = start.mock.calls[index]!;
       expect(account).toBe('synthetic');

@@ -13,6 +13,7 @@ export function combinedPreludeApiFixture(
   route: 'claude' | 'gemini',
   opening: string,
   verdict: 'ALLOW' | 'DENY',
+  finalText?: string,
 ) {
   const claude = route === 'claude';
   const descriptor = apiKeyProviderDescriptor(
@@ -21,23 +22,49 @@ export function combinedPreludeApiFixture(
   const name = 'propose_conversation_template';
   const args = { intent: 'ordinary', opening, openingLayout: 'plain' };
   const id = 'synthetic-tool';
-  const http = syntheticApiHttp({
-    status: 200,
-    json: claude
-      ? {
-          type: 'message',
-          stop_reason: 'tool_use',
-          content: [{ type: 'tool_use', id, name, input: args }],
-        }
-      : {
-          candidates: [
-            {
-              finishReason: 'STOP',
-              content: { parts: [{ functionCall: { id, name, args } }] },
-            },
-          ],
-        },
-  });
+  // The mounted composer can opt into a distinct main transport response.
+  const final =
+    finalText === undefined
+      ? []
+      : [
+          {
+            status: 200,
+            json: claude
+              ? {
+                  type: 'message',
+                  stop_reason: 'end_turn',
+                  content: [{ type: 'text', text: finalText }],
+                }
+              : {
+                  candidates: [
+                    {
+                      finishReason: 'STOP',
+                      content: { parts: [{ text: finalText }] },
+                    },
+                  ],
+                },
+          },
+        ];
+  const http = syntheticApiHttp(
+    {
+      status: 200,
+      json: claude
+        ? {
+            type: 'message',
+            stop_reason: 'tool_use',
+            content: [{ type: 'tool_use', id, name, input: args }],
+          }
+        : {
+            candidates: [
+              {
+                finishReason: 'STOP',
+                content: { parts: [{ functionCall: { id, name, args } }] },
+              },
+            ],
+          },
+    },
+    ...final,
+  );
   const review = jest.fn();
   const provider = createApiKeyLanguageModelProvider({
     descriptor,
