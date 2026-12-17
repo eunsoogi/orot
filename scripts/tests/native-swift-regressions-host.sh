@@ -43,10 +43,10 @@ for suite in MedicationDoseCursorTests WorkoutPeriodQuantityRoutingTests AppleNa
 done
 # Stamped meal photo copies: the shipping renderer and file store with synthetic images only.
 for source in MealPhotoFileStore MealPhotoFileStoreFailure ProtectedFileDirectory StagedProtectedFiles MealPhotoStampStore MealPhotoStamper \
-  MealPhotoImporter MealPhotoProcessor ProtectedExportFolder MealPhotoExportFiles MealPhotoCardBatch; do
+  MealPhotoImporter MealPhotoProcessor ProtectedExportFolder MealPhotoExportFiles MealPhotoCardBatch MealPhotoCardDecodedImages MealPhotoCardReadAuthority MealPhotoCardPixels; do
   cp "$repository_root/apps/mobile/ios/OrotMobile/$source.swift" "$orot_host_root/Sources/NativeSwiftRegressions/"
 done
-for suite in MealPhotoStampTests MealPhotoStampFixtures MealPhotoExportFilesTests MealPhotoDayPreviewBatchTests MealPhotoCardStampTests; do
+for suite in MealPhotoStampTests MealPhotoStampFixtures MealPhotoExportFilesTests MealPhotoDayPreviewBatchTests MealPhotoCardStampTests MealPhotoCardDecodedLRUTests MealPhotoCardPixelsTests MealPhotoCardPixelsUnprotectedFixtureTests; do
   cp "$repository_root/scripts/tests/$suite.swift" "$orot_host_root/Tests/NativeSwiftRegressionsTests/"
 done
 cat >"$orot_host_root/Package.swift" <<'SWIFT'
