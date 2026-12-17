@@ -4,6 +4,13 @@ import { act } from '@testing-library/react-native';
 import { NavigationContext } from '@react-navigation/native';
 import * as measurement from './overviewWidgetGridMeasurement';
 import {
+  choices,
+  grip,
+  grid,
+  layout,
+  pointer,
+} from './testSupport/overviewWidgetGestureFixture';
+import {
   fireEvent,
   render,
   screen,
@@ -25,26 +32,6 @@ jest.mock('../../storage/secureDatabase', () => ({
   isCurrentLocalRecordRepository: (candidate: RecordRepository) =>
     candidate === mockRecords,
 }));
-const choices = ['sleep', 'steps', 'bodyMass'] as const;
-const grid = () => screen.getByTestId('overview-metric-grid');
-const grip = () => screen.getByTestId('overview-widget-drag-sleep');
-const layout = (
-  target: ReturnType<typeof grid>,
-  width: number,
-  height: number,
-) =>
-  fireEvent(target, 'layout', {
-    nativeEvent: { layout: { width, height, x: 0, y: 0 } },
-  });
-const pointer = (pageX: number, pageY: number, count = 1) => ({
-  nativeEvent: {
-    pageX,
-    pageY,
-    identifier: 1,
-    touches: Array.from({ length: count }, () => ({})),
-  },
-});
-
 test.each([320, 654])(
   'rendered drag, chart tap, interruption and durable order at width %s',
   async width => {
@@ -53,9 +40,6 @@ test.each([320, 654])(
     const dimensions = jest
       .spyOn(require('react-native'), 'useWindowDimensions')
       .mockReturnValue({ width, height: 800, scale: 3, fontScale: 1 });
-    const measured = jest
-      .spyOn(measurement, 'measureOverviewWidgetGrid')
-      .mockImplementation((_grid, cb) => cb(0, 0, width, 360, 0, 0));
     const content = {} as NonNullable<
       ReturnType<
         NonNullable<
@@ -65,6 +49,11 @@ test.each([320, 654])(
     >['content'];
     let viewportHeight = 300;
     let offset = 0;
+    const measured = jest
+      .spyOn(measurement, 'measureOverviewWidgetGrid')
+      .mockImplementation((host, cb) =>
+        cb(0, 0, width, host === content ? 800 : 360, 0, -offset),
+      );
     const edge = jest.fn();
     const release = jest.fn();
     const scroll = jest
