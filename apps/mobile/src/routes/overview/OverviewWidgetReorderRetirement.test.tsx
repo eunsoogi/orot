@@ -28,13 +28,6 @@ import {
   pointer,
 } from './testSupport/overviewWidgetGestureFixture';
 
-function delay() {
-  let open!: () => void;
-  const ready = new Promise<void>(resolve => {
-    open = resolve;
-  });
-  return { ready, open };
-}
 test.each([
   'grid translated without resizing',
   'stable grid legitimate drop',

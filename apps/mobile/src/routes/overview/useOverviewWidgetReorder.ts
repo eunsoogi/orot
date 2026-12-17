@@ -10,7 +10,6 @@ import { NavigationContext } from '@react-navigation/native';
 import type { GestureResponderEvent } from 'react-native';
 import { ConversationOverviewVisibility } from '../../ragConversation/ConversationOverviewContent';
 import { useNavigationRouteScrollPosition } from '../../navigation/NavigationRouteScrollView';
-import type { RouteScrollViewport } from '../../navigation/navigationRouteScrollViewport';
 import {
   overviewDropTarget,
   sameOverviewViewport,
