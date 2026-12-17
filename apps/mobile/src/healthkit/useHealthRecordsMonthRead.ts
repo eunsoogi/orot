@@ -34,18 +34,17 @@ type Display = { key: object; state: State; lease?: OwnedHealthMonthChart };
 
 /** Keep one source/date owner; only certified local waits are deadline eligible. */
 export function useHealthRecordsMonthRead(
-  category: Category,
+  metric: Category,
   load: HealthMonthChartLoader,
   window: HealthObservationMonthWindow,
   refreshRevision: number,
 ) {
-  const { fromInclusive, toInclusive } = window;
-  // The injected path owns its callback, never a protected repository.
-  const acquire = load.openOwnedRead;
-  const unowned = acquire ? undefined : load;
+  const { fromInclusive: start, toInclusive: end } = window;
+  const open = load.openOwnedRead;
+  const unowned = open ? undefined : load;
   const key = useMemo(
-    () => ({ category, fromInclusive, toInclusive, acquire, unowned }),
-    [category, fromInclusive, toInclusive, acquire, unowned],
+    () => [metric, start, end, open, unowned] as const,
+    [metric, start, end, open, unowned],
   );
   const [result, setResult] = useState<Display>();
   const displayed = useRef<Display>(undefined);
@@ -53,7 +52,7 @@ export function useHealthRecordsMonthRead(
     displayed.current = result;
   }, [result]);
   useEffect(() => {
-    const { category, fromInclusive, toInclusive, acquire } = key;
+    const [category, fromInclusive, toInclusive, acquire] = key;
     const scope = { fromInclusive, toInclusive };
     const owner = createHealthMetricReadOwner();
     let generation = 0;
