@@ -1,3 +1,4 @@
+import { DeviceEventEmitter } from 'react-native';
 import type {
   CameraStatus,
   MealPhotoExportItem,
@@ -81,6 +82,18 @@ export function fakeNative(
             { display: `file:///d/${id}`, thumbnail: `file:///t/${id}` },
           ]),
       ),
+    ),
+    addListener: jest.fn(),
+    removeListeners: jest.fn(),
+    prepareCardStamps: jest.fn(
+      async (requests: readonly MealPhotoStampRequest[], batch: string) => {
+        for (const { id } of requests) {
+          const result = files.has(id)
+            ? { status: 'ready', stamped: `file:///s/${id}.card-stamp.jpg` }
+            : { status: 'missing' };
+          DeviceEventEmitter.emit('MealPhotoCardStamp', { batch, id, result });
+        }
+      },
     ),
     ensureStampedPhotos: jest.fn(
       async (requests: readonly MealPhotoStampRequest[]) =>

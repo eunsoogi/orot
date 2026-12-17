@@ -8,7 +8,7 @@ import { mealPhotoStampRequest } from './mealPhotoStamps';
 import type { MealPhotoFiles } from './mealPhotoNative';
 import { useMealCardStampViewport } from './useMealCardStampViewport';
 import type { useMealPhotoPager } from './useMealPhotoPager';
-import { useMealPhotoStamps } from './useMealPhotoStamps';
+import { useMealCardStamp } from './useMealCardStamp';
 
 type Props = {
   repository: DietRepository | undefined;
@@ -67,12 +67,13 @@ function SavedMealCardPhotos({
   const viewport = useMealCardStampViewport(current);
   const currentPhoto = stored.photos[pager.page];
   const photoId = currentPhoto?.id;
-  const stamps = useMealPhotoStamps(repository, stored, {
-    photoId,
+  const stamps = useMealCardStamp(repository, {
+    request: currentPhoto
+      ? mealPhotoStampRequest(currentPhoto, stored.meal)
+      : undefined,
     enabled: Boolean(
       currentPhoto &&
-      mealPhotoStampRequest(currentPhoto, stored.meal) &&
-      files?.[currentPhoto.id] &&
+      (files === null || files[currentPhoto.id]) &&
       viewport.visible,
     ),
     current: viewport.isCurrent,
@@ -83,7 +84,7 @@ function SavedMealCardPhotos({
         currentPhoto,
         stored.meal,
         stamps,
-        files === null ? null : files[currentPhoto.id],
+        stamps.results || files === null ? null : files[currentPhoto.id],
       )
     : undefined;
   const loading = currentStamp?.status === 'preparing';
