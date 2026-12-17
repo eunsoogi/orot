@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useIsFocused } from '@react-navigation/native';
-import { SettingsConsentSwitch } from '../agent/execution/SettingsSearchConsentChoices';
+import { SettingsMemoryControl } from './SettingsMemoryControl';
 import {
   readSavedMealRecordSettings,
   subscribeSavedMealRecordSettings,
@@ -120,28 +120,40 @@ export function SettingsDietRecordSharingSection({
       }
     })();
   };
+  // Partial or unverified grants cannot honestly be represented as Off.
+  // The shared row always owns the info affordance and the control position.
+  const known =
+    value && !value.partial && !value.searchFault ? value : undefined;
+  const scopeStatus = [
+    value?.partial ? t('settings.dietRecordSharing.partial') : '',
+    value?.searchFault ? t('settings.dietRecordSharing.searchUnavailable') : '',
+  ]
+    .filter(Boolean)
+    .join('\n');
   return (
     <>
-      {value?.partial || value?.searchFault ? <AppText>{copy}</AppText> : null}
-      {value?.partial ? (
-        <AppText testID="diet-record-sharing-partial">
-          {t('settings.dietRecordSharing.partial')}
-        </AppText>
-      ) : null}
+      <SettingsMemoryControl
+        title={t('modelSettings.consentMealRecordsTitle')}
+        description={[copy]}
+        testID="settings-diet-record-sharing"
+        value={known?.enabled}
+        disabled={saving || !focused || !known?.canChange(!known.enabled)}
+        onValueChange={choose}
+        status={
+          scopeStatus ||
+          (error ? t('settings.dietRecordSharing.saveFailed') : undefined)
+        }
+        error={Boolean(value?.searchFault || (error && !scopeStatus))}
+      />
       {value?.searchFault ? (
-        <>
-          <AppText accessibilityRole="alert">
-            {t('settings.dietRecordSharing.searchUnavailable')}
-          </AppText>
-          {onOpenPrivacyPolicy ? (
-            <AppButton
-              variant="neutral"
-              title={t('settings.privacyPolicy')}
-              onPress={onOpenPrivacyPolicy}
-              testID="diet-record-sharing-open-privacy"
-            />
-          ) : null}
-        </>
+        onOpenPrivacyPolicy ? (
+          <AppButton
+            variant="neutral"
+            title={t('settings.privacyPolicy')}
+            onPress={onOpenPrivacyPolicy}
+            testID="diet-record-sharing-open-privacy"
+          />
+        ) : null
       ) : value?.partial ? (
         <AppButton
           variant="neutral"
@@ -150,16 +162,8 @@ export function SettingsDietRecordSharingSection({
           onPress={() => choose(false)}
           testID="diet-record-sharing-partial-off"
         />
-      ) : (
-        <SettingsConsentSwitch
-          name="mealRecords"
-          copy={copy}
-          value={value?.enabled ?? false}
-          disabled={saving || !focused || !value?.canChange(!value.enabled)}
-          onChange={choose}
-        />
-      )}
-      {error ? (
+      ) : null}
+      {error && scopeStatus ? (
         <AppText accessibilityRole="alert">
           {t('settings.dietRecordSharing.saveFailed')}
         </AppText>
