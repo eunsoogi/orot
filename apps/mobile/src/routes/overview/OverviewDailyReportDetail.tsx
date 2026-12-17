@@ -1,8 +1,8 @@
 import { SavedReportDetail } from '../../layout/SavedReportDetail';
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
-import { AppSymbol } from '../../layout/AppSymbol';
+import { StyleSheet, View } from 'react-native';
 import {
+  MeasuredModalCloseButton,
   MeasuredModalGeometry,
   useMeasuredModalCloseRail,
 } from '../../layout/MeasuredModalRail';
@@ -23,6 +23,7 @@ import {
 } from '../../generatedReports/SavedDailyReportBody';
 import type { ConversationReport } from '../../ragConversation/conversationReportTemplate';
 
+import { useRailPreservingFullscreen } from '../../layout/useRailPreservingModal';
 export function OverviewDailyReportDetail({
   report,
   date,
@@ -44,13 +45,14 @@ export function OverviewDailyReportDetail({
   readonly onDismiss: () => void;
   readonly onRegenerate?: () => void;
 }) {
+  const presentation = useRailPreservingFullscreen(report !== undefined);
   const subtitle = useDailyReportDetailSubtitle(date);
   return (
     <NavigationModal
       visible={report !== undefined}
       onRequestClose={onClose}
       onDismiss={onDismiss}
-      presentationStyle="fullScreen"
+      presentationStyle={presentation}
     >
       {report ? (
         <MeasuredModalGeometry>
@@ -103,16 +105,14 @@ function OverviewDailyReportModalFrame({
         </SafeAreaView>
       ) : null}
       <View style={[styles.window, rail?.content]}>{children}</View>
-      {rail ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={label}
-          onPress={onClose}
-          style={[styles.railClose, rail.control]}
-        >
-          <AppSymbol name="xmark" size={20} />
-        </Pressable>
-      ) : null}
+      {rail && (
+        <MeasuredModalCloseButton
+          measurement={rail}
+          close={onClose}
+          label={label}
+          testID="daily-report-detail-close"
+        />
+      )}
     </View>
   );
 }
@@ -161,6 +161,5 @@ export function OverviewDailyReportContent({
 
 const styles = StyleSheet.create({
   window: { flex: 1, backgroundColor: appColors.background },
-  railClose: { alignItems: 'center', justifyContent: 'center' },
   subtitle: { color: appColors.secondary },
 });
