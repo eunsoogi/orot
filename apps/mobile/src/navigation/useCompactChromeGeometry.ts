@@ -1,7 +1,10 @@
 import type { NavigationContentFrame } from './navigationContentFrame';
 import { useContext } from 'react';
 import type { EdgeInsets } from 'react-native-safe-area-context';
-import { navigationActionPlacement } from './navigationDuoGeometry';
+import {
+  navigationActionPlacement,
+  navigationPageActionPlacement,
+} from './navigationDuoGeometry';
 import type {
   NavigationGeometryRect,
   NavigationGeometrySnapshot,
@@ -31,7 +34,8 @@ export function useCompactChromeGeometry(
 ) {
   const keyboard = useContext(DockedKeyboardContext);
   const compactPageOwner =
-    compact && navigationActionPlacement(geometry) === 'header';
+    compact &&
+    navigationPageActionPlacement(geometry, layout.placement) === 'header';
   const directCount = compactPageOwner
     ? compactRailActionCount(
         layout,
@@ -40,8 +44,8 @@ export function useCompactChromeGeometry(
       )
     : 0;
   const pages = compact?.pages ?? [];
-  // Keep proven Duo page actions with the contextual host, even while a
-  // physical side is unmeasured. The floating Gear keeps its separate owner.
+  // A side rail owns registered controls only when admitted. Settings and
+  // Back retain their independent behavior.
   const inline = compactPageOwner ? pages.slice(directCount) : [];
   const width =
     physical?.width ??
@@ -132,7 +136,9 @@ export function useCompactChromeGeometry(
       moveSettings: Boolean(compact),
       directCount: compactPageOwner ? directCount : null,
       commit,
-      hideBack: Boolean(compactPageOwner),
+      hideBack: Boolean(
+        compact && navigationActionPlacement(geometry) === 'header',
+      ),
     },
     frame: {
       position: 'absolute' as const,

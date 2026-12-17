@@ -51,3 +51,53 @@ export function navigationActionPlacement(
     ? 'header'
     : 'contextual';
 }
+
+/** Device identity controls Back independently. Route actions belong to an
+ * admitted side rail, not to the hardware badge or viewport width. Keep
+ * a contextual fallback for unresolved and unsupported landscape placements. */
+export function navigationPageActionPlacement(
+  geometry: NavigationGeometrySnapshot | null,
+  placement: 'bottom' | 'right',
+  floatWithoutRail: 'portrait-only' | 'all' = 'portrait-only',
+) {
+  if (!geometry || geometry.hingeObservationPending) return 'contextual';
+  if (navigationActionPlacement(geometry) === 'header') return 'header';
+  const { width, height } = geometry.windowBounds;
+  return placement === 'bottom' &&
+    width > 0 &&
+    (floatWithoutRail === 'all' || height > width)
+    ? 'header'
+    : 'contextual';
+}
+
+/** A native hinge identifies hardware, not an open portrait side rail. Do not
+ * bootstrap a rail from width or an old bottom report without a physical seam. */
+export function canResolveNavigationDuoRail(
+  geometry: NavigationGeometrySnapshot,
+) {
+  if (!hasNavigationDuoGeometry(geometry)) return false;
+  const window = geometry.windowBounds;
+  if (window.width >= window.height || navigationDuoDivisions(geometry).length)
+    return true;
+  return observedNavigationSide(geometry) !== undefined;
+}
+
+export function observedNavigationSide(geometry: NavigationGeometrySnapshot) {
+  const window = geometry.windowBounds;
+  const side = geometry.navigationSide;
+  const frame = geometry.navigationFrame;
+  if ((side !== 'left' && side !== 'right') || !frame) return;
+  const gap =
+    side === 'left'
+      ? frame.x - window.x
+      : window.x + window.width - frame.x - frame.width;
+  return frame.width > 0 &&
+    frame.width <= 72 &&
+    frame.height > frame.width &&
+    frame.y >= window.y - 1 &&
+    frame.y + frame.height <= window.y + window.height + 1 &&
+    gap >= -1 &&
+    gap <= Math.max(72, geometry.safeAreaInsets[side])
+    ? side
+    : undefined;
+}

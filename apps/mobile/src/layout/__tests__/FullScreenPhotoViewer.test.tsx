@@ -96,14 +96,15 @@ async function observeModal(side: 'left' | 'right' | 'compact') {
   });
 }
 
-function expectCloseOutsideZoom(mode: 'left' | 'right' | 'bottom') {
+function expectCloseOutsideZoom(mode: 'left' | 'right' | 'bottom', count = 1) {
   const stage = screen.getByTestId(key + '-stage');
   const dock = screen.getByTestId(key + '-controls');
   expect(within(stage).queryByRole('button')).toBeNull();
-  expect(StyleSheet.flatten(dock.props.style).position).toBe('absolute');
+  if (mode !== 'bottom')
+    expect(StyleSheet.flatten(dock.props.style).position).toBe('absolute');
   expect(StyleSheet.flatten(stage.props.style).flex).toBe(1);
   const button = within(dock).getByRole('button', { name: '사진 닫기' });
-  expect(screen.getAllByRole('button')).toHaveLength(1);
+  expect(screen.getAllByRole('button')).toHaveLength(count);
   expect(screen.getByTestId(key + '-close-surface')).toHaveProp(
     'layoutMode',
     mode,
@@ -125,7 +126,7 @@ beforeEach(() => {
 test('compact Close is accessible in a separate dock; image and system events keep their owners', async () => {
   await render(present());
   const button = expectCloseOutsideZoom('bottom');
-  expect(screen.getByTestId(key + '-controls')).toHaveStyle({ bottom: 0 });
+  expect(screen.getByTestId(key + '-controls')).not.toHaveStyle({ bottom: 0 });
   await fireEvent.press(button);
   expect(close).toHaveBeenCalledTimes(1);
   await fireEvent(screen.getByTestId(key), 'requestClose');
@@ -183,7 +184,7 @@ test('shows cover without baking away the original edges', async () => {
   expect(wideCanvas?.contentOffset.y).toBeCloseTo(500);
 });
 
-test('only an admitted side rail registers destructive photo removal', async () => {
+test('edit-authorized removal follows the side rail or compact top lane', async () => {
   const remove = jest.fn();
   mockViewport = { width: 880, height: 760, fontScale: 1, scale: 2 };
   const view = await render(present(rail('right'), remove));
@@ -210,9 +211,14 @@ test('only an admitted side rail registers destructive photo removal', async () 
   mockViewport = { width: 320, height: 640, fontScale: 1, scale: 2 };
   await view.rerender(present(rail('right'), remove));
   await observeModal('compact');
-  expectCloseOutsideZoom('bottom');
+  expectCloseOutsideZoom('bottom', 2);
+  const compact = screen.getByTestId(key + '-close-surface');
+  expect(screen.getByTestId(key + '-controls')).not.toHaveStyle({ bottom: 0 });
+  await fireEvent(compact, 'action', {
+    nativeEvent: { id: 'page:delete-photo' },
+  });
+  expect(remove).toHaveBeenCalledTimes(2);
 });
-
 test('ignores geometry from beneath the modal and bootstraps before rail controls report a side', async () => {
   mockViewport = { width: 880, height: 760, fontScale: 1, scale: 2 };
   await render(

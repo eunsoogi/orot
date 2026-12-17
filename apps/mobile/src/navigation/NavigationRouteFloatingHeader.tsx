@@ -110,9 +110,11 @@ export function useNavigationRouteFloatingHeader(
   return enabled && owner !== null;
 }
 
-export function useNavigationRouteFloatingHeaderAvailable() {
+export function useNavigationRouteFloatingHeaderAvailable(
+  floatWithoutRail?: Parameters<typeof useNavigationActionPlacement>[0],
+) {
   const owner = useContext(HeaderOwner);
-  const placement = useNavigationActionPlacement();
+  const placement = useNavigationActionPlacement(floatWithoutRail);
   return placement === 'header' && owner !== null;
 }
 

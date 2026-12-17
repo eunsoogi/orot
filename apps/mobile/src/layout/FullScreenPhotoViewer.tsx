@@ -6,6 +6,10 @@ import {
 } from 'react-native-safe-area-context';
 import { navigationText } from '../i18n/navigation';
 import { NavigationGeometryProvider } from '../navigation/NavigationGeometryProvider';
+import {
+  canFitModalRailActions,
+  useModalCompactActionLane,
+} from './MeasuredModalRail';
 import { NavigationActionButton } from '../navigation/NavigationActionButton';
 import {
   NavigationGlassSurface,
@@ -13,12 +17,7 @@ import {
 } from '../navigation/NavigationGlassSurface';
 import { PhotoZoomViewport } from './PhotoZoomViewport';
 import { usePhotoViewerRail } from './usePhotoViewerRail';
-import {
-  fitsNavigationRailSegment,
-  NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT,
-  NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING,
-} from '../navigation/navigationRootLayout';
-
+import { NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING } from '../navigation/navigationRootLayout';
 const closeActionId = 'page:close-photo';
 const deleteActionId = 'page:delete-photo';
 
@@ -92,6 +91,8 @@ function PhotoViewerStage({
   readonly closeLabel: string;
 }) {
   const rail = usePhotoViewerRail(useSafeAreaInsets());
+  const compact = useModalCompactActionLane();
+  const top = !rail && compact.top;
   const isDark = useColorScheme() === 'dark';
   const action: NavigationGlassAction = {
     id: closeActionId,
@@ -102,15 +103,8 @@ function PhotoViewerStage({
     testID: testID + '-close',
   };
   const remove: NavigationGlassAction | undefined =
-    rail &&
     deletePhoto &&
-    fitsNavigationRailSegment(
-      rail.height,
-      rail.top,
-      rail.bottom,
-      2 * NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT +
-        NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING,
-    )
+    ((top && compact.measured) || (rail && canFitModalRailActions(rail, 2)))
       ? {
           id: deleteActionId,
           label: deletePhoto.label,
@@ -137,7 +131,7 @@ function PhotoViewerStage({
       style={
         rail
           ? [styles.railSurface, { width: rail.controlWidth }]
-          : styles.compactSurface
+          : { width: remove ? 128 : 72 }
       }
       fallbackStyle={rail ? undefined : styles.compactFallback}
       testID={testID + '-close-surface'}
@@ -145,7 +139,7 @@ function PhotoViewerStage({
       <View
         style={[
           styles.fallbackClose,
-          rail && styles.fallbackRail,
+          rail ? styles.fallbackRail : styles.compactActions,
           rail
             ? {
                 paddingTop: rail.top,
@@ -173,12 +167,34 @@ function PhotoViewerStage({
             isDarkAppearance={isDark}
             onPress={deletePhoto.onPress}
             symbol={remove.systemImageName}
-            rail
+            destructive
+            circular={!rail}
+            rail={Boolean(rail)}
             testID={remove.testID}
           />
         ) : null}
       </View>
     </NavigationGlassSurface>
+  );
+  const controls = (
+    <SafeAreaView
+      pointerEvents="box-none"
+      edges={rail ? [] : [top ? 'top' : 'bottom', 'left', 'right']}
+      style={
+        rail
+          ? [
+              styles.controlsSide,
+              { width: rail.laneWidth },
+              rail.side === 'left' ? styles.controlsLeft : styles.controlsRight,
+            ]
+          : top
+            ? styles.compactTop
+            : styles.compactBar
+      }
+      testID={testID + '-controls'}
+    >
+      {close}
+    </SafeAreaView>
   );
   return (
     <View
@@ -186,6 +202,7 @@ function PhotoViewerStage({
       accessibilityViewIsModal
       onAccessibilityEscape={onClose}
     >
+      {top ? controls : null}
       <View style={styles.stage} testID={testID + '-stage'}>
         <PhotoZoomViewport
           key={photoURI}
@@ -196,24 +213,7 @@ function PhotoViewerStage({
           testID={testID}
         />
       </View>
-      <SafeAreaView
-        pointerEvents="box-none"
-        edges={rail ? [] : ['bottom', 'left', 'right']}
-        style={
-          rail
-            ? [
-                styles.controlsSide,
-                { width: rail.laneWidth },
-                rail.side === 'left'
-                  ? styles.controlsLeft
-                  : styles.controlsRight,
-              ]
-            : styles.compactBar
-        }
-        testID={testID + '-controls'}
-      >
-        {close}
-      </SafeAreaView>
+      {!top ? controls : null}
     </View>
   );
 }
@@ -225,7 +225,6 @@ const styles = StyleSheet.create({
   fallbackClose: { alignItems: 'flex-end' },
   fallbackRail: { gap: NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING },
   controlsSide: { position: 'absolute', top: 0, bottom: 0 },
-  // Respect the physical side reported by UIKit, independently of the reading direction.
   controlsLeft: { left: 0, alignItems: 'flex-start' },
   controlsRight: { right: 0, alignItems: 'flex-end' },
   compactBar: {
@@ -235,7 +234,12 @@ const styles = StyleSheet.create({
     right: 0,
     alignItems: 'center',
   },
-  compactSurface: { width: 72 },
+  compactTop: { alignItems: 'center' },
+  compactActions: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING,
+  },
   compactFallback: {
     width: undefined,
     paddingHorizontal: 0,

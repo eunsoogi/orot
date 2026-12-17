@@ -9,7 +9,11 @@ import {
   SafeAreaView,
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
-import { MeasuredModalGeometry } from './MeasuredModalRail';
+import {
+  canFitModalRailActions,
+  MeasuredModalGeometry,
+  useModalCompactActionLane,
+} from './MeasuredModalRail';
 import { appColors } from './appColors';
 import { appSpacing } from './appSpacing';
 import { NavigationActionButton } from '../navigation/NavigationActionButton';
@@ -17,11 +21,7 @@ import {
   NavigationGlassSurface,
   type NavigationGlassAction,
 } from '../navigation/NavigationGlassSurface';
-import {
-  fitsNavigationRailSegment,
-  NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT,
-  NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING,
-} from '../navigation/navigationRootLayout';
+import { NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING } from '../navigation/navigationRootLayout';
 import { usePhotoViewerRail } from './usePhotoViewerRail';
 
 export type ConfirmActionSheetAction = {
@@ -51,7 +51,7 @@ type Props = {
     }
 );
 
-/** Titleless sheets share one measured physical rail or compact dock. */
+/** Titleless sheets share one measured side rail or a separate top action lane. */
 export function ConfirmActionSheetSurface(props: Props) {
   return (
     <MeasuredModalGeometry>
@@ -73,19 +73,10 @@ function ConfirmActionSheetBody({
   railWithinSheet,
 }: Props) {
   const insets = useSafeAreaInsets();
+  const compactTop = useModalCompactActionLane().top;
   const measured = usePhotoViewerRail(insets, true, railWithinSheet);
   const rail =
-    measured &&
-    fitsNavigationRailSegment(
-      measured.height,
-      measured.top,
-      measured.bottom,
-      NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT +
-        (confirm
-          ? NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT +
-            NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING
-          : 0),
-    )
+    measured && canFitModalRailActions(measured, confirm ? 2 : 1)
       ? measured
       : undefined;
   const isDark = useColorScheme() === 'dark';
@@ -171,6 +162,9 @@ function ConfirmActionSheetBody({
       testID={windowTestID}
     >
       <SafeAreaView style={styles.body}>
+        {!rail && compactTop ? (
+          <View testID={dockTestID + '-top-lane'}>{dock}</View>
+        ) : null}
         <View
           style={[
             styles.body,
@@ -184,7 +178,7 @@ function ConfirmActionSheetBody({
         >
           {children}
         </View>
-        {!rail ? dock : null}
+        {!rail && !compactTop ? dock : null}
       </SafeAreaView>
       {rail ? (
         <View
