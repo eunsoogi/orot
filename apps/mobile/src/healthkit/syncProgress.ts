@@ -37,6 +37,7 @@ export const HEALTHKIT_SYNC_SCREEN_WAIT_MS = 30_000;
 
 export type HealthKitSyncProgressEvent =
   | { readonly type: 'runStarted' }
+  | { readonly type: 'runRetired' }
   | { readonly type: 'authorizationFailed' }
   /** A joined request needs another pass after the current one. */
   | { readonly type: 'followUpQueued' }
@@ -159,20 +160,22 @@ export function beginHealthKitAuthorizationProgress(
 }
 const completedPublishers = new WeakMap<
   object,
-  HealthKitSyncProgressPublisher
+  HealthKitSyncProgressPublisher | null
 >();
 
 export function bindHealthKitSyncResultProgress(
   result: object,
   owner: HealthKitSyncProgressPublisher,
+  visible = true,
 ) {
-  completedPublishers.set(result, owner);
+  completedPublishers.set(result, visible ? owner : null);
 }
 
 /** Explicit pre-run authorization outcomes have no shared publisher. */
 export function currentHealthKitSyncResultProgress(result: object): boolean {
   if (!ownedHealthKitLocalResult(result)) return false;
   const owner = completedPublishers.get(result);
+  if (owner === null) return false;
   return (
     !owner ||
     (owner === latestPublisher &&
@@ -207,7 +210,8 @@ export function createHealthKitSyncProgressPublisher(
       latestOwnerCurrent = ownerCurrent;
     }
     if (finished || latestPublisher !== publish) return;
-    if (event.type === 'runSettled') finished = true;
+    if (event.type === 'runSettled' || event.type === 'runRetired')
+      finished = true;
     publishHealthKitSyncProgress(event);
   };
   return publish;

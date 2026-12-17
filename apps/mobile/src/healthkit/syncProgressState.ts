@@ -40,6 +40,8 @@ export function reduceHealthKitSyncProgress(
       );
     case 'featureSettled':
       return withState(progress, event.feature, event.outcome);
+    case 'runRetired':
+      return withFeatures('idle', progress.features);
     case 'runSettled':
       return {
         ...withFeatures('idle', progress.features),

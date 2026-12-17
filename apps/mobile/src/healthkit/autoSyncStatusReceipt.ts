@@ -13,7 +13,7 @@ export async function saveAutoSyncStatusReceipt(
   options: RunHealthKitAutoSyncOptions,
   settleStatus: AggregateSyncStatusOrder,
   publish: HealthKitSyncProgressPublisher,
-): Promise<HealthKitAutoSyncResult> {
+): Promise<HealthKitAutoSyncResult | undefined> {
   if (result.status === 'skipped') return result;
   const current = () =>
     options.progressOwnerCurrent?.() !== false &&
@@ -24,7 +24,7 @@ export async function saveAutoSyncStatusReceipt(
   };
   let settledAt: string | undefined;
   for (let attempt = 0; attempt < 2; attempt++) {
-    if (!current() || settleStatus.superseded()) return failed;
+    if (!current() || settleStatus.superseded()) return;
     try {
       settledAt ??= options.now();
       const timestamp = settledAt;
@@ -36,9 +36,10 @@ export async function saveAutoSyncStatusReceipt(
         current,
         settleStatus,
       );
-      return receipt === 'committed' ? result : failed;
+      return receipt === 'committed' && current() ? result : undefined;
     } catch {
-      if (attempt === 1 || !current() || settleStatus.superseded()) break;
+      if (!current() || settleStatus.superseded()) return;
+      if (attempt === 1) break;
     }
   }
   reportHealthImportDiagnostic('status_write_failed');

@@ -165,7 +165,7 @@ test.each(['replaced', 'locked'] as const)(
           owner = false;
         }
         unblock.resolve(undefined);
-        await expect(pending).resolves.toMatchObject({ status: 'retryable' });
+        await expect(pending).resolves.toMatchObject({ status: 'skipped' });
         expect(receiptAttempts).toBe(1);
         expect(await loadHealthKitAutoSyncStatus(repository)).toEqual({
           status: 'retryable',

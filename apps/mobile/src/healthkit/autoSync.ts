@@ -220,6 +220,15 @@ async function runPasses(
     run.settleStatus,
     run.publish,
   );
+  if (!settled) {
+    const retired = {
+      status: 'skipped' as const,
+      attemptedFeatures: result.attemptedFeatures,
+    };
+    bindHealthKitSyncResultProgress(retired, run.publish, false);
+    run.publish({ type: 'runRetired' });
+    return retired;
+  }
   // Publish only if no later shared progress owner took over while this write settled.
   bindHealthKitSyncResultProgress(settled, run.publish);
   run.publish({ type: 'runSettled', status: settled.status });
