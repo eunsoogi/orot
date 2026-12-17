@@ -1,3 +1,7 @@
+import {
+  openOwnedHealthMonthChart,
+  type HealthMonthChartLoader,
+} from './ownedHealthMonthChart';
 import type {
   HealthObservationPageFilter,
   HealthObservationPageLoader,
@@ -34,11 +38,14 @@ async function readPage(
  * installing a chart reader on injected raw-page fixtures. */
 export const listLocalHealthObservationPage: HealthObservationPageLoader =
   Object.assign(readPage, {
-    readMonthChart: (async (category, window) => {
-      const { openLocalStorage } = await import('../storage/secureDatabase');
-      return (await openLocalStorage()).listHealthObservationMonthChart(
-        category,
-        window,
-      );
-    }) satisfies NonNullable<HealthObservationPageLoader['readMonthChart']>,
+    readMonthChart: Object.assign(
+      (async (category, window) => {
+        const { openLocalStorage } = await import('../storage/secureDatabase');
+        return (await openLocalStorage()).listHealthObservationMonthChart(
+          category,
+          window,
+        );
+      }) satisfies HealthMonthChartLoader,
+      { openOwnedRead: openOwnedHealthMonthChart },
+    ),
   });
