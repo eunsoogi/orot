@@ -1,9 +1,4 @@
-import {
-  fireEvent,
-  render,
-  screen,
-  within,
-} from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import { NavigationGeometryProvider } from '../../navigation/NavigationGeometryProvider';
 import { photoZoomCanvas } from '../PhotoZoomViewport';
 import {
@@ -12,6 +7,7 @@ import {
   key,
   modalGeometry,
   geometryID,
+  liveRailReceipt,
   modalSensor,
   observeModal,
   onError,
@@ -95,14 +91,16 @@ test('edit-authorized removal follows the side rail or compact top lane', async 
       accessibilityLabel: '이 사진 빼기',
     }),
   ]);
-  await fireEvent(dock, 'action', { nativeEvent: { id: 'page:delete-photo' } });
+  await fireEvent(dock, 'action', {
+    nativeEvent: { id: 'page:delete-photo', railAuthority: liveRailReceipt },
+  });
   expect(remove).toHaveBeenCalledTimes(1);
   expect(close).not.toHaveBeenCalled();
   await view.rerender(present(rail('right')));
   const readOnly = screen.getByTestId(key + '-close-surface');
   expect(readOnly.props.actions).toHaveLength(1);
   await fireEvent(readOnly, 'action', {
-    nativeEvent: { id: 'page:delete-photo' },
+    nativeEvent: { id: 'page:delete-photo', railAuthority: liveRailReceipt },
   });
   expect(remove).toHaveBeenCalledTimes(1);
   setPhotoRailViewport({ width: 320, height: 640, fontScale: 1, scale: 2 });

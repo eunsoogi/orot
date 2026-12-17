@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react';
 import { StyleSheet, useColorScheme, View } from 'react-native';
 import { navigationText } from '../i18n/navigation';
 import type { usePhotoViewerRail } from './usePhotoViewerRail';
@@ -7,6 +8,7 @@ import {
   type NavigationGlassAction,
 } from '../navigation/NavigationGlassSurface';
 import type { NavigationRouteAction } from '../navigation/useNavigationPrimaryAction';
+import { isInertRail } from '../navigation/useRetainedAttachedRail';
 import { NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING } from '../navigation/navigationRootLayout';
 
 /** One compact action or the native contextual rail, shared by modal readers and editors. */
@@ -18,15 +20,20 @@ export function ModalGlassCloseAction({
   railActions = [],
   back = false,
   actionId,
+  closeAccessibilityLabel,
 }: {
   close: () => void;
   disabled?: boolean;
   testID: string;
-  rail?: NonNullable<ReturnType<typeof usePhotoViewerRail>>;
+  rail?: NonNullable<ReturnType<typeof usePhotoViewerRail>> & {
+    authority?: string;
+  };
   actionId: string;
+  closeAccessibilityLabel?: string;
   railActions?: readonly NavigationRouteAction[];
   back?: boolean;
 }) {
+  const inert = isInertRail(rail?.authority);
   const dark = useColorScheme() === 'dark';
   const { label, accessibilityLabel } = back
     ? navigationText.back
@@ -39,8 +46,8 @@ export function ModalGlassCloseAction({
     {
       id: actionId,
       label,
-      accessibilityLabel,
-      disabled,
+      accessibilityLabel: closeAccessibilityLabel ?? accessibilityLabel,
+      disabled: inert || disabled,
       systemImageName: symbol,
       railAnchor: 'top',
       testID,
@@ -54,22 +61,33 @@ export function ModalGlassCloseAction({
         accessibilityLabel: action.accessibilityLabel,
         testID: action.testID,
         systemImageName: action.systemImageName,
-        disabled: action.disabled,
+        disabled: inert || action.disabled,
         busy: action.busy,
         destructive: action.destructive,
         railAnchor: 'top',
       });
+  const current = useRef<((id: string) => unknown) | null>(null);
   const activate = (id: string) => {
+    // A delayed callback may outlive the sheet, its rail, or an edit transition.
+    if (current.current !== activate || inert) return;
     if (id === actionId) return dismiss();
     const action = rail && railActions.find(item => item.id === id);
     if (action && !action.disabled && !action.busy) return action.onPress();
   };
+  // Capture the exact committed callback on every render, not the next owner.
+  useLayoutEffect(() => {
+    current.current = activate;
+    return () => {
+      current.current = null;
+    };
+  });
   return (
     <NavigationGlassSurface
       actions={actions}
       clearChrome={railActions.length > 0 ? true : undefined}
       isPageDock
       layoutMode={rail?.side ?? 'bottom'}
+      dispatchRailAuthority={rail?.authority}
       onAction={({ nativeEvent }) => {
         activate(nativeEvent.id);
       }}
