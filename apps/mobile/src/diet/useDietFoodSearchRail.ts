@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { keyboardOutsideNavigationRail } from '../navigation/keyboardOutsideNavigationRail';
 import { usePhotoViewerRail } from '../layout/usePhotoViewerRail';
 import {
   fitsNavigationRailSegment,
@@ -73,17 +74,14 @@ export function useDietFoodSearchRail(
     frame.width - rail.laneWidth < NAVIGATION_MINIMUM_COLUMN_WIDTH
   )
     return;
-  const height = Math.min(frame.height, rail.height);
+  const shorterHeight = Math.min(frame.height, rail.height);
+  const keyboardOutsideRail = keyboardOutsideNavigationRail(geometry);
   const controls = editRailControls ?? 1;
-  if (
-    !fitsNavigationRailSegment(
-      height,
-      rail.top,
-      rail.bottom,
-      controls * NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT +
-        (controls - 1) * NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING,
-    )
-  )
-    return;
+  const minimum = controls * NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT +
+    (controls - 1) * NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING;
+  const fits = (height: number) =>
+    fitsNavigationRailSegment(height, rail.top, rail.bottom, minimum);
+  const height = fits(shorterHeight) ? shorterHeight : rail.height;
+  if ((!fits(shorterHeight) && !keyboardOutsideRail) || !fits(height)) return;
   return { ...rail, height };
 }

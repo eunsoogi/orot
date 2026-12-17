@@ -22,6 +22,8 @@ import type {
   NavigationRouteBackAction,
 } from './useNavigationPrimaryAction';
 import { NavigationCompactChromeContext } from './NavigationTopChrome';
+import { useNavigationGeometry } from './NavigationGeometryProvider';
+import { keyboardOutsideNavigationRail } from './keyboardOutsideNavigationRail';
 import { appSpacing } from '../layout/appSpacing';
 
 export type NavigationSurfaceProps = NavigationGlassSurfaceProps;
@@ -83,6 +85,7 @@ export function NavigationActionBar<Name extends string>({
   const rootKeyboard = useContext(DockedKeyboardContext);
   const isKeyboardVisible =
     keyboardVisible ?? rootKeyboard?.visible ?? systemKeyboardHeight > 0;
+  const railKeyboardClear = keyboardOutsideNavigationRail(useNavigationGeometry());
   const keyboardHeight = rootKeyboard?.height ?? systemKeyboardHeight;
 
   useEffect(() => {
@@ -182,7 +185,7 @@ export function NavigationActionBar<Name extends string>({
         <NavigationActionButton clearChrome {...fallbackBack} rail />
       }
       isDarkAppearance={isDarkAppearance}
-      keyboardHeight={isKeyboardVisible ? keyboardHeight : 0}
+      keyboardHeight={isKeyboardVisible && !railKeyboardClear ? keyboardHeight : 0}
       keyboardVisible={isKeyboardVisible}
       onAction={nativeBindings.onAction}
       primaryAction={directPrimary}
