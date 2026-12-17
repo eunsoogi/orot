@@ -101,7 +101,9 @@ export function createConversationVisitTurn(deps: {
       if (result.status === 'no_evidence')
         return {
           status: 'no_evidence',
-          ...(directOverview && 'emptyScope' in result
+          ...(directOverview &&
+          'emptyScope' in result &&
+          result.emptyScope === 'recent_local_health'
             ? { visitEmptyScope: result.emptyScope }
             : {}),
         };
