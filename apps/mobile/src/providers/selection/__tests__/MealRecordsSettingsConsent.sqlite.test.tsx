@@ -13,7 +13,7 @@ jest.mock('@react-navigation/native', () => ({
   useIsFocused: () => true,
 }));
 
-const toggle = 'settings-consent-mealRecords';
+const toggle = 'settings-diet-record-sharing-toggle';
 
 test('Diet owns explicit meal review, durable switch and revocation, with no model write', async () => {
   const f = openSavedWebSettingsFixture();
@@ -102,8 +102,12 @@ test('Diet owns explicit meal review, durable switch and revocation, with no mod
       providerSelectionStore.save({ ...selection, modelId: 'different' }),
     );
     expect(view.queryByTestId('inference-disclosure-sheet')).toBeNull();
-    expect(view.getByTestId(toggle)).toHaveProp('disabled', true);
-    await set(true);
+    expect(view.queryByTestId(toggle)).toBeNull();
+    const unavailable = view.getByTestId(
+      'settings-diet-record-sharing-recover',
+    );
+    expect(unavailable).toBeDisabled();
+    await fireEvent.press(unavailable);
     expect(view.queryByTestId('inference-disclosure-sheet')).toBeNull();
     expect((await reloaded.read('conversation'))?.permissions).toEqual(
       old?.permissions,

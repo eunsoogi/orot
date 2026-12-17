@@ -123,10 +123,17 @@ test.each(['compact', 'measured Duo'] as const)(
       await fireEvent.press(screen.getByTestId(root));
       await screen.findByTestId(title);
       expect(screen.getAllByTestId(toggle)).toHaveLength(1);
-      const mealRecords = screen.getAllByTestId('settings-consent-mealRecords');
-      expect(mealRecords).toHaveLength(1);
-      expect(mealRecords[0]).toHaveProp('disabled', true);
-      await fireEvent(mealRecords[0]!, 'valueChange', true);
+      expect(
+        screen.getAllByTestId('settings-diet-record-sharing-row'),
+      ).toHaveLength(1);
+      expect(
+        screen.queryByTestId('settings-diet-record-sharing-toggle'),
+      ).toBeNull();
+      const mealRecords = screen.getByTestId(
+        'settings-diet-record-sharing-recover',
+      );
+      expect(mealRecords).toBeDisabled();
+      await fireEvent.press(mealRecords);
       expect(screen.queryByTestId('inference-disclosure-sheet')).toBeNull();
       expect(screen.queryByTestId('settings-diet-menu-auto-status')).toBeNull();
       expect(await fixture.setting.read()).toEqual({ state: 'unasked' });
@@ -149,7 +156,9 @@ test.each(['compact', 'measured Duo'] as const)(
         screen.getByTestId('settings-privacy-external-transfer'),
       ).toBeVisible();
       expect(screen.queryByTestId(toggle)).toBeNull();
-      expect(screen.queryByTestId('settings-consent-mealRecords')).toBeNull();
+      expect(
+        screen.queryByTestId('settings-diet-record-sharing-toggle'),
+      ).toBeNull();
       await back();
       if (!('input' in pending))
         throw new Error('Synthetic photo input is required');

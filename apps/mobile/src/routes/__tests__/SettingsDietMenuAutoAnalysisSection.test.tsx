@@ -141,17 +141,36 @@ test.each([
     } else noPassiveStatus();
     if (support === 'unsupportedOS')
       expect(status()).not.toHaveTextContent(/모델로 바꿀/);
-    if (support === 'supported') {
-      const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-      await fireEvent.press(screen.getByTestId('settings-diet-menu-auto-info'));
-      expect(alert).toHaveBeenCalledWith(
-        t('settings.dietMenuAuto.title'),
-        t('settings.dietMenuAuto.infoOnDevice'),
-      );
-      alert.mockRestore();
-    }
   },
 );
+
+test('menu analysis info describes AI without a provider or transfer claim', async () => {
+  const apple = appleImageInputFixture({
+    support: { 'on-device': 'supported' },
+  });
+  const input = await resolveFeaturePhotoInput(apple.onDevice);
+  if (input.status !== 'supported') throw new Error('Expected photo support');
+  const { ports } = await renderSection(
+    { status: 'consent_required', input },
+    false,
+  );
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  try {
+    const info = screen.getByTestId('settings-diet-menu-auto-info');
+    await fireEvent.press(info);
+    ports.check.mockResolvedValue(passedGate('consent_required'));
+    await act(async () => ports.subscribeModel.mock.calls[0]![0]());
+    await fireEvent.press(info);
+    expect(alert.mock.calls).toEqual(
+      Array.from({ length: 2 }, () => [
+        t('settings.dietMenuAuto.title'),
+        '식사를 등록하면 AI가 저장한 사진을 식사당 최대 3장까지 분석해 메뉴 이름을 채워요.',
+      ]),
+    );
+  } finally {
+    alert.mockRestore();
+  }
+});
 
 test('while checking, the row keeps a disabled neutral control and a checking status', async () => {
   const ports = fakeDietMenuAnalysis({
