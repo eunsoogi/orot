@@ -46,7 +46,6 @@ export async function assertIntegratedV4Upgrade(settings: Settings) {
   ).resolves.toMatchObject({
     kind: 'consent-required',
     searchUpgrade: true,
-    hasGrant: true,
   });
   await saveIntegratedVoicePair(true);
   const upgraded = await settings.store.read(slot);

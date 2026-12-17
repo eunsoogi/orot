@@ -53,10 +53,6 @@ export function VoiceSettingsPanel({
     draft: LiveVoicePreferencesDraft | null;
   }>();
   const [speechRevision, setSpeechRevision] = useState<number>();
-  const [completedReview, setCompletedReview] = useState<{
-    revision: number;
-    backend: LiveResponsesBackend;
-  }>();
   const [reviewedTool, setReviewedTool] = useState<ReviewedVoiceTool>();
   const [preferencesRevision, setPreferencesRevision] = useState(0);
   const revision = catalog.revision;
@@ -137,10 +133,6 @@ export function VoiceSettingsPanel({
         setPrefs(undefined);
         setPreferencesRevision(previous => previous + 1);
       }
-      setCompletedReview({
-        revision: value.accountRevision,
-        backend: value.backendModel,
-      });
     },
     onUnavailable: selection.markPairUnavailable,
   });
@@ -193,7 +185,6 @@ export function VoiceSettingsPanel({
         canEditPreferences: voice === voiceSettingsStore,
         pairedSave,
         saveDisabled,
-        completedReview,
         tool,
         setPrefs,
         setTool,
