@@ -1,5 +1,6 @@
 import { Pressable, View } from 'react-native';
 import { AppButton } from '../../layout/AppButton';
+import { AccentCheckboxIndicator } from '../../layout/CheckboxIndicator';
 import { AppSymbol } from '../../layout/AppSymbol';
 import { AppText as Text } from '../../layout/AppText';
 import { appColors } from '../../layout/appColors';
@@ -96,27 +97,12 @@ export function OverviewMetricSelectionEditor({
                       : t('overview.metricUnselectedStatus')}
                   </Text>
                 </View>
-                <View
-                  style={[
-                    styles.selectionMark,
-                    selected && styles.selectionMarkSelected,
-                  ]}
-                >
-                  {selected ? (
-                    <AppSymbol
-                      name="checkmark"
-                      size={14}
-                      // eslint-disable-next-line orot-design/no-raw-color-literals -- Black check on the fixed appColors.primary fill keeps 5.65:1; white would be 3.7:1.
-                      color="#000000"
-                    />
-                  ) : (
-                    <AppSymbol
-                      name="circle"
-                      size={24}
-                      color={appColors.secondary}
-                    />
-                  )}
-                </View>
+                <AccentCheckboxIndicator
+                  checked={selected}
+                  compact
+                  disabled={saving}
+                  testID={`overview-metric-selection-indicator-${metric}`}
+                />
               </Pressable>
               {selected && selection.length > 1 ? (
                 <View
