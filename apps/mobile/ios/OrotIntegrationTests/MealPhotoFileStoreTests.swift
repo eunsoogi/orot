@@ -172,9 +172,7 @@ final class MealPhotoFileStoreTests: XCTestCase {
         let store = MealPhotoFileStore(rootDirectory: root)
         XCTAssertEqual(try Data(contentsOf: store.existingFileURL(kept.uppercased(), .display)), display)
         XCTAssertEqual(try Data(contentsOf: store.existingFileURL(kept, .thumbnail)), thumbnail)
-
         try store.reconcile(retainedIDs: [kept, staged])
-
         XCTAssertEqual(try Set(FileManager.default.contentsOfDirectory(atPath: root.path)), [
             "\(kept).jpg", "\(kept).thumb.jpg", "\(kept).capture-v2.jpg", "\(staged).jpg", "\(staged).thumb.jpg",
         ])
@@ -211,11 +209,13 @@ final class MealPhotoFileStoreTests: XCTestCase {
         XCTAssertEqual(lines.map { $0.uppercased() }, ["BLUE SPRING STRAWBERRY YOGURT"])
         XCTAssertTrue(MealMenuRecognitionPhotoModule.packageLabelGroups(Array(repeating: id, count: 4), store: store).isEmpty)
         let bounded = MealMenuRecognitionPhotoModule.packageLabelGroups(["first", "second", "third"]) { photo in
-            if photo == "first" { return (1 ... 9).map { String($0) } }
+            if photo == "first" {
+                return (1 ... 9).map { String($0) }
+            }
             return photo == "second" ? ["SECOND LABEL"] : [String(repeating: "X", count: 61), "THIRD LABEL"]
         }
         XCTAssertEqual(bounded.map(\.complete), [false, true, false])
-        XCTAssertEqual(bounded.map { $0.lines.count }, [8, 1, 1])
+        XCTAssertEqual(bounded.map(\.lines.count), [8, 1, 1])
         XCTAssertEqual(bounded.last?.lines.last, "THIRD LABEL")
     }
 
