@@ -8,15 +8,17 @@ import { streamApiKeyResponse } from '../../providers/apiKey/apiKeyStreamRespons
 import { reviewCopy } from '../strings';
 import {
   syntheticResponsesEpoch,
+  responsesPair,
   withResponsesRecordingGrant,
   type ResponsesRecordingGrantMode,
 } from '../testSupport/ownedResponsesRecordingGrantFixture';
 import { voiceSettingsStore } from '../../voiceSettings/voiceSettingsStore';
+import { openAiCatalogRefreshFixture } from '../../voiceSettings/testSupport/openAiCatalogRefreshFixture';
 
 jest.mock('../../providers/apiKey/apiKeyStreamResponse', () => ({
   streamApiKeyResponse: jest.fn(),
 }));
-const selectedModelId = 'synthetic-responses';
+const selectedModelId = responsesPair.modelId;
 
 const scenarios = [
   [9, 'exact grant'],
@@ -70,6 +72,10 @@ test.each(scenarios)(
     jest
       .mocked(voiceSettingsStore.accountRevisionMatches)
       .mockImplementation(revision => revision === 7);
+    const catalogList = openAiCatalogRefreshFixture(voiceSettingsStore, {
+      revision: 7,
+      ids: [selectedModelId],
+    });
     jest
       .mocked(voiceSettingsStore.consentAccountEpoch)
       .mockImplementation(async initialize => {
@@ -180,6 +186,7 @@ test.each(scenarios)(
       );
       expect(denyNative).not.toHaveBeenCalled();
       expect(denyFetch).not.toHaveBeenCalled();
+      expect(catalogList).not.toHaveBeenCalled();
       expect(voiceSettingsStore.responsesCredentials).not.toHaveBeenCalled();
     } finally {
       NativeModules.HttpEventStreamModule = previousNative;

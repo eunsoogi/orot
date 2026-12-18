@@ -46,6 +46,8 @@ jest.mock('../../voiceSettings/voiceSettingsStore', () => ({
   voiceSettingsStore: {
     accountStatus: jest.fn(),
     accountRevisionMatches: jest.fn(),
+    loadMenuResponsesCatalogProof: jest.fn(),
+    refreshMenuResponsesCatalog: jest.fn(),
     consentAccountEpoch: jest.fn(),
     responsesCredentials: jest.fn(() => {
       throw new Error('No credential may be read.');
@@ -59,9 +61,9 @@ jest.doMock('../../agent/execution/useInferenceConsent', () =>
 const { RecordingReviewRoute } =
   require('../../routes/RecordingReviewRoute') as typeof import('../../routes/RecordingReviewRoute');
 
-const pair = {
+export const responsesPair = {
   providerId: OPENAI_RESPONSES_PROVIDER_ID,
-  modelId: 'synthetic-responses',
+  modelId: 'gpt-5.4',
 };
 const owner = { isCurrent: () => true, subscribe: () => () => {} };
 export const syntheticResponsesEpoch = 'b'.repeat(64);
@@ -109,9 +111,9 @@ function existingGrant(
     version: 1,
     catalogVersion: SETTINGS_CONSENT_CATALOG_VERSION,
     identity: {
-      ...pair,
+      ...responsesPair,
       modelId:
-        mode === 'other model' ? 'synthetic-different-model' : pair.modelId,
+        mode === 'other model' ? 'different-model' : responsesPair.modelId,
       recipient:
         mode === 'other recipient'
           ? 'Foreign synthetic recipient'
@@ -124,7 +126,7 @@ function existingGrant(
     },
     permissions: settingsPermissionsForFeature(
       'conversation',
-      pair.providerId,
+      responsesPair.providerId,
     ).filter(p => p.purpose === 'encounter_transcript_review'),
   };
 }
@@ -162,9 +164,8 @@ export function withResponsesRecordingGrant(
     const ordered = [...current.values()].sort(
       (a, b) => a.segmentOrdinal - b.segmentOrdinal,
     );
-    const terminal = ordered.at(-1)!;
     expect(ordered).toHaveLength(count);
-    expect(terminal.revision).toBe(2);
+    expect(ordered.at(-1)?.revision).toBe(2);
     const beforeSpans = await repository.list('evidence_span');
     const authority = syntheticAuthority(mode);
     const grant = existingGrant(mode);
@@ -181,7 +182,7 @@ export function withResponsesRecordingGrant(
       >()
       .mockImplementation(request => {
         expect(request).toMatchObject({
-          ...pair,
+          ...responsesPair,
           recipient: 'OpenAI API',
           allowedScope: {
             sourceKinds: ['personal_record'],
@@ -201,7 +202,7 @@ export function withResponsesRecordingGrant(
       expect(slot).toBe('conversation');
       return authority;
     });
-    jest.spyOn(providerSelectionStore, 'load').mockResolvedValue(pair);
+    jest.spyOn(providerSelectionStore, 'load').mockResolvedValue(responsesPair);
     jest
       .spyOn(providerSelectionStore, 'liveWitness')
       .mockReturnValue(() => true);
@@ -215,7 +216,7 @@ export function withResponsesRecordingGrant(
     };
     expect(await resolveSelectedAiProvider()).toMatchObject({
       status: 'ready',
-      selection: pair,
+      selection: responsesPair,
       remoteProcessing: true,
     });
     const view = await render(
@@ -241,7 +242,7 @@ export function withResponsesRecordingGrant(
           )
         ).rows,
       ).toEqual([]);
-      expect(await providerSelectionStore.load()).toEqual(pair);
+      expect(await providerSelectionStore.load()).toEqual(responsesPair);
     } finally {
       await view.unmount();
     }
