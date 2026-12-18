@@ -7,11 +7,18 @@ import {
   disconnectApiKey,
 } from '../apiKeyConnection';
 import { apiKeyConnectionError } from '../useApiKeyAccount';
-import { syntheticApiHttp } from '../testSupport/syntheticApiHttp';
+import {
+  syntheticAnthropicModel,
+  syntheticApiHttp,
+} from '../testSupport/syntheticApiHttp';
 
 const catalogs = {
   'anthropic-api': {
-    data: [{ id: 'claude-synthetic', display_name: 'Claude Synthetic' }],
+    data: [
+      syntheticAnthropicModel('claude-synthetic', {
+        display_name: 'Claude Synthetic',
+      }),
+    ],
     has_more: false,
   },
   'gemini-api': {

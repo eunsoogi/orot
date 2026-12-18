@@ -28,5 +28,13 @@ export function jsonBody(request: ApiHttpRequest | undefined): unknown {
 
 export { syntheticKeychain } from '../../../../test-support/keychainMock';
 
+/** A synthetic row in the documented Anthropic Models API format. */
+export function syntheticAnthropicModel(
+  id: string,
+  metadata: Record<string, unknown> = {},
+) {
+  return { id, type: 'model', lifecycle: 'active', ...metadata };
+}
+
 export const syntheticAnthropicKey = 'synthetic-anthropic-key-000';
 export const syntheticGeminiKey = 'synthetic-gemini-key-000';

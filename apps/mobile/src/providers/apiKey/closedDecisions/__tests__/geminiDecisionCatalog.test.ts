@@ -1,7 +1,10 @@
 import { apiKeyProviderDescriptor } from '../../apiKeyProviderRegistry';
 import { loadApiKeyCatalogOptions } from '../../apiKeySelectionOptions';
 import type { ApiKeyCredentialStore } from '../../apiKeyCredentialStore';
-import { readGeminiDecisionCatalog } from '../decisionCatalog';
+import {
+  readGeminiDecisionCatalog,
+  readGeminiDecisionCatalogRows,
+} from '../decisionCatalog';
 
 jest.mock(
   'react-native-keychain',
@@ -42,17 +45,17 @@ test('only explicit Gemini refresh records exactly returned rows before the Gene
   }));
   await loadApiKeyCatalogOptions(gemini, { storeFor, transport: list });
   expect(await readGeminiDecisionCatalog(key)).toBeUndefined();
-  expect(list).toHaveBeenCalledTimes(1);
+  expect(list).toHaveBeenCalledTimes(0);
   const read = await loadApiKeyCatalogOptions(gemini, {
     storeFor,
     transport: list,
     explicitRefreshProvider: gemini.id,
   });
-  expect(list).toHaveBeenCalledTimes(2);
+  expect(list).toHaveBeenCalledTimes(1);
   expect(read.options).toHaveLength(0); // Decisions is never claimed to be GenerateContent.
   const found = await readGeminiDecisionCatalog(key);
   expect(found?.row).toEqual({ id, displayName: 'Returned Decision label' });
-  expect(list).toHaveBeenCalledTimes(2); // Revisit did not issue a request.
+  expect(list).toHaveBeenCalledTimes(1); // Revisit did not issue a request.
   const unavailable = jest.fn(async () => {
     throw new Error('offline');
   });
@@ -81,4 +84,52 @@ test('only explicit Gemini refresh records exactly returned rows before the Gene
   if (!newKey) throw new Error('Synthetic key unavailable');
   expect(await readGeminiDecisionCatalog(key)).toBeUndefined();
   expect(await readGeminiDecisionCatalog(newKey)).toBeUndefined();
+});
+
+test('retains both exact Decision versions across complete pages without routing them as text', async () => {
+  activeEpoch = 'c'.repeat(64);
+  const key = await store().consentCredential();
+  if (!key) throw new Error('Missing synthetic credential');
+  const models = (...ids: string[]) =>
+    ids.map(model => ({
+      name: 'models/' + model,
+      supportedGenerationMethods: ['generateContent'],
+    }));
+  const list = jest
+    .fn()
+    .mockResolvedValueOnce({
+      status: 200,
+      json: {
+        models: models('gemini-decision-1', 'gemini-decision-3'),
+        nextPageToken: 'synthetic-page-two',
+      },
+    })
+    .mockResolvedValueOnce({ status: 200, json: { models: models(id) } });
+  const result = await loadApiKeyCatalogOptions(gemini, {
+    storeFor,
+    transport: list,
+    explicitRefreshProvider: gemini.id,
+  });
+  expect(
+    result.options.some(
+      option => option.modelId === id || option.modelId === 'gemini-decision-1',
+    ),
+  ).toBe(false);
+  expect(list).toHaveBeenCalledTimes(2);
+  expect(
+    (await readGeminiDecisionCatalogRows(key))?.rows.map(row => row.id),
+  ).toEqual(['gemini-decision-1', id]);
+  const one = await readGeminiDecisionCatalog(key, 'gemini-decision-1');
+  expect(one?.row.id).toBe('gemini-decision-1');
+  list.mockResolvedValueOnce({ status: 200, json: { models: models(id) } });
+  await loadApiKeyCatalogOptions(gemini, {
+    storeFor,
+    transport: list,
+    explicitRefreshProvider: gemini.id,
+  });
+  expect(one?.isCurrent()).toBe(false);
+  expect(
+    await readGeminiDecisionCatalog(key, 'gemini-decision-1'),
+  ).toBeUndefined();
+  expect((await readGeminiDecisionCatalog(key, id))?.row.id).toBe(id);
 });

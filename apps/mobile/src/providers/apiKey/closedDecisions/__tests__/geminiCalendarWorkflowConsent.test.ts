@@ -13,7 +13,10 @@ import {
   input,
 } from '../../../../medicalAppointments/testSupport/classificationWorkflowTestFixtures';
 import { catalogDecisionsModel, geminiDecisionsProvider } from '../identity';
-import { rememberGeminiDecisionCatalog } from '../decisionCatalog';
+import {
+  beginGeminiDecisionCatalogRefresh,
+  rememberGeminiDecisionCatalog,
+} from '../decisionCatalog';
 import { loadCatalogCalendarOption } from '../calendarOption';
 import { calendarBatchModel } from '../../../../calendarModelSettings/calendarBatchModel';
 
@@ -44,7 +47,6 @@ jest.mock('../../apiKeyCredentialStore', () => ({
     subscribe: mockSubscribe,
   }),
 }));
-
 const post = jest.fn(async (payload: string) => {
   const questions = Object.keys(JSON.parse(payload).questions);
   return JSON.stringify({
@@ -83,15 +85,19 @@ const grant: SettingsConsentGrant = {
   identity,
   permissions: [{ ...calendarConsentScope, sourceKinds: ['personal_record'] }],
 };
-
+const ownerCredential = {
+  epoch,
+  isCurrent: () => mockKeyCurrent,
+  subscribe: mockSubscribe,
+};
 beforeEach(async () => {
   jest.clearAllMocks();
   mockKeyCurrent = true;
   mockKey.mockResolvedValue('synthetic-no-network');
-  await rememberGeminiDecisionCatalog(
-    { epoch, isCurrent: () => mockKeyCurrent, subscribe: mockSubscribe },
-    { id: catalogDecisionsModel, displayName: 'Gemini Decision 2' },
-  );
+  await rememberGeminiDecisionCatalog(ownerCredential, {
+    id: catalogDecisionsModel,
+    displayName: 'Gemini Decision 2',
+  });
   NativeModules.CalendarDecisionsTransport = {
     postGeminiCalendar: post,
     post: legacy,
@@ -99,13 +105,17 @@ beforeEach(async () => {
     cancel,
   };
 });
-
 async function setup(
   readGrant: () => Promise<SettingsConsentGrant | null> = async () => grant,
+  target: {
+    providerId: string;
+    modelId: 'gemini-decision-1' | 'gemini-decision-2';
+  } = selected,
 ) {
   let current = true;
-  const option = await loadCatalogCalendarOption(async () =>
-    current ? selected : null,
+  const option = await loadCatalogCalendarOption(
+    async () => (current ? target : null),
+    target.modelId,
   );
   if (!option) throw new Error('Synthetic option unavailable');
   expect(option.privacyBoundary).toBe('selected-context-remote');
@@ -118,7 +128,7 @@ async function setup(
     resolveOwner: async () => ({
       slot: 'calendar',
       domain: 'model',
-      identity,
+      identity: { ...identity, modelId: target.modelId },
       isCurrent: () => current,
     }),
   });
@@ -214,3 +224,26 @@ it.each(['key', 'selection'] as const)(
     expect(legacy).not.toHaveBeenCalled();
   },
 );
+
+it('dispatches Decision 1 only with its own advertised choice and exact grant', async () => {
+  const target = { ...selected, modelId: 'gemini-decision-1' as const };
+  const refresh = beginGeminiDecisionCatalogRefresh(ownerCredential);
+  refresh.observe({ models: [{ name: 'models/gemini-decision-1' }] });
+  await refresh.publish();
+  const denied = await setup(async () => grant, target);
+  expect((await classifyCalendarEvents(denied.options)).status).toBe(
+    'unavailable',
+  );
+  const authorized = await setup(
+    async () => ({
+      ...grant,
+      identity: { ...identity, modelId: target.modelId },
+    }),
+    target,
+  );
+  expect((await classifyCalendarEvents(authorized.options)).status).toBe(
+    'complete',
+  );
+  expect(post).toHaveBeenCalledTimes(1);
+  expect(JSON.parse(post.mock.calls[0]![0]).model).toBe(target.modelId);
+});

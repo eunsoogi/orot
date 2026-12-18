@@ -2,7 +2,7 @@ import { setupPhotoSend } from '../../../aiFeatures/integration/testSupport/dire
 import { createApiKeyLanguageModelProvider } from '../apiKeyLanguageModelProvider';
 import { apiKeyProviderDescriptor } from '../apiKeyProviderRegistry';
 import type { ApiHttpResponse, ApiKeyProviderId } from '../apiKeyProviderTypes';
-import { syntheticApiHttp } from './syntheticApiHttp';
+import { syntheticAnthropicModel, syntheticApiHttp } from './syntheticApiHttp';
 
 /** A ready API-key selection whose synthetic catalog model does (or does not)
  * declare image input, sending through a recording synthetic HTTP transport. */
@@ -21,13 +21,12 @@ export function photoSelection(
     id === 'anthropic-api'
       ? {
           data: [
-            {
-              id: 'synthetic-photo-model',
+            syntheticAnthropicModel('synthetic-photo-model', {
               capabilities: {
                 image_input: { supported },
                 structured_outputs: { supported: options.structured === true },
               },
-            },
+            }),
           ],
         }
       : {

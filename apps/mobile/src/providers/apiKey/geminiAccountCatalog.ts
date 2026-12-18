@@ -1,0 +1,119 @@
+import {
+  beginApiKeyAccountCatalogRefresh,
+  readApiKeyAccountCatalog,
+} from './apiKeyAccountCatalog';
+import { beginGeminiDecisionCatalogRefresh } from './closedDecisions/decisionCatalog';
+import { loadApiKeyModelCatalog } from './apiKeyModelCatalog';
+import {
+  geminiConversationModelSupported,
+  geminiPhotoModelCapabilities,
+} from './geminiPhotoModelCapabilities';
+import type {
+  ApiKeyCatalogState,
+  ApiKeySelectionDependencies,
+} from './apiKeySelectionOptions';
+import type {
+  ApiKeyProviderDescriptor,
+  ApiModelSummary,
+} from './apiKeyProviderTypes';
+import type {
+  ApiKeyConsentCredential,
+  ApiKeyCredentialStore,
+} from './apiKeyCredentialStore';
+
+type Catalog = {
+  state: ApiKeyCatalogState;
+  models: readonly ApiModelSummary[];
+  isCurrent: () => boolean;
+};
+
+async function cached(
+  descriptor: ApiKeyProviderDescriptor,
+  credential: ApiKeyConsentCredential,
+  state: ApiKeyCatalogState,
+): Promise<Catalog> {
+  const proof = await readApiKeyAccountCatalog(descriptor, credential);
+  const models = proof?.isCurrent() ? proof.models : [];
+  return {
+    state,
+    isCurrent: () => proof?.isCurrent() === true,
+    models: models.flatMap(model =>
+      geminiConversationModelSupported(model.id)
+        ? [{ ...model, ...geminiPhotoModelCapabilities(model.id) }]
+        : [],
+    ),
+  };
+}
+
+/** General eligibility never manufactures the dedicated Decisions option.
+ * Preserve its existing explicit catalog witness from the same raw API pages. */
+export async function loadGoogleAccountCatalog(
+  descriptor: ApiKeyProviderDescriptor,
+  store: ApiKeyCredentialStore,
+  credential: ApiKeyConsentCredential,
+  dependencies: ApiKeySelectionDependencies,
+): Promise<Catalog> {
+  if (dependencies.explicitRefreshProvider !== descriptor.id)
+    return cached(descriptor, credential, { status: 'ready' });
+  const ticket = beginApiKeyAccountCatalogRefresh(
+    descriptor,
+    credential,
+    dependencies.signal,
+  );
+  const key = await store.requestKey(credential.epoch);
+  if (!key || !ticket.current())
+    return {
+      state: { status: 'disconnected' },
+      models: [],
+      isCurrent: () => false,
+    };
+  const decisions = beginGeminiDecisionCatalogRefresh(
+    { ...credential, isCurrent: ticket.current },
+    dependencies.signal,
+  );
+  const result = await loadApiKeyModelCatalog(descriptor, key, {
+    observeModelPage: decisions.observe,
+    transport: dependencies.transport,
+    signal: dependencies.signal,
+    requireComplete: true,
+    isCurrent: ticket.current,
+  });
+  const cancelled: Catalog = {
+    state: { status: 'failed', kind: 'cancelled' },
+    models: [],
+    isCurrent: () => false,
+  };
+  if (!ticket.current()) return cancelled;
+  if (!result.ok) {
+    // A verified auth denial is not a transient catalog outage. Withdraw only
+    // this account's general catalog; the dedicated Decisions proof stays separate.
+    if (result.kind === 'invalid-key' || result.kind === 'permission')
+      await ticket.remember([]);
+    if (!ticket.current()) return cancelled;
+    return cached(descriptor, credential, {
+      status: 'failed',
+      kind: result.kind,
+    });
+  }
+  const retained = await ticket.remember(result.models);
+  if (decisions.current()) await decisions.publish().catch(() => {});
+  if (!ticket.current()) return cancelled;
+  return cached(
+    descriptor,
+    credential,
+    retained ? { status: 'ready' } : { status: 'failed', kind: 'unavailable' },
+  );
+}
+
+/** Saved Conversation resolution has no refresh side effect and can attach
+ * a text adapter only. Menu has its own explicitly allowed image request. */
+export async function savedGoogleAccountModel(
+  descriptor: ApiKeyProviderDescriptor,
+  credential: ApiKeyConsentCredential,
+  id: string,
+) {
+  const proof = await readApiKeyAccountCatalog(descriptor, credential);
+  if (!proof?.isCurrent() || !geminiConversationModelSupported(id)) return;
+  const model = proof.models.find(item => item.id === id);
+  return model ? { model, isCurrent: proof.isCurrent } : undefined;
+}

@@ -1,5 +1,7 @@
 import type { ModelSettingsServices } from '../agent/execution/ModelSettingsServices';
-import { readCalendarCatalog } from './calendarCatalogCache';
+import { calendarDecisionsModel } from '@orot/provider-openai';
+import { voiceSettingsStore } from '../voiceSettings/voiceSettingsStore';
+import { readOpenAiDecisionsWitness } from '../providers/calendarDecisions/openAiDecisionsCatalog';
 import { isCalendarDecisionsSelection } from '../providers/calendarDecisions/calendarDecisionsIdentity';
 
 /** A previously approved saved choice can show its check on upgrade before
@@ -13,9 +15,13 @@ export async function readCalendarCatalogDisplay(
   const { calendar, voice, reuseApproval } = services;
   const owned = () =>
     !signal.aborted && current() && voice.accountRevisionMatches(revision);
-  const ids = await readCalendarCatalog(voice, revision);
+  const catalog =
+    voice === voiceSettingsStore
+      ? await readOpenAiDecisionsWitness(revision)
+      : undefined;
   if (!owned()) return [];
-  if (ids.length) return ids.map(id => services.calendarOption(id, revision));
+  if (catalog?.())
+    return [services.calendarOption(calendarDecisionsModel, revision, catalog)];
   if (!reuseApproval) return [];
   try {
     const saved = await calendar.load();
