@@ -155,7 +155,10 @@ export type AcceptedSearchObserver = (
 ) => void;
 
 /** Called only after the combined search result passes the current evidence fence. */
-export function reportAcceptedSearch<TResult>(context: RuntimeContext<TResult>, batch?: EvidenceBatch) {
+export function reportAcceptedSearch<TResult>(
+  context: RuntimeContext<TResult>,
+  batch?: EvidenceBatch,
+) {
   const event = context.activeToolEvent;
   if (!event || context.signal.aborted) return;
   if (batch) markAcceptedInitialConsultedRead(context, batch);

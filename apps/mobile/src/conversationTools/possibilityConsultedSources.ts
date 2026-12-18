@@ -3,7 +3,6 @@ import {
   fingerprint,
   stableJson,
 } from '../aiFeatures/integration/evidenceUtils';
-import type { RagConversationOutcome } from '../ragConversation/outcome';
 import type { ConversationArtifact } from '../storage/conversationArtifactTypes';
 import { readPossibilityOriginal } from './possibilityOriginalReceipt';
 import { isConversationPhotoSource } from './conversationArtifactSources';
@@ -12,7 +11,13 @@ import { stableEvidenceReference } from '../aiFeatures/integration/stableEvidenc
 const verifiedAtFinalResponse = Symbol('possibility-final-source-proof');
 const capturedForSave = Symbol('possibility-captured-source-proof');
 
-type Answer = Extract<RagConversationOutcome, { status: 'answer' }>;
+/** The proof reads only these answer fields, independent of the presenting channel. */
+type Answer = Readonly<{
+  status: 'answer';
+  answer: string;
+  citations: readonly EvidenceReference[];
+  completion?: 'partial';
+}>;
 type FinalProof = Readonly<{ answer: string; final: string }>;
 const finalProof = (outcome: Answer) =>
   (outcome as Answer & { [verifiedAtFinalResponse]?: FinalProof })[
@@ -35,10 +40,10 @@ function exactPersonalReferences(references: readonly EvidenceReference[]) {
 /** The app calls this only after binding what the exact final response request
  * was supplied from actual current tool reads. Provider JSON and search pools
  * never carry this in-memory proof. This does not bind individual claims. */
-export function markPossibilityConsultedOutcome(
-  outcome: Answer,
+export function markPossibilityConsultedOutcome<T extends Answer>(
+  outcome: T,
   finalReceiptedReferences: readonly EvidenceReference[],
-): Answer {
+): T {
   const final = exactPersonalReferences(finalReceiptedReferences);
   if (
     outcome.completion ||
@@ -55,11 +60,11 @@ export function markPossibilityConsultedOutcome(
 
 /** Only the stock app-notice path may add its exact suffix after validation.
  * This copy never binds the notice or arbitrary changed report content to sources. */
-export function preserveConsultedSourcesForAppNotice(
+export function preserveConsultedSourcesForAppNotice<T extends Answer>(
   original: Answer,
-  annotated: Answer,
+  annotated: T,
   notice: string,
-): Answer {
+): T {
   const proof = finalProof(original);
   return proof &&
     proof.answer === original.answer &&

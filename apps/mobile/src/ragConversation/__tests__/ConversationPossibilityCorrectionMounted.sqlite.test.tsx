@@ -25,6 +25,7 @@ import { submitPossibilityFixture } from '../testSupport/semanticPossibilityBook
 import {
   answer,
   input,
+  singlePersonalPossibilityEvidence,
 } from '../testSupport/structuredPossibilityReportFixture';
 
 jest.mock('../../storage/secureDatabase', () =>
@@ -129,23 +130,7 @@ test.each(modes)(
           entryIntent: 'possibilities',
           explicitPossibilityChoice: true,
           previousMessages,
-          loadCurrentEvidence: async () => ({
-            batch: {
-              items: [item],
-              coverage: [
-                {
-                  sourceKind: 'personal_record',
-                  searchedSourceIds: [item.sourceId],
-                  returnedCount: 1,
-                  resultLimit: 1,
-                  gaps: [],
-                  truncated: false,
-                },
-              ],
-              conflicts: [],
-            },
-            chunks: [chunk],
-          }),
+          loadCurrentEvidence: singlePersonalPossibilityEvidence(item, chunk),
           rag: { search: jest.fn(async () => [{ chunk, score: 1 }] as never) },
           proveCanonicalHealthPromptEvidence: row =>
             ownsCanonicalHealthPromptEvidence(registry, row),

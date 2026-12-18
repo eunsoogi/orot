@@ -1,4 +1,6 @@
-import type { TaskResponderInput } from '@orot/agent-runtime';
+import type { EvidenceItem, TaskResponderInput } from '@orot/agent-runtime';
+import type { EvidenceChunk } from '@orot/rag';
+import type { RagConversationRunOptions } from '../service';
 import { t } from '../../i18n';
 
 /** Synthetic report bodies and evidence identities shared by contract and workflow tests. */
@@ -34,3 +36,28 @@ export const input = {
   context: { intent: 'possibilities', explicitPossibilityChoice: true },
   evidence: { items: [record], coverage: [], conflicts: [] },
 } as unknown as TaskResponderInput;
+
+/** Share one exact stock-read fixture; each route still owns its search spy,
+ * selected provider, permission port and source reopening assertions. */
+export function singlePersonalPossibilityEvidence(
+  item: EvidenceItem,
+  chunk: EvidenceChunk,
+): NonNullable<RagConversationRunOptions['loadCurrentEvidence']> {
+  return async () => ({
+    batch: {
+      items: [item],
+      coverage: [
+        {
+          sourceKind: 'personal_record',
+          searchedSourceIds: [item.sourceId],
+          returnedCount: 1,
+          resultLimit: 1,
+          gaps: [],
+          truncated: false,
+        },
+      ],
+      conflicts: [],
+    },
+    chunks: [chunk],
+  });
+}

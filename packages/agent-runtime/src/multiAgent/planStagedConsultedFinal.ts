@@ -63,8 +63,8 @@ export async function planStagedConsultedFinal<TResult>(
   };
   const researching = ownedConsultedResearchInProgress(context);
   if (contract.initialLocalRead && !researching) {
-    const tool = acceptedInitialConsultedRead(context, state, closed.evidence);
-    const prepared = tool && prepareOwnedConsultedInput(contract, closed, tool);
+    const initialTool = acceptedInitialConsultedRead(context, state, closed.evidence);
+    const prepared = initialTool && prepareOwnedConsultedInput(contract, closed, initialTool);
     if (!prepared) return { input: closed };
     if (prepared === 'insufficient') {
       const evidence =

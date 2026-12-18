@@ -1,5 +1,4 @@
 import { guidedLookupTools } from '../../ragConversation/guidedLookupTask';
-import { routedPossibilityTaskVersion } from '../../ragConversation/compactRoutedPossibilityPrompt';
 import { restoreColdRoutedPossibilityTask } from './restoreColdRoutedPossibilityTask';
 import { optionalPossibilityLiteratureRequest } from '../../ragConversation/literatureIntent';
 import { requestsRoutedPossibilityReport } from '../../ragConversation/structuredPossibilityReport';
@@ -41,19 +40,8 @@ import {
 /** Reconstruct only the app-owned RAG task with fresh adapters. Never call send or initial retrieval. */
 export async function restoreColdRagConversationFactory(input: ColdRagInput) {
   const { descriptor: d, dependencies: deps, signal } = input;
-  const {
-    saved,
-    original,
-    routedAnalysis: restoredAnalysis,
-    task,
-    photo,
-  } = restoreColdRagInvocation(input);
-  const routedAnalysis =
-    restoredAnalysis === undefined
-      ? undefined
-      : routedPossibilityTaskVersion(restoredAnalysis);
-  if (restoredAnalysis !== undefined && routedAnalysis === undefined)
-    throw new Error('Unsupported cold analysis identity.');
+  const { saved, original, routedAnalysis, task, photo } =
+    restoreColdRagInvocation(input);
   const selected = await deps.selectedAi();
   const data = await deps.loadLocalData();
   const dialogueCurrent = await createColdPromptDialogueGuard(

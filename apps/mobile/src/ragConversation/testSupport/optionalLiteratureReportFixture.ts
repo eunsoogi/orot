@@ -18,7 +18,10 @@ import { healthContextFixture } from '../../aiFeatures/integration/testSupport/h
 import type { ConversationScreenProps } from '../ConversationScreenProps';
 import { runRagConversationTurn } from '../service';
 import { fixture } from './conversationEnvelopeFixtures';
-import { answer } from './structuredPossibilityReportFixture';
+import {
+  answer,
+  singlePersonalPossibilityEvidence,
+} from './structuredPossibilityReportFixture';
 import { optionalPossibilityLiteratureRequest } from '../literatureIntent';
 import { conversationIntentRequests } from '../../aiFeatures/integration/conversationIntent';
 export const literatureModes = [
@@ -183,23 +186,7 @@ export async function optionalLiteratureReportFixture(
         entryIntent: 'possibilities',
         explicitPossibilityChoice: true,
         previousMessages,
-        loadCurrentEvidence: async () => ({
-          batch: {
-            items: [item],
-            coverage: [
-              {
-                sourceKind: 'personal_record',
-                searchedSourceIds: [item.sourceId],
-                returnedCount: 1,
-                resultLimit: 1,
-                gaps: [],
-                truncated: false,
-              },
-            ],
-            conflicts: [],
-          },
-          chunks: [chunk],
-        }),
+        loadCurrentEvidence: singlePersonalPossibilityEvidence(item, chunk),
         rag: { search: async () => [{ chunk, score: 1 }] as never },
         resolveLocalEvidenceIdentity: reference => registry.resolve(reference),
         onValidatedEvidence: retention.onValidatedEvidence,
