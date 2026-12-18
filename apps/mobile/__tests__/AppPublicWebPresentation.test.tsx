@@ -40,8 +40,9 @@ jest.mock('../src/storage/settingsConsentAuthority', () =>
     '../src/agent/execution/testSupport/syntheticConsentAuthority',
   ),
 );
-jest.mock('react-native-keychain', () =>
-  require('../test-support/keychainMock').syntheticKeychain().module,
+jest.mock(
+  'react-native-keychain',
+  () => require('../test-support/keychainMock').syntheticKeychain().module,
 );
 jest.mock('../src/storage/settingsConsentRepository', () => ({
   settingsConsentRepository: jest.fn(),

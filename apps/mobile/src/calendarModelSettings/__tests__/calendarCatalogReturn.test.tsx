@@ -98,7 +98,9 @@ test('reopens the saved API row first from exact durable account cache; failed r
     ],
   ]);
   expect(request.mock.calls[0]?.[1]?.body).toBeUndefined();
-  const cached = mockKeychain.items.get(`${service}.meal-menu-model-catalog.v1`);
+  const cached = mockKeychain.items.get(
+    `${service}.meal-menu-model-catalog.v1`,
+  );
   expect(cached).toMatchObject({
     account: 'voice-model-catalog-display',
     accessible: 'device-only',
@@ -149,7 +151,9 @@ test('reopens the saved API row first from exact durable account cache; failed r
   expect(request).toHaveBeenCalledTimes(2);
 
   await act(async () => {
-    await voiceSettingsStore.setAccountKey('synthetic-replacement-calendar-key');
+    await voiceSettingsStore.setAccountKey(
+      'synthetic-replacement-calendar-key',
+    );
   });
   expect(screen.queryByText('GPT-6 Luna')).toBeNull();
   await second.unmount();

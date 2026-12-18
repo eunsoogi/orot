@@ -3,6 +3,7 @@ import type { voiceSettingsStore } from '../voiceSettingsStore';
 type Catalog = Awaited<
   ReturnType<typeof voiceSettingsStore.refreshMenuResponsesCatalog>
 >;
+type DiscoverModels = typeof voiceSettingsStore.discoverModels;
 type Account = Pick<
   typeof voiceSettingsStore,
   | 'accountRevisionMatches'
@@ -14,7 +15,10 @@ type Account = Pick<
 export function openAiCatalogRefreshFixture(
   account: Account,
   initial?: Catalog,
-  list = jest.fn<Promise<Catalog>, [AbortSignal]>(),
+  list: jest.MockedFunction<DiscoverModels> = jest.fn<
+    ReturnType<DiscoverModels>,
+    Parameters<DiscoverModels>
+  >(),
 ) {
   let latest = initial;
   jest

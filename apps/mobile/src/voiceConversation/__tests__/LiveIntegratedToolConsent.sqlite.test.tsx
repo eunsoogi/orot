@@ -1,4 +1,5 @@
 import '../../../test-support/mocks/safeArea';
+import '../../voiceSettings/testSupport/mockLiveToolConsent';
 import {
   assertGrantedHealthResult,
   assertNoInlineLiveToolReview,
@@ -33,35 +34,6 @@ import {
 } from '../testSupport/fakeLiveCommonNative';
 import { fixture as protectedFixture } from '../testSupport/liveResponsesProtectedFixture';
 
-jest.mock('../../storage/settingsConsentAuthority', () => ({
-  settingsConsentAuthority: jest.fn(),
-}));
-jest.mock('../../storage/settingsConsentRepository', () => ({
-  settingsConsentRepository: jest.fn(),
-}));
-jest.mock('../../agent/execution/settingsConsentCredential', () => ({
-  settingsConsentCredential: jest.fn(),
-}));
-jest.mock('../../voiceSettings/voiceSettingsStore', () => ({
-  voiceSettingsStore: {
-    load: jest.fn(),
-    subscribe: () => () => {},
-    accountStatus: jest.fn(),
-    accountRevisionMatches: jest.fn(),
-    loadMenuResponsesCatalogProof: jest.fn(),
-    liveCredentials: jest.fn(),
-    loadCommittedVoicePair: jest.fn(),
-    stageVoicePair: jest.fn(),
-    activateVoicePair: jest.fn(),
-    captureVoicePairPublication: jest.fn(),
-  },
-}));
-jest.mock('react-native-keychain', () =>
-  require('../../../test-support/keychainMock').resettableKeychainMock(
-    'device',
-    false,
-  ),
-);
 jest.mock('../../voiceSettings/liveVoicePreferencesKeychain', () => ({
   loadLiveCallSettings: async () => {
     const { voiceSettingsStore: store } = jest.requireMock(

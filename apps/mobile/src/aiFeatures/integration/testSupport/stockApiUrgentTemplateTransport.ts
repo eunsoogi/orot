@@ -108,15 +108,17 @@ export function stockApiUrgentTemplateTransport(
   const service = descriptor.keychainService + '.model-catalog.v1';
   const read = jest.spyOn(keychain, 'getGenericPassword');
   const fallbackRead = read.getMockImplementation();
-  read.mockImplementation(async options =>
-    (options?.service !== service && (await fallbackRead?.(options))) || false,
+  read.mockImplementation(
+    async options =>
+      (options?.service !== service && (await fallbackRead?.(options))) ||
+      false,
   );
   const write = jest.spyOn(keychain, 'setGenericPassword');
   const prior = write.getMockImplementation();
   write.mockImplementation(async (account, password, options) =>
     account === 'api-key-model-catalog' && options?.service === service
       ? { service, storage: 'synthetic' as never }
-      : (await prior?.(account, password, options)) ?? false,
+      : ((await prior?.(account, password, options)) ?? false),
   );
   const catalog = syntheticApiHttp({
     status: 200,
@@ -133,7 +135,7 @@ export function stockApiUrgentTemplateTransport(
     expect(loaded.options.map(option => option.modelId)).toEqual([modelId]);
     expect(catalog.requests.map(request => request.method)).toEqual(['GET']);
   });
-  void ready.catch(() => undefined);
+  ready.catch(() => undefined); // Selection still awaits the original promise.
   jest.spyOn(providerSelectionStore, 'load').mockImplementation(async () => {
     await ready;
     return { providerId, modelId };

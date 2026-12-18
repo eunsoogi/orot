@@ -23,8 +23,7 @@ export async function verifiedAnthropicSettingsCatalog(
   const credentials = apiKeyCredentialStore(descriptor);
   await credentials.saveKey(syntheticAnthropicKey);
   const credential = await credentials.consentCredential();
-  if (!credential)
-    throw new Error('Synthetic catalog owner is unavailable');
+  if (!credential) throw new Error('Synthetic catalog owner is unavailable');
   // Attach the exact matching owner before attestation and grant issuance.
   fixture.setEpoch(credential.epoch);
   const { modelId } = fixture.selection;
@@ -53,9 +52,8 @@ export async function verifiedAnthropicSettingsCatalog(
     option,
     requests: catalog.requests,
     async reopen() {
-      const [cached] = (
-        await loadApiKeyCatalogOptions(descriptor, options)
-      ).options;
+      const [cached] = (await loadApiKeyCatalogOptions(descriptor, options))
+        .options;
       return cached;
     },
   };

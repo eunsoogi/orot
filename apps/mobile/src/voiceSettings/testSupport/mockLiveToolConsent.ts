@@ -9,6 +9,9 @@ jest.mock('../../agent/execution/settingsConsentCredential', () => ({
 }));
 jest.mock('../voiceSettingsStore', () => ({
   voiceSettingsStore: {
+    // The integrated call hydrates settings explicitly and does not observe live mutations.
+    load: jest.fn(),
+    subscribe: () => () => {},
     accountStatus: jest.fn(),
     accountRevisionMatches: jest.fn(),
     loadMenuResponsesCatalogProof: jest.fn(),
