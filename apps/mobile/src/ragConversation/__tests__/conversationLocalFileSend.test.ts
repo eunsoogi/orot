@@ -201,7 +201,9 @@ test.each([
       });
       const f = fixture(retention);
       try {
-        if (kind === 'no_evidence' || kind === 'insufficient')
+        if (kind === 'no_evidence')
+          f.send.mockResolvedValueOnce({ status: kind });
+        if (kind === 'insufficient')
           f.send.mockResolvedValueOnce({ status: kind });
         if (kind === 'technical')
           f.send.mockResolvedValueOnce({
