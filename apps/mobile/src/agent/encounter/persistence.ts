@@ -1,8 +1,4 @@
-import {
-  EvidenceSpanSchema,
-  HealthObservationSchema,
-  TimestampSchema,
-} from '@orot/domain';
+import { TimestampSchema } from '@orot/domain';
 import {
   encounterCanonical,
   encounterReferences,
@@ -17,6 +13,11 @@ import { validateLongEncounterCandidates } from './validateLongEncounterCandidat
 import { readEncounterTranscript } from './transcript';
 import { encounterConflicts } from './conflicts';
 import { requireCurrentEncounterReviewSession } from './reviewSession';
+import { encounterApprovalRecords } from './encounterApprovalRecords';
+import {
+  encounterApprovalReceiptKey,
+  readEncounterApprovalReceipt,
+} from './encounterApprovalReceipt';
 
 /** Receipt and records commit together. A replay after a checkpoint-write failure returns the same IDs without another write. */
 export async function persistEncounterApproval(
@@ -63,16 +64,14 @@ export async function persistEncounterApproval(
         : validateEncounterCandidates;
     validateCandidates(pending.candidates, transcript);
     validateCandidates(approval.candidates, transcript);
-    const receiptKey =
-      'encounter-approval:' + encodeURIComponent(pending.threadId);
-    const receipt = await sql.execute(
-      'SELECT value FROM healthkit_sync_checkpoints WHERE checkpoint_key = ?',
-      [receiptKey],
-    );
+    const receiptKey = encounterApprovalReceiptKey(pending.threadId);
+    const saved = await readEncounterApprovalReceipt(sql, pending.threadId);
     const approvedValue = encounterCanonical(approval);
-    if (receipt.rows.length) {
-      const saved = JSON.parse(String(receipt.rows[0].value));
-      if (saved.approval !== approvedValue)
+    if (saved) {
+      if (
+        saved.sourceId !== pending.sourceId ||
+        saved.approval !== approvedValue
+      )
         throw new Error(
           'This encounter already has a different committed approval.',
         );
@@ -81,7 +80,7 @@ export async function persistEncounterApproval(
         if (!(await writer.get('health_observation', id)))
           throw new Error('A confirmed encounter record was removed.');
       checkCurrent();
-      return saved.recordIds as string[];
+      return saved.recordIds;
     }
     if (
       encounterCanonical(
@@ -103,111 +102,20 @@ export async function persistEncounterApproval(
       throw new Error('Edited candidates require a new conflict review.');
     const recordIds: string[] = [];
     for (const candidate of approval.candidates) {
-      const id =
-        'encounter:' +
-        encodeURIComponent(pending.threadId) +
-        ':' +
-        encodeURIComponent(candidate.id);
-      if (await writer.get('health_observation', id))
+      const { observation, spans } = encounterApprovalRecords(
+        { ...approval, pending, reviewedAt },
+        candidate,
+        transcript,
+      );
+      if (await writer.get('health_observation', observation.id))
         throw new Error('Encounter record identity already exists.');
-      const segments = candidate.evidence.map(evidence =>
-        transcript.segments.find(item => item.id === evidence.segmentId)!,
-      );
-      const sourceRecordIds = [
-        ...new Set([pending.sourceId, ...segments.map(segment => segment.id)]),
-      ];
-      const metadata = {
-        effectiveAt: segments[0].effectiveAt,
-        recordedAt: reviewedAt,
-        ingestedAt: reviewedAt,
-        provenance: {
-          origin: 'derived' as const,
-          sourceRecordIds,
-          source: {
-            system: 'encounter-processing',
-            sourceIdentifier: pending.threadId,
-            sourceName: 'speaker:unknown',
-          },
-        },
-        reviewState: {
-          status: 'reviewed' as const,
-          reviewerId: approval.reviewerId,
-          reviewedAt,
-        },
-      };
-      const evidenceIds: string[] = [];
-      for (const [index, evidence] of candidate.evidence.entries()) {
-        const segment = segments[index];
-        // EvidenceSpan trims outer whitespace. Narrow the already-verified
-        // UTF-16 range to the same normalized text so the link stays exact.
-        const quote = evidence.quote.trim();
-        const startOffset =
-          evidence.startOffset +
-          evidence.quote.length -
-          evidence.quote.trimStart().length;
-        // Text offsets address this exact transcript revision; the paired locator retains its recording time range.
-        for (const [suffix, locator] of [
-          [
-            'text',
-            {
-              kind: 'text_range' as const,
-              startOffset,
-              endOffset: startOffset + quote.length,
-            },
-          ],
-          [
-            'audio',
-            { kind: 'audio_time_range' as const, ...segment.audioRange },
-          ],
-        ] as const) {
-          const evidenceId = `${id}:evidence:${index}:${suffix}`;
-          if (await writer.get('evidence_span', evidenceId))
-            throw new Error('Evidence identity already exists.');
-          const span = EvidenceSpanSchema.parse({
-            ...metadata,
-            id: evidenceId,
-            sourceRecordId: pending.sourceId,
-            text: quote,
-            locator,
-            provenance: {
-              ...metadata.provenance,
-              source: {
-                system: 'encounter-processing',
-                sourceIdentifier: segment.id,
-                sourceName: 'speaker:unknown',
-              },
-            },
-          });
-          await writer.put('evidence_span', span);
-          evidenceIds.push(evidenceId);
-        }
+      for (const span of spans) {
+        if (await writer.get('evidence_span', span.id))
+          throw new Error('Evidence identity already exists.');
+        await writer.put('evidence_span', span);
       }
-      // A reviewed transcript statement is not proof of current use or a clinician-issued prescription.
-      await writer.put(
-        'health_observation',
-        HealthObservationSchema.parse({
-          ...metadata,
-          id,
-          provenance: {
-            ...metadata.provenance,
-            sourceRecordIds: [...sourceRecordIds, ...evidenceIds],
-          },
-          observationKind: 'other',
-          concept:
-            candidate.kind === 'medication'
-              ? 'encounter_medication_statement'
-              : 'encounter_plan',
-          value: {
-            kind: 'text',
-            text:
-              candidate.text +
-              (candidate.dosageInstruction
-                ? '\n' + candidate.dosageInstruction
-                : ''),
-          },
-        }),
-      );
-      recordIds.push(id);
+      await writer.put('health_observation', observation);
+      recordIds.push(observation.id);
     }
     if (readLong) await readLong(writer, sql, pending, checkCurrent);
     await writer.putSyncCheckpoint({
