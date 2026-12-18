@@ -15,7 +15,7 @@ test('Daily states who renders the facts without priming a particular selection'
   expect(system).toMatchObject({
     role: 'system',
     content: expect.stringContaining(
-      'The app renders exact values, units, times, and sources',
+      'The app shows values, units, dates, times and sources; do not repeat them.',
     ),
   });
   expect(system.content).toContain('evidenceIndexes');
