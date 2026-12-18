@@ -1,4 +1,8 @@
-import { labels, comparisonText } from './healthContextDisplay';
+import {
+  labels,
+  comparisonText,
+  type HealthEvidenceFormatting,
+} from './healthContextDisplay';
 import { t } from '../../i18n';
 import { formatLocaleDateTime } from '../../i18n/dateDisplay';
 import type { projectHealthContext } from '../../healthEvidence/healthContext/projection';
@@ -9,6 +13,7 @@ import type { HealthContextScope } from '../../healthEvidence/healthContext/scop
 export function presentHealthQuantities(
   projected: ReturnType<typeof projectHealthContext>,
   scope: HealthContextScope,
+  display?: HealthEvidenceFormatting,
 ): EvidenceSourceDetailSection[] {
   return projected.quantities.map((series, index) => {
     const step =
@@ -16,9 +21,36 @@ export function presentHealthQuantities(
     const mean = step
       ? series.meanRecordedDailySampleSum
       : series.meanOfRecordedDailyMeans;
+    const quantity = (amount: number | null | undefined) =>
+      display
+        ? typeof amount === 'number'
+          ? display.quantity(series.concept, amount, series.unit)
+          : undefined
+        : `${amount} ${series.unit}`;
+    const range = (
+      lower: number | null | undefined,
+      upper: number | null | undefined,
+    ) => {
+      if (!display) return `${lower} ~ ${upper} ${series.unit}`;
+      if (lower == null || upper == null || lower > upper) return;
+      const low = quantity(lower);
+      const high = quantity(upper);
+      if (low === undefined || high === undefined) return;
+      if (low === high)
+        return lower === upper
+          ? low
+          : t('healthContextCopy.aggregatedApproximation', { value: low });
+      return `${low} ~ ${high}`;
+    };
+    const sampleRange = range(series.minimumSample, series.maximumSample);
+    const latest = series.latest && quantity(series.latest.amount);
+    const comparison = comparisonText(series, display);
     return {
       title: t('healthContextCopy.sourceTitle', {
-        label: labels[series.concept] ?? series.concept,
+        label:
+          display?.label(series.concept) ??
+          labels[series.concept] ??
+          series.concept,
         index: index + 1,
       }),
       rows: [
@@ -39,11 +71,11 @@ export function presentHealthQuantities(
           label: step
             ? t('healthContextCopy.meanDailySampleSum')
             : t('healthContextCopy.meanDailyMeans'),
-          value: `${mean} ${series.unit}`,
+          value: quantity(mean) ?? t('healthContextCopy.noCalculation'),
         },
         {
           label: t('healthContextCopy.sampleRange'),
-          value: `${series.minimumSample} ~ ${series.maximumSample} ${series.unit}`,
+          value: sampleRange ?? t('healthContextCopy.noCalculation'),
         },
         ...(series.activityContext?.map(group => ({
           label: t(
@@ -53,7 +85,12 @@ export function presentHealthQuantities(
                 ? 'healthContextCopy.noWorkoutOverlap'
                 : 'healthContextCopy.activityUnknown',
           ),
-          value: `${group.minimum} ~ ${group.maximum} ${series.unit} ${t('healthContextCopy.countValue', { count: group.samples })}`,
+          value: [
+            range(group.minimum, group.maximum),
+            t('healthContextCopy.countValue', { count: group.samples }),
+          ]
+            .filter(value => value !== undefined)
+            .join(' '),
         })) ?? []),
         ...(series.activityContext
           ? [
@@ -63,19 +100,19 @@ export function presentHealthQuantities(
               },
             ]
           : []),
-        ...(series.latest
+        ...(series.latest && latest !== undefined
           ? [
               {
                 label: t('healthContextCopy.latestMeasurement'),
-                value: `${series.latest.amount} ${series.unit} ${formatLocaleDateTime(new Date(series.latest.occurredAt), 'ko-KR', { timeZone: scope.window.timeZone })}`,
+                value: `${latest} ${formatLocaleDateTime(new Date(series.latest.occurredAt), 'ko-KR', { timeZone: scope.window.timeZone })}`,
               },
             ]
           : []),
-        ...(series.comparison.difference !== null
+        ...(comparison
           ? [
               {
                 label: t('healthContextCopy.comparisonWeek'),
-                value: comparisonText(series),
+                value: comparison,
               },
             ]
           : []),

@@ -130,6 +130,12 @@ const enumLabels: Record<string, Record<string, string>> = {
   system: { healthkit: t('evidenceValue.enumLabels.system.healthkit') },
 };
 
+/** The viewer can distinguish an actual translation from a raw storage ID. */
+export function knownEvidenceConceptLabel(concept: string): string | undefined {
+  const labels = enumLabels.concept!;
+  return Object.hasOwn(labels, concept) ? labels[concept] : undefined;
+}
+
 export function visibleValue(value: unknown, key?: string): string | undefined {
   if (value === null || value === undefined) return undefined;
   if (typeof value === 'string') {

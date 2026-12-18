@@ -1,5 +1,5 @@
 import { formatLocaleDateTime } from '../../i18n/dateDisplay';
-import { stages } from './healthContextDisplay';
+import { stages, type HealthEvidenceFormatting } from './healthContextDisplay';
 import { presentHealthQuantities } from './healthQuantityPresentation';
 import type { HealthContextReport } from '../../healthEvidence/healthContext/types';
 import { projectHealthContext } from '../../healthEvidence/healthContext/projection';
@@ -14,11 +14,13 @@ export function presentHealthContextDocument(
     EvidenceSourceDocument,
     { sourceKind: 'health_context_period' }
   >,
+  display?: HealthEvidenceFormatting,
 ) {
   return presentHealthContext(
     document.scope,
     document.report,
     document.filterRedacted,
+    display,
   );
 }
 
@@ -27,6 +29,7 @@ export function presentHealthContext(
   scope: HealthContextScope,
   report: HealthContextReport,
   filterRedacted = false,
+  display?: HealthEvidenceFormatting,
 ): readonly EvidenceSourceDetailSection[] {
   const typed = report.typedHeartRate;
   if (typed && typed.category === scope.window.typedHeartRateCategory) {
@@ -45,7 +48,10 @@ export function presentHealthContext(
           },
           {
             label: t('healthContextCopy.heartRate'),
-            value: `${new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 2 }).format(typed.meanBpm)} BPM`,
+            value: display
+              ? (display.quantity('heart_rate', typed.meanBpm, typed.unit) ??
+                t('healthContextCopy.noCalculation'))
+              : `${new Intl.NumberFormat('ko-KR', { maximumFractionDigits: 2 }).format(typed.meanBpm)} BPM`,
           },
           {
             label: t('healthContextCopy.sampleCount'),
@@ -79,7 +85,7 @@ export function presentHealthContext(
       ],
     },
   ];
-  result.push(...presentHealthQuantities(projected, scope));
+  result.push(...presentHealthQuantities(projected, scope, display));
   for (const medication of report.doseHistory ? [] : report.medications)
     result.push({
       title: medication.name,
@@ -175,14 +181,26 @@ export function presentHealthContext(
           value:
             projected.sleep.meanRecordedDailyMinutes === null
               ? t('healthContextCopy.noCalculation')
-              : t('healthContextCopy.minutesValue', {
-                  minutes: projected.sleep.meanRecordedDailyMinutes,
-                }),
+              : display
+                ? (display.quantity(
+                    'sleep',
+                    projected.sleep.meanRecordedDailyMinutes,
+                    'min',
+                  ) ?? t('healthContextCopy.noCalculation'))
+                : t('healthContextCopy.minutesValue', {
+                    minutes: projected.sleep.meanRecordedDailyMinutes,
+                  }),
         },
         ...Object.entries(projected.sleep.stageMinutes).map(
           ([stage, minutes]) => ({
-            label: stages[stage] ?? stage,
-            value: t('healthContextCopy.minutesValue', { minutes }),
+            label:
+              display && !Object.hasOwn(stages, stage)
+                ? t('healthContextCopy.unsupportedStage')
+                : (stages[stage] ?? stage),
+            value: display
+              ? (display.quantity('sleep', minutes, 'min') ??
+                t('healthContextCopy.noCalculation'))
+              : t('healthContextCopy.minutesValue', { minutes }),
           }),
         ),
         {
