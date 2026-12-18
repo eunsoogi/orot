@@ -54,6 +54,9 @@ export const reviewedScreenObservers = {
   'src/aiFeatures/integration/ownedHealthPatternRoute.ts': 'lock phase',
   'src/aiFeatures/integration/useEvidenceSourceDetailRead.ts': 'pending phase',
   'src/healthkit/WorkoutHeartRateAction.tsx': 'lock phase',
+  // Release one deferred read for a committed mirror deletion, only for its current owner.
+  // Without that receipt, returning to the app neither clears nor fetches a chart.
+  'src/healthkit/recordsObservationCommits.ts': 'phase',
   // Actual protected-data loss retires pending reads and Retry, not settled charts.
   // Ordinary phase events do not change the chart or start another read.
   'src/healthkit/useHealthRecordsMonthRead.ts': 'execution',
