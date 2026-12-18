@@ -5,7 +5,12 @@ import {
   mealNutritionTotals,
   type MealMenuItem,
 } from '@orot/domain';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import {
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native';
 import { searchLocalMealFoods } from '../localMealFoodSearch';
 import { mealFoodServingLabel } from '../mealFoodDisplay';
 import { measuredMealPortion } from '../mealFoodPortion';
@@ -54,9 +59,8 @@ function rawFood(
 }
 
 test('search shows the original volume basis with mL', async () => {
-  jest
-    .mocked(searchLocalMealFoods)
-    .mockResolvedValue([rawResult('녹차_추출', '100ml', 2)]);
+  const tea = rawResult('녹차_추출', '100ml', 2);
+  jest.mocked(searchLocalMealFoods).mockResolvedValue([tea]);
   await render(
     <MealFoodSearchPanel
       disabled={false}
@@ -73,8 +77,8 @@ test('search shows the original volume basis with mL', async () => {
   const result = await screen.findByRole('button', {
     name: '녹차_추출, 100 mL, 2킬로칼로리',
   });
-  expect(result).toHaveTextContent('100 mL');
-  expect(result).toHaveTextContent('2 kcal');
+  expect(within(result).getByText('100 mL')).toBeVisible();
+  expect(within(result).getByText('2 kcal')).toBeVisible();
   expect(screen.queryByText(/공공 DB/)).toBeNull();
 });
 
