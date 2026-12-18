@@ -40,8 +40,8 @@ jest.mock(
 const conversationProvider = 'conversation-feature-model-provider';
 const conversationModel = 'conversation-feature-model-model';
 const responsesLabel = 'OpenAI API (Responses)';
-const geminiLabel = 'Gemini API (Generate Content)';
-const decisionsLabel = 'Gemini API (Decisions)';
+const geminiLabel = 'Google Cloud API (Generate Content)';
+const decisionsLabel = 'Google Cloud API (Decisions)';
 const syntheticModel = 'custom-openai-synthetic';
 const route = () => featureSettingsRoute(true);
 
@@ -49,7 +49,11 @@ test('conversation names API providers without a usable key and classification h
   await voiceSettingsStore.setAccountKey('');
   const view = await render(route());
   await waitFor(() => {
-    for (const label of [responsesLabel, geminiLabel, 'Claude API (Messages)'])
+    for (const label of [
+      responsesLabel,
+      geminiLabel,
+      'Anthropic API (Messages)',
+    ])
       expect(systemChoices(conversationProvider)).toContainEqual(
         expect.objectContaining({ label, disabled: true }),
       );
@@ -61,9 +65,9 @@ test('conversation names API providers without a usable key and classification h
     const labels = systemChoices(feature + '-feature-model-provider').map(
       ({ label }) => label,
     );
-    expect(labels.filter(label => label.startsWith('Gemini API'))).toEqual([
-      decisionsLabel,
-    ]);
+    expect(
+      labels.filter(label => label.startsWith('Google Cloud API')),
+    ).toEqual([decisionsLabel]);
   }
   await view.unmount();
 });

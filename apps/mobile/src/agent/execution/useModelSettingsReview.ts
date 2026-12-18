@@ -1,3 +1,4 @@
+import { apiKeyRecipientDisplayName } from '../../providers/apiKey/apiKeyProviderRegistry';
 import { canDiscloseAnalysisPhoto } from './analysisPhotoScope';
 import type { ReviewedModelInputs } from './settingsConsentCatalog';
 import { canDiscloseDirectPhoto } from './directPhotoConsentScope';
@@ -34,6 +35,11 @@ export function disclosureFor(
     : 'Europe PMC';
   if (!remote && !search?.medical) return null;
   if (!recipient) throw new Error('Unknown transmission recipient');
+  const recipientLabel = apiKeyRecipientDisplayName(recipient);
+  const displayTarget = {
+    recipient: recipientLabel,
+    model: option.displayName,
+  };
   const copy = remote
     ? [
         slot === 'calendar'
@@ -44,34 +50,23 @@ export function disclosureFor(
   if (remote && slot === 'conversation' && mealRecords)
     copy.push(t('modelSettings.consentMealRecords'));
   if (analysisPhotos && slot === 'conversation' && remote)
-    copy.push(
-      t('modelSettings.consentAnalysisPhotos', {
-        recipient,
-        model: option.displayName,
-      }),
-    );
+    copy.push(t('modelSettings.consentAnalysisPhotos', displayTarget));
   if (photoDisclosed)
-    copy.push(
-      t('ragConversation.photo.imageSettingsConsent', {
-        recipient,
-        model: option.displayName,
-      }),
-    );
+    copy.push(t('ragConversation.photo.imageSettingsConsent', displayTarget));
   if (selectedFile)
     copy.push(
-      t('ragConversation.file.settingsConsentDisclosure', {
-        recipient,
-        model: option.displayName,
-      }),
+      t('ragConversation.file.settingsConsentDisclosure', displayTarget),
     );
   const jointWeb = slot === 'conversation' && remote && search?.web;
   if (jointWeb) {
-    copy.push(t('modelSettings.consentJointWeb', { recipient }));
+    copy.push(
+      t('modelSettings.consentJointWeb', { recipient: recipientLabel }),
+    );
   }
   if (calendar)
     copy.push(
       t('modelSettings.consentJointCalendar', {
-        recipient: calendar.calendarRecipient,
+        recipient: apiKeyRecipientDisplayName(calendar.calendarRecipient),
         model: calendar.calendarModel,
       }),
     );

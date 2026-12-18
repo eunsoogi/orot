@@ -161,6 +161,7 @@
 		33125F96DD23032175139352 /* RecordingExportUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 38F894914E4F39E9162E577E /* RecordingExportUITests.swift */; };
 		332AA54B93E428EC915A3358 /* SafeAreaNavigationUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9FACEC716BCC3F92395DE35 /* SafeAreaNavigationUITests.swift */; };
 		3A75AFBE5AEA25C67C0B75F1 /* HealthImportUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A804856FDBE326F89B7A06E2 /* HealthImportUITests.swift */; };
+		38ABFD8980E69F33FA7E2F42 /* HealthImportOrdinaryChartUITestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 956FC64656B6AE1647A091CB /* HealthImportOrdinaryChartUITestSupport.swift */; };
 		97D84E5C6AFD47909CF74B1E /* HealthImportWorkoutUITestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = E217A20685B0482A94BD9381 /* HealthImportWorkoutUITestSupport.swift */; };
 		B8610F0A002770AF00000003 /* HealthImportWorkoutDeadlineUITestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8610F0A002770AF00000004 /* HealthImportWorkoutDeadlineUITestSupport.swift */; };
 		3C2DFD796C9A4F21AC3A1BC9 /* ConversationHistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 096C35CA6C954504BBDBCD04 /* ConversationHistoryView.swift */; };
@@ -871,6 +872,7 @@
 		DA117E000000000000000002 /* DailyReportEntryUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DailyReportEntryUITests.swift; sourceTree = "<group>"; };
 		DA117E000000000000000004 /* DailyReportLoadingUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DailyReportLoadingUITests.swift; sourceTree = "<group>"; };
 		A804856FDBE326F89B7A06E2 /* HealthImportUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HealthImportUITests.swift; sourceTree = "<group>"; };
+		956FC64656B6AE1647A091CB /* HealthImportOrdinaryChartUITestSupport.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HealthImportOrdinaryChartUITestSupport.swift; sourceTree = "<group>"; };
 		E217A20685B0482A94BD9381 /* HealthImportWorkoutUITestSupport.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HealthImportWorkoutUITestSupport.swift; sourceTree = "<group>"; };
 		B8610F0A002770AF00000004 /* HealthImportWorkoutDeadlineUITestSupport.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HealthImportWorkoutDeadlineUITestSupport.swift; sourceTree = "<group>"; };
 		EB6A98B486C24C3DAAFCCB02 /* SettingsDisplayModeUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SettingsDisplayModeUITests.swift; sourceTree = "<group>"; };
@@ -1946,6 +1948,7 @@
 				740703467F7A488F909E33F198B5E669 /* ScheduleCalendarAdaptiveLayoutUITestConditions.swift */,
 				FC32B0D5D9C44392BAD164E491F78A1F /* ScheduleCalendarUITests.swift */,
 				A804856FDBE326F89B7A06E2 /* HealthImportUITests.swift */,
+				956FC64656B6AE1647A091CB /* HealthImportOrdinaryChartUITestSupport.swift */,
 				E217A20685B0482A94BD9381 /* HealthImportWorkoutUITestSupport.swift */,
 				B8610F0A002770AF00000004 /* HealthImportWorkoutDeadlineUITestSupport.swift */,
 				B7C259AAC16CCD6C7552AA96 /* UnifiedImportUITests.swift */,
@@ -2775,6 +2778,7 @@
 				BCE683BFF6DE47F6B69A41AADB62634C /* ScheduleCalendarAdaptiveLayoutUITestConditions.swift in Sources */,
 				C588B7000ADF488292FE20DEF531275E /* ScheduleCalendarUITests.swift in Sources */,
 				3A75AFBE5AEA25C67C0B75F1 /* HealthImportUITests.swift in Sources */,
+				38ABFD8980E69F33FA7E2F42 /* HealthImportOrdinaryChartUITestSupport.swift in Sources */,
 				97D84E5C6AFD47909CF74B1E /* HealthImportWorkoutUITestSupport.swift in Sources */,
 				B8610F0A002770AF00000003 /* HealthImportWorkoutDeadlineUITestSupport.swift in Sources */,
 				2617EEBD123782A50D4560DE /* UnifiedImportUITests.swift in Sources */,

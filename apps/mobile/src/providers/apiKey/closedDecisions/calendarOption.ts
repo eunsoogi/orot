@@ -20,7 +20,7 @@ import { catalogDecisionsModel, geminiDecisionsProvider } from './identity';
 
 export const geminiCalendarFamily = {
   id: 'gemini-decisions',
-  label: 'Gemini API (Decisions)',
+  label: 'Google Cloud API (Decisions)',
 } as const;
 
 const descriptor = () => apiKeyProviderDescriptor(geminiDecisionsProvider);
