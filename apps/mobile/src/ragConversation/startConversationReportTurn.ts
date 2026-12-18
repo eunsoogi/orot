@@ -11,6 +11,7 @@ import { entryIntentSender } from './entryIntentSender';
 import { todayIdentity } from '../aiFeatures/integration/dailyReportTodayIdentity';
 import { t } from '../i18n';
 import type { DailyReportIdentity } from '@orot/domain';
+import type { DailyReportRegeneration } from '../aiFeatures/integration/conversationIntent';
 
 /** A live report choice submits one owned turn, using the same transcript, consent and cancellation. */
 function prepareConversationReportTurn(
@@ -20,6 +21,7 @@ function prepareConversationReportTurn(
   notificationIdentity?: DailyReportIdentity,
   origin?: 'direct-user-tap',
   options?: ConversationChoiceOptions,
+  regenerate?: DailyReportRegeneration,
 ) {
   if (!isCurrent()) return;
   const snapshot = store.getSnapshot();
@@ -27,6 +29,13 @@ function prepareConversationReportTurn(
   if (!session || !canSelectConversationChoice(store, session, options)) return;
   const today = todayIdentity();
   if (notificationIdentity && notificationIdentity.key !== today?.key) return;
+  if (
+    regenerate &&
+    (origin !== 'direct-user-tap' ||
+      notificationIdentity ||
+      regenerate.context.identity.key !== today?.key)
+  )
+    return;
   const reportRequest = notificationIdentity ?? today;
   if (!reportRequest) {
     store.setError(session.id, t('dailyReport.entryError'));
@@ -41,13 +50,31 @@ function prepareConversationReportTurn(
     notificationIdentity || !origin || AppState.currentState !== 'active'
       ? undefined
       : captureDailyReportMemoryTap();
+  const regeneration = regenerate && {
+    identity: regenerate.context.identity,
+    runId: regenerate.runId,
+    revision: regenerate.revision,
+  };
+  // Freeze the demonstrated head in the live sender only; the session entry
+  // never lends this action to a restored report, manual prompt, or reminder.
+  const send: ConversationScreenProps['onSend'] = regeneration
+    ? (question, history, signal, observer, context) =>
+        context?.intent === 'daily-report' &&
+        context.directDailyReportRequest === true &&
+        context.reportRequest?.key === regeneration.identity.key
+          ? sender(question, history, signal, observer, {
+              ...context,
+              regenerateDailyReport: regeneration,
+            })
+          : Promise.resolve({ status: 'failure', kind: 'cancelled' })
+    : sender;
   return {
     sessionId: session.id,
     prompt: t('dailyReport.title'),
     sender: entryIntentSender(
       store,
       session.id,
-      sender,
+      send,
       'shortcut',
       notificationIdentity ? undefined : origin,
       tap,

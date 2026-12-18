@@ -1,6 +1,7 @@
 import type { JsonObject } from '@orot/model-runtime';
 import type {
   EvidenceBatch,
+  EvidenceCoverage,
   EvidenceSearchRequest,
   ExternalMedicalQueryConsentPort,
   ExternalMedicalQueryConsentRequest,
@@ -12,12 +13,33 @@ import type {
 } from './externalMedicalEvidence';
 import { EUROPE_PMC_SOURCE_ID } from './literatureQueryGuidance';
 
+const unavailableGap = 'Europe PMC was unavailable; no publications were retrieved.';
+
+/** Matches only the closed, body-free result produced after authorized dispatch. */
+export function isUnavailableLiteratureCoverage(value: EvidenceCoverage): boolean {
+  return (
+    value.sourceKind === 'external_medical' &&
+    value.searchedSourceIds.length === 1 &&
+    value.searchedSourceIds[0] === EUROPE_PMC_SOURCE_ID &&
+    value.gaps.length === 1 &&
+    value.gaps[0] === unavailableGap &&
+    value.returnedCount === 0 &&
+    value.truncated &&
+    value.requestedTimeRange === undefined &&
+    value.coveredTimeRange === undefined &&
+    value.selectionMethod === undefined &&
+    value.nextCursor === undefined &&
+    value.unavailable === undefined
+  );
+}
+
 /** Keeps the exact approved query in a one-shot live closure; no approval token is persisted. */
 export function createExternalMedicalAuthorization(options: {
   service: EuropePmcEvidenceServicePort;
   consent: ExternalMedicalQueryConsentPort;
   parse(value: unknown): JsonObject | undefined;
   unavailable(request: EvidenceSearchRequest): boolean;
+  retainUnavailableCoverage?: true;
   toBatch(publications: readonly EuropePmcAdapterPublication[], limit: number): EvidenceBatch;
 }) {
   return async (request: EvidenceSearchRequest): Promise<PreparedEvidenceSearch> => {
@@ -86,8 +108,26 @@ export function createExternalMedicalAuthorization(options: {
           });
           if (controller.signal.aborted || !current() || result.status === 'consent_required')
             return { status: 'consent_required' };
-          if (result.status === 'unavailable')
-            throw new Error('The external query was unavailable.');
+          if (result.status === 'unavailable') {
+            if (!options.retainUnavailableCoverage)
+              throw new Error('The external query was unavailable.');
+            // Preserve a known retrieval failure, never an empty successful
+            // result, after the same query and revocation fence have passed.
+            return {
+              items: [],
+              conflicts: [],
+              coverage: [
+                {
+                  sourceKind: 'external_medical',
+                  searchedSourceIds: [EUROPE_PMC_SOURCE_ID],
+                  gaps: [unavailableGap],
+                  truncated: true,
+                  resultLimit: limit,
+                  returnedCount: 0,
+                },
+              ],
+            };
+          }
           return options.toBatch(result.status === 'available' ? result.publications : [], limit);
         } finally {
           signal.removeEventListener('abort', abort);

@@ -2,6 +2,7 @@ import type { LanguageModelRequest } from '@orot/model-runtime';
 import { availableEvidenceTools } from './initialEvidenceSearch';
 import { evidenceToolInScope } from './researchAvailability';
 import { validLocalActions } from './actionContracts';
+import { permitsOwnedConsultedTool } from './ownedInitialConsultedRead';
 import type { RuntimeContext } from './runtimeContext';
 import type { WorkflowState } from './state';
 
@@ -17,6 +18,7 @@ export function scopedToolOffers<TResult>(
   const ordered = request.conversationPrefix !== undefined;
   const reads = availableEvidenceTools(context.options, state).filter(
     (tool) =>
+      permitsOwnedConsultedTool(context, tool) &&
       (!requiredKind || tool.sourceKind === requiredKind) &&
       (!ordered || evidenceToolInScope(execution.allowedScope, tool)),
   );

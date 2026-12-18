@@ -37,43 +37,36 @@ export function dailyReadAppleProvider(
           finishReason: 'complete',
         };
       }
-      if (quoted && count === 0) {
+      if (quoted) {
         if (mode === 'invalid-source')
           return {
             text: JSON.stringify({ indexes: [9999] }),
             toolCalls: [],
             finishReason: 'complete',
           };
-        return {
-          text: '',
-          finishReason: 'tool_calls',
-          toolCalls: [
-            {
-              id: 'lookup-1',
-              name: 'local-health-context',
-              arguments: { index: heart },
-            },
-          ],
-        };
-      }
-      if (quoted && count === 1 && mode === 'read')
-        return {
-          text: '',
-          finishReason: 'tool_calls',
-          toolCalls: [
-            {
-              id: 'lookup-2',
-              name: 'local-personal-records',
-              arguments: { index: plan },
-            },
-          ],
-        };
-      if (quoted && count === 2)
+        // Follow actual app offers: the current observation may already be
+        // proven, but a distinct plan read remains eligible.
+        const next = [
+          ['local-health-context', 'lookup-1', heart],
+          ['local-personal-records', 'lookup-2', plan],
+        ] as const;
+        const offered = next.find(([name]) =>
+          serialized.toolNames.includes(name),
+        );
+        if (offered) {
+          const [name, id, readIndex] = offered;
+          return {
+            text: '',
+            finishReason: 'tool_calls',
+            toolCalls: [{ id, name, arguments: { index: readIndex } }],
+          };
+        }
         return {
           text: JSON.stringify({ indexes: [plan, heart, index] }),
           toolCalls: [],
           finishReason: 'complete',
         };
+      }
       if (mode === 'read' && (count === 1 || count === 2)) {
         return {
           text: '',

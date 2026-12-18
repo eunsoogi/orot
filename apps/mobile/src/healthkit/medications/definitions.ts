@@ -11,7 +11,7 @@ import { medicationDefinitionId, preserveIngestedAt } from './syncIdentity';
 
 /** Applies observed definitions; callers hold deletions until the related dose scope is durable. */
 export async function applyDefinitionSnapshot(
-  repository: MedicationRepository,
+  repository: Pick<MedicationRepository, 'transaction'>,
   result: HealthKitMedicationQueryResult,
   now: () => string,
   allowDeletions = true,

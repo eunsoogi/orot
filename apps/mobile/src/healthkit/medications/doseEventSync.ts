@@ -14,6 +14,12 @@ import {
 } from './syncTypes';
 import { mapDoseEvent } from './doseEventMapper';
 import { doseEventId, preserveIngestedAt } from './syncIdentity';
+import {
+  guardRecoveredDoseCommit,
+  isCompositeDoseCursor,
+  isRejectedMedicationDoseAnchor,
+  type MedicationDoseRecoveryAttempt,
+} from './doseAnchorRecovery';
 
 const pageRequest = {
   feature: 'medications',
@@ -31,22 +37,57 @@ export async function syncDoseEventChanges(
   retainedConcepts: readonly string[] = [],
   measureCommit?: MeasureHealthSyncOperation,
   markUpsertsCommitted?: (pending: boolean) => void,
+  doseRecovery?: MedicationDoseRecoveryAttempt,
 ): Promise<MedicationSyncResult['doseEvents']> {
   let cursor = checkpoint?.value ?? null;
   let upserted = 0;
   let deleted = 0;
   let cursorAdvanced = false;
   let pageCount = 0;
+  const recovery =
+    !replay && isCompositeDoseCursor(cursor) ? doseRecovery?.fence : undefined;
+  let recovering = false;
+
+  const checkRecovery = async () => {
+    if (!recovery) throw new Error('Medication recovery owner is missing.');
+    await repository.transaction((_writer, sql) => recovery.check(sql, cursor));
+  };
 
   while (true) {
-    const result = await healthKit.querySampleChanges({
+    if (recovering) {
+      await checkRecovery();
+      recovery?.requireCurrent();
+    }
+    const request = {
       ...pageRequest,
       cursor,
       ...(replay && pageCount === 0 ? { resetAnchor: true } : {}),
+      ...(recovering ? { freezeMedicationDoseScope: true as const } : {}),
       ...(pageCount === 0 && retainedConcepts.length > 0
         ? { medicationConceptIdentifiers: retainedConcepts }
         : {}),
-    });
+    };
+    const result = await healthKit
+      .querySampleChanges(request)
+      .catch(async error => {
+        if (
+          pageCount !== 0 ||
+          !recovery ||
+          !isRejectedMedicationDoseAnchor(error)
+        )
+          throw error;
+        await checkRecovery();
+        recovery.requireCurrent();
+        recovering = true;
+        doseRecovery?.rememberCheckpoint(cursor);
+        // Send the same opaque composite and retained concepts. Native drops
+        // only its inner anchor; the same medication scope policy still applies.
+        return healthKit.querySampleChanges({
+          ...request,
+          resetAnchor: true,
+          freezeMedicationDoseScope: true,
+        });
+      });
     if (result.status !== 'completed' || result.availability !== 'available') {
       return {
         status: pageCount === 0 ? 'notRun' : 'partial',
@@ -55,7 +96,12 @@ export async function syncDoseEventChanges(
         cursorAdvanced,
       };
     }
-    if (result.hasMore && result.cursor === cursor) {
+    if (recovering && !isCompositeDoseCursor(result.cursor))
+      throw new Error('Medication replay did not return a scoped cursor.');
+    if (
+      (result.hasMore || (recovering && pageCount === 0)) &&
+      result.cursor === cursor
+    ) {
       throw new Error(
         'HealthKit returned a full dose-event page without advancing its cursor.',
       );
@@ -66,15 +112,17 @@ export async function syncDoseEventChanges(
       result,
       cursor,
       now,
-      replay,
-      !replay || checkpoint === null,
+      replay || recovering,
+      (!replay || checkpoint === null) && !recovering,
       measureCommit,
       markUpsertsCommitted,
+      recovering ? recovery : undefined,
     );
     upserted += changes.upserted;
     deleted += changes.deleted;
     cursorAdvanced ||= changes.cursorAdvanced;
     cursor = result.cursor ?? cursor;
+    if (recovering) doseRecovery?.rememberCheckpoint(cursor);
     pageCount += 1;
     if (!result.hasMore) {
       return { status: 'completed', upserted, deleted, cursorAdvanced };
@@ -94,6 +142,7 @@ async function applyDoseEventPage(
   allowBatchInsert: boolean,
   measureCommit?: MeasureHealthSyncOperation,
   markUpsertsCommitted?: (pending: boolean) => void,
+  recovery?: MedicationDoseRecoveryAttempt['fence'],
 ): Promise<{ upserted: number; deleted: number; cursorAdvanced: boolean }> {
   const ingestedAt = now();
   const candidates = result.addedSamples.map(sample =>
@@ -119,7 +168,13 @@ async function applyDoseEventPage(
   const cursorAdvanced = nextCursor !== null && nextCursor !== previousCursor;
   let upserted = 0;
   let deleted = 0;
-  if (candidates.length === 0 && deletedIds.size === 0 && !cursorAdvanced) {
+  recovery?.requireCurrent();
+  if (
+    candidates.length === 0 &&
+    deletedIds.size === 0 &&
+    !cursorAdvanced &&
+    !recovery
+  ) {
     return { upserted, deleted, cursorAdvanced: false };
   }
 
@@ -139,11 +194,15 @@ async function applyDoseEventPage(
     if (advance && (await measureHealthSyncOperation(measureCommit, advance)))
       return { upserted: 0, deleted: 0, cursorAdvanced: true };
   }
+  const commitOwner = recovery
+    ? guardRecoveredDoseCommit(repository, recovery)
+    : repository;
   let covered = false;
   await measureHealthSyncOperation(measureCommit, () =>
     commitHealthKitChanges(
-      repository,
+      commitOwner,
       async (writer, sql, beforeBatchInsert) => {
+        if (recovery) await recovery.check(sql, previousCursor);
         // An explicit first import still resets the native anchor. Only a
         // true replay, deletion page or existing ID keeps the typed path.
         const inserted =
@@ -166,6 +225,7 @@ async function applyDoseEventPage(
         for (const id of deletedIds) {
           if (await writer.delete('dose_event', id)) deleted += 1;
         }
+        recovery?.requireCurrent();
         if (cursorAdvanced && nextCursor) {
           await writer.putSyncCheckpoint({
             key: DOSE_EVENT_CHECKPOINT_KEY,
@@ -173,6 +233,7 @@ async function applyDoseEventPage(
             updatedAt: now(),
           });
         }
+        recovery?.requireCurrent();
         return deleted;
       },
       () => {

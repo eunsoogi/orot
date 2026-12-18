@@ -4,6 +4,7 @@ import type { DailyReportIdentity } from '@orot/domain';
 import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
 import type { RagConversationOutcome } from '../../ragConversation/outcome';
 import type { createDailyReportFeature } from './dailyReportFeature';
+import type { ConversationEntryContext } from './conversationIntent';
 import type { createDailyReportSourceResolver } from './dailyReportSources';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import { captureEvidenceSources } from './captureEvidenceSources';
@@ -22,6 +23,7 @@ export function createConversationDailyReport(input: {
     signal: AbortSignal,
     observer?: RagConversationObserver,
     directUserRequest = false,
+    regenerate?: ConversationEntryContext['regenerateDailyReport'],
   ): Promise<RagConversationOutcome> => {
     if (signal.aborted) return { status: 'failure', kind: 'cancelled' };
     const release = input.feature.retain(identity);
@@ -32,12 +34,25 @@ export function createConversationDailyReport(input: {
       if (signal.aborted) return { status: 'failure', kind: 'cancelled' };
       if (prior.status === 'error')
         return { status: 'failure', kind: 'retrieval_failed' };
+      // An explicit regenerate tap can revise only the saved head it displayed.
+      // The writer's expectedRunId guard rechecks this after model work.
+      if (
+        regenerate &&
+        (!directUserRequest ||
+          regenerate.identity.key !== identity.key ||
+          prior.status !== 'saved' ||
+          prior.context.identity.key !== regenerate.identity.key ||
+          prior.runId !== regenerate.runId ||
+          prior.revision !== regenerate.revision)
+      )
+        return { status: 'failure', kind: 'stale_evidence' };
+      const expectedRunId =
+        regenerate?.runId ??
+        (prior.status === 'stale' ? prior.runId : undefined);
       const mode =
-        prior.status === 'stale'
-          ? { kind: 'revise' as const, expectedRunId: prior.runId }
-          : prior.status === 'deleted'
-            ? { kind: 'revise' as const, expectedRunId: null }
-            : { kind: 'reuse_or_generate' as const };
+        expectedRunId !== undefined || prior.status === 'deleted'
+          ? { kind: 'revise' as const, expectedRunId: expectedRunId ?? null }
+          : { kind: 'reuse_or_generate' as const };
       // Only the positive pair attached to the original tap is eligible; never wait for consent here.
       const tap =
         directUserRequest && prior.status !== 'saved'

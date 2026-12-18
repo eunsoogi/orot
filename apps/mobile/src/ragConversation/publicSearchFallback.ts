@@ -1,9 +1,16 @@
 import type { JsonValue } from '@orot/model-runtime';
-import type { TaskResponderInput } from '@orot/agent-runtime';
+import {
+  isUnavailableLiteratureCoverage,
+  type TaskResponderInput,
+} from '@orot/agent-runtime';
 import { publicSearchFailureGaps } from '../aiFeatures/integration/publicSearchFailure';
-import { requestsLiteratureExplanation } from './literatureIntent';
+import {
+  requestsLiteratureExplanation,
+  optionalPossibilityLiteratureRequest,
+} from './literatureIntent';
+import { requestsRoutedPossibilityReport } from './structuredPossibilityReport';
 
-/** Only optional web availability may be missing from a grounded local-record
+/** Only optional public search availability may be missing from a grounded local-record
  * answer. Citation binding, clinical validation and freshness still run normally.
  * No external claim, local coverage gap, conflict or literature request qualifies.
  * An explicitly ranked local sample retains its ordinary bounded scope. */
@@ -51,13 +58,19 @@ export function acceptsLocalPublicSearchFallback(
     ) &&
     external.every(
       entry =>
-        entry.returnedCount === 0 &&
-        entry.searchedSourceIds.length === 1 &&
-        entry.searchedSourceIds[0] === 'public-web' &&
-        entry.gaps.length === 1 &&
-        Object.values(publicSearchFailureGaps).some(
-          gap => gap === entry.gaps[0],
-        ),
+        (isUnavailableLiteratureCoverage(entry) &&
+          requestsRoutedPossibilityReport(input) &&
+          optionalPossibilityLiteratureRequest(
+            input.request,
+            'possibilities',
+          )) ||
+        (entry.returnedCount === 0 &&
+          entry.searchedSourceIds.length === 1 &&
+          entry.searchedSourceIds[0] === 'public-web' &&
+          entry.gaps.length === 1 &&
+          Object.values(publicSearchFailureGaps).some(
+            gap => gap === entry.gaps[0],
+          )),
     )
   );
 }
