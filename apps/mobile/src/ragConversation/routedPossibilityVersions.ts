@@ -25,7 +25,7 @@ const plannerByFresh = {
   [routedPortableEvidenceCorrectionVersion]: '80',
   [routedStagedEvidenceCorrectionVersion]: '82',
 } as const satisfies Record<
-  (typeof freshByPlanner)[keyof typeof freshByPlanner],
+  (typeof freshByPlanner)[keyof typeof freshByPlanner] | '90' | '91',
   PlannerVersion
 >;
 

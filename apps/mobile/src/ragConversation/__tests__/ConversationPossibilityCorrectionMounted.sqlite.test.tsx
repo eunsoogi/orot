@@ -6,7 +6,11 @@ import {
   waitFor,
 } from '@testing-library/react-native';
 import { providerFailure, providerSuccess } from '@orot/model-runtime';
-import type { JsonObject, LanguageModelRequest } from '@orot/model-runtime';
+import type {
+  JsonObject,
+  LanguageModelRequest,
+  LanguageModelResponse,
+} from '@orot/model-runtime';
 import type { LocalActionTool } from '@orot/agent-runtime';
 import { apple } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
@@ -15,7 +19,7 @@ import { serializeAppleRequest } from '../../providers/apple/serializeRequest';
 import { ConversationScreen } from '../ConversationScreen';
 import type { ConversationScreenProps } from '../ConversationScreenProps';
 import { runRagConversationTurn } from '../service';
-import { fixture, response } from '../testSupport/conversationEnvelopeFixtures';
+import { fixture } from '../testSupport/conversationEnvelopeFixtures';
 import { submitPossibilityFixture } from '../testSupport/semanticPossibilityBookmarkFixture';
 import {
   answer,
@@ -35,15 +39,19 @@ const modes = [
   'other-shape',
 ] as const;
 
-function complete(evidenceId: string, body: typeof answer | string) {
+function complete(
+  evidenceId: string,
+  body: typeof answer | string,
+  guided = true,
+) {
   const value: JsonObject = {
     type: 'result',
     value: { answerKind: 'grounded', answer: body },
     citations: [evidenceId],
   };
-  return providerSuccess({
+  return providerSuccess<LanguageModelResponse>({
     text: JSON.stringify(value),
-    structuredOutput: value,
+    ...(guided ? { structuredOutput: value } : {}),
     finishReason: 'complete',
     toolCalls: [],
   });
@@ -100,11 +108,7 @@ test.each(modes)(
           retryable: false,
         });
       if (mode === 'other-shape' && requests.length === 1)
-        return response({
-          type: 'result',
-          value: { answerKind: 'grounded', answer: marker },
-          citations: [item.evidenceId],
-        });
+        return complete(item.evidenceId, marker, false);
       return complete(
         item.evidenceId,
         requests.length === 1 || mode === 'repeated-invalid'
