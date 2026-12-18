@@ -228,9 +228,8 @@ extension WindowPresentationAnchor {
               picker.presentedViewController == nil, !picker.isBeingDismissed
         else { return false }
         let presentedWindow = picker.viewIfLoaded?.window
-        guard presentedWindow === window ||
-                (presentedWindow == nil && picker.presentingViewController?.viewIfLoaded?.window === window)
-        else { return false }
+        let presenterWindow = picker.presentingViewController?.viewIfLoaded?.window
+        guard (presentedWindow ?? presenterWindow) === window else { return false }
 
         picker.dismiss(animated: false, completion: completion)
         return true

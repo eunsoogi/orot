@@ -122,9 +122,11 @@ extension WindowPresentationAnchorIntegrationTests {
         let module = MedicalDocumentImportModule()
         var resolutions: [Any?] = []
         var rejectionCodes: [String] = []
-        module.pickMedicalDocument({ resolutions.append($0) }, rejecter: { code, _, _ in
+        module.pickMedicalDocument { resolved in
+            resolutions.append(resolved)
+        } rejecter: { code, _, _ in
             rejectionCodes.append(code ?? "")
-        })
+        }
 
         let presented = expectation(description: "The actual Files picker is attached")
         let observation = Task { @MainActor in
@@ -153,7 +155,7 @@ extension WindowPresentationAnchorIntegrationTests {
         module.documentPickerWasCancelled(picker)
         module.documentPickerWasCancelled(picker)
         XCTAssertEqual(resolutions.count, 1)
-        XCTAssertTrue(resolutions.first.flatMap { $0 } is NSNull)
+        XCTAssertTrue((resolutions.first ?? nil) is NSNull)
         XCTAssertTrue(rejectionCodes.isEmpty)
     }
 
