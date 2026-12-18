@@ -1,5 +1,6 @@
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { reportOrdinaryPhoneGeometry } from '../../../test-support/reportOrdinaryPhoneGeometry';
+import { requestSharedBack } from '../../../test-support/requestSharedBack';
 import { cleanReviewLeaveState } from '../../routes/testSupport/savedRecordingsRouteAdaptiveTestSupport';
 import {
   edgeResponder,
@@ -112,4 +113,16 @@ test('a newly measured physical sidebar keeps Back and retires the compact gestu
   await act(async () => edge.release());
   expect(controller.getSnapshot().currentRoute.key).toBe(route.key);
   expect(requestBack).not.toHaveBeenCalled();
+});
+
+test('uses the scene accessibility Escape without treating it as a touch on the material edge', async () => {
+  const { controller, route, responder, requestBack } =
+    await mountLibrary('saved-recordings');
+  expect(controller.getSnapshot().currentRoute.key).toBe(route.key);
+  // Both controls coexist. The same surface can reject a center-screen drag
+  // and still accept the separate accessibility Escape event.
+  expect(edgeResponder(responder).claim(100, 36)).toBe(false);
+  await requestSharedBack();
+  expect(await screen.findByTestId('records-title')).toBeVisible();
+  expect(requestBack).toHaveBeenCalledTimes(1);
 });
