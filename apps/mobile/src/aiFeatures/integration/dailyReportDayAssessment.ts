@@ -5,7 +5,11 @@ type Source = Claim['sourceReferences'][number];
 
 /** A primary-card candidate. `followUpText` is a reviewed, safe next-day
  * observation or record tied to the same evidence; it never changes care. */
-export type AssessedClaim = Claim & { followUpText?: string };
+export type AssessedClaim = Claim & {
+  followUpText?: string;
+  /** Canonical stored concept of a compatible personal measurement comparison. */
+  comparisonConcept?: string;
+};
 /** A same-source metric that today's records can (similar) or cannot (gap)
  * place against the person's own recent observations. */
 export type MetricClaim = Claim & { concept: string };
@@ -20,6 +24,34 @@ export const mergeSources = (claims: readonly Claim[]) => [
     ),
   ).values(),
 ];
+
+/** Prefer one distinct comparison per metric family before repeating a family.
+ * This orders whole cited claims: it never merges separate measurements or
+ * ranks clinical risk by the size of unrelated numerical differences. */
+export function prioritizeDailyReportComparisonFamilies<
+  T extends AssessedClaim,
+>(signals: readonly T[]): T[] {
+  const first: T[] = [];
+  const repeated: T[] = [];
+  const seen = new Set<string>();
+  for (const claim of signals) {
+    const concept = claim.comparisonConcept?.replaceAll(' ', '_');
+    // Legacy aliases share a display slot, not a numerical comparator.
+    const family =
+      concept === 'weight'
+        ? 'body_mass'
+        : concept === 'blood_pressure_systolic' ||
+            concept === 'blood_pressure_diastolic'
+          ? 'blood_pressure'
+          : concept;
+    if (family && seen.has(family)) repeated.push(claim);
+    else {
+      first.push(claim);
+      if (family) seen.add(family);
+    }
+  }
+  return [...first, ...repeated];
+}
 
 /** Compare only when same-source history supports it; otherwise lead with an observed fact. */
 export function dailyReportDayLead(input: {
