@@ -201,16 +201,20 @@ async function readSavedCitation(input: SavedCitationInput) {
  * checks it then; reuse validates it in full, and an unusable link is only
  * reported for that link. */
 export function registerSavedSpanCitation(
-  input: SavedCitationInput & {
+  input: Omit<SavedCitationInput, 'sourceReader'> & {
+    readonly sourceReader?: LocalHealthEvidenceRepository;
     readonly registry: LocalEvidenceReferenceRegistry;
   },
 ): EvidenceItem {
-  const { registry, ...saved } = input;
+  const { registry, sourceReader, ...identity } = input;
+  // A Records body registers stored identities only; it never opens a
+  // reader to grant those aliases live model or source privileges.
+  const saved = sourceReader && { ...identity, sourceReader };
   return registry.add({
     reference: savedSpanReference(input.spanId),
     content: '',
     async readSource(signal): Promise<EvidenceSourceReadResult> {
-      if (signal.aborted) return { status: 'unavailable' };
+      if (!saved || signal.aborted) return { status: 'unavailable' };
       try {
         return await (await readSavedCitation(saved)).readSource(signal);
       } catch (error) {
@@ -222,6 +226,7 @@ export function registerSavedSpanCitation(
       }
     },
     async validate(signal) {
+      if (!saved) return false;
       try {
         return await (await readSavedCitation(saved)).validate(signal);
       } catch {
