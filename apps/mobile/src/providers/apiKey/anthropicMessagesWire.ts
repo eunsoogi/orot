@@ -2,7 +2,7 @@ import { anthropicModelCapabilities } from './anthropicModelCapabilities';
 import { declaredContextWindow } from '../selection/contextWindow';
 import type { ToolCall } from '@orot/model-runtime';
 import { providerFailure } from '@orot/model-runtime';
-import type { ApiKeyWireFormat } from './apiKeyProviderTypes';
+import type { ApiKeyWireFormat, ApiModelSummary } from './apiKeyProviderTypes';
 import { parseCitedSearch } from './anthropicSearch';
 import { createAnthropicStreamDecoder } from './anthropicStreamDecoder';
 import { buildAnthropicDocumentRequest } from './apiKeyDocumentRequest';
@@ -68,7 +68,7 @@ export const anthropicMessagesWire: ApiKeyWireFormat = {
       return null;
     // The catalog's lifecycle state is authoritative. An overdue date alone
     // cannot retire a deprecated model that this account can still call.
-    const models = json.data.flatMap(entry =>
+    const models = json.data.flatMap<ApiModelSummary>(entry =>
       isRecord(entry) &&
       entry.type === 'model' &&
       (entry.lifecycle === 'active' || entry.lifecycle === 'deprecated') &&
@@ -76,6 +76,7 @@ export const anthropicMessagesWire: ApiKeyWireFormat = {
         ? [
             {
               id: entry.id,
+              lifecycle: entry.lifecycle,
               ...anthropicModelCapabilities(entry.capabilities),
               ...declaredContextWindow(entry.max_input_tokens),
               displayName:
