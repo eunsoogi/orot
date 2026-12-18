@@ -14,20 +14,26 @@ export function overviewMetricChartData(
       { ...metric, bloodPressure: metric.bloodPressure },
       status,
     );
-  const points = metric.days.map(day => ({
-    x: day.date,
-    value:
+  const points = metric.days.map(day => {
+    const value =
       day.value === null
         ? null
         : isOverviewHeartRate(metric.metric) && metric.unit === 'count/min'
           ? day.value
-          : chartValueForDisplay(metric.metric, day.value, metric.unit),
-    source: t('overview.metricChartSource'),
-    ...(isOverviewHeartRate(metric.metric) && day.range
-      ? { range: day.range }
-      : {}),
-    ...(day.partial ? { partial: true } : {}),
-  }));
+          : chartValueForDisplay(metric.metric, day.value, metric.unit);
+    return {
+      x: day.date,
+      value,
+      ...(value === 0 && day.value !== null && day.value > 0
+        ? { readingValue: day.value }
+        : {}),
+      source: t('overview.metricChartSource'),
+      ...(isOverviewHeartRate(metric.metric) && day.range
+        ? { range: day.range }
+        : {}),
+      ...(day.partial ? { partial: true } : {}),
+    };
+  });
   const recordedDays = points.filter(point => point.value !== null).length;
   const hasPartialCoverage =
     recordedDays < points.length || points.some(point => point.partial);

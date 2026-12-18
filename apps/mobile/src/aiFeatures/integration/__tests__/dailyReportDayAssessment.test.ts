@@ -12,7 +12,7 @@ const metric = (concept: string, text: string, id: string) => ({
   sourceReferences: [ref(id)],
 });
 
-test('a routine day judges the personal pattern and ties next steps to records', () => {
+test('a routine day retains exact comparisons without a generic next-day action', () => {
   const summary = composeDailyReportFocus({
     priority: [],
     candidates: [],
@@ -27,22 +27,12 @@ test('a routine day judges the personal pattern and ties next steps to records',
     ],
   });
   // Keep confirmed comparisons and the cited sleep observation separate.
-  expect(summary.map(item => item.focus)).toEqual([
-    'takeaway',
-    'observation',
-    'follow_up',
-  ]);
-  expect(summary[0]?.text).toContain('체중, 심박수 기록은');
-  expect(summary[0]?.text).toContain('평소 흐름과 비슷해 보여요');
+  expect(summary.map(item => item.focus)).toEqual(['takeaway', 'observation']);
+  expect(summary[0]?.text).toBe('합성 체중 비교 합성 심박수 비교');
   expect(summary[1]?.text).toBe('합성 수면 시간');
   expect(summary[0]?.text).not.toMatch(/정상|건강/);
   expect(summary[0]?.sourceReferences).toEqual([ref('weight'), ref('pulse')]);
   expect(summary[1]?.sourceReferences).toEqual([ref('sleep')]);
-  expect(summary.at(-1)).toMatchObject({
-    focus: 'follow_up',
-    sourceReferences: [ref('weight')],
-  });
-  expect(summary.at(-1)?.text).toContain('체중 측정을 기록');
 });
 
 test('a sparse day presents the measured record without speculating about gaps', () => {
@@ -87,6 +77,13 @@ test('an exception day ranks signals and ties bounded actions to each one', () =
     ],
     similar: () => [metric('심박수', '합성 심박수 비교', 'pulse')],
     gaps: () => [metric('혈압', '합성 혈압 값', 'pressure')],
+    uncompared: () => [
+      {
+        ...metric('체온', '비교하지 않은 범위', 'start'),
+        sourceReferences: [ref('start'), ref('end')],
+      },
+      metric('심박수', '별도로 기록된 심박수', 'measurement'),
+    ],
   });
   const parsed = DailyReportOutputSchema.shape.supportedContext.parse(summary);
   expect(dailyReportMainClaims(parsed, true).map(item => item.focus)).toEqual([
@@ -94,30 +91,45 @@ test('an exception day ranks signals and ties bounded actions to each one', () =
     'change',
     'similar',
     'observation',
-    'follow_up',
+    'observation',
     'follow_up',
     'follow_up',
   ]);
   expect(summary[0]?.text).toBe('합성 누락');
-  // An in-range metric on a signal day is named once, without its value.
+  // A supported comparison keeps its original text and exact citations.
   expect(summary.find(item => item.focus === 'similar')).toEqual({
     focus: 'similar',
-    text: '심박수 기록은 최근 같은 출처의 관측 범위 안이라 평소 흐름과 비슷해 보여요.',
+    text: '합성 심박수 비교',
     sourceReferences: [ref('pulse')],
   });
-  expect(summary.find(item => item.focus === 'observation')).toEqual({
-    focus: 'observation',
-    text: '합성 혈압 값',
-    sourceReferences: [ref('pressure')],
-  });
-  // Reviewed symptom follow-up outranks evidence-tied actions; the bound
-  // keeps the comparison follow-up without adding a missing-history prompt.
-  expect(
-    summary.filter(item => item.focus === 'follow_up').map(item => item.text),
-  ).toEqual(['합성 증상 후속', '합성 복약 기록 행동', '합성 재측정 행동']);
+  expect(summary.filter(item => item.focus === 'observation')).toEqual([
+    {
+      focus: 'observation',
+      text: '합성 혈압 값',
+      sourceReferences: [ref('pressure')],
+    },
+    {
+      focus: 'observation',
+      text: '별도로 기록된 심박수',
+      sourceReferences: [ref('measurement')],
+    },
+  ]);
+  // Keep the reviewed and highest-priority cited actions rather than the comparison follow-up.
+  expect(summary.filter(item => item.focus === 'follow_up')).toEqual([
+    {
+      focus: 'follow_up',
+      text: '합성 증상 후속',
+      sourceReferences: [ref('symptom')],
+    },
+    {
+      focus: 'follow_up',
+      text: '합성 복약 기록 행동',
+      sourceReferences: [ref('dose')],
+    },
+  ]);
 });
 
-test('systolic and diastolic readings are named once as blood pressure', () => {
+test('systolic and diastolic keep independent evidence without a generic visit action', () => {
   const summary = composeDailyReportFocus({
     priority: [],
     candidates: [
@@ -135,13 +147,10 @@ test('systolic and diastolic readings are named once as blood pressure', () => {
     ],
     gaps: () => [],
   });
-  expect(summary[0]?.text).toContain('오늘 혈압 기록은');
-  expect(summary[0]?.text).not.toContain('수축기');
-  // A generic visit reminder is not tomorrow's action.
-  expect(summary.slice(1)).toEqual([
+  expect(summary).toEqual([
     {
-      focus: 'follow_up',
-      text: expect.stringContaining('같은 기기로 혈압 측정을 기록'),
+      focus: 'takeaway',
+      text: '합성 수축기 비교 합성 이완기 비교',
       sourceReferences: [ref('systolic'), ref('diastolic')],
     },
   ]);

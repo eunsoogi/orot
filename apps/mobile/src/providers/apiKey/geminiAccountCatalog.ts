@@ -1,3 +1,4 @@
+import type { ModelCatalogPurpose } from '../modelCatalogLifecycle';
 import {
   beginApiKeyAccountCatalogRefresh,
   readApiKeyAccountCatalog,
@@ -31,6 +32,7 @@ async function cached(
   descriptor: ApiKeyProviderDescriptor,
   credential: ApiKeyConsentCredential,
   state: ApiKeyCatalogState,
+  purpose: ModelCatalogPurpose,
 ): Promise<Catalog> {
   const proof = await readApiKeyAccountCatalog(descriptor, credential);
   const models = proof?.isCurrent() ? proof.models : [];
@@ -38,10 +40,26 @@ async function cached(
     state,
     isCurrent: () => proof?.isCurrent() === true,
     models: models.flatMap(model =>
-      geminiConversationModelSupported(model.id)
-        ? [{ ...model, ...geminiPhotoModelCapabilities(model.id) }]
+      geminiConversationModelSupported(model.id, purpose)
+        ? [
+            {
+              ...textCatalogModel(model),
+              ...geminiPhotoModelCapabilities(model.id),
+            },
+          ]
         : [],
     ),
+  };
+}
+
+/** Do not reuse stored feature flags across evidence revisions. Reapply the
+ * capability for this purpose after reading the exact current account row. */
+function textCatalogModel(model: ApiModelSummary) {
+  const { id, displayName, contextWindowTokens } = model;
+  return {
+    id,
+    displayName,
+    ...(contextWindowTokens !== undefined && { contextWindowTokens }),
   };
 }
 
@@ -53,8 +71,15 @@ export async function loadGoogleAccountCatalog(
   credential: ApiKeyConsentCredential,
   dependencies: ApiKeySelectionDependencies,
 ): Promise<Catalog> {
+  const currentCatalog = (state: ApiKeyCatalogState) =>
+    cached(
+      descriptor,
+      credential,
+      state,
+      dependencies.lifecyclePurpose ?? 'adoption',
+    );
   if (dependencies.explicitRefreshProvider !== descriptor.id)
-    return cached(descriptor, credential, { status: 'ready' });
+    return currentCatalog({ status: 'ready' });
   const ticket = beginApiKeyAccountCatalogRefresh(
     descriptor,
     credential,
@@ -90,7 +115,7 @@ export async function loadGoogleAccountCatalog(
     if (result.kind === 'invalid-key' || result.kind === 'permission')
       await Promise.all([ticket.remember([]), decisions.withdraw()]);
     if (!ticket.current()) return cancelled;
-    return cached(descriptor, credential, {
+    return currentCatalog({
       status: 'failed',
       kind: result.kind,
     });
@@ -98,9 +123,7 @@ export async function loadGoogleAccountCatalog(
   const retained = await ticket.remember(result.models);
   if (decisions.current()) await decisions.publish().catch(() => {});
   if (!ticket.current()) return cancelled;
-  return cached(
-    descriptor,
-    credential,
+  return currentCatalog(
     retained ? { status: 'ready' } : { status: 'failed', kind: 'unavailable' },
   );
 }
@@ -113,7 +136,10 @@ export async function savedGoogleAccountModel(
   id: string,
 ) {
   const proof = await readApiKeyAccountCatalog(descriptor, credential);
-  if (!proof?.isCurrent() || !geminiConversationModelSupported(id)) return;
+  if (!proof?.isCurrent() || !geminiConversationModelSupported(id, 'saved'))
+    return;
   const model = proof.models.find(item => item.id === id);
-  return model ? { model, isCurrent: proof.isCurrent } : undefined;
+  return model
+    ? { model: textCatalogModel(model), isCurrent: proof.isCurrent }
+    : undefined;
 }

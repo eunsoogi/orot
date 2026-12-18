@@ -240,6 +240,7 @@ export function createConversationSummaryIntegration(input: {
               operationSignal,
               observer,
               context.directDailyReportRequest === true,
+              context.regenerateDailyReport,
             )
           : ({ status: 'failure', kind: 'unavailable' } as const);
       return context?.intent === 'health-summary' && !observer?.photoInput

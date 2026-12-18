@@ -17,6 +17,7 @@ import {
   type OverviewDailyReportState as State,
 } from './readOverviewDailyReport';
 
+type Regeneration = Parameters<typeof startConversationReportTurn>[6];
 function shownToday(shown: State, key: string) {
   return (
     shown.status === 'saved' &&
@@ -171,7 +172,7 @@ export function useOverviewDailyReportArtifact(
       session &&
       canSelectConversationChoice(store, session, overviewChoiceOptions),
     );
-  const start = () => {
+  const start = (regenerate?: Regeneration) => {
     if (!canCreate || creating.current || !canAct()) return;
     const operation = startConversationReportTurn(
       store,
@@ -180,6 +181,7 @@ export function useOverviewDailyReportArtifact(
       undefined,
       'direct-user-tap',
       overviewChoiceOptions,
+      regenerate,
     );
     if (!operation) return;
     creating.current = operation;

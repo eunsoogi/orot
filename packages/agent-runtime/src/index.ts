@@ -12,6 +12,7 @@ export { extractTranscriptRecap } from './recap/extract';
 export { runDailyReportWorkflow } from './dailyReportWorkflow';
 export type { RecapExtractionOptions, RecapExtractionOutcome } from './recap/extract';
 export { createProductionChatModel, invokeProductionRequest } from './langchain/production';
+export { isNativeModelSafetyRefusal } from './langchain/chatModelSupport';
 export {
   createLocalRecordQueryService,
   LOCAL_MEMORY_MAX_RESULTS,
@@ -42,6 +43,13 @@ export type {
   EncounterTranscript,
 } from './encounter/contracts';
 export { runMultiAgentWorkflow } from './multiAgent/workflow';
+export { observeUntilAbort } from './multiAgent/operationObservation';
+export { deferEvidenceAdapter } from './multiAgent/modelCallFreshness';
+export {
+  withAuditedLocalStagedCompletion,
+  type AuditedLocalStagedCompletion,
+} from './multiAgent/auditedLocalStagedCompletion';
+export type { AuditedOwnerPeriodProof } from './multiAgent/auditedKnownReadCoverage';
 export {
   bindOwnedLiveFinalizedRequest,
   canPrepareLiveActions,
@@ -60,6 +68,7 @@ export {
   createLocalTranscriptEvidenceTool,
 } from './multiAgent/localQueryEvidence';
 export { createEuropePmcEvidenceSearchTool } from './multiAgent/externalMedicalEvidence';
+export { isUnavailableLiteratureCoverage } from './multiAgent/externalMedicalAuthorization';
 export type {
   EuropePmcAdapterPublication,
   EuropePmcAdapterSearchResult,
@@ -240,3 +249,4 @@ export {
   type ConversationSummaryBound,
 } from './conversationContext/summaryRequest';
 export { prepareConversationContext } from './conversationContext/contextWorkflow';
+export { readStagedConsultedSources } from './multiAgent/stagedConsultedFinal';

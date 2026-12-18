@@ -11,6 +11,7 @@ import { ConversationHistoryFailure } from './conversationHistoryFailure';
 import { createResearchInputTracker } from './researchInputTracker';
 import type { ConversationEntryContext } from './conversationIntent';
 import { explicitConversationLiteratureRoute } from './explicitConversationLiteratureRoute';
+import { optionalPossibilityLiteratureRequest } from '../../ragConversation/literatureIntent';
 
 /** Keep validated history lineage and its current-source fence together while the
  * opening response is pending. On recovery, close its speculative gate and let only
@@ -122,6 +123,16 @@ export async function prepareConversationHistory(
         (dialogueOwner === recoveredOwner ||
           ((await dialogueOwner?.()) ?? true)),
       researchInputs,
+      externalResearchScope: {
+        owner: recoveredOwner,
+        optionalReportLiterature:
+          !route?.hasPhoto &&
+          route?.entry?.entryKey !== 'restored' &&
+          optionalPossibilityLiteratureRequest(
+            route?.question,
+            route?.entry?.intent,
+          ),
+      },
     };
   };
   return {

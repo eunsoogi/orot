@@ -129,3 +129,18 @@ it('permits specifically owned legacy audio without substituting a delegate', as
   );
   expect(voiceSettingsStore.liveCredentials).not.toHaveBeenCalled();
 });
+
+it('keeps announced Live models runnable only as an existing pair', async () => {
+  jest
+    .mocked(voiceSettingsStore.loadMenuResponsesCatalogProof)
+    .mockResolvedValue({
+      ids,
+      isCurrent: id => valid && ids.includes(id),
+      shutdownDate: id => (id === backend ? '2099-01-14' : undefined),
+    });
+  expect((await readOpenAiLiveCatalog(2))?.ids).toEqual([voice, 'gpt-6-sol']);
+  expect(
+    await readOpenAiLivePairWitness(2, voice, backend, 'adoption'),
+  ).toBeUndefined();
+  expect((await readOpenAiLivePairWitness(2, voice, backend))?.()).toBe(true);
+});

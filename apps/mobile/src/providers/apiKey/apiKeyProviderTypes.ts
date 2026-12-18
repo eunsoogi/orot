@@ -6,6 +6,7 @@ import type {
   StructuredOutputFormat,
 } from '@orot/model-runtime';
 import type { TranslationKey } from '../../i18n';
+import type { ModelCatalogLifecycle } from '../modelCatalogLifecycle';
 
 /** Vendor API identifiers handled by the shared API-key provider. Each identifier is also
  * the persisted `providerId`, so it must never change once shipped. */
@@ -46,6 +47,7 @@ export type ApiConnectionErrorKind =
   | 'malformed';
 
 export interface ApiModelSummary {
+  readonly lifecycle?: ModelCatalogLifecycle;
   readonly contextWindowTokens?: number;
   readonly id: string;
   readonly displayName: string;

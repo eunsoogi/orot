@@ -38,7 +38,7 @@ const skeleton = () =>
     includeHiddenElements: true,
   });
 test.each([
-  ['value', '120'],
+  ['value', '120 BPM'],
   ['busy', refusedText],
   ['permanent', refusedText],
 ] as const)(
@@ -92,9 +92,11 @@ test.each([
       expect(screen.queryByTestId(retiredRowAction)).toBeNull();
       expect(screen.queryAllByRole('alert')).toHaveLength(0);
       await act(async () => release());
-      await tick();
-      expect(skeleton()).toBeNull();
-      expect(screen.getByText(new RegExp(shown))).toBeOnTheScreen();
+      await waitFor(() => {
+        const row = screen.getByTestId('overview-workout-heart-rate-result');
+        expect(row).toHaveTextContent(shown);
+        expect(skeleton()).toBeNull();
+      });
       expect(screen.queryAllByTestId(retry)).toHaveLength(0);
       expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(reads);
     } finally {
