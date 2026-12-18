@@ -7,20 +7,26 @@ import {
   disconnectApiKey,
 } from '../apiKeyConnection';
 import { apiKeyConnectionError } from '../useApiKeyAccount';
-import { syntheticApiHttp } from '../testSupport/syntheticApiHttp';
+import {
+  syntheticAnthropicModel,
+  syntheticApiHttp,
+  syntheticGeminiCatalogModel,
+} from '../testSupport/syntheticApiHttp';
 
 const catalogs = {
   'anthropic-api': {
-    data: [{ id: 'claude-synthetic', display_name: 'Claude Synthetic' }],
+    data: [
+      syntheticAnthropicModel('claude-synthetic', {
+        display_name: 'Claude Synthetic',
+      }),
+    ],
     has_more: false,
   },
   'gemini-api': {
     models: [
-      {
-        name: 'models/gemini-synthetic',
-        displayName: 'Gemini Synthetic',
-        supportedGenerationMethods: ['generateContent'],
-      },
+      syntheticGeminiCatalogModel({ displayName: 'Gemini Synthetic' }),
+      // Membership without documented feature evidence does not add a model.
+      syntheticGeminiCatalogModel({ name: 'models/gemini-unattested' }),
     ],
   },
 };

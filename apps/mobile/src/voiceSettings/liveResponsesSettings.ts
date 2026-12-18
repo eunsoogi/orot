@@ -17,6 +17,7 @@ import {
   type DeviceBinding,
 } from './liveResponsesSettingsBinding';
 import { voiceSettingsStore } from './voiceSettingsStore';
+import { readOpenAiLiveDelegateWitness } from './openAiLiveCatalog';
 import {
   liveAggregateDevicePolicy,
   stageLiveAggregateSettingsBinding,
@@ -114,9 +115,14 @@ export async function loadLiveResponsesSettings(
       credential,
       metadata.backendModel,
     );
+    const catalog =
+      purpose === 'tool-reproof'
+        ? await readOpenAiLiveDelegateWitness(expected.backendModel)
+        : () => true;
     const store = await settingsConsentRepository();
     const grant = await store.read(liveResponsesSlot);
-    const current = () => owned() && state.current() && audioCurrent();
+    const current = () =>
+      owned() && state.current() && audioCurrent() && catalog?.() === true;
     if (!current() || !sameBinding(expected, metadata))
       return { kind: 'unavailable' };
     const permission = await liveResponsesActivePolicy(
