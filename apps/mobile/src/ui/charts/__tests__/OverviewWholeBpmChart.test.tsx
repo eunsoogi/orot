@@ -5,6 +5,10 @@ import { formatOverviewMetricValue } from '../../../routes/overview/metricFormat
 import { overviewMetricChartData } from '../../../routes/overview/overviewMetricChart';
 import type { OverviewMetricProjection } from '../../../routes/overview/metricProjection';
 import { ChartPlot } from '../ChartPlot';
+import { ChartPointSelection } from '../ChartPointSelection';
+import { OverviewMetricCard } from '../../../routes/overview/OverviewMetricCard';
+import { buildHealthChartSeries } from '../../../healthkit/healthRecordsChartModel';
+import { healthObservation } from '../../../../../../packages/storage/__tests__/localQueryTestSupport';
 import { ChartTooltipHost } from '../ChartTooltipHost';
 import { formatChartValue, formatRangeAxisValue } from '../format';
 
@@ -133,4 +137,93 @@ test('range-style single values use a centered flat mark; tooltip and accessibil
     AppState.currentState = state;
     await act(async () => Dimensions.set(previous));
   }
+});
+
+test('Overview reads a short workout without changing chart points, measured zero or missing days', async () => {
+  const short: OverviewMetricProjection = {
+    ...metric,
+    metric: 'workouts',
+    unit: 'min',
+    latest: { date: '2035-01-04', value: 0.24 },
+    days: [
+      { date: '2035-01-02', value: null, partial: false },
+      { date: '2035-01-03', value: 0, partial: false },
+      { date: '2035-01-04', value: 0.24, partial: false },
+    ],
+  };
+  const data = overviewMetricChartData(short);
+  expect(data.series[0]?.points.map(point => point.value)).toEqual([
+    null,
+    0,
+    0.24,
+  ]);
+  const detail = await render(
+    <OverviewMetricCard metric={short} width={240} />,
+  );
+  const card = screen.getByTestId('overview-metric-summary-workouts');
+  expect(card).toHaveTextContent(/0\.24분/);
+  expect(card.props.accessibilityLabel).toContain('0.24분');
+  await detail.unmount();
+
+  const selection = await render(
+    <ChartPointSelection data={data} axis="day" testID="workout-reading" />,
+  );
+  const selected = () => screen.getByTestId('workout-reading');
+  expect(selected()).toHaveTextContent(/0\.24분/);
+  expect(selected().props.accessibilityLabel).toContain('0.24분');
+  const previous = () => screen.getByTestId('workout-reading-previous');
+  await fireEvent.press(previous());
+  expect(selected()).toHaveTextContent(/0분/);
+  expect(selected().props.accessibilityLabel).toContain('0분');
+  await fireEvent.press(previous());
+  expect(selected()).toHaveTextContent(/측정되지 않음/);
+  expect(selected().props.accessibilityLabel).toContain('측정되지 않음');
+  await selection.unmount();
+});
+
+test('Records weight selection formats its visible and spoken reading without altering the stored value', async () => {
+  const exact = 63.1254311541;
+  const observation = {
+    ...healthObservation(
+      'synthetic-weight',
+      'body_mass',
+      '2035-01-04T09:00:00Z',
+    ),
+    value: { kind: 'quantity' as const, amount: exact, unit: 'kg' },
+  };
+  const [series] = buildHealthChartSeries('body_mass', [observation]);
+  const overview = overviewMetricChartData({
+    ...metric,
+    metric: 'bodyMass',
+    unit: 'kg',
+    latest: { date: '2035-01-04', value: exact },
+    days: [{ date: '2035-01-04', value: exact, partial: false }],
+  });
+  expect(overview.series[0]?.points[0]?.value).toBe(63.1);
+  const data = {
+    ...overview,
+    series: [
+      {
+        ...overview.series[0]!,
+        points: series!.points.map(point => ({
+          x: point.effectiveAt,
+          value: point.amount,
+          source: 'synthetic',
+        })),
+      },
+    ],
+  };
+  await render(
+    <ChartPointSelection data={data} axis="time" testID="weight-reading" />,
+  );
+  const selected = screen.getByTestId('weight-reading');
+  expect(selected).toHaveTextContent(/63\.125 kg/);
+  expect(selected).not.toHaveTextContent(/63\.1254311541/);
+  expect(selected.props.accessibilityLabel).toContain('63.125 kg');
+  expect(series?.points[0]?.amount).toBe(exact);
+  expect(observation.value).toEqual({
+    kind: 'quantity',
+    amount: exact,
+    unit: 'kg',
+  });
 });

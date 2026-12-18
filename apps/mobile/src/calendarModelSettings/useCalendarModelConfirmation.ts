@@ -93,6 +93,7 @@ export function useCalendarModelConfirmation({
             if (voiceSettingsStore === accountStore) {
               const catalog = await readOpenAiDecisionsWitness(
                 account.revision,
+                'adoption',
               );
               const currentCatalog = () => owned() && catalog?.() === true;
               if (!currentCatalog())

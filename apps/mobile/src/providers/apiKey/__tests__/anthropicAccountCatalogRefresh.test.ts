@@ -1,3 +1,4 @@
+import { getGenericPassword } from 'react-native-keychain';
 import { apiKeyCredentialStore } from '../apiKeyCredentialStore';
 import { apiKeyProviderDescriptor } from '../apiKeyProviderRegistry';
 import {
@@ -70,24 +71,29 @@ test('reopens the exact current membership and Menu photo proof without another 
   await expect(loadSaved(http)).resolves.toBeUndefined();
   expect((await reopen(http)).options).toEqual([]);
   const refreshed = await fresh(http);
-  expect(refreshed.options.map(value => value.modelId)).toEqual([
-    savedId,
-    sibling,
-  ]);
+  expect(refreshed.options.map(value => value.modelId)).toEqual([savedId]);
   const reopened = await reopen(http);
-  expect(reopened.options.map(value => value.modelId)).toEqual([
-    savedId,
-    sibling,
-  ]);
+  expect(reopened.options.map(value => value.modelId)).toEqual([savedId]);
   expect(http.requests).toHaveLength(2);
   expect(http.requests[1]?.url).toContain('after_id=phase-two');
   const menu = reopened.options[0]!;
   expect(imageInputPort(menu.provider, menu.recipient ?? '')?.port.model).toBe(
     savedId,
   );
-  expect(
-    imageInputPort(reopened.options[1]!.provider, vendor.recipient),
-  ).toBeUndefined();
+
+  const previous = { ...selected, modelId: sibling };
+  const ongoing = await loadSavedApiKeyOption(vendor, previous, settings, {
+    transport: http.transport,
+  });
+  expect(ongoing?.modelId).toBe(sibling);
+  expect(imageInputPort(ongoing!.provider, vendor.recipient)).toBeUndefined();
+  const durable = await getGenericPassword({
+    service: vendor.keychainService + '.model-catalog.v1',
+  });
+  expect(durable && JSON.parse(durable.password).models).toMatchObject([
+    { id: savedId, lifecycle: 'active' },
+    { id: sibling, lifecycle: 'deprecated' },
+  ]);
   expect(
     apiKeyCatalogOptionCurrent({ ...menu, provider: { ...menu.provider } }),
   ).toBe(false);

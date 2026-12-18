@@ -57,9 +57,7 @@ export function MealFoodSearchPanel({
 }) {
   const linking = initialQuery !== undefined;
   const [query, setQuery] = useState(initialQuery ?? '');
-  const [filter, setFilter] = useState<MealFoodFilter>(
-    linking ? 'dish' : 'all',
-  );
+  const [filter, setFilter] = useState<MealFoodFilter>('all');
   const [answer, setAnswer] = useState<Answer>();
   const [attempt, setAttempt] = useState(0);
   const nonEmpty = normalizeFoodName(query) !== '';
@@ -72,17 +70,18 @@ export function MealFoodSearchPanel({
       : undefined;
   useEffect(() => {
     if (!nonEmpty) return;
-    let active = true;
-    // Ignore an out-of-order response after a filter change, another keystroke, or dismissal.
+    // Cancel superseded keyword reads before they can start more catalog probes.
+    const request = new AbortController();
     Promise.resolve()
       .then(() => {
+        if (request.signal.aborted) return [];
         const { searchLocalMealFoods } =
           require('./localMealFoodSearch') as typeof import('./localMealFoodSearch');
-        return searchLocalMealFoods(query, filter);
+        return searchLocalMealFoods(query, filter, request.signal);
       })
       .then(
         results => {
-          if (active)
+          if (!request.signal.aborted)
             setAnswer({
               query,
               filter,
@@ -95,12 +94,11 @@ export function MealFoodSearchPanel({
             });
         },
         () => {
-          if (active) setAnswer({ query, filter, attempt, results: null });
+          if (!request.signal.aborted)
+            setAnswer({ query, filter, attempt, results: null });
         },
       );
-    return () => {
-      active = false;
-    };
+    return () => request.abort();
   }, [query, filter, attempt, nonEmpty, linking]);
   return (
     <>

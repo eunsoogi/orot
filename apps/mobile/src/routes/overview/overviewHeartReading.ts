@@ -1,10 +1,8 @@
 import type { HealthMetricReadState } from '../../healthkit/healthMetricReadOwner';
 import type { WorkoutPeriodResult } from '../../healthkit/workoutPeriodNativeRead';
 import { t } from '../../i18n';
-import {
-  formatHeartRateBpm,
-  isHeartRateDisplayUnit,
-} from '../../i18n/heartRateDisplay';
+import { isHeartRateDisplayUnit } from '../../i18n/heartRateDisplay';
+import { formatHealthHeartRateReading } from '../../i18n/healthMeasurementDisplay';
 import { formatOverviewMetricValue } from './metricFormatting';
 import type { OverviewMetricProjection } from './metricProjection';
 
@@ -68,10 +66,10 @@ export function projectHeartReading(
         ? [
             t('overview.heartPanelRange', {
               minimum: isHeartRateDisplayUnit(value.unit)
-                ? formatHeartRateBpm(range.minimum, false)
+                ? formatHealthHeartRateReading(range.minimum, false)
                 : formatOverviewMetricValue(metric, range.minimum, value.unit),
               maximum: isHeartRateDisplayUnit(value.unit)
-                ? formatHeartRateBpm(range.maximum)
+                ? formatHealthHeartRateReading(range.maximum)
                 : formatOverviewMetricValue(metric, range.maximum, value.unit),
             }),
           ]

@@ -138,13 +138,13 @@ test('new Chat and compact Daily requests preserve record-first grounding and ty
     throw new Error('Expected the real system and source-message boundaries.');
   }
   expect(system.content).toContain(
-    'The app renders exact values, units, times, and sources',
+    'The app shows values, units, dates, times and sources; do not repeat them.',
   );
   expect(system.content).toContain(
     'Match metric, unit, source and conditions before comparing',
   );
   expect(system.content).toContain(
-    'Keep material conflicts, concrete read failures and urgency',
+    'Keep material conflicts, read failures and urgency.',
   );
   expect(system.content).toContain('same-day evidence by index');
   expect(system.content).not.toContain(fact);

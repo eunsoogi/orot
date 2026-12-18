@@ -53,7 +53,7 @@ export async function refreshCalendarModels(input: {
     accountRevision.current = result.revision;
     const catalog =
       voice === voiceSettingsStore
-        ? await readOpenAiDecisionsWitness(result.revision)
+        ? await readOpenAiDecisionsWitness(result.revision, 'adoption')
         : undefined;
     if (!current()) return;
     const supported =

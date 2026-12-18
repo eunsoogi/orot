@@ -9,6 +9,7 @@ import type {
 import { loadApiKeyModelCatalog } from './apiKeyModelCatalog';
 import { isRecord, isSafeModelId } from './wireJson';
 import { declaredContextWindow } from '../selection/contextWindow';
+import { providerModelLifecycleAllows } from '../modelCatalogLifecycle';
 import type {
   ApiKeyProviderDescriptor,
   ApiModelSummary,
@@ -117,7 +118,7 @@ export async function savedAnthropicAccountModel(
   const proof = await readApiKeyAccountCatalog(descriptor, credential);
   if (!proof?.isCurrent()) return;
   const found = proof.models.find(model => model.id === id);
-  if (!found) return;
+  if (!found || !providerModelLifecycleAllows(found.lifecycle, 'saved')) return;
   // The saved text path has no direct photo/document port. The Menu resolver
   // still consumes the exact classified account option with its photo grant.
   const { displayName, contextWindowTokens, publicSearch } = found;

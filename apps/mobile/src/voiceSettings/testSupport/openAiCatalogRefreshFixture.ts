@@ -45,6 +45,8 @@ export function openAiCatalogRefreshFixture(
       return {
         ids: seen.ids,
         isCurrent: id => current() && seen.ids.includes(id),
+        shutdownDate: id =>
+          seen.shutdownDates?.find(([model]) => model === id)?.[1],
       };
     });
   return list;
