@@ -35,15 +35,12 @@ export function composerPhotoAccessory(photo?: ComposerPhotoAccessoryInput) {
           ? pickerError[photo.errorReason]
           : ('ragConversation.photo.error' as const)
         : undefined;
-  const unavailable =
+  const unavailable: typeof unavailableNotice | undefined =
     photo?.status === 'ready' && (!photo.deliveryReady || !photo.deliveryMode)
       ? unavailableNotice
       : undefined;
   const cleanup = Boolean(photo?.cleanupPending && photo.onRetryCleanup);
-  return {
-    status,
-    unavailable,
-    cleanup,
-    label: (cleanup ? photoCleanupNotice : undefined) ?? status ?? unavailable,
-  };
+  const label: typeof photoCleanupNotice | typeof status | typeof unavailable =
+    (cleanup ? photoCleanupNotice : undefined) ?? status ?? unavailable;
+  return { status, unavailable, cleanup, label };
 }

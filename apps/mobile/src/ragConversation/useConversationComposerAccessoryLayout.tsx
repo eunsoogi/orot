@@ -87,7 +87,7 @@ export function useConversationComposerAccessoryLayout({
   // A continuously displayed action keeps its receipt across size changes.
   // Moving it into Details or retiring the lane must retire old presses.
   const inlineRetry = useMemo(
-    () => (inlineRetryShown ? {} : undefined),
+    () => (inlineRetryShown ? { disclosureOwner } : undefined),
     [disclosureOwner, inlineRetryShown],
   );
   const liveInlineRetry = useRef<typeof inlineRetry>(undefined);
