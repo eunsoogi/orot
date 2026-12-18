@@ -97,7 +97,7 @@ export function requireRecentMaterialCursorScope(
   before: CatalogCursor | undefined,
   scope: object,
 ) {
-  recentMaterialContinuations.require(before, scope);
+  recentMaterialContinuations.requireOwnedCursor(before, scope);
 }
 
 export async function readProtectedRecentMaterialPage(
@@ -110,7 +110,10 @@ export async function readProtectedRecentMaterialPage(
   },
   scope: object = lease,
 ) {
-  const continuation = recentMaterialContinuations.require(before, scope);
+  const continuation = recentMaterialContinuations.requireOwnedCursor(
+    before,
+    scope,
+  );
   const current = () =>
     !options.signal.aborted &&
     options.isCurrent() &&

@@ -29,7 +29,7 @@ export async function loadRecentSourceMaterial(
   const requestCurrent = () =>
     !options?.signal.aborted && (options?.isCurrent?.() ?? true);
   if (!requestCurrent()) return [];
-  const cursorOwner = continuations.require(before);
+  const cursorOwner = continuations.requireOwnedCursor(before);
   const cursorCurrent = () => cursorOwner?.current() ?? true;
   const { isCurrentLocalAgentMemoryDatabase, openLocalAgentMemoryDatabase } =
     await loadRecentSourceStorage();

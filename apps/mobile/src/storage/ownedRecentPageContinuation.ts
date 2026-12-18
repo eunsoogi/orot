@@ -44,7 +44,10 @@ export function createOwnedRecentPageContinuation<Row extends Position>(
       issued.set(receipt.cursor, receipt);
       return receipt.cursor;
     },
-    require(before: Position | undefined, scope?: object): Owner | undefined {
+    requireOwnedCursor(
+      before: Position | undefined,
+      scope?: object,
+    ): Owner | undefined {
       if (!before) return;
       const receipt = issued.get(before);
       if (
