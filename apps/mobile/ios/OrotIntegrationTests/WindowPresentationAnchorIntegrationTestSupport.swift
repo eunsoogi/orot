@@ -1,5 +1,6 @@
 @testable import Orot
 import UIKit
+import UniformTypeIdentifiers
 import XCTest
 
 /// Gives anchor tests a bare key window in the active scene and restores the app window afterward.
@@ -109,5 +110,101 @@ extension WindowPresentationAnchorIntegrationTests {
         visiblePresenter.dismiss(animated: false) { modalDismissed.fulfill() }
         wait(for: [modalDismissed], timeout: 5)
         XCTAssertNil(visiblePresenter.presentingViewController)
+    }
+}
+
+extension WindowPresentationAnchorIntegrationTests {
+    @MainActor
+    func testMedicalDocumentPickerIgnoresCallbacksFromAnUnownedPicker() throws {
+        let fixture = try WindowPresentationAnchorTestWindow()
+        defer { fixture.restore() }
+        let root = try XCTUnwrap(fixture.window.rootViewController)
+        let module = MedicalDocumentImportModule()
+        var resolutions: [Any?] = []
+        var rejectionCodes: [String] = []
+        module.pickMedicalDocument { resolved in
+            resolutions.append(resolved)
+        } rejecter: { code, _, _ in
+            rejectionCodes.append(code ?? "")
+        }
+
+        let presented = expectation(description: "The actual Files picker is attached")
+        let observation = Task { @MainActor in
+            while !Task.isCancelled {
+                if root.presentedViewController?.viewIfLoaded?.window === fixture.window {
+                    presented.fulfill()
+                    return
+                }
+                try? await Task.sleep(for: .milliseconds(20))
+            }
+        }
+        defer { observation.cancel() }
+        wait(for: [presented], timeout: 5)
+        let picker = try XCTUnwrap(root.presentedViewController as? UIDocumentPickerViewController)
+
+        let unowned = UIDocumentPickerViewController(forOpeningContentTypes: [.plainText], asCopy: false)
+        module.documentPickerWasCancelled(unowned)
+        module.documentPicker(unowned, didPickDocumentsAt: [])
+        XCTAssertTrue(resolutions.isEmpty)
+        XCTAssertTrue(rejectionCodes.isEmpty)
+        XCTAssertTrue(root.presentedViewController === picker)
+
+        let dismissed = expectation(description: "Owned Files picker dismissed")
+        picker.dismiss(animated: false) { dismissed.fulfill() }
+        wait(for: [dismissed], timeout: 5)
+        module.documentPickerWasCancelled(picker)
+        module.documentPickerWasCancelled(picker)
+        XCTAssertEqual(resolutions.count, 1)
+        XCTAssertTrue((resolutions.first ?? nil) is NSNull)
+        XCTAssertTrue(rejectionCodes.isEmpty)
+    }
+
+    @MainActor
+    func testRejectedMedicalPickerDismissesOnlyTheOwnedModalWhenTheKeyWindowChanges() throws {
+        let fixture = try WindowPresentationAnchorTestWindow()
+        let window = fixture.window
+        defer { fixture.restore() }
+        let root = try XCTUnwrap(window.rootViewController)
+        root.loadViewIfNeeded()
+        let anchor = try XCTUnwrap(WindowPresentationAnchor.resolve(foregroundKeyWindows: [window]))
+
+        let replacement = try UIWindow(windowScene: XCTUnwrap(window.windowScene))
+        replacement.frame = window.frame
+        let foreignRoot = UIViewController()
+        replacement.rootViewController = foreignRoot
+        defer { replacement.isHidden = true }
+        let rejected = MedicalPickerTestTransitionController()
+        rejected.modalPresentationStyle = .pageSheet
+        rejected.afterAppearance = { replacement.makeKeyAndVisible() }
+        let dismissed = expectation(description: "The exact rejected picker is dismissed")
+        anchor.present(rejected, animated: false) { didPresent in
+            XCTAssertFalse(didPresent)
+            XCTAssertFalse(window.isKeyWindow)
+            XCTAssertTrue(root.presentedViewController === rejected)
+            XCTAssertTrue(anchor.dismissRejectedMedicalDocumentPicker(rejected) {
+                dismissed.fulfill()
+            })
+        }
+        wait(for: [dismissed], timeout: 5)
+        XCTAssertNil(root.presentedViewController)
+        XCTAssertNil(rejected.presentingViewController)
+
+        let foreign = UIViewController()
+        let foreignPresented = expectation(description: "Unrelated window presents its own modal")
+        foreignRoot.present(foreign, animated: false) { foreignPresented.fulfill() }
+        wait(for: [foreignPresented], timeout: 5)
+        XCTAssertFalse(anchor.dismissRejectedMedicalDocumentPicker(foreign))
+        XCTAssertTrue(foreignRoot.presentedViewController === foreign)
+        XCTAssertFalse(anchor.dismissRejectedMedicalDocumentPicker(rejected))
+    }
+}
+
+private final class MedicalPickerTestTransitionController: UIViewController {
+    var afterAppearance: (() -> Void)?
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        afterAppearance?()
+        afterAppearance = nil
     }
 }

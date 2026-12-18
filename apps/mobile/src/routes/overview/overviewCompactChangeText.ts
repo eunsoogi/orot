@@ -39,13 +39,16 @@ function renderChange(markedCopy: string) {
 export function overviewCompactChangeText(metric: OverviewMetricProjection) {
   const value = (amount: number) =>
     formatOverviewMetricValue(metric.metric, amount, metric.unit);
+  // Difference comparisons retain their established reporting resolution.
+  const changeValue = (amount: number) =>
+    formatOverviewMetricValue(metric.metric, amount, metric.unit, 'change');
   const sameTime = metric.sameTimeSteps;
   const change = metric.comparison;
   if (sameTime && metric.metric === 'steps') {
     const delta = sameTime.recent - sameTime.previous;
     const copy = renderChange(
       t('overview.changeTodaySteps', {
-        movement: steps(delta, evidence(value(Math.abs(delta)))),
+        movement: steps(delta, evidence(changeValue(Math.abs(delta)))),
       }),
     );
     return {
@@ -66,14 +69,15 @@ export function overviewCompactChangeText(metric: OverviewMetricProjection) {
     return undefined;
   const pressure = metric.bloodPressure?.comparison;
   const delta = change.recent - change.previous;
-  const displayDelta = value(Math.abs(delta));
+  const displayDelta = changeValue(Math.abs(delta));
+  const unchanged = displayDelta === changeValue(0);
   if (metric.metric === 'bloodPressure' && !pressure) return undefined;
   const movement =
     metric.metric === 'steps'
-      ? steps(delta, evidence(displayDelta), displayDelta === value(0))
+      ? steps(delta, evidence(displayDelta), unchanged)
       : pressure
         ? overviewBloodPressureMovement(pressure, evidence)
-        : displayDelta === value(0)
+        : unchanged
           ? t('overview.recentChangesSame')
           : t(
               delta > 0
@@ -118,7 +122,7 @@ export function overviewCompactChangeText(metric: OverviewMetricProjection) {
     detail,
     changed: pressure
       ? movement !== t('overview.recentChangesSame')
-      : displayDelta !== value(0),
+      : !unchanged,
   };
 }
 
