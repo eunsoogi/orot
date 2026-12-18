@@ -25,10 +25,8 @@ import {
   type MenuExampleReference,
 } from './mealMenuExamples';
 import { menuNameKey } from './mealMenuRecognitionResponse';
-import {
-  printedMealCatalog,
-  type PrintedMealCatalogEvidence,
-} from './mealMenuCatalogPrintedLabel';
+import { printedMealCatalog } from './mealMenuCatalogPrintedLabel';
+import type { PrintedMealCatalogEvidence } from './mealMenuCatalogPrintedEvidence';
 import {
   automaticCatalogDisplayName,
   genericLiquidCoffee,

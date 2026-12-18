@@ -18,56 +18,13 @@ import {
   verifySinglePhotoPackage,
 } from './mealMenuCatalogVerifySinglePhoto';
 import { catalogSimilarity } from './mealMenuCatalogSimilarity';
-import type { MealPhotoPackageLabelGroup } from './mealPhotoPackageEvidence';
+import {
+  resolveDetachedModelBrand,
+  printedLabelForFood,
+  type PrintedMealCatalogEvidence,
+} from './mealMenuCatalogPrintedEvidence';
 
 type PrintedCatalogResult = NutritionReferenceFood | 'ambiguous' | undefined;
-export type PrintedMealCatalogEvidence = {
-  readonly groups: readonly MealPhotoPackageLabelGroup[];
-  readonly admittedPhotoIds?: readonly string[];
-  readonly withhold: (nameKey: string, scope?: 'package-only') => void;
-  readonly deferredPackageChecks?: ReadonlySet<string>;
-};
-/** Inspect all admitted photos before consulting the catalog. Never assemble
- * separate printed lines into an apparent product or treat incomplete OCR as
- * evidence that only the first inspected label existed. */
-type PrintedLabel = {
-  readonly label: string;
-  readonly refines: boolean;
-  readonly measured?: true;
-};
-
-function printedLabelForFood(
-  anchor: string,
-  groups: readonly MealPhotoPackageLabelGroup[],
-): PrintedLabel | 'ambiguous' | undefined {
-  const labels = new Map<string, PrintedLabel>();
-  let exact: string | undefined;
-  for (const group of groups) {
-    for (const line of group.lines) {
-      const key = labelKey(line);
-      const direct = key.length > anchor.length && key.endsWith(anchor);
-      const head = labelKey(withoutPrintedPackageWeight(line));
-      const kindWithPrintedSize = key !== head && head.endsWith(anchor);
-      if (key === anchor) exact ??= line;
-      else if (direct || kindWithPrintedSize)
-        labels.set(key, {
-          label: line,
-          refines: direct,
-          ...(kindWithPrintedSize ? { measured: true } : {}),
-        });
-    }
-  }
-  if (!labels.size && !exact) return;
-  if (labels.size > 1 || groups.some(group => !group.complete))
-    return 'ambiguous';
-  if (!labels.size && exact) {
-    // An OCR echo does not itself prove a product. It still requires checking
-    // distinct exact official SKUs before ordinary ranking can select one.
-    return { label: exact, refines: false };
-  }
-  return labels.values().next().value;
-}
-
 async function uniqueMealProductFromPrintedLabel(
   recognized: string,
   evidence: PrintedMealCatalogEvidence,
@@ -207,9 +164,22 @@ export async function printedMealCatalog(
       evidence.withhold(keyForName(name));
       continue;
     }
-    // A noncontradictory but unevidenced hint keeps the existing lookup;
-    // a matching printed claim also checks for distinct official packages.
-    if (hint && claim !== 'matching') continue;
+    if (hint && claim !== 'matching') {
+      const supported = await resolveDetachedModelBrand(
+        name,
+        hint,
+        evidence,
+        localSearch,
+        current,
+      );
+      if (!current()) break;
+      if (!supported) continue;
+      const key = keyForName(name);
+      const item = supported === 'ambiguous' ? undefined : toItem(supported);
+      if (item) matches.set(key, item);
+      else evidence.withhold(key);
+      continue;
+    }
     const relevant = unrelatedLabels.size
       ? {
           ...evidence,
