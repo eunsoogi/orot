@@ -5,6 +5,7 @@ import { compareTimestamps, DailyReportContextSchema } from '@orot/domain';
 import { createDailyReportStorage } from '../../storage/dailyReportStorage';
 import type { AiFeatureLocalData } from './localData';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
+import { dailyMealNutritionDisplayOnly } from './dailyReportMealNutrition';
 import { fingerprint, stableJson } from './evidenceUtils';
 import { restoreRetainedSources } from './restoreRetainedSources';
 import type { SavedRecordSummarySource } from '../../diseaseHypotheses/savedSummaries';
@@ -134,7 +135,18 @@ export async function readDailyReportArtifact(input: {
         {
           title: `Daily report ${saved.context.identity.localDate} (${saved.context.identity.timeZone})`,
           summary: [
-            ...claims.map(claim => claim.text),
+            // This body may later be passed to a model under the existing
+            // saved-artifact scope, which never acquired a grant for nutrition.
+            ...saved.report.observations
+              .filter(
+                claim =>
+                  claim.section !== 'history' ||
+                  claim.sourceReferences.some(ref => ref.source !== 'meal'),
+              )
+              .map(claim => claim.text),
+            ...saved.report.supportedContext
+              .filter(claim => !dailyMealNutritionDisplayOnly(claim))
+              .map(claim => claim.text),
             ...saved.report.followUpQuestions,
           ].join('\n'),
           // Images, meals and notices have no local history row to cite.

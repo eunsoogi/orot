@@ -41,11 +41,11 @@ const summarize = (values: LocalHealthEvidenceRecord[]) =>
 
 test('synthesizes chronological measurements rather than counting records or making medical judgments', () => {
   const result = summarize([
-    measurement('late', 90, '09'),
-    measurement('early', 70),
+    measurement('late', 90.52999999999999, '09'),
+    measurement('early', 70.17999999999996),
   ]);
   expect(result[0]?.text).toContain(
-    '첫 기록은 70 회/분, 마지막 기록은 90 회/분. 두 기록을 비교하면 높아졌어요',
+    '첫 기록은 70.18 회/분, 마지막 기록은 90.53 회/분. 두 기록을 비교하면 높아졌어요',
   );
   expect(result[0]?.text).toContain('오늘 심박수 기록을 비교했어요');
   expect(result[0]?.sourceReferences.map(ref => ref.recordId)).toEqual([
@@ -55,7 +55,9 @@ test('synthesizes chronological measurements rather than counting records or mak
 });
 test('single and empty samples do not invent baselines or reassurance', () => {
   expect(summarize([])).toEqual([]);
-  expect(summarize([measurement('only', 72)])[0]?.text).toContain('72 회/분.');
+  expect(
+    summarize([measurement('only', 72.17999999999996)])[0]?.text,
+  ).toContain('72.18 회/분.');
 });
 test('equal endpoints do not claim an unobserved stable day', () => {
   const result = summarize([
@@ -200,3 +202,49 @@ test.each([
   expect(result[0]?.text).toContain('증가나 감소로 해석하지 않았어요');
   expect(result[0]?.sourceReferences).toHaveLength(2);
 });
+
+test('rounds displayed Daily values without turning sub-display endpoint differences into trends', () => {
+  const values = [
+    measurement('a', 70.11999999999996),
+    measurement('b', 70.12000000000004, '09'),
+  ];
+  expect(summarize(values)).toEqual([
+    {
+      text: '기록된 심박수 측정값은 70.12 회/분이에요.',
+      sourceReferences: [
+        { source: 'health_observation', recordId: 'a' },
+        { source: 'health_observation', recordId: 'b' },
+      ],
+    },
+  ]);
+});
+test.each([
+  [
+    [62.19999999999996, 81.76666666666667],
+    '심박수 기록은 62.2~81.77 회/분 범위였어요.',
+  ],
+  [[70.17999999999996], '기록된 심박수 측정값은 70.18 회/분이에요.'],
+  [
+    [70.11999999999996, 70.12000000000004],
+    '기록된 심박수 측정값은 70.12 회/분이에요.',
+  ],
+] as const)(
+  'keeps readable measured Daily observations with exact source records',
+  (amounts, text) => {
+    const values = amounts.map((amount, index) =>
+      measurement(`pulse-${index}`, amount, index === 0 ? '01' : '08'),
+    );
+    expect(
+      dailyReportSynthesis(values, sources(values), [0], 'routine'),
+    ).toEqual([
+      {
+        text,
+        concept: '심박수',
+        sourceReferences: sources(values).map(({ source, recordId }) => ({
+          source,
+          recordId,
+        })),
+      },
+    ]);
+  },
+);

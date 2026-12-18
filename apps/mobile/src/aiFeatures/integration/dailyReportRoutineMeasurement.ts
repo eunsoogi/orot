@@ -1,4 +1,8 @@
-import { t } from '../../i18n';
+import { formatNumber, t } from '../../i18n';
+
+export function formatDailyReportMeasurement(amount: number) {
+  return formatNumber(amount, { maximumFractionDigits: 2 });
+}
 
 type Point = {
   index: number;
@@ -38,15 +42,17 @@ export function routineMeasurement(
   const max = points.reduce((best, item) =>
     item.amount > best.amount ? item : best,
   );
+  const displayMin = formatDailyReportMeasurement(min.amount);
+  const displayMax = formatDailyReportMeasurement(max.amount);
   return {
     text: t(
-      min.amount === max.amount
+      displayMin === displayMax
         ? 'dailyReport.analysis.point'
         : 'dailyReport.analysis.range',
       {
         metric: first.concept,
-        min: min.amount,
-        max: max.amount,
+        min: displayMin,
+        max: displayMax,
         unit: first.unit,
       },
     ),

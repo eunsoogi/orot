@@ -77,8 +77,13 @@ it('keeps exact saved values, source labels and dose status inside filled detail
     });
   }
   expect(screen.getByTestId('health-record-row-0-value')).toHaveTextContent(
-    '72 count',
+    '72걸음',
   );
+  expect(observation.value).toMatchObject({
+    kind: 'quantity',
+    amount: 72,
+    unit: 'count',
+  });
   expect(
     screen.getByTestId('health-record-medication-row-0-status'),
   ).toHaveTextContent('미기록');
