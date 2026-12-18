@@ -17,7 +17,9 @@ import type {
   GeneratedReportReader,
 } from './types';
 import { openGeneratedReportReader } from './readers';
+import { loadSavedVisitRecordsSource } from './loadSavedVisitRecordsSource';
 import { catalogRowOwner } from './catalogRowOwner';
+import type { UnrelatedVisitConversationNotice } from './savedVisitRecordsSource';
 
 const unavailable = { status: 'unavailable' } as const;
 const denyGenericRead = async () => unavailable;
@@ -31,7 +33,7 @@ type StandaloneSource = NonNullable<
   Awaited<
     ReturnType<NonNullable<GeneratedReportReader['standaloneSummarySources']>>
   >
->;
+> & { readonly unrelatedNotice?: UnrelatedVisitConversationNotice };
 type SourceResult = { readonly controller: AbortController } & (
   | { readonly citation: LocalCitation; readonly archive: Archive }
   | { readonly standalone: StandaloneSource }
@@ -54,21 +56,27 @@ export function GeneratedReportSourceDestination({
   const [result, setResult] = useState<SourceResult | null>();
   const pending = useRef<AbortController | null>(null);
   const archiveOwner = useRef<(() => boolean) | undefined>(undefined);
-  // A source opened from a report stays bound to that report's database.
-  const reportOwned = useCallback(
-    () => catalogRowOwner(selection)?.() !== false,
-    [selection],
+  const visitNotice = useRef<UnrelatedVisitConversationNotice | undefined>(
+    undefined,
   );
+  // A source opened from a report stays bound to that report's database.
+  const reportOwned = useCallback(() => {
+    const owned = catalogRowOwner(selection)?.();
+    return 'visitQuestion' in selection.target
+      ? owned === true
+      : owned !== false;
+  }, [selection]);
   const abort = useCallback(() => {
     pending.current?.abort();
     pending.current = null;
     archiveOwner.current = undefined;
+    visitNotice.current = undefined;
   }, []);
   const clear = useCallback(() => {
     abort();
     setResult(null);
   }, [abort]);
-  const { ownsData } = useRetainedRouteDataAccess(
+  const { canAccess, ownsData } = useRetainedRouteDataAccess(
     active,
     ownership,
     clear,
@@ -77,23 +85,45 @@ export function GeneratedReportSourceDestination({
     undefined,
     true,
   );
+  // Native can mount a child before it becomes focused. Do not read an
+  // unopened Visit source until that destination becomes the admitted top.
+  const visitActive =
+    !('visitQuestion' in selection.target) ||
+    (active && ownership?.isCurrent() !== false);
   const isConversation = !('standaloneSummaryRevision' in selection.target);
   useEffect(() => {
-    if (isConversation) return subscribeConversationVisibility(clear);
+    if (isConversation)
+      return subscribeConversationVisibility((...notice) => {
+        if (!visitNotice.current?.(...notice)) clear();
+      });
   }, [clear, isConversation]);
   useEffect(() => {
-    if (!ownsData()) return;
+    if (!ownsData() || !visitActive) return;
     const controller = new AbortController();
     pending.current = controller;
     archiveOwner.current = undefined;
+    visitNotice.current = undefined;
     const { signal } = controller;
     setResult(undefined);
     const settle = (value: SourceResult | null) => {
       if (!signal.aborted && pending.current === controller && ownsData())
         setResult(reportOwned() ? value : null);
     };
-    async function resolve() {
-      const { target, ordinal } = selection;
+    const { target, ordinal } = selection;
+    if ('visitQuestion' in target) {
+      loadSavedVisitRecordsSource(
+        target,
+        ordinal,
+        signal,
+        () => pending.current === controller && canAccess() && reportOwned(),
+        standalone => {
+          if (standalone) archiveOwner.current = standalone.ownerCurrent;
+          settle(standalone ? { standalone, controller } : null);
+        },
+      );
+      return () => controller.abort();
+    }
+    const resolve = async () => {
       const reader = await openGeneratedReportReader(
         () => !signal.aborted && ownsData() && reportOwned(),
       );
@@ -125,10 +155,10 @@ export function GeneratedReportSourceDestination({
           ? { citation, archive, controller }
           : null,
       );
-    }
+    };
     resolve().catch(() => settle(null));
     return () => controller.abort();
-  }, [ownsData, reportOwned, selection]);
+  }, [canAccess, ownsData, reportOwned, selection, visitActive]);
   type EvidenceReader = Pick<
     ComponentProps<typeof EvidenceSourceDetailScreen>,
     'reference' | 'sourceOwner' | 'readSource' | 'readColdSource'
@@ -151,8 +181,10 @@ export function GeneratedReportSourceDestination({
           const document = await standalone.read(signal);
           if (!owns() || signal.aborted || !standalone.ownerCurrent())
             return unavailable;
-          if (document.status === 'available')
+          if (document.status === 'available') {
             archiveOwner.current = standalone.ownerCurrent;
+            visitNotice.current = standalone.unrelatedNotice;
+          }
           return document;
         },
       };

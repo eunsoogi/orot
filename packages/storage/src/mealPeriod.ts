@@ -30,6 +30,12 @@ const mealIdentity = MealEntrySchema.pick({
   utcOffsetMinutes: true,
   slot: true,
 });
+const mealFactColumns = `json_extract(m.payload_json, '$.id') AS meal_id,
+       json_extract(m.payload_json, '$.occurredAt') AS occurred_at,
+       json_extract(m.payload_json, '$.utcOffsetMinutes') AS offset_minutes,
+       json_extract(m.payload_json, '$.slot') AS slot,
+       (SELECT json_group_array(json_extract(item.value, '$.name'))
+          FROM json_each(m.payload_json, '$.menuItems') item) AS names`;
 const names = MealMenuItemSchema.shape.name.array().max(MEAL_LIMITS.menuItemsPerMeal);
 const nutritionItems = MealMenuItemSchema.array().max(MEAL_LIMITS.menuItemsPerMeal);
 const instant = localQueryTimestampKeyExpression('m.effective_at');
@@ -91,12 +97,7 @@ export async function readMealPeriod(
   const projectDates = localNutrition || known.cutoff !== undefined;
   const { rows } = await executor.execute(
     `SELECT m.id, m.effective_at, m.local_date, m.menu_recognition_json,
-       json_extract(m.payload_json, '$.id') AS meal_id,
-       json_extract(m.payload_json, '$.occurredAt') AS occurred_at,
-       json_extract(m.payload_json, '$.utcOffsetMinutes') AS offset_minutes,
-       json_extract(m.payload_json, '$.slot') AS slot,
-       (SELECT json_group_array(json_extract(item.value, '$.name'))
-          FROM json_each(m.payload_json, '$.menuItems') item) AS names,
+       ${mealFactColumns},
        ${localNutrition ? "json_extract(m.payload_json, '$.menuItems') AS local_menu," : ''}
        ${projectDates ? `m.ingested_at, ${created} AS created_at, ${revised} AS updated_at,` : ''}
        count(*) OVER () AS total
@@ -151,4 +152,34 @@ export async function readMealPeriod(
     ];
   });
   return { records, omittedCount: Number(rows[0]?.total ?? 0) - records.length };
+}
+
+/** A user-opened saved citation can follow its exact same edited meal across
+ * date/slot changes. It requests only the visible row's current display facts,
+ * never the period projection, photos, recognition, nutrition or provider data. */
+export async function readMealCitationFacts(executor: SqlExecutor, id: string) {
+  const { rows } = await executor.execute(
+    `SELECT m.id, m.effective_at, m.local_date,
+       ${mealFactColumns}
+     FROM meal_entries m WHERE m.id = ? AND m.deleted_at IS NULL`,
+    [id],
+  );
+  const row = rows[0];
+  if (!row) return;
+  const identity = mealIdentity.parse({
+    id: row.meal_id,
+    occurredAt: row.occurred_at,
+    utcOffsetMinutes: row.offset_minutes,
+    slot: row.slot,
+  });
+  if (
+    identity.id !== id ||
+    identity.id !== row.id ||
+    identity.occurredAt !== row.effective_at ||
+    mealLocalDate(identity.occurredAt, identity.utcOffsetMinutes) !== row.local_date
+  )
+    return;
+  const menuNames = names.parse(JSON.parse(String(row.names)));
+  // Removing the last menu item edits a meal without deleting its receipt.
+  return { ...identity, menuNames };
 }
