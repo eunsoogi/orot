@@ -25,6 +25,7 @@ import {
   grip,
   grid,
   layout,
+  measureRenderedMarker,
   pointer,
 } from './testSupport/overviewWidgetGestureFixture';
 
@@ -63,7 +64,8 @@ test.each([
     'isRTL',
     scenario === 'RTL-equivalent stable drop',
   );
-  const x = I18nManager.isRTL ? width - 160 : 160;
+  const rtlWidth = I18nManager.isRTL ? width : undefined;
+  const x = rtlWidth ? rtlWidth - 160 : 160;
   const storage = gate();
   const edge = jest.fn();
   const release = jest.fn();
@@ -75,7 +77,10 @@ test.each([
         return;
       }
       const originAtRequest = origin - nativeOffset;
-      const measure = () => cb(0, 0, width, measuredHeight, 0, originAtRequest);
+      const measure = () => {
+        if (!measureRenderedMarker(host, cb, 0, originAtRequest, rtlWidth))
+          cb(0, 0, width, measuredHeight, 0, originAtRequest);
+      };
       if (delayMeasure) lateMeasure = measure;
       else measure();
       if (invalidateSample) offset += 1;

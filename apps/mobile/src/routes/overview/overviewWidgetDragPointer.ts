@@ -1,4 +1,5 @@
 import {
+  matchesOverviewRenderedMarker,
   overviewDropTarget,
   sameOverviewDragOrigin,
   type OverviewDragGeometry,
@@ -48,6 +49,22 @@ function contentLaneChanged(
   );
 }
 
+/** A matching native layout can still be entirely behind the scroll clip. */
+function overviewMarkerHasVisibleExtent({
+  renderedMarker: marker,
+  frame,
+  viewport,
+}: OverviewDragGeometry) {
+  if (!marker) return false;
+  const clip = viewport ?? frame;
+  return (
+    Math.max(clip.x, marker.x) <
+      Math.min(clip.x + clip.width, marker.x + marker.width) &&
+    Math.max(clip.y, marker.y) <
+      Math.min(clip.y + clip.height, marker.y + marker.height)
+  );
+}
+
 export const overviewDragPointer = {
   start(x: number, y: number): Pointer {
     const grab = { x, y };
@@ -72,15 +89,32 @@ export const overviewDragPointer = {
     )
       owner.homeRetired = true;
   },
-  dropTarget(owner: Drag, width: number, sample: OverviewDragGeometry) {
+  dropTarget(
+    owner: Drag,
+    width: number,
+    sample: OverviewDragGeometry,
+    releasing = false,
+  ) {
     // Near the same grip, the card itself owns the drop. Nearest slot center
     // can choose another card when two packed rows have different heights.
     const admitted = overviewDropTarget(owner, owner.point, width, sample);
-    return admitted !== undefined &&
+    const target =
+      admitted !== undefined &&
       !owner.homeRetired &&
       travel(owner.grab, owner.point) < activationDistance
-      ? owner.from
-      : admitted;
+        ? owner.from
+        : admitted;
+    if (!releasing) return target;
+    // Final touch coordinates may coalesce past the most recent painted slot.
+    const slot =
+      target !== undefined && target === owner.target
+        ? owner.slots[target]
+        : undefined;
+    return slot &&
+      matchesOverviewRenderedMarker(slot, width, sample) &&
+      overviewMarkerHasVisibleExtent(sample)
+      ? slot.slot
+      : undefined;
   },
   release(owner: { raf?: number; releaseScroll?: () => void } | null) {
     if (owner?.raf !== undefined) cancelAnimationFrame(owner.raf);

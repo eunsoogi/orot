@@ -143,12 +143,12 @@ export function useOverviewWidgetReorder(
     }
   };
 
-  const readGeometry = (drag?: Drag) =>
+  const readGeometry = (drag?: Drag, releasing = false) =>
     readOverviewDragGeometry(
       () => grid.current,
       scroll,
       measureOverviewWidgetGrid,
-      drag && { marker, drag },
+      drag && { marker, drag, releasing },
     );
 
   const canStart = () =>
@@ -188,10 +188,10 @@ export function useOverviewWidgetReorder(
     }
     return true;
   };
-  const readCurrentGeometry = (current: Drag) => {
+  const readCurrentGeometry = (current: Drag, releasing = false) => {
     const active = () => state.current === current && routeActive();
     if (!active()) return;
-    const sample = readGeometry(current);
+    const sample = readGeometry(current, releasing);
     if (!sample || !active() || !sameOverviewDragOrigin(current.origin, sample))
       return;
     overviewDragPointer.observeHome(current, sample);
@@ -216,14 +216,14 @@ export function useOverviewWidgetReorder(
       return;
     }
     overviewDragPointer.move(current, pointer.pageX, pointer.pageY);
-    const sample = readCurrentGeometry(current);
+    const sample = readCurrentGeometry(current, drop);
     if (!sample) return stop();
     if (!current.hasTravel) {
       if (drop) stop();
       return;
     }
     if (!drop) return setTarget(current, sample);
-    const target = overviewDragPointer.dropTarget(current, width, sample);
+    const target = overviewDragPointer.dropTarget(current, width, sample, true);
     stop();
     if (target === undefined) return;
     const { from, captured, origin } = current;

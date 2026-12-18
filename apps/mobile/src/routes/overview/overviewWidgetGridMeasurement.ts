@@ -51,6 +51,7 @@ export function sameOverviewViewport(
 type GridFrame = { x: number; y: number; width: number; height: number };
 
 type DragMarkerObservation = {
+  readonly releasing: boolean;
   readonly marker: { readonly current: OverviewWidgetGridHost | null };
   readonly drag: {
     readonly origin: { readonly frame: GridFrame };
@@ -86,12 +87,13 @@ export function readOverviewDragGeometry(
   if (scroll && !viewport) return;
   const content = viewport && readMeasuredFrame(viewport.content, measure);
   const frame = readMeasuredFrame(host, measure);
-  // Only the painted marker can extend a drag beyond its starting grid. Read
-  // it between the same native content observations as the grid itself.
+  // Every release requires the painted target. Movement only needs to read
+  // the marker when it extends the original grid.
   const markerRef =
     frame &&
     preview &&
-    preview.drag.point.y - frame.y > preview.drag.origin.frame.height
+    (preview.releasing ||
+      preview.drag.point.y - frame.y > preview.drag.origin.frame.height)
       ? preview.marker
       : undefined;
   const markerHost = markerRef?.current ?? null;
@@ -175,6 +177,24 @@ export function scrollWithinOverviewWidgetLane(
   });
 }
 
+export function matchesOverviewRenderedMarker(
+  slot: ReturnType<typeof overviewWidgetInsertionSlots>[number],
+  width: number,
+  current: OverviewDragGeometry,
+) {
+  const marker = current.renderedMarker;
+  const expectedX =
+    current.frame.x +
+    (I18nManager.isRTL ? width - slot.x - slot.width : slot.x);
+  return (
+    !!marker &&
+    Math.abs(marker.x - expectedX) < 1 &&
+    Math.abs(marker.y - current.frame.y - slot.y) < 1 &&
+    Math.abs(marker.width - slot.width) < 1 &&
+    Math.abs(marker.height - slot.height) < 1
+  );
+}
+
 export function overviewDropTarget(
   drag: {
     from: number;
@@ -203,15 +223,8 @@ export function overviewDropTarget(
       y > current.frame.height
     )
       return;
-    const expectedX =
-      current.frame.x +
-      (I18nManager.isRTL ? width - slot.x - slot.width : slot.x);
-    const geometryMatches =
-      Math.abs(marker.x - expectedX) < 1 &&
-      Math.abs(marker.y - current.frame.y - slot.y) < 1 &&
-      Math.abs(marker.width - slot.width) < 1 &&
-      Math.abs(marker.height - slot.height) < 1;
-    return geometryMatches && allowsOverviewDrop(point, marker)
+    return matchesOverviewRenderedMarker(slot, width, current) &&
+      allowsOverviewDrop(point, marker)
       ? slot.slot
       : undefined;
   }

@@ -8,6 +8,7 @@ import {
   grip,
   grid,
   layout,
+  measureRenderedMarker,
   pointer,
 } from './testSupport/overviewWidgetGestureFixture';
 import {
@@ -51,9 +52,10 @@ test.each([320, 654])(
     let offset = 0;
     const measured = jest
       .spyOn(measurement, 'measureOverviewWidgetGrid')
-      .mockImplementation((host, cb) =>
-        cb(0, 0, width, host === content ? 800 : 360, 0, -offset),
-      );
+      .mockImplementation((host, cb) => {
+        if (!measureRenderedMarker(host, cb, 0, -offset))
+          cb(0, 0, width, host === content ? 800 : 360, 0, -offset);
+      });
     const edge = jest.fn();
     const release = jest.fn();
     const scroll = jest

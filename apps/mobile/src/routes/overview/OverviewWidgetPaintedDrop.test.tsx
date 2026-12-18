@@ -1,0 +1,170 @@
+import { NavigationContext } from '@react-navigation/native';
+import { act, render, screen, waitFor } from '@testing-library/react-native';
+import { createRecordRepository, type RecordRepository } from '@orot/storage';
+import { Text } from 'react-native';
+import * as routeScroll from '../../navigation/NavigationRouteScrollView';
+import { openMigratedMemoryDatabase } from '../../../test-support/withMigratedDatabase';
+import {
+  loadOverviewWidgetSelection,
+  saveOverviewWidgetSelection,
+} from './metricSelection';
+import { OverviewMetricTiles } from './OverviewMetricTiles';
+import * as measurement from './overviewWidgetGridMeasurement';
+import { OverviewWidgetReorderHeader } from './OverviewWidgetReorderGrip';
+import {
+  choices,
+  grid,
+  grip,
+  layout,
+  measureRenderedMarker,
+  pointer,
+} from './testSupport/overviewWidgetGestureFixture';
+
+let mockRecords: RecordRepository;
+jest.mock('../../storage/secureDatabase', () => ({
+  openLocalStorage: async () => mockRecords,
+  isCurrentLocalRecordRepository: (candidate: RecordRepository) =>
+    candidate === mockRecords,
+}));
+
+test.each([
+  'matched marker',
+  'coalesced final release',
+  'stale physical marker',
+  'missing physical marker',
+  'outside grid',
+  'same slot',
+  'fully clipped marker',
+  'marker touching viewport',
+  'partly visible marker',
+] as const)('only the painted Overview drop persists: %s', async scenario => {
+  const db = await openMigratedMemoryDatabase();
+  mockRecords = createRecordRepository(db.database);
+  const baseline = ['sleep', 'possibilities', 'steps', 'bodyMass'] as const;
+  const origin = { x: 20, y: 70 };
+  const width = 320;
+  const content = {};
+  // The first slot's page frame ends at 170. Keep touch-up at page 172:
+  // it is inside even the clipped viewport, but it may not have a marker to drop into.
+  const viewportTop =
+    scenario === 'fully clipped marker'
+      ? 171
+      : scenario === 'marker touching viewport'
+        ? 170
+        : scenario === 'partly visible marker'
+          ? 169
+          : 0;
+  let released = false;
+  const markerId = 'overview-widget-insertion-slot';
+  const scroll = jest
+    .spyOn(routeScroll, 'useNavigationRouteScrollPosition')
+    .mockReturnValue({
+      readViewport: () => ({
+        x: 0,
+        y: viewportTop,
+        width: 390,
+        height: 550,
+        offset: 0,
+        content,
+      }),
+      beginDragScroll: () => undefined,
+      suspendScroll: () => () => {},
+    } as unknown as ReturnType<
+      typeof routeScroll.useNavigationRouteScrollPosition
+    >);
+  const measured = jest
+    .spyOn(measurement, 'measureOverviewWidgetGrid')
+    .mockImplementation((host, measure) => {
+      if (host === content) {
+        measure(0, 0, 390, 800, 0, 0);
+        return;
+      }
+      const y =
+        released && scenario === 'stale physical marker'
+          ? origin.y - 116
+          : origin.y;
+      if (
+        measureRenderedMarker(
+          host,
+          released && scenario === 'missing physical marker'
+            ? () => {}
+            : measure,
+          origin.x,
+          y,
+        )
+      )
+        return;
+      measure(0, 0, width, 332, origin.x, origin.y);
+    });
+  const nav = { isFocused: () => true, addListener: () => () => {} } as never;
+  try {
+    await saveOverviewWidgetSelection(mockRecords, baseline);
+    const write = jest.spyOn(mockRecords, 'transaction');
+    await render(
+      <NavigationContext.Provider value={nav}>
+        <OverviewMetricTiles
+          choices={choices}
+          renderTile={choice => (
+            <OverviewWidgetReorderHeader>
+              <Text>{choice}</Text>
+            </OverviewWidgetReorderHeader>
+          )}
+        />
+      </NavigationContext.Provider>,
+    );
+    await layout(grid(), width, 332);
+    for (const choice of choices)
+      await layout(
+        screen.getByTestId(`overview-metric-tile-${choice}`),
+        width,
+        100,
+      );
+    const at = (y: number) => pointer(origin.x + 295, origin.y + y);
+    const handle = () =>
+      viewportTop ? screen.getByTestId('overview-widget-drag-steps') : grip();
+    await act(async () =>
+      handle().props.onResponderGrant(at(viewportTop ? 140 : 24)),
+    );
+    const original = screen.getByTestId(markerId).props.accessibilityLabel;
+    if (scenario !== 'same slot') {
+      await act(async () =>
+        handle().props.onResponderMove(at(viewportTop ? 102 : 166)),
+      );
+      expect(screen.getByTestId(markerId).props.accessibilityLabel).not.toBe(
+        original,
+      );
+    }
+    // Drain the start-time checkpoint read before testing this release.
+    expect(await loadOverviewWidgetSelection(mockRecords)).toEqual(baseline);
+    released = true;
+    const last = viewportTop
+      ? at(102)
+      : scenario === 'coalesced final release'
+        ? at(282)
+        : scenario === 'outside grid'
+          ? pointer(origin.x - 4, origin.y + 166)
+          : at(scenario === 'same slot' ? 26 : 166);
+    await act(async () => {
+      handle().props.onResponderRelease(last);
+      handle().props.onResponderRelease(last);
+    });
+    const moves =
+      scenario === 'matched marker' || scenario === 'partly visible marker';
+    await waitFor(async () =>
+      expect({
+        order: await loadOverviewWidgetSelection(mockRecords),
+        writes: write.mock.calls.length,
+      }).toEqual({
+        order: moves
+          ? ['steps', 'possibilities', 'sleep', 'bodyMass']
+          : baseline,
+        writes: moves ? 1 : 0,
+      }),
+    );
+    expect(screen.queryByTestId(markerId)).toBeNull();
+  } finally {
+    measured.mockRestore();
+    scroll.mockRestore();
+    db.close();
+  }
+});
