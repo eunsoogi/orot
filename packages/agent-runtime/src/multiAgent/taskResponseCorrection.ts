@@ -22,7 +22,7 @@ export async function runTaskCorrection<TResult>(
   state: WorkflowState,
   input: TaskResponderInput,
   instruction: string,
-  precedingResponse: Extract<ModelCallOutcome, { status: 'response' }>['response'],
+  precedingResponse: Extract<ModelCallOutcome, { status: 'response' }>['response'] | undefined,
 ): Promise<Partial<WorkflowState>> {
   const correctionRequest = await buildTaskRequest(
     context.options.provider,

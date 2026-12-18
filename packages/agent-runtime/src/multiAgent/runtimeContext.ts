@@ -72,6 +72,7 @@ export interface RuntimeContext<TResult> {
   outcome?: PrivateOutcome<TResult>;
   /** Ephemeral task correction guidance; it is never written to graph checkpoints. */
   responseCorrectionInstruction?: string;
+  responseCorrectionOmitRejectedResponse?: true;
 }
 
 /** Progress observers are optional UI affordances and cannot alter workflow success or failure. */

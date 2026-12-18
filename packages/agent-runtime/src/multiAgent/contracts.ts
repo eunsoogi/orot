@@ -144,6 +144,8 @@ export interface TaskResponderContract<TResult = JsonValue> extends TaskContract
   createMessages(input: TaskResponderInput): readonly LanguageModelMessage[];
   /** Supplies privacy-safe guidance for one regeneration after a specific local result validation failure. */
   correctionInstructionForInvalidResult?(reason: string): string | undefined;
+  /** When a bound local result failed the task presentation contract, rebuild from its evidence instead of echoing the bad example. */
+  omitRejectedResponseForInvalidResult?(reason: string): boolean;
   /** One correction for closed envelope-shape or citation-binding failures; shares the result-correction budget. */
   correctionInstructionForInvalidEnvelope?(reason: string): string | undefined;
   validateResult: TaskResultValidator<TResult, TaskResponderInput>;

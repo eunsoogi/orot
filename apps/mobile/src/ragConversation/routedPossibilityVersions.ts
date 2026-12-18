@@ -2,6 +2,8 @@ export const routedPossibilityAnalysisVersion = '79';
 export const routedPortableResearchVersion = '80';
 export const routedStagedNativeVersion = '82';
 export const routedStagedNarrowVersion = '83';
+const routedPortableEvidenceCorrectionVersion = '93';
+const routedStagedEvidenceCorrectionVersion = '94';
 
 type PlannerVersion = '79' | '80' | '82' | '83';
 const planners: Readonly<Record<PlannerVersion, true>> = {
@@ -11,14 +13,17 @@ const planners: Readonly<Record<PlannerVersion, true>> = {
   '83': true,
 };
 const freshByPlanner = {
-  '80': '90',
-  '82': '91',
+  '80': routedPortableEvidenceCorrectionVersion,
+  '82': routedStagedEvidenceCorrectionVersion,
   '83': '92',
 } as const;
 const plannerByFresh = {
+  // Older conversations still reconstruct their original correction wire.
   '90': '80',
   '91': '82',
   '92': '83',
+  [routedPortableEvidenceCorrectionVersion]: '80',
+  [routedStagedEvidenceCorrectionVersion]: '82',
 } as const satisfies Record<
   (typeof freshByPlanner)[keyof typeof freshByPlanner],
   PlannerVersion
@@ -47,6 +52,15 @@ export function hasDiscriminatedPossibilitySchema(
   version: RoutedPossibilityTaskVersion,
 ) {
   return Object.hasOwn(plannerByFresh, version);
+}
+
+export function correctsRoutedPossibilityWithoutRejectedResponse(
+  version: RoutedPossibilityTaskVersion,
+) {
+  return (
+    version === routedPortableEvidenceCorrectionVersion ||
+    version === routedStagedEvidenceCorrectionVersion
+  );
 }
 
 export function routedPossibilityPlanner(

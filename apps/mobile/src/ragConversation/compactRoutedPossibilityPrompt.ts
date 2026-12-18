@@ -16,7 +16,9 @@ import { isObject } from './taskHistory';
 import { requestsRoutedPossibilityReport } from './structuredPossibilityReport';
 
 import { discriminatePossibilityAnswer } from './discriminatedPossibilitySchema';
+import { isPossibilityEvidenceIdentifierRejection } from './possibilityEvidenceIdentifierProse';
 import {
+  correctsRoutedPossibilityWithoutRejectedResponse,
   hasDiscriminatedPossibilitySchema,
   routedPossibilityAnalysisBaseVersion,
   routedPossibilityAnalysisVersion,
@@ -104,6 +106,13 @@ export function withRoutedPossibilityAnalysisTask<T>(
   return {
     ...task,
     taskVersion: version,
+    // Do not demonstrate a rejected citation spelling in the single evidence-bound correction.
+    ...(correctsRoutedPossibilityWithoutRejectedResponse(version)
+      ? {
+          omitRejectedResponseForInvalidResult:
+            isPossibilityEvidenceIdentifierRejection,
+        }
+      : {}),
     ...(hasDiscriminatedPossibilitySchema(version) && task.createResultSchema
       ? {
           createResultSchema: (

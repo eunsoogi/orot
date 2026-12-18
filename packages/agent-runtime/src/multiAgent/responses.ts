@@ -180,6 +180,15 @@ export async function consumeResponderResponse<TResult>(
     }
     if (correctionInstruction?.trim()) {
       context.responseCorrectionInstruction = correctionInstruction.trim();
+      try {
+        if (
+          citations.length > 0 &&
+          context.options.task.omitRejectedResponseForInvalidResult?.(validation.reason)
+        )
+          context.responseCorrectionOmitRejectedResponse = true;
+      } catch {
+        // An optional presentation policy cannot change result validation.
+      }
       return completeState();
     }
     stop(context, 'The task result did not pass local validation.', 'invalid_output');
