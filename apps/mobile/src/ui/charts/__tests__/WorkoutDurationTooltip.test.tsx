@@ -25,6 +25,7 @@ const data: ChartData = {
         { x: '2026-01-01', value: 35, source },
         { x: '2026-01-02', value: null, source },
         { x: '2026-01-03', value: 0, source },
+        { x: '2026-01-04', value: 0.24, source },
       ],
     },
   ],
@@ -75,4 +76,10 @@ test('duration bars retain gaps but only measured marks are available to touch o
   });
   expect(accessible().props.accessibilityLabel).toContain('2026-01-03');
   expect(accessible().props.accessibilityLabel).toContain('0분');
+  await pick('2026-01-04');
+  expect(bars.props.data).toContainEqual({ x: '2026-01-04', workout: 0.24 });
+  expect(
+    screen.getByTestId('chart-plot-tooltip', { includeHiddenElements: true }),
+  ).toHaveTextContent(/0\.24분/);
+  expect(accessible().props.accessibilityLabel).toContain('0.24분');
 });

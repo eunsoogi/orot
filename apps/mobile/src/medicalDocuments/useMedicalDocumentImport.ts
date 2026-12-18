@@ -43,6 +43,7 @@ export function useMedicalDocumentImport(
   const [sourceMessage, setSourceMessage] = useState<string | null>(null);
   const listGeneration = useRef(0);
   const sourceGeneration = useRef(0);
+  const reviewGeneration = useRef(0);
 
   const loadSavedDocuments = useCallback(async () => {
     if (!listSavedBeforeOpening) return;
@@ -79,9 +80,17 @@ export function useMedicalDocumentImport(
       loadSavedDocuments().catch(() => undefined);
     };
     const stopSource = subscribeLocalSourceDeletion(invalidate);
-    const stopAll = subscribeLocalDataClear(invalidate);
+    const stopAll = subscribeLocalDataClear(() => {
+      // Only a committed full clear retires the staged review. A rollback or
+      // removal of an unrelated source must leave the unsaved input in place.
+      reviewGeneration.current += 1;
+      setStagedDocument(null);
+      setMessage(null);
+      invalidate();
+    });
     return () => {
       sourceGeneration.current += 1;
+      reviewGeneration.current += 1;
       stopSource();
       stopAll();
     };
@@ -106,12 +115,14 @@ export function useMedicalDocumentImport(
     operationInProgress.current = true;
     setMessage(null);
     setActivity('selecting');
+    const generation = reviewGeneration.current;
     try {
       const selected = await service.selectDocument(source);
-      if (!selected) return false;
+      if (!selected || generation !== reviewGeneration.current) return false;
       setStagedDocument(selected);
     } catch (error) {
-      setMessage(errorMessage(error));
+      if (generation === reviewGeneration.current)
+        setMessage(errorMessage(error));
     } finally {
       operationInProgress.current = false;
       setActivity(null);
@@ -125,8 +136,10 @@ export function useMedicalDocumentImport(
     operationInProgress.current = true;
     setMessage(null);
     setActivity('saving');
+    const generation = reviewGeneration.current;
     try {
       const result = await service.saveDocument(stagedDocument);
+      if (generation !== reviewGeneration.current) return;
       setStagedDocument(null);
       setMessage(
         result === 'duplicate'
@@ -136,7 +149,8 @@ export function useMedicalDocumentImport(
       await loadSavedDocuments();
       return result;
     } catch (error) {
-      setMessage(errorMessage(error));
+      if (generation === reviewGeneration.current)
+        setMessage(errorMessage(error));
     } finally {
       operationInProgress.current = false;
       setActivity(null);

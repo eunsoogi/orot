@@ -30,9 +30,15 @@ export type RemovedRecord = RemovedRowFacts & {
  * the removed version recorded. Further committed results of the same commit
  * belong in this object as more optional fields (for example the removed
  * derived summary IDs, `summaryIds?: ReadonlySet<string>`). */
+export type HealthKitRemovalOwner = Readonly<{
+  database: object;
+  mayRefresh(): boolean;
+}>;
 export type SourceDeletionDetails = {
   /** Transient exact database owner of a committed withdrawal, never logged or stored. */
   readonly databaseOwner?: object;
+  /** Exact, transient HealthKit writer owner; consumed only by mounted Records charts. */
+  readonly healthKitRemovalOwner?: HealthKitRemovalOwner;
   /** Exact same-transaction proof that a HealthKit commit did not affect Recent catalogs. */
   readonly recentCatalogUnchanged?: true;
   /** The analysis itself was explicitly removed, not a record it cited. */

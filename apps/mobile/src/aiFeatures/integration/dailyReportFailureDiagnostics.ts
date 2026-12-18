@@ -63,3 +63,21 @@ export function reportDailyProviderFailure(error: unknown) {
     providerDiagnostic('daily_report', 'provider_error', error.code);
   } else reportProviderException('daily_report', error);
 }
+
+/** Distinguish application admission, a later same-owner request rejected
+ * by the app budget, and a typed provider context rejection. No input, provider
+ * exception text or per-user/account identifiers go to the diagnostic sink. */
+export function reportDailyBudgetFailure(
+  boundary: 'admission' | 'continuation' | 'provider_context',
+) {
+  try {
+    providerDiagnostic(
+      'daily_report',
+      boundary === 'provider_context' ? 'provider_error' : 'preflight_context',
+      boundary === 'continuation' ? 'budget_exhausted' : 'budget_exceeded',
+    );
+  } catch {
+    // The bounded workflow result does not belong to the optional sink.
+  }
+  return { status: 'failed', code: 'budget_exceeded' } as const;
+}
