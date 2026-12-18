@@ -38,6 +38,7 @@ export interface ConversationPhotoAttachmentProps {
   readonly onSelect: () => void;
   readonly onRemove: () => void;
   readonly children?: ReactNode;
+  readonly renderAccessories?: (contents: ReactNode) => ReactNode;
   readonly documents?: readonly ComposerDocumentAttachment[];
 }
 
@@ -68,6 +69,7 @@ export function ConversationPhotoAttachment({
   onRemove,
   children,
   documents,
+  renderAccessories,
 }: ConversationPhotoAttachmentProps) {
   const viewableURI =
     hasPhoto && status === 'ready' && deliveryMode === 'image' && !disabled
@@ -89,8 +91,9 @@ export function ConversationPhotoAttachment({
     protection: 'ragConversation.photo.protection',
     unavailable: 'ragConversation.photo.pickerUnavailable',
   } as const;
-  return (
-    <View>
+  const accessories = (
+    <>
+      {/* Keep the native viewer inside whichever window presents its thumbnail. */}
       {viewableURI && openedURI && previews.includes(openedURI) ? (
         <ConversationPhotoViewer photoURI={openedURI} onClose={closeViewer} />
       ) : null}
@@ -165,6 +168,11 @@ export function ConversationPhotoAttachment({
           </Pressable>
         </View>
       ) : null}
+    </>
+  );
+  return (
+    <View>
+      {renderAccessories ? renderAccessories(accessories) : accessories}
       <View style={composerStyles.composerRow}>
         <ComposerInlineAction
           anchorRef={pickerAnchor}

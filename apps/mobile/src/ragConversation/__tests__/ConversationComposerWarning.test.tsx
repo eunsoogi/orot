@@ -95,24 +95,22 @@ test('reserves measured warning height without losing the scaled editor line', a
     );
     const view = await render(mounted(warning));
     const style = () => StyleSheet.flatten(input().props.style);
-    expect(style().maxHeight).toBe(165);
-    await fireEvent(notice(), 'layout', {
-      nativeEvent: { layout: { height: 62 } },
-    });
+    const accessories = () =>
+      screen.getByTestId('rag-conversation-composer-accessories');
+    expect(style().maxHeight).toBe(style().minHeight);
+    await fireEvent(accessories(), 'contentSizeChange', 375, 62);
     expect(style().maxHeight).toBe(103);
-    await fireEvent(notice(), 'layout', {
-      nativeEvent: { layout: { height: 139 } },
-    });
+    await fireEvent(accessories(), 'contentSizeChange', 375, 139);
     expect(style().maxHeight).toBe(style().minHeight);
     expect(input().props.scrollEnabled).toBe(true);
-    const firstNotice = notice();
+    const earlierAccessories = accessories();
+    const editor = input();
     await view.rerender(mounted('다른 합성 경고'));
-    // Yoga need not publish layout for equal-sized content on a retained node.
-    expect(notice()).not.toBe(firstNotice);
-    expect(style().maxHeight).toBe(165);
-    await fireEvent(notice(), 'layout', {
-      nativeEvent: { layout: { height: 42 } },
-    });
+    expect(accessories()).not.toBe(earlierAccessories);
+    expect(input()).toBe(editor);
+    // Never lend the previous warning's measured height to a new string.
+    expect(style().maxHeight).toBe(style().minHeight);
+    await fireEvent(accessories(), 'contentSizeChange', 375, 42);
     expect(style().maxHeight).toBe(123);
     await view.rerender(mounted(''));
     expect(style().maxHeight).toBe(165);

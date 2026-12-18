@@ -1,24 +1,17 @@
-import { StyleSheet, View, type ViewProps } from 'react-native';
+import type { ReactNode } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { t } from '../i18n';
+import { AppButton } from '../layout/AppButton';
 import { AppSymbol } from '../layout/AppSymbol';
 import { AppText } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { appSpacing } from '../layout/appSpacing';
 import { appTypography } from '../layout/appTypography';
 
-/** Shares the editor's material and measures its own row, not the transcript. */
-export function ComposerPreflightNotice({
-  message,
-  onLayout,
-}: {
-  readonly message: string;
-  readonly onLayout: ViewProps['onLayout'];
-}) {
+/** Use the full scaled warning inside the shared accessory lane. */
+function ComposerPreflightNotice({ message }: { readonly message: string }) {
   return (
-    <View
-      onLayout={onLayout}
-      style={styles.notice}
-      testID="rag-conversation-composer-warning"
-    >
+    <View style={styles.notice} testID="rag-conversation-composer-warning">
       <View pointerEvents="none" style={styles.icon}>
         <AppSymbol name="exclamationmark.circle" color={appColors.danger} />
       </View>
@@ -30,6 +23,34 @@ export function ComposerPreflightNotice({
         {message}
       </AppText>
     </View>
+  );
+}
+
+export function ComposerPreflightAccessory({
+  message,
+  retry,
+  retryDisabled,
+  children,
+}: {
+  readonly message: string;
+  readonly retry?: () => void;
+  readonly retryDisabled: boolean;
+  readonly children: ReactNode;
+}) {
+  return (
+    <>
+      {message ? <ComposerPreflightNotice message={message} /> : null}
+      {retry ? (
+        <AppButton
+          variant="text"
+          size="compact"
+          title={t('assistantAppearance.retry')}
+          disabled={retryDisabled}
+          onPress={retry}
+        />
+      ) : null}
+      {children}
+    </>
   );
 }
 
