@@ -42,9 +42,11 @@ final class MedicalDocumentPhotoPickerCompletion {
         finish(request, .success(nil))
     }
 
-    func presentationFailed(_ id: UUID, error: Error) {
-        guard let request = active, request.id == id, !request.processing else { return }
+    @discardableResult
+    func presentationFailed(_ id: UUID, error: Error) -> Bool {
+        guard let request = active, request.id == id, !request.processing else { return false }
         finish(request, .failure(error))
+        return true
     }
 
     func dismissed(_ id: UUID) {
@@ -84,7 +86,8 @@ final class MedicalDocumentPhotoPicker: NSObject, PHPickerViewControllerDelegate
         requests.isActive
     }
 
-    func present(from presenter: UIViewController, mode: Mode = .document, completion: @escaping (Result<[String: Any]?, Error>) -> Void) {
+    @MainActor
+    func present(from anchor: WindowPresentationAnchor, mode: Mode = .document, completion: @escaping (Result<[String: Any]?, Error>) -> Void) {
         guard let id = requests.start({ [weak self] result in
             self?.activePicker = nil
             self?.activeID = nil
@@ -105,10 +108,11 @@ final class MedicalDocumentPhotoPicker: NSObject, PHPickerViewControllerDelegate
         picker.delegate = self
         activePicker = picker
         activeID = id
-        presenter.present(picker, animated: true) {
-            if picker.presentingViewController !== presenter {
-                self.requests.presentationFailed(id, error: MedicalDocumentExtractionFailure.unsupportedDocument)
-            }
+        anchor.present(picker) { presented in
+            guard !presented, self.activePicker === picker,
+                  self.requests.presentationFailed(id, error: MedicalDocumentExtractionFailure.unsupportedDocument)
+            else { return }
+            anchor.dismissRejectedMedicalDocumentPicker(picker)
         }
         // UIKit reports completed interactive dismissals separately from explicit picker results.
         picker.presentationController?.delegate = self
@@ -208,5 +212,26 @@ final class MedicalDocumentPhotoPicker: NSObject, PHPickerViewControllerDelegate
             "sections": [["id": UUID().uuidString.lowercased(), "text": text,
                           "startOffset": 0, "endOffset": text.utf16.count]],
         ]
+    }
+}
+
+extension WindowPresentationAnchor {
+    /// A failed postflight may leave the exact picker attached after a key-window change.
+    /// Clean up only the verified old relationship; never dismiss a child or unrelated modal.
+    @MainActor
+    @discardableResult
+    func dismissRejectedMedicalDocumentPicker(
+        _ picker: UIViewController,
+        completion: (() -> Void)? = nil,
+    ) -> Bool {
+        guard presentationRelationshipMatches(picker),
+              picker.presentedViewController == nil, !picker.isBeingDismissed
+        else { return false }
+        let presentedWindow = picker.viewIfLoaded?.window
+        let presenterWindow = picker.presentingViewController?.viewIfLoaded?.window
+        guard (presentedWindow ?? presenterWindow) === window else { return false }
+
+        picker.dismiss(animated: false, completion: completion)
+        return true
     }
 }
