@@ -19,6 +19,7 @@ import {
   calfNote,
   consultedWireModes,
   consultedWirePhases,
+  expectConsultedCapacityOutcome,
   seedConsultedCalfNote,
   seedRichConsultedMeasurements,
 } from './testSupport/consultedSparseFactsFixture';
@@ -109,64 +110,66 @@ test.each([
       async () => 'cannot-save-a-shortcut',
     );
     const externalSearch = jest.fn();
-    const send = createRagConversationService({
-      selectedAi,
-      consent: { authorize: async () => 'authorized' },
-      queryConsent: { authorize: async () => 'denied' },
-      externalEvidence: { search: externalSearch },
-      loadLocalData: async () => {
-        const { data } = localData([]);
-        return {
-          ...data,
-          ...local,
-          saveConversationHistory,
-          openConversationArtifactStorage: async () => storage,
-          repository: {
-            ...data.repository,
-            readRecord: f.repository.get.bind(f.repository),
-          },
-        };
-      },
-      registry: f.registry,
-      ragRunner: async (options, invocation) => {
-        expect(nativeContextTokenCounter(options.workflow.provider)).toBe(
-          appleContextTokenCounter,
-        );
-        expect(options.workflow.execution.budget).toMatchObject({
-          contextProfile: 'analysis_8k',
-          ...native,
-        });
-        actionCounts.push(options.workflow.actions?.length ?? 0);
-        const outcome = await runRagConversationTurn(options, {
-          ...invocation,
-          onProgress(event) {
-            if (
-              mode === 'stock-retired-before-read' &&
-              event.type === 'evidence_search' &&
-              event.status === 'started'
-            )
-              withdraw();
-            invocation?.onProgress?.(event);
-          },
-          onToolEvent(event) {
-            if (fallback && event.toolName !== 'local-health-context')
-              sequence.push(event.toolName);
-            if (
-              event.toolName === 'local-health-context' &&
-              event.status === 'completed'
-            ) {
-              sequence.push('read');
-              if (mode === 'stock-retired-after-read') withdraw();
-            }
-            invocation?.onToolEvent?.(event);
-          },
-        });
-        outcomes.push(
-          outcome.status === 'failure' ? outcome.kind : outcome.status,
-        );
-        return outcome;
-      },
-    });
+    const send = jest.fn(
+      createRagConversationService({
+        selectedAi,
+        consent: { authorize: async () => 'authorized' },
+        queryConsent: { authorize: async () => 'denied' },
+        externalEvidence: { search: externalSearch },
+        loadLocalData: async () => {
+          const { data } = localData([]);
+          return {
+            ...data,
+            ...local,
+            saveConversationHistory,
+            openConversationArtifactStorage: async () => storage,
+            repository: {
+              ...data.repository,
+              readRecord: f.repository.get.bind(f.repository),
+            },
+          };
+        },
+        registry: f.registry,
+        ragRunner: async (options, invocation) => {
+          expect(nativeContextTokenCounter(options.workflow.provider)).toBe(
+            appleContextTokenCounter,
+          );
+          expect(options.workflow.execution.budget).toMatchObject({
+            contextProfile: 'analysis_8k',
+            ...native,
+          });
+          actionCounts.push(options.workflow.actions?.length ?? 0);
+          const outcome = await runRagConversationTurn(options, {
+            ...invocation,
+            onProgress(event) {
+              if (
+                mode === 'stock-retired-before-read' &&
+                event.type === 'evidence_search' &&
+                event.status === 'started'
+              )
+                withdraw();
+              invocation?.onProgress?.(event);
+            },
+            onToolEvent(event) {
+              if (fallback && event.toolName !== 'local-health-context')
+                sequence.push(event.toolName);
+              if (
+                event.toolName === 'local-health-context' &&
+                event.status === 'completed'
+              ) {
+                sequence.push('read');
+                if (mode === 'stock-retired-after-read') withdraw();
+              }
+              invocation?.onToolEvent?.(event);
+            },
+          });
+          outcomes.push(
+            outcome.status === 'failure' ? outcome.kind : outcome.status,
+          );
+          return outcome;
+        },
+      }),
+    );
     let unmount: (() => Promise<void>) | undefined;
     try {
       await constructed.attachExisting('selected', 0, now);
@@ -185,6 +188,7 @@ test.each([
       expect(actionCounts).toEqual([0]);
       if (fallback) expectEmptyScout(outcomes);
       expect(externalSearch).not.toHaveBeenCalled();
+      await expectConsultedCapacityOutcome(mode, send.mock.results[0]?.value);
       expect(retire).toHaveBeenCalledTimes(phases.includes('retire') ? 1 : 0);
       expect(cancel).toHaveBeenCalledTimes(
         mode === 'unsolicited-period' ? 1 : 0,

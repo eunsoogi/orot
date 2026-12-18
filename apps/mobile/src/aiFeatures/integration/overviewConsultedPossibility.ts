@@ -1,4 +1,5 @@
 import { nativeContextTokenCounter } from '@orot/model-runtime';
+import { isAppleAnalysisContextNotReady } from '@orot/provider-apple';
 import { supportsLocalStagedAnalysisProvider } from '../../providers/localStagedAnalysisProvider';
 import type {
   RagConversationObserver,
@@ -149,6 +150,9 @@ function bindOverviewConsultedPossibility(
       return !retired;
     };
     if (!(await confirm())) return { status: 'failure', kind: 'cancelled' };
+    // Only this live fixed request can translate its own terminal native zero.
+    // Consume the marker before the workflow intentionally drops provider details.
+    let nativeWindowUnready = false;
     const result = await run(
       optInOverviewOwnedReadPossibility({
         ...options,
@@ -157,7 +161,14 @@ function bindOverviewConsultedPossibility(
           tools,
           onNativeToolDenial: overviewConsultedReadDenialObserver(workflow),
           ...(workflow.actions?.length ? { actions: [] } : {}),
-          provider: guardConversationHistoryProvider(provider, confirm),
+          provider: guardConversationHistoryProvider(
+            provider,
+            confirm,
+            error => {
+              nativeWindowUnready =
+                current() && isAppleAnalysisContextNotReady(error);
+            },
+          ),
           revalidateEvidence: async (references, readSignal) =>
             (await confirm()) &&
             (!workflow.revalidateEvidence ||
@@ -168,6 +179,11 @@ function bindOverviewConsultedPossibility(
       }),
       invocation,
     );
-    return current() ? result : { status: 'failure', kind: 'cancelled' };
+    if (!current()) return { status: 'failure', kind: 'cancelled' };
+    return nativeWindowUnready &&
+      result.status === 'failure' &&
+      result.kind === 'provider_context_limit'
+      ? { status: 'failure', kind: 'apple_model_not_ready' }
+      : result;
   };
 }

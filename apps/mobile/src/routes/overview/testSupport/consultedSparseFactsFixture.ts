@@ -45,6 +45,9 @@ export const consultedWirePhases = {
   'legacy-result': ['scout', 'callback', 'read', 'retire', 'write'],
   'stock-no-observations': ['read', 'scout'],
   'stock-final-refusal': ['read', 'write'],
+  'stock-native-unready': ['read', 'write'],
+  'stock-native-unready-retired': ['read', 'write'],
+  'stock-native-overflow': ['read', 'write'],
   'stock-retired-before-read': [],
   'stock-retired-after-read': ['read'],
   'stock-retired-during-write': ['read', 'write'],
@@ -86,4 +89,18 @@ export function expectEmptyScoutWire(
     offered: ['local-medical-documents'],
     outcomes: ['insufficient'],
   });
+}
+
+/** Observe terminal outcomes after the real owned route wrapper, not inside the workflow. */
+export async function expectConsultedCapacityOutcome(
+  mode: ConsultedWireMode,
+  result: Promise<unknown> | undefined,
+) {
+  const kinds = {
+    'stock-native-unready': 'apple_model_not_ready',
+    'stock-native-unready-retired': 'cancelled',
+    'stock-native-overflow': 'provider_context_limit',
+  } as Partial<Record<ConsultedWireMode, string>>;
+  const kind = kinds[mode];
+  if (kind) await expect(result).resolves.toMatchObject({ kind });
 }

@@ -14,7 +14,6 @@ import {
   type ConsultedWireMode,
   unsupportedSparseAnswer,
 } from './consultedSparseFactsFixture';
-
 function json(value: JsonObject): LanguageModelResponse {
   return {
     text: JSON.stringify(value),
@@ -122,7 +121,18 @@ export function consultedPossibilityWireTransport(mode: ConsultedWireMode) {
       sequence.push(
         wires.length === 1 || !mode.startsWith('stock-') ? 'write' : 'repair',
       );
-      if (mode === 'stock-retired-during-write') current = false;
+      if (
+        mode === 'stock-retired-during-write' ||
+        mode === 'stock-native-unready-retired'
+      )
+        current = false;
+      if (mode.startsWith('stock-native-'))
+        throw Object.assign(new Error('Synthetic native analysis limit'), {
+          code: 'CONTEXT_LIMIT_EXCEEDED',
+          ...(mode === 'stock-native-overflow'
+            ? {}
+            : { userInfo: { status: 'modelNotReady' } }),
+        });
       if (mode === 'final-refusal' || mode === 'stock-final-refusal')
         throw Object.assign(new Error('Synthetic SDK refusal'), {
           code: 'SAFETY_REFUSAL',
