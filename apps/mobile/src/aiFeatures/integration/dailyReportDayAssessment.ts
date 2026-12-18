@@ -36,7 +36,7 @@ export function dailyReportDayLead(input: {
   };
 }
 
-/** Reviewed actions and evidence-supported follow-ups, bounded to three. */
+/** Keep at most two primary actions without trimming their cited observations. */
 export function dailyReportTomorrowActions(input: {
   reviewed: readonly Claim[];
   signals: readonly AssessedClaim[];
@@ -59,7 +59,7 @@ export function dailyReportTomorrowActions(input: {
       seen.add(item.text);
       return true;
     })
-    .slice(0, 3);
+    .slice(0, 2);
 }
 
 /** Keep each comparison's exact evidence and measured value, not a generic

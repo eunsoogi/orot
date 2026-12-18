@@ -27,7 +27,7 @@ export function expectDailyReportDayGuidance(input: {
   );
   if (input.case === 'exception')
     expect(of('follow_up').length).toBeGreaterThanOrEqual(1);
-  expect(of('follow_up').length).toBeLessThanOrEqual(3);
+  expect(of('follow_up').length).toBeLessThanOrEqual(2);
   if (input.case === 'exception') {
     // Exception day: the grouped medication exception leads, the material
     // weight change follows; an unrelated range is not repeated in the main

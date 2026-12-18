@@ -94,7 +94,6 @@ test('an exception day ranks signals and ties bounded actions to each one', () =
     'observation',
     'follow_up',
     'follow_up',
-    'follow_up',
   ]);
   expect(summary[0]?.text).toBe('합성 누락');
   // A supported comparison keeps its original text and exact citations.
@@ -115,11 +114,19 @@ test('an exception day ranks signals and ties bounded actions to each one', () =
       sourceReferences: [ref('measurement')],
     },
   ]);
-  // Reviewed symptom follow-up outranks evidence-tied actions; the bound
-  // keeps the comparison follow-up without adding a missing-history prompt.
-  expect(
-    summary.filter(item => item.focus === 'follow_up').map(item => item.text),
-  ).toEqual(['합성 증상 후속', '합성 복약 기록 행동', '합성 재측정 행동']);
+  // Keep the reviewed and highest-priority cited actions rather than the comparison follow-up.
+  expect(summary.filter(item => item.focus === 'follow_up')).toEqual([
+    {
+      focus: 'follow_up',
+      text: '합성 증상 후속',
+      sourceReferences: [ref('symptom')],
+    },
+    {
+      focus: 'follow_up',
+      text: '합성 복약 기록 행동',
+      sourceReferences: [ref('dose')],
+    },
+  ]);
 });
 
 test('systolic and diastolic keep independent evidence without a generic visit action', () => {

@@ -103,9 +103,9 @@ export function applyDailyReportFocus(
 
 /** Primary report answers three questions from cited records: does today look
  * like the person's own recent pattern, which signals deserve attention first,
- * and what to try tomorrow. It is bounded (a takeaway and three further signals, two similar metrics,
- * two unjudgeable metrics, three actions); retained detail remains available on
- * demand and is never retrospectively classified. */
+ * and what to try tomorrow. The primary view has a takeaway, up to three more
+ * signals, two similar metrics, two unjudgeable metrics, and two actions.
+ * Retained detail stays available and is never retrospectively classified. */
 export function composeDailyReportFocus(input: {
   priority: readonly Claim[];
   candidates: ReturnType<typeof dailyReportActionCandidates>;
