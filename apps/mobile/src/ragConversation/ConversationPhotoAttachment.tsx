@@ -1,4 +1,10 @@
-import { useLayoutEffect, useState, type ReactNode } from 'react';
+import {
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { AppText as Text } from '../layout/AppText';
 import { AppSymbol } from '../layout/AppSymbol';
@@ -15,6 +21,8 @@ import {
   ConversationAttachmentTile,
   type ComposerDocumentAttachment,
 } from './ConversationAttachmentTray';
+
+const standalonePreviewWindow = {};
 
 export interface ConversationPhotoAttachmentProps {
   readonly status: 'empty' | 'preparing' | 'ready' | 'transferring' | 'error';
@@ -38,7 +46,11 @@ export interface ConversationPhotoAttachmentProps {
   readonly onSelect: () => void;
   readonly onRemove: () => void;
   readonly children?: ReactNode;
-  readonly renderAccessories?: (contents: ReactNode) => ReactNode;
+  readonly renderAccessories?: (
+    contents: ReactNode,
+    viewer: ReactNode,
+  ) => ReactNode;
+  readonly previewWindow?: object | null;
   readonly documents?: readonly ComposerDocumentAttachment[];
 }
 
@@ -70,16 +82,32 @@ export function ConversationPhotoAttachment({
   children,
   documents,
   renderAccessories,
+  previewWindow = standalonePreviewWindow,
 }: ConversationPhotoAttachmentProps) {
   const viewableURI =
     hasPhoto && status === 'ready' && deliveryMode === 'image' && !disabled
       ? previewData
       : undefined;
   const previews = previewGroup ?? [previewData];
-  const [openedURI, setOpenedURI] = useState<string>();
-  // Removal, replacement or a retired composer closes the in-memory viewer.
-  useLayoutEffect(() => setOpenedURI(undefined), [viewableURI, previewGroup]);
-  const closeViewer = () => setOpenedURI(undefined);
+  const previewSession = useMemo(
+    () => previewWindow && { previewWindow, viewableURI, previewGroup },
+    [previewWindow, viewableURI, previewGroup],
+  );
+  const livePreview = useRef(previewSession);
+  const [opened, setOpened] = useState<{
+    session: typeof previewSession;
+    uri: string;
+  }>();
+  // A removed host must lose its zoom state before the thumbnail can move.
+  useLayoutEffect(() => {
+    livePreview.current = previewSession;
+    setOpened(undefined);
+    return () => {
+      livePreview.current = null;
+    };
+  }, [previewSession]);
+  const closeViewer = () =>
+    setOpened(current => (current === opened ? undefined : current));
   const selectDisabled =
     disabled ||
     pickerDisabled ||
@@ -91,12 +119,16 @@ export function ConversationPhotoAttachment({
     protection: 'ragConversation.photo.protection',
     unavailable: 'ragConversation.photo.pickerUnavailable',
   } as const;
+  const viewer =
+    viewableURI &&
+    opened &&
+    previewSession &&
+    opened.session === previewSession &&
+    previews.includes(opened.uri) ? (
+      <ConversationPhotoViewer photoURI={opened.uri} onClose={closeViewer} />
+    ) : null;
   const accessories = (
     <>
-      {/* Keep the native viewer inside whichever window presents its thumbnail. */}
-      {viewableURI && openedURI && previews.includes(openedURI) ? (
-        <ConversationPhotoViewer photoURI={openedURI} onClose={closeViewer} />
-      ) : null}
       <ConversationAttachmentTray compact={compact} documents={documents}>
         {hasPhoto
           ? previews.map((uri, index) => (
@@ -115,7 +147,13 @@ export function ConversationPhotoAttachment({
                       'ragConversation.photo.openFullScreen',
                     )}
                     disabled={!viewableURI}
-                    onPress={() => setOpenedURI(uri)}
+                    onPress={() => {
+                      if (
+                        previewSession &&
+                        livePreview.current === previewSession
+                      )
+                        setOpened({ session: previewSession, uri });
+                    }}
                     style={styles.preview}
                   >
                     <Image
@@ -172,7 +210,14 @@ export function ConversationPhotoAttachment({
   );
   return (
     <View>
-      {renderAccessories ? renderAccessories(accessories) : accessories}
+      {renderAccessories ? (
+        renderAccessories(accessories, viewer)
+      ) : (
+        <>
+          {viewer}
+          {accessories}
+        </>
+      )}
       <View style={composerStyles.composerRow}>
         <ComposerInlineAction
           anchorRef={pickerAnchor}

@@ -83,7 +83,7 @@ export function ConversationComposer({
   readonly retryAnswer?: () => void;
   readonly photo?: Omit<
     ConversationPhotoAttachmentProps,
-    'compact' | 'disabled' | 'children' | 'renderAccessories'
+    'compact' | 'disabled' | 'children' | 'renderAccessories' | 'previewWindow'
   >;
 }) {
   const localInput = useRef<ComposerInputInstance>(null);
@@ -125,7 +125,7 @@ export function ConversationComposer({
     editor: typeof editor === 'function' ? localInput : editor,
     isCurrent: isNoticeCurrent,
   });
-  const accessories = (attachment: ReactNode) =>
+  const accessories = (attachment: ReactNode, viewer?: ReactNode) =>
     accessoryLayout.render(
       <ComposerPreflightAccessory
         message={preflightError}
@@ -134,6 +134,7 @@ export function ConversationComposer({
       >
         {attachment}
       </ComposerPreflightAccessory>,
+      viewer,
     );
   const controls = (
     <>
@@ -222,6 +223,7 @@ export function ConversationComposer({
             compact={compact}
             documents={documents}
             renderAccessories={accessories}
+            previewWindow={accessoryLayout.previewWindow}
             disabled={disabled || busy}
           >
             {controls}

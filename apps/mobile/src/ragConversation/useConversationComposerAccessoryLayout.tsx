@@ -2,6 +2,7 @@ import type { ComposerInputInstance } from './ConversationComposerInput';
 import { useComposerNoticeDisclosure } from './useComposerNoticeDisclosure';
 import {
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -57,6 +58,19 @@ export function useConversationComposerAccessoryLayout({
     editor,
     isCurrent,
   );
+  const sheet = disclosure.sheet;
+  const inline = !sheet && !detailsOnly;
+  // Inline measurement keys may change inside the same window. Retiring a
+  // details disclosure or returning from a hidden lane is a new presentation.
+  const inlineWindow = useMemo(
+    () => ({ attachmentOwner, inline }),
+    [attachmentOwner, inline],
+  );
+  const previewWindow = sheet?.visible
+    ? sheet.disclosure
+    : inline
+      ? inlineWindow
+      : null;
   const [layout, setLayout] = useState<{ key: string; height: number }>();
   const currentKey = useRef(key);
   useLayoutEffect(() => {
@@ -84,7 +98,8 @@ export function useConversationComposerAccessoryLayout({
   return {
     available: budget - (active || disclosure.sheet ? height : trayHeight),
     opener,
-    render(content: ReactNode) {
+    previewWindow,
+    render(content: ReactNode, viewer?: ReactNode) {
       // An explicit open stays open if the keyboard or window changes the fit.
       if (disclosure.sheet)
         return (
@@ -99,39 +114,46 @@ export function useConversationComposerAccessoryLayout({
             dockTestID="composer-details-dock"
             windowTestID="rag-conversation-composer-details"
           >
+            {viewer}
             <ScrollView keyboardShouldPersistTaps="handled">
               {content}
             </ScrollView>
           </ConversationReferencePickerSheet>
         );
-      if (!active) return content;
       if (detailsOnly) return null;
-      // A new warning may wrap to the exact same size; measure its own content.
+      // A warning must remeasure after relayout, not remount the same window's viewer.
       return (
-        <ScrollView
-          key={key}
-          testID="rag-conversation-composer-accessories"
-          keyboardShouldPersistTaps="handled"
-          alwaysBounceVertical={false}
-          nestedScrollEnabled
-          style={[accessoryStyles.boundedLane, { maxHeight: height }]}
-          onContentSizeChange={(_width, nextHeight) => {
-            if (
-              currentKey.current !== key ||
-              !Number.isFinite(nextHeight) ||
-              nextHeight <= 0
-            )
-              return;
-            const measured = Math.ceil(nextHeight);
-            setLayout(previous =>
-              previous?.key === key && previous.height === measured
-                ? previous
-                : { key, height: measured },
-            );
-          }}
-        >
-          {content}
-        </ScrollView>
+        <>
+          {viewer}
+          {active ? (
+            <ScrollView
+              key={key}
+              testID="rag-conversation-composer-accessories"
+              keyboardShouldPersistTaps="handled"
+              alwaysBounceVertical={false}
+              nestedScrollEnabled
+              style={[accessoryStyles.boundedLane, { maxHeight: height }]}
+              onContentSizeChange={(_width, nextHeight) => {
+                if (
+                  currentKey.current !== key ||
+                  !Number.isFinite(nextHeight) ||
+                  nextHeight <= 0
+                )
+                  return;
+                const measured = Math.ceil(nextHeight);
+                setLayout(previous =>
+                  previous?.key === key && previous.height === measured
+                    ? previous
+                    : { key, height: measured },
+                );
+              }}
+            >
+              {content}
+            </ScrollView>
+          ) : (
+            content
+          )}
+        </>
       );
     },
   };
