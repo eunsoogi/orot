@@ -18,7 +18,7 @@ import {
 } from './dailyReportResult';
 import { settleCalendarAfterSave } from './dailyReportCalendarSettle';
 import { afterSave } from './dailyReportSupplement';
-import { reportFailureOutcome as failureOutcome } from './dailyReportFailureDiagnostics';
+import { reportDailyWorkflowFailure } from './dailyReportFailureDiagnostics';
 import type {
   DailyReportFailureCode,
   DailyReportRunInput,
@@ -40,8 +40,7 @@ export async function generateDailyReportWithCalendar(
     ),
 ) {
   const fail = (code: DailyReportFailureCode) => {
-    if (!input.deadlineContext.timedOut)
-      providerDiagnostic('daily_report', 'workflow', failureOutcome(code));
+    if (!input.deadlineContext.timedOut) reportDailyWorkflowFailure(code);
     return { status: 'failed' as const, code };
   };
 

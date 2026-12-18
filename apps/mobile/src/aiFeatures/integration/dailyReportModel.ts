@@ -191,10 +191,11 @@ export async function selectDailyReportFacts(input: {
       if (isDailyContextFailure(error))
         return { status: 'failed', code: 'budget_exceeded' };
       providerDiagnostic('daily_report', 'provider_error', 'failed');
-      reportDailyProviderFailure(error);
+      const refused = reportDailyProviderFailure(error);
       return {
         status: 'failed',
-        code: partial() ? 'partial_stream' : 'provider_unavailable',
+        code:
+          refused ?? (partial() ? 'partial_stream' : 'provider_unavailable'),
       };
     }
     input.deadlineContext.stage = 'validation';
