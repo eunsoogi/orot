@@ -1,23 +1,19 @@
 import type { searchMealFoods } from '../mealFoodSearch';
-import { DatabaseSync } from 'node:sqlite';
+import { openSynchronousSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createNutritionReferenceSearch } from '../../nutritionReference/nutritionReferenceSearch';
 import { withManualNutritionSimilarity } from '../../nutritionReference/manualNutritionReferenceSearch';
 import type { NutritionReferenceSqlValue } from '../../nutritionReference/nutritionReferenceQuery';
 import { foodSearchName } from '../../nutritionReference/foodSearchName';
 
-// Use Node's own loader for the unchanged ESM bundle writer, not Jest's CJS loader.
-const nativeRequire = process
-  .getBuiltinModule('module')!
-  .createRequire(__filename);
-const { writeReferenceDatabase } = nativeRequire(
-  '../../../../../scripts/nutrition-reference/database.mjs',
-) as {
-  writeReferenceDatabase(
-    db: DatabaseSync,
-    records: readonly object[],
-    options: { indexMode: string; metadata: { dataVersion: string } },
-  ): void;
-};
+// Exercise the real release database writer through a statically resolvable Jest import.
+const { writeReferenceDatabase } =
+  require('../../../../../scripts/nutrition-reference/database.mjs') as {
+    writeReferenceDatabase(
+      db: ReturnType<typeof openSynchronousSqliteTestDatabase>,
+      records: readonly object[],
+      options: { indexMode: string; metadata: { dataVersion: string } },
+    ): void;
+  };
 
 // The three café identities are the verified K-FIND codes used in the exact-search fixture.
 // Portions, values, and additional rows are synthetic controls, not product claims.
@@ -40,8 +36,8 @@ export function food(
     name,
     searchName: foodSearchName(name),
     kind: other.kind ?? 0,
-    representative: null,
-    representativeSearchName: null,
+    representative: null as string | null,
+    representativeSearchName: null as string | null,
     category: null,
     manufacturer: other.company ?? null,
     source: 'synthetic-test',
@@ -58,7 +54,7 @@ export async function manualFoodReferenceFixture(
   indexMode = 'trigram',
   additional: ReturnType<typeof food>[] = [],
 ) {
-  const db = new DatabaseSync(':memory:');
+  const db = openSynchronousSqliteTestDatabase(':memory:');
   const execute = jest.fn(
     async (sql: string, parameters: NutritionReferenceSqlValue[] = []) => ({
       rows: db.prepare(sql).all(...parameters),
