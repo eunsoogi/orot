@@ -128,6 +128,7 @@ export function writeReferenceDatabase(database, entries, { indexMode, metadata 
     ...metadata,
     schemaVersion: SCHEMA_VERSION,
     indexMode,
+    ...(indexMode !== 'none' ? { manualKindIndexes: 1 } : {}),
   })) {
     insertMetadata.run(key, String(value));
   }
@@ -138,6 +139,12 @@ export function writeReferenceDatabase(database, entries, { indexMode, metadata 
   database.exec('CREATE INDEX food_search_name ON food(search_name)');
   database.exec('CREATE INDEX food_representative ON food(representative_id)');
   database.exec('CREATE INDEX food_manufacturer ON food(manufacturer_id)');
+  // The manual similarity picker needs category bounds even when thousands of
+  // other-category rows start with the same name or use the same manufacturer.
+  if (indexMode !== 'none') {
+    database.exec('CREATE INDEX food_kind_search_name ON food(kind, search_name)');
+    database.exec('CREATE INDEX food_manufacturer_kind ON food(manufacturer_id, kind)');
+  }
   if (indexMode === 'trigram') for (const statement of INDEX_SQL.trigram) database.exec(statement);
   database.exec('ANALYZE; VACUUM;');
 }
