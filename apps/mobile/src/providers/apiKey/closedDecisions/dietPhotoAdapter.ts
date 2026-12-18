@@ -1,3 +1,4 @@
+import { geminiDecisionModelSupported } from '../geminiPhotoModelCapabilities';
 import { providerFailure, type ImageInputPort } from '@orot/model-runtime';
 import { sendPhotosThroughModel } from '../../../aiFeatures/integration/photoModelSend';
 import type { ConversationPhotoInput } from '../../../aiFeatures/integration/conversationModelPhotoInput';
@@ -54,40 +55,42 @@ export async function loadCatalogDietDecisionsOptions(): Promise<
   if (!vendor || !credential?.isCurrent() || !nativeReady()) return [];
   const catalog = await readGeminiDecisionCatalogRows(credential);
   if (!catalog?.isCurrent()) return [];
-  return catalog.rows.map(row => {
-    const option: ProviderSelectionOption = {
-      modelId: row.id,
-      displayName: row.displayName,
-      catalogGroup: {
-        id: catalogDietDecisionsFamily.id,
-        title: catalogDietDecisionsFamily.label,
-      },
-      privacyBoundary: 'selected-context-remote',
-      recipient: vendor.recipient,
-      billingEntity: vendor.billingEntity,
-      availability: { status: 'available' },
-      provider: {
-        kind: 'language-model',
-        id: geminiDecisionsProvider,
-        displayName: catalogDietDecisionsFamily.label,
-        capabilities: {
-          inputTypes: ['image'],
-          streaming: false,
-          structuredOutput: true,
-          toolCalling: false,
+  return catalog.rows
+    .filter(row => geminiDecisionModelSupported(row.id, 'image', 'adoption'))
+    .map(row => {
+      const option: ProviderSelectionOption = {
+        modelId: row.id,
+        displayName: row.displayName,
+        catalogGroup: {
+          id: catalogDietDecisionsFamily.id,
+          title: catalogDietDecisionsFamily.label,
         },
-        async generate() {
-          return providerFailure({
-            code: 'unsupported_input',
-            message: 'Use the closed meal photo classification route.',
-            retryable: false,
-          });
+        privacyBoundary: 'selected-context-remote',
+        recipient: vendor.recipient,
+        billingEntity: vendor.billingEntity,
+        availability: { status: 'available' },
+        provider: {
+          kind: 'language-model',
+          id: geminiDecisionsProvider,
+          displayName: catalogDietDecisionsFamily.label,
+          capabilities: {
+            inputTypes: ['image'],
+            streaming: false,
+            structuredOutput: true,
+            toolCalling: false,
+          },
+          async generate() {
+            return providerFailure({
+              code: 'unsupported_input',
+              message: 'Use the closed meal photo classification route.',
+              retryable: false,
+            });
+          },
         },
-      },
-    };
-    dietOptions.set(option, catalog.isCurrent);
-    return option;
-  });
+      };
+      dietOptions.set(option, catalog.isCurrent);
+      return option;
+    });
 }
 
 export async function loadCatalogDietDecisionsOption(
@@ -118,6 +121,7 @@ export async function resolveCatalogDietDecisions(
   if (
     !nativeReady() ||
     !isCatalogDecisionsModel(selected.providerId, selected.modelId) ||
+    !geminiDecisionModelSupported(selected.modelId, 'image', 'saved') ||
     !selectionCurrent()
   )
     return { status: 'unavailable' };

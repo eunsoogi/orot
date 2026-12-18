@@ -7,47 +7,71 @@
     {
       "id": "gemini-3-flash-preview",
       "conversation": true,
-      "structuredImage": true
+      "structuredImage": true,
+      "lifecycle": "active"
     },
     {
       "id": "gemini-3.1-flash-lite",
       "conversation": true,
-      "structuredImage": true
+      "structuredImage": true,
+      "lifecycle": "active",
+      "earliestShutdown": "May 7, 2027"
     },
     {
       "id": "gemini-3.1-pro-preview",
       "conversation": true,
-      "structuredImage": true
+      "structuredImage": true,
+      "lifecycle": "active"
     },
     {
       "id": "gemini-3.5-flash-lite",
       "conversation": true,
-      "structuredImage": true
+      "structuredImage": true,
+      "lifecycle": "active"
     },
     {
       "id": "gemini-3.6-flash",
       "conversation": true,
-      "structuredImage": true
+      "structuredImage": true,
+      "lifecycle": "active"
     },
     {
       "id": "gemini-3.8-flash",
       "conversation": true,
-      "structuredImage": true
+      "structuredImage": true,
+      "lifecycle": "active"
     },
     {
       "id": "gemini-4-carbon",
       "conversation": true,
-      "structuredImage": true
+      "structuredImage": true,
+      "lifecycle": "active"
     },
     {
       "id": "gemini-4-hydrogen",
       "conversation": true,
-      "structuredImage": true
+      "structuredImage": true,
+      "lifecycle": "active"
     },
     {
       "id": "gemini-4-neon",
       "conversation": true,
-      "structuredImage": true
+      "structuredImage": true,
+      "lifecycle": "active"
+    }
+  ],
+  "decisions": [
+    {
+      "id": "gemini-decision-1",
+      "text": true,
+      "image": true,
+      "lifecycle": "active"
+    },
+    {
+      "id": "gemini-decision-2",
+      "text": true,
+      "image": true,
+      "lifecycle": "active"
     }
   ]
 }

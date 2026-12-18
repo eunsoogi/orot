@@ -1,3 +1,5 @@
+import type { ModelCatalogLifecycle } from '../modelCatalogLifecycle';
+
 export type ModelShutdownDates = readonly (readonly [string, string])[];
 
 /** OpenAI's date-only shutdown value takes effect on the UTC calendar day.
@@ -37,4 +39,13 @@ export function modelLifecycleDates(rows: readonly unknown[]): {
     }
   }
   return { dates, invalid };
+}
+
+/** A documented OpenAI date is definitive, unlike a vendor's earliest
+ * possible retirement. Either verified source may publish the earlier date. */
+export function openAiModelLifecycle(
+  dates: readonly (string | null | undefined)[],
+): ModelCatalogLifecycle {
+  if (dates.some(date => shutdownHasTakenEffect(date))) return 'retired';
+  return dates.some(Boolean) ? 'deprecated' : 'active';
 }

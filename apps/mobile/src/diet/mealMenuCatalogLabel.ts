@@ -4,6 +4,19 @@ import type { NutritionReferenceFood } from '../nutritionReference/nutritionRefe
 export const productLabelHintSeparator = '\u001f';
 export const ambiguousProductBrand = '!';
 
+const normalizedManufacturerLabel = (value: string) =>
+  value
+    .normalize('NFKC')
+    .trim()
+    .replace(/^(?:\(주\)|주식회사|유한회사)\s*/u, '')
+    .replace(/\s*(?:\(주\)|주식회사|유한회사)$/u, '');
+
+/** Legal abbreviations are source decoration. Remove them before removing brackets. */
+export const manualMealManufacturerKey = (value: string) =>
+  mealProductKey(
+    normalizedManufacturerLabel(value).replace(/^\(유\)\s*|\s*\(유\)$/gu, ''),
+  );
+
 export const mealProductKey = (name: string) =>
   foodSearchName(name.replace(/[()[\]{}（）]/gu, ' '))
     .replace(/pepsi/gu, '펩시')
@@ -19,6 +32,10 @@ const productVariants =
   /엑스트라피즈|디카페인|제로|라임|레몬|망고|체리|복숭아|피치|파인애플|모히토|바닐라|현미|흑미|잡곡|귀리|보리|곤약|찰밥/gu;
 const variantKey = (key: string) =>
   [...new Set(key.match(productVariants))].sort().join(',');
+/** Extra product-label probes are worthwhile only with an explicit variant witness. */
+export const hasManualMealProductVariant = (value: string) =>
+  variantKey(mealProductKey(value)) !== '';
+
 const transformed =
   /젤리|사탕|시럽|빙과|쿠키|분말|powder|컵밥|볶음밥|비빔밥|덮밥/u;
 
@@ -31,11 +48,7 @@ export function matchesMealProductLabel(
   const brand = mealProductKey(brandName);
   const wanted = mealProductKey(name);
   const item = mealProductKey(food.name);
-  const manufacturer = (food.manufacturer ?? '')
-    .normalize('NFKC')
-    .trim()
-    .replace(/^(?:\(주\)|주식회사|유한회사)\s*/u, '')
-    .replace(/\s*(?:\(주\)|주식회사|유한회사)$/u, '');
+  const manufacturer = normalizedManufacturerLabel(food.manufacturer ?? '');
   const hasBrandToken = (value: string) =>
     value
       .match(/[\p{L}\p{N}]+/gu)
@@ -75,5 +88,78 @@ export function matchesExplicitNutritionVariant(
   const catalog = mealProductKey(food.name);
   return ['제로', '디카페인'].every(
     variant => requested.includes(variant) === catalog.includes(variant),
+  );
+}
+
+// Package sizes identify retail variants, not the underlying preparation.
+export const manualMealProductIdentity = (value: string) =>
+  mealProductKey(value).replace(/\d+(?:ml|l|g|kg)$/u, '');
+
+const preparationSuffix =
+  /(?:볶음밥|비빔밥|덮밥|김밥|찌개|전골|구이|튀김|샐러드|아메리카노|에스프레소|조림|볶음|무침|스튜|라떼|죽|국|탕|찜|빵)$/u;
+const preparationDetails =
+  /(?:가정식|순한맛|매운맛|기본맛|보통맛|냉동|냉장|조리|포장)+$/u;
+
+// A serving suffix is syntax, not part of the preparation. Keep the original
+// package/serving fields for ranking, display and citation; remove it only here.
+const preparationPortion =
+  /\s*(?:\d+(?:[.,]\d+)?\s*(?:ml|kg|l|g|인분|팩|봉|그릇|잔|개)|(?:한|두|세|네)\s*(?:팩|봉|그릇|잔|개))\s*$/iu;
+
+function preparationCore(term: string): string {
+  let name = manualMealProductIdentity(term);
+  // A label can stack serving and preparation details in either order.
+  // Each iteration removes a recognized nonempty suffix, or stops.
+  for (;;) {
+    const stripped = name
+      .replace(preparationPortion, '')
+      .replace(preparationDetails, '');
+    if (stripped === name) return name;
+    name = stripped;
+  }
+}
+
+function knownPreparations(name: string) {
+  const prepared = name.normalize('NFKC').replace(preparationPortion, '');
+  const terms = prepared.match(/[\p{L}\p{N}]+/gu) ?? [];
+  const paired = terms.flatMap((term, index) =>
+    index > 0 && term.match(preparationSuffix)?.[0] === term
+      ? [terms[index - 1]! + term]
+      : [],
+  );
+  return [prepared, ...terms, ...paired].flatMap(term => {
+    const core = preparationCore(term);
+    const form = core.match(preparationSuffix)?.[0];
+    return form && core.length > form.length
+      ? [{ stem: core.slice(0, -form.length), form }]
+      : [];
+  });
+}
+
+/** Details and package sizes do not change a recognized preparation. Compare
+ * the same dish stem, not an incidental suffix in another word or producer. */
+function matchesManualPreparation(requested: string, offered: string): boolean {
+  const actual = knownPreparations(offered);
+  return !knownPreparations(requested).some(wanted =>
+    actual.some(item => wanted.stem === item.stem && wanted.form !== item.form),
+  );
+}
+
+/** Manual suggestions preserve requested flavor and preparation; existing exact
+ * search results and photo matching keep their own established rules. */
+export function matchesManualCatalogVariant(
+  name: string,
+  food: NutritionReferenceFood,
+) {
+  const query = mealProductKey(name);
+  const label = mealProductKey(food.name);
+  const explicit = variantKey(query);
+  if (explicit && explicit !== variantKey(label)) return false;
+  if (!matchesManualPreparation(name, food.name)) return false;
+  const cold = /아이스(?!크림)|냉커피|iced|iceamericano|americanoice/u;
+  const hot = /따뜻한|핫|온커피|hot/u;
+  return (
+    matchesExplicitNutritionVariant(name, food) &&
+    (!cold.test(query) || cold.test(label)) &&
+    (!hot.test(query) || hot.test(label))
   );
 }

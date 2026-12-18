@@ -25,8 +25,8 @@ describe('Anthropic models and errors', () => {
       }),
     ).toEqual({
       models: [
-        { id: 'claude-a', displayName: 'Claude A' },
-        { id: 'claude-b', displayName: 'claude-b' },
+        { id: 'claude-a', displayName: 'Claude A', lifecycle: 'active' },
+        { id: 'claude-b', displayName: 'claude-b', lifecycle: 'active' },
       ],
       nextPageToken: 'claude-b',
     });
@@ -71,6 +71,7 @@ describe('Anthropic models and errors', () => {
         {
           id: 'opaque-family-12-20261025',
           displayName: 'Opaque Model',
+          lifecycle: 'active',
           contextWindowTokens: 8192,
           directPhoto: true,
           structuredPhoto: true,
@@ -79,6 +80,7 @@ describe('Anthropic models and errors', () => {
         {
           id: 'previous-family',
           displayName: 'previous-family',
+          lifecycle: 'deprecated',
           structuredPhoto: true,
         },
       ],
