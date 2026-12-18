@@ -18,7 +18,6 @@ jest.mock('../consultedPossibilityBuild', () => ({
   consultedPossibilityBuildEnabled: () => false,
 }));
 registerOverviewNativeSceneFixture();
-
 test.each([
   'fits',
   'overflow',
@@ -34,7 +33,8 @@ test.each([
   'owned report binds independent typed IDs without modifying prose or retries (%s)',
   async mode => {
     let finals = 0;
-    let terminal: Awaited<ReturnType<typeof runRagConversationTurn>>;
+    let terminal:
+      Awaited<ReturnType<typeof runRagConversationTurn>> | undefined;
     const schemas: string[] = [];
     const failures = new Set([
       'foreign',
