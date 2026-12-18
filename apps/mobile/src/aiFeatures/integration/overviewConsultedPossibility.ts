@@ -1,6 +1,8 @@
 import { nativeContextTokenCounter } from '@orot/model-runtime';
-import { isAppleAnalysisContextNotReady } from '@orot/provider-apple';
-import { supportsLocalStagedAnalysisProvider } from '../../providers/localStagedAnalysisProvider';
+import {
+  classifyLocalStagedAnalysisFailure,
+  supportsLocalStagedAnalysisProvider,
+} from '../../providers/localStagedAnalysisProvider';
 import type {
   RagConversationObserver,
   runRagConversationTurn,
@@ -166,7 +168,9 @@ function bindOverviewConsultedPossibility(
             confirm,
             error => {
               nativeWindowUnready =
-                current() && isAppleAnalysisContextNotReady(error);
+                current() &&
+                classifyLocalStagedAnalysisFailure(error) ===
+                  'context-not-ready';
             },
           ),
           revalidateEvidence: async (references, readSignal) =>
