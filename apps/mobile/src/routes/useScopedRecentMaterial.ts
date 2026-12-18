@@ -1,6 +1,7 @@
 import { useLayoutEffect, useMemo, useRef } from 'react';
 import {
   readProtectedRecentMaterialPage,
+  recentMaterialCursorForPageRow,
   type RecentMaterialReadyLease,
 } from '../generatedReports/certifiedRecentMaterialPage';
 import type { loadRecentMaterial } from '../generatedReports/recentMaterialReader';
@@ -23,7 +24,10 @@ export function useScopedRecentMaterial(
           if (!options) throw new Error('Missing protected Records request.');
           return readProtectedRecentMaterialPage(lease, before, options);
         },
-        { sourceIsCurrent: () => lease.isCurrent() },
+        {
+          sourceIsCurrent: () => lease.isCurrent(),
+          cursorForPageRow: recentMaterialCursorForPageRow,
+        },
       ),
       subscribe: (current: () => boolean, invalidate: () => void) =>
         subscribeAgentMemoryVisibility(

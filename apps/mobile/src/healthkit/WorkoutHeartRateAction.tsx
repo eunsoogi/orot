@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { AppState, View } from 'react-native';
 import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import { t } from '../i18n';
-import { formatHeartRateBpm } from '../i18n/heartRateDisplay';
+import { formatHealthHeartRateReading } from '../i18n/healthMeasurementDisplay';
 import { AppButton } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
 import { createNativeProtectedDataWitness } from '../storage/nativeProtectedData';
@@ -194,9 +194,9 @@ export function WorkoutHeartRateAction({
       {result ? (
         <Text>
           {t('healthRecords.workoutHeartRate.summary', {
-            minimum: formatHeartRateBpm(result.minimum, false),
-            mean: formatHeartRateBpm(result.mean),
-            maximum: formatHeartRateBpm(result.maximum),
+            minimum: formatHealthHeartRateReading(result.minimum, false),
+            mean: formatHealthHeartRateReading(result.mean),
+            maximum: formatHealthHeartRateReading(result.maximum),
           })}
         </Text>
       ) : null}

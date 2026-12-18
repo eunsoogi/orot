@@ -6,14 +6,24 @@ import {
   dailyReportMealNutrition,
 } from '../dailyReportMealNutrition';
 
-const meal = (id: string, sodiumMg: number | null, ai = false) => ({
+const meal = (
+  id: string,
+  sodiumMg: number | null,
+  ai = false,
+  energyKcal: number | null = null,
+) => ({
   id,
   slot: id === 'lunch' ? '점심' : '저녁',
   localNutrition: mealNutritionTotals([
     food({
       portion: id === 'lunch' ? 2 : 1,
       nutritionSource: ai ? 'ai_estimated' : 'user_custom',
-      nutrientsPerServing: { ...emptyMealNutrients(), sodiumMg, proteinG: 8 },
+      nutrientsPerServing: {
+        ...emptyMealNutrients(),
+        sodiumMg,
+        proteinG: 8,
+        energyKcal,
+      },
     }),
   ])!,
 });
@@ -42,6 +52,42 @@ test('a nutrient absent from any observed meal or estimated is not presented as 
   expect(dailyReportMealNutrition([meal('lunch', 0)])?.text).toContain(
     '나트륨 0 mg',
   );
+});
+
+test('complete measured calories lead and use the original meal references', () => {
+  expect(
+    dailyReportMealNutrition([
+      meal('lunch', 330, false, 300),
+      meal('dinner', 190, false, 150),
+    ]),
+  ).toEqual({
+    text: '오늘 기록한 식단에서 확인된 합계는 열량 750 kcal, 나트륨 850 mg이에요. 이 중 열량 600 kcal은 점심 기록에서 왔어요.',
+    sourceReferences: [
+      { source: 'meal', recordId: 'lunch' },
+      { source: 'meal', recordId: 'dinner' },
+    ],
+  });
+});
+
+test('measured zero calories remain visible instead of being replaced by other nutrients', () => {
+  expect(dailyReportMealNutrition([meal('lunch', 330, false, 0)])?.text).toBe(
+    '오늘 기록한 식단에서 확인된 합계는 열량 0 kcal, 나트륨 660 mg이에요.',
+  );
+});
+
+test('partial calorie coverage cannot become a measured calorie total', () => {
+  const measured = dailyReportMealNutrition([
+    meal('lunch', 330, false, 300),
+    meal('dinner', 190),
+  ])?.text;
+  expect(measured).toContain('나트륨 850 mg, 단백질 24 g');
+  expect(measured).not.toContain('열량');
+  expect(
+    dailyReportMealNutrition([
+      meal('lunch', 330, false, 300),
+      meal('dinner', 190, true, 150),
+    ]),
+  ).toBeUndefined();
 });
 
 test('a nutrients-only change retires the new citation without modifying its legacy identity', () => {

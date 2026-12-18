@@ -1,4 +1,5 @@
 import type { HealthObservationMonthChartLoader } from '@orot/storage';
+import { useMemo } from 'react';
 import { bindLocalProtectedDataGeneration } from '../encounterReview/localEncounterProtection';
 import { createNativeProtectedDataWitness } from '../storage/nativeProtectedData';
 import { createHealthMetricTransportDrain } from './healthMetricReadOwner';
@@ -37,6 +38,20 @@ type ChartReadKey = readonly [
   HealthMonthChartLoader['openOwnedRead'],
   HealthMonthChartLoader | undefined,
 ];
+
+export function useOwnedHealthMonthChartKey(
+  metric: Month[0],
+  load: HealthMonthChartLoader,
+  window: Month[1],
+) {
+  const open = load.openOwnedRead;
+  const { fromInclusive: start, toInclusive: end } = window;
+  const unowned = open ? undefined : load;
+  return useMemo(
+    () => [metric, start, end, open, unowned] as const,
+    [metric, start, end, open, unowned],
+  );
+}
 
 export type HealthMonthChartDrain = {
   key: ChartReadKey;
