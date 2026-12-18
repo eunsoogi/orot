@@ -1,5 +1,10 @@
+import { dailyMealNutritionDisplayOnly } from '../aiFeatures/integration/dailyReportMealNutrition';
+import { dailyReportFocusHeading } from '../aiFeatures/integration/dailyReportFocus';
 import { useEffect, useState } from 'react';
-import { dailyReportPresentation } from '../aiFeatures/integration/conversationDailyReportText';
+import {
+  dailyReportConversationPresentation,
+  dailyReportPresentation,
+} from '../aiFeatures/integration/conversationDailyReportText';
 import type { DailyReportLookup } from '../storage/dailyReportStorageTypes';
 import {
   subscribeLocalDataClear,
@@ -15,6 +20,17 @@ import {
 export function dailyReportSectionDisplay(
   saved: Extract<DailyReportLookup, { status: 'saved' }>,
 ): readonly DailyReportSectionDisplay[] {
+  const local = saved.report.supportedContext.find(
+    dailyMealNutritionDisplayOnly,
+  );
+  const localTitle = local?.focus
+    ? dailyReportFocusHeading(local.focus)
+    : undefined;
+  const conversationHasTitle =
+    localTitle &&
+    dailyReportConversationPresentation(saved).sections.some(
+      section => section.title === localTitle,
+    );
   const recordIds: string[][] = [];
   const sections = dailyReportPresentation(saved, sources =>
     recordIds.push([...new Set(sources.map(ref => ref.recordId))]),
@@ -23,6 +39,12 @@ export function dailyReportSectionDisplay(
     const ids = recordIds[index] ?? [];
     return {
       title: section.title,
+      ...(local && section.title === localTitle
+        ? {
+            localParagraph: local.text,
+            ...(!conversationHasTitle && { localOnly: true as const }),
+          }
+        : {}),
       ...(section.list ? { list: true as const } : {}),
       ...(section.evidenceCount
         ? {
