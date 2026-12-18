@@ -77,12 +77,20 @@ test('an exception day ranks signals and ties bounded actions to each one', () =
     ],
     similar: () => [metric('심박수', '합성 심박수 비교', 'pulse')],
     gaps: () => [metric('혈압', '합성 혈압 값', 'pressure')],
+    uncompared: () => [
+      {
+        ...metric('체온', '비교하지 않은 범위', 'start'),
+        sourceReferences: [ref('start'), ref('end')],
+      },
+      metric('심박수', '별도로 기록된 심박수', 'measurement'),
+    ],
   });
   const parsed = DailyReportOutputSchema.shape.supportedContext.parse(summary);
   expect(dailyReportMainClaims(parsed, true).map(item => item.focus)).toEqual([
     'takeaway',
     'change',
     'similar',
+    'observation',
     'observation',
     'follow_up',
     'follow_up',
@@ -95,11 +103,18 @@ test('an exception day ranks signals and ties bounded actions to each one', () =
     text: '합성 심박수 비교',
     sourceReferences: [ref('pulse')],
   });
-  expect(summary.find(item => item.focus === 'observation')).toEqual({
-    focus: 'observation',
-    text: '합성 혈압 값',
-    sourceReferences: [ref('pressure')],
-  });
+  expect(summary.filter(item => item.focus === 'observation')).toEqual([
+    {
+      focus: 'observation',
+      text: '합성 혈압 값',
+      sourceReferences: [ref('pressure')],
+    },
+    {
+      focus: 'observation',
+      text: '별도로 기록된 심박수',
+      sourceReferences: [ref('measurement')],
+    },
+  ]);
   // Reviewed symptom follow-up outranks evidence-tied actions; the bound
   // keeps the comparison follow-up without adding a missing-history prompt.
   expect(

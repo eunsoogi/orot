@@ -108,4 +108,5 @@ export function dailyReportMealNutrition(
  * nutrition into a later model or saved-result tool. */
 export const dailyMealNutritionDisplayOnly = (claim: Claim) =>
   (claim.focus === 'takeaway' || claim.focus === 'observation') &&
+  claim.sourceReferences.length > 0 &&
   claim.sourceReferences.every(ref => ref.source === 'meal');

@@ -160,7 +160,7 @@ export function composeDailyReportFocus(input: {
   // day leads with its personal-pattern assessment instead of a value range.
   // Metrics the app never compares with personal history are shown as plain
   // context; they are not described as lacking records.
-  const uncompared = uniqueClaims(input.uncompared?.() ?? []).slice(0, 2);
+  const uncompared = uniqueClaims(input.uncompared?.() ?? []);
   const plainDay = !signals.length && !similar.length && !gaps.length;
 
   // A measured sleep duration has no personal comparison here; keep one as
@@ -169,9 +169,15 @@ export function composeDailyReportFocus(input: {
   // A quiet day without a comparable metric leads with its first observed
   // fact, not a statement about which comparisons the app did not make.
   const workout = input.recordedWorkout;
-  // Keep unpaired point ranges as evidence when the day already has a reasoned
-  // lead. Preserve actual measurements as a lead on a sparse day.
-  const unanchored = signals.length || similar.length ? [] : uncompared;
+  // Keep a precise, independently cited point as context even on a busy day.
+  // A bare multi-sample range stays in the stored evidence when a stronger
+  // signal or comparison leads. A sparse day can still summarize its range.
+  const unanchored =
+    signals.length || similar.length
+      ? uncompared
+          .filter(item => item.sourceReferences.length === 1)
+          .slice(0, 1)
+      : uncompared.slice(0, 2);
   const observations = workout
     ? [...unanchored.slice(0, 1), ...routine, workout]
     : [...unanchored, ...routine];
