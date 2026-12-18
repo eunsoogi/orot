@@ -98,7 +98,10 @@ test.each(scenarios)(
                 const rawMessage = request.messages.find(
                   message => message.role === 'user',
                 );
-                if (typeof rawMessage?.content !== 'string')
+                if (
+                  rawMessage?.role !== 'user' ||
+                  typeof rawMessage.content !== 'string'
+                )
                   throw new Error('Exact transcript page missing.');
                 const parsed = JSON.parse(rawMessage.content) as {
                   segments: { id: string }[];

@@ -78,7 +78,8 @@ export type ResponsesRecordingGrantMode =
 function SelectedDetail({ value }: { value: RecordingSelection }) {
   const { select } = useRecordingSelection();
   useLayoutEffect(() => select(value), [select, value]);
-  return createElement(RecordingReviewRoute, { routeOwner: owner });
+  const props = { routeOwner: owner };
+  return createElement<typeof props>(RecordingReviewRoute, props);
 }
 
 function syntheticAuthority(mode: ResponsesRecordingGrantMode) {
