@@ -4,7 +4,7 @@ import {
   parseMealMenuRecognitionReply,
 } from './mealMenuRecognitionResponse';
 import { productLabelHintSeparator } from './mealMenuCatalogLabel';
-import { sameExampleReference, type MealMenuExample } from './mealMenuExamples';
+import { sameExampleReference } from './mealMenuExamples';
 import type { MealMenuRecognitionInput } from './mealMenuRecognition';
 
 async function boundedLocalEvidence<T>(

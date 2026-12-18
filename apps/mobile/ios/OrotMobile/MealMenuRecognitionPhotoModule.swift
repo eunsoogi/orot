@@ -71,7 +71,9 @@ public final class MealMenuRecognitionPhotoModule: NSObject {
             lines.append(contentsOf: read
                 .filter { !$0.isEmpty && $0.count <= maximumPackageLabelLength }
                 .prefix(maximumPackageLabelLines - lines.count))
-            if lines.count >= maximumPackageLabelLines { break }
+            if lines.count >= maximumPackageLabelLines {
+                break
+            }
         }
         return lines
     }
