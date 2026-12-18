@@ -49,6 +49,9 @@ export function LiveConversationVoiceEntry(
     setTranscripts([]);
     setVisible(false);
     setState(initialVoiceState);
+    let catalogCurrent: (() => boolean) | undefined;
+    const ownsCall = () =>
+      current() && permission.current() && catalogCurrent?.() !== false;
     const common = bindLiveCommonConversationStartup({
       confirm,
       injected: props.liveCommonTools,
@@ -60,7 +63,7 @@ export function LiveConversationVoiceEntry(
           session.isSystemCallActive()
         );
       },
-      current: () => current() && permission.current(),
+      current: ownsCall,
       credentials: transport.credentials,
     });
     const native = transport.create(
@@ -78,16 +81,24 @@ export function LiveConversationVoiceEntry(
       model: transport.model,
       liveAudioOnly: true,
       sessionId: props.sessionId,
-      credentials: common.credentials,
-      isCurrent: () => current() && permission.current(),
+      credentials: async id => {
+        const result = await common.credentials(id);
+        if (owner.current?.getState().identity?.turnId === id)
+          catalogCurrent = result.catalogCurrent;
+        return result;
+      },
+      isCurrent: ownsCall,
       changed: (value, paused) => {
+        if (value.phase === 'authorizing') catalogCurrent = undefined;
         // A pause cancels the current challenge while keeping the native
         // registration that was acknowledged when this call opened.
         if (paused) common.cancelCurrent();
         else if (
           ['stopped', 'ended', 'cleaning', 'error'].includes(value.phase)
-        )
+        ) {
+          catalogCurrent = undefined;
           common.retire();
+        }
         if (mounted)
           setState(
             value.phase === 'stopped' && !paused

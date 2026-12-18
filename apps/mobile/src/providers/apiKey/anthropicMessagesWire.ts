@@ -2,7 +2,7 @@ import { anthropicModelCapabilities } from './anthropicModelCapabilities';
 import { declaredContextWindow } from '../selection/contextWindow';
 import type { ToolCall } from '@orot/model-runtime';
 import { providerFailure } from '@orot/model-runtime';
-import type { ApiKeyWireFormat } from './apiKeyProviderTypes';
+import type { ApiKeyWireFormat, ApiModelSummary } from './apiKeyProviderTypes';
 import { parseCitedSearch } from './anthropicSearch';
 import { createAnthropicStreamDecoder } from './anthropicStreamDecoder';
 import { buildAnthropicDocumentRequest } from './apiKeyDocumentRequest';
@@ -59,12 +59,24 @@ export const anthropicMessagesWire: ApiKeyWireFormat = {
     };
   },
   parseModels(json) {
-    if (!isRecord(json) || !Array.isArray(json.data)) return null;
-    const models = json.data.flatMap(entry =>
-      isRecord(entry) && isSafeModelId(entry.id)
+    if (
+      !isRecord(json) ||
+      !Array.isArray(json.data) ||
+      (json.has_more !== undefined && typeof json.has_more !== 'boolean') ||
+      (json.has_more === undefined && json.last_id != null)
+    )
+      return null;
+    // The catalog's lifecycle state is authoritative. An overdue date alone
+    // cannot retire a deprecated model that this account can still call.
+    const models = json.data.flatMap<ApiModelSummary>(entry =>
+      isRecord(entry) &&
+      entry.type === 'model' &&
+      (entry.lifecycle === 'active' || entry.lifecycle === 'deprecated') &&
+      isSafeModelId(entry.id)
         ? [
             {
               id: entry.id,
+              lifecycle: entry.lifecycle,
               ...anthropicModelCapabilities(entry.capabilities),
               ...declaredContextWindow(entry.max_input_tokens),
               displayName:
@@ -76,11 +88,11 @@ export const anthropicMessagesWire: ApiKeyWireFormat = {
           ]
         : [],
     );
-    const next =
-      json.has_more === true && typeof json.last_id === 'string'
-        ? json.last_id
-        : undefined;
-    return next ? { models, nextPageToken: next } : { models };
+    if (json.has_more !== true) return { models };
+    // A missing continuation must not look like a complete catalog.
+    return isSafeModelId(json.last_id)
+      ? { models, nextPageToken: json.last_id }
+      : null;
   },
   generateRequest(apiKey, modelId, request) {
     return {

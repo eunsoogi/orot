@@ -30,6 +30,7 @@ export async function consumeTaskModelResponse<TResult>(
   revised: boolean,
 ): Promise<Partial<WorkflowState>> {
   context.responseCorrectionInstruction = undefined;
+  context.responseCorrectionOmitRejectedResponse = undefined;
   if (
     context.options.task.stagedNativeAnalysis ||
     shouldStageOverflowingNativeInitialRead(context, state, request, input, revised) ||
@@ -201,7 +202,9 @@ async function consumeInitialOutcome<TResult>(
   }
   const result = await consumeResponderResponse(context, state, outcome.response, input, revised);
   const correctionInstruction = context.responseCorrectionInstruction;
+  const omitRejectedResponse = context.responseCorrectionOmitRejectedResponse;
   context.responseCorrectionInstruction = undefined;
+  context.responseCorrectionOmitRejectedResponse = undefined;
   if (!correctionInstruction) return result;
   if (context.signal.aborted) {
     canceled(context);
@@ -215,6 +218,12 @@ async function consumeInitialOutcome<TResult>(
   // Mark the attempt, not a network send: nested stages show whether consent
   // blocked dispatch and how much time belonged to the provider or local checks.
   return observeModelStage(context.options.onModelStage, 'response_correction', () =>
-    runTaskCorrection(context, state, input, correctionInstruction, outcome.response),
+    runTaskCorrection(
+      context,
+      state,
+      input,
+      correctionInstruction,
+      omitRejectedResponse ? undefined : outcome.response,
+    ),
   );
 }

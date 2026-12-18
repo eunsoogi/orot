@@ -5,7 +5,8 @@ import {
   waitFor,
   within,
 } from '@testing-library/react-native';
-import { NativeModules } from 'react-native';
+import { calendarDecisionsModel } from '@orot/provider-openai';
+import { installNativeModule } from '../../../test-support/installNativeModule';
 import {
   chooseSystemOption,
   systemChoices,
@@ -22,37 +23,44 @@ import { dietClassificationModelStore } from '../../diet/dietClassificationModel
 export async function verifyDietDecisionsSelection(
   mount: () => Promise<{ unmount(): Promise<void> }>,
 ) {
-  const credentials = jest
-    .spyOn(voiceSettingsStore, 'classificationCredentials')
-    .mockResolvedValue('synthetic-key-never-sent');
-  const account = jest
-    .spyOn(voiceSettingsStore, 'accountStatus')
-    .mockResolvedValue({ connected: false, revision: 42 });
-  jest
-    .spyOn(voiceSettingsStore, 'accountRevisionMatches')
-    .mockImplementation(revision => revision === 42);
-  jest
-    .spyOn(voiceSettingsStore, 'consentAccountEpoch')
-    .mockResolvedValue('a'.repeat(64));
-  const discover = jest
-    .spyOn(voiceSettingsStore, 'discoverModels')
-    .mockResolvedValue({
-      ids: ['gpt-6-luna'],
-      revision: 42,
+  const credentials = jest.spyOn(
+    voiceSettingsStore,
+    'classificationCredentials',
+  );
+  const modelCatalogUrl = 'https://api.openai.com/v1/models';
+  // Exercise the production refresh, cache, epoch and Decisions witness. Only
+  // the authenticated model-list response is synthetic; no inference is sent.
+  const listing = jest
+    .spyOn(globalThis, 'fetch')
+    .mockImplementation(async (input, init) => {
+      if (
+        input !== modelCatalogUrl ||
+        (init?.method !== undefined && init.method !== 'GET') ||
+        init?.body != null
+      ) {
+        throw new Error('Unexpected synthetic catalog request');
+      }
+      return {
+        url: modelCatalogUrl,
+        ok: true,
+        status: 200,
+        json: async () => ({ data: [{ id: calendarDecisionsModel }] }),
+      } as Response;
     });
   const post = jest.fn(async () =>
     JSON.stringify({
-      model: 'gpt-6-luna',
+      model: calendarDecisionsModel,
       answers: [{ type: 'choice', name: 'photo-1', choice: 'food' }],
     }),
   );
-  const restoreBridge = NativeModules.CalendarDecisionsTransport;
-  NativeModules.CalendarDecisionsTransport = {
+  const restoreBridge = installNativeModule('CalendarDecisionsTransport', {
     postMealPhotos: post,
     cancel: jest.fn(),
-  };
+  });
+  let view: Awaited<ReturnType<typeof mount>> | undefined;
   try {
-    const disconnected = await mount();
+    await voiceSettingsStore.setAccountKey('');
+    view = await mount();
     for (const feature of ['calendar', 'diet', 'menu'] as const) {
       const control = feature + '-feature-model-provider';
       await waitFor(() => {
@@ -71,11 +79,12 @@ export async function verifyDietDecisionsSelection(
         }
       });
     }
-    expect(discover).not.toHaveBeenCalled();
+    expect(listing).not.toHaveBeenCalled();
     expect(credentials).not.toHaveBeenCalled();
-    await disconnected.unmount();
-    account.mockResolvedValue({ connected: true, revision: 42 });
-    await mount();
+    await view.unmount();
+    view = undefined;
+    await voiceSettingsStore.setAccountKey('synthetic-key-never-sent');
+    view = await mount();
     const provider = 'diet-feature-model-provider';
     await waitFor(() =>
       expect(screen.getByTestId(provider)).not.toBeDisabled(),
@@ -91,9 +100,19 @@ export async function verifyDietDecisionsSelection(
       });
     }
     await chooseSystemOption(provider, 'OpenAI API (Decisions)');
-    expect(discover).not.toHaveBeenCalled();
+    const model = 'diet-feature-model-model';
+    expect(listing).not.toHaveBeenCalled();
+    expect(systemChoices(model).map(option => option.label)).not.toContain(
+      'GPT-6 Luna',
+    );
     await fireEvent.press(screen.getByTestId('diet-decisions-refresh'));
-    await chooseSystemOption('diet-feature-model-model', 'GPT-6 Luna');
+    await chooseSystemOption(model, 'GPT-6 Luna');
+    expect(listing).toHaveBeenCalledTimes(1);
+    expect(listing).toHaveBeenCalledWith(
+      modelCatalogUrl,
+      expect.objectContaining({ redirect: 'error' }),
+    );
+    expect(listing.mock.calls[0]?.[1]?.body).toBeUndefined();
     expect(await dietClassificationModelStore.loadStrict()).toBeNull();
     await fireEvent.press(
       within(screen.getByTestId('feature-model-commit')).getByTestId(
@@ -104,7 +123,7 @@ export async function verifyDietDecisionsSelection(
       expect(await dietClassificationModelStore.loadStrict()).toEqual(
         expect.objectContaining({
           providerId: 'openai-api-decisions',
-          modelId: 'gpt-6-luna',
+          modelId: calendarDecisionsModel,
         }),
       ),
     );
@@ -125,7 +144,7 @@ export async function verifyDietDecisionsSelection(
       },
     };
     const consentInput = {
-      credentialEpoch: async () => 'a'.repeat(64),
+      credentialEpoch: () => voiceSettingsStore.consentAccountEpoch(),
       digest,
       receipts: receiptStore,
     };
@@ -163,7 +182,12 @@ export async function verifyDietDecisionsSelection(
       expect.stringContaining('meal_photo_classification'),
     ]);
   } finally {
-    NativeModules.CalendarDecisionsTransport = restoreBridge;
-    jest.restoreAllMocks();
+    try {
+      await view?.unmount();
+      await voiceSettingsStore.setAccountKey('');
+    } finally {
+      restoreBridge();
+      jest.restoreAllMocks();
+    }
   }
 }

@@ -14,8 +14,11 @@ import { createCompactSchemaNames } from './compactSchemaNames';
 const safetyInstructions = [
   'Follow the supplied task instructions and use only supplied evidence.',
   'Do not diagnose or give medical or medication-change recommendations.',
-  'Preserve supplied source IDs and protocol enum values exactly in structured output.',
-].join(' ');
+];
+const preserveSourceProtocol =
+  'Preserve supplied source IDs and protocol enum values exactly in structured output.';
+const preserveProtocolEnums =
+  'Preserve protocol enum values exactly in structured output.';
 
 /** Recap transforms supplied speech; guided schemas and tools are not valid in this profile. */
 export function serializeAppleRecapRequest(
@@ -44,7 +47,19 @@ export function serializeAppleRequest(
   analysisContextWindow?: number,
   lookupSession?: 'fresh',
 ): AppleNativeRequest {
-  const instructions = [safetyInstructions];
+  const sourcedByApplication =
+    request.responseFormat?.sourceAttribution === 'application' &&
+    !request.tools?.length &&
+    !request.toolChoice &&
+    request.messages.every(
+      message => message.role === 'system' || message.role === 'user',
+    );
+  const instructions = [
+    [
+      ...safetyInstructions,
+      sourcedByApplication ? preserveProtocolEnums : preserveSourceProtocol,
+    ].join(' '),
+  ];
   const conversation: string[] = [];
   for (const message of request.messages) {
     if (message.role === 'tool') {

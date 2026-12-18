@@ -52,6 +52,19 @@ export function requestsRoutedPossibilityReport(
   );
 }
 
+/** The consulted route is a fresh explicit report, never an authored follow-up. */
+export function requestsFreshConsultedPossibility(
+  input: Pick<TaskResponderInput, 'context'>,
+) {
+  return (
+    requestsRoutedPossibilityReport(input) &&
+    isObject(input.context) &&
+    input.context.explicitPossibilityChoice === true &&
+    input.context.typedPossibilityReport !== true &&
+    input.context.authoredCurrentRequest !== true
+  );
+}
+
 function serializeReport(value: JsonValue) {
   if (
     !isObject(value) ||

@@ -96,9 +96,7 @@ export async function resolveSelectedAiProvider(
     );
   const chatGPTServices =
     options.chatGPTServices ?? nativeChatGPTSelectionServices;
-  const credentialWitness = display?.savedChatGPTName
-    ? chatGPTCredentialMutation.capture()
-    : undefined;
+  const credentialWitness = chatGPTCredentialMutation.capture();
   let selection: ProviderSelection | null;
   try {
     selection = await selectionStore.load();
@@ -156,7 +154,7 @@ export async function resolveSelectedAiProvider(
         return await savedText(selection, selectionStore, api, options);
       const loaded = await (
         options.loadApiKeyOptions ?? loadApiKeyCatalogOptions
-      )(api);
+      )(api, { lifecyclePurpose: 'saved' });
       const ready = readySelection(selection, loaded.options);
       const current = selectionWitness ?? (() => !!options.selectionStore);
       if (ready.status === 'ready')
@@ -198,7 +196,11 @@ export async function resolveSelectedAiProvider(
   }
 
   try {
+    const currentPlan = () =>
+      credentialWitness?.() === true && (selectionWitness?.() ?? true);
+    if (!currentPlan()) return { status: 'unavailable' };
     const accounts = await chatGPTServices.listAccounts();
+    if (!currentPlan()) return { status: 'unavailable' };
     const account = accounts.find(
       candidate => candidate.issuedClientID === accountId,
     );
@@ -206,32 +208,26 @@ export async function resolveSelectedAiProvider(
       return { status: 'unavailable' };
     }
 
-    if (purpose === 'conversation-text')
-      return await savedText(selection, selectionStore, accountId, options);
-    const displayCurrent = () =>
-      !(display?.savedChatGPTName && selectionWitness) ||
-      (selectionWitness() && credentialWitness?.() === true);
-    if (!displayCurrent()) return { status: 'unavailable' };
-    if (display?.savedChatGPTName && selectionWitness && credentialWitness) {
-      publishSavedChatGPTNames({
+    if (purpose === 'conversation-text' || display) {
+      if (display?.savedChatGPTName && selectionWitness && credentialWitness)
+        publishSavedChatGPTNames({
+          selection,
+          selectionCurrent: selectionWitness,
+          credentialCurrent: credentialWitness,
+          publish: display.savedChatGPTName,
+        });
+      // A held eligibility receipt cannot hold the independent cosmetic label.
+      const ready = await savedText(
         selection,
-        selectionCurrent: selectionWitness,
-        credentialCurrent: credentialWitness,
-        subscribeCredential: chatGPTCredentialMutation.subscribe,
-        publish: display.savedChatGPTName,
-      });
+        selectionStore,
+        accountId,
+        options,
+      );
+      return currentPlan() ? ready : { status: 'unavailable' };
     }
+    // Effectful non-text feature selection retains its existing, separate live route.
     const models = await chatGPTServices.listModels(accountId);
-    if (!displayCurrent()) return { status: 'unavailable' };
-    if (!models.ok)
-      return {
-        status: 'unavailable',
-        ...(display &&
-        models.error.code === 'provider_unavailable' &&
-        models.error.retryable
-          ? { reason: 'transient-catalog' as const }
-          : {}),
-      };
+    if (!currentPlan() || !models.ok) return { status: 'unavailable' };
     const choices = createChatGPTSelectionOptions(accountId, models.value);
     return readySelection(selection, choices);
   } catch {

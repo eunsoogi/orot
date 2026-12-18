@@ -36,7 +36,8 @@ final class CalendarDecisionsRequest: NSObject, URLSessionDataDelegate, @uncheck
         private func validGemini(_ data: Data) -> Bool {
             guard data.count <= (isCalendar ? 65536 : 5_600_000),
                   let envelope = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
-                  Set(envelope.keys) == ["model", "input", "questions"], envelope["model"] as? String == "gemini-decision-2",
+                  Set(envelope.keys) == ["model", "input", "questions"], let model = envelope["model"] as? String,
+                  model == "gemini-decision-2" || model == "gemini-decision-1",
                   let questions = envelope["questions"] as? [String: [String: Any]],
                   questions.values.allSatisfy({ Set($0.keys) == ["type", "instructions", "criteria"] &&
                           $0["type"] as? String == "choice" && (($0["instructions"] as? String)?.utf8.count ?? 0) <= 2048 &&

@@ -1,8 +1,10 @@
+import { geminiDecisionModelSupported } from '../geminiPhotoModelCapabilities';
 import { providerFailure, type ImageInputPort } from '@orot/model-runtime';
 import { sendPhotosThroughModel } from '../../../aiFeatures/integration/photoModelSend';
 import type { ConversationPhotoInput } from '../../../aiFeatures/integration/conversationModelPhotoInput';
 import {
   readGeminiDecisionCatalog,
+  readGeminiDecisionCatalogRows,
   subscribeGeminiDecisionCatalog,
 } from './decisionCatalog';
 import { hasGeminiDecisionsNativePort } from './transport';
@@ -13,7 +15,12 @@ import type {
   ProviderSelectionOption,
 } from '../../selection/types';
 import { classifyGeminiMealPhotos } from './closedDecisionPorts';
-import { catalogDecisionsModel, geminiDecisionsProvider } from './identity';
+import {
+  catalogDecisionsModel,
+  geminiDecisionsProvider,
+  isCatalogDecisionsModel,
+  type GeminiDecisionsModel,
+} from './identity';
 
 export const catalogDietDecisionsFamily = {
   id: 'gemini-decisions',
@@ -37,54 +44,68 @@ export function subscribeCatalogDietDecisions(listener: () => void) {
   };
 }
 
-/** The officially documented fixed model is exposed only with a live Keychain
- * owner and the actual native method. This does not imply server entitlement. */
-export async function loadCatalogDietDecisionsOption(): Promise<
-  ProviderSelectionOption | undefined
+/** List only exact catalog Decisions options with a live Keychain owner and
+ * the actual meal-photo method. This is not execution consent or entitlement. */
+export async function loadCatalogDietDecisionsOptions(): Promise<
+  readonly ProviderSelectionOption[]
 > {
-  if (!nativeReady()) return;
+  if (!nativeReady()) return [];
   const vendor = descriptor();
   const credential = await ownerFor()?.consentCredential();
-  if (!vendor || !credential?.isCurrent() || !nativeReady()) return;
-  const catalog = await readGeminiDecisionCatalog(credential);
-  if (!catalog?.isCurrent()) return;
-  const option: ProviderSelectionOption = {
-    modelId: catalogDecisionsModel,
-    displayName: catalog.row.displayName,
-    catalogGroup: {
-      id: catalogDietDecisionsFamily.id,
-      title: catalogDietDecisionsFamily.label,
-    },
-    privacyBoundary: 'selected-context-remote',
-    recipient: vendor.recipient,
-    billingEntity: vendor.billingEntity,
-    availability: { status: 'available' },
-    provider: {
-      kind: 'language-model',
-      id: geminiDecisionsProvider,
-      displayName: catalogDietDecisionsFamily.label,
-      capabilities: {
-        inputTypes: ['image'],
-        streaming: false,
-        structuredOutput: true,
-        toolCalling: false,
-      },
-      async generate() {
-        return providerFailure({
-          code: 'unsupported_input',
-          message: 'Use the closed meal photo classification route.',
-          retryable: false,
-        });
-      },
-    },
-  };
-  dietOptions.set(option, catalog.isCurrent);
-  return option;
+  if (!vendor || !credential?.isCurrent() || !nativeReady()) return [];
+  const catalog = await readGeminiDecisionCatalogRows(credential);
+  if (!catalog?.isCurrent()) return [];
+  return catalog.rows
+    .filter(row => geminiDecisionModelSupported(row.id, 'image', 'adoption'))
+    .map(row => {
+      const option: ProviderSelectionOption = {
+        modelId: row.id,
+        displayName: row.displayName,
+        catalogGroup: {
+          id: catalogDietDecisionsFamily.id,
+          title: catalogDietDecisionsFamily.label,
+        },
+        privacyBoundary: 'selected-context-remote',
+        recipient: vendor.recipient,
+        billingEntity: vendor.billingEntity,
+        availability: { status: 'available' },
+        provider: {
+          kind: 'language-model',
+          id: geminiDecisionsProvider,
+          displayName: catalogDietDecisionsFamily.label,
+          capabilities: {
+            inputTypes: ['image'],
+            streaming: false,
+            structuredOutput: true,
+            toolCalling: false,
+          },
+          async generate() {
+            return providerFailure({
+              code: 'unsupported_input',
+              message: 'Use the closed meal photo classification route.',
+              retryable: false,
+            });
+          },
+        },
+      };
+      dietOptions.set(option, catalog.isCurrent);
+      return option;
+    });
+}
+
+export async function loadCatalogDietDecisionsOption(
+  modelId: GeminiDecisionsModel = catalogDecisionsModel,
+) {
+  const options = await loadCatalogDietDecisionsOptions();
+  return options.find(
+    option =>
+      option.modelId === modelId && isCatalogDietDecisionsOption(option),
+  );
 }
 
 export function isCatalogDietDecisionsOption(option: ProviderSelectionOption) {
   return (
-    option.modelId === catalogDecisionsModel &&
+    isCatalogDecisionsModel(option.provider.id, option.modelId) &&
     dietOptions.get(option)?.() === true &&
     nativeReady()
   );
@@ -99,15 +120,15 @@ export async function resolveCatalogDietDecisions(
 ): Promise<ConversationPhotoInput> {
   if (
     !nativeReady() ||
-    selected.providerId !== geminiDecisionsProvider ||
-    selected.modelId !== catalogDecisionsModel ||
+    !isCatalogDecisionsModel(selected.providerId, selected.modelId) ||
+    !geminiDecisionModelSupported(selected.modelId, 'image', 'saved') ||
     !selectionCurrent()
   )
     return { status: 'unavailable' };
   const vendor = descriptor();
   const credential = await ownerFor()?.consentCredential();
   if (!vendor || !credential) return { status: 'unavailable' };
-  const catalog = await readGeminiDecisionCatalog(credential);
+  const catalog = await readGeminiDecisionCatalog(credential, selected.modelId);
   if (!catalog) return { status: 'unavailable' };
   const owns = () => selectionCurrent() && catalog.isCurrent() && nativeReady();
   if (!owns()) return { status: 'unavailable' };

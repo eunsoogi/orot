@@ -1,4 +1,7 @@
-import type { EvidenceCoverage } from '@orot/agent-runtime';
+import {
+  isUnavailableLiteratureCoverage,
+  type EvidenceCoverage,
+} from '@orot/agent-runtime';
 import { t } from '../i18n';
 import { appendConversationAppNotice } from './conversationA2UIAppNotices';
 import type { RagConversationOutcome } from './outcome';
@@ -39,14 +42,20 @@ function sourceName(coverage: EvidenceCoverage): string {
 }
 
 /** Names, in the app language, the local sources this run could not read.
- * The runtime validated the marker before admitting it, so the flag alone
- * decides; the model's prose cannot add or hide one. */
+ * The runtime validated each local marker or explicit literature failure
+ * before admitting it. Model prose cannot add or hide a missing source. */
 export function unreadSourceNames(
   coverage: readonly EvidenceCoverage[],
 ): readonly string[] {
   return [
     ...new Set(
-      coverage.filter(entry => entry.unavailable === true).map(sourceName),
+      coverage
+        .filter(
+          entry =>
+            entry.unavailable === true ||
+            isUnavailableLiteratureCoverage(entry),
+        )
+        .map(sourceName),
     ),
   ];
 }

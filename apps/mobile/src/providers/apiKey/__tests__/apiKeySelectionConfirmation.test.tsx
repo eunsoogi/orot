@@ -5,20 +5,23 @@ import type { ProviderSelectionOption } from '../../selection/types';
 import { apiKeyProviders } from '../apiKeyProviderRegistry';
 import { createApiKeyCredentialStore } from '../apiKeyCredentialStore';
 import { loadApiKeyCatalogOptions } from '../apiKeySelectionOptions';
-import { syntheticApiHttp } from '../testSupport/syntheticApiHttp';
+import {
+  syntheticAnthropicModel,
+  syntheticApiHttp,
+} from '../testSupport/syntheticApiHttp';
 
 const [anthropic, gemini] = apiKeyProviders;
 const catalogs = {
   'anthropic-api': {
     status: 200,
-    json: { data: [{ id: 'claude-synthetic' }] },
+    json: { data: [syntheticAnthropicModel('claude-synthetic')] },
   },
   'gemini-api': {
     status: 200,
     json: {
       models: [
         {
-          name: 'models/gemini-synthetic',
+          name: 'models/gemini-4-carbon',
           supportedGenerationMethods: ['generateContent'],
         },
       ],
@@ -50,6 +53,7 @@ it.each([
     await store.saveKey(`synthetic-${descriptor.id}`);
     const { options } = await loadApiKeyCatalogOptions(descriptor, {
       storeFor: () => store,
+      explicitRefreshProvider: descriptor.id,
       transport: syntheticApiHttp(catalogs[descriptor.id]).transport,
     });
     expect(options[0]?.billingEntity).toBe(billingEntity);
@@ -71,6 +75,7 @@ async function confirmationFor(descriptor: (typeof apiKeyProviders)[number]) {
   await store.saveKey(`synthetic-${descriptor.id}`);
   const { options } = await loadApiKeyCatalogOptions(descriptor, {
     storeFor: () => store,
+    explicitRefreshProvider: descriptor.id,
     transport: syntheticApiHttp(catalogs[descriptor.id]).transport,
   });
   return confirmation(options[0]!);

@@ -1,3 +1,4 @@
+import { FeatureAnchorRecovery } from '../featureAnchorRecovery';
 import {
   applyBloodPressureChanges,
   BLOOD_PRESSURE_CHECKPOINT_KEY,
@@ -82,6 +83,14 @@ async function syncHealthKitBloodPressureExclusive(
   const checkpoint = await options.repository.getSyncCheckpoint(
     BLOOD_PRESSURE_CHECKPOINT_KEY,
   );
+  const recovery = new FeatureAnchorRecovery(
+    options.repository,
+    'bloodPressure',
+    checkpoint,
+    options.permissionPreviouslyRequested === true
+      ? options.anchorRecoverySelection
+      : undefined,
+  );
   let cursor = checkpoint?.value ?? null;
   let upserted = 0;
   let deleted = 0;
@@ -89,10 +98,13 @@ async function syncHealthKitBloodPressureExclusive(
   let pageCount = 0;
 
   while (true) {
-    const result = await options.healthKit.querySampleChanges({
-      ...pageRequest,
-      cursor,
-    });
+    const received = await recovery.read(
+      query => options.healthKit.querySampleChanges(query),
+      { ...pageRequest, cursor },
+      pageCount,
+    );
+    const result = received.result;
+    cursor = received.cursor;
     if (result.status !== 'completed' || result.availability !== 'available') {
       return {
         status: pageCount === 0 ? 'notRun' : 'partial',
@@ -114,6 +126,7 @@ async function syncHealthKitBloodPressureExclusive(
       cursor,
       options.now,
       options.measureCommit,
+      recovery,
     );
     upserted += changes.upserted;
     deleted += changes.deleted;

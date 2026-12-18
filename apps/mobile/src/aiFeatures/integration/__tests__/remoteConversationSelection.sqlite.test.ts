@@ -7,6 +7,7 @@ import {
   postText,
   connectTextVendor,
   chooseApiModel,
+  remoteConversationFixtureModel,
   reply,
 } from '../testSupport/remoteConversationHttp';
 
@@ -19,7 +20,10 @@ describe.each(apiKeyProviders.map(vendor => [vendor.id, vendor] as const))(
         const store = await connectTextVendor(vendor, 640);
         const changed = mode !== 'same selection';
         const saved = (await store.load())!;
-        const other = { ...saved, modelId: 'synthetic-b' };
+        const other = {
+          ...saved,
+          modelId: remoteConversationFixtureModel(vendor, true),
+        };
         await withPromptSessionConnections(
           async (_first, target) => {
             const first = syntheticConversation(target, [

@@ -1,7 +1,15 @@
 import {
-  observeGeminiDecisionModel,
-  rememberGeminiDecisionCatalog,
-} from './closedDecisions/decisionCatalog';
+  loadAnthropicAccountCatalog,
+  savedAnthropicAccountModel,
+} from './anthropicAccountCatalog';
+import {
+  loadGoogleAccountCatalog,
+  savedGoogleAccountModel,
+} from './geminiAccountCatalog';
+import {
+  geminiDecisionsProvider,
+  isGenericGeminiSelection,
+} from './closedDecisions/identity';
 import type { ProviderSelectionOption } from '../selection/types';
 import type {
   ApiConnectionErrorKind,
@@ -9,10 +17,11 @@ import type {
   ApiKeyProviderDescriptor,
   ApiModelSummary,
 } from './apiKeyProviderTypes';
+import { apiKeyProviders } from './apiKeyProviderRegistry';
 import {
-  apiKeyProviderDescriptor,
-  apiKeyProviders,
-} from './apiKeyProviderRegistry';
+  providerModelLifecycleAllows,
+  type ModelCatalogPurpose,
+} from '../modelCatalogLifecycle';
 import { isSafeModelId } from './wireJson';
 import type {
   ProviderSelection,
@@ -24,7 +33,6 @@ import type {
   ApiKeyCredentialStore,
   ApiKeyConsentCredential,
 } from './apiKeyCredentialStore';
-import { loadApiKeyModelCatalog } from './apiKeyModelCatalog';
 import { createApiKeyLanguageModelProvider } from './apiKeyLanguageModelProvider';
 
 export type ApiKeyCatalogState =
@@ -43,6 +51,7 @@ export interface ApiKeySelectionDependencies {
   readonly transport?: ApiHttpTransport;
   readonly signal?: AbortSignal;
   readonly explicitRefreshProvider?: string;
+  readonly lifecyclePurpose?: ModelCatalogPurpose;
 }
 
 // Keep the epoch witness on the exact adapter. It is not a grant, and a
@@ -53,6 +62,23 @@ const owners = new WeakMap<
 >();
 export function apiOptionOwner(option: ProviderSelectionOption) {
   return owners.get(option.provider);
+}
+
+/** Only the general Google route needs this witness; Decisions has its own. */
+export function googleCatalogOptionCurrent(option: ProviderSelectionOption) {
+  return (
+    !isGenericGeminiSelection(option.provider.id, option.modelId) ||
+    apiOptionOwner(option)?.isCurrent() === true
+  );
+}
+
+/** Explicit Settings confirmation must not adopt a retired account catalog row. */
+export function apiKeyCatalogOptionCurrent(option: ProviderSelectionOption) {
+  return (
+    googleCatalogOptionCurrent(option) &&
+    (option.provider.id !== 'anthropic-api' ||
+      apiOptionOwner(option)?.isCurrent() === true)
+  );
 }
 
 /** Loads one vendor's selectable models. Each provider is bound to the credential epoch
@@ -66,44 +92,42 @@ export async function loadApiKeyCatalogOptions(
 }> {
   const store = (dependencies.storeFor ?? apiKeyCredentialStore)(descriptor);
   const credential = await store.consentCredential();
-  const apiKey = credential ? await store.requestKey(credential.epoch) : null;
-  if (!credential || !apiKey)
-    return { state: { status: 'disconnected' }, options: [] };
-  const recordDecision =
-    descriptor.id === 'gemini-api' &&
-    dependencies.explicitRefreshProvider === descriptor.id;
-  let decision: ReturnType<typeof observeGeminiDecisionModel>;
-  const catalog = await loadApiKeyModelCatalog(descriptor, apiKey, {
-    ...(recordDecision
-      ? {
-          observeModelPage: json => {
-            decision ??= observeGeminiDecisionModel(json);
-          },
-        }
-      : {}),
-    transport: dependencies.transport,
-    signal: dependencies.signal,
-  });
-  if (!catalog.ok)
-    return { state: { status: 'failed', kind: catalog.kind }, options: [] };
-  if (recordDecision)
-    await rememberGeminiDecisionCatalog(
+  const accountCatalog =
+    descriptor.id === geminiDecisionsProvider
+      ? loadGoogleAccountCatalog
+      : descriptor.id === 'anthropic-api'
+        ? loadAnthropicAccountCatalog
+        : undefined;
+  if (credential && accountCatalog) {
+    const catalog = await accountCatalog(
+      descriptor,
+      store,
       credential,
-      decision ?? null,
-      dependencies.signal,
-    ).catch(() => {});
-  return {
-    state: { status: 'ready' },
-    options: catalog.models.map(model =>
-      apiKeyOption(
-        descriptor,
-        model,
-        store,
-        credential,
-        dependencies.transport,
-      ),
-    ),
-  };
+      dependencies,
+    );
+    return {
+      state: catalog.state,
+      options: catalog.models
+        .filter(
+          model =>
+            descriptor.id !== 'anthropic-api' ||
+            providerModelLifecycleAllows(
+              model.lifecycle,
+              dependencies.lifecyclePurpose ?? 'adoption',
+            ),
+        )
+        .map(model =>
+          apiKeyOption(
+            descriptor,
+            model,
+            store,
+            { ...credential, isCurrent: catalog.isCurrent },
+            dependencies.transport,
+          ),
+        ),
+    };
+  }
+  return { state: { status: 'disconnected' }, options: [] };
 }
 
 /** Both the picker and a saved text send use the same epoch-bound transport.
@@ -120,7 +144,11 @@ function apiKeyOption(
     modelId: model.id,
     catalogModel: model,
     modelDisplayName: model.displayName,
-    requestKey: () => store.requestKey(credential.epoch),
+    requestKey: async () => {
+      if (!credential.isCurrent()) return null;
+      const key = await store.requestKey(credential.epoch);
+      return credential.isCurrent() ? key : null;
+    },
     credentialCurrent: () => credential.isCurrent(),
     transport,
   });
@@ -142,7 +170,7 @@ function apiKeyOption(
 export async function loadSavedApiKeyOption(
   descriptor: ApiKeyProviderDescriptor,
   selection: ProviderSelection,
-  selectionStore: ProviderSelectionStore,
+  _selectionStore: ProviderSelectionStore,
   dependencies: ApiKeySelectionDependencies = {},
 ): Promise<ProviderSelectionOption | undefined> {
   if (
@@ -153,21 +181,19 @@ export async function loadSavedApiKeyOption(
   const store = (dependencies.storeFor ?? apiKeyCredentialStore)(descriptor);
   const credential = await store.consentCredential();
   if (!credential) return;
-  const saved = await selectionStore
-    .loadTextModel?.(selection)
-    .catch(() => undefined);
-  if (!credential.isCurrent()) return;
-  const model = saved?.epoch === credential.epoch ? saved : undefined;
+  const savedModel =
+    descriptor.id === geminiDecisionsProvider
+      ? savedGoogleAccountModel
+      : descriptor.id === 'anthropic-api'
+        ? savedAnthropicAccountModel
+        : undefined;
+  const proof = await savedModel?.(descriptor, credential, selection.modelId);
+  if (!proof) return;
   return apiKeyOption(
     descriptor,
-    {
-      id: selection.modelId,
-      displayName: selection.modelId,
-      ...declaredContextWindow(model?.contextWindowTokens),
-      ...(model?.publicSearch ? { publicSearch: true } : {}),
-    },
+    proof.model,
     store,
-    credential,
+    { ...credential, isCurrent: proof.isCurrent },
     dependencies.transport,
   );
 }
@@ -199,31 +225,4 @@ export async function loadApiKeySelectionOptions(
   };
 }
 
-/** A display-only row for a saved registry choice whose catalog has not loaded (still
- * loading, offline or failed), so its section and selection mark stay visible. It holds
- * no key and is never selectable. A vendor known to be disconnected gets no row. */
-export function savedApiKeySelectionOption(
-  saved: { readonly providerId: string; readonly modelId: string } | null,
-  states: Readonly<Record<string, ApiKeyCatalogState>> | undefined,
-): ProviderSelectionOption | undefined {
-  const descriptor = saved
-    ? apiKeyProviderDescriptor(saved.providerId)
-    : undefined;
-  if (!saved || !descriptor) return undefined;
-  if (states?.[descriptor.id]?.status === 'disconnected') return undefined;
-  return {
-    provider: createApiKeyLanguageModelProvider({
-      descriptor,
-      modelId: saved.modelId,
-      modelDisplayName: saved.modelId,
-      requestKey: async () => null,
-    }),
-    modelId: saved.modelId,
-    displayName: saved.modelId,
-    privacyBoundary: 'selected-context-remote',
-    availability: { status: 'unavailable', message: '' },
-    recipient: descriptor.recipient,
-    billingEntity: descriptor.billingEntity,
-    catalogGroup: { id: descriptor.id, title: descriptor.displayName },
-  };
-}
+export { savedApiKeySelectionOption } from './savedApiKeySelectionOption';

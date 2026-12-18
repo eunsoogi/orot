@@ -1,3 +1,7 @@
+import {
+  syntheticPlanCatalog,
+  syntheticPlanCredential,
+} from './syntheticPlanCatalog';
 import { runMigrations } from '@orot/storage';
 import { appDataReads } from '../../../conversationTools/appDataReads';
 import {
@@ -183,6 +187,12 @@ export function workflowFixture(
       rag: passThroughRag,
     };
   })();
+  if (!diseaseRunner) {
+    syntheticPlanCredential();
+    syntheticPlanCatalog('synthetic', () => [
+      { slug: 'gpt-6-luna', displayName: 'GPT-6-Luna' },
+    ]);
+  }
   const services = createAiFeatureServices(executionConsent, {
     selectedAi: {
       selectionStore: selectionStore(run.selected.selection),
