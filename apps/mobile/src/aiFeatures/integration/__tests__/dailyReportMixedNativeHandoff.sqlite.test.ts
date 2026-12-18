@@ -13,31 +13,57 @@ import { readSavedDailyReportArtifact } from '../../../storage/dailyReportArtifa
 import { dailyDocumentOwner } from '../dailyDocumentOwner';
 import { createDailyReportService } from '../dailyReportService';
 import { readAtomicReportPersistence } from '../testSupport/dailyReportAtomicSaveDatabase';
-import { dailyQuoteRangeReply } from '../testSupport/dailyDocumentQuoteExchange';
+import {
+  dailyQuoteRangeReply,
+  expectDailyMixedInertReceipt,
+  openingDailyMixedIndexes,
+} from '../testSupport/dailyDocumentQuoteExchange';
 import {
   reportObservation,
   reportRequest,
 } from '../testSupport/dailyReportFailureStageFixtures';
-import { singleObservationCall } from '../testSupport/dailyReadAppleProvider';
 
 const time = '2035-01-01T06:00:00.000Z';
 const runId = 'synthetic-mixed-daily-run';
 const preview = 'A'.repeat(500);
 const quote = 'Synthetic supplementary note.';
-const ordinaryCall = singleObservationCall();
 const ordinaryId = 'synthetic-observation-call';
 const documentId = 'synthetic-document-call';
 const ordinaryTool = 'local-health-context';
 const documentTool = 'local-medical-documents';
 
+const readCall = (id: string, name: string, index: number) => ({
+  text: '',
+  finishReason: 'tool_calls' as const,
+  toolCalls: [{ id, name, arguments: { index } }],
+});
 afterEach(() => jest.restoreAllMocks());
 
-test('Daily binds an observation before a quoted document, then saves and reopens without replay', () =>
-  withReopenableDatabase(async connection => {
+const observationModes = [
+  'already projected',
+  'distinct redacted callback',
+] as const;
+test.each(observationModes)(
+  'Daily saves and reopens a quoted document and its observation without replay (%s)',
+  runMixedDailyHandoff,
+);
+
+function runMixedDailyHandoff(mode: (typeof observationModes)[number]) {
+  return withReopenableDatabase(async connection => {
     const database = connection.database;
+    const distinct = mode === 'distinct redacted callback';
     await createRecordRepository(database).put(
       'health_observation',
-      reportObservation,
+      distinct
+        ? {
+            ...reportObservation,
+            value: {
+              kind: 'quantity',
+              amount: 72,
+              unit: reportObservation.id,
+            },
+          }
+        : reportObservation,
     );
     const document = syntheticCheckupDocument(
       undefined,
@@ -82,41 +108,23 @@ test('Daily binds an observation before a quoted document, then saves and reopen
           finishReason: 'complete' as const,
           toolCalls: [],
         };
+        if (!distinct && attempts === 1) attempts++;
         switch (++attempts) {
           case 1: {
             expect(wire.nativeToolResults).toEqual([]);
             expect(wire.nativeToolCalls).toEqual([]);
             expect(wire.toolNames).toEqual(
-              expect.arrayContaining([ordinaryTool, documentTool]),
+              distinct ? [ordinaryTool, documentTool] : [documentTool],
             );
             expect(wire.prompt).not.toContain(quote);
-            const entry = request.messages.find(
-              message => message.role === 'user',
-            );
-            if (entry?.role !== 'user' || typeof entry.content !== 'string')
-              throw new Error('Missing synthetic Daily inputs.');
-            const { facts } = JSON.parse(entry.content) as {
-              facts: { index: number; text: string }[];
-            };
-            observationIndex =
-              facts.find(fact => fact.text.includes(reportObservation.concept))
-                ?.index ?? -1;
-            documentIndex =
-              facts.find(fact => fact.text.includes('"textRequiresRead":true'))
-                ?.index ?? -1;
-            expect(observationIndex).toBeGreaterThanOrEqual(0);
-            expect(documentIndex).toBeGreaterThanOrEqual(0);
-            expect(documentIndex).not.toBe(observationIndex);
-            return {
-              ...ordinaryCall,
-              toolCalls: [
-                {
-                  ...ordinaryCall.toolCalls[0]!,
-                  id: ordinaryId,
-                  arguments: { index: observationIndex },
-                },
-              ],
-            };
+            expect(wire.prompt).not.toContain(reportObservation.id);
+            ({ observationIndex, documentIndex } = openingDailyMixedIndexes(
+              request,
+              reportObservation.concept,
+            ));
+            return distinct
+              ? readCall(ordinaryId, ordinaryTool, observationIndex)
+              : readCall(documentId, documentTool, documentIndex);
           }
           case 2:
             expect(wire.nativeToolCalls.map(call => call.id)).toEqual([
@@ -130,6 +138,10 @@ test('Daily binds an observation before a quoted document, then saves and reopen
                     expect.objectContaining({
                       index: observationIndex,
                       kind: 'health_observation',
+                      sourceCount: 1,
+                      text: expect.stringContaining(
+                        '[local identifier withheld]',
+                      ),
                     }),
                   ],
                 },
@@ -139,17 +151,8 @@ test('Daily binds an observation before a quoted document, then saves and reopen
             expect(wire.toolNames).toContain(documentTool);
             expect(wire.toolNames).not.toContain(ordinaryTool);
             expect(wire.prompt).not.toContain(quote);
-            return {
-              text: '',
-              finishReason: 'tool_calls' as const,
-              toolCalls: [
-                {
-                  id: documentId,
-                  name: documentTool,
-                  arguments: { index: documentIndex },
-                },
-              ],
-            };
+            expect(wire.prompt).not.toContain(reportObservation.id);
+            return readCall(documentId, documentTool, documentIndex);
           case 3:
             expect(request.responseFormat?.name).toBe(
               'DailyDocumentQuoteRanges',
@@ -170,20 +173,17 @@ test('Daily binds an observation before a quoted document, then saves and reopen
             expect(wire.nativeResponseSchema?.kind).toBe('object');
             expect(wire.nativeToolCalls).toEqual([]);
             expect(wire.nativeToolResults).toEqual([]);
-            expect(wire.toolNames).not.toContain(ordinaryTool);
-            expect(wire.toolNames).not.toContain(documentTool);
-            const carried = request.messages.at(-1);
-            if (carried?.role !== 'user' || typeof carried.content !== 'string')
-              throw new Error('Missing inert observation receipt.');
-            expect(JSON.parse(carried.content)).toEqual({
-              approvedEarlierReceipts: [
-                {
-                  name: ordinaryTool,
-                  index: observationIndex,
-                  result: observationResult,
-                },
-              ],
-            });
+            expect(wire.toolNames).toEqual([]);
+            expectDailyMixedInertReceipt(
+              request,
+              distinct
+                ? {
+                    name: ordinaryTool,
+                    index: observationIndex,
+                    result: observationResult,
+                  }
+                : undefined,
+            );
             expect(wire.prompt).toContain('exactExcerptQuotes');
             expect(wire.prompt).toContain(quote);
             expect(wire.prompt).not.toContain(preview);
@@ -191,7 +191,9 @@ test('Daily binds an observation before a quoted document, then saves and reopen
             expect(wire.prompt).not.toContain(documentId);
             return {
               ...terminal,
-              structuredOutput: { indexes: [observationIndex, documentIndex] },
+              structuredOutput: {
+                indexes: [observationIndex, documentIndex],
+              },
             };
           }
           default:
@@ -235,14 +237,14 @@ test('Daily binds an observation before a quoted document, then saves and reopen
     expect(JSON.stringify(outcome.report)).not.toContain(quote);
     const persisted = await readAtomicReportPersistence(database, runId);
     expect(persisted.heads).toHaveLength(1);
-
     connection.reopen();
     const saved = await readSavedDailyReportArtifact(
       connection.database,
       runId,
     );
     expect(saved?.report).toEqual(outcome.report);
-    expect(generate).toHaveBeenCalledTimes(4);
+    expect(generate).toHaveBeenCalledTimes(distinct ? 4 : 3);
     expect(stream).not.toHaveBeenCalled();
     expect(authorize).not.toHaveBeenCalled();
-  }));
+  });
+}
