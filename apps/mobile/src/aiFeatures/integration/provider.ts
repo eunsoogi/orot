@@ -15,11 +15,16 @@ export type {
 
 /** Lets the flow move to explicit provider selection without weakening a failed resolution. */
 export class AiProviderSelectionError extends Error {
-  constructor(readonly status: 'selection-required' | 'unavailable') {
+  constructor(
+    readonly status:
+      'selection-required' | 'unavailable' | 'apple-model-not-ready',
+  ) {
     super(
       status === 'selection-required'
         ? t('nextVisit.selection.required')
-        : t('nextVisit.selection.unavailable'),
+        : status === 'apple-model-not-ready'
+          ? t('provider.apple.modelNotReady')
+          : t('nextVisit.selection.unavailable'),
     );
     this.name = 'AiProviderSelectionError';
   }

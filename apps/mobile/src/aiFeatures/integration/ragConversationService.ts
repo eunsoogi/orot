@@ -47,18 +47,16 @@ export function createRagConversationService(
     try {
       const target = await targets.resolveConversationTargets({
         ...deps,
-        context: entryContext,
         resolveDailyReport: deps.resolveDailyReport,
+        context: entryContext,
         signal,
       });
       if (target.failure)
         return voiceSelection.conversationTargetFailure(signal, target.failure);
       const report = target.report;
       stage = 'selection';
-      const early =
-        !report &&
-        !photo &&
-        (await conversationEarlyResponse({
+      if (!report && !photo) {
+        const early = await conversationEarlyResponse({
           question: request,
           observer,
           loadLocalData,
@@ -68,12 +66,14 @@ export function createRagConversationService(
           onData: () => {
             stage = 'data';
           },
-        }));
-      if (early) return early;
+        });
+        if (early) return early;
+      }
       stage = 'selection';
       const selected = await voiceSelection.resolveConversationSelection(
         observer,
         selectedAi,
+        { entry: entryContext, signal: parentSignal },
       );
       if (!selected) return { status: 'failure', kind: 'consent_required' };
       const scope = { current: report?.isCurrent, entryContext };

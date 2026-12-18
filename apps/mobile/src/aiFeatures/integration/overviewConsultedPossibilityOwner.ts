@@ -85,6 +85,23 @@ export function ownOverviewPossibilityShortcut(
   };
 }
 
+/** Recheck the fixed shortcut through a preflight without consuming its execution receipt. */
+export function ownsOverviewPossibilityPreflight(
+  entry: ConversationEntryContext | undefined,
+  signal: AbortSignal | undefined,
+  observer: RagConversationObserver | undefined,
+) {
+  const receipt = entry && liveShortcuts.get(entry);
+  return Boolean(
+    receipt &&
+    receipt.signal === signal &&
+    observer?.retentionRequestId === receipt.requestId &&
+    shortcutSurface(observer) &&
+    exactLease(receipt.lease, observer.retentionSession) &&
+    receipt.current(),
+  );
+}
+
 /** A copied entry, generic prompt or old persisted route cannot lend authority. */
 export function consumeOverviewPossibilityShortcut(
   entry: ConversationEntryContext | undefined,

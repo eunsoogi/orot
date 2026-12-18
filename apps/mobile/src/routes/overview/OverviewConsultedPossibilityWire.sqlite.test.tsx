@@ -13,7 +13,6 @@ import * as build from '../../aiFeatures/integration/consultedPossibilityBuild';
 import { localData } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { appleContextTokenCounter } from '../../providers/apple/contextTokenCounter';
-import { createAppleSelectionOption } from '../../providers/selection/options';
 import { runRagConversationTurn } from '../../ragConversation/service';
 import { answer } from '../../ragConversation/testSupport/structuredPossibilityReportFixture';
 import {
@@ -30,6 +29,7 @@ import {
   consultedPossibilityWireTransport,
 } from './testSupport/consultedPossibilityWireTransport';
 import { openLocalConversationArchiveDatabase } from '../../storage/secureConversationArchiveDatabase';
+import { consultedPossibilityWireSelection } from './testSupport/consultedPossibilityWireSelection';
 import * as saved from './testSupport/expectConsultedSavedResult';
 import {
   isCurrentLocalAgentMemoryDatabase,
@@ -45,10 +45,16 @@ jest.mock('../../storage/secureConversationArchiveDatabase', () => ({
   openLocalConversationArchiveDatabase: jest.fn(),
 }));
 
-test.each([...consultedWireModes, 'result-with-prior'] as const)(
+test.each([
+  ...consultedWireModes,
+  'result-with-prior',
+  'cold-native-with-prior',
+] as const)(
   'the real Overview CTA keeps the selected read and saved evidence in one scope: %s',
   async scenario => {
-    const mode = scenario === 'result-with-prior' ? 'result' : scenario;
+    const cold = scenario === 'cold-native-with-prior';
+    const hasPrior = cold || scenario === 'result-with-prior';
+    const mode = hasPrior ? 'result' : scenario;
     const f = await healthContextFixture(
       undefined,
       ':memory:',
@@ -91,9 +97,10 @@ test.each([...consultedWireModes, 'result-with-prior'] as const)(
       isCurrent,
       withdraw,
     } = consultedPossibilityWireTransport(mode);
-    const option = createAppleSelectionOption('available', 8192, true);
-    const { provider, modelId } = option;
-    const model = { providerId: provider.id, modelId };
+    const { model, selectedAi } = consultedPossibilityWireSelection(
+      cold,
+      isCurrent,
+    );
     const constructed = saved.createConsultedWireStore(sessionOptions, model);
     const actionCounts: number[] = [];
     const outcomes: string[] = [];
@@ -103,19 +110,7 @@ test.each([...consultedWireModes, 'result-with-prior'] as const)(
     );
     const externalSearch = jest.fn();
     const send = createRagConversationService({
-      selectedAi: async () => ({
-        status: 'ready',
-        ...model,
-        provider,
-        option,
-        selection: model,
-        recipient: 'on-device',
-        remoteProcessing: false,
-        onDeviceSelectionWitness: {
-          isCurrent,
-          subscribe: () => () => {},
-        },
-      }),
+      selectedAi,
       consent: { authorize: async () => 'authorized' },
       queryConsent: { authorize: async () => 'denied' },
       externalEvidence: { search: externalSearch },
@@ -175,15 +170,15 @@ test.each([...consultedWireModes, 'result-with-prior'] as const)(
     let unmount: (() => Promise<void>) | undefined;
     try {
       await constructed.attachExisting('selected', 0, now);
-      const prior =
-        scenario === 'result-with-prior'
-          ? await saved.seedConsultedPriorDialogue(constructed, storage, model)
-          : undefined;
+      const prior = hasPrior
+        ? await saved.seedConsultedPriorDialogue(constructed, storage, model)
+        : undefined;
       ({ unmount } = await render(<Screen store={constructed} send={send} />));
       await fireEvent.press(
         await screen.findByTestId('overview-create-possibility'),
       );
       await waitFor(() => expect(outcomes).toHaveLength(1));
+      if (cold) expect(selectedAi).toHaveBeenCalledTimes(2);
       const phases: readonly string[] = consultedWirePhases[mode];
       expect(sequence).toEqual(phases);
       diagnostic.expectStages(phases);
