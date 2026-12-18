@@ -1,4 +1,5 @@
 import type { SqlExecutor } from '@orot/storage';
+import { ownedTransactionCommit } from '../../storage/guardedRecordTransaction';
 import { healthKitAutoSyncRequestKey } from '../automaticHealthMetadataKeys';
 import { autoSyncSelectionRevision } from '../autoSyncSelectionRevision';
 import {
@@ -124,7 +125,15 @@ export function guardRecoveredDoseCommit(
   return {
     transaction: operation =>
       repository.transaction(async (writer, sql) => {
-        if (checkpoint !== undefined) await recovery.check(sql, checkpoint);
+        const commit =
+          checkpoint === undefined ? undefined : ownedTransactionCommit(sql);
+        if (checkpoint !== undefined) {
+          if (!commit)
+            throw new Error(
+              'Medication definitions need an owned transaction.',
+            );
+          await recovery.check(sql, checkpoint);
+        }
         const value = await operation(
           {
             ...writer,
@@ -139,7 +148,10 @@ export function guardRecoveredDoseCommit(
           },
           sql,
         );
-        recovery.requireCurrent();
+        // Only terminal definitions explicitly seal. A recovered dose page
+        // retains its original settlement and no ambiguous write is retried.
+        if (commit) commit(recovery.requireCurrent);
+        else recovery.requireCurrent();
         return value;
       }),
   };

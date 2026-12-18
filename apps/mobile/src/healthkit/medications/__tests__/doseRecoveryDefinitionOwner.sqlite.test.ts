@@ -4,6 +4,8 @@ import {
   type SqlDatabase,
 } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { guardedNativeDatabase } from '../../../storage/protectedReadEpoch';
+import type { NativeSettledTransaction } from '../../../storage/nativeTransactionSettlement';
 import { runPreviouslyRequestedHealthKit } from '../../autoSync';
 import {
   healthKitAutoSyncCheckpointKey,
@@ -20,6 +22,10 @@ test.each([
   'replay unavailable after identical ABA',
   'owner retired between good dose commit and definition transaction',
   'owner retired after actual definition SQL before commit',
+  'owner retires after the driver callback',
+  'definition transaction lacks native settlement',
+  'native definition commit throws',
+  'driver acknowledgement fails after explicit commit',
 ] as const)(
   'does not reconcile retired medication definitions: %s',
   async mode => {
@@ -31,17 +37,47 @@ test.each([
       'medication-dose:eyJhbmNob3IiOiJzeW50aGV0aWMtaW52YWxpZC1pbm5lciIsImNvbmNlcHRzIjpbInN5bnRoZXRpYy1zdGFsZS1kZWZpbml0aW9uIl19';
     const nextCursor =
       'medication-dose:eyJhbmNob3IiOiJzeW50aGV0aWMtcmVjb3ZlcmVkLWlubmVyIiwiY29uY2VwdHMiOlsic3ludGhldGljLXN0YWxlLWRlZmluaXRpb24iXX0=';
-    const hasSafeDose = mode.startsWith('owner retired');
+    const retireAfterCallback =
+      mode === 'owner retires after the driver callback';
+    const unowned = mode === 'definition transaction lacks native settlement';
+    const commitThrows = mode === 'native definition commit throws';
+    const acknowledgementFails =
+      mode === 'driver acknowledgement fails after explicit commit';
+    const hasSafeDose =
+      mode.startsWith('owner retired') ||
+      retireAfterCallback ||
+      unowned ||
+      commitThrows ||
+      acknowledgementFails;
     let queuedSelection: Promise<void> | undefined;
     let sawSafeDoseCommit = false;
     let sawOldDefinitionWrite = false;
-    const database: SqlDatabase = {
-      execute: connection.database.execute,
-      async transaction(run) {
-        let wroteNewCursor = false;
-        await connection.database.transaction(tx =>
-          run({
+    let definitionCommitAttempts = 0;
+    let definitionCommittedUnderOptIn = false;
+    let definitionsVisibleBeforeDriverCommit = false;
+    const observedTransaction: NativeSettledTransaction = async (
+      run,
+      observe,
+    ) => {
+      let wroteNewCursor = false;
+      let definitionSQL = false;
+      let explicitlyCommitted = false;
+      try {
+        await connection.database.transaction(async tx => {
+          await run({
             ...tx,
+            commit() {
+              if (definitionSQL) {
+                definitionCommitAttempts++;
+                if (commitThrows)
+                  throw new Error('Synthetic commit rejection.');
+              }
+              const result = tx.commit();
+              explicitlyCommitted = true;
+              if (definitionSQL)
+                definitionCommittedUnderOptIn = queuedSelection === undefined;
+              return result;
+            },
             async execute(query, parameters) {
               const result = await tx.execute(query, parameters);
               if (
@@ -50,31 +86,59 @@ test.each([
               )
                 wroteNewCursor = true;
               if (
-                mode ===
-                  'owner retired after actual definition SQL before commit' &&
                 /INSERT\s+(?:OR\s+\w+\s+)?INTO\s+medication_definitions\b/i.test(
                   query,
                 )
               ) {
-                sawOldDefinitionWrite = true;
-                queuedSelection = selected(false).then(() => selected(true));
+                definitionSQL = true;
+                if (
+                  mode ===
+                  'owner retired after actual definition SQL before commit'
+                ) {
+                  sawOldDefinitionWrite = true;
+                  queuedSelection = selected(false).then(() => selected(true));
+                }
               }
               return result;
             },
-          }),
-        );
+          });
+          if (definitionSQL && retireAfterCallback) {
+            definitionsVisibleBeforeDriverCommit = explicitlyCommitted;
+            // Same original race: retirement starts after the full repository
+            // callback and before the driver's implicit COMMIT would run.
+            queuedSelection = selected(false).then(() => selected(true));
+          }
+          if (definitionSQL && acknowledgementFails)
+            throw new Error('Synthetic driver acknowledgement failure.');
+        });
         if (
           wroteNewCursor &&
           mode ===
             'owner retired between good dose commit and definition transaction'
         ) {
           sawSafeDoseCommit = true;
-          await selected(false);
-          await selected(true);
+          queuedSelection = selected(false).then(() => selected(true));
         }
-      },
+        observe('committed');
+      } catch (error) {
+        observe(
+          explicitlyCommitted && acknowledgementFails
+            ? 'unconfirmed'
+            : 'rolled_back',
+        );
+        throw error;
+      }
     };
-    const repository = createRecordRepository(database);
+    const database: SqlDatabase = {
+      execute: connection.database.execute,
+      transaction: run => observedTransaction(run, () => {}),
+    };
+    const guarded = guardedNativeDatabase(
+      database,
+      undefined,
+      unowned ? undefined : observedTransaction,
+    );
+    const repository = createRecordRepository(guarded);
     const selected = (on: boolean) =>
       saveHealthKitAutoSyncSelection(
         repository,
@@ -142,9 +206,19 @@ test.each([
         expect(sawSafeDoseCommit).toBe(true);
       if (mode === 'owner retired after actual definition SQL before commit') {
         expect(sawOldDefinitionWrite).toBe(true);
-        await queuedSelection;
       }
-      if (!hasSafeDose) expect(result.status).toBe('retryable');
+      if (retireAfterCallback)
+        expect(definitionsVisibleBeforeDriverCommit).toBe(true);
+      if (queuedSelection) await queuedSelection;
+      const shouldExplicitlyCommit =
+        mode === 'replay unavailable with live owner' ||
+        retireAfterCallback ||
+        acknowledgementFails;
+      expect(definitionCommitAttempts).toBe(
+        shouldExplicitlyCommit || commitThrows ? 1 : 0,
+      );
+      expect(definitionCommittedUnderOptIn).toBe(shouldExplicitlyCommit);
+      if (!retireAfterCallback) expect(result.status).toBe('retryable');
       expect(native.querySampleChanges).toHaveBeenCalledTimes(
         mode === 'stock-like rejection' ? 1 : 2,
       );
@@ -167,9 +241,7 @@ test.each([
         r => r.medicationConceptIdentifier,
       );
       expect(observed).toEqual(
-        mode === 'replay unavailable with live owner'
-          ? [conceptIdentifier]
-          : [],
+        shouldExplicitlyCommit ? [conceptIdentifier] : [],
       );
     } finally {
       connection.close();
