@@ -1,8 +1,9 @@
 import { pathToFileURL } from 'node:url';
+import { googleModelId, readGoogleModelLifecycles } from './google-model-lifecycle-evidence.mjs';
 
 const indexUrl = 'https://aistudio.google.com/docs/models.md';
 const lifecycleUrl = 'https://aistudio.google.com/docs/deprecations.md';
-const modelId = '[a-z0-9.-]{1,200}';
+const modelId = googleModelId;
 
 /** Derive identifiers from official pages, never an app or account model list. */
 export function modelPages(index) {
@@ -10,23 +11,6 @@ export function modelPages(index) {
   for (const [, path] of index.matchAll(/\]\((\/docs\/models\/[a-z0-9.-]+)\)/g)) links.add(path);
   if (!links.size || links.size > 200) throw new Error('Unexpected Google model index');
   return [...links];
-}
-
-export function confirmedRetired(markdown) {
-  const ids = new Set();
-  const lint = new RegExp(
-    '^(?:\\[)?\x60(' + modelId + ')\x60(?:\\]\\(/docs/models/[a-z0-9.-]+\\))?$',
-  );
-  for (const chunk of markdown.split(/^#{2,3} /m)) {
-    if (!/^Deprecated models \{#/i.test(chunk)) continue;
-    for (const [, body] of chunk.matchAll(/<tr>([\s\S]*?)<\/tr>/g)) {
-      const cells = [...body.matchAll(/<t[dh]>([\s\S]*?)<\/t[dh]>/g)];
-      const exact = cells[0]?.[1].trim().match(lint)?.[1];
-      if (exact) ids.add(exact);
-    }
-  }
-  if (!ids.size) throw new Error('Missing Google confirmed shutdown rows');
-  return ids;
 }
 
 function exactItem(lines, label) {
@@ -47,13 +31,18 @@ function declaredFeature(lines, label) {
   );
 }
 
-export function parseTextModel(markdown) {
-  const lines = markdown.split('\n').map((l) => l.trim());
+function documentedModel(markdown) {
+  const lines = markdown.split('\n').map((line) => line.trim());
   const exactModel = markdown.match(
     new RegExp('(?:^|\\n)Model code\\s*</t[dh]>\\s*<t[dh]>\\s*\x60(' + modelId + ')\x60'),
   )?.[1];
   const inputs = exactItem(lines, '**Inputs**');
   const output = exactItem(lines, '**Output**');
+  return { lines, exactModel, inputs, output };
+}
+
+export function parseTextModel(markdown) {
+  const { lines, exactModel, inputs, output } = documentedModel(markdown);
   if (!exactModel || !inputs || output?.toLowerCase() !== 'text') return;
   const types = inputs.toLowerCase().split(/[,\s]+/u);
   if (!types.includes('text') || !declaredFeature(lines, 'Structured outputs')) return;
@@ -76,28 +65,57 @@ export function parseTextModel(markdown) {
   };
 }
 
+export function parseDecisionModel(markdown) {
+  const { lines, exactModel, inputs, output } = documentedModel(markdown);
+  if (
+    !exactModel ||
+    !inputs ||
+    !output?.includes('choice') ||
+    !output.toLowerCase().startsWith('calibrated probabilities') ||
+    !declaredFeature(lines, 'Calibrated decisions') ||
+    !markdown.includes('https://generativelanguage.googleapis.com/v1beta/decisions')
+  )
+    return;
+  const types = inputs.toLowerCase().split(/[,\s]+/u);
+  return {
+    ids: [exactModel],
+    text: types.includes('text'),
+    image: types.includes('image'),
+  };
+}
+
 export function assembleGoogleCatalog(index, lifecycle, pages) {
-  const retired = confirmedRetired(lifecycle);
-  // ListModels is not evidence of a separate prior-usage/account entitlement.
-  const restricted = new Set(
-    [...lifecycle.matchAll(/^> Access to `([a-z0-9.-]+)` requires prior [^\n]+ usage\.$/gm)].map(
-      ([, id]) => id,
-    ),
-  );
-  const entries = new Map();
+  const states = readGoogleModelLifecycles(lifecycle);
+  const models = new Map();
+  const decisions = new Map();
   for (const path of modelPages(index)) {
-    const proof = parseTextModel(pages.get(path) ?? '');
-    if (!proof) continue;
-    const { ids, ...caps } = proof;
-    for (const id of ids) {
-      if (retired.has(id) || restricted.has(id)) continue;
-      const before = entries.get(id);
-      if (before && JSON.stringify(before) !== JSON.stringify(caps))
-        throw new Error('Conflicting Google model capability on exact ID');
-      entries.set(id, caps);
-    }
+    const page = pages.get(path) ?? '';
+    collect(models, parseTextModel(page), states);
+    collect(decisions, parseDecisionModel(page), states);
   }
-  if (!entries.size) throw new Error('No Google text capability evidence');
+  if (!models.size || !decisions.size) throw new Error('Incomplete Google capability evidence');
+  return { models: sortedRows(models), decisions: sortedRows(decisions) };
+}
+
+function collect(entries, proof, states) {
+  if (!proof) return;
+  const { ids, ...caps } = proof;
+  for (const id of ids) {
+    const { lifecycle = 'active', earliestShutdown } = states.get(id) ?? {};
+    if (lifecycle !== 'active' && lifecycle !== 'deprecated') continue;
+    const current = {
+      ...caps,
+      lifecycle,
+      ...(earliestShutdown && { earliestShutdown }),
+    };
+    const before = entries.get(id);
+    if (before && JSON.stringify(before) !== JSON.stringify(current))
+      throw new Error('Conflicting Google model capability on exact ID');
+    entries.set(id, current);
+  }
+}
+
+function sortedRows(entries) {
   return [...entries]
     .sort(([a], [b]) => (a < b ? -1 : a === b ? 0 : 1))
     .map(([id, caps]) => ({ id, ...caps }));
@@ -132,7 +150,7 @@ export async function generateGoogleCatalog() {
     );
   return {
     sources: [indexUrl, lifecycleUrl],
-    models: assembleGoogleCatalog(index, lifecycle, pages),
+    ...assembleGoogleCatalog(index, lifecycle, pages),
   };
 }
 

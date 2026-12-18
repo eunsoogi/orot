@@ -52,6 +52,10 @@ function shape(
   return {
     id: value.id,
     displayName: value.displayName,
+    ...(includeCapabilities &&
+    (value.lifecycle === 'active' || value.lifecycle === 'deprecated')
+      ? { lifecycle: value.lifecycle }
+      : {}),
     ...declaredContextWindow(value.contextWindowTokens),
     // These are positive facts from the vendor list, not execution grants.
     ...(includeCapabilities && value.directPhoto === true

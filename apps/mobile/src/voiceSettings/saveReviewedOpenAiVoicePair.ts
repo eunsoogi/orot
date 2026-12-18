@@ -60,6 +60,7 @@ export async function saveReviewedOpenAiVoicePair(input: {
     pair.accountRevision,
     pair.speechModel,
     pair.backendModel,
+    'adoption',
   );
   const account = () =>
     catalog?.() === true &&
