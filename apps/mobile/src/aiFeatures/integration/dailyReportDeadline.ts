@@ -1,5 +1,5 @@
 import { reportProcessingDeadline } from './dailyReportAuthorizationWait';
-import { providerDiagnostic } from '../../providers/diagnostics';
+import { reportDailyModelDiagnostic } from './dailyReportFailureDiagnostics';
 import type {
   DailyReportDeadlineContext,
   DailyReportDeadlineStage,
@@ -22,28 +22,28 @@ export function dailyReportDeadlineFailure(
   context.timedOut = true;
   switch (context.stage) {
     case 'report_read':
-      providerDiagnostic('daily_report', 'persistence', 'failed');
+      reportDailyModelDiagnostic('persistence', 'failed');
       return { status: 'failed', code: 'report_read_failed' };
     case 'source_read':
-      providerDiagnostic('daily_report', 'data', 'failed');
+      reportDailyModelDiagnostic('data', 'failed');
       return { status: 'failed', code: 'source_read_failed' };
     case 'provider_selection':
-      providerDiagnostic('daily_report', 'selection', 'unavailable');
+      reportDailyModelDiagnostic('selection', 'unavailable');
       return { status: 'failed', code: 'timeout' };
     case 'consent':
-      providerDiagnostic('daily_report', 'workflow', 'consent_required');
+      reportDailyModelDiagnostic('workflow', 'consent_required');
       return { status: 'failed', code: 'consent_required' };
     case 'provider':
-      providerDiagnostic('daily_report', 'provider_error', 'failed');
+      reportDailyModelDiagnostic('provider_error', 'failed');
       return { status: 'failed', code: 'timeout' };
     case 'validation':
-      providerDiagnostic('daily_report', 'validation', 'invalid_output');
+      reportDailyModelDiagnostic('validation', 'invalid_output');
       return { status: 'failed', code: 'malformed_output' };
     case 'save':
-      providerDiagnostic('daily_report', 'persistence', 'failed');
+      reportDailyModelDiagnostic('persistence', 'failed');
       return { status: 'failed', code: 'persistence_failed' };
     case 'workflow':
-      providerDiagnostic('daily_report', 'workflow', 'other');
+      reportDailyModelDiagnostic('workflow', 'other');
       return { status: 'failed', code: 'error' };
   }
 }
@@ -102,7 +102,7 @@ export async function boundedDailyReport<T>(
     if (timedOut) return timeoutFailure!;
     if (signal.aborted) return { status: 'failed', code: 'cancelled' };
     // Do not label an unclassified exception as missing health data.
-    providerDiagnostic('daily_report', 'workflow', 'other');
+    reportDailyModelDiagnostic('workflow', 'other');
     return {
       status: 'failed',
       code: 'error',

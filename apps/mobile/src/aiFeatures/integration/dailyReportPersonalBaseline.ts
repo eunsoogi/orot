@@ -22,6 +22,7 @@ export type DailyReportHistoryFact = {
   sourceReferences: { source: string; recordId: string }[];
   concept?: string;
   materialComparison?: true;
+  comparisonConcept?: string;
   routineObservation?: true;
   focusText?: string;
   followUpText?: string;
@@ -135,11 +136,20 @@ export function dailyReportPersonalBaseline(
     return [
       {
         text,
-        modelText: text,
+        // The wire needs the same comparison, not repeated display caveats.
+        modelText: t('dailyReport.baseline.modelComparison', {
+          concept,
+          today: display(current),
+          baseline: display(prior),
+          days: group.past.size,
+          unit,
+          direction,
+        }),
         concept,
         ...(outsideHistory
           ? {
               materialComparison: true as const,
+              comparisonConcept: group.concept,
               focusText: t('dailyReport.baseline.focusComparison', {
                 concept,
                 today: display(current),

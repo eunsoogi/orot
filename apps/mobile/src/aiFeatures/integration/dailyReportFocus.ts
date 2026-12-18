@@ -10,6 +10,7 @@ import {
   dailyReportSimilarClaim,
   dailyReportTomorrowActions,
   mergeSources,
+  prioritizeDailyReportComparisonFamilies,
 } from './dailyReportDayAssessment';
 
 type Claim = DailyReportOutput['supportedContext'][number];
@@ -137,10 +138,9 @@ export function composeDailyReportFocus(input: {
   // Source membership alone does not establish that model prose is supported.
   // The primary card uses reviewed and deterministically composed observations.
   // Urgent reviewed guidance stays first, then exceptions, then changes.
-  const signals = uniqueClaims([...priority, ...grouped, ...comparisons]).slice(
-    0,
-    4,
-  );
+  const signals = prioritizeDailyReportComparisonFamilies(
+    uniqueClaims([...priority, ...grouped, ...comparisons]),
+  ).slice(0, 4);
   const similar = uniqueClaims(input.similar?.() ?? []).slice(0, 2);
   const gaps = uniqueClaims(input.gaps?.() ?? []).slice(0, 2);
   // A generic visit reminder is not tied to what was observed today; it stays
