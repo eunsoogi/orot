@@ -6,6 +6,7 @@ import type { SelectedAiResolution } from '../../aiFeatures/integration/provider
 import { voiceSettingsStore } from '../../voiceSettings/voiceSettingsStore';
 import { createCalendarDecisionsOption } from './calendarDecisionsAdapter';
 import { isCalendarDecisionsSelection } from './calendarDecisionsIdentity';
+import { readOpenAiDecisionsWitness } from './openAiDecisionsCatalog';
 
 /** Resolve an inspected Calendar Decisions choice for the connected account.
  * The returned route rereads the saved choice before each request, so a
@@ -17,9 +18,12 @@ export async function resolveCalendarDecisions(
   const account = await voiceSettingsStore.accountStatus();
   if (!account.connected || !isCalendarDecisionsSelection(selection))
     return { status: 'unavailable' };
+  const catalogCurrent = await readOpenAiDecisionsWitness(account.revision);
+  if (!catalogCurrent?.()) return { status: 'unavailable' };
   const option = createCalendarDecisionsOption(
     selection.modelId,
     account.revision,
+    catalogCurrent,
   );
   if (option.availability.status !== 'available')
     return { status: 'unavailable' };
@@ -29,6 +33,7 @@ export async function resolveCalendarDecisions(
     async generate(request, execution) {
       const current = await store.load();
       if (
+        !catalogCurrent() ||
         current?.providerId !== selection.providerId ||
         current.modelId !== selection.modelId
       ) {

@@ -10,6 +10,10 @@ import {
   OPENAI_RESPONSES_RECIPIENT,
   isResponsesCatalogModelId,
 } from './openAiResponsesIdentity';
+import {
+  attestConversationResponsesOption,
+  hasConversationResponsesEvidence,
+} from './openAiResponsesCatalogPolicy';
 import { createOpenAiResponsesConversationProvider } from './openAiResponsesConversationAdapter';
 
 type Account = { readonly connected: boolean; readonly revision: number };
@@ -18,38 +22,60 @@ export const hasConversationResponsesTransport = hasResponsesTransport;
 function conversationOption(
   modelId: string,
   account: Account,
+  isCurrent: () => boolean,
 ): ProviderSelectionOption | undefined {
+  if (!isCurrent() || !hasConversationResponsesEvidence(modelId)) return;
   const provider = createOpenAiResponsesConversationProvider(
     modelId,
     account.revision,
+    undefined,
+    () => isCurrent() && hasConversationResponsesEvidence(modelId),
   );
   if (!provider) return;
-  return {
-    provider,
-    modelId,
-    displayName: modelId,
-    recipient: OPENAI_RESPONSES_RECIPIENT,
-    billingEntity: OPENAI_RESPONSES_RECIPIENT,
-    privacyBoundary: 'selected-context-remote',
-    availability: { status: 'available' },
-  };
+  return attestConversationResponsesOption(
+    {
+      provider,
+      modelId,
+      displayName: modelId,
+      recipient: OPENAI_RESPONSES_RECIPIENT,
+      billingEntity: OPENAI_RESPONSES_RECIPIENT,
+      privacyBoundary: 'selected-context-remote',
+      availability: { status: 'available' },
+    },
+    isCurrent,
+  );
 }
-/** All IDs come from the successful same-account service catalog. OpenAI's
- * model listing does not report endpoint capability; the real Responses
- * adapter reports an unsupported request instead of switching a model. */
-export async function loadConversationResponsesOptions(account?: Account) {
-  if (!hasConversationResponsesTransport()) return [];
+/** Account refresh is the only source of candidate IDs for either load or
+ * save. Public endpoint facts only narrow that same-account list. */
+async function readConversationCatalog(account?: Account) {
+  if (!hasConversationResponsesTransport()) return;
   const owner = apiCredentialMutation.capture();
-  if (!owner) return [];
+  if (!owner) return;
   const active = account ?? (await voiceSettingsStore.accountStatus());
-  if (!active.connected || !owner()) return [];
-  const ids = await voiceSettingsStore.loadMenuResponsesCatalog(
+  if (!active.connected || !owner()) return;
+  const catalog = await voiceSettingsStore.loadMenuResponsesCatalogProof(
     active.revision,
   );
-  if (!owner() || !voiceSettingsStore.accountRevisionMatches(active.revision))
-    return [];
-  return ids.flatMap(modelId => {
-    const option = conversationOption(modelId, active);
+  if (
+    !catalog ||
+    !owner() ||
+    !voiceSettingsStore.accountRevisionMatches(active.revision)
+  )
+    return;
+  return {
+    active,
+    catalog,
+    current: (id: string) => owner() && catalog.isCurrent(id),
+  };
+}
+
+export async function loadConversationResponsesOptions(account?: Account) {
+  const proof = await readConversationCatalog(account);
+  if (!proof) return [];
+  return proof.catalog.ids.flatMap(modelId => {
+    const option = conversationOption(modelId, proof.active, () =>
+      proof.current(modelId),
+    );
     return option ? [option] : [];
   });
 }
@@ -61,13 +87,12 @@ export async function loadSavedConversationResponsesOption(
 ) {
   if (
     selection.providerId !== OPENAI_RESPONSES_PROVIDER_ID ||
-    !isResponsesCatalogModelId(selection.modelId) ||
-    !hasConversationResponsesTransport()
+    !isResponsesCatalogModelId(selection.modelId)
   )
     return;
-  const owner = apiCredentialMutation.capture();
-  if (!owner) return;
-  const active = await voiceSettingsStore.accountStatus();
-  if (!active.connected || !owner()) return;
-  return conversationOption(selection.modelId, active);
+  const proof = await readConversationCatalog();
+  if (!proof) return;
+  return conversationOption(selection.modelId, proof.active, () =>
+    proof.current(selection.modelId),
+  );
 }

@@ -6,7 +6,7 @@ import { calendarModelRequirements as requirements } from './CalendarApiCatalogC
 import { useEffect, useState, type Dispatch, type SetStateAction } from 'react';
 import {
   catalogCalendarOptionCurrent,
-  loadCatalogCalendarOption,
+  loadCatalogCalendarOptions,
   subscribeCatalogCalendar,
 } from '../providers/apiKey/closedDecisions/calendarOption';
 import { savedApiKeySelectionOption } from '../providers/apiKey/apiKeySelectionOptions';
@@ -32,22 +32,19 @@ export function useCalendarSelectableOptions(
   openAi: readonly ProviderSelectionOption[],
   setPending: Dispatch<SetStateAction<ProviderSelectionOption | null>>,
 ) {
-  const [option, setOption] = useState<ProviderSelectionOption>();
+  const [catalog, setCatalog] = useState<readonly ProviderSelectionOption[]>(
+    [],
+  );
   useEffect(() => {
     let sequence = 0;
     let active = true;
     const load = () => {
       const request = ++sequence;
-      setOption(undefined);
-      loadCatalogCalendarOption().then(
-        value => {
-          if (
-            active &&
-            request === sequence &&
-            value &&
-            catalogCalendarOptionCurrent(value)
-          )
-            setOption(value);
+      setCatalog([]);
+      loadCatalogCalendarOptions().then(
+        values => {
+          if (active && request === sequence)
+            setCatalog(values.filter(catalogCalendarOptionCurrent));
         },
         () => {},
       );
@@ -69,7 +66,7 @@ export function useCalendarSelectableOptions(
       item => !isCatalogDecisionsModel(item.provider.id, item.modelId),
     ),
     ...openAi,
-    ...(option && catalogCalendarOptionCurrent(option) ? [option] : []),
+    ...catalog.filter(catalogCalendarOptionCurrent),
   ];
 }
 

@@ -1,3 +1,4 @@
+import { apiKeyCatalogOptionCurrent } from '../apiKey/apiKeySelectionOptions';
 import { type ComponentProps, useEffect, useRef, useState } from 'react';
 import { useIsFocused } from '@react-navigation/native';
 import { t } from '../../i18n';
@@ -116,7 +117,8 @@ export function FeatureDietModelPanel({
         item.provider === choice.provider &&
         item.modelId === choice.modelId &&
         allows(item) &&
-        isMenuResponsesOptionCurrent(item),
+        isMenuResponsesOptionCurrent(item) &&
+        apiKeyCatalogOptionCurrent(item),
     );
   const save = async () => {
     if (

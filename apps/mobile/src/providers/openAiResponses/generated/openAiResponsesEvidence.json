@@ -1,0 +1,468 @@
+{
+  "sources": [
+    "https://developers.openai.com/api/docs/models/all.md",
+    "https://developers.openai.com/api/docs/deprecations.md"
+  ],
+  "models": [
+    {
+      "id": "chat-latest",
+      "textInput": true,
+      "imageInput": true,
+      "textOutput": true,
+      "streaming": true,
+      "structured": true,
+      "tools": true,
+      "shutdown": null
+    },
+    {
+      "id": "gpt-4.1",
+      "textInput": true,
+      "imageInput": true,
+      "textOutput": true,
+      "streaming": true,
+      "structured": true,
+      "tools": true,
+      "shutdown": "2027-01-14"
+    },
+    {
+      "id": "gpt-4.1-2025-04-14",
+      "textInput": true,
+      "imageInput": true,
+      "textOutput": true,
+      "streaming": true,
+      "structured": true,
+      "tools": true,
+      "shutdown": "2027-01-14"
+    },
+    {
+      "id": "gpt-4.1-mini",
+      "textInput": true,
+      "imageInput": true,
+      "textOutput": true,
+      "streaming": true,
+      "structured": true,
+      "tools": true,
+      "shutdown": "2027-01-14"
+    },
+    {
+      "id": "gpt-4.1-mini-2025-04-14",
+      "textInput": true,
+      "imageInput": true,
+      "textOutput": true,
+      "streaming": true,
+      "structured": true,
+      "tools": true,
+      "shutdown": "2027-01-14"
+    },
+    {
+      "id": "gpt-4o",
+      "textInput": true,
+      "imageInput": true,
+      "textOutput": true,
+      "streaming": true,
+      "structured": true,
+      "tools": true,
+      "shutdown": "2027-01-14"
+    },
+    {
+      "id": "gpt-4o-2024-08-06",
+      "textInput": true,
+      "imageInput": true,
+      "textOutput": true,
+      "streaming": true,
+      "structured": true,
+      "tools": true,
+      "shutdown": "2027-01-14"
+    },
+    {
+      "id": "gpt-4o-2024-11-20",
+      "textInput": true,
+      "imageInput": true,
+      "textOutput": true,
+      "streaming": true,
+      "structured": true,
+      "tools": true,
+      "shutdown": "2027-01-14"
+    },
+    {
+      "id": "gpt-4o-mini",
+      "textInput": true,
+      "imageInput": true,
+      "textOutput": true,
+      "streaming": true,
+      "structured": true,
+      "tools": true,
+      "shutdown": "2027-01-14"
+    },
+    {
+      "id": "gpt-4o-mini-2024-07-18",
+      "textInput": true,
+      "imageInput": true,
+      "textOutput": true,
+      "streaming": true,
+      "structured": true,
+      "tools": true,
+      "shutdown": "2027-01-14"
+    },
+    {
+      "id": "gpt-5.1",
+      "textInput": true,
+      "imageInput": true,
+      "textOutput": true,
+      "streaming": true,
+      "structured": true,
+      "tools": true,
+      "shutdown": "2027-04-01"
+    },
+    {
+      "id": "gpt-5.1-2025-11-13",
+      "textInput": true,
+      "imageInput": true,
+      "textOutput": true,
+      "streaming": true,
+      "structured": true,
+      "tools": true,
+      "shutdown": "2027-04-01"
+    },
+    {
+      "id": "gpt-5.2",
+      "textInput": true,
+      "imageInput": true,
+      "textOutput": true,
+      "streaming": true,
+      "structured": true,
+      "tools": true,
+      "shutdown": null
+    },
+    {
+      "id": "gpt-5.2-2025-12-11",
+      "textInput": true,
+      "imageInput": true,
+      "textOutput": true,
+      "streaming": true,
+      "structured": true,
+      "tools": true,
+      "shutdown": null
+    },
+    {
+      "id": "gpt-5.2-pro",
+      "textInput": true,
+      "imageInput": true,
+      "textOutput": true,
+      "streaming": true,
+      "structured": false,
+      "tools": true,
+      "shutdown": null
+    },
+    {
+      "id": "gpt-5.2-pro-2025-12-11",
+      "textInput": true,
+      "imageInput": true,
+      "textOutput": true,
+      "streaming": true,
+      "structured": false,
+      "tools": true,
+      "shutdown": null
+    },
+    {
+      "id": "gpt-5.3-codex",
+      "textInput": true,
+      "imageInput": true,
+      "textOutput": true,
+      "streaming": true,
+      "structured": true,
+      "tools": true,
+      "shutdown": "2027-04-01"
+    },
+    {
+      "id": "gpt-5.4",
+      "textInput": true,
+      "imageInput": true,
+      "textOutput": true,
+      "streaming": true,
+      "structured": true,
+      "tools": true,
+      "shutdown": null
+    },
+    {
+      "id": "gpt-5.4-2026-03-05",
+      "textInput": true,
+      "imageInput": true,
+      "textOutput": true,
+      "streaming": true,
+      "structured": true,
+      "tools": true,
+      "shutdown": null
+    },
+    {
+      "id": "gpt-5.4-mini",
+      "textInput": true,
+      "imageInput": true,
+      "textOutput": true,
+      "streaming": true,
+      "structured": true,
+      "tools": true,
+      "shutdown": null
+    },
+    {
+      "id": "gpt-5.4-mini-2026-03-17",
+      "textInput": true,
+      "imageInput": true,
+      "textOutput": true,
+      "streaming": true,
+      "structured": true,
+      "tools": true,
+      "shutdown": null
+    },
+    {
+      "id": "gpt-5.4-nano",
+      "textInput": true,
+      "imageInput": true,
+      "textOutput": true,
+      "streaming": true,
+      "structured": true,
+      "tools": true,
+      "shutdown": "2027-04-01"
+    },
+    {
+      "id": "gpt-5.4-nano-2026-03-17",
+      "textInput": true,
+      "imageInput": true,
+      "textOutput": true,
+      "streaming": true,
+      "structured": true,
+      "tools": true,
+      "shutdown": "2027-04-01"
+    },
+    {
+      "id": "gpt-5.4-pro",
+      "textInput": true,
+      "imageInput": true,
+      "textOutput": true,
+      "streaming": true,
+      "structured": false,
+      "tools": true,
+      "shutdown": null
+    },
+    {
+      "id": "gpt-5.4-pro-2026-03-05",
+      "textInput": true,
+      "imageInput": true,
+      "textOutput": true,
+      "streaming": true,
+      "structured": false,
+      "tools": true,
+      "shutdown": null
+    },
+    {
+      "id": "gpt-5.5",
+      "textInput": true,
+      "imageInput": true,
+      "textOutput": true,
+      "streaming": true,
+      "structured": true,
+      "tools": true,
+      "shutdown": null
+    },
+    {
+      "id": "gpt-5.5-2026-04-23",
+      "textInput": true,
+      "imageInput": true,
+      "textOutput": true,
+      "streaming": true,
+      "structured": true,
+      "tools": true,
+      "shutdown": null
+    },
+    {
+      "id": "gpt-5.5-pro",
+      "textInput": true,
+      "imageInput": true,
+      "textOutput": true,
+      "streaming": false,
+      "structured": true,
+      "tools": true,
+      "shutdown": null
+    },
+    {
+      "id": "gpt-5.5-pro-2026-04-23",
+      "textInput": true,
+      "imageInput": true,
+      "textOutput": true,
+      "streaming": false,
+      "structured": true,
+      "tools": true,
+      "shutdown": null
+    },
+    {
+      "id": "gpt-5.6-cyber",
+      "textInput": true,
+      "imageInput": true,
+      "textOutput": true,
+      "streaming": true,
+      "structured": true,
+      "tools": true,
+      "shutdown": null
+    },
+    {
+      "id": "gpt-5.6-luna",
+      "textInput": true,
+      "imageInput": true,
+      "textOutput": true,
+      "streaming": true,
+      "structured": true,
+      "tools": true,
+      "shutdown": null
+    },
+    {
+      "id": "gpt-5.6-sol",
+      "textInput": true,
+      "imageInput": true,
+      "textOutput": true,
+      "streaming": true,
+      "structured": true,
+      "tools": true,
+      "shutdown": null
+    },
+    {
+      "id": "gpt-5.6-terra",
+      "textInput": true,
+      "imageInput": true,
+      "textOutput": true,
+      "streaming": true,
+      "structured": true,
+      "tools": true,
+      "shutdown": null
+    },
+    {
+      "id": "gpt-6-astra",
+      "textInput": true,
+      "imageInput": true,
+      "textOutput": true,
+      "streaming": true,
+      "structured": true,
+      "tools": true,
+      "shutdown": null
+    },
+    {
+      "id": "gpt-6-cyber",
+      "textInput": true,
+      "imageInput": true,
+      "textOutput": true,
+      "streaming": true,
+      "structured": true,
+      "tools": true,
+      "shutdown": null
+    },
+    {
+      "id": "gpt-6-luna",
+      "textInput": true,
+      "imageInput": true,
+      "textOutput": true,
+      "streaming": true,
+      "structured": true,
+      "tools": true,
+      "shutdown": null
+    },
+    {
+      "id": "gpt-6-sol",
+      "textInput": true,
+      "imageInput": true,
+      "textOutput": true,
+      "streaming": true,
+      "structured": true,
+      "tools": true,
+      "shutdown": null
+    },
+    {
+      "id": "gpt-6.1-sol",
+      "textInput": true,
+      "imageInput": true,
+      "textOutput": true,
+      "streaming": true,
+      "structured": true,
+      "tools": true,
+      "shutdown": null
+    },
+    {
+      "id": "gpt-6.1-terra",
+      "textInput": true,
+      "imageInput": true,
+      "textOutput": true,
+      "streaming": true,
+      "structured": true,
+      "tools": true,
+      "shutdown": null
+    },
+    {
+      "id": "gpt-6.2-astra",
+      "textInput": true,
+      "imageInput": true,
+      "textOutput": true,
+      "streaming": true,
+      "structured": true,
+      "tools": true,
+      "shutdown": null
+    },
+    {
+      "id": "gpt-6.2-sol",
+      "textInput": true,
+      "imageInput": true,
+      "textOutput": true,
+      "streaming": true,
+      "structured": true,
+      "tools": true,
+      "shutdown": null
+    },
+    {
+      "id": "gpt-6.3-astra",
+      "textInput": true,
+      "imageInput": true,
+      "textOutput": true,
+      "streaming": true,
+      "structured": true,
+      "tools": true,
+      "shutdown": null
+    },
+    {
+      "id": "gpt-daybreak-blue-latest",
+      "textInput": true,
+      "imageInput": true,
+      "textOutput": true,
+      "streaming": true,
+      "structured": true,
+      "tools": true,
+      "shutdown": null
+    },
+    {
+      "id": "gpt-daybreak-red-latest",
+      "textInput": true,
+      "imageInput": true,
+      "textOutput": true,
+      "streaming": true,
+      "structured": true,
+      "tools": true,
+      "shutdown": null
+    },
+    {
+      "id": "gpt-oss-120b",
+      "textInput": true,
+      "imageInput": false,
+      "textOutput": true,
+      "streaming": true,
+      "structured": true,
+      "tools": true,
+      "shutdown": null
+    },
+    {
+      "id": "gpt-oss-20b",
+      "textInput": true,
+      "imageInput": false,
+      "textOutput": true,
+      "streaming": true,
+      "structured": true,
+      "tools": true,
+      "shutdown": null
+    }
+  ]
+}

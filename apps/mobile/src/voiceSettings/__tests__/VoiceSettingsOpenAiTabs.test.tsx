@@ -1,6 +1,7 @@
 import '../../../test-support/mocks/safeArea';
 import '../../../test-support/mocks/liveVoiceRuntime';
 import '../testSupport/mockVoiceSettingsStore';
+import { openAiCatalogRefreshFixture } from '../testSupport/openAiCatalogRefreshFixture';
 import {
   fireEvent,
   render,
@@ -24,6 +25,7 @@ jest.mock('../saveReviewedOpenAiVoicePair', () => ({
   saveReviewedOpenAiVoicePair: jest.fn(async () => () => true),
 }));
 
+const refreshSharedCatalog = voiceSettingsStore.refreshMenuResponsesCatalog;
 const write = jest.fn(async () => {});
 function voicePreferences() {
   return {
@@ -51,7 +53,7 @@ beforeEach(() => {
     connected: true,
     revision: 1,
   });
-  jest.mocked(voiceSettingsStore.discoverModels).mockResolvedValue({
+  openAiCatalogRefreshFixture(voiceSettingsStore).mockResolvedValue({
     revision: 1,
     ids: ['gpt-live-1.1', 'gpt-6-luna', 'gpt-6-sol', 'gpt-unrelated'],
   });
@@ -69,9 +71,12 @@ test('shared dock never persists half a pair across decline; a complete fresh pa
   expect(screen.queryByRole('tab')).toBeNull();
   expect(screen.queryByTestId('openai-voice-pair-form')).toBeNull();
   expect(voiceSettingsStore.discoverModels).not.toHaveBeenCalled();
+  expect(refreshSharedCatalog).not.toHaveBeenCalled();
   expect(save()).toBeDisabled();
   await fireEvent.press(refresh());
   const speech = await screen.findByTestId('voice-model-gpt-live-1.1');
+  expect(refreshSharedCatalog).toHaveBeenCalledTimes(1);
+  expect(voiceSettingsStore.discoverModels).not.toHaveBeenCalled();
   await fireEvent.press(speech);
   expect(save()).toBeDisabled();
   await fireEvent.press(screen.getByTestId('voice-tool-model-gpt-6-sol'));
@@ -219,6 +224,7 @@ test('the OpenAI catalog card contains all refreshed voice controls', async () =
   expect(inside.queryByTestId('openai-voice-pair-form')).toBeNull();
   expect(inside.queryByText(t('modelSettings.modelListNotice'))).toBeNull();
   expect(voiceSettingsStore.discoverModels).not.toHaveBeenCalled();
+  expect(refreshSharedCatalog).not.toHaveBeenCalled();
   await waitFor(() => expect(refresh).toBeEnabled());
   await fireEvent.press(refresh);
   expect(await inside.findByTestId('voice-model-gpt-live-1.1')).toBeVisible();

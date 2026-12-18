@@ -10,6 +10,8 @@ import {
   type ResolveConversationModelDisplay,
 } from '../provider';
 
+import { syntheticPlanCatalog } from '../testSupport/syntheticPlanCatalog';
+
 const account = {
   issuedClientID: 'exact-account',
   requiresSignIn: false,
@@ -46,16 +48,12 @@ async function setup() {
       isCurrent: () => previousCurrent,
     });
   const listAccounts = jest.fn(async () => [account]);
-  const listModels = jest.fn(async () => ({
-    ok: true as const,
-    value: [
-      {
-        id: selection.providerId,
-        slug: selection.modelId,
-        displayName: verified,
-      },
-    ],
-  }));
+  const listModels = jest.fn();
+  syntheticPlanCatalog(
+    account.issuedClientID,
+    () => [{ slug: selection.modelId, displayName: verified }],
+    nativeCredential.epoch,
+  );
   const protection = jest.fn(() => protectedData);
   jest.spyOn(native, 'conversationExecutionNative').mockReturnValue({
     bridgeAvailable: true,
@@ -138,7 +136,7 @@ test.each([
     const row = screen.getByTestId('ai-feature-select-provider');
     expect(row.props.accessibilityState.busy).toBe(false);
     expect(f.title).toHaveBeenCalledTimes(1);
-    expect(f.listModels).toHaveBeenCalledTimes(1);
+    expect(f.listModels).not.toHaveBeenCalled();
     expect(f.listAccounts).toHaveBeenCalledTimes(1);
     expect(f.protection).not.toHaveBeenCalled();
   },

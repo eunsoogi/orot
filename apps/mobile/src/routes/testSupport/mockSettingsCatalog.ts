@@ -20,6 +20,8 @@ jest.mock('../../voiceSettings/voiceSettingsStore', () => ({
     consentAccountEpoch: jest.fn(),
     subscribe: jest.fn(),
     loadDisplayModelCatalog: jest.fn(),
+    loadMenuResponsesCatalogProof: jest.fn(),
+    refreshMenuResponsesCatalog: jest.fn(),
   },
 }));
 jest.mock('../../calendarModelSettings/calendarModelStore', () => ({
