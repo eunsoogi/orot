@@ -168,7 +168,12 @@ export async function prepareMealRecordReader(input: {
 }
 
 /** Time, slot and recorded menu names of one meal, in its own offset. */
-export function mealModelFact(meal: PeriodMeal): MealFact {
+export function mealModelFact(
+  meal: Pick<
+    PeriodMeal,
+    'occurredAt' | 'utcOffsetMinutes' | 'slot' | 'menuNames'
+  >,
+): MealFact {
   return {
     time: formatMealTimestamp(meal.occurredAt, meal.utcOffsetMinutes),
     slot: slotLabel(meal.slot),

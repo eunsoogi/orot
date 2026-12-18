@@ -22,6 +22,7 @@ export interface GeneratedVisitQuestion {
   readonly questionText: string;
   readonly rationale: string;
   readonly priority: 'routine' | 'important';
+  readonly sourceLinks?: readonly SavedVisitSourceTarget[];
 }
 export interface GeneratedReportDetail {
   /** Exact saved report date, independent of whether the report has a source link. */
@@ -70,8 +71,26 @@ export type GeneratedReportSourceTarget =
   | import('../ragConversation/useArchivedCitationOpen').ArchivedCitationTarget
   | StandaloneSummarySourceTarget;
 /** Only the existing archive selector's exact protected identity crosses the native stack. */
+export type SavedVisitSourceTarget = Readonly<{
+  turnId: string;
+  createdAt: string;
+  visitQuestion: {
+    readonly id: string;
+    readonly revision: string;
+    readonly version: string;
+  } & (
+    | { readonly spanId: string }
+    | {
+        readonly savedConversation: Readonly<{
+          kind: 'meal_record';
+          id: string;
+          revision: string;
+        }>;
+      }
+  );
+}>;
 export interface GeneratedReportCitationSelection {
-  readonly target: GeneratedReportSourceTarget;
+  readonly target: GeneratedReportSourceTarget | SavedVisitSourceTarget;
   readonly ordinal: number;
 }
 export interface GeneratedReportReader {
@@ -79,6 +98,9 @@ export interface GeneratedReportReader {
   /** Optional for reader-only previews, which must never mint source actions. */
   readonly archivedSources?: ReturnType<
     typeof import('../aiFeatures/integration/archivedCitationService').createArchivedCitationService
+  >;
+  readonly savedVisitSource?: ReturnType<
+    typeof import('./savedVisitRecordsSource').createSavedVisitRecordsSource
   >;
   readonly standaloneSummarySources?: ReturnType<
     typeof import('./standaloneSummarySources').createStandaloneSummarySources
