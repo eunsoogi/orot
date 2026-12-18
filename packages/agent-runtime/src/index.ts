@@ -58,6 +58,7 @@ export {
   createLocalTranscriptEvidenceTool,
 } from './multiAgent/localQueryEvidence';
 export { createEuropePmcEvidenceSearchTool } from './multiAgent/externalMedicalEvidence';
+export { isUnavailableLiteratureCoverage } from './multiAgent/externalMedicalAuthorization';
 export type {
   EuropePmcAdapterPublication,
   EuropePmcAdapterSearchResult,

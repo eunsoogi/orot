@@ -113,7 +113,7 @@ export function createRagConversationService(
         queryConsent,
         observer,
         researchInputs,
-        owner: prepared.history.recoveredOwnerIsCurrent,
+        ...prepared.externalResearchScope,
       });
       const searchPlan = await planSearch({
         external,
