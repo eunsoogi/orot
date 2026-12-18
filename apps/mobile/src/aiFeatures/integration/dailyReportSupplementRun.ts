@@ -106,16 +106,29 @@ export async function runDailyReportWithSupplement<T>(input: {
     observations: Parameters<typeof dailyReportSupplement>[0]['observations'],
     live: () => boolean,
     reprove: () => Promise<boolean>,
-  ) =>
-    dailyReportSupplement({
+  ) => {
+    // An empty photo step supplied neither a fact nor an omission. Its
+    // optional archive lease cannot retire an independently owned meal read.
+    const usesPhotos =
+      observations.length > 0 ||
+      presentation.sources.length > 0 ||
+      presentation.omission !== undefined;
+    return dailyReportSupplement({
       observations,
       presentation,
       meals: mealRead?.meals,
       day,
-      current: () => live() && (mealRead?.meals.isCurrent?.() ?? true),
+      current: () =>
+        !signal.aborted &&
+        (!usesPhotos || live()) &&
+        (mealRead?.meals.isCurrent?.() ?? true),
       reprove: async () =>
-        (await reprove()) && live() && (await mealRead?.reprove()) !== false,
+        !signal.aborted &&
+        (!usesPhotos || ((await reprove()) && live())) &&
+        (await mealRead?.reprove()) !== false &&
+        !signal.aborted,
     });
+  };
   let outcome: { value: T } | undefined;
   await runWithConversationPhotos<T>({
     target: { kind: 'daily_report', mode: 'new' },

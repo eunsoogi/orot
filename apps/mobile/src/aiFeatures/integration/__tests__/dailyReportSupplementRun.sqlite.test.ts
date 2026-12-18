@@ -1,3 +1,4 @@
+import * as revisions from '../../../storage/protectedReadRevision';
 import { insertMeal } from '@orot/storage';
 import {
   food,
@@ -184,3 +185,60 @@ test('the Daily wrapper admits nutrition locally and retires its proof on a nutr
     f.close();
   }
 });
+
+test.each(['none', 'contributed', 'omission'] as const)(
+  'the same meal is independent only when Conversation photos contributed nothing (%s)',
+  async photos => {
+    const f = await openPhotoAnalysis();
+    try {
+      const id = 'synthetic-meal';
+      const attached = [
+        photo(id, 0, hash('a'), { capturedAt: period.fromInclusive }),
+      ];
+      await insertMeal(
+        f.archive,
+        { ...mealWith(id, attached), menuItems: [food()] },
+        attached,
+      );
+      await f.approve('analysis', true);
+      if (photos === 'contributed') await f.add('a', [firstJPEG]);
+      if (photos === 'omission') await f.legacy('a');
+      const outcome = await runDailyReportWithSupplement({
+        selected: f.selected,
+        day,
+        includesSystemCalendar: false,
+        signal: f.photo.controller.signal,
+        run: async supplement => {
+          expect(supplement?.mealNutrition?.text).toContain('열량 300 kcal');
+          expect(await supplement?.reprove()).toBe(true);
+          const photoWasUsed = supplement?.records.some(
+            row => row.source === 'conversation_image',
+          );
+          expect(photoWasUsed).toBe(photos === 'contributed');
+          expect(supplement?.notices.length ?? 0).toBe(
+            photos === 'omission' ? 1 : 0,
+          );
+          // Model-free loss confined to the next Conversation archive receipt.
+          // The same SQLite ownership, exact meal row and consent are untouched.
+          const proof = jest
+            .spyOn(revisions, 'captureIndependentReadRevision')
+            .mockReturnValueOnce(undefined);
+          try {
+            return {
+              admitted: await supplement?.reprove(),
+              current: supplement?.current(),
+            };
+          } finally {
+            proof.mockRestore();
+          }
+        },
+      });
+      expect(outcome).toEqual({
+        admitted: photos === 'none',
+        current: photos === 'none',
+      });
+    } finally {
+      f.close();
+    }
+  },
+);
