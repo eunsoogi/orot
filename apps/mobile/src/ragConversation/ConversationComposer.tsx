@@ -3,7 +3,7 @@ import {
   conversationAttachmentTrayHeight,
   type ComposerDocumentAttachment,
 } from './ConversationAttachmentTray';
-import { useContext } from 'react';
+import { useContext, useState } from 'react';
 import type { ReactNode } from 'react';
 import { View, type ViewProps } from 'react-native';
 import { t } from '../i18n';
@@ -15,6 +15,7 @@ import {
 } from '../navigation/useNavigationContentInset';
 import { ComposerGlassBackground } from './ComposerGlassBackground';
 import { ComposerInlineActionContext } from './ComposerInlineAction';
+import { ComposerPreflightNotice } from './ComposerPreflightNotice';
 import { ComposerField, ComposerFrame } from './ComposerField';
 import { ConversationGlassAction } from './ConversationGlassAction';
 import {
@@ -81,6 +82,12 @@ export function ConversationComposer({
     'compact' | 'disabled' | 'children'
   >;
 }) {
+  const [preflightLayout, setPreflightLayout] = useState<{
+    message: string;
+    height: number;
+  }>();
+  const noticeHeight =
+    preflightLayout?.message === preflightError ? preflightLayout.height : 0;
   const scopedInput = useContext(ConversationComposerFocus);
   const navigationInset = useNavigationContentInset(compact ? 0 : 4);
   const copy = getRagConversationCopy();
@@ -112,7 +119,9 @@ export function ConversationComposer({
         inputRef={inputRef ?? scopedInput}
         value={value}
         onChangeText={onChangeText}
-        availableHeight={(maximumInputHeight ?? Infinity) - trayHeight}
+        availableHeight={
+          (maximumInputHeight ?? Infinity) - trayHeight - noticeHeight
+        }
         accessibilityLabel={copy.placeholder}
       />
       <ComposerInlineActionContext.Provider value={true}>
@@ -168,7 +177,7 @@ export function ConversationComposer({
       testID="rag-conversation-composer"
       onLayout={onLayout}
     >
-      {/* Long voice and attachment warnings need the full row; inline status can consume the editor's width. */}
+      {/* Keep transient voice status out of the editable row. */}
       {stopping ? (
         <Text accessibilityLiveRegion="polite" style={styles.composerStatus}>
           {copy.cancelling}
@@ -180,30 +189,33 @@ export function ConversationComposer({
         </Text>
       ) : null}
       {steeringControls}
-      {preflightError ? (
-        <Text
-          accessibilityRole="alert"
-          style={[styles.error, styles.composerRecovery]}
-          testID="rag-conversation-error"
-        >
-          {preflightError}
-        </Text>
-      ) : null}
-      {retryAnswer && !busy && (!photo || photo.status === 'empty') ? (
-        <AppButton
-          variant="text"
-          size="compact"
-          title={t('assistantAppearance.retry')}
-          disabled={disabled || stopping}
-          onPress={retryAnswer}
-        />
-      ) : null}
       <ComposerField
         occupied={Boolean(
           stopping || status || steeringControls || preflightError,
         )}
       >
         <ComposerGlassBackground testID="rag-conversation-composer-glass" />
+        {preflightError ? (
+          <ComposerPreflightNotice
+            key={preflightError}
+            message={preflightError}
+            onLayout={({ nativeEvent }) =>
+              setPreflightLayout({
+                message: preflightError,
+                height: Math.ceil(nativeEvent.layout.height),
+              })
+            }
+          />
+        ) : null}
+        {retryAnswer && !busy && (!photo || photo.status === 'empty') ? (
+          <AppButton
+            variant="text"
+            size="compact"
+            title={t('assistantAppearance.retry')}
+            disabled={disabled || stopping}
+            onPress={retryAnswer}
+          />
+        ) : null}
         {photo ? (
           <ConversationPhotoAttachment
             {...photo}
