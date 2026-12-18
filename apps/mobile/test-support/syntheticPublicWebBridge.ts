@@ -1,9 +1,6 @@
 import { providerSuccess } from '@orot/model-runtime';
-import {
-  getGenericPassword,
-  setGenericPassword,
-  STORAGE_TYPE,
-} from 'react-native-keychain';
+import { mutateChatGPTConsentCredential } from '../src/providers/chatGPTConsentIdentity';
+import { providerSelectionStore } from '../src/providers/selection/keychainSelectionStore';
 import { nativeChatGPTSelectionServices } from '../src/providers/selection/chatGPTServices';
 import { FakeBridge } from '../../../packages/provider-openai/__tests__/providerTestSupport';
 import { chatGPTPlanNativeBridge } from '../src/providers/openai';
@@ -100,28 +97,9 @@ export function syntheticBridge(invalidCitation: boolean) {
   return { bridge, publicWeb, citedIds };
 }
 
-/** Substitute only native Keychain and catalog inputs; the real Settings writer owns the grant. */
-export function installSyntheticWebAccount() {
-  const passwords = new Map<string, string>();
-  jest.mocked(getGenericPassword).mockImplementation(async options => {
-    const service = options?.service ?? '';
-    const password = passwords.get(service);
-    return password
-      ? {
-          password,
-          service,
-          username: 'synthetic',
-          storage: STORAGE_TYPE.RSA,
-        }
-      : false;
-  });
-  jest
-    .mocked(setGenericPassword)
-    .mockImplementation(async (_user, password, options) => {
-      const service = options?.service ?? '';
-      passwords.set(service, password);
-      return { service, storage: STORAGE_TYPE.RSA };
-    });
+/** Mount a synthetic signed-in account without granting inference or choosing a model. */
+export async function installSyntheticWebAccount() {
+  await providerSelectionStore.clear();
   const summary = {
     issuedClientID: account,
     requiresSignIn: false,
@@ -137,6 +115,9 @@ export function installSyntheticWebAccount() {
         throw new Error('Unexpected synthetic catalog owner');
       return providerSuccess([model]);
     });
+  // A completed native sign-in has an account epoch, but no grant or catalog.
+  // Keep the real owner so the UI's one explicit refresh can publish its list.
+  await mutateChatGPTConsentCredential(async () => summary, false);
   // The warm composer revalidates only the selected native account, independently of Settings' catalog.
   return jest
     .spyOn(nativeChatGPTSelectionServices, 'loadAccountSummary')

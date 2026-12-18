@@ -112,12 +112,14 @@ test('menu starts with the previous effective model, then Save affects only the 
 
 test('OpenAI Responses shows the provider order and restores the exact Menu choice after Save', async () => {
   const { start } = observeBridge();
-  const ids = ['z-future-vision', 'ft:menu-workspace:custom', 'gpt-6.2-sol'];
+  // The Pro snapshot supports the Menu SSE photo port without structured output.
+  const ids = ['gpt-6-luna', 'gpt-5.2-pro-2025-12-11'];
+  const otherIds = ['gpt-oss-120b', 'gpt-image-2', 'ft:menu:unknown'];
   const refresh = jest.spyOn(globalThis, 'fetch').mockResolvedValue({
     ok: true,
     url: 'https://api.openai.com/v1/models',
     json: async () => ({
-      data: [...ids, ids[0], 'invalid ID', 8].map(id => ({ id })),
+      data: [...otherIds, ...ids, ids[0], 8].map(id => ({ id })),
     }),
   } as Response);
   const menuModel = () => screen.getByTestId('menu-feature-model-model');

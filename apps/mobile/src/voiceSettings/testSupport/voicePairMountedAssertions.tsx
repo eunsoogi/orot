@@ -1,5 +1,6 @@
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { t } from '../../i18n';
+import { openAiCatalogRefreshFixture } from './openAiCatalogRefreshFixture';
 import { VoiceSettingsPanel } from '../VoiceSettingsPanel';
 import { loadLiveResponsesSettings } from '../liveResponsesSettings';
 import { voiceSettingsStore } from '../voiceSettingsStore';
@@ -20,10 +21,13 @@ export async function assertVerifiedVoicePairRows(
     mode === 'consent-required',
   ];
   jest.clearAllMocks();
-  const stored = jest.fn(async () =>
-    cached ? ['gpt-live-1.1', 'gpt-6-sol', 'gpt-6-luna'] : [],
+  openAiCatalogRefreshFixture(
+    voiceSettingsStore,
+    cached
+      ? { revision: 4, ids: ['gpt-live-1.1', 'gpt-6-sol', 'gpt-6-luna'] }
+      : undefined,
+    jest.mocked(voiceSettingsStore.discoverModels),
   );
-  Object.assign(voiceSettingsStore, { loadDisplayModelCatalog: stored });
   jest.mocked(voiceSettingsStore.load).mockResolvedValue({
     mode: 'openai-api',
     model: 'gpt-live-1.1',
@@ -122,6 +126,6 @@ export async function assertVerifiedVoicePairRows(
     }
     await view.unmount();
   } finally {
-    Reflect.deleteProperty(voiceSettingsStore, 'loadDisplayModelCatalog');
+    jest.mocked(voiceSettingsStore.loadMenuResponsesCatalogProof).mockReset();
   }
 }

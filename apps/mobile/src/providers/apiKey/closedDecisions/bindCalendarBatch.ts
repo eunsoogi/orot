@@ -10,7 +10,7 @@ import { isSettingsOnlyExecutionConsent } from '../../../agent/execution/setting
 import { calendarCandidatesFromRequest } from '../../calendarDecisions/calendarDecisionsRequest';
 import { subscribeGeminiDecisionCatalog } from './decisionCatalog';
 import { classifyGeminiCalendar } from './closedDecisionPorts';
-import { catalogDecisionsModel, geminiDecisionsProvider } from './identity';
+import { geminiDecisionsProvider } from './identity';
 import {
   calendarDecisionsFailure,
   geminiCalendarInvocationOwner,
@@ -37,7 +37,7 @@ export function bindCatalogCalendarBatch(
     const current = await owner.selection();
     return (
       current?.providerId === geminiDecisionsProvider &&
-      current.modelId === catalogDecisionsModel &&
+      current.modelId === owner.modelId &&
       owner.catalogCurrent()
     );
   };
@@ -54,7 +54,7 @@ export function bindCatalogCalendarBatch(
         !request.remoteProcessing ||
         request.operationRunId !== operationRunId ||
         request.providerId !== geminiDecisionsProvider ||
-        request.modelId !== catalogDecisionsModel ||
+        request.modelId !== owner.modelId ||
         request.recipient !== owner.recipient ||
         request.consentScope?.purpose !== calendarConsentScope.purpose ||
         request.consentScope.policyVersion !==

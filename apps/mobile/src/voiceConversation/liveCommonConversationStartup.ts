@@ -173,7 +173,9 @@ export function bindLiveCommonConversationStartup(input: {
     async credentials(id: string) {
       const result = await input.credentials();
       const owns = () =>
-        input.readState()?.identity?.turnId === id && input.current();
+        input.readState()?.identity?.turnId === id &&
+        input.current() &&
+        result.catalogCurrent?.() !== false;
       if (id && owns()) {
         if (!input.injected)
           await startup
@@ -187,6 +189,8 @@ export function bindLiveCommonConversationStartup(input: {
             .catch(() => undefined);
         if (owns()) run.attach(id);
       }
+      if (result.catalogCurrent?.() === false)
+        throw new Error('Live model availability must be refreshed');
       return result;
     },
     retire() {

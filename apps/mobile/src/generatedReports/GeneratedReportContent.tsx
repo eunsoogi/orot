@@ -150,6 +150,16 @@ export function GeneratedReportContent({
       ) : (
         body
       )}
+      {showPossibilityDocumentNotice && detail.conversationPossibility
+        ? detail.documentPartialPageNotices?.map((line, index) => (
+            <AppText
+              key={index}
+              testID={`saved-possibility-partial-page-notice-${index}`}
+            >
+              {line}
+            </AppText>
+          ))
+        : null}
       <ConversationPhotosUsed
         analysis={detail.analysis}
         archived={detail.archivedPossibilityPhotos}
