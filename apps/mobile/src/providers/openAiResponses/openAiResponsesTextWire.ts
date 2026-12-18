@@ -1,4 +1,4 @@
-import type { ToolCall } from '@orot/model-runtime';
+import { providerFailure, type ToolCall } from '@orot/model-runtime';
 import { ApiConnectionError } from '../apiKey/apiKeyHttp';
 import type { ApiKeyStreamWire } from '../apiKey/apiKeyProviderTypes';
 import {
@@ -155,7 +155,9 @@ export const openAiResponsesTextWire: ApiKeyStreamWire = {
         if (!Array.isArray(done.output) || done.output.length > 128)
           throw bad();
         const toolCalls: ToolCall[] = [];
-        let text = '';
+        let unphasedText = '';
+        let finalText: string | undefined;
+        let textSize = 0;
         let refused = false;
         for (const item of done.output) {
           if (!isRecord(item)) throw bad();
@@ -190,34 +192,49 @@ export const openAiResponsesTextWire: ApiKeyStreamWire = {
             Array.isArray(item.content) &&
             item.content.length <= 128
           ) {
+            const phase = item.phase;
+            // Only one explicit final message can own the answer; commentary
+            // is never part of it. Older models can omit the phase.
+            if (phase === 'final_answer') {
+              if (finalText !== undefined) throw bad();
+              finalText = '';
+            } else if (phase != null && phase !== 'commentary') throw bad();
             for (const part of item.content) {
               if (!isRecord(part)) throw bad();
               if (part.type === 'refusal') {
+                if (typeof part.refusal !== 'string') throw bad();
                 refused = true;
                 continue;
               }
               if (part.type !== 'output_text' || typeof part.text !== 'string')
                 throw bad();
-              text += part.text;
-              if (text.length > textLimit) throw bad();
+              textSize += part.text.length;
+              if (textSize > textLimit) throw bad();
+              if (phase === 'final_answer')
+                finalText = (finalText ?? '') + part.text;
+              else if (phase !== 'commentary') unphasedText += part.text;
             }
           } else throw bad();
         }
-        if (!refused && !text.trim() && !toolCalls.length) throw bad();
+        const text = finalText ?? unphasedText;
+        // A typed refusal cannot be decoded as an answer or release a tool.
         if (refused && toolCalls.length) throw bad();
+        if (refused)
+          return providerFailure({
+            code: 'safety_refusal',
+            message: 'The selected model declined this request.',
+            retryable: false,
+          });
+        if (!text.trim() && !toolCalls.length) throw bad();
         const usage = isRecord(done.usage) ? done.usage : undefined;
         const inputDetails = isRecord(usage?.input_tokens_details)
           ? usage?.input_tokens_details
           : undefined;
         return completeResponse(
           {
-            text: refused ? '' : text,
+            text,
             toolCalls,
-            finishReason: refused
-              ? 'content_filtered'
-              : toolCalls.length
-                ? 'tool_calls'
-                : 'complete',
+            finishReason: toolCalls.length ? 'tool_calls' : 'complete',
             usage: usageFrom(
               usage?.input_tokens,
               usage?.output_tokens,
