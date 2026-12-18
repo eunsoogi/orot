@@ -228,8 +228,8 @@ export async function optionalLiteratureReportFixture(
               executionLimits: 'unbounded',
             },
           },
-          revalidateEvidence: (references, signal) =>
-            registry.revalidateEvidence(references, signal),
+          revalidateEvidence: (references, revalidationSignal) =>
+            registry.revalidateEvidence(references, revalidationSignal),
         },
       },
       { signal },
