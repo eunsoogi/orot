@@ -3,6 +3,8 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
+  useRef,
   useState,
 } from 'react';
 import type { ReactNode } from 'react';
@@ -21,6 +23,7 @@ import {
 } from './navigationGeometry';
 import { observeNavigationTest } from './navigationTestObservation';
 import { isAttachedRailReceipt } from './pendingAttachedRail';
+import { NavigationWindowActionAttachment } from './NavigationWindowActionAttachment';
 
 type NavigationGeometryReading =
   | (NavigationGeometryPayload & { readonly windowObservationID?: string })
@@ -55,39 +58,56 @@ export function NavigationGeometryProvider({
 }: {
   readonly children: ReactNode;
 }) {
-  const [observation, setObservation] = useState<NavigationWindowObservation>({
-    geometry: null,
-  });
-  const { geometry } = observation;
+  // Native delivery can batch a detach and reattachment before React paints.
+  // Update the live witness before an already queued button event can run.
+  const attachment = useRef<{ windowID?: string; epoch: number }>({ epoch: 0 });
+  const isAttachmentCurrent = useCallback(
+    (epoch: number) => attachment.current.epoch === epoch,
+    [],
+  );
+  const [observation, setObservation] = useState<
+    NavigationWindowObservation & { readonly attachmentEpoch: number }
+  >({ geometry: null, attachmentEpoch: 0 });
+  const { geometry, attachmentEpoch } = observation;
+  const actionAttachment = useMemo(
+    () => ({ epoch: attachmentEpoch, isCurrent: isAttachmentCurrent }),
+    [attachmentEpoch, isAttachmentCurrent],
+  );
   const onGeometryChange = useCallback(
     ({ nativeEvent }: NativeSyntheticEvent<NavigationGeometryReading>) => {
       if ('windowDetached' in nativeEvent) {
-        // Retire authority for a new modal without resetting visible layout or dispatch.
-        setObservation(current =>
-          current.attachedWindowID !== undefined &&
-          current.attachedWindowID === nativeEvent.windowDetached
-            ? {
-                ...current,
-                attachedWindowID: undefined,
-                presentationDetached: true,
-              }
-            : current,
-        );
+        const { windowID, epoch } = attachment.current;
+        if (!windowID || windowID !== nativeEvent.windowDetached) return;
+        const nextEpoch = epoch + 1;
+        attachment.current = { epoch: nextEpoch };
+        // Retire attachment proof without resetting the displayed geometry.
+        setObservation(current => ({
+          ...current,
+          attachedWindowID: undefined,
+          attachmentEpoch: nextEpoch,
+          presentationDetached: true,
+        }));
         return;
       }
       const { windowObservationID, ...payload } = nativeEvent;
       const snapshot = createNavigationGeometrySnapshot(payload);
+      const windowID =
+        snapshot && isAttachedRailReceipt(windowObservationID)
+          ? windowObservationID
+          : undefined;
+      if (windowID && attachment.current.windowID !== windowID) {
+        attachment.current = { windowID, epoch: attachment.current.epoch + 1 };
+      }
+      const attachmentEpoch = attachment.current.epoch;
       // The opt-in XCTest observer receives geometry only; production has no registered sink.
       observeNavigationTest('window-geometry', {
         nativePayload: JSON.stringify(payload),
         normalizedSnapshot: JSON.stringify(snapshot),
       });
-      const windowID =
-        snapshot && isAttachedRailReceipt(windowObservationID)
-          ? windowObservationID
-          : undefined;
       setObservation(current => ({
+        ...current,
         geometry: snapshot,
+        attachmentEpoch,
         readingWindowID: windowID,
         attachedWindowID: windowID,
         // A geometry-only event has not reattached a sensor we know was detached.
@@ -107,18 +127,20 @@ export function NavigationGeometryProvider({
 
   return (
     <NavigationGeometryContext.Provider value={observation}>
-      <View style={styles.fill}>
-        {children}
-        {NativeNavigationGeometryView ? (
-          <NativeNavigationGeometryView
-            collapsable={false}
-            onGeometryChange={onGeometryChange}
-            pointerEvents="none"
-            style={styles.sensor}
-            testID="navigation-window-geometry-sensor"
-          />
-        ) : null}
-      </View>
+      <NavigationWindowActionAttachment.Provider value={actionAttachment}>
+        <View style={styles.fill}>
+          {children}
+          {NativeNavigationGeometryView ? (
+            <NativeNavigationGeometryView
+              collapsable={false}
+              onGeometryChange={onGeometryChange}
+              pointerEvents="none"
+              style={styles.sensor}
+              testID="navigation-window-geometry-sensor"
+            />
+          ) : null}
+        </View>
+      </NavigationWindowActionAttachment.Provider>
     </NavigationGeometryContext.Provider>
   );
 }
@@ -129,7 +151,8 @@ export function useNavigationGeometry(): NavigationGeometrySnapshot | null {
 }
 
 /** An explicit detach retires current attachment without changing which
- * UIWindow produced the still-displayed geometry. Neither ID owns dispatch. */
+ * UIWindow produced the still-displayed geometry. Only the scoped epoch is
+ * exposed to native action leases; window identifiers remain layout facts. */
 export function useNavigationWindowObservation() {
   return useContext(NavigationGeometryContext);
 }
