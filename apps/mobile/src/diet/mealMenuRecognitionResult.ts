@@ -54,6 +54,14 @@ export async function completeMealMenuReply(
       : undefined;
   const groups = decodeMealPhotoPackageEvidence(sent.ids, returnedGroups);
   const withheld = new Set<string>();
+  const deferredPackageChecks = new Set<string>();
+  const printedEvidence = {
+    groups: groups ?? [],
+    admittedPhotoIds: sent.ids,
+    withhold: (key: string, scope?: 'package-only') =>
+      (scope === 'package-only' ? deferredPackageChecks : withheld).add(key),
+    deferredPackageChecks,
+  };
   const printed =
     readPackageLabels && names.length && sent.ids.length && current()
       ? await resolveCatalog?.(
@@ -62,11 +70,7 @@ export async function completeMealMenuReply(
           hints,
           undefined,
           'printed-label',
-          {
-            groups: groups ?? [],
-            admittedPhotoIds: sent.ids,
-            withhold: key => withheld.add(key),
-          },
+          printedEvidence,
         ).catch(() => undefined)
       : undefined;
   const unresolved = names.filter(name => {
@@ -75,20 +79,36 @@ export async function completeMealMenuReply(
   });
   const ordinary =
     unresolved.length && current()
-      ? await resolveCatalog?.(unresolved, current, hints).catch(
-          () => undefined,
-        )
+      ? await resolveCatalog?.(
+          unresolved,
+          current,
+          hints,
+          undefined,
+          undefined,
+          printedEvidence,
+        ).catch(() => undefined)
       : undefined;
   const catalog = printed?.size
     ? new Map([...(ordinary ?? []), ...printed])
     : ordinary;
   const hint = names.length === 1 ? hints?.[names[0]!] : undefined;
   const visibleProduct =
-    Boolean(printed?.size || withheld.size) ||
+    Boolean(printed?.size || withheld.size || deferredPackageChecks.size) ||
     (typeof hint === 'string' && hint.includes(productLabelHintSeparator));
   const complete = input.store.complete.bind(input.store, meal.meal.id);
   const authority = {
     current,
+    // Only unresolved, untagged names outside the package-evidence fence
+    // may seek an exact personal definition in the owned write transaction.
+    personalNames: new Set(
+      unresolved
+        .filter(
+          name =>
+            !deferredPackageChecks.has(menuNameKey(name)) &&
+            !hints?.[name]?.includes(productLabelHintSeparator),
+        )
+        .map(menuNameKey),
+    ),
     source: {
       startedAt: sent.startedAt,
       photos: meal.photos.filter(photo => sent.ids.includes(photo.id)),

@@ -1,5 +1,6 @@
 import { createNutritionReferenceSearch } from '../../nutritionReference/nutritionReferenceSearch';
 import type { NutritionReferenceSqlValue } from '../../nutritionReference/nutritionReferenceQuery';
+import { withManualNutritionSimilarity } from '../../nutritionReference/manualNutritionReferenceSearch';
 import { foodSearchName } from '../../nutritionReference/foodSearchName';
 
 type PackagedFoodFixtureRow = readonly [
@@ -44,6 +45,9 @@ export function localPackagedFoodReference(
       trans_fat_g INTEGER, created_on INTEGER, representative_id INTEGER,
       category_id INTEGER, manufacturer_id INTEGER, source_id INTEGER, nutrient_basis_id INTEGER
     );
+    CREATE INDEX food_search_name ON food(search_name);
+    CREATE INDEX food_manufacturer ON food(manufacturer_id);
+    CREATE INDEX label_search_text ON label(search_text);
     CREATE VIRTUAL TABLE food_trigram USING fts5(search_name,content='',tokenize='trigram',detail=none,columnsize=0);
   `);
   const rows: readonly PackagedFoodFixtureRow[] = [
@@ -98,12 +102,20 @@ export function localPackagedFoodReference(
     'INSERT INTO food_trigram(rowid,search_name) SELECT id,search_name FROM food',
   );
   return {
-    open: () =>
-      createNutritionReferenceSearch({
-        execute: async (sql, parameters = []) => ({
+    open: async () => {
+      const executor = {
+        execute: async (
+          sql: string,
+          parameters: NutritionReferenceSqlValue[] = [],
+        ) => ({
           rows: db.prepare(sql).all(...parameters),
         }),
-      }),
+      };
+      return withManualNutritionSimilarity(
+        executor,
+        await createNutritionReferenceSearch(executor),
+      );
+    },
     close: () => db.close(),
   };
 }

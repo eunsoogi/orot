@@ -27,25 +27,55 @@ enum MedicalDocumentTextRecognition {
         try recognizeLines(in: image, orientation: orientation).joined(separator: "\n")
     }
 
-    /// Shared on-device Vision request. Existing medical imports retain language
-    /// correction; package readers may prefer literal high-confidence text.
+    /// Report filtered observations separately so a consumer cannot mistake
+    /// a surviving label for the only label that Vision observed.
+    struct RecognizedLines {
+        let lines: [String]
+        let omittedObservations: Bool
+    }
+
     static func recognizeLines(
         in image: CGImage,
         orientation: CGImagePropertyOrientation = .up,
         correctsLanguage: Bool = true,
         minimumConfidence: Float = 0,
     ) throws -> [String] {
+        try recognizeLineEvidence(
+            in: image,
+            orientation: orientation,
+            correctsLanguage: correctsLanguage,
+            minimumConfidence: minimumConfidence,
+        ).lines
+    }
+
+    /// The shared Vision request retains medical OCR settings by default.
+    /// Package readers can prefer literal, high-confidence text.
+    static func recognizeLineEvidence(
+        in image: CGImage,
+        orientation: CGImagePropertyOrientation = .up,
+        correctsLanguage: Bool = true,
+        minimumConfidence: Float = 0,
+    ) throws -> RecognizedLines {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.recognitionLanguages = recognitionLanguages
         request.usesLanguageCorrection = correctsLanguage
         try VNImageRequestHandler(cgImage: image, orientation: orientation).perform([request])
-        return (request.results ?? []).compactMap { result in
-            guard let line = result.topCandidates(1).first, line.confidence >= minimumConfidence else {
-                return nil
-            }
-            return line.string
+        let candidates = (request.results ?? []).map { result in
+            result.topCandidates(1).first.map { (text: $0.string, confidence: $0.confidence) }
         }
+        return retainConfidentLines(candidates, minimumConfidence: minimumConfidence)
+    }
+
+    static func retainConfidentLines(
+        _ candidates: [(text: String, confidence: Float)?],
+        minimumConfidence: Float,
+    ) -> RecognizedLines {
+        let lines = candidates.compactMap { candidate -> String? in
+            guard let candidate, candidate.confidence >= minimumConfidence else { return nil }
+            return candidate.text
+        }
+        return RecognizedLines(lines: lines, omittedObservations: lines.count != candidates.count)
     }
 
     /// Rasterizes one PDF page on an opaque white background for OCR.

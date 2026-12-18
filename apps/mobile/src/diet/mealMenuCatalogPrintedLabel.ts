@@ -18,7 +18,8 @@ type PrintedCatalogResult = NutritionReferenceFood | 'ambiguous' | undefined;
 export type PrintedMealCatalogEvidence = {
   readonly groups: readonly MealPhotoPackageLabelGroup[];
   readonly admittedPhotoIds?: readonly string[];
-  readonly withhold: (nameKey: string) => void;
+  readonly withhold: (nameKey: string, scope?: 'package-only') => void;
+  readonly deferredPackageChecks?: ReadonlySet<string>;
 };
 /** Inspect all admitted photos before consulting the catalog. Never assemble
  * separate printed lines into an apparent product or treat incomplete OCR as
@@ -123,6 +124,8 @@ export async function printedMealCatalog(
     if (!current()) break;
     if (correction && correction !== 'matching') {
       if (correction === 'withhold') evidence.withhold(keyForName(name));
+      else if (correction === 'catalog-package-unverified')
+        evidence.withhold(keyForName(name), 'package-only');
       else {
         const verified = correction.sku && toItem(correction.sku);
         matches.set(

@@ -59,16 +59,19 @@ public final class MealMenuRecognitionPhotoModule: NSObject {
         let complete: Bool
     }
 
-    static func packageLabelGroups(_ ids: [String], read: (String) -> [String]?) -> [PackageLabelGroup] {
+    static func packageLabelGroups(
+        _ ids: [String],
+        read: (String) -> MedicalDocumentTextRecognition.RecognizedLines?,
+    ) -> [PackageLabelGroup] {
         guard (1 ... maximumPhotos).contains(ids.count), Set(ids).count == ids.count else { return [] }
         return ids.map { id in
             var lines: [String] = []
             var seen: Set<String> = []
-            guard let readLines = read(id) else {
+            guard let evidence = read(id) else {
                 return PackageLabelGroup(photoId: id, lines: lines, complete: false)
             }
-            var complete = true
-            for rawLine in readLines {
+            var complete = !evidence.omittedObservations
+            for rawLine in evidence.lines {
                 let line = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
                 guard !line.isEmpty, seen.insert(line).inserted else { continue }
                 guard line.utf16.count <= maximumPackageLabelLength,
@@ -94,7 +97,7 @@ public final class MealMenuRecognitionPhotoModule: NSObject {
                   let source = CGImageSourceCreateWithURL(url as CFURL, nil),
                   let image = CGImageSourceCreateImageAtIndex(source, 0, nil)
             else { return nil }
-            return try? MedicalDocumentTextRecognition.recognizeLines(
+            return try? MedicalDocumentTextRecognition.recognizeLineEvidence(
                 in: image,
                 correctsLanguage: false,
                 minimumConfidence: 0.8,

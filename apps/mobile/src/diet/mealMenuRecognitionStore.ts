@@ -19,6 +19,7 @@ import {
   readMealMenuExamples,
   type MealMenuExample,
 } from './mealMenuExamples';
+import { includeExactPersonalMealFoods } from './mealMenuPersonalCatalog';
 import { fillRecognizedMenu, type MealMenuAutoFill } from './mealMenuAutoFill';
 import type { ResolveMealMenuCatalog } from './mealMenuCatalog';
 
@@ -66,6 +67,7 @@ export interface MealMenuRecognitionStore {
       readonly current: () => boolean;
       readonly evidence?: MealMenuExample;
       readonly source?: MealMenuPhotoScope;
+      readonly personalNames?: ReadonlySet<string>;
       readonly fallback?: {
         readonly names: readonly string[];
         readonly catalog?: ReadonlyMap<string, MealMenuItem>;
@@ -170,11 +172,23 @@ export function createMealMenuRecognitionStore(
             };
           }
           if (input?.current() === false) return;
+          const personal =
+            source && input?.personalNames?.size
+              ? await includeExactPersonalMealFoods(
+                  tx,
+                  recognized.names,
+                  stored.meal.menuItems,
+                  recognized.catalog,
+                  input.personalNames,
+                  input.current,
+                )
+              : recognized.catalog;
+          if (input?.current() === false) return;
           const fill = fillRecognizedMenu(
             stored.meal,
             recognized.names,
             now,
-            recognized.catalog,
+            personal,
           );
           if (fill.added.length) await updateMeal(tx, fill.meal);
           // The local read can outlast consent or the selected model. Roll back

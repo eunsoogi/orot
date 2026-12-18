@@ -197,25 +197,25 @@ final class MealPhotoFileStoreTests: XCTestCase {
         try requireMedicalDocumentProtectionSupport(root)
         let store = MealPhotoFileStore(rootDirectory: root)
         let id = UUID().uuidString.lowercased()
-        try store.store(
-            display: labelImage("BLUE SPRING STRAWBERRY YOGURT"),
-            thumbnail: labelImage("THUMBNAIL TEXT"),
-            id: id,
-        )
+        let display = try labelImage("BLUE SPRING STRAWBERRY YOGURT")
+        try store.store(display: display, thumbnail: labelImage("THUMBNAIL TEXT"), id: id)
         _ = try store.writeStamped(labelImage("STAMPED SCREEN TEXT"), id: id, key: "synthetic")
         let groups = MealMenuRecognitionPhotoModule.packageLabelGroups([id], store: store)
         let lines = groups.flatMap(\.lines)
-        XCTAssertEqual(groups.map(\.photoId), [id])
+        XCTAssertEqual(groups.map { $0.complete ? $0.photoId : "" }, [id])
         XCTAssertEqual(lines.map { $0.uppercased() }, ["BLUE SPRING STRAWBERRY YOGURT"])
         XCTAssertTrue(MealMenuRecognitionPhotoModule.packageLabelGroups(Array(repeating: id, count: 4), store: store).isEmpty)
-        let bounded = MealMenuRecognitionPhotoModule.packageLabelGroups(["first", "second", "third"]) { photo in
-            if photo == "first" {
-                return (1 ... 9).map { String($0) }
-            }
-            return photo == "second" ? ["SECOND LABEL"] : [String(repeating: "X", count: 61), "THIRD LABEL"]
+        let observations: [[(text: String, confidence: Float)?]] = [
+            (1 ... 9).map { (String($0), 0.99) },
+            [("서울우유요구르트", 0.79), ("빙그레 바나나맛우유", 0.8)],
+            [(String(repeating: "X", count: 61), 0.99), ("THIRD LABEL", 0.99)],
+        ]
+        let bounded = MealMenuRecognitionPhotoModule.packageLabelGroups(["0", "1", "2"]) {
+            MedicalDocumentTextRecognition.retainConfidentLines(observations[Int($0)!], minimumConfidence: 0.8)
         }
-        XCTAssertEqual(bounded.map(\.complete), [false, true, false])
+        XCTAssertEqual(bounded.map(\.complete), [false, false, false])
         XCTAssertEqual(bounded.map(\.lines.count), [8, 1, 1])
+        XCTAssertEqual(bounded[1].lines, ["빙그레 바나나맛우유"])
         XCTAssertEqual(bounded.last?.lines.last, "THIRD LABEL")
     }
 

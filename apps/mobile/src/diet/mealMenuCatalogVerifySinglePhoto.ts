@@ -34,6 +34,19 @@ function namedPackageLabel(label: string, food: NutritionReferenceFood) {
   );
 }
 
+/** Deferred local verification affects only candidates that would attach
+ * official nutrition to a claimed maker-bearing package. */
+export function isUnverifiedPackageLink(
+  food: NutritionReferenceFood,
+  names: readonly string[],
+  brand?: string,
+) {
+  return (
+    food.kind === 'processed' &&
+    (Boolean(brand) || names.some(name => namedPackageLabel(name, food)))
+  );
+}
+
 type PackageCorrection =
   | {
       readonly name: string;
@@ -41,11 +54,12 @@ type PackageCorrection =
     }
   | 'withhold'
   | 'matching'
+  | 'catalog-package-unverified'
   | undefined;
 
-/** A single branded package assertion may be corrected only by one complete,
- * producer-qualified official product from its one admitted image. Never infer
- * which photo or package an item refers to when several could account for it. */
+/** Separately prove whether a branded catalog assertion can supply nutrition
+ * and whether there is authority to replace it. Only one fully inspected image
+ * may replace one recognition; an incomplete receipt proves neither identity. */
 export async function verifySinglePhotoPackage(
   recognized: string,
   hint: string | undefined,
@@ -55,8 +69,14 @@ export async function verifySinglePhotoPackage(
   current: () => boolean,
   canReplace: boolean,
 ): Promise<PackageCorrection> {
-  if (!current() || !admitted.length || (!canReplace && admitted.length !== 1))
-    return;
+  if (!current() || !admitted.length) return;
+  const hasUsableCoverage =
+    groups.length === admitted.length &&
+    groups.every(
+      (group, index) => group.complete && group.photoId === admitted[index],
+    ) &&
+    groups.some(group => group.lines.length > 0);
+  if (!canReplace && admitted.length !== 1 && hasUsableCoverage) return;
   const uncertain = canReplace ? 'withhold' : undefined;
   const parts = hint?.split(productLabelHintSeparator);
   const request = parts?.at(0) ?? recognized;
@@ -75,20 +95,22 @@ export async function verifySinglePhotoPackage(
     declaredProducer,
   );
   if (!current()) return;
-  if (!asserted) return uncertain;
+  // Without a first exact read we cannot tell a true maker-bearing title
+  // from an ordinary food. Keep this distinction until ordinary rows arrive.
+  if (!asserted)
+    return !canReplace && !hasUsableCoverage
+      ? 'catalog-package-unverified'
+      : uncertain;
   const assertedProducts = [...asserted.matches.values()];
   // Generic meal detections and cases without a concrete package assertion
   // do not authorize replacing a food with some other package in the image.
   if (!assertedProducts.some(food => namedPackageLabel(title, food))) return;
+  // Only an independently recognized package enters this fence. Missing,
+  // empty or partial reads cannot affirm it even if this batch could not
+  // substitute a different SKU. Generic meal names still rank normally.
+  if (!hasUsableCoverage) return 'withhold';
   if (!asserted.complete) return uncertain;
 
-  if (
-    groups.length !== admitted.length ||
-    groups.some(
-      (group, index) => !group.complete || group.photoId !== admitted[index],
-    )
-  )
-    return uncertain;
   const assertedIds = new Set(assertedProducts.map(printedFoodIdentity));
   const found = new Map<string, NutritionReferenceFood>();
   const labels = new Map<string, string>();

@@ -1,17 +1,15 @@
 import { MealMenuItemSchema, type MealMenuItem } from '@orot/domain';
+import type { ManualNutritionReferenceSearch } from '../nutritionReference/manualNutritionReferenceSearch';
 import { foodSearchName } from '../nutritionReference/foodSearchName';
 import {
   ambiguousProductBrand,
-  matchesMealProductLabel,
+  matchesAutomaticCatalogIdentity,
   matchesExplicitNutritionVariant,
   productLabelHintSeparator,
 } from './mealMenuCatalogLabel';
 import { catalogQueries, catalogSimilarity } from './mealMenuCatalogSimilarity';
 import { NUTRITION_REFERENCE_RESULT_LIMIT } from '../nutritionReference/nutritionReferenceQuery';
-import type {
-  NutritionReferenceFood,
-  NutritionReferenceSearch,
-} from '../nutritionReference/nutritionReferenceSearch';
+import type { NutritionReferenceFood } from '../nutritionReference/nutritionReferenceSearch';
 import {
   hasLinkableMealFoodNutrition,
   mealFoodSnapshot,
@@ -33,9 +31,18 @@ import {
   type PrintedMealCatalogEvidence,
 } from './mealMenuCatalogPrintedLabel';
 import {
+  genericLiquidCoffee,
+  mealMenuCatalogAlternatives,
   mealMenuCatalogSearch,
   printedMealProductSearch,
 } from './mealMenuCatalogSearch';
+import { isUnverifiedPackageLink } from './mealMenuCatalogVerifySinglePhoto';
+
+type MealCatalogReference = Pick<
+  ManualNutritionReferenceSearch,
+  'search' | 'searchSimilar'
+>;
+
 export type ResolveMealMenuCatalog = (
   names: readonly string[],
   current: () => boolean,
@@ -55,25 +62,6 @@ function catalogServing(
     ? parsed.data
     : undefined;
 }
-function genericLiquidCoffee(foods: readonly NutritionReferenceFood[]) {
-  // The bundled generic liquid drink is a fallback reference for composition,
-  // not an identification of cold preparation, recipe, brand or amount eaten.
-  for (const food of foods) {
-    if (
-      food.kind !== 'processed' ||
-      food.manufacturer !== null ||
-      foodSearchName(food.name) !== '커피' ||
-      food.representativeName === null ||
-      foodSearchName(food.representativeName) !== '액상커피' ||
-      food.category === null ||
-      foodSearchName(food.category) !== '음료류'
-    )
-      continue;
-    const item = catalogServing(food);
-    if (item?.servingUnit === 'ml') return item;
-  }
-}
-
 const coldCoffee =
   /^(?:아이스커피|커피아이스|냉커피|icedcoffee|coffeeiced|icecoffee)$/u;
 
@@ -84,6 +72,7 @@ function rank(
   prefer?: MenuExampleReference,
   brand?: string,
   baseName = name,
+  deferredPackageCheck = false,
 ) {
   let best: { score: number; item: MealMenuItem } | undefined = generic
     ? { score: 89, item: { ...generic, name: baseName } }
@@ -106,6 +95,11 @@ function rank(
   for (const food of foods) {
     if (seen.has(food.code)) continue;
     seen.add(food.code);
+    if (
+      deferredPackageCheck &&
+      isUnverifiedPackageLink(food, [name, baseName], brand)
+    )
+      continue;
     const snack = mealSnackCatalogScore(baseName, name, brand, food);
     let match = snack ?? 0;
     if (snack === undefined) {
@@ -114,7 +108,7 @@ function rank(
         (food.manufacturer !== null || foodSearchName(food.name) !== exactKey)
       )
         continue;
-      if (brand && !matchesMealProductLabel(name, brand, food)) continue;
+      if (!matchesAutomaticCatalogIdentity(name, food, brand)) continue;
       if (!matchesExplicitNutritionVariant(baseName, food)) continue;
       const candidate = brand ? { ...food, manufacturer: null } : food;
       const anchor = catalogSimilarity(baseName, candidate);
@@ -137,7 +131,7 @@ function rank(
 /** Match locally after the photo responder, storing the catalog's reference
  * serving rather than inferring the name, brand, recipe or quantity eaten. */
 export function createMealMenuCatalogResolver(
-  openReference: () => Promise<Pick<NutritionReferenceSearch, 'search'>>,
+  openReference: () => Promise<MealCatalogReference>,
 ): ResolveMealMenuCatalog {
   return async (names, current, hintByName, prefer, mode, printedEvidence) => {
     const matches = new Map<string, MealMenuItem>();
@@ -191,7 +185,7 @@ export function createMealMenuCatalogResolver(
           ? hints
           : [name, ...hints.slice(0, 3)];
       if (brand) alternativesToSearch.splice(3, 1, brand);
-      const primary = await search(query ?? request, false, brand);
+      const primary = await search(query ?? request, brand);
       if (!current()) break;
       const unbranded =
         !brand && isGenericPackagedSnack(name)
@@ -203,6 +197,7 @@ export function createMealMenuCatalogResolver(
               .catch(() => [])
           : [];
       if (!current()) break;
+      const deferred = printedEvidence?.deferredPackageChecks?.has(key);
       let winner = rank(
         request,
         [...primary, ...unbranded],
@@ -210,15 +205,18 @@ export function createMealMenuCatalogResolver(
         prefer,
         brand,
         name,
+        deferred,
       );
       // Typed search's high-confidence source already wins. Otherwise query
       // at most four narrower terms and re-rank the same bounded references.
       if (!winner || winner.score < 110) {
-        const distinct = new Map(
-          alternativesToSearch.map(term => [foodSearchName(term), term]),
-        );
-        const alternatives = await Promise.all(
-          [...distinct.values()].map(term => search(term, true, brand)),
+        const alternatives = await mealMenuCatalogAlternatives(
+          reference,
+          search,
+          request,
+          alternativesToSearch,
+          [...primary, ...unbranded],
+          brand,
         );
         if (!current()) break;
         const generic =
@@ -231,16 +229,18 @@ export function createMealMenuCatalogResolver(
                     limit: NUTRITION_REFERENCE_RESULT_LIMIT,
                   })
                   .catch(() => []),
+                catalogServing,
               )
             : undefined;
         if (!current()) break;
         winner = rank(
           request,
-          [...primary, ...unbranded, ...alternatives.flat()],
+          [...primary, ...unbranded, ...alternatives],
           generic,
           prefer,
           brand,
           name,
+          deferred,
         );
       }
       if (winner) matches.set(key, winner.item);

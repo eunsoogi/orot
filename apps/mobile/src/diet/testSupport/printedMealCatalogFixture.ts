@@ -89,6 +89,7 @@ export async function printedMeal(
     return {
       close,
       added,
+      database: meals.database,
       photo,
       example,
       packageLabelGroups,

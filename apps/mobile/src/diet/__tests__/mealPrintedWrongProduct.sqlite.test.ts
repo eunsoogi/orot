@@ -203,3 +203,39 @@ test('an actual matching package is not replaced by a different package in the s
     fixture.close();
   }
 });
+
+test.each(['manual', 'registration'] as const)(
+  'retains the detected Korean title without nutrition when the native label proof is incomplete on %s',
+  async trigger => {
+    const nativeRead = jest.fn(async (ids: readonly string[]) => [
+      { photoId: ids[0], complete: false, lines: [visible] },
+    ]);
+    jest
+      .mocked(optionalNativeModule)
+      .mockReturnValue({ readCleanPackageLabelGroups: nativeRead });
+    const fixture = await printedMeal(trigger, {
+      reply: claimed,
+      extraProducts: rows,
+      groups: async ids =>
+        (await nativeMealMenuRecognitionPhotos.packageLabelGroups?.(ids)) ?? [],
+    });
+    try {
+      await fixture.run();
+      expect(nativeRead).toHaveBeenCalledWith([fixture.added.photos[0]!.id]);
+      expect((await fixture.saved())?.meal.menuItems).toMatchObject([
+        {
+          name: claimed,
+          foodRef: null,
+          nutritionSource: null,
+          portion: 1,
+          servingLabel: '1인분',
+          nutrientsPerServing: { energyKcal: null },
+        },
+      ]);
+      expect(JSON.stringify(fixture.photo.requests)).not.toContain(visible);
+    } finally {
+      jest.mocked(optionalNativeModule).mockReset();
+      fixture.close();
+    }
+  },
+);
