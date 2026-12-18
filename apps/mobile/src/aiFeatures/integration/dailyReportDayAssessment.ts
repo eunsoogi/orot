@@ -1,6 +1,4 @@
 import type { DailyReportOutput } from '@orot/domain';
-import { t } from '../../i18n';
-import { visibleValue } from './evidenceSourceValues';
 
 type Claim = DailyReportOutput['supportedContext'][number];
 type Source = Claim['sourceReferences'][number];
@@ -23,30 +21,6 @@ export const mergeSources = (claims: readonly Claim[]) => [
   ).values(),
 ];
 
-const pressure = () =>
-  ['blood_pressure_systolic', 'blood_pressure_diastolic'].map(id =>
-    visibleValue(id, 'concept'),
-  );
-
-/** Systolic and diastolic readings that share one judgement are one blood
- * pressure measurement to the reader; name them once. When only one of them
- * is in a group (the other was judged differently), keep its own name. */
-const names = (concepts: readonly string[]) => {
-  const [systolic, diastolic] = pressure();
-  const both = concepts.includes(systolic!) && concepts.includes(diastolic!);
-  return [
-    ...new Set(
-      concepts.map(concept =>
-        both && (concept === systolic || concept === diastolic)
-          ? t('dailyReport.assessment.bloodPressure')
-          : concept,
-      ),
-    ),
-  ].join(', ');
-};
-const metricNames = (items: readonly MetricClaim[]) =>
-  names(items.map(item => item.concept));
-
 /** Compare only when same-source history supports it; otherwise lead with an observed fact. */
 export function dailyReportDayLead(input: {
   similar: readonly MetricClaim[];
@@ -57,28 +31,18 @@ export function dailyReportDayLead(input: {
   const { similar, gaps, uncompared = [], routine = [] } = input;
   if (!similar.length) return gaps[0] ?? uncompared[0] ?? routine[0];
   return {
-    text: t('dailyReport.assessment.usual', { similar: metricNames(similar) }),
+    text: similar.map(item => item.text).join(' '),
     sourceReferences: mergeSources(similar),
   };
 }
 
-/** Reviewed actions and evidence-supported follow-ups, bounded to three. */
+/** Keep at most two primary actions without trimming their cited observations. */
 export function dailyReportTomorrowActions(input: {
   reviewed: readonly Claim[];
   signals: readonly AssessedClaim[];
-  similar: readonly MetricClaim[];
   shown: ReadonlySet<string>;
 }): Claim[] {
-  const { reviewed, signals, similar, shown } = input;
-  const action = (
-    key: 'keepTracking',
-    item: Claim & { concept?: string },
-  ): Claim => ({
-    text: t(`dailyReport.tomorrow.${key}` as const, {
-      concept: item.concept ?? '',
-    }),
-    sourceReferences: item.sourceReferences,
-  });
+  const { reviewed, signals, shown } = input;
   const actions: Claim[] = [
     ...reviewed,
     ...signals.flatMap(item =>
@@ -87,21 +51,7 @@ export function dailyReportTomorrowActions(input: {
         : [],
     ),
   ];
-  // Systolic and diastolic judged alike continue as one blood pressure
-  // measurement; a single one keeps its own name.
-  const first = similar[0];
-  if (first) {
-    const group = pressure().includes(first.concept)
-      ? similar.filter(item => pressure().includes(item.concept))
-      : [first];
-    actions.push(
-      action('keepTracking', {
-        ...first,
-        concept: metricNames(group),
-        sourceReferences: mergeSources(group),
-      }),
-    );
-  }
+  // A quiet metric is not itself a reason to ask for another measurement.
   const seen = new Set(shown);
   return actions
     .filter(item => {
@@ -109,21 +59,12 @@ export function dailyReportTomorrowActions(input: {
       seen.add(item.text);
       return true;
     })
-    .slice(0, 3);
+    .slice(0, 2);
 }
 
-/** On a day with attention signals, metrics within their recent same-source
- * range are named once, without restating each unremarkable value. */
+/** Keep each comparison's exact evidence and measured value, not a generic
+ * grouped verdict that hides the measurement or pairs independent readings. */
 export const dailyReportSimilarClaim = (
   similar: readonly MetricClaim[],
 ): Claim[] =>
-  similar.length
-    ? [
-        {
-          text: t('dailyReport.assessment.similarBrief', {
-            similar: metricNames(similar),
-          }),
-          sourceReferences: mergeSources(similar),
-        },
-      ]
-    : [];
+  similar.map(({ text, sourceReferences }) => ({ text, sourceReferences }));

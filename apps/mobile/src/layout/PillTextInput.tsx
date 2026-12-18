@@ -12,19 +12,25 @@ import { appSpacing } from './appSpacing';
 import { appFontSizes, appLineHeights } from './appTypography';
 
 export const pillTextInputMinimumHeight = 44;
-export const pillTextEditingStyle = {
+const nativeFontEditingStyle = {
   minHeight: pillTextInputMinimumHeight,
   color: appColors.text,
+} satisfies TextStyle;
+export const pillTextEditingStyle = {
+  ...nativeFontEditingStyle,
   fontSize: appFontSizes.body,
 } satisfies TextStyle;
 
 type EditingInputProps = TextInputProps & {
   readonly inputRef?: Ref<ComponentRef<typeof TextInput>>;
+  /** Retain the platform's inherited font size without adding a style key. */
+  readonly inheritNativeFontSize?: boolean;
 };
 
 /** The native editing surface only. Its parent owns paint and action layout. */
 export function PillTextEditingInput({
   inputRef,
+  inheritNativeFontSize = false,
   style,
   ...input
 }: EditingInputProps) {
@@ -32,7 +38,10 @@ export function PillTextEditingInput({
     <TextInput
       {...input}
       ref={inputRef}
-      style={[pillTextEditingStyle, style]}
+      style={[
+        inheritNativeFontSize ? nativeFontEditingStyle : pillTextEditingStyle,
+        style,
+      ]}
     />
   );
 }
