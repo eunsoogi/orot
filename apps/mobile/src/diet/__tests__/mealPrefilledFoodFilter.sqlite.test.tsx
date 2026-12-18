@@ -2,10 +2,10 @@ import '../../../test-support/mocks/memoryDatabase';
 import '../../../test-support/mocks/safeArea';
 import { emptyMealNutrients, type MealMenuItem } from '@orot/domain';
 import {
+  createCustomFood,
   listCustomFoods,
   readMeal,
   runMigrations,
-  writeCustomFood,
 } from '@orot/storage';
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 import {
@@ -93,23 +93,19 @@ test('prefilled linking searches all categories and keeps the recorded physical 
       }),
     });
     const now = '2099-01-01T00:00:00.000Z';
-    await writeCustomFood(
-      connection.database,
-      {
-        id: 'synthetic-personal-food',
-        name: personal,
-        servingLabel: '100 mL',
-        servingAmount: 100,
-        servingUnit: 'ml',
-        nutrients: { ...emptyMealNutrients(), energyKcal: 45 },
-        source: 'user_custom',
-        estimatedBy: null,
-        createdAt: now,
-        updatedAt: now,
-        lastUsedAt: null,
-      },
-      'create',
-    );
+    await createCustomFood(connection.database, {
+      id: 'synthetic-personal-food',
+      name: personal,
+      servingLabel: '100 mL',
+      servingAmount: 100,
+      servingUnit: 'ml',
+      nutrients: { ...emptyMealNutrients(), energyKcal: 45 },
+      source: 'user_custom',
+      estimatedBy: null,
+      createdAt: now,
+      updatedAt: now,
+      lastUsedAt: null,
+    });
     const sources = {
       openReference: async () => reference,
       listCustomFoods: () => listCustomFoods(connection.database),
