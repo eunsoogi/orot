@@ -5,6 +5,7 @@ import {
   View,
   type TextInputProps,
   type TextStyle,
+  type ViewProps,
 } from 'react-native';
 import { appColors } from './appColors';
 import { appRadii } from './appRadii';
@@ -12,19 +13,25 @@ import { appSpacing } from './appSpacing';
 import { appFontSizes, appLineHeights } from './appTypography';
 
 export const pillTextInputMinimumHeight = 44;
-export const pillTextEditingStyle = {
+const nativeFontEditingStyle = {
   minHeight: pillTextInputMinimumHeight,
   color: appColors.text,
+} satisfies TextStyle;
+export const pillTextEditingStyle = {
+  ...nativeFontEditingStyle,
   fontSize: appFontSizes.body,
 } satisfies TextStyle;
 
 type EditingInputProps = TextInputProps & {
   readonly inputRef?: Ref<ComponentRef<typeof TextInput>>;
+  /** Retain the platform's inherited font size without adding a style key. */
+  readonly inheritNativeFontSize?: boolean;
 };
 
 /** The native editing surface only. Its parent owns paint and action layout. */
 export function PillTextEditingInput({
   inputRef,
+  inheritNativeFontSize = false,
   style,
   ...input
 }: EditingInputProps) {
@@ -32,7 +39,10 @@ export function PillTextEditingInput({
     <TextInput
       {...input}
       ref={inputRef}
-      style={[pillTextEditingStyle, style]}
+      style={[
+        inheritNativeFontSize ? nativeFontEditingStyle : pillTextEditingStyle,
+        style,
+      ]}
     />
   );
 }
@@ -64,7 +74,22 @@ export function PillTextInputShell({
   containerTestID,
   standaloneSingleLine = false,
   children,
-}: ShellProps & { readonly children: ReactNode }) {
+  nativeGlass,
+}: ShellProps & {
+  readonly children: ReactNode;
+  /** Keep the caller's passive native material and layout owner on one host. */
+  readonly nativeGlass?: { readonly onLayout: ViewProps['onLayout'] };
+}) {
+  if (nativeGlass)
+    return (
+      <View
+        style={styles.glassField}
+        testID={containerTestID}
+        onLayout={nativeGlass.onLayout}
+      >
+        {children}
+      </View>
+    );
   return (
     <View
       style={[
@@ -133,6 +158,14 @@ const styles = StyleSheet.create({
     backgroundColor: appColors.surface,
     minHeight: pillTextInputMinimumHeight,
     paddingHorizontal: appSpacing.md,
+  },
+  // A material-backed multiline field clips existing glass and action siblings;
+  // it never inherits the filled row's padding, tint, or single-line metrics.
+  glassField: {
+    position: 'relative',
+    borderWidth: 0,
+    borderRadius: appRadii.glass,
+    overflow: 'hidden',
   },
   backgroundField: { backgroundColor: appColors.background },
   focused: { backgroundColor: appColors.primarySoft },
