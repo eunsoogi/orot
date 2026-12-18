@@ -87,8 +87,8 @@ function decode(value: string): Saved | undefined {
   )
     return;
   const rows: Row[] = [];
-  for (const value of saved.rows) {
-    const row = record(value);
+  for (const entry of saved.rows) {
+    const row = record(entry);
     const id = row?.id;
     const displayName = row?.displayName;
     if (

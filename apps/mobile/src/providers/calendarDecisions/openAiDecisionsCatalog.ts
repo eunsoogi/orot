@@ -28,3 +28,11 @@ export async function readOpenAiDecisionsWitness(revision: number) {
   revisions.set(current, revision);
   return current;
 }
+
+/** Return only the display identity and its exact revision witness.
+ * The feature should not need a vendor model ID, an account key, or a new grant. */
+export async function readOpenAiDecisionsDisplayChoice(revision: number) {
+  const isCurrent = await readOpenAiDecisionsWitness(revision);
+  if (!isCurrent) return;
+  return { modelId: calendarDecisionsModel, isCurrent } as const;
+}

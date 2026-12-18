@@ -31,7 +31,7 @@ const epoch = 'a'.repeat(64);
 const selected = {
   providerId: geminiDecisionsProvider,
   modelId: catalogDecisionsModel,
-};
+} as const;
 const recipient = 'Google Gemini API';
 const mockKey = jest.fn<Promise<string | null>, [string]>();
 let mockKeyCurrent = true;

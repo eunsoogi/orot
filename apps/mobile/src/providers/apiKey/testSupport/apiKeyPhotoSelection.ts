@@ -2,7 +2,12 @@ import { setupPhotoSend } from '../../../aiFeatures/integration/testSupport/dire
 import { createApiKeyLanguageModelProvider } from '../apiKeyLanguageModelProvider';
 import { apiKeyProviderDescriptor } from '../apiKeyProviderRegistry';
 import type { ApiHttpResponse, ApiKeyProviderId } from '../apiKeyProviderTypes';
-import { syntheticAnthropicModel, syntheticApiHttp } from './syntheticApiHttp';
+import {
+  syntheticAnthropicModel,
+  syntheticApiHttp,
+  syntheticGeminiCatalogModel,
+  syntheticGeminiWithoutPhoto,
+} from './syntheticApiHttp';
 
 /** A ready API-key selection whose synthetic catalog model does (or does not)
  * declare image input, sending through a recording synthetic HTTP transport. */
@@ -29,18 +34,13 @@ export function photoSelection(
             }),
           ],
         }
-      : {
-          models: [
-            {
-              name: supported
-                ? 'models/gemini-4-hydrogen'
-                : 'models/gemini-text-only',
-              supportedGenerationMethods: ['generateContent'],
-            },
-          ],
-        },
+      : { models: [syntheticGeminiCatalogModel()] },
   );
-  const model = catalog!.models[0]!;
+  const listed = catalog!.models[0]!;
+  const model =
+    id === 'gemini-api' && !supported
+      ? syntheticGeminiWithoutPhoto(listed)
+      : listed;
   const http = syntheticApiHttp(reply);
   const provider = createApiKeyLanguageModelProvider({
     descriptor,

@@ -209,22 +209,21 @@ export async function resolveSelectedAiProvider(
     }
 
     if (purpose === 'conversation-text' || display) {
+      if (display?.savedChatGPTName && selectionWitness && credentialWitness)
+        publishSavedChatGPTNames({
+          selection,
+          selectionCurrent: selectionWitness,
+          credentialCurrent: credentialWitness,
+          publish: display.savedChatGPTName,
+        });
+      // A held eligibility receipt cannot hold the independent cosmetic label.
       const ready = await savedText(
         selection,
         selectionStore,
         accountId,
         options,
       );
-      if (!currentPlan()) return { status: 'unavailable' };
-      if (display?.savedChatGPTName && selectionWitness && credentialWitness)
-        publishSavedChatGPTNames({
-          selection,
-          selectionCurrent: selectionWitness,
-          credentialCurrent: credentialWitness,
-          subscribeCredential: chatGPTCredentialMutation.subscribe,
-          publish: display.savedChatGPTName,
-        });
-      return ready;
+      return currentPlan() ? ready : { status: 'unavailable' };
     }
     // Effectful non-text feature selection retains its existing, separate live route.
     const models = await chatGPTServices.listModels(accountId);

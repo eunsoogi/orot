@@ -17,6 +17,8 @@ import { localData } from '../testSupport/featureServiceFixtures';
 import { createAiFeatureServices } from '../featureServices';
 import { summaryText } from '../testSupport/remoteConversationHttp';
 
+import { syntheticPlanCatalog } from '../testSupport/syntheticPlanCatalog';
+
 const account = {
   issuedClientID: 'synthetic-plan',
   hasDirectPlanAccess: true,
@@ -96,6 +98,11 @@ test.each([49999, 50000, 50001])(
       const search = jest
         .spyOn(plan, 'startPublicWebSearch')
         .mockRejectedValue(new Error('Not a search'));
+      syntheticPlanCatalog(
+        account.issuedClientID,
+        () => [{ slug: modelId, displayName: 'Synthetic Plan' }],
+        'synthetic-plan-epoch',
+      );
       const listModels = jest.fn();
       const authorize = jest.fn(async (request: OutboundProcessingRequest) =>
         request.consentScope?.purpose === 'record_conversation'

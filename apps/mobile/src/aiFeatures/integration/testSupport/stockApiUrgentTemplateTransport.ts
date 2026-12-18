@@ -1,18 +1,21 @@
+import * as keychain from 'react-native-keychain';
 import type { ExecutionConsentPort } from '@orot/agent-runtime';
 import { routedVisitRequests } from './urgentTemplateKindRequests';
+import { catalogEntry } from './remoteConversationHttp';
 import { captureNativeConversationSelectionWitness } from '../conversationNativeSelectionWitness';
 import { apiKeyCredentialStore } from '../../../providers/apiKey/apiKeyCredentialStore';
 import { apiKeyProviderDescriptor } from '../../../providers/apiKey/apiKeyProviderRegistry';
+import { loadApiKeyCatalogOptions } from '../../../providers/apiKey/apiKeySelectionOptions';
 import * as nativeApiHttpStream from '../../../providers/apiKey/nativeApiHttpStream';
 import {
   syntheticAnthropicKey,
+  syntheticAnthropicModel,
+  syntheticApiHttp,
   syntheticGeminiKey,
 } from '../../../providers/apiKey/testSupport/syntheticApiHttp';
 import { providerSelectionStore } from '../../../providers/selection/keychainSelectionStore';
-
 export const urgentApiTemplateAdapters = ['claude', 'gemini'] as const;
 export type OutboundApproval = Parameters<ExecutionConsentPort['authorize']>[0];
-
 const templateTool = 'propose_conversation_template';
 const openingInstruction =
   'Write one brief natural Korean opening reply to this particular user request, before any investigation. ';
@@ -22,7 +25,6 @@ const openingSystem = (value: unknown) =>
   value.includes(
     'Return JSON with only text (the opening sentence) and layout (plain or card)',
   );
-
 function wireOpeningText(
   body: string,
   claude: boolean,
@@ -77,7 +79,6 @@ function hasTemplateTool(body: string, claude: boolean) {
     )
   );
 }
-
 /** Real stock resolver and wire adapter, with only device credentials and the
  * HTTP endpoint replaced. The urgent turn must never send a template POST. */
 export function stockApiUrgentTemplateTransport(
@@ -85,31 +86,63 @@ export function stockApiUrgentTemplateTransport(
 ) {
   const claude = adapter === 'claude';
   const providerId = claude ? 'anthropic-api' : 'gemini-api';
-  const modelId = claude ? 'claude-synthetic' : 'gemini-synthetic';
+  const modelId = claude ? 'claude-synthetic' : 'gemini-4-carbon';
   const key = claude ? syntheticAnthropicKey : syntheticGeminiKey;
   const descriptor = apiKeyProviderDescriptor(providerId);
   if (!descriptor) throw new Error('Missing stock API test descriptor.');
   const epoch = 'a'.repeat(64);
   const credentials = apiKeyCredentialStore(descriptor);
+  const { capture, subscribe } = credentials.credentialMutation;
+  const current = capture();
+  if (!current) throw new Error('Synthetic account changed');
   jest.spyOn(credentials, 'consentCredential').mockResolvedValue({
     epoch,
-    isCurrent: () => true,
-    subscribe: () => () => {},
+    isCurrent: current,
+    subscribe,
   });
   jest
     .spyOn(credentials, 'requestKey')
-    .mockImplementation(async expected => (expected === epoch ? key : null));
-  jest
-    .spyOn(providerSelectionStore, 'load')
-    .mockResolvedValue({ providerId, modelId });
-
+    .mockImplementation(async expected =>
+      current() && expected === epoch ? key : null,
+    );
+  const service = descriptor.keychainService + '.model-catalog.v1';
+  const read = jest.spyOn(keychain, 'getGenericPassword');
+  const fallbackRead = read.getMockImplementation();
+  read.mockImplementation(async options =>
+    (options?.service !== service && (await fallbackRead?.(options))) || false,
+  );
+  const write = jest.spyOn(keychain, 'setGenericPassword');
+  const prior = write.getMockImplementation();
+  write.mockImplementation(async (account, password, options) =>
+    account === 'api-key-model-catalog' && options?.service === service
+      ? { service, storage: 'synthetic' as never }
+      : (await prior?.(account, password, options)) ?? false,
+  );
+  const catalog = syntheticApiHttp({
+    status: 200,
+    json: claude
+      ? { data: [syntheticAnthropicModel(modelId)] }
+      : catalogEntry(descriptor, modelId, undefined),
+  });
+  // The explicit Settings setup owns this GET, not the mounted turn.
+  const ready = loadApiKeyCatalogOptions(descriptor, {
+    explicitRefreshProvider: providerId,
+    transport: catalog.transport,
+  }).then(loaded => {
+    expect(loaded.state.status).toBe('ready');
+    expect(loaded.options.map(option => option.modelId)).toEqual([modelId]);
+    expect(catalog.requests.map(request => request.method)).toEqual(['GET']);
+  });
+  void ready.catch(() => undefined);
+  jest.spyOn(providerSelectionStore, 'load').mockImplementation(async () => {
+    await ready;
+    return { providerId, modelId };
+  });
   const proposals: string[] = [];
   const openings: string[] = [];
   let unexpectedRequests = 0;
   let catalogReads = 0;
-  const catalogUrl = claude
-    ? 'https://api.anthropic.com/v1/models'
-    : 'https://generativelanguage.googleapis.com/v1beta/models';
+  const catalogUrl = 'https://generativelanguage.googleapis.com/v1beta/models';
   const generateUrl = claude
     ? 'https://api.anthropic.com/v1/messages'
     : `${catalogUrl}/${modelId}:generateContent`;
@@ -121,98 +154,65 @@ export function stockApiUrgentTemplateTransport(
       if (hasTemplateTool(body, claude)) proposals.push(templateTool);
       else return wireOpeningText(body, claude, modelId);
     } catch {
-      // A malformed wire body is an unexpected request, never an opening.
+      return;
     }
-    return undefined;
   };
   jest
     .spyOn(nativeApiHttpStream, 'nativeApiHttpStreamTransport')
     .mockImplementation(async function* (request) {
-      if (
+      const opening =
         request.url === streamUrl &&
         request.method === 'POST' &&
         typeof request.body === 'string'
-      ) {
-        const opening = matchOpeningPost(request.body);
-        if (opening !== undefined) {
-          openings.push(opening);
-          yield { type: 'httpError', status: 503, body: '{}' };
-          return;
-        }
+          ? matchOpeningPost(request.body)
+          : undefined;
+      if (opening !== undefined) {
+        openings.push(opening);
+        yield { type: 'httpError', status: 503, body: '{}' };
+        return;
       }
       unexpectedRequests++;
       throw new Error('Unexpected synthetic API stream request.');
     });
+  const emptyJson = async () => ({});
+  const unavailable = { status: 503, redirected: false, json: emptyJson };
   jest.spyOn(globalThis, 'fetch').mockImplementation(async (resource, init) => {
     const url = String(resource);
-    if (
+    const opening =
       url === generateUrl &&
       init?.method === 'POST' &&
       typeof init.body === 'string'
-    ) {
-      const opening = matchOpeningPost(init.body);
-      if (opening !== undefined) {
-        openings.push(opening);
-        // Keep the optional preview unavailable so no review or preview
-        // journal is created. The mounted test still requires ordinary RAG.
-        return {
-          status: 503,
-          url,
-          redirected: false,
-          json: async () => ({}),
-        } as Response;
-      }
+        ? matchOpeningPost(init.body)
+        : undefined;
+    if (opening !== undefined) {
+      openings.push(opening);
+      return { ...unavailable, url } as Response;
     }
-    if (init?.method !== 'GET' || url.split('?')[0] !== catalogUrl) {
-      unexpectedRequests++;
-      throw new Error('Unexpected synthetic API request.');
-    }
-    catalogReads += 1;
-    return {
-      status: 200,
-      url,
-      redirected: false,
-      json: async () =>
-        claude
-          ? { data: [{ id: modelId, display_name: 'Claude Synthetic' }] }
-          : {
-              models: [
-                {
-                  name: `models/${modelId}`,
-                  displayName: 'Gemini Synthetic',
-                  supportedGenerationMethods: ['generateContent'],
-                },
-              ],
-            },
-    } as Response;
+    if (init?.method === 'GET') catalogReads++;
+    unexpectedRequests++;
+    throw new Error('Unexpected synthetic API request.');
   });
-
   return {
     proposals,
     assertOrdinarySelection(
-      execution: {
-        readonly providerId: string;
-        readonly modelId: string;
-        readonly recipient: string;
-        readonly remoteProcessing: boolean;
-      },
+      execution: Pick<
+        OutboundApproval,
+        'providerId' | 'modelId' | 'recipient' | 'remoteProcessing'
+      >,
       request: string,
       consentCalls: readonly [OutboundApproval][],
     ) {
-      // A refused selection would also make zero calls but would not prove
-      // that this exact vendor can serve the ordinary, non-template route.
+      // Zero calls alone could mean the selection was refused.
       expect(execution).toMatchObject({
         providerId,
         modelId,
         recipient: descriptor.recipient,
         remoteProcessing: true,
       });
-      // Today's API selection binds an ordinary provider, not an owned native
-      // template slot. This is not proof of a future API template admission.
+      // Ordinary API selection must not establish native template admission.
       expect(
         captureNativeConversationSelectionWitness()?.(providerId, 'template'),
       ).toBeNull();
-      // The saved pair and credential select text without a model-list GET.
       expect(catalogReads).toBe(0);
       const opening = routedVisitRequests.some(
         candidate => candidate === request,

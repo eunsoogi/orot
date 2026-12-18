@@ -9,7 +9,9 @@ jest.mock('../../agent/execution/settingsConsentCredential', () => ({
 }));
 jest.mock('../voiceSettingsStore', () => ({
   voiceSettingsStore: {
+    accountStatus: jest.fn(),
     accountRevisionMatches: jest.fn(),
+    loadMenuResponsesCatalogProof: jest.fn(),
     liveCredentials: jest.fn(),
     loadCommittedVoicePair: jest.fn(),
     stageVoicePair: jest.fn(),

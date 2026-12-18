@@ -46,7 +46,9 @@ jest.mock('../../voiceSettings/voiceSettingsStore', () => ({
   voiceSettingsStore: {
     load: jest.fn(),
     subscribe: () => () => {},
+    accountStatus: jest.fn(),
     accountRevisionMatches: jest.fn(),
+    loadMenuResponsesCatalogProof: jest.fn(),
     liveCredentials: jest.fn(),
     loadCommittedVoicePair: jest.fn(),
     stageVoicePair: jest.fn(),

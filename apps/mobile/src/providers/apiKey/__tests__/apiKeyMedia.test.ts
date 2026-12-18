@@ -30,16 +30,13 @@ function fixture(
             }),
           ],
         }
-      : {
-          models: [
-            {
-              name: supported ? 'models/gemini-4-hydrogen' : 'models/unknown',
-              supportedGenerationMethods: ['generateContent'],
-            },
-          ],
-        },
+      : { models: [httpFixtures.syntheticGeminiCatalogModel()] },
   );
-  const model = catalog!.models[0]!;
+  const listed = catalog!.models[0]!;
+  const model =
+    id === 'gemini-api' && !supported
+      ? httpFixtures.syntheticGeminiWithoutPhoto(listed)
+      : listed;
   const http = httpFixtures.syntheticApiHttp(reply);
   const requestKey = jest.fn(async () => 'synthetic-key');
   const provider = createApiKeyLanguageModelProvider({

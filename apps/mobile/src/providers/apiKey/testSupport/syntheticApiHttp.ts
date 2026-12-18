@@ -2,6 +2,7 @@ import type {
   ApiHttpRequest,
   ApiHttpResponse,
   ApiHttpTransport,
+  ApiModelSummary,
 } from '../apiKeyProviderTypes';
 import { ApiConnectionError } from '../apiKeyHttp';
 
@@ -34,6 +35,29 @@ export function syntheticAnthropicModel(
   metadata: Record<string, unknown> = {},
 ) {
   return { id, type: 'model', lifecycle: 'active', ...metadata };
+}
+
+/** A documented model ID paired with only synthetic account catalog data. */
+export function syntheticGeminiCatalogModel(
+  metadata: Record<string, unknown> = {},
+) {
+  return {
+    name: 'models/gemini-4-hydrogen',
+    supportedGenerationMethods: ['generateContent'],
+    ...metadata,
+  };
+}
+
+/** A receiver-only negative control, not an unverified Catalog API model. */
+export function syntheticGeminiWithoutPhoto(
+  model: ApiModelSummary,
+): ApiModelSummary {
+  const { id, displayName, contextWindowTokens } = model;
+  return {
+    id,
+    displayName,
+    ...(contextWindowTokens === undefined ? {} : { contextWindowTokens }),
+  };
 }
 
 export const syntheticAnthropicKey = 'synthetic-anthropic-key-000';

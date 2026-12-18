@@ -10,6 +10,7 @@ import { apiKeyConnectionError } from '../useApiKeyAccount';
 import {
   syntheticAnthropicModel,
   syntheticApiHttp,
+  syntheticGeminiCatalogModel,
 } from '../testSupport/syntheticApiHttp';
 
 const catalogs = {
@@ -23,11 +24,9 @@ const catalogs = {
   },
   'gemini-api': {
     models: [
-      {
-        name: 'models/gemini-synthetic',
-        displayName: 'Gemini Synthetic',
-        supportedGenerationMethods: ['generateContent'],
-      },
+      syntheticGeminiCatalogModel({ displayName: 'Gemini Synthetic' }),
+      // Membership without documented feature evidence does not add a model.
+      syntheticGeminiCatalogModel({ name: 'models/gemini-unattested' }),
     ],
   },
 };

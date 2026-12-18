@@ -1,3 +1,4 @@
+import { syntheticPlanCatalog } from './syntheticPlanCatalog';
 import * as credentials from '../../../providers/chatGPTConsentIdentity';
 import { mayHaveConversationCheckpoint } from '../../../ragConversation/conversationCheckpointInterruption';
 import { installFixtureNativeSelection } from './conversationReceiptFixturePlatform';
@@ -197,6 +198,11 @@ export function createReceiptTestApp(
     isCurrent: credentials.chatGPTCredentialMutation.capture()!,
     subscribe: credentials.chatGPTCredentialMutation.subscribe,
   });
+  syntheticPlanCatalog(
+    account.issuedClientID,
+    () => [model],
+    'receipt-fixture',
+  );
   if (warm) installFixtureNativeSelection(selectedAi, loadAccountSummary);
   const services = createAiFeatureServices(
     { authorize },
