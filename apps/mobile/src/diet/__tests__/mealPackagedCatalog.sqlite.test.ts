@@ -95,7 +95,7 @@ test.each([
         ['새우깡', 'shrimp'],
         ['콘스낵', null],
         ['별빛크런치', 'other-processed'],
-        ['달빛크런치', null],
+        ['달빛크런치', 'divided-first'],
       ]);
       expect(saved?.meal.menuItems[0]).toMatchObject({
         nameSource: 'ai',

@@ -54,7 +54,7 @@ test.each(['manual', 'registration'] as const)(
 );
 
 test.each(['manual', 'registration'] as const)(
-  '%s does not infer a packaged candidate’s maker from a corrected spelling',
+  '%s links a close compatible reference without changing the recognized producer',
   async trigger => {
     const makerFood = ['maker-tofu', '두부', 3, 35000] as const;
     const run = await printedMeal(trigger, {
@@ -78,10 +78,10 @@ test.each(['manual', 'registration'] as const)(
       const items = (await run.saved())!.meal.menuItems;
       expect(items).toMatchObject([
         {
-          name: '두푸',
-          foodRef: null,
-          nutritionSource: null,
-          nutrientsPerServing: emptyMealNutrients(),
+          name: '두부',
+          foodRef: { code: makerFood[0], kind: 'official_db' },
+          nutritionSource: 'official_db',
+          nutrientsPerServing: { energyKcal: 105 },
         },
         { name: '가지', foodRef: { code: baseFood[1][0] } },
       ]);

@@ -79,20 +79,6 @@ export function matchesMealProductLabel(
   return wantedForm === itemForm;
 }
 
-/** Photo similarity can repair spelling, but cannot infer a producer from
- * the catalog row alone. Require the exact label or existing maker proof;
- * the manual picker and independently verified printed products are separate. */
-export function matchesAutomaticCatalogIdentity(
-  name: string,
-  food: NutritionReferenceFood,
-  brand?: string,
-): boolean {
-  return brand
-    ? matchesMealProductLabel(name, brand, food)
-    : food.manufacturer === null ||
-        mealProductKey(name) === mealProductKey(food.name);
-}
-
 export function mealCatalogLabelQueries(name: string): readonly string[] {
   const key = mealProductKey(name);
   if (/오징어젓갈/u.test(foodSearchName(name))) return ['오징어젓'];

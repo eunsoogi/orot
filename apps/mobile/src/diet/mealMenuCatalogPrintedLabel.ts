@@ -5,12 +5,18 @@ import { productLabelHintSeparator } from './mealMenuCatalogLabel';
 import { reviewPrintedProductClaim } from './mealMenuCatalogPrintedClaim';
 import {
   exactPrintedIdentities,
+  matchesPrintedPackageAmount,
   printedLabelKey as labelKey,
+  mostSimilarCompatiblePrintedProduct,
   sharePrintedCatalogReads,
   withoutPrintedPackageWeight,
   type SearchPrintedProduct,
 } from './mealMenuCatalogPrintedIdentity';
-import { verifySinglePhotoPackage } from './mealMenuCatalogVerifySinglePhoto';
+import {
+  isExactPrintedMakerTitle,
+  verifiedPrintedReferenceItem,
+  verifySinglePhotoPackage,
+} from './mealMenuCatalogVerifySinglePhoto';
 import { catalogSimilarity } from './mealMenuCatalogSimilarity';
 import type { MealPhotoPackageLabelGroup } from './mealPhotoPackageEvidence';
 
@@ -27,13 +33,14 @@ export type PrintedMealCatalogEvidence = {
 type PrintedLabel = {
   readonly label: string;
   readonly refines: boolean;
+  readonly measured?: true;
 };
 
 function printedLabelForFood(
   anchor: string,
   groups: readonly MealPhotoPackageLabelGroup[],
 ): PrintedLabel | 'ambiguous' | undefined {
-  const labels = new Map<string, { label: string; direct: boolean }>();
+  const labels = new Map<string, PrintedLabel>();
   let exact: string | undefined;
   for (const group of groups) {
     for (const line of group.lines) {
@@ -43,7 +50,11 @@ function printedLabelForFood(
       const kindWithPrintedSize = key !== head && head.endsWith(anchor);
       if (key === anchor) exact ??= line;
       else if (direct || kindWithPrintedSize)
-        labels.set(key, { label: line, direct });
+        labels.set(key, {
+          label: line,
+          refines: direct,
+          ...(kindWithPrintedSize ? { measured: true } : {}),
+        });
     }
   }
   if (!labels.size && !exact) return;
@@ -54,11 +65,7 @@ function printedLabelForFood(
     // distinct exact official SKUs before ordinary ranking can select one.
     return { label: exact, refines: false };
   }
-  const candidate = labels.values().next().value!;
-  // Printed weight can warn of a rival; don't infer a serving from it.
-  return candidate.direct
-    ? { label: candidate.label, refines: true }
-    : 'ambiguous';
+  return labels.values().next().value;
 }
 
 async function uniqueMealProductFromPrintedLabel(
@@ -72,26 +79,72 @@ async function uniqueMealProductFromPrintedLabel(
   if (anchor.length < 2 || !current()) return;
   const printed = printedLabelForFood(anchor, evidence.groups);
   if (!printed || printed === 'ambiguous') return printed;
-  const result = await exactPrintedIdentities(
-    printed.label,
-    search,
-    current,
-    anchor.length,
+  // A confirmed manufacturer can be indexed separately from its product.
+  const minimumLength = confirmedClaim ? 2 : anchor.length;
+  const lookup = (label: string) =>
+    exactPrintedIdentities(label, search, current, minimumLength);
+  const result = await lookup(
+    printed.measured
+      ? withoutPrintedPackageWeight(printed.label)
+      : printed.label,
   );
   if (!current()) return;
   // An unavailable or full page cannot prove one official product.
   if (!result?.complete) return 'ambiguous';
-  if (!printed.refines && confirmedClaim && result.matches.size > 1)
-    return 'ambiguous';
-  const candidates = [...result.matches.values()].filter(
-    food =>
-      labelKey(food.name).endsWith(anchor) &&
-      catalogSimilarity(recognized, { ...food, manufacturer: null }),
-  );
-  if (candidates.length > 1) return 'ambiguous';
-  // A plain OCR echo is not a claimed product. An exact visible maker +
-  // title confirming the product claim can retain only its one proven SKU.
-  return printed.refines || confirmedClaim ? candidates[0] : undefined;
+  const matchesAnchor = (food: NutritionReferenceFood) =>
+    isExactPrintedMakerTitle(food, recognized) ||
+    (labelKey(food.name).endsWith(anchor) &&
+      catalogSimilarity(recognized, { ...food, manufacturer: null }));
+  if (printed.measured) {
+    // Official rows can store weight in the title or only in package metadata.
+    const literal = await lookup(printed.label);
+    if (!current()) return;
+    if (!literal?.complete) return 'ambiguous';
+    const products = new Map([...result.matches, ...literal.matches]);
+    const eligible = [...products.values()].filter(food =>
+      matchesPrintedPackageAmount(printed.label, food),
+    );
+    const scored = eligible
+      .map(food => ({
+        original: food,
+        comparable: { ...food, name: withoutPrintedPackageWeight(food.name) },
+      }))
+      .filter(({ comparable }) => matchesAnchor(comparable));
+    if (scored.length === 1) return scored[0]?.original;
+    const best = mostSimilarCompatiblePrintedProduct(
+      recognized,
+      scored.map(({ comparable }) => comparable),
+      printed.label,
+    );
+    // Selection retains the original catalogue row; display is resolved separately.
+    return (
+      scored.find(({ comparable }) => comparable === best)?.original ??
+      'ambiguous'
+    );
+  }
+  const candidates = [...result.matches.values()].filter(matchesAnchor);
+  let best: NutritionReferenceFood | undefined = candidates[0];
+  if (
+    candidates.length > 1 ||
+    (confirmedClaim && !printed.refines && result.matches.size > 1)
+  ) {
+    best =
+      candidates.length === result.matches.size
+        ? mostSimilarCompatiblePrintedProduct(
+            recognized,
+            candidates,
+            printed.label,
+          )
+        : undefined;
+    if (!best) return 'ambiguous';
+  }
+  // A plain OCR echo can corroborate compatibility, but ordinary ranking
+  // still owns the choice when no package claim is confirmed.
+  return printed.refines ||
+    confirmedClaim ||
+    (best && isExactPrintedMakerTitle(best, recognized))
+    ? best
+    : undefined;
 }
 
 /** Verify visual claims before model hints, ordinary matching or history
@@ -127,7 +180,12 @@ export async function printedMealCatalog(
       else if (correction === 'catalog-package-unverified')
         evidence.withhold(keyForName(name), 'package-only');
       else {
-        const verified = correction.sku && toItem(correction.sku);
+        const verified = verifiedPrintedReferenceItem(
+          correction.sku,
+          name,
+          evidence.groups,
+          toItem,
+        );
         matches.set(
           keyForName(name),
           verified ?? manualMenuItem(correction.name),
@@ -180,7 +238,12 @@ export async function printedMealCatalog(
       evidence.withhold(keyForName(name));
       continue;
     }
-    const item = food && toItem(food);
+    const item = verifiedPrintedReferenceItem(
+      food,
+      name,
+      relevant.groups,
+      toItem,
+    );
     if (item) matches.set(keyForName(name), item);
   }
   return matches;

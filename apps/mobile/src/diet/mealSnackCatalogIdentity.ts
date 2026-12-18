@@ -234,7 +234,3 @@ export function isGenericPackagedSnack(name: string) {
     mealProductKey(name),
   );
 }
-
-export function packagedCatalogManufacturer(food: NutritionReferenceFood) {
-  return removeCompany(food.manufacturer ?? '');
-}

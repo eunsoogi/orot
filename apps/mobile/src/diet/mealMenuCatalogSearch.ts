@@ -2,10 +2,39 @@ import type { MealMenuItem } from '@orot/domain';
 import { foodSearchName } from '../nutritionReference/foodSearchName';
 import { NUTRITION_REFERENCE_RESULT_LIMIT } from '../nutritionReference/nutritionReferenceQuery';
 import type { ManualNutritionReferenceSearch } from '../nutritionReference/manualNutritionReferenceSearch';
+import {
+  manualMealManufacturerKey,
+  mealProductKey,
+} from './mealMenuCatalogLabel';
+import { distance } from './mealMenuCatalogSimilarity';
 import type {
   NutritionReferenceFood,
   NutritionReferenceSearch,
 } from '../nutritionReference/nutritionReferenceSearch';
+
+/** A selected catalog reference does not establish an unseen manufacturer
+ * or variant. Retain the detected name unless the catalog changes only its
+ * spelling, the producer was claimed, or the reference has no producer. */
+export function automaticCatalogDisplayName(
+  recognized: string,
+  referenceName: string,
+  food: NutritionReferenceFood,
+  brand: string | undefined,
+  verifiedProduct: boolean,
+) {
+  if (brand || food.manufacturer === null) return referenceName;
+  const detected = mealProductKey(recognized);
+  const reference = mealProductKey(referenceName);
+  const maker = manualMealManufacturerKey(food.manufacturer);
+  if (maker && reference.includes(maker) && !detected.includes(maker))
+    return recognized;
+  return verifiedProduct ||
+    detected === reference ||
+    ([...detected].length === [...reference].length &&
+      distance(detected, reference) <= 2)
+    ? referenceName
+    : recognized;
+}
 
 export function mealMenuCatalogSearch(
   reference: Pick<NutritionReferenceSearch, 'search'>,

@@ -1,3 +1,4 @@
+import type { MealMenuItem } from '@orot/domain';
 import type { NutritionReferenceFood } from '../nutritionReference/nutritionReferenceSearch';
 import { productLabelHintSeparator } from './mealMenuCatalogLabel';
 import {
@@ -7,10 +8,13 @@ import {
 import {
   exactPrintedIdentities,
   matchesExactPrintedLabel,
+  matchesPrintedPackageAmount,
+  mostSimilarCompatiblePrintedProduct,
   printedFoodIdentity,
   printedLabelKey,
   printedLabelWords,
   printedManufacturerTitleKeys,
+  withoutPrintedPackageWeight,
   type SearchPrintedProduct,
 } from './mealMenuCatalogPrintedIdentity';
 import type { MealPhotoPackageLabelGroup } from './mealPhotoPackageEvidence';
@@ -32,6 +36,73 @@ function namedPackageLabel(label: string, food: NutritionReferenceFood) {
     makers.some(maker => maker.startsWith(retail)) &&
     shown.startsWith(retail)
   );
+}
+
+/** A claimed display title matches the exact structured producer and catalog
+ * title. Only callers with current complete literal photo evidence may use it. */
+export function isExactPrintedMakerTitle(
+  food: NutritionReferenceFood,
+  title: string,
+) {
+  const maker = printedManufacturerTitleKeys(food.manufacturer)[0];
+  return (
+    maker !== undefined &&
+    maker + printedLabelKey(withoutPrintedPackageWeight(food.name)) ===
+      printedLabelKey(withoutPrintedPackageWeight(title))
+  );
+}
+
+/** Render only what the current complete photo already proved. Keep the
+ * catalog object/serving unchanged; a vetted package weight is not a name. */
+function verifiedPrintedReferenceName(
+  food: NutritionReferenceFood,
+  referenceName: string,
+  recognized: string,
+  groups: readonly MealPhotoPackageLabelGroup[],
+): string {
+  const lines = groups.flatMap(group =>
+    group.complete
+      ? group.lines.filter(line => matchesPrintedPackageAmount(line, food))
+      : [],
+  );
+  if (
+    isExactPrintedMakerTitle(food, recognized) &&
+    lines.some(
+      line =>
+        printedLabelKey(withoutPrintedPackageWeight(line)) ===
+        printedLabelKey(recognized),
+    )
+  )
+    return recognized;
+  const title = withoutPrintedPackageWeight(referenceName);
+  if (
+    title !== referenceName.normalize('NFKC') &&
+    lines.some(line => {
+      const withoutWeight = withoutPrintedPackageWeight(line);
+      return (
+        withoutWeight !== line.normalize('NFKC') &&
+        (printedLabelKey(withoutWeight) === printedLabelKey(title) ||
+          isExactPrintedMakerTitle(food, withoutWeight))
+      );
+    })
+  )
+    return title.trimEnd() || referenceName;
+  return referenceName;
+}
+
+export function verifiedPrintedReferenceItem(
+  food: NutritionReferenceFood | undefined,
+  recognized: string,
+  groups: readonly MealPhotoPackageLabelGroup[],
+  toItem: (food: NutritionReferenceFood) => MealMenuItem | undefined,
+) {
+  const item = food && toItem(food);
+  return item && food
+    ? {
+        ...item,
+        name: verifiedPrintedReferenceName(food, item.name, recognized, groups),
+      }
+    : undefined;
 }
 
 /** Deferred local verification affects only candidates that would attach
@@ -118,7 +189,13 @@ export async function verifySinglePhotoPackage(
     for (const label of group.lines) labels.set(printedLabelKey(label), label);
   // The current route already knows how to retain a confirmed original and
   // decline same-form rivals. Never substitute another item in that situation.
-  if (labels.has(shown)) return canReplace ? 'matching' : undefined;
+  if (
+    labels.has(shown) ||
+    [...labels.values()].some(
+      label => printedLabelKey(withoutPrintedPackageWeight(label)) === shown,
+    )
+  )
+    return canReplace ? 'matching' : undefined;
   for (const label of labels.values()) {
     const visible = await exactPrintedIdentities(label, search, current);
     if (!current()) return;
@@ -157,10 +234,14 @@ export async function verifySinglePhotoPackage(
     products.map(food => printedLabelKey(food.name)),
   );
   if (productNames.size !== 1) return 'withhold';
-  // Official sources can contain several sizes or source records with
-  // exactly the same visible title. Correct the title, not made-up nutrition.
+  const name = products.map(food => food.name).sort()[0]!;
+  // Same-title references from multiple makers can be equally compatible.
+  // Keep the corrected title alone when their actual package descriptors differ.
   return {
-    name: products.map(food => food.name).sort()[0]!,
-    sku: products.length === 1 ? products[0] : undefined,
+    name,
+    sku:
+      products.length === 1
+        ? products[0]
+        : mostSimilarCompatiblePrintedProduct(name, products),
   };
 }

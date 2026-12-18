@@ -3,7 +3,7 @@ import type { ManualNutritionReferenceSearch } from '../nutritionReference/manua
 import { foodSearchName } from '../nutritionReference/foodSearchName';
 import {
   ambiguousProductBrand,
-  matchesAutomaticCatalogIdentity,
+  matchesMealProductLabel,
   matchesExplicitNutritionVariant,
   productLabelHintSeparator,
 } from './mealMenuCatalogLabel';
@@ -19,7 +19,6 @@ import {
   mealSnackAlternateQuery,
   mealSnackCatalogQuery,
   mealSnackCatalogScore,
-  packagedCatalogManufacturer,
 } from './mealSnackCatalogIdentity';
 import {
   sameExampleReference,
@@ -31,6 +30,7 @@ import {
   type PrintedMealCatalogEvidence,
 } from './mealMenuCatalogPrintedLabel';
 import {
+  automaticCatalogDisplayName,
   genericLiquidCoffee,
   mealMenuCatalogAlternatives,
   mealMenuCatalogSearch,
@@ -81,17 +81,8 @@ function rank(
   const rolls = foodSearchName(name).endsWith('김밥');
   const seen = new Set<string>();
   const exactKey = foodSearchName(baseName);
-  const exactProducers = new Set(
-    foods
-      .filter(
-        food =>
-          food.kind === 'processed' && foodSearchName(food.name) === exactKey,
-      )
-      .map(packagedCatalogManufacturer)
-      .filter(Boolean),
-  );
-  const needsProductProof =
-    !brand && (isGenericPackagedSnack(baseName) || exactProducers.size > 1);
+  // Generic category labels do not identify a packaged product or flavor.
+  const needsProductProof = !brand && isGenericPackagedSnack(baseName);
   for (const food of foods) {
     if (seen.has(food.code)) continue;
     seen.add(food.code);
@@ -108,7 +99,7 @@ function rank(
         (food.manufacturer !== null || foodSearchName(food.name) !== exactKey)
       )
         continue;
-      if (!matchesAutomaticCatalogIdentity(name, food, brand)) continue;
+      if (brand && !matchesMealProductLabel(name, brand, food)) continue;
       if (!matchesExplicitNutritionVariant(baseName, food)) continue;
       const candidate = brand ? { ...food, manufacturer: null } : food;
       const anchor = catalogSimilarity(baseName, candidate);
@@ -118,14 +109,23 @@ function rank(
     const item = catalogServing(food);
     if (!item) continue;
     const score = match + (rolls && item.servingUnit === 'g' ? 2 : 0);
+    const visibleName = automaticCatalogDisplayName(
+      baseName,
+      item.name,
+      food,
+      brand,
+      snack !== undefined,
+    );
+    const selected = { score, item: { ...item, name: visibleName } };
     // Do not replace a tie: keep the ordering from the existing catalog.
-    if (!best || score > best.score) best = { score, item };
+    if (!best || score > best.score) best = selected;
     if (prefer && sameExampleReference(item.foodRef, prefer))
-      learned = { score, item };
+      learned = selected;
   }
-  // The historical identity must pass this same text ranker and cannot
-  // displace a high-confidence result for another food.
-  return learned && (!best || best.score < 110) ? learned : best;
+  // An owned example can settle a text tie, but cannot make a lower match win.
+  return learned && best && best.score < 110 && learned.score === best.score
+    ? learned
+    : best;
 }
 
 /** Match locally after the photo responder, storing the catalog's reference

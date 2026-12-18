@@ -1,15 +1,40 @@
 import { foodSearchName } from '../nutritionReference/foodSearchName';
 import { NUTRITION_REFERENCE_RESULT_LIMIT } from '../nutritionReference/nutritionReferenceQuery';
 import type { NutritionReferenceFood } from '../nutritionReference/nutritionReferenceSearch';
+import { catalogSimilarity } from './mealMenuCatalogSimilarity';
 
 export type SearchPrintedProduct = (
   query: string,
   manufacturer?: string,
 ) => Promise<readonly NutritionReferenceFood[]>;
-
 const packageAmount = /\s*\d+(?:[.,]\d+)?\s*(?:ml|kg|g|l|밀리리터|그램)\s*$/iu;
+const comparableLabelField = (value: string | null) =>
+  value?.normalize('NFKC').replace(/\s+/gu, '').toLowerCase() ?? null;
+
+/** Interpret only a complete trailing package measure or a group containing
+ * nothing else. A bracketed flavor/variant is still part of the title. */
+function printedPackageMeasure(line: string) {
+  const normalized = line.normalize('NFKC');
+  const group = /\s*\(([^()]*)\)\s*$/u.exec(normalized);
+  const measured = packageAmount.exec(group ? group[1]! : normalized);
+  if (!measured || (group && measured[0].trim() !== group[1]!.trim()))
+    return undefined;
+  return {
+    title: normalized.slice(0, group?.index ?? measured.index),
+    amount: comparableLabelField(measured[0]),
+  };
+}
+
 export const withoutPrintedPackageWeight = (line: string) =>
-  line.normalize('NFKC').replace(packageAmount, '');
+  printedPackageMeasure(line)?.title ?? line.normalize('NFKC');
+
+export function matchesPrintedPackageAmount(
+  label: string,
+  food: NutritionReferenceFood,
+): boolean {
+  const measure = printedPackageMeasure(label);
+  return !measure || measure.amount === comparableLabelField(food.foodWeight);
+}
 
 // Parenthesized flavor words can be part of the official printed name.
 export const printedLabelWords = (line: string) =>
@@ -61,6 +86,54 @@ export const printedFoodIdentity = (food: NutritionReferenceFood) =>
     food.nutrientBasis,
     food.nutrients,
   ]);
+
+/** A full printed title can name a product supplied by several makers.
+ * Rank eligible references without claiming the manufacturer or amount eaten.
+ * A known package qualifier constrains the candidate; equally strong rows
+ * with conflicting reference measures cannot establish a single source. */
+export function mostSimilarCompatiblePrintedProduct(
+  recognized: string,
+  foods: readonly NutritionReferenceFood[],
+  printedLabel = recognized,
+): NutritionReferenceFood | undefined {
+  const first = foods[0];
+  if (!first || foods.length < 2) return;
+  const fields = ['foodWeight', 'servingReference', 'nutrientBasis'] as const;
+  const title = comparableLabelField(first.name);
+  const makers = new Set<string>();
+  let best: NutritionReferenceFood | undefined;
+  let bestScore = 0;
+  let conflictingMeasures = false;
+  for (const food of foods) {
+    const maker = printedLabelKey(printedManufacturer(food.manufacturer) ?? '');
+    if (
+      !maker ||
+      food.dataVersion !== first.dataVersion ||
+      comparableLabelField(food.name) !== title
+    )
+      return;
+    makers.add(maker);
+    if (!matchesPrintedPackageAmount(printedLabel, food)) continue;
+    const score = catalogSimilarity(recognized, food);
+    if (score > bestScore) {
+      best = food;
+      bestScore = score;
+      conflictingMeasures = false;
+    } else if (
+      score === bestScore &&
+      best &&
+      fields.some(
+        field =>
+          comparableLabelField(food[field]) !==
+          comparableLabelField(best![field]),
+      )
+    ) {
+      conflictingMeasures = true;
+    }
+    // Compatible ties keep the first row from the exact stable catalog order.
+  }
+  return makers.size > 1 && !conflictingMeasures ? best : undefined;
+}
 
 /** Deduplicate the bounded local queries within this one completed photo
  * request only. No labels or results are persisted or used by another run. */
