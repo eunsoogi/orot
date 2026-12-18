@@ -41,23 +41,38 @@ function requestDays(period: WorkoutPeriodWitness, timeZone: string) {
   return days.length <= 33 ? days : [];
 }
 
+/** Native compensated sums can yield a mean just outside the measured range
+ * after division. Correct only machine-scale roundoff. */
+export function boundedWorkoutMean(
+  minimum: number,
+  nativeMean: number,
+  maximum: number,
+) {
+  const mean = Math.min(maximum, Math.max(minimum, nativeMean));
+  return Math.abs(nativeMean - mean) <= Math.abs(mean) * Number.EPSILON
+    ? mean
+    : undefined;
+}
+
 function statistics(
   value: Partial<WorkoutDayStatistics>,
 ): WorkoutDayStatistics | null {
-  const { minimum, mean, maximum, sampleCount } = value;
-  return typeof minimum === 'number' &&
-    typeof mean === 'number' &&
-    typeof maximum === 'number' &&
-    [minimum, mean, maximum].every(Number.isFinite) &&
-    minimum > 0 &&
-    minimum <= mean &&
-    mean <= maximum &&
-    typeof sampleCount === 'number' &&
-    Number.isSafeInteger(sampleCount) &&
-    sampleCount > 0 &&
-    (sampleCount !== 1 || (minimum === mean && mean === maximum))
-    ? { minimum, mean, maximum, sampleCount }
-    : null;
+  const { minimum, mean: nativeMean, maximum, sampleCount } = value;
+  if (
+    typeof minimum !== 'number' ||
+    typeof nativeMean !== 'number' ||
+    typeof maximum !== 'number' ||
+    ![minimum, nativeMean, maximum].every(Number.isFinite) ||
+    minimum <= 0 ||
+    minimum > maximum ||
+    typeof sampleCount !== 'number' ||
+    !Number.isSafeInteger(sampleCount) ||
+    sampleCount < 1 ||
+    (sampleCount === 1 && (minimum !== nativeMean || nativeMean !== maximum))
+  )
+    return null;
+  const mean = boundedWorkoutMean(minimum, nativeMean, maximum);
+  return mean === undefined ? null : { minimum, mean, maximum, sampleCount };
 }
 
 /** Chart only a proved partition of the very same admitted quantities as the headline.
