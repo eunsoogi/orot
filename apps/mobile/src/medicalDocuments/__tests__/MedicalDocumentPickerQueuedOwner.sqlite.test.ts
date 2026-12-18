@@ -40,15 +40,14 @@ test.each(['files', 'photos'] as const)(
         });
       const occupied = serializeFileOperation(() => blocked.promise);
       try {
-        const selected = service.selectDocument(source);
-        const rejected = expect(selected).rejects.toMatchObject({
-          code: 'IMPORT_FAILED',
-        });
+        const settled = Promise.allSettled([service.selectDocument(source)]);
         await queued.promise;
         current = false;
         blocked.resolve();
         await occupied;
-        await rejected;
+        expect(await settled).toMatchObject([
+          { status: 'rejected', reason: { code: 'IMPORT_FAILED' } },
+        ]);
         expect(nativeReconcile).not.toHaveBeenCalled();
         expect(nativePicker).not.toHaveBeenCalled();
         expect(photoPicker).not.toHaveBeenCalled();
