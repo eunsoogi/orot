@@ -29,7 +29,7 @@ function useDietDecisionsCatalog(enabled: boolean) {
     owner.current = controller;
     async function sync(revision: number, current: () => boolean) {
       const stamp = ++projection.current;
-      const catalog = await readOpenAiDecisionsWitness(revision);
+      const catalog = await readOpenAiDecisionsWitness(revision, 'adoption');
       if (stamp !== projection.current || !current()) return;
       const option =
         catalog &&
@@ -96,7 +96,10 @@ function useDietDecisionsCatalog(enabled: boolean) {
         !voice.accountRevisionMatches(account.revision)
       )
         return;
-      const catalog = await readOpenAiDecisionsWitness(result.revision);
+      const catalog = await readOpenAiDecisionsWitness(
+        result.revision,
+        'adoption',
+      );
       if (!current()) return;
       const option =
         catalog &&
