@@ -154,7 +154,7 @@ export async function resolveSelectedAiProvider(
         return await savedText(selection, selectionStore, api, options);
       const loaded = await (
         options.loadApiKeyOptions ?? loadApiKeyCatalogOptions
-      )(api);
+      )(api, { lifecyclePurpose: 'saved' });
       const ready = readySelection(selection, loaded.options);
       const current = selectionWitness ?? (() => !!options.selectionStore);
       if (ready.status === 'ready')

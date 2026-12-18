@@ -118,6 +118,8 @@ export async function selectCurrentDailyReportFacts(
             runId,
             snapshot,
             factSourceIndexes: prepared.factSourceIndexes,
+            alreadyProjectedObservationIndexes:
+              prepared.alreadyProjectedObservationIndexes,
             links: input.links,
             day: calendar.context,
             data: input.data,
@@ -212,7 +214,11 @@ export async function selectCurrentDailyReportFacts(
       'daily_report_data_retry_projection',
       request.signal,
       () =>
-        prepareDailyReportFacts(input, request, calendar, snapshot, external),
+        prepareDailyReportFacts(
+          { input, request, calendar, external },
+          snapshot,
+          selected,
+        ),
     );
   }
   return {

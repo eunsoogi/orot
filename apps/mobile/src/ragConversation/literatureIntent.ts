@@ -1,3 +1,9 @@
+import {
+  isUnavailableLiteratureCoverage,
+  type EvidenceBatch,
+} from '@orot/agent-runtime';
+import { conversationIntentRequests } from '../aiFeatures/integration/conversationIntent';
+
 // Only explicit literature requests use this route; a past mention is not a request to search.
 const koreanSource = /문헌|논문|학술\s*자료|연구\s*결과/u;
 const koreanAction = /설명|요약|찾|검색|알려|분석|비교|근거|무엇|어떤|보여/u;
@@ -26,10 +32,24 @@ export function requestsLiteratureExplanation(question: string): boolean {
   );
 }
 
+/** Only the exact stock local-record report request treats literature as optional. */
+export function optionalPossibilityLiteratureRequest(
+  question: string | undefined,
+  intent: unknown,
+): boolean {
+  return (
+    intent === 'possibilities' &&
+    question === conversationIntentRequests.possibilities
+  );
+}
+
 /** Only an explicit social response to a non-literature request may omit evidence. */
 export function isEvidenceIndependentConversation(
   value: unknown,
-  input: { request: string },
+  input: {
+    request: string;
+    evidence?: Pick<EvidenceBatch, 'coverage'>;
+  },
 ): boolean {
   return (
     typeof value === 'object' &&
@@ -37,6 +57,8 @@ export function isEvidenceIndependentConversation(
     !Array.isArray(value) &&
     'answerKind' in value &&
     value.answerKind === 'conversation' &&
-    !requestsLiteratureExplanation(input.request)
+    !requestsLiteratureExplanation(input.request) &&
+    // A known literature outage is never successful independent output.
+    !input.evidence?.coverage.some(isUnavailableLiteratureCoverage)
   );
 }

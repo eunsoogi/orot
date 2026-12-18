@@ -6,6 +6,9 @@ type PromptCacheStage =
 export type ModelStage =
   | 'consent_wait'
   | 'provider_wait'
+  | 'staged_consulted_scout_wait'
+  | 'staged_consulted_read_wait'
+  | 'staged_consulted_writer_wait'
   | 'evidence_check'
   | 'response_correction'
   | 'tool_search_wait'

@@ -2,11 +2,16 @@ import { isLiveResponsesBackend } from './liveResponsesSettingsIdentity';
 import { liveModel } from './liveVoicePreferences';
 import { apiCredentialMutation } from './voiceConsentIdentity';
 import { voiceSettingsStore } from './voiceSettingsStore';
+import type { ModelCatalogPurpose } from '../providers/modelCatalogLifecycle';
+import { openAiCatalogModelAllowed } from '../providers/openAiResponses/openAiResponsesCatalogPolicy';
 
 /** The shared successful account snapshot provides availability and lifecycle.
  * The existing Live and managed Responses contracts still define which routes
  * this app actually implements; catalog membership cannot grant microphone use. */
-export async function readOpenAiLiveCatalog(revision: number) {
+export async function readOpenAiLiveCatalog(
+  revision: number,
+  purpose: ModelCatalogPurpose = 'adoption',
+) {
   const owner = apiCredentialMutation.capture();
   if (!owner) return;
   const catalog =
@@ -20,7 +25,8 @@ export async function readOpenAiLiveCatalog(revision: number) {
   const current = (id: string) =>
     owner() &&
     (id === liveModel || isLiveResponsesBackend(id)) &&
-    catalog.isCurrent(id);
+    catalog.isCurrent(id) &&
+    openAiCatalogModelAllowed(id, purpose, catalog.shutdownDate?.(id));
   return { ids: catalog.ids.filter(current), current };
 }
 
@@ -29,13 +35,16 @@ export async function readOpenAiLivePairWitness(
   revision: number,
   speech: string,
   backend?: string,
+  purpose: ModelCatalogPurpose = 'saved',
 ) {
   if (
     speech !== liveModel ||
     (backend !== undefined && !isLiveResponsesBackend(backend))
   )
     return;
-  const catalog = await readOpenAiLiveCatalog(revision).catch(() => undefined);
+  const catalog = await readOpenAiLiveCatalog(revision, purpose).catch(
+    () => undefined,
+  );
   const current = () =>
     catalog?.current(speech) === true &&
     (backend === undefined || catalog.current(backend));

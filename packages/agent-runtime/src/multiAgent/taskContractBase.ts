@@ -1,6 +1,7 @@
 import type { TaskResponderInput } from './contracts';
 import type { EvidenceReference } from './evidenceContracts';
 import type { InitialToolResponseContract } from './initialToolResponseContract';
+import type { StagedConsultedResult } from './stagedConsultedFinal';
 
 /** Optional task hooks shared by every task contract, kept beside the main
  * contract so each concern stays in its own module. */
@@ -21,6 +22,10 @@ export interface TaskContractBase<TResult> extends InitialToolResponseContract {
   openBoundedSystemPrompt?(input: TaskResponderInput): string | undefined;
   /** Replace only the redundant closed-writer preamble; keep native/JSON schema guidance. */
   closedBoundedSystemPrompt?(input: TaskResponderInput): string | undefined;
+  /** Only a versioned closed local finalizer may attach its app-owned consulted sources. */
+  readonly stagedConsultedResult?: StagedConsultedResult;
+  /** When a bound local result failed the task presentation contract, rebuild from its evidence instead of echoing the bad example. */
+  omitRejectedResponseForInvalidResult?(reason: string): boolean;
   /** Whether the bound top-level citations include every reference the validated result relies on.
    * A miss gets the shared envelope correction once, then fails closed like other citation failures. */
   citationsCoverResult?(value: TResult, citations: readonly EvidenceReference[]): boolean;
