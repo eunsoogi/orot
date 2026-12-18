@@ -196,6 +196,7 @@ export async function commitObservedCommonPage(input: {
       ? () => input.anchorRecovery!.assertOwner()
       : undefined,
     mayRefresh,
+    inserts?.identity,
   );
   if (
     input.feature === 'heartRate' &&
@@ -206,15 +207,13 @@ export async function commitObservedCommonPage(input: {
   )
     notifyOverviewHeartRateImportCommitted();
   receipt?.publish();
-  // Same-feature edits/deletions already invalidate the chart through the
-  // protected removal receipt. Do not issue a second read for the same page.
-  if (
-    !retiredPeriod &&
-    deleted === 0 &&
-    recordsObservationAuthority(mayRefresh)
-  )
+  // A removal covers only the charts that accepted it. Other current charts
+  // can still need a new observation from the same committed page.
+  if (recordsObservationAuthority(mayRefresh))
     inserts?.publish(
       Boolean(
+        !retiredPeriod &&
+        deleted === 0 &&
         input.feature === 'heartRate' &&
         input.cursorToCommit &&
         input.deletedIds.size,

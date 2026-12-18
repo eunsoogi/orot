@@ -18,7 +18,11 @@ import {
 import { removedDerivedResults } from './removedDerivedResults';
 import { captureRecordsHealthKitRemoval } from './recordsObservationCommits';
 
-type Versions = { kind: string; facts: RemovedRowFacts[]; deleted: boolean };
+type Versions = {
+  kind: string;
+  facts: RemovedRowFacts[];
+  deleted: boolean;
+};
 const same = (a: RemovedRowFacts, b: RemovedRowFacts) =>
   JSON.stringify(a) === JSON.stringify(b);
 
@@ -41,10 +45,12 @@ export async function commitHealthKitChanges(
   onDeletionAnnounced?: () => void,
   requireCurrent?: () => void,
   mayRefreshCommitted?: () => boolean,
+  observationIdentity?: object,
 ): Promise<number> {
   const healthKitRemovalOwner = captureRecordsHealthKitRemoval(
     repository,
     mayRefreshCommitted,
+    observationIdentity,
   );
   const ids = new Map<string, string>();
   const versions = new Map<string, Versions>();

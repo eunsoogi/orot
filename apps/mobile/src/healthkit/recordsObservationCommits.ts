@@ -24,15 +24,10 @@ type Feature = keyof typeof heartCategories;
 type Time = readonly [start: number, end: number];
 type Owner = Readonly<{ database: SqlDatabase; current(): boolean }>;
 const owners = new WeakMap<object, Owner>();
-const signal =
-  createHealthKitImportCommitSignal<
-    [
-      owner: SqlDatabase,
-      feature: Feature,
-      times: readonly Time[],
-      unmirroredDeletion: boolean,
-    ]
-  >();
+// Only the exact removal receipt can prove it already covered a common commit.
+const companionChanges = new WeakMap<object, object>();
+type Change = [SqlDatabase, Feature, readonly Time[], boolean, object];
+const signal = createHealthKitImportCommitSignal<Change>();
 let clearEpoch = 0;
 subscribeLocalDataClear(() => clearEpoch++);
 
@@ -56,11 +51,12 @@ export function recordsObservationAuthority(owns?: () => boolean) {
 export function captureRecordsHealthKitRemoval(
   repository: object,
   owns?: () => boolean,
+  identity?: object,
 ) {
   const owner = owners.get(repository);
   if (!owner) return;
   const epoch = clearEpoch;
-  return {
+  const receipt = {
     database: owner.database,
     mayRefresh: () =>
       epoch === clearEpoch &&
@@ -68,6 +64,8 @@ export function captureRecordsHealthKitRemoval(
       owner.current() &&
       recordsObservationAuthority(owns),
   };
+  if (identity) companionChanges.set(receipt, identity);
+  return receipt;
 }
 
 export function captureRecordsObservationCommit(
@@ -79,9 +77,11 @@ export function captureRecordsObservationCommit(
   if (!owner?.current()) return;
   const epoch = clearEpoch;
   const times: Time[] = [];
+  const identity = {};
   const current = () =>
     epoch === clearEpoch && owners.get(repository) === owner && owner.current();
   return {
+    identity,
     record(row: RecordMap['health_observation']) {
       const start = Date.parse(row.effectiveAt);
       const end =
@@ -98,6 +98,7 @@ export function captureRecordsObservationCommit(
           feature as Feature,
           times,
           unmirroredDeletion,
+          identity,
         );
     },
   };
@@ -118,6 +119,7 @@ export function recordsChartImportScope(
   let claimed = false;
   let deferred: ReturnType<typeof subscribeToAppStateChanges> | undefined;
   let receiptScope = {};
+  const coveredChanges = new WeakSet<object>();
   const cancelDeferred = () => {
     deferred?.remove();
     deferred = undefined;
@@ -180,6 +182,8 @@ export function recordsChartImportScope(
       if (!removed) return foreground();
       if (owner?.database !== removed.database || !owner.current()) return null;
       if (!removed.mayRefresh()) return false;
+      const companion = companionChanges.get(removed);
+      if (companion) coveredChanges.add(companion);
       const source = owner;
       const receipt = {
         database: source.database,
@@ -216,8 +220,9 @@ export function recordsChartImportScope(
     },
     subscribe(reload: () => void, retire?: (foreground: boolean) => void) {
       return signal.subscribe(
-        (database, feature, times, unmirroredDeletion) => {
+        (database, feature, times, unmirroredDeletion, identity) => {
           if (owner?.database !== database || !owner.current()) return;
+          if (coveredChanges.has(identity)) return;
           const isWorkout = category === 'workout_heart_rate';
           const active = foreground();
           if (isWorkout && unmirroredDeletion) {
