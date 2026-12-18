@@ -1,8 +1,9 @@
-import type { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFixture';
+import type { SqlDatabase } from '@orot/storage';
 import type { NativeSettledTransaction } from '../nativeTransactionSettlement';
+import { guardedNativeDatabase } from '../protectedReadEpoch';
 
 export function fixtureReceipt(
-  f: ReturnType<typeof openOpSqliteFileQueue>,
+  f: { database: SqlDatabase },
   loseAfterCommit?: () => Error | undefined,
 ): NativeSettledTransaction {
   return async (work, observe) => {
@@ -18,6 +19,15 @@ export function fixtureReceipt(
       throw error;
     }
   };
+}
+
+/** Reuse the native capability while keeping test readers and their epochs unchanged. */
+export function ownedSqliteFixtureDatabase(database: SqlDatabase) {
+  return guardedNativeDatabase(
+    database,
+    undefined,
+    fixtureReceipt({ database }),
+  );
 }
 
 export function gate() {

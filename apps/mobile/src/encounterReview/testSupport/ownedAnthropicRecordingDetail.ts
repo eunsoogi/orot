@@ -20,6 +20,7 @@ import { loadApiKeyCatalogOptions } from '../../providers/apiKey/apiKeySelection
 import { syntheticAnthropicKey } from '../../providers/apiKey/testSupport/syntheticApiHttp';
 import { providerSelectionStore } from '../../providers/selection/keychainSelectionStore';
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
+import { ownedSqliteFixtureDatabase } from '../../storage/testSupport/nativeTransactionOwnershipFixture';
 import {
   openLocalAgentMemoryDatabase,
   openLocalStorage,
@@ -125,7 +126,9 @@ export async function withAnthropicRecordingDetail(
     const base = 'synthetic-anthropic-encounter';
     const sourceId = base + ':9';
     let database = guardedNativeDatabase(connection.database);
-    let repository = createRecordRepository(database);
+    const opensOwnedWriter = () =>
+      createRecordRepository(ownedSqliteFixtureDatabase(connection.database));
+    let repository = opensOwnedWriter();
     let grants = createSettingsConsentStorage(database);
     const authority = await bindSyntheticRecordingGrant(grants);
     const wireRepositories = () => {
@@ -195,7 +198,7 @@ export async function withAnthropicRecordingDetail(
           await view.unmount();
           connection.reopen();
           database = guardedNativeDatabase(connection.database);
-          repository = createRecordRepository(database);
+          repository = opensOwnedWriter();
           grants = createSettingsConsentStorage(database);
           wireRepositories();
           view = await mount();

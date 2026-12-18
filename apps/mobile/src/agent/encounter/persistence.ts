@@ -8,6 +8,7 @@ import {
 } from '@orot/agent-runtime';
 import type { EncounterApproval, EncounterPending } from '@orot/agent-runtime';
 import type { RecordRepository } from '@orot/storage';
+import { ownedTransactionCommit } from '../../storage/guardedRecordTransaction';
 import { readLongTranscriptReview } from './longTranscriptReviewRead';
 import { validateLongEncounterCandidates } from './validateLongEncounterCandidates';
 import { readEncounterTranscript } from './transcript';
@@ -32,6 +33,8 @@ export async function persistEncounterApproval(
   validateEncounterApproval(pending, approval);
   if (approval.decision !== 'approve')
     throw new Error('An explicit approval is required.');
+  if (readLong && (!requireCurrentSession || !reviewIsCurrent))
+    throw new Error('Long encounter writes require the owning review.');
   const reviewedAt = TimestampSchema.parse(approval.reviewedAt);
   // A completed remote page does not grant Save authority after its review owner retires.
   const checkCurrent = () => {
@@ -43,6 +46,12 @@ export async function persistEncounterApproval(
     checkCurrent();
     if (!sql)
       throw new Error('Encounter writes require a canonical SQL transaction.');
+    const commit = readLong ? ownedTransactionCommit(sql) : undefined;
+    if (readLong && !commit)
+      throw new Error('Long encounter writes require an owned transaction.');
+    // End the exact native transaction while this callback still owns it.
+    // Returning first would move COMMIT after the last in-process owner check.
+    const seal = () => (commit ? commit(checkCurrent) : checkCurrent());
     if (requireCurrentSession)
       await requireCurrentEncounterReviewSession(
         sql,
@@ -79,7 +88,7 @@ export async function persistEncounterApproval(
       for (const id of saved.recordIds)
         if (!(await writer.get('health_observation', id)))
           throw new Error('A confirmed encounter record was removed.');
-      checkCurrent();
+      seal();
       return saved.recordIds;
     }
     if (
@@ -127,8 +136,7 @@ export async function persistEncounterApproval(
       }),
       updatedAt: reviewedAt,
     });
-    // Cancellation before commit rolls back evidence, records and the replay receipt as one unit.
-    checkCurrent();
+    seal();
     return recordIds;
   });
 }
