@@ -1,16 +1,16 @@
 import { useRef } from 'react';
 import { useNavigationRouteRefresh } from '../navigation/navigationRouteRefresh';
 import type { GeneratedReportDetailPresentationState } from './GeneratedReportDetailPresentation';
-import type { GeneratedReportCitationSelection } from './types';
+import type { GeneratedReportSourceTarget } from './types';
 
 export type RefreshSelection = {
-  readonly prior?: GeneratedReportCitationSelection['target'];
+  readonly prior?: GeneratedReportSourceTarget;
   readonly keepVisible: boolean;
   readonly verify: () => Promise<boolean>;
   readonly claim: (controller: AbortController) => void;
 };
 
-type ReportTarget = GeneratedReportCitationSelection['target'];
+type ReportTarget = GeneratedReportSourceTarget;
 
 /** A reread must not replace a retained report with a different leased artifact. */
 export function isSameRefreshedReport(

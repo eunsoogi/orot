@@ -1,3 +1,4 @@
+import { estimatedTextTokens } from '@orot/agent-runtime';
 import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import {
   calendarTestObservation,
@@ -65,6 +66,10 @@ test('compares daily medians without diagnosing or overweighting frequently meas
   expect(facts[0]?.text).toContain('65 회/분');
   expect(facts[0]?.text).toContain('관측된 3일');
   expect(facts[0]?.text).toContain('질병 진단 기준은 아니');
+  expect(facts[0]?.modelText).toMatch(/80 회\/분.*관측된 3일.*65 회\/분/);
+  expect(estimatedTextTokens(facts[0]!.modelText)).toBeLessThan(
+    estimatedTextTokens(facts[0]!.text) / 2,
+  );
 });
 
 test('does not compare sparse, conflicting, incompatible-unit or unknown imported sources', () => {

@@ -1,28 +1,64 @@
 import { observeHealthMetricSources } from './observeHealthMetricSources';
+import { recordsChartImportScope } from './recordsObservationCommits';
 import { isUnrelatedRecordsWorkoutDeletion } from './recordsWorkoutMonthScope';
-import {
-  subscribeOverviewHeartRateImportCommitted,
-  subscribeWorkoutImportCommitted,
-} from './workoutImportEvents';
+import type { LocalSourceDeletionOrigin } from '../storage/localDataClearEvents';
 
 /** Translate only admitted workout source changes into chart invalidation. */
-export function observeRecordsWorkoutSources(input: {
+function observeRecordsWorkoutSources(input: {
   clear: () => void;
-  reload: (cause: 'sourceCommit' | 'sourceOwnerInvalid') => void;
+  reload: (
+    cause: 'sourceCommit' | 'sourceOwnerInvalid',
+    read?: boolean,
+  ) => void;
+  withdraw: (
+    origin: LocalSourceDeletionOrigin,
+    reload: () => void,
+  ) => boolean | null;
+  discard: () => void;
+  subscribe: (
+    listener: () => void,
+    retire: (foreground: boolean) => void,
+  ) => () => void;
 }) {
-  const sources = observeHealthMetricSources({
+  return observeHealthMetricSources({
     clear: input.clear,
-    remove: ids => {
-      if (!isUnrelatedRecordsWorkoutDeletion(ids))
-        input.reload('sourceOwnerInvalid');
-    },
+    committed: () =>
+      input.subscribe(
+        () => input.reload('sourceCommit'),
+        foreground => input.reload('sourceOwnerInvalid', foreground),
+      ),
+    affects: ids => !isUnrelatedRecordsWorkoutDeletion(ids),
+    withdraw: input.withdraw,
+    discard: input.discard,
+    remove: read => input.reload('sourceOwnerInvalid', read),
   });
-  const commit = () => input.reload('sourceCommit');
-  const workouts = subscribeWorkoutImportCommitted(commit);
-  const heart = subscribeOverviewHeartRateImportCommitted(commit);
-  return () => {
-    sources();
-    workouts();
-    heart();
+}
+
+export function recordsWorkoutImports(
+  fromInclusive: string,
+  toInclusive: string,
+) {
+  const scope = recordsChartImportScope('workout_heart_rate', {
+    fromInclusive,
+    toInclusive,
+  });
+  return {
+    bind: scope.bindDatabase,
+    take: scope.take,
+    discard: scope.discard,
+    mayDispatch: scope.mayDispatch,
+    observe(
+      input: Omit<
+        Parameters<typeof observeRecordsWorkoutSources>[0],
+        'subscribe' | 'withdraw' | 'discard'
+      >,
+    ) {
+      return observeRecordsWorkoutSources({
+        ...input,
+        subscribe: scope.subscribe,
+        withdraw: scope.withdraw,
+        discard: scope.discard,
+      });
+    },
   };
 }

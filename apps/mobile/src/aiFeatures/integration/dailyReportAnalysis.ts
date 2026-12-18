@@ -15,6 +15,10 @@ import {
 } from './dailyReportFocus';
 import { dailyReportSymptomClaim } from './dailyReportSymptomClaim';
 import { dailyReportSynthesis } from './dailyReportSynthesis';
+import {
+  dailyReportPrimaryChanges,
+  type DailyReportHistoricalClaim,
+} from './dailyReportPrimaryChanges';
 import type { ProjectedReportModelClaim } from './dailyReportModelAnalysis';
 import { t } from '../../i18n';
 import { renderTypedDailyReportClaims } from './typedDailyReportInterpretation';
@@ -28,14 +32,7 @@ export function dailyReportAnalysis(
   values: readonly LocalHealthEvidenceRecord[],
   sources: readonly DailyReportSourceRecord[],
   selected: readonly number[],
-  history: readonly (Claim & {
-    materialComparison?: boolean;
-    focusSourceReferences?: Claim['sourceReferences'];
-    focusText?: string;
-    followUpText?: string;
-    concept?: string;
-    routineObservation?: true;
-  })[],
+  history: readonly DailyReportHistoricalClaim[],
   plans: readonly Claim[],
   generated: readonly ProjectedReportModelClaim[] = [],
   sleep: readonly (Claim & {
@@ -193,24 +190,12 @@ export function dailyReportAnalysis(
     composeDailyReportFocus({
       priority,
       candidates,
-      comparisons: [
-        // Same-source awake/asleep overlap is an observed contradiction,
-        // unlike an ordinary sleep duration or an unreadable stage.
-        ...sleepFocus('materialConflict'),
-        ...history.flatMap(item =>
-          item.materialComparison && item.focusText
-            ? [
-                {
-                  text: item.focusText,
-                  sourceReferences:
-                    item.focusSourceReferences ?? item.sourceReferences,
-                  followUpText: item.followUpText,
-                },
-              ]
-            : [],
-        ),
-        ...dailyReportSynthesis(values, sources, selected, true),
-      ],
+      comparisons: dailyReportPrimaryChanges(
+        sources,
+        sleepFocus('materialConflict'),
+        history,
+        dailyReportSynthesis(values, sources, selected, true),
+      ),
       similar,
       gaps,
       uncompared,

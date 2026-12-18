@@ -183,6 +183,15 @@ export function LiveVoicePreferencesPanel({
     );
 
   const voiceOpacity = { opacity: language ? opacity : 1 };
+  // The language is a filter, not a runtime voice restriction. A legacy
+  // stored voice remains visible without entering the filtered native menu.
+  const retainedVoiceLabel =
+    featureRows &&
+    !compatible &&
+    draft.language === currentLoad.preferences.language &&
+    draft.voice === currentLoad.preferences.voice
+      ? voiceLabel(draft.voice)
+      : undefined;
   const selectLanguage = (value: LiveVoiceLanguage) => {
     if (!language && motionAllowed) {
       opacity.setValue(0);
@@ -217,6 +226,7 @@ export function LiveVoicePreferencesPanel({
           last
           options={visibleVoices.map(id => [id, voiceLabel(id)] as const)}
           value={compatible ? draft.voice : undefined}
+          fallbackValueLabel={retainedVoiceLabel}
           busy={busy || !language}
           onSelect={(voice: LiveVoice) => {
             if (!language) return;
