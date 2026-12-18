@@ -1,4 +1,5 @@
 import { formatLocaleDate, formatLocaleTime } from '../i18n/dateDisplay';
+import { formatHealthMeasurementAmount } from '../i18n/healthMeasurementDisplay';
 import { workoutActivityLabel } from './workoutPresentation';
 import { WorkoutHeartRateAction } from './WorkoutHeartRateAction';
 import { importedWorkoutUUID } from './workoutHeartRate';
@@ -156,9 +157,8 @@ function ValueLine({
     ? t('healthkit.bloodPressure.component.systolic')
     : t('healthkit.bloodPressure.component.diastolic');
   const quantity = displayedQuantity(observation);
-  const value = quantity
-    ? quantity.amount + ' ' + quantity.unit
-    : displayRecordValue(observation);
+  const value = displayRecordValue(observation);
+  const amount = quantity && formatHealthMeasurementAmount(quantity.amount);
   const valueTestID =
     'health-record-row-' + index + (systolic ? '-systolic' : '-diastolic');
   const sourceValueUnavailable = hasUnavailableSourceValue(observation);
@@ -175,7 +175,7 @@ function ValueLine({
       >
         <Text style={styles.date}>{label}</Text>
         <Text style={styles.amount}>
-          {quantity ? quantity.amount : value}
+          {amount ?? value}
           {quantity ? (
             <Text style={styles.unit}>{' ' + quantity.unit}</Text>
           ) : null}

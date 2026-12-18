@@ -7,6 +7,7 @@ import {
 import { StyleSheet, Text, TextInput } from 'react-native';
 import { appColorPalettes, appColors } from '../appColors';
 import { appRadii } from '../appRadii';
+import { appFontSizes } from '../appTypography';
 import { PillTextInput, PillTextInputShell } from '../PillTextInput';
 
 test('keeps secure single-line callers on the unmodified borderless field', async () => {
@@ -31,7 +32,11 @@ test('keeps secure single-line callers on the unmodified borderless field', asyn
     minHeight: 44,
     paddingHorizontal: 16,
   });
-  expect(input).toHaveStyle({ padding: 0, minHeight: 44 });
+  expect(input).toHaveStyle({
+    padding: 0,
+    minHeight: 44,
+    fontSize: appFontSizes.body,
+  });
   expect(StyleSheet.flatten(input.props.style).lineHeight).toBeUndefined();
   expect(StyleSheet.flatten(shell.props.style).borderWidth).toBeUndefined();
   expect(input).toHaveProp('secureTextEntry', true);
@@ -69,6 +74,7 @@ test('bounded multiline native input keeps callbacks and an opt-in focus mark', 
     maxHeight: 180,
     textAlignVertical: 'top',
     paddingVertical: 10,
+    fontSize: appFontSizes.body,
   });
   expect(StyleSheet.flatten(input.props.style).height).toBeUndefined();
   await fireEvent(input, 'focus');

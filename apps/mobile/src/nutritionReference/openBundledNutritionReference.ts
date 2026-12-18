@@ -1,16 +1,17 @@
 import { open } from '@op-engineering/op-sqlite';
 import { optionalNativeModule } from '../native/requireNativeModule';
+import { createNutritionReferenceSearch } from './nutritionReferenceSearch';
 import {
-  createNutritionReferenceSearch,
-  type NutritionReferenceSearch,
-} from './nutritionReferenceSearch';
+  withManualNutritionSimilarity,
+  type ManualNutritionReferenceSearch,
+} from './manualNutritionReferenceSearch';
 
 type NutritionReferenceLocation = { directory(): Promise<string> };
 
-let opening: Promise<NutritionReferenceSearch> | undefined;
+let opening: Promise<ManualNutritionReferenceSearch> | undefined;
 
 /** Opens the public resource in place without creating or copying a database. */
-export function openBundledNutritionReference(): Promise<NutritionReferenceSearch> {
+export function openBundledNutritionReference(): Promise<ManualNutritionReferenceSearch> {
   opening ??= connect().catch(error => {
     opening = undefined;
     throw error;
@@ -18,7 +19,7 @@ export function openBundledNutritionReference(): Promise<NutritionReferenceSearc
   return opening;
 }
 
-async function connect(): Promise<NutritionReferenceSearch> {
+async function connect(): Promise<ManualNutritionReferenceSearch> {
   const location = optionalNativeModule<NutritionReferenceLocation>(
     'NutritionReferenceLocationModule',
   );
@@ -32,7 +33,8 @@ async function connect(): Promise<NutritionReferenceSearch> {
     failOnCreate: true,
   });
   try {
-    return await createNutritionReferenceSearch(database);
+    const reference = await createNutritionReferenceSearch(database);
+    return withManualNutritionSimilarity(database, reference);
   } catch (error) {
     database.close();
     throw error;
