@@ -32,6 +32,7 @@ export function createSelectedExternalEvidence(input: {
   readonly literature: EuropePmcMedicalEvidenceService;
   readonly literatureConsent: ExternalMedicalQueryConsentPort;
   readonly requireAbstract?: boolean;
+  readonly retainLiteratureUnavailable?: true;
   readonly recoverUnavailable?: boolean;
   readonly restored?: SelectedExternalEvidenceSnapshot;
   readonly loadData?: () => Promise<AiFeatureLocalData>;
@@ -58,6 +59,7 @@ export function createSelectedExternalEvidence(input: {
     input.literatureConsent,
     {
       requireAbstract: input.requireAbstract,
+      retainUnavailableCoverage: input.retainLiteratureUnavailable,
       restoredReferences: input.restored?.literature,
     },
   );

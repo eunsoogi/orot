@@ -1,3 +1,5 @@
+import { routedDiseaseNumericTools } from './routedDiseaseNumericTool';
+import { usesClosedPossibilityScout } from './routedPossibilityVersions';
 import { reportReadRejection } from '../conversationTools/healthArgumentCorrection';
 import type {
   TaskResponderContract,
@@ -104,6 +106,8 @@ export function guidedLookupTools(
   tools: readonly EvidenceSearchTool[],
   persisted = false,
 ) {
+  if (usesClosedPossibilityScout(task.taskVersion))
+    return routedDiseaseNumericTools(task.taskVersion, tools);
   const saved = restoreGuidedLookup(task.taskVersion);
   if (!saved) return tools;
   const legacy = historical.includes(saved);
@@ -193,7 +197,8 @@ export function guidedReadOptions(
   workflow: RagConversationRunOptions['workflow'],
 ) {
   const tools = guidedLookupTools(task, workflow.tools);
-  if (tools === workflow.tools) return { tools };
+  if (tools === workflow.tools || usesClosedPossibilityScout(task.taskVersion))
+    return { tools };
   const observe: NonNullable<typeof workflow.onNativeToolDenial> = code => {
     reportReadRejection(code);
     workflow.onNativeToolDenial?.(code);

@@ -176,6 +176,10 @@ export function reportWorkflowOutcome(
       'The task responder returned malformed structured output.': 'task_json',
       'The task requires a source-kind lookup before its final answer.':
         'task_required_source',
+      'The read selection was invalid.': 'staged_scout_rejected',
+      'The task responder returned an invalid envelope: consulted_shape.':
+        'staged_consulted_writer_shape',
+      'The model did not call the chosen read.': 'staged_read_not_chosen',
       'The model did not perform the required evidence lookup.':
         'task_required_lookup',
       'The model must request evidence through a provider tool call.':

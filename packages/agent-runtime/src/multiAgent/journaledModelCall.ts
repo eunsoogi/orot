@@ -1,4 +1,4 @@
-import { prepareModelToolOffers } from './modelToolOffers';
+import { bindLiveScoutGrant, prepareModelToolOffers } from './modelToolOffers';
 import { liveModelSteering } from './liveModelSteering';
 import type { LanguageModelRequest, LanguageModelStreamEvent } from '@orot/model-runtime';
 import type { ExecutionConsentPort } from './contracts';
@@ -62,11 +62,14 @@ export async function journaledModelCall<TResult>(
       ? { status: 'cancelled', providerStop: 'not_started' }
       : { status: 'unavailable', errorCode: 'required_tool_missing' };
   let { request } = offer;
-  const checked = async (outcome: ModelCallOutcome): Promise<ModelCallOutcome> => {
+  const checked = async (outcome: ModelCallOutcome, live = true): Promise<ModelCallOutcome> => {
     if (outcome.status !== 'response') return outcome;
     if (offer.accepts && !(await offer.accepts(outcome.response)))
       return { status: 'unavailable', errorCode: 'invalid_request' };
-    return offer.current?.() === false ? { status: 'consent_required' } : outcome;
+    if (offer.current?.() === false) return { status: 'consent_required' };
+    if (live && offer.current && options.task?.retireStagedNativeCallback)
+      bindLiveScoutGrant(outcome.response, offer.current);
+    return outcome;
   };
 
   if (!journal || !operation) {
@@ -118,6 +121,7 @@ export async function journaledModelCall<TResult>(
         status: 'unavailable',
         errorCode: 'invalid_request',
       },
+      false,
     );
   }
   if (record.status !== 'ready') return { status: 'unavailable', errorCode: 'invalid_request' };
@@ -169,7 +173,10 @@ export async function journaledModelCall<TResult>(
     }
     if (signal.aborted) return { status: 'cancelled', providerStop: 'not_started' };
     if (offer.current?.() === false) return { status: 'consent_required' };
-    const claimed = await journal.begin({ ...identity, revision: record.revision });
+    const claimed = await journal.begin({
+      ...identity,
+      revision: record.revision,
+    });
     if (claimed.status !== 'claimed')
       return { status: 'unavailable', errorCode: 'invalid_request' };
     if (offer.current?.() === false) return { status: 'consent_required' };
@@ -202,7 +209,10 @@ export async function journaledModelCall<TResult>(
           ? await decideVerifiedReplay?.(outcome.response)
           : undefined;
       if (keepDecision && signal.aborted)
-        return { status: 'cancelled', providerStop: 'underlying_call_unconfirmed' };
+        return {
+          status: 'cancelled',
+          providerStop: 'underlying_call_unconfirmed',
+        };
       if (keepDecision && !grant.isCurrent()) return { status: 'consent_required' };
       const stored = await journal.complete({
         ...identity,

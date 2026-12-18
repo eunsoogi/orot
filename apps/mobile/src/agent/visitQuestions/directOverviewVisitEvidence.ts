@@ -1,9 +1,14 @@
-import { withOverviewRecordGuidance } from './overviewVisitRecordGuidance';
+import { admitDirectVisitToolSeed } from './directVisitToolSeed';
+import { ownedDirectOverviewVisitTask } from './ownedDirectOverviewVisitTask';
+import { hasOnlyPassiveVisitDiscovery } from './overviewVisitPrefetch';
+export { overviewVisitPrefetch } from './overviewVisitPrefetch';
 import {
   overviewVisitPeriodDays,
   type CaptureVisitPeriodEmpty,
 } from './overviewVisitPeriodEmptyProof';
 import {
+  deferEvidenceAdapter,
+  observeUntilAbort,
   runMultiAgentWorkflow,
   validateEvidenceBatch,
   type EvidenceBatch,
@@ -15,6 +20,10 @@ import { t } from '../../i18n';
 import type { VisitQuestionWorkflowResult } from './workflowResults';
 import { bindScopedAppReads } from '../../aiFeatures/integration/scopedAppReads';
 import type { VisitQuestionTaskResult } from './taskContract';
+import {
+  overviewLocalPeriodTool,
+  runCheckedEmptyOverviewVisit,
+} from './overviewVisitCheckedEmpty';
 
 type Owner = MultiAgentWorkflowOptions<VisitQuestionTaskResult>;
 type Prepared =
@@ -29,12 +38,7 @@ export async function prepareDirectOverviewVisitEvidence(
 ): Promise<Prepared> {
   if (signal.aborted) return { status: 'cancelled' };
   const { execution } = owner;
-  const tool = owner.tools.find(
-    item =>
-      item.id === 'local-health-context' &&
-      item.sourceKind === 'personal_record' &&
-      item.execution === 'local_read_only',
-  );
+  const tool = overviewLocalPeriodTool(owner.tools);
   const input =
     tool?.parseInput({
       period: { mode: 'relative', days: overviewVisitPeriodDays },
@@ -55,16 +59,25 @@ export async function prepareDirectOverviewVisitEvidence(
   if (resultLimit < 1) return { status: 'unavailable' };
 
   try {
-    const batch = await tool.search({
-      operationRunId: execution.operationRunId,
-      operationKey: 'overview-visit-health-period',
-      allowedScope,
-      input,
-      resultLimit,
-      maxPayloadBytes: execution.budget.maxPayloadBytes,
+    // This app-owned read happens before the graph installs its abort boundary.
+    const read = await observeUntilAbort(
+      deferEvidenceAdapter(signal, () =>
+        tool.search({
+          operationRunId: execution.operationRunId,
+          operationKey: 'overview-visit-health-period',
+          allowedScope,
+          input,
+          resultLimit,
+          maxPayloadBytes: execution.budget.maxPayloadBytes,
+          signal,
+        }),
+      ),
       signal,
-    });
-    if (signal.aborted) return { status: 'cancelled' };
+    );
+    if (signal.aborted || read.kind === 'cancelled')
+      return { status: 'cancelled' };
+    if (read.kind !== 'value') return { status: 'unavailable' };
+    const batch = read.value;
     if (
       'status' in batch ||
       validateEvidenceBatch(batch, allowedScope, execution.budget) ||
@@ -88,11 +101,16 @@ export async function prepareDirectOverviewVisitEvidence(
     }
     // Only positive source revisions can become initial evidence. No negative
     // observation survives this optional read or authorizes a global absence.
-    if (!(await owner.revalidateEvidence(batch.items, signal)))
-      return { status: signal.aborted ? 'cancelled' : 'stale' };
-    return signal.aborted
-      ? { status: 'cancelled' }
-      : { status: 'ready', batch };
+    const proof = await observeUntilAbort(
+      deferEvidenceAdapter(signal, () =>
+        owner.revalidateEvidence(batch.items, signal),
+      ),
+      signal,
+    );
+    if (signal.aborted || proof.kind === 'cancelled')
+      return { status: 'cancelled' };
+    if (proof.kind !== 'value') return { status: 'unavailable' };
+    return proof.value ? { status: 'ready', batch } : { status: 'stale' };
   } catch {
     return { status: signal.aborted ? 'cancelled' : 'unavailable' };
   }
@@ -126,78 +144,40 @@ export async function runVisitWithDirectEvidence(
     return fallback();
 
   const signal = invocation.signal ?? new AbortController().signal;
+  const canonicalTools = bindScopedAppReads({
+    ...options,
+    tools: prefetch.tools,
+  });
   const seed = await prepareDirectOverviewVisitEvidence(
-    {
-      ...bound,
-      tools: bindScopedAppReads({ ...options, tools: prefetch.tools }),
-    },
+    { ...bound, tools: canonicalTools },
     signal,
   );
   if (seed.status === 'cancelled' || signal.aborted)
     return { kind: 'early', early: { status: 'cancelled' } } as const;
   if (seed.status === 'stale') return { kind: 'stale' } as const;
-  if (seed.status === 'empty' && prefetch.capture) {
-    const capture = await prefetch.capture(signal).catch(() => undefined);
-    let completedRead = false;
-    let receivedEvidence = false;
-    let readFailed = false;
-    const result = await runMultiAgentWorkflow(bound, {
-      ...invocation,
-      onToolEvent(event) {
-        if (event.status === 'completed') {
-          completedRead ||= event.resultSummary?.referenceCount === 0;
-          receivedEvidence ||=
-            event.sources.length > 0 ||
-            (event.resultSummary?.referenceCount ?? 0) > 0;
-        }
-        readFailed ||=
-          event.status === 'failed' ||
-          event.status === 'interrupted' ||
-          event.status === 'cancelled';
-        invocation.onToolEvent?.(event);
-      },
-    });
-    if (
-      capture &&
-      result.status === 'needs_clarification' &&
-      !result.providerErrorCode &&
-      completedRead &&
-      !receivedEvidence &&
-      !readFailed &&
-      !signal.aborted &&
-      result.coverage?.every(
-        row =>
-          row.returnedCount === 0 &&
-          !row.unavailable &&
-          !row.gaps.length &&
-          !row.truncated &&
-          !row.nextCursor,
-      ) !== false
-    ) {
-      const valid = await (async () =>
-        (await bound.revalidateEvidence([], signal)) &&
-        !signal.aborted &&
-        (await capture()))().catch(() => false);
-      if (valid && !signal.aborted)
-        return {
-          kind: 'early',
-          early: {
-            status: 'no_evidence',
-            emptyScope: 'recent_local_health',
-            message: t('overview.widget.visit.recentHealthEmpty'),
-          },
-        } as const;
-    }
-    return { kind: 'result', result } as const;
-  }
+  if (seed.status === 'empty' && prefetch.capture)
+    return runCheckedEmptyOverviewVisit(
+      bound,
+      canonicalTools,
+      prefetch.capture,
+      invocation,
+      signal,
+    );
   if (seed.status !== 'ready') return fallback();
+  admitDirectVisitToolSeed(options.tools, seed.batch.items);
   return {
     kind: 'result' as const,
     result: await runMultiAgentWorkflow(
       {
         ...bound,
         initialEvidence: seed.batch,
-        task: withOverviewRecordGuidance(bound.task, seed.batch),
+        task: ownedDirectOverviewVisitTask(
+          options,
+          seed.batch,
+          signal,
+          invocation.resumeFrom !== undefined,
+          hasOnlyPassiveVisitDiscovery(prefetch),
+        ),
       },
       invocation,
     ),
@@ -215,24 +195,4 @@ export function staleVisitPrefetch(
     message: t('visitQuestions.workflowResults.failure.staleEvidence'),
     memoryStatus,
   } as const;
-}
-
-export function overviewVisitPrefetch(
-  input: {
-    readonly directOverview?: boolean;
-    readonly prepared: {
-      readonly overviewHealthContextTool?: EvidenceSearchTool;
-      readonly captureOverviewEmptyPeriod?: CaptureVisitPeriodEmpty;
-    };
-  },
-  buildTools: (
-    tool: EvidenceSearchTool | undefined,
-  ) => readonly EvidenceSearchTool[],
-  remote: boolean,
-) {
-  if (!input.directOverview || remote) return undefined;
-  return {
-    tools: buildTools(input.prepared.overviewHealthContextTool),
-    capture: input.prepared.captureOverviewEmptyPeriod,
-  };
 }

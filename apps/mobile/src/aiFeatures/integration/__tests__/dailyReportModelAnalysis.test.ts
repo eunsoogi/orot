@@ -126,33 +126,13 @@ test('invalid selection cannot resolve sources even when prose is suppressed', (
     parseReportModelResponse({ indexes: [99], analysis: [] }, facts, false),
   ).toBeNull();
 });
-test.each([
-  [[], undefined],
-  [[{}], 0],
-  [[{ role: 'evidence' }, { role: 'guidance' }], 0],
-  [[{ role: 'guidance' }, { role: 'evidence' }], 1],
-  [[{ role: 'guidance' }, {}], 1],
-  [[{ role: 'guidance' }, { role: 'guidance' }], undefined],
-] as const)(
-  'the Daily wire example points only at an admitted evidence index (roles=%j)',
-  (roles, expectedIndex) => {
-    const indexedFacts = roles.map(role => ({ text: 'synthetic', ...role }));
-    const system = buildDailyReportModelRequest({ facts: indexedFacts })
-      .messages[0];
-    if (system?.role !== 'system' || typeof system.content !== 'string')
-      throw new Error('Missing Daily instructions');
-    const example = system.content.match(
-      /Format example \(not a selection instruction\): (\{.*\})\./,
-    )?.[1];
-    if (expectedIndex === undefined) expect(example).toBeUndefined();
-    else {
-      expect(example).toBeDefined();
-      expect(
-        parseReportModelResponse(JSON.parse(example!), indexedFacts, true),
-      ).toEqual({ indexes: [expectedIndex], analysis: [] });
-    }
-  },
-);
+test('Daily does not suggest a fact index in the model instructions', () => {
+  const request = buildDailyReportModelRequest({ facts });
+  const system = request.messages[0];
+  if (system?.role !== 'system') throw new Error('Missing Daily instructions');
+  expect(system.content).not.toContain('Format example');
+  expect(system.content).not.toMatch(/"indexes":\s*\[\d/u);
+});
 
 test('one measured Daily fact fits the unchanged 4096 context with its typed response contract', () => {
   const fact = {
@@ -182,18 +162,15 @@ test('legacy Daily admits documents and health in sequence without dropping fact
       role: 'evidence' as const,
     },
   ];
-  const request = buildDailyReportModelRequest(
-    {
-      facts: combinedFacts,
-      selected: { provider: { capabilities: { structuredOutput: true } } },
-      reportContext: {
-        localDate: '2035-01-01',
-        timeZone: 'UTC',
-        generationCutoff: '2035-01-01T12:00:00Z',
-      },
+  const request = buildDailyReportModelRequest({
+    facts: combinedFacts,
+    selected: { provider: { capabilities: { structuredOutput: true } } },
+    reportContext: {
+      localDate: '2035-01-01',
+      timeZone: 'UTC',
+      generationCutoff: '2035-01-01T12:00:00Z',
     },
-    true,
-  );
+  });
   const health = dailyReadDefinition(appDataReads.health, [0]);
   const document = dailyReadDefinition(appDataReads.documents, [1]);
   const initial = { ...request, tools: [document, health] };
