@@ -11,6 +11,7 @@ import {
   localMealMenuRecognitionConsent,
 } from '../../diet/mealMenuRecognitionConsent';
 import { nativeApiHttpStreamTransport } from '../apiKey/nativeApiHttpStream';
+import type { ModelCatalogPurpose } from '../modelCatalogLifecycle';
 import type { ProviderSelectionOption } from '../selection/types';
 import { hasMenuResponsesEvidence } from './openAiResponsesCatalogPolicy';
 import {
@@ -48,6 +49,7 @@ export function hasMenuResponsesTransport() {
  * Catalog evidence cannot authorize sending a meal photo. */
 export async function loadMenuResponsesOptions(
   account?: Account,
+  purpose: ModelCatalogPurpose = 'adoption',
 ): Promise<ProviderSelectionOption[]> {
   if (!hasMenuResponsesTransport()) return [];
   const credential = apiCredentialMutation.capture();
@@ -64,7 +66,11 @@ export async function loadMenuResponsesOptions(
     const current = () =>
       accountCurrent() &&
       catalog.isCurrent(modelId) &&
-      hasMenuResponsesEvidence(modelId);
+      hasMenuResponsesEvidence(
+        modelId,
+        purpose,
+        catalog.shutdownDate?.(modelId),
+      );
     return current()
       ? [createMenuResponsesOption(modelId, revision, current)]
       : [];
