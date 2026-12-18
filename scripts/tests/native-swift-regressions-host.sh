@@ -232,6 +232,8 @@ xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-mac
   "$repository_root/apps/mobile/ios/OrotMobile/ConversationFileValidation.swift" \
   "$repository_root/apps/mobile/ios/OrotMobile/ConversationLocalFile.swift" \
   "$repository_root/apps/mobile/ios/OrotMobile/ConversationFileDraft.swift" \
+  "$repository_root/apps/mobile/ios/OrotMobile/MedicalDocumentTextExtractor.swift" \
+  "$repository_root/apps/mobile/ios/OrotMobile/MedicalDocumentTextRecognition.swift" \
   "$repository_root/apps/mobile/ios/OrotMobile/ConversationFilePicker.swift" \
   "$repository_root/scripts/tests/ConversationFilePickerHostRegression.swift" \
   -o "$orot_host_root/conversation-file-picker"
