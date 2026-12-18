@@ -1,3 +1,10 @@
+import { insertMeal } from '@orot/storage';
+import {
+  food,
+  hash,
+  mealWith,
+  photo,
+} from '../../../../../../packages/storage/__tests__/mealStorageSupport';
 import {
   decoded,
   firstJPEG,
@@ -140,6 +147,39 @@ test('nothing in the day sends no image and adds no supplement', async () => {
     await f.remove('2');
     expect(await daily(f)).toBeUndefined();
     expect(f.photo.startPhotoResponse).not.toHaveBeenCalled();
+  } finally {
+    f.close();
+  }
+});
+
+test('the Daily wrapper admits nutrition locally and retires its proof on a nutrients-only edit', async () => {
+  const f = await openPhotoAnalysis();
+  try {
+    const id = 'synthetic-meal';
+    const images = [
+      photo(id, 0, hash('a'), { capturedAt: period.fromInclusive }),
+    ];
+    await insertMeal(
+      f.archive,
+      { ...mealWith(id, images), menuItems: [food()] },
+      images,
+    );
+    await f.approve('text');
+    const denied = await daily(f);
+    expect(denied?.mealNutrition).toBeUndefined();
+    expect(denied?.facts).toEqual([]);
+
+    await f.approve('meal');
+    const approved = await daily(f);
+    expect(approved?.mealNutrition?.text).toContain('열량 300 kcal');
+    expect(approved?.facts[0]?.modelText).not.toContain('300 kcal');
+    expect(approved?.includesMeals).toBe(true);
+    await expect(approved?.reprove()).resolves.toBe(true);
+    await f.archive.execute(
+      "UPDATE meal_entries SET payload_json = json_set(payload_json, '$.menuItems[0].nutrientsPerServing.energyKcal', 310) WHERE id = ?",
+      [id],
+    );
+    await expect(approved?.reprove()).resolves.toBe(false);
   } finally {
     f.close();
   }

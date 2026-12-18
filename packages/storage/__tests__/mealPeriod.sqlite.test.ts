@@ -63,6 +63,14 @@ test('meal facts are projected once per meal in instant order, within the half-o
     expect(all.omittedCount).toBe(0);
     expect(all.records[1]).toMatchObject({ id: 'c', recognition: failure, menuNames: [] });
     expect(JSON.stringify(all)).not.toMatch(/sha256|assetLocalId|energyKcal|partySize|1인분/);
+    const local = await readMealPeriod(database, period, true);
+    expect(local.records[0]?.nutrition?.energyKcal).toMatchObject({
+      value: 600,
+      counted: 2,
+      foods: 2,
+    });
+    expect(local.records[1]?.nutrition).toBeUndefined();
+    expect(JSON.stringify(local)).not.toMatch(/sha256|assetLocalId|partySize|1인분/);
   } finally {
     close();
   }
