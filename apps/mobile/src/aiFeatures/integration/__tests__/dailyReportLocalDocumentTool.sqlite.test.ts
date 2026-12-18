@@ -228,6 +228,10 @@ test.each([
           result: { items: [{ index: 0, kind: 'health_observation' }] },
         });
         expect(requests[1]?.tools).toBeUndefined();
+        const receipts = await connection.database.execute(
+          'SELECT run_id FROM daily_report_historical_bodies',
+        );
+        expect(receipts.rows).toEqual([]);
       } else if (mode === 'old-date') {
         expect(result.status).toBe('completed');
         expect(requests).toHaveLength(1);

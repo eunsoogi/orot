@@ -180,6 +180,12 @@ export async function selectCurrentDailyReportFacts(
               ...remapDailyReportSelection(selection, recipientFacts.indexes),
             }
           : selection,
+        // Only a complete closed input may attest prospective retained display.
+        closedMeasurementInput:
+          !localDocumentTool &&
+          !external &&
+          !input.conversationSupplement &&
+          input.links?.consulted !== true,
         snapshot,
         prepared,
         refresh,

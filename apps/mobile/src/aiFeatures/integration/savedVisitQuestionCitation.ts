@@ -79,7 +79,7 @@ async function linkedSourceRevision(
 type SavedCitationInput = {
   readonly spanId: string;
   readonly records: RecordRepository;
-  readonly sourceReader: LocalHealthEvidenceRepository;
+  readonly sourceReader: Pick<LocalHealthEvidenceRepository, 'querySource'>;
 };
 
 /** Reads one saved source link while checking transcript invalidations around
@@ -203,16 +203,23 @@ async function readSavedCitation(input: SavedCitationInput) {
 export function registerSavedSpanCitation(
   input: SavedCitationInput & {
     readonly registry: LocalEvidenceReferenceRegistry;
+    readonly sourceCurrent?: (signal: AbortSignal) => boolean;
   },
 ): EvidenceItem {
-  const { registry, ...saved } = input;
+  const { registry, sourceCurrent, ...saved } = input;
   return registry.add({
     reference: savedSpanReference(input.spanId),
     content: '',
     async readSource(signal): Promise<EvidenceSourceReadResult> {
       if (signal.aborted) return { status: 'unavailable' };
       try {
-        return await (await readSavedCitation(saved)).readSource(signal);
+        if (sourceCurrent?.(signal) === false) return { status: 'unavailable' };
+        const result = await (
+          await readSavedCitation(saved)
+        ).readSource(signal);
+        return sourceCurrent?.(signal) === false
+          ? { status: 'unavailable' }
+          : result;
       } catch (error) {
         if (!(error instanceof SavedVisitQuestionsReadError))
           return { status: 'unavailable' };
@@ -223,7 +230,9 @@ export function registerSavedSpanCitation(
     },
     async validate(signal) {
       try {
-        return await (await readSavedCitation(saved)).validate(signal);
+        if (sourceCurrent?.(signal) === false) return false;
+        const valid = await (await readSavedCitation(saved)).validate(signal);
+        return sourceCurrent?.(signal) !== false && valid;
       } catch {
         return false;
       }

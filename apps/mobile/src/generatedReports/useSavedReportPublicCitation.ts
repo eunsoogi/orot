@@ -28,7 +28,8 @@ export function useSavedReportPublicCitation() {
     if (
       ownerSignal.aborted ||
       !isCurrent() ||
-      'standaloneSummaryRevision' in selection.target
+      'standaloneSummaryRevision' in selection.target ||
+      'visitQuestion' in selection.target
     )
       return;
     running.current?.abort();
@@ -89,7 +90,7 @@ export function openSavedReportCitation({
   readonly row: GeneratedReportRow;
   readonly detail: GeneratedReportDetail;
   readonly selection: GeneratedReportCitationSelection;
-  readonly citation: SavedArchivedCitation;
+  readonly citation: SavedArchivedCitation | undefined;
   readonly owner: AbortController;
   readonly reportOwner?: () => boolean;
   readonly isCurrent: () => boolean;
@@ -105,17 +106,34 @@ export function openSavedReportCitation({
 }) {
   if (
     !isCurrent() ||
-    !detail.conversationSources?.citations.includes(citation) ||
-    detail.conversationSources.target !== selection.target ||
     selection.target.turnId !== row.id ||
     selection.target.createdAt !== row.createdAt
   )
     return;
-  if (citation.kind === 'public_web' || citation.kind === 'external_medical') {
+  if ('visitQuestion' in selection.target) {
+    const target = selection.target;
+    if (
+      row.origin !== 'visit' ||
+      citation ||
+      !detail.visitQuestions?.some(question =>
+        question.sourceLinks?.includes(target),
+      )
+    )
+      return;
+  } else if (
+    !citation ||
+    !detail.conversationSources?.citations.includes(citation) ||
+    detail.conversationSources.target !== selection.target
+  )
+    return;
+  if (
+    citation?.kind === 'public_web' ||
+    citation?.kind === 'external_medical'
+  ) {
     externalCitation.open(selection, citation, owner.signal, isCurrent);
     return;
   }
-  if (citation.kind !== 'personal_record') return;
+  if (citation && citation.kind !== 'personal_record') return;
   sourceTrip.current = {
     phase: 'leaving',
     target: selection.target,

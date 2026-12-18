@@ -34,7 +34,12 @@ type StandaloneSource = NonNullable<
 >;
 type SourceResult = { readonly controller: AbortController } & (
   | { readonly citation: LocalCitation; readonly archive: Archive }
-  | { readonly standalone: StandaloneSource }
+  | {
+      readonly standalone: Pick<
+        StandaloneSource,
+        'reference' | 'read' | 'ownerCurrent'
+      >;
+    }
 );
 
 /** The child receives IDs only and reopens only the selected source under its own route lease. */
@@ -77,7 +82,10 @@ export function GeneratedReportSourceDestination({
     undefined,
     true,
   );
-  const isConversation = !('standaloneSummaryRevision' in selection.target);
+  const isConversation = !(
+    'standaloneSummaryRevision' in selection.target ||
+    'visitQuestion' in selection.target
+  );
   useEffect(() => {
     if (isConversation) return subscribeConversationVisibility(clear);
   }, [clear, isConversation]);
@@ -99,6 +107,14 @@ export function GeneratedReportSourceDestination({
       );
       // A replaced report owner refuses before any lookup in the new reader.
       if (signal.aborted || !ownsData() || !reportOwned()) return settle(null);
+      if ('visitQuestion' in target) {
+        const standalone = await reader.savedVisitSource?.(
+          target,
+          signal,
+          () => ownsData() && reportOwned(),
+        );
+        return settle(standalone ? { standalone, controller } : null);
+      }
       if ('standaloneSummaryRevision' in target) {
         const standalone = await reader.standaloneSummarySources?.(
           target,

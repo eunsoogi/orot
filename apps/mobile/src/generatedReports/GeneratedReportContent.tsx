@@ -12,6 +12,7 @@ import { AiResponseText } from '../layout/AiResponseText';
 import { OMITTED_SUMMARY_CONTENT_NOTE } from '../diseaseHypotheses/summaryPartialValidation';
 import type {
   GeneratedReportCitationSelection,
+  SavedVisitSourceTarget,
   GeneratedReportDetail,
 } from './types';
 import { SavedSummaryReviewWarnings } from '../diseaseHypotheses/SavedSummaryReviewWarnings';
@@ -29,6 +30,7 @@ const doNotOpenLiveSource = () => {};
 export function GeneratedReportContent({
   detail,
   onOpenCitation,
+  onOpenVisitSource,
   controlsDisabled,
   retainedPresentationCurrent,
   savedReader = false,
@@ -42,6 +44,7 @@ export function GeneratedReportContent({
   /** A reading appearance only; links and access still belong to the route. */
   readonly savedReader?: boolean;
   readonly showPossibilityDocumentNotice?: boolean;
+  readonly onOpenVisitSource?: (target: SavedVisitSourceTarget) => void;
   readonly onOpenCitation?: (
     selection: GeneratedReportCitationSelection,
     citation: SavedArchivedCitation,
@@ -115,7 +118,11 @@ export function GeneratedReportContent({
     ) : detail.healthPattern ? (
       <SavedHealthPatternMessage result={detail.healthPattern} />
     ) : detail.visitQuestions ? (
-      <GeneratedVisitQuestions questions={detail.visitQuestions} />
+      <GeneratedVisitQuestions
+        questions={detail.visitQuestions}
+        sourceDisabled={controlsDisabled}
+        openSource={onOpenVisitSource}
+      />
     ) : (
       detail.paragraphs.map((text, index) => {
         const id = `generated-report-paragraph-${index}`;

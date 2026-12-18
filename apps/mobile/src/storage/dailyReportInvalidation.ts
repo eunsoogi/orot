@@ -52,8 +52,20 @@ export function dailyReportCalendarInvalidated(
   return status === 'invalid';
 }
 
-/** Reuse the existing ancestry fence when a new revision replaces an active run. */
+/** Explicit invalidation retires the display receipt even if an older
+ * supersession has already written the ancestry tombstone. */
 export async function invalidateDailyReportRun(tx: SqlExecutor, runId: string) {
+  await tx.execute(
+    'INSERT INTO conversation_invalid_summaries (id) VALUES (?) ON CONFLICT(id) DO UPDATE SET id=excluded.id',
+    [runId],
+  );
+}
+
+/** The supersession writer proves its own receipt before using this same ancestry fence. */
+export async function writeDailyReportInvalidation(
+  tx: SqlExecutor,
+  runId: string,
+) {
   await tx.execute(
     'INSERT INTO conversation_invalid_summaries (id) SELECT ? WHERE NOT EXISTS (SELECT 1 FROM conversation_invalid_summaries WHERE id = ?)',
     [runId, runId],

@@ -6,11 +6,10 @@ import * as savedGeneration from './savedVisitQuestionGeneration';
 import type { EvidenceCaveat } from '../../nextVisitQuestions/types';
 import { savedVisitQuestionNotice } from './savedVisitQuestionNotice';
 import type { EvidenceItem } from '@orot/agent-runtime';
-import type { RecordRepository } from '@orot/storage';
-import type { LocalHealthEvidenceRepository } from '../../healthEvidence/localEvidenceRepository';
-import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
-import type { HealthContextReader } from '../../healthEvidence/healthContext/reader';
-import type { AiFeatureLocalData } from './localData';
+import {
+  savedVisitSourcePorts,
+  type SavedVisitQuestionReadInput,
+} from './savedVisitQuestionSourcePorts';
 import { registerSavedGeneratedSources } from './savedVisitQuestionGeneratedSources';
 import { savedConversationCitations } from './savedVisitQuestionConversationSources';
 import { registerSavedVisitPeriod } from './savedVisitQuestionHealthContext';
@@ -47,15 +46,9 @@ export type {
 /** Shows reviewed questions as saved. Source links are opened and checked
  * only on demand; only stored access, deletion and stale-transcript markers
  * apply here. */
-export async function restoreSavedVisitQuestions(input: {
-  readonly appointmentId: string;
-  readonly records: RecordRepository;
-  readonly sourceReader: LocalHealthEvidenceRepository;
-  readonly registry: LocalEvidenceReferenceRegistry;
-  readonly readHealthContext?: HealthContextReader;
-  readonly data?: AiFeatureLocalData;
-  readonly currentReadOnly?: () => boolean;
-}): Promise<RestoredSavedVisitQuestions> {
+export async function restoreSavedVisitQuestions(
+  input: SavedVisitQuestionReadInput,
+): Promise<RestoredSavedVisitQuestions> {
   const appointmentId = input.appointmentId.trim();
   if (!appointmentId)
     throw new SavedVisitQuestionsReadError('invalid_question');
@@ -104,6 +97,7 @@ async function restoreFenced(
   const caveats = new Set<EvidenceCaveat>();
   let allGenerationMetadataRestored = true;
   const questions = [];
+  const ports = savedVisitSourcePorts(input);
   for (const row of ordered) {
     const citations = row.evidenceSpanIds.map(spanId => {
       const cached = citationCache.get(spanId);
@@ -111,7 +105,8 @@ async function restoreFenced(
       const citation = registerSavedSpanCitation({
         spanId,
         records: input.records,
-        sourceReader: input.sourceReader,
+        sourceReader: ports.sourceReader,
+        sourceCurrent: input.sourceData?.current,
         registry: input.registry,
       });
       citationCache.set(spanId, citation);
@@ -137,7 +132,7 @@ async function restoreFenced(
       ...(row.healthContextSources ?? []).map(source =>
         registerSavedVisitPeriod(
           source,
-          input.readHealthContext,
+          ports.readHealthContext,
           input.registry,
           trustedPolicy,
         ),
@@ -146,7 +141,7 @@ async function restoreFenced(
     ];
     const generated = registerSavedGeneratedSources(
       row.generatedArtifactSources ?? [],
-      input.data,
+      input.sourceData ?? input.data,
       input.registry,
     );
     const generation = savedGeneration.readQuestionGeneration(row);
@@ -210,15 +205,9 @@ async function restoreFenced(
 }
 
 /** Associates every read failure with the appointment whose saved list was requested. */
-export async function loadSavedVisitQuestionState(input: {
-  readonly appointmentId: string;
-  readonly records: RecordRepository;
-  readonly sourceReader: LocalHealthEvidenceRepository;
-  readonly registry: LocalEvidenceReferenceRegistry;
-  readonly readHealthContext?: HealthContextReader;
-  readonly data?: AiFeatureLocalData;
-  readonly currentReadOnly?: () => boolean;
-}): Promise<SavedVisitQuestionsLoadState> {
+export async function loadSavedVisitQuestionState(
+  input: SavedVisitQuestionReadInput,
+): Promise<SavedVisitQuestionsLoadState> {
   const appointmentId = input.appointmentId.trim();
   const trace = traceOverviewCard(
     'visit_questions',

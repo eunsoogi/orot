@@ -165,7 +165,12 @@ export {
 } from './visitPreparation';
 export * from './mealRecords';
 export { readMealDay } from './mealDayRead';
-export { countMealsInPeriod, readMealPeriod, type PeriodMeal } from './mealPeriod';
+export {
+  countMealsInPeriod,
+  readMealCitationFact,
+  readMealPeriod,
+  type PeriodMeal,
+} from './mealPeriod';
 export * from './mealPhotoRecords';
 export * from './mealDeletion';
 export * from './mealPhotoExclusions';

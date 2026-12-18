@@ -1,3 +1,7 @@
+import {
+  dailyReportHistoricalBodies,
+  historicalDailyBodyVisible,
+} from '../storage/dailyReportHistoricalBody';
 import { visibleSummary } from '../storage/symptomSummaryQuarantine';
 import { summaryCatalogRevisions } from '../storage/summaryCatalogRevisions';
 
@@ -79,12 +83,27 @@ export function summaryCatalogProjection(
         AND EXISTS (SELECT 1 FROM standalone_summary_body_receipts b WHERE b.summary_id=r.id AND b.source_revision=1)
         AND (${visibleSummary})`
       : '0';
+  // Only the full archive may recognize a prospective protected supersession receipt.
+  // Do not read that table or change the indexed Recent feed projection.
+  const readableDailyHistory =
+    !feed &&
+    !indexed &&
+    daily &&
+    versioned &&
+    tables.has(dailyReportHistoricalBodies) &&
+    tables.has('health_context_generation') &&
+    summaryGuardTables
+      ? `d.run_id IS NOT NULL AND (${historicalDailyBodyVisible}) AND (${visibleSummary})`
+      : undefined;
+  const readableBody = readableDailyHistory
+    ? `(${readableHistory}) OR (${readableDailyHistory})`
+    : readableHistory;
   return `SELECT 'summary:'||r.id AS key,r.id,'summary' AS origin,
     ${indexed ? 'r.rank AS rank,' : ''}
     CASE ${daily ? "WHEN d.run_id IS NOT NULL THEN 'daily_report'" : ''}
       WHEN ${presentation}='symptom_summary' THEN 'health_summary'
       ELSE 'possibilities' END AS kind,r.created_at AS createdAt,
-    ((${invalid}) AND ${savedAsSaved} AND NOT COALESCE((${readableHistory}), 0)) OR (${quarantine}) AS unavailable,
+    ((${invalid}) AND ${savedAsSaved} AND NOT COALESCE((${readableBody}), 0)) OR (${quarantine}) AS unavailable,
     ${removalVersion} AS removalVersion
     FROM ${source} r ${daily ? 'LEFT JOIN daily_report_revisions d ON d.run_id=r.id' : ''}
     ${versioned ? `LEFT JOIN ${summaryCatalogRevisions} v ON v.summary_id=r.id` : ''}

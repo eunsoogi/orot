@@ -7,6 +7,7 @@ import { memoryContentChangedPredicate } from './memoryContentChange';
 import { setupSummaryParentMutationGuards } from './summaryParentMutationGuards';
 import { setupResearchArtifactGuards } from './researchArtifactGuards';
 import { setupResearchInputGuards } from './researchInputGuards';
+import { setupDailyReportHistoricalBodies } from './dailyReportHistoricalBody';
 import { completeSummaryDeletion } from './summaryDeletionPolicy';
 
 /** Install Summary's owned dependency guards within the caller's transaction. */
@@ -56,6 +57,7 @@ export async function setupSummaryRetentionSchema(tx: SqlExecutor) {
     'CREATE TABLE IF NOT EXISTS agent_memory_records (id TEXT PRIMARY KEY NOT NULL, record_json TEXT NOT NULL)',
   );
   await setupSummaryParentMutationGuards(tx);
+  await setupDailyReportHistoricalBodies(tx);
   await setupResearchArtifactGuards(tx);
   await setupResearchInputGuards(tx);
   await replaceTriggerDefinition(

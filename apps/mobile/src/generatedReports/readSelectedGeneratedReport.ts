@@ -1,8 +1,13 @@
+import { parseConversationLocator } from '../agent/visitQuestions/conversationEvidence';
+import { parseHealthContextScope } from '../healthEvidence/healthContext/scope';
+import { savedSpanId } from '../agent/visitQuestions/savedSpanReference';
 import { selectedRecentSummary } from './catalogRowOwner';
+import { deferSavedVisitSourceData } from './deferSavedVisitSourceData';
 import { readRecentVisitDetailScope } from './recentVisitDetailScope';
 import { dailyReportPresentation } from '../aiFeatures/integration/conversationDailyReportText';
 import { readSavedHealthSummaryDetail } from './savedHealthSummaryDetail';
 import { readConversationReportEvidence } from './conversationReportEvidence';
+import { readHistoricalDailyBody } from '../storage/dailyReportHistoricalBody';
 import { readSavedDailyReportArtifact } from '../storage/dailyReportArtifactValidation';
 import { createSymptomSummaryPersistence } from '../aiFeatures/integration/symptomSummaryPersistence';
 import { loadSavedVisitQuestionState } from '../aiFeatures/integration/savedVisitQuestions';
@@ -52,29 +57,39 @@ export async function readSelected(
         )
       : null;
   if (row.kind === 'daily_report') {
-    // Superseded and invalidated runs share a tombstone. Never guess the reason or
-    // substitute the current head for the selected historical run.
+    // Only the new supersession receipt admits a non-active exact body.
     // Shown as saved: no record or Calendar re-read, whatever the Calendar
     // access now (it governs only reading the Calendar again).
     const state: {
       result: Awaited<ReturnType<typeof readSavedDailyReportArtifact>>;
     } = { result: null };
+    const retained: {
+      result: Awaited<ReturnType<typeof readHistoricalDailyBody>>;
+    } = { result: null };
     await database.transaction(async tx => {
-      if (current())
-        state.result = await readSavedDailyReportArtifact(tx, row.id);
+      if (!current()) return;
+      const active = await readSavedDailyReportArtifact(tx, row.id);
+      if (!current()) return;
+      if (active) {
+        state.result = active;
+        return;
+      }
+      const historical = await readHistoricalDailyBody(tx, row, current);
+      if (historical && current()) retained.result = historical;
     });
-    if (!current() || !state.result) return null;
+    const result = state.result ?? retained.result;
+    if (!current() || !result) return null;
     return {
       paragraphs: [],
       dailyReport: dailyReportPresentation({
         status: 'saved',
-        ...state.result,
+        ...result,
       }),
       savedDailySources: {
-        savedSources: state.result.context.sourceSnapshot?.records.map(
+        savedSources: result.context.sourceSnapshot?.records.map(
           ({ source, occurrence }) => ({ source, occurrence }),
         ),
-        timeZone: state.result.context.identity.timeZone,
+        timeZone: result.context.identity.timeZone,
       },
     };
   }
@@ -87,34 +102,86 @@ export async function readSelected(
     const ownsVisit = () =>
       current() && (!hasRecentProof || scoped?.current() === true);
     if (!ownsVisit()) return null;
-    const data = scoped?.data ?? (await dependencies.data());
-    if (!ownsVisit()) return null;
     const records = scoped?.records ?? (await dependencies.records());
     if (!ownsVisit()) return null;
+    const sourceAccess = scoped
+      ? {
+          sourceReader: scoped.data.repository,
+          readHealthContext: scoped.data.readHealthContext,
+          data: scoped.data,
+          currentReadOnly: ownsVisit,
+          sourceData: undefined,
+        }
+      : {
+          sourceData: deferSavedVisitSourceData({
+            database,
+            records,
+            current: ownsVisit,
+            open: dependencies.data,
+          }),
+        };
+    const ownsBody = () =>
+      ownsVisit() && sourceAccess.sourceData?.current(signal) !== false;
+    if (!ownsBody()) return null;
     const saved = await loadSavedVisitQuestionState({
       appointmentId: row.id,
       records,
-      sourceReader: data.repository,
       registry,
-      readHealthContext: data.readHealthContext,
-      data,
-      currentReadOnly: hasRecentProof ? ownsVisit : undefined,
+      ...sourceAccess,
     });
-    if (
-      !ownsVisit() ||
-      saved.status !== 'ready' ||
-      saved.questions.length === 0
-    )
+    if (!ownsBody() || saved.status !== 'ready' || saved.questions.length === 0)
       return null;
     return {
       paragraphs: [],
-      // Keep the stored order and wording, without transferring source or edit authority.
-      visitQuestions: saved.questions.map(question => ({
-        id: question.identity.id,
-        questionText: question.questionText,
-        rationale: question.rationale,
-        priority: question.priority,
-      })),
+      // Keep the stored order and wording, without transferring edit authority.
+      visitQuestions: saved.questions.map(question => {
+        const sourceLinks = sourceAccess.sourceData
+          ? question.citations.flatMap(citation => {
+              const original = saved.resolveCitation?.(citation);
+              const spanId = savedSpanId(original);
+              const source =
+                original && parseConversationLocator(original.locator);
+              const identity = spanId
+                ? { spanId }
+                : source
+                  ? {
+                      savedConversation: {
+                        kind: source.kind,
+                        id: source.id,
+                        revision: source.revision,
+                      },
+                    }
+                  : original && parseHealthContextScope(original.locator)
+                    ? {
+                        savedPeriod: {
+                          id: original.sourceId,
+                          revision: original.sourceRevision,
+                        },
+                      }
+                    : undefined;
+              return identity
+                ? [
+                    {
+                      turnId: row.id,
+                      createdAt: row.createdAt,
+                      visitQuestion: {
+                        id: question.identity.id,
+                        revision: question.identity.expectedRevision,
+                        ...identity,
+                      },
+                    },
+                  ]
+                : [];
+            })
+          : [];
+        return {
+          id: question.identity.id,
+          questionText: question.questionText,
+          rationale: question.rationale,
+          priority: question.priority,
+          ...(sourceLinks.length > 0 && { sourceLinks }),
+        };
+      }),
       warning: saved.restorationNotice,
       savedReportCreatedAt: saved.savedQuestionGroupCreatedAt,
     };

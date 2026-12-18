@@ -12,6 +12,7 @@ import {
   bindSelectedRecentSummary,
   selectedRecentSummary,
 } from './catalogRowOwner';
+import { createSavedVisitSource } from './savedVisitSource';
 import { createStandaloneSummarySources } from './standaloneSummarySources';
 import { readSavedPossibilityDisplay } from './savedPossibilityDisplay';
 import { projectGeneratedSummaryDetail } from './summaryDetail';
@@ -40,6 +41,7 @@ export function createGeneratedReportReader(
       throw new Error('Report catalog owner retired.');
   };
   const reader: BookmarkedGeneratedReportReader = {
+    savedVisitSource: createSavedVisitSource(database, dependencies, owns),
     standaloneSummarySources: createStandaloneSummarySources(database, owns),
     archivedSources: createArchivedCitationService(async () => ({
       ...(await dependencies.data()),
