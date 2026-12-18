@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import type { HealthKitSyncFeatureState } from '../healthkit/syncProgress';
 import { t } from '../i18n';
-import { CheckboxIndicator } from '../layout/CheckboxIndicator';
+import { AccentCheckboxIndicator } from '../layout/CheckboxIndicator';
 import { AppSymbol } from '../layout/AppSymbol';
 import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
@@ -103,10 +103,9 @@ export function SettingsRecentSyncRow({
               style={styles.checkbox}
               testID={selection.id}
             >
-              <CheckboxIndicator
+              <AccentCheckboxIndicator
                 checked={selection.checked}
                 disabled={selection.disabled}
-                color={appColors.primary}
               />
             </Pressable>
             <View {...statusProps} style={styles.statusContent}>

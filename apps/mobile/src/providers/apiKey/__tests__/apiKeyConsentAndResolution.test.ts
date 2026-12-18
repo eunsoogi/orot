@@ -90,7 +90,7 @@ describe('data-transfer boundaries per API vendor', () => {
       displayName: 'Claude Synthetic',
       privacyBoundary: 'selected-context-remote',
       recipient: 'Anthropic Claude API',
-      catalogGroup: { id: 'anthropic-api', title: 'Claude API' },
+      catalogGroup: { id: 'anthropic-api', title: 'Anthropic API' },
     });
   });
 

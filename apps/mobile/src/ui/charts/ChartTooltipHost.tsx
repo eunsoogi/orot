@@ -31,6 +31,7 @@ import type { NavigationGeometryRect as Rect } from '../../navigation/navigation
 import {
   chartRectValid,
   placeChartTooltip,
+  resolveChartTooltipViewport,
   visibleChartTooltipPane,
   stableChartTooltipRect,
 } from './chartTooltipPlacement';
@@ -89,7 +90,12 @@ export function ChartTooltipHost({
   const safe = useContext(SafeAreaInsetsContext);
   const frame = useNavigationContentFrame();
   const geometry = useNavigationGeometry();
-  const { scrollContentInsets } = useNavigationOcclusion();
+  const bottom = useNavigationOcclusion().scrollContentInsets.bottom;
+  const viewport = useMemo(
+    () =>
+      resolveChartTooltipViewport(frame, geometry, safe, width, height, bottom),
+    [frame, geometry, safe, width, height, bottom],
+  );
   const dismiss = useCallback(() => {
     request.current = null;
     setSelection(undefined);
@@ -127,13 +133,13 @@ export function ChartTooltipHost({
     }),
     [show, close],
   );
-  // Ignore any in-flight UIKit callback once the active window or route changes.
+  // Retire in-flight measurement on an actual change to the chart's layout.
   useLayoutEffect(() => {
     dismiss();
     return () => {
       request.current = null;
     };
-  }, [dismiss, width, height, fontScale, frame, geometry]);
+  }, [dismiss, width, height, fontScale, viewport.key]);
   useEffect(() => {
     return navigation?.addListener('blur', dismiss);
   }, [dismiss, navigation]);
@@ -173,22 +179,16 @@ export function ChartTooltipHost({
     x: selection.plot.x + selection.topic.point.x,
     y: selection.plot.y + selection.topic.point.y,
   };
-  const route = frame?.availableContentFrame ?? {
-    x: safe?.left ?? 0,
-    y: safe?.top ?? 0,
-    width: width - (safe?.left ?? 0) - (safe?.right ?? 0),
-    height: height - (safe?.top ?? 0),
-  };
   const clip =
     selection &&
     anchor &&
     visibleChartTooltipPane(
-      route,
+      viewport.route,
       selection.host,
       anchor,
       geometry?.usableRegions,
-      frame?.side === 'bottom' ? frame.navigationFrame?.y : undefined,
-      scrollContentInsets.bottom,
+      viewport.bottomBarTop,
+      viewport.bottomClearance,
     );
   const calloutWidth =
     clip &&

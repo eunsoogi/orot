@@ -42,6 +42,7 @@ type ShellProps = {
   readonly tone?: 'surface' | 'background';
   readonly focused?: boolean;
   readonly containerTestID?: string;
+  readonly standaloneSingleLine?: boolean;
 };
 
 type PillTextInputProps = Omit<TextInputProps, 'style'> &
@@ -61,12 +62,14 @@ export function PillTextInputShell({
   tone = 'surface',
   focused = false,
   containerTestID,
+  standaloneSingleLine = false,
   children,
 }: ShellProps & { readonly children: ReactNode }) {
   return (
     <View
       style={[
         styles.field,
+        standaloneSingleLine && styles.singleLineShell,
         tone === 'background' && styles.backgroundField,
         focused && styles.focused,
       ]}
@@ -105,13 +108,14 @@ export function PillTextInput({
       tone={tone}
       focused={focused}
       containerTestID={containerTestID}
+      standaloneSingleLine={!input.multiline}
     >
       <PillTextEditingInput
         {...input}
         inputRef={inputRef}
         style={[
           styles.input,
-          input.multiline && styles.multiline,
+          input.multiline ? styles.multiline : styles.singleLine,
           input.multiline && { minHeight: minimum, maxHeight: maximum },
           inputTypography,
         ]}
@@ -145,9 +149,13 @@ const styles = StyleSheet.create({
   input: {
     flex: 1,
     minWidth: 0,
-    lineHeight: appLineHeights.body,
   },
+  singleLineShell: { paddingHorizontal: appSpacing.lg },
+  // UIKit centres its native one-line font metrics. Do not force the app's
+  // static line height or add an extra native inset inside the pill spacing.
+  singleLine: { padding: 0 },
   multiline: {
+    lineHeight: appLineHeights.body,
     textAlignVertical: 'top',
     paddingVertical: appSpacing.compact,
   },
