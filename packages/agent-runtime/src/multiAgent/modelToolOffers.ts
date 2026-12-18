@@ -1,3 +1,4 @@
+import { closedNativeScoutTool } from './closedNativeScout';
 import { parseJsonOutput } from './protocol';
 import { filterToolHistory } from './nativeToolMessages';
 import type { LanguageModelRequest, LanguageModelResponse } from '@orot/model-runtime';
@@ -10,6 +11,7 @@ const scouts = new WeakMap<
   {
     names: readonly string[];
     render: (names: readonly string[]) => string;
+    format?: (names: readonly string[]) => LanguageModelRequest['responseFormat'];
   }
 >();
 
@@ -17,8 +19,19 @@ export function bindModelToolOfferMessage(
   request: LanguageModelRequest,
   names: readonly string[],
   render: (names: readonly string[]) => string,
+  format?: (names: readonly string[]) => LanguageModelRequest['responseFormat'],
 ): void {
-  scouts.set(request, { names, render });
+  scouts.set(request, { names, render, format });
+}
+
+// A live reply retains the exact offer-time grant without persisting it or
+// letting a new grant resurrect a revoked callback's original authorization.
+const liveScoutGrants = new WeakMap<LanguageModelResponse, () => boolean>();
+export function bindLiveScoutGrant(response: LanguageModelResponse, current: () => boolean) {
+  liveScoutGrants.set(response, current);
+}
+export function readLiveScoutGrant(response: LanguageModelResponse) {
+  return liveScoutGrants.get(response);
 }
 
 /** Only narrow external reads already present. Dispatch retains its own
@@ -55,6 +68,12 @@ export async function prepareModelToolOffers<T>(
     if (scout) {
       try {
         const choice = await parseJsonOutput(response);
+        const selected = scout.format && closedNativeScoutTool(choice);
+        if (
+          selected &&
+          (!scout.names.includes(selected) || (external.has(selected) && !allowed.has(selected)))
+        )
+          return false;
         if (
           choice &&
           typeof choice === 'object' &&
@@ -103,6 +122,11 @@ export async function prepareModelToolOffers<T>(
         : {}),
       ...(scout
         ? {
+            ...(scout.format
+              ? {
+                  responseFormat: scout.format(scout.names.filter((name) => !denied.has(name))),
+                }
+              : {}),
             messages: [
               ...request.messages.slice(0, -1),
               {

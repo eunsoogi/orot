@@ -1,3 +1,4 @@
+import type { FeatureAnchorRecovery } from '../featureAnchorRecovery';
 import { captureOverviewPointCommit } from '../../routes/overview/overviewPointCommits';
 import {
   insertAbsentHealthObservations,
@@ -28,6 +29,7 @@ export async function commitObservedCommonPage(input: {
   assertCurrent: () => void;
   current?: () => boolean;
   recoveryRejection?: Error;
+  anchorRecovery?: FeatureAnchorRecovery;
 }) {
   const receipt =
     input.feature === 'steps' || input.feature === 'bodyMass'
@@ -38,6 +40,8 @@ export async function commitObservedCommonPage(input: {
     input.repository,
     async (writer, sql, beforeBatchInsert) => {
       input.assertCurrent();
+      if (input.anchorRecovery?.active)
+        await input.anchorRecovery.assertInTransaction(sql);
       // A settings write can take effect while the native read or this write was queued.
       if (input.recoveryRejection) {
         await requireWorkoutAnchorRecovery(sql, input.recoveryRejection);
@@ -130,6 +134,7 @@ export async function commitObservedCommonPage(input: {
       }
       for (const id of input.deletedIds)
         if (await writer.delete('health_observation', id)) count++;
+      input.anchorRecovery?.assertOwner();
       if (input.cursorToCommit) {
         await writer.putSyncCheckpoint({
           key: input.checkpointKey,
@@ -138,8 +143,13 @@ export async function commitObservedCommonPage(input: {
         });
       }
       input.assertCurrent();
+      input.anchorRecovery?.assertOwner();
       return count;
     },
+    undefined,
+    input.anchorRecovery?.active
+      ? () => input.anchorRecovery!.assertOwner()
+      : undefined,
   );
   if (
     input.feature === 'heartRate' &&

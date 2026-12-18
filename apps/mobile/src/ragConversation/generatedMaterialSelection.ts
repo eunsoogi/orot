@@ -1,4 +1,4 @@
-import { dailyReportPresentation } from '../aiFeatures/integration/conversationDailyReportText';
+import { dailyReportConversationPresentation } from '../aiFeatures/integration/conversationDailyReportText';
 import type { SqlDatabase } from '@orot/storage';
 import { fingerprint } from '../aiFeatures/integration/evidenceUtils';
 import { createConversationArtifactStorage } from '../storage/conversationArtifactStorage';
@@ -89,7 +89,7 @@ export async function generatedMaterialSelection(
         if (project && saved)
           content = JSON.stringify({
             kind,
-            sections: dailyReportPresentation(saved).sections.map(
+            sections: dailyReportConversationPresentation(saved).sections.map(
               ({ title, content: body }) => ({ title, content: body }),
             ),
           });

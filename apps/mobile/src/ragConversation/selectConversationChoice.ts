@@ -20,6 +20,7 @@ export type ConversationChoiceOptions = Readonly<{
    * neither reads nor clears the composer, so an unsent text or photo draft
    * is kept and does not block it (#3150). */
   keepDrafts?: boolean;
+  directOverviewPossibilityRequest?: true;
 }>;
 
 /** Every At a Glance report request is its own explicit turn (#3261). */
@@ -57,6 +58,9 @@ export function selectConversationChoice(
   setConversationEntryForSession(store, session.id, {
     intent,
     entryKey: `conversation-choice:${session.id}`,
+    ...(intent === 'possibilities' && options?.directOverviewPossibilityRequest
+      ? { directOverviewPossibilityRequest: true as const }
+      : {}),
   });
   store.prepareEntry(session.id, conversationIntentRequests[intent]);
   return true;

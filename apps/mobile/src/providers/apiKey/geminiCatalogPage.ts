@@ -1,7 +1,7 @@
 import { declaredContextWindow } from '../selection/contextWindow';
 import type { ApiKeyWireFormat } from './apiKeyProviderTypes';
 import {
-  geminiConversationModelSupported,
+  geminiWireHasConversationEvidence,
   geminiPhotoModelCapabilities,
 } from './geminiPhotoModelCapabilities';
 import { isRecord, isSafeModelId } from './wireJson';
@@ -28,7 +28,7 @@ export const parseGeminiCatalogPage: ApiKeyWireFormat['parseModels'] = json => {
     )
       return [];
     const id = entry.name.slice('models/'.length);
-    if (!isSafeModelId(id) || !geminiConversationModelSupported(id)) return [];
+    if (!isSafeModelId(id) || !geminiWireHasConversationEvidence(id)) return [];
     const displayName =
       typeof entry.displayName === 'string' && entry.displayName.trim()
         ? entry.displayName.trim().slice(0, 200)

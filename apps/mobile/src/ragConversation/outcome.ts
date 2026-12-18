@@ -82,6 +82,13 @@ export type RagConversationOutcome =
   | {
       readonly status: 'insufficient';
       readonly guidance?: 'visit_goal' | 'recording_selector';
+      readonly visitNoSupportedTopic?: never;
+    }
+  | {
+      /** Exact terminal Home-button read found no useful topic, not no records. */
+      readonly status: 'insufficient';
+      readonly visitNoSupportedTopic: true;
+      readonly guidance?: never;
     }
   | {
       readonly status: 'failure';

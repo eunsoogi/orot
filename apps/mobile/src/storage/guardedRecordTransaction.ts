@@ -23,11 +23,23 @@ import {
 } from './databaseContentionTrace';
 
 export type GuardedTransactionScope = { dirty: boolean; foreign?: true };
-const ownedReadEpochs = new WeakMap<SqlExecutor, () => number | undefined>();
+const ownedTransactions = new WeakMap<
+  SqlExecutor,
+  {
+    readEpoch: () => number | undefined;
+    commit: (requireCurrent: () => void) => SqlResult;
+  }
+>();
 
 /** Only a live native-owned transaction can seal a final read proof. */
 export function ownedTransactionReadEpoch(tx: SqlExecutor) {
-  return ownedReadEpochs.get(tx)?.();
+  return ownedTransactions.get(tx)?.readEpoch();
+}
+
+/** A last-action fence must use this callback's exact native settlement port,
+ * not an arbitrary executor or the driver's implicit post-callback COMMIT. */
+export function ownedTransactionCommit(tx: SqlExecutor | undefined) {
+  return tx && ownedTransactions.get(tx)?.commit;
 }
 
 type Dependencies = {
@@ -115,12 +127,27 @@ export function createGuardedRecordTransaction({
         commit: () => control(() => tx.commit()),
         rollback: () => control(() => tx.rollback()),
       };
-      if (nativeSettlement)
-        ownedReadEpochs.set(executor, () =>
-          accepting && !scope.foreign && !epoch.detached && !epoch.pending
-            ? epoch.mutation
-            : undefined,
-        );
+      if (nativeSettlement) {
+        let commitStarted = false;
+        const live = () => accepting && !scope.foreign && !epoch.detached;
+        ownedTransactions.set(executor, {
+          readEpoch: () =>
+            live() && !epoch.pending ? epoch.mutation : undefined,
+          commit(requireCurrent) {
+            if (!live() || epoch.pending || commitStarted)
+              throw new Error('The database transaction cannot be sealed.');
+            return control(() => {
+              // Protected dispatch can retire readers synchronously. Recheck
+              // the user action inside the last native control, not before it.
+              if (!live() || pending.size || commitStarted)
+                throw new Error('The database transaction cannot be sealed.');
+              requireCurrent();
+              commitStarted = true;
+              return tx.commit();
+            });
+          },
+        });
+      }
       try {
         await withOwnedMemoryDelete(
           operation,
@@ -147,7 +174,7 @@ export function createGuardedRecordTransaction({
         callbackFailure = { error };
         throw error;
       } finally {
-        ownedReadEpochs.delete(executor);
+        ownedTransactions.delete(executor);
         accepting = false;
       }
     };

@@ -81,7 +81,9 @@ export const diseaseHypothesisTask: TaskResponderContract<DiseaseHypothesisAnaly
         ? summary
         : undefined;
     },
-    createMessages: diseaseHypothesisMessages,
+    createMessages(input, phase) {
+      return diseaseHypothesisMessages(input, phase !== 'native_scout');
+    },
     validateResult(value, input) {
       let claimIssue: ClinicalClaimIssue | undefined;
       const validation = validateDiseaseHypothesisResult(value, input, {

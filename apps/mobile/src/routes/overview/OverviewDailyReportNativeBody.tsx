@@ -137,6 +137,7 @@ export function OverviewDailyReportNativeBody({
       undefined,
       'direct-user-tap',
       overviewChoiceOptions,
+      update.previous.value,
     );
     if (!operation) {
       update.finish();

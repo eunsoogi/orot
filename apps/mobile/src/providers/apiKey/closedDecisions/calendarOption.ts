@@ -1,3 +1,5 @@
+import type { ModelCatalogPurpose } from '../../modelCatalogLifecycle';
+import { geminiDecisionModelSupported } from '../geminiPhotoModelCapabilities';
 import {
   providerFailure,
   type LanguageModelProvider,
@@ -60,6 +62,7 @@ export function subscribeCatalogCalendar(listener: () => void) {
 
 export async function loadCatalogCalendarOptions(
   selection?: Owner['selection'],
+  purpose: ModelCatalogPurpose = 'adoption',
 ): Promise<readonly ProviderSelectionOption[]> {
   if (!hasGeminiDecisionsNativePort('calendar')) return [];
   const vendor = descriptor();
@@ -72,49 +75,51 @@ export async function loadCatalogCalendarOptions(
     return [];
   const catalog = await readGeminiDecisionCatalogRows(credential);
   if (!catalog?.isCurrent()) return [];
-  return catalog.rows.map(row => {
-    const provider: LanguageModelProvider = {
-      kind: 'language-model',
-      id: geminiDecisionsProvider,
-      displayName: geminiCalendarFamily.label,
-      capabilities: {
-        inputTypes: ['text'],
-        streaming: false,
-        structuredOutput: true,
-        toolCalling: false,
-      },
-      // A settings/read-only descriptor is not an invocation authority.
-      async generate() {
-        return calendarDecisionsFailure();
-      },
-    };
-    owners.set(provider, {
-      credential,
-      selection,
-      modelId: row.id,
-      catalogCurrent: catalog.isCurrent,
+  return catalog.rows
+    .filter(row => geminiDecisionModelSupported(row.id, 'text', purpose))
+    .map(row => {
+      const provider: LanguageModelProvider = {
+        kind: 'language-model',
+        id: geminiDecisionsProvider,
+        displayName: geminiCalendarFamily.label,
+        capabilities: {
+          inputTypes: ['text'],
+          streaming: false,
+          structuredOutput: true,
+          toolCalling: false,
+        },
+        // A settings/read-only descriptor is not an invocation authority.
+        async generate() {
+          return calendarDecisionsFailure();
+        },
+      };
+      owners.set(provider, {
+        credential,
+        selection,
+        modelId: row.id,
+        catalogCurrent: catalog.isCurrent,
+      });
+      return {
+        provider,
+        modelId: row.id,
+        displayName: row.displayName,
+        privacyBoundary: 'selected-context-remote',
+        availability: { status: 'available' },
+        recipient: vendor.recipient,
+        billingEntity: vendor.billingEntity,
+        catalogGroup: {
+          id: geminiCalendarFamily.id,
+          title: geminiCalendarFamily.label,
+        },
+      };
     });
-    return {
-      provider,
-      modelId: row.id,
-      displayName: row.displayName,
-      privacyBoundary: 'selected-context-remote',
-      availability: { status: 'available' },
-      recipient: vendor.recipient,
-      billingEntity: vendor.billingEntity,
-      catalogGroup: {
-        id: geminiCalendarFamily.id,
-        title: geminiCalendarFamily.label,
-      },
-    };
-  });
 }
 
 export async function loadCatalogCalendarOption(
   selection?: Owner['selection'],
   modelId: GeminiDecisionsModel = catalogDecisionsModel,
 ) {
-  const options = await loadCatalogCalendarOptions(selection);
+  const options = await loadCatalogCalendarOptions(selection, 'saved');
   return options.find(
     option =>
       option.modelId === modelId && catalogCalendarOptionCurrent(option),

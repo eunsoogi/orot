@@ -16,6 +16,8 @@ export function dailyReportFailureMessage(
     case 'day_changed':
     case 'not_today':
       return t('dailyReport.failure.dayChanged');
+    case 'provider_refused':
+      return t('ragConversation.failureProviderRefused');
     case 'provider_unavailable':
     case 'partial_stream':
     case 'timeout':

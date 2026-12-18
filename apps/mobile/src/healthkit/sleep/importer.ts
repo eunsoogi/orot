@@ -1,4 +1,8 @@
 import {
+  FeatureAnchorRecovery,
+  type FeatureAnchorRecoverySelection,
+} from '../featureAnchorRecovery';
+import {
   measureHealthSyncOperation,
   type MeasureHealthSyncOperation,
 } from '../syncTimingDiagnostic';
@@ -38,6 +42,7 @@ export interface SleepSyncOptions {
   readonly repository: SleepSyncRepository;
   readonly now: () => string;
   readonly rememberForAutoSync?: boolean;
+  readonly anchorRecoverySelection?: FeatureAnchorRecoverySelection;
   readonly onOverviewCommit?: PublishOverviewSleepCommit | undefined;
 }
 
@@ -69,6 +74,12 @@ export async function syncHealthKitSleep(
   const checkpoint = await options.repository.getSyncCheckpoint(
     SLEEP_SAMPLE_CHECKPOINT_KEY,
   );
+  const recovery = new FeatureAnchorRecovery(
+    options.repository,
+    'sleep',
+    checkpoint,
+    options.anchorRecoverySelection,
+  );
   let cursor = checkpoint?.value ?? null;
   let upserted = 0;
   let deleted = 0;
@@ -76,12 +87,18 @@ export async function syncHealthKitSleep(
   let pages = 0;
 
   while (true) {
-    const result = await options.healthKit.querySampleChanges({
-      feature: 'sleep',
-      sampleKind: 'sleep',
-      limit: SLEEP_SAMPLE_PAGE_SIZE,
-      cursor,
-    });
+    const received = await recovery.read(
+      query => options.healthKit.querySampleChanges(query),
+      {
+        feature: 'sleep',
+        sampleKind: 'sleep',
+        limit: SLEEP_SAMPLE_PAGE_SIZE,
+        cursor,
+      },
+      pages,
+    );
+    const result = received.result;
+    cursor = received.cursor;
     if (result.status !== 'completed' || result.availability !== 'available') {
       return {
         status: pages === 0 ? 'notRun' : 'partial',
@@ -129,16 +146,23 @@ export async function syncHealthKitSleep(
       );
     }
 
-    const advanced = nextCursor !== null && nextCursor !== cursor;
+    const persistedCursor = recovery.active
+      ? recovery.cursorForCommit(nextCursor, result.hasMore)
+      : nextCursor;
+    const advanced =
+      persistedCursor !== null &&
+      (recovery.active || persistedCursor !== cursor);
     const emptyAdvance =
       advanced &&
+      persistedCursor !== null &&
+      !recovery.active &&
       result.addedSamples.length === 0 &&
       result.deletedSampleIds.length === 0
         ? tryAdvanceSpecialEmptyObservationAnchor(
             options.repository,
             'sleep',
             cursor,
-            nextCursor,
+            persistedCursor,
             options.now,
           )
         : undefined;
@@ -157,13 +181,14 @@ export async function syncHealthKitSleep(
         options,
         candidates,
         deletedIds,
-        advanced && nextCursor
+        advanced && persistedCursor
           ? {
-              nextCursor,
+              nextCursor: persistedCursor,
               key: SLEEP_SAMPLE_CHECKPOINT_KEY,
               at: transactionTime,
             }
           : undefined,
+        recovery,
       );
       deleted += changed.deleted;
       upserted += changed.upserted;

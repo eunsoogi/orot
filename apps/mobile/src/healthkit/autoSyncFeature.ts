@@ -13,6 +13,7 @@ import { syncHealthKitBloodPressure } from './bloodPressure/sync';
 import { syncHealthKitMedications } from './medications/importer';
 import { notifyMedicationImportCommitted } from './medications/importCommitEvents';
 import { syncHealthKitSleep } from './sleep/importer';
+import { captureMedicationDoseRecoveryOwner } from './medications/doseAnchorRecovery';
 
 export interface RunHealthKitAutoSyncOptions {
   readonly repository: CommonObservationRepository;
@@ -122,6 +123,10 @@ async function syncFeature(
   demand: Readonly<HealthKitAutoSyncDemand>,
   timing: ReturnType<typeof beginHealthSyncPhaseTiming>,
 ): Promise<SettledFeature> {
+  const anchorRecoverySelection = {
+    requestedAt,
+    current: () => options.progressOwnerCurrent?.() !== false,
+  };
   if (feature === 'bloodPressure') {
     const result = await syncHealthKitBloodPressure({
       healthKit: counted,
@@ -129,6 +134,7 @@ async function syncFeature(
       repository: options.repository,
       now: options.now,
       measureCommit: timing?.persist,
+      anchorRecoverySelection,
     });
     return result.status === 'completed'
       ? committedResult(result)
@@ -141,6 +147,7 @@ async function syncFeature(
       repository: options.repository,
       now: options.now,
       measureCommit: timing?.persist,
+      anchorRecoverySelection,
     });
     return result.status === 'completed'
       ? committedResult(result)
@@ -150,6 +157,13 @@ async function syncFeature(
     const queryMedicationDefinitions =
       options.healthKit.queryMedicationDefinitions;
     if (!queryMedicationDefinitions) return 'retryable';
+    const doseRecoveryOwner = demand.refreshDoseHistory
+      ? undefined
+      : captureMedicationDoseRecoveryOwner(
+          options.repository,
+          requestedAt,
+          options.progressOwnerCurrent,
+        );
     // A persisted user request permits a query-only refresh without asking again.
     const result = await syncHealthKitMedications({
       healthKit: {
@@ -166,6 +180,7 @@ async function syncFeature(
       now: options.now,
       measureCommit: timing?.persist,
       refreshDoseHistory: demand.refreshDoseHistory,
+      ...(doseRecoveryOwner && { doseRecoveryOwner }),
       ...(!demand.refreshDoseHistory && options.medicationImportOwner
         ? {
             onAutomaticUpsertsCommitted: () => {
@@ -190,6 +205,7 @@ async function syncFeature(
     feature,
     healthKit: counted,
     permissionPreviouslyRequested: true,
+    anchorRecoverySelection,
     repository: options.repository,
     now: options.now,
     ...(timing

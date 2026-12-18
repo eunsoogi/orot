@@ -1,3 +1,4 @@
+import { createDirectVisitToolSeed } from './directVisitToolSeed';
 import {
   MEDICAL_DOCUMENT_SEARCH_GUIDANCE,
   MEDICAL_DOCUMENT_USE_GUIDANCE,
@@ -107,15 +108,18 @@ export function createVisitQuestionEvidenceSearchTools(input: {
   const knownReferences = new Set(
     input.aliases.batch.items.map(visitQuestionEvidenceIdentityKey),
   );
+  const seed = createDirectVisitToolSeed(input.aliases);
   // All model-selected tools share the same alias identity and deduplication boundary.
   const aliasBatch = (
     value: EvidenceBatch,
     alreadyRedacted = false,
+    periodRead = false,
   ): EvidenceBatch => {
-    const aliased = input.aliases.aliasBatch(value, alreadyRedacted);
+    const aliased = seed.aliasBatch(value, alreadyRedacted, periodRead);
     const items = aliased.items.filter(item => {
       const key = visitQuestionEvidenceIdentityKey(item);
-      if (knownReferences.has(key)) return false;
+      if (knownReferences.has(key) || (periodRead && seed.exact(item, value)))
+        return false;
       knownReferences.add(key);
       return true;
     });
@@ -145,6 +149,7 @@ export function createVisitQuestionEvidenceSearchTools(input: {
     inputSchema: input.nativeQueryGuidance ? GUIDED_QUERY_SCHEMA : QUERY_SCHEMA,
     parseInput: parseQuery,
     async search(request, runtime) {
+      seed.clearKnownRepeat();
       if (!request.allowedScope.sourceKinds.includes(sourceKind)) {
         throw new Error(
           'The requested local source kind is outside this workflow.',
@@ -188,22 +193,9 @@ export function createVisitQuestionEvidenceSearchTools(input: {
 
   const period = input.healthContextTool;
   let generatedCount = 0;
-  return [
+  return seed.attach([
     ...(period
-      ? [
-          {
-            ...period,
-            search: async (request: EvidenceSearchRequest) => {
-              const value = await period.search(request);
-              if ('status' in value) return value;
-              const aliased = aliasBatch(value);
-              // Only this app-owned period adapter may vouch for its exact redacted output.
-              for (const item of aliased.items)
-                input.notePeriodEvidence?.(item);
-              return aliased;
-            },
-          },
-        ]
+      ? [seed.wrapPeriod(period, aliasBatch, input.notePeriodEvidence)]
       : []),
     search('personal_record'),
     search('reviewed_memory'),
@@ -214,6 +206,7 @@ export function createVisitQuestionEvidenceSearchTools(input: {
         request: EvidenceSearchRequest,
         runtime?: EvidenceSearchRuntime,
       ) {
+        seed.clearKnownRepeat();
         const remaining =
           request.executionLimits === 'unbounded'
             ? request.resultLimit
@@ -238,5 +231,5 @@ export function createVisitQuestionEvidenceSearchTools(input: {
         return aliased;
       },
     })),
-  ];
+  ]);
 }

@@ -7,7 +7,7 @@ import {
 } from 'react-native';
 import Svg, { Line } from 'react-native-svg';
 import { AppText as Text } from '../../layout/AppText';
-import { formatHealthDuration } from '../../i18n/healthDuration';
+import { formatHealthDurationReading as formatHealthDuration } from '../../i18n/healthMeasurementDisplay';
 import { appColors } from '../../layout/appColors';
 import { t } from '../../i18n';
 import {

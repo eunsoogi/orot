@@ -32,10 +32,8 @@ import { lookupAnswerStream } from './lookupAnswerStream';
 import { textUpdate } from './streamTextUpdate';
 import { AppleToolLifetime } from './toolLifetime';
 import { APPLE_PCC_PROVIDER_CAPABILITIES, APPLE_PROVIDER_CAPABILITIES } from './capabilities';
-
 export const APPLE_PROVIDER_ID = 'apple-foundation-models';
 export const APPLE_PCC_PROVIDER_ID = 'apple-private-cloud-compute';
-
 let requestSequence = 0;
 export class AppleFoundationModelsProvider implements LanguageModelProvider {
   readonly kind = 'language-model' as const;
@@ -47,7 +45,6 @@ export class AppleFoundationModelsProvider implements LanguageModelProvider {
     private readonly native: AppleFoundationModelsNativeBridge,
     route: 'on-device' | 'private-cloud-compute' = 'on-device',
   ) {
-    // Model identities never share persisted selection or native tool continuations.
     this.id = route === 'on-device' ? APPLE_PROVIDER_ID : APPLE_PCC_PROVIDER_ID;
     this.capabilities =
       route === 'on-device' ? APPLE_PROVIDER_CAPABILITIES : APPLE_PCC_PROVIDER_CAPABILITIES;
@@ -55,6 +52,12 @@ export class AppleFoundationModelsProvider implements LanguageModelProvider {
       route === 'on-device' ? 'Apple Foundation Models' : 'Apple Intelligence (PCC)';
     this.toolLifetime = new AppleToolLifetime((id) => native.cancel(id));
   }
+  retireToolCallback = (response: LanguageModelResponse, callId: string) =>
+    this.toolLifetime.retire(
+      response,
+      callId,
+      this.id === APPLE_PROVIDER_ID ? this.native.retireToolCallback?.bind(this.native) : undefined,
+    );
   getAvailability(): Promise<AppleModelAvailability> {
     return this.native.getAvailability();
   }
@@ -77,7 +80,6 @@ export class AppleFoundationModelsProvider implements LanguageModelProvider {
     const requestId = this.nextRequestId();
     return this.generateCancellable(request, requestId, options);
   }
-
   async *stream(
     request: LanguageModelRequest,
     options: AppleGenerationOptions = {},
@@ -88,7 +90,6 @@ export class AppleFoundationModelsProvider implements LanguageModelProvider {
       return;
     }
     if (options.signal?.aborted) throw abortError();
-
     let availability: AppleModelAvailability;
     try {
       availability = await this.native.getAvailability();
@@ -154,10 +155,12 @@ export class AppleFoundationModelsProvider implements LanguageModelProvider {
           for (const toolCall of result.response.toolCalls) {
             yield providerSuccess({ type: 'tool_call', toolCall });
           }
-          // Transfer the pending callback only when the consumer reaches the terminal event.
           completed = true;
           finishTools(result.response, requestId);
-          yield providerSuccess({ type: 'completed', response: result.response });
+          yield providerSuccess({
+            type: 'completed',
+            response: result.response,
+          });
           return;
         }
       }
@@ -177,7 +180,6 @@ export class AppleFoundationModelsProvider implements LanguageModelProvider {
       if (!completed) cancel();
     }
   }
-
   private async generateCancellable(
     request: LanguageModelRequest,
     requestId: string,
@@ -223,7 +225,6 @@ export class AppleFoundationModelsProvider implements LanguageModelProvider {
       if (cancelListener) signal?.removeEventListener('abort', cancelListener);
     }
   }
-
   private streamPacket(packet: AppleNativeStreamPacket): {
     readonly text?: string;
     readonly response?: LanguageModelResponse;
@@ -242,7 +243,6 @@ export class AppleFoundationModelsProvider implements LanguageModelProvider {
     }
     return { failure: nativeFailure(packet) };
   }
-
   private nextRequestId(): string {
     requestSequence += 1;
     return this.id + '-' + requestSequence;

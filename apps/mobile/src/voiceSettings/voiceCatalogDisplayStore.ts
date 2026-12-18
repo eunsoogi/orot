@@ -15,6 +15,12 @@ import { isLiveResponsesBackend } from './liveResponsesSettingsIdentity';
 import type { StoredVoiceSettings } from './voiceSettingsTypes';
 
 type CatalogDates = { ids: string[]; shutdownDates?: ModelShutdownDates };
+type CatalogProof = {
+  readonly ids: string[];
+  isCurrent(id: string): boolean;
+  /** Omitted by older proof fixtures; actual catalog proofs expose the date. */
+  shutdownDate?(id: string): string | undefined;
+};
 
 export const supportedVoiceModelIds = (ids: readonly unknown[]) => [
   ...new Set(
@@ -176,7 +182,9 @@ export function createVoiceCatalogDisplayStore(input: {
     };
   }
 
-  async function loadDisplayModelCatalogProof(expected: number) {
+  async function loadDisplayModelCatalogProof(
+    expected: number,
+  ): Promise<CatalogProof | undefined> {
     const generation = catalogGeneration;
     const catalog = await readDisplayCatalog(expected);
     if (!catalog || generation !== catalogGeneration) return;
@@ -187,6 +195,7 @@ export function createVoiceCatalogDisplayStore(input: {
     const choices = new Set(visible);
     return {
       ids: visible,
+      shutdownDate: id => dated.get(id),
       // Revalidation on Save is synchronous and invalidated even if the
       // account stays connected but a newer refresh removes this model.
       isCurrent: (id: string) =>

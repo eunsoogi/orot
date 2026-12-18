@@ -71,10 +71,9 @@ test.each([
         }),
       });
     let store = createStore();
-    const read = installOverviewVisitEvidenceContext(
+    const verifyReads = installOverviewVisitEvidenceContext(
       f,
       mode === 'read failed',
-      mode === 'populated',
     );
     const { provider, requests, selection, option } = overviewVisitProvider(
       mode === 'populated',
@@ -235,7 +234,7 @@ test.each([
         expect(await storage.listCompletionIdentities()).toEqual([]);
         expect(await f.records.list('visit_question')).toEqual([]);
       }
-      expect(read).toHaveBeenCalledTimes(1);
+      await verifyReads(mode);
       if (mode === 'remote generic empty') expect(confirm).toHaveBeenCalled();
       else expect(confirm).not.toHaveBeenCalled();
     } finally {

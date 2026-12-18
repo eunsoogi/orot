@@ -11,25 +11,12 @@ import {
   waitFor,
   within,
 } from '@testing-library/react-native';
-import { createRecordRepository } from '@orot/storage';
-import { createHealthContextReader } from '../../../healthEvidence/healthContext/reader';
-import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
-import { guardedNativeDatabase } from '../../../storage/protectedReadEpoch';
-import { conversationExecutionNative } from '../../../ragConversation/conversationExecutionNative';
 import { answer } from '../../../ragConversation/testSupport/structuredPossibilityReportFixture';
 import { runRagConversationTurn } from '../../../ragConversation/service';
 import { useOverviewOwnedTemplates } from '../../../routes/overview/OverviewOwnedArtifacts';
-import { createAiFeatureServices } from '../featureServices';
-import { localData } from '../testSupport/featureServiceFixtures';
 import { conversationIntentRequests } from '../conversationIntent';
-import type { AiFeatureLocalData } from '../localData';
-import {
-  isCurrentLocalAgentMemoryDatabase,
-  openLocalAgentMemoryDatabase,
-} from '../../../storage/secureDatabase';
-import { reportObservation } from '../testSupport/dailyReportFailureStageFixtures';
 import { syntheticPossibilityReportWorkflow } from '../testSupport/possibilityReportWorkflow';
-import { createMountedShortcutRoundTrip } from '../testSupport/mountedShortcutRoundTrip';
+import { mountPossibilityReportFeature } from '../testSupport/possibilityFollowUpRoutingFixture';
 import {
   conversationTemplateAdapters,
   routesRegeneration,
@@ -85,55 +72,9 @@ test.each(
   });
   const reports = () =>
     ragRunner.mock.calls.filter(([options]) => isReport(options));
-  const consent = { authorize: jest.fn(async () => 'authorized' as const) };
-  const feature = await createMountedShortcutRoundTrip(
-    async database => {
-      const repository = createRecordRepository(database);
-      const at = '2026-10-02T10:00:00Z';
-      if (!(await repository.get('health_observation', reportObservation.id)))
-        await repository.put('health_observation', {
-          ...reportObservation,
-          effectiveAt: at,
-          recordedAt: at,
-          ingestedAt: at,
-        });
-      // The widget reads through the protected-read owner, as on device.
-      const owner = guardedNativeDatabase(database);
-      jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue(owner);
-      jest
-        .mocked(isCurrentLocalAgentMemoryDatabase)
-        .mockImplementation(candidate => candidate === owner);
-      const data: AiFeatureLocalData = {
-        ...localData([]).data,
-        readHealthContext: createHealthContextReader(database),
-        repository: {
-          ...localData([]).data.repository,
-          readRecord: repository.get.bind(repository),
-        },
-        openConversationArtifactStorage: async () =>
-          createConversationArtifactStorage(database),
-      };
-      const dependencies = {
-        ragRunner,
-        loadLocalData: async () => data,
-        externalQueryConsent: { authorize: async () => 'denied' as const },
-      };
-      return {
-        services: createAiFeatureServices(consent, dependencies),
-        dependencies,
-        consent,
-      };
-    },
-    { home: () => <GlanceTemplates />, dedicatedReportAnalysis: true },
-  );
-  jest.mocked(conversationExecutionNative).mockReturnValue({
-    bridgeAvailable: true,
-    currentPhase: () => 'active',
-    protectedDataAvailable: async () => true,
-    subscribe: () => () => {},
-    begin: async () => true,
-    isActive: async () => true,
-    end: () => {},
+  const feature = await mountPossibilityReportFeature(ragRunner, {
+    protectedMemoryOwner: true,
+    mount: { home: () => <GlanceTemplates />, dedicatedReportAnalysis: true },
   });
   const openAnalysis = () =>
     fireEvent.press(screen.getByTestId('overview-open-analysis-possibilities'));

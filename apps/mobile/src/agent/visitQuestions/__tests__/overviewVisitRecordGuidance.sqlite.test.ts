@@ -5,6 +5,7 @@ import {
   type NativeContextTokenSource,
 } from '@orot/model-runtime';
 import { runVisitQuestionWorkflow } from '../workflow';
+import { NO_SUPPORTED_OVERVIEW_VISIT_TOPIC } from '../completeOverviewVisitContract';
 import { visitHealthFixture } from '../testSupport/healthContextFixture';
 import { now } from '../testSupport/persistenceFixtures';
 import { makeProvider, selectedOption } from '../testSupport/workflowFixtures';
@@ -165,14 +166,17 @@ test.each(modes)(
       for (const request of requests) {
         const schema = JSON.stringify(request.responseFormat?.schema);
         expect(schema).toContain('confirmed_fact');
-        expect(schema).not.toContain('needs_clarification');
-        if (mode === 'partial mixed')
+        if (mode === 'partial mixed') {
           expect(schema).toContain('clarificationId');
-        else expect(schema).not.toContain('clarificationId');
+          expect(schema).not.toContain(NO_SUPPORTED_OVERVIEW_VISIT_TOPIC);
+        } else {
+          expect(schema).not.toContain('clarificationId');
+          expect(schema).toContain(NO_SUPPORTED_OVERVIEW_VISIT_TOPIC);
+        }
         const wire = JSON.stringify(request.messages);
         expect(wire).toContain('at least one distinct confirmed_fact');
         expect(wire).toContain(
-          'Prefer words, not numbers, in both questionText and rationale.',
+          'write questionText and rationale without numbers',
         );
         expect(wire).toContain(
           'one short, natural Korean question written in Hangul',

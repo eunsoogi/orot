@@ -11,10 +11,17 @@ import type { GroundedRagAnswer } from './task';
 const leakedIdentifier =
   'The report prose exposed a current evidence identifier.';
 
+export function isPossibilityEvidenceIdentifierRejection(reason: string) {
+  return reason === leakedIdentifier;
+}
+
 const identifierNeighbor = /[A-Za-z0-9_-]/u;
 const quotations = /“([^”\n]+)”|「([^」\n]+)」|"([^"\n]+)"/gu;
 
-function hasWholeOccurrence(prose: string, sought: string): boolean {
+export function hasWholePossibilityIdentifier(
+  prose: string,
+  sought: string,
+): boolean {
   let from = 0;
   while (from < prose.length) {
     const found = prose.indexOf(sought, from);
@@ -39,16 +46,27 @@ export function possibilityEvidenceIdentifiersLeak(
   const ids = new Set(items.map(item => item.evidenceId).filter(Boolean));
   const citedKeys = new Set(citations.map(localClaimKey));
   const cited = items.filter(item => citedKeys.has(localClaimKey(item)));
-  const withoutVerifiedQuotations = prose.replace(
-    quotations,
-    (quote, curly, corner, ascii) => {
-      const exact: string = curly ?? corner ?? ascii;
-      return cited.some(item => hasWholeOccurrence(item.content, exact))
-        ? ' '.repeat(quote.length)
-        : quote;
-    },
+  const withoutVerifiedQuotations = withoutExactPossibilityQuotations(
+    prose,
+    cited,
   );
-  return [...ids].some(id => hasWholeOccurrence(withoutVerifiedQuotations, id));
+  return [...ids].some(id =>
+    hasWholePossibilityIdentifier(withoutVerifiedQuotations, id),
+  );
+}
+
+export function withoutExactPossibilityQuotations(
+  prose: string,
+  sources: readonly EvidenceItem[],
+) {
+  return prose.replace(quotations, (quote, curly, corner, ascii) => {
+    const exact: string = curly ?? corner ?? ascii;
+    return sources.some(item =>
+      hasWholePossibilityIdentifier(item.content, exact),
+    )
+      ? ' '.repeat(quote.length)
+      : quote;
+  });
 }
 
 /** v77 validates the final report, after clinical and mixed-source projection. */

@@ -73,13 +73,28 @@ public extension HealthKitModule {
 struct HealthKitDoseScope {
     let predicate: NSPredicate?
     let cursor: MedicationDoseCursor?
+
+    /// Called only after a valid medication scope fails to decode its inner anchor.
+    func anchorRejectionCode(feature: String) -> String {
+        feature == "medications" && cursor?.anchor != nil
+            ? "INVALID_MEDICATION_DOSE_ANCHOR" : "INVALID_CURSOR"
+    }
+
+    func checkpoint(rawAnchor: String?, previous: String?, frozen: Bool, empty: Bool) throws -> String? {
+        if frozen, rawAnchor == nil {
+            guard empty else { throw MedicationDoseCursor.CursorError.invalid }
+            // No advance was proved. Do not save an anchorless substitute for the original.
+            return previous
+        }
+        return try cursor.map { try $0.encoded(anchor: rawAnchor ?? $0.anchor) } ?? rawAnchor ?? previous
+    }
 }
 
 extension HealthKitModule {
     /// Dose access is per medication. Keep historical concepts alongside the anchor
     /// so a shrinking visible catalog cannot filter out previously imported deletions.
     func withMedicationDoseScope(feature: String, predicate: NSPredicate?,
-                                 cursor: String? = nil, replay: Bool = false,
+                                 cursor: String? = nil, replay: Bool = false, freezeScope: Bool = false,
                                  retainedConcepts: Set<String> = [],
                                  completion: @escaping (Result<HealthKitDoseScope, Error>) -> Void)
     {
@@ -93,10 +108,28 @@ extension HealthKitModule {
         }
         let previous: MedicationDoseCursor
         do {
-            if let cursor, !cursor.hasPrefix(MedicationDoseCursor.prefix) {
-                _ = try HealthKitBoundary.decodeAnchor(cursor)
+            if freezeScope {
+                // Resetting an invalid inner anchor must not recover any new
+                // medication's history. The first decode could only reject
+                // this anchor if neither of its scope merges expanded it.
+                guard cursor?.hasPrefix(MedicationDoseCursor.prefix) == true
+                else { throw MedicationDoseCursor.CursorError.invalid }
+                previous = try MedicationDoseCursor.decode(cursor).freezingScope(
+                    retaining: retainedConcepts, resettingRejectedAnchor: replay,
+                ) { inner in
+                    do {
+                        _ = try HealthKitBoundary.decodeAnchor(inner)
+                        return false
+                    } catch {
+                        return true
+                    }
+                }
+            } else {
+                if let cursor, !cursor.hasPrefix(MedicationDoseCursor.prefix) {
+                    _ = try HealthKitBoundary.decodeAnchor(cursor)
+                }
+                previous = try MedicationDoseCursor.decode(cursor).merging(.success(retainedConcepts), replay: false)
             }
-            previous = try MedicationDoseCursor.decode(cursor).merging(.success(retainedConcepts), replay: false)
         } catch {
             completion(.failure(error))
             return
@@ -114,7 +147,10 @@ extension HealthKitModule {
                 }
                 guard done else { return }
                 finished = true
-                let state = try previous.merging(.success(visible), replay: replay)
+                // Still ask HealthKit for its latest visible catalog. For
+                // recovery and continuation, a wider predicate is not allowed.
+                let state = try freezeScope ? previous.confirmingFrozenVisibility(visible) :
+                    previous.merging(.success(visible), replay: replay)
                 let identifiers = try Set(state.concepts.map { encoded in
                     guard let data = Data(base64Encoded: encoded),
                           let identifier = try NSKeyedUnarchiver.unarchivedObject(ofClass: HKHealthConceptIdentifier.self, from: data)
@@ -136,6 +172,15 @@ extension HealthKitModule {
 }
 
 extension HealthKitBoundary {
+    /// A frozen request is not a generic reset and cannot use a bare anchor.
+    static func frozenMedicationScopeFlag(_ raw: Any?, feature: String, cursor: String?) -> Bool? {
+        guard let raw else { return false }
+        guard feature == "medications", raw as? Bool == true,
+              cursor?.hasPrefix(MedicationDoseCursor.prefix) == true
+        else { return nil }
+        return true
+    }
+
     @available(iOS 26.0, *)
     static func medicationSnapshot(_ medication: HKUserAnnotatedMedication) throws -> [String: Any] {
         var result: [String: Any] = try [
