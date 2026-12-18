@@ -2,7 +2,7 @@ import { bindDailyDocumentHandoff } from '../../providers/dailyDocumentHandoff';
 import { selectedTextModelError } from '../../providers/selection/providerSelection';
 import { conversationReceiptSelection } from './conversationReceiptSelection';
 import { isOnDeviceAppDataInstance } from '../../agent/execution/appDataModelAllowlist';
-import { providerDiagnostic } from '../../providers/diagnostics';
+import { reportDailyModelDiagnostic } from './dailyReportFailureDiagnostics';
 import {
   resolveSelectedAiProvider,
   type SelectedAiResolution,
@@ -40,7 +40,7 @@ export async function selectDailyReportProvider(
   if (!current()) return { status: 'cancelled' as const };
   try {
     input.deadlineContext.stage = 'provider_selection';
-    providerDiagnostic('daily_report', 'selection', 'started');
+    reportDailyModelDiagnostic('selection', 'started');
     let selected: SelectedAiResolution;
     try {
       const resolved = await (
@@ -64,7 +64,7 @@ export async function selectDailyReportProvider(
       }
     } catch {
       if (!current()) return { status: 'cancelled' as const };
-      providerDiagnostic('daily_report', 'selection', 'unavailable');
+      reportDailyModelDiagnostic('selection', 'unavailable');
       return { status: 'unavailable' as const };
     }
     if (!current()) return { status: 'cancelled' as const };
@@ -79,15 +79,14 @@ export async function selectDailyReportProvider(
           })
         : 'provider_unavailable';
     if (selected.status !== 'ready' || reason) {
-      providerDiagnostic(
-        'daily_report',
+      reportDailyModelDiagnostic(
         'provider_error',
         reason ?? 'provider_unavailable',
       );
-      providerDiagnostic('daily_report', 'selection', 'unavailable');
+      reportDailyModelDiagnostic('selection', 'unavailable');
       return { status: 'unavailable' as const };
     }
-    providerDiagnostic('daily_report', 'selection', 'completed');
+    reportDailyModelDiagnostic('selection', 'completed');
     return selected;
   } finally {
     if (stillCurrent() && input.deadlineContext.stage === 'provider_selection')

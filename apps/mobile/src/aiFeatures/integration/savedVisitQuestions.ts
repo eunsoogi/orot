@@ -50,7 +50,7 @@ export type {
 export async function restoreSavedVisitQuestions(input: {
   readonly appointmentId: string;
   readonly records: RecordRepository;
-  readonly sourceReader: LocalHealthEvidenceRepository;
+  readonly sourceReader?: LocalHealthEvidenceRepository;
   readonly registry: LocalEvidenceReferenceRegistry;
   readonly readHealthContext?: HealthContextReader;
   readonly data?: AiFeatureLocalData;
@@ -213,7 +213,7 @@ async function restoreFenced(
 export async function loadSavedVisitQuestionState(input: {
   readonly appointmentId: string;
   readonly records: RecordRepository;
-  readonly sourceReader: LocalHealthEvidenceRepository;
+  readonly sourceReader?: LocalHealthEvidenceRepository;
   readonly registry: LocalEvidenceReferenceRegistry;
   readonly readHealthContext?: HealthContextReader;
   readonly data?: AiFeatureLocalData;

@@ -138,19 +138,27 @@ export function useRecordNav(
               routeKey: route.key,
               selected: carryCatalogRowOwner(selection, {
                 target:
-                  'standaloneSummaryRevision' in target
+                  'visitQuestion' in target
                     ? {
                         turnId,
                         createdAt,
-                        standaloneSummaryRevision:
-                          target.standaloneSummaryRevision,
+                        // Only exact stored identities are passed; the child
+                        // reopens locally under its own route lease.
+                        visitQuestion: target.visitQuestion,
                       }
-                    : {
-                        turnId,
-                        createdAt,
-                        sessionId: target.sessionId,
-                        sessionVersion: target.sessionVersion,
-                      },
+                    : 'standaloneSummaryRevision' in target
+                      ? {
+                          turnId,
+                          createdAt,
+                          standaloneSummaryRevision:
+                            target.standaloneSummaryRevision,
+                        }
+                      : {
+                          turnId,
+                          createdAt,
+                          sessionId: target.sessionId,
+                          sessionVersion: target.sessionVersion,
+                        },
                 ordinal: selection.ordinal,
               }),
             });
