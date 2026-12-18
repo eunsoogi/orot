@@ -1,3 +1,4 @@
+import { OverviewWidgetReorderHeader } from './OverviewWidgetReorderGrip';
 import { AppText as Text } from '../../layout/AppText';
 import { StyleSheet, View } from 'react-native';
 import { appSpacing } from '../../layout/appSpacing';
@@ -50,28 +51,30 @@ export function OverviewMetricStatusCard({
       ]}
       testID={`overview-metric-${metric}`}
     >
-      <View
-        style={styles.metricSummary}
-        testID={`overview-metric-summary-${metric}`}
-        accessibilityLabel={overviewMetricTitle(metric)}
-        accessible
-      >
-        <OverviewWidgetHeading
-          title={overviewMetricTitle(metric)}
-          symbol={unit ? undefined : overviewMetricSymbol(metric)}
-        />
-        {missing ? (
-          <Text
-            style={styles.number}
-            testID={`overview-metric-missing-${metric}`}
-          >
-            <OverviewReadingValue
-              missing
-              formatted={metric === 'sleep' ? unit : `– ${unit}`}
-            />
-          </Text>
-        ) : null}
-      </View>
+      <OverviewWidgetReorderHeader>
+        <View
+          style={styles.metricSummary}
+          testID={`overview-metric-summary-${metric}`}
+          accessibilityLabel={overviewMetricTitle(metric)}
+          accessible
+        >
+          <OverviewWidgetHeading
+            title={overviewMetricTitle(metric)}
+            symbol={unit ? undefined : overviewMetricSymbol(metric)}
+          />
+          {missing ? (
+            <Text
+              style={styles.number}
+              testID={`overview-metric-missing-${metric}`}
+            >
+              <OverviewReadingValue
+                missing
+                formatted={metric === 'sleep' ? unit : `– ${unit}`}
+              />
+            </Text>
+          ) : null}
+        </View>
+      </OverviewWidgetReorderHeader>
       {missing ? (
         <OverviewEmptyMetricPlot metric={metric}>
           {status}
