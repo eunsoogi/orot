@@ -175,7 +175,9 @@ test.each([
     const transport = responsesProvider(payload);
     const consent = {
       authorize: jest.fn(async () =>
-        mode === 'denied' ? ('denied' as const) : ('authorized' as const),
+        mode === 'denied'
+          ? ('renewal_required' as const)
+          : ('authorized' as const),
       ),
     };
     const result = await runVisitQuestionWorkflow({

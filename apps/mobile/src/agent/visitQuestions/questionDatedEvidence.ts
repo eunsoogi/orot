@@ -81,9 +81,11 @@ function numericClauses(
 }
 
 function objectRows(value: unknown) {
-  return Array.isArray(value)
-    ? value.flatMap(item => asQuestionObject(item) ?? [])
-    : [];
+  if (!Array.isArray(value)) return [];
+  return value.flatMap<Record<string, unknown>>(item => {
+    const row = asQuestionObject(item);
+    return row ? [row] : [];
+  });
 }
 
 /** Only a full calendar month can prove a named monthly average. Scope metadata
