@@ -7,7 +7,6 @@ import {
   exactPrintedIdentities,
   printedLabelKey as labelKey,
   mostSimilarCompatiblePrintedProduct,
-  printedManufacturerTitleKeys,
   sharePrintedCatalogReads,
   withoutPrintedPackageWeight,
   type SearchPrintedProduct,
@@ -23,6 +22,7 @@ import {
   exactMeasuredPrintedPackage,
   namedPackageLabel,
   printedPackageCandidate,
+  printedMakerCandidateQualifier,
 } from './mealMenuCatalogPrintedPackageLookup';
 import {
   resolveDetachedModelBrand,
@@ -37,28 +37,22 @@ async function uniqueMealProductFromPrintedLabel(
   search: SearchPrintedProduct,
   current: () => boolean,
   confirmedClaim: boolean,
-  claimedMaker?: string,
+  claimedMaker: Parameters<typeof printedMakerCandidateQualifier>[2],
 ): Promise<PrintedCatalogResult> {
   const anchor = labelKey(recognized);
   if (anchor.length < 2 || !current()) return;
   const printed = printedLabelForFood(anchor, evidence.groups);
   if (!printed || printed === 'ambiguous') return printed;
-  // A confirmed manufacturer can be indexed separately from its product.
   const minimumLength = confirmedClaim ? 2 : anchor.length;
-  const lookup = (label: string) =>
-    exactPrintedIdentities(label, search, current, minimumLength);
   const matchesAnchor = (food: NutritionReferenceFood) =>
     isExactPrintedMakerTitle(food, recognized) ||
     (labelKey(food.name).endsWith(anchor) &&
       catalogSimilarity(recognized, { ...food, manufacturer: null }));
-
-  // A complete claim may match an older row whose title repeats the maker
-  // but whose producer is unknown. It cannot veto the corroborated SKU.
-  const maker = claimedMaker && labelKey(claimedMaker);
-  const observedMaker = (food: NutritionReferenceFood) =>
-    confirmedClaim &&
-    namedPackageLabel(printed.label, food) &&
-    (!maker || printedManufacturerTitleKeys(food.manufacturer).includes(maker));
+  const qualify = printedMakerCandidateQualifier(
+    printed.label,
+    confirmedClaim,
+    claimedMaker,
+  );
   // An unqualified bare echo still belongs to ordinary catalog ranking.
   const authority = (foods: readonly NutritionReferenceFood[]) =>
     foods.some(food => namedPackageLabel(printed.label, food))
@@ -76,34 +70,37 @@ async function uniqueMealProductFromPrintedLabel(
     const candidates = [...measured.matches.values()]
       .map(food => printedPackageCandidate(food, true))
       .filter(({ comparable }) => matchesAnchor(comparable));
-    const verified = candidates.filter(({ original }) =>
-      observedMaker(original),
-    );
-    const compareVerified = verified.length > 0 && candidates.length > 1;
+    const qualified = qualify(candidates, item => item.original);
+    if (!qualified) return 'ambiguous';
     return (
       choosePrintedPackageCandidate(
         recognized,
-        compareVerified ? verified : candidates,
+        qualified.rows,
         printed.label,
-        compareVerified
-          ? 'verified-maker-title'
-          : authority(candidates.map(item => item.comparable)),
+        qualified.verified ||
+          authority(candidates.map(item => item.comparable)),
       ) ?? 'ambiguous'
     );
   }
-  const result = await lookup(printed.label);
+  const result = await exactPrintedIdentities(
+    printed.label,
+    search,
+    current,
+    minimumLength,
+  );
   if (!current()) return;
   // An unavailable or full page cannot prove one official product.
   if (!result?.complete) return 'ambiguous';
   const candidates = [...result.matches.values()].filter(matchesAnchor);
-  const verified = candidates.filter(observedMaker);
-  if (verified.length && candidates.length > 1)
+  const qualified = qualify(candidates, food => food);
+  if (!qualified) return 'ambiguous';
+  if (qualified.verified)
     return (
       mostSimilarCompatiblePrintedProduct(
         recognized,
-        verified,
+        qualified.rows,
         printed.label,
-        'verified-maker-title',
+        qualified.verified,
       ) ?? 'ambiguous'
     );
   let best: NutritionReferenceFood | undefined = candidates[0];
@@ -229,7 +226,10 @@ export async function printedMealCatalog(
       correction === 'matching' ||
         (claim === 'matching' &&
           Boolean(hint?.includes(productLabelHintSeparator))),
-      hint?.split(productLabelHintSeparator)[1],
+      {
+        name: hint?.split(productLabelHintSeparator)[1],
+        complete: claim === 'matching',
+      },
     );
     if (!current()) break;
     if (food === 'ambiguous') {

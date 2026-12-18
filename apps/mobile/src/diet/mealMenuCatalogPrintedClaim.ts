@@ -23,11 +23,13 @@ const ambiguousMaker = Symbol('ambiguous printed claim maker');
 
 function packagedClaim(name: string, maker: string) {
   const key = mealProductKey(name);
-  const brand = mealProductKey(maker);
-  const body = key.startsWith(brand) ? key.slice(brand.length) : key;
+  const literal = mealProductKey(maker);
+  const brand = mealProductKey(printedManufacturer(maker) ?? '');
+  const prefix = key.startsWith(literal) ? literal : brand;
+  const body = key.startsWith(prefix) ? key.slice(prefix.length) : key;
   const family = mealProductFamilyKey(body);
   if (brand.length < 2 || family.length < 2) return;
-  return { label: brand + body, family };
+  return { labels: [literal + body, brand + body], family };
 }
 
 /** A bare model name cannot tell us which word is the manufacturer. A
@@ -239,7 +241,7 @@ export async function reviewPrintedProductClaim(
     const family = mealProductFamilyKey(line);
     if (family.length <= claim.family.length || !family.endsWith(claim.family))
       continue;
-    if (key !== claim.label) return 'ambiguous';
+    if (!claim.labels.includes(key)) return 'ambiguous';
     matching = true;
   }
   return matching ? 'matching' : undefined;

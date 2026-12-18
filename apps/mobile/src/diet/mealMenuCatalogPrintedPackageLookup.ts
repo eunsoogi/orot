@@ -5,6 +5,7 @@ import {
   mostSimilarCompatiblePrintedProduct,
   printedLabelKey,
   printedLabelWords,
+  printedManufacturer,
   printedManufacturerTitleKeys,
   printedPackageMeasure,
   withoutPrintedPackageWeight,
@@ -79,7 +80,11 @@ export function choosePrintedPackageCandidate(
   const compatible = candidates.filter(({ original }) =>
     matchesPrintedPackageAmount(label, original),
   );
-  if (compatible.length === 1 && authority !== 'verified-maker-title')
+  if (
+    compatible.length === 1 &&
+    authority !== 'verified-maker-title' &&
+    authority !== 'explicit-maker'
+  )
     return compatible[0]?.original;
   const winner = mostSimilarCompatiblePrintedProduct(
     recognized,
@@ -88,4 +93,64 @@ export function choosePrintedPackageCandidate(
     authority,
   );
   return compatible.find(item => item.comparable === winner)?.original;
+}
+
+/** Only a complete observed explicit maker can fence a known contradictory
+ * producer. A title with missing producer is not itself a contradiction or
+ * authority to rescue a conflicting set of references. */
+export function printedMakerCandidateQualifier(
+  label: string,
+  confirmed: boolean,
+  claimedMaker: { name?: string; complete: boolean },
+) {
+  const observed = claimedMaker.name && printedLabelKey(claimedMaker.name);
+  const maker =
+    claimedMaker.complete &&
+    printedLabelKey(printedManufacturer(claimedMaker.name ?? null) ?? '');
+  return function <T>(
+    rows: readonly T[],
+    food: (candidate: T) => NutritionReferenceFood,
+  ) {
+    const verified: T[] = [];
+    let foreign = false;
+    if (confirmed) {
+      for (const candidate of rows) {
+        const original = food(candidate);
+        if (!maker) {
+          if (
+            namedPackageLabel(label, original) &&
+            (!observed ||
+              printedManufacturerTitleKeys(original.manufacturer).includes(
+                observed,
+              ))
+          )
+            verified.push(candidate);
+          continue;
+        }
+        const registered = printedLabelKey(
+          printedManufacturer(original.manufacturer) ?? '',
+        );
+        // A registered cooperative can print its retail stem. The same row
+        // must already contain the complete visible title; the stem is not a
+        // producer alias and cannot qualify a bare or different product name.
+        const cooperativeLiteral =
+          printedManufacturerTitleKeys(original.manufacturer).includes(maker) &&
+          namedPackageLabel(label, original) &&
+          printedLabelKey(withoutPrintedPackageWeight(original.name)) ===
+            printedLabelKey(withoutPrintedPackageWeight(label));
+        if (maker === registered || cooperativeLiteral)
+          verified.push(candidate);
+        else if (registered) foreign = true;
+      }
+    }
+    if (verified.length && rows.length > 1)
+      return {
+        rows: verified,
+        verified: maker
+          ? ('explicit-maker' as const)
+          : ('verified-maker-title' as const),
+      };
+    if (foreign) return;
+    return { rows, verified: false as const };
+  };
 }

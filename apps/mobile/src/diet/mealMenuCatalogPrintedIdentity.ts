@@ -7,6 +7,7 @@ import {
   samePrintedNutrientValues,
   samePrintedServingMeasures,
 } from './mealMenuCatalogPrintedNutrition';
+
 export type SearchPrintedProduct = (
   query: string,
   manufacturer?: string,
@@ -78,7 +79,6 @@ export function matchesExactPrintedLabel(
       Boolean(manufacturer && printedLabelKey(manufacturer) + name === shown))
   );
 }
-
 export const printedFoodIdentity = (food: NutritionReferenceFood) =>
   JSON.stringify([
     food.dataVersion,
@@ -92,17 +92,17 @@ export const printedFoodIdentity = (food: NutritionReferenceFood) =>
     food.nutrients,
   ]);
 
-/** Verified maker candidates already match one current literal and maker.
- * Require reference agreement only among tied winners, not weaker matches. */
+/** Rank qualifying exact references, then check agreement only at the top. */
 export function mostSimilarCompatiblePrintedProduct(
   recognized: string,
   foods: readonly NutritionReferenceFood[],
   printedLabel = recognized,
-  authority?: 'verified-package' | 'verified-maker-title',
+  authority?: 'verified-package' | 'verified-maker-title' | 'explicit-maker',
 ): NutritionReferenceFood | undefined {
   const first = foods[0];
   if (!first) return;
-  const corroborated = authority === 'verified-maker-title';
+  const corroborated =
+    authority === 'verified-maker-title' || authority === 'explicit-maker';
   const title = comparableLabelField(first.name);
   const makers = new Set<string>();
   let best: NutritionReferenceFood | undefined;
@@ -118,7 +118,12 @@ export function mostSimilarCompatiblePrintedProduct(
       return;
     makers.add(maker);
     if (!matchesPrintedPackageAmount(printedLabel, food)) continue;
-    const score = catalogSimilarity(recognized, food);
+    // A proven current maker need not incur a veto from its legal title spelling.
+    const score =
+      catalogSimilarity(recognized, food) ||
+      (authority === 'explicit-maker'
+        ? catalogSimilarity(recognized, { ...food, manufacturer: null })
+        : 0);
     if (score > bestScore) {
       best = food;
       bestScore = score;
@@ -135,7 +140,6 @@ export function mostSimilarCompatiblePrintedProduct(
   const eligibleMakers = corroborated || makers.size > 1;
   return eligibleMakers && !conflictingReferences ? best : undefined;
 }
-
 /** Deduplicate the bounded local queries within this one completed photo
  * request only. No labels or results are persisted or used by another run. */
 export function sharePrintedCatalogReads(
@@ -152,15 +156,12 @@ export function sharePrintedCatalogReads(
     return pending;
   };
 }
-
 // Grammatical postfixes, not a vocabulary of flavors. Keep these words in
 // the full official identity; ignore them only for form or index candidates.
 const flavorPostfix =
   /(?:\s*\([^()]*[맛향]\s*\)|\s+[\p{L}\p{N}]+\s*[맛향])\s*$/u;
-
 export const printedTitleHead = (label: string) =>
   withoutPrintedPackageWeight(label).replace(flavorPostfix, '').trimEnd();
-
 function compactPostfixHead(shown: string, knownForms: readonly string[]) {
   const heads = new Set<string>();
   for (const form of knownForms) {
