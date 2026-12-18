@@ -55,17 +55,6 @@ export function useOverviewWidgetReorder(
     liveRoute.current.visible &&
     liveRoute.current.navigation?.isFocused() === true;
   const [focused, setFocused] = useState(() => navigation?.isFocused());
-  useEffect(() => {
-    if (!navigation) return;
-    const update = () => setFocused(navigation.isFocused());
-    update();
-    const focus = navigation.addListener('focus', update);
-    const blur = navigation.addListener('blur', update);
-    return () => {
-      focus();
-      blur();
-    };
-  }, [navigation]);
   const scroll = useNavigationRouteScrollPosition();
   const grid = useRef<OverviewWidgetGridHost>(null);
   const marker = useRef<OverviewWidgetGridHost>(null);
@@ -96,6 +85,22 @@ export function useOverviewWidgetReorder(
     geometry.current++;
     if (state.current) stop();
   }, [stop]);
+  useEffect(() => {
+    if (!navigation) return;
+    const update = () => setFocused(navigation.isFocused());
+    update();
+    const focus = navigation.addListener('focus', update);
+    const blur = navigation.addListener('blur', () => {
+      if (liveRoute.current.navigation !== navigation) return;
+      // Retire held and saving drags even when React batches the next focus.
+      invalidateGeometry();
+      update();
+    });
+    return () => {
+      focus();
+      blur();
+    };
+  }, [navigation, invalidateGeometry]);
   useLayoutEffect(
     () => invalidateGeometry(),
     [
