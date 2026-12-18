@@ -11,6 +11,7 @@ import { recentMaterialTimestamp } from './recentMaterialTimestamp';
 import { bindCatalogRowOwner } from './catalogRowOwner';
 import { bindRecentAgentMemoryTap } from './recentMemoryTap';
 import { bindRecentSummaryTap } from './recentSummaryTap';
+import { createOwnedRecentPageContinuation } from '../storage/ownedRecentPageContinuation';
 
 type Position = { readonly key: string; readonly clock: string };
 type Row = { readonly key: string; readonly createdAt: string };
@@ -84,6 +85,21 @@ export interface RecentMaterialReadyLease {
   readonly isCurrent: () => boolean;
 }
 
+const recentMaterialContinuations =
+  createOwnedRecentPageContinuation<RecentMaterialRow>(
+    () => new Error('Recent material continuation is unavailable.'),
+  );
+
+export const recentMaterialCursorForPageRow =
+  recentMaterialContinuations.cursorForPageRow;
+
+export function requireRecentMaterialCursorScope(
+  before: CatalogCursor | undefined,
+  scope: object,
+) {
+  recentMaterialContinuations.require(before, scope);
+}
+
 export async function readProtectedRecentMaterialPage(
   lease: RecentMaterialReadyLease,
   before: CatalogCursor | undefined,
@@ -92,9 +108,15 @@ export async function readProtectedRecentMaterialPage(
     readonly isCurrent: () => boolean;
     readonly canRetry?: () => Promise<boolean>;
   },
+  scope: object = lease,
 ) {
+  const continuation = recentMaterialContinuations.require(before, scope);
   const current = () =>
-    !options.signal.aborted && options.isCurrent() && lease.isCurrent();
+    !options.signal.aborted &&
+    options.isCurrent() &&
+    lease.isCurrent() &&
+    (!continuation ||
+      (continuation.database === lease.database && continuation.current()));
   const enter = () => {
     try {
       return openAttestedMemoryProbe(lease.database, current, options.signal);
@@ -164,7 +186,13 @@ export async function readProtectedRecentMaterialPage(
         const more = result.rows.length > width;
         const rows = result.rows.slice(0, width);
         // A report opened from these rows stays bound to this database.
+        witness.requireCurrent();
         for (const row of rows) {
+          recentMaterialContinuations.bind(row, {
+            database: lease.database,
+            scope,
+            current: lease.isCurrent,
+          });
           bindCatalogRowOwner(row, lease.isCurrent);
           bindRecentSummaryTap(row, lease);
           bindRecentAgentMemoryTap(row, lease);
