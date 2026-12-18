@@ -6,7 +6,7 @@ import {
   dailyAnalysisRequest,
   invokeDailyAnalysis,
   fitsDailyAnalysisContext,
-  isDailyContextFailure,
+  dailyReportBudgetBoundary,
 } from './dailyReportContextBudget';
 import type { DailyReportDispatchAuthority } from './dailyReportDispatchAuthority';
 import {
@@ -25,7 +25,10 @@ import { observeDailyReportProvider } from './dailyReportProviderObservation';
 import type { SelectedAiResolution } from './provider';
 import { stableJson } from './evidenceUtils';
 import { providerDiagnostic } from '../../providers/diagnostics';
-import { reportDailyProviderFailure } from './dailyReportFailureDiagnostics';
+import {
+  reportDailyBudgetFailure,
+  reportDailyProviderFailure,
+} from './dailyReportFailureDiagnostics';
 import type {
   DailyReportDeadlineContext,
   DailyReportModelFailureCode as Failure,
@@ -115,11 +118,9 @@ export async function selectDailyReportFacts(input: {
   try {
     // Native document dispatch also checks each actual offer, without rewriting consent.
     if (controller.signal.aborted) return cancelled();
-    if (
-      !localDocumentTool &&
-      !fitsDailyAnalysisContext(request, input.selected)
-    )
-      return { status: 'failed', code: 'budget_exceeded' };
+    const fits = () => fitsDailyAnalysisContext(request, input.selected);
+    if (!localDocumentTool && !fits())
+      return reportDailyBudgetFailure('admission');
     if (input.selected.remoteProcessing) {
       input.deadlineContext.stage = 'consent';
       let decision: ConsentDecision;
@@ -188,8 +189,8 @@ export async function selectDailyReportFacts(input: {
       if (controller.signal.aborted) return cancelled();
       if (guarded.wasDenied())
         return { status: 'failed', code: 'consent_required' };
-      if (isDailyContextFailure(error))
-        return { status: 'failed', code: 'budget_exceeded' };
+      const budget = dailyReportBudgetBoundary(error);
+      if (budget) return reportDailyBudgetFailure(budget);
       providerDiagnostic('daily_report', 'provider_error', 'failed');
       const refused = reportDailyProviderFailure(error);
       return {

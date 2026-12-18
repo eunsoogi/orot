@@ -26,9 +26,9 @@ import type { ReportModelFact } from './dailyReportModelAnalysis';
 import type { DailyReportOpenNativeDocumentOwner } from './dailyReportTypes';
 import {
   dailyQuoteProject,
-  dailyScopedReadDispatch,
   prepareDailyDocumentQuoteFlow,
 } from './dailyReportDocumentQuoteStage';
+import { dailyScopedReadDispatch } from './dailyReportScopedReadDispatch';
 import { dailyReadDefinition, projectDailyRead } from './dailyReportReadPolicy';
 type Selected = Extract<SelectedAiResolution, { status: 'ready' }>;
 /** Binds optional local reads to the exact staged snapshot and selected local model. */

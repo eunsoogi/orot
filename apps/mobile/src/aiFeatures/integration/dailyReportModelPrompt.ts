@@ -16,6 +16,26 @@ export function dailyReportModelPrompt(allowAnalysis: boolean) {
   ].join('\n');
 }
 
+const dailyReadGuide =
+  'Use offered reads only for missing evidence; one at a time, once each, using its admitted index. Links prove linkage: [time,o|m] original/memory; [parent] verified; [] unavailable.';
+
+/** Narrow only an exact app-authored system message, never evidence text. */
+export function compactDailyReadGuide(
+  messages: LanguageModelRequest['messages'],
+): LanguageModelRequest['messages'] {
+  const first = messages[0];
+  return first?.role === 'system' && first.content === dailyReadGuide
+    ? [
+        {
+          ...first,
+          content:
+            'Read missing evidence only: one offered index at a time, each tool once. Linkage: [time,o|m] original/memory; [parent] verified; [] unavailable.',
+        },
+        ...messages.slice(1),
+      ]
+    : messages;
+}
+
 /** Offer instructions belong only to the exact open wire; preserve the
  * positions of any already bound assistant/tool receipt pairs. */
 export function withDailyReadGuidance(
@@ -26,8 +46,7 @@ export function withDailyReadGuidance(
   return [
     {
       role: 'system',
-      content:
-        'Use offered reads only for missing evidence; one at a time, once each, using its admitted index. Links prove linkage: [time,o|m] original/memory; [parent] verified; [] unavailable.',
+      content: dailyReadGuide,
     },
     ...messages,
   ];
