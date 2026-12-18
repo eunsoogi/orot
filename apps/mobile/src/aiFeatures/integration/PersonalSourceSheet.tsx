@@ -26,12 +26,14 @@ export function PersonalSourceSheet({
   children,
   close,
   visible = true,
+  title = t('ragConversation.tool.sourceKind.personalRecord'),
   onDismiss,
   testID = 'conversation-personal-source-sheet',
 }: {
   readonly children: ReactNode;
   readonly close: () => void;
   readonly visible?: boolean;
+  readonly title?: string;
   readonly onDismiss?: () => void;
   readonly testID?: string;
 }) {
@@ -52,7 +54,7 @@ export function PersonalSourceSheet({
       testID={testID}
     >
       <MeasuredModalGeometry>
-        <PersonalSourceSheetBody dismiss={dismiss}>
+        <PersonalSourceSheetBody dismiss={dismiss} title={title}>
           {children}
         </PersonalSourceSheetBody>
       </MeasuredModalGeometry>
@@ -63,8 +65,10 @@ export function PersonalSourceSheet({
 function PersonalSourceSheetBody({
   dismiss,
   children,
+  title,
 }: {
   readonly dismiss: () => void;
+  readonly title: string;
   readonly children: ReactNode;
 }) {
   const insets = useSafeAreaInsets();
@@ -113,7 +117,7 @@ function PersonalSourceSheetBody({
               style={styles.heading}
               testID="ai-feature-source-heading"
             >
-              {t('ragConversation.tool.sourceKind.personalRecord')}
+              {title}
             </PageHeading>
           ) : (
             <FloatingModalActionHeader
@@ -126,7 +130,7 @@ function PersonalSourceSheetBody({
                 style={styles.heading}
                 testID="ai-feature-source-heading"
               >
-                {t('ragConversation.tool.sourceKind.personalRecord')}
+                {title}
               </PageHeading>
             </FloatingModalActionHeader>
           )}

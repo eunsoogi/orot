@@ -46,7 +46,6 @@ export type {
 } from './outcome';
 
 export type { RagConversationObserver } from './conversationObserver';
-
 export interface RagConversationRunOptions {
   readonly continuation?: ConversationWorkflowContinuation;
   readonly onInitialSearchStatus?: (
@@ -59,6 +58,7 @@ export interface RagConversationRunOptions {
   readonly authoredCurrentRequest?: boolean;
   readonly typedPossibilityReport?: boolean;
   readonly explicitPossibilityChoice?: boolean;
+  readonly selectedFileEvidence?: EvidenceItem;
   readonly targetVisitEvidence?: EvidenceItem;
   readonly dailyReportEvidence?: readonly EvidenceItem[];
   /** Photo evidence and its explicit payload consent must arrive together. */

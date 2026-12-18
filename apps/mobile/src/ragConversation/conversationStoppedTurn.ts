@@ -1,3 +1,4 @@
+import { retiredFileConversationTurn } from './currentFileConversationTurn';
 import { stopSettlement } from './conversationStopSettlement';
 import { conversationBoundary } from './conversationFinalizationDiagnostics';
 import { createExecutionDiagnostics } from './conversationExecutionDiagnostics';
@@ -36,6 +37,13 @@ export function showStoppedConversationTurn(input: {
 }) {
   if (input.current?.() === false) return;
   const copy = getRagConversationCopy();
+  if (input.turn?.localFileDraft) {
+    input.update(input.id, {
+      ...retiredFileConversationTurn(input.find(input.id), input.turn),
+      busy: false,
+    });
+    return;
+  }
   if (input.turn?.coldResponseId !== undefined) {
     const session = input.find(input.id);
     input.update(input.id, {

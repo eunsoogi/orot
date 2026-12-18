@@ -116,6 +116,8 @@ export const reviewedScreenObservers = {
   'src/diet/useDietNeighbourPreparation.ts': 'pending',
   'src/diet/useRecentDietDays.ts': 'app',
   'src/ragConversation/useStoredConversationPhoto.ts': 'pending',
+  // Abort only an unfinished read of the currently selected attachment.
+  'src/ragConversation/ConversationLocalFileSources.tsx': 'execution',
   'src/routes/RetainedDietRoot.tsx': 'lock phase',
   // Resume actual commit notifications or unfinished pagination; retain the loaded page.
   'src/generatedReports/useCommittedReportReread.ts': 'lock phase',

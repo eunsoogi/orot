@@ -1,3 +1,5 @@
+import { ConversationLocalFileSources } from './ConversationLocalFileSources';
+import { localFileCitationFor } from './ephemeralLocalFileCitations';
 import {
   ResolveArchivedCitationContext,
   useArchivedCitationOpen,
@@ -105,34 +107,39 @@ export function useConversationMessageEvidence({
       return true;
     });
   }, [originalReferences, summary]);
-  const citations =
-    showCitations && message.dailyReport && resolveDailyReport && !withdrawn ? (
-      <DailyReportConversationSourceLinks
-        key={reportKey}
-        {...message.dailyReport}
-        resolve={resolveDailyReport}
-        testIDPrefix={`rag-conversation-message-${message.id}-report`}
-        onOpen={onOpenSource}
-        onStale={() => {
-          if (!message.savedHistoryDisplayOnly)
-            setUnavailableReportKey(reportKey);
-          onLinkError();
-        }}
-      />
-    ) : showCitations ? (
-      <ConversationSources
-        testIDPrefix={`rag-conversation-message-${message.id}`}
-        references={visibleReferences}
-        wrap={Boolean(message.healthPattern)}
-        archived={
-          message.archivedCitationTarget && message.savedCitations
-            ? { citations: message.savedCitations, open: openArchived }
-            : undefined
-        }
-        onOpenSource={openSource}
-        onLinkError={onLinkError}
-      />
-    ) : null;
+  const fileSource = showCitations ? localFileCitationFor(message) : undefined;
+  const citations = fileSource ? (
+    <ConversationLocalFileSources source={fileSource} />
+  ) : showCitations &&
+    message.dailyReport &&
+    resolveDailyReport &&
+    !withdrawn ? (
+    <DailyReportConversationSourceLinks
+      key={reportKey}
+      {...message.dailyReport}
+      resolve={resolveDailyReport}
+      testIDPrefix={`rag-conversation-message-${message.id}-report`}
+      onOpen={onOpenSource}
+      onStale={() => {
+        if (!message.savedHistoryDisplayOnly)
+          setUnavailableReportKey(reportKey);
+        onLinkError();
+      }}
+    />
+  ) : showCitations ? (
+    <ConversationSources
+      testIDPrefix={`rag-conversation-message-${message.id}`}
+      references={visibleReferences}
+      wrap={Boolean(message.healthPattern)}
+      archived={
+        message.archivedCitationTarget && message.savedCitations
+          ? { citations: message.savedCitations, open: openArchived }
+          : undefined
+      }
+      onOpenSource={openSource}
+      onLinkError={onLinkError}
+    />
+  ) : null;
   // Archived actions must reread the owning protected archive through its existing opener.
   const passageEvidence =
     showCitations &&

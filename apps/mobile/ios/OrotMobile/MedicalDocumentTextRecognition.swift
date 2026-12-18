@@ -23,13 +23,39 @@ enum MedicalDocumentTextRecognition {
     static func recognizeText(
         in image: CGImage,
         orientation: CGImagePropertyOrientation = .up,
+        tracked: MedicalDocumentReadCancellation? = nil,
+        remainingUTF8Bytes: Int? = nil,
     ) throws -> String {
+        try tracked?.check()
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.recognitionLanguages = recognitionLanguages
         request.usesLanguageCorrection = true
-        try VNImageRequestHandler(cgImage: image, orientation: orientation).perform([request])
-        return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n")
+        try tracked?.beginVision { request.cancel() }
+        defer { tracked?.finishVision() }
+        try tracked?.check()
+        do {
+            try VNImageRequestHandler(cgImage: image, orientation: orientation).perform([request])
+        } catch {
+            try tracked?.check()
+            throw error
+        }
+        try tracked?.check()
+        guard let remainingUTF8Bytes else {
+            return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n")
+        }
+        var lines: [String] = []
+        var remaining = remainingUTF8Bytes
+        for observation in request.results ?? [] {
+            try tracked?.check()
+            guard let line = observation.topCandidates(1).first?.string else { continue }
+            let separatorBytes = lines.isEmpty ? 0 : 1
+            guard remaining >= separatorBytes, let bytes = limitedUTF8Bytes(line, atMost: remaining - separatorBytes)
+            else { throw MedicalDocumentExtractionFailure.extractionLimit }
+            remaining -= bytes + separatorBytes
+            lines.append(line)
+        }
+        return lines.joined(separator: "\n")
     }
 
     /// Rasterizes one PDF page on an opaque white background for OCR.
@@ -64,4 +90,50 @@ enum MedicalDocumentTextRecognition {
         page.draw(with: box, to: context)
         return context.makeImage()
     }
+}
+
+/// Live selected file OCR only. Lock serializes request registration with
+/// cancel; no Apple API is called while the lock is held.
+final class MedicalDocumentReadCancellation: @unchecked Sendable {
+    private let lock = NSLock()
+    private var cancelled = false
+    private var cancelVision: (() -> Void)?
+
+    func check() throws {
+        if lock.withLock({ cancelled }) { throw CancellationError() }
+        try Task.checkCancellation()
+    }
+
+    func beginVision(_ cancel: @escaping () -> Void) throws {
+        let accepted = lock.withLock {
+            guard !cancelled else { return false }
+            cancelVision = cancel
+            return true
+        }
+        guard accepted else {
+            cancel()
+            throw CancellationError()
+        }
+    }
+
+    func finishVision() {
+        lock.withLock { cancelVision = nil }
+    }
+
+    func cancel() {
+        let action = lock.withLock {
+            cancelled = true
+            let action = cancelVision
+            cancelVision = nil
+            return action
+        }
+        action?()
+    }
+}
+
+/// Guarantees incremental, allocation-free UTF-8 admission for text returned by PDFKit or Vision.
+func limitedUTF8Bytes(_ text: String, atMost limit: Int) -> Int? {
+    guard limit >= 0, limit < Int.max else { return nil }
+    let bytes = text.utf8.prefix(limit + 1).count
+    return bytes <= limit ? bytes : nil
 }
