@@ -130,3 +130,22 @@ test('small nonzero numeric values remain distinct from true zero', () => {
   );
   expect(formatHealthMeasurement('blood_glucose', 0, 'mg/dL')).toBe('0 mg/dL');
 });
+
+test.each([
+  ['heart_rate', 'count/min'],
+  ['resting_heart_rate', 'BPM'],
+  ['walking_heart_rate_average', 'bpm'],
+] as const)(
+  'a sub-one BPM reading does not become a real zero: %s / %s',
+  (concept, unit) => {
+    expect(formatHealthMeasurement(concept, 0.75, unit)).toBe('0.75 BPM');
+    expect(formatHealthMeasurement(concept, 0, unit)).toBe('0 BPM');
+    expect(formatHealthMeasurement(concept, 77.9, unit)).toBe('77 BPM');
+  },
+);
+
+test('a range with one zero and one nonzero BPM reading stays distinguishable', () => {
+  const series = { minimumSample: 0, maximumSample: 0.75 };
+  expect(reading(series, sampleRange)).toBe('0 BPM ~ 0.75 BPM');
+  expect(reading(series, sampleRange, true)).toBe('0 ~ 0.75 count/min');
+});

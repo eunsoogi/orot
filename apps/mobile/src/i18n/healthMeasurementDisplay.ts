@@ -31,8 +31,12 @@ export function formatHealthMeasurement(
       concept === 'resting_heart_rate' ||
       concept === 'walking_heart_rate_average') &&
     isHeartRateDisplayUnit(unit)
-  )
+  ) {
+    // A reading must not conflate a nonzero sample with a real zero.
+    if (purpose === 'reading' && amount !== 0 && Math.abs(amount) < 1)
+      return `${formatHealthMeasurementAmount(amount)} BPM`;
     return formatHeartRateBpm(amount);
+  }
   const metric = concept === 'workout_duration' ? 'workouts' : concept;
   const duration = formatHealthDuration(metric, amount, unit);
   if (duration !== undefined) {
