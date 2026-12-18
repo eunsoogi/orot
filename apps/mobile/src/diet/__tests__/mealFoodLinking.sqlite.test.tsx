@@ -65,7 +65,11 @@ async function openLink() {
   ).toHaveDisplayValue('김 밥');
   expect(screen.queryByTestId('diet-food-search-direct')).toBeNull();
   await waitFor(() =>
-    expect(searchLocalMealFoods).toHaveBeenCalledWith('김 밥', 'dish'),
+    expect(searchLocalMealFoods).toHaveBeenCalledWith(
+      '김 밥',
+      'dish',
+      expect.objectContaining({ aborted: false }),
+    ),
   );
   return screen.findByText('330 mL 99 kcal');
 }
