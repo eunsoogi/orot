@@ -6,6 +6,7 @@ import type {
   NavigationSnapshot,
 } from './navigationController';
 import { resetBackAfterEscape } from './navigationCompactBack';
+import { fullScreenGestureForRoute } from './nativeMaterialBackPolicy';
 import {
   NavigationTopChrome,
   type NavigationCompactChrome,
@@ -57,15 +58,32 @@ export function useCompactRouteChrome<Name extends string>({
       await routeBackAction.onPress();
       return true;
     };
+    const available = () => isCurrent() && !readLeaveDisabled();
+    // Edge-only material stacks do not offer the usual native content swipe.
+    // The scene installs this fallback only while its compact chrome hides Back.
+    const libraryEdge =
+      snapshot.canGoBack &&
+      fullScreenGestureForRoute(snapshot.currentRoute.name) === false;
+    const requestLibraryBack = async () =>
+      available() && controller.getSnapshot().canGoBack
+        ? controller.requestBack()
+        : false;
     return {
       requestBack,
+      // A stack edge fallback must not claim the in-place detail override or
+      // prevent a legal UIKit pop. Both paths recheck the live top route.
       ownsRouteBack: enabled && Boolean(routeBackAction),
       routeGesture:
-        enabled && routeBackAction
+        enabled && (routeBackAction || libraryEdge)
           ? {
-              owner: routeBackAction,
-              available: () => isCurrent() && !readLeaveDisabled(),
-              request: requestBack,
+              owner: routeBackAction ?? snapshot.currentRoute,
+              available,
+              request: routeBackAction ? requestBack : requestLibraryBack,
+              // A retained route object can reappear within one React batch.
+              // Its controller's published snapshot cannot be reused.
+              ...(!routeBackAction
+                ? { readRouteEpoch: controller.getSnapshot }
+                : {}),
             }
           : undefined,
       escape:
