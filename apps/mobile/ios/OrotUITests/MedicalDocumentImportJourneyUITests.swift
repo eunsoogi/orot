@@ -87,6 +87,11 @@ final class MedicalDocumentImportJourneyUITests: OrotFailFastTestCase {
         XCTAssertTrue(node(app, "rag-conversation-screen").waitForAppearance(), app.debugDescription)
         try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
         tap(app, "medical-document-source-0")
+        // The cold source needs a new owner for the retained original, not just its stored OCR text.
+        let originalFile = app.buttons["medical-document-file-open"]
+        XCTAssertTrue(originalFile.waitForAppearance(), app.debugDescription)
+        FormUITestConditions.reveal(originalFile, in: app, scroll: recordsPage(app))
+        XCTAssertTrue(originalFile.isEnabled && originalFile.isHittable, app.debugDescription)
         try assertSavedSource(app)
         capture(app, "medical-document-source-after-relaunch")
     }
