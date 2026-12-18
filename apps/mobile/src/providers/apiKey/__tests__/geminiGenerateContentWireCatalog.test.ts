@@ -12,6 +12,12 @@ describe('Gemini models and errors', () => {
       'gemini-3.6-flash',
       'gemini-3.1-flash-lite',
       'gemini-4-carbon-unknown',
+      'gemini-4-argon',
+      'gemini-3.8-flash-tts',
+      'gemini-3.5-transcribe',
+      'gemini-3.1-flash-image',
+      'gemini-embedding-2',
+      'gemini-decision-2',
     ].map(id => ({
       name: 'models/' + id,
       supportedGenerationMethods: ['generateContent'],
@@ -32,7 +38,6 @@ describe('Gemini models and errors', () => {
       true,
       true,
       true,
-      false,
     ]);
   });
 
@@ -47,7 +52,7 @@ describe('Gemini models and errors', () => {
       wire.parseModels({
         models: [
           {
-            name: 'models/gemini-a',
+            name: 'models/gemini-4-carbon',
             displayName: 'Gemini A',
             supportedGenerationMethods: ['generateContent', 'countTokens'],
           },
@@ -64,7 +69,14 @@ describe('Gemini models and errors', () => {
         nextPageToken: 'token-2',
       }),
     ).toEqual({
-      models: [{ id: 'gemini-a', displayName: 'Gemini A' }],
+      models: [
+        {
+          id: 'gemini-4-carbon',
+          displayName: 'Gemini A',
+          directPhoto: true,
+          structuredPhoto: true,
+        },
+      ],
       nextPageToken: 'token-2',
     });
     expect(wire.parseModels({})).toEqual({ models: [] });

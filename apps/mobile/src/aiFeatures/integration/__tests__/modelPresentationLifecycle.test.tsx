@@ -25,6 +25,11 @@ const remote = {
   providerId: 'chatgpt-plan:synthetic-account:synthetic-model',
   modelId: 'synthetic-model',
 };
+import {
+  syntheticPlanCatalog,
+  syntheticPlanCredential,
+} from '../testSupport/syntheticPlanCatalog';
+
 const control = () => screen.getByTestId('ai-feature-select-provider');
 const shownName = () => screen.queryByText(option.displayName);
 
@@ -184,8 +189,9 @@ test('PCC shows its saved name without an app protection approval and stays unav
 
 test('the default ChatGPT selection remains unnamed until its own held catalog settles', async () => {
   const f = fixture();
-  const catalog =
-    deferred<Awaited<ReturnType<ChatGPTSelectionServices['listModels']>>>();
+  const catalog = deferred<readonly { slug: string; displayName: string }[]>();
+  syntheticPlanCredential();
+  syntheticPlanCatalog('synthetic-account', () => catalog.promise);
   f.load.mockResolvedValue(remote);
   f.listAccounts.mockResolvedValue([
     {
@@ -194,24 +200,16 @@ test('the default ChatGPT selection remains unnamed until its own held catalog s
       hasDirectPlanAccess: true,
     },
   ]);
-  f.listModels.mockReturnValue(catalog.promise);
   const view = await mount(f.resolve);
-  expect(f.listModels).toHaveBeenCalledWith('synthetic-account');
+  expect(f.listModels).not.toHaveBeenCalled();
   expect(control().props.accessibilityState.busy).toBe(true);
   expect(screen.queryByText('Synthetic verified ChatGPT')).toBeNull();
   expect(shownName()).toBeNull();
   expect(f.protectedDataAvailable).not.toHaveBeenCalled();
   await act(() =>
-    catalog.resolve({
-      ok: true,
-      value: [
-        {
-          id: 'synthetic-model',
-          slug: 'synthetic-model',
-          displayName: 'Synthetic verified ChatGPT',
-        },
-      ],
-    }),
+    catalog.resolve([
+      { slug: 'synthetic-model', displayName: 'Synthetic verified ChatGPT' },
+    ]),
   );
   expect(screen.getByText('Synthetic verified ChatGPT')).toBeTruthy();
   expect(control().props.accessibilityState.busy).toBe(false);

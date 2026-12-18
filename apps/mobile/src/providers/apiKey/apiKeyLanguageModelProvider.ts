@@ -68,7 +68,7 @@ export function createApiKeyLanguageModelProvider(
         );
       if (execution?.signal?.aborted) return fail('cancelled');
       const apiKey = await options.requestKey();
-      if (!apiKey)
+      if (!apiKey || options.credentialCurrent?.() === false)
         return providerFailure({
           code: 'credential_unavailable',
           message: `${descriptor.displayName} is not connected.`,
@@ -84,7 +84,8 @@ export function createApiKeyLanguageModelProvider(
       } catch (error) {
         return fail(connectionErrorKind(error));
       }
-      if (execution?.signal?.aborted) return fail('cancelled');
+      if (execution?.signal?.aborted || options.credentialCurrent?.() === false)
+        return fail('cancelled');
       if (response.status < 200 || response.status >= 300)
         return fail(
           descriptor.wire.classifyFailure(response.status, response.json),

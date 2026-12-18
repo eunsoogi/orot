@@ -2,6 +2,7 @@ import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import type { SelectedAiResolution } from '../../aiFeatures/integration/provider';
 import {
   isMenuResponsesOption,
+  isMenuResponsesOptionCurrent,
   loadMenuResponsesOptions,
 } from '../openAiResponses/openAiResponsesMenuAdapter';
 import {
@@ -38,7 +39,8 @@ export async function resolveScopedMenuPhotoSelection(
   if (!explicit || !current()) return { status: 'unavailable' };
   const options = await loadMenuResponsesOptions();
   const option = options.find(item => item.modelId === saved.modelId);
-  if (!option || !current()) return { status: 'unavailable' };
+  if (!option || !isMenuResponsesOptionCurrent(option) || !current())
+    return { status: 'unavailable' };
   return {
     status: 'ready',
     selection: saved,

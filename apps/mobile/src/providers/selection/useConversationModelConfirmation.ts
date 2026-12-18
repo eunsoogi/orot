@@ -1,4 +1,5 @@
 import { rememberTextModel } from './savedTextModel';
+import { rememberReviewedChatGPTCatalog } from './chatGPTCatalogReceipt';
 import {
   chatGPTCredentialMutation,
   readChatGPTConsentCredential,
@@ -119,6 +120,11 @@ export function useConversationModelConfirmation({
         },
       );
       if (!saved) return;
+      // A legacy account may only persist its prior explicit list after the
+      // existing review has established the credential epoch.
+      await rememberReviewedChatGPTCatalog(currentPendingOption).catch(
+        () => undefined,
+      );
       // Both the regular and joint review paths have now committed the pair.
       // Optional catalog metadata cannot grant consent or undo that choice.
       await rememberTextModel(

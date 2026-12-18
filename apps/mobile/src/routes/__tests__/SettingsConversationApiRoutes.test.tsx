@@ -12,6 +12,7 @@ import { openLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
 import { settingsConsentRepository } from '../../storage/settingsConsentRepository';
 import { createSettingsConsentStorage } from '../../storage/settingsConsentStorage';
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -42,7 +43,10 @@ const conversationModel = 'conversation-feature-model-model';
 const responsesLabel = 'OpenAI API (Responses)';
 const geminiLabel = 'Google Cloud API (Generate Content)';
 const decisionsLabel = 'Google Cloud API (Decisions)';
-const syntheticModel = 'custom-openai-synthetic';
+// These IDs only identify fixtures in the synthetic account response below.
+const syntheticModel = 'gpt-6-luna';
+const datedModel = 'gpt-5.5-2026-04-23';
+const retiredModel = 'gpt-6-sol';
 const route = () => featureSettingsRoute(true);
 
 test('conversation names API providers without a usable key and classification has only Gemini Decisions', async () => {
@@ -83,7 +87,21 @@ test('the actual Conversation picker refreshes, asks for consent, saves and reop
   const fetch = jest.spyOn(globalThis, 'fetch').mockResolvedValue({
     ok: true,
     url: 'https://api.openai.com/v1/models',
-    json: async () => ({ data: [{ id: syntheticModel }] }),
+    json: async () => ({
+      data: [
+        { id: 'tts-1' },
+        { id: 'gpt-realtime-2.1' },
+        { id: 'gpt-transcribe' },
+        { id: 'gpt-audio-1.5' },
+        { id: 'omni-moderation-latest' },
+        { id: 'gpt-image-2.6-sunburst' },
+        { id: 'new-model-with-no-endpoint-evidence' },
+        { id: retiredModel, shutdown_date: '2000-01-01' },
+        { id: datedModel },
+        { id: syntheticModel },
+        { id: datedModel },
+      ],
+    }),
   } as Response);
   try {
     await providerSelectionStore.clear();
@@ -92,6 +110,11 @@ test('the actual Conversation picker refreshes, asks for consent, saves and reop
     await openFeatureModelChoices('conversation', responsesLabel);
     expect(systemChoices(conversationModel)).toEqual([]);
     await fireEvent.press(screen.getByTestId('conversation-responses-refresh'));
+    await waitFor(() =>
+      expect(
+        systemChoices(conversationModel).map(({ label }) => label),
+      ).toEqual([datedModel, syntheticModel]),
+    );
     await chooseSystemOption(conversationModel, syntheticModel);
     await saveFeatureModel();
     expect(await providerSelectionStore.loadStrict()).toBeNull();
@@ -136,8 +159,23 @@ test('the actual Conversation picker refreshes, asks for consent, saves and reop
         recipient: 'OpenAI API',
       },
     });
+    expect(systemChoices(conversationModel).map(({ label }) => label)).toEqual([
+      datedModel,
+      syntheticModel,
+    ]);
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(start).not.toHaveBeenCalled();
+    await act(async () => {
+      await voiceSettingsStore.setAccountKey('synthetic-replacement-key');
+    });
+    expect(
+      await resolveSelectedAiProvider({}, undefined, 'conversation-text'),
+    ).toMatchObject({ status: 'unavailable' });
+    expect(await providerSelectionStore.loadStrict()).toEqual({
+      providerId: 'openai-api-responses',
+      modelId: syntheticModel,
+    });
+    expect(fetch).toHaveBeenCalledTimes(1);
   } finally {
     random.mockRestore();
     fetch.mockRestore();
