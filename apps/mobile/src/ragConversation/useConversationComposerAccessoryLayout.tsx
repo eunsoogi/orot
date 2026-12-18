@@ -1,6 +1,10 @@
 import type { ComposerInputInstance } from './ConversationComposerInput';
 import { useComposerNoticeDisclosure } from './useComposerNoticeDisclosure';
 import {
+  composerPhotoAccessory,
+  type ComposerPhotoAccessoryInput,
+} from './conversationPhotoAccessory';
+import {
   useLayoutEffect,
   useMemo,
   useRef,
@@ -24,6 +28,7 @@ export function useConversationComposerAccessoryLayout({
   retry,
   fieldBudget,
   trayHeight,
+  photo,
   attachmentIdentity,
   attachmentOwner,
   editor,
@@ -33,6 +38,7 @@ export function useConversationComposerAccessoryLayout({
   readonly retry: boolean;
   readonly fieldBudget?: number;
   readonly trayHeight: number;
+  readonly photo?: ComposerPhotoAccessoryInput;
   readonly attachmentIdentity: string;
   readonly attachmentOwner: unknown;
   readonly editor: RefObject<ComposerInputInstance | null>;
@@ -42,9 +48,26 @@ export function useConversationComposerAccessoryLayout({
   const minimum = minimumConversationComposerInputHeight(fontScale);
   const budget = Math.max(minimum, fieldBudget ?? Infinity);
   const room = budget - minimum;
-  const active = Boolean(warning || retry) && Number.isFinite(room);
+  const notice = composerPhotoAccessory(photo);
+  const active =
+    Boolean(warning || retry || notice.label) && Number.isFinite(room);
   const detailsOnly = active && room < detailsTargetHeight;
-  const owner = JSON.stringify([warning, retry]);
+  const owner = JSON.stringify([
+    warning,
+    retry,
+    notice.status,
+    notice.unavailable,
+    notice.cleanup,
+  ]);
+  const cleanupOwner = notice.cleanup ? photo?.cleanupOwner : undefined;
+  const disclosureOwner = useMemo(
+    () => ({ attachmentOwner, cleanupOwner }),
+    [attachmentOwner, cleanupOwner],
+  );
+  const cleanupCurrent = notice.cleanup ? photo?.isCleanupCurrent : undefined;
+  const canUseNotice = cleanupCurrent
+    ? () => isCurrent?.() !== false && cleanupCurrent()
+    : isCurrent;
   const key = JSON.stringify([
     owner,
     attachmentIdentity,
@@ -54,12 +77,26 @@ export function useConversationComposerAccessoryLayout({
   ]);
   const disclosure = useComposerNoticeDisclosure(
     owner,
-    attachmentOwner,
+    disclosureOwner,
     editor,
-    isCurrent,
+    canUseNotice,
   );
   const sheet = disclosure.sheet;
   const inline = !sheet && !detailsOnly;
+  const inlineRetryShown = inline && notice.cleanup && isCurrent?.() !== false;
+  // A continuously displayed action keeps its receipt across size changes.
+  // Moving it into Details or retiring the lane must retire old presses.
+  const inlineRetry = useMemo(
+    () => (inlineRetryShown ? {} : undefined),
+    [disclosureOwner, inlineRetryShown],
+  );
+  const liveInlineRetry = useRef<typeof inlineRetry>(undefined);
+  useLayoutEffect(() => {
+    liveInlineRetry.current = inlineRetry;
+    return () => {
+      liveInlineRetry.current = undefined;
+    };
+  }, [inlineRetry]);
   // Inline measurement keys may change inside the same window. Retiring a
   // details disclosure or returning from a hidden lane is a new presentation.
   const inlineWindow = useMemo(
@@ -85,7 +122,7 @@ export function useConversationComposerAccessoryLayout({
     <ComposerInlineAction
       symbolName="exclamationmark.circle"
       accessibilityLabel={
-        warning || t('ragConversation.composer.noticeDetails')
+        warning || t(notice.label ?? 'ragConversation.composer.noticeDetails')
       }
       accessibilityHint={t('ragConversation.composer.noticeDetails')}
       anchorRef={disclosure.target}
@@ -99,6 +136,17 @@ export function useConversationComposerAccessoryLayout({
     available: budget - (active || disclosure.sheet ? height : trayHeight),
     opener,
     previewWindow,
+    retryPhotoCleanup: photo?.onRetryCleanup
+      ? () => {
+          if (
+            (sheet
+              ? disclosure.canActInSheet()
+              : inlineRetry && liveInlineRetry.current === inlineRetry) &&
+            canUseNotice?.() !== false
+          )
+            photo.onRetryCleanup?.();
+        }
+      : undefined,
     render(content: ReactNode, viewer?: ReactNode) {
       // An explicit open stays open if the keyboard or window changes the fit.
       if (disclosure.sheet)

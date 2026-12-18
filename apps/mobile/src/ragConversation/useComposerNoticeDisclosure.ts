@@ -89,5 +89,9 @@ export function useComposerNoticeDisclosure(
             : null,
       );
   }
-  return { open, close, dismissed, target, sheet };
+  const canActInSheet = () =>
+    sheet?.visible === true &&
+    live.current === sheet.disclosure &&
+    !sheet.disclosure.closing;
+  return { open, close, dismissed, target, sheet, canActInSheet };
 }

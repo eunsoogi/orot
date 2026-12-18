@@ -13,7 +13,11 @@ import { t } from '../i18n';
 import { ConversationPhotoViewer } from './ConversationPhotoViewer';
 import { ComposerInlineAction } from './ComposerInlineAction';
 import { styles as composerStyles } from './ConversationScreen.styles';
-import type { PhotoDraftFailure } from './conversationPhotoTypes';
+import {
+  composerPhotoAccessory,
+  photoCleanupNotice,
+  type ComposerPhotoAccessoryInput,
+} from './conversationPhotoAccessory';
 import { appSpacing } from '../layout/appSpacing';
 
 import {
@@ -24,17 +28,11 @@ import {
 
 const standalonePreviewWindow = {};
 
-export interface ConversationPhotoAttachmentProps {
-  readonly status: 'empty' | 'preparing' | 'ready' | 'transferring' | 'error';
+export interface ConversationPhotoAttachmentProps extends ComposerPhotoAccessoryInput {
   readonly previewData?: string;
   readonly previewGroup?: readonly string[];
   readonly onRemoveAt?: (index: number) => void;
-  readonly deliveryReady?: boolean;
-  readonly deliveryMode?: 'ocr' | 'image';
   readonly hasPhoto?: boolean;
-  readonly errorReason?: PhotoDraftFailure;
-  readonly cleanupPending?: boolean;
-  readonly onRetryCleanup?: () => void;
   readonly disabled?: boolean;
   readonly compact?: boolean;
   readonly pickerDisabled?: boolean;
@@ -42,7 +40,6 @@ export interface ConversationPhotoAttachmentProps {
     typeof ComposerInlineAction
   >['anchorRef'];
   readonly pickerCopy?: { label: string; hint?: string };
-  readonly sendingInTranscript?: boolean;
   readonly onSelect: () => void;
   readonly onRemove: () => void;
   readonly children?: ReactNode;
@@ -113,12 +110,15 @@ export function ConversationPhotoAttachment({
     pickerDisabled ||
     status === 'preparing' ||
     status === 'transferring';
-  const errorKeys = {
-    unsupported: 'ragConversation.photo.unsupported',
-    empty: 'ragConversation.photo.empty',
-    protection: 'ragConversation.photo.protection',
-    unavailable: 'ragConversation.photo.pickerUnavailable',
-  } as const;
+  const notice = composerPhotoAccessory({
+    status,
+    errorReason,
+    sendingInTranscript,
+    deliveryReady,
+    deliveryMode,
+    cleanupPending,
+    onRetryCleanup,
+  });
   const viewer =
     viewableURI &&
     opened &&
@@ -172,27 +172,20 @@ export function ConversationPhotoAttachment({
           : null}
       </ConversationAttachmentTray>
       {/* Preparation still locks the controls; image transfer disclosure stays in settings consent. */}
-      {(status === 'transferring' && !sendingInTranscript) ||
-      status === 'error' ? (
+      {notice.status ? (
         <Text accessibilityLiveRegion="polite" style={styles.status}>
-          {t(
-            status === 'transferring'
-              ? 'ragConversation.photo.transferring'
-              : errorReason
-                ? errorKeys[errorReason]
-                : 'ragConversation.photo.error',
-          )}
+          {t(notice.status)}
         </Text>
       ) : null}
-      {status === 'ready' && (!deliveryReady || !deliveryMode) ? (
+      {notice.unavailable ? (
         <Text accessibilityLiveRegion="polite" style={styles.status}>
-          {t('ragConversation.photo.unavailable')}
+          {t(notice.unavailable)}
         </Text>
       ) : null}
-      {cleanupPending && onRetryCleanup ? (
+      {notice.cleanup ? (
         <View>
           <Text accessibilityLiveRegion="polite" style={styles.status}>
-            {t('ragConversation.photo.cleanupFailed')}
+            {t(photoCleanupNotice)}
           </Text>
           <Pressable
             accessibilityRole="button"

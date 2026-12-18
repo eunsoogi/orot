@@ -5,8 +5,7 @@ import {
   conversationAttachmentTrayHeight,
   type ComposerDocumentAttachment,
 } from './ConversationAttachmentTray';
-import { useContext, useRef } from 'react';
-import type { ReactNode } from 'react';
+import { useContext, useRef, type ReactNode } from 'react';
 import { View, type ViewProps } from 'react-native';
 import { AppText as Text } from '../layout/AppText';
 import {
@@ -119,6 +118,7 @@ export function ConversationComposer({
     retry: Boolean(retry),
     fieldBudget: maximumInputHeight,
     trayHeight,
+    photo,
     attachmentIdentity: documents?.map(doc => doc.kind).join(',') ?? '',
     attachmentOwner:
       attachmentOwner ?? photo?.previewGroup ?? photo?.previewData,
@@ -199,7 +199,6 @@ export function ConversationComposer({
       testID="rag-conversation-composer"
       onLayout={onLayout}
     >
-      {/* Keep transient voice status out of the editable row. */}
       {stopping ? (
         <Text accessibilityLiveRegion="polite" style={styles.composerStatus}>
           {copy.cancelling}
@@ -220,6 +219,7 @@ export function ConversationComposer({
         {photo ? (
           <ConversationPhotoAttachment
             {...photo}
+            onRetryCleanup={accessoryLayout.retryPhotoCleanup}
             compact={compact}
             documents={documents}
             renderAccessories={accessories}
