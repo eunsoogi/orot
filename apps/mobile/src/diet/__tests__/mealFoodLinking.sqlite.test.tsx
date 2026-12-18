@@ -1,6 +1,6 @@
 import '../../../test-support/mocks/memoryDatabase';
 import '../../../test-support/mocks/safeArea';
-import type { MealMenuItem } from '@orot/domain';
+import { emptyMealNutrients, type MealMenuItem } from '@orot/domain';
 import { readMeal, runMigrations, updateMeal } from '@orot/storage';
 import {
   fireEvent,
@@ -88,10 +88,25 @@ test('explicit catalog choice links only the selected AI row with the exact save
   const others = Array.from({ length: 11 }, (_, index) =>
     manualMenuItem('기존 ' + index),
   );
-  jest.mocked(searchLocalMealFoods).mockResolvedValue(rows);
+  const missing = candidate('not-linkable', 550, 'g');
+  jest.mocked(searchLocalMealFoods).mockResolvedValue([
+    ...rows.slice(0, -1),
+    ...Array.from({ length: 12 }, (_, index) =>
+      candidate('earlier-' + index, 100 + index, 'g'),
+    ),
+    rows[rows.length - 1]!,
+    {
+      ...missing,
+      food: { ...missing.food, nutrients: emptyMealNutrients() },
+    },
+  ]);
   await seedMealFoodPortionEditor(connection.database, id, [roll, ...others]);
   expect(screen.queryByTestId('diet-meal-menu-link-food-1')).toBeNull();
   const result = await openLink();
+  const viewport = screen.getByTestId('diet-food-search-screen');
+  expect(viewport).toHaveProp('automaticallyAdjustKeyboardInsets', true);
+  expect(viewport).toHaveProp('keyboardShouldPersistTaps', 'handled');
+  expect(within(viewport).queryByText('550 g')).toBeNull();
   const massResult = await screen.findByRole('button', {
     name: '김밥, 230 g, 69킬로칼로리',
   });
