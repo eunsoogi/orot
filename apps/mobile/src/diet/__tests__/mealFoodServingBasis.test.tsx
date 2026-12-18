@@ -70,7 +70,11 @@ test('search shows the original volume basis with mL', async () => {
     screen.getByTestId('diet-food-search-input'),
     '녹차',
   );
-  expect(await screen.findByText('100 mL 2 kcal')).toBeTruthy();
+  const result = await screen.findByRole('button', {
+    name: '녹차_추출, 100 mL, 2킬로칼로리',
+  });
+  expect(result).toHaveTextContent('100 mL');
+  expect(result).toHaveTextContent('2 kcal');
   expect(screen.queryByText(/공공 DB/)).toBeNull();
 });
 
