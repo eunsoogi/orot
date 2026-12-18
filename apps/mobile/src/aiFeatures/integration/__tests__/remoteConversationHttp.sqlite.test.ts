@@ -8,6 +8,7 @@ import {
 } from '../../../storage/testSupport/promptCheckpointSessions';
 import {
   connectTextVendor,
+  remoteConversationFixtureModel,
   syntheticConversation,
   reply,
   summaryText,
@@ -56,13 +57,15 @@ describe.each(apiKeyProviders.map(vendor => [vendor.id, vendor] as const))(
           for (const [request] of http.authorize.mock.calls) {
             expect(request).toMatchObject({
               providerId: id,
-              modelId: 'synthetic-a',
+              modelId: remoteConversationFixtureModel(vendor),
               recipient: vendor.recipient,
               consentScope: { purpose: 'record_conversation' },
             });
           }
           for (const request of http.requests) {
-            expect(request.url + request.body).toContain('synthetic-a');
+            expect(request.url + request.body).toContain(
+              remoteConversationFixtureModel(vendor),
+            );
             expect(request.headers).toEqual(http.requests[0]!.headers);
             expect(request.body).not.toMatch(
               /wrong-session|uncommitted|synthetic-session/,

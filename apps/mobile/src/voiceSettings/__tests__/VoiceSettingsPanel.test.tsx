@@ -1,6 +1,7 @@
 import '../../../test-support/mocks/safeArea';
 import '../../../test-support/mocks/modelSettingsSave';
 import '../testSupport/mockVoiceSettingsStore';
+import { openAiCatalogRefreshFixture } from '../testSupport/openAiCatalogRefreshFixture';
 import { saveReviewedOpenAiVoicePair } from '../saveReviewedOpenAiVoicePair';
 import * as voiceConsentView from '../testSupport/voiceSettingsAlerts';
 import { waitForRefreshEnabled } from '../testSupport/voiceSettingsViewFixture';
@@ -26,6 +27,11 @@ jest.mock('../voiceRuntimeCapability', () => ({
 }));
 beforeEach(() => {
   jest.clearAllMocks();
+  openAiCatalogRefreshFixture(
+    voiceSettingsStore,
+    undefined,
+    jest.mocked(voiceSettingsStore.discoverModels),
+  );
   jest.mocked(hasLiveVoiceRuntime).mockReturnValue(true);
   jest.mocked(voiceSettingsStore.load).mockResolvedValue({
     mode: 'local',

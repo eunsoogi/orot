@@ -2,6 +2,7 @@ import { SETTINGS_CONSENT_CATALOG_VERSION } from '../../agent/execution/settings
 import { liveResponsesActivePolicy } from '../liveResponsesActivePolicy';
 import { loadLiveResponsesSettings } from '../liveResponsesSettings';
 import { binding } from '../liveResponsesSettingsBinding';
+import { liveModel as mockSpeech } from '../liveVoicePreferences';
 import {
   liveResponsesCommonToolsPermissions,
   liveResponsesPermissions,
@@ -24,6 +25,12 @@ jest.mock('../voiceSettingsStore', () => ({
   voiceSettingsStore: {
     loadCommittedVoicePair: (...args: unknown[]) => mockPair(...args),
     liveCredentials: (...args: unknown[]) => mockCredential(...args),
+    accountStatus: async () => ({ connected: true, revision: 1 }),
+    accountRevisionMatches: (revision: number) => revision === 1,
+    loadMenuResponsesCatalogProof: async () => ({
+      ids: [mockSpeech, mockBackendModel],
+      isCurrent: (id: string) => id === mockSpeech || id === mockBackendModel,
+    }),
   },
 }));
 jest.mock('../voiceConsentIdentity', () => ({
@@ -54,7 +61,8 @@ jest.mock('react-native-keychain', () => ({
 const epoch = 'a'.repeat(64);
 const voiceGeneration = 'b'.repeat(64);
 const responsesGeneration = 'c'.repeat(64);
-const backendModel = 'gpt-6-luna';
+const mockBackendModel = 'gpt-6-luna';
+const backendModel = mockBackendModel;
 
 function hold<T>() {
   let release!: (value: T) => void;

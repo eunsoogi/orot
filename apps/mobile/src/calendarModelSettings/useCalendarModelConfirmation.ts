@@ -3,6 +3,8 @@ import { useModelSettingsReview } from '../agent/execution/useModelSettingsRevie
 import { useModelConsentSave } from '../agent/execution/useModelConsentSave';
 import { t } from '../i18n';
 import { isCalendarDecisionsProvider } from '../providers/calendarDecisions/calendarDecisionsIdentity';
+import { readOpenAiDecisionsWitness } from '../providers/calendarDecisions/openAiDecisionsCatalog';
+import { voiceSettingsStore as accountStore } from '../voiceSettings/voiceSettingsStore';
 import type { useModelSettingsServices } from '../agent/execution/ModelSettingsServices';
 import type {
   ProviderSelection,
@@ -88,6 +90,16 @@ export function useCalendarModelConfirmation({
             )
               throw new Error('Account unavailable');
             checkingAccount = false;
+            if (voiceSettingsStore === accountStore) {
+              const catalog = await readOpenAiDecisionsWitness(
+                account.revision,
+              );
+              const currentCatalog = () => owned() && catalog?.() === true;
+              if (!currentCatalog())
+                throw new Error('Model unavailable in catalog');
+              await saveConsent(current, undefined, currentCatalog);
+              return;
+            }
           }
           await saveConsent(current, undefined, owned);
         },

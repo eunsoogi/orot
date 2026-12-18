@@ -15,6 +15,11 @@ import { providerSelectionStore } from '../../../providers/selection/keychainSel
 import { APPLE_FOUNDATION_MODEL_SELECTION_ID } from '../../../providers/selection/options';
 import { APPLE_PCC_MODEL_ID } from '../../../providers/selection/privateCloudCompute';
 
+import {
+  syntheticPlanCatalog,
+  syntheticPlanCredential,
+} from './syntheticPlanCatalog';
+
 export const conversationTemplateAdapters = [
   'apple',
   'pcc',
@@ -59,6 +64,10 @@ export function stockConversationTemplateTransport(
     slug: 'gpt-synthetic',
     displayName: 'Synthetic Plan',
   };
+  if (adapter === 'chatgpt') {
+    syntheticPlanCredential();
+    syntheticPlanCatalog(account.issuedClientID, () => [planModel]);
+  }
   const selection =
     adapter === 'chatgpt'
       ? {

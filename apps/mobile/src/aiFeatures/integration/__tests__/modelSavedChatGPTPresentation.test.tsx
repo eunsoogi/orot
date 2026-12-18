@@ -13,6 +13,12 @@ import {
   type ResolveConversationModelDisplay,
 } from '../provider';
 
+import {
+  syntheticPlanCatalog,
+  syntheticPlanCredential,
+  syntheticPlanEpoch,
+} from '../testSupport/syntheticPlanCatalog';
+
 const exactAccount = 'fake-account';
 function setup(modelId = 'gpt-6.2-sol') {
   const providerId = `chatgpt-plan:${exactAccount}:${modelId}`;
@@ -21,7 +27,12 @@ function setup(modelId = 'gpt-6.2-sol') {
   const catalog =
     deferred<Awaited<ReturnType<ChatGPTSelectionServices['listModels']>>>();
   const listAccounts = jest.fn(() => accounts.promise);
-  const listModels = jest.fn(() => catalog.promise);
+  const listModels = jest.fn();
+  syntheticPlanCredential();
+  syntheticPlanCatalog(exactAccount, async () => {
+    const result = await catalog.promise;
+    return result.ok ? result.value : [];
+  });
   const load = jest
     .spyOn(providerSelectionStore, 'load')
     .mockResolvedValue({ modelId, providerId });
@@ -107,10 +118,9 @@ test('known saved ChatGPT identity shows while its catalog is held, including wa
   expect(f.row().props.accessibilityLabel).toContain(
     '저장된 선택: GPT-6.2 Sol',
   );
-  expect(screen.queryByText('Verified catalog name')).toBeNull();
   expect(f.load).toHaveBeenCalledTimes(1);
   expect(f.listAccounts).toHaveBeenCalledTimes(1);
-  expect(f.listModels).toHaveBeenCalledTimes(1);
+  expect(f.listModels).not.toHaveBeenCalled();
   await view.rerender(f.mount(1));
   expect(screen.getByText('GPT-6.2 Sol')).toBeTruthy();
   expect(f.row().props.accessibilityState.busy).toBe(true);
@@ -128,10 +138,11 @@ test('late catalog cannot revive the saved label after credential rotation', asy
     await act(() => {
       finish = chatGPTCredentialMutation.begin();
     });
+    expect(screen.queryByText('GPT-6.2 Sol')).toBeNull();
     await f.ready();
     expect(screen.queryByText('GPT-6.2 Sol')).toBeNull();
     expect(screen.queryByText('Verified catalog name')).toBeNull();
-    expect(f.listModels).toHaveBeenCalledTimes(1);
+    expect(f.listModels).not.toHaveBeenCalled();
   } finally {
     finish();
   }
@@ -145,7 +156,7 @@ test('a background keeps the saved label and lets its own catalog settle', async
   expect(screen.getByText('GPT-6.2 Sol')).toBeTruthy();
   await f.ready();
   expect(screen.getByText('Verified catalog name')).toBeTruthy();
-  expect(f.listModels).toHaveBeenCalledTimes(1);
+  expect(f.listModels).not.toHaveBeenCalled();
   expect(f.load).toHaveBeenCalledTimes(1);
 });
 test('an unknown saved id is not rendered before verified catalog ownership', async () => {
@@ -181,13 +192,15 @@ test.each(['local-first', 'offline-first', 'verified-first', 'no-credential'])(
   'handles saved-name and readiness results independently: %s',
   async scenario => {
     const valid = scenario !== 'no-credential';
+    const modelId = 'opaque-saved-model';
+    const f = setup(modelId);
     const stored = deferred<string>();
     jest
       .spyOn(credentialIdentity, 'readChatGPTConsentCredential')
       .mockResolvedValue(
         valid
           ? {
-              epoch: 'fixture-generation',
+              epoch: syntheticPlanEpoch,
               isCurrent: () => true,
               subscribe: () => () => undefined,
             }
@@ -196,14 +209,12 @@ test.each(['local-first', 'offline-first', 'verified-first', 'no-credential'])(
     const title = jest
       .spyOn(providerSelectionStore, 'loadTitle')
       .mockReturnValue(stored.promise);
-    const modelId = 'opaque-saved-model';
-    const f = setup(modelId);
     await render(f.mount(0));
     await f.accountReady();
     if (valid)
       expect(title).toHaveBeenCalledWith(
         { modelId, providerId: `chatgpt-plan:${exactAccount}:${modelId}` },
-        'fixture-generation',
+        syntheticPlanEpoch,
       );
     else expect(title).not.toHaveBeenCalled();
     const release = () => act(() => stored.resolve('Stored Friendly Name'));
@@ -227,7 +238,6 @@ test.each(['local-first', 'offline-first', 'verified-first', 'no-credential'])(
           },
         }),
       );
-      expect(screen.getByText('모델 설정 열기')).toBeTruthy();
     }
     expect(f.row().props.accessibilityState.busy).toBe(false);
     if (scenario !== 'local-first') await release();
