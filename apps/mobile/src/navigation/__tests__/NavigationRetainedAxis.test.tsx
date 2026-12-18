@@ -138,5 +138,42 @@ test.each(['left', 'right'] as const)(
     expect(screen.queryByTestId('navigation-right-rail')).toBeNull();
     await measure({ ...geometry, hasHinge: false });
     expect(screen.queryByTestId('navigation-right-rail')).toBeNull();
+
+    // A detach keeps the existing side. An identical new window may retain the
+    // painted side as continuity, but must prove its own keyboard clearance.
+    const firstWindow = 'adab116a-d464-4219-a956-dc17347fb943';
+    const nextWindow = 'aeee87d8-c5d5-4c64-9645-d072c4654154';
+    await measure({
+      ...geometry,
+      hasHinge: true,
+      windowObservationID: firstWindow,
+    });
+    expect(tab()).toHaveProp('layoutMode', side);
+    await measure({ windowDetached: firstWindow });
+    expect(tab()).toHaveProp('layoutMode', side);
+    const unresolved = {
+      ...pending,
+      navigationSide: undefined,
+      navigationWidth: undefined,
+      navigationFrame: undefined,
+    };
+    await measure({ ...unresolved, windowObservationID: firstWindow });
+    expect(tab()).toHaveProp('layoutMode', side);
+    expect(page()).toHaveProp('railAvailableHeight', 600);
+    await measure({ windowDetached: firstWindow });
+    await measure({ ...unresolved, windowObservationID: nextWindow });
+    expect(tab()).toHaveProp('layoutMode', side);
+    expect(tab()).toHaveProp('railAvailableHeight', 276);
+    expect(screen.queryByTestId('navigation-page-action-surface')).toBeNull();
+
+    await measure({
+      ...geometry,
+      hasHinge: true,
+      windowObservationID: nextWindow,
+    });
+    expect(tab()).toHaveProp('layoutMode', side);
+    expect(page()).toHaveProp('layoutMode', side);
+    await fireEvent.press(screen.getByTestId('add-meal'));
+    expect(press).toHaveBeenCalledTimes(4);
   },
 );

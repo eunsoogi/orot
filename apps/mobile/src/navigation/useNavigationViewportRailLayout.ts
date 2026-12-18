@@ -85,9 +85,14 @@ export function useNavigationViewportRailLayout(
     }
     return published;
   }, [held?.geometry, heldModalPresenter, placement]);
+  // A newly attached window may retain the painted rail, but cannot borrow
+  // another window's proof that the current keyboard does not cover it.
+  const keyboardGeometry =
+    held && held.placement.readingWindowID === readingWindowID
+      ? held.geometry
+      : geometry;
   return {
     layout: publishedLayout,
-    keyboardClear:
-      keyboardOutsideNavigationRail(held?.geometry ?? geometry) === true,
+    keyboardClear: keyboardOutsideNavigationRail(keyboardGeometry) === true,
   };
 }
