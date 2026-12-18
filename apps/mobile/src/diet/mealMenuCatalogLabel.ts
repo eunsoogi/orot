@@ -32,6 +32,12 @@ const productVariants =
   /엑스트라피즈|디카페인|제로|라임|레몬|망고|체리|복숭아|피치|파인애플|모히토|바닐라|현미|흑미|잡곡|귀리|보리|곤약|찰밥/gu;
 const variantKey = (key: string) =>
   [...new Set(key.match(productVariants))].sort().join(',');
+
+/** Broader only when detecting conflicting package evidence. Do not use to
+ * identify a product or equate branded variants for nutrition. */
+export const mealProductFamilyKey = (name: string) =>
+  mealProductKey(name).replace(productVariants, '');
+
 /** Extra product-label probes are worthwhile only with an explicit variant witness. */
 export const hasManualMealProductVariant = (value: string) =>
   variantKey(mealProductKey(value)) !== '';

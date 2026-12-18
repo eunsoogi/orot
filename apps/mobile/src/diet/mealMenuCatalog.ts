@@ -28,16 +28,21 @@ import {
   type MenuExampleReference,
 } from './mealMenuExamples';
 import { menuNameKey } from './mealMenuRecognitionResponse';
-import { printedMealCatalog } from './mealMenuCatalogPrintedLabel';
-import { mealMenuCatalogSearch } from './mealMenuCatalogSearch';
-
+import {
+  printedMealCatalog,
+  type PrintedMealCatalogEvidence,
+} from './mealMenuCatalogPrintedLabel';
+import {
+  mealMenuCatalogSearch,
+  printedMealProductSearch,
+} from './mealMenuCatalogSearch';
 export type ResolveMealMenuCatalog = (
   names: readonly string[],
   current: () => boolean,
   hints?: Readonly<Record<string, string>>,
   prefer?: MenuExampleReference,
   mode?: 'canonical-only' | 'printed-label',
-  printedLabels?: readonly string[],
+  printedEvidence?: PrintedMealCatalogEvidence,
 ) => Promise<ReadonlyMap<string, MealMenuItem>>;
 
 function catalogServing(
@@ -50,7 +55,6 @@ function catalogServing(
     ? parsed.data
     : undefined;
 }
-
 function genericLiquidCoffee(foods: readonly NutritionReferenceFood[]) {
   // The bundled generic liquid drink is a fallback reference for composition,
   // not an identification of cold preparation, recipe, brand or amount eaten.
@@ -135,22 +139,26 @@ function rank(
 export function createMealMenuCatalogResolver(
   openReference: () => Promise<Pick<NutritionReferenceSearch, 'search'>>,
 ): ResolveMealMenuCatalog {
-  return async (names, current, hintByName, prefer, mode, printedLabels) => {
+  return async (names, current, hintByName, prefer, mode, printedEvidence) => {
     const matches = new Map<string, MealMenuItem>();
     if (!names.length || !current()) return matches;
     const reference = await openReference().catch(() => undefined);
+    if (!reference && mode === 'printed-label' && printedEvidence)
+      for (const name of names) printedEvidence.withhold(menuNameKey(name));
     if (!reference) return matches;
     const search = mealMenuCatalogSearch(reference);
     if (mode === 'printed-label')
-      return printedMealCatalog(
-        names,
-        hintByName,
-        printedLabels ?? [],
-        current,
-        search,
-        catalogServing,
-        menuNameKey,
-      );
+      return printedEvidence
+        ? printedMealCatalog(
+            names,
+            hintByName,
+            printedEvidence,
+            current,
+            printedMealProductSearch(reference),
+            catalogServing,
+            menuNameKey,
+          )
+        : matches;
     for (const name of names) {
       if (!current()) break;
       const key = menuNameKey(name);

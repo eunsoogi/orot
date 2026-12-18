@@ -148,7 +148,7 @@ async function recognizeMeal(
     const current = () => run.live() && run.consentValid();
     // Match only the clean photo prefix used by this request. Label text never
     // joins the provider prompt and is never retained after local matching.
-    const labelSource = input.photos.packageLabelLines?.bind(input.photos);
+    const labelSource = input.photos.packageLabelGroups?.bind(input.photos);
     const sentIds = plan.photoIds.slice(0, sent.sentCount);
     const parsed = await completeMealMenuReply(
       input,

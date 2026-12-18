@@ -6,6 +6,10 @@ import {
 import { productLabelHintSeparator } from './mealMenuCatalogLabel';
 import { sameExampleReference } from './mealMenuExamples';
 import type { MealMenuRecognitionInput } from './mealMenuRecognition';
+import {
+  decodeMealPhotoPackageEvidence,
+  type MealPhotoPackageLabelGroup,
+} from './mealPhotoPackageEvidence';
 
 async function boundedLocalEvidence<T>(
   get: (active: () => boolean) => Promise<T | undefined>,
@@ -36,31 +40,39 @@ export async function completeMealMenuReply(
   current: () => boolean,
   now: () => string,
   sent: { readonly ids: readonly string[]; readonly startedAt: string },
-  readPackageLabels?: () => Promise<readonly string[]>,
+  readPackageLabels?: () => Promise<
+    readonly MealPhotoPackageLabelGroup[] | undefined
+  >,
 ) {
   const { resolveCatalog } = input;
   const parsed = parseMealMenuRecognitionReply(text);
   const names = parsed.status === 'names' ? parsed.names : [];
   const hints = parsed.status === 'names' ? parsed.catalogHints : undefined;
-  const labels =
-    readPackageLabels &&
-    resolveCatalog &&
-    current() &&
-    names.some(name => !Object.hasOwn(hints ?? {}, name))
+  const returnedGroups =
+    readPackageLabels && resolveCatalog && current() && names.length > 0
       ? await boundedLocalEvidence(readPackageLabels, 1400)
       : undefined;
+  const groups = decodeMealPhotoPackageEvidence(sent.ids, returnedGroups);
+  const withheld = new Set<string>();
   const printed =
-    labels?.length && current()
+    readPackageLabels && names.length && sent.ids.length && current()
       ? await resolveCatalog?.(
           names,
           current,
           hints,
           undefined,
           'printed-label',
-          labels,
+          {
+            groups: groups ?? [],
+            admittedPhotoIds: sent.ids,
+            withhold: key => withheld.add(key),
+          },
         ).catch(() => undefined)
       : undefined;
-  const unresolved = names.filter(name => !printed?.has(menuNameKey(name)));
+  const unresolved = names.filter(name => {
+    const key = menuNameKey(name);
+    return !printed?.has(key) && !withheld.has(key);
+  });
   const ordinary =
     unresolved.length && current()
       ? await resolveCatalog?.(unresolved, current, hints).catch(
@@ -72,7 +84,7 @@ export async function completeMealMenuReply(
     : ordinary;
   const hint = names.length === 1 ? hints?.[names[0]!] : undefined;
   const visibleProduct =
-    Boolean(printed?.size) ||
+    Boolean(printed?.size || withheld.size) ||
     (typeof hint === 'string' && hint.includes(productLabelHintSeparator));
   const complete = input.store.complete.bind(input.store, meal.meal.id);
   const authority = {

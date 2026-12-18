@@ -1,101 +1,183 @@
-import { foodSearchName } from '../nutritionReference/foodSearchName';
+import type { MealMenuItem } from '@orot/domain';
+import { manualMenuItem } from './mealEdits';
 import type { NutritionReferenceFood } from '../nutritionReference/nutritionReferenceSearch';
+import { productLabelHintSeparator } from './mealMenuCatalogLabel';
+import { reviewPrintedProductClaim } from './mealMenuCatalogPrintedClaim';
+import {
+  exactPrintedIdentities,
+  printedLabelKey as labelKey,
+  sharePrintedCatalogReads,
+  withoutPrintedPackageWeight,
+  type SearchPrintedProduct,
+} from './mealMenuCatalogPrintedIdentity';
+import { verifySinglePhotoPackage } from './mealMenuCatalogVerifySinglePhoto';
 import { catalogSimilarity } from './mealMenuCatalogSimilarity';
+import type { MealPhotoPackageLabelGroup } from './mealPhotoPackageEvidence';
 
-export const maximumPackageLabelLines = 8;
-const maximumLabelLength = 60;
-// Do not drop words in parentheses: package flavors can be printed there.
-const words = (text: string) =>
-  text.normalize('NFKC').match(/[\p{L}\p{N}]+/gu) ?? [];
-const labelKey = (text: string) => foodSearchName(words(text).join(' '));
+type PrintedCatalogResult = NutritionReferenceFood | 'ambiguous' | undefined;
+export type PrintedMealCatalogEvidence = {
+  readonly groups: readonly MealPhotoPackageLabelGroup[];
+  readonly admittedPhotoIds?: readonly string[];
+  readonly withhold: (nameKey: string) => void;
+};
+/** Inspect all admitted photos before consulting the catalog. Never assemble
+ * separate printed lines into an apparent product or treat incomplete OCR as
+ * evidence that only the first inspected label existed. */
+type PrintedLabel = {
+  readonly label: string;
+  readonly refines: boolean;
+};
 
-/** Purely local corroboration, not a second meal detector. A full printed label
- * must refine a food already recognized by the model, and all exact matching
- * rows must refer to the same processed product. Never join separate lines or
- * choose between different products shown with one generic model result. */
-async function uniqueMealProductFromPrintedLabel(
-  recognized: string,
-  printed: readonly string[],
-  search: (query: string) => Promise<readonly NutritionReferenceFood[]>,
-  current: () => boolean,
-): Promise<NutritionReferenceFood | undefined> {
-  const anchor = labelKey(recognized);
-  if (anchor.length < 2 || !current()) return undefined;
-  const labels = new Map<string, string>();
-  for (const line of printed.slice(0, maximumPackageLabelLines)) {
-    if (line.length > maximumLabelLength) continue;
-    const key = labelKey(line);
-    // Suffix anchoring retains product qualifiers before the recognized food
-    // and rejects a mention such as "요구르트맛 젤리".
-    if (key.length > anchor.length && key.endsWith(anchor))
-      labels.set(key, line);
-  }
-  // Even an exact catalog match does not identify which product the model saw
-  // when a second printed label names a different candidate of the same kind.
-  if (labels.size !== 1) return undefined;
-
-  const candidates = new Map<string, NutritionReferenceFood>();
-  for (const [shown, label] of labels) {
-    const parts = words(label);
-    const queries = new Set([
-      parts.join(' '),
-      parts.slice(1).join(' '),
-      parts.slice(2).join(' '),
-    ]);
-    for (const query of queries) {
-      if (labelKey(query).length <= anchor.length) continue;
-      if (!current()) return undefined;
-      const found = await search(query);
-      if (!current()) return undefined;
-      for (const food of found) {
-        const foodKey = labelKey(food.name);
-        // Exact package letters corroborate identity, not preparation. Reuse
-        // the ordinary same-food rules after treating the maker as confirmed.
-        if (
-          food.kind !== 'processed' ||
-          !foodKey.endsWith(anchor) ||
-          !catalogSimilarity(recognized, { ...food, manufacturer: null })
-        )
-          continue;
-        const manufacturer = food.manufacturer?.replace(
-          /^(?:\(주\)|주식회사|유한회사)\s*/u,
-          '',
-        );
-        if (
-          foodKey !== shown &&
-          (!manufacturer || labelKey(manufacturer) + foodKey !== shown)
-        )
-          continue;
-        candidates.set(food.code, food);
-        if (candidates.size > 1) return undefined;
-      }
+function printedLabelForFood(
+  anchor: string,
+  groups: readonly MealPhotoPackageLabelGroup[],
+): PrintedLabel | 'ambiguous' | undefined {
+  const labels = new Map<string, { label: string; direct: boolean }>();
+  let exact: string | undefined;
+  for (const group of groups) {
+    for (const line of group.lines) {
+      const key = labelKey(line);
+      const direct = key.length > anchor.length && key.endsWith(anchor);
+      const head = labelKey(withoutPrintedPackageWeight(line));
+      const kindWithPrintedSize = key !== head && head.endsWith(anchor);
+      if (key === anchor) exact ??= line;
+      else if (direct || kindWithPrintedSize)
+        labels.set(key, { label: line, direct });
     }
   }
-  return candidates.values().next().value;
+  if (!labels.size && !exact) return;
+  if (labels.size > 1 || groups.some(group => !group.complete))
+    return 'ambiguous';
+  if (!labels.size && exact) {
+    // An OCR echo does not itself prove a product. It still requires checking
+    // distinct exact official SKUs before ordinary ranking can select one.
+    return { label: exact, refines: false };
+  }
+  const candidate = labels.values().next().value!;
+  // Printed weight can warn of a rival; don't infer a serving from it.
+  return candidate.direct
+    ? { label: candidate.label, refines: true }
+    : 'ambiguous';
 }
 
-/** Keep the local label path isolated from handwritten hints and history. */
-export async function printedMealCatalog<T>(
+async function uniqueMealProductFromPrintedLabel(
+  recognized: string,
+  evidence: PrintedMealCatalogEvidence,
+  search: SearchPrintedProduct,
+  current: () => boolean,
+  confirmedClaim: boolean,
+): Promise<PrintedCatalogResult> {
+  const anchor = labelKey(recognized);
+  if (anchor.length < 2 || !current()) return;
+  const printed = printedLabelForFood(anchor, evidence.groups);
+  if (!printed || printed === 'ambiguous') return printed;
+  const result = await exactPrintedIdentities(
+    printed.label,
+    search,
+    current,
+    anchor.length,
+  );
+  if (!current()) return;
+  // An unavailable or full page cannot prove one official product.
+  if (!result?.complete) return 'ambiguous';
+  if (!printed.refines && confirmedClaim && result.matches.size > 1)
+    return 'ambiguous';
+  const candidates = [...result.matches.values()].filter(
+    food =>
+      labelKey(food.name).endsWith(anchor) &&
+      catalogSimilarity(recognized, { ...food, manufacturer: null }),
+  );
+  if (candidates.length > 1) return 'ambiguous';
+  // A plain OCR echo is not a claimed product. An exact visible maker +
+  // title confirming the product claim can retain only its one proven SKU.
+  return printed.refines || confirmedClaim ? candidates[0] : undefined;
+}
+
+/** Verify visual claims before model hints, ordinary matching or history
+ * can attach nutrition. No local label changes a manually recorded item. */
+export async function printedMealCatalog(
   names: readonly string[],
   hints: Readonly<Record<string, string>> | undefined,
-  labels: readonly string[],
+  evidence: PrintedMealCatalogEvidence,
   current: () => boolean,
-  search: (query: string) => Promise<readonly NutritionReferenceFood[]>,
-  toItem: (food: NutritionReferenceFood) => T | undefined,
+  search: SearchPrintedProduct,
+  toItem: (food: NutritionReferenceFood) => MealMenuItem | undefined,
   keyForName: (name: string) => string,
-): Promise<ReadonlyMap<string, T>> {
-  const matches = new Map<string, T>();
+): Promise<ReadonlyMap<string, MealMenuItem>> {
+  const matches = new Map<string, MealMenuItem>();
+  const localSearch = sharePrintedCatalogReads(search);
   for (const name of names) {
     if (!current()) break;
-    // A provider's explicit product/variant evidence uses the normal ranker.
-    if (Object.hasOwn(hints ?? {}, name)) continue;
+    const hint = Object.hasOwn(hints ?? {}, name) ? hints?.[name] : undefined;
+    const correction = evidence.admittedPhotoIds
+      ? await verifySinglePhotoPackage(
+          name,
+          hint,
+          evidence.admittedPhotoIds,
+          evidence.groups,
+          localSearch,
+          current,
+          names.length === 1,
+        )
+      : undefined;
+    if (!current()) break;
+    if (correction && correction !== 'matching') {
+      if (correction === 'withhold') evidence.withhold(keyForName(name));
+      else {
+        const verified = correction.sku && toItem(correction.sku);
+        matches.set(
+          keyForName(name),
+          verified ?? manualMenuItem(correction.name),
+        );
+      }
+      continue;
+    }
+    const unrelatedLabels = new Set<string>();
+    const claim = await reviewPrintedProductClaim(
+      name,
+      hint,
+      evidence.groups,
+      localSearch,
+      current,
+      unrelatedLabels,
+    );
+    if (!current()) break;
+    if (claim === 'ambiguous') {
+      evidence.withhold(keyForName(name));
+      continue;
+    }
+    // A noncontradictory but unevidenced hint keeps the existing lookup;
+    // a matching printed claim also checks for distinct official packages.
+    if (hint && claim !== 'matching') continue;
+    const relevant = unrelatedLabels.size
+      ? {
+          ...evidence,
+          groups: evidence.groups.map(group => ({
+            ...group,
+            lines: group.lines.filter(
+              line =>
+                !unrelatedLabels.has(
+                  labelKey(withoutPrintedPackageWeight(line)),
+                ),
+            ),
+          })),
+        }
+      : evidence;
     const food = await uniqueMealProductFromPrintedLabel(
       name,
-      labels,
-      search,
+      relevant,
+      localSearch,
       current,
+      correction === 'matching' ||
+        (claim === 'matching' &&
+          Boolean(hint?.includes(productLabelHintSeparator))),
     );
-    const item = food && current() ? toItem(food) : undefined;
+    if (!current()) break;
+    if (food === 'ambiguous') {
+      evidence.withhold(keyForName(name));
+      continue;
+    }
+    const item = food && toItem(food);
     if (item) matches.set(keyForName(name), item);
   }
   return matches;

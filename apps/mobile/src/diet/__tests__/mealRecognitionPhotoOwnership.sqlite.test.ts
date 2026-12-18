@@ -10,6 +10,7 @@ import { createDietMenuAnalysisPorts } from '../dietMenuAnalysisPorts';
 import { createMealMenuCatalogResolver } from '../mealMenuCatalog';
 import { manualMenuItem } from '../mealEdits';
 import { localPackagedFoodReference } from '../testSupport/localPackagedFoodReference';
+import { packageLabelGroupsFixture } from '../testSupport/packageLabelGroupsFixture';
 import { lookupFixture } from '../testSupport/mealMenuRecognitionTestSupport';
 
 type Edit =
@@ -44,12 +45,12 @@ async function whileReadingPackage(
       store: meals.store,
       photos: {
         ...meals.photoSource,
-        packageLabelLines: async ids => {
+        packageLabelGroups: async ids => {
           expect(ids).toEqual(
             created.photos.slice(0, 3).map(photo => photo.id),
           );
           startedReading();
-          return lines;
+          return packageLabelGroupsFixture(ids, [await lines]);
         },
       },
       resolveCatalog: createMealMenuCatalogResolver(reference.open),

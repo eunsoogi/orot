@@ -3,6 +3,7 @@ import { appleImageInputFixture } from '../../providers/apple/testSupport/appleI
 import { createDietMenuAnalysisPorts } from '../dietMenuAnalysisPorts';
 import { createMealMenuCatalogResolver } from '../mealMenuCatalog';
 import { localPackagedFoodReference } from '../testSupport/localPackagedFoodReference';
+import { packageLabelGroupsFixture } from '../testSupport/packageLabelGroupsFixture';
 import { lookupFixture } from '../testSupport/mealMenuRecognitionTestSupport';
 
 async function savedMenu(
@@ -23,7 +24,13 @@ async function savedMenu(
       setting: meals.setting,
       consent: meals.consent,
       store: meals.store,
-      photos: { ...meals.photoSource, packageLabelLines },
+      photos: {
+        ...meals.photoSource,
+        packageLabelGroups: packageLabelLines
+          ? async ids =>
+              packageLabelGroupsFixture(ids, [await packageLabelLines()])
+          : undefined,
+      },
       resolveCatalog: createMealMenuCatalogResolver(reference.open),
       fence: () => () => true,
       subscribeModel: () => () => undefined,

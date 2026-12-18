@@ -24,3 +24,16 @@ export function mealMenuCatalogSearch(
     return [...regular, ...qualified];
   };
 }
+
+/** Narrow on the printed manufacturer and processed kind before paging; any
+ * full page is still unresolved, and never evidence of a unique product. */
+export function printedMealProductSearch(
+  reference: Pick<NutritionReferenceSearch, 'search'>,
+) {
+  return (query: string, manufacturer?: string) =>
+    reference.search(query, {
+      kind: 'processed',
+      limit: NUTRITION_REFERENCE_RESULT_LIMIT,
+      ...(manufacturer ? { packagedManufacturer: manufacturer } : {}),
+    });
+}

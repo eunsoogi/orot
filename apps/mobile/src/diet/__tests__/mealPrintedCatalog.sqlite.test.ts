@@ -1,80 +1,5 @@
-import { localPackagedFoodReference } from '../testSupport/localPackagedFoodReference';
-import { readMeal } from '@orot/storage';
-import { resolveFeaturePhotoInput } from '../../aiFeatures/integration/featurePhotoInput';
-import { appleImageInputFixture } from '../../providers/apple/testSupport/appleImageInputFixture';
-import { createDietMenuAnalysisPorts } from '../dietMenuAnalysisPorts';
-import { createMealMenuCatalogResolver } from '../mealMenuCatalog';
 import { manualMenuItem } from '../mealEdits';
-import { recognitionTarget } from '../mealMenuRecognitionGate';
-import { agreeToMealMenuAutoAnalysis } from '../mealMenuAutoAnalysisSetting';
-import { lookupFixture } from '../testSupport/mealMenuRecognitionTestSupport';
-
-async function printedMeal(
-  trigger: 'registration' | 'manual',
-  options: {
-    readonly reply?: string;
-    readonly labels: () => Promise<readonly string[]>;
-    readonly photos?: number;
-    readonly menu?: ReturnType<typeof manualMenuItem>[];
-  },
-) {
-  const meals = await lookupFixture();
-  const reference = localPackagedFoodReference();
-  const close = () => {
-    meals.close();
-    reference.close();
-  };
-  try {
-    const added = await meals.addMeal('printed-package', options);
-    const photo = appleImageInputFixture({
-      reply: async () => ({ text: options.reply ?? '요구르트' }),
-    });
-    let current = true;
-    const packageLabelLines = jest.fn(async (_ids: readonly string[]) =>
-      options.labels(),
-    );
-    const ports = createDietMenuAnalysisPorts({
-      resolveSelected: async () => photo.onDevice,
-      setting: meals.setting,
-      consent: meals.consent,
-      store: meals.store,
-      photos: { ...meals.photoSource, packageLabelLines },
-      resolveCatalog: createMealMenuCatalogResolver(reference.open),
-      fence: () => () => current,
-      subscribeModel: () => () => undefined,
-    });
-    const input = await resolveFeaturePhotoInput(photo.onDevice);
-    if (input.status !== 'supported') throw new Error(input.status);
-    if (trigger === 'registration')
-      await agreeToMealMenuAutoAnalysis({
-        store: meals.setting,
-        consent: meals.consent,
-        target: recognitionTarget(input),
-      });
-    else await meals.consent.grant(recognitionTarget(input));
-    const gate = await ports.check(trigger);
-    if (gate.status !== 'ready') throw new Error(gate.status);
-    return {
-      close,
-      added,
-      photo,
-      packageLabelLines,
-      retire: () => {
-        current = false;
-      },
-      run: (signal = new AbortController().signal) =>
-        ports.run({
-          mealIds: ['printed-package'],
-          photoInput: gate.input,
-          signal,
-        }),
-      saved: async () => readMeal(meals.database, 'printed-package'),
-    };
-  } catch (error) {
-    close();
-    throw error;
-  }
-}
+import { printedMeal } from '../testSupport/printedMealCatalogFixture';
 
 test.each(['registration', 'manual'] as const)(
   '%s persists the unique printed product alongside a recognized broad food',
@@ -103,7 +28,7 @@ test.each(['registration', 'manual'] as const)(
           nutrientsPerServing: { energyKcal: 27, sodiumMg: null },
         },
       ]);
-      expect(fixture.packageLabelLines).toHaveBeenCalledWith(
+      expect(fixture.packageLabelGroups).toHaveBeenCalledWith(
         fixture.added.photos.slice(0, 3).map(photo => photo.id),
       );
       expect(fixture.photo.requests).toHaveLength(1);
@@ -156,7 +81,7 @@ test('a package cannot create a menu without a visual food result', async () => 
     await expect(fixture.run()).resolves.toMatchObject({
       outcomes: [{ status: 'not_found' }],
     });
-    expect(fixture.packageLabelLines).not.toHaveBeenCalled();
+    expect(fixture.packageLabelGroups).not.toHaveBeenCalled();
     expect((await fixture.saved())?.meal.menuItems).toEqual([]);
   } finally {
     fixture.close();
@@ -179,14 +104,14 @@ test('same food and product cannot overwrite an existing manual menu', async () 
   }
 });
 
-test('explicit model product evidence retains its existing catalog path', async () => {
+test('a matching explicit model variant retains its qualified catalog path', async () => {
   const fixture = await printedMeal('manual', {
     reply: '푸른샘 딸기 제로 요구르트 [상표=푸른샘]',
-    labels: async () => ['푸른샘 딸기 요구르트'],
+    labels: async () => ['푸른샘 딸기 제로 요구르트'],
   });
   try {
     await fixture.run();
-    expect(fixture.packageLabelLines).not.toHaveBeenCalled();
+    expect(fixture.packageLabelGroups).toHaveBeenCalledTimes(1);
     expect((await fixture.saved())?.meal.menuItems).toMatchObject([
       {
         name: '푸른샘 딸기 제로 요구르트',
