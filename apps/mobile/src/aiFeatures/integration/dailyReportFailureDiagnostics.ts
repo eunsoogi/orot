@@ -32,52 +32,61 @@ export function reportFailureOutcome(code: DailyReportFailureCode): Outcome {
   }
 }
 
-/** Optional diagnostics must never turn an authentic refusal into a different outcome. */
-function reportDailyRefusal(stage: 'provider_error' | 'workflow') {
+type DailyModelDiagnosticStage =
+  | 'selection'
+  | 'data'
+  | 'persistence'
+  | 'provider_error'
+  | 'validation'
+  | 'workflow'
+  | 'preflight_context';
+
+/** This observer is synchronous and best-effort. Neither dispatch, its
+ * authorization nor a terminal report result can depend on the optional sink. */
+export function reportDailyModelDiagnostic(
+  stage: DailyModelDiagnosticStage,
+  outcome: Outcome,
+) {
   try {
-    providerDiagnostic('daily_report', stage, 'safety_refusal');
+    providerDiagnostic('daily_report', stage, outcome);
   } catch {
-    // The invocation has already refused; the optional sink does not own its outcome.
+    // Preserve the exact workflow result even when the observer is unavailable.
   }
 }
 
-/** Keep existing workflow reporting for all other faults. */
 export function reportDailyWorkflowFailure(code: DailyReportFailureCode) {
-  if (code === 'provider_refused') return reportDailyRefusal('workflow');
-  providerDiagnostic('daily_report', 'workflow', reportFailureOutcome(code));
+  reportDailyModelDiagnostic('workflow', reportFailureOutcome(code));
 }
 
 /** Report closed provider failure tokens; only a trusted typed refusal is terminal here. */
 export function reportDailyProviderFailure(error: unknown) {
   if (isNativeModelSafetyRefusal(error)) {
-    reportDailyRefusal('provider_error');
+    reportDailyModelDiagnostic('provider_error', 'safety_refusal');
     return 'provider_refused' as const;
   }
-  if (
-    typeof error === 'object' &&
-    error !== null &&
-    'code' in error &&
-    (error.code === 'unsupported_capability' ||
-      error.code === 'provider_unavailable')
-  ) {
-    providerDiagnostic('daily_report', 'provider_error', error.code);
-  } else reportProviderException('daily_report', error);
+  try {
+    if (
+      typeof error === 'object' &&
+      error !== null &&
+      'code' in error &&
+      (error.code === 'unsupported_capability' ||
+        error.code === 'provider_unavailable')
+    ) {
+      reportDailyModelDiagnostic('provider_error', error.code);
+    } else reportProviderException('daily_report', error);
+  } catch {
+    // Classifying an unfamiliar error is optional, too. It cannot replace it.
+  }
 }
 
-/** Distinguish application admission, a later same-owner request rejected
- * by the app budget, and a typed provider context rejection. No input, provider
- * exception text or per-user/account identifiers go to the diagnostic sink. */
+/** Distinguish app admission, later app budget, and typed provider context.
+ * Only fixed stage and outcome tokens reach the best-effort observer. */
 export function reportDailyBudgetFailure(
   boundary: 'admission' | 'continuation' | 'provider_context',
 ) {
-  try {
-    providerDiagnostic(
-      'daily_report',
-      boundary === 'provider_context' ? 'provider_error' : 'preflight_context',
-      boundary === 'continuation' ? 'budget_exhausted' : 'budget_exceeded',
-    );
-  } catch {
-    // The bounded workflow result does not belong to the optional sink.
-  }
+  reportDailyModelDiagnostic(
+    boundary === 'provider_context' ? 'provider_error' : 'preflight_context',
+    boundary === 'continuation' ? 'budget_exhausted' : 'budget_exceeded',
+  );
   return { status: 'failed', code: 'budget_exceeded' } as const;
 }
