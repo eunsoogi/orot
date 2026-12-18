@@ -91,6 +91,8 @@ export type NutritionReferenceSearch = {
       kind?: NutritionReferenceKind;
       limit?: number;
       exactUnbranded?: true;
+      /** Exact package producer evidence is applied before each result limit. */
+      packagedManufacturer?: string;
     },
   ): Promise<NutritionReferenceFood[]>;
 };

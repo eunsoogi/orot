@@ -1,6 +1,7 @@
 import { optionalNativeModule } from '../native/requireNativeModule';
 import { isSendablePhotoJPEG } from '../aiFeatures/integration/conversationModelPhotoInput';
-import type { MealPhoto } from '@orot/domain';
+import { MEAL_LIMITS, type MealPhoto } from '@orot/domain';
+import { maximumPackageLabelLines } from './mealMenuCatalogPrintedLabel';
 
 /** At most this many photos of one meal are sent, the first ones in display order. */
 export const MEAL_MENU_RECOGNITION_PHOTO_LIMIT = 3;
@@ -10,11 +11,13 @@ const MAX_TOTAL_BYTES = 4 * 1024 * 1024;
 /**
  * Source of the photos sent to find menu names. It receives photo ids only and returns
  * freshly re-encoded JPEGs made from the clean stored copy `<id>.jpg`: long edge 1440px,
- * at most 2MB each, no metadata (`ConversationPhotoNormalizer`). The time-stamped copy
- * `<id>.stamped.jpg` is never a source, because a stamped time must not leave the device.
+ * at most 2MB each, no metadata (`ConversationPhotoNormalizer`). Time-stamped variants
+ * are never a source, because stamped time must not leave the device.
  */
 export interface MealMenuRecognitionPhotoSource {
   cleanPhotos(photoIds: readonly string[]): Promise<readonly string[]>;
+  /** Optional locally read lines from the same clean photos, never part of a model request. */
+  packageLabelLines?(photoIds: readonly string[]): Promise<readonly string[]>;
 }
 
 export interface MealMenuRecognitionPhotoPlan {
@@ -60,6 +63,7 @@ export function boundRecognitionPhotos(
 
 interface NativeRecognitionPhotos {
   cleanRecognitionPhotos(ids: readonly string[]): Promise<unknown>;
+  readCleanPackageLabels?(ids: readonly string[]): Promise<unknown>;
 }
 
 /** Native source (`MealMenuRecognitionPhotoModule.swift`). */
@@ -73,5 +77,21 @@ export const nativeMealMenuRecognitionPhotos: MealMenuRecognitionPhotoSource = {
     if (!Array.isArray(value) || value.some(item => typeof item !== 'string'))
       throw new Error('Invalid meal photo export.');
     return value as string[];
+  },
+  async packageLabelLines(photoIds) {
+    const module = optionalNativeModule<NativeRecognitionPhotos>(
+      'MealMenuRecognitionPhotoModule',
+    );
+    if (!photoIds.length || !module?.readCleanPackageLabels) return [];
+    const value = await module.readCleanPackageLabels([...photoIds]);
+    if (!Array.isArray(value)) return [];
+    return value
+      .slice(0, maximumPackageLabelLines)
+      .filter(
+        (line): line is string =>
+          typeof line === 'string' &&
+          line.length <= MEAL_LIMITS.menuNameLength &&
+          ![...line].some(character => character.charCodeAt(0) < 32),
+      );
   },
 };

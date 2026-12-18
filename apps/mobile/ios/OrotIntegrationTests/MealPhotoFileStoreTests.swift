@@ -1,5 +1,6 @@
 import Foundation
 @testable import Orot
+import UIKit
 import XCTest
 
 /// Protected-store checks for meal photos. They run with the separate protected
@@ -187,6 +188,42 @@ final class MealPhotoFileStoreTests: XCTestCase {
         try store.stage(kept)
         try store.restore(kept)
         XCTAssertEqual(try Data(contentsOf: store.existingFileURL(kept, .stamped)), Data("stamp".utf8))
+    }
+
+    /// Use different readable text for the clean, thumbnail and stamped variants.
+    /// The package source must read clean pixels, never UI derivatives.
+    @MainActor
+    func testMenuPackageLabelsComeFromCleanDisplayPixels() throws {
+        let root = temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try requireMedicalDocumentProtectionSupport(root)
+        let store = MealPhotoFileStore(rootDirectory: root)
+        let id = UUID().uuidString.lowercased()
+        try store.store(
+            display: labelImage("BLUE SPRING STRAWBERRY YOGURT"),
+            thumbnail: labelImage("THUMBNAIL TEXT"),
+            id: id,
+        )
+        _ = try store.writeStamped(labelImage("STAMPED SCREEN TEXT"), id: id, key: "synthetic")
+        let lines = MealMenuRecognitionPhotoModule.packageLabels([id], store: store)
+        XCTAssertEqual(lines.map { $0.uppercased() }, ["BLUE SPRING STRAWBERRY YOGURT"])
+        XCTAssertTrue(MealMenuRecognitionPhotoModule.packageLabels(Array(repeating: id, count: 4), store: store).isEmpty)
+    }
+
+    @MainActor
+    private func labelImage(_ label: String) throws -> Data {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 1800, height: 500), format: format).image { renderer in
+            UIColor.white.setFill()
+            renderer.cgContext.fill(CGRect(x: 0, y: 0, width: 1800, height: 500))
+            (label as NSString).draw(at: CGPoint(x: 100, y: 190), withAttributes: [
+                .font: UIFont.monospacedSystemFont(ofSize: 64, weight: .bold),
+                .foregroundColor: UIColor.black,
+            ])
+        }
+        return try XCTUnwrap(image.jpegData(compressionQuality: 0.94))
     }
 
     private func temporaryRoot() -> URL {

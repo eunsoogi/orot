@@ -2,7 +2,18 @@ import { createNutritionReferenceSearch } from '../../nutritionReference/nutriti
 import type { NutritionReferenceSqlValue } from '../../nutritionReference/nutritionReferenceQuery';
 import { foodSearchName } from '../../nutritionReference/foodSearchName';
 
-export function localPackagedFoodReference(spicyName = '매운새우깡') {
+type PackagedFoodFixtureRow = readonly [
+  code: string,
+  name: string,
+  manufacturer: number | null,
+  kcal: number,
+  kind?: number,
+];
+
+export function localPackagedFoodReference(
+  spicyName = '매운새우깡',
+  before: readonly PackagedFoodFixtureRow[] = [],
+) {
   const { DatabaseSync } = require('node:sqlite') as {
     DatabaseSync: new (path: string) => {
       exec(sql: string): void;
@@ -20,7 +31,7 @@ export function localPackagedFoodReference(spicyName = '매운새우깡') {
     CREATE TABLE metadata(key TEXT, value TEXT);
     INSERT INTO metadata VALUES ('schemaVersion','1'),('dataVersion','kr-food-2099-01-01'),('indexMode','trigram');
     CREATE TABLE label(id INTEGER PRIMARY KEY, text TEXT, search_text TEXT);
-    INSERT INTO label VALUES (1,'(주)농심','농심'),(2,'100g',''),(3,'합성회사','합성회사'),(4,'다른회사','다른회사');
+    INSERT INTO label VALUES (1,'(주)농심','농심'),(2,'100g',''),(3,'합성회사','합성회사'),(4,'다른회사','다른회사'),(5,'푸른샘','푸른샘'),(6,'달빛뜰','달빛뜰');
     CREATE TABLE food(
       id INTEGER PRIMARY KEY, code TEXT, kind INTEGER, name TEXT, search_name TEXT,
       serving_reference TEXT, food_weight TEXT, energy_kcal INTEGER, carbohydrate_g INTEGER,
@@ -31,7 +42,8 @@ export function localPackagedFoodReference(spicyName = '매운새우깡') {
     );
     CREATE VIRTUAL TABLE food_trigram USING fts5(search_name,content='',tokenize='trigram',detail=none,columnsize=0);
   `);
-  const rows = [
+  const rows: readonly PackagedFoodFixtureRow[] = [
+    ...before,
     ['wrong-flavor', '포테토칩 스위트콘맛', 1, 60500],
     ['potato-cheese', '포테토칩 트리플치즈맛', 1, 61000],
     ['potato-pasta', '포테토칩 라자냐맛', 1, 56500],
@@ -45,13 +57,17 @@ export function localPackagedFoodReference(spicyName = '매운새우깡') {
     ['other-processed', '별빛크런치', 3, 40000],
     ['divided-first', '달빛크런치', 3, 30000],
     ['divided-other', '달빛크런치', 4, 50000],
-  ] as const;
-  for (const [code, name, manufacturer, kcal] of rows) {
+    ['blue-spring-original', '푸른샘 딸기 요구르트', 5, 9000],
+    ['blue-spring-zero', '푸른샘 딸기 제로 요구르트', 5, 5500],
+    ['other-spring', '달빛뜰 딸기 요구르트', 6, 6500],
+    ['other-food', '푸른샘 딸기 요구르트맛 젤리', 5, 24000],
+  ];
+  for (const [code, name, manufacturer, kcal, kind = 2] of rows) {
     db.prepare(
       `INSERT INTO food
       (code,kind,name,search_name,manufacturer_id,nutrient_basis_id,serving_reference,food_weight,energy_kcal)
-      VALUES (?,2,?,?,?,2,'30g','125g',?)`,
-    ).run(code, name, foodSearchName(name), manufacturer, kcal);
+      VALUES (?,?,?,?,?,2,'30g','125g',?)`,
+    ).run(code, kind, name, foodSearchName(name), manufacturer, kcal);
   }
   db.exec(
     'INSERT INTO food_trigram(rowid,search_name) SELECT id,search_name FROM food',

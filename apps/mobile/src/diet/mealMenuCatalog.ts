@@ -1,8 +1,4 @@
-import {
-  MEAL_NUTRIENT_KEYS,
-  MealMenuItemSchema,
-  type MealMenuItem,
-} from '@orot/domain';
+import { MealMenuItemSchema, type MealMenuItem } from '@orot/domain';
 import { foodSearchName } from '../nutritionReference/foodSearchName';
 import {
   ambiguousProductBrand,
@@ -16,7 +12,10 @@ import type {
   NutritionReferenceFood,
   NutritionReferenceSearch,
 } from '../nutritionReference/nutritionReferenceSearch';
-import { mealFoodSnapshot } from './mealFoodSnapshot';
+import {
+  hasLinkableMealFoodNutrition,
+  mealFoodSnapshot,
+} from './mealFoodSnapshot';
 import {
   isGenericPackagedSnack,
   mealSnackAlternateQuery,
@@ -29,13 +28,16 @@ import {
   type MenuExampleReference,
 } from './mealMenuExamples';
 import { menuNameKey } from './mealMenuRecognitionResponse';
+import { printedMealCatalog } from './mealMenuCatalogPrintedLabel';
+import { mealMenuCatalogSearch } from './mealMenuCatalogSearch';
 
 export type ResolveMealMenuCatalog = (
   names: readonly string[],
   current: () => boolean,
   hints?: Readonly<Record<string, string>>,
   prefer?: MenuExampleReference,
-  mode?: 'canonical-only',
+  mode?: 'canonical-only' | 'printed-label',
+  printedLabels?: readonly string[],
 ) => Promise<ReadonlyMap<string, MealMenuItem>>;
 
 function catalogServing(
@@ -44,10 +46,7 @@ function catalogServing(
   const parsed = MealMenuItemSchema.safeParse(
     mealFoodSnapshot({ kind: 'public', food }),
   );
-  return parsed.success &&
-    MEAL_NUTRIENT_KEYS.some(
-      key => parsed.data.nutrientsPerServing[key] !== null,
-    )
+  return parsed.success && hasLinkableMealFoodNutrition(parsed.data)
     ? parsed.data
     : undefined;
 }
@@ -136,20 +135,22 @@ function rank(
 export function createMealMenuCatalogResolver(
   openReference: () => Promise<Pick<NutritionReferenceSearch, 'search'>>,
 ): ResolveMealMenuCatalog {
-  return async (names, current, hintByName, prefer, mode) => {
+  return async (names, current, hintByName, prefer, mode, printedLabels) => {
     const matches = new Map<string, MealMenuItem>();
     if (!names.length || !current()) return matches;
     const reference = await openReference().catch(() => undefined);
     if (!reference) return matches;
-    const search = (query: string, shortHint = false) =>
-      reference
-        .search(query, {
-          ...(shortHint && /^[가-힣]$/u.test(foodSearchName(query))
-            ? { kind: 'dish' as const }
-            : {}),
-          limit: NUTRITION_REFERENCE_RESULT_LIMIT,
-        })
-        .catch(() => []);
+    const search = mealMenuCatalogSearch(reference);
+    if (mode === 'printed-label')
+      return printedMealCatalog(
+        names,
+        hintByName,
+        printedLabels ?? [],
+        current,
+        search,
+        catalogServing,
+        menuNameKey,
+      );
     for (const name of names) {
       if (!current()) break;
       const key = menuNameKey(name);
@@ -182,7 +183,7 @@ export function createMealMenuCatalogResolver(
           ? hints
           : [name, ...hints.slice(0, 3)];
       if (brand) alternativesToSearch.splice(3, 1, brand);
-      const primary = await search(query ?? request);
+      const primary = await search(query ?? request, false, brand);
       if (!current()) break;
       const unbranded =
         !brand && isGenericPackagedSnack(name)
@@ -209,7 +210,7 @@ export function createMealMenuCatalogResolver(
           alternativesToSearch.map(term => [foodSearchName(term), term]),
         );
         const alternatives = await Promise.all(
-          [...distinct.values()].map(term => search(term, true)),
+          [...distinct.values()].map(term => search(term, true, brand)),
         );
         if (!current()) break;
         const generic =

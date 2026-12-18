@@ -7,8 +7,9 @@ import { productLabelHintSeparator } from './mealMenuCatalogLabel';
 import { sameExampleReference, type MealMenuExample } from './mealMenuExamples';
 import type { MealMenuRecognitionInput } from './mealMenuRecognition';
 
-async function boundedExample(
-  get: (active: () => boolean) => Promise<MealMenuExample | undefined>,
+async function boundedLocalEvidence<T>(
+  get: (active: () => boolean) => Promise<T | undefined>,
+  timeoutMs: number,
 ) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let active = true;
@@ -16,7 +17,7 @@ async function boundedExample(
     return await Promise.race([
       get(() => active).catch(() => undefined),
       new Promise<undefined>(resolve => {
-        timer = setTimeout(resolve, 3000);
+        timer = setTimeout(() => resolve(undefined), timeoutMs);
       }),
     ]);
   } finally {
@@ -25,27 +26,62 @@ async function boundedExample(
   }
 }
 
-/** The current provider's reply is unchanged. Private history can only refine
- * a plausible single catalog name or support an explicit "없음"; the current
- * catalog supplies nutrients, never a historical meal's portions or snapshots. */
+/** The provider reply and prompt stay unchanged. Device-only printed labels can
+ * corroborate a recognized food's exact catalog product before fuzzy retrieval.
+ * History may refine one name, but only the current catalog supplies nutrition. */
 export async function completeMealMenuReply(
   input: MealMenuRecognitionInput,
   meal: StoredMeal,
   text: string,
   current: () => boolean,
   now: () => string,
+  sent: { readonly ids: readonly string[]; readonly startedAt: string },
+  readPackageLabels?: () => Promise<readonly string[]>,
 ) {
   const { resolveCatalog } = input;
   const parsed = parseMealMenuRecognitionReply(text);
   const names = parsed.status === 'names' ? parsed.names : [];
   const hints = parsed.status === 'names' ? parsed.catalogHints : undefined;
-  const catalog = names.length
-    ? await resolveCatalog?.(names, current, hints).catch(() => undefined)
-    : undefined;
+  const labels =
+    readPackageLabels &&
+    resolveCatalog &&
+    current() &&
+    names.some(name => !Object.hasOwn(hints ?? {}, name))
+      ? await boundedLocalEvidence(readPackageLabels, 1400)
+      : undefined;
+  const printed =
+    labels?.length && current()
+      ? await resolveCatalog?.(
+          names,
+          current,
+          hints,
+          undefined,
+          'printed-label',
+          labels,
+        ).catch(() => undefined)
+      : undefined;
+  const unresolved = names.filter(name => !printed?.has(menuNameKey(name)));
+  const ordinary =
+    unresolved.length && current()
+      ? await resolveCatalog?.(unresolved, current, hints).catch(
+          () => undefined,
+        )
+      : undefined;
+  const catalog = printed?.size
+    ? new Map([...(ordinary ?? []), ...printed])
+    : ordinary;
   const hint = names.length === 1 ? hints?.[names[0]!] : undefined;
   const visibleProduct =
-    typeof hint === 'string' && hint.includes(productLabelHintSeparator);
+    Boolean(printed?.size) ||
+    (typeof hint === 'string' && hint.includes(productLabelHintSeparator));
   const complete = input.store.complete.bind(input.store, meal.meal.id);
+  const authority = {
+    current,
+    source: {
+      startedAt: sent.startedAt,
+      photos: meal.photos.filter(photo => sent.ids.includes(photo.id)),
+    },
+  };
   const fallback = names.length ? { names, catalog } : undefined;
   if (
     current() &&
@@ -56,8 +92,9 @@ export async function completeMealMenuReply(
       (parsed.status === 'not_found' && text.trim() === '없음'))
   ) {
     const example = input.store.example.bind(input.store);
-    const evidence = await boundedExample(active =>
-      example(meal, () => active() && current(), resolveCatalog),
+    const evidence = await boundedLocalEvidence(
+      active => example(meal, () => active() && current(), resolveCatalog),
+      3000,
     );
     if (evidence && current()) {
       const query = names[0] ?? evidence.name;
@@ -78,7 +115,7 @@ export async function completeMealMenuReply(
           evidence,
           fallback,
           catalog: learnedCatalog,
-          current,
+          ...authority,
         });
         return { status: 'not_found' as const, fill };
       }
@@ -86,7 +123,7 @@ export async function completeMealMenuReply(
   }
   const fill =
     fallback && current()
-      ? await complete(fallback.names, now(), { catalog, current })
+      ? await complete(fallback.names, now(), { catalog, ...authority })
       : null;
   return { status: parsed.status, fill };
 }

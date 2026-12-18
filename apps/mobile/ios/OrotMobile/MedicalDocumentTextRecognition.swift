@@ -24,12 +24,28 @@ enum MedicalDocumentTextRecognition {
         in image: CGImage,
         orientation: CGImagePropertyOrientation = .up,
     ) throws -> String {
+        try recognizeLines(in: image, orientation: orientation).joined(separator: "\n")
+    }
+
+    /// Shared on-device Vision request. Existing medical imports retain language
+    /// correction; package readers may prefer literal high-confidence text.
+    static func recognizeLines(
+        in image: CGImage,
+        orientation: CGImagePropertyOrientation = .up,
+        correctsLanguage: Bool = true,
+        minimumConfidence: Float = 0,
+    ) throws -> [String] {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.recognitionLanguages = recognitionLanguages
-        request.usesLanguageCorrection = true
+        request.usesLanguageCorrection = correctsLanguage
         try VNImageRequestHandler(cgImage: image, orientation: orientation).perform([request])
-        return (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n")
+        return (request.results ?? []).compactMap { result in
+            guard let line = result.topCandidates(1).first, line.confidence >= minimumConfidence else {
+                return nil
+            }
+            return line.string
+        }
     }
 
     /// Rasterizes one PDF page on an opaque white background for OCR.
