@@ -22,6 +22,7 @@ test.each(cases)(
       ...base,
       navigationSide: side,
       attachedRailReceipt: '788359e3-eaaa-44b6-adf2-343a921ea405',
+      windowObservationID: '22135554-b7a8-499c-8591-b104fa3aa328',
       navigationFrame: {
         x: side === 'left' ? 0 : width - 66,
         y: 64,
@@ -71,19 +72,36 @@ test.each(cases)(
       );
       await fireEvent.changeText(amount(), '275');
       if (_name === 'expanded') {
-        await measurePortion(geometry, {
-          ...base.windowBounds,
-          width: width - 40,
+        // This viewport excludes the observed right rail, rather than only
+        // reducing the space available to its buttons.
+        await measurePortion({
+          ...geometry,
+          viewportBounds: { ...base.windowBounds, width: width - 40 },
         });
+        expect(
+          screen.queryByTestId('diet-food-editor-back-surface'),
+        ).toBeNull();
+        expect(
+          screen.getByTestId('floating-modal-action-overlay'),
+        ).toBeVisible();
+        expect(bodySave('getByRole')).toBeEnabled();
       } else {
         await measurePortion({
           ...geometry,
           viewportBounds: { ...base.windowBounds, height: 80 },
         });
+        // The split view still contains the axis. The left rail fits one
+        // overflow target; the right fixture's 84pt status inset fits none.
+        expect(dock()).toHaveProp('layoutMode', side);
+        expect(dock()).toHaveProp('railAvailableHeight', 80);
+        expect(
+          dock().props.actions.map(({ id }: { id: string }) => id),
+        ).toEqual(side === 'left' ? ['page:overflow'] : []);
+        expect(
+          screen.queryByTestId('floating-modal-action-overlay'),
+        ).toBeNull();
+        expect(bodySave('queryByRole')).toBeNull();
       }
-      expect(screen.queryByTestId('diet-food-editor-back-surface')).toBeNull();
-      expect(screen.getByTestId('floating-modal-action-overlay')).toBeVisible();
-      expect(bodySave('getByRole')).toBeEnabled();
       await act(() =>
         staleAction({
           nativeEvent: {

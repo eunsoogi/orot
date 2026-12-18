@@ -88,6 +88,7 @@ export async function mountRailActions(withTabs = true) {
       accessibilityLabel: 'Voice',
       testID: 'fixture-voice',
       onPress: onVoice,
+      disabled: true,
       busy: true,
     },
   ];

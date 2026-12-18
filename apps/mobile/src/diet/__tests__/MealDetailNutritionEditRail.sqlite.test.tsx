@@ -4,7 +4,9 @@ import '../../../test-support/mocks/safeArea';
 import '../testSupport/mockMealPhotoNative';
 import { emptyMealNutrients, type CustomFood } from '@orot/domain';
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
+import { ActionSheetIOS } from 'react-native';
 import { t } from '../../i18n';
+import { navigationText } from '../../i18n/navigation';
 import { openBundledNutritionReference } from '../../nutritionReference/openBundledNutritionReference';
 import { changeUnit } from '../testSupport/mealFoodUnitTestSupport';
 import {
@@ -59,10 +61,15 @@ test.each(cases)(
             })
         : undefined;
     const f = await mountMeal(custom);
+    const menu = jest
+      .spyOn(ActionSheetIOS, 'showActionSheetWithOptions')
+      .mockImplementation(() => {});
     const { width, height } = base.windowBounds;
     const geometry = {
       ...base,
       navigationSide: side,
+      attachedRailReceipt: 'da8a1f86-3287-4a58-9ce9-28ceb4c7bc11',
+      windowObservationID: '91897897-49bb-426a-a047-fc70f85706ca',
       navigationFrame: {
         x: side === 'left' ? 0 : width - 66,
         y: 64,
@@ -105,11 +112,34 @@ test.each(cases)(
         ...geometry,
         viewportBounds: { ...base.windowBounds, height: 80 },
       });
+      // Shortening a sheet on the same axis cannot restore an inline Back or
+      // Save. Its current status reservation controls whether one target fits.
+      expect(dock()).toHaveProp('layoutMode', side);
+      expect(dock()).toHaveProp('railAvailableHeight', 80);
       expect(screen.queryByTestId('floating-modal-action-overlay')).toBeNull();
-      expect(screen.getByTestId('diet-food-editor-back')).toBeEnabled();
-      expect(save()).toBeEnabled();
+      expect(screen.queryByTestId('diet-food-editor-back')).toBeNull();
+      expect(screen.queryByRole('button', { name: '저장' })).toBeNull();
       expect(form().getByLabelText('열량 (kcal)')).toHaveDisplayValue('13');
-      await fireEvent.press(screen.getByTestId('diet-food-editor-back'));
+      if (side === 'left') {
+        await fireEvent.press(
+          within(dock()).getByTestId('navigation-page-action-overflow'),
+        );
+        expect(menu).toHaveBeenCalledTimes(1);
+        const [options, select] = menu.mock.calls[0]!;
+        expect(options.options).toEqual([
+          navigationText.back.accessibilityLabel,
+          t('diet.food.save'),
+          navigationText.closeActionMenu,
+        ]);
+        expect(options.disabledButtonIndices).toEqual([]);
+        await act(() => select(0));
+      } else {
+        expect(dock()).toHaveProp('actions', []);
+        await fireEvent(
+          screen.getByTestId('diet-food-search-surface'),
+          'accessibilityEscape',
+        );
+      }
       expect(await f.item()).toMatchObject(item);
       await screen.findByTestId('diet-food-quantity-controls');
       await fireEvent.press(
@@ -140,6 +170,7 @@ test.each(cases)(
     } finally {
       largeType?.mockRestore();
       await f.close();
+      menu.mockRestore();
     }
   },
 );
