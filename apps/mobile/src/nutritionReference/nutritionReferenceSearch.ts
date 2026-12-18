@@ -48,7 +48,13 @@ const NUTRIENT_COLUMNS: Record<NutritionReferenceNutrientKey, string> = {
   cholesterolMg: 'cholesterol_mg',
 };
 
-const MATCH_TIERS = ['exact', 'representative', 'prefix', 'contains'] as const;
+const MATCH_TIERS = [
+  'exact',
+  'representative',
+  'prefix',
+  'contains',
+  'similarity',
+] as const;
 export type NutritionReferenceMatch = (typeof MATCH_TIERS)[number];
 
 export type NutritionReferenceFood = {
@@ -83,6 +89,7 @@ export type NutritionReferenceExecutor = {
 
 export type NutritionReferenceSearch = {
   readonly dataVersion: string;
+  readonly manualKindIndexes?: true;
   readonly indexMode: NutritionReferenceIndexMode;
   readOrigin(code: string, version: string): Promise<string | null>;
   search(
@@ -195,6 +202,9 @@ export async function createNutritionReferenceSearch(
   return {
     dataVersion,
     indexMode,
+    ...(metadata.get('manualKindIndexes') === '1'
+      ? { manualKindIndexes: true as const }
+      : {}),
     async readOrigin(code, version) {
       if (version !== dataVersion) return null;
       const { rows: origins } = await executor.execute(

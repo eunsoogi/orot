@@ -130,15 +130,15 @@
   ],
   "database": {
     "fileName": "nutrition-reference.sqlite",
-    "byteCount": 77819904,
-    "sha256": "b11790dfea54bfa3a14e825a1800aa0d4f474091d7cbf452c3a6fdf205569d99",
+    "byteCount": 101097472,
+    "sha256": "01fc84e0006fc5053d05b09c5abb968a48df967d3a608cbac15b2266b9d783ab",
     "indexMode": "trigram",
     "foodRows": 358532
   },
   "measurements": {
-    "measuredOn": "2026-12-08",
-    "environment": "Mac, Node 22.23.2 node:sqlite, read-only open; not measured on an iPhone",
-    "method": "Each prefix of 35 synthetic food words typed one character at a time (109 searches incl. 5 rare or absent names), run 3 times, with and without the processed-food filter; download size estimated as zip level 9 of the database file alone",
+    "measuredOn": "2026-12-18",
+    "environment": "linux x64, Node 24.24.0, SQLite 3.54.1, read-only public bundle; not measured on an iPhone",
+    "method": "97 unique prefixes of 19 synthetic queries, repeated 3 times each with all and processed filters; times include keyword and eligible manual similarity stages; archive size estimated with gzip level 9",
     "limits": {
       "downloadBytes": 60000000,
       "installBytes": 150000000,
@@ -147,34 +147,14 @@
     "selectedIndexMode": "trigram",
     "indexCandidates": [
       {
-        "indexMode": "none",
-        "installBytes": 70090752,
-        "downloadBytesEstimate": 25642183,
-        "firstLoadMs": 7.9,
-        "searchP50Ms": 2.1,
-        "searchP95Ms": 23.4,
-        "searchMaxMs": 27.2,
-        "processedOnlyP95Ms": 23.1
-      },
-      {
         "indexMode": "trigram",
-        "installBytes": 77819904,
-        "downloadBytesEstimate": 31857041,
-        "firstLoadMs": 8.9,
-        "searchP50Ms": 0.7,
-        "searchP95Ms": 9.8,
-        "searchMaxMs": 37.8,
-        "processedOnlyP95Ms": 10.8
-      },
-      {
-        "indexMode": "bigram",
-        "installBytes": 110821376,
-        "downloadBytesEstimate": 36073676,
-        "firstLoadMs": 10.1,
-        "searchP50Ms": 0.8,
-        "searchP95Ms": 5.3,
-        "searchMaxMs": 35.5,
-        "processedOnlyP95Ms": 5
+        "installBytes": 101097472,
+        "downloadBytesEstimate": 39562063,
+        "firstLoadMs": 0.5,
+        "searchP50Ms": 6.1,
+        "searchP95Ms": 52.6,
+        "searchMaxMs": 79,
+        "processedOnlyP95Ms": 60
       }
     ]
   }

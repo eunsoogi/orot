@@ -30,7 +30,7 @@ const forms = [
   ['rice', /비빔밥|볶음밥|덮밥|공기밥|밥$/u],
 ] as const;
 
-const foodForm = (text: string) =>
+export const foodForm = (text: string) =>
   forms.find(([, identify]) =>
     identify.test(text.replace(/소스별도|무설탕/gu, '')),
   )?.[0];
@@ -67,7 +67,7 @@ function conflicts(wanted: string, candidate: string) {
   );
 }
 
-function distance(left: string, right: string) {
+export function distance(left: string, right: string) {
   const a = [...left.normalize('NFD')];
   const b = [...right.normalize('NFD')];
   let row = b.map((_, i) => i + 1);

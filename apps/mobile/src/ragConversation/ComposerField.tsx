@@ -5,7 +5,7 @@ import {
   type ReactNode,
 } from 'react';
 import { View, type ViewProps } from 'react-native';
-import { styles } from './ConversationScreen.styles';
+import { PillTextInputShell } from '../layout/PillTextInput';
 
 type Geometry = {
   readonly setFrameTop: (top: number | null) => void;
@@ -45,12 +45,13 @@ export function ComposerField({
     return () => geometry?.setFieldTop(null);
   }, [geometry, occupied]);
   return (
-    <View
-      style={styles.composerField}
-      testID="rag-conversation-composer-field"
-      onLayout={event => geometry?.setFieldTop(event.nativeEvent.layout.y)}
+    <PillTextInputShell
+      containerTestID="rag-conversation-composer-field"
+      nativeGlass={{
+        onLayout: event => geometry?.setFieldTop(event.nativeEvent.layout.y),
+      }}
     >
       {children}
-    </View>
+    </PillTextInputShell>
   );
 }

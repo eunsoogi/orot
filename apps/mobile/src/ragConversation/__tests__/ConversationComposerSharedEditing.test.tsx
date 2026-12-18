@@ -4,14 +4,23 @@ import {
   screen,
   within,
 } from '@testing-library/react-native';
-import { StyleSheet, type TextInputProps } from 'react-native';
+import type { ComponentProps } from 'react';
+import { Dimensions, StyleSheet, type TextInputProps } from 'react-native';
+import type { PillTextInputShell } from '../../layout/PillTextInput';
+import { getRagConversationCopy } from '../copy';
+import { ComposerFieldGeometry } from '../ComposerField';
 import { ConversationComposer } from '../ConversationComposer';
 
 const mockSharedEditing = jest.fn();
+const mockSharedShell = jest.fn();
 jest.mock('../../layout/PillTextInput', () => {
   const actual = jest.requireActual('../../layout/PillTextInput');
   return {
     ...actual,
+    PillTextInputShell: (props: ComponentProps<typeof PillTextInputShell>) => {
+      mockSharedShell(props);
+      return <actual.PillTextInputShell {...props} />;
+    },
     PillTextEditingInput: (props: TextInputProps) => {
       mockSharedEditing(props);
       return <actual.PillTextEditingInput {...props} />;
@@ -63,3 +72,80 @@ test('uses the shared native editor with one Glass surface and no extra native e
   expect(screen.getByTestId('rag-conversation-input')).toBe(input);
   expect(input).toHaveDisplayValue('합성 첫 줄\n합성 둘째 줄');
 });
+
+test.each([320, 720])(
+  'shared material shell preserves its native layout and accessible composer actions at %dpt',
+  async width => {
+    mockSharedShell.mockClear();
+    const original = Dimensions.get('window');
+    Dimensions.set({ window: { ...original, width, fontScale: 1 } });
+    try {
+      const geometry = {
+        setFrameTop: jest.fn(),
+        setFieldTop: jest.fn(),
+        setOccupied: jest.fn(),
+      };
+      const onChangeText = jest.fn();
+      const onSend = jest.fn();
+      const onCancel = jest.fn();
+      const label = getRagConversationCopy().placeholder;
+      const composer = (value: string, status?: string) => (
+        <ComposerFieldGeometry.Provider value={geometry}>
+          <ConversationComposer
+            busy={false}
+            value={value}
+            status={status}
+            onChangeText={onChangeText}
+            onSend={onSend}
+            onCancel={onCancel}
+          />
+        </ComposerFieldGeometry.Provider>
+      );
+      const view = await render(composer(''));
+      const field = screen.getByTestId('rag-conversation-composer-field');
+      const input = within(field).getByLabelText(label);
+      expect(input).toBe(within(field).getByTestId('rag-conversation-input'));
+      expect(geometry.setOccupied).toHaveBeenLastCalledWith(false);
+      expect(StyleSheet.flatten(field.props.style)).toEqual({
+        position: 'relative',
+        borderWidth: 0,
+        borderRadius: 28,
+        overflow: 'hidden',
+      });
+      const glass = within(field).getByTestId(
+        'rag-conversation-composer-glass',
+      );
+      expect(glass.parent).toBe(field);
+      expect(glass).toHaveProp('pointerEvents', 'none');
+      expect(input).toHaveProp('multiline', true);
+      expect(input).toHaveDisplayValue('');
+      const id = 'rag-conversation-send';
+      expect(within(field).getByTestId(id)).toHaveProp('disabled', true);
+      await fireEvent(field, 'layout', {
+        nativeEvent: { layout: { x: 0, y: 21, width, height: 44 } },
+      });
+      expect(geometry.setFieldTop).toHaveBeenLastCalledWith(21);
+      const content = '합성 첫 줄\n합성 둘째 줄';
+      await fireEvent.changeText(input, content);
+      expect(onChangeText).toHaveBeenCalledWith(content);
+      await view.rerender(composer(content, '합성 상태'));
+      expect(geometry.setOccupied).toHaveBeenLastCalledWith(true);
+      expect(geometry.setFieldTop).toHaveBeenLastCalledWith(null);
+      expect(screen.getByLabelText(label)).toBe(input);
+      expect(input).toHaveDisplayValue(content);
+      const send = within(field).getByTestId(id);
+      expect(send).toHaveProp('disabled', false);
+      await fireEvent(send, 'composerPress');
+      expect(onSend).toHaveBeenCalledTimes(1);
+      expect(onCancel).not.toHaveBeenCalled();
+      expect(mockSharedShell).toHaveBeenCalledWith(
+        expect.objectContaining({
+          containerTestID: 'rag-conversation-composer-field',
+          nativeGlass: { onLayout: expect.any(Function) },
+        }),
+      );
+    } finally {
+      Dimensions.set({ window: original });
+    }
+  },
+);
