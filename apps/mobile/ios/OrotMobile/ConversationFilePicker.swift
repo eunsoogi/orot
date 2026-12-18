@@ -94,7 +94,9 @@ final class ConversationLocalFileRead: NSObject {
     }
 
     private var running: Running?
-    var isBusy: Bool { running != nil }
+    var isBusy: Bool {
+        running != nil
+    }
 
     override init() {
         super.init()

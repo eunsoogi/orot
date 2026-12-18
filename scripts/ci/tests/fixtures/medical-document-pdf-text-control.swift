@@ -200,6 +200,7 @@ enum MedicalDocumentPDFTextControl {
             )
         }
     }
+
     static func boundedSelectedFileControls() throws {
         let cancellation = MedicalDocumentReadCancellation()
         let limited = MedicalDocumentExtractionLimits(maximumPages: 2, maximumUTF8Bytes: 40, cancellation: cancellation)
@@ -237,5 +238,4 @@ enum MedicalDocumentPDFTextControl {
         } catch is CancellationError {}
         try expect(!lateRecognition, "no work can start after cancellation")
     }
-
 }

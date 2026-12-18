@@ -185,7 +185,9 @@ public final class ConversationFilePickerModule: NSObject {
             do {
                 extraction = try await localRead.extract(bytes, extension: ext, draftKey: draftKey, receipt: uuid)
             } catch {
-                if drafts[draftKey] === draft { invalidateOnMain(draftKey) }
+                if drafts[draftKey] === draft {
+                    invalidateOnMain(draftKey)
+                }
                 let code = error is CancellationError ? "CANCELLED"
                     : ((error as? MedicalDocumentExtractionFailure)?.code == "INVALID_SIZE" ? "INVALID_SIZE" : "INVALID_CONTENT")
                 reject(code, "The selected file read did not complete.", nil)
@@ -206,9 +208,7 @@ public final class ConversationFilePickerModule: NSObject {
                 "byteCount": expectedBytes,
                 "contentHash": extraction.contentHash,
                 "sections": extraction.sections.map { section in
-                    var value = ["text": section.text] as [String: Any]
-                    if let page = section.pageNumber { value["pageNumber"] = page }
-                    return value
+                    section.pageNumber.map { ["text": section.text, "pageNumber": $0] as [String: Any] } ?? ["text": section.text]
                 },
             ])
         }

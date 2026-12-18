@@ -12,6 +12,8 @@ export const reviewedScreenObservers = {
   // Publish scene ownership, lock epochs and window readiness. No window overlays.
   'ios/OrotMobile/AppDelegate.swift': 'lock lock scene scene scene scene',
   'ios/OrotMobile/ConversationExecutionModule.swift': 'bridge bridge lock lock lock scene',
+  // Cancel in-flight protected file reads on lock; leave settled replies unchanged.
+  'ios/OrotMobile/ConversationFilePicker.swift': 'lock',
   'ios/OrotMobile/ConversationNativeSceneOwnership.swift': 'scene scene',
   'ios/OrotMobile/DailyReportPresentationReadiness.swift': 'scene scene scene scene scene scene',
   // Protect active photo file work, cleanup, thumbnail reads and selected-page issuance.

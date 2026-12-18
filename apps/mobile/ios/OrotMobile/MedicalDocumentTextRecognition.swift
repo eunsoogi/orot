@@ -100,7 +100,9 @@ final class MedicalDocumentReadCancellation: @unchecked Sendable {
     private var cancelVision: (() -> Void)?
 
     func check() throws {
-        if lock.withLock({ cancelled }) { throw CancellationError() }
+        if lock.withLock({ cancelled }) {
+            throw CancellationError()
+        }
         try Task.checkCancellation()
     }
 
