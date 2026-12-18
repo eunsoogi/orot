@@ -8,6 +8,7 @@ import { AppText } from '../layout/AppText';
 import { PageHeading } from '../layout/PageHeading';
 import { pageHeadingStyles } from '../layout/pageHeadingPresentation';
 import { MedicalDocumentSourceView } from '../medicalDocuments/MedicalDocumentSourceView';
+import { ownMedicalDocumentDisplaySelection } from '../medicalDocuments/readMedicalDocumentForDisplay';
 import {
   medicalDocumentImportService,
   type MedicalDocumentImportService,
@@ -103,7 +104,10 @@ export function MedicalDocumentDetailRoute({
           acceptGesture?.();
           if (!sourceId || sourceOwner?.() === false) return null;
           return sourceOwner
-            ? service.getDocument(sourceId, () => canPublish() && sourceOwner())
+            ? service.getDocument(
+                sourceId,
+                ownMedicalDocumentDisplaySelection(sourceOwner, canPublish),
+              )
             : service.getDocument(sourceId);
         };
         const result = await Promise.race([readExact(), retired]);

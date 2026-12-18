@@ -1,6 +1,8 @@
 import { mockNativeModulePerTest } from '../../../test-support/installNativeModule';
-import type { SqlDatabase } from '@orot/storage';
+import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { observeSharedDatabase } from '../sharedDatabaseDiagnostics';
+import { ownedTransactionCommit } from '../guardedRecordTransaction';
+import { openFinalSaveSqlite } from '../testSupport/finalSaveSqlite';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 
 const setDiagnostics = mockNativeModulePerTest('OrotProviderDiagnostics');
@@ -177,4 +179,66 @@ test('reports SQL failure without exposing the original error and rethrows it un
     ['storage', 'sql_other', 'started'],
     ['storage', 'sql_other', 'failed'],
   ]);
+});
+
+test.each([true, false])(
+  'diagnostics preserve only a real native owner during the transaction (%s)',
+  async owned => {
+    const fixture = openFinalSaveSqlite(owned);
+    let observed: SqlExecutor | undefined;
+    const receipt: { seal?: ReturnType<typeof ownedTransactionCommit> } = {};
+    const requireCurrent = jest.fn();
+    try {
+      const database = observeSharedDatabase(fixture.database);
+      expect(database).not.toBe(fixture.database);
+      await database.execute('CREATE TABLE guard_witness (value INTEGER)');
+      await database.transaction(async tx => {
+        observed = tx;
+        receipt.seal = ownedTransactionCommit(tx);
+        expect(Boolean(receipt.seal)).toBe(owned);
+        await tx.execute('INSERT INTO guard_witness VALUES (?)', [1]);
+        receipt.seal?.(requireCurrent);
+      });
+      expect(requireCurrent).toHaveBeenCalledTimes(owned ? 1 : 0);
+      expect(ownedTransactionCommit(observed)).toBeUndefined();
+      if (receipt.seal) expect(() => receipt.seal?.(requireCurrent)).toThrow();
+      expect(requireCurrent).toHaveBeenCalledTimes(owned ? 1 : 0);
+      expect(
+        fixture.sibling.prepare('SELECT value FROM guard_witness').get(),
+      ).toEqual({ value: 1 });
+    } finally {
+      fixture.close();
+    }
+  },
+);
+
+test('borrowed diagnostics commit cannot outlive its callback', async () => {
+  const fixture = openFinalSaveSqlite(true);
+  const captured: {
+    executor?: SqlExecutor;
+    seal?: ReturnType<typeof ownedTransactionCommit>;
+  } = {};
+  const requireCurrent = jest.fn(() => {
+    throw new Error('The expired callback unexpectedly ran.');
+  });
+  try {
+    const observed = observeSharedDatabase({
+      execute: fixture.database.execute,
+      transaction: fn =>
+        fixture.database.transaction(async tx => {
+          await fn(tx);
+          expect(ownedTransactionCommit(tx)).toBeDefined();
+          expect(ownedTransactionCommit(captured.executor)).toBeUndefined();
+          expect(() => captured.seal?.(requireCurrent)).toThrow();
+          expect(requireCurrent).not.toHaveBeenCalled();
+        }),
+    });
+    await observed.transaction(async tx => {
+      captured.executor = tx;
+      captured.seal = ownedTransactionCommit(tx);
+      expect(captured.seal).toBeDefined();
+    });
+  } finally {
+    fixture.close();
+  }
 });

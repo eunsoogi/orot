@@ -13,6 +13,8 @@ import {
   confirmMedicalDocumentReconciliation,
   currentMedicalDocumentGeneration,
   discardMedicalDocumentFromLifecycle,
+  getMedicalDocumentGeneration,
+  isPendingMedicalDocumentGeneration,
   markMedicalDocumentPersistedInLifecycle,
   medicalDocumentReconciliationIds,
   protectedMedicalDocumentSourceIds,
@@ -36,7 +38,11 @@ export interface StagedMedicalDocument {
 }
 
 export interface MedicalDocumentFileDeletion {
-  reconcile(sourceIds: readonly string[], generation?: number): Promise<void>;
+  reconcile(
+    sourceIds: readonly string[],
+    generation?: number,
+    selected?: () => boolean,
+  ): Promise<void>;
   stage(sourceId: string): Promise<void>;
   restore(sourceId: string): Promise<void>;
   commit(sourceId: string): Promise<void>;
@@ -45,6 +51,7 @@ export interface MedicalDocumentFileDeletion {
     stagedSourceId: string,
     expectedContentHash: string,
     generation?: number,
+    selected?: () => boolean,
   ): Promise<void>;
   discard(sourceId: string): Promise<void>;
 }
@@ -119,23 +126,40 @@ async function callNative<T>(
 }
 
 export const medicalDocumentNativeBridge = {
-  pick: (source: 'files' | 'photos' = 'files') => {
+  pick: (source: 'files' | 'photos' = 'files', selected?: () => boolean) => {
     const generation = currentMedicalDocumentGeneration();
     return serializeFileOperation(async () => {
       if (!canUseMedicalDocumentGeneration(generation)) {
         throw new MedicalDocumentImportError('IMPORT_FAILED');
       }
-      const document = await callNative(module =>
-        source === 'photos'
+      if (selected?.() === false) return null;
+      return callNative(async module => {
+        const document = await (source === 'photos'
           ? module.pickMedicalDocumentPhoto()
-          : module.pickMedicalDocument(),
-      );
-      if (document) trackStagedMedicalDocument(document.id);
-      return document;
+          : module.pickMedicalDocument());
+        if (!document) return null;
+        if (
+          !canUseMedicalDocumentGeneration(generation) ||
+          selected?.() === false
+        ) {
+          // Only this callback owns the newly staged original. Do not enqueue a
+          // nested discard or let the result join a newer clear/repository epoch.
+          if (getMedicalDocumentGeneration(document.id) === undefined)
+            await module.discardMedicalDocument(document.id);
+          return null;
+        }
+        trackStagedMedicalDocument(document.id);
+        return document;
+      });
     });
   },
-  discard: (sourceId: string) =>
+  discard: (sourceId: string, pendingGeneration?: number) =>
     serializeFileOperation(async () => {
+      if (
+        pendingGeneration !== undefined &&
+        !isPendingMedicalDocumentGeneration(sourceId, pendingGeneration)
+      )
+        return;
       await callNative(module => module.discardMedicalDocument(sourceId));
       discardMedicalDocumentFromLifecycle(sourceId);
     }),
@@ -170,8 +194,13 @@ export const medicalDocumentNativeBridge = {
 };
 
 export const medicalDocumentFileDeletion: MedicalDocumentFileDeletion = {
-  reconcile: (sourceIds, generation = currentMedicalDocumentGeneration()) =>
+  reconcile: (
+    sourceIds,
+    generation = currentMedicalDocumentGeneration(),
+    selected,
+  ) =>
     serializeFileOperation(async () => {
+      if (selected?.() === false) return;
       const retainedIds = medicalDocumentReconciliationIds(
         sourceIds,
         generation,
@@ -180,7 +209,8 @@ export const medicalDocumentFileDeletion: MedicalDocumentFileDeletion = {
       await callNative(module =>
         module.reconcileMedicalDocumentFiles(retainedIds),
       );
-      confirmMedicalDocumentReconciliation(sourceIds, generation);
+      if (selected?.() !== false)
+        confirmMedicalDocumentReconciliation(sourceIds, generation);
     }),
   stage: sourceId =>
     serializeFileOperation(() =>
@@ -200,8 +230,11 @@ export const medicalDocumentFileDeletion: MedicalDocumentFileDeletion = {
     stagedSourceId,
     expectedContentHash,
     generation = currentMedicalDocumentGeneration(),
+    selected,
   ) =>
     serializeFileOperation(() => {
+      if (selected?.() === false)
+        throw new MedicalDocumentImportError('STALE_DOCUMENT');
       if (!canUseMedicalDocumentGeneration(generation)) {
         throw new MedicalDocumentImportError('IMPORT_FAILED');
       }
