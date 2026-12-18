@@ -5,8 +5,9 @@ import type {
   OverviewProjectionPublication,
 } from '../../storage/overviewReadContinuity';
 import {
+  advanceOverviewSleepClock,
   overviewClockCurrent,
-  overviewClockWindowCurrent,
+  overviewSleepIsOnlyMovingEdgeDue,
   type OverviewClockWitness,
 } from './overviewDefaultClockWitness';
 import {
@@ -112,9 +113,7 @@ export function createOverviewTabClockRefresh(
     if (!readIsolatedOverview) return;
     const controller = (pending = new AbortController());
     const sleepClockDue =
-      clockDue &&
-      exact.clock?.sleepOnly === true &&
-      overviewClockWindowCurrent(exact.clock, now);
+      exact.clock && overviewSleepIsOnlyMovingEdgeDue(exact.clock, now);
     const point = due[0];
     const witness =
       point === 'steps' ? exact.stepsScope : exact.selectionWitness;
@@ -192,18 +191,15 @@ export function createOverviewTabClockRefresh(
             )
               return;
             if (exact.sleep?.revision(Date.now()) !== sleepRevision) return;
+            if (exact.clock && next.clock) {
+              const clock = advanceOverviewSleepClock(exact.clock, next.clock);
+              if (!clock) return;
+              exact.clock = clock;
+            }
             exact.handled = sleepRevision;
-            if (sleepClockDue || exact.clock?.sleepOnly)
-              exact.clock = next.clock && {
-                ...next.clock,
-                bodyMassValidBefore: exact.clock?.bodyMassValidBefore,
-                bloodPressureValidBefore: exact.clock?.bloodPressureValidBefore,
-                workoutsValidBefore: exact.clock?.workoutsValidBefore,
-                stepsValidBefore: exact.clock?.stepsValidBefore,
-              };
             publishLocalMetric('sleep', next.metric);
           },
-          exact.clock?.sleepOnly ? exact.selectionWitness : undefined,
+          exact.selectionWitness,
         )
         .catch(() => undefined)
         .finally(() => {
