@@ -15,6 +15,11 @@ const { DatabaseSync } = require('node:sqlite') as {
   DatabaseSync: new (path: string) => SyncDatabase;
 };
 
+/** Reuse the typed native fixture handle when a real synchronous generator owns the schema. */
+export function openSynchronousSqliteTestDatabase(path: string): SyncDatabase {
+  return new DatabaseSync(path);
+}
+
 export function openSqliteTestDatabase(
   path: string,
   mode: 'immediate' | 'deferred' = 'immediate',
@@ -22,7 +27,7 @@ export function openSqliteTestDatabase(
   database: SqlDatabase;
   close(): void;
 } {
-  const handle = new DatabaseSync(path);
+  const handle = openSynchronousSqliteTestDatabase(path);
   let tail = Promise.resolve();
 
   function executeSync(query: string, parameters: SqlValue[] = []): SqlResult {
