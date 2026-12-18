@@ -16,6 +16,7 @@ import {
   rowFacts,
 } from './healthKitRowCapture';
 import { removedDerivedResults } from './removedDerivedResults';
+import { captureRecordsHealthKitRemoval } from './recordsObservationCommits';
 
 type Versions = { kind: string; facts: RemovedRowFacts[]; deleted: boolean };
 const same = (a: RemovedRowFacts, b: RemovedRowFacts) =>
@@ -39,7 +40,12 @@ export async function commitHealthKitChanges(
   ) => Promise<number>,
   onDeletionAnnounced?: () => void,
   requireCurrent?: () => void,
+  mayRefreshCommitted?: () => boolean,
 ): Promise<number> {
+  const healthKitRemovalOwner = captureRecordsHealthKitRemoval(
+    repository,
+    mayRefreshCommitted,
+  );
   const ids = new Map<string, string>();
   const versions = new Map<string, Versions>();
   let captured = new Map<string, RemovedRowFacts>();
@@ -178,6 +184,7 @@ export async function commitHealthKitChanges(
   if (removed.size > 0 || artifactIds?.size || summaryIds?.size) {
     notifyLocalSourceDeleted('healthkit', removed, {
       records,
+      ...(healthKitRemovalOwner && { healthKitRemovalOwner }),
       summaryIds,
       artifactIds,
       ...(recentCatalogUnchanged ? { recentCatalogUnchanged: true } : {}),

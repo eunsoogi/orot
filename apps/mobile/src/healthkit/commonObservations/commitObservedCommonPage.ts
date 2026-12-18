@@ -6,7 +6,12 @@ import {
   type RecordMap,
 } from '@orot/storage';
 import { commitHealthKitChanges } from '../commitHealthKitChanges';
+import { rowFacts } from '../healthKitRowCapture';
 import { notifyOverviewHeartRateImportCommitted } from '../workoutImportEvents';
+import {
+  captureRecordsObservationCommit,
+  recordsObservationAuthority,
+} from '../recordsObservationCommits';
 import { preserveIngestedAt } from './syncIdentity';
 import {
   requireWorkoutAnchorRecovery,
@@ -28,6 +33,7 @@ export async function commitObservedCommonPage(input: {
   now: () => string;
   assertCurrent: () => void;
   current?: () => boolean;
+  committedCurrent?: () => boolean;
   recoveryRejection?: Error;
   anchorRecovery?: FeatureAnchorRecovery;
 }) {
@@ -35,6 +41,41 @@ export async function commitObservedCommonPage(input: {
     input.feature === 'steps' || input.feature === 'bodyMass'
       ? captureOverviewPointCommit(input.repository)
       : undefined;
+  const inserts = captureRecordsObservationCommit(
+    input.repository,
+    input.feature,
+  );
+  const mayRefresh = input.committedCurrent ?? input.current;
+  let retiredPeriod = false;
+  function noteEdit(
+    previous: RecordMap['health_observation'],
+    next: RecordMap['health_observation'],
+  ) {
+    // The existing removal receipt already wakes a period whose row identity changed.
+    if (
+      JSON.stringify(rowFacts('health_observation', previous)) !==
+      JSON.stringify(rowFacts('health_observation', next))
+    ) {
+      retiredPeriod = true;
+    } else if (
+      JSON.stringify([
+        previous.value,
+        previous.heartRateSampleSummary,
+        previous.provenance.source,
+      ]) !==
+      JSON.stringify([
+        next.value,
+        next.heartRateSampleSummary,
+        next.provenance.source,
+      ])
+    ) {
+      inserts?.record(next);
+    }
+  }
+  const noteInsertion = (row: RecordMap['health_observation']) => {
+    receipt?.record(row);
+    inserts?.record(row);
+  };
   let upserted = 0;
   const deleted = await commitHealthKitChanges(
     input.repository,
@@ -67,7 +108,7 @@ export async function commitObservedCommonPage(input: {
         ));
       if (inserted) {
         upserted = input.candidates.length;
-        for (const row of input.candidates) receipt?.record(row);
+        for (const row of input.candidates) noteInsertion(row);
       } else if (
         sql &&
         beforeBatchInsert &&
@@ -91,6 +132,7 @@ export async function commitObservedCommonPage(input: {
           }
           const next = preserveIngestedAt(existing, candidate);
           if (next !== existing) {
+            noteEdit(existing, next);
             changed.push(next);
             receipt?.record(existing);
           }
@@ -113,7 +155,7 @@ export async function commitObservedCommonPage(input: {
         }
         // Modified existing rows still flow through writer.get + writer.put so
         // commitHealthKitChanges captures exact pre/post period facts.
-        for (const row of absent) receipt?.record(row);
+        for (const row of absent) noteInsertion(row);
         for (const next of changed) {
           receipt?.record(next);
           await writer.get('health_observation', next.id);
@@ -126,8 +168,11 @@ export async function commitObservedCommonPage(input: {
           const next = preserveIngestedAt(existing, candidate);
           if (next !== existing) {
             await writer.put('health_observation', next);
-            receipt?.record(existing);
-            receipt?.record(next);
+            if (existing) {
+              noteEdit(existing, next);
+              receipt?.record(existing);
+              receipt?.record(next);
+            } else noteInsertion(next);
             upserted++;
           }
         }
@@ -150,6 +195,7 @@ export async function commitObservedCommonPage(input: {
     input.anchorRecovery?.active
       ? () => input.anchorRecovery!.assertOwner()
       : undefined,
+    mayRefresh,
   );
   if (
     input.feature === 'heartRate' &&
@@ -160,5 +206,19 @@ export async function commitObservedCommonPage(input: {
   )
     notifyOverviewHeartRateImportCommitted();
   receipt?.publish();
+  // Same-feature edits/deletions already invalidate the chart through the
+  // protected removal receipt. Do not issue a second read for the same page.
+  if (
+    !retiredPeriod &&
+    deleted === 0 &&
+    recordsObservationAuthority(mayRefresh)
+  )
+    inserts?.publish(
+      Boolean(
+        input.feature === 'heartRate' &&
+        input.cursorToCommit &&
+        input.deletedIds.size,
+      ),
+    );
   return { upserted, deleted };
 }
