@@ -63,6 +63,7 @@ test('a real saved Daily local-nutrition line must not enter the next prompt', a
     const provider = reportProvider();
     const generate = jest.spyOn(provider, 'generate');
     const data = dailyPrivateReaderData(database);
+    const menu = food();
     const result = await generateDailyReportWithCalendar(
       {
         data,
@@ -90,7 +91,16 @@ test('a real saved Daily local-nutrition line must not enter the next prompt', a
                   updatedAt: '2035-01-01T08:05:00.000Z',
                 },
                 slot: '아침',
-                localNutrition: mealNutritionTotals([food()])!,
+                localNutrition: mealNutritionTotals([
+                  {
+                    ...menu,
+                    nutrientsPerServing: {
+                      ...menu.nutrientsPerServing,
+                      sodiumMg: 180,
+                      proteinG: 18,
+                    },
+                  },
+                ])!,
               },
             ],
             omittedCount: 0,
@@ -103,13 +113,16 @@ test('a real saved Daily local-nutrition line must not enter the next prompt', a
       day,
     );
     expect(result.status).toBe('completed');
-    expect(JSON.stringify(generate.mock.calls[0]?.[0])).not.toContain(
-      '300 kcal',
-    );
+    const firstPrompt = JSON.stringify(generate.mock.calls[0]?.[0]);
+    expect(firstPrompt).not.toContain('300 kcal');
+    expect(firstPrompt).not.toContain('180 mg');
     const saved = await reports.lookup(day.context.identity);
     if (saved.status !== 'saved') throw Error(saved.status);
     const full = dailyReportPresentation(saved);
-    expect(JSON.stringify(full.sections)).toContain('열량 300 kcal');
+    expect(JSON.stringify(full.sections)).toContain(
+      '열량 300 kcal, 나트륨 180 mg',
+    );
+    expect(JSON.stringify(full.sections)).not.toContain('단백질 18 g');
     const answer = conversationDailyReportText(saved);
     const display = dailyReportSectionDisplay(saved);
     const parsed = parseConversationReport(answer)!;
@@ -208,7 +221,7 @@ test('a real saved Daily local-nutrition line must not enter the next prompt', a
       checkpoint,
       artifact?.content,
     ])
-      expect(JSON.stringify(modelText)).not.toContain('300 kcal');
+      expect(JSON.stringify(modelText)).not.toMatch(/300 kcal|180 mg/u);
 
     const stored = await storage.read(request.id);
     expect(stored?.answer).toBe(answer);

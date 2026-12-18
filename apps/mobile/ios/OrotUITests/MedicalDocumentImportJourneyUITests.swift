@@ -89,6 +89,18 @@ final class MedicalDocumentImportJourneyUITests: OrotFailFastTestCase {
         tap(app, "medical-document-source-0")
         try assertSavedSource(app)
         capture(app, "medical-document-source-after-relaunch")
+        // The canvas reports a page only after painting the owned original.
+        tap(app, "medical-document-file-open")
+        let firstPage = app.images["페이지 1 / 12"]
+        XCTAssertTrue(firstPage.waitForAppearance(), app.debugDescription)
+        capture(app, "medical-document-original-pdf-page-one-after-relaunch")
+        let nextPage = app.buttons["다음 페이지"]
+        XCTAssertTrue(nextPage.isEnabled && nextPage.isHittable, app.debugDescription)
+        nextPage.tap()
+        let secondPage = app.images["페이지 2 / 12"]
+        XCTAssertTrue(secondPage.waitForAppearance(), app.debugDescription)
+        XCTAssertFalse(firstPage.exists, app.debugDescription)
+        capture(app, "medical-document-original-pdf-page-two-after-relaunch")
     }
 
     @MainActor

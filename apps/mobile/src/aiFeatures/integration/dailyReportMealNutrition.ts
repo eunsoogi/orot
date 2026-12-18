@@ -61,11 +61,15 @@ export function dailyReportMealNutrition(
     const total = portions.reduce((sum, portion) => sum + portion!.value!, 0);
     return [{ key, total, portions }];
   });
-  // Prefer useful nonzero signals, but a genuinely recorded zero is supported.
-  const selected = [
+  // Calories lead only when every admitted meal has a measured value, including a true zero.
+  const energy = findings.find(item => item.key === 'energyKcal');
+  const ranked = [
     ...findings.filter(item => item.total > 0),
     ...findings.filter(item => !item.total),
-  ].slice(0, 2);
+  ];
+  const selected = energy
+    ? [energy, ...ranked.filter(item => item.key !== 'energyKcal').slice(0, 1)]
+    : ranked.slice(0, 2);
   const first = selected[0];
   if (!first) return;
   const amount = (key: (typeof metrics)[number], value: number) => {
