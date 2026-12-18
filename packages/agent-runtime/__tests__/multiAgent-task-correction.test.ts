@@ -26,7 +26,10 @@ const response = (value: string) =>
   });
 
 /** Exercise correction through the real graph, consent, deadline and checkpoint boundaries with synthetic responses. */
-function fixture(generate: LanguageModelProvider['generate']): MultiAgentWorkflowOptions<string> {
+function fixture(
+  generate: LanguageModelProvider['generate'],
+  omit = false,
+): MultiAgentWorkflowOptions<string> {
   const provider: LanguageModelProvider = {
     kind: 'language-model',
     id: 'synthetic-correction',
@@ -61,6 +64,7 @@ function fixture(generate: LanguageModelProvider['generate']): MultiAgentWorkflo
         value === 'valid' ? { status: 'valid', value } : { status: 'invalid', reason: 'format' },
       correctionInstructionForInvalidResult: (reason) =>
         reason === 'format' ? 'Synthetic correction instruction' : undefined,
+      omitRejectedResponseForInvalidResult: (reason) => omit && reason === 'format',
     },
     initialEvidence: {
       items: [{ ...reference, content: 'Synthetic current evidence' }],
@@ -82,13 +86,14 @@ function fixture(generate: LanguageModelProvider['generate']): MultiAgentWorkflo
   };
 }
 
-test.each(['text', 'structured'] as const)(
+test.each(['text', 'structured', 'structured without example'] as const)(
   'corrects the rejected %s response once without persisting it in a checkpoint',
   async (format) => {
+    const omit = format === 'structured without example';
     const rejected = JSON.stringify({ type: 'result', value: 'invalid', citations: [reference] });
     const initial = providerSuccess({
       text: format === 'text' ? rejected : 'Non-authoritative display text',
-      ...(format === 'structured' ? { structuredOutput: JSON.parse(rejected) } : {}),
+      ...(format !== 'text' ? { structuredOutput: JSON.parse(rejected) } : {}),
       toolCalls: [],
       finishReason: 'complete',
     });
@@ -97,20 +102,24 @@ test.each(['text', 'structured'] as const)(
       .mockResolvedValueOnce(initial)
       .mockResolvedValueOnce(response('valid'));
     const saver = new MemorySaver();
-    const options = { ...fixture(generate), checkpointer: saver };
+    const options = { ...fixture(generate, omit), checkpointer: saver };
     const config = { configurable: { thread_id: 'completed-correction' } };
     const result = await runMultiAgentWorkflow(options, { config });
     expect(result.status).toBe('result');
     expect(result.checkpoint.modelCalls).toBe(2);
     expect(result.checkpoint.terminal).toBe(true);
     expect(generate).toHaveBeenCalledTimes(2);
-    // Repair the actual rejected answer, including its valid citations, rather than regenerating blindly.
     const correction = generate.mock.calls[1][0];
-    expect(correction.messages.slice(-2)).toEqual([
-      { role: 'assistant', content: expect.any(String) },
-      { role: 'user', content: 'Synthetic correction instruction' },
-    ]);
-    expect(JSON.parse(correction.messages.at(-2).content)).toEqual(JSON.parse(rejected));
+    const examples = correction.messages.filter(
+      (message: { role: string }) => message.role === 'assistant',
+    );
+    expect(examples.map((message: { content: string }) => JSON.parse(message.content))).toEqual(
+      omit ? [] : [JSON.parse(rejected)],
+    );
+    expect(correction.messages.at(-1)).toEqual({
+      role: 'user',
+      content: 'Synthetic correction instruction',
+    });
     expect(correction.tools).toBeUndefined();
     const tuple = await saver.getTuple(config);
     expect(JSON.stringify(tuple)).not.toContain('Synthetic correction instruction');

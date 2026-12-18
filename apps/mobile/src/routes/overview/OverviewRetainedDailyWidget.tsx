@@ -10,6 +10,7 @@ import {
   dailyReportSourceAvailability,
 } from '../../aiFeatures/integration/DailyReportSourceLinks';
 import type { AiFeatureServices } from '../../aiFeatures/integration/featureServices';
+import type { DailyReportRegeneration } from '../../aiFeatures/integration/conversationIntent';
 import { t } from '../../i18n';
 import { AppButton } from '../../layout/AppButton';
 import { AppText } from '../../layout/AppText';
@@ -55,7 +56,7 @@ export function OverviewRetainedDailyWidget({
   busy: boolean;
   disabled: boolean;
   blocked?: OverviewWidgetBlockedState;
-  onCreate: () => void;
+  onCreate: (regenerate?: DailyReportRegeneration) => void;
   openDetail?: OpenDailyReportDetail;
   dailyReportSources: AiFeatureServices['dailyReportSources'];
   hasEligibleLocalRecords?: boolean;
@@ -67,8 +68,6 @@ export function OverviewRetainedDailyWidget({
   const cardStyle = useOverviewDailyCardStyle();
   const eligibility = useContext(DailySummaryEligibilityContext);
   const headingHealthSettings = useContext(OverviewHealthConnectionAction);
-  const hasEligibleHealthRecords =
-    hasEligibleLocalRecords ?? eligibility.hasEligibleHealthRecords;
   const saved = read.status === 'saved' ? read.value : undefined;
   const revision = saved
     ? JSON.stringify([saved.context.identity.key, saved.runId, saved.revision])
@@ -92,7 +91,8 @@ export function OverviewRetainedDailyWidget({
   const takeaway =
     saved && report && dailyReportOverviewTakeaway(saved, report);
   const noRecords =
-    read.status === 'empty' && hasEligibleHealthRecords === false;
+    read.status === 'empty' &&
+    (hasEligibleLocalRecords ?? eligibility.hasEligibleHealthRecords) === false;
   // Keep a local recovery route unless the health heading offers this exact action.
   const openHealthSettings =
     noRecords && headingHealthSettings !== eligibility.onOpenHealthData
@@ -157,7 +157,7 @@ export function OverviewRetainedDailyWidget({
             busy={busy}
             disabled={disabled || noRecords || read.status === 'loading'}
             blocked={noRecords ? undefined : blocked}
-            onPress={onCreate}
+            onPress={() => onCreate()}
           />
         )}
       </View>
@@ -236,11 +236,11 @@ export function OverviewRetainedDailyWidget({
         }
         onClose={closeDetails}
         onRegenerate={
-          disabled || busy
+          disabled || busy || !saved
             ? undefined
             : () => {
                 closeDetails();
-                onCreate();
+                onCreate(saved);
               }
         }
         onDismiss={didDismiss}

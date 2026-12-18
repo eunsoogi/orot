@@ -6,6 +6,7 @@ export type HealthImportDiagnostic =
   | 'authorization_failed'
   | 'authorization_completed'
   | 'import_failed'
+  | 'anchor_recovery_stalled'
   | 'status_write_failed'
   | 'sync_failed_after_selection'
   | `status_write_${HealthImportStatusWriteBoundary}`;
@@ -25,6 +26,7 @@ const allowed: ReadonlySet<string> = new Set<HealthImportDiagnostic>([
   'authorization_failed',
   'authorization_completed',
   'import_failed',
+  'anchor_recovery_stalled',
   'status_write_failed',
   'sync_failed_after_selection',
   'status_write_owner',

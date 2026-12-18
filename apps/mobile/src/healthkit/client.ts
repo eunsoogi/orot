@@ -25,6 +25,7 @@ import {
   validateAuthorizationFeatures,
 } from './batchAuthorizationValidation';
 import {
+  NativeHealthKitAnchorRejectedError,
   NativeWorkoutAnchorRejectedError,
   requireSampleChangesResult,
   validateSampleChangesQuery,
@@ -138,16 +139,18 @@ export function createHealthKitClient(
       try {
         response = await requireNativeModule().querySampleChanges(query);
       } catch (error) {
-        // Keep request and response validation errors out of workout recovery.
+        // Only the native decode rejection can authorize a scoped restart.
         if (
-          query.feature === 'workouts' &&
+          query.feature !== 'medications' &&
           query.cursor !== null &&
           typeof error === 'object' &&
           error !== null &&
           'code' in error &&
           error.code === 'INVALID_CURSOR'
         ) {
-          throw new NativeWorkoutAnchorRejectedError();
+          throw query.feature === 'workouts'
+            ? new NativeWorkoutAnchorRejectedError()
+            : new NativeHealthKitAnchorRejectedError(query.feature);
         }
         throw error;
       }

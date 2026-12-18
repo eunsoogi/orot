@@ -33,6 +33,8 @@ export interface ConversationArtifact {
   /** Original accepted answer instant; absent on legacy artifacts. */
   readonly answerCreatedAt?: string;
   readonly possibilityOriginal?: StoredPossibilityOriginal;
+  /** Optional presentation receipt only; source actions keep the existing archive owner. */
+  readonly possibilityConsultedSources?: import('../conversationTools/possibilityConsultedSources').StoredPossibilityConsultedSources;
   /** Protected local display metadata, never a tool source or model message. */
   readonly possibilityPhotoSources?: import('../diseaseHypotheses/possibilityPhotoSources').PossibilityPhotoSources;
   readonly possibilityOverviewOriginal?: import('../conversationTools/overviewPossibilityOriginal').StoredOverviewPossibilityOriginal;

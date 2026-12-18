@@ -1,3 +1,4 @@
+import { bindPastHistoryActionCandidateProof } from './pastHistoryActionCandidates';
 import { conversationToolIds } from '../../conversationTools/conversationToolDeclarations';
 import { conversationIntentRequests } from './conversationIntent';
 import { fingerprint, stableJson } from './evidenceUtils';
@@ -11,7 +12,6 @@ import {
 } from '../../manualHistory/conversationHistoryIntent';
 import { buildManualHistoryEvidence } from './manualHistoryEvidence';
 import { conversationHistoryAvailable } from './conversationSaveAvailability';
-
 /** The model selects user-authored context, not a new diagnosis or a write grant.
  * Whole-message matching preserves qualifiers and negation; the host owns consent.
  */
@@ -103,7 +103,7 @@ export function conversationHistoryAction(input: {
       conflicts: [],
     };
   };
-  return [
+  const actions: LocalActionTool[] = [
     {
       id: conversationToolIds.statedMemory,
       version: '2',
@@ -242,4 +242,9 @@ export function conversationHistoryAction(input: {
       },
     },
   ];
+  return bindPastHistoryActionCandidateProof(actions, () =>
+    candidates.some(
+      ({ question: userMessage }) => !!selection({ userMessage }),
+    ),
+  );
 }

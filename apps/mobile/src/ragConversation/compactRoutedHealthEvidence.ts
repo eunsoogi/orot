@@ -3,7 +3,7 @@ import { isObject } from './taskHistory';
 
 /** The selected model sees one exact representation of each day; this does not
  * rewrite source content, revisions, argument receipts or citation validation. */
-function dailyColumns(value: unknown): unknown {
+function dailyColumns(value: unknown, shareTimes = false): unknown {
   if (!Array.isArray(value) || value.length < 2 || !isObject(value[0]))
     return value;
   const keys = Object.keys(value[0]);
@@ -26,9 +26,19 @@ function dailyColumns(value: unknown): unknown {
       )
       .map(key => [key, rows[0]![key]]),
   );
-  const columns = keys.filter(key => !Object.hasOwn(shared, key));
+  // Keep every first/last timestamp, omitting only a duplicate column.
+  const sameTime =
+    shareTimes &&
+    !Object.hasOwn(shared, 'lastAt') &&
+    rows.every(
+      row => typeof row.firstAt === 'string' && row.firstAt === row.lastAt,
+    );
+  const columns = keys.filter(
+    key => !Object.hasOwn(shared, key) && !(sameTime && key === 'lastAt'),
+  );
   return {
     shared,
+    ...(sameTime ? { sameColumns: { lastAt: 'firstAt' } } : {}),
     columns,
     rows: rows.map(row => columns.map(key => row[key])),
   };
@@ -79,7 +89,11 @@ function narrowTopicRows(value: Record<string, unknown>) {
   return value;
 }
 
-function projectContent(content: string, narrow: boolean): unknown {
+function projectContent(
+  content: string,
+  narrow: boolean,
+  shareTimes: boolean,
+): unknown {
   const prefix = 'health_context: ';
   if (!content.startsWith(prefix)) return content;
   try {
@@ -101,7 +115,7 @@ function projectContent(content: string, narrow: boolean): unknown {
           ? {
               quantities: value.quantities.map(series =>
                 isObject(series) && Array.isArray(series.days)
-                  ? { ...series, days: dailyColumns(series.days) }
+                  ? { ...series, days: dailyColumns(series.days, shareTimes) }
                   : series,
               ),
             }
@@ -123,6 +137,7 @@ export function compactRoutedHealthEvidence(
   evidence: TaskResponderInput['evidence']['items'],
   owns: (item: EvidenceItem) => boolean,
   narrow = false,
+  shareTimes = false,
 ): unknown {
   if (!Array.isArray(wire)) return wire;
   const admitted = new Map<string, string>();
@@ -141,7 +156,7 @@ export function compactRoutedHealthEvidence(
       admitted.get(row.evidenceId) !== row.content
     )
       return row;
-    const content = projectContent(row.content, narrow);
+    const content = projectContent(row.content, narrow, shareTimes);
     return content === row.content ? row : { ...row, content };
   });
   return compact.some((row, index) => row !== wire[index]) ? compact : wire;

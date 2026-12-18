@@ -6,6 +6,16 @@ import type { OverviewDailyReportState } from './readOverviewDailyReport';
 
 type Saved = Extract<OverviewDailyReportState, { status: 'saved' }>;
 
+function sameAdmittedRevision(previous: Saved, next?: Saved): next is Saved {
+  return (
+    next !== undefined &&
+    next.value.context.identity.key === previous.value.context.identity.key &&
+    next.value.runId === previous.value.runId &&
+    next.value.revision === previous.value.revision &&
+    next.presentationOwner?.() === true
+  );
+}
+
 type Route<Name extends string> = NavigationRoute<Name>;
 type Controller<Name extends string> = Pick<
   NavigationController<Name>,
@@ -64,9 +74,15 @@ export function retainDailyReportPublication<Name extends string>({
     if (!candidate || openingCitation) return undefined;
     try {
       if (retained() && candidate.presentationOwner?.() === true) {
-        if (published() === candidate && held === candidate && retained())
-          return candidate;
-        if (update && held === candidate && retained()) return undefined;
+        const next = published();
+        if (held === candidate && retained()) {
+          if (next === candidate) return candidate;
+          // A fresh read of the exact head must not blank a pending update.
+          if (update)
+            return sameAdmittedRevision(candidate, next)
+              ? candidate
+              : undefined;
+        }
       }
     } catch {
       // An unavailable publication cannot authorize a detail view.
@@ -133,8 +149,24 @@ export function retainDailyReportPublication<Name extends string>({
         },
         finish() {
           if (update !== token) return;
+          let rebound = false;
+          try {
+            const next = live() ? published() : undefined;
+            if (
+              next !== previous &&
+              sameAdmittedRevision(previous, next) &&
+              live()
+            ) {
+              held = next;
+              actionEpoch += 1;
+              rebound = true;
+            }
+          } catch {
+            // An unavailable publication still follows ordinary retirement.
+          }
           update = undefined;
           current();
+          if (rebound) for (const listener of listeners) listener();
         },
       };
     },
