@@ -1,3 +1,4 @@
+import type { ModelCatalogPurpose } from '../modelCatalogLifecycle';
 import type {
   ProviderSelection,
   ProviderSelectionOption,
@@ -23,13 +24,18 @@ function conversationOption(
   modelId: string,
   account: Account,
   isCurrent: () => boolean,
+  purpose: ModelCatalogPurpose,
+  shutdownDate: string | undefined,
 ): ProviderSelectionOption | undefined {
-  if (!isCurrent() || !hasConversationResponsesEvidence(modelId)) return;
+  const eligible = () =>
+    isCurrent() &&
+    hasConversationResponsesEvidence(modelId, purpose, shutdownDate);
+  if (!eligible()) return;
   const provider = createOpenAiResponsesConversationProvider(
     modelId,
     account.revision,
     undefined,
-    () => isCurrent() && hasConversationResponsesEvidence(modelId),
+    eligible,
   );
   if (!provider) return;
   return attestConversationResponsesOption(
@@ -42,7 +48,7 @@ function conversationOption(
       privacyBoundary: 'selected-context-remote',
       availability: { status: 'available' },
     },
-    isCurrent,
+    eligible,
   );
 }
 /** Account refresh is the only source of candidate IDs for either load or
@@ -73,8 +79,12 @@ export async function loadConversationResponsesOptions(account?: Account) {
   const proof = await readConversationCatalog(account);
   if (!proof) return [];
   return proof.catalog.ids.flatMap(modelId => {
-    const option = conversationOption(modelId, proof.active, () =>
-      proof.current(modelId),
+    const option = conversationOption(
+      modelId,
+      proof.active,
+      () => proof.current(modelId),
+      'adoption',
+      proof.catalog.shutdownDate?.(modelId),
     );
     return option ? [option] : [];
   });
@@ -92,7 +102,12 @@ export async function loadSavedConversationResponsesOption(
     return;
   const proof = await readConversationCatalog();
   if (!proof) return;
-  return conversationOption(selection.modelId, proof.active, () =>
-    proof.current(selection.modelId),
+  const id = selection.modelId;
+  return conversationOption(
+    id,
+    proof.active,
+    () => proof.current(id),
+    'saved',
+    proof.catalog.shutdownDate?.(id),
   );
 }
