@@ -28,7 +28,13 @@ import {
   type RouteScrollViewport,
 } from './navigationRouteScrollViewport';
 
+import type { createRouteDragScroll } from './createRouteDragScroll';
+import { useRouteScrollSuspension } from './useRouteScrollSuspension';
+
 interface NavigationRouteScrollPosition {
+  readonly beginDragScroll: () =>
+    | { release: () => void; edge: ReturnType<typeof createRouteDragScroll> }
+    | undefined;
   readonly readOffset: () => number;
   readonly preserve: () => void;
   readonly restore: () => void;
@@ -71,23 +77,6 @@ export function NavigationRouteScrollView({
   });
   const scrollViewRef = useRef<ComponentRef<typeof ScrollView> | null>(null);
   const [scrollEnabled, setScrollEnabled] = useState(true);
-  const scrollHolds = useRef(new Set<symbol>());
-  const suspendScroll = useCallback(() => {
-    const hold = Symbol();
-    scrollHolds.current.add(hold);
-    // Block native pan at grant, before React commits.
-    scrollViewRef.current
-      ?.getNativeScrollRef()
-      ?.setNativeProps({ scrollEnabled: false });
-    setScrollEnabled(false);
-    return () => {
-      if (!scrollHolds.current.delete(hold) || scrollHolds.current.size) return;
-      scrollViewRef.current
-        ?.getNativeScrollRef()
-        ?.setNativeProps({ scrollEnabled: true });
-      setScrollEnabled(true);
-    };
-  }, []);
   const viewportListeners = useRef(new Set<() => void>());
   const observeViewportScroll = useCallback((listener: () => void) => {
     viewportListeners.current.add(listener);
@@ -159,8 +148,15 @@ export function NavigationRouteScrollView({
         : null,
     [],
   );
+  const { suspendScroll, beginDragScroll } = useRouteScrollSuspension(
+    scrollViewRef,
+    setScrollEnabled,
+    readViewport,
+    mounted,
+  );
   const position = useMemo(
     () => ({
+      beginDragScroll,
       readOffset: () => currentOffset.current,
       preserve,
       restore,
@@ -171,6 +167,7 @@ export function NavigationRouteScrollView({
       observeViewportScroll,
     }),
     [
+      beginDragScroll,
       preserve,
       restore,
       scrollToTop,
