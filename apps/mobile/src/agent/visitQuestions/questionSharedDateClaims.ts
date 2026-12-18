@@ -117,16 +117,16 @@ export function explicitlySharedDateAmount(
     // by the shared affirmative recording or equality predicate.
     if (directShared && !numbers(governed).size) {
       const prefix = before.split(clauseBreak).at(-1)?.trim() ?? '';
-      const firstDigit = prefix.search(/\d/u);
+      const prefixDigit = prefix.search(/\d/u);
       const recorded =
         /^(?:기록|측정)/u.test(governed) &&
         koreanMeasurement.test(governed) &&
         /[가이로]$/u.test(prefix);
       const equal =
-        firstDigit >= 0 &&
+        prefixDigit >= 0 &&
         prefix.endsWith('로') &&
         !koreanClauseLink.test(prefix) &&
-        koreanMeasuredEquality.test(`${prefix.slice(firstDigit)} ${governed}`);
+        koreanMeasuredEquality.test(`${prefix.slice(prefixDigit)} ${governed}`);
       if (recorded || equal) return singleAmount(prefix, numbers);
     }
     // A complete affirmative value can precede “on both” and its date list.
@@ -141,13 +141,13 @@ export function explicitlySharedDateAmount(
           .split(clauseBreak)
           .at(-1)
           ?.trim() ?? '';
-      const firstDigit = reading.search(/\d/u);
-      const prefix = reading.slice(0, firstDigit);
+      const readingDigit = reading.search(/\d/u);
+      const prefix = reading.slice(0, readingDigit);
       if (
-        firstDigit >= 0 &&
+        readingDigit >= 0 &&
         !englishClauseLink.test(prefix) &&
         englishCopulaBeforeAmount.test(prefix) &&
-        completeAmount.test(reading.slice(firstDigit))
+        completeAmount.test(reading.slice(readingDigit))
       )
         return singleAmount(reading, numbers);
     }
