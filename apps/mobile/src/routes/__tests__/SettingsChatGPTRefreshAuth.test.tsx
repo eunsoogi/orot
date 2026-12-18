@@ -79,11 +79,12 @@ test.each([false, true])(
         });
       await act(() => finish(declined()));
       await press;
-      await waitFor(() =>
-        expect(
-          screen.queryByTestId('settings-provider-load-models'),
-        ).toBeNull(),
-      );
+      // A response from a retired screen cannot change the current account.
+      await waitFor(() => {
+        const action = screen.queryByTestId('settings-provider-load-models');
+        if (blur) expect(action).toBeEnabled();
+        else expect(action).toBeNull();
+      });
       expect(
         systemChoices('conversation-feature-model-provider').map(
           choice => choice.label,

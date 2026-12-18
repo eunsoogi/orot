@@ -32,6 +32,7 @@ import {
 import { liveVoicePreferencesKeychain } from './liveVoicePreferencesKeychain';
 import type { OpenAiVoicePair } from './reviewOpenAiVoicePair';
 import { voiceSettingsStore } from './voiceSettingsStore';
+import { readOpenAiLivePairWitness } from './openAiLiveCatalog';
 import {
   takeReviewedLiveResponsesAggregate,
   type ReviewedLiveResponsesAggregate,
@@ -55,7 +56,13 @@ export async function saveReviewedOpenAiVoicePair(input: {
   if (!reviewed)
     throw new Error('Fresh Live aggregate settings review required');
   const authorizationRevision = consentRevision();
+  const catalog = await readOpenAiLivePairWitness(
+    pair.accountRevision,
+    pair.speechModel,
+    pair.backendModel,
+  );
   const account = () =>
+    catalog?.() === true &&
     reviewed() &&
     !signal.aborted &&
     input.current() &&

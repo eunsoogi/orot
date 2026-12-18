@@ -11,6 +11,7 @@ import { requireSelectedAi, resolveSelectedAiProvider } from '../provider';
 import {
   catalogEntry,
   connectTextVendor,
+  remoteConversationFixtureModel,
 } from '../testSupport/remoteConversationHttp';
 import {
   remoteConversationHistoryBudget as budget,
@@ -39,7 +40,10 @@ describe.each(apiKeyProviders.map(vendor => [vendor.id, vendor] as const))(
         const store = await connectTextVendor(vendor, limit);
         const list = jest.fn();
         const saved = (await store.load())!;
-        expect(saved).toEqual({ providerId: id, modelId: 'synthetic-a' });
+        expect(saved).toEqual({
+          providerId: id,
+          modelId: remoteConversationFixtureModel(vendor),
+        });
         const selected = requireSelectedAi(
           await resolveSelectedAiProvider(
             {
@@ -58,18 +62,30 @@ describe.each(apiKeyProviders.map(vendor => [vendor.id, vendor] as const))(
       },
     );
 
-    it('adds a declaration to an older saved choice when its catalog loads', async () => {
+    it('updates the declaration only after an explicit catalog refresh', async () => {
       const store = await connectTextVendor(vendor, undefined);
       const { transport, requests } = syntheticApiHttp({
         status: 200,
-        json: catalogEntry(vendor, 'synthetic-a', 32768),
+        json: catalogEntry(
+          vendor,
+          remoteConversationFixtureModel(vendor),
+          32768,
+        ),
       });
       const options = {
         selectionStore: store,
         loadApiKeyOptions: () =>
           loadApiKeyCatalogOptions(vendor, { transport }),
       };
-      expect((await resolveSelectedAiProvider(options)).status).toBe('ready');
+      const cached = requireSelectedAi(
+        await resolveSelectedAiProvider(options),
+      );
+      expect(budget(cached.option)).toBe(50000);
+      expect(requests).toHaveLength(0);
+      await loadApiKeyCatalogOptions(vendor, {
+        transport,
+        explicitRefreshProvider: vendor.id,
+      });
       const selection = requireSelectedAi(
         await resolveSelectedAiProvider(
           options,
@@ -81,16 +97,17 @@ describe.each(apiKeyProviders.map(vendor => [vendor.id, vendor] as const))(
       expect(requests.map(request => request.method)).toEqual(['GET']);
     });
 
-    it('keeps old choices usable and updates only the matching saved pair and credential', async () => {
+    it('updates only the matching saved pair and rejects retired credentials and models', async () => {
       const store = await connectTextVendor(vendor, 32768);
-      const load = async () =>
-        requireSelectedAi(
-          await resolveSelectedAiProvider(
-            { selectionStore: store },
-            undefined,
-            'conversation-text',
-          ),
-        ).option;
+      const load = () =>
+        resolveSelectedAiProvider(
+          { selectionStore: store },
+          undefined,
+          'conversation-text',
+        );
+      const selectedBudget = async () =>
+        budget(requireSelectedAi(await load()).option);
+      const selectedModel = remoteConversationFixtureModel(vendor);
       const refresh = async (model: string, declared: unknown) => {
         const { transport } = syntheticApiHttp({
           status: 200,
@@ -98,25 +115,35 @@ describe.each(apiKeyProviders.map(vendor => [vendor.id, vendor] as const))(
         });
         const { options } = await loadApiKeyCatalogOptions(vendor, {
           transport,
+          explicitRefreshProvider: vendor.id,
         });
         await refreshSavedTextModel(store, options, () => true);
         return options;
       };
-      await refresh('synthetic-other', 128);
-      expect(budget(await load())).toBe(16384);
-      await refresh('synthetic-a', 'unknown');
-      expect(budget(await load())).toBe(50000);
-      const stale = await refresh('synthetic-a', 200000);
-      expect(budget(await load())).toBe(100000);
+      expect(await selectedBudget()).toBe(16384);
+      await refresh(remoteConversationFixtureModel(vendor, true), 128);
+      expect((await load()).status).toBe('unavailable');
+      expect(await store.load()).toEqual({
+        providerId: id,
+        modelId: selectedModel,
+      });
+      await refresh(selectedModel, 'unknown');
+      expect(await selectedBudget()).toBe(50000);
+      const stale = await refresh(selectedModel, 200000);
+      expect(await selectedBudget()).toBe(100000);
       await apiKeyCredentialStore(vendor).saveKey('another-synthetic-key');
       await refreshSavedTextModel(store, stale, () => true);
-      expect(budget(await load())).toBe(50000);
-      await store.save({ providerId: id, modelId: 'synthetic-500k' });
-      expect(budget(await load())).toBe(50000);
+      expect((await load()).status).toBe('unavailable');
+      expect(await store.load()).toEqual({
+        providerId: id,
+        modelId: selectedModel,
+      });
+      await refresh(selectedModel, undefined);
+      expect(await selectedBudget()).toBe(50000);
       jest
         .spyOn(store, 'loadTextModel')
         .mockRejectedValueOnce(new Error('Unavailable metadata'));
-      expect(budget(await load())).toBe(50000);
+      expect(await selectedBudget()).toBe(50000);
     });
   },
 );
