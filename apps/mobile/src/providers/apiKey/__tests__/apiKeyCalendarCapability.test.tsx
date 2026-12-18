@@ -147,7 +147,9 @@ it('resolves a saved Claude Calendar choice to its exact recipient and permissio
       recipient: descriptor.recipient,
       remoteProcessing: true,
     });
-    expect(loadApiKeyOptions).toHaveBeenCalledWith(descriptor);
+    expect(loadApiKeyOptions).toHaveBeenCalledWith(descriptor, {
+      lifecyclePurpose: 'saved',
+    });
     expect(fetchSpy).not.toHaveBeenCalled();
   } finally {
     fetchSpy.mockRestore();
