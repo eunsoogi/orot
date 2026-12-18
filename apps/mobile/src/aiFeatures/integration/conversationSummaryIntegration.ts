@@ -89,8 +89,7 @@ export function createConversationSummaryIntegration(input: {
       const operationSignal = signal ?? new AbortController().signal;
       if (
         originalObserver?.selectedRecordingTranscript ||
-        originalObserver?.selectedMaterial ||
-        originalObserver?.selectedLocalFile
+        originalObserver?.selectedMaterial
       ) {
         if (
           operationSignal.aborted ||
@@ -238,6 +237,7 @@ export function createConversationSummaryIntegration(input: {
               operationSignal,
               observer,
               context.directDailyReportRequest === true,
+              context.regenerateDailyReport,
             )
           : ({ status: 'failure', kind: 'unavailable' } as const);
       return context?.intent === 'health-summary' && !observer?.photoInput
