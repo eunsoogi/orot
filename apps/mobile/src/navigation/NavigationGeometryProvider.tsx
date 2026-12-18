@@ -68,10 +68,10 @@ export function NavigationGeometryProvider({
   const [observation, setObservation] = useState<
     NavigationWindowObservation & { readonly attachmentEpoch: number }
   >({ geometry: null, attachmentEpoch: 0 });
-  const { geometry, attachmentEpoch } = observation;
+  const { geometry, attachmentEpoch: committedEpoch } = observation;
   const actionAttachment = useMemo(
-    () => ({ epoch: attachmentEpoch, isCurrent: isAttachmentCurrent }),
-    [attachmentEpoch, isAttachmentCurrent],
+    () => ({ epoch: committedEpoch, isCurrent: isAttachmentCurrent }),
+    [committedEpoch, isAttachmentCurrent],
   );
   const onGeometryChange = useCallback(
     ({ nativeEvent }: NativeSyntheticEvent<NavigationGeometryReading>) => {
