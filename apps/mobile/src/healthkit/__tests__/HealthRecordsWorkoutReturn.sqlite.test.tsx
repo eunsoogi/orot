@@ -5,7 +5,7 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import type { HealthObservationPageLoader } from '@orot/storage';
 import { renderWithRootSafeArea } from '../../../test-support/safeAreaTestProviders';
 import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
-import { notifyWorkoutImportCommitted } from '../workoutImportEvents';
+import { commitFixtureRecordsWorkoutWake } from '../testSupport/recordsObservedCommitFixture';
 import { HealthRecordsLibraryScreen } from '../HealthRecordsLibraryScreen';
 import {
   resultFor,
@@ -94,7 +94,9 @@ test.each([
       expect(screen.getByLabelText(/120 BPM/)).toBeVisible();
       expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1);
       if (mode === 'source revised') {
-        await act(() => notifyWorkoutImportCommitted());
+        await act(() =>
+          commitFixtureRecordsWorkoutWake(lane.repository, 'workouts'),
+        );
         await waitFor(() =>
           expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(2),
         );
