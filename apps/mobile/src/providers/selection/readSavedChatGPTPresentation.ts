@@ -11,55 +11,42 @@ export async function readSavedChatGPTPresentation(
   selectionCurrent: () => boolean,
   accountCurrent: () => boolean,
   fixedName?: string,
+  publishFixed?: (name: string, owner: OnDeviceSelectionWitness) => void,
 ): Promise<{ name: string; owner: OnDeviceSelectionWitness } | undefined> {
   const current = () => selectionCurrent() && accountCurrent();
   if (!current()) return;
   const credential = await readChatGPTConsentCredential().catch(() => null);
-  const stored =
-    current() && credential?.isCurrent()
-      ? await providerSelectionStore
-          .loadTitle(selection, credential.epoch)
-          .catch(() => undefined)
-      : undefined;
-  if (!current()) return;
-  const name = stored ?? fixedName;
-  if (name && credential?.isCurrent())
-    return {
-      name,
-      owner: {
-        isCurrent: credential.isCurrent,
-        subscribe: credential.subscribe,
-      },
-    };
+  if (!credential) return;
+  const owner = {
+    isCurrent: () => current() && credential.isCurrent(),
+    subscribe: credential.subscribe,
+  };
+  if (!owner.isCurrent()) return;
+  // A named epoch is verified before either cosmetic label can be shown.
+  if (fixedName) publishFixed?.(fixedName, owner);
+  const name = await providerSelectionStore
+    .loadTitle(selection, credential.epoch)
+    .catch(() => undefined);
+  if (name && owner.isCurrent()) return { name, owner };
 }
 
-/** Publish the fixed label, then the saved title once. An app return never
- * rereads it; only a credential or selection change retires the label. */
+/** Publish the fixed label and saved title with independently verified ownership. */
 export function publishSavedChatGPTNames(input: {
   selection: ProviderSelection;
   selectionCurrent: () => boolean;
   credentialCurrent: () => boolean;
-  subscribeCredential: OnDeviceSelectionWitness['subscribe'];
   publish: (name: string, owner: OnDeviceSelectionWitness) => void;
 }) {
-  const {
+  const { selection, selectionCurrent, credentialCurrent, publish } = input;
+  readSavedChatGPTPresentation(
     selection,
     selectionCurrent,
     credentialCurrent,
-    subscribeCredential,
+    savedConversationModelLabel(selection.modelId),
     publish,
-  } = input;
-  const fixed = savedConversationModelLabel(selection.modelId);
-  if (fixed)
-    publish(fixed, {
-      isCurrent: credentialCurrent,
-      subscribe: subscribeCredential,
-    });
-  // Cosmetic Keychain reads must never delay the independent readiness check.
-  readSavedChatGPTPresentation(selection, selectionCurrent, credentialCurrent)
+  )
     .then(title => {
-      if (title && selectionCurrent() && credentialCurrent())
-        publish(title.name, title.owner);
+      if (title?.owner.isCurrent()) publish(title.name, title.owner);
     })
     .catch(() => undefined);
 }

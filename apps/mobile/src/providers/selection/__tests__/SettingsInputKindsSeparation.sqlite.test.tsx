@@ -6,6 +6,7 @@ import { isExactSelectedFilePermission } from '../../../agent/execution/selected
 import type { SettingsConsentPermission } from '../../../agent/execution/settingsConsentGrant';
 import { calendarModelStore } from '../../../calendarModelSettings/calendarModelStore';
 import { createSelectedFileSettingsAuthorization } from '../../../ragConversation/conversationSelectedFileAuthorization';
+import { verifiedAnthropicSettingsCatalog } from '../testSupport/verifiedAnthropicSettingsCatalog';
 import { photoSelection } from '../../apiKey/testSupport/apiKeyPhotoSelection';
 import { SettingsDietRecordSharingSection } from '../../../routes/SettingsDietRecordSharingSection';
 import { providerSelectionStore } from '../keychainSelectionStore';
@@ -34,11 +35,20 @@ test.each([
 ])(
   'meal $meals and file $files stay separate after saving and reopening (calendar $joint)',
   async ({ meals, files, joint }) => {
-    const { selected, http } = photoSelection('anthropic-api', 'offline');
+    const { selected, http, descriptor } = photoSelection(
+      'anthropic-api',
+      'offline',
+    );
     const f = openSavedWebSettingsFixture(selected);
     const { selection, recipient, reloaded, commit, selectionView } = f;
     const signal = new AbortController().signal;
     try {
+      const catalog = await verifiedAnthropicSettingsCatalog(
+        f,
+        descriptor,
+        selected.option.displayName,
+      );
+      const { option } = catalog;
       if (joint) await calendarModelStore.save(f.calendarChoice);
       await saveModelSettingsConsent({
         slot: 'conversation',
@@ -53,7 +63,7 @@ test.each([
       const old = await reloaded.read('conversation');
       expect(meal(old?.permissions)).toBe(false);
       expect(file(old?.permissions)).toBe(false);
-      const view = await render(selectionView());
+      const view = await render(selectionView(false, option));
       try {
         const press = (id: string) => fireEvent.press(view.getByTestId(id));
         const open = async () => {
@@ -111,7 +121,7 @@ test.each([
         expect(file(saved?.permissions)).toBe(files);
         // Image use follows the image-capable Settings disclosure alone.
         expect(image(saved?.permissions)).toBe(
-          canDiscloseAnalysisPhoto(selected.option),
+          canDiscloseAnalysisPhoto(option),
         );
         const authorize = createSelectedFileSettingsAuthorization();
         expect(Boolean(await authorize(selected, signal))).toBe(files);
@@ -134,7 +144,12 @@ test.each([
         expect(http.requests).toHaveLength(0);
 
         // Reopening shows each saved choice on its own switch.
-        await view.rerender(selectionView());
+        const cached = await catalog.reopen();
+        expect(cached?.modelId).toBe(option.modelId);
+        await view.rerender(selectionView(false, cached));
+        expect(catalog.requests.map(request => request.method)).toEqual([
+          'GET',
+        ]);
         await open();
         await waitFor(() =>
           expect(

@@ -1,17 +1,16 @@
-// The exact listed model pages document both Image input and Structured outputs.
-// Catalog membership and generateContent support are independently required.
-const imageModels = new Set([
-  'gemini-4-carbon',
-  'gemini-4-neon',
-  'gemini-4-hydrogen',
-  'gemini-3.8-flash',
-  'gemini-3.6-flash',
-  'gemini-3.1-flash-lite',
-]);
+import evidence from './geminiCatalogEvidence.generated.json';
 
-/** Catalog membership and generateContent are still required by the wire parser. */
+const models = new Map(evidence.models.map(model => [model.id, model]));
+
+/** Model list methods prove routing, but not text I/O, image I/O, or tools.
+ * The documented capability data supplements rather than replaces discovery. */
+export function geminiConversationModelSupported(id: string) {
+  return models.get(id)?.conversation === true;
+}
+
+/** Account catalog membership and generateContent must still be proven by the wire. */
 export function geminiPhotoModelCapabilities(id: string) {
-  return imageModels.has(id)
+  return models.get(id)?.structuredImage === true
     ? { directPhoto: true as const, structuredPhoto: true as const }
     : {};
 }

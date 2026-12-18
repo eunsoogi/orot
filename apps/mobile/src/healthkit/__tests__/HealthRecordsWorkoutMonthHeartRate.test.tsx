@@ -4,10 +4,13 @@ import { AppState } from 'react-native';
 import { NavigationContext } from '@react-navigation/native';
 import type { ContextType } from 'react';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
-import type { HealthObservationPageLoader } from '@orot/storage';
 import { renderWithRootSafeArea } from '../../../test-support/safeAreaTestProviders';
 import { ChartPlot } from '../../ui/charts';
 import { HealthRecordsLibraryScreen } from '../HealthRecordsLibraryScreen';
+import {
+  availableWorkoutMonthChart,
+  createWorkoutMonthChartLoader,
+} from '../testSupport/workoutMonthChartPanelFixture';
 import {
   resultFor,
   setup,
@@ -25,34 +28,10 @@ test('workout category selection supplies one owned month read without replacing
   AppState.currentState = 'active';
   const lane = await setup();
   try {
-    lane.queryWorkoutPeriodHeartRate.mockImplementationOnce(async request => {
-      const native = request as typeof request & {
-        recordsMonthChart: { timeZone: string };
-      };
-      const timeZone = native.recordsMonthChart.timeZone;
-      const first = Date.parse(native.fromInclusive) + 10_000;
-      const parts = new Intl.DateTimeFormat('en-US', {
-        timeZone,
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-      }).formatToParts(new Date(first));
-      const part = (type: string) =>
-        parts.find(item => item.type === type)?.value;
-      const date = [part('year'), part('month'), part('day')].join('-');
-      return {
-        ...resultFor(native),
-        mean: 120.99,
-        timeZone,
-        days: [
-          { date, sampleCount: 5, minimum: 60, mean: 120.99, maximum: 180 },
-        ],
-      };
-    });
-    const loader: HealthObservationPageLoader = Object.assign(
-      jest.fn(async () => ({ records: [], nextCursor: null })),
-      { readMonthChart: jest.fn(async () => new Promise<never>(() => {})) },
+    lane.queryWorkoutPeriodHeartRate.mockImplementationOnce(
+      availableWorkoutMonthChart,
     );
+    const loader = createWorkoutMonthChartLoader();
     let focused = true;
     const listeners = new Map<string, () => void>();
     const nav = {
@@ -139,10 +118,7 @@ test('a lock event does not retry a failed Workout read', async () => {
     lane.queryWorkoutPeriodHeartRate.mockRejectedValueOnce(
       new Error('transient synthetic native failure'),
     );
-    const loader: HealthObservationPageLoader = Object.assign(
-      jest.fn(async () => ({ records: [], nextCursor: null })),
-      { readMonthChart: jest.fn(async () => new Promise<never>(() => {})) },
-    );
+    const loader = createWorkoutMonthChartLoader();
     const view = await renderWithRootSafeArea(
       <HealthRecordsLibraryScreen
         loadObservations={loader}
@@ -189,10 +165,7 @@ test.each([
           status,
         }),
       );
-      const loader: HealthObservationPageLoader = Object.assign(
-        jest.fn(async () => ({ records: [], nextCursor: null })),
-        { readMonthChart: jest.fn(async () => new Promise<never>(() => {})) },
-      );
+      const loader = createWorkoutMonthChartLoader();
       const view = await renderWithRootSafeArea(
         <HealthRecordsLibraryScreen
           loadObservations={loader}

@@ -1,4 +1,5 @@
 import { openSavedWebSettingsFixture } from '../testSupport/SavedWebSearchRoundTrip.fixture';
+import { verifiedAnthropicSettingsCatalog } from '../testSupport/verifiedAnthropicSettingsCatalog';
 import {
   act,
   fireEvent,
@@ -24,19 +25,27 @@ import { providerSelectionStore } from '../keychainSelectionStore';
 import { useSavedSelectedFileConsent } from '../useSavedSelectedFileConsent';
 
 async function seedConsent(saved: boolean, joint = false) {
-  const { selected, http } = photoSelection('anthropic-api', 'offline');
+  const { selected, http, descriptor } = photoSelection(
+    'anthropic-api',
+    'offline',
+  );
   const fixture = openSavedWebSettingsFixture(selected);
   const { selection, recipient } = fixture;
   const signal = new AbortController().signal;
   try {
+    const catalog = await verifiedAnthropicSettingsCatalog(
+      fixture,
+      descriptor,
+      selected.option.displayName,
+    );
     if (joint) await calendarModelStore.save(fixture.calendarChoice);
     await saveModelSettingsConsent({
       slot: 'conversation',
       selection,
       recipient,
       remote: true,
-      reviewedPhotoOption: selected.option,
-      ...(saved ? { reviewedSelectedFileOption: selected.option } : {}),
+      reviewedPhotoOption: catalog.option,
+      ...(saved ? { reviewedSelectedFileOption: catalog.option } : {}),
       search: { web: false, medical: true },
       store: providerSelectionStore,
       signal,
@@ -57,6 +66,8 @@ async function seedConsent(saved: boolean, joint = false) {
     const services = { ...productionSettingsConsentReadServices, readGrant };
     return {
       ...fixture,
+      catalog,
+      selectionView: () => fixture.selectionView(false, catalog.option),
       selected,
       signal,
       http,
@@ -143,6 +154,9 @@ test.each([
         const purposes = calendar?.permissions.map(p => p.purpose) ?? [];
         expect(purposes).not.toContain('conversation_selected_file');
         expect(http.requests).toHaveLength(0);
+        expect(f.catalog.requests.map(request => request.method)).toEqual([
+          'GET',
+        ]);
       } finally {
         release();
         await view.unmount();
@@ -196,6 +210,7 @@ test.each(['model', 'recipient', 'reset', 'revocation'] as const)(
       expect(result.current.enabled).toBe(false);
       expect(f.commit).not.toHaveBeenCalled();
       expect(f.http.requests).toHaveLength(0);
+      expect(f.catalog.requests).toHaveLength(1);
     } finally {
       f.release();
       await view.unmount();

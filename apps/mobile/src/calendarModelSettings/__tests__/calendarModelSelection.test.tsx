@@ -1,4 +1,5 @@
 import '../../../test-support/mocks/modelSettingsSave';
+import { mockNativeModulePerTest } from '../../../test-support/installNativeModule';
 import { fireEvent, render, screen, act } from '@testing-library/react-native';
 import { CalendarModelSettingsPanel } from '../CalendarModelSettingsPanel';
 import { calendarModelStore } from '../calendarModelStore';
@@ -6,7 +7,7 @@ import { voiceSettingsStore } from '../../voiceSettings/voiceSettingsStore';
 import { createAppleSelectionOption } from '../../providers/selection/options';
 import { resolveCalendarModel } from '../resolveCalendarModel';
 import { resolveSelectedAiProvider } from '../../aiFeatures/integration/provider';
-// View-only boundary: SQLite grant activation and credential races have dedicated service tests.
+import { openAiCatalogRefreshFixture } from '../../voiceSettings/testSupport/openAiCatalogRefreshFixture';
 
 jest.mock(
   '../../layout/AppButton',
@@ -19,8 +20,6 @@ jest.mock('../calendarModelStore', () => ({
         '../../agent/execution/testSupport/modelSettingsServiceFixture',
       )
       .modelSettingsSelectionFixture(),
-    load: jest.fn(),
-    save: jest.fn(),
   },
 }));
 jest.mock('../../voiceSettings/voiceSettingsStore', () => ({
@@ -30,42 +29,42 @@ jest.mock('../../voiceSettings/voiceSettingsStore', () => ({
         '../../agent/execution/testSupport/modelSettingsServiceFixture',
       )
       .modelSettingsVoiceFixture(),
-    subscribe: jest.fn(() => () => {}),
-    accountStatus: jest.fn(),
-    discoverModels: jest.fn(),
+    accountRevisionMatches: (revision: number) => revision === mockRevision,
+    loadMenuResponsesCatalogProof: jest.fn(),
+    refreshMenuResponsesCatalog: jest.fn(),
   },
 }));
 jest.mock('../../aiFeatures/integration/provider', () => ({
   resolveSelectedAiProvider: jest.fn(),
 }));
-jest.mock('../../providers/calendarDecisions/calendarDecisionsAdapter', () => ({
-  createCalendarDecisionsOption: (modelId: string) => ({
-    modelId,
-    displayName: 'Synthetic Decisions',
-    privacyBoundary: 'selected-context-remote',
-    availability: { status: 'available' },
-    provider: {
-      id: 'openai-api-decisions',
-      kind: 'language-model',
-      displayName: 'Synthetic',
-      capabilities: {
-        inputTypes: ['text'],
-        streaming: false,
-        structuredOutput: true,
-        toolCalling: false,
-      },
-      generate: jest.fn(),
-    },
-  }),
-}));
+const neverPost = () => {
+  throw new Error('Settings catalog tests must not start native transmission');
+};
+const installCalendarTransport = mockNativeModulePerTest(
+  'CalendarDecisionsTransport',
+);
 const apple = createAppleSelectionOption('available');
 const store = jest.mocked(calendarModelStore);
 const account = jest.mocked(voiceSettingsStore);
+let mockRevision = 3;
+const list = jest.fn<
+  ReturnType<typeof account.refreshMenuResponsesCatalog>,
+  [AbortSignal]
+>();
 beforeEach(() => {
   jest.clearAllMocks();
+  installCalendarTransport({ post: neverPost, cancel: neverPost });
+  list.mockReset();
   store.load.mockResolvedValue(null);
   store.save.mockResolvedValue();
-  account.accountStatus.mockResolvedValue({ connected: true, revision: 3 });
+  mockRevision = 3;
+  openAiCatalogRefreshFixture(account, undefined, list);
+  jest
+    .mocked(voiceSettingsStore.accountStatus)
+    .mockImplementation(async () => ({
+      connected: true,
+      revision: mockRevision,
+    }));
 });
 it('starts unselected without inheriting or resolving the conversation choice', async () => {
   await expect(resolveCalendarModel()).resolves.toEqual({
@@ -98,7 +97,7 @@ it('requires confirmation and writes only the calendar selection', async () => {
   await render(
     <CalendarModelSettingsPanel options={[apple]} onBusyChange={jest.fn()} />,
   );
-  expect(account.discoverModels).not.toHaveBeenCalled();
+  expect(account.refreshMenuResponsesCatalog).not.toHaveBeenCalled();
   await fireEvent.press(screen.getByTestId('provider-option-0'));
   expect(store.save).not.toHaveBeenCalled();
   await fireEvent.press(screen.getByTestId('provider-selection-confirm'));
@@ -108,14 +107,14 @@ it('requires confirmation and writes only the calendar selection', async () => {
   });
 });
 it('offers only the documented Decisions model returned by explicit account discovery', async () => {
-  account.discoverModels.mockResolvedValue({
+  list.mockResolvedValue({
     revision: 3,
     ids: ['gpt-6-luna', 'gpt-6', 'fake-decision-model'],
   });
   await render(
     <CalendarModelSettingsPanel options={[]} onBusyChange={jest.fn()} />,
   );
-  expect(account.discoverModels).not.toHaveBeenCalled();
+  expect(account.refreshMenuResponsesCatalog).not.toHaveBeenCalled();
   await fireEvent.press(screen.getByTestId('calendar-model-refresh'));
   expect(screen.getByText('GPT-6 Luna')).toBeTruthy();
   expect(screen.queryByText('fake-decision-model')).toBeNull();
@@ -123,13 +122,13 @@ it('offers only the documented Decisions model returned by explicit account disc
   expect(
     screen.getByText('이 모델을 사용하면 별도 OpenAI API 사용료가 청구돼요.'),
   ).toBeTruthy();
-  account.accountStatus.mockResolvedValue({ connected: true, revision: 4 });
+  mockRevision = 4;
   await fireEvent.press(screen.getByTestId('provider-selection-confirm'));
   expect(store.save).not.toHaveBeenCalled();
 });
 it('does not publish a late catalog after account replacement', async () => {
   let finish!: (result: { revision: number; ids: string[] }) => void;
-  account.discoverModels.mockImplementation(
+  list.mockImplementation(
     () =>
       new Promise(resolve => {
         finish = resolve;
@@ -140,7 +139,8 @@ it('does not publish a late catalog after account replacement', async () => {
   );
   await fireEvent.press(screen.getByTestId('calendar-model-refresh'));
   await act(() => {
-    account.subscribe.mock.calls.at(-1)![0]();
+    mockRevision = 4;
+    jest.mocked(voiceSettingsStore.subscribe).mock.calls.at(-1)![0]();
   });
   await act(async () => {
     finish({ revision: 3, ids: ['gpt-6-luna'] });
@@ -148,7 +148,9 @@ it('does not publish a late catalog after account replacement', async () => {
   expect(screen.queryByText('GPT-6 Luna')).toBeNull();
 });
 it('uses the shared compact API account card and keeps disconnected management reachable', async () => {
-  account.accountStatus.mockResolvedValue({ connected: false, revision: 3 });
+  jest
+    .mocked(voiceSettingsStore.accountStatus)
+    .mockResolvedValue({ connected: false, revision: 3 });
   const onOpenAccounts = jest.fn();
   await render(
     <CalendarModelSettingsPanel
@@ -181,12 +183,12 @@ it('uses the shared compact API account card and keeps disconnected management r
   await fireEvent.press(screen.getByTestId('calendar-account-details'));
   await fireEvent.press(screen.getByTestId('calendar-open-accounts'));
   expect(onOpenAccounts).toHaveBeenCalledTimes(1);
-  expect(account.discoverModels).not.toHaveBeenCalled();
+  expect(account.refreshMenuResponsesCatalog).not.toHaveBeenCalled();
   expect(store.save).not.toHaveBeenCalled();
 });
 it('keeps the compact refresh disabled until its explicit discovery finishes', async () => {
   let complete!: (value: { revision: number; ids: string[] }) => void;
-  account.discoverModels.mockImplementation(
+  list.mockImplementation(
     () =>
       new Promise(resolve => {
         complete = resolve;
@@ -198,7 +200,7 @@ it('keeps the compact refresh disabled until its explicit discovery finishes', a
   await fireEvent.press(screen.getByTestId('calendar-model-refresh'));
   expect(screen.getByTestId('calendar-model-refresh')).toBeDisabled();
   await fireEvent.press(screen.getByTestId('calendar-model-refresh'));
-  expect(account.discoverModels).toHaveBeenCalledTimes(1);
+  expect(account.refreshMenuResponsesCatalog).toHaveBeenCalledTimes(1);
   await act(async () => complete({ revision: 3, ids: ['gpt-6-luna'] }));
   expect(screen.getByTestId('calendar-model-refresh')).not.toBeDisabled();
   expect(screen.getByText('GPT-6 Luna')).toBeTruthy();

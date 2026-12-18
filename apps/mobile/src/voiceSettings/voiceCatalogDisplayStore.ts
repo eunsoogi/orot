@@ -4,10 +4,17 @@ import {
   setGenericPassword,
 } from 'react-native-keychain';
 import { isResponsesCatalogModelId } from '../providers/openAiResponses/openAiResponsesIdentity';
+import {
+  modelLifecycleDates,
+  shutdownHasTakenEffect,
+  type ModelShutdownDates,
+} from '../providers/openAiResponses/openAiModelLifecycle';
 import { discoverApiModels } from './voiceApiModelCatalog';
 import { liveModel } from './liveVoicePreferences';
 import { isLiveResponsesBackend } from './liveResponsesSettingsIdentity';
 import type { StoredVoiceSettings } from './voiceSettingsTypes';
+
+type CatalogDates = { ids: string[]; shutdownDates?: ModelShutdownDates };
 
 export const supportedVoiceModelIds = (ids: readonly unknown[]) => [
   ...new Set(
@@ -39,7 +46,8 @@ export function createVoiceCatalogDisplayStore(input: {
   // Menu can list the entire provider catalogue; Voice still stores a few IDs.
   const maxCache = input.catalogPurpose === 'meal-menu' ? 65_536 : 4096;
   let menuCatalog:
-    { revision: number; epoch: string; ids: string[] } | undefined;
+    ({ revision: number; epoch: string } & CatalogDates) | undefined;
+  let catalogGeneration = 0;
   const snapshot = async () => {
     await input.settle();
     const revision = input.revision();
@@ -59,12 +67,18 @@ export function createVoiceCatalogDisplayStore(input: {
         ? isResponsesCatalogModelId
         : undefined,
     );
+    const ids = acceptedIds(result.ids);
+    const accepted = new Set(ids);
+    const shutdownDates = result.shutdownDates?.filter(([id]) =>
+      accepted.has(id),
+    );
     if (persist && observed?.epoch) {
       const captured = observed;
       const body = JSON.stringify({
         version: 1,
         epoch: captured.epoch,
-        ids: acceptedIds(result.ids),
+        ids,
+        shutdownDates,
       });
       const fitsCache = body.length <= maxCache;
       if (!fitsCache && input.catalogPurpose !== 'meal-menu')
@@ -100,10 +114,12 @@ export function createVoiceCatalogDisplayStore(input: {
       )
         throw new Error('account-changed');
       // Discovery succeeded even if the secure display cache could not be written.
+      catalogGeneration += 1;
       menuCatalog = {
         revision: result.revision,
         epoch: observed.epoch,
-        ids: acceptedIds(result.ids),
+        ids,
+        shutdownDates,
       };
       return result;
     }
@@ -112,52 +128,80 @@ export function createVoiceCatalogDisplayStore(input: {
       throw new Error('account-changed');
     return result;
   }
+  async function readDisplayCatalog(
+    expected: number,
+  ): Promise<CatalogDates | undefined> {
+    const first = await snapshot();
+    if (!first.apiKey || !first.epoch || first.revision !== expected) return;
+    const currentOwner = (current: typeof first) =>
+      current.revision === expected &&
+      input.revision() === expected &&
+      current.apiKey === first.apiKey &&
+      current.epoch === first.epoch;
+    if (
+      menuCatalog?.revision === expected &&
+      menuCatalog.epoch === first.epoch
+    ) {
+      const current = await snapshot();
+      const latest = menuCatalog;
+      return latest?.revision === expected &&
+        latest.epoch === current.epoch &&
+        currentOwner(current)
+        ? latest
+        : undefined;
+    }
+    const cache = await getGenericPassword({ service });
+    if (
+      !cache ||
+      cache.username !== cacheAccount ||
+      cache.password.length > maxCache
+    )
+      return;
+    if (!currentOwner(await snapshot())) return;
+    const record: unknown = JSON.parse(cache.password);
+    if (!record || typeof record !== 'object') return;
+    const { version, epoch, ids, shutdownDates } = record as {
+      version?: unknown;
+      epoch?: unknown;
+      ids?: unknown;
+      shutdownDates?: unknown;
+    };
+    if (version !== 1 || epoch !== first.epoch || !Array.isArray(ids)) return;
+    const lifecycle = modelLifecycleDates(
+      Array.isArray(shutdownDates) ? shutdownDates : [],
+    );
+    return {
+      ids: acceptedIds(ids).filter(id => !lifecycle.invalid.has(id)),
+      shutdownDates: [...lifecycle.dates],
+    };
+  }
+
+  async function loadDisplayModelCatalogProof(expected: number) {
+    const generation = catalogGeneration;
+    const catalog = await readDisplayCatalog(expected);
+    if (!catalog || generation !== catalogGeneration) return;
+    const dated = new Map(catalog.shutdownDates);
+    const visible = catalog.ids.filter(
+      id => !shutdownHasTakenEffect(dated.get(id)),
+    );
+    const choices = new Set(visible);
+    return {
+      ids: visible,
+      // Revalidation on Save is synchronous and invalidated even if the
+      // account stays connected but a newer refresh removes this model.
+      isCurrent: (id: string) =>
+        generation === catalogGeneration &&
+        expected === input.revision() &&
+        choices.has(id) &&
+        !shutdownHasTakenEffect(dated.get(id)),
+    };
+  }
+
   return {
     async loadDisplayModelCatalog(expected: number): Promise<string[]> {
-      const first = await snapshot();
-      if (!first.apiKey || !first.epoch || first.revision !== expected)
-        return [];
-      if (
-        menuCatalog?.revision === expected &&
-        menuCatalog.epoch === first.epoch
-      ) {
-        const current = await snapshot();
-        const latest = menuCatalog;
-        return latest?.revision === expected &&
-          latest.epoch === current.epoch &&
-          current.revision === expected &&
-          input.revision() === expected &&
-          current.apiKey === first.apiKey &&
-          current.epoch === first.epoch
-          ? [...latest.ids]
-          : [];
-      }
-      const cache = await getGenericPassword({ service });
-      if (
-        !cache ||
-        cache.username !== cacheAccount ||
-        cache.password.length > maxCache
-      )
-        return [];
-      const current = await snapshot();
-      if (
-        current.revision !== expected ||
-        input.revision() !== expected ||
-        current.apiKey !== first.apiKey ||
-        current.epoch !== first.epoch
-      )
-        return [];
-      const record: unknown = JSON.parse(cache.password);
-      if (!record || typeof record !== 'object') return [];
-      const { version, epoch, ids } = record as {
-        version?: unknown;
-        epoch?: unknown;
-        ids?: unknown;
-      };
-      return version === 1 && epoch === current.epoch && Array.isArray(ids)
-        ? acceptedIds(ids)
-        : [];
+      return (await loadDisplayModelCatalogProof(expected))?.ids ?? [];
     },
+    loadDisplayModelCatalogProof,
     discoverModels: (signal: AbortSignal) => discover(signal, false),
     refreshDisplayModels: (signal: AbortSignal) => discover(signal, true),
   };

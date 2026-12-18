@@ -18,6 +18,7 @@ export const healthCohorts = {
       'HealthImportUITests/testSyntheticBloodPressurePersistsAndReplaysAfterProcessRestart',
       'UnifiedImportUITests/testCancellationPreventsQueriesAndPersistenceBeforeSameSelectionRetry',
       'HealthImportUITests/testRecordsWorkoutNativeDeadlineRequiresExplicitRetry',
+      'HealthImportUITests/testRecordsOwnedChartRetryAndDisplaySurviveAppSwitch',
     ],
   },
 };

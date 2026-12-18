@@ -1,6 +1,8 @@
 import { chooseSystemOption } from '../../layout/testSupport/systemSelectionTestSupport';
 import '../../../test-support/mocks/safeArea';
 import '../../../test-support/mocks/liveVoiceRuntime';
+import '../testSupport/mockVoiceSettingsStore';
+import { openAiCatalogRefreshFixture } from '../testSupport/openAiCatalogRefreshFixture';
 import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import { Alert } from 'react-native';
 import { t } from '../../i18n';
@@ -18,16 +20,13 @@ jest.mock('../saveReviewedOpenAiVoicePair', () => ({
   saveReviewedOpenAiVoicePair: jest.fn(),
 }));
 
-jest.mock('../voiceSettingsStore', () => ({
-  voiceSettingsStore: {
-    load: jest.fn(),
-    save: jest.fn(),
-    accountStatus: jest.fn(),
-    discoverModels: jest.fn(),
-    subscribe: jest.fn(() => () => {}),
-    accountRevisionMatches: jest.fn(() => true),
-  },
-}));
+beforeEach(() => {
+  openAiCatalogRefreshFixture(
+    voiceSettingsStore,
+    undefined,
+    jest.mocked(voiceSettingsStore.discoverModels),
+  );
+});
 
 test('whole paired form opens only after explicit refresh; one chosen model cannot save', async () => {
   jest.mocked(voiceSettingsStore.load).mockResolvedValue({
