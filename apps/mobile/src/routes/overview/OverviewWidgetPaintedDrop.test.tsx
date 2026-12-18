@@ -1,6 +1,7 @@
 import { NavigationContext } from '@react-navigation/native';
 import {
   act,
+  fireEvent,
   render,
   screen,
   waitFor,
@@ -15,6 +16,7 @@ import {
   loadOverviewWidgetSelection,
   saveOverviewWidgetSelection,
 } from './metricSelection';
+import { OverviewMetricSelectionRoute } from './OverviewMetricSelectionRoute';
 import { OverviewMetricTiles } from './OverviewMetricTiles';
 import * as measurement from './overviewWidgetGridMeasurement';
 import { OverviewWidgetReorderHeader } from './OverviewWidgetReorderGrip';
@@ -36,6 +38,7 @@ jest.mock('../../storage/secureDatabase', () => ({
 
 test.each([
   'matched marker',
+  'failed write',
   'coalesced final release',
   'stale physical marker',
   'missing physical marker',
@@ -106,8 +109,16 @@ test.each([
   const nav = { isFocused: () => true, addListener: () => () => {} } as never;
   try {
     await saveOverviewWidgetSelection(mockRecords, baseline);
+    const transaction = mockRecords.transaction.bind(mockRecords);
     const write = jest.spyOn(mockRecords, 'transaction');
-    await render(
+    if (scenario === 'failed write')
+      write.mockImplementationOnce(operation =>
+        transaction(async (writer, sql) => {
+          await operation(writer, sql);
+          throw Error('synthetic failure after staging both checkpoint writes');
+        }),
+      );
+    const mounted = await render(
       <NavigationContext.Provider value={nav}>
         <OverviewMetricTiles
           choices={choices}
@@ -139,11 +150,9 @@ test.each([
       );
       const style = StyleSheet.flatten(marker.props.style);
       expect(marker.props.pointerEvents).toBe('none');
-      expect(style).toMatchObject({
-        borderRadius: appRadii.glass,
-        borderCurve: 'continuous',
-        overflow: 'hidden',
-      });
+      expect(style).not.toHaveProperty('overflow');
+      expect(style).not.toHaveProperty('borderRadius');
+      expect(material.props.roundedBoxCornerRadius).toBe(appRadii.glass);
       expect(style).not.toHaveProperty('borderWidth');
       expect(style).not.toHaveProperty('borderStyle');
       expect(style).not.toHaveProperty('backgroundColor');
@@ -183,10 +192,52 @@ test.each([
         order: moves
           ? ['steps', 'possibilities', 'sleep', 'bodyMass']
           : baseline,
-        writes: moves ? 1 : 0,
+        writes: moves || scenario === 'failed write' ? 1 : 0,
       }),
     );
     expect(screen.queryByTestId(markerId)).toBeNull();
+    if (scenario === 'failed write')
+      expect(await screen.findByRole('alert')).toBeVisible();
+    if (scenario === 'matched marker') {
+      await mounted.unmount();
+      mockRecords = createRecordRepository(db.database);
+      const reopenedWrite = jest.spyOn(mockRecords, 'transaction');
+      const onBack = jest.fn(async () => true);
+      await render(
+        <NavigationContext.Provider value={nav}>
+          <OverviewMetricSelectionRoute
+            actions={{
+              route: {
+                key: 'widget-editor',
+                name: 'overview-metric-selection',
+              },
+              onBack,
+              onHome: async () => false,
+              push: () => null,
+              replace: () => null,
+              registerLeaveState: () => () => {},
+            }}
+          />
+        </NavigationContext.Provider>,
+      );
+      const steps = await screen.findByTestId('overview-metric-reorder-steps');
+      expect(steps.props.accessibilityValue.text).toBe('1 / 3');
+      expect(
+        screen.getByTestId('overview-metric-reorder-sleep').props
+          .accessibilityValue.text,
+      ).toBe('2 / 3');
+      await fireEvent.press(
+        screen.getByTestId('overview-metric-selection-save'),
+      );
+      expect(onBack).toHaveBeenCalledTimes(1);
+      expect(reopenedWrite).not.toHaveBeenCalled();
+      expect(await loadOverviewWidgetSelection(mockRecords)).toEqual([
+        'steps',
+        'possibilities',
+        'sleep',
+        'bodyMass',
+      ]);
+    }
   } finally {
     measured.mockRestore();
     scroll.mockRestore();

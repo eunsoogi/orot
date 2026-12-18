@@ -10,8 +10,31 @@ private enum CompactSymbolAcceptance {
 /// Captures UIKit symbol geometry and composer material policy while keeping touch targets larger than glyphs.
 final class AppSymbolSizingIntegrationTests: OrotFailFastTestCase {
     @MainActor
+    private func assertRoundedGlassBoxOwnsOpticalCornersWithoutTakingTouches() {
+        guard #available(iOS 26.0, *) else { return }
+        let host = UIView(frame: CGRect(x: 0, y: 0, width: 260, height: 170))
+        let surface = ComposerGlassSurfaceView()
+        surface.frame = CGRect(x: 0, y: 0, width: 248, height: 148)
+        surface.roundedBoxCornerRadius = 28
+        host.addSubview(surface)
+        surface.updateMaterial(reduceTransparencyEnabled: false)
+        surface.layoutIfNeeded()
+        XCTAssertTrue(surface.effect is UIGlassEffect)
+        XCTAssertEqual(surface.effectiveRadius(corner: .topLeft), 28)
+        XCTAssertNil(surface.hitTest(CGPoint(x: 30, y: 40), with: nil))
+        XCTAssertFalse(surface.isAccessibilityElement)
+        surface.updateMaterial(reduceTransparencyEnabled: true)
+        surface.frame.size.height = 32
+        surface.layoutIfNeeded()
+        XCTAssertNil(surface.effect)
+        XCTAssertEqual(surface.effectiveRadius(corner: .topLeft), 16)
+        XCTAssertEqual(surface.backgroundColor, .secondarySystemBackground)
+    }
+
+    @MainActor
     func testCompactSymbolsAndComposerGlassRespectNativeAppearanceAndTransparency() throws {
         ComposerGlassSurfaceTestAssertions.assertReduceTransparencyFallback()
+        assertRoundedGlassBoxOwnsOpticalCornersWithoutTakingTouches()
 
         let symbols = ["plus", "sparkles", "pencil", "gearshape", "doc.text", "arrow.up", "stop.fill"]
         var sizesByAppearance: [String: [String: CGSize]] = [:]

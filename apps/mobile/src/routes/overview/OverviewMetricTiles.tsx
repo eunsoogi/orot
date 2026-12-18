@@ -213,7 +213,10 @@ export function OverviewMetricTiles({
           ]}
         >
           {/* The measured slot stays the only drop and accessibility owner. */}
-          <NativeGlassBackdrop testID="overview-widget-insertion-material" />
+          <NativeGlassBackdrop
+            roundedBoxCornerRadius={appRadii.glass}
+            testID="overview-widget-insertion-material"
+          />
         </View>
       ) : null}
       {reorder.failed ? (
@@ -237,10 +240,5 @@ const styles = StyleSheet.create({
   tile: { flexShrink: 0 },
   placed: { position: 'absolute' },
   dragged: { opacity: 0.2 },
-  placeholder: {
-    position: 'absolute',
-    borderRadius: appRadii.glass,
-    borderCurve: 'continuous',
-    overflow: 'hidden',
-  },
+  placeholder: { position: 'absolute' },
 });
