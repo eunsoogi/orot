@@ -67,7 +67,9 @@ export function expectEmptyScoutWire(
   request: LanguageModelRequest,
   outcomes: readonly string[],
 ) {
-  const inventory = request.messages.at(-1)?.content;
+  const lastMessage = request.messages.at(-1);
+  const inventory =
+    lastMessage?.role === 'system' ? lastMessage.content : undefined;
   const offered =
     typeof inventory === 'string'
       ? (/\. Available reads: ([^.]+)\.$/u.exec(inventory)?.[1]?.split(', ') ??
