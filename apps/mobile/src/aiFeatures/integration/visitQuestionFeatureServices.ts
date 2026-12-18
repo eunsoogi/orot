@@ -1,7 +1,7 @@
 import type { AiFeatureLocalData } from './localData';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import type { AiFeatureServices } from './featureServices';
-import { conversationGeneratedTools } from './conversationGeneratedTools';
+import { createPassiveVisitGeneratedDiscovery } from '../../agent/visitQuestions/overviewVisitPrefetch';
 import { loadSavedVisitQuestionState } from './savedVisitQuestions';
 import { createVisitQuestionSourceService } from './visitQuestionSourceRegistration';
 import { createConversationVisitTurn } from './conversationVisitTurn';
@@ -18,7 +18,7 @@ export function createVisitQuestionFeatureServices(input: {
   > = async () => {
     const data = await input.privateLocalData();
     return {
-      tools: conversationGeneratedTools(data, input.registry, undefined).tools,
+      tools: createPassiveVisitGeneratedDiscovery(data, input.registry),
       validate: (references, signal) =>
         input.registry.revalidateEvidence(references, signal),
       owns: reference => Boolean(input.registry.resolve(reference)),

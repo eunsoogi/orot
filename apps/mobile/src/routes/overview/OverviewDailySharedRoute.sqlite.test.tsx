@@ -29,11 +29,10 @@ import {
 } from './testSupport/overviewDailyHistoryJourney';
 import { captureDisplayTransitions } from '../../../test-support/displayTransitions';
 import { registerOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
-
+import { expectOverviewDailyRegeneration } from './testSupport/expectOverviewDailyRegeneration';
 const scene = registerOverviewNativeSceneFixture();
 const shared = 'overview-analysis-daily-summary';
 const legacy = 'overview-daily-report-detail';
-
 const goBack = async () => {
   await waitFor(() => expectSharedBackEnabled());
   await requestSharedBack();
@@ -47,6 +46,7 @@ jest.mock('../../backup/backupSupport', () => ({
   prepareBackupSupport: jest.fn(async () => 'ready'),
 }));
 test.each([
+  ['regenerate', 320],
   ['lock', 320],
   ['owner', 1024],
   ['deleted', 320],
@@ -101,9 +101,9 @@ test.each([
           loadAppointments={async () => appointments.repository}
           loadRecordings={async () => []}
           loadHealthObservations={async () => []}
-          aiFeatureServiceDependencies={{
-            conversationFixture: live => ({ ...live, ...fixture.services }),
-          }}
+          aiFeatureServiceDependencies={fixture.appDependencies(
+            retirement === 'regenerate',
+          )}
         />,
       );
       const open = await screen.findByTestId(
@@ -138,6 +138,8 @@ test.each([
       expect(
         await within(daily).findByTestId('overview-daily-report-regenerate'),
       ).toBeEnabled();
+      if (retirement === 'regenerate')
+        return await expectOverviewDailyRegeneration(fixture);
       expect(screen.queryByTestId(legacy)).toBeNull();
       expect(screen.getByTestId('assistant-profile-label')).toBeVisible();
       expect(screen.getByTestId('rag-conversation-composer')).toBeVisible();

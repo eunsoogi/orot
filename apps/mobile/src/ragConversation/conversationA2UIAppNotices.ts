@@ -1,3 +1,4 @@
+import { preserveConsultedSourcesForAppNotice } from '../conversationTools/possibilityConsultedSources';
 import type { ConversationA2UINode } from './conversationA2UI';
 import type { RagConversationOutcome } from './outcome';
 
@@ -31,7 +32,11 @@ export function appendConversationAppNotice(
       notices: [...(previous?.notices ?? none), notice],
     });
   }
-  return { ...answer, answer: content };
+  return preserveConsultedSourcesForAppNotice(
+    answer,
+    { ...answer, answer: content },
+    notice,
+  );
 }
 
 /** Fall back to the complete body if the live root no longer matches its

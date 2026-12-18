@@ -143,7 +143,7 @@ function citedPeriodObservation(
   }
 }
 
-function citedObservation(
+export function renderBoundPossibilityObservation(
   item: EvidenceItem,
   resolve?: LocalEvidenceIdentityResolver,
   preservePeriodMeasurements = false,
@@ -214,7 +214,11 @@ export function composeMixedMedicationPossibility(
 ) {
   if (!exactCited.length || exactCited.length > 5) return;
   const observations = exactCited.map(item =>
-    citedObservation(item, resolve, preservePeriodMeasurements),
+    renderBoundPossibilityObservation(
+      item,
+      resolve,
+      preservePeriodMeasurements,
+    ),
   );
   if (observations.some(item => !item)) return;
   return {

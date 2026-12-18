@@ -2,6 +2,7 @@ import {
   createOverviewVisitPeriodEmptyProof,
   visitPeriodHasData,
 } from './overviewVisitPeriodEmptyProof';
+import { markVisitPeriodProjection } from './visitPeriodProjection';
 import type { ResolveHealthContextWindow } from '../../healthEvidence/healthContext/availableWindow';
 import { providerDiagnostic } from '../../providers/diagnostics';
 import type { EvidenceReference } from '@orot/agent-runtime';
@@ -80,8 +81,10 @@ export function createVisitHealthContext(
           original && (await capture(original, item.content, request.signal));
         if (!current)
           throw new Error('The health period changed during retrieval.');
-        if (!dropConfirmedEmpty || current.hasData) items.push(current.item);
-        else if (current.limitations.length)
+        if (!dropConfirmedEmpty || current.hasData) {
+          markVisitPeriodProjection(current.item, request.input);
+          items.push(current.item);
+        } else if (current.limitations.length)
           gaps.add('overview_empty_period_unconfirmed');
         // Reader caps and unsupported categories are real coverage gaps. Unknown future
         // diagnostics must not silently become user-facing claims about missing records.

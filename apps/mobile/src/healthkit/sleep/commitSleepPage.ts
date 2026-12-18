@@ -1,3 +1,4 @@
+import type { FeatureAnchorRecovery } from '../featureAnchorRecovery';
 import { insertAbsentHealthObservations, type RecordMap } from '@orot/storage';
 import { overviewSleepStage } from '../../routes/overview/overviewSleepEpisode';
 import type { CommittedSleepInterval } from '../../routes/overview/overviewSleepCommits';
@@ -12,6 +13,7 @@ export async function commitSleepPage(
   candidates: readonly RecordMap['health_observation'][],
   deletedIds: readonly string[],
   advance: { nextCursor: string; key: string; at: string } | undefined,
+  recovery?: FeatureAnchorRecovery,
 ) {
   let pageUpserted = 0;
   const intervals: CommittedSleepInterval[] = [];
@@ -19,6 +21,7 @@ export async function commitSleepPage(
     commitHealthKitChanges(
       options.repository,
       async (writer, sql, beforeBatchInsert) => {
+        if (recovery?.active) await recovery.assertInTransaction(sql);
         let pageDeleted = 0;
         // All-new pages can use the canonical observation batch. Replays and
         // deletion pages retain the per-row provenance and invalidation path.
@@ -52,6 +55,7 @@ export async function commitSleepPage(
         for (const id of deletedIds) {
           if (await writer.delete('health_observation', id)) pageDeleted += 1;
         }
+        recovery?.assertOwner();
         if (advance) {
           await writer.putSyncCheckpoint({
             key: advance.key,
@@ -59,8 +63,11 @@ export async function commitSleepPage(
             updatedAt: advance.at,
           });
         }
+        recovery?.assertOwner();
         return pageDeleted;
       },
+      undefined,
+      recovery?.active ? () => recovery.assertOwner() : undefined,
     ),
   );
   options.onOverviewCommit?.(intervals);

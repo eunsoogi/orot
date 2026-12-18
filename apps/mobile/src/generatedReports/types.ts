@@ -54,6 +54,8 @@ export interface GeneratedReportDetail {
   readonly documentPartialPageNotices?: readonly string[];
   readonly conversationSources?: {
     readonly target: GeneratedReportSourceTarget;
+    /** The app owns this report-level label; no claim links or new read authority. */
+    readonly consulted?: boolean;
     readonly citations: readonly import('../ragConversation/savedArchivedCitations').SavedArchivedCitation[];
   };
   /** Bound only to the exact rendered committed standalone possibility snapshot. */

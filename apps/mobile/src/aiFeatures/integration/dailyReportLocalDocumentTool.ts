@@ -1,10 +1,14 @@
+import { ANALYSIS_CONTEXT_TOKENS } from '@orot/agent-runtime';
 import {
   appendDailyReadResult,
-  collectDailyReadOffers,
+  dailySnapshotReadSession,
   deniedDailyReadIndex,
   exactDailyReadCall,
 } from './dailyReportReadContinuation';
-import { assertDailyAnalysisContext } from './dailyReportContextBudget';
+import {
+  assertDailyAnalysisContext,
+  dailyNativeContextWindow,
+} from './dailyReportContextBudget';
 import { compactSettledDailyLinkIds } from './dailyReportLinkedHistory';
 import { dailyLinkSession, type DailyLinkAccess } from './dailyLinkSession';
 import { isOnDeviceAppDataProvider } from '../../agent/execution/appDataModelAllowlist';
@@ -17,6 +21,7 @@ import type { DailyReportSnapshotResult } from '../../healthEvidence/healthConte
 import type { DailyReportCalendarWindow } from '../../healthEvidence/healthContext/dailyReportWindow';
 import { APPLE_FOUNDATION_MODEL_SELECTION_ID } from '../../providers/selection/options';
 import type { SelectedAiResolution } from './provider';
+import { withDailyReadGuidance } from './dailyReportModelPrompt';
 import type { ReportModelFact } from './dailyReportModelAnalysis';
 import type { DailyReportOpenNativeDocumentOwner } from './dailyReportTypes';
 import {
@@ -24,12 +29,7 @@ import {
   dailyScopedReadDispatch,
   prepareDailyDocumentQuoteFlow,
 } from './dailyReportDocumentQuoteStage';
-import {
-  dailyReadAt,
-  dailyReadDefinition,
-  projectDailyRead,
-  type DailyRead,
-} from './dailyReportReadPolicy';
+import { dailyReadDefinition, projectDailyRead } from './dailyReportReadPolicy';
 type Selected = Extract<SelectedAiResolution, { status: 'ready' }>;
 /** Binds optional local reads to the exact staged snapshot and selected local model. */
 export function bindDailyReportLocalDocumentTool(input: {
@@ -38,6 +38,7 @@ export function bindDailyReportLocalDocumentTool(input: {
   readonly runId: string;
   readonly snapshot: DailyReportSnapshotResult;
   readonly factSourceIndexes: readonly (readonly number[])[];
+  readonly alreadyProjectedObservationIndexes?: readonly number[];
   readonly day: DailyReportCalendarWindow;
   readonly data: Pick<LocalEvidenceData, 'findIdentifiers'>;
   readonly current: () => boolean;
@@ -64,7 +65,17 @@ export function bindDailyReportLocalDocumentTool(input: {
   )
     return;
   const groups = input.factSourceIndexes;
-  const { admitted, available } = collectDailyReadOffers(snapshot, groups, day);
+  // On the verified analysis route, identical observation text already in
+  // the initial facts is current evidence, not a second model read.
+  const reads = dailySnapshotReadSession(
+    snapshot,
+    groups,
+    day,
+    dailyNativeContextWindow(selected) === ANALYSIS_CONTEXT_TOKENS
+      ? (input.alreadyProjectedObservationIndexes ?? [])
+      : [],
+  );
+  const { admitted, available, matches, used } = reads;
   if (!admitted.size) return;
   const native = input.open({
     selected,
@@ -94,16 +105,6 @@ export function bindDailyReportLocalDocumentTool(input: {
   const links = input.links
     ? dailyLinkSession(input.links, day, snapshot, groups, admitted)
     : undefined;
-  const used: DailyRead[] = [];
-  const matches = (fresh: DailyReportSnapshotResult) =>
-    used.every(initial => {
-      const row = dailyReadAt(fresh, groups, day, initial.index);
-      return (
-        row?.name === initial.name &&
-        row.stamp === initial.stamp &&
-        row.span?.text === initial.span?.text
-      );
-    });
   const dispatch = dailyScopedReadDispatch(
     owns,
     request => assertDailyAnalysisContext(request, selected),
@@ -149,9 +150,10 @@ export function bindDailyReportLocalDocumentTool(input: {
           ),
           ...(correction === 'awaiting' ? [] : (links?.definitions() ?? [])),
         ];
+        const guided = withDailyReadGuidance(messages, tools.length);
         const offer: LanguageModelRequest = {
           ...request,
-          messages: compactSettledDailyLinkIds(messages, linkIds),
+          messages: compactSettledDailyLinkIds(guided, linkIds),
           ...(tools.length ? { tools } : {}),
         };
         const response = await dispatch(offer, signal, readCurrent);

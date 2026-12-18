@@ -192,3 +192,19 @@ export function requestedIndex(value: unknown) {
     return;
   return args.index;
 }
+
+/** A normal callback can add a scoped count or a redacted value. Only a
+ * verbatim admitted fact that also represents its full selected count needs
+ * neither. The snapshot reader validates the observation kind and identities. */
+export function hasCompleteDailyObservationProjection(
+  projection: { text: string; verbatim: boolean },
+  count: number,
+  sampleCount?: number,
+) {
+  return (
+    projection.verbatim &&
+    (count === 1 || (count > 1 && sampleCount === count)) &&
+    projection.text.trim() !== '' &&
+    utf8ByteLength(projection.text) <= maxSupplementBytes
+  );
+}
