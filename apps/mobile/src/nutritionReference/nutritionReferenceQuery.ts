@@ -43,7 +43,7 @@ SELECT f.id, f.code, f.kind, f.name, f.serving_reference, f.food_weight,
   representative.text AS representative, category.text AS category,
   manufacturer.text AS manufacturer, source.text AS source, basis.text AS nutrient_basis`;
 
-const LABEL_JOINS = `
+export const LABEL_JOINS = `
 LEFT JOIN label representative ON representative.id = f.representative_id
 LEFT JOIN label category ON category.id = f.category_id
 LEFT JOIN label manufacturer ON manufacturer.id = f.manufacturer_id
@@ -246,3 +246,5 @@ LIMIT ?`;
     ],
   };
 }
+
+export { grams as nutritionReferenceIndexGrams };

@@ -1,5 +1,8 @@
-import { Pressable, TextInput, View } from 'react-native';
-import { PillTextInputShell } from '../../layout/PillTextInput';
+import { Pressable, View } from 'react-native';
+import {
+  PillTextEditingInput,
+  PillTextInputShell,
+} from '../../layout/PillTextInput';
 import { AppText as Text } from '../../layout/AppText';
 import { t } from '../../i18n';
 import type { VisitQuestionCandidate } from './taskContract';
@@ -22,7 +25,7 @@ export interface VisitQuestionReviewCardProps {
   readonly onRemove: () => void;
 }
 
-/** Renders one editable question while the parent owns order and evidence remains read-only. */
+/** Reuse the common native editor while this review keeps its field layout and read-only evidence. */
 export function VisitQuestionReviewCard({
   question,
   citationTestID,
@@ -91,7 +94,7 @@ export function VisitQuestionReviewCard({
         tone="background"
         containerTestID={`visit-question-prompt-field-${index}`}
       >
-        <TextInput
+        <PillTextEditingInput
           accessibilityLabel={t('visitQuestions.review.question.label', {
             number: index + 1,
           })}
@@ -108,7 +111,7 @@ export function VisitQuestionReviewCard({
         tone="background"
         containerTestID={`visit-question-rationale-field-${index}`}
       >
-        <TextInput
+        <PillTextEditingInput
           accessibilityLabel={t('visitQuestions.review.question.rationale', {
             number: index + 1,
           })}
