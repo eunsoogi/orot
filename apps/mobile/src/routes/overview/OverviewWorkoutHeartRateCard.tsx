@@ -1,7 +1,7 @@
 import type { WorkoutChoiceReceipt } from './earlyWorkoutChoice';
 import { StyleSheet, View } from 'react-native';
 import { t } from '../../i18n';
-import { formatHeartRateBpm } from '../../i18n/heartRateDisplay';
+import { formatHealthHeartRateReading } from '../../i18n/healthMeasurementDisplay';
 import { AppText as Text } from '../../layout/AppText';
 import { overviewMetricStyles as styles } from './overviewMetricStyles';
 import { useOverviewWorkoutPeriodHeartRate } from './useOverviewWorkoutPeriodHeartRate';
@@ -73,7 +73,7 @@ export function OverviewWorkoutHeartRateCard({
             state.status === 'available'
               ? [
                   t('healthRecords.workoutHeartRate.associatedSource'),
-                  formatHeartRateBpm(state.mean),
+                  formatHealthHeartRateReading(state.mean),
                 ].join(', ')
               : undefined
           }
@@ -81,7 +81,7 @@ export function OverviewWorkoutHeartRateCard({
         >
           {state.status === 'available'
             ? t('healthRecords.workoutHeartRate.periodAverage', {
-                mean: formatHeartRateBpm(state.mean),
+                mean: formatHealthHeartRateReading(state.mean),
               })
             : state.status === 'loading' || unverifiedSelection
               ? t('healthRecords.loading')

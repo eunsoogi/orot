@@ -1,4 +1,5 @@
 import { formatDate, t } from '../../i18n';
+import { formatHealthMeasurementAmount } from '../../i18n/healthMeasurementDisplay';
 import type { ChartData, ChartPoint, ChartSeries } from './types';
 
 /** One selectable and spoken item per day for a two-series blood-pressure
@@ -35,7 +36,8 @@ export function bloodPressureChartDays(
       day: 'numeric',
     });
     const point = high ?? low!;
-    const round = (value: number | undefined) => Math.round(value ?? NaN);
+    const round = (value: number | undefined) =>
+      formatHealthMeasurementAmount(value ?? NaN, 0);
     const label =
       high?.value == null || low?.value == null
         ? t('chart.bloodPressure.missing', { date })

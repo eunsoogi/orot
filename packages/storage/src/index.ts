@@ -20,7 +20,12 @@ export type { DatabaseFileState, RandomByteSource, SecureKeyStore } from './key'
 export { initializeOpenedEncryptedStorage, openEncryptedStorage } from './open';
 export { prepareOpenedEncryptedDatabase } from './prepareOpenedEncryptedDatabase';
 export type { OpenEncryptedStorageOptions } from './open';
-export { findExactRecordingTime, listRecentSourcePage } from './recentSourcePage';
+export {
+  findExactRecordingTime,
+  listRecentSourcePage,
+  readMedicalDocumentCatalogPage,
+  readMedicalDocumentCatalogSource,
+} from './recentSourcePage';
 export type { RecentSourceCursor, RecentSourceRow } from './recentSourcePage';
 export { createRecordRepository } from './repository';
 export {

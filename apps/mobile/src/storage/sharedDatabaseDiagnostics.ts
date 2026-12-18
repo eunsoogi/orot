@@ -4,6 +4,7 @@ import {
   providerDiagnostic,
 } from '../providers/diagnostics';
 import { noteOverviewSqlFailure } from './overviewReadTrace';
+import { withObservedTransactionOwner } from './guardedRecordTransaction';
 
 type SqlFamily =
   | 'sql_schema'
@@ -105,7 +106,9 @@ export function observeSharedDatabase<T extends SqlDatabase>(database: T): T {
             key === 'execute' ? executeTransaction : forward(target, key),
         });
         // This boundary ends at callback settlement, before the driver's commit completes.
-        return observe('database_transaction', () => operation(observed));
+        return withObservedTransactionOwner(tx, observed, () =>
+          observe('database_transaction', () => operation(observed)),
+        );
       });
     } catch (error) {
       if (!admitted) report('database_transaction_wait', 'failed');
