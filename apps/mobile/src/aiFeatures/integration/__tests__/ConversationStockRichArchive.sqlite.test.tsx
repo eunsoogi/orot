@@ -24,6 +24,11 @@ import {
 } from '../testSupport/featureServiceFixtures';
 import { createMountedShortcutRoundTrip } from '../testSupport/mountedShortcutRoundTrip';
 
+import {
+  syntheticPlanCatalog,
+  syntheticPlanCredential,
+} from '../testSupport/syntheticPlanCatalog';
+
 jest.mock('../conversationNativeSelectionWitness');
 const answer = '실내\n**물병**\n야외\n모자';
 const frames = [
@@ -108,6 +113,8 @@ test('stock rich Plan tabs and app notice reopen from the same protected reply',
     hasDirectPlanAccess: true,
     requiresSignIn: false,
   };
+  syntheticPlanCredential();
+  syntheticPlanCatalog(account.issuedClientID, () => [model]);
   const createPlan = jest
     .spyOn(openAI, 'createOpenAIPlanProvider')
     .mockReturnValue(provider);

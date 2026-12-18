@@ -14,6 +14,7 @@ jest.mock('../../../voiceSettings/voiceSettingsStore', () => ({
     accountStatus: jest.fn(),
     accountRevisionMatches: jest.fn(),
     classificationCredentials: jest.fn(),
+    loadMenuResponsesCatalogProof: jest.fn(),
   },
 }));
 
@@ -38,6 +39,7 @@ function setup() {
   const cancel = jest.fn();
   const accountCurrent = jest.fn(() => true);
   const credentialCurrent = jest.fn(() => true);
+  const catalogCurrent = jest.fn(() => true);
   let invalidate = () => {};
   jest.mocked(optionalNativeModule).mockReturnValue({ postMealPhotos, cancel });
   jest
@@ -49,6 +51,12 @@ function setup() {
   jest
     .mocked(voiceSettingsStore.classificationCredentials)
     .mockResolvedValue('not-a-real-key');
+  jest
+    .mocked(voiceSettingsStore.loadMenuResponsesCatalogProof)
+    .mockResolvedValue({
+      ids: [selected.modelId],
+      isCurrent: id => id === selected.modelId && catalogCurrent(),
+    });
   jest.mocked(settingsConsentCredential).mockResolvedValue({
     epoch: 'synthetic-only',
     isCurrent: credentialCurrent,
@@ -65,6 +73,7 @@ function setup() {
     cancel,
     accountCurrent,
     credentialCurrent,
+    catalogCurrent,
     invalidate: () => invalidate(),
   };
 }
@@ -169,5 +178,17 @@ test('malformed choices never become judgments and provider refusal stays refusa
   expect(await target.send(sendInput())).toEqual({
     status: 'failed',
     reason: 'refused',
+  });
+});
+
+test('the held Diet route retires when its successful catalog no longer has the model', async () => {
+  const f = setup();
+  const ready = await resolved();
+  f.catalogCurrent.mockReturnValue(false);
+  expect(await ready.send(sendInput())).not.toMatchObject({ status: 'text' });
+  expect(voiceSettingsStore.classificationCredentials).not.toHaveBeenCalled();
+  expect(f.postMealPhotos).not.toHaveBeenCalled();
+  expect(await resolveMealPhotoDecisions(selected, () => true)).toEqual({
+    status: 'unavailable',
   });
 });

@@ -20,6 +20,7 @@ import { apiKeyProviderDescriptor } from '../apiKeyProviderRegistry';
 import type { ApiKeyProviderId } from '../apiKeyProviderTypes';
 import {
   syntheticApiHttp,
+  syntheticAnthropicModel,
   syntheticKeychain,
 } from '../testSupport/syntheticApiHttp';
 
@@ -47,13 +48,12 @@ function buildOption(
     id === 'anthropic-api'
       ? {
           data: [
-            {
-              id: 'claude-synthetic-vision-search',
+            syntheticAnthropicModel('claude-synthetic-vision-search', {
               capabilities: {
                 image_input: { supported: true },
                 server_tools: { web_search: { supported: true } },
               },
-            },
+            }),
           ],
         }
       : {

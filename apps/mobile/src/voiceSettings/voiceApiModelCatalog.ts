@@ -1,3 +1,9 @@
+import {
+  modelLifecycleDates,
+  shutdownHasTakenEffect,
+  type ModelShutdownDates,
+} from '../providers/openAiResponses/openAiModelLifecycle';
+
 /** Explicit catalog refresh only. Account access stays in the device credential store. */
 export async function discoverApiModels(
   signal: AbortSignal,
@@ -5,7 +11,11 @@ export async function discoverApiModels(
   isCurrent: (revision: number) => Promise<boolean>,
   validModelId = (id: unknown): id is string =>
     typeof id === 'string' && /^[a-zA-Z0-9._-]{1,200}$/.test(id),
-): Promise<{ revision: number; ids: string[] }> {
+): Promise<{
+  revision: number;
+  ids: string[];
+  shutdownDates?: ModelShutdownDates;
+}> {
   const { revision, apiKey } = await snapshot();
   const value = { apiKey };
   if (signal.aborted || !(await isCurrent(revision)))
@@ -15,7 +25,7 @@ export async function discoverApiModels(
     throw new Error('access');
   let response: Response;
   try {
-    const options: RequestInit = {
+    const options: RequestInit & { redirect: 'error' } = {
       headers: { Authorization: `Bearer ${value.apiKey}` },
       signal,
       redirect: 'error',
@@ -40,7 +50,7 @@ export async function discoverApiModels(
     onAbort = () => reject(new Error('network'));
     signal.addEventListener('abort', onAbort, { once: true });
   });
-  let payload: { data?: { id?: unknown }[] };
+  let payload: { data?: { id?: unknown; shutdown_date?: unknown }[] };
   try {
     payload = await Promise.race([response.json(), cancelled]);
   } catch {
@@ -51,12 +61,23 @@ export async function discoverApiModels(
   if (signal.aborted) throw new Error('network');
   if (!Array.isArray(payload?.data)) throw new Error('invalid');
   if (!(await isCurrent(revision))) throw new Error('account-changed');
+  const entries = payload.data.flatMap(item =>
+    validModelId(item?.id) ? [[item.id, item.shutdown_date] as const] : [],
+  );
+  const ids = [...new Set(entries.map(([id]) => id))];
+  const lifecycle = modelLifecycleDates(entries);
+  const current = ids.filter(
+    id =>
+      !lifecycle.invalid.has(id) &&
+      !shutdownHasTakenEffect(lifecycle.dates.get(id)),
+  );
+  const shutdownDates = current.flatMap(id => {
+    const date = lifecycle.dates.get(id);
+    return date ? [[id, date] as const] : [];
+  });
   return {
     revision,
-    ids: [
-      ...new Set(
-        payload.data.flatMap(item => (validModelId(item?.id) ? [item.id] : [])),
-      ),
-    ],
+    ids: current,
+    ...(shutdownDates.length ? { shutdownDates } : {}),
   };
 }
