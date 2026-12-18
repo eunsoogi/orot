@@ -85,10 +85,10 @@ export async function loadGoogleAccountCatalog(
   };
   if (!ticket.current()) return cancelled;
   if (!result.ok) {
-    // A verified auth denial is not a transient catalog outage. Withdraw only
-    // this account's general catalog; the dedicated Decisions proof stays separate.
+    // Both routes depend on this same credential and explicit catalog call.
+    // A confirmed denial withdraws both receipts without admitting partial rows.
     if (result.kind === 'invalid-key' || result.kind === 'permission')
-      await ticket.remember([]);
+      await Promise.all([ticket.remember([]), decisions.withdraw()]);
     if (!ticket.current()) return cancelled;
     return cached(descriptor, credential, {
       status: 'failed',

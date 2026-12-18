@@ -116,8 +116,8 @@ function store(body: string) {
   });
 }
 
-/** Only a complete explicit list can replace this account's exact choice rows.
- * A superseded receipt is fenced locally and rolled back in the same queue. */
+/** Only a complete explicit list can publish positive choice rows. A confirmed
+ * provider denial withdraws them. Both are fenced by this refresh ticket. */
 export function beginGeminiDecisionCatalogRefresh(
   credential: ApiKeyConsentCredential,
   signal?: AbortSignal,
@@ -147,6 +147,7 @@ export function beginGeminiDecisionCatalogRefresh(
         ? Promise.resolve()
         : publishRows(credential, [...rows.values()], current);
     },
+    withdraw: () => publishRows(credential, [], current),
   };
 }
 

@@ -1,6 +1,11 @@
 import { apiKeyProviderDescriptor } from '../../apiKeyProviderRegistry';
 import { loadApiKeyCatalogOptions } from '../../apiKeySelectionOptions';
 import type { ApiKeyCredentialStore } from '../../apiKeyCredentialStore';
+import type {
+  ApiHttpResponse,
+  ApiHttpTransport,
+} from '../../apiKeyProviderTypes';
+import { deferred } from '../../../../../test-support/deferred';
 import {
   readGeminiDecisionCatalog,
   readGeminiDecisionCatalogRows,
@@ -28,6 +33,40 @@ const store = () => {
   } as Pick<ApiKeyCredentialStore, 'consentCredential' | 'requestKey'>;
 };
 const storeFor = () => store() as ApiKeyCredentialStore;
+const models = (...ids: string[]) =>
+  ids.map(model => ({
+    name: 'models/' + model,
+    supportedGenerationMethods: ['generateContent'],
+  }));
+const validCatalog = (model = id): ApiHttpResponse => ({
+  status: 200,
+  json: { models: models(model, 'gemini-4-carbon') },
+});
+const invalidKey: ApiHttpResponse = {
+  status: 400,
+  json: { error: { details: [{ reason: 'API_KEY_INVALID' }] } },
+};
+const noPermission: ApiHttpResponse = {
+  status: 403,
+  json: { error: { status: 'PERMISSION_DENIED' } },
+};
+const refresh = (transport: ApiHttpTransport) =>
+  loadApiKeyCatalogOptions(gemini, {
+    storeFor,
+    transport,
+    explicitRefreshProvider: gemini.id,
+  });
+
+async function deferredRefresh() {
+  const requested = deferred();
+  const response = deferred<ApiHttpResponse>();
+  const pending = refresh(() => {
+    requested.resolve();
+    return response.promise;
+  });
+  await requested.promise;
+  return { pending, complete: response.resolve };
+}
 
 test('only explicit Gemini refresh records exactly returned rows before the GenerateContent filter, with same-key retention', async () => {
   const key = (await store().consentCredential())!;
@@ -90,11 +129,6 @@ test('retains both exact Decision versions across complete pages without routing
   activeEpoch = 'c'.repeat(64);
   const key = await store().consentCredential();
   if (!key) throw new Error('Missing synthetic credential');
-  const models = (...ids: string[]) =>
-    ids.map(model => ({
-      name: 'models/' + model,
-      supportedGenerationMethods: ['generateContent'],
-    }));
   const list = jest
     .fn()
     .mockResolvedValueOnce({
@@ -132,4 +166,65 @@ test('retains both exact Decision versions across complete pages without routing
     await readGeminiDecisionCatalog(key, 'gemini-decision-1'),
   ).toBeUndefined();
   expect((await readGeminiDecisionCatalog(key, id))?.row.id).toBe(id);
+});
+
+test.each([
+  { kind: 'invalid-key', denial: invalidKey },
+  { kind: 'permission', denial: noPermission },
+])('revokes Decisions on $kind after page one', async ({ kind, denial }) => {
+  activeEpoch = 'd'.repeat(64);
+  const key = (await store().consentCredential())!;
+  await refresh(async () => validCatalog());
+  const prior = await readGeminiDecisionCatalog(key);
+  expect(prior?.isCurrent()).toBe(true);
+  const paged = jest
+    .fn()
+    .mockResolvedValueOnce({
+      status: 200,
+      json: { models: models(id), nextPageToken: 'synthetic-next' },
+    })
+    .mockResolvedValueOnce(denial);
+  expect(await refresh(paged)).toEqual({
+    state: { status: 'failed', kind },
+    options: [],
+  });
+  expect(paged).toHaveBeenCalledTimes(2);
+  expect(prior?.isCurrent()).toBe(false);
+  expect(await readGeminiDecisionCatalog(key)).toBeUndefined();
+  expect((await readGeminiDecisionCatalogRows(key))?.rows).toEqual([]);
+});
+
+test('an older successful refresh cannot restore Decisions after the newer invalid-key result', async () => {
+  activeEpoch = 'e'.repeat(64);
+  const key = (await store().consentCredential())!;
+  await refresh(async () => validCatalog());
+  const older = await deferredRefresh();
+  expect((await refresh(async () => invalidKey)).state).toEqual({
+    status: 'failed',
+    kind: 'invalid-key',
+  });
+  older.complete(validCatalog());
+  expect((await older.pending).state).toEqual({
+    status: 'failed',
+    kind: 'cancelled',
+  });
+  expect(await readGeminiDecisionCatalog(key)).toBeUndefined();
+});
+
+test('an older denial cannot withdraw the newer eligible Decisions catalog', async () => {
+  activeEpoch = 'f'.repeat(64);
+  const key = (await store().consentCredential())!;
+  const older = await deferredRefresh();
+  await refresh(async () => validCatalog('gemini-decision-1'));
+  const newest = await readGeminiDecisionCatalog(key, 'gemini-decision-1');
+  expect(newest?.isCurrent()).toBe(true);
+  older.complete(noPermission);
+  expect((await older.pending).state).toEqual({
+    status: 'failed',
+    kind: 'cancelled',
+  });
+  expect(newest?.isCurrent()).toBe(true);
+  expect(
+    (await readGeminiDecisionCatalogRows(key))?.rows.map(row => row.id),
+  ).toEqual(['gemini-decision-1']);
 });
