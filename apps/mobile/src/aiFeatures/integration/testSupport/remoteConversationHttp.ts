@@ -12,7 +12,10 @@ import {
   loadApiKeyCatalogOptions,
   loadSavedApiKeyOption,
 } from '../../../providers/apiKey/apiKeySelectionOptions';
-import { syntheticApiHttp } from '../../../providers/apiKey/testSupport/syntheticApiHttp';
+import {
+  syntheticAnthropicModel,
+  syntheticApiHttp,
+} from '../../../providers/apiKey/testSupport/syntheticApiHttp';
 import { KeychainProviderSelectionStore } from '../../../providers/selection/keychainSelectionStore';
 import { rememberTextModel } from '../../../providers/selection/savedTextModel';
 import type { PromptSession } from '../../../storage/testSupport/promptCheckpointSessions';
@@ -28,11 +31,24 @@ const answer = JSON.stringify({
   citations: [],
 });
 
+/** Fixture-only identities that are valid in each vendor's stock capability policy. */
+export function remoteConversationFixtureModel(
+  vendor: Vendor,
+  alternate = false,
+) {
+  if (vendor.id === 'anthropic-api')
+    return alternate ? 'synthetic-b' : 'synthetic-a';
+  return alternate ? 'gemini-3.8-flash' : 'gemini-3.6-flash';
+}
+
 export function catalogEntry(vendor: Vendor, id: string, limit: unknown) {
   return vendor.id === 'anthropic-api'
     ? {
         data: [
-          { id, ...(limit === undefined ? {} : { max_input_tokens: limit }) },
+          syntheticAnthropicModel(
+            id,
+            limit === undefined ? {} : { max_input_tokens: limit },
+          ),
         ],
       }
     : {
@@ -50,7 +66,7 @@ export function catalogEntry(vendor: Vendor, id: string, limit: unknown) {
 export async function chooseApiModel(
   vendor: Vendor,
   limit: unknown,
-  id = 'synthetic-a',
+  id = remoteConversationFixtureModel(vendor),
 ) {
   const selectionStore = new KeychainProviderSelectionStore();
   const selection = { providerId: vendor.id, modelId: id };
@@ -60,9 +76,11 @@ export async function chooseApiModel(
   });
   const loaded = await loadApiKeyCatalogOptions(vendor, {
     transport: list.transport,
+    explicitRefreshProvider: vendor.id,
   });
   expect(list.requests.map(request => request.method)).toEqual(['GET']);
-  expect(loaded.options).toHaveLength(1);
+  expect(loaded.state).toEqual({ status: 'ready' });
+  expect(loaded.options.map(option => option.modelId)).toEqual([id]);
   await selectionStore.save(selection);
   await rememberTextModel(selectionStore, loaded.options[0]!, () => true);
   return selectionStore;

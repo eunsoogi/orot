@@ -1,4 +1,3 @@
-import { getGenericPassword, setGenericPassword } from 'react-native-keychain';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import {
   createConsentAuthority,
@@ -25,6 +24,7 @@ import {
 } from '../liveResponsesSettingsIdentity';
 import { reviewLiveResponsesAggregate } from '../reviewLiveResponsesAggregate';
 import { captureLegacyVoicePairRollback } from '../captureLegacyVoicePairRollback';
+import { openAiCatalogRefreshFixture } from '../testSupport/openAiCatalogRefreshFixture';
 import {
   liveVoiceModelId,
   liveVoiceProviderId,
@@ -38,13 +38,19 @@ jest.mock('../../storage/settingsConsentRepository', () => ({
 }));
 jest.mock('../voiceSettingsStore', () => ({
   voiceSettingsStore: {
+    accountStatus: jest.fn(),
+    accountRevisionMatches: jest.fn(),
+    loadMenuResponsesCatalogProof: jest.fn(),
+    refreshMenuResponsesCatalog: jest.fn(),
     liveCredentials: jest.fn(),
     loadCommittedVoicePair: jest.fn(),
   },
 }));
-jest.mock('react-native-keychain', () =>
-  require('../../../test-support/keychainMock').writableKeychainMock('device'),
-);
+jest.mock('react-native-keychain', () => {
+  const { items, module } =
+    require('../../../test-support/keychainMock').syntheticKeychain();
+  return { ...module, fixtureItems: items };
+});
 const epoch = 'a'.repeat(64);
 const old = 'b'.repeat(64);
 const voice = 'c'.repeat(64);
@@ -90,18 +96,7 @@ test('old exact receipt never grants headless scope; fresh reviewed settings com
     apiKey: 'synthetic',
     credentialEpoch: epoch,
   });
-  const keychain = new Map<string, { username: string; password: string }>();
-  jest
-    .mocked(getGenericPassword)
-    .mockImplementation(
-      async options => (keychain.get(options?.service ?? '') as never) || false,
-    );
-  jest
-    .mocked(setGenericPassword)
-    .mockImplementation(async (username, password, options) => {
-      keychain.set(options?.service ?? '', { username, password });
-      return { service: '', storage: 'synthetic' } as never;
-    });
+  const { fixtureItems: keychain } = jest.requireMock('react-native-keychain');
   try {
     await writeBinding(binding(old, epoch, 'gpt-6-sol'));
     await store.stage('voice-responses', old + '-model', {
@@ -115,11 +110,8 @@ test('old exact receipt never grants headless scope; fresh reviewed settings com
     expect(before).not.toHaveProperty('aggregatePolicy');
     const signal = new AbortController().signal;
     let current = true;
-    const request = {
-      backend: 'gpt-6-sol' as const,
-      signal,
-      current: () => current,
-    };
+    const backend = 'gpt-6-sol' as const;
+    const request = { backend, signal, current: () => current };
     const approved = jest.fn(async () => true);
     const save = (
       reviewedAggregate: NonNullable<
@@ -172,7 +164,17 @@ test('old exact receipt never grants headless scope; fresh reviewed settings com
     await expect(save(reviewed!)).rejects.toThrow(
       'Fresh Live aggregate settings review required',
     );
+    // The legacy receipt does not create an account's model catalog.
+    const revision = 1;
+    const ports = jest.mocked(voiceSettingsStore);
+    ports.accountStatus.mockResolvedValue({ connected: true, revision });
+    ports.accountRevisionMatches.mockImplementation(rev => rev === revision);
+    const list = openAiCatalogRefreshFixture(voiceSettingsStore, {
+      revision,
+      ids: [liveVoiceModelId, request.backend],
+    });
     const active = await loadLiveResponsesSettings(epoch, 'tool-reproof');
+    expect(list).not.toHaveBeenCalled();
     if (active.kind !== 'active')
       throw new Error('Expected current v2 settings.');
     expect(active.nativeGrant.scope).toBe(

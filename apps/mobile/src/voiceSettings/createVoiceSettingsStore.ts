@@ -64,7 +64,6 @@ export function createVoiceSettingsStore(input: {
       throw new Error('Unavailable');
     return value.apiKey;
   }
-
   const paired = createVoicePairSettingsAdapter({
     read,
     write,
@@ -226,6 +225,7 @@ export function createVoiceSettingsStore(input: {
     /** The photo adapter calls this only after a current Menu grant and catalog proof. */
     responsesCredentials: readOwnedApiKey,
     loadMenuResponsesCatalog: menuCatalog.loadDisplayModelCatalog,
+    loadMenuResponsesCatalogProof: menuCatalog.loadDisplayModelCatalogProof,
     async refreshMenuResponsesCatalog(
       signal: AbortSignal,
       current: () => boolean,

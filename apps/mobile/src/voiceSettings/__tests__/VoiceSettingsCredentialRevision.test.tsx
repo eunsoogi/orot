@@ -1,6 +1,7 @@
 import '../../../test-support/mocks/safeArea';
 import '../../../test-support/mocks/liveVoiceRuntime';
 import '../testSupport/mockVoiceSettingsStore';
+import { openAiCatalogRefreshFixture } from '../testSupport/openAiCatalogRefreshFixture';
 import {
   act,
   fireEvent,
@@ -61,6 +62,14 @@ function InjectedPanel({ voice }: { voice: ModelSettingsServices['voice'] }) {
 }
 beforeEach(() => {
   jest.clearAllMocks();
+  openAiCatalogRefreshFixture(
+    voiceSettingsStore,
+    undefined,
+    jest.mocked(voiceSettingsStore.discoverModels),
+  );
+  jest
+    .mocked(voiceSettingsStore.accountRevisionMatches)
+    .mockImplementation(revision => revision === 1);
   jest.mocked(voiceSettingsStore.load).mockResolvedValue({
     mode: 'openai-api',
     model: 'gpt-live-1.1',

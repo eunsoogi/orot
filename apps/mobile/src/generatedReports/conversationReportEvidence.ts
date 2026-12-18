@@ -16,7 +16,7 @@ import { projectSavedArchivedCitations } from '../ragConversation/savedArchivedC
 import {
   parseSavedMedicalDocumentContext,
   savedMedicalDocumentLabel,
-  savedMedicalDocumentNotices,
+  savedMedicalDocumentNoticeFields,
 } from './medicalDocumentReportDisplay';
 import type { ConversationArtifact } from '../storage/conversationArtifactTypes';
 import { createConversationArtifactStorage } from '../storage/conversationArtifactStorage';
@@ -207,10 +207,9 @@ export function projectSavedPossibilitySources(
   sessionVersion: number,
 ): Pick<
   ConversationGeneratedReportDetail,
-  'documentNotices' | 'conversationSources'
+  'documentNotices' | 'documentPartialPageNotices' | 'conversationSources'
 > {
   const documents = parseSavedMedicalDocumentContext(saved.medicalDocuments);
-  const documentNotices = savedMedicalDocumentNotices(documents);
   const matches = new Map<string, number>();
   for (const source of saved.sources) {
     if (isConversationPhotoSource(source)) continue;
@@ -231,7 +230,7 @@ export function projectSavedPossibilitySources(
     );
   });
   return {
-    ...(documentNotices.length ? { documentNotices } : {}),
+    ...savedMedicalDocumentNoticeFields(documents),
     ...(citations.length
       ? {
           conversationSources: {

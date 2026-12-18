@@ -35,6 +35,7 @@ import { runDefaultPublicSearch } from '../../../aiFeatures/integration/defaultP
 import { finishRagConversation } from '../../../aiFeatures/integration/finishRagConversation';
 import { providerSelectionStore } from '../keychainSelectionStore';
 import ProviderSelectionScreen from '../ProviderSelectionScreen';
+import type { ProviderSelectionOption } from '../types';
 jest.mock('react-native-keychain', () => ({
   ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'synthetic' },
   STORAGE_TYPE: { RSA: 'KeystoreRSAECB' },
@@ -165,10 +166,13 @@ export function openSavedWebSettingsFixture(
         ? selected
         : { status: 'selection-required' },
     );
-  const selectionView = (feature = false) => (
+  const selectionView = (
+    feature = false,
+    catalogOption: ProviderSelectionOption = option,
+  ) => (
     <ProviderSelectionScreen
       presentation={feature ? 'feature' : 'settings-provider'}
-      options={[option]}
+      options={[catalogOption]}
       requirements={{ inputTypes: ['text'], toolCalling: true }}
       selectionStore={providerSelectionStore}
       onSelectionCommitted={commit}

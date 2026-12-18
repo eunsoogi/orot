@@ -1,3 +1,5 @@
+import { isConversationResponsesOptionCurrent } from '../../providers/openAiResponses/openAiResponsesCatalogPolicy';
+import { apiKeyCatalogOptionCurrent } from '../../providers/apiKey/apiKeySelectionOptions';
 import { apiKeyRecipientDisplayName } from '../../providers/apiKey/apiKeyProviderRegistry';
 import { canDiscloseAnalysisPhoto } from './analysisPhotoScope';
 import type { ReviewedModelInputs } from './settingsConsentCatalog';
@@ -160,7 +162,9 @@ export function useModelSettingsReview(
       latest.current.key === key &&
       pending.current === controller &&
       !controller.signal.aborted &&
-      witness();
+      witness() &&
+      apiKeyCatalogOptionCurrent(option) &&
+      isConversationResponsesOptionCurrent(option);
     try {
       const calendar =
         enabled && slot === 'conversation'
