@@ -14,13 +14,10 @@ import { createSummaryArtifactDiscovery } from '../summaryArtifactDiscovery';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import * as today from '../dailyReportTodayIdentity';
 
-export async function expectDailyReportPrivateModelReaders(
+export function dailyPrivateReaderData(
   database: SqlDatabase,
-  saved: Extract<DailyReportLookup, { status: 'saved' }>,
-  artifactId: string,
-  lease: { id: string; version: number },
-) {
-  const data: AiFeatureLocalData = {
+): AiFeatureLocalData {
+  return {
     ...createLocalEvidenceData(database),
     repository: createLocalHealthEvidenceRepository(database),
     loadMemoryRecords: async () => [],
@@ -34,6 +31,15 @@ export async function expectDailyReportPrivateModelReaders(
       },
     },
   };
+}
+
+export async function expectDailyReportPrivateModelReaders(
+  database: SqlDatabase,
+  saved: Extract<DailyReportLookup, { status: 'saved' }>,
+  artifactId: string,
+  lease: { id: string; version: number },
+) {
+  const data = dailyPrivateReaderData(database);
   const registry = new LocalEvidenceReferenceRegistry();
   const discover = createSummaryArtifactDiscovery({
     database,
@@ -106,7 +112,7 @@ export async function expectDailyReportPrivateModelReaders(
       }),
     ).toBe(true);
     const catalog = await generatedMaterialSelection(guarded, () => true);
-    const row = catalog?.rows.find(row => row.kind === 'daily');
+    const row = catalog?.rows.find(entry => entry.kind === 'daily');
     if (!row) throw new Error('Expected authorized Daily bookmark.');
     const picked = await catalog?.pick(row);
     const material = await picked?.read();

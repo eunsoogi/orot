@@ -5,9 +5,6 @@ import { withMigratedDatabase } from '../../../../test-support/withMigratedDatab
 import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { createDailyReportCalendarWindow } from '../../../healthEvidence/healthContext/dailyReportWindow';
-import { createLocalEvidenceData } from '../../../healthEvidence/localEvidenceData';
-import { createLocalHealthEvidenceRepository } from '../../../healthEvidence/localEvidenceRepository';
-import type { AiFeatureLocalData } from '../localData';
 import { createDailyReportDeadlineContext } from '../dailyReportDeadline';
 import { generateDailyReportWithCalendar } from '../dailyReportGenerationRun';
 import { dailyReportSupplement } from '../dailyReportSupplement';
@@ -32,6 +29,11 @@ import {
   selectedReportProvider,
 } from '../testSupport/dailyReportFailureStageFixtures';
 
+import {
+  dailyPrivateReaderData,
+  expectDailyReportPrivateModelReaders,
+} from '../testSupport/expectDailyReportPrivateModelReaders';
+
 function visibleReport(
   report: NonNullable<ReturnType<typeof parseConversationReport>>,
 ) {
@@ -43,7 +45,6 @@ function visibleReport(
     })),
   };
 }
-import { expectDailyReportPrivateModelReaders } from '../testSupport/expectDailyReportPrivateModelReaders';
 
 test('a real saved Daily local-nutrition line must not enter the next prompt', async () => {
   const now = () => '2035-01-01T12:00:00.000Z';
@@ -61,20 +62,7 @@ test('a real saved Daily local-nutrition line must not enter the next prompt', a
     const reports = createDailyReportStorage(database);
     const provider = reportProvider();
     const generate = jest.spyOn(provider, 'generate');
-    const data: AiFeatureLocalData = {
-      ...createLocalEvidenceData(database),
-      repository: createLocalHealthEvidenceRepository(database),
-      loadMemoryRecords: async () => [],
-      memoryStorage: { listRecords: async () => [] },
-      rag: {
-        index: async () => {
-          throw new Error('Daily reader must not index.');
-        },
-        search: async () => {
-          throw new Error('Daily reader must not search the embedding cache.');
-        },
-      },
-    };
+    const data = dailyPrivateReaderData(database);
     const result = await generateDailyReportWithCalendar(
       {
         data,
