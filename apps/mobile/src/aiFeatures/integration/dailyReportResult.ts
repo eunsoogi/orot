@@ -6,6 +6,7 @@ import type { selectCurrentDailyReportFacts } from './dailyReportCurrentSelectio
 import { dailyReportAnalysis, reportObservations } from './dailyReportAnalysis';
 import { reportModelClaims } from './dailyReportModelAnalysis';
 import {
+  dailyReportMealCitations,
   dailyReportRevision,
   withDailyReportSupplement,
   type DailyReportSupplement,
@@ -58,7 +59,12 @@ export function dailyReportResult(
     schemaVersion: 1 as const,
     identity: context.identity,
     generatedAt,
-    observations: reportObservations(facts, required, selection.indexes),
+    observations: [
+      ...reportObservations(facts, required, selection.indexes).filter(
+        item => !item.sourceReferences.every(ref => ref.source === 'meal'),
+      ),
+      ...dailyReportMealCitations(supplement),
+    ],
     // Save dated facts and app-only notices without sending those notices.
     supportedContext: withDailyReportSupplement(
       dailyReportAnalysis(

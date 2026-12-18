@@ -10,6 +10,28 @@ import {
   type WorkoutPeriod,
 } from './workoutPeriodCohort';
 import { workoutReadDiagnostics } from './workoutReadDiagnostics';
+import type { WorkoutPeriodResult } from './workoutPeriodNativeRead';
+import type { HealthMetricReadState } from './healthMetricReadOwner';
+
+export type RecordsWorkoutMonthState = HealthMetricReadState<
+  Extract<WorkoutPeriodResult, { status: 'available' }>
+>;
+
+function recordsWorkoutStorage() {
+  return require('../storage/secureDatabase') as typeof import('../storage/secureDatabase');
+}
+
+export function openRecordsWorkoutDatabase() {
+  return workoutReadDiagnostics('records').observe(
+    'database',
+    recordsWorkoutStorage().openLocalAgentMemoryDatabase,
+  );
+}
+
+export function recordsWorkoutDatabaseOwner(database: SqlDatabase) {
+  const storage = recordsWorkoutStorage();
+  return () => storage.isCurrentLocalAgentMemoryDatabase(database);
+}
 
 /** Retry cannot introduce new authority. The visible month remains on its
  * original database, time zone and complete protected SQL cohort. */

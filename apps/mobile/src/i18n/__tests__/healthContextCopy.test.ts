@@ -19,6 +19,8 @@ test('health context labels resolve without exposing catalog keys', () => {
     other: 3,
     days: 4,
     minutes: 12.5,
+    value: '77 BPM',
+    change: '+1.5 mmHg',
   };
   for (const [key, value] of Object.entries(healthContextCopyKo)) {
     expect(t(key as keyof typeof healthContextCopyKo, values)).toBe(

@@ -1,3 +1,10 @@
+import { readMealPeriod } from '@orot/storage';
+import { mealModelFact } from '../../healthEvidence/mealRecordEvidence';
+import {
+  dailyMealRevision,
+  dailyMealNutritionRevisionHasDates,
+  isDailyMealNutritionRevision,
+} from './dailyReportMealNutrition';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import type { VisitQuestionConversationSource } from '@orot/domain';
 import { readConversationEvidenceSource } from '../../agent/visitQuestions/conversationSources';
@@ -53,9 +60,56 @@ function descriptor({ record, text }: Row): VisitQuestionConversationSource {
   };
 }
 
-/** Metadata-only preflight: this never invokes the returned photo loader. */
-export function inspectDailySupplementRow(row: Row, signal: AbortSignal) {
-  return readConversationEvidenceSource(descriptor(row), signal);
+/** Open a new numerical claim only from the exact meal and nutrient snapshot.
+ * Legacy names-only descriptors retain the shared Conversation reader. */
+export async function inspectDailySupplementRow(
+  row: Row,
+  signal: AbortSignal,
+): Promise<EvidenceSourceReadResult> {
+  const source = descriptor(row);
+  if (
+    source.kind !== 'meal_record' ||
+    !isDailyMealNutritionRevision(source.revision)
+  )
+    return readConversationEvidenceSource(source, signal);
+  if (signal.aborted) return { status: 'unavailable' };
+  try {
+    const instant = Date.parse(source.occurredAt);
+    if (!Number.isFinite(instant)) return { status: 'missing' };
+    const { openLocalAgentMemoryDatabase } =
+      require('../../storage/secureDatabase') as typeof import('../../storage/secureDatabase');
+    const database = await openLocalAgentMemoryDatabase();
+    if (signal.aborted) return { status: 'unavailable' };
+    const { records } = await readMealPeriod(
+      database,
+      {
+        fromInclusive: new Date(instant).toISOString(),
+        toExclusive: new Date(instant + 1).toISOString(),
+        limit: 20,
+      },
+      true,
+    );
+    if (signal.aborted) return { status: 'unavailable' };
+    const record = records.find(item => item.id === source.id);
+    if (!record?.nutrition) return { status: 'missing' };
+    const dates = dailyMealNutritionRevisionHasDates(source.revision)
+      ? record.localDates
+      : undefined;
+    if (dailyMealNutritionRevisionHasDates(source.revision) && !dates)
+      return { status: 'missing' };
+    const meal = mealModelFact(record);
+    if (
+      dailyMealRevision(meal, record.occurredAt, record.nutrition, dates) !==
+      source.revision
+    )
+      return { status: 'missing' };
+    return {
+      status: 'available',
+      document: { sourceKind: 'conversation_evidence', source, meal },
+    };
+  } catch {
+    return signal.aborted ? { status: 'unavailable' } : { status: 'missing' };
+  }
 }
 
 export async function openDailySupplementRow(
@@ -73,7 +127,7 @@ export async function openDailySupplementRow(
     !active.aborted &&
     owned();
   if (!(await admitted(signal))) return { status: 'missing' };
-  const result = await readConversationEvidenceSource(descriptor(row), signal);
+  const result = await inspectDailySupplementRow(row, signal);
   if (!(await admitted(signal))) return { status: 'missing' };
   if (
     result.status !== 'available' ||

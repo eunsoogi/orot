@@ -7,7 +7,7 @@ import {
   setup,
 } from '../../routes/overview/testSupport/overviewWorkoutCardHarness';
 import { notifyLocalDataCleared } from '../../storage/localDataClearEvents';
-import { notifyOverviewHeartRateImportCommitted } from '../workoutImportEvents';
+import { commitFixtureRecordsWorkoutWake } from '../testSupport/recordsObservedCommitFixture';
 import {
   chart,
   openWorkoutFilter,
@@ -35,7 +35,9 @@ test.each(['pending', 'typed-failure'] as const)(
     try {
       const view = await openWorkoutFilter();
       expect(await screen.findByLabelText(/120 BPM/)).toBeVisible();
-      await act(() => notifyOverviewHeartRateImportCommitted());
+      await act(() =>
+        commitFixtureRecordsWorkoutWake(lane.repository, 'heartRate'),
+      );
       if (mode === 'pending') await waitFor(() => expect(finish).toBeDefined());
       else expect(await chart().findByTestId(retry)).toBeVisible();
       expect(screen.getByLabelText(/120 BPM/)).toBeVisible();
