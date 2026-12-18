@@ -78,7 +78,7 @@ test.each(cases)(
       },
     });
     const original = provider.generate.bind(provider);
-    const generate: LanguageModelProvider['generate'] = async (...args) => {
+    const generate: LanguageModelProvider['generate'] = async request => {
       generates++;
       if (mode === 'retired') {
         controller.abort();
@@ -107,7 +107,7 @@ test.each(cases)(
           text: 'not JSON',
           toolCalls: [],
         });
-      return original(...args);
+      return original(request);
     };
     const stream: NonNullable<LanguageModelProvider['stream']> =
       async function* () {
