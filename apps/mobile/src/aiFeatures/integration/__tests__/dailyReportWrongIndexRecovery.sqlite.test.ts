@@ -92,7 +92,10 @@ test.each([
         expect(wire.nativeToolCalls[0]!.arguments).toEqual({
           index: wrongIndex,
         });
-        expect(wire.nativeTools).toHaveLength(3);
+        expect(wire.toolNames).toEqual([
+          'local-personal-records',
+          'local-medical-documents',
+        ]);
         if (mode === 'final')
           return {
             finishReason: 'complete',
@@ -145,7 +148,7 @@ test.each([
     const saved = await readAtomicReportPersistence(database, runId);
     expect(await readSources()).toEqual(originalSources);
     expect(generate).toHaveBeenCalledTimes(
-      quoted ? 6 : ['repeat', 'replay', 'final'].includes(mode) ? 2 : 1,
+      quoted ? 5 : ['repeat', 'replay', 'final'].includes(mode) ? 2 : 1,
     );
     const excerptReads = projections.mock.calls.filter(([, , facts]) =>
       facts.some(fact => fact.modelText === prefix + supplement),

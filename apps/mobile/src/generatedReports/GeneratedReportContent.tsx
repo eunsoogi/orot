@@ -169,6 +169,11 @@ export function GeneratedReportContent({
       {(detail.analysis || detail.dailyReport) && !sources ? (
         <AppText>{copy.sourceNavigationUnavailable}</AppText>
       ) : null}
+      {sources?.consulted && onOpenCitation ? (
+        <AppText accessibilityRole="header">
+          {t('ragConversation.possibility.consultedSources')}
+        </AppText>
+      ) : null}
       {sources && onOpenCitation ? (
         <ConversationSources
           testIDPrefix="generated-report-source"

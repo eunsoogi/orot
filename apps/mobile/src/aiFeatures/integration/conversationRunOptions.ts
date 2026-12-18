@@ -125,6 +125,8 @@ export function conversationRunRequest(input: {
         input.entryContext?.intent === 'possibilities' &&
         input.entryContext.entryKey !== 'restored',
       typedPossibilityReport: input.entryContext?.typedPossibilityReport,
+      fixedOverviewPossibility:
+        input.entryContext?.directOverviewPossibilityRequest,
       targetVisitEvidence: input.targetVisitEvidence,
       dailyReportEvidence: input.dailyReportEvidence,
       previousMessages: input.history.messages,

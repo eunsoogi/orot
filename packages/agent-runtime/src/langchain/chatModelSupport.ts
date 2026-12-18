@@ -40,3 +40,8 @@ export function nativeModelFailure(error: unknown): {
   const { code: errorCode, rejectedToolSchema } = error;
   return rejectedToolSchema ? { errorCode, rejectedToolSchema } : { errorCode };
 }
+
+/** Expose only the trusted invocation classification to feature workflows. */
+export function isNativeModelSafetyRefusal(error: unknown): boolean {
+  return nativeModelFailure(error).errorCode === 'safety_refusal';
+}
