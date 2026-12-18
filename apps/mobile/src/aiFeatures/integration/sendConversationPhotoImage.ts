@@ -1,7 +1,15 @@
-import { runImageAnalysisWorkflow } from '@orot/agent-runtime';
+import {
+  runImageAnalysisWorkflow,
+  type EvidenceReference,
+} from '@orot/agent-runtime';
 import { captureDirectPhotoGroup } from '@orot/model-runtime';
 import { conversationPhotoDelivery } from './conversationModelPhotoInput';
 import { sendPhotosThroughModel } from './photoModelSend';
+import {
+  mediaToolAnswer,
+  runOfferedMediaTools,
+} from './conversationMediaTurnDispatch';
+import type { ConversationMediaTools } from './conversationMediaToolSource';
 import type { SelectedAiResolution } from './provider';
 
 type PhotoSelection = Extract<SelectedAiResolution, { status: 'ready' }>;
@@ -13,7 +21,12 @@ export type ConversationPhotoImageDecision = Readonly<{
   transfer: 'image';
 }>;
 type Outcome =
-  | { status: 'answer'; text: string }
+  | {
+      status: 'answer';
+      text: string;
+      /** Sources a tool returned; absent for a turn without tool results. */
+      citations?: readonly EvidenceReference[];
+    }
   | { status: 'refused'; reason?: 'provider' }
   | { status: 'unsupported' | 'invalid' | 'cancelled' | 'unavailable' };
 
@@ -35,6 +48,12 @@ export function createConversationPhotoImageSend(input: {
     decision: ConversationPhotoImageDecision,
     signal: AbortSignal,
   ) => Promise<boolean>;
+  /** The typed turn's tools for this exact selection. Used only when the
+   * selected photo port can continue a turn without sending the photos again. */
+  readonly tools?: (
+    signal: AbortSignal,
+    toolTurns: boolean,
+  ) => Promise<ConversationMediaTools | null>;
 }): () => Promise<Outcome> {
   const {
     selected,
@@ -112,11 +131,39 @@ export function createConversationPhotoImageSend(input: {
           }
         },
         async analyze(jpegBase64s) {
+          const turns = route.port.toolTurns;
+          // A port without tool turns counts as a model that cannot call
+          // tools, so its offer is empty and the request stays the plain one.
+          const media = input.tools
+            ? await input.tools(signal, Boolean(turns))
+            : null;
+          if (!current()) return { status: 'cancelled' };
+          // The photos travel once, in `start`; later rounds carry only tool
+          // results. Without tool turns the request stays the plain one.
+          const toolTurn = runOfferedMediaTools(turns, media, {
+            text: prompt,
+            jpegBase64s,
+            signal,
+            isCurrent: current,
+            beforeNativeStart,
+          });
+          if (toolTurn) {
+            const reply = await toolTurn;
+            return reply.status === 'answer' ? mediaToolAnswer(reply) : reply;
+          }
           // Only the adapter knows the synchronous point after credential lookup
           // at which the scene owner can safely hand off the outgoing row.
+          // The plain request carries the offer, which is empty here.
+          const plain = {
+            prompt,
+            jpegBase64s,
+            signal,
+            isCurrent: current,
+            tools: media?.tools ?? [],
+          };
           const reply = await sendPhotosThroughModel(
             route.port,
-            { prompt, jpegBase64s, signal, isCurrent: current },
+            plain,
             beforeNativeStart,
           );
           if (reply.status === 'text')

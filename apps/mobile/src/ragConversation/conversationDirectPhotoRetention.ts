@@ -1,3 +1,4 @@
+import type { EvidenceReference } from '@orot/agent-runtime';
 import { conversationSessionErrorState } from './conversationSessionErrorState';
 import { createConversationDurableIdentity } from './conversationDurableIdentity';
 import type {
@@ -113,11 +114,16 @@ export function createConversationDirectPhotoRetention(
         });
       },
       async commit(
-        text: string,
+        /** The reply, with the sources of facts a tool returned in this turn. */
+        reply: {
+          readonly text: string;
+          readonly citations?: readonly EvidenceReference[];
+        },
         admitted: () => boolean,
         keepCaption = false,
         photoCount?: number,
       ) {
+        const { text, citations } = reply;
         const ownsReply = () => current() && ownsPending() && admitted();
         if (consumed || !ownsReply()) return false;
         consumed = true;
@@ -158,6 +164,7 @@ export function createConversationDirectPhotoRetention(
               directPhotoTurnId: id,
               directPhotoReply: true,
               overviewPlainFinal: true,
+              ...(citations?.length ? { citations } : {}),
             },
           ],
         });

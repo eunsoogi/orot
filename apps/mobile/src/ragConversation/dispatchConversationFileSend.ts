@@ -105,6 +105,16 @@ export async function dispatchConversationFileSend(input: {
         };
       },
       confirm: ports.confirm,
+      ...(store.mediaTools
+        ? {
+            tools: (toolSignal: AbortSignal, toolTurns: boolean) =>
+              store.mediaTools!({
+                selected: authorization.selected,
+                signal: toolSignal,
+                toolTurns,
+              }),
+          }
+        : {}),
     });
     outcome = await run();
     if (outcome.status === 'answer') {
@@ -113,7 +123,8 @@ export async function dispatchConversationFileSend(input: {
       return {
         status: 'answer' as const,
         answer: outcome.text,
-        citations: [],
+        // Sources of facts a tool returned, shown as in a typed turn.
+        citations: outcome.citations ?? [],
       };
     }
     if (outcome.status === 'unavailable') onConsumed();

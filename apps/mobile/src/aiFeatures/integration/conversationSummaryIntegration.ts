@@ -72,6 +72,7 @@ export function createConversationSummaryIntegration(input: {
             input.dependencies.selectedAi,
           ),
         loadSavedVisitQuestions: input.loadSavedVisitQuestions,
+        consent: input.consent,
         restoreHealthSummary: async reference =>
           restoreHealthSummary({
             reference,

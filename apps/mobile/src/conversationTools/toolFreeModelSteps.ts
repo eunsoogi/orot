@@ -123,16 +123,6 @@ export const modelStepsAwaitingTools: readonly (ToolFreeStep & {
     issue: 3968,
   },
   {
-    step: 'conversation photo answer',
-    module: integration + 'sendConversationPhotoImage.ts',
-    issue: 3970,
-  },
-  {
-    step: 'conversation file answer',
-    module: integration + 'sendConversationSelectedFile.ts',
-    issue: 3970,
-  },
-  {
     step: 'daily summary without local reads',
     // The feature selects this branch before the budget adapter forwards it.
     module: integration + 'dailyReportModel.ts',
