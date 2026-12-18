@@ -75,7 +75,7 @@ export async function selectDailyReportFacts(input: {
     : input.localDocumentTool;
   const provider = input.selected.provider;
   const request = dailyAnalysisRequest(
-    buildDailyReportModelRequest(input, !!localDocumentTool),
+    buildDailyReportModelRequest(input),
     provider,
   );
   const original = stableJson(request);

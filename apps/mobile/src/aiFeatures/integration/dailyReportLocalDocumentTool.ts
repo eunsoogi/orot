@@ -21,6 +21,7 @@ import type { DailyReportSnapshotResult } from '../../healthEvidence/healthConte
 import type { DailyReportCalendarWindow } from '../../healthEvidence/healthContext/dailyReportWindow';
 import { APPLE_FOUNDATION_MODEL_SELECTION_ID } from '../../providers/selection/options';
 import type { SelectedAiResolution } from './provider';
+import { withDailyReadGuidance } from './dailyReportModelPrompt';
 import type { ReportModelFact } from './dailyReportModelAnalysis';
 import type { DailyReportOpenNativeDocumentOwner } from './dailyReportTypes';
 import {
@@ -149,9 +150,10 @@ export function bindDailyReportLocalDocumentTool(input: {
           ),
           ...(correction === 'awaiting' ? [] : (links?.definitions() ?? [])),
         ];
+        const guided = withDailyReadGuidance(messages, tools.length);
         const offer: LanguageModelRequest = {
           ...request,
-          messages: compactSettledDailyLinkIds(messages, linkIds),
+          messages: compactSettledDailyLinkIds(guided, linkIds),
           ...(tools.length ? { tools } : {}),
         };
         const response = await dispatch(offer, signal, readCurrent);
