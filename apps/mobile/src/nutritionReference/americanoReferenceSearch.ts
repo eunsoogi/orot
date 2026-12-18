@@ -11,10 +11,39 @@ const brands = [
   },
 ] as const;
 
+/** Use the already verified aliases for a mistyped or reordered manual café query. */
+export function manualCafeManufacturer(terms: readonly string[]) {
+  for (const [index, token] of terms.entries()) {
+    for (const { manufacturer, aliases } of brands) {
+      if (!aliases.some(alias => alias === token)) continue;
+      // Compare whole input tokens. An alias must not absorb a longer producer.
+      const product = terms.filter((_, i) => i !== index).join('');
+      if (product) return { manufacturer, product };
+    }
+  }
+  return undefined;
+}
+
 const names = ['아메리카노', '카페아메리카노', 'americano', 'cafeamericano'];
 const iced = ['아이스', 'iced', 'ice'].flatMap(temperature =>
   names.flatMap(name => [`${temperature}${name}`, `${name}${temperature}`]),
 );
+
+/** Recover only a unique one-component typo in the existing iced aliases.
+ * The same literal manufacturer still has to be verified on the catalog row. */
+export function correctedManualIcedCafeQuery(
+  selection: Readonly<{ manufacturer: string; product: string }>,
+  spellingDistance: (left: string, right: string) => number,
+) {
+  const possible = iced.filter(
+    alias =>
+      alias.length === selection.product.length &&
+      spellingDistance(selection.product, alias) === 1,
+  );
+  return possible.length === 1
+    ? selection.manufacturer + possible[0]
+    : undefined;
+}
 
 /** Only recognized complete expressions opt in to expanded ranking.
  * Unknown brands and unrelated dishes use the unchanged general search. */

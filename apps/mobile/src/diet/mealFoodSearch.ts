@@ -3,10 +3,8 @@ import {
   NUTRITION_REFERENCE_RESULT_LIMIT,
   type NutritionReferenceKind,
 } from '../nutritionReference/nutritionReferenceQuery';
-import type {
-  NutritionReferenceFood,
-  NutritionReferenceSearch,
-} from '../nutritionReference/nutritionReferenceSearch';
+import type { NutritionReferenceFood } from '../nutritionReference/nutritionReferenceSearch';
+import type { ManualNutritionReferenceSearch } from '../nutritionReference/manualNutritionReferenceSearch';
 
 export type MealFoodFilter = 'all' | 'custom' | NutritionReferenceKind;
 
@@ -17,21 +15,24 @@ export type MealFoodSearchResult =
 export type MealFoodSearchSources = {
   /** The personal food store returns most recently used foods first. */
   listCustomFoods(): Promise<readonly CustomFood[]>;
-  openReference(): Promise<NutritionReferenceSearch>;
+  openReference(): Promise<ManualNutritionReferenceSearch>;
 };
 
-/** Local foods always rank first and share a single result limit with the public DB. */
+/** Personal and exact catalog results retain their order. Similarity only fills
+ * the remainder of the same page and never supplies or changes a food record. */
 export async function searchMealFoods(
   sources: MealFoodSearchSources,
   query: string,
   filter: MealFoodFilter,
+  signal?: AbortSignal,
 ): Promise<MealFoodSearchResult[]> {
   const normalized = normalizeFoodName(query);
-  if (!normalized) return [];
+  if (!normalized || signal?.aborted) return [];
 
   const results: MealFoodSearchResult[] = [];
   if (filter === 'all' || filter === 'custom') {
     const customFoods = await sources.listCustomFoods();
+    if (signal?.aborted) return [];
     for (const food of customFoods) {
       if (normalizeFoodName(food.name).includes(normalized)) {
         results.push({ kind: 'custom', food });
@@ -43,11 +44,32 @@ export async function searchMealFoods(
   const limit = NUTRITION_REFERENCE_RESULT_LIMIT - results.length;
   if (filter !== 'custom' && limit > 0) {
     const reference = await sources.openReference();
-    const publicFoods = await reference.search(query, {
-      ...(filter === 'all' ? {} : { kind: filter }),
+    if (signal?.aborted) return [];
+    const kind = filter === 'all' ? undefined : filter;
+    const keyword = await reference.search(query, {
+      ...(kind === undefined ? {} : { kind }),
       limit,
     });
-    for (const food of publicFoods) results.push({ kind: 'public', food });
+    if (signal?.aborted) return [];
+    const distinct = new Map<string, NutritionReferenceFood>();
+    for (const food of keyword)
+      if (!distinct.has(food.code)) distinct.set(food.code, food);
+    const remaining = limit - distinct.size;
+    if (remaining > 0 && reference.searchSimilar) {
+      const similar = await reference
+        .searchSimilar(query, {
+          kind,
+          limit: remaining,
+          signal,
+          keyword: [...distinct.values()],
+        })
+        .catch(() => []);
+      if (signal?.aborted) return [];
+      for (const food of similar)
+        if (!distinct.has(food.code)) distinct.set(food.code, food);
+    }
+    for (const food of [...distinct.values()].slice(0, limit))
+      results.push({ kind: 'public', food });
   }
   return results;
 }
