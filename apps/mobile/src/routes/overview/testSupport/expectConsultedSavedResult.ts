@@ -1,25 +1,91 @@
 import { waitFor } from '@testing-library/react-native';
 import { readConversationReportEvidence } from '../../../generatedReports/conversationReportEvidence';
 import { HEALTH_CONTEXT_TOPICS } from '../../../healthEvidence/healthContext/types';
-import type { openFixture } from './overviewPossibilityFixture';
+import { now, type openFixture } from './overviewPossibilityFixture';
+import { createConversationSessions } from '../../../ragConversation/conversationSessions';
 import { calfNote } from './consultedSparseFactsFixture';
 
 type Fixture = Awaited<ReturnType<typeof openFixture>>;
+type Model = { modelId: string; providerId: string };
+type Archive = Awaited<ReturnType<Fixture['storage']['read']>>;
+
+export function createConsultedWireStore(
+  sessionOptions: Fixture['sessionOptions'],
+  model: Model,
+) {
+  return createConversationSessions({
+    ...sessionOptions(),
+    continuousSession: async () => ({
+      id: 'selected',
+      version: 0,
+      updatedAt: now,
+      model,
+    }),
+  });
+}
+
+/** Publish a real completed ordinary turn through the same session and SQL writer. */
+export async function seedConsultedPriorDialogue(
+  store: ReturnType<typeof createConsultedWireStore>,
+  storage: Fixture['storage'],
+  model: Model,
+) {
+  const question = '별개의 합성 대화에서 여행 준비 목록을 알려줘.';
+  const answer = '합성 여행 준비 자료입니다.';
+  const id = store.getSnapshot().activeId;
+  await store.sendPrompt(
+    id,
+    question,
+    async (request, _history, signal, observer) => {
+      if (!signal || !observer?.onRetentionCandidate)
+        throw new Error('Expected protected retention');
+      await observer.onRetentionCandidate(
+        {
+          ...model,
+          question: request,
+          answer,
+          citations: [],
+          sources: [],
+          status: 'complete',
+        },
+        signal,
+      );
+      return { status: 'answer', answer, citations: [] };
+    },
+  );
+  expect(
+    store.getSnapshot().sessions.find(item => item.id === id)?.messages,
+  ).toContainEqual(
+    expect.objectContaining({ role: 'user', content: question }),
+  );
+  const completions = await storage.listCompletionIdentities();
+  expect(completions).toHaveLength(1);
+  const prior = await storage.read(completions[0]!.messageId);
+  if (!prior || prior.question !== question || prior.answer !== answer)
+    throw new Error('Ordinary prior was not saved.');
+  return prior;
+}
 
 /** Check every consulted topic against actual persisted and reopenable
  * source ordinals, not against a native mock's supplied references. */
 export async function expectConsultedSavedResult(
   database: Fixture['database'],
   storage: Fixture['storage'],
-  model: { modelId: string; providerId: string },
+  model: Model,
   legacy: boolean,
   sparse: boolean,
+  prior?: NonNullable<Archive>,
 ) {
   await waitFor(async () =>
-    expect(await storage.listCompletionIdentities()).toHaveLength(1),
+    expect(await storage.listCompletionIdentities()).toHaveLength(
+      prior ? 2 : 1,
+    ),
   );
-  const [completion] = await storage.listCompletionIdentities();
-  const id = completion!.messageId;
+  const completion = (await storage.listCompletionIdentities()).find(
+    candidate => candidate.messageId !== prior?.id,
+  );
+  if (!completion) throw new Error('Expected fresh report completion.');
+  const id = completion.messageId;
   const signal = new AbortController().signal;
   const saved = await storage.read(id);
   expect(saved).toMatchObject({
@@ -33,6 +99,14 @@ export async function expectConsultedSavedResult(
       }),
     ),
   });
+  if (prior) {
+    expect(await storage.read(prior.id)).toEqual(prior);
+    expect(saved?.historicalDialogueParents ?? []).toEqual([]);
+    expect(saved?.priorDialogue ?? []).toEqual([]);
+    expect(
+      saved?.sources.some(source => source.reference.sourceId === prior.id),
+    ).toBe(false);
+  }
   if (sparse) {
     expect(saved?.answer).toContain(calfNote);
     expect(saved?.answer).toContain('이 자료만으로');

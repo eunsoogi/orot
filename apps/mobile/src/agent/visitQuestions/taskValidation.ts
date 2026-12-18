@@ -1,5 +1,6 @@
 import type { JsonValue } from '@orot/model-runtime';
 import { hasUnsupportedQuestionFacts } from './questionFactValidation';
+import type { DatedEvidenceOwner } from './questionDatedEvidence';
 import { isKnownClarification } from './clarificationQuestions';
 import {
   appointmentDateFromContext,
@@ -31,6 +32,7 @@ export const UNSUPPORTED_QUESTION_FACTS_REASON =
 export function validateVisitQuestionTaskResult(
   value: JsonValue,
   input: VisitQuestionResponderInput,
+  datedEvidenceOwner?: DatedEvidenceOwner,
 ): VisitQuestionTaskValidation<VisitQuestionTaskResult> {
   const result = asObject(value);
   if (!result)
@@ -191,6 +193,7 @@ export function validateVisitQuestionTaskResult(
         `${questionText} ${rationale}`,
         exactCitations,
         appointmentDateFromContext(input.context),
+        datedEvidenceOwner,
       )
     ) {
       unsupportedFacts = true;

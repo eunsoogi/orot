@@ -1,4 +1,5 @@
 import { observedRecordAnswerPolicy } from '../execution/observedRecordAnswerPolicy';
+import type { DatedEvidenceOwner } from './questionDatedEvidence';
 import {
   QUESTION_DECISION_RELEVANCE_REASON,
   clarificationQuestionsForContext,
@@ -109,7 +110,7 @@ export type VisitQuestionTaskValidation<TResult> =
   | { readonly status: 'needs_clarification'; readonly message: string };
 
 /** Builds the app-owned contract shape consumed by the shared multi-agent runtime. */
-export function createVisitQuestionTaskResponder() {
+export function createVisitQuestionTaskResponder(owner?: DatedEvidenceOwner) {
   return {
     taskType: 'visit-question-recommendation',
     taskVersion: '1',
@@ -159,6 +160,7 @@ export function createVisitQuestionTaskResponder() {
           questionText ?? '',
           input.evidence.items,
           appointmentDateFromContext(input.context),
+          owner,
         ) &&
         !hasUnsafeClinicalAdvice(questionText ?? '');
       return questionText && isSafePreview ? questionText : undefined;
@@ -237,7 +239,7 @@ export function createVisitQuestionTaskResponder() {
     },
     validateResult(value: JsonValue, input: VisitQuestionResponderInput) {
       const result = validateQuestionDecisionRelevance(
-        validateVisitQuestionTaskResult(value, input),
+        validateVisitQuestionTaskResult(value, input, owner),
         input,
       );
       reportVisitQuestionValidation(result, input.evidence);

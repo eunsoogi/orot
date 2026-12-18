@@ -14,7 +14,6 @@ import { localData } from '../../aiFeatures/integration/testSupport/featureServi
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { appleContextTokenCounter } from '../../providers/apple/contextTokenCounter';
 import { createAppleSelectionOption } from '../../providers/selection/options';
-import { createConversationSessions } from '../../ragConversation/conversationSessions';
 import { runRagConversationTurn } from '../../ragConversation/service';
 import { answer } from '../../ragConversation/testSupport/structuredPossibilityReportFixture';
 import {
@@ -31,7 +30,7 @@ import {
   consultedPossibilityWireTransport,
 } from './testSupport/consultedPossibilityWireTransport';
 import { openLocalConversationArchiveDatabase } from '../../storage/secureConversationArchiveDatabase';
-import { expectConsultedSavedResult } from './testSupport/expectConsultedSavedResult';
+import * as saved from './testSupport/expectConsultedSavedResult';
 import {
   isCurrentLocalAgentMemoryDatabase,
   openLocalStorage,
@@ -46,9 +45,10 @@ jest.mock('../../storage/secureConversationArchiveDatabase', () => ({
   openLocalConversationArchiveDatabase: jest.fn(),
 }));
 
-test.each(consultedWireModes)(
+test.each([...consultedWireModes, 'result-with-prior'] as const)(
   'the real Overview CTA keeps the selected read and saved evidence in one scope: %s',
-  async mode => {
+  async scenario => {
+    const mode = scenario === 'result-with-prior' ? 'result' : scenario;
     const f = await healthContextFixture(
       undefined,
       ':memory:',
@@ -94,15 +94,8 @@ test.each(consultedWireModes)(
     const option = createAppleSelectionOption('available', 8192, true);
     const { provider, modelId } = option;
     const model = { providerId: provider.id, modelId };
-    const constructed = createConversationSessions({
-      ...sessionOptions(),
-      continuousSession: async () => ({
-        id: 'selected',
-        version: 0,
-        updatedAt: now,
-        model,
-      }),
-    });
+    const constructed = saved.createConsultedWireStore(sessionOptions, model);
+    const actionCounts: number[] = [];
     const outcomes: string[] = [];
     const local = consultedPossibilityLocalEvidence(database);
     const saveConversationHistory = jest.fn(
@@ -148,7 +141,7 @@ test.each(consultedWireModes)(
           contextProfile: 'analysis_8k',
           ...native,
         });
-        expect(options.workflow.actions).toHaveLength(0);
+        actionCounts.push(options.workflow.actions?.length ?? 0);
         const outcome = await runRagConversationTurn(options, {
           ...invocation,
           onProgress(event) {
@@ -182,6 +175,10 @@ test.each(consultedWireModes)(
     let unmount: (() => Promise<void>) | undefined;
     try {
       await constructed.attachExisting('selected', 0, now);
+      const prior =
+        scenario === 'result-with-prior'
+          ? await saved.seedConsultedPriorDialogue(constructed, storage, model)
+          : undefined;
       ({ unmount } = await render(<Screen store={constructed} send={send} />));
       await fireEvent.press(
         await screen.findByTestId('overview-create-possibility'),
@@ -190,6 +187,7 @@ test.each(consultedWireModes)(
       const phases: readonly string[] = consultedWirePhases[mode];
       expect(sequence).toEqual(phases);
       diagnostic.expectStages(phases);
+      expect(actionCounts).toEqual([0]);
       if (fallback) expectEmptyScout(outcomes);
       expect(externalSearch).not.toHaveBeenCalled();
       expect(retire).toHaveBeenCalledTimes(phases.includes('retire') ? 1 : 0);
@@ -216,7 +214,7 @@ test.each(consultedWireModes)(
       expect(wires.map(wire => wire.toolNames)).toEqual(
         legacy ? [[], ['local-health-context'], []] : [[]],
       );
-      expect(count).toHaveBeenCalled();
+      if (!prior) expect(count).toHaveBeenCalled();
       const wire = wires.at(-1)!;
       expect(wire.analysisContextWindow).toBe(8192);
       expect(wire.mode).toBe('structured');
@@ -226,17 +224,19 @@ test.each(consultedWireModes)(
       );
       expect(wire.prompt).toContain('72');
       expect(wire.prompt).not.toContain(f.item.evidenceId);
+      if (prior) expect(wire.prompt).not.toContain(prior.question);
       expect(saveConversationHistory).not.toHaveBeenCalled();
       await screen.findByText(
         mode === 'result' ? calfNote : answer.observations,
         { exact: false },
       );
-      await expectConsultedSavedResult(
+      await saved.expectConsultedSavedResult(
         database,
         storage,
         model,
         legacy,
         mode === 'result',
+        prior,
       );
     } finally {
       await unmount?.();

@@ -6,11 +6,9 @@ import type {
   MultiAgentRunResult,
 } from '@orot/agent-runtime';
 import { providerDiagnostic } from '../../providers/diagnostics';
-import {
-  visitQuestionEvidenceIdentityKey,
-  type VisitQuestionEvidenceAliases,
-} from './evidenceAliases';
+import type { VisitQuestionEvidenceAliases } from './evidenceAliases';
 import { validateVisitQuestionPresentation } from './presentation';
+import { acceptsVisitCitationMirror } from './visitCitationMirror';
 import type {
   VisitQuestionCandidate,
   VisitQuestionEvidenceItem,
@@ -60,6 +58,7 @@ export async function mapVisitQuestionWorkflowResult(input: {
   readonly result: MultiAgentRunResult<VisitQuestionTaskResult>;
   readonly aliases: VisitQuestionEvidenceAliases;
   readonly prepared: ReadyContext;
+  readonly presetRequest?: string;
 }): Promise<VisitQuestionWorkflowResult> {
   const { result, aliases, prepared } = input;
   if (result.status === 'cancelled') return { status: 'cancelled' };
@@ -126,17 +125,12 @@ export async function mapVisitQuestionWorkflowResult(input: {
     };
   }
 
-  const questionCitationKeys = new Set(
-    result.value.questions.flatMap(question =>
-      question.citations.map(visitQuestionEvidenceIdentityKey),
-    ),
-  );
-  const resultCitationKeys = new Set(
-    result.citations.map(visitQuestionEvidenceIdentityKey),
-  );
   if (
-    questionCitationKeys.size !== resultCitationKeys.size ||
-    [...questionCitationKeys].some(key => !resultCitationKeys.has(key))
+    !acceptsVisitCitationMirror(
+      result.value.questions,
+      result.citations,
+      input.presetRequest,
+    )
   ) {
     // Keep an envelope union mismatch distinct from a valid reference the alias map cannot restore.
     providerDiagnostic('visit', 'validation', 'task_envelope_citations');

@@ -17,7 +17,7 @@ import { createConversationRetentionBridge } from './conversationRetentionBridge
 import * as run from './conversationRunOptions';
 import type { ConversationEntryContext } from './conversationIntent';
 import { conversationEarlyResponse } from './conversationEarlyResponse';
-import { prepareConversationHistory } from './prepareConversationHistory';
+import { prepareOverviewPossibilityHistory as prepareConversationHistory } from './overviewConsultedPossibilityOwner';
 import * as voiceSelection from './conversationVoiceSelection';
 import { prepareConversationPhoto as preparePhoto } from './conversationPhotoService';
 import * as targets from './conversationEntryTargets';
@@ -188,7 +188,7 @@ export function createRagConversationService(
         observer,
         entryContext,
         parentSignal,
-        previousMessages,
+        enteredWithHistory: previousMessages.length > 0,
         hasHealthWindow: typeof data.resolveHealthContextWindow === 'function',
       });
       const outcome = await main(
