@@ -57,9 +57,7 @@ export function MealFoodSearchPanel({
 }) {
   const linking = initialQuery !== undefined;
   const [query, setQuery] = useState(initialQuery ?? '');
-  const [filter, setFilter] = useState<MealFoodFilter>(
-    linking ? 'dish' : 'all',
-  );
+  const [filter, setFilter] = useState<MealFoodFilter>('all');
   const [answer, setAnswer] = useState<Answer>();
   const [attempt, setAttempt] = useState(0);
   const nonEmpty = normalizeFoodName(query) !== '';

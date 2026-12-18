@@ -8,6 +8,7 @@ import {
   presentEvidenceSource,
   type EvidenceSourceDetailSection,
 } from './evidenceSourcePresentation';
+import { readableHealthEvidence } from './healthEvidenceDisplay';
 import type { EvidenceSourceDocument } from './evidenceRegistry';
 
 type SourceRecordEntry = Extract<
@@ -126,12 +127,12 @@ function withMedicalDocumentDetails(
 
 /**
  * The detail screen's sections. Model-facing source reads keep using
- * `presentEvidenceSource` unchanged; only this display adds document dates.
+ * `presentEvidenceSource` unchanged. The viewer adds document dates and readable health metric values.
  */
 export function presentEvidenceSourceForDisplay(
   document: EvidenceSourceDocument,
 ): readonly EvidenceSourceDetailSection[] {
-  const sections = presentEvidenceSource(document);
+  const sections = presentEvidenceSource(document, readableHealthEvidence);
   if (document.sourceKind !== 'personal_record') return sections;
   return sections.map((section, index) => {
     const entry = document.records[index];
