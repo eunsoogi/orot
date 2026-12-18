@@ -37,6 +37,7 @@ export const swiftSuiteExtensions = new Map([
   ['OrotUITests/SavedDocumentCatalogReadingUITests.swift', 'SavedDocumentNavigationUITests'],
   ['OrotUITests/ConversationSourceReturnUITests.swift', 'EvidenceSourceDuoUITests'],
   ['OrotUITests/HealthRecordsDetailDuoUITests.swift', 'HealthImportDuoUITests'],
+  ['OrotUITests/HealthImportOrdinaryChartUITestSupport.swift', 'HealthImportUITests'],
   ['OrotUITests/SettingsBackupDuoUITests.swift', 'RootNavigationUITests'],
   ['OrotUITests/SettingsDisplayModeUITests.swift', 'RootNavigationUITests'],
   ['OrotUITests/RootSettingsNavigationUITests.swift', 'RootNavigationUITests'], // Multiple files may extend one suite.

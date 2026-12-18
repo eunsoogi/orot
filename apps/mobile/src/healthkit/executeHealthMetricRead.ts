@@ -2,11 +2,12 @@ type Clock = ReturnType<typeof setTimeout>;
 
 /** Run one chart load without touching any peer's owner. Use an optional
  * bounded admission for external reads; database projections retain their own
- * secure transaction boundary. Timer expiry only retires, never mints Retry. */
+ * secure transaction boundary. Timer expiry retires the attempt; callers
+ * may offer Retry only with independently established dispatched authority. */
 export async function executeHealthMetricRead<T>(
   owner: AbortController,
-  start: (admitted: () => void) => Promise<T>,
-  budget?: { setupMs: number; transportMs: number },
+  start: (admitted: (boundTransport?: boolean) => void) => Promise<T>,
+  budget?: { setupMs: number; transportMs: number; onDeadline?: () => void },
 ): Promise<T | undefined> {
   const { signal } = owner;
   if (signal.aborted) return;
@@ -17,12 +18,16 @@ export async function executeHealthMetricRead<T>(
     finish = resolve;
   });
   const stop = () => finish(undefined);
-  const expire = () => owner.abort();
-  const admitted = () => {
+  const expire = () => {
+    owner.abort();
+    budget?.onDeadline?.();
+  };
+  const admitted = (boundTransport = true) => {
     if (dispatched || signal.aborted) return;
     dispatched = true;
     clearTimeout(timer);
-    if (budget) timer = setTimeout(expire, budget.transportMs);
+    if (budget && boundTransport)
+      timer = setTimeout(expire, budget.transportMs);
   };
   signal.addEventListener('abort', stop, { once: true });
   if (budget) timer = setTimeout(expire, budget.setupMs);

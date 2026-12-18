@@ -2,7 +2,7 @@ import type { HealthObservationMonthWindow } from '@orot/storage';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { AppText as Text } from '../layout/AppText';
-import { AppButton } from '../layout/AppButton';
+import { HealthMetricRetryButton } from './HealthMetricRetryButton';
 import { t } from '../i18n';
 import { formatHeartRateBpm } from '../i18n/heartRateDisplay';
 import { ChartPlot, type ChartData, type ChartPoint } from '../ui/charts';
@@ -119,16 +119,10 @@ export function HealthRecordsWorkoutMonthHeartRate({
             : t('healthRecords.workoutHeartRate.periodUnavailable')}
         </Text>
       )}
-      {(state.status === 'unavailable' || state.status === 'refresh-failed') &&
-      state.retry ? (
-        <AppButton
-          title={t('healthRecords.retry')}
-          variant="secondary"
-          size="compact"
-          onPress={state.retry}
-          testID="health-records-workout-heart-rate-retry"
-        />
-      ) : null}
+      <HealthMetricRetryButton
+        state={state}
+        testID="health-records-workout-heart-rate-retry"
+      />
     </View>
   );
 }
