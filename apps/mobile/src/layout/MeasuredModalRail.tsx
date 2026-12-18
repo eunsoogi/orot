@@ -16,7 +16,6 @@ import {
   useNavigationGeometry,
 } from '../navigation/NavigationGeometryProvider';
 import { navigationPageActionPlacement } from '../navigation/navigationDuoGeometry';
-import { usePhotoViewerRail } from './usePhotoViewerRail';
 import { useRetainedMeasuredModalRail } from './useRetainedMeasuredModalRail';
 import { ModalGlassCloseAction } from './ModalGlassCloseAction';
 import {
