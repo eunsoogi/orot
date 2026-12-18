@@ -4,7 +4,7 @@ import { View } from 'react-native';
 import { AppText as Text } from '../layout/AppText';
 import { HealthMetricRetryButton } from './HealthMetricRetryButton';
 import { t } from '../i18n';
-import { formatHeartRateBpm } from '../i18n/heartRateDisplay';
+import { formatHealthHeartRateReading } from '../i18n/healthMeasurementDisplay';
 import { ChartPlot, type ChartData, type ChartPoint } from '../ui/charts';
 import type { RecordsWorkoutDay } from './recordsWorkoutDayWitness';
 import { useRecordsWorkoutMonthHeartRate } from './useRecordsWorkoutMonthHeartRate';
@@ -77,7 +77,7 @@ export function HealthRecordsWorkoutMonthHeartRate({
     available
       ? t('healthRecords.workoutHeartRate.recordsSource')
       : t('healthRecords.period.month'),
-    available ? formatHeartRateBpm(available.mean) : null,
+    available ? formatHealthHeartRateReading(available.mean) : null,
   ]
     .filter(Boolean)
     .join(', ');
