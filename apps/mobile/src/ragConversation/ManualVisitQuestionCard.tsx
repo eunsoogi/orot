@@ -1,5 +1,8 @@
-import { TextInput, View } from 'react-native';
-import { PillTextInputShell } from '../layout/PillTextInput';
+import { View } from 'react-native';
+import {
+  PillTextEditingInput,
+  PillTextInputShell,
+} from '../layout/PillTextInput';
 import type { VisitQuestionRecord } from '@orot/domain';
 import { AppButton as Button } from '../layout/AppButton';
 import { AppSymbol } from '../layout/AppSymbol';
@@ -157,7 +160,8 @@ export function ManualVisitQuestionCard({
             tone="background"
             containerTestID="manual-visit-answer-field"
           >
-            <TextInput
+            <PillTextEditingInput
+              inheritNativeFontSize
               accessibilityLabel={t('visitQuestions.manual.answer.label')}
               multiline
               value={activeDraft.answer}
