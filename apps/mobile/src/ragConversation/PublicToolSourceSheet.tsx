@@ -100,6 +100,12 @@ function PublicToolSourceSheetBody({
 }) {
   const insets = useSafeAreaInsets();
   const rail = useMeasuredModalCloseRail(appSpacing.xxl);
+  const heading = (
+    <AppText accessibilityRole="header" style={styles.title}>
+      {destination}
+      {suffix}
+    </AppText>
+  );
   return (
     <View
       style={styles.window}
@@ -111,8 +117,12 @@ function PublicToolSourceSheetBody({
           <FloatingModalActionHeader
             label={navigationText.close.accessibilityLabel}
             onPress={close}
+            gutter={appSpacing.xxl}
+            leadingGutter={appSpacing.xxl}
             testID="public-tool-source-close"
-          />
+          >
+            {heading}
+          </FloatingModalActionHeader>
         </SafeAreaView>
       )}
       <ScrollView
@@ -121,16 +131,14 @@ function PublicToolSourceSheetBody({
           fullWindow && {
             paddingTop: rail
               ? Math.max(insets.top, appSpacing.xxl)
-              : appSpacing.xxl,
+              : appSpacing.lg,
             paddingBottom: Math.max(insets.bottom, appSpacing.xxl),
           },
+          !fullWindow && !rail && { paddingTop: appSpacing.lg },
           rail?.content,
         ]}
       >
-        <AppText accessibilityRole="header" style={styles.title}>
-          {destination}
-          {suffix}
-        </AppText>
+        {rail && heading}
         {state.failed ? (
           <AppText accessibilityRole="alert">
             {t('ragConversation.tool.sourceUnavailable')}

@@ -53,6 +53,7 @@ export function MealPartyPicker({
       presentationStyle={measuredModalStyle(fullWindow)}
     >
       <ConfirmActionSheetSurface
+        centeredContent
         cancel={{
           id: 'page:cancel-meal-party',
           label: t('diet.cancel'),
@@ -99,10 +100,9 @@ export function MealPartyPicker({
 
 const styles = StyleSheet.create({
   wheelLane: {
-    flex: 1,
+    width: '100%',
     minWidth: 0,
     alignItems: 'center',
-    justifyContent: 'center',
     paddingHorizontal: appSpacing.lg,
   },
   wheelBounds: { width: '100%', maxWidth: 320, overflow: 'hidden' },

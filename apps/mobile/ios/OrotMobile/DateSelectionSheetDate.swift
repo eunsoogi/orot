@@ -183,3 +183,21 @@ struct DateSelectionSheetMenuOwnership {
         token == active
     }
 }
+
+/** The compact overlay shares the existing calendar header, whose own month
+ * controls remain a full-width target group within the non-overlapping lane. */
+enum DateSelectionCompactActionFit: Equatable {
+    case unmeasured, inline, stacked, tooNarrow
+
+    static func resolve(
+        laneWidth: CGFloat, actionsWidth: CGFloat, monthWidth: CGFloat,
+        titleWidth: CGFloat, gap: CGFloat, prefersStacked: Bool,
+    ) -> Self {
+        guard [laneWidth, actionsWidth, monthWidth, titleWidth, gap].allSatisfy(\.isFinite),
+              laneWidth > 0, actionsWidth > 0, monthWidth > 0, titleWidth >= 0, gap >= 0
+        else { return .unmeasured }
+        let headingWidth = laneWidth - actionsWidth - gap
+        guard headingWidth >= monthWidth else { return .tooNarrow }
+        return prefersStacked || headingWidth < monthWidth + gap + titleWidth ? .stacked : .inline
+    }
+}

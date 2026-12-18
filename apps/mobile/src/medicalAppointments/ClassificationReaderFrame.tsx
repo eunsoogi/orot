@@ -1,5 +1,4 @@
-import { useRailPreservingFullscreen } from '../layout/useRailPreservingModal';
-import { FloatingModalActionHeader } from '../layout/FloatingModalActionHeader';
+import { useRailPreservingFullscreenPresentation } from '../layout/useRailPreservingModal';
 import {
   createContext,
   useContext,
@@ -8,17 +7,11 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { Modal, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { appColors } from '../layout/appColors';
+import { Modal } from 'react-native';
 import { NavigationMotionContext } from '../navigation/NavigationMotionContext';
-import { t } from '../i18n';
-import { appSpacing } from '../layout/appSpacing';
-import {
-  MeasuredModalCloseButton,
-  MeasuredModalGeometry,
-  useMeasuredModalCloseRail,
-} from '../layout/MeasuredModalRail';
+import { MeasuredModalGeometry } from '../layout/MeasuredModalRail';
+import { ClassificationReaderWindowBody } from './ClassificationReaderWindowBody';
+import type { ClassificationReaderCloseBand } from './useClassificationReaderCloseBand';
 
 /** Optional non-layout reader observation; ordinary app routes provide none. */
 export const ClassificationReaderObservationContext =
@@ -30,6 +23,7 @@ export function useClassificationReaderFrame(
   documents: readonly string[],
 ) {
   const [expanded, setExpanded] = useState(false);
+  const [opening, setOpening] = useState(0);
   const [closing, setClosing] = useState(false);
   const active = useRef(true);
   const pending = useRef<{
@@ -52,10 +46,14 @@ export function useClassificationReaderFrame(
   };
   return {
     expanded,
+    opening,
     closing,
     close,
     expand: () => {
-      if (!closing) setExpanded(true);
+      if (!closing && !expanded) {
+        setOpening(value => value + 1);
+        setExpanded(true);
+      }
     },
     execute: () => {
       if (closing || pending.current) return;
@@ -92,15 +90,19 @@ export function ClassificationReaderFrame({
   closing,
   close,
   dismissed,
+  closeBand,
   children,
 }: {
   readonly expanded: boolean;
   readonly closing: boolean;
   readonly close: () => void;
   readonly dismissed: () => void;
+  readonly closeBand?: ClassificationReaderCloseBand;
   readonly children: ReactNode;
 }) {
-  const presentation = useRailPreservingFullscreen(expanded || closing);
+  const presentation = useRailPreservingFullscreenPresentation(
+    expanded || closing,
+  );
   const reduceMotion = useContext(NavigationMotionContext);
   const observation = useContext(ClassificationReaderObservationContext);
   return (
@@ -109,7 +111,7 @@ export function ClassificationReaderFrame({
       <Modal
         visible={expanded}
         animationType={reduceMotion ? 'none' : 'fade'}
-        presentationStyle={presentation}
+        presentationStyle={presentation.style}
         supportedOrientations={[
           'portrait',
           'portrait-upside-down',
@@ -122,69 +124,18 @@ export function ClassificationReaderFrame({
       >
         {expanded || closing ? (
           <MeasuredModalGeometry>
-            <ClassificationReaderBody closing={closing} close={close}>
+            <ClassificationReaderWindowBody
+              closing={closing}
+              close={close}
+              closeBand={closeBand}
+              presentation={presentation}
+            >
               {children}
               {observation}
-            </ClassificationReaderBody>
+            </ClassificationReaderWindowBody>
           </MeasuredModalGeometry>
         ) : null}
       </Modal>
     </>
   );
 }
-
-function ClassificationReaderBody({
-  children,
-  close,
-  closing,
-}: {
-  readonly children: ReactNode;
-  readonly close: () => void;
-  readonly closing: boolean;
-}) {
-  const rail = useMeasuredModalCloseRail(appSpacing.lg);
-  return (
-    <View
-      style={styles.window}
-      accessibilityViewIsModal
-      onAccessibilityEscape={closing ? undefined : close}
-    >
-      <SafeAreaView style={[styles.fill, rail?.content]}>
-        {!rail && (
-          <FloatingModalActionHeader
-            label={t('medicalAppointments.closeReader')}
-            onPress={close}
-            disabled={closing}
-            testID="classification-close-reader"
-          />
-        )}
-        {children}
-      </SafeAreaView>
-      {rail && (
-        <MeasuredModalCloseButton
-          measurement={rail}
-          close={close}
-          disabled={closing}
-          label={t('medicalAppointments.closeReader')}
-          testID="classification-close-reader"
-        />
-      )}
-    </View>
-  );
-}
-
-const styles = StyleSheet.create({
-  window: { flex: 1, backgroundColor: appColors.background },
-  fill: {
-    flex: 1,
-    paddingHorizontal: appSpacing.lg,
-    backgroundColor: appColors.background,
-  },
-  close: {
-    minHeight: 44,
-    minWidth: 44,
-    alignSelf: 'flex-end',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-});

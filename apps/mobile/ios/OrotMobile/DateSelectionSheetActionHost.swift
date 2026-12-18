@@ -15,11 +15,7 @@ final class DateSelectionSheetActionHost: UIView {
     private let ownsFullWindow: Bool
     private var placement: Placement?
     private var menuOwnership = DateSelectionSheetMenuOwnership()
-    private var bodyLeft: NSLayoutConstraint?
-    private var bodyRight: NSLayoutConstraint?
-    private var railBodyTop: NSLayoutConstraint?
-    private var compactConstraints: [NSLayoutConstraint] = []
-    private var surfaceRailConstraints: [NSLayoutConstraint] = []
+    private var chrome: DateSelectionSheetChromeLayout!
     var rail: DateSelectionSheetRail? {
         didSet { setNeedsLayout() }
     }
@@ -27,6 +23,7 @@ final class DateSelectionSheetActionHost: UIView {
     init(
         copy: DateSelectionSheetCopy,
         body: [UIView],
+        calendar: DateSelectionCalendarView,
         rail: DateSelectionSheetRail?,
         ownsFullWindow: Bool,
         cancel: @escaping () -> Void,
@@ -47,20 +44,15 @@ final class DateSelectionSheetActionHost: UIView {
         ]
         super.init(frame: .zero)
         translatesAutoresizingMaskIntoConstraints = false
-        // This initial placement is not exposed before the presenter's native
-        // full-window conversion has established the rail frame.
-        actions.isHidden = ownsFullWindow
+        accessibilityIdentifier = "date-selection-native-sheet"
+        // No top or rail target is exposed before its same-window layout fits.
+        actions.isHidden = true
         if ownsFullWindow {
             NotificationCenter.default.addObserver(
                 self, selector: #selector(navigationGeometryChanged(_:)),
                 name: Notification.Name("OrotNavigationSurfaceGeometryDidChange"), object: nil,
             )
         }
-
-        let stack = UIStackView(arrangedSubviews: body)
-        stack.axis = .vertical
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(stack)
 
         actions.isPageDock = true
         actions.translatesAutoresizingMaskIntoConstraints = false
@@ -72,33 +64,11 @@ final class DateSelectionSheetActionHost: UIView {
             }
         }
         actions.actions = descriptors as NSArray
-        addSubview(actions)
-
-        let safe = safeAreaLayoutGuide
-        let left = stack.leftAnchor.constraint(equalTo: safe.leftAnchor)
-        let right = stack.rightAnchor.constraint(equalTo: safe.rightAnchor)
-        bodyLeft = left
-        bodyRight = right
-        railBodyTop = stack.topAnchor.constraint(equalTo: safe.topAnchor, constant: Self.grabberClearance)
-        compactConstraints = [
-            actions.rightAnchor.constraint(equalTo: safe.rightAnchor, constant: -actions.innerActions.spacing),
-            actions.topAnchor.constraint(equalTo: safe.topAnchor, constant: Self.grabberClearance),
-            // Two circular page actions, the native flexible spacer, and the page dock's 2pt outer insets.
-            actions.widthAnchor.constraint(equalToConstant: 2 * Self.controlSize + 2 * actions.innerActions.spacing + 4),
-            actions.heightAnchor.constraint(equalToConstant: Self.controlSize),
-            stack.topAnchor.constraint(equalTo: actions.bottomAnchor, constant: actions.innerActions.spacing),
-        ]
-        // The canonical portal may only move controls when this modal itself owns
-        // a full-size window region. Its local surface consumes only control hits.
-        surfaceRailConstraints = [
-            actions.leftAnchor.constraint(equalTo: leftAnchor),
-            actions.rightAnchor.constraint(equalTo: rightAnchor),
-            actions.topAnchor.constraint(equalTo: topAnchor),
-            actions.bottomAnchor.constraint(equalTo: bottomAnchor),
-        ]
-        NSLayoutConstraint.activate([
-            left, right, stack.bottomAnchor.constraint(equalTo: safe.bottomAnchor),
-        ] + compactConstraints)
+        chrome = DateSelectionSheetChromeLayout(
+            host: self, body: body, calendar: calendar, actions: actions,
+            controlSize: Self.controlSize, grabber: Self.grabberClearance,
+        )
+        calendar.onHeaderMetricsChanged = { [weak self] in self?.setNeedsLayout() }
     }
 
     required init?(coder _: NSCoder) {
@@ -148,29 +118,25 @@ final class DateSelectionSheetActionHost: UIView {
             actions.isHidden = true
             return
         }
-        actions.isHidden = false
         if next?.capacity != placement?.capacity ||
             (next?.capacity == .overflow && !menuOwnership.isActive)
         {
             updateActions(for: next?.capacity, in: window)
         }
-        guard next != placement else { return }
-        placement = next
-        NSLayoutConstraint.deactivate(compactConstraints + surfaceRailConstraints)
-        railBodyTop?.isActive = false
-        bodyLeft?.constant = next?.side == .left ? next?.reserved ?? 0 : 0
-        bodyRight?.constant = next?.side == .right ? -(next?.reserved ?? 0) : 0
         if let next {
-            railBodyTop?.isActive = true
-            NSLayoutConstraint.activate(surfaceRailConstraints)
+            actions.isHidden = false
+            guard next != placement else { return }
+            placement = next
+            chrome.showRail(next)
             actions.railRightInset = next.inset
             actions.railTopInset = next.top
             actions.railBottomInset = next.bottom
             actions.railAvailableHeight = next.availableHeight
             actions.layoutMode = next.side.rawValue
         } else {
-            actions.layoutMode = "bottom"
-            NSLayoutConstraint.activate(compactConstraints)
+            placement = nil
+            if actions.layoutMode != "bottom" { actions.layoutMode = "bottom" }
+            actions.isHidden = !chrome.showCompact(in: safeAreaLayoutGuide.layoutFrame)
         }
     }
 

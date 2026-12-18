@@ -1,5 +1,10 @@
 import '../../../test-support/mocks/safeArea';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import {
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { NavigationActionBar } from '../../navigation/NavigationActionBar';
 import { NavigationGeometryProvider } from '../../navigation/NavigationGeometryProvider';
@@ -194,7 +199,6 @@ test.each(cases)(
         await rendered.rerender(tree('replacement'));
     }
 
-    // The production classifier expands instead of drawing the measured line across its actions.
     await fireEvent(screen.getByTestId('stage'), 'layout', {
       nativeEvent: { layout: { width: 272, height: 110 } },
     });
@@ -228,7 +232,14 @@ test.each(cases)(
       );
     }
     await measure(geometry);
-    const recoveredStyle = screen.getByTestId(modal).props.presentationStyle;
+    const reader = screen.getByTestId(modal);
+    const recoveredStyle = reader.props.presentationStyle;
+    if (expected === 'overFullScreen')
+      await fireEvent(
+        within(reader).getByTestId(sensorID, { includeHiddenElements: true }),
+        'geometryChange',
+        { nativeEvent: { ...geometry, windowObservationID: firstWindow } },
+      );
     expect(startClassification).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByTestId('classification-close-reader'));
     expect(startClassification).not.toHaveBeenCalled();

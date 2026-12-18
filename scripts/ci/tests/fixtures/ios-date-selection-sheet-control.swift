@@ -14,6 +14,7 @@ struct DateSelectionSheetControl {
         checkCivilDays()
         checkRequests()
         checkActionPlacement()
+        checkCompactHeaderFit()
         checkMenuOwnership()
         checkPages()
         checkEraBoundary()
@@ -107,6 +108,20 @@ struct DateSelectionSheetControl {
             rail: narrow, windowFrame: bounds, hostFrame: bounds, hostBounds: bounds, safe: bounds,
             controlSize: 48, contiguousHeight: 108,
         )?.capacity == .unavailable, "Side ownership does not make a reserved-width obstruction tappable")
+    }
+
+    static func checkCompactHeaderFit() {
+        func fit(_ width: CGFloat, _ title: CGFloat, large: Bool = false) -> DateSelectionCompactActionFit {
+            DateSelectionCompactActionFit.resolve(
+                laneWidth: width, actionsWidth: 112, monthWidth: 96,
+                titleWidth: title, gap: 8, prefersStacked: large,
+            )
+        }
+        precondition(fit(363, 105) == .inline)
+        precondition(fit(308, 160) == .stacked)
+        precondition(fit(363, 55, large: true) == .stacked)
+        precondition(fit(216, 0) == .stacked && fit(215, 0) == .tooNarrow)
+        precondition(fit(0, 150) == .unmeasured && fit(.infinity, 120) == .unmeasured)
     }
 
     static func checkMenuOwnership() {

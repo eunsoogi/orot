@@ -1,6 +1,6 @@
 import { createContext } from 'react';
 
-/** Opaque attachment generation for direct native rail events only. */
+/** Opaque attachment generation for rail events and their window-owned menus. */
 export const NavigationWindowActionAttachment = createContext<{
   readonly epoch: number;
   readonly isCurrent: (epoch: number) => boolean;

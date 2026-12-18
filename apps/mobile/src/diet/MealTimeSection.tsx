@@ -10,7 +10,7 @@ import {
 import type { StoredMeal } from '@orot/storage';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { appLocaleTag, t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
@@ -93,6 +93,7 @@ export function MealTimeSection({
         valueTestID={'diet-meal-time-value'}
       />
       <NavigationModal
+        testID="diet-meal-time-modal"
         onDismiss={() => setValue(null)}
         onRequestClose={() => setValue(null)}
         presentationStyle={measuredModalStyle(fullWindow)}
@@ -115,50 +116,45 @@ export function MealTimeSection({
             save().catch(() => undefined);
           }}
         >
-          <ScrollView
-            contentContainerStyle={styles.sheet}
-            testID="diet-meal-time-sheet"
-          >
-            {meal.timeSource === 'imported' ? (
-              <View style={styles.notice} testID="diet-meal-time-imported">
-                <Text style={styles.noticeText}>
-                  {t('diet.time.importedNotice')}
-                </Text>
-              </View>
-            ) : null}
-            {value ? (
-              <DateTimePicker
-                display="inline"
-                locale={appLocaleTag()}
-                maximumDate={maximum}
-                mode="datetime"
-                onChange={(_, selected) => selected && setValue(selected)}
-                testID="diet-meal-time-picker"
-                value={value}
-              />
-            ) : null}
-            {error ? (
-              <Text accessibilityRole="alert" style={styles.error}>
-                {error}
+          {meal.timeSource === 'imported' ? (
+            <View style={styles.notice} testID="diet-meal-time-imported">
+              <Text style={styles.noticeText}>
+                {t('diet.time.importedNotice')}
               </Text>
-            ) : null}
-            {canRestoreTime(meal) ? (
-              <AppButton
-                disabled={disabled}
-                onPress={() => {
-                  onSave(restoreTime(meal, photos, new Date().toISOString()))
-                    .then(saved => {
-                      if (saved) setValue(null);
-                    })
-                    .catch(() => undefined);
-                }}
-                size="compact"
-                testID="diet-meal-time-restore"
-                title={t('diet.time.restore')}
-                variant="text"
-              />
-            ) : null}
-          </ScrollView>
+            </View>
+          ) : null}
+          {value ? (
+            <DateTimePicker
+              display="inline"
+              locale={appLocaleTag()}
+              maximumDate={maximum}
+              mode="datetime"
+              onChange={(_, selected) => selected && setValue(selected)}
+              testID="diet-meal-time-picker"
+              value={value}
+            />
+          ) : null}
+          {error ? (
+            <Text accessibilityRole="alert" style={styles.error}>
+              {error}
+            </Text>
+          ) : null}
+          {canRestoreTime(meal) ? (
+            <AppButton
+              disabled={disabled}
+              onPress={() => {
+                onSave(restoreTime(meal, photos, new Date().toISOString()))
+                  .then(saved => {
+                    if (saved) setValue(null);
+                  })
+                  .catch(() => undefined);
+              }}
+              size="compact"
+              testID="diet-meal-time-restore"
+              title={t('diet.time.restore')}
+              variant="text"
+            />
+          ) : null}
         </MealTimeSheetSurface>
       </NavigationModal>
     </View>
@@ -181,13 +177,6 @@ const styles = StyleSheet.create({
     color: appColors.warning,
     fontSize: appFontSizes.subhead,
     lineHeight: appLineHeights.subhead,
-  },
-  sheet: {
-    alignSelf: 'center',
-    gap: appSpacing.lg,
-    maxWidth: 456,
-    padding: appSpacing.xl,
-    width: '100%',
   },
   error: { color: appColors.danger, fontSize: appFontSizes.callout },
 });

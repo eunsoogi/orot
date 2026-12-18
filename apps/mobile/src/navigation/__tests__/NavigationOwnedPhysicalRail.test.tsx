@@ -82,7 +82,14 @@ test.each([
       await h.report({ ...measured, dockedKeyboardFrame: smaller });
       await h.resizeForKeyboard(smaller.height);
       expect(screen.getByTestId(railID)).toHaveProp('layoutMode', side);
-      expect(screen.queryByTestId(moreID)).toBeNull();
+      // The same side still owns the route, but its last 48pt native target
+      // has disappeared. A single safe escape may sit beside, never in, it.
+      expect(
+        within(screen.getByTestId(railID)).queryByTestId(moreID),
+      ).toBeNull();
+      const escape = screen.getByTestId('navigation-unfit-rail-escape');
+      expect(within(escape).getByTestId(moreID)).toBeVisible();
+      expect(screen.getAllByTestId(moreID)).toHaveLength(1);
       expect(screen.queryByTestId(topID)).toBeNull();
       expect(screen.queryByTestId('feature-model-commit')).toBeNull();
 

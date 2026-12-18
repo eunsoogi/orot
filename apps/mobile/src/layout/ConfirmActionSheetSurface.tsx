@@ -19,6 +19,14 @@ import {
   floatingModalActionTarget,
 } from './FloatingModalActionHeader';
 import { appSpacing } from './appSpacing';
+import {
+  useModalCenteredScrollClearance,
+  type ModalCenteredScrollMeasurement,
+} from './ModalCenteredScrollClearance';
+import {
+  CenteredModalActionContent,
+  useCenteredModalActionClearance,
+} from './CenteredModalActionContent';
 import { NavigationActionButton } from '../navigation/NavigationActionButton';
 import {
   NavigationGlassSurface,
@@ -38,6 +46,8 @@ export type ConfirmActionSheetAction = {
 type Props = {
   readonly children: ReactNode;
   readonly backgroundColor?: ColorValue;
+  readonly centeredContent?: boolean;
+  readonly centeredScroll?: ModalCenteredScrollMeasurement;
   readonly cancel: ConfirmActionSheetAction;
   readonly onCancel: () => void;
   readonly dockTestID: string;
@@ -67,6 +77,8 @@ export function ConfirmActionSheetSurface(props: Props) {
 function ConfirmActionSheetBody({
   children,
   backgroundColor,
+  centeredContent = false,
+  centeredScroll,
   cancel,
   confirm,
   confirmDisabled,
@@ -79,6 +91,14 @@ function ConfirmActionSheetBody({
   const compactTop = useModalCompactActionLane().top;
   // Page sheets can own the native axis when their measured viewport includes it.
   const rail = useRetainedMeasuredModalRail(insets, true);
+  const centered = useCenteredModalActionClearance();
+  const useTopOverlay = !rail && compactTop;
+  const clearsScroll = useModalCenteredScrollClearance(
+    centeredScroll,
+    confirm ? 2 : 1,
+  );
+  const protectTop =
+    useTopOverlay && !clearsScroll && (!centeredContent || !centered.fits);
   const isDark = useColorScheme() === 'dark';
   const actions: NavigationGlassAction[] = [
     {
@@ -165,7 +185,7 @@ function ConfirmActionSheetBody({
         <View
           style={[
             styles.body,
-            !rail && compactTop && styles.protectedBody,
+            protectTop && styles.protectedBody,
             rail?.side === 'left' && {
               paddingLeft: Math.max(0, rail.laneWidth - insets.left),
             },
@@ -173,13 +193,23 @@ function ConfirmActionSheetBody({
               paddingRight: Math.max(0, rail.laneWidth - insets.right),
             },
           ]}
+          onLayout={centeredContent ? centered.onBodyLayout : undefined}
           testID={windowTestID + '-body'}
         >
-          {children}
+          {centeredContent ? (
+            <CenteredModalActionContent
+              onLayout={centered.onContentLayout}
+              testID={windowTestID + '-centered-content'}
+            >
+              {children}
+            </CenteredModalActionContent>
+          ) : (
+            children
+          )}
         </View>
         {!rail && !compactTop ? dock : null}
       </SafeAreaView>
-      {!rail && compactTop ? (
+      {useTopOverlay ? (
         <FloatingModalPageActions
           actions={actions}
           onAction={activate}

@@ -44,6 +44,26 @@ const HeaderOwner = createContext<ReturnType<typeof createHeaderOwner> | null>(
 );
 const TitleOffset = createContext(0);
 
+export const NavigationRouteFloatingHeaderLeading = createContext<{
+  readonly content: ReactNode;
+  readonly canHost: boolean;
+  readonly height: number;
+} | null>(null);
+const observeNoHeader = () => () => {};
+const readNoHeader = () => undefined;
+
+/** Keep a separately owned leading obstruction in exactly one place. The
+ * title and action must not be reparented above this existing clearance. */
+export function NavigationFloatingHeaderLeadingInScroll() {
+  const leading = useContext(NavigationRouteFloatingHeaderLeading);
+  const owner = useContext(HeaderOwner);
+  const hosted = useSyncExternalStore(
+    owner?.subscribe ?? observeNoHeader,
+    owner?.snapshot ?? readNoHeader,
+  );
+  return hosted ? null : leading?.content;
+}
+
 /** Reuse the route's real upper heading lane once. Sibling placement outside
  * the scroll clip keeps actions visible while the full-width body scrolls. */
 export function NavigationRouteFloatingHeaderHost({
@@ -54,9 +74,11 @@ export function NavigationRouteFloatingHeaderHost({
   readonly children: ReactNode;
 }) {
   const [owner] = useState(createHeaderOwner);
+  const leading = useContext(NavigationRouteFloatingHeaderLeading);
+  const admitted = leading?.canHost !== false;
   return (
-    <HeaderOwner.Provider value={owner}>
-      <HeaderOutlet owner={owner} scroll={scroll} />
+    <HeaderOwner.Provider value={admitted ? owner : null}>
+      {admitted ? <HeaderOutlet owner={owner} scroll={scroll} /> : null}
       {children}
     </HeaderOwner.Provider>
   );
@@ -70,8 +92,14 @@ function HeaderOutlet({
   readonly scroll: Scroll;
 }) {
   const current = useSyncExternalStore(owner.subscribe, owner.snapshot);
+  const leading = useContext(NavigationRouteFloatingHeaderLeading);
   return current ? (
-    <FloatingHeader scroll={scroll}>{current.body}</FloatingHeader>
+    <FloatingHeader scroll={scroll}>
+      {/* Keep this inside the band's native parent. A changed leading height
+          then relays a fresh band's onLayout before its action can reuse it. */}
+      {leading?.content}
+      {current.body}
+    </FloatingHeader>
   ) : null;
 }
 

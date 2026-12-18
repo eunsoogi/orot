@@ -111,7 +111,8 @@ final class DateSelectionSheetController: UIViewController, UISheetPresentationC
         notice.adjustsFontForContentSizeCategory = true
         notice.isHidden = !showsOriginalNotice
         let host = DateSelectionSheetActionHost(
-            copy: copy, body: [notice, scroll], rail: rail, ownsFullWindow: modalPresentationStyle == .overFullScreen,
+            copy: copy, body: [notice, scroll], calendar: calendar,
+            rail: rail, ownsFullWindow: modalPresentationStyle == .overFullScreen,
             cancel: { [weak self] in self?.cancelled() }, done: { [weak self] in self?.done() },
         )
         actionHost = host

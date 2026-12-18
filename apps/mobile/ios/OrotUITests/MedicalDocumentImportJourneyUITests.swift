@@ -76,6 +76,7 @@ final class MedicalDocumentImportJourneyUITests: OrotFailFastTestCase {
         tap(app, "medical-document-source-0")
         try assertSavedSource(app)
         capture(app, "medical-document-source-with-provenance")
+        MedicalDocumentViewerChromeUITestConditions.assertPdfPagesAndClose(app, in: recordsPage(app))
         try MedicalDocumentSwipeBackConditions.assertSwipeBackAndReopen(app)
         try NavigationUITestConditions.tapNavigation(app, "navigation-back")
         XCTAssertTrue(savedSource.waitForAppearance() && savedSource.isHittable, app.debugDescription)
@@ -89,6 +90,17 @@ final class MedicalDocumentImportJourneyUITests: OrotFailFastTestCase {
         tap(app, "medical-document-source-0")
         try assertSavedSource(app)
         capture(app, "medical-document-source-after-relaunch")
+    }
+
+    @MainActor
+    func testPlainTextOriginalCanPageAndCloseWithoutPdfCounter() throws {
+        try MedicalDocumentViewerChromeUITestConditions.assertPlainTextJourney { app in
+            tapRecordsImportBodyAction(app)
+            selectPickerFile(app, "MedicalDocumentPlainTextFixture.txt")
+            tap(app, "medical-document-save")
+            tap(app, "medical-document-source-0")
+            return recordsPage(app)
+        }
     }
 
     @MainActor

@@ -1,9 +1,13 @@
 import { useContext, useLayoutEffect, useRef } from 'react';
 import {
   useIsNavigationModalPresenterDetached,
-  useNavigationGeometry,
+  useNavigationWindowObservation,
 } from '../navigation/NavigationGeometryProvider';
-import { NavigationRootLayoutContext } from '../navigation/navigationRootLayout';
+import type { NavigationGeometryRect } from '../navigation/navigationGeometry';
+import {
+  navigationSideLane,
+  NavigationRootLayoutContext,
+} from '../navigation/navigationRootLayout';
 import { measurePhotoViewerRail } from './usePhotoViewerRail';
 
 const noInsets = { top: 0, bottom: 0 };
@@ -13,45 +17,83 @@ const noInsets = { top: 0, bottom: 0 };
 export const measuredModalStyle = (fullWindow: boolean) =>
   fullWindow ? ('overFullScreen' as const) : ('pageSheet' as const);
 
-/** An open starts from the current presenter only; a nested modal's own
- * geometry reading cannot inherit another sensor's retained placement. */
-export function usePreserveMeasuredModalPresenter(
-  allowWindowProjection = false,
-) {
-  const geometry = useNavigationGeometry();
+/** Display-only opening space. Never turn this into a child action receipt. */
+export interface PassiveFullscreenRailLane {
+  readonly side: 'left' | 'right';
+  readonly laneWidth: number;
+  readonly windowID?: string;
+  readonly windowBounds: NavigationGeometryRect;
+}
+
+export interface RailPreservingFullscreenPresentation {
+  readonly style: 'fullScreen' | 'overFullScreen';
+  readonly passiveRail?: PassiveFullscreenRailLane;
+}
+
+/** A nested modal cannot borrow another sensor's actionable placement. */
+function useMeasuredModalPresenter(allowWindowProjection: boolean) {
+  const { geometry, readingWindowID } = useNavigationWindowObservation();
   const presenterDetached = useIsNavigationModalPresenterDetached();
   const layout = useContext(NavigationRootLayoutContext);
-  // The last settled frame is retained for display, not a fresh opening after detach.
-  // With no native attachment protocol, preserve the established geometry-only mode.
-  if (presenterDetached) return false;
+  // The last detached bounds remain useful for display, not a new opening.
+  if (presenterDetached || !geometry) return undefined;
   const rail = measurePhotoViewerRail(
-    allowWindowProjection && geometry
+    allowWindowProjection
       ? { ...geometry, viewportBounds: geometry.windowBounds }
       : geometry,
     noInsets,
     allowWindowProjection,
   );
-  return (
-    rail !== undefined ||
-    (geometry !== null &&
-      layout.placement === 'right' &&
-      layout.heldModalPresenter === geometry)
-  );
+  if (rail)
+    return {
+      side: rail.side,
+      laneWidth: rail.laneWidth,
+      windowID: readingWindowID,
+      windowBounds: geometry.windowBounds,
+    };
+  if (layout.placement === 'right' && layout.heldModalPresenter === geometry) {
+    const side = layout.railSide ?? 'right';
+    const { laneWidth } = navigationSideLane(
+      {
+        ...geometry,
+        navigationWidth: layout.railWidth ?? geometry.navigationWidth,
+      },
+      side,
+    );
+    return {
+      side,
+      laneWidth,
+      windowID: readingWindowID,
+      windowBounds: geometry.windowBounds,
+    };
+  }
 }
 
-/** Photo and reader surfaces are always full-window. Preserve the presenter
- * only when a rail was measured, and keep UIKit's style fixed until dismissal. */
-export function useRailPreservingFullscreen(visible: boolean) {
-  const preserve = usePreserveMeasuredModalPresenter();
-  const committed = useRef<'fullScreen' | 'overFullScreen' | undefined>(
+export function usePreserveMeasuredModalPresenter(
+  allowWindowProjection = false,
+) {
+  return useMeasuredModalPresenter(allowWindowProjection) !== undefined;
+}
+
+/** Keep UIKit's style and passive footprint stable until native dismissal. */
+export function useRailPreservingFullscreenPresentation(visible: boolean) {
+  const presenter = useMeasuredModalPresenter(false);
+  const committed = useRef<RailPreservingFullscreenPresentation | undefined>(
     undefined,
   );
-  const style =
-    committed.current ?? (preserve ? 'overFullScreen' : 'fullScreen');
+  const presentation: RailPreservingFullscreenPresentation =
+    committed.current ?? {
+      style: presenter ? 'overFullScreen' : 'fullScreen',
+      passiveRail: presenter,
+    };
 
   useLayoutEffect(() => {
-    committed.current = visible ? style : undefined;
-  }, [visible, style]);
+    committed.current = visible ? presentation : undefined;
+  }, [visible, presentation]);
 
-  return style;
+  return presentation;
+}
+
+export function useRailPreservingFullscreen(visible: boolean) {
+  return useRailPreservingFullscreenPresentation(visible).style;
 }

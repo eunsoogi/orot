@@ -89,21 +89,25 @@ test('full integration execution preserves profile observations and every regist
     iosTestCohortTasks(cohort).flatMap((task) => task.identifiers),
   );
   // Current main includes conversation retention and visit preparation in the full schedule.
-  // Nine host regressions run outside iOS; seven picker journeys still repeat across cohorts.
+  // Nine host regressions run outside iOS; eight picker journeys still repeat across cohorts.
   // Visit preparation adds one native accessibility fixture; fade lifecycle adds six cases.
   // The ticketed voice continuation completion case is in the core schedule once.
   // Daily reminder, Records history, and the native workout chart each add an observation.
   // Chart recovery stays in Debug; the rail and Date anchor cases stay in Core integration.
-  assert.equal(scheduled.length, 330);
+  // The owned medical viewer layout adds three content-free native placement cases.
+  assert.equal(scheduled.length, 335);
   for (const identifier of [
     'OrotUITests/HealthImportUITests/testWorkoutHeartRateChartReportsLinkedRangesSingletonsAndMissingDays',
     'OrotUITests/HealthImportUITests/testRecordsWorkoutNativeDeadlineRequiresExplicitRetry',
     'OrotUITests/HealthImportUITests/testRecordsOwnedChartRetryAndDisplaySurviveAppSwitch',
     'OrotIntegrationTests/HealthIntegrationTests/testWorkoutReadScopeAndDurationStayExplicit',
+    'OrotIntegrationTests/MedicalDocumentViewerActionLayoutTests/testMeasuredLeftAndRightLanesKeepTargetsOutOfTheDocumentViewport',
+    'OrotIntegrationTests/MedicalDocumentViewerActionLayoutTests/testShortDockedOverlapKeepsTheSameSideWithOneRealMenuTarget',
+    'OrotIntegrationTests/MedicalDocumentViewerActionLayoutTests/testNoReceiptOrUsableLaneCannotReplaceTheAccessibleFallback',
   ])
     assert.equal(scheduled.filter((value) => value === identifier).length, 1);
   const identifiers = new Set(scheduled);
-  assert.equal(identifiers.size, 323);
+  assert.equal(identifiers.size, 327);
   const frequencies = new Map();
   for (const identifier of scheduled)
     frequencies.set(identifier, (frequencies.get(identifier) ?? 0) + 1);
@@ -140,6 +144,10 @@ test('full integration execution preserves profile observations and every regist
   assert.deepEqual(repeated, [
     [
       'OrotUITests/MedicalDocumentImportJourneyUITests/testDuplicateImportKeepsSavedOriginalAndProvenance',
+      2,
+    ],
+    [
+      'OrotUITests/MedicalDocumentImportJourneyUITests/testPlainTextOriginalCanPageAndCloseWithoutPdfCounter',
       2,
     ],
     [

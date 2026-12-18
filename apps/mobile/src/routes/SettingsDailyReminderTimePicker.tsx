@@ -61,6 +61,7 @@ export function SettingsDailyReminderTimePicker({
     >
       {Platform.OS === 'ios' ? (
         <ConfirmActionSheetSurface
+          centeredContent
           cancel={{
             id: 'page:cancel-daily-reminder-time',
             label: t('settings.dailyReminder.cancel'),
@@ -77,7 +78,7 @@ export function SettingsDailyReminderTimePicker({
           dockTestID="settings-daily-reminder-actions"
           windowTestID="settings-daily-reminder-picker-sheet"
         >
-          <View style={styles.sheet}>{picker}</View>
+          <View style={[styles.sheet, styles.centeredPicker]}>{picker}</View>
         </ConfirmActionSheetSurface>
       ) : (
         <View
@@ -117,6 +118,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: appSpacing.xxl,
   },
+  centeredPicker: { flexGrow: 0 },
   title: {
     color: appColors.text,
     fontSize: appFontSizes.sectionLarge,

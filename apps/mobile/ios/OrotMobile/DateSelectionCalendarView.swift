@@ -21,6 +21,8 @@ final class DateSelectionCalendarView: UIView, UIPickerViewDataSource, UIPickerV
     private let text: DateSelectionText
 
     let header = UIStackView()
+    var compactHeaderStacks = false
+    var onHeaderMetricsChanged: (() -> Void)?
     let titleButton = UIButton(type: .system)
     let previousButton = UIButton(type: .system)
     let nextButton = UIButton(type: .system)
@@ -47,6 +49,7 @@ final class DateSelectionCalendarView: UIView, UIPickerViewDataSource, UIPickerV
         if #available(iOS 17.0, *) {
             registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: DateSelectionCalendarView, _) in
                 view.applyContentSize(view.traitCollection.preferredContentSizeCategory)
+                view.onHeaderMetricsChanged?()
             }
         }
         render()
@@ -137,15 +140,11 @@ final class DateSelectionCalendarView: UIView, UIPickerViewDataSource, UIPickerV
 
     /// Accessibility text sizes put the month buttons below the title instead of overlapping it.
     func applyContentSize(_ category: UIContentSizeCategory) {
-        let large = category.isAccessibilityCategory
+        let large = compactHeaderStacks || category.isAccessibilityCategory
         let axis: NSLayoutConstraint.Axis = large ? .vertical : .horizontal
         let alignment: UIStackView.Alignment = large ? .leading : .center
-        if header.axis != axis {
-            header.axis = axis
-        }
-        if header.alignment != alignment {
-            header.alignment = alignment
-        }
+        if header.axis != axis { header.axis = axis }
+        if header.alignment != alignment { header.alignment = alignment }
     }
 
     override func layoutSubviews() {
@@ -196,6 +195,7 @@ final class DateSelectionCalendarView: UIView, UIPickerViewDataSource, UIPickerV
             wheel.selectRow(month.month - 1, inComponent: 0, animated: false)
             wheel.selectRow(month.year - range.lowerBound.year, inComponent: 1, animated: false)
         }
+        onHeaderMetricsChanged?()
     }
 
     @objc func showPrevious() {

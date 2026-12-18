@@ -28,6 +28,17 @@ test('the public source reader uses top Close only when its own viewport has no 
   const button = 'public-tool-source-close';
   const header = () => screen.getByTestId('floating-modal-action-header');
   expect(within(header()).getByTestId(button)).toBeEnabled();
+  // The title and the true overlay share the existing first content row.
+  expect(
+    within(header()).getByRole('header', { name: /Sources/ }),
+  ).toBeVisible();
+  expect(header()).toHaveStyle({ paddingStart: 24, paddingEnd: 76 });
+  expect(
+    within(header()).getByTestId('floating-modal-action-overlay'),
+  ).toHaveStyle({
+    position: 'absolute',
+  });
+  expect(screen.getAllByRole('header')).toHaveLength(1);
   await fireEvent(modalSensor(), 'geometryChange', {
     nativeEvent: modalGeometry('right'),
   });
@@ -36,6 +47,8 @@ test('the public source reader uses top Close only when its own viewport has no 
     'right',
   );
   expect(screen.queryByTestId('floating-modal-action-header')).toBeNull();
+  expect(screen.getAllByRole('header')).toHaveLength(1);
+  expect(screen.getByRole('header', { name: /Sources/ })).toBeVisible();
   await fireEvent(modalSensor(), 'geometryChange', {
     nativeEvent: {
       ...modalGeometry('right'),

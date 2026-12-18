@@ -1,0 +1,161 @@
+import {
+  useContext,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ComponentRef,
+  type ReactNode,
+} from 'react';
+import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { pageHeadingStyles } from '../layout/pageHeadingPresentation';
+import {
+  NavigationFloatingRouteTitle,
+  NavigationRouteFloatingHeaderLeading,
+  useNavigationRouteFloatingHeader,
+  useNavigationRouteFloatingHeaderAvailable,
+} from './NavigationRouteFloatingHeader';
+import type { NavigationGeometryRect } from './navigationGeometry';
+import {
+  RegisteredHeaderLaneContext,
+  type RegisteredHeaderLaneReporter,
+} from './navigationRegisteredHeaderLane';
+import { useNavigationActionPlacement } from './useNavigationActionPlacement';
+import { sameFrame } from './navigationViewportMeasurement';
+
+type HeadingInsets = Pick<ViewStyle, 'paddingTop' | 'paddingHorizontal'>;
+
+interface RegisteredHeadingOptions {
+  readonly gap: number;
+  readonly maxWidth?: number;
+  readonly enabled?: boolean;
+  /** The route's existing heading gutters, not action-dependent padding. */
+  readonly insets?: HeadingInsets;
+}
+
+/** Move the existing page title into the shared scroll-hosted header only
+ * on compact routes with an actual slot. The caller transfers its existing
+ * spacing rather than adding an action row or copying the title. */
+export function useNavigationRegisteredRouteHeading(
+  heading: ReactNode,
+  { gap, maxWidth, enabled = true, insets }: RegisteredHeadingOptions,
+) {
+  const canFloat = useNavigationRouteFloatingHeaderAvailable();
+  const binding = useContext(RegisteredHeaderLaneContext);
+  return useNavigationRouteFloatingHeader(
+    <RegisteredHeaderBand
+      style={[
+        insets ?? pageHeadingStyles.inset,
+        { paddingBottom: gap },
+        maxWidth !== undefined && [styles.centered, { maxWidth }],
+      ]}
+    >
+      <NavigationFloatingRouteTitle>{heading}</NavigationFloatingRouteTitle>
+    </RegisteredHeaderBand>,
+    enabled && canFloat && binding !== undefined,
+  );
+}
+
+/** Lend a title already pinned by its own surface. No standard scroll host
+ * is created and the pinned heading keeps its real size and native parent. */
+export function NavigationPinnedRouteHeading({
+  children,
+  topGutter,
+}: {
+  readonly children: ReactNode;
+  readonly topGutter: number;
+}) {
+  const canFloat = useNavigationActionPlacement() === 'header';
+  const binding = useContext(RegisteredHeaderLaneContext);
+  return canFloat && binding !== undefined ? (
+    <RegisteredHeaderBand topGutter={topGutter}>
+      {children}
+    </RegisteredHeaderBand>
+  ) : (
+    children
+  );
+}
+
+type RegisteredHeaderBandProps = {
+  readonly children: ReactNode;
+  readonly style?: StyleProp<ViewStyle>;
+  readonly topGutter?: number;
+};
+
+function RegisteredHeaderBand(props: RegisteredHeaderBandProps) {
+  const binding = useContext(RegisteredHeaderLaneContext);
+  // Mount new native layout witnesses after actual window replacement even
+  // when both title and band report numerically identical rectangles.
+  return (
+    <MeasuredHeaderBand
+      {...props}
+      key={binding?.attachmentKey}
+      report={binding?.report}
+    />
+  );
+}
+
+function MeasuredHeaderBand({
+  children,
+  style,
+  topGutter,
+  report,
+}: RegisteredHeaderBandProps & {
+  readonly report?: RegisteredHeaderLaneReporter;
+}) {
+  const band = useRef<ComponentRef<typeof View>>(null);
+  const leadingHeight = useContext(
+    NavigationRouteFloatingHeaderLeading,
+  )?.height;
+  const [observed, setBounds] = useState<{
+    readonly leadingHeight?: number;
+    readonly bounds: NavigationGeometryRect;
+  }>();
+  const bounds =
+    observed?.leadingHeight === leadingHeight ? observed?.bounds : undefined;
+  const [title, setTitle] = useState<NavigationGeometryRect>();
+  useLayoutEffect(() => {
+    if (bounds && title) return report?.(band, title, topGutter);
+  }, [bounds, report, title, topGutter]);
+  return (
+    <View
+      collapsable={false}
+      onLayout={({ nativeEvent: { layout } }) => {
+        // A queued predecessor frame cannot re-admit a title now below a
+        // taller profile. The stock used band follows its own leading sibling.
+        if (
+          leadingHeight !== undefined &&
+          Math.abs(layout.y - leadingHeight) > 0.5
+        )
+          return;
+        setBounds(previous =>
+          previous?.leadingHeight === leadingHeight &&
+          previous &&
+          sameFrame(previous.bounds, layout)
+            ? previous
+            : { bounds: layout, leadingHeight },
+        );
+      }}
+      pointerEvents="box-none"
+      style={style}
+      ref={band}
+      testID="navigation-registered-heading-band"
+    >
+      <View
+        onLayout={({ nativeEvent: { layout } }) =>
+          setTitle(previous =>
+            previous && sameFrame(previous, layout) ? previous : layout,
+          )
+        }
+        style={styles.title}
+        testID="navigation-registered-heading-title"
+      >
+        {children}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  centered: { alignSelf: 'center', width: '100%' },
+  title: { alignSelf: 'flex-start', maxWidth: '100%' },
+});

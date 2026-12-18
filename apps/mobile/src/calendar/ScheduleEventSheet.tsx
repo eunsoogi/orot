@@ -69,6 +69,12 @@ function ScheduleEventSheetBody({
 }: ScheduleEventSheetProps & { readonly fullWindow: boolean }) {
   const insets = useSafeAreaInsets();
   const rail = useMeasuredModalCloseRail(0);
+  const floatingClose = !rail && fullWindow;
+  const heading = (
+    <Text accessibilityRole="header" style={styles.title}>
+      {event ? titleFor(event) : formatCalendarDate(date)}
+    </Text>
+  );
   const closeControl = (
     <Pressable
       accessibilityRole="button"
@@ -101,20 +107,27 @@ function ScheduleEventSheetBody({
         ]}
       >
         {!rail &&
-          (fullWindow ? (
+          (floatingClose ? (
             <FloatingModalActionHeader
               includeSideInsets
               label={navigationText.close.accessibilityLabel}
               onPress={close}
+              gutter={appSpacing.xxl}
+              leadingGutter={appSpacing.xxl}
               testID="schedule-event-sheet-close"
-            />
+            >
+              {heading}
+            </FloatingModalActionHeader>
           ) : (
             closeControl
           ))}
-        <ScrollView contentContainerStyle={styles.content}>
-          <Text accessibilityRole="header" style={styles.title}>
-            {event ? titleFor(event) : formatCalendarDate(date)}
-          </Text>
+        <ScrollView
+          contentContainerStyle={[
+            styles.content,
+            floatingClose && { paddingTop: appSpacing.md },
+          ]}
+        >
+          {!floatingClose && heading}
           {event ? (
             <>
               <Text testID="schedule-event-detail-time">
