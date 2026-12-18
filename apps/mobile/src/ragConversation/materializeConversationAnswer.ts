@@ -1,4 +1,5 @@
 import { decodeConversationArtifact } from '../storage/conversationArtifactCodec';
+import { storePossibilityConsultedSources } from '../conversationTools/possibilityConsultedSources';
 import {
   withoutLiveMemoryAdvice,
   type ConversationRetentionCandidate,
@@ -26,5 +27,12 @@ export function materializeConversationAnswer(
     }),
   );
   if (!value) throw new Error('The conversation output cannot be saved.');
-  return value;
+  const consulted = storePossibilityConsultedSources(
+    candidate,
+    value,
+    input.sessionVersion ?? 0,
+  );
+  return consulted
+    ? { ...value, possibilityConsultedSources: consulted }
+    : value;
 }

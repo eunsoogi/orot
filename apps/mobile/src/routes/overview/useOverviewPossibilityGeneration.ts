@@ -1,3 +1,4 @@
+import { ownOverviewPossibilityShortcut } from '../../aiFeatures/integration/overviewConsultedPossibility';
 import { retryOwnedInitialPossibility } from './retryOwnedInitialPossibility';
 import { useLayoutEffect, useRef } from 'react';
 import type { NavigationRouteOwnership } from '../../navigation/navigationRouteContracts';
@@ -172,7 +173,7 @@ export function useOverviewPossibilityGeneration({
           });
         },
       },
-      send,
+      ownOverviewPossibilityShortcut(send, session.id, lease, current),
       undefined,
       current,
       operation => generation.observe(session.id, operation),

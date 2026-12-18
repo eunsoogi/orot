@@ -8,6 +8,7 @@ import { canonicalJson } from './protocol';
 import { canceled, stop, type RuntimeContext } from './runtimeContext';
 import type { WorkflowState } from './state';
 import { observeUntilAbort } from './operationObservation';
+import { ownedConsultedResearchInProgress } from './ownedInitialConsultedRead';
 
 type Callback = {
   readonly response: LanguageModelResponse;
@@ -19,6 +20,16 @@ type Callback = {
 };
 const pending = new WeakMap<object, Callback>();
 const settledToolOrdinal = new WeakMap<object, number>();
+
+/** Only a live matched and drained producer can authorize immediate synthesis. */
+export function isStagedToolCallbackDrained<T>(context: RuntimeContext<T>, state: WorkflowState) {
+  return (
+    context.options.task.retireStagedNativeCallback === true &&
+    !context.pendingNativeToolCallId &&
+    !pending.has(context) &&
+    settledToolOrdinal.get(context) === state.toolCalls
+  );
+}
 
 /** An ephemeral original response can own a producer; reconstructed provider
  * output can never claim one. Only a successfully admitted read arms it. */
@@ -60,7 +71,11 @@ export async function drainStagedToolCallback<T>(
     return false;
   };
   const callback = pending.get(context);
-  if (!callback) return state.toolCalls === (settledToolOrdinal.get(context) ?? 0) || failed();
+  if (!callback) {
+    // The one owned tool slot did not create a native producer to drain.
+    const localOnlyOrdinal = ownedConsultedResearchInProgress(context) ? 1 : 0;
+    return state.toolCalls === (settledToolOrdinal.get(context) ?? localOnlyOrdinal) || failed();
+  }
   const drain = async () => {
     if (context.signal.aborted) {
       canceled(context, 'not_started');

@@ -3,6 +3,7 @@ import type {
   LanguageModelRequest,
   LanguageModelResponse,
 } from '@orot/model-runtime';
+import { appDataReads } from '../../conversationTools/appDataReads';
 import type { DailyReportSnapshotResult } from '../../healthEvidence/healthContext/dailyReportSnapshotResult';
 import type { DailyReportCalendarWindow } from '../../healthEvidence/healthContext/dailyReportWindow';
 import {
@@ -66,4 +67,41 @@ export function exactDailyReadCall(
   )
     return;
   return { id: call.id, name: call.name, arguments: { index } };
+}
+
+/** Same admitted snapshot for ordinary reads, additional document reads and the
+ * native predispatch fence. A removed duplicate supplies no new permissions. */
+export function dailySnapshotReadSession(
+  snapshot: DailyReportSnapshotResult,
+  groups: readonly (readonly number[])[],
+  day: DailyReportCalendarWindow,
+  alreadyProjectedObservationIndexes: readonly number[],
+) {
+  const { admitted, available } = collectDailyReadOffers(snapshot, groups, day);
+  const used: DailyRead[] = [];
+  const projected = new Set(alreadyProjectedObservationIndexes);
+  const healthIndexes = available.get(appDataReads.health) ?? [];
+  const present = healthIndexes.flatMap(index =>
+    projected.has(index) ? [admitted.get(index)!] : [],
+  );
+  if (present.length) {
+    const remaining = healthIndexes.filter(index => !projected.has(index));
+    if (remaining.length) available.set(appDataReads.health, remaining);
+    else available.delete(appDataReads.health);
+  }
+  return {
+    admitted,
+    available,
+    used,
+    matches(fresh: DailyReportSnapshotResult) {
+      return [...used, ...present].every(initial => {
+        const row = dailyReadAt(fresh, groups, day, initial.index);
+        return (
+          row?.name === initial.name &&
+          row.stamp === initial.stamp &&
+          row.span?.text === initial.span?.text
+        );
+      });
+    },
+  };
 }

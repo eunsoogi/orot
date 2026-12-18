@@ -40,6 +40,7 @@ import {
 import { savedConversationPossibilityPhotos } from './savedConversationPossibilityPhotos';
 import { retainedDisplayOwner } from './retainedConversationReportOwner';
 import { savedReportPublicCitationUrl } from './savedReportPublicCitation';
+import { hasPossibilitySourceReceipt } from '../conversationTools/possibilityConsultedSources';
 
 /** Bind the already selected answer to its exact durable lease. No source
  * lookup starts by projecting compact pill metadata. */
@@ -201,7 +202,6 @@ export function projectConversationPossibility(
   };
 }
 
-/** Project saved document notices and exact provider-neutral possibility citations. */
 export function projectSavedPossibilitySources(
   saved: ConversationArtifact,
   sessionVersion: number,
@@ -241,6 +241,7 @@ export function projectSavedPossibilitySources(
               createdAt: saved.createdAt,
             },
             citations,
+            consulted: hasPossibilitySourceReceipt(saved, sessionVersion),
           },
         }
       : {}),

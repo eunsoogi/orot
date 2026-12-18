@@ -33,13 +33,14 @@ export function reportService(
   model: ReturnType<typeof reportProvider>,
   options: {
     remoteProcessing?: boolean;
+    createRunId?: () => string;
     authorize?: () => Promise<'authorized' | 'renewal_required'>;
   } = {},
 ) {
   return createDailyReportService({
     database,
     now: () => '2035-01-01T12:00:00Z',
-    createRunId: () => 'synthetic-run',
+    createRunId: options.createRunId ?? (() => 'synthetic-run'),
     resolveSelected: async () =>
       selectedReportProvider(model, options.remoteProcessing),
     consent: { authorize: options.authorize ?? (async () => 'authorized') },

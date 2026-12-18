@@ -5,7 +5,11 @@ import {
 } from '../conversationTools/possibilityOriginalReceipt';
 import { providerProcessingLocation } from '@orot/model-runtime';
 import type { MultiAgentRunResult } from '@orot/agent-runtime';
-import { isUnavailableReadCoverage } from '@orot/agent-runtime';
+import {
+  isUnavailableReadCoverage,
+  readStagedConsultedSources,
+} from '@orot/agent-runtime';
+import { markPossibilityConsultedOutcome } from '../conversationTools/possibilityConsultedSources';
 import type { GroundedRagAnswer } from './task';
 import type { RagConversationRunOptions } from './service';
 import type { RagConversationOutcome } from './outcome';
@@ -194,19 +198,24 @@ export async function conversationWorkflowOutcome(
         ? { proactiveMemory: true as const }
         : {}),
     };
+    const presented =
+      possibilityAttempt &&
+      !signal?.aborted &&
+      result.value.answerKind === 'grounded' &&
+      result.citations.every(ref => ref.sourceKind === 'personal_record')
+        ? forwardPossibilityCreation(
+            candidate,
+            result.value,
+            possibilityAttempt,
+            result.partialEvidence !== true,
+          )
+        : candidate;
+    const consulted = readStagedConsultedSources(result.value);
     return accepted(
       withUnreadSourceNotice(
-        possibilityAttempt &&
-          !signal?.aborted &&
-          result.value.answerKind === 'grounded' &&
-          result.citations.every(ref => ref.sourceKind === 'personal_record')
-          ? forwardPossibilityCreation(
-              candidate,
-              result.value,
-              possibilityAttempt,
-              result.partialEvidence !== true,
-            )
-          : candidate,
+        consulted
+          ? markPossibilityConsultedOutcome(presented, consulted)
+          : presented,
         result.coverage,
       ),
     );

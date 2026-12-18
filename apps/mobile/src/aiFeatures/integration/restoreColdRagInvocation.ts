@@ -9,7 +9,8 @@ import {
   routedPossibilityAnalysisBaseVersion,
   routedPossibilityTaskVersion,
 } from '../../ragConversation/compactRoutedPossibilityPrompt';
-import { requestsRoutedPossibilityReport } from '../../ragConversation/structuredPossibilityReport';
+import { usesOverviewConsultedResult } from '../../ragConversation/routedPossibilityExperimentOwners';
+import { routedPossibilityMatchesRequest } from '../../ragConversation/consultedPossibilityWire';
 import { restoreConversationTask } from '../../ragConversation/conversationTaskVersions';
 import {
   assertColdRagFactoryState,
@@ -53,11 +54,16 @@ export function restoreColdRagInvocation({
   const routedAnalysis = routedPossibilityTaskVersion(
     original.task.taskVersion,
   );
+  // A process restart cannot prove settlement of a live native tool producer.
+  if (usesOverviewConsultedResult(routedAnalysis))
+    throw new Error('Start a fresh Overview analysis.');
   const clinicalVersion = routedPossibilityAnalysisBaseVersion(original.task);
   if (
     routedAnalysis &&
     (!clinicalVersion ||
-      !requestsRoutedPossibilityReport({ context: original.context }))
+      !routedPossibilityMatchesRequest(routedAnalysis, {
+        context: original.context,
+      }))
   )
     throw new Error('Unsupported cold analysis identity.');
   const task = restoreConversationTask(
@@ -71,5 +77,5 @@ export function restoreColdRagInvocation({
   const photo = readColdPhotoBinding(d, observer?.confirmPhotoResume);
   if (routedAnalysis && photo)
     throw new Error('Unsupported cold analysis photo.');
-  return { saved, original, routedAnalysis, task, photo };
+  return { saved, original, routedAnalysis, task, photo } as const;
 }

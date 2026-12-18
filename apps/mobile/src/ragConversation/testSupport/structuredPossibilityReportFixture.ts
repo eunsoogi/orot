@@ -9,6 +9,15 @@ export const answer = {
   unknowns: 'Synthetic missing information.',
   nextSteps: 'Synthetic question for a clinician.',
 };
+/** Typed limited report from the synthetic mounted measurement. It reports
+ * a known observation and does not name a disease without evidence. */
+export const limitedConsultedAnswer = {
+  observations: '기록에 분당 72회의 심박수 측정값이 있어요.',
+  explanations: '이 기록만으로 원인을 구분하기 어려워요.',
+  evidence: '10월 1일에 기록된 심박수 측정값을 참고했어요.',
+  unknowns: '측정값과 함께 나타난 증상은 이 기록에 적혀 있지 않아요.',
+  nextSteps: '이 수치와 함께 진료에서 어떤 변화를 설명하면 좋을까요?',
+};
 export const record = {
   sourceKind: 'personal_record' as const,
   sourceId: 'record',

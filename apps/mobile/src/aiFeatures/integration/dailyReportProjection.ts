@@ -5,6 +5,16 @@ import { LocalEvidenceIdentifiers } from './evidenceIdentifiers';
 
 /** Provider-facing text uses ephemeral aliases even for IDs embedded in free text. */
 export async function dailyReportProviderFacts(
+  ...args: Parameters<typeof dailyReportProviderProjection>
+) {
+  return (await dailyReportProviderProjection(...args)).map(({ text }) => ({
+    text,
+  }));
+}
+
+/** Track whether the existing redaction matched any identifier. An identifier
+ * could equal its alias, so equality alone does not establish this proof. */
+export async function dailyReportProviderProjection(
   data: Pick<LocalEvidenceData, 'findIdentifiers'>,
   values: readonly LocalHealthEvidenceRecord[],
   facts: readonly {
@@ -13,6 +23,7 @@ export async function dailyReportProviderFacts(
   }[],
   signal: AbortSignal,
   identifierPlaceholder?: string,
+  proveProjection = false,
 ) {
   const identifiers = new LocalEvidenceIdentifiers();
   for (const value of values) {
@@ -36,26 +47,38 @@ export async function dailyReportProviderFacts(
   ))
     identifiers.register(id);
   if (signal.aborted) throw new Error('Daily report projection cancelled.');
-  return facts.map(fact => ({
+  return facts.map(fact => {
+    let verbatim = proveProjection;
+    const noteMatch = proveProjection
+      ? () => {
+          verbatim = false;
+        }
+      : undefined;
     // Numeric statistics and timestamps are typed data, not free text to scan for record IDs.
     // Redacting their JSON serialization could turn a value equal to an identifier into an alias.
-    text: fact.sensorSummary
-      ? compactSensorSummary({
-          ...fact.sensorSummary,
-          concept: identifiers.redact(
-            fact.sensorSummary.concept,
-            identifierPlaceholder,
-          ),
-          unit:
-            fact.sensorSummary.unit === null
-              ? null
-              : identifiers.redact(
-                  fact.sensorSummary.unit,
-                  identifierPlaceholder,
-                ),
-        })
-      : identifiers.redact(fact.modelText, identifierPlaceholder),
-  }));
+    if (fact.sensorSummary) {
+      const raw = fact.sensorSummary;
+      const concept = identifiers.redact(
+        raw.concept,
+        identifierPlaceholder,
+        noteMatch,
+      );
+      const unit =
+        raw.unit === null
+          ? null
+          : identifiers.redact(raw.unit, identifierPlaceholder, noteMatch);
+      return {
+        text: compactSensorSummary({ ...raw, concept, unit }),
+        verbatim,
+      };
+    }
+    const text = identifiers.redact(
+      fact.modelText,
+      identifierPlaceholder,
+      noteMatch,
+    );
+    return { text, verbatim };
+  });
 }
 
 const implicitSensorLimits = new Set([

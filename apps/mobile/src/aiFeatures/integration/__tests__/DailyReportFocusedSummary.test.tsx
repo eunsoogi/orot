@@ -122,7 +122,9 @@ test('the same selected-provider request bounds prose and leaves urgent override
   });
   expect(routine.messages[0]).toMatchObject({
     role: 'system',
-    content: expect.stringContaining('Match metric/unit/source/conditions'),
+    content: expect.stringContaining(
+      'Match metric, unit, source and conditions',
+    ),
   });
   expect(urgent.messages[0]).toMatchObject({
     role: 'system',

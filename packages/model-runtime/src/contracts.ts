@@ -98,12 +98,12 @@ export type LanguageModelMessage =
       readonly toolCalls?: readonly ToolCall[];
     }
   | ({ readonly role: 'tool' } & ToolCallResult);
-
 export interface StructuredOutputFormat {
   readonly name: string;
   readonly schema: JsonObject;
+  /** Closed writers can bind source attribution entirely outside generated JSON. */
+  readonly sourceAttribution?: 'application';
 }
-
 export interface LanguageModelRequest {
   readonly messages: readonly LanguageModelMessage[];
   readonly tools?: readonly ToolDefinition[];

@@ -1,4 +1,5 @@
 import { observeModelStage } from './modelStageDiagnostics';
+import { allowCheckedEmptyOwnedConsultedRead } from './ownedInitialConsultedRead';
 import { executionLimit } from './executionLimits';
 import { exceedsEvidenceCapacity } from './evidenceCapacity';
 import { availableEvidenceTools, requiresCompleteResearch } from './initialEvidenceSearch';
@@ -198,7 +199,8 @@ export function createSearchNodes<TResult>(context: RuntimeContext<TResult>) {
         pendingOperation: undefined,
       };
     }
-    const stops = emptySearchStops(batch, prior.length);
+    const owned = allowCheckedEmptyOwnedConsultedRead(context, state, tool, batch);
+    const stops = !owned && emptySearchStops(batch, prior.length);
     if (hasDuplicate || (stops && requiresCompleteResearch(context.options, state))) {
       finishToolEvent(context, toolStatus, next);
       context.outcome = {
@@ -215,9 +217,10 @@ export function createSearchNodes<TResult>(context: RuntimeContext<TResult>) {
     };
     if (!(await evidenceIsFresh(context, combined))) return completeState();
     context.currentEvidence = combined;
-    if (toolStatus === 'completed') reportAcceptedSearch(context);
+    if (toolStatus === 'completed') reportAcceptedSearch(context, combined);
     finishToolEvent(context, toolStatus, next);
     if (
+      !owned &&
       requiresCompleteResearch(context.options, state) &&
       hasBlockingCoverage(
         combined,
@@ -232,10 +235,7 @@ export function createSearchNodes<TResult>(context: RuntimeContext<TResult>) {
         reason: 'The available evidence has gaps, conflicts, or truncation.',
         coverage: combined.coverage,
       };
-      return {
-        ...completeState(),
-        evidenceReferences: referencesFromBatch(combined),
-      };
+      return { ...completeState(), evidenceReferences: referencesFromBatch(combined) };
     }
     return {
       phase: 'revised_response' as const,

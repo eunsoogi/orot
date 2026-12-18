@@ -12,6 +12,18 @@ export type ConversationIntent =
   | 'visit-questions'
   | 'medical-literature';
 
+type DailyReportTarget = Readonly<{
+  identity: DailyReportIdentity;
+  runId: string;
+  revision: number;
+}>;
+
+/** The saved detail passes only the displayed head, not its content, to the turn. */
+export type DailyReportRegeneration = Pick<
+  DailyReportTarget,
+  'runId' | 'revision'
+> & { readonly context: { readonly identity: DailyReportIdentity } };
+
 /** Retains the exact Home target; consumers must revalidate it rather than choose another visit. */
 export interface ConversationEntryContext {
   readonly intent: ConversationIntent;
@@ -25,12 +37,10 @@ export interface ConversationEntryContext {
   readonly reportRequest?: DailyReportIdentity;
   /** Ephemeral indicator from a direct user tap, never restored or scheduled. */
   readonly directDailyReportRequest?: true;
+  /** Exact saved head belonging only to a live, explicit regenerate dispatch. */
+  readonly regenerateDailyReport?: DailyReportTarget;
   /** A route-local artifact identity; it does not authorize report content transfer. */
-  readonly dailyReport?: {
-    readonly identity: DailyReportIdentity;
-    readonly runId: string;
-    readonly revision: number;
-  };
+  readonly dailyReport?: DailyReportTarget;
 }
 
 /** Explicit daily-report requests stay typed and separate from ordinary conversation text. */

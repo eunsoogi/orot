@@ -1,3 +1,4 @@
+import { beginOwnedInitialConsultedRead } from './ownedInitialConsultedRead';
 import { prepareInitialStagedLocalRead } from './initialStagedLocalRead';
 import { createWorkflowRunControl, type WorkflowRunControl } from './workflowRunControl';
 import { invokeWithPause } from './workflowPause';
@@ -208,10 +209,12 @@ async function runMultiAgentWorkflowUnlocked<TResult = JsonValue>(
       }
     }
 
-    if (options.task.prepareStagedInitialLocalRead && !resumed && !persistedGraphResume)
+    if (!resumed && !persistedGraphResume && options.task.stagedConsultedResult?.initialLocalRead)
+      start = beginOwnedInitialConsultedRead(context, start);
+    else if (options.task.prepareStagedInitialLocalRead && !resumed && !persistedGraphResume)
       start = await prepareInitialStagedLocalRead(context, start);
     if (runControl.signal.aborted) canceled(context);
-    else {
+    else if (!context.outcome) {
       if (persistedGraphResume) context.pause?.boundary(start, context);
       return await invokeWorkflowGraph(
         (input) =>

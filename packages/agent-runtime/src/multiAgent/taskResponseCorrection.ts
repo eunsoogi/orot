@@ -3,6 +3,8 @@ import type { ModelCallOutcome } from './modelCall';
 import { callModelWithEvidenceFreshness } from './modelCallFreshness';
 import { buildAdmittedStagedFinal, usesStructuredStagedAdmission } from './stagedFinalAdmission';
 import { buildTaskRequest } from './requests';
+import { adaptStagedConsultedRequest, hasStagedConsultedProof } from './stagedConsultedFinal';
+import { fitsSelectedAnalysisContext } from './nativeContextTokens';
 import { consumeResponderResponse } from './responses';
 import {
   canceled,
@@ -23,9 +25,11 @@ export async function runTaskCorrection<TResult>(
   state: WorkflowState,
   input: TaskResponderInput,
   instruction: string,
-  precedingResponse: Extract<ModelCallOutcome, { status: 'response' }>['response'],
+  precedingResponse: Extract<ModelCallOutcome, { status: 'response' }>['response'] | undefined,
 ): Promise<Partial<WorkflowState>> {
-  const previous = context.options.journalVerifiedModelDecisions ? undefined : precedingResponse;
+  const consulted = hasStagedConsultedProof(input);
+  const previous =
+    context.options.journalVerifiedModelDecisions || consulted ? undefined : precedingResponse;
   const measured =
     context.options.task.preferStructuredStagedFinal === 'final_and_correction' &&
     input.research?.canRequestEvidence === false &&
@@ -65,6 +69,24 @@ export async function runTaskCorrection<TResult>(
     return { ...completeState(), modelCalls: state.modelCalls };
   }
 
+  const wire = adaptStagedConsultedRequest(correctionRequest.request, input, true);
+  if (!wire) {
+    stop(context, 'The task correction request was invalid.', 'invalid_output');
+    return { ...completeState(), modelCalls: state.modelCalls };
+  }
+  if (
+    consulted &&
+    !(await fitsSelectedAnalysisContext(
+      context.options.provider,
+      context.options.execution,
+      wire,
+      state.budget.contextWindowTokens,
+    ))
+  ) {
+    if (context.signal.aborted) canceled(context);
+    else stop(context, 'The model request exceeded the payload limit.', 'budget_exceeded');
+    return { ...completeState(), modelCalls: state.modelCalls };
+  }
   const correctionState: WorkflowState = {
     ...state,
     modelCalls: state.modelCalls + 1,
@@ -82,11 +104,7 @@ export async function runTaskCorrection<TResult>(
       phase: 'revised_response',
     });
   }
-  const correctionOutcome = await callModelWithEvidenceFreshness(
-    context,
-    correctionRequest.request,
-    onCorrectionText,
-  );
+  const correctionOutcome = await callModelWithEvidenceFreshness(context, wire, onCorrectionText);
   if (!correctionOutcome) {
     return { ...completeState(), modelCalls: correctionState.modelCalls };
   }

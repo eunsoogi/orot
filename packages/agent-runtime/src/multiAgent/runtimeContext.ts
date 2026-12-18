@@ -1,4 +1,5 @@
 import type { JsonObject, ProviderErrorCode } from '@orot/model-runtime';
+import { markAcceptedInitialConsultedRead } from './ownedInitialConsultedRead';
 import { projectConversationToolEvent } from './toolEvents';
 import type {
   EvidenceBatch,
@@ -72,6 +73,7 @@ export interface RuntimeContext<TResult> {
   outcome?: PrivateOutcome<TResult>;
   /** Ephemeral task correction guidance; it is never written to graph checkpoints. */
   responseCorrectionInstruction?: string;
+  responseCorrectionOmitRejectedResponse?: true;
 }
 
 /** Progress observers are optional UI affordances and cannot alter workflow success or failure. */
@@ -153,9 +155,10 @@ export type AcceptedSearchObserver = (
 ) => void;
 
 /** Called only after the combined search result passes the current evidence fence. */
-export function reportAcceptedSearch<TResult>(context: RuntimeContext<TResult>) {
+export function reportAcceptedSearch<TResult>(context: RuntimeContext<TResult>, batch?: EvidenceBatch) {
   const event = context.activeToolEvent;
   if (!event || context.signal.aborted) return;
+  if (batch) markAcceptedInitialConsultedRead(context, batch);
   try {
     context.options.onAcceptedSearch?.({
       operationRunId: event.operationRunId,

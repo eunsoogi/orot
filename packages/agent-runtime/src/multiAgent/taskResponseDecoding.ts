@@ -20,13 +20,14 @@ export async function decodeTaskResponse<TResult>(
   },
   probe?: DecodedPropertyProbe,
   canonicalize?: (value: unknown) => unknown,
+  canonicalizationFailure?: 'consulted_shape',
 ): Promise<{ output?: TaskRoleOutput<TResult>; reason?: string }> {
   if (response.structuredOutput !== undefined) {
     const value = canonicalize
       ? canonicalize(response.structuredOutput)
       : response.structuredOutput;
     const output = parseTaskOutput<TResult>(value);
-    return output ? { output } : rejected(classifyFailure(value));
+    return output ? { output } : rejected(canonicalizationFailure ?? classifyFailure(value));
   }
 
   let rawPresence: boolean | undefined;
@@ -56,7 +57,7 @@ export async function decodeTaskResponse<TResult>(
           rawPresence = ownResultProperty(value.value, probe.property);
         const output = parseTaskOutput<TResult>(value);
         if (output) return { value: output };
-        const code = classifyFailure(value);
+        const code = canonicalizationFailure ?? classifyFailure(value);
         parserFailure.code = code;
         return { issues: [{ message: code }] };
       },
@@ -74,11 +75,12 @@ export async function decodeTaskResponse<TResult>(
     return { output };
   } catch {
     report('decode_failed');
-    return rejected(parserFailure.code ?? 'json');
+    return rejected(parserFailure.code ?? canonicalizationFailure ?? 'json');
   }
 }
 
-type ResponseFailureCode = 'json' | 'object' | 'type' | 'citations' | 'value' | 'fields' | 'need';
+type ResponseFailureCode =
+  'consulted_shape' | 'json' | 'object' | 'type' | 'citations' | 'value' | 'fields' | 'need';
 
 function classifyFailure(value: unknown): Exclude<ResponseFailureCode, 'json'> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return 'object';

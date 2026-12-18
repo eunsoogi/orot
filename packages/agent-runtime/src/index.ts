@@ -10,6 +10,7 @@ export { extractTranscriptRecap } from './recap/extract';
 export { runDailyReportWorkflow } from './dailyReportWorkflow';
 export type { RecapExtractionOptions, RecapExtractionOutcome } from './recap/extract';
 export { createProductionChatModel, invokeProductionRequest } from './langchain/production';
+export { isNativeModelSafetyRefusal } from './langchain/chatModelSupport';
 export {
   createLocalRecordQueryService,
   LOCAL_MEMORY_MAX_RESULTS,
@@ -65,6 +66,7 @@ export {
   createLocalTranscriptEvidenceTool,
 } from './multiAgent/localQueryEvidence';
 export { createEuropePmcEvidenceSearchTool } from './multiAgent/externalMedicalEvidence';
+export { isUnavailableLiteratureCoverage } from './multiAgent/externalMedicalAuthorization';
 export type {
   EuropePmcAdapterPublication,
   EuropePmcAdapterSearchResult,
@@ -245,3 +247,4 @@ export {
   type ConversationSummaryBound,
 } from './conversationContext/summaryRequest';
 export { prepareConversationContext } from './conversationContext/contextWorkflow';
+export { readStagedConsultedSources } from './multiAgent/stagedConsultedFinal';

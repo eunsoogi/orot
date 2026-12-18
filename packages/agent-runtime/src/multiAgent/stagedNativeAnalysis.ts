@@ -14,7 +14,8 @@ import { bindModelToolOfferMessage } from './modelToolOffers';
 import type { LanguageModelRequest } from '@orot/model-runtime';
 import type { TaskResponderInput } from './contracts';
 import { executionLimit } from './executionLimits';
-import { callModelWithEvidenceFreshness } from './modelCallFreshness';
+import { stagedAnalysisModelDispatch } from './stagedAnalysisModelDispatch';
+import { canFinishAfterConsultedRead } from './singleConsultedReadFinalization';
 import { consumeNativeToolCall, withNativeTools } from './nativeTools';
 import { canonicalJson } from './protocol';
 import { buildAdmittedStagedFinal } from './stagedFinalAdmission';
@@ -23,7 +24,7 @@ import type { WorkflowState } from './state';
 import { finishModelFailure } from './taskResponseCorrection';
 import { missingNativeEvidenceKind } from './nativeEvidenceRequirements';
 import { fitsSelectedAnalysisContext } from './nativeContextTokens';
-
+import { planStagedConsultedFinal } from './planStagedConsultedFinal';
 /** All model subcalls keep their existing per-node protected journal identity.
  * An exact completed scout is replayed before a prepared single-tool/final request. */
 export async function runStagedNativeAnalysis<TResult>(
@@ -34,6 +35,7 @@ export async function runStagedNativeAnalysis<TResult>(
   recovery?: { failedLookupTools: NonNullable<LanguageModelRequest['tools']> },
 ) {
   const { options } = context;
+  const dispatch = stagedAnalysisModelDispatch(context);
   const auditedPolicy = auditedLocalCompletion(context);
   const audited = auditedPolicy !== undefined;
   const fail = (
@@ -53,17 +55,40 @@ export async function runStagedNativeAnalysis<TResult>(
     !options.provider.capabilities.toolCalling ||
     !input.research ||
     options.actions?.length ||
+    (options.task.stagedConsultedResult && options.execution.remoteProcessing) ||
     options.journalVerifiedModelDecisions ||
     context.pendingNativeToolCallId
   )
     return fail('invalid_output', 'Staged analysis is unavailable for this request.');
+  const consultedTask = options.task.stagedConsultedResult;
+  const fits = (wire: LanguageModelRequest) =>
+    audited
+      ? fitsAuditedLocalRequest(context, wire)
+      : fitsSelectedAnalysisContext(
+          options.provider,
+          options.execution,
+          wire,
+          state.budget.contextWindowTokens,
+        );
+  const consulted = consultedTask && (await planStagedConsultedFinal(context, state, input, fits));
+  if (context.outcome) return { state: completeState() };
+  if (consultedTask && !consulted)
+    return fail(
+      'budget_exceeded',
+      'The current protected report sources do not fit a verified final request.',
+    );
+  if (consultedTask?.initialLocalRead && (recovery || !consulted?.researched))
+    return consulted?.wire && !recovery
+      ? finish(state)
+      : fail('needs_clarification', 'The local read had insufficient current evidence.');
   if (options.task.retireStagedNativeCallback && !(await drainStagedToolCallback(context, state)))
     return { state: completeState() };
+  if (!recovery && canFinishAfterConsultedRead(context, state, consulted)) return finish(state);
   const closed = options.task.closedNativeAnalysisScout === true;
   const prepared = hasPreparedInitialStagedLocalRead(context);
   const hasEvidence = Boolean(
     (audited ? hasAuditedLocalEvidence(context, input) : state.toolCalls || prepared) &&
-    input.evidence.items.length &&
+    (consulted?.researched ? consulted.input : input).evidence.items.length &&
     !missingNativeEvidenceKind(context),
   );
   const canFinalize = closed && hasEvidence;
@@ -93,9 +118,11 @@ export async function runStagedNativeAnalysis<TResult>(
     return fail('invalid_output', 'No prior approved read is still available.');
   const base = { ...request };
   Reflect.deleteProperty(base, 'responseFormat');
-  const data = options.task.createMessages(input, 'native_scout');
+  const data = options.task.createMessages(consulted?.input ?? input, 'native_scout');
   const scope = JSON.stringify(input.research.allowedScope);
-  const completed = options.task.evidenceAwareNativeScout ? completedStagedSourceKinds(input) : [];
+  const completed = options.task.evidenceAwareNativeScout
+    ? completedStagedSourceKinds(consulted?.researched ? consulted.input : input)
+    : [];
   const guidance = options.task.evidenceAwareNativeScout
     ? (canFinalize
         ? ' Finalization is available now. Choose ready_to_finalize when the evidence supports a bounded answer; state remaining unknowns without guessing.'
@@ -136,15 +163,6 @@ export async function runStagedNativeAnalysis<TResult>(
   };
   if (options.refreshExternalToolOffers)
     bindModelToolOfferMessage(control, names, inventory, closed ? format : undefined);
-  const fits = (wire: LanguageModelRequest) =>
-    audited
-      ? fitsAuditedLocalRequest(context, wire)
-      : fitsSelectedAnalysisContext(
-          options.provider,
-          options.execution,
-          wire,
-          state.budget.contextWindowTokens,
-        );
   if (audited && canFinalize && hasAuditedRepeatedRead(context, state))
     return finish({ ...state, modelCalls: state.modelCalls + 1 });
   if (!recovery && prepared && canFinalize && state.toolCalls === 0)
@@ -153,7 +171,7 @@ export async function runStagedNativeAnalysis<TResult>(
     return finish({ ...state, modelCalls: state.modelCalls + 1 });
   if (!(await fits(control)))
     return fail('budget_exceeded', 'The available evidence does not fit the read selection stage.');
-  const scout = await callModelWithEvidenceFreshness(context, control);
+  const scout = await dispatch('staged_consulted_scout_wait', control);
   if (!scout) return { state: completeState() };
   if (scout.status !== 'response') return { state: finishModelFailure(context, scout) };
   const choice = await readStagedScoutChoice(
@@ -186,7 +204,7 @@ export async function runStagedNativeAnalysis<TResult>(
     };
     if (!(await fits(scoped)))
       return fail('budget_exceeded', 'The selected read does not fit its context budget.');
-    const outcome = await callModelWithEvidenceFreshness(context, scoped);
+    const outcome = await dispatch('staged_consulted_read_wait', scoped);
     if (!outcome) return { state: { ...completeState(), modelCalls: next.modelCalls } };
     if (outcome.status !== 'response')
       return { state: { ...finishModelFailure(context, outcome), modelCalls: next.modelCalls } };
@@ -201,11 +219,10 @@ export async function runStagedNativeAnalysis<TResult>(
   }
   if (!hasEvidence) return fail('invalid_output', 'A grounded result still requires evidence.');
   return finish(next);
-
   async function finish(finalizing: WorkflowState) {
     if (finalizing.modelCalls > executionLimit(state.budget, 'maxModelCalls'))
       return fail('budget_exceeded', 'The model call budget was exhausted.');
-    const finalInput = {
+    const finalInput = consulted?.input ?? {
       ...input,
       research: {
         ...input.research!,
@@ -214,7 +231,9 @@ export async function runStagedNativeAnalysis<TResult>(
         remainingResearchCycles: 0,
       },
     };
-    const final = await buildAdmittedStagedFinal(context, state, finalInput);
+    const final = consulted?.wire
+      ? { status: 'ready' as const, request: consulted.wire }
+      : await buildAdmittedStagedFinal(context, state, finalInput);
     if (options.task.preferStructuredStagedFinal && final.status === 'unsupported_input')
       return fail('invalid_output', 'The structured final request could not be admitted.');
     if (final.status !== 'ready')
@@ -222,7 +241,7 @@ export async function runStagedNativeAnalysis<TResult>(
         'budget_exceeded',
         'The verified evidence does not fit the final context budget.',
       );
-    const outcome = await callModelWithEvidenceFreshness(context, final.request);
+    const outcome = await dispatch('staged_consulted_writer_wait', final.request);
     if (outcome?.status === 'response' && outcome.response.toolCalls.length)
       return fail('invalid_output', 'Finalization cannot request a read.', finalizing.modelCalls);
     return { finalState: finalizing, outcome, finalInput };

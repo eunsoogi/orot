@@ -11,6 +11,10 @@ import type { GroundedRagAnswer } from './task';
 const leakedIdentifier =
   'The report prose exposed a current evidence identifier.';
 
+export function isPossibilityEvidenceIdentifierRejection(reason: string) {
+  return reason === leakedIdentifier;
+}
+
 const identifierNeighbor = /[A-Za-z0-9_-]/u;
 const quotations = /“([^”\n]+)”|「([^」\n]+)」|"([^"\n]+)"/gu;
 

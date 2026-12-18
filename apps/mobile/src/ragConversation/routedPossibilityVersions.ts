@@ -9,6 +9,19 @@ import type {
 } from '@orot/agent-runtime';
 import type { LocalEvidenceIdentityResolver } from '../aiFeatures/integration/deletionAwareEvidence';
 import { createOwnedRepeatedHealthReadProof } from './ownedRepeatedHealthReadProof';
+import {
+  chooseExplicitPossibilityVersion,
+  routedPortableAliasCorrectionVersion,
+  routedStagedAliasCorrectionVersion,
+  routedStagedConsultedVersion,
+  overviewConsultedPossibilityPlanners,
+} from './routedPossibilityExperimentOwners';
+export {
+  correctsRoutedPossibilityWithoutRejectedResponse,
+  optInRoutedPossibilityAliasCorrection,
+  optInStagedConsultedPossibility,
+  routedStagedConsultedVersion,
+} from './routedPossibilityExperimentOwners';
 export const routedPossibilityAnalysisVersion = '79';
 export const routedPortableResearchVersion = '80';
 export const routedStagedNativeVersion = '82';
@@ -137,6 +150,10 @@ const plannerByFresh = {
   '90': '80',
   '91': '82',
   '92': '83',
+  [routedPortableAliasCorrectionVersion]: '80',
+  [routedStagedAliasCorrectionVersion]: '82',
+  [routedStagedConsultedVersion]: '82',
+  ...overviewConsultedPossibilityPlanners,
   [routedClosedNativePackingVersion]: '82',
   [routedClosedNativeScoutVersion]: '82',
   [routedFixedOverviewPossibilityVersion]: '82',
@@ -170,6 +187,8 @@ export function freshRoutedPossibilityVersion(
   version: '80' | '82' | '83' = routedPortableResearchVersion,
   options?: RagConversationRunOptions,
 ) {
+  const explicit = chooseExplicitPossibilityVersion(version, options);
+  if (explicit) return explicit;
   const fixed =
     options?.fixedOverviewPossibility === true &&
     options.entryIntent === 'possibilities' &&

@@ -1,6 +1,7 @@
 import { guidedLookupTools } from '../../ragConversation/guidedLookupTask';
 import { routedPossibilityTaskVersion } from '../../ragConversation/compactRoutedPossibilityPrompt';
 import { restoreColdRoutedPossibilityTask } from './restoreColdRoutedPossibilityTask';
+import { optionalPossibilityLiteratureRequest } from '../../ragConversation/literatureIntent';
 import { requestsRoutedPossibilityReport } from '../../ragConversation/structuredPossibilityReport';
 import { bindPossibilityClinicalRelevance } from '../../ragConversation/possibilityClinicalRelevance';
 import {
@@ -98,6 +99,13 @@ export async function restoreColdRagConversationFactory(input: ColdRagInput) {
     loadLocalData: deps.loadLocalData,
     observer: input.observer,
     researchInputs: tracker,
+    optionalReportLiterature:
+      !photo &&
+      original.context?.explicitPossibilityChoice === true &&
+      optionalPossibilityLiteratureRequest(
+        original.request,
+        original.context.intent,
+      ),
     restored: saved.external as unknown as SelectedExternalEvidenceSnapshot,
   });
   const publicSearch = readColdConversationSearch(saved);

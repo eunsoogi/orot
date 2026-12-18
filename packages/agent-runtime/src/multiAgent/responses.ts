@@ -1,4 +1,6 @@
-import { stagedFinalEvidenceDecoder } from './stagedFinalEvidenceProjection';
+import { stagedResponderDecoderArgs } from './stagedResponderDecoder';
+import { attachStagedConsultedSources } from './stagedConsultedFinal';
+import { scheduleInvalidResultCorrection } from './responseCorrectionState';
 import { executionLimit } from './executionLimits';
 import { reportCoverageDiagnostics } from './coverageDiagnostics';
 import { clarificationMessageFromValidation } from './clarificationResult';
@@ -49,7 +51,7 @@ export async function consumeResponderResponse<TResult>(
   const { output: decoded, reason } = await decodeTaskResponse<TResult>(
     response,
     context.options.decodedPropertyProbe,
-    stagedFinalEvidenceDecoder(context, input, correctionCap),
+    ...stagedResponderDecoderArgs(context, input, correctionCap),
   );
   if (!decoded) {
     if (!correctionAttempted) {
@@ -177,20 +179,11 @@ export async function consumeResponderResponse<TResult>(
     };
   }
   if (validation.status === 'invalid') {
-    let correctionInstruction: string | undefined;
-    if (!correctionAttempted) {
-      try {
-        correctionInstruction = context.options.task.correctionInstructionForInvalidResult?.(
-          validation.reason,
-        );
-      } catch {
-        // Task correction guidance cannot turn a failed local validation into an accepted result.
-      }
-    }
-    if (correctionInstruction?.trim()) {
-      context.responseCorrectionInstruction = correctionInstruction.trim();
+    if (
+      !correctionAttempted &&
+      scheduleInvalidResultCorrection(context, validation.reason, citations.length)
+    )
       return completeState();
-    }
     stop(context, 'The task result did not pass local validation.', 'invalid_output');
     return completeState();
   }
@@ -229,6 +222,7 @@ export async function consumeResponderResponse<TResult>(
       return completeState();
     }
   }
+  if (!partial) attachStagedConsultedSources(input, validation.value, citations);
   context.outcome = {
     status: 'result',
     value: validation.value,
