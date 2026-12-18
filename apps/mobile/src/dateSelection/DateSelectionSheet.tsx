@@ -3,10 +3,9 @@ import { requireNativeComponent, StyleSheet } from 'react-native';
 import type { NativeSyntheticEvent, ViewProps } from 'react-native';
 import { appLocaleTag, t } from '../i18n';
 import { measurePhotoViewerRail } from '../layout/usePhotoViewerRail';
-import { modalRailContinuity } from '../navigation/modalRailKeyboardReflow';
 import { createNavigationGeometrySnapshot } from '../navigation/navigationGeometry';
 import { useNavigationWindowObservation } from '../navigation/NavigationGeometryProvider';
-import { useRetainedAttachedRail } from '../navigation/useRetainedAttachedRail';
+import { useRetainedModalAttachedRail } from '../navigation/useRetainedModalAttachedRail';
 
 /**
  * One request to open the shared monthly date sheet. Dates are civil
@@ -109,7 +108,7 @@ export function DateSelectionSheet({
   );
   // Retain the exact native owner of this still-presented request. UIKit
   // independently evaluates the current control capacity from window geometry.
-  const proof = useRetainedAttachedRail(
+  const proof = useRetainedModalAttachedRail(
     attached ? geometry : null,
     measured && geometry
       ? {
@@ -123,8 +122,7 @@ export function DateSelectionSheet({
         }
       : undefined,
     JSON.stringify([readingWindowID, request.id]),
-    ({ geometry: previous }, incoming) =>
-      attachedWindowID ? modalRailContinuity(previous, incoming) : false,
+    attachedWindowID,
   );
   const native = useMemo<NativeDateSelectionRequest>(() => {
     return {

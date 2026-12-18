@@ -1,7 +1,6 @@
 import { keyboardOutsideNavigationRail } from '../navigation/keyboardOutsideNavigationRail';
 import { useNavigationWindowObservation } from '../navigation/NavigationGeometryProvider';
-import { modalRailContinuity } from '../navigation/modalRailKeyboardReflow';
-import { useRetainedAttachedRail } from '../navigation/useRetainedAttachedRail';
+import { useRetainedModalAttachedRail } from '../navigation/useRetainedModalAttachedRail';
 import {
   measurePhotoViewerRail,
   type usePhotoViewerRail,
@@ -24,12 +23,11 @@ export function useRetainedMeasuredModalRail(
     true,
     allowContainedSheet,
   );
-  const held = useRetainedAttachedRail(
+  const held = useRetainedModalAttachedRail(
     attached ? geometry : null,
     measured,
     JSON.stringify([readingWindowID, allowContainedSheet, scope]),
-    ({ geometry: previous }, incoming) =>
-      attachedWindowID ? modalRailContinuity(previous, incoming) : false,
+    attachedWindowID,
   );
   if (!held || !geometry) return;
   const axis = held.geometry;
@@ -47,7 +45,7 @@ export function useRetainedMeasuredModalRail(
           },
           insets,
           true,
-          allowContainedSheet,
+          allowContainedSheet || held.keyboardReflow,
         );
   if (!placement) return;
   return {

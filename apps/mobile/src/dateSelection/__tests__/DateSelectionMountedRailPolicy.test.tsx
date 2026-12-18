@@ -162,3 +162,62 @@ test('a contained presenter uses the exact physical axis for the native full-win
     railRightInset: 16,
   });
 });
+
+test('the native calendar keeps its admitted axis through keyboard release, not across requests', async () => {
+  const result = jest.fn();
+  const dateRequest = (id: number) => (
+    <NavigationGeometryProvider>
+      <DateSelectionSheet
+        request={{ id, date: '2035-06-04' }}
+        onResult={result}
+      />
+    </NavigationGeometryProvider>
+  );
+  const view = await render(dateRequest(1));
+  const sensor = () =>
+    screen.getByTestId('navigation-window-geometry-sensor', {
+      includeHiddenElements: true,
+    });
+  const report = (nativeEvent: object) =>
+    fireEvent(sensor(), 'geometryChange', { nativeEvent });
+  const full = {
+    windowBounds: { x: 0, y: 0, width: 880, height: 760 },
+    windowObservationID: '22486980-d496-40a3-86e8-4cfe1674a462',
+    safeAreaInsets: { top: 34, right: 0, bottom: 16, left: 0 },
+    reservedRegionsSupported: true,
+    reservedRegions: [],
+    hasHinge: true,
+    navigationSide: 'right',
+    navigationFrame: { x: 816, y: 42, width: 48, height: 670 },
+    attachedRailReceipt: '788359e3-eaaa-44b6-adf2-343a921ea408',
+  };
+  await report(full);
+  expect(sent().rail).toMatchObject({ side: 'right' });
+  const clipped = {
+    ...full,
+    viewportBounds: { ...full.windowBounds, height: 132 },
+    dockedKeyboardFrame: { x: 0, y: 132, width: 880, height: 628 },
+    navigationFrame: undefined,
+    attachedRailReceipt: undefined,
+  };
+  await report(clipped);
+  expect(sent().rail).toMatchObject({ side: 'right' });
+  await report({ ...clipped, dockedKeyboardFrame: undefined });
+  expect(sent().rail).toMatchObject({ side: 'right' });
+  const anchor = () =>
+    screen.getByTestId('date-selection-sheet-anchor', {
+      includeHiddenElements: true,
+    });
+  const stale = anchor().props.onResult;
+  await view.rerender(dateRequest(2));
+  expect(sent().rail).toBeNull();
+  await act(() => stale({ nativeEvent: { id: 1, date: '2035-06-07' } }));
+  expect(result).not.toHaveBeenCalled();
+  await report(full);
+  expect(sent().rail).toMatchObject({ side: 'right' });
+  await fireEvent(anchor(), 'result', {
+    nativeEvent: { id: 2, date: '2035-06-08' },
+  });
+  expect(result).toHaveBeenCalledTimes(1);
+  expect(result).toHaveBeenCalledWith({ date: '2035-06-08' });
+});

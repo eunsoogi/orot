@@ -10,7 +10,10 @@ const same = (a: object | undefined, b: object | undefined) =>
 /** The viewport admits proven lateral keyboard motion. A modal can also
  * verify an attached short axis or a keyboard-bounded vertical reflow. */
 export type PendingRailKeyboardContinuity =
-  boolean | 'modal-keyboard-reflow' | 'modal-confirmed-short-axis';
+  | boolean
+  | 'modal-keyboard-reflow'
+  | 'modal-confirmed-short-axis'
+  | 'modal-keyboard-release';
 
 /** Preserve placement through unresolved readings from this viewport. A
  * different side, dimensions or exclusion is positive layout evidence. */
@@ -19,7 +22,9 @@ export function pendingAttachedRail(
   incoming: NavigationGeometrySnapshot | null,
   keyboardContinuity: PendingRailKeyboardContinuity = false,
 ) {
-  const shortAxis = keyboardContinuity === 'modal-confirmed-short-axis';
+  const shortAxis =
+    keyboardContinuity === 'modal-confirmed-short-axis' ||
+    keyboardContinuity === 'modal-keyboard-release';
   const modalReflow =
     shortAxis || keyboardContinuity === 'modal-keyboard-reflow';
   return (

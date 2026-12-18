@@ -3,6 +3,7 @@ import type {
   NavigationGeometrySnapshot,
 } from './navigationGeometry';
 import type { PendingRailKeyboardContinuity } from './pendingAttachedRail';
+import { sameFrame } from './navigationViewportMeasurement';
 
 const isDocked = (
   keyboard: NavigationGeometryRect,
@@ -84,4 +85,46 @@ export function modalRailContinuity(
     Math.abs(shorter.y + shorter.height - keyboard.y) <= 1
     ? continuity
     : false;
+}
+
+/** The native keyboard event may precede layout. Only reuse a viewport and
+ * contour already tied to this same active modal; keep using current bounds. */
+export function modalRailKeyboardRelease(
+  settled: NavigationGeometrySnapshot,
+  clipped: NavigationGeometrySnapshot | undefined,
+  current: NavigationGeometrySnapshot,
+): boolean {
+  const keyboard = clipped?.dockedKeyboardFrame;
+  if (
+    !clipped ||
+    !keyboard ||
+    current.dockedKeyboardFrame ||
+    current.hasHinge !== true ||
+    !isDocked(keyboard, clipped.windowBounds)
+  )
+    return false;
+
+  const original = settled.viewportBounds ?? settled.windowBounds;
+  const previous = clipped.viewportBounds ?? clipped.windowBounds;
+  const incoming = current.viewportBounds ?? current.windowBounds;
+  if (
+    previous.height > original.height ||
+    (previous.height < original.height &&
+      Math.abs(previous.y + previous.height - keyboard.y) > 1) ||
+    (!sameFrame(previous, incoming) && !sameFrame(original, incoming)) ||
+    settled.safeAreaInsets.left !== current.safeAreaInsets.left ||
+    settled.safeAreaInsets.right !== current.safeAreaInsets.right ||
+    settled.safeAreaInsets.top !== current.safeAreaInsets.top
+  )
+    return false;
+
+  const contour = current.navigationFrame;
+  if (!contour) return current.attachedRailReceipt === undefined;
+  return Boolean(
+    clipped.navigationFrame &&
+    clipped.attachedRailReceipt &&
+    clipped.attachedRailReceipt === current.attachedRailReceipt &&
+    clipped.navigationSide === current.navigationSide &&
+    sameFrame(contour, clipped.navigationFrame),
+  );
 }
