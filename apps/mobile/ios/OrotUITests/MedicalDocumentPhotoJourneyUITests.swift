@@ -118,6 +118,8 @@ final class MedicalDocumentPhotoJourneyUITests: OrotFailFastTestCase {
         try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
         tap(app, "medical-document-source-0", usesDuoViewport: isDuoPhotoValidation)
         try assertPhotoSource(app)
+        // Reopen the full-size retained photo with the relaunched source's owner.
+        assertPhotoViewerInteractions(app, usesDuoViewport: isDuoPhotoValidation)
         try NavigationUITestConditions.tapNavigation(app, "navigation-back")
         XCTAssertTrue(node(app, "medical-document-source-0").isHittable, app.debugDescription)
     }
