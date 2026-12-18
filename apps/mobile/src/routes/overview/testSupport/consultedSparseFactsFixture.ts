@@ -1,4 +1,5 @@
 import type { RecordRepository } from '@orot/storage';
+import type { LanguageModelRequest } from '@orot/model-runtime';
 import { healthObservation } from '../../../../../../packages/storage/__tests__/localQueryTestSupport';
 
 export const calfNote = '평소보다 길게 걸은 뒤 종아리가 잠깐 불편했어요';
@@ -42,7 +43,7 @@ export const consultedWirePhases = {
   'stock-unbound-facts': ['read', 'write', 'repair'],
   'stock-unsupported-focus': ['read', 'write', 'repair'],
   'legacy-result': ['scout', 'callback', 'read', 'retire', 'write'],
-  'stock-no-observations': ['read'],
+  'stock-no-observations': ['read', 'scout'],
   'stock-final-refusal': ['read', 'write'],
   'stock-retired-before-read': [],
   'stock-retired-after-read': ['read'],
@@ -59,3 +60,28 @@ export type ConsultedWireMode = keyof typeof consultedWirePhases;
 export const consultedWireModes = Object.keys(
   consultedWirePhases,
 ) as ConsultedWireMode[];
+
+/** Assert the retained 82 scout's protected, read-only inventory outside provider recovery. */
+export function expectEmptyScoutWire(
+  nativeTools: readonly string[],
+  request: LanguageModelRequest,
+  outcomes: readonly string[],
+) {
+  const inventory = request.messages.at(-1)?.content;
+  const offered =
+    typeof inventory === 'string'
+      ? (/\. Available reads: ([^.]+)\.$/u.exec(inventory)?.[1]?.split(', ') ??
+        [])
+      : [];
+  expect({
+    responseFormat: request.responseFormat,
+    nativeTools,
+    offered: offered.filter(tool => tool !== 'local-personal-records'),
+    outcomes,
+  }).toEqual({
+    responseFormat: undefined,
+    nativeTools: [],
+    offered: ['local-medical-documents'],
+    outcomes: ['insufficient'],
+  });
+}

@@ -10,6 +10,7 @@ import { nativeLikeTokenCounter } from '../../../providers/apple/testSupport/nat
 import { answer } from '../../../ragConversation/testSupport/structuredPossibilityReportFixture';
 import {
   calfNote,
+  expectEmptyScoutWire,
   type ConsultedWireMode,
   unsupportedSparseAnswer,
 } from './consultedSparseFactsFixture';
@@ -35,6 +36,7 @@ export function consultedPossibilityWireTransport(mode: ConsultedWireMode) {
     .mockResolvedValue({ status: 'available', ...native });
   const wires: ReturnType<typeof serializeAppleRequest>[] = [];
   const sequence: string[] = [];
+  let checkEmptyScout: ((outcomes: readonly string[]) => void) | undefined;
   let active: { id: string; callId: string } | undefined;
   const callId = 'overview-authorized-read';
   let current = true;
@@ -138,6 +140,11 @@ export function consultedPossibilityWireTransport(mode: ConsultedWireMode) {
       });
     }
     sequence.push('scout');
+    if (mode === 'stock-no-observations') {
+      checkEmptyScout = outcomes =>
+        expectEmptyScoutWire(wire.toolNames, request, outcomes);
+      return json({ decision: 'needs_another_read' });
+    }
     return json(
       mode.startsWith('stock-') || mode === 'result'
         ? { decision: 'needs_another_read' }
@@ -169,6 +176,10 @@ export function consultedPossibilityWireTransport(mode: ConsultedWireMode) {
     sequence,
     retire,
     cancel,
+    expectEmptyScout(outcomes: readonly string[]) {
+      expect(checkEmptyScout).toBeDefined();
+      checkEmptyScout?.(outcomes);
+    },
     isCurrent: () => current,
     withdraw: () => {
       current = false;

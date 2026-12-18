@@ -60,13 +60,13 @@ test.each(consultedWireModes)(
           ? seedConsultedCalfNote
           : undefined,
     );
+    const fallback = mode === 'stock-no-observations';
     const legacy = mode !== 'result' && !mode.startsWith('stock-');
     if (legacy)
       jest
         .spyOn(owners, 'optInOverviewOwnedReadPossibility')
         .mockImplementation(owners.optInOverviewConsultedPossibility);
-    if (mode === 'stock-no-observations')
-      await f.repository.delete('health_observation', f.inside.id);
+    if (fallback) await f.repository.delete('health_observation', f.inside.id);
     const previous = AppState.currentState;
     AppState.currentState = 'active';
     installProtection();
@@ -87,6 +87,7 @@ test.each(consultedWireModes)(
       sequence,
       retire,
       cancel,
+      expectEmptyScout,
       isCurrent,
       withdraw,
     } = consultedPossibilityWireTransport(mode);
@@ -160,6 +161,8 @@ test.each(consultedWireModes)(
             invocation?.onProgress?.(event);
           },
           onToolEvent(event) {
+            if (fallback && event.toolName !== 'local-health-context')
+              sequence.push(event.toolName);
             if (
               event.toolName === 'local-health-context' &&
               event.status === 'completed'
@@ -187,6 +190,7 @@ test.each(consultedWireModes)(
       const phases: readonly string[] = consultedWirePhases[mode];
       expect(sequence).toEqual(phases);
       diagnostic.expectStages(phases);
+      if (fallback) expectEmptyScout(outcomes);
       expect(externalSearch).not.toHaveBeenCalled();
       expect(retire).toHaveBeenCalledTimes(phases.includes('retire') ? 1 : 0);
       expect(cancel).toHaveBeenCalledTimes(
@@ -194,14 +198,10 @@ test.each(consultedWireModes)(
       );
       if (mode === 'stock-retired-before-read')
         expect(local.resolveHealthContextWindow).not.toHaveBeenCalled();
-      if (
-        mode !== 'result' &&
-        mode !== 'legacy-result' &&
-        mode !== 'stock-rich'
-      ) {
+      if (!['result', 'legacy-result', 'stock-rich'].includes(mode)) {
         if (!legacy)
           expect(wires).toHaveLength(
-            phases.filter(phase => phase === 'write' || phase === 'repair')
+            phases.filter(phase => ['scout', 'write', 'repair'].includes(phase))
               .length,
           );
         expect(outcomes).not.toEqual(['answer']);
