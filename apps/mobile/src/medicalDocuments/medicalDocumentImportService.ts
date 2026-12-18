@@ -2,24 +2,24 @@ import {
   readMedicalDocumentCatalog,
   readMedicalDocumentForDisplay,
 } from './readMedicalDocumentForDisplay';
+import { readRetainedConversationDocumentSourceIds } from './medicalDocumentReconciliationCatalog';
+import { selectOwnedMedicalDocument } from './selectOwnedMedicalDocument';
 import { notifyRecentSourceSaved } from '../storage/recentSourceEvents';
 import type { EvidenceSpan, SourceRecord } from '@orot/domain';
 import type { RecordRepository } from '@orot/storage';
 import {
   MedicalDocumentImportError,
   medicalDocumentFileDeletion,
-  medicalDocumentNativeBridge,
   markMedicalDocumentPersisted,
 } from './medicalDocumentNativeBridge';
 import type {
   MedicalDocumentFileDeletion,
   StagedMedicalDocument,
+  medicalDocumentNativeBridge,
 } from './medicalDocumentNativeBridge';
 import {
   canUseMedicalDocumentGeneration,
-  currentMedicalDocumentGeneration,
   getMedicalDocumentGeneration,
-  trackStagedMedicalDocument,
 } from './medicalDocumentLifecycle';
 import {
   makeMedicalDocumentEvidenceSpans,
@@ -27,6 +27,7 @@ import {
 } from './medicalDocumentImportRecords';
 import {
   discardOriginal,
+  medicalDocumentSaveSettlement,
   preserveDuplicateOriginal,
   saveFailure,
 } from './medicalDocumentSaveRecovery';
@@ -72,29 +73,23 @@ async function loadRepository(): Promise<RecordRepository> {
   return openLocalStorage();
 }
 
-async function retainedConversationSourceIds(): Promise<readonly string[]> {
-  const [
-    { openLocalAgentMemoryDatabase },
-    { createConversationArtifactStorage },
-  ] = await Promise.all([
-    import('../storage/secureDatabase'),
-    import('../storage/conversationArtifactStorage'),
-  ]);
-  return createConversationArtifactStorage(
-    await openLocalAgentMemoryDatabase(),
-  ).retainedRequestSourceIds();
-}
-
 /** Commits source and excerpt rows together, while native cleanup owns any uncommitted original. */
 export function createMedicalDocumentImportService(
   dependencies: MedicalDocumentImportDependencies = {},
 ): MedicalDocumentImportService {
   const getRepository = dependencies.loadRepository ?? loadRepository;
   const files = dependencies.fileDeletion ?? medicalDocumentFileDeletion;
-  const pick = dependencies.pick ?? medicalDocumentNativeBridge.pick;
   const getTimestamp = dependencies.now ?? (() => new Date().toISOString());
-  const retainedConversationIds =
-    dependencies.retainedConversationSourceIds ?? retainedConversationSourceIds;
+  const ownedSelection = selectOwnedMedicalDocument({
+    repository: getRepository,
+    isCurrentRepository: dependencies.isCurrentRepository,
+    requireCanonicalOwner: !dependencies.loadRepository,
+    files,
+    retainedConversationIds:
+      dependencies.retainedConversationSourceIds ??
+      readRetainedConversationDocumentSourceIds,
+    pick: dependencies.pick,
+  });
   // Only a transaction attempt or an already-persisted identity can make cancellation ambiguous.
   const possiblyCommitted = new Set<string>();
 
@@ -113,44 +108,21 @@ export function createMedicalDocumentImportService(
         selected,
         dependencies.isCurrentRepository,
       ),
-    async selectDocument(selectionSource = 'files') {
-      // Bind the database snapshot and picker call to one lifecycle epoch.
-      const generation = currentMedicalDocumentGeneration();
-      if (!canUseMedicalDocumentGeneration(generation)) {
-        throw new MedicalDocumentImportError('IMPORT_FAILED');
-      }
-      const repository = await getRepository();
-      const sources = await repository.list('source_record');
-      const documentIds = sources
-        .filter(source => source.sourceKind === 'medical_document')
-        .map(source => source.id);
-      // Request-owned originals include hidden sessions that can still be restored.
-      const conversationIds = await retainedConversationIds();
-      await files.reconcile(
-        [...new Set([...documentIds, ...conversationIds])],
-        generation,
-      );
-      if (!canUseMedicalDocumentGeneration(generation)) {
-        throw new MedicalDocumentImportError('IMPORT_FAILED');
-      }
-      const document = await pick(selectionSource);
-      if (dependencies.pick !== undefined && document) {
-        if (!canUseMedicalDocumentGeneration(generation)) {
-          throw new MedicalDocumentImportError('IMPORT_FAILED');
-        }
-        trackStagedMedicalDocument(document.id);
-      }
-      return document;
-    },
+    selectDocument: ownedSelection.select,
     async saveDocument(document) {
       // A retired picker ID has no current generation and cannot be saved again.
       const generation = getMedicalDocumentGeneration(document.id);
-      if (
-        generation === undefined ||
-        !canUseMedicalDocumentGeneration(generation)
-      ) {
+      if (generation === undefined)
         throw new MedicalDocumentImportError('STALE_DOCUMENT');
-      }
+      // Check the originating repository, not just the currently open store.
+      const requireOwner = (repository?: RecordRepository) => {
+        if (
+          !canUseMedicalDocumentGeneration(generation) ||
+          !ownedSelection.owns(document, repository)
+        )
+          throw new MedicalDocumentImportError('STALE_DOCUMENT');
+      };
+      requireOwner();
       let repository: RecordRepository;
       let existing: SourceRecord | null;
       try {
@@ -158,6 +130,7 @@ export function createMedicalDocumentImportService(
       } catch (error) {
         throw saveFailure('open', error);
       }
+      requireOwner(repository);
       try {
         existing = await repository.sourceRecords.findByContentHash(
           document.contentHash,
@@ -165,12 +138,16 @@ export function createMedicalDocumentImportService(
       } catch (error) {
         throw saveFailure('lookup', error);
       }
-      if (!canUseMedicalDocumentGeneration(generation)) {
-        throw new MedicalDocumentImportError('STALE_DOCUMENT');
-      }
+      requireOwner(repository);
       if (existing) {
         if (existing.id === document.id) possiblyCommitted.add(document.id);
-        await preserveDuplicateOriginal(files, existing, document, generation);
+        await preserveDuplicateOriginal(
+          files,
+          existing,
+          document,
+          generation,
+          () => requireOwner(repository),
+        );
         return 'duplicate';
       }
 
@@ -181,15 +158,24 @@ export function createMedicalDocumentImportService(
         throw new MedicalDocumentImportError('EMPTY_DOCUMENT');
       }
 
+      const settlement = medicalDocumentSaveSettlement(
+        !dependencies.loadRepository,
+      );
       try {
         possiblyCommitted.add(document.id);
-        await repository.transaction(async writer => {
+        await repository.transaction(async (writer, sql) => {
+          const requireCurrentOwner = () => requireOwner(repository);
+          requireCurrentOwner();
+          const seal = settlement.seal(sql, requireCurrentOwner);
           if (await writer.get('source_record', document.id)) {
             throw new Error('The document source identifier already exists.');
           }
+          requireOwner(repository);
           await writer.put('source_record', source);
           for (const span of spans) await writer.put('evidence_span', span);
+          seal();
         });
+        requireOwner(repository);
         if (!markMedicalDocumentPersisted(document.id, generation)) {
           throw new MedicalDocumentImportError('STALE_DOCUMENT');
         }
@@ -202,6 +188,9 @@ export function createMedicalDocumentImportService(
         ) {
           throw error;
         }
+        requireOwner(repository);
+        if (!settlement.canRecoverDuplicate())
+          throw saveFailure('transaction', error);
         let duplicate: SourceRecord | null;
         try {
           duplicate = await repository.sourceRecords.findByContentHash(
@@ -210,6 +199,7 @@ export function createMedicalDocumentImportService(
         } catch {
           throw saveFailure('transaction', error);
         }
+        requireOwner(repository);
         if (duplicate) {
           if (duplicate.id !== document.id)
             possiblyCommitted.delete(document.id);
@@ -218,6 +208,7 @@ export function createMedicalDocumentImportService(
             duplicate,
             document,
             generation,
+            () => requireOwner(repository),
           );
           return 'duplicate';
         }
@@ -231,7 +222,12 @@ export function createMedicalDocumentImportService(
       if (possiblyCommitted.has(document.id)) {
         let saved: SourceRecord | null;
         try {
-          saved = await (await getRepository()).sourceRecords.get(document.id);
+          const repository = await getRepository();
+          if (!ownedSelection.owns(document, repository))
+            throw new MedicalDocumentImportError('CLEANUP_FAILED');
+          saved = await repository.sourceRecords.get(document.id);
+          if (!ownedSelection.owns(document, repository))
+            throw new MedicalDocumentImportError('CLEANUP_FAILED');
         } catch {
           throw new MedicalDocumentImportError('CLEANUP_FAILED');
         }

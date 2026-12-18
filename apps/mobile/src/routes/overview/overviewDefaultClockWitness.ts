@@ -17,12 +17,81 @@ export type OverviewClockWitness = Readonly<{
   validBefore: number;
   fromInclusive: string;
   timeZone: string;
-  sleepOnly?: true;
+  heartValidBefore?: number | undefined;
+  sleepValidBefore?: number | undefined;
   bodyMassValidBefore?: number | undefined;
   bloodPressureValidBefore?: number | undefined;
   workoutsValidBefore?: number | undefined;
   stepsValidBefore?: number | undefined;
 }>;
+
+const movingOverviewFacets = {
+  heart: {
+    condition: "json_extract(r.payload_json, '$.concept') IN (?, ?, ?)",
+    concepts: [
+      overviewQuantityConcept.heartRate,
+      overviewQuantityConcept.restingHeartRate,
+      overviewQuantityConcept.walkingHeartRate,
+    ],
+  },
+  sleep: { condition: overviewAsleepIntervalCondition, concepts: [] },
+} as const;
+
+/** Read separate time edges inside the same protected chart admission. An
+ * unchanged Heart does not have to refresh just because a Sleep interval grew. */
+async function captureOverviewMovingEdges(
+  tx: SqlExecutor,
+  now: Date,
+  midnight: Date,
+  selection: readonly string[],
+) {
+  const facets = (['heart', 'sleep'] as const).filter(facet =>
+    selection.includes(facet === 'heart' ? 'heartRate' : 'sleep'),
+  );
+  const edges: { heart?: number; sleep?: number } = {};
+  if (!facets.length) return edges;
+  const at = localQueryTimestampKeyExpression('r.effective_at');
+  const end = localQueryTimestampKeyExpression(
+    "json_extract(r.payload_json, '$.endedAt')",
+  );
+  const cutoff = localQueryTimestampKey(now.toISOString());
+  const edge = localQueryTimestampKey(midnight.toISOString());
+  const current = currentEvidenceCondition('health_observation');
+  const { rows } = await tx.execute(
+    `SELECT ${facets
+      .map(facet => {
+        const { condition } = movingOverviewFacets[facet];
+        return `(SELECT r.effective_at FROM health_observations r
+        WHERE ${current} AND ${at} >= ? AND ${at} < ? AND (${condition})
+        ORDER BY ${at} LIMIT 1) AS ${facet}_next,
+        EXISTS(SELECT 1 FROM health_observations r
+        WHERE ${current} AND (${condition})
+          AND ${at} < ? AND ${end} >= ?) AS ${facet}_ongoing`;
+      })
+      .join(', ')}`,
+    facets.flatMap(facet => {
+      const { concepts } = movingOverviewFacets[facet];
+      return [cutoff, edge, ...concepts, ...concepts, cutoff, cutoff];
+    }),
+  );
+  const row = rows[0];
+  if (!row) return;
+  for (const facet of facets) {
+    const ongoing = row[`${facet}_ongoing`];
+    const next = row[`${facet}_next`];
+    if (
+      (ongoing !== 0 && ongoing !== 1) ||
+      (next !== null && typeof next !== 'string')
+    )
+      return;
+    const boundary = next === null ? midnight.getTime() : Date.parse(next);
+    if (!Number.isFinite(boundary) || boundary < now.getTime()) return;
+    edges[facet] = ongoing
+      ? now.getTime() + 1
+      : Math.min(Math.max(boundary, now.getTime() + 1), midnight.getTime());
+  }
+  return edges;
+}
 
 /** Positive time trigger for selected local Heart and, if selected, Sleep.
  * Run only inside the admitting chart transaction. This proves a reason to
@@ -52,45 +121,14 @@ export async function captureDefaultOverviewClock(
   const window = overviewMetricWindow(now);
   const midnight = new Date(now);
   midnight.setHours(24, 0, 0, 0);
-  const at = localQueryTimestampKeyExpression('r.effective_at');
-  const end = localQueryTimestampKeyExpression(
-    "json_extract(r.payload_json, '$.endedAt')",
-  );
-  const heart = "json_extract(r.payload_json, '$.concept') IN (?, ?, ?)";
-  const heartCategories = [
-    overviewQuantityConcept.heartRate,
-    overviewQuantityConcept.restingHeartRate,
-    overviewQuantityConcept.walkingHeartRate,
-  ];
-  const cohort =
-    [heartSelected ? heart : '', sleep ? overviewAsleepIntervalCondition : '']
-      .filter(Boolean)
-      .map(predicate => `(${predicate})`)
-      .join(' OR ') || '0';
-  const concepts = heartSelected ? heartCategories : [];
-  const cutoff = localQueryTimestampKey(window.toExclusive);
-  const edge = localQueryTimestampKey(midnight.toISOString());
-  const current = currentEvidenceCondition('health_observation');
   try {
-    const { rows } = await tx.execute(
-      `SELECT
-         (SELECT r.effective_at FROM health_observations r
-          WHERE ${current} AND ${at} >= ? AND ${at} < ?
-            AND (${cohort})
-          ORDER BY ${at} LIMIT 1) AS next_point,
-         EXISTS(SELECT 1 FROM health_observations r
-          WHERE ${current}
-            AND (${cohort})
-            AND ${at} < ? AND ${end} >= ?) AS ongoing_interval`,
-      [cutoff, edge, ...concepts, ...concepts, cutoff, cutoff],
+    const edges = await captureOverviewMovingEdges(
+      tx,
+      now,
+      midnight,
+      selection,
     );
-    const row = rows[0];
-    if (!row || (row.ongoing_interval !== 0 && row.ongoing_interval !== 1))
-      return;
-    const next = row.next_point;
-    if (next !== null && typeof next !== 'string') return;
-    const boundary = next === null ? midnight.getTime() : Date.parse(next);
-    if (!Number.isFinite(boundary) || boundary < now.getTime()) return;
+    if (!edges) return;
     const bodyMassValidBefore = bodyMass
       ? await captureBodyMassClock(tx, now, midnight)
       : undefined;
@@ -114,12 +152,15 @@ export async function captureDefaultOverviewClock(
       workoutsValidBefore,
       bloodPressureValidBefore,
       capturedAt: now.getTime(),
-      validBefore: row.ongoing_interval
-        ? now.getTime() + 1
-        : Math.min(Math.max(boundary, now.getTime() + 1), midnight.getTime()),
+      validBefore: Math.min(
+        edges.heart ?? Infinity,
+        edges.sleep ?? Infinity,
+        midnight.getTime(),
+      ),
+      heartValidBefore: edges.heart,
+      sleepValidBefore: edges.sleep,
       fromInclusive: window.fromInclusive,
       timeZone: window.timeZone,
-      ...(sleep && !heartSelected ? { sleepOnly: true as const } : {}),
       ...(bodyMassValidBefore === undefined ? {} : { bodyMassValidBefore }),
     };
   } catch {
@@ -149,4 +190,42 @@ export function overviewClockWindowCurrent(
     window.fromInclusive === receipt.fromInclusive &&
     window.timeZone === receipt.timeZone
   );
+}
+
+/** A finite Sleep edge is not proof that a concurrently due Heart or a new
+ * civil-day window is safe for a single-facet update. */
+export function overviewSleepIsOnlyMovingEdgeDue(
+  receipt: OverviewClockWitness,
+  now: Date,
+) {
+  const at = now.getTime();
+  return (
+    receipt.sleepValidBefore !== undefined &&
+    at >= receipt.sleepValidBefore &&
+    at < (receipt.heartValidBefore ?? Infinity) &&
+    overviewClockWindowCurrent(receipt, now)
+  );
+}
+
+/** A scoped Sleep refresh cannot extend any other point or Heart receipt. */
+export function advanceOverviewSleepClock(
+  previous: OverviewClockWitness,
+  sleep: OverviewClockWitness,
+) {
+  if (
+    sleep.sleepValidBefore === undefined ||
+    previous.fromInclusive !== sleep.fromInclusive ||
+    previous.timeZone !== sleep.timeZone ||
+    sleep.capturedAt < previous.capturedAt
+  )
+    return;
+  return {
+    ...previous,
+    capturedAt: sleep.capturedAt,
+    sleepValidBefore: sleep.sleepValidBefore,
+    validBefore: Math.min(
+      sleep.validBefore,
+      previous.heartValidBefore ?? Infinity,
+    ),
+  };
 }
