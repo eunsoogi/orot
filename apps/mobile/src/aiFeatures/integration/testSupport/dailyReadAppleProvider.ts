@@ -54,11 +54,11 @@ export function dailyReadAppleProvider(
           serialized.toolNames.includes(name),
         );
         if (offered) {
-          const [name, id, index] = offered;
+          const [name, id, readIndex] = offered;
           return {
             text: '',
             finishReason: 'tool_calls',
-            toolCalls: [{ id, name, arguments: { index } }],
+            toolCalls: [{ id, name, arguments: { index: readIndex } }],
           };
         }
         return {
