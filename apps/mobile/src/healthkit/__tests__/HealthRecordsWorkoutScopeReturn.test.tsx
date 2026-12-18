@@ -19,7 +19,10 @@ import { syncCommonObservationChanges } from '../commonObservations/sync';
 import { healthKitSample } from '../commonObservations/testSupport';
 import { healthKit, page } from '../commonObservations/testSupport/sync';
 import { notifyLocalDataCleared } from '../../storage/localDataClearEvents';
-import { notifyWorkoutImportCommitted } from '../workoutImportEvents';
+import {
+  bindFixtureRecordsRepository,
+  commitFixtureRecordsWorkoutWake,
+} from '../testSupport/recordsObservedCommitFixture';
 import { commitHealthKitChanges } from '../commitHealthKitChanges';
 import { HealthRecordsDetailScreen } from '../HealthRecordsDetailScreen';
 import { HealthRecordsLibraryScreen } from '../HealthRecordsLibraryScreen';
@@ -83,14 +86,18 @@ test.each([
         mean: 125,
       }));
       if (mode === 'raw heart source') {
+        await bindFixtureRecordsRepository(lane.repository);
         await act(async () => {
+          const at = new Date(Date.now() - 70 * 60_000).toISOString();
           await syncCommonObservationChanges({
             feature: 'heartRate',
             repository: lane.repository,
             now: () => new Date().toISOString(),
             healthKit: healthKit([
               page({
-                addedSamples: [healthKitSample('heartRate')],
+                addedSamples: [
+                  healthKitSample('heartRate', { startDate: at, endDate: at }),
+                ],
                 cursor: 'heart-source',
               }),
             ]),
@@ -157,7 +164,9 @@ test.each([
         expect(screen.getByLabelText(/120 BPM/)).toBeVisible();
       }
       if (mode === 'external') {
-        await act(() => notifyWorkoutImportCommitted());
+        await act(() =>
+          commitFixtureRecordsWorkoutWake(lane.repository, 'workouts'),
+        );
         expect(await screen.findByLabelText(/125 BPM/)).toBeVisible();
         expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(2);
       }
