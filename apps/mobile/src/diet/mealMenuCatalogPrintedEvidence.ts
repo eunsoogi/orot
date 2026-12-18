@@ -1,4 +1,6 @@
 import type { NutritionReferenceFood } from '../nutritionReference/nutritionReferenceSearch';
+import { printedFoodClass } from './mealMenuCatalogPrintedClass';
+import { namedPackageLabel } from './mealMenuCatalogPrintedPackageLookup';
 import { samePrintedNutrientValues } from './mealMenuCatalogPrintedNutrition';
 import {
   ambiguousProductBrand,
@@ -11,6 +13,7 @@ import {
   exactPrintedIdentities,
   mostSimilarCompatiblePrintedProduct,
   printedLabelKey as labelKey,
+  printedLabelWords,
   withoutPrintedPackageWeight,
   type SearchPrintedProduct,
 } from './mealMenuCatalogPrintedIdentity';
@@ -19,11 +22,13 @@ import { isGenericPackagedSnack } from './mealSnackCatalogIdentity';
 import { isUnverifiedPackageLink } from './mealMenuCatalogVerifySinglePhoto';
 import type { MealPhotoPackageLabelGroup } from './mealPhotoPackageEvidence';
 
+export type DeferredPackageCheck = 'package-only' | 'bare-identity';
+
 export type PrintedMealCatalogEvidence = {
   readonly groups: readonly MealPhotoPackageLabelGroup[];
   readonly admittedPhotoIds?: readonly string[];
-  readonly withhold: (nameKey: string, scope?: 'package-only') => void;
-  readonly deferredPackageChecks?: ReadonlySet<string>;
+  readonly withhold: (nameKey: string, scope?: DeferredPackageCheck) => void;
+  readonly deferredPackageChecks?: ReadonlyMap<string, DeferredPackageCheck>;
 };
 /** Inspect all admitted photos before consulting the catalog. Never assemble
  * separate printed lines into an apparent product or treat incomplete OCR as
@@ -64,6 +69,80 @@ export function printedLabelForFood(
     return { label: exact, refines: false };
   }
   return labels.values().next().value;
+}
+
+/** An exact bare echo cannot resolve multiple observed-in-catalog retail
+ * titles. This only denies an invented reference; separate OCR lines never
+ * qualify a maker or create a replacement title. */
+export async function barePrintFallback(
+  best: NutritionReferenceFood | undefined,
+  label: string,
+  evidence: PrintedMealCatalogEvidence,
+  search: SearchPrintedProduct,
+  current: () => boolean,
+): Promise<'bare-identity' | undefined> {
+  if (
+    (!best || best.manufacturer !== null) &&
+    (await ambiguousBarePrintedPackage(label, evidence, search, current))
+  )
+    return 'bare-identity';
+}
+
+async function ambiguousBarePrintedPackage(
+  label: string,
+  evidence: PrintedMealCatalogEvidence,
+  search: SearchPrintedProduct,
+  current: () => boolean,
+): Promise<boolean> {
+  const { groups, admittedPhotoIds } = evidence;
+  if (
+    !admittedPhotoIds?.length ||
+    groups.length !== admittedPhotoIds.length ||
+    groups.some(
+      (photo, i) => !photo.complete || photo.photoId !== admittedPhotoIds[i],
+    ) ||
+    !current()
+  )
+    return false;
+  const core = labelKey(label);
+  const anchorPhotos = groups.filter(photo =>
+    photo.lines.some(line => labelKey(line) === core),
+  );
+  if (!anchorPhotos.length) return false;
+  const rows = await search(label.normalize('NFKC').trim()).catch(
+    () => undefined,
+  );
+  if (!rows || !current()) return false;
+  const titles = new Set<string>();
+  const lines = anchorPhotos.flatMap(photo =>
+    photo.lines.map(line => printedLabelWords(line).map(labelKey)),
+  );
+  let modifierSeen = false;
+  for (const row of rows) {
+    if (row.kind !== 'processed' || !namedPackageLabel(row.name, row)) continue;
+    const { words } = printedFoodClass(row);
+    if (words.join('') === core) {
+      titles.add(labelKey(withoutPrintedPackageWeight(row.name)));
+      if (titles.size > 1) return true;
+    } else if (!modifierSeen) {
+      // A separate modifier can veto a default match, but cannot establish
+      // which package bears it. Require the whole literal catalog modifier
+      // at a word boundary and a catalog row for the bare title as well.
+      const suffixStart = words.findIndex(
+        (_, i) => words.slice(i).join('') === core,
+      );
+      const modifier = suffixStart > 0 && words.slice(0, suffixStart);
+      modifierSeen = Boolean(
+        modifier &&
+        lines.some(line =>
+          line.some((_, start) =>
+            modifier.every((word, i) => line[start + i] === word),
+          ),
+        ),
+      );
+    }
+  }
+  return titles.size > 0 && modifierSeen;
 }
 
 /** Resolve a detached model-only maker claim against a bounded exact bare

@@ -26,7 +26,10 @@ import {
 } from './mealMenuExamples';
 import { menuNameKey } from './mealMenuRecognitionResponse';
 import { printedMealCatalog } from './mealMenuCatalogPrintedLabel';
-import type { PrintedMealCatalogEvidence } from './mealMenuCatalogPrintedEvidence';
+import type {
+  DeferredPackageCheck,
+  PrintedMealCatalogEvidence,
+} from './mealMenuCatalogPrintedEvidence';
 import {
   automaticCatalogDisplayName,
   genericLiquidCoffee,
@@ -70,7 +73,7 @@ function rank(
   prefer?: MenuExampleReference,
   brand?: string,
   baseName = name,
-  deferredPackageCheck = false,
+  deferredCheck?: DeferredPackageCheck,
 ) {
   let best: { score: number; item: MealMenuItem } | undefined = generic
     ? { score: 89, item: { ...generic, name: baseName } }
@@ -85,8 +88,8 @@ function rank(
     if (seen.has(food.code)) continue;
     seen.add(food.code);
     if (
-      deferredPackageCheck &&
-      isUnverifiedPackageLink(food, [name, baseName], brand)
+      deferredCheck &&
+      isUnverifiedPackageLink(food, [name, baseName], brand, deferredCheck)
     )
       continue;
     const snack = mealSnackCatalogScore(baseName, name, brand, food);
@@ -115,7 +118,6 @@ function rank(
       snack !== undefined,
     );
     const selected = { score, item: { ...item, name: visibleName } };
-    // Do not replace a tie: keep the ordering from the existing catalog.
     if (!best || score > best.score) best = selected;
     if (prefer && sameExampleReference(item.foodRef, prefer))
       learned = selected;
@@ -195,7 +197,7 @@ export function createMealMenuCatalogResolver(
               .catch(() => [])
           : [];
       if (!current()) break;
-      const deferred = printedEvidence?.deferredPackageChecks?.has(key);
+      const deferred = printedEvidence?.deferredPackageChecks?.get(key);
       let winner = rank(
         request,
         [...primary, ...unbranded],
@@ -205,8 +207,6 @@ export function createMealMenuCatalogResolver(
         name,
         deferred,
       );
-      // Typed search's high-confidence source already wins. Otherwise query
-      // at most four narrower terms and re-rank the same bounded references.
       if (!winner || winner.score < 110) {
         const alternatives = await mealMenuCatalogAlternatives(
           reference,
@@ -218,7 +218,9 @@ export function createMealMenuCatalogResolver(
         );
         if (!current()) break;
         const generic =
-          !brand && coldCoffee.test(foodSearchName(name))
+          !brand &&
+          deferred !== 'bare-identity' &&
+          coldCoffee.test(foodSearchName(name))
             ? genericLiquidCoffee(
                 await reference
                   .search('커피', {

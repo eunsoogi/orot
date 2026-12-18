@@ -1,4 +1,5 @@
 import type { StoredMeal } from '@orot/storage';
+import type { DeferredPackageCheck } from './mealMenuCatalogPrintedEvidence';
 import {
   menuNameKey,
   parseMealMenuRecognitionReply,
@@ -54,12 +55,14 @@ export async function completeMealMenuReply(
       : undefined;
   const groups = decodeMealPhotoPackageEvidence(sent.ids, returnedGroups);
   const withheld = new Set<string>();
-  const deferredPackageChecks = new Set<string>();
+  const deferredPackageChecks = new Map<string, DeferredPackageCheck>();
   const printedEvidence = {
     groups: groups ?? [],
     admittedPhotoIds: sent.ids,
-    withhold: (key: string, scope?: 'package-only') =>
-      (scope === 'package-only' ? deferredPackageChecks : withheld).add(key),
+    withhold: (key: string, scope?: DeferredPackageCheck) => {
+      if (scope) deferredPackageChecks.set(key, scope);
+      else withheld.add(key);
+    },
     deferredPackageChecks,
   };
   const printed =

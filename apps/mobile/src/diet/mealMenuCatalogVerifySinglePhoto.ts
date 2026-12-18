@@ -1,3 +1,4 @@
+import type { DeferredPackageCheck } from './mealMenuCatalogPrintedEvidence';
 import type { MealMenuItem } from '@orot/domain';
 import type { NutritionReferenceFood } from '../nutritionReference/nutritionReferenceSearch';
 import { productLabelHintSeparator } from './mealMenuCatalogLabel';
@@ -96,7 +97,13 @@ export function isUnverifiedPackageLink(
   food: NutritionReferenceFood,
   names: readonly string[],
   brand?: string,
+  scope?: DeferredPackageCheck,
 ) {
+  if (scope === 'bare-identity')
+    return (
+      food.manufacturer !== null ||
+      printedLabelKey(food.name) !== printedLabelKey(names.at(-1) ?? '')
+    );
   return (
     food.kind === 'processed' &&
     (Boolean(brand) || names.some(name => namedPackageLabel(name, food)))

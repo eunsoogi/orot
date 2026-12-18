@@ -27,10 +27,12 @@ import {
 import {
   resolveDetachedModelBrand,
   printedLabelForFood,
+  barePrintFallback,
   type PrintedMealCatalogEvidence,
 } from './mealMenuCatalogPrintedEvidence';
 
-type PrintedCatalogResult = NutritionReferenceFood | 'ambiguous' | undefined;
+type PrintedCatalogResult =
+  NutritionReferenceFood | 'ambiguous' | 'bare-identity' | undefined;
 async function uniqueMealProductFromPrintedLabel(
   recognized: string,
   evidence: PrintedMealCatalogEvidence,
@@ -119,13 +121,11 @@ async function uniqueMealProductFromPrintedLabel(
         : undefined;
     if (!best) return 'ambiguous';
   }
-  // A plain OCR echo can corroborate compatibility, but ordinary ranking
-  // still owns the choice when no package claim is confirmed.
   return printed.refines ||
     confirmedClaim ||
     (best && isExactPrintedMakerTitle(best, recognized))
     ? best
-    : undefined;
+    : barePrintFallback(best, printed.label, evidence, search, current);
 }
 
 /** Verify visual claims before model hints, ordinary matching or history
@@ -232,8 +232,9 @@ export async function printedMealCatalog(
       },
     );
     if (!current()) break;
-    if (food === 'ambiguous') {
-      evidence.withhold(keyForName(name));
+    if (typeof food === 'string') {
+      const scope = food === 'ambiguous' ? undefined : food;
+      evidence.withhold(keyForName(name), scope);
       continue;
     }
     const item = verifiedPrintedReferenceItem(
