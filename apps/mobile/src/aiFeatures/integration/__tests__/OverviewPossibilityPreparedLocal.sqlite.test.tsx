@@ -13,7 +13,10 @@ import {
 } from '../../../ragConversation/routedPossibilityVersions';
 import { mountPossibilityFollowUpFeature } from '../testSupport/possibilityFollowUpRoutingFixture';
 import { stockConversationTemplateTransport } from '../testSupport/stockConversationTemplateTransport';
-
+// Keep coverage for the rollback contract; the default owned route has its own mounted suite.
+jest.mock('../consultedPossibilityBuild', () => ({
+  consultedPossibilityBuildEnabled: () => false,
+}));
 registerOverviewNativeSceneFixture();
 
 test.each([
@@ -31,17 +34,16 @@ test.each([
   'owned report binds independent typed IDs without modifying prose or retries (%s)',
   async mode => {
     let finals = 0;
-    let terminal:
-      Awaited<ReturnType<typeof runRagConversationTurn>> | undefined;
+    let terminal: Awaited<ReturnType<typeof runRagConversationTurn>>;
     const schemas: string[] = [];
-    const failures = [
+    const failures = new Set([
       'foreign',
       'retired',
       'body_leak',
       'invalid_body',
       'refusal',
       'unknown_counter',
-    ];
+    ]);
     stockConversationTemplateTransport(
       'apple',
       () => 'possibilities',
@@ -111,7 +113,6 @@ test.each([
             expect(providerWire).toContain('합성 증상 e5');
             expect(providerWire).not.toContain('exact supplied display labels');
           }
-          // The rejected response is never sent back on the projected correction.
           expect(request.messages.some(m => m.role === 'assistant')).toBe(
             false,
           );
@@ -218,7 +219,7 @@ test.each([
       const cta = await screen.findByTestId('overview-create-possibility');
       await waitFor(() => expect(cta).toBeEnabled());
       await fireEvent.press(cta);
-      const failure = failures.includes(mode);
+      const failure = failures.has(mode);
       await waitFor(() =>
         expect(terminal?.status).toBe(failure ? 'failure' : 'answer'),
       );
