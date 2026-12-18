@@ -3,6 +3,7 @@ import {
   isHeartRateDisplayUnit,
 } from '../../i18n/heartRateDisplay';
 import { formatHealthDuration } from '../../i18n/healthDuration';
+import { formatHealthMeasurement } from '../../i18n/healthMeasurementDisplay';
 import {
   formatDate,
   formatDateTime,
@@ -82,7 +83,16 @@ export function usesWholeBpm(
   );
 }
 
-/** Describe the sampled extrema and mean explicitly, not as a categorical low/high threshold. */
+const selectedMeasurementConcept: Readonly<Record<ChartMetric, string>> = {
+  workouts: 'workout_duration',
+  sleep: 'sleep',
+  heartRate: 'heart_rate',
+  bodyMass: 'body_mass',
+  steps: 'step_count',
+  bloodPressure: 'blood_pressure',
+};
+
+/** Format selected values independently of tick spacing and plotted coordinates. */
 export function formatChartPointValue(
   metric: ChartMetric,
   point: ChartPoint,
@@ -90,9 +100,23 @@ export function formatChartPointValue(
   presentation?: ChartPresentation,
 ): string {
   if (point.value === null) return t('chart.missing');
-  if (!point.range) return formatChartValue(metric, point.value, unit);
+  const value = (n: number) =>
+    formatHealthMeasurement(
+      selectedMeasurementConcept[metric],
+      n,
+      unit,
+      'chart-reading',
+    ) ?? t('chart.missing');
+  if (!point.range) {
+    const reading =
+      point.value === 0 &&
+      point.readingValue !== undefined &&
+      point.readingValue > 0
+        ? point.readingValue
+        : point.value;
+    return value(reading);
+  }
   if (!validChartRangePoint(point)) return t('chart.missing');
-  const value = (n: number) => formatChartValue(metric, n, unit);
   if (
     usesWholeBpm(metric, unit, presentation) &&
     point.range.samples > 1 &&
@@ -104,10 +128,6 @@ export function formatChartPointValue(
     : t('chart.rangeAndMean', {
         minimum: value(point.range.minimum),
         maximum: value(point.range.maximum),
-        mean: value(
-          metric === 'heartRate' && isHeartRateDisplayUnit(unit)
-            ? point.value
-            : Math.round(point.value * 10) / 10,
-        ),
+        mean: value(point.value),
       });
 }
