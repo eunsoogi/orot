@@ -24,7 +24,7 @@ import {
 import { operationRunId } from './featureRunIdentity';
 import { resolveSelectedAiProvider } from './provider';
 import type { AiFeatureServiceDependencies } from './featureServiceDependencies';
-import { providerDiagnostic } from '../../providers/diagnostics';
+import { reportDailyModelDiagnostic } from './dailyReportFailureDiagnostics';
 
 export function dailyReportDeviceIdentity(now = new Date().toISOString()) {
   // A changed device timezone requires a new explicit today selection.
@@ -97,7 +97,7 @@ export function createDailyReportFeature(
           await openDailyReportDatabase(),
         ).lookup(identity, signal, mode);
       } catch {
-        providerDiagnostic('daily_report', 'persistence', 'failed');
+        reportDailyModelDiagnostic('persistence', 'failed');
         return { status: 'error' as const };
       }
     },
@@ -122,7 +122,7 @@ export function createDailyReportFeature(
                 code: 'cancelled' as const,
               };
             // The saved-report lookup cannot run until the encrypted store opens.
-            providerDiagnostic('daily_report', 'persistence', 'failed');
+            reportDailyModelDiagnostic('persistence', 'failed');
             return {
               status: 'failed' as const,
               code: 'report_read_failed' as const,
@@ -193,7 +193,7 @@ export function createDailyReportFeature(
                 status: 'failed' as const,
                 code: 'cancelled' as const,
               };
-            providerDiagnostic('daily_report', 'workflow', 'other');
+            reportDailyModelDiagnostic('workflow', 'other');
             return {
               status: 'failed' as const,
               code: 'error' as const,

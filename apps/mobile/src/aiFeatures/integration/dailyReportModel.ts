@@ -24,8 +24,10 @@ import {
 import { observeDailyReportProvider } from './dailyReportProviderObservation';
 import type { SelectedAiResolution } from './provider';
 import { stableJson } from './evidenceUtils';
-import { providerDiagnostic } from '../../providers/diagnostics';
-import { reportDailyProviderFailure } from './dailyReportFailureDiagnostics';
+import {
+  reportDailyModelDiagnostic,
+  reportDailyProviderFailure,
+} from './dailyReportFailureDiagnostics';
 import type {
   DailyReportDeadlineContext,
   DailyReportModelFailureCode as Failure,
@@ -83,9 +85,8 @@ export async function selectDailyReportFacts(input: {
     status: 'failed' as const,
     code: timeout ? ('timeout' as const) : ('cancelled' as const),
   });
-  // Validation diagnostics use fixed tokens; malformed provider text stays local.
   const invalidOutput = () => {
-    providerDiagnostic('daily_report', 'validation', 'invalid_output');
+    reportDailyModelDiagnostic('validation', 'invalid_output');
     return { status: 'failed' as const, code: 'malformed_output' as const };
   };
   const wait = <T>(operation: Promise<T>) =>
@@ -131,11 +132,11 @@ export async function selectDailyReportFacts(input: {
         );
       } catch {
         if (controller.signal.aborted) return cancelled();
-        providerDiagnostic('daily_report', 'workflow', 'consent_required');
+        reportDailyModelDiagnostic('workflow', 'consent_required');
         return { status: 'failed', code: 'consent_required' };
       }
       if (decision !== 'authorized' || stableJson(request) !== original) {
-        providerDiagnostic('daily_report', 'workflow', 'consent_required');
+        reportDailyModelDiagnostic('workflow', 'consent_required');
         return { status: 'failed', code: 'consent_required' };
       }
     }
@@ -169,7 +170,7 @@ export async function selectDailyReportFacts(input: {
     let response;
     let facts = input.facts;
     input.deadlineContext.stage = 'provider';
-    providerDiagnostic('daily_report', 'provider_error', 'started');
+    reportDailyModelDiagnostic('provider_error', 'started');
     try {
       const result = await wait(
         localDocumentTool
@@ -183,14 +184,14 @@ export async function selectDailyReportFacts(input: {
       );
       if (!result) return invalidOutput();
       ({ response, facts } = result);
-      providerDiagnostic('daily_report', 'provider_error', 'completed');
+      reportDailyModelDiagnostic('provider_error', 'completed');
     } catch (error) {
       if (controller.signal.aborted) return cancelled();
       if (guarded.wasDenied())
         return { status: 'failed', code: 'consent_required' };
       if (isDailyContextFailure(error))
         return { status: 'failed', code: 'budget_exceeded' };
-      providerDiagnostic('daily_report', 'provider_error', 'failed');
+      reportDailyModelDiagnostic('provider_error', 'failed');
       const refused = reportDailyProviderFailure(error);
       return {
         status: 'failed',
@@ -200,7 +201,7 @@ export async function selectDailyReportFacts(input: {
     }
     input.deadlineContext.stage = 'validation';
     if (response.finishReason !== 'complete' || response.toolCalls.length) {
-      providerDiagnostic('daily_report', 'validation', 'invalid_output');
+      reportDailyModelDiagnostic('validation', 'invalid_output');
       return response.finishReason === 'length_limit'
         ? { status: 'failed', code: 'partial_stream' }
         : { status: 'failed', code: 'malformed_output' };
@@ -219,7 +220,7 @@ export async function selectDailyReportFacts(input: {
       input.allowAnalysis !== false && !localDocumentTool?.consulted(),
     );
     if (!parsed) return invalidOutput();
-    providerDiagnostic('daily_report', 'validation', 'completed');
+    reportDailyModelDiagnostic('validation', 'completed');
     input.deadlineContext.stage = 'workflow';
     if (input.selected.remoteProcessing && input.dispatchAuthority)
       authorizationRetained = input.dispatchAuthority.retain(
@@ -234,7 +235,7 @@ export async function selectDailyReportFacts(input: {
     return { status: 'selected', ...parsed };
   } catch (error) {
     if (!controller.signal.aborted) {
-      providerDiagnostic('daily_report', 'provider_error', 'failed');
+      reportDailyModelDiagnostic('provider_error', 'failed');
       reportDailyProviderFailure(error);
     }
     return controller.signal.aborted
