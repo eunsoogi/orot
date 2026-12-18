@@ -1,3 +1,4 @@
+import { mockNativeModulePerTest } from '../../../../test-support/installNativeModule';
 import { t } from '../../../i18n';
 import { createAppleSelectionOption } from '../../../providers/selection/options';
 import { getRagConversationFailureCopy } from '../../../ragConversation/copy';
@@ -192,4 +193,42 @@ test('a stalled native metadata read expires, and its late success cannot dispat
   } finally {
     jest.useRealTimers();
   }
+});
+
+const installDiagnostics = mockNativeModulePerTest('OrotProviderDiagnostics');
+const readinessStage = 'overview_apple_context_readiness';
+
+test.each(['disabled', 'enabled', 'throws'] as const)(
+  'reports only the exact opted-in cold transition, regardless of diagnostics: %s',
+  async mode => {
+    const report = jest.fn(() => {
+      if (mode === 'throws') throw new Error('diagnostic bridge unavailable');
+    });
+    installDiagnostics({ enabled: mode !== 'disabled', report });
+    const f = fixture();
+    const run = f.run(async () => f.ready);
+    await expect(run.result).resolves.toMatchObject({ answer: '8192' });
+    expect(report.mock.calls).toEqual(
+      mode === 'disabled'
+        ? []
+        : [
+            ['rag', readinessStage, 'started'],
+            ['rag', readinessStage, 'completed'],
+          ],
+    );
+  },
+);
+
+test('a retired route cannot report readiness and a copied receipt cannot report either marker', async () => {
+  const report = jest.fn();
+  installDiagnostics({ enabled: true, report });
+  const f = fixture();
+  await expect(
+    f.run(async () => f.ready, { copy: true }).result,
+  ).resolves.toMatchObject({ answer: '4096' });
+  expect(report).not.toHaveBeenCalled();
+  await expect(
+    f.run(async () => ({ ...f.ready, recipient: 'elsewhere' })).result,
+  ).rejects.toMatchObject({ name: 'AbortError' });
+  expect(report.mock.calls).toEqual([['rag', readinessStage, 'started']]);
 });

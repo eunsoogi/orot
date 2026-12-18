@@ -1,5 +1,7 @@
 import { observeUntilAbort } from '@orot/agent-runtime';
 import { isOnDeviceAnalysisSelection } from '../../agent/execution/appDataModelAllowlist';
+import type { Stage } from '../../providers/diagnosticTypes';
+import { readProviderDiagnosticsBridge } from '../../providers/diagnostics';
 import type { RagConversationObserver } from '../../ragConversation/service';
 import type { ConversationEntryContext } from './conversationIntent';
 import { createLinkedAbortController } from './linkedAbortController';
@@ -13,6 +15,15 @@ type Route = Readonly<{
 }>;
 const cancelled = () =>
   Object.assign(new Error('Report owner retired.'), { name: 'AbortError' });
+
+function reportReadiness(outcome: 'started' | 'completed') {
+  const stage = 'overview_apple_context_readiness' satisfies Stage;
+  try {
+    readProviderDiagnosticsBridge()?.report('rag', stage, outcome);
+  } catch {
+    // Opt-in diagnostics cannot affect model readiness or the protected owner.
+  }
+}
 
 /** A zero window from an available SDK is a readiness gap, not a smaller
  * measured capacity. Retry only the same owned local selection before any
@@ -35,6 +46,7 @@ export async function refreshOwnedOverviewNativeContext(
     ownsOverviewPossibilityPreflight(route.entry, route.signal, observer) &&
     witness?.isCurrent() === true;
   if (!live()) throw cancelled();
+  reportReadiness('started');
 
   const { controller, dispose } = createLinkedAbortController(route.signal);
   let unlisten: (() => void) | undefined;
@@ -77,8 +89,10 @@ export async function refreshOwnedOverviewNativeContext(
         typeof measured === 'number' &&
         Number.isSafeInteger(measured) &&
         measured > 0
-      )
+      ) {
+        reportReadiness('completed');
         return next;
+      }
     }
     // Let another explicit tap retry readiness; do not pack the general report
     // into an assumed 4K native window or report a budget overflow.

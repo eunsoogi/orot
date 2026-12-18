@@ -101,10 +101,10 @@ final class OrotProviderDiagnostics: NSObject {
             NSLog("OROT_PROVIDER_DIAGNOSTIC layer=app feature=rag stage=%@ elapsed_ms=%d", stage, elapsed)
             return
         }
-        if stage == "tool_result_evidence_check" {
-            // This opt-in Conversation span accepts only the start and end of a wait.
+        if stage == "tool_result_evidence_check" || stage == "overview_apple_context_readiness" {
+            // These opted-in app spans accept only closed lifecycle tokens; no capacity, IDs or content.
             guard feature == "rag", ["started", "completed"].contains(outcome) else { return }
-            NSLog("OROT_PROVIDER_DIAGNOSTIC layer=app feature=rag stage=tool_result_evidence_check outcome=%@", outcome)
+            NSLog("OROT_PROVIDER_DIAGNOSTIC layer=app feature=rag stage=%@ outcome=%@", stage, outcome)
             return
         }
         guard (feature == "health_summary" && (stage.hasPrefix("opening_") || ["selection", "workflow", "validation", "provider_error", "persistence", "summary_result"].contains(stage))) || (stage != "summary_result" && ["rag", "disease", "visit", "daily_report", "storage"].contains(feature)),
