@@ -2,15 +2,13 @@ import './mockRecordingReviewPorts';
 import '../../../test-support/mocks/localAndMemoryStorage';
 import '../../../test-support/mocks/navigationLeaveRegistration';
 import '../../../test-support/mocks/focusedNavigator';
-import { render } from '@testing-library/react-native';
-import { createElement, useLayoutEffect } from 'react';
 import { createRecordRepository } from '@orot/storage';
 import { withMigratedDatabase } from '../../../test-support/withMigratedDatabase';
 import { seedSelectedEncounterDetails } from '../../../e2e/selectedEncounterRecordings';
 import { resolveSelectedAiProvider } from '../../aiFeatures/integration/provider';
 import { createConsentAuthority } from '../../agent/execution/consentAuthority';
 import { resolveSettingsConsentOwner } from '../../agent/execution/settingsConsentOwner';
-import { SettingsConsentReadServicesContext } from '../../agent/execution/SettingsConsentReadServices';
+import { mountOwnedRecordingDetail } from './mountOwnedRecordingDetail';
 import {
   SETTINGS_CONSENT_CATALOG_VERSION,
   settingsPermissionsForFeature,
@@ -18,11 +16,7 @@ import {
 import type { SettingsConsentGrant } from '../../agent/execution/settingsConsentGrant';
 import { OPENAI_RESPONSES_PROVIDER_ID } from '../../providers/openAiResponses/openAiResponsesIdentity';
 import { providerSelectionStore } from '../../providers/selection/keychainSelectionStore';
-import {
-  RecordingSelectionProvider,
-  useRecordingSelection,
-  type RecordingSelection,
-} from '../../recording/RecordingSelectionContext';
+import type { RecordingSelection } from '../../recording/RecordingSelectionContext';
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
 import {
   openLocalAgentMemoryDatabase,
@@ -65,7 +59,6 @@ export const responsesPair = {
   providerId: OPENAI_RESPONSES_PROVIDER_ID,
   modelId: 'gpt-5.4',
 };
-const owner = { isCurrent: () => true, subscribe: () => () => {} };
 export const syntheticResponsesEpoch = 'b'.repeat(64);
 const generation = 'a'.repeat(64);
 export type ResponsesRecordingGrantMode =
@@ -76,13 +69,6 @@ export type ResponsesRecordingGrantMode =
   | 'other account epoch'
   | 'retired before start'
   | 'revoked during first page';
-
-function SelectedDetail({ value }: { value: RecordingSelection }) {
-  const { select } = useRecordingSelection();
-  useLayoutEffect(() => select(value), [select, value]);
-  const props = { routeOwner: owner };
-  return createElement<typeof props>(RecordingReviewRoute, props);
-}
 
 function syntheticAuthority(mode: ResponsesRecordingGrantMode) {
   let state: unknown = {
@@ -219,15 +205,10 @@ export function withResponsesRecordingGrant(
       selection: responsesPair,
       remoteProcessing: true,
     });
-    const view = await render(
-      createElement(
-        SettingsConsentReadServicesContext.Provider,
-        { value: { readGrant, resolveOwner } },
-        createElement(RecordingSelectionProvider, {
-          children: createElement(SelectedDetail, { value }),
-        }),
-      ),
-    );
+    const view = await mountOwnedRecordingDetail(RecordingReviewRoute, value, {
+      readGrant,
+      resolveOwner,
+    });
     try {
       await run({ ordered, authority, readGrant });
       expect(await repository.list('health_observation')).toEqual([]);

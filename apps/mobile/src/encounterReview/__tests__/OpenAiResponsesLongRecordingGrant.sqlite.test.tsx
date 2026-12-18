@@ -1,5 +1,6 @@
-import { AppState, ActionSheetIOS, NativeModules } from 'react-native';
+import { AppState, ActionSheetIOS } from 'react-native';
 import { fireEvent, screen } from '@testing-library/react-native';
+import { installNativeModule } from '../../../test-support/installNativeModule';
 import {
   providerSuccess,
   type LanguageModelRequest,
@@ -42,7 +43,6 @@ afterEach(() => {
 test.each(scenarios)(
   'Responses %i-segment saved detail: %s',
   async (count, mode) => {
-    const previousNative = NativeModules.HttpEventStreamModule;
     const previousState = AppState.currentState;
     const previousCrypto = Object.getOwnPropertyDescriptor(
       globalThis,
@@ -51,10 +51,10 @@ test.each(scenarios)(
     const denyNative = jest.fn(() => {
       throw new Error('Synthetic tests never call native transport.');
     });
-    NativeModules.HttpEventStreamModule = {
+    const restoreNative = installNativeModule('HttpEventStreamModule', {
       start: denyNative,
       cancel: denyNative,
-    };
+    });
     const denyFetch = jest
       .spyOn(globalThis, 'fetch')
       .mockRejectedValue(new Error('Synthetic tests never call the network.'));
@@ -189,7 +189,7 @@ test.each(scenarios)(
       expect(catalogList).not.toHaveBeenCalled();
       expect(voiceSettingsStore.responsesCredentials).not.toHaveBeenCalled();
     } finally {
-      NativeModules.HttpEventStreamModule = previousNative;
+      restoreNative();
       AppState.currentState = previousState;
       if (previousCrypto)
         Object.defineProperty(globalThis, 'crypto', previousCrypto);
