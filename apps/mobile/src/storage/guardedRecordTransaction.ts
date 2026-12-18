@@ -23,13 +23,11 @@ import {
 } from './databaseContentionTrace';
 
 export type GuardedTransactionScope = { dirty: boolean; foreign?: true };
-const ownedTransactions = new WeakMap<
-  SqlExecutor,
-  {
-    readEpoch: () => number | undefined;
-    commit: (requireCurrent: () => void) => SqlResult;
-  }
->();
+type OwnedTransaction = {
+  readEpoch: () => number | undefined;
+  commit: (requireCurrent: () => void) => SqlResult;
+};
+const ownedTransactions = new WeakMap<SqlExecutor, OwnedTransaction>();
 
 /** Only a live native-owned transaction can seal a final read proof. */
 export function ownedTransactionReadEpoch(tx: SqlExecutor) {
@@ -40,6 +38,34 @@ export function ownedTransactionReadEpoch(tx: SqlExecutor) {
  * not an arbitrary executor or the driver's implicit post-callback COMMIT. */
 export function ownedTransactionCommit(tx: SqlExecutor | undefined) {
   return tx && ownedTransactions.get(tx)?.commit;
+}
+
+/** Lends the existing native owner only for the diagnostic callback. */
+export async function withObservedTransactionOwner<T>(
+  tx: SqlExecutor,
+  observed: SqlExecutor,
+  operation: () => Promise<T>,
+): Promise<T> {
+  const owner = ownedTransactions.get(tx);
+  if (!owner || ownedTransactions.has(observed)) return operation();
+  let active = true;
+  const expired = 'The observed transaction ended.';
+  ownedTransactions.set(observed, {
+    readEpoch: () => (active ? owner.readEpoch() : undefined),
+    commit(requireCurrent) {
+      if (!active) throw new Error(expired);
+      return owner.commit(() => {
+        if (!active) throw new Error(expired);
+        requireCurrent();
+      });
+    },
+  });
+  try {
+    return await operation();
+  } finally {
+    active = false;
+    ownedTransactions.delete(observed);
+  }
 }
 
 type Dependencies = {

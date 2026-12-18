@@ -1,4 +1,9 @@
-import type { RecordRepository } from '@orot/storage';
+import {
+  readMedicalDocumentCatalogPage,
+  readMedicalDocumentCatalogSource,
+  type RecordRepository,
+} from '@orot/storage';
+import { readableRecordOwner } from '../storage/readableRecordList';
 import type {
   MedicalDocumentSourceRecord,
   SavedMedicalDocument,
@@ -6,14 +11,33 @@ import type {
 import { compareMedicalDocumentEvidenceSpans } from './medicalDocumentImportRecords';
 
 type CurrentRepository = (records: RecordRepository) => boolean;
+type Selection = () => boolean;
+type CatalogClaim = Pick<
+  MedicalDocumentSourceRecord,
+  'id' | 'ingestedAt' | 'contentHash'
+> & {
+  repository: RecordRepository;
+};
+const catalogClaims = new WeakMap<Selection, CatalogClaim>();
 
-async function loadCurrentRepositoryCheck(): Promise<CurrentRepository> {
+/** Preserve catalog provenance when detail additionally binds its own route lifetime. */
+export function ownMedicalDocumentDisplaySelection(
+  owner: Selection,
+  visible: Selection,
+): Selection {
+  const selected = () => visible() && owner();
+  const claim = catalogClaims.get(owner);
+  if (claim) catalogClaims.set(selected, claim);
+  return selected;
+}
+
+export async function loadCurrentMedicalDocumentRepositoryCheck(): Promise<CurrentRepository> {
   const { isCurrentLocalRecordRepository } =
     await import('../storage/secureDatabase');
   return isCurrentLocalRecordRepository;
 }
 
-/** Only selected indexed Records rows supply a scope. Ordinary catalog reads stay unchanged. */
+/** Indexed catalog detail additionally binds to the exact selected original. */
 export async function readMedicalDocumentForDisplay(
   repository: () => Promise<RecordRepository>,
   sourceId: string,
@@ -23,18 +47,40 @@ export async function readMedicalDocumentForDisplay(
   if (selected?.() === false) return null;
   const records = await repository();
   const ownsRepository = selected
-    ? (currentRepository ?? (await loadCurrentRepositoryCheck()))
+    ? (currentRepository ?? (await loadCurrentMedicalDocumentRepositoryCheck()))
     : undefined;
   const owns = () =>
     !selected || (selected() && ownsRepository?.(records) === true);
   if (!owns()) return null;
-  const source = await records.sourceRecords.get(sourceId);
-  if (!owns() || !source || source.sourceKind !== 'medical_document')
+  const claim = selected && catalogClaims.get(selected);
+  const database = claim ? readableRecordOwner(records) : undefined;
+  if (
+    claim &&
+    (claim.repository !== records || claim.id !== sourceId || !database)
+  )
+    return null;
+  const readSource = () =>
+    database
+      ? readMedicalDocumentCatalogSource(database, sourceId)
+      : records.sourceRecords.get(sourceId);
+  const matchesClaim = (source: Awaited<ReturnType<typeof readSource>>) =>
+    !claim ||
+    (source?.sourceKind === 'medical_document' &&
+      source.ingestedAt === claim.ingestedAt &&
+      source.contentHash === claim.contentHash);
+  const source = await readSource();
+  if (
+    !owns() ||
+    !source ||
+    source.sourceKind !== 'medical_document' ||
+    !matchesClaim(source)
+  )
     return null;
   if (selected && source.id !== sourceId) return null;
   const evidenceSpans =
     await records.evidenceSpans.listForSourceRecord(sourceId);
   if (!owns()) return null;
+  if (claim && (!matchesClaim(await readSource()) || !owns())) return null;
   // The repository orders by identity; restore source page/offset order.
   evidenceSpans.sort(compareMedicalDocumentEvidenceSpans);
   return { ...source, evidenceSpans };
@@ -54,7 +100,9 @@ export async function readMedicalDocumentCatalog(
 ): Promise<MedicalDocumentSourceRecord[]> {
   const check =
     currentRepository ??
-    (requireCanonicalOwner ? await loadCurrentRepositoryCheck() : undefined);
+    (requireCanonicalOwner
+      ? await loadCurrentMedicalDocumentRepositoryCheck()
+      : undefined);
   if (selected?.() === false)
     throw new Error('Document catalog selection retired.');
   const repository = await open();
@@ -64,17 +112,37 @@ export async function readMedicalDocumentCatalog(
       throw new Error('Document catalog owner retired.');
   };
   requireCurrent();
-  const rows = (await repository.list('source_record'))
-    .filter(
-      (source): source is MedicalDocumentSourceRecord =>
-        source.sourceKind === 'medical_document',
-    )
-    .sort(
+  const database = readableRecordOwner(repository);
+  if (requireCanonicalOwner && !database)
+    throw new Error('Document catalog repository has no protected owner.');
+  const rows: MedicalDocumentSourceRecord[] = [];
+  if (database) {
+    let cursor: string | undefined;
+    do {
+      const page = await readMedicalDocumentCatalogPage(database, cursor);
+      requireCurrent();
+      rows.push(...page.documents);
+      cursor = page.nextCursor;
+    } while (cursor !== undefined);
+  } else {
+    // Repositories injected by legacy/test callers have no approved SQL owner.
+    for (const source of await repository.list('source_record'))
+      if (source.sourceKind === 'medical_document') rows.push(source);
+    rows.sort(
       (left, right) =>
         right.ingestedAt.localeCompare(left.ingestedAt) ||
-        left.id.localeCompare(right.id),
+        right.id.localeCompare(left.id),
     );
+  }
   requireCurrent();
-  if (check) for (const row of rows) catalogOwners.set(row, current);
+  if (check)
+    for (const row of rows) {
+      const owner = () => current();
+      catalogOwners.set(row, owner);
+      if (database) {
+        const { id, ingestedAt, contentHash } = row;
+        catalogClaims.set(owner, { repository, id, ingestedAt, contentHash });
+      }
+    }
   return rows;
 }

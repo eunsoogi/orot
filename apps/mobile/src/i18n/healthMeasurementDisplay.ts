@@ -3,18 +3,45 @@ import { formatHealthDuration } from './healthDuration';
 import { formatHeartRateBpm, isHeartRateDisplayUnit } from './heartRateDisplay';
 
 /** Compact fractional precision for readings whose unit is styled separately. */
-export function formatHealthMeasurementAmount(amount: number): string {
+export function formatHealthMeasurementAmount(
+  amount: number,
+  maximumFractionDigits = 2,
+): string {
   const magnitude = Math.abs(amount);
   // Extra precision is needed only where the normal display would say zero.
   // Scientific notation keeps exceptionally tiny nonzero readings compact.
-  if (magnitude > 0 && magnitude < 0.005)
+  if (magnitude > 0 && magnitude < 5 * 10 ** (-maximumFractionDigits - 1))
     return magnitude >= 0.0001
       ? formatNumber(amount, { maximumFractionDigits: 4 })
       : formatNumber(amount, {
           notation: 'scientific',
           maximumFractionDigits: 1,
         });
-  return formatNumber(amount, { maximumFractionDigits: 2 });
+  return formatNumber(amount, { maximumFractionDigits });
+}
+
+/** Readings preserve positive fractions; plot ticks still use their own resolution. */
+export function formatHealthHeartRateReading(
+  amount: number,
+  includeUnit = true,
+): string {
+  if (amount !== 0 && Math.abs(amount) < 1) {
+    const number = formatHealthMeasurementAmount(amount);
+    return includeUnit ? `${number} BPM` : number;
+  }
+  return formatHeartRateBpm(amount, includeUnit);
+}
+
+/** Reuse ordinary minute rounding without presenting a measured interval as zero. */
+export function formatHealthDurationReading(
+  metric: string,
+  amount: number,
+  unit: string,
+): string | undefined {
+  const duration = formatHealthDuration(metric, amount, unit);
+  return duration !== undefined && amount > 0 && Math.round(amount) === 0
+    ? formatHealthMeasurementAmount(amount) + t('overview.metricUnit.minutes')
+    : duration;
 }
 
 /** A human-readable measurement, not a unit conversion or a stored value.
@@ -23,7 +50,7 @@ export function formatHealthMeasurement(
   concept: string,
   amount: number,
   unit: string,
-  purpose: 'reading' | 'change' = 'reading',
+  purpose: 'reading' | 'change' | 'chart-reading' = 'reading',
 ): string | undefined {
   if (!Number.isFinite(amount)) return;
   if (
@@ -32,24 +59,23 @@ export function formatHealthMeasurement(
       concept === 'walking_heart_rate_average') &&
     isHeartRateDisplayUnit(unit)
   ) {
-    // A reading must not conflate a nonzero sample with a real zero.
-    if (purpose === 'reading' && amount !== 0 && Math.abs(amount) < 1)
-      return `${formatHealthMeasurementAmount(amount)} BPM`;
-    return formatHeartRateBpm(amount);
+    return purpose !== 'change'
+      ? formatHealthHeartRateReading(amount)
+      : formatHeartRateBpm(amount);
   }
   const metric = concept === 'workout_duration' ? 'workouts' : concept;
-  const duration = formatHealthDuration(metric, amount, unit);
-  if (duration !== undefined) {
-    // A short measured interval is not zero. Keep whole minutes/hours
-    // everywhere above this boundary and omit subprecision comparisons.
-    if (amount > 0 && Math.round(amount) === 0)
-      return purpose === 'change'
-        ? undefined
-        : formatHealthMeasurementAmount(amount) +
-            t('overview.metricUnit.minutes');
-    return duration;
-  }
-  const number = formatHealthMeasurementAmount(amount);
+  const duration =
+    purpose !== 'change'
+      ? formatHealthDurationReading(metric, amount, unit)
+      : formatHealthDuration(metric, amount, unit);
+  if (duration !== undefined)
+    return purpose === 'change' && amount > 0 && Math.round(amount) === 0
+      ? undefined
+      : duration;
+  // Selected weight readings retain gram-scale precision while suppressing long floating tails.
+  const precision =
+    concept === 'body_mass' && purpose === 'chart-reading' ? 3 : 2;
+  const number = formatHealthMeasurementAmount(amount, precision);
   if (concept === 'step_count' && unit === 'count')
     return number + t('sourceDisplay.steps');
   // Mass, pressure and other measurements can have clinically meaningful fractions.

@@ -1,7 +1,8 @@
-import { RecordIdSchema, TimestampSchema } from '@orot/domain';
+import { RecordIdSchema, TimestampSchema, type SourceRecord } from '@orot/domain';
 import { localQueryTimestampKey, localQueryTimestampKeyExpression } from './localQueryTimestamp';
 import { SOURCE_DELETION_TOMBSTONES_TABLE } from './sourceDeletionReferences';
-import type { SqlExecutor } from './sql';
+import type { SqlExecutor, SqlValue } from './sql';
+import { decodeStoredRecord } from './recordPersistence';
 
 const PAGE_SIZE = 20;
 const sourceKind = "json_extract(payload_json, '$.sourceKind')";
@@ -86,6 +87,70 @@ export async function listRecentSourcePage(
         : {}),
     };
   });
+}
+
+type CatalogDocument = Extract<SourceRecord, { sourceKind: 'medical_document' }>;
+const catalogMedicalKind = `${sourceKind} = 'medical_document' OR EXISTS (
+  SELECT 1 FROM json_each(source_records.payload_json)
+  WHERE key = 'sourceKind' AND value = 'medical_document'
+)`;
+const catalogIdentityKeys = `(SELECT count(*) FROM json_each(source_records.payload_json)
+  WHERE key IN ('sourceKind', 'id'))`;
+const catalogNotDeleted = `NOT EXISTS (
+  SELECT 1 FROM ${SOURCE_DELETION_TOMBSTONES_TABLE} WHERE source_id=source_records.id
+)`;
+
+function decodeCatalogDocument(row: Record<string, SqlValue>): CatalogDocument | null {
+  if (row.document === null) return null;
+  if (row.identity_keys !== 2) throw new Error('A medical document catalog identity is ambiguous.');
+  const source = decodeStoredRecord('source_record', row.document);
+  if (source.sourceKind !== 'medical_document' || source.id !== row.id)
+    throw new Error('A medical document catalog identity is invalid.');
+  return source;
+}
+
+/** Exact metadata lookup of a selected catalog source, not a lookup of its bytes. */
+export async function readMedicalDocumentCatalogSource(
+  sql: SqlExecutor,
+  id: string,
+): Promise<CatalogDocument | null> {
+  const { rows } = await sql.execute(
+    `SELECT id, payload_json AS document, ${catalogIdentityKeys} AS identity_keys
+    FROM source_records WHERE id = ? AND (${catalogMedicalKind}) AND ${catalogNotDeleted}`,
+    [RecordIdSchema.parse(id)],
+  );
+  const row = rows[0];
+  return row ? decodeCatalogDocument(row) : null;
+}
+
+/** One bounded seek on the existing committed-media index. Audio contributes a
+ * cursor, not a payload; only medical metadata is returned to the caller.
+ * Reconciliation still owns the separate complete inventory for file cleanup. */
+export async function readMedicalDocumentCatalogPage(
+  sql: SqlExecutor,
+  before?: string,
+): Promise<{ documents: CatalogDocument[]; nextCursor?: string }> {
+  const { rows } = await sql.execute(
+    `SELECT id, (${sourceKey}) AS seek_key,
+      CASE WHEN ${catalogMedicalKind} THEN payload_json END AS document,
+      CASE WHEN ${catalogMedicalKind} THEN ${catalogIdentityKeys} END AS identity_keys
+    FROM source_records INDEXED BY source_records_recent_page_idx
+    WHERE ${sourceTypes} AND (${sourceKey}) IS NOT NULL
+      AND ${catalogNotDeleted}
+      ${before === undefined ? '' : `AND (${sourceKey}) < ?`}
+    ORDER BY (${sourceKey}) DESC LIMIT ${PAGE_SIZE}`,
+    before === undefined ? [] : [before],
+  );
+  const documents: CatalogDocument[] = [];
+  for (const row of rows) {
+    const source = decodeCatalogDocument(row);
+    if (source) documents.push(source);
+  }
+  if (rows.length < PAGE_SIZE) return { documents };
+  const nextCursor = rows[rows.length - 1]?.seek_key;
+  if (typeof nextCursor !== 'string' || nextCursor === before)
+    throw new Error('The medical document catalog cursor did not advance.');
+  return { documents, nextCursor };
 }
 
 /** Seek exact audio metadata only; a second row is sufficient to reject ambiguity. */
