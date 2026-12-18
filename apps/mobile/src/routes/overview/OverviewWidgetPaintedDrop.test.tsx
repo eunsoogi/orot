@@ -1,7 +1,14 @@
 import { NavigationContext } from '@react-navigation/native';
-import { act, render, screen, waitFor } from '@testing-library/react-native';
+import {
+  act,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react-native';
 import { createRecordRepository, type RecordRepository } from '@orot/storage';
-import { Text } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
+import { appRadii } from '../../layout/appRadii';
 import * as routeScroll from '../../navigation/NavigationRouteScrollView';
 import { openMigratedMemoryDatabase } from '../../../test-support/withMigratedDatabase';
 import {
@@ -125,7 +132,25 @@ test.each([
     await act(async () =>
       handle().props.onResponderGrant(at(viewportTop ? 140 : 24)),
     );
-    const original = screen.getByTestId(markerId).props.accessibilityLabel;
+    const marker = screen.getByTestId(markerId);
+    if (scenario === 'matched marker') {
+      const material = within(marker).getByTestId(
+        'overview-widget-insertion-material',
+      );
+      const style = StyleSheet.flatten(marker.props.style);
+      expect(marker.props.pointerEvents).toBe('none');
+      expect(style).toMatchObject({
+        borderRadius: appRadii.glass,
+        borderCurve: 'continuous',
+        overflow: 'hidden',
+      });
+      expect(style).not.toHaveProperty('borderWidth');
+      expect(style).not.toHaveProperty('borderStyle');
+      expect(style).not.toHaveProperty('backgroundColor');
+      expect(material.type).toBe('ComposerGlassView');
+      expect(material.props.pointerEvents).toBe('none');
+    }
+    const original = marker.props.accessibilityLabel;
     if (scenario !== 'same slot') {
       await act(async () =>
         handle().props.onResponderMove(at(viewportTop ? 102 : 166)),

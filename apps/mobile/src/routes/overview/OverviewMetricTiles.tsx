@@ -10,7 +10,7 @@ import {
   OverviewWidgetReorderGrip,
 } from './OverviewWidgetReorderGrip';
 import { AppText } from '../../layout/AppText';
-import { appColors } from '../../layout/appColors';
+import { NativeGlassBackdrop } from '../../layout/NativeGlassBackdrop';
 import { appRadii } from '../../layout/appRadii';
 import { t } from '../../i18n';
 import { overviewWidgetInsertionSlots } from './overviewWidgetInsertionSlots';
@@ -211,7 +211,10 @@ export function OverviewMetricTiles({
               height: reorder.preview.slot.height,
             },
           ]}
-        />
+        >
+          {/* The measured slot stays the only drop and accessibility owner. */}
+          <NativeGlassBackdrop testID="overview-widget-insertion-material" />
+        </View>
       ) : null}
       {reorder.failed ? (
         <AppText accessibilityRole="alert">
@@ -236,10 +239,8 @@ const styles = StyleSheet.create({
   dragged: { opacity: 0.2 },
   placeholder: {
     position: 'absolute',
-    borderWidth: 2,
-    borderStyle: 'dashed',
-    borderRadius: appRadii.md,
-    borderColor: appColors.primary,
-    backgroundColor: appColors.primarySoft,
+    borderRadius: appRadii.glass,
+    borderCurve: 'continuous',
+    overflow: 'hidden',
   },
 });
