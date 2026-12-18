@@ -4,6 +4,7 @@ import { voiceSettingsStore } from '../../../voiceSettings/voiceSettingsStore';
 import {
   openAiDecisionsWitnessIsCurrent,
   readOpenAiDecisionsDisplayChoice,
+  readOpenAiDecisionsWitness,
 } from '../openAiDecisionsCatalog';
 
 jest.mock('../../../voiceSettings/voiceSettingsStore', () => ({
@@ -61,4 +62,14 @@ test('unrelated listed models do not become a calendar choice', async () => {
     isCurrent: () => true,
   });
   await expect(readOpenAiDecisionsDisplayChoice(7)).resolves.toBeUndefined();
+});
+
+test('a scheduled Decisions route can continue but cannot be newly selected', async () => {
+  readCatalog.mockResolvedValue({
+    ids: [calendarDecisionsModel],
+    isCurrent: id => id === calendarDecisionsModel,
+    shutdownDate: () => '2099-01-14',
+  });
+  await expect(readOpenAiDecisionsDisplayChoice(7)).resolves.toBeUndefined();
+  expect((await readOpenAiDecisionsWitness(7))?.()).toBe(true);
 });
