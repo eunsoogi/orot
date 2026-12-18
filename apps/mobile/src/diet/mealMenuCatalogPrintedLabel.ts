@@ -7,6 +7,7 @@ import {
   exactPrintedIdentities,
   printedLabelKey as labelKey,
   mostSimilarCompatiblePrintedProduct,
+  printedManufacturerTitleKeys,
   sharePrintedCatalogReads,
   withoutPrintedPackageWeight,
   type SearchPrintedProduct,
@@ -36,6 +37,7 @@ async function uniqueMealProductFromPrintedLabel(
   search: SearchPrintedProduct,
   current: () => boolean,
   confirmedClaim: boolean,
+  claimedMaker?: string,
 ): Promise<PrintedCatalogResult> {
   const anchor = labelKey(recognized);
   if (anchor.length < 2 || !current()) return;
@@ -50,6 +52,13 @@ async function uniqueMealProductFromPrintedLabel(
     (labelKey(food.name).endsWith(anchor) &&
       catalogSimilarity(recognized, { ...food, manufacturer: null }));
 
+  // A complete claim may match an older row whose title repeats the maker
+  // but whose producer is unknown. It cannot veto the corroborated SKU.
+  const maker = claimedMaker && labelKey(claimedMaker);
+  const observedMaker = (food: NutritionReferenceFood) =>
+    confirmedClaim &&
+    namedPackageLabel(printed.label, food) &&
+    (!maker || printedManufacturerTitleKeys(food.manufacturer).includes(maker));
   // An unqualified bare echo still belongs to ordinary catalog ranking.
   const authority = (foods: readonly NutritionReferenceFood[]) =>
     foods.some(food => namedPackageLabel(printed.label, food))
@@ -67,12 +76,18 @@ async function uniqueMealProductFromPrintedLabel(
     const candidates = [...measured.matches.values()]
       .map(food => printedPackageCandidate(food, true))
       .filter(({ comparable }) => matchesAnchor(comparable));
+    const verified = candidates.filter(({ original }) =>
+      observedMaker(original),
+    );
+    const compareVerified = verified.length > 0 && candidates.length > 1;
     return (
       choosePrintedPackageCandidate(
         recognized,
-        candidates,
+        compareVerified ? verified : candidates,
         printed.label,
-        authority(candidates.map(item => item.comparable)),
+        compareVerified
+          ? 'verified-maker-title'
+          : authority(candidates.map(item => item.comparable)),
       ) ?? 'ambiguous'
     );
   }
@@ -81,6 +96,16 @@ async function uniqueMealProductFromPrintedLabel(
   // An unavailable or full page cannot prove one official product.
   if (!result?.complete) return 'ambiguous';
   const candidates = [...result.matches.values()].filter(matchesAnchor);
+  const verified = candidates.filter(observedMaker);
+  if (verified.length && candidates.length > 1)
+    return (
+      mostSimilarCompatiblePrintedProduct(
+        recognized,
+        verified,
+        printed.label,
+        'verified-maker-title',
+      ) ?? 'ambiguous'
+    );
   let best: NutritionReferenceFood | undefined = candidates[0];
   if (
     candidates.length > 1 ||
@@ -204,6 +229,7 @@ export async function printedMealCatalog(
       correction === 'matching' ||
         (claim === 'matching' &&
           Boolean(hint?.includes(productLabelHintSeparator))),
+      hint?.split(productLabelHintSeparator)[1],
     );
     if (!current()) break;
     if (food === 'ambiguous') {

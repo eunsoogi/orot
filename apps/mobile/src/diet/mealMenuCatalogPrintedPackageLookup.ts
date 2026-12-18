@@ -72,14 +72,15 @@ export function choosePrintedPackageCandidate(
   recognized: string,
   candidates: readonly ReturnType<typeof printedPackageCandidate>[],
   label: string,
-  authority?: 'verified-package',
+  authority?: Parameters<typeof mostSimilarCompatiblePrintedProduct>[3],
 ) {
   // Recheck the amount on the original row, before the score-only title
   // projection removes literal package fields. Do not synthesize metadata.
   const compatible = candidates.filter(({ original }) =>
     matchesPrintedPackageAmount(label, original),
   );
-  if (compatible.length === 1) return compatible[0]?.original;
+  if (compatible.length === 1 && authority !== 'verified-maker-title')
+    return compatible[0]?.original;
   const winner = mostSimilarCompatiblePrintedProduct(
     recognized,
     compatible.map(item => item.comparable),

@@ -92,18 +92,17 @@ export const printedFoodIdentity = (food: NutritionReferenceFood) =>
     food.nutrients,
   ]);
 
-/** A full printed title can name a product supplied by several makers.
- * Rank eligible references without claiming the manufacturer or amount eaten.
- * A known package qualifier constrains the candidate. Only an already verified
- * maker-bearing print requests nutrient agreement for an otherwise tied SKU. */
+/** Verified maker candidates already match one current literal and maker.
+ * Require reference agreement only among tied winners, not weaker matches. */
 export function mostSimilarCompatiblePrintedProduct(
   recognized: string,
   foods: readonly NutritionReferenceFood[],
   printedLabel = recognized,
-  authority?: 'verified-package',
+  authority?: 'verified-package' | 'verified-maker-title',
 ): NutritionReferenceFood | undefined {
   const first = foods[0];
-  if (!first || foods.length < 2) return;
+  if (!first) return;
+  const corroborated = authority === 'verified-maker-title';
   const title = comparableLabelField(first.name);
   const makers = new Set<string>();
   let best: NutritionReferenceFood | undefined;
@@ -114,7 +113,7 @@ export function mostSimilarCompatiblePrintedProduct(
     if (
       !maker ||
       food.dataVersion !== first.dataVersion ||
-      comparableLabelField(food.name) !== title
+      (!corroborated && comparableLabelField(food.name) !== title)
     )
       return;
     makers.add(maker);
@@ -128,13 +127,13 @@ export function mostSimilarCompatiblePrintedProduct(
       score === bestScore &&
       best &&
       (!samePrintedServingMeasures(food, best) ||
-        (authority === 'verified-package' &&
-          !samePrintedNutrientValues(food, best)))
+        (authority !== undefined && !samePrintedNutrientValues(food, best)))
     ) {
       conflictingReferences = true;
     }
   }
-  return makers.size > 1 && !conflictingReferences ? best : undefined;
+  const eligibleMakers = corroborated || makers.size > 1;
+  return eligibleMakers && !conflictingReferences ? best : undefined;
 }
 
 /** Deduplicate the bounded local queries within this one completed photo
