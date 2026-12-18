@@ -1,3 +1,4 @@
+import '../testSupport/remoteConversationKeychain';
 import { deferred } from '../../../../test-support/deferred';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { AccessibilityInfo } from 'react-native';
@@ -25,6 +26,10 @@ import {
   selectionStore,
 } from '../testSupport/featureServiceFixtures';
 import { installReceiptFixturePlatform } from '../testSupport/conversationReceiptFixturePlatform';
+import {
+  syntheticPlanCatalog,
+  syntheticPlanCredential,
+} from '../testSupport/syntheticPlanCatalog';
 
 const question = '최근 합성 측정 기록을 알려줘.';
 const opening = '함께 살펴볼게요.';
@@ -62,6 +67,7 @@ test.each(cases)(
             finalText: copy,
           })
         : combinedPreludeApiFixture(route, opening, verdict, copy);
+    const listModels = jest.fn(async () => ({ ok: true as const, value: [] }));
     const provider = transport.provider;
     const selection = { providerId: provider.id, modelId };
     const option: ProviderSelectionOption = {
@@ -82,6 +88,11 @@ test.each(cases)(
     };
     jest.spyOn(providerSelectionStore, 'load').mockResolvedValue(selection);
     if (route === 'chatgpt') {
+      // Ordinary conversations use a saved catalog receipt, not a live refresh.
+      syntheticPlanCredential();
+      syntheticPlanCatalog(account.issuedClientID, () => [
+        { slug: modelId, displayName: 'Synthetic' },
+      ]);
       jest.spyOn(openAI, 'createOpenAIPlanProvider').mockReturnValue(provider);
       jest
         .spyOn(nativeChatGPTSelectionServices, 'loadAccountSummary')
@@ -111,12 +122,7 @@ test.each(cases)(
           loadSavedApiKeyOption: async () => option,
           chatGPTServices: {
             listAccounts: async () => [account],
-            listModels: async () => ({
-              ok: true,
-              value: [
-                { id: provider.id, slug: modelId, displayName: 'Synthetic' },
-              ],
-            }),
+            listModels,
             signIn: jest.fn(),
             signOut: jest.fn(),
             cancelSignIn: jest.fn(),
@@ -202,6 +208,7 @@ test.each(cases)(
       expect(finalSeen).toHaveBeenCalledTimes(1);
       expect(transport.calls()).toBe(route === 'chatgpt' ? 1 : 2);
       expect(transport.reviews()).toBe(1);
+      if (route === 'chatgpt') expect(listModels).not.toHaveBeenCalled();
       expect(
         events.filter(event => event === 'opening_delivery:completed'),
       ).toHaveLength(verdict === 'ALLOW' ? 1 : 0);
