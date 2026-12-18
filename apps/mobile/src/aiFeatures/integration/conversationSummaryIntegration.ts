@@ -121,8 +121,7 @@ export function createConversationSummaryIntegration(input: {
             : 'protected_memory_not_saved',
           discardUnverifiedDraft: true,
         } as const;
-      // This newly recognized cue is about current authored text, never about
-      // the selected summary or a report left attached to a previous turn.
+      // This cue covers current authored text, not a selected or previously attached report.
       const reminder = protectedLocalInput
         ? intent.currentStatementReminder(question)
         : undefined;

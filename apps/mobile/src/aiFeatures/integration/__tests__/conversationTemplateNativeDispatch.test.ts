@@ -8,7 +8,6 @@ import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import type { SelectedAiResolution } from '../provider';
 jest.mock('../conversationDailyReport');
 jest.mock('../conversationHealthSummary');
-
 const today = createDailyReportIdentity('2035-01-02', 'Asia/Seoul');
 const answer = {
   status: 'answer' as const,
