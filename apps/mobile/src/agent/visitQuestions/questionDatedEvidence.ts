@@ -6,6 +6,7 @@ import {
 import type { VisitQuestionEvidenceItem } from './taskContract';
 import { dateMentions, datesMatch, type DateFact } from './questionFactDates';
 import { periodQuestionQuantityFacts } from './periodQuestionFacts';
+import { explicitlySharedDateAmount } from './questionSharedDateClaims';
 import { asQuestionObject } from './questionShape';
 
 type Numbers = (text: string) => ReadonlySet<string>;
@@ -38,6 +39,7 @@ function numericClauses(
   text: string,
   numbers: Numbers,
   appointment?: DateFact,
+  mode: 'literal-source' | 'claim' = 'literal-source',
 ) {
   const atoms: Atom[] = [];
   let ambiguous = false;
@@ -54,6 +56,14 @@ function numericClauses(
     if (dates.length === 1) {
       const read = numbers(phrase);
       if (read.size) atoms.push(claimedAtom(dates[0]!, phrase, read));
+      continue;
+    }
+    const shared =
+      mode === 'claim'
+        ? explicitlySharedDateAmount(phrase, dates, numbers)
+        : undefined;
+    if (shared) {
+      atoms.push(...dates.map(date => claimedAtom(date, phrase, shared)));
       continue;
     }
     // An explicit comparison can name each date before or after its amount,
@@ -208,7 +218,8 @@ function sourceAtoms(
     )
       return [{ date: effective, numbers: numbers(item.content) }];
   }
-  // Free text can prove only amounts stated together in explicit dated clauses.
+  // A claim pattern may demand proof from several dates, but it must never
+  // grant extra authority to free-text sources instead of a literal date pair.
   return numericClauses(item.content, numbers).atoms;
 }
 
@@ -220,7 +231,7 @@ export function hasUnboundDatedQuestionFacts(
   owner?: DatedEvidenceOwner,
 ) {
   const [appointment] = dateMentions(appointmentDate ?? '');
-  const claimed = numericClauses(text, numbers, appointment);
+  const claimed = numericClauses(text, numbers, appointment, 'claim');
   if (claimed.ambiguous) return true;
   if (!claimed.atoms.length) return false;
   const available = evidence.flatMap(item => sourceAtoms(item, numbers, owner));
