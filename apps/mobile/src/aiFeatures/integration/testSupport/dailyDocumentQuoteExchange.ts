@@ -57,3 +57,38 @@ export function dailyQuoteRangeReply(
     structuredOutput: { ranges: [{ start, end: start + tail.length }] },
   };
 }
+
+/** Locate exact originally admitted observation and deferred document facts. */
+export function openingDailyMixedIndexes(
+  request: LanguageModelRequest,
+  observationConcept: string,
+) {
+  const entry = request.messages.find(message => message.role === 'user');
+  if (entry?.role !== 'user' || typeof entry.content !== 'string')
+    throw new Error('Missing synthetic Daily inputs.');
+  const { facts } = JSON.parse(entry.content) as {
+    facts: { index: number; text: string }[];
+  };
+  const observationIndex =
+    facts.find(fact => fact.text.includes(observationConcept))?.index ?? -1;
+  const documentIndex =
+    facts.find(fact => fact.text.includes('"textRequiresRead":true'))?.index ??
+    -1;
+  expect(observationIndex).toBeGreaterThanOrEqual(0);
+  expect(documentIndex).toBeGreaterThanOrEqual(0);
+  expect(documentIndex).not.toBe(observationIndex);
+  return { observationIndex, documentIndex };
+}
+
+/** Earlier authorized reads become inert facts, never replayable callbacks. */
+export function expectDailyMixedInertReceipt(
+  request: LanguageModelRequest,
+  expected?: { name: string; index: number; result: unknown },
+) {
+  const carried = request.messages.at(-1);
+  if (carried?.role !== 'user' || typeof carried.content !== 'string')
+    throw new Error('Missing final Daily input.');
+  expect(JSON.parse(carried.content).approvedEarlierReceipts).toEqual(
+    expected ? [expected] : undefined,
+  );
+}

@@ -200,6 +200,7 @@ function toEvidenceBatch(
 export function createEuropePmcEvidenceSearchTool(options: {
   readonly service: EuropePmcEvidenceServicePort;
   readonly consent: ExternalMedicalQueryConsentPort;
+  readonly retainUnavailableCoverage?: true;
 }): EvidenceSearchTool {
   const prepareAuthorizedSearch = createExternalMedicalAuthorization({
     ...options,

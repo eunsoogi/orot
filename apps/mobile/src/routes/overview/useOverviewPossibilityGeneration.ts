@@ -1,3 +1,4 @@
+import { ownOverviewPossibilityShortcut } from '../../aiFeatures/integration/overviewConsultedPossibility';
 import { retryOwnedInitialPossibility } from './retryOwnedInitialPossibility';
 import { useLayoutEffect, useRef } from 'react';
 import type { NavigationRouteOwnership } from '../../navigation/navigationRouteContracts';
@@ -166,10 +167,13 @@ export function useOverviewPossibilityGeneration({
       session.id,
       {
         possibilities: () => {
-          selectConversationChoice(store, 'possibilities', current, keepDrafts);
+          selectConversationChoice(store, 'possibilities', current, {
+            ...keepDrafts,
+            directOverviewPossibilityRequest: true,
+          });
         },
       },
-      send,
+      ownOverviewPossibilityShortcut(send, session.id, lease, current),
       undefined,
       current,
       operation => generation.observe(session.id, operation),

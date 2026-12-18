@@ -1,3 +1,4 @@
+import { isNativeModelSafetyRefusal } from '@orot/agent-runtime';
 import {
   providerDiagnostic,
   reportProviderException,
@@ -10,6 +11,8 @@ export function reportFailureOutcome(code: DailyReportFailureCode): Outcome {
   switch (code) {
     case 'cancelled':
       return 'cancelled';
+    case 'provider_refused':
+      return 'safety_refusal';
     case 'provider_unavailable':
     case 'partial_stream':
     case 'timeout':
@@ -29,15 +32,32 @@ export function reportFailureOutcome(code: DailyReportFailureCode): Outcome {
   }
 }
 
-/** Preserve the adapter's closed refusal or capability reason behind the
- * existing coarse Daily failure UI without leaking provider text. */
+/** Optional diagnostics must never turn an authentic refusal into a different outcome. */
+function reportDailyRefusal(stage: 'provider_error' | 'workflow') {
+  try {
+    providerDiagnostic('daily_report', stage, 'safety_refusal');
+  } catch {
+    // The invocation has already refused; the optional sink does not own its outcome.
+  }
+}
+
+/** Keep existing workflow reporting for all other faults. */
+export function reportDailyWorkflowFailure(code: DailyReportFailureCode) {
+  if (code === 'provider_refused') return reportDailyRefusal('workflow');
+  providerDiagnostic('daily_report', 'workflow', reportFailureOutcome(code));
+}
+
+/** Report closed provider failure tokens; only a trusted typed refusal is terminal here. */
 export function reportDailyProviderFailure(error: unknown) {
+  if (isNativeModelSafetyRefusal(error)) {
+    reportDailyRefusal('provider_error');
+    return 'provider_refused' as const;
+  }
   if (
     typeof error === 'object' &&
     error !== null &&
     'code' in error &&
-    (error.code === 'safety_refusal' ||
-      error.code === 'unsupported_capability' ||
+    (error.code === 'unsupported_capability' ||
       error.code === 'provider_unavailable')
   ) {
     providerDiagnostic('daily_report', 'provider_error', error.code);

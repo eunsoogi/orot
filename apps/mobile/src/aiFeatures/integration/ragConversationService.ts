@@ -1,3 +1,4 @@
+import { overviewConsultedConversationRunner as overviewRunner } from './overviewConsultedPossibility';
 import { historyHasDurableContext } from './freshConversationDialogue';
 import { startPreparedRagOpening as start } from './preparedOpeningConsent';
 import { conversationPublicSearchPlan as planSearch } from './conversationPublicSearchPlan';
@@ -22,7 +23,6 @@ import { prepareConversationPhoto as preparePhoto } from './conversationPhotoSer
 import * as targets from './conversationEntryTargets';
 import { conversationExternalEvidence } from '../../conversationTools/conversationExternalEvidence';
 import { captureOverviewDailyReportProtection } from '../../ragConversation/conversationToolProtection';
-import { routedDiseaseConversationPhotos as routedPhotos } from './routedDiseaseConversationPhotos';
 export function createRagConversationService(
   deps: RagConversationServiceDependencies,
 ) {
@@ -113,7 +113,7 @@ export function createRagConversationService(
         queryConsent,
         observer,
         researchInputs,
-        owner: prepared.history.recoveredOwnerIsCurrent,
+        ...prepared.externalResearchScope,
       });
       const searchPlan = await planSearch({
         external,
@@ -184,13 +184,13 @@ export function createRagConversationService(
         history,
         remoteMemory: !searchPlan.literatureOnly && (entryContext ?? true),
       });
-      const main = routedPhotos(
-        run.observeConversationMain(deps.ragRunner),
-        selected,
-        signal,
-        undefined,
-        deps.selectedAiForImages,
-      );
+      const main = overviewRunner(deps, selected, signal, {
+        observer,
+        entryContext,
+        parentSignal,
+        previousMessages,
+        hasHealthWindow: typeof data.resolveHealthContextWindow === 'function',
+      });
       const outcome = await main(
         run.conversationRunRequest({
           continuation: searchPlan.continuation,

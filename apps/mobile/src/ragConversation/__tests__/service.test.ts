@@ -4,7 +4,12 @@ import type { EvidenceChunk } from '@orot/rag';
 import { runRagConversationTurn } from '../service';
 import { result } from '../testSupport/serviceResult';
 
-jest.mock('@orot/agent-runtime', () => ({ runMultiAgentWorkflow: jest.fn() }));
+jest.mock('@orot/agent-runtime', () => ({
+  ...jest.requireActual<typeof import('@orot/agent-runtime')>(
+    '@orot/agent-runtime',
+  ),
+  runMultiAgentWorkflow: jest.fn(),
+}));
 
 const baseReference: EvidenceReference = {
   sourceKind: 'personal_record',

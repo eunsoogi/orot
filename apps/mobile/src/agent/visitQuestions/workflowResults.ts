@@ -1,3 +1,5 @@
+import { stableEvidenceReference } from '../../aiFeatures/integration/stableEvidenceReference';
+import { hasUnsupportedDateOrValue } from './questionFacts';
 import { observeVisitEvidencePhase } from './evidencePhaseDiagnostics';
 import type {
   EvidenceCoverage,
@@ -159,7 +161,9 @@ export async function mapVisitQuestionWorkflowResult(input: {
   }
   const questions: VisitQuestionCandidate[] = [];
   for (const question of result.value.questions) {
-    const citations: VisitQuestionEvidenceItem[] = [];
+    const citations = new Map<string, VisitQuestionEvidenceItem>();
+    const unchanged: VisitQuestionEvidenceItem[] = [];
+    let projected = false;
     for (const reference of question.citations) {
       const original = aliases.originalOf(reference);
       if (!original) {
@@ -171,11 +175,39 @@ export async function mapVisitQuestionWorkflowResult(input: {
           memoryStatus: prepared.evidence.memoryStatus,
         };
       }
-      citations.push(original);
+      const key = stableEvidenceReference(original);
+      if (aliases.isPeriodProjection?.(reference)) {
+        const canonical = await prepared.reloadPersonalEvidence(original);
+        if (!canonical || stableEvidenceReference(canonical) !== key)
+          return {
+            status: 'refresh_required',
+            message: t(SAFE_FAILURE_MESSAGE_KEYS.stale_evidence),
+            memoryStatus: prepared.evidence.memoryStatus,
+          };
+        projected = true;
+        citations.set(key, canonical);
+      } else {
+        unchanged.push(original);
+        if (!citations.has(key)) citations.set(key, original);
+      }
     }
+    const restored = projected ? [...citations.values()] : unchanged;
+    if (
+      projected &&
+      hasUnsupportedDateOrValue(
+        `${question.questionText} ${question.rationale}`,
+        restored,
+        prepared.appointment.effectiveAt,
+      )
+    )
+      return {
+        status: 'rejected_output',
+        message: t(SAFE_FAILURE_MESSAGE_KEYS.invalid_output),
+        memoryStatus: prepared.evidence.memoryStatus,
+      };
     questions.push({
       ...question,
-      citations,
+      citations: restored,
       ...(generatedContext.length
         ? { generatedArtifactContext: generatedContext }
         : {}),

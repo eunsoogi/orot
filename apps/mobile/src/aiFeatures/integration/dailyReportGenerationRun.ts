@@ -18,7 +18,7 @@ import {
 } from './dailyReportResult';
 import { settleCalendarAfterSave } from './dailyReportCalendarSettle';
 import { afterSave } from './dailyReportSupplement';
-import { reportFailureOutcome as failureOutcome } from './dailyReportFailureDiagnostics';
+import { reportDailyWorkflowFailure } from './dailyReportFailureDiagnostics';
 import type {
   DailyReportFailureCode,
   DailyReportRunInput,
@@ -40,18 +40,19 @@ export async function generateDailyReportWithCalendar(
     ),
 ) {
   const fail = (code: DailyReportFailureCode) => {
-    if (!input.deadlineContext.timedOut)
-      providerDiagnostic('daily_report', 'workflow', failureOutcome(code));
+    if (!input.deadlineContext.timedOut) reportDailyWorkflowFailure(code);
     return { status: 'failed' as const, code };
   };
 
   // Calendar preparation and any overlapping selection are still owned by
   // generateDailyReport. Consume its promises once, including warm resumption.
+  const factsScope = { input, request, calendar, external };
   const prepare = async () => {
     let selected = await providerSelection();
     if (request.signal.aborted || selected.status === 'cancelled')
       return fail('cancelled');
     if (selected.status !== 'ready') return fail('provider_unavailable');
+    const preparedSelection = selected;
     let snapshot: Awaited<ReturnType<typeof readInitial>>;
     let prepared: Awaited<ReturnType<typeof prepareDailyReportFacts>>;
     input.deadlineContext.stage = 'source_read';
@@ -66,8 +67,7 @@ export async function generateDailyReportWithCalendar(
       prepared = await reportData.observeDailyReportData(
         'daily_report_data_projection',
         request.signal,
-        () =>
-          prepareDailyReportFacts(input, request, calendar, snapshot, external),
+        () => prepareDailyReportFacts(factsScope, snapshot, preparedSelection),
       );
     } catch {
       if (request.signal.aborted) return fail('cancelled');

@@ -59,19 +59,16 @@ const dailyReportResponseFormat: StructuredOutputFormat = {
 };
 
 /** Freeze the exact fact order and role that are approved and sent to the selected model. */
-export function buildDailyReportModelRequest(
-  input: {
-    readonly allowAnalysis?: boolean;
-    readonly selected?: {
-      readonly provider: {
-        readonly capabilities: { readonly structuredOutput: boolean };
-      };
+export function buildDailyReportModelRequest(input: {
+  readonly allowAnalysis?: boolean;
+  readonly selected?: {
+    readonly provider: {
+      readonly capabilities: { readonly structuredOutput: boolean };
     };
-    readonly reportContext?: ReportModelContext;
-    readonly facts: readonly ReportModelFact[];
-  },
-  offersLocalReads = false,
-): LanguageModelRequest {
+  };
+  readonly reportContext?: ReportModelContext;
+  readonly facts: readonly ReportModelFact[];
+}): LanguageModelRequest {
   // Native adapters translate this one service format. Prompt-only adapters
   // already receive the same fields and constraints from dailyReportModelPrompt.
   return {
@@ -81,13 +78,7 @@ export function buildDailyReportModelRequest(
     messages: [
       {
         role: 'system',
-        content: dailyReportModelPrompt(
-          input.allowAnalysis !== false,
-          offersLocalReads,
-          input.facts.findIndex(
-            fact => (fact.role ?? 'evidence') === 'evidence',
-          ),
-        ),
+        content: dailyReportModelPrompt(input.allowAnalysis !== false),
       },
       {
         role: 'user',
