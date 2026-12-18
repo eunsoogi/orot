@@ -175,5 +175,56 @@ test.each(['left', 'right'] as const)(
     expect(page()).toHaveProp('layoutMode', side);
     await fireEvent.press(screen.getByTestId('add-meal'));
     expect(press).toHaveBeenCalledTimes(4);
+
+    const liveOwner = page().props.railActionOwner;
+    const shiftedKeyboard = { x: 120, y: 276, width: 780, height: 324 };
+    const receipt = '788359e3-eaaa-44b6-adf2-343a921ea409';
+    const freshSameRail = {
+      ...geometry,
+      hasHinge: true,
+      windowObservationID: nextWindow,
+      dockedKeyboardFrame: shiftedKeyboard,
+      attachedRailReceipt: receipt,
+    };
+    // An actual settled measurement of the same left/right rail stays reachable.
+    await measure(freshSameRail);
+    expect(tab()).toHaveProp('layoutMode', side);
+    expect(page()).toHaveProp('railActionOwner', liveOwner);
+
+    // A subsequent pending sensor reading may preserve the mounted side even
+    // while the same current docked keyboard reports a slightly different
+    // lateral frame, still horizontally disjoint with both candidate rails.
+    await measure({
+      ...unresolved,
+      windowObservationID: nextWindow,
+      dockedKeyboardFrame: { ...shiftedKeyboard, x: 125, width: 775 },
+    });
+    expect(tab()).toHaveProp('layoutMode', side);
+    expect(page()).toHaveProp('railActionOwner', liveOwner);
+    await fireEvent.press(screen.getByTestId('add-meal'));
+    expect(press).toHaveBeenCalledTimes(5);
+
+    // An unknown keyboard crossing the lane during a pending reading cannot
+    // inherit the prior direct controls, even within the same window.
+    await measure({
+      ...unresolved,
+      windowObservationID: nextWindow,
+      dockedKeyboardFrame: { ...shiftedKeyboard, x: 0, width: 1000 },
+    });
+    expect(screen.queryByTestId('navigation-right-rail')).toBeNull();
+    await measure(freshSameRail);
+    await measure({
+      ...unresolved,
+      windowObservationID: nextWindow,
+      dockedKeyboardFrame: { ...shiftedKeyboard, width: 0 },
+    });
+    expect(screen.queryByTestId('navigation-right-rail')).toBeNull();
+    await measure(freshSameRail);
+    await measure({
+      ...unresolved,
+      windowObservationID: firstWindow,
+      dockedKeyboardFrame: { ...shiftedKeyboard, x: 125, width: 775 },
+    });
+    expect(screen.queryByTestId('navigation-right-rail')).toBeNull();
   },
 );

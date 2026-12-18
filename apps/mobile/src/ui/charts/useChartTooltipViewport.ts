@@ -6,13 +6,14 @@ import { NavigationRootLayoutContext } from '../../navigation/navigationRootLayo
 import { useNavigationOcclusion } from '../../navigation/useNavigationContentInset';
 import { retainedPaintedRailReading } from '../../navigation/useNavigationViewportRailLayout';
 import { resolveChartTooltipViewport } from './chartTooltipPlacement';
+import { observedNavigationSide } from '../../navigation/navigationDuoGeometry';
 
 /** Read current clipping, borrowing only the non-clipping fields of an exact held side rail. */
 export function useChartTooltipViewport(width: number, height: number) {
   const safe = useContext(SafeAreaInsetsContext);
   const frame = useNavigationContentFrame();
   const layout = useContext(NavigationRootLayoutContext);
-  const { geometry, attachedWindowID, presentationDetached } =
+  const { geometry, readingWindowID, attachedWindowID, presentationDetached } =
     useNavigationWindowObservation();
   const bottom = useNavigationOcclusion().scrollContentInsets.bottom;
   const held =
@@ -48,5 +49,20 @@ export function useChartTooltipViewport(width: number, height: number) {
     presentationDetached,
     (held ?? geometry)?.attachedRailReceipt,
   ]);
-  return { viewport, geometry, ownerKey };
+  const measured = held ?? geometry;
+  const side = frame?.side;
+  return {
+    viewport,
+    geometry,
+    ownerKey,
+    keyboardLateralContinuity: Boolean(
+      attachedWindowID &&
+      attachedWindowID === readingWindowID &&
+      !presentationDetached &&
+      side &&
+      side !== 'bottom' &&
+      measured?.attachedRailReceipt &&
+      observedNavigationSide(measured) === side,
+    ),
+  };
 }

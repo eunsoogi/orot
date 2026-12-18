@@ -1,4 +1,7 @@
-import type { NavigationGeometrySnapshot } from './navigationGeometry';
+import type {
+  NavigationGeometryRect,
+  NavigationGeometrySnapshot,
+} from './navigationGeometry';
 import {
   hasNavigationDuoGeometry,
   observedNavigationSide,
@@ -7,6 +10,8 @@ import {
 /** Undefined means no same-window evidence; keep existing keyboard allocation. */
 export function keyboardOutsideNavigationRail(
   geometry: NavigationGeometrySnapshot | null,
+  currentKeyboard:
+    NavigationGeometryRect | null | undefined = geometry?.dockedKeyboardFrame,
 ): true | undefined {
   if (
     !geometry ||
@@ -14,11 +19,8 @@ export function keyboardOutsideNavigationRail(
     !hasNavigationDuoGeometry(geometry)
   )
     return;
-  const {
-    navigationFrame: rail,
-    dockedKeyboardFrame: keyboard,
-    windowBounds: window,
-  } = geometry;
+  const { navigationFrame: rail, windowBounds: window } = geometry;
+  const keyboard = currentKeyboard;
   if (!rail || !keyboard || !observedNavigationSide(geometry)) return;
   if (
     keyboard.x >= window.x + window.width ||

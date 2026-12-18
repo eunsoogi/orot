@@ -14,12 +14,21 @@ export function useRetainedAttachedRail<T>(
   geometry: NavigationGeometrySnapshot | null,
   measured: T,
   scope: string | number,
+  provesLateralKeyboard?: (
+    prior: Observation<T>,
+    incoming: NavigationGeometrySnapshot,
+  ) => boolean,
 ) {
   const retained = useRef<Observation<T> | undefined>(undefined);
   const prior = retained.current;
   const settled = geometry?.hingeObservationPending ? undefined : measured;
   const keep =
-    prior?.scope === scope && pendingAttachedRail(prior.geometry, geometry);
+    prior?.scope === scope &&
+    pendingAttachedRail(
+      prior.geometry,
+      geometry,
+      geometry !== null && provesLateralKeyboard?.(prior, geometry) === true,
+    );
 
   useLayoutEffect(() => {
     if (settled != null && geometry)

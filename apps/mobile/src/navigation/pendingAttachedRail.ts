@@ -12,6 +12,7 @@ const same = (a: object | undefined, b: object | undefined) =>
 export function pendingAttachedRail(
   committed: NavigationGeometrySnapshot | undefined,
   incoming: NavigationGeometrySnapshot | null,
+  lateralKeyboardProved = false,
 ) {
   return (
     committed?.hasHinge === true &&
@@ -45,7 +46,8 @@ export function pendingAttachedRail(
     (incoming.navigationFrame === undefined ||
       same(incoming.navigationFrame, committed.navigationFrame)) &&
     same(incoming.safeAreaInsets, committed.safeAreaInsets) &&
-    same(incoming.dockedKeyboardFrame, committed.dockedKeyboardFrame) &&
+    (lateralKeyboardProved ||
+      same(incoming.dockedKeyboardFrame, committed.dockedKeyboardFrame)) &&
     same(incoming.systemTopBarFrame, committed.systemTopBarFrame)
   );
 }

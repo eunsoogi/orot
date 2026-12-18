@@ -31,6 +31,7 @@ import {
   stableChartTooltipRect,
 } from './chartTooltipPlacement';
 import { useChartTooltipViewport } from './useChartTooltipViewport';
+import { useChartTooltipKeyboardContinuity } from './useChartTooltipKeyboardContinuity';
 
 type NativeView = ComponentRef<typeof View>;
 type Topic = {
@@ -83,10 +84,8 @@ export function ChartTooltipHost({
   }>();
   const { width, height, fontScale } = useWindowDimensions();
   const navigation = useContext(NavigationContext);
-  const { viewport, geometry, ownerKey } = useChartTooltipViewport(
-    width,
-    height,
-  );
+  const { viewport, geometry, ownerKey, keyboardLateralContinuity } =
+    useChartTooltipViewport(width, height);
   const dismiss = useCallback(() => {
     request.current = null;
     setSelection(undefined);
@@ -199,6 +198,15 @@ export function ChartTooltipHost({
           calloutHeight,
         )
       : undefined;
+  useChartTooltipKeyboardContinuity(
+    geometry?.dockedKeyboardFrame,
+    keyboardLateralContinuity,
+    selection?.plot,
+    position && calloutWidth && calloutHeight
+      ? { ...position, width: calloutWidth, height: calloutHeight }
+      : undefined,
+    dismiss,
+  );
   return (
     <ChartTooltipContext.Provider value={controller}>
       <View

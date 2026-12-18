@@ -42,12 +42,42 @@ const pending = {
 };
 const cases: {
   label: string;
+  initial?: object;
   retains?: true;
   reading?: object;
   blurs?: true;
 }[] = [
   { label: 'a fresh equal measurement', retains: true, reading: windowSample },
   { label: 'a same-window pending sample', retains: true, reading: pending },
+  {
+    label:
+      'a settled same-window keyboard moving laterally while clear of chart and rail',
+    retains: true,
+    reading: {
+      ...windowSample,
+      dockedKeyboardFrame: { x: 120, y: 276, width: 780, height: 324 },
+    },
+  },
+  {
+    label:
+      'an unresolved same-window keyboard moving laterally while clear of chart and rail',
+    retains: true,
+    reading: {
+      ...pending,
+      dockedKeyboardFrame: { x: 120, y: 276, width: 780, height: 324 },
+    },
+  },
+  {
+    label: 'a lateral same-window keyboard entering the selected plot',
+    initial: {
+      ...windowSample,
+      dockedKeyboardFrame: { x: 100, y: 160, width: 500, height: 440 },
+    },
+    reading: {
+      ...windowSample,
+      dockedKeyboardFrame: { x: 100, y: 160, width: 800, height: 440 },
+    },
+  },
   { label: 'a wider rail', reading: { ...windowSample, navigationWidth: 64 } },
   { label: 'an actual window detach', reading: { windowDetached: windowID } },
   {
@@ -174,7 +204,7 @@ test.each(cases)(
       );
       const measure = (nativeEvent: object) =>
         fireEvent(sensor, 'geometryChange', { nativeEvent });
-      await measure(windowSample);
+      await measure(control.initial ?? windowSample);
       const currentPane = pane(),
         before = button().props.railActionOwner;
       expect(JSON.parse(currentPane).pane).toBeTruthy();

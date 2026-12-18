@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import { observedNavigationSide } from './navigationDuoGeometry';
 import { useNavigationWindowObservation } from './NavigationGeometryProvider';
 import { keyboardOutsideNavigationRail } from './keyboardOutsideNavigationRail';
+import { pendingAttachedRail } from './pendingAttachedRail';
 import type {
   NavigationGeometryRect,
   NavigationGeometrySnapshot,
@@ -15,7 +16,7 @@ import { useRetainedAttachedRail } from './useRetainedAttachedRail';
 
 const paintedRailReadings = new WeakMap<
   NavigationRootLayout,
-  NavigationGeometrySnapshot
+  { reading: NavigationGeometrySnapshot; painted: NavigationGeometrySnapshot }
 >();
 
 /** Only the exact layout issued by this still-attached viewport owns the prior reading. */
@@ -23,9 +24,8 @@ export function retainedPaintedRailReading(
   layout: NavigationRootLayout,
   reading: NavigationGeometrySnapshot | null,
 ) {
-  return layout.placement === 'right' && layout.heldModalPresenter === reading
-    ? paintedRailReadings.get(layout)
-    : undefined;
+  const proof = paintedRailReadings.get(layout);
+  return proof?.reading === reading ? proof?.painted : undefined;
 }
 
 /** Keep the window rail only when its mounted side matches the route's layout
@@ -53,6 +53,29 @@ export function useNavigationViewportRailLayout(
       ? observedLayout
       : undefined,
     JSON.stringify([active, compact, viewportBounds]),
+    ({ placement: previous, geometry: painted }, incoming) => {
+      const before = painted.dockedKeyboardFrame;
+      const current = incoming.dockedKeyboardFrame;
+      // A live window and its settled rail can certify only a lateral
+      // keyboard change. Both measured frames must still clear that rail.
+      return Boolean(
+        readingWindowID &&
+        attachedWindowID === readingWindowID &&
+        previous.readingWindowID === readingWindowID &&
+        painted.attachedRailReceipt &&
+        (incoming.attachedRailReceipt === undefined ||
+          incoming.attachedRailReceipt === painted.attachedRailReceipt) &&
+        before &&
+        current &&
+        before.width > 0 &&
+        current.width > 0 &&
+        before.height > 0 &&
+        before.y === current.y &&
+        before.height === current.height &&
+        keyboardOutsideNavigationRail(painted, before) &&
+        keyboardOutsideNavigationRail(painted, current),
+      );
+    },
   );
   const placement =
     held?.placement.layout ??
@@ -61,7 +84,7 @@ export function useNavigationViewportRailLayout(
       : layout);
   // The retained layout may outlive a transient frame, but a *new* modal may
   // borrow its opening style only with the same active native attachment.
-  const heldModalPresenter =
+  const heldPaintedReading =
     active &&
     geometry &&
     held &&
@@ -72,27 +95,36 @@ export function useNavigationViewportRailLayout(
       ? geometry
       : undefined;
   const publishedLayout = useMemo(() => {
-    if (!heldModalPresenter || placement.placement !== 'right')
-      return placement;
-    const published = { ...placement, heldModalPresenter };
     const painted = held?.geometry;
+    if (!heldPaintedReading || !painted || placement.placement !== 'right')
+      return placement;
+    // The viewport can retain paint through a non-obstructing lateral move,
+    // but the existing stricter opening proof still gates new modals.
+    const heldModalPresenter = pendingAttachedRail(painted, heldPaintedReading)
+      ? heldPaintedReading
+      : undefined;
+    const published = { ...placement, heldModalPresenter };
     if (
-      painted &&
-      (heldModalPresenter.attachedRailReceipt === undefined ||
-        heldModalPresenter.attachedRailReceipt === painted.attachedRailReceipt)
+      heldPaintedReading.attachedRailReceipt === undefined ||
+      heldPaintedReading.attachedRailReceipt === painted.attachedRailReceipt
     ) {
-      paintedRailReadings.set(published, painted);
+      paintedRailReadings.set(published, {
+        reading: heldPaintedReading,
+        painted,
+      });
     }
     return published;
-  }, [held?.geometry, heldModalPresenter, placement]);
-  // A newly attached window may retain the painted rail, but cannot borrow
-  // another window's proof that the current keyboard does not cover it.
-  const keyboardGeometry =
-    held && held.placement.readingWindowID === readingWindowID
-      ? held.geometry
-      : geometry;
+  }, [held?.geometry, heldPaintedReading, placement]);
+  // Never borrow another window's clearance. On the same window, the old
+  // rail is only its shape: check the current keyboard, including absence.
   return {
     layout: publishedLayout,
-    keyboardClear: keyboardOutsideNavigationRail(keyboardGeometry) === true,
+    keyboardClear:
+      (held && held.placement.readingWindowID === readingWindowID
+        ? keyboardOutsideNavigationRail(
+            held.geometry,
+            geometry?.dockedKeyboardFrame ?? null,
+          )
+        : keyboardOutsideNavigationRail(geometry)) === true,
   };
 }
