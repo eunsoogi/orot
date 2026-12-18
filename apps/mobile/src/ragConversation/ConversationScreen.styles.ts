@@ -195,6 +195,13 @@ export const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-end',
   },
+  composerField: {
+    position: 'relative',
+    borderWidth: 0,
+    // Text is a sibling overlay of the native material and needs the same rounded viewport.
+    borderRadius: appRadii.glass,
+    overflow: 'hidden',
+  },
   composerEditor: { flex: 1, minWidth: 0, position: 'relative' },
   composerSendSlot: { width: 44, height: 44, flexShrink: 0 },
   input: {
