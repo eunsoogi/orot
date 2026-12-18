@@ -5,7 +5,10 @@ import {
 } from '../../../healthEvidence/testSupport/conversationPhotoAnalysisFixture';
 import { createRecordRepository } from '@orot/storage';
 import { createDailyReportService } from '../dailyReportService';
-import { dailyReportPresentation } from '../conversationDailyReportText';
+import {
+  conversationDailyReportText,
+  dailyReportPresentation,
+} from '../conversationDailyReportText';
 import {
   calendarTestObservation,
   calendarTestRequest,
@@ -64,20 +67,35 @@ test.each(['mixed', 'photo', 'meal', 'empty', 'denied'] as const)(
       const saved = await service(request());
       expect(saved.status).toBe('reused');
       if (saved.status !== 'reused') return;
-      const overview = dailyReportPresentation({ ...saved, status: 'saved' });
+      const original = { ...saved, status: 'saved' as const };
+      const overview = dailyReportPresentation(original);
+      const chat = conversationDailyReportText(original);
       expect(f.photo.ordinaryStart).toHaveBeenCalledTimes(1);
       expect(f.photo.startPhotoResponse).toHaveBeenCalledTimes(image ? 1 : 0);
       expect(f.read).toHaveBeenCalledTimes(image ? 1 : 0);
-      for (const body of [
-        wire,
-        JSON.stringify(saved),
-        JSON.stringify(overview),
-      ]) {
-        expect(body.includes('손등의 붉은 부위')).toBe(image);
-        expect(body.includes('김치찌개')).toBe(meal);
-        expect(body).not.toContain(firstJPEG.slice(0, 40));
-        expect(body).not.toContain('synthetic private');
+      const body = JSON.stringify(overview);
+      for (const text of [wire, JSON.stringify(saved), body, chat]) {
+        expect(text.includes('손등의 붉은 부위')).toBe(image);
+        expect(text).not.toContain(firstJPEG.slice(0, 40));
+        expect(text).not.toContain('synthetic private');
       }
+      expect(wire.includes('김치찌개')).toBe(meal);
+      const source = saved.report.observations.find(claim =>
+        claim.sourceReferences.some(ref => ref.source === 'meal'),
+      );
+      if (meal) {
+        expect(source?.text).toContain('김치찌개');
+        expect(
+          saved.report.supportedContext.find(claim =>
+            claim.text.includes('300 kcal'),
+          )?.sourceReferences,
+        ).toEqual(source?.sourceReferences);
+      } else expect(source).toBeUndefined();
+      expect(body.includes('300 kcal')).toBe(meal);
+      expect(body).not.toContain('김치찌개');
+      for (const payload of [wire, chat])
+        expect(payload).not.toContain('300 kcal');
+      expect(chat).not.toContain('김치찌개');
     } finally {
       f.close();
     }

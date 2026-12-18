@@ -65,6 +65,10 @@ export async function withdrawArchivedEvidence(
         ? {
             title: section.title,
             ...(section.list ? { list: section.list } : {}),
+            ...(section.localParagraph
+              ? { localParagraph: section.localParagraph }
+              : {}),
+            ...(section.localOnly ? { localOnly: section.localOnly } : {}),
           }
         : section,
     );

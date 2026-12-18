@@ -157,7 +157,10 @@ test('summaries replace raw points, preserve narrative/dose facts, and cite ever
     const displayed = dailyReportPresentation(saved).sections.map(
       section => section.content,
     );
-    expect(displayed.join('\n')).toContain('1000~1119 회/분');
+    // The exact 120-member aggregate is retained as evidence, not copied
+    // to the main report beside the higher-priority, cited symptom.
+    expect(displayed.join('\n')).toContain('합성 증상 원문을 바꾸지 마세요');
+    expect(displayed.join('\n')).not.toContain('1000~1119 회/분');
     expect(displayed.join('\n')).not.toContain(providerInterpretation);
     await f.records.delete('health_observation', 'sensor-57');
     expect((await storage.lookup(result.context.identity)).status).toBe(
