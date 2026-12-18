@@ -1,12 +1,10 @@
 import type { MutableRefObject } from 'react';
 import type { ProviderSelectionOption } from '../providers/selection/types';
 import type { ModelSettingsServices } from '../agent/execution/ModelSettingsServices';
-import {
-  calendarCatalogEpoch,
-  calendarCatalogIds,
-  saveCalendarCatalog,
-} from './calendarCatalogCache';
+import { calendarCatalogIds } from './calendarCatalogCache';
 import { t } from '../i18n';
+import { voiceSettingsStore } from '../voiceSettings/voiceSettingsStore';
+import { readOpenAiDecisionsWitness } from '../providers/calendarDecisions/openAiDecisionsCatalog';
 
 /** Catalog discovery publishes only to its captured owner generation; no grant or verdict is reused. */
 export async function refreshCalendarModels(input: {
@@ -38,11 +36,12 @@ export async function refreshCalendarModels(input: {
   const timeout = setTimeout(() => abort.abort(), 15000);
   try {
     const voice = input.services.voice;
-    const epoch = await calendarCatalogEpoch(voice);
     const current = () =>
       request === generation.current && !abort.signal.aborted;
     if (!current()) return;
-    const result = await voice.discoverModels(abort.signal);
+    const result = await (voice === voiceSettingsStore
+      ? voiceSettingsStore.refreshMenuResponsesCatalog(abort.signal, current)
+      : voice.discoverModels(abort.signal));
     if (!current()) return;
     const account = await voice.accountStatus();
     if (
@@ -52,21 +51,21 @@ export async function refreshCalendarModels(input: {
     )
       return;
     accountRevision.current = result.revision;
-    const supported = calendarCatalogIds(result.ids);
+    const catalog =
+      voice === voiceSettingsStore
+        ? await readOpenAiDecisionsWitness(result.revision)
+        : undefined;
+    if (!current()) return;
+    const supported =
+      voice === voiceSettingsStore && !catalog?.()
+        ? []
+        : calendarCatalogIds(result.ids);
     const options = supported.map(id =>
-      input.services.calendarOption(id, result.revision),
+      input.services.calendarOption(id, result.revision, catalog),
     );
     setApiOptions(options);
     setDisplayedApiOptions(options);
     setMessage(supported.length ? '' : t('modelSettings.noDecisionModels'));
-    if (epoch)
-      await saveCalendarCatalog(
-        voice,
-        epoch,
-        result.revision,
-        supported,
-        current,
-      );
   } catch {
     if (request === generation.current)
       setMessage(t('modelSettings.modelLoadFailed'));

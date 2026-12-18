@@ -5,7 +5,11 @@ import {
 import { captureDirectPhotoGroup } from '@orot/model-runtime';
 import { validateCalendarDecisionCandidates } from '@orot/provider-openai';
 
-import { catalogDecisionsModel } from './identity';
+import {
+  catalogDecisionsModel,
+  isGeminiDecisionsModel,
+  type GeminiDecisionsModel,
+} from './identity';
 export const geminiDecisionsEndpoint =
   'https://generativelanguage.googleapis.com/v1beta/decisions';
 
@@ -90,6 +94,7 @@ function parseChoices<T extends string>(
 }
 
 function closedBatch<T extends string>(
+  model: GeminiDecisionsModel,
   input: string | readonly object[],
   questions: readonly {
     readonly name: string;
@@ -101,7 +106,7 @@ function closedBatch<T extends string>(
   const names = questions.map(q => q.name);
   return Object.freeze({
     body: JSON.stringify({
-      model: catalogDecisionsModel,
+      model,
       input,
       questions: Object.fromEntries(
         questions.map(({ name, instructions, criteria }) => [
@@ -116,13 +121,21 @@ function closedBatch<T extends string>(
 }
 
 /** Called only after the ordinary Calendar task/evidence schema has admitted these candidates. */
-export function prepareGeminiCalendarDecisions(value: unknown) {
-  if (!validateCalendarDecisionCandidates(value)) return;
+export function prepareGeminiCalendarDecisions(
+  value: unknown,
+  model: GeminiDecisionsModel = catalogDecisionsModel,
+) {
+  if (
+    !isGeminiDecisionsModel(model) ||
+    !validateCalendarDecisionCandidates(value)
+  )
+    return;
   const choices = calendarClassificationDecisions;
   const criteria = Object.fromEntries(
     choices.map(label => [label, '']),
   ) as Record<(typeof choices)[number], string>;
   const batch = closedBatch(
+    model,
     JSON.stringify({ candidates: value }),
     value.map(({ candidateId }) => ({
       name: candidateId,
@@ -149,11 +162,16 @@ export function prepareGeminiCalendarDecisions(value: unknown) {
 }
 
 /** Preserve the stock capture caps; send no library IDs, source timestamps or URLs. */
-export function prepareGeminiMealPhotoDecisions(input: unknown) {
+export function prepareGeminiMealPhotoDecisions(
+  input: unknown,
+  model: GeminiDecisionsModel = catalogDecisionsModel,
+) {
+  if (!isGeminiDecisionsModel(model)) return;
   const photos = captureDirectPhotoGroup(input);
   if (!photos) return;
   const names = photos.map((_, index) => `photo-${index + 1}`);
   const batch = closedBatch(
+    model,
     photos.flatMap((data, index) => [
       { type: 'text', text: `Photo ${index + 1}:` },
       { type: 'image', mime_type: 'image/jpeg', data },

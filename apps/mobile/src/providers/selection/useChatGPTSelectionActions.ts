@@ -1,45 +1,19 @@
 import { createContext, useContext, useRef, useState } from 'react';
-import type { Dispatch, SetStateAction } from 'react';
 import { NavigationContext } from '@react-navigation/native';
 import { Alert } from 'react-native';
-import type { OpenAIAccountSummary } from '../openai';
-import type { ChatGPTPlanModelDescriptor } from '@orot/provider-openai';
 import {
   notifyChatGPTAccountChanged,
   type ChatGPTSelectionServices,
 } from './chatGPTServices';
 import { createChatGPTSelectionOptions } from './options';
+import { refreshChatGPTCatalog } from './chatGPTCatalogReceipt';
+import {
+  useCurrentChatGPTCatalogRoute,
+  type ChatGPTSelectionActionsOptions,
+} from './useCurrentChatGPTCatalogRoute';
 import { providerSelectionText } from './text';
 import { isSignInCancelled, markAccountAsRequiringSignIn } from './flowHelpers';
-import type { ProviderSelectionOption } from './types';
 const RouteNavigation = NavigationContext ?? createContext(undefined);
-interface ChatGPTSelectionActionsOptions {
-  readonly accountListError: boolean;
-  readonly accountListReady: boolean;
-  readonly accounts: readonly OpenAIAccountSummary[];
-  readonly appleOption: ProviderSelectionOption | null;
-  readonly chatGPTServices: ChatGPTSelectionServices;
-  readonly refreshAccounts: (
-    preferredID?: string,
-  ) => Promise<readonly OpenAIAccountSummary[]>;
-  readonly selectedAccountID: string | null;
-  readonly captureCatalogRefresh?: (account: string) => Promise<
-    | {
-        current: () => boolean;
-        remember: (
-          models: readonly ChatGPTPlanModelDescriptor[],
-        ) => Promise<void>;
-      }
-    | undefined
-  >;
-  readonly setAccountListError: Dispatch<SetStateAction<boolean>>;
-  readonly setAccounts: Dispatch<
-    SetStateAction<readonly OpenAIAccountSummary[]>
-  >;
-  readonly setOptions: Dispatch<
-    SetStateAction<readonly ProviderSelectionOption[]>
-  >;
-}
 export function useChatGPTSelectionActions({
   accountListError,
   accountListReady,
@@ -61,6 +35,7 @@ export function useChatGPTSelectionActions({
   const [actionError, setActionError] = useState(false);
   // A ref closes the same-tick double-tap window before React can rerender disabled controls.
   const actionInProgress = useRef(false);
+  const captureRoute = useCurrentChatGPTCatalogRoute(selectedAccountID);
   const appleOnly = appleOption ? [appleOption] : [];
   async function onAction(catalogOnly = false) {
     if (actionInProgress.current || !accountListReady || accountListError)
@@ -107,14 +82,20 @@ export function useChatGPTSelectionActions({
         setActionError(!summary.hasDirectPlanAccess || summary.requiresSignIn);
         return;
       }
+      const routeCurrent = captureRoute(account.issuedClientID);
       const refresh = await captureCatalogRefresh?.(
         account.issuedClientID,
       ).catch(() => undefined);
-      if (refresh) catalogCurrent = refresh.current;
+      catalogCurrent = () =>
+        routeCurrent() && focusedAttempt && (refresh?.current() ?? true);
       if (!catalogCurrent()) return;
-      const models = await chatGPTServices.listModels(account.issuedClientID);
-      // The same account ID can outlive the credential that owned this discovery.
-      if (!catalogCurrent()) return;
+      const listing = await refreshChatGPTCatalog(
+        account.issuedClientID,
+        chatGPTServices,
+        catalogCurrent,
+      );
+      if (!listing || !catalogCurrent()) return;
+      const models = listing.result;
       if (!models.ok) {
         // A failed remote catalog keeps ChatGPT unavailable; it never chooses Apple as a substitute.
         const authLost = models.error.code === 'authentication_required';
@@ -145,6 +126,7 @@ export function useChatGPTSelectionActions({
         account.issuedClientID,
         models.value,
       );
+      listing.keepForReview(remoteOptions);
       setOptions(current => [
         ...current.filter(option => option.privacyBoundary === 'on-device'),
         ...remoteOptions,
