@@ -25,6 +25,13 @@ import {
   openLocalAgentMemoryDatabase,
 } from '../../storage/secureDatabase';
 
+// Run the shipping lazy reader through the same Metro-to-Jest loader used by app-entry tests.
+jest.mock('../recentMaterialReader', () =>
+  (
+    require('../../../test-support/loadLocalEntryPoint') as typeof import('../../../test-support/loadLocalEntryPoint')
+  ).loadLocalEntryPoint('src/generatedReports/recentMaterialReader'),
+);
+
 jest.mock('../../storage/secureDatabase', () => ({
   isCurrentLocalAgentMemoryDatabase: jest.fn(),
   openLocalAgentMemoryDatabase: jest.fn(),
