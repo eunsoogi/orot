@@ -1,7 +1,12 @@
 import {
+  loadCurrentMedicalDocumentRepositoryCheck,
   readMedicalDocumentCatalog,
   readMedicalDocumentForDisplay,
 } from './readMedicalDocumentForDisplay';
+import {
+  readMedicalDocumentReconciliationIds,
+  readRetainedConversationDocumentSourceIds,
+} from './medicalDocumentReconciliationCatalog';
 import { notifyRecentSourceSaved } from '../storage/recentSourceEvents';
 import type { EvidenceSpan, SourceRecord } from '@orot/domain';
 import type { RecordRepository } from '@orot/storage';
@@ -72,19 +77,6 @@ async function loadRepository(): Promise<RecordRepository> {
   return openLocalStorage();
 }
 
-async function retainedConversationSourceIds(): Promise<readonly string[]> {
-  const [
-    { openLocalAgentMemoryDatabase },
-    { createConversationArtifactStorage },
-  ] = await Promise.all([
-    import('../storage/secureDatabase'),
-    import('../storage/conversationArtifactStorage'),
-  ]);
-  return createConversationArtifactStorage(
-    await openLocalAgentMemoryDatabase(),
-  ).retainedRequestSourceIds();
-}
-
 /** Commits source and excerpt rows together, while native cleanup owns any uncommitted original. */
 export function createMedicalDocumentImportService(
   dependencies: MedicalDocumentImportDependencies = {},
@@ -94,7 +86,8 @@ export function createMedicalDocumentImportService(
   const pick = dependencies.pick ?? medicalDocumentNativeBridge.pick;
   const getTimestamp = dependencies.now ?? (() => new Date().toISOString());
   const retainedConversationIds =
-    dependencies.retainedConversationSourceIds ?? retainedConversationSourceIds;
+    dependencies.retainedConversationSourceIds ??
+    readRetainedConversationDocumentSourceIds;
   // Only a transaction attempt or an already-persisted identity can make cancellation ambiguous.
   const possiblyCommitted = new Set<string>();
 
@@ -120,24 +113,33 @@ export function createMedicalDocumentImportService(
         throw new MedicalDocumentImportError('IMPORT_FAILED');
       }
       const repository = await getRepository();
-      const sources = await repository.list('source_record');
-      const documentIds = sources
-        .filter(source => source.sourceKind === 'medical_document')
-        .map(source => source.id);
-      // Request-owned originals include hidden sessions that can still be restored.
+      const checkOwner =
+        dependencies.isCurrentRepository ??
+        (dependencies.loadRepository
+          ? undefined
+          : await loadCurrentMedicalDocumentRepositoryCheck());
+      const requireCurrent = () => {
+        if (
+          !canUseMedicalDocumentGeneration(generation) ||
+          checkOwner?.(repository) === false
+        ) {
+          throw new MedicalDocumentImportError('IMPORT_FAILED');
+        }
+      };
+      requireCurrent();
+      const documentIds =
+        await readMedicalDocumentReconciliationIds(repository);
+      requireCurrent();
       const conversationIds = await retainedConversationIds();
+      requireCurrent();
       await files.reconcile(
         [...new Set([...documentIds, ...conversationIds])],
         generation,
       );
-      if (!canUseMedicalDocumentGeneration(generation)) {
-        throw new MedicalDocumentImportError('IMPORT_FAILED');
-      }
+      requireCurrent();
       const document = await pick(selectionSource);
       if (dependencies.pick !== undefined && document) {
-        if (!canUseMedicalDocumentGeneration(generation)) {
-          throw new MedicalDocumentImportError('IMPORT_FAILED');
-        }
+        requireCurrent();
         trackStagedMedicalDocument(document.id);
       }
       return document;

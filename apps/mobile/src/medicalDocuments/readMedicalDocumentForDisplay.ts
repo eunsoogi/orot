@@ -7,7 +7,7 @@ import { compareMedicalDocumentEvidenceSpans } from './medicalDocumentImportReco
 
 type CurrentRepository = (records: RecordRepository) => boolean;
 
-async function loadCurrentRepositoryCheck(): Promise<CurrentRepository> {
+export async function loadCurrentMedicalDocumentRepositoryCheck(): Promise<CurrentRepository> {
   const { isCurrentLocalRecordRepository } =
     await import('../storage/secureDatabase');
   return isCurrentLocalRecordRepository;
@@ -23,7 +23,7 @@ export async function readMedicalDocumentForDisplay(
   if (selected?.() === false) return null;
   const records = await repository();
   const ownsRepository = selected
-    ? (currentRepository ?? (await loadCurrentRepositoryCheck()))
+    ? (currentRepository ?? (await loadCurrentMedicalDocumentRepositoryCheck()))
     : undefined;
   const owns = () =>
     !selected || (selected() && ownsRepository?.(records) === true);
@@ -54,7 +54,9 @@ export async function readMedicalDocumentCatalog(
 ): Promise<MedicalDocumentSourceRecord[]> {
   const check =
     currentRepository ??
-    (requireCanonicalOwner ? await loadCurrentRepositoryCheck() : undefined);
+    (requireCanonicalOwner
+      ? await loadCurrentMedicalDocumentRepositoryCheck()
+      : undefined);
   if (selected?.() === false)
     throw new Error('Document catalog selection retired.');
   const repository = await open();
