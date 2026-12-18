@@ -13,7 +13,9 @@ import { presentHealthContextDocument } from './healthContextPresentation';
 import { presentResearchSource } from './researchSourcePresentation';
 import { evidenceSourceManagementFields } from './evidenceSourceManagementFields';
 import { conversationEvidencePresentation } from './conversationEvidencePresentation';
+import type { HealthEvidenceFormatting } from './healthContextDisplay';
 import {
+  evidenceRecordDisplayValue,
   evidenceRecordHero,
   type EvidenceRecordHero,
 } from './evidenceRecordHero';
@@ -33,6 +35,7 @@ export interface EvidenceSourceDetailSection {
 
 function personalRecordRows(
   entry: LocalHealthEvidenceRecord,
+  display?: HealthEvidenceFormatting,
 ): EvidenceSourceDetailRow[] {
   const record = entry.record as unknown as Record<string, unknown>;
   const rows: EvidenceSourceDetailRow[] = [];
@@ -62,7 +65,7 @@ function personalRecordRows(
       }
       continue;
     }
-    const rendered = visibleValue(value, key);
+    const rendered = evidenceRecordDisplayValue(entry, key, value, display);
     if (rendered)
       rows.push({
         label:
@@ -134,12 +137,13 @@ function memoryRows(record: PersistedMemoryRecord): EvidenceSourceDetailRow[] {
   ];
 }
 
-/** Renders persisted citation sources without exposing opaque local identifiers. */
+/** Keep source reads exact unless the viewer explicitly supplies display formatting. */
 export function presentEvidenceSource(
   document: EvidenceSourceDocument,
+  display?: HealthEvidenceFormatting,
 ): readonly EvidenceSourceDetailSection[] {
   if (document.sourceKind === 'health_context_period')
-    return presentHealthContextDocument(document);
+    return presentHealthContextDocument(document, display);
   if (document.sourceKind === 'reviewed_memory') {
     return [
       {
@@ -235,7 +239,7 @@ export function presentEvidenceSource(
     ];
   return document.records.map(entry => ({
     title: recordTitle(entry),
-    rows: personalRecordRows(entry),
-    hero: evidenceRecordHero(entry, document.records),
+    rows: personalRecordRows(entry, display),
+    hero: evidenceRecordHero(entry, document.records, display),
   }));
 }
