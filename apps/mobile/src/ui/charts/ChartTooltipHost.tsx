@@ -18,23 +18,19 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { NavigationContext } from '@react-navigation/native';
-import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { AppText } from '../../layout/AppText';
 import {
   chartTooltipStyles as styles,
   chartTooltipFrameStyle,
 } from './chartTooltipStyles';
-import { useNavigationContentFrame } from '../../navigation/navigationContentFrame';
-import { useNavigationGeometry } from '../../navigation/NavigationGeometryProvider';
-import { useNavigationOcclusion } from '../../navigation/useNavigationContentInset';
 import type { NavigationGeometryRect as Rect } from '../../navigation/navigationGeometry';
 import {
   chartRectValid,
   placeChartTooltip,
-  resolveChartTooltipViewport,
   visibleChartTooltipPane,
   stableChartTooltipRect,
 } from './chartTooltipPlacement';
+import { useChartTooltipViewport } from './useChartTooltipViewport';
 
 type NativeView = ComponentRef<typeof View>;
 type Topic = {
@@ -87,14 +83,9 @@ export function ChartTooltipHost({
   }>();
   const { width, height, fontScale } = useWindowDimensions();
   const navigation = useContext(NavigationContext);
-  const safe = useContext(SafeAreaInsetsContext);
-  const frame = useNavigationContentFrame();
-  const geometry = useNavigationGeometry();
-  const bottom = useNavigationOcclusion().scrollContentInsets.bottom;
-  const viewport = useMemo(
-    () =>
-      resolveChartTooltipViewport(frame, geometry, safe, width, height, bottom),
-    [frame, geometry, safe, width, height, bottom],
+  const { viewport, geometry, ownerKey } = useChartTooltipViewport(
+    width,
+    height,
   );
   const dismiss = useCallback(() => {
     request.current = null;
@@ -139,7 +130,7 @@ export function ChartTooltipHost({
     return () => {
       request.current = null;
     };
-  }, [dismiss, width, height, fontScale, viewport.key]);
+  }, [dismiss, width, height, fontScale, viewport.key, ownerKey]);
   useEffect(() => {
     return navigation?.addListener('blur', dismiss);
   }, [dismiss, navigation]);

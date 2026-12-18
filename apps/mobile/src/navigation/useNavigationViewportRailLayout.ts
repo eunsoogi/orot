@@ -9,8 +9,24 @@ import type {
 import {
   BOTTOM_NAVIGATION_ROOT_LAYOUT,
   resolveNavigationRootLayout,
+  type NavigationRootLayout,
 } from './navigationRootLayout';
 import { useRetainedAttachedRail } from './useRetainedAttachedRail';
+
+const paintedRailReadings = new WeakMap<
+  NavigationRootLayout,
+  NavigationGeometrySnapshot
+>();
+
+/** Only the exact layout issued by this still-attached viewport owns the prior reading. */
+export function retainedPaintedRailReading(
+  layout: NavigationRootLayout,
+  reading: NavigationGeometrySnapshot | null,
+) {
+  return layout.placement === 'right' && layout.heldModalPresenter === reading
+    ? paintedRailReadings.get(layout)
+    : undefined;
+}
 
 /** Keep the window rail only when its mounted side matches the route's layout
  * and the route viewport has not changed during a pending hinge sample. */
@@ -55,13 +71,20 @@ export function useNavigationViewportRailLayout(
     held.placement.readingWindowID === attachedWindowID
       ? geometry
       : undefined;
-  const publishedLayout = useMemo(
-    () =>
-      heldModalPresenter && placement.placement === 'right'
-        ? { ...placement, heldModalPresenter }
-        : placement,
-    [heldModalPresenter, placement],
-  );
+  const publishedLayout = useMemo(() => {
+    if (!heldModalPresenter || placement.placement !== 'right')
+      return placement;
+    const published = { ...placement, heldModalPresenter };
+    const painted = held?.geometry;
+    if (
+      painted &&
+      (heldModalPresenter.attachedRailReceipt === undefined ||
+        heldModalPresenter.attachedRailReceipt === painted.attachedRailReceipt)
+    ) {
+      paintedRailReadings.set(published, painted);
+    }
+    return published;
+  }, [held?.geometry, heldModalPresenter, placement]);
   return {
     layout: publishedLayout,
     keyboardClear:
