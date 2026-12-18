@@ -1,5 +1,7 @@
 import { EvidenceSpanSchema, HealthObservationSchema } from '@orot/domain';
 import type { EvidenceSpan } from '@orot/domain';
+import { encounterCanonical } from '@orot/agent-runtime';
+import type { RecordWriter } from '@orot/storage';
 import type {
   EncounterApproval,
   EncounterCandidate,
@@ -110,4 +112,42 @@ export function encounterApprovalRecords(
     },
   });
   return { observation, spans };
+}
+
+/** Verify the exact retained projection without rewriting any committed data. */
+export async function requireCommittedEncounterProjection(
+  writer: RecordWriter,
+  approval: EncounterApproval,
+  transcript: EncounterTranscript,
+  recordIds: readonly string[],
+  requireCurrent: () => void,
+) {
+  if (approval.candidates.length !== recordIds.length)
+    throw new Error('Encounter approval identity changed.');
+  for (const [index, candidate] of approval.candidates.entries()) {
+    requireCurrent();
+    const { observation, spans } = encounterApprovalRecords(
+      approval,
+      candidate,
+      transcript,
+    );
+    if (
+      observation.id !== recordIds[index] ||
+      encounterCanonical(
+        await writer.get('health_observation', observation.id),
+      ) !== encounterCanonical(observation)
+    )
+      throw new Error('A committed encounter record changed or was removed.');
+    for (const span of spans) {
+      requireCurrent();
+      if (
+        encounterCanonical(await writer.get('evidence_span', span.id)) !==
+        encounterCanonical(span)
+      )
+        throw new Error(
+          'A committed encounter evidence span changed or was removed.',
+        );
+    }
+  }
+  requireCurrent();
 }

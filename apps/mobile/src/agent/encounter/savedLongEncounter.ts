@@ -7,7 +7,7 @@ import {
 import type { EncounterApproval } from '@orot/agent-runtime';
 import type { RecordRepository, SqlDatabase } from '@orot/storage';
 import { captureIndependentReadRevision } from '../../storage/protectedReadRevision';
-import { encounterApprovalRecords } from './encounterApprovalRecords';
+import { requireCommittedEncounterProjection } from './encounterApprovalRecords';
 import { readEncounterApprovalReceipt } from './encounterApprovalReceipt';
 import { readLongTranscriptReview } from './longTranscriptReviewRead';
 import { requireCurrentEncounterReviewSession } from './reviewSession';
@@ -58,32 +58,13 @@ export async function readSavedLongEncounter(input: {
     );
     validateLongEncounterCandidates(pending.candidates, transcript);
     validateLongEncounterCandidates(approval.candidates, transcript);
-    for (const [index, candidate] of approval.candidates.entries()) {
-      active();
-      const { observation, spans } = encounterApprovalRecords(
-        approval,
-        candidate,
-        transcript,
-      );
-      if (
-        observation.id !== receipt.recordIds[index] ||
-        encounterCanonical(
-          await writer.get('health_observation', observation.id),
-        ) !== encounterCanonical(observation)
-      )
-        throw new Error('A committed encounter record changed or was removed.');
-      for (const span of spans) {
-        active();
-        if (
-          encounterCanonical(await writer.get('evidence_span', span.id)) !==
-          encounterCanonical(span)
-        )
-          throw new Error(
-            'A committed encounter evidence span changed or was removed.',
-          );
-      }
-    }
-    active();
+    await requireCommittedEncounterProjection(
+      writer,
+      approval,
+      transcript,
+      receipt.recordIds,
+      active,
+    );
     return receipt.recordIds;
   });
   active();

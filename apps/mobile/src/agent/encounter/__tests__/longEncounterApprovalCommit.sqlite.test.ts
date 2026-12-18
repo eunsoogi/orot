@@ -24,6 +24,14 @@ jest.mock('@orot/agent-runtime', () =>
 
 const sourceId = 'synthetic-long-commit-fence';
 const at = syntheticEncounterTime;
+const invalidReplays = [
+  'empty committed selection',
+  'unrelated committed record',
+  'changed committed observation',
+  'missing committed audio evidence',
+  'changed committed text evidence',
+  'authority retired during committed evidence read',
+] as const;
 const modes = [
   'allowed',
   'cancel during receipt',
@@ -33,6 +41,7 @@ const modes = [
   'corrupt receipt',
   'retired attempt',
   'deleted source',
+  ...invalidReplays,
 ] as const;
 
 test.each(modes)('stock long Save: %s', async mode => {
@@ -154,6 +163,59 @@ test.each(modes)('stock long Save: %s', async mode => {
       );
     const allowed =
       mode === 'allowed' || mode === 'retire authority before native commit';
+    if (invalidReplays.some(invalid => invalid === mode)) {
+      const [id] = await save();
+      const observation = (await base.get('health_observation', id))!;
+      const committed = (await base.getSyncCheckpoint(key))!;
+      const audio = id + ':evidence:0:audio';
+      const text = id + ':evidence:0:text';
+      if (mode === 'empty committed selection') {
+        await base.putSyncCheckpoint({
+          ...committed,
+          value: JSON.stringify({
+            ...JSON.parse(committed.value),
+            recordIds: [],
+          }),
+        });
+      } else if (mode === 'unrelated committed record') {
+        const recordIds = ['synthetic-other-confirmed-observation'];
+        await base.put('health_observation', {
+          ...observation,
+          id: recordIds[0],
+        });
+        await base.putSyncCheckpoint({
+          ...committed,
+          value: JSON.stringify({ ...JSON.parse(committed.value), recordIds }),
+        });
+      } else if (mode === 'changed committed observation') {
+        await base.put('health_observation', {
+          ...observation,
+          value: { kind: 'text', text: '변경된 합성 기록' },
+        });
+      } else if (mode === 'missing committed audio evidence') {
+        await base.delete('evidence_span', audio);
+      } else if (mode === 'changed committed text evidence') {
+        const span = (await base.get('evidence_span', text))!;
+        await base.put('evidence_span', { ...span, text: '변경된 합성 인용' });
+      }
+      const records = await base.list('health_observation');
+      const evidence = await base.list('evidence_span');
+      const receipt = await base.getSyncCheckpoint(key);
+      f.hooks.afterStatement = query => {
+        if (
+          mode === 'authority retired during committed evidence read' &&
+          query.includes('evidence_spans')
+        )
+          current = false;
+      };
+      events.length = 0;
+      await expect(save()).rejects.toThrow();
+      expect(events).toEqual([]);
+      expect(await base.list('health_observation')).toEqual(records);
+      expect(await base.list('evidence_span')).toEqual(evidence);
+      expect(await base.getSyncCheckpoint(key)).toEqual(receipt);
+      return;
+    }
     if (allowed) {
       const ids = await save();
       expect(ids).toHaveLength(1);

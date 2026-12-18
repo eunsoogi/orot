@@ -14,7 +14,10 @@ import { validateLongEncounterCandidates } from './validateLongEncounterCandidat
 import { readEncounterTranscript } from './transcript';
 import { encounterConflicts } from './conflicts';
 import { requireCurrentEncounterReviewSession } from './reviewSession';
-import { encounterApprovalRecords } from './encounterApprovalRecords';
+import {
+  encounterApprovalRecords,
+  requireCommittedEncounterProjection,
+} from './encounterApprovalRecords';
 import {
   encounterApprovalReceiptKey,
   readEncounterApprovalReceipt,
@@ -36,6 +39,7 @@ export async function persistEncounterApproval(
   if (readLong && (!requireCurrentSession || !reviewIsCurrent))
     throw new Error('Long encounter writes require the owning review.');
   const reviewedAt = TimestampSchema.parse(approval.reviewedAt);
+  const reviewedApproval = { ...approval, pending, reviewedAt };
   // A completed remote page does not grant Save authority after its review owner retires.
   const checkCurrent = () => {
     requireEncounterActive(signal);
@@ -85,9 +89,19 @@ export async function persistEncounterApproval(
           'This encounter already has a different committed approval.',
         );
       // Do not resurrect records removed after confirmation, even if a stale checkpoint is replayed.
-      for (const id of saved.recordIds)
-        if (!(await writer.get('health_observation', id)))
-          throw new Error('A confirmed encounter record was removed.');
+      if (readLong) {
+        await requireCommittedEncounterProjection(
+          writer,
+          reviewedApproval,
+          transcript,
+          saved.recordIds,
+          checkCurrent,
+        );
+      } else {
+        for (const id of saved.recordIds)
+          if (!(await writer.get('health_observation', id)))
+            throw new Error('A confirmed encounter record was removed.');
+      }
       seal();
       return saved.recordIds;
     }
@@ -112,7 +126,7 @@ export async function persistEncounterApproval(
     const recordIds: string[] = [];
     for (const candidate of approval.candidates) {
       const { observation, spans } = encounterApprovalRecords(
-        { ...approval, pending, reviewedAt },
+        reviewedApproval,
         candidate,
         transcript,
       );
