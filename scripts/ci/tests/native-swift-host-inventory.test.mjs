@@ -10,6 +10,8 @@ test('host regressions retain every migrated test outside the iOS inventory', ()
     MedicationDoseCursorTests: [
       'testCatalogShrinkageAndEmptyVisibilityRetainDeletionScope',
       'testReplayExpansionAndErrorsPreserveCheckpointInvariants',
+      'testRejectedAnchorReplayAndContinuationKeepTheSameConcepts',
+      'testFrozenScopeRejectsUnconfirmedOrMissingInnerAnchor',
     ],
     WorkoutPeriodQuantityRoutingTests: [
       'testRouteSeparatesSingletonsFromRealSeries',
