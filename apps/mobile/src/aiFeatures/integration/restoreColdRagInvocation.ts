@@ -71,5 +71,5 @@ export function restoreColdRagInvocation({
   const photo = readColdPhotoBinding(d, observer?.confirmPhotoResume);
   if (routedAnalysis && photo)
     throw new Error('Unsupported cold analysis photo.');
-  return { saved, original, routedAnalysis, task, photo };
+  return { saved, original, routedAnalysis, task, photo } as const;
 }
