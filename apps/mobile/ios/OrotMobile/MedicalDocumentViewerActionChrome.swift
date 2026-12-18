@@ -5,8 +5,9 @@ import UIKit
 final class MedicalDocumentViewerActionChrome: UIView {
     enum Action: String, CaseIterable {
         case close, previous, next
-
-        var identifier: String { "medical-document-original-\(rawValue)" }
+        var identifier: String {
+            "medical-document-original-\(rawValue)"
+        }
 
         var label: String {
             switch self {
@@ -29,7 +30,6 @@ final class MedicalDocumentViewerActionChrome: UIView {
         var previous: Bool
         var next: Bool
         var counter: String?
-
         func allows(_ action: Action) -> Bool {
             switch action {
             case .close: true
@@ -50,7 +50,6 @@ final class MedicalDocumentViewerActionChrome: UIView {
     private weak var ownerWindow: UIWindow?
     private var rejectedReceipt: String?
     var activate: ((Action) -> Void)?
-
     override init(frame: CGRect) {
         super.init(frame: frame)
         isHidden = true
@@ -74,7 +73,6 @@ final class MedicalDocumentViewerActionChrome: UIView {
     }
 
     deinit { NotificationCenter.default.removeObserver(self) }
-
     override func didMoveToWindow() {
         super.didMoveToWindow()
         retirePresentation()
@@ -150,14 +148,20 @@ final class MedicalDocumentViewerActionChrome: UIView {
             counter.frame = layout.slot(visibleCount, height: height)
         }
         var ordered: [Any] = overflowButton.map { [$0 as Any] } ?? actions.compactMap { buttons[$0].map { $0 as Any } }
-        if !counter.isHidden { ordered.append(counter) }
+        if !counter.isHidden {
+            ordered.append(counter)
+        }
         accessibilityElements = ordered
         return layout.body(in: safe)
     }
 
-    var receipt: String? { layout?.receipt }
+    var receipt: String? {
+        layout?.receipt
+    }
 
-    func reject(_ receipt: String) { rejectedReceipt = receipt }
+    func reject(_ receipt: String) {
+        rejectedReceipt = receipt
+    }
 
     func retirePresentation() {
         guard layout != nil else { return }
@@ -221,7 +225,8 @@ final class MedicalDocumentViewerActionChrome: UIView {
         let actions: [Action] = pageControls == nil ? [.close] : Action.allCases
         var items = actions.map { action in
             UIAction(title: action.label, image: UIImage(systemName: action.symbol),
-                     attributes: action == .close || pageControls?.allows(action) == true ? [] : .disabled) { [weak self, weak more] _ in
+                     attributes: action == .close || pageControls?.allows(action) == true ? [] : .disabled)
+            { [weak self, weak more] _ in
                 guard let self, let more, overflowButton === more, token == menuToken else { return }
                 dispatch(action, from: more)
             }

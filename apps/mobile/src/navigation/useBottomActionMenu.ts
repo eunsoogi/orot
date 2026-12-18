@@ -147,8 +147,10 @@ export function useBottomActionMenu({
       {
         options: [...labels, navigationText.closeActionMenu],
         cancelButtonIndex: labels.length,
+        // Busy is an accessibility state, not an additional disable flag.
+        // An owner that must prevent another action registers it as disabled.
         disabledButtonIndices: entries.flatMap(({ action }, index) =>
-          action.disabled || ('busy' in action && action.busy) ? [index] : [],
+          action.disabled ? [index] : [],
         ),
         destructiveButtonIndex: entries.flatMap(({ kind, action }, index) =>
           kind === 'page' && 'destructive' in action && action.destructive
@@ -181,7 +183,7 @@ export function useBottomActionMenu({
           const action = current.current.pages.find(
             item => item.id === entry.action.id,
           );
-          if (action && !action.disabled && !action.busy)
+          if (action && !action.disabled)
             settleNavigationRequest(Promise.resolve(action.onPress()));
         }
       },

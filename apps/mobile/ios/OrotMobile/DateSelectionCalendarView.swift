@@ -13,7 +13,6 @@ final class DateSelectionCalendarView: UIView, UIPickerViewDataSource, UIPickerV
     private(set) var selected: CivilDay?
     private(set) var isChoosingMonth = false
     private(set) var page: DateSelectionMonthPage
-
     let range: ClosedRange<CivilDay>
     let locale: Locale
     let copy: DateSelectionCalendarCopy
@@ -75,7 +74,6 @@ final class DateSelectionCalendarView: UIView, UIPickerViewDataSource, UIPickerV
         titleButton.accessibilityHint = copy.chooseMonthYear
         titleButton.accessibilityIdentifier = "date-selection-month-title"
         titleButton.addTarget(self, action: #selector(toggleChooser), for: .touchUpInside)
-
         for (button, symbol, label, identifier, action) in [
             (previousButton, "chevron.left", copy.previousMonth, "date-selection-previous-month", #selector(showPrevious)),
             (nextButton, "chevron.right", copy.nextMonth, "date-selection-next-month", #selector(showNext)),
@@ -115,7 +113,6 @@ final class DateSelectionCalendarView: UIView, UIPickerViewDataSource, UIPickerV
         wheel.accessibilityLabel = copy.chooseMonthYear
         wheel.accessibilityIdentifier = "date-selection-month-year-wheel"
         wheel.isHidden = true
-
         let content = UIStackView(arrangedSubviews: [header, weekdayRow, grid, wheel])
         content.axis = .vertical
         content.spacing = 12
@@ -143,8 +140,12 @@ final class DateSelectionCalendarView: UIView, UIPickerViewDataSource, UIPickerV
         let large = compactHeaderStacks || category.isAccessibilityCategory
         let axis: NSLayoutConstraint.Axis = large ? .vertical : .horizontal
         let alignment: UIStackView.Alignment = large ? .leading : .center
-        if header.axis != axis { header.axis = axis }
-        if header.alignment != alignment { header.alignment = alignment }
+        if header.axis != axis {
+            header.axis = axis
+        }
+        if header.alignment != alignment {
+            header.alignment = alignment
+        }
     }
 
     override func layoutSubviews() {
@@ -172,7 +173,6 @@ final class DateSelectionCalendarView: UIView, UIPickerViewDataSource, UIPickerV
         weekdayRow.isHidden = isChoosingMonth
         grid.isHidden = isChoosingMonth
         wheel.isHidden = !isChoosingMonth
-
         grid.arrangedSubviews.forEach { $0.removeFromSuperview() }
         dayButtons = []
         for start in stride(from: 0, to: page.cells.count, by: 7) {

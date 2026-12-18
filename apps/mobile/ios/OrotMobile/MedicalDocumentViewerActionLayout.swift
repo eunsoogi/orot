@@ -14,10 +14,11 @@ struct MedicalDocumentViewerActionLayout: Equatable {
     let lane: CGRect
 
     init?(receipt: String, side: Side, mounted: CGRect, bounds: CGRect, safe: CGRect,
-          verticalSafe: CGRect, keyboard: CGRect?, target: CGFloat) {
+          verticalSafe: CGRect, keyboard: CGRect?, target: CGFloat)
+    {
         let axis = mounted.intersection(bounds)
         guard !receipt.isEmpty, target.isFinite, target >= 44, axis.width >= target, axis.height >= target,
-              (side == .left ? axis.maxX <= bounds.midX : axis.minX >= bounds.midX)
+              side == .left ? axis.maxX <= bounds.midX : axis.minX >= bounds.midX
         else { return nil }
         let top = max(axis.minY, verticalSafe.minY)
         var bottom = min(axis.maxY, verticalSafe.maxY)

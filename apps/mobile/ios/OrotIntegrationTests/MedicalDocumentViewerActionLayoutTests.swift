@@ -1,6 +1,6 @@
+@testable import Orot
 import UIKit
 import XCTest
-@testable import Orot
 
 final class MedicalDocumentViewerActionLayoutTests: XCTestCase {
     private let bounds = CGRect(x: 0, y: 0, width: 880, height: 760)
@@ -13,7 +13,7 @@ final class MedicalDocumentViewerActionLayoutTests: XCTestCase {
             XCTAssertTrue(layout.directFits(3, captionHeight: 28))
             XCTAssertEqual(viewport.width, 808)
             XCTAssertEqual(viewport.height, safe.height)
-            for index in 0..<3 {
+            for index in 0 ..< 3 {
                 let frame = layout.slot(index)
                 XCTAssertTrue(layout.lane.contains(frame))
                 XCTAssertFalse(frame.intersects(viewport))

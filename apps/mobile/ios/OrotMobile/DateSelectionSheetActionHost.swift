@@ -135,7 +135,9 @@ final class DateSelectionSheetActionHost: UIView {
             actions.layoutMode = next.side.rawValue
         } else {
             placement = nil
-            if actions.layoutMode != "bottom" { actions.layoutMode = "bottom" }
+            if actions.layoutMode != "bottom" {
+                actions.layoutMode = "bottom"
+            }
             actions.isHidden = !chrome.showCompact(in: safeAreaLayoutGuide.layoutFrame)
         }
     }

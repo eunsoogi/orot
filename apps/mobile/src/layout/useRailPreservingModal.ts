@@ -1,4 +1,4 @@
-import { useContext, useLayoutEffect, useRef } from 'react';
+import { useContext, useLayoutEffect, useMemo, useRef } from 'react';
 import {
   useIsNavigationModalPresenterDetached,
   useNavigationWindowObservation,
@@ -81,17 +81,21 @@ export function useRailPreservingFullscreenPresentation(visible: boolean) {
   const committed = useRef<RailPreservingFullscreenPresentation | undefined>(
     undefined,
   );
-  const presentation: RailPreservingFullscreenPresentation =
-    committed.current ?? {
+  const opening = useMemo<RailPreservingFullscreenPresentation>(
+    () => ({
       style: presenter ? 'overFullScreen' : 'fullScreen',
       passiveRail: presenter,
-    };
+    }),
+    [presenter],
+  );
 
   useLayoutEffect(() => {
-    committed.current = visible ? presentation : undefined;
-  }, [visible, presentation]);
+    // Capture only the opening presentation; subsequent sensor packets
+    // may remeasure the child but cannot restyle an already presented modal.
+    committed.current = visible ? (committed.current ?? opening) : undefined;
+  }, [visible, opening]);
 
-  return presentation;
+  return committed.current ?? opening;
 }
 
 export function useRailPreservingFullscreen(visible: boolean) {

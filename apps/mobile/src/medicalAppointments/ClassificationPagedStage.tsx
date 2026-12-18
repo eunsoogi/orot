@@ -115,8 +115,12 @@ export function ClassificationPagedStage(props: Props) {
         style={styles.fill}
         testID={props.testID}
         onLayout={event => {
-          const { width, height } = event.nativeEvent.layout;
-          setBounds({ width, height, opening: frame.opening });
+          const layout = event.nativeEvent.layout;
+          setBounds({
+            width: layout.width,
+            height: layout.height,
+            opening: frame.opening,
+          });
         }}
       >
         {!props.hideAction && (

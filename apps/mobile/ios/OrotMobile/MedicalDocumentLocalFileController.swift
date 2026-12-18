@@ -110,7 +110,9 @@ final class MedicalDocumentLocalFileController: UIViewController, UIScrollViewDe
                 }
                 actionChrome.frame = view.bounds
                 let frame = actionChrome.reconcile(safe: view.safeAreaLayoutGuide.layoutFrame)
-                if actionChrome.receipt == receipt { return frame }
+                if actionChrome.receipt == receipt {
+                    return frame
+                }
                 // A failed post-transition proof must not leave an unreachable close or oscillate.
                 actionChrome.reject(receipt)
             }
