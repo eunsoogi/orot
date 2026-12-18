@@ -5,7 +5,6 @@ import { productLabelHintSeparator } from './mealMenuCatalogLabel';
 import { reviewPrintedProductClaim } from './mealMenuCatalogPrintedClaim';
 import {
   exactPrintedIdentities,
-  matchesPrintedPackageAmount,
   printedLabelKey as labelKey,
   mostSimilarCompatiblePrintedProduct,
   sharePrintedCatalogReads,
@@ -18,6 +17,12 @@ import {
   verifySinglePhotoPackage,
 } from './mealMenuCatalogVerifySinglePhoto';
 import { catalogSimilarity } from './mealMenuCatalogSimilarity';
+import {
+  choosePrintedPackageCandidate,
+  exactMeasuredPrintedPackage,
+  namedPackageLabel,
+  printedPackageCandidate,
+} from './mealMenuCatalogPrintedPackageLookup';
 import {
   resolveDetachedModelBrand,
   printedLabelForFood,
@@ -40,45 +45,41 @@ async function uniqueMealProductFromPrintedLabel(
   const minimumLength = confirmedClaim ? 2 : anchor.length;
   const lookup = (label: string) =>
     exactPrintedIdentities(label, search, current, minimumLength);
-  const result = await lookup(
-    printed.measured
-      ? withoutPrintedPackageWeight(printed.label)
-      : printed.label,
-  );
-  if (!current()) return;
-  // An unavailable or full page cannot prove one official product.
-  if (!result?.complete) return 'ambiguous';
   const matchesAnchor = (food: NutritionReferenceFood) =>
     isExactPrintedMakerTitle(food, recognized) ||
     (labelKey(food.name).endsWith(anchor) &&
       catalogSimilarity(recognized, { ...food, manufacturer: null }));
+
+  // An unqualified bare echo still belongs to ordinary catalog ranking.
+  const authority = (foods: readonly NutritionReferenceFood[]) =>
+    foods.some(food => namedPackageLabel(printed.label, food))
+      ? ('verified-package' as const)
+      : undefined;
   if (printed.measured) {
-    // Official rows can store weight in the title or only in package metadata.
-    const literal = await lookup(printed.label);
-    if (!current()) return;
-    if (!literal?.complete) return 'ambiguous';
-    const products = new Map([...result.matches, ...literal.matches]);
-    const eligible = [...products.values()].filter(food =>
-      matchesPrintedPackageAmount(printed.label, food),
-    );
-    const scored = eligible
-      .map(food => ({
-        original: food,
-        comparable: { ...food, name: withoutPrintedPackageWeight(food.name) },
-      }))
-      .filter(({ comparable }) => matchesAnchor(comparable));
-    if (scored.length === 1) return scored[0]?.original;
-    const best = mostSimilarCompatiblePrintedProduct(
-      recognized,
-      scored.map(({ comparable }) => comparable),
+    const measured = await exactMeasuredPrintedPackage(
       printed.label,
+      search,
+      current,
+      minimumLength,
     );
-    // Selection retains the original catalogue row; display is resolved separately.
+    if (!current()) return;
+    if (!measured) return 'ambiguous';
+    const candidates = [...measured.matches.values()]
+      .map(food => printedPackageCandidate(food, true))
+      .filter(({ comparable }) => matchesAnchor(comparable));
     return (
-      scored.find(({ comparable }) => comparable === best)?.original ??
-      'ambiguous'
+      choosePrintedPackageCandidate(
+        recognized,
+        candidates,
+        printed.label,
+        authority(candidates.map(item => item.comparable)),
+      ) ?? 'ambiguous'
     );
   }
+  const result = await lookup(printed.label);
+  if (!current()) return;
+  // An unavailable or full page cannot prove one official product.
+  if (!result?.complete) return 'ambiguous';
   const candidates = [...result.matches.values()].filter(matchesAnchor);
   let best: NutritionReferenceFood | undefined = candidates[0];
   if (
@@ -91,6 +92,7 @@ async function uniqueMealProductFromPrintedLabel(
             recognized,
             candidates,
             printed.label,
+            authority(candidates),
           )
         : undefined;
     if (!best) return 'ambiguous';

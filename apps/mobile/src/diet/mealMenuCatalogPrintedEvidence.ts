@@ -1,7 +1,5 @@
-import {
-  NUTRITION_REFERENCE_NUTRIENT_KEYS,
-  type NutritionReferenceFood,
-} from '../nutritionReference/nutritionReferenceSearch';
+import type { NutritionReferenceFood } from '../nutritionReference/nutritionReferenceSearch';
+import { samePrintedNutrientValues } from './mealMenuCatalogPrintedNutrition';
 import {
   ambiguousProductBrand,
   matchesExplicitNutritionVariant,
@@ -142,13 +140,7 @@ export async function resolveDetachedModelBrand(
   if (!tied.length) return first;
   // Matching package measures alone cannot choose which maker's nutrients
   // to save. Compare the full source basis before rounding the saved serving.
-  if (
-    tied.some(food =>
-      NUTRITION_REFERENCE_NUTRIENT_KEYS.some(
-        key => food.nutrients[key] !== first.nutrients[key],
-      ),
-    )
-  )
+  if (tied.some(food => !samePrintedNutrientValues(food, first)))
     return 'ambiguous';
   return mostSimilarCompatiblePrintedProduct(name, best) ?? 'ambiguous';
 }

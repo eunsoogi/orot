@@ -2,18 +2,20 @@ import { foodSearchName } from '../nutritionReference/foodSearchName';
 import { NUTRITION_REFERENCE_RESULT_LIMIT } from '../nutritionReference/nutritionReferenceQuery';
 import type { NutritionReferenceFood } from '../nutritionReference/nutritionReferenceSearch';
 import { catalogSimilarity } from './mealMenuCatalogSimilarity';
-
+import {
+  comparablePrintedLabelField as comparableLabelField,
+  samePrintedNutrientValues,
+  samePrintedServingMeasures,
+} from './mealMenuCatalogPrintedNutrition';
 export type SearchPrintedProduct = (
   query: string,
   manufacturer?: string,
 ) => Promise<readonly NutritionReferenceFood[]>;
 const packageAmount = /\s*\d+(?:[.,]\d+)?\s*(?:ml|kg|g|l|밀리리터|그램)\s*$/iu;
-const comparableLabelField = (value: string | null) =>
-  value?.normalize('NFKC').replace(/\s+/gu, '').toLowerCase() ?? null;
 
 /** Interpret only a complete trailing package measure or a group containing
  * nothing else. A bracketed flavor/variant is still part of the title. */
-function printedPackageMeasure(line: string) {
+export function printedPackageMeasure(line: string) {
   const normalized = line.normalize('NFKC');
   const group = /\s*\(([^()]*)\)\s*$/u.exec(normalized);
   const measured = packageAmount.exec(group ? group[1]! : normalized);
@@ -24,7 +26,6 @@ function printedPackageMeasure(line: string) {
     amount: comparableLabelField(measured[0]),
   };
 }
-
 export const withoutPrintedPackageWeight = (line: string) =>
   printedPackageMeasure(line)?.title ?? line.normalize('NFKC');
 
@@ -33,7 +34,11 @@ export function matchesPrintedPackageAmount(
   food: NutritionReferenceFood,
 ): boolean {
   const measure = printedPackageMeasure(label);
-  return !measure || measure.amount === comparableLabelField(food.foodWeight);
+  if (!measure) return true;
+  const weight = comparableLabelField(food.foodWeight);
+  return (
+    measure.amount === (weight ?? printedPackageMeasure(food.name)?.amount)
+  );
 }
 
 // Parenthesized flavor words can be part of the official printed name.
@@ -89,21 +94,21 @@ export const printedFoodIdentity = (food: NutritionReferenceFood) =>
 
 /** A full printed title can name a product supplied by several makers.
  * Rank eligible references without claiming the manufacturer or amount eaten.
- * A known package qualifier constrains the candidate; equally strong rows
- * with conflicting reference measures cannot establish a single source. */
+ * A known package qualifier constrains the candidate. Only an already verified
+ * maker-bearing print requests nutrient agreement for an otherwise tied SKU. */
 export function mostSimilarCompatiblePrintedProduct(
   recognized: string,
   foods: readonly NutritionReferenceFood[],
   printedLabel = recognized,
+  authority?: 'verified-package',
 ): NutritionReferenceFood | undefined {
   const first = foods[0];
   if (!first || foods.length < 2) return;
-  const fields = ['foodWeight', 'servingReference', 'nutrientBasis'] as const;
   const title = comparableLabelField(first.name);
   const makers = new Set<string>();
   let best: NutritionReferenceFood | undefined;
   let bestScore = 0;
-  let conflictingMeasures = false;
+  let conflictingReferences = false;
   for (const food of foods) {
     const maker = printedLabelKey(printedManufacturer(food.manufacturer) ?? '');
     if (
@@ -118,21 +123,18 @@ export function mostSimilarCompatiblePrintedProduct(
     if (score > bestScore) {
       best = food;
       bestScore = score;
-      conflictingMeasures = false;
+      conflictingReferences = false;
     } else if (
       score === bestScore &&
       best &&
-      fields.some(
-        field =>
-          comparableLabelField(food[field]) !==
-          comparableLabelField(best![field]),
-      )
+      (!samePrintedServingMeasures(food, best) ||
+        (authority === 'verified-package' &&
+          !samePrintedNutrientValues(food, best)))
     ) {
-      conflictingMeasures = true;
+      conflictingReferences = true;
     }
-    // Compatible ties keep the first row from the exact stable catalog order.
   }
-  return makers.size > 1 && !conflictingMeasures ? best : undefined;
+  return makers.size > 1 && !conflictingReferences ? best : undefined;
 }
 
 /** Deduplicate the bounded local queries within this one completed photo
@@ -214,14 +216,12 @@ export async function exactPrintedIdentities(
       maker,
     );
   }
-
   const qualifiedMaker = qualifiedManufacturer
     ? printedManufacturer(qualifiedManufacturer)
     : undefined;
   const makerKey = qualifiedMaker ? printedLabelKey(qualifiedMaker) : '';
   if (qualifiedMaker && makerKey.length >= 2 && shown.startsWith(makerKey))
     addProbe(shown.slice(makerKey.length), qualifiedMaker);
-
   // OCR may omit the brackets around a flavor that the official index
   // omitted. One bounded head query can recover candidates, but a product
   // is still evidence only if its full title + maker equal the whole label.

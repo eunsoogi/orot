@@ -7,36 +7,21 @@ import {
 } from './mealMenuCatalogPrintedClass';
 import {
   exactPrintedIdentities,
-  matchesExactPrintedLabel,
   matchesPrintedPackageAmount,
-  mostSimilarCompatiblePrintedProduct,
   printedFoodIdentity,
   printedLabelKey,
-  printedLabelWords,
   printedManufacturerTitleKeys,
+  printedPackageMeasure,
   withoutPrintedPackageWeight,
   type SearchPrintedProduct,
 } from './mealMenuCatalogPrintedIdentity';
 import type { MealPhotoPackageLabelGroup } from './mealPhotoPackageEvidence';
-
-function namedPackageLabel(label: string, food: NutritionReferenceFood) {
-  const makers = printedManufacturerTitleKeys(food.manufacturer);
-  const shown = printedLabelKey(label);
-  if (
-    makers.some(maker => shown.length > maker.length && shown.startsWith(maker))
-  )
-    return true;
-  // A canonical retail title can shorten the registered company name.
-  // This identifies a package *title*, never a producer alias or an SKU.
-  const words = printedLabelWords(food.name);
-  const retail = printedLabelKey(words[0] ?? '');
-  return (
-    words.length > 1 &&
-    retail.length >= 3 &&
-    makers.some(maker => maker.startsWith(retail)) &&
-    shown.startsWith(retail)
-  );
-}
+import {
+  choosePrintedPackageCandidate,
+  exactMeasuredPrintedPackage,
+  namedPackageLabel,
+  printedPackageCandidate,
+} from './mealMenuCatalogPrintedPackageLookup';
 
 /** A claimed display title matches the exact structured producer and catalog
  * title. Only callers with current complete literal photo evidence may use it. */
@@ -196,25 +181,29 @@ export async function verifySinglePhotoPackage(
     )
   )
     return canReplace ? 'matching' : undefined;
+  const measuredLabels = new Map<string, string>();
+  let qualified = false;
   for (const label of labels.values()) {
-    const visible = await exactPrintedIdentities(label, search, current);
+    const measured = printedPackageMeasure(label);
+    const visible = measured
+      ? await exactMeasuredPrintedPackage(label, search, current)
+      : await exactPrintedIdentities(label, search, current);
     if (!current()) return;
-    if (!visible || !visible.complete) return uncertain;
-    for (const [identity, food] of visible.matches) found.set(identity, food);
+    if (!visible || ('complete' in visible && !visible.complete))
+      return uncertain;
+    if (visible.matches.size && measured?.amount)
+      measuredLabels.set(measured.amount, label);
+    // Each entry was matched in this one literal package. A separated maker
+    // line or a producer printed on a different product cannot corroborate it.
+    for (const [identity, food] of visible.matches) {
+      found.set(identity, food);
+      if (namedPackageLabel(label, food)) qualified = true;
+    }
   }
   if ([...assertedIds].some(id => found.has(id))) return;
   if (admitted.length !== 1 || !found.size) return uncertain;
 
   const products = [...found.values()];
-  // Qualification must be from the very line whose full title proves this
-  // candidate set, rather than a separated maker line or another package.
-  const qualified = products.some(food =>
-    [...labels.values()].some(
-      label =>
-        matchesExactPrintedLabel(food, printedLabelKey(label)) &&
-        namedPackageLabel(label, food),
-    ),
-  );
   if (!qualified) return uncertain;
   const assertedClasses = assertedProducts.map(printedFoodClass);
   if (
@@ -230,18 +219,23 @@ export async function verifySinglePhotoPackage(
   // Different confirmed products can disprove an unsupported link without
   // being uniquely attributable to an individual detected item.
   if (!canReplace) return 'withhold';
-  const productNames = new Set(
-    products.map(food => printedLabelKey(food.name)),
+  const measured = measuredLabels.size > 0;
+  const candidates = products.map(food =>
+    printedPackageCandidate(food, measured),
   );
-  if (productNames.size !== 1) return 'withhold';
-  const name = products.map(food => food.name).sort()[0]!;
-  // Same-title references from multiple makers can be equally compatible.
-  // Keep the corrected title alone when their actual package descriptors differ.
+  const names = candidates.map(({ comparable }) => comparable.name.trim());
+  if (new Set(names.map(printedLabelKey)).size !== 1) return 'withhold';
+  const name = names.sort()[0]!;
+  // A physical disagreement still proves the retail title, not which SKU to use.
+  if (measuredLabels.size > 1) return { name };
+  const label = measuredLabels.values().next().value ?? name;
   return {
     name,
-    sku:
-      products.length === 1
-        ? products[0]
-        : mostSimilarCompatiblePrintedProduct(name, products),
+    sku: choosePrintedPackageCandidate(
+      name,
+      candidates,
+      label,
+      'verified-package',
+    ),
   };
 }
