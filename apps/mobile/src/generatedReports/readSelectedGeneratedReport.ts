@@ -1,5 +1,10 @@
 import { selectedRecentSummary } from './catalogRowOwner';
 import { readRecentVisitDetailScope } from './recentVisitDetailScope';
+import {
+  isCurrentVisitRecords,
+  savedVisitRecordsTarget,
+  savedVisitCatalogVersions,
+} from './savedVisitRecordsSource';
 import { dailyReportPresentation } from '../aiFeatures/integration/conversationDailyReportText';
 import { readSavedHealthSummaryDetail } from './savedHealthSummaryDetail';
 import { readConversationReportEvidence } from './conversationReportEvidence';
@@ -26,6 +31,7 @@ export async function readSelected(
   possibilityAdmission?: SelectedPossibilityAdmission,
   historicalPrepared?: boolean,
   selected?: () => boolean,
+  ownsRecords?: () => boolean,
 ): Promise<GeneratedReportDetail | null> {
   const current = () => !signal.aborted && selected?.() !== false;
   if (!current()) return null;
@@ -87,16 +93,17 @@ export async function readSelected(
     const ownsVisit = () =>
       current() && (!hasRecentProof || scoped?.current() === true);
     if (!ownsVisit()) return null;
-    const data = scoped?.data ?? (await dependencies.data());
-    if (!ownsVisit()) return null;
+    // Recent has its own scoped proof and keeps the same reader. The full
+    // Records detail can restore the body without opening feature source data.
+    const data = scoped?.data;
     const records = scoped?.records ?? (await dependencies.records());
     if (!ownsVisit()) return null;
     const saved = await loadSavedVisitQuestionState({
       appointmentId: row.id,
       records,
-      sourceReader: data.repository,
+      sourceReader: data?.repository,
       registry,
-      readHealthContext: data.readHealthContext,
+      readHealthContext: data?.readHealthContext,
       data,
       currentReadOnly: hasRecentProof ? ownsVisit : undefined,
     });
@@ -106,15 +113,47 @@ export async function readSelected(
       saved.questions.length === 0
     )
       return null;
+    const versions =
+      !hasRecentProof &&
+      ownsRecords?.() === true &&
+      isCurrentVisitRecords(database, records)
+        ? savedVisitCatalogVersions(row.removalVersion)
+        : undefined;
     return {
       paragraphs: [],
-      // Keep the stored order and wording, without transferring source or edit authority.
-      visitQuestions: saved.questions.map(question => ({
-        id: question.identity.id,
-        questionText: question.questionText,
-        rationale: question.rationale,
-        priority: question.priority,
-      })),
+      // Only the owned full Records reader offers local typed source links;
+      // neither Recent nor a reader without canonical ownership gets them.
+      visitQuestions: saved.questions.map(question => {
+        const version = versions?.get(question.identity.id);
+        const sourceLinks = version
+          ? question.citations.flatMap(citation => {
+              const original = savedVisitRecordsTarget(
+                saved.resolveCitation?.(citation),
+              );
+              return original
+                ? [
+                    {
+                      turnId: row.id,
+                      createdAt: row.createdAt,
+                      visitQuestion: {
+                        id: question.identity.id,
+                        revision: question.identity.expectedRevision,
+                        version,
+                        ...original,
+                      },
+                    },
+                  ]
+                : [];
+            })
+          : [];
+        return {
+          id: question.identity.id,
+          questionText: question.questionText,
+          rationale: question.rationale,
+          priority: question.priority,
+          ...(sourceLinks.length > 0 && { sourceLinks }),
+        };
+      }),
       warning: saved.restorationNotice,
       savedReportCreatedAt: saved.savedQuestionGroupCreatedAt,
     };

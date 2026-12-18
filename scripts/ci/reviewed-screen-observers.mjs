@@ -128,6 +128,8 @@ export const reviewedScreenObservers = {
   'src/generatedReports/useCommittedReportReread.ts': 'lock phase',
   'src/generatedReports/useGeneratedReportAccess.ts': 'lock phase',
   'src/generatedReports/loadReportPresentation.ts': 'pending',
+  // Only the unopened Visit source waits for current access; never reload settled content.
+  'src/generatedReports/loadSavedVisitRecordsSource.ts': 'pending',
   // Revoke only the in-flight system share. Never withdraw the saved list.
   'src/generatedReports/protectedConversationShare.ts': 'lock phase',
   // Finish animation or measure the actual viewport without rerouting or replacing data.

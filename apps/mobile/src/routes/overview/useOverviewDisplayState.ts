@@ -36,12 +36,14 @@ export function useOverviewDisplayState(
     defaultOverviewMetrics,
   );
   const [widgets, setWidgets] = useState<readonly OverviewWidgetChoice[]>();
-  // Keep diagnostic provenance with the rows through React batching.
-  const [{ metrics, traceAttempt, bloodPressureEmpty }, setChart] = useState<{
+  // Keep the exact owner witness and diagnostic provenance with the painted rows.
+  const [chart, setChart] = useState<{
     metrics: Partial<Record<OverviewMetric, OverviewMetricProjection>>;
     traceAttempt?: number | undefined;
     bloodPressureEmpty?: 'unpaired' | 'truncated' | undefined;
+    ownerCurrent?: OverviewReadContinuity['ownerCurrent'];
   }>({ metrics: {} });
+  const { metrics, traceAttempt, bloodPressureEmpty, ownerCurrent } = chart;
   const [unconfirmedSteps, setUnconfirmedSteps] = useState(false);
   const [settledSteps, setSettledSteps] =
     useState<SelectedOverviewSnapshot['settledSteps']>();
@@ -118,6 +120,7 @@ export function useOverviewDisplayState(
             : nextMetrics,
         traceAttempt: attempt,
         bloodPressureEmpty: snapshot.chart.bloodPressureEmpty,
+        ownerCurrent: prove?.ownerCurrent,
       }));
       if (attempt !== undefined)
         markColdOverview('ordinary', 'publication', 'completed', attempt);
@@ -224,6 +227,7 @@ export function useOverviewDisplayState(
     widgets,
     save,
     metrics: displayedMetrics,
+    ownerRetired: ownerCurrent?.() === false,
     traceAttempt,
     bloodPressureEmpty,
     stepsStatus,
