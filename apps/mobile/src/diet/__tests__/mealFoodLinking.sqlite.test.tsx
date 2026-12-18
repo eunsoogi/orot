@@ -67,7 +67,7 @@ async function openLink() {
   await waitFor(() =>
     expect(searchLocalMealFoods).toHaveBeenCalledWith(
       '김 밥',
-      'dish',
+      'all',
       expect.objectContaining({ aborted: false }),
     ),
   );
