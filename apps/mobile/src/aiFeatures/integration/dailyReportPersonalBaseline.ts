@@ -22,6 +22,7 @@ export type DailyReportHistoryFact = {
   sourceReferences: { source: string; recordId: string }[];
   concept?: string;
   materialComparison?: true;
+  comparisonConcept?: string;
   routineObservation?: true;
   focusText?: string;
   followUpText?: string;
@@ -140,6 +141,7 @@ export function dailyReportPersonalBaseline(
         ...(outsideHistory
           ? {
               materialComparison: true as const,
+              comparisonConcept: group.concept,
               focusText: t('dailyReport.baseline.focusComparison', {
                 concept,
                 today: display(current),
