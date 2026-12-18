@@ -2,6 +2,8 @@
 import '../../../test-support/mocks/safeArea';
 import '../../../test-support/mocks/modelSettingsSave';
 import '../../../test-support/mocks/liveVoiceRuntime';
+import '../testSupport/mockVoiceSettingsStore';
+import { openAiCatalogRefreshFixture } from '../testSupport/openAiCatalogRefreshFixture';
 import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import { Animated, Button, Text, View, StyleSheet } from 'react-native';
 import { ModelSelectionTabs } from '../../providers/selection/ModelSelectionTabs';
@@ -13,16 +15,6 @@ import { NavigationMotionContext } from '../../navigation/NavigationMotionContex
 import { voiceSettingsStore } from '../voiceSettingsStore';
 import { providerSettingsStyles } from '../../layout/providerSettingsPresentation';
 import { sectionTabStyles } from '../../layout/sectionTabPresentation';
-
-jest.mock('../voiceSettingsStore', () => ({
-  voiceSettingsStore: {
-    load: jest.fn(),
-    save: jest.fn(),
-    accountStatus: jest.fn(),
-    discoverModels: jest.fn(),
-    subscribe: jest.fn(() => () => {}),
-  },
-}));
 
 function Fixture() {
   const { host, actions } = useNavigationPrimaryActionHost('models');
@@ -49,6 +41,11 @@ function Fixture() {
 }
 beforeEach(() => {
   jest.clearAllMocks();
+  openAiCatalogRefreshFixture(
+    voiceSettingsStore,
+    undefined,
+    jest.mocked(voiceSettingsStore.discoverModels),
+  );
   jest.mocked(voiceSettingsStore.load).mockResolvedValue({
     mode: 'local',
     model: 'apple-system-speech',

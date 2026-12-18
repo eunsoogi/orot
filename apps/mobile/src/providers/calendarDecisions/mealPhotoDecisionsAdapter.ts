@@ -6,6 +6,10 @@ import {
 import { calendarDecisionsNativeTransport } from './calendarDecisionsAdapter';
 import { settingsConsentCredential } from '../../agent/execution/settingsConsentCredential';
 import { voiceSettingsStore } from '../../voiceSettings/voiceSettingsStore';
+import {
+  openAiDecisionsWitnessIsCurrent,
+  readOpenAiDecisionsWitness,
+} from './openAiDecisionsCatalog';
 import { sendPhotosThroughModel } from '../../aiFeatures/integration/photoModelSend';
 import type { ConversationPhotoInput } from '../../aiFeatures/integration/conversationModelPhotoInput';
 import type {
@@ -33,19 +37,23 @@ function transport() {
     : undefined;
 }
 
-const dietDecisionOptions = new WeakMap<ProviderSelectionOption, number>();
+const dietDecisionOptions = new WeakMap<
+  ProviderSelectionOption,
+  () => boolean
+>();
 
 /** Build only from a fresh account-bound Decisions catalog entry. A Calendar
  * option or generic responses model with the same name cannot stand in. */
 export function createMealPhotoDecisionsOption(
   modelId: string,
   revision: number,
+  catalogCurrent: () => boolean,
 ): ProviderSelectionOption | undefined {
   const identity = { providerId: CALENDAR_DECISIONS_PROVIDER_ID, modelId };
   if (
     !isCalendarDecisionsSelection(identity) ||
     !transport() ||
-    !voiceSettingsStore.accountRevisionMatches(revision)
+    !openAiDecisionsWitnessIsCurrent(catalogCurrent, revision)
   )
     return;
   const option: ProviderSelectionOption = {
@@ -77,18 +85,16 @@ export function createMealPhotoDecisionsOption(
       },
     },
   };
-  dietDecisionOptions.set(option, revision);
+  dietDecisionOptions.set(option, () =>
+    openAiDecisionsWitnessIsCurrent(catalogCurrent, revision),
+  );
   return option;
 }
 
 export function isMealPhotoDecisionsOption(
   option: ProviderSelectionOption,
 ): boolean {
-  const revision = dietDecisionOptions.get(option);
-  return (
-    revision !== undefined &&
-    voiceSettingsStore.accountRevisionMatches(revision)
-  );
+  return dietDecisionOptions.get(option)?.() === true;
 }
 
 /** Explicit Settings Save may enroll a legacy key's opaque identity. It
@@ -125,13 +131,18 @@ export async function resolveMealPhotoDecisions(
   if (!bridge || !isCalendarDecisionsSelection(selected) || !selectionCurrent())
     return { status: 'unavailable' };
   const account = await voiceSettingsStore.accountStatus();
+  if (!account.connected || !selectionCurrent())
+    return { status: 'unavailable' };
+  const catalogCurrent = await readOpenAiDecisionsWitness(account.revision);
+  if (!catalogCurrent?.() || !selectionCurrent())
+    return { status: 'unavailable' };
   const credential = await settingsConsentCredential(selected.providerId);
   const owns = () =>
     selectionCurrent() &&
+    catalogCurrent() &&
     !!credential?.isCurrent() &&
     voiceSettingsStore.accountRevisionMatches(account.revision);
-  if (!account.connected || !credential || !owns())
-    return { status: 'unavailable' };
+  if (!credential || !owns()) return { status: 'unavailable' };
 
   const port: ImageInputPort = {
     model: selected.modelId,

@@ -5,6 +5,9 @@ import {
 } from 'react-native-keychain';
 import { createLiveVoicePreferenceStore } from './liveVoicePreferenceStore';
 import { voiceSettingsStore } from './voiceSettingsStore';
+import { liveModel } from './liveVoicePreferences';
+import { readOpenAiLivePairWitness } from './openAiLiveCatalog';
+import { voiceSelectionMutation } from './voiceConsentIdentity';
 
 const service = 'com.orot.mobile.live-voice-preferences.v1';
 
@@ -30,23 +33,59 @@ export const liveVoicePreferencesKeychain = createLiveVoicePreferenceStore({
 
 /** Candidate startup obtains one immutable snapshot for this call. Distinct Live
  * settings consent/broker must validate ownership before carrying credentials. */
-export async function loadLiveCallSettings() {
-  const credentials = await voiceSettingsStore.liveCredentials();
-  const pair = await voiceSettingsStore.loadCommittedVoicePair?.();
+export async function loadLiveCallSettings(): Promise<
+  Readonly<
+    Awaited<ReturnType<typeof voiceSettingsStore.liveCredentials>> & {
+      preferences: import('./liveVoicePreferences').Preferences;
+      catalogCurrent?: () => boolean;
+    }
+  >
+> {
+  const selection = voiceSelectionMutation.capture();
+  const account = await voiceSettingsStore.accountStatus();
+  if (!selection?.() || !account.connected)
+    throw new Error('Live model availability must be refreshed');
+  // A missing active pair is audio-only only when the exact legacy owner can
+  // prove there is no paired selection or unfinished activation.
+  const pair = await voiceSettingsStore.loadCommittedVoicePair();
+  const owner =
+    pair?.pair.credentialEpoch ??
+    (await voiceSettingsStore.legacyVoiceRollbackEpoch());
+  const catalog = await readOpenAiLivePairWitness(
+    account.revision,
+    pair?.pair.speechModel ?? liveModel,
+    pair?.pair.backendModel,
+  );
+  const catalogCurrent = () => selection() && catalog?.() === true;
+  if (!owner || !catalogCurrent())
+    throw new Error('Live model availability must be refreshed');
+
   const result = pair
-    ? {
-        kind: 'ready' as const,
-        owner: pair.pair.credentialEpoch,
-        preferences: pair.preferences,
-      }
+    ? { kind: 'ready' as const, owner, preferences: pair.preferences }
     : await liveVoicePreferencesKeychain.load();
+  if (!catalogCurrent() || result.kind !== 'ready' || result.owner !== owner)
+    throw new Error('Live preferences unavailable or account changed');
+
+  const credentials = await voiceSettingsStore.liveCredentials();
   const current = await voiceSettingsStore.liveCredentials();
+  const activePair = pair
+    ? await voiceSettingsStore.loadCommittedVoicePair()
+    : null;
+  const ownerStillCurrent = pair
+    ? activePair?.pair.voiceGeneration === pair.pair.voiceGeneration &&
+      activePair?.pair.responsesGeneration === pair.pair.responsesGeneration
+    : (await voiceSettingsStore.legacyVoiceRollbackEpoch()) === owner;
   if (
-    result.kind !== 'ready' ||
-    credentials.credentialEpoch !== result.owner ||
+    !ownerStillCurrent ||
+    !catalogCurrent() ||
+    credentials.credentialEpoch !== owner ||
     current.credentialEpoch !== credentials.credentialEpoch ||
     current.apiKey !== credentials.apiKey
   )
     throw new Error('Live preferences unavailable or account changed');
-  return Object.freeze({ ...credentials, preferences: result.preferences });
+  return Object.freeze({
+    ...credentials,
+    preferences: result.preferences,
+    catalogCurrent,
+  });
 }

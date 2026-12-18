@@ -20,20 +20,23 @@ import { apiKeyProviders } from '../apiKeyProviderRegistry';
 import type { ProviderSelectionOption } from '../../selection/types';
 import { createApiKeyCredentialStore } from '../apiKeyCredentialStore';
 import { loadApiKeyCatalogOptions } from '../apiKeySelectionOptions';
-import { syntheticApiHttp } from '../testSupport/syntheticApiHttp';
+import {
+  syntheticAnthropicModel,
+  syntheticApiHttp,
+} from '../testSupport/syntheticApiHttp';
 
 const [anthropic, gemini] = apiKeyProviders;
 const catalogs = {
   'anthropic-api': {
     status: 200,
-    json: { data: [{ id: 'claude-synthetic' }] },
+    json: { data: [syntheticAnthropicModel('claude-synthetic')] },
   },
   'gemini-api': {
     status: 200,
     json: {
       models: [
         {
-          name: 'models/gemini-synthetic',
+          name: 'models/gemini-4-carbon',
           supportedGenerationMethods: ['generateContent'],
         },
       ],
@@ -58,6 +61,7 @@ async function connectedOptions() {
     await store.saveKey(`synthetic-${descriptor.id}`);
     const loaded = await loadApiKeyCatalogOptions(descriptor, {
       storeFor: () => store,
+      explicitRefreshProvider: descriptor.id,
       transport: syntheticApiHttp(catalogs[descriptor.id]).transport,
     });
     options.push(...loaded.options);
@@ -99,7 +103,7 @@ it('offers connected Claude and excludes generic Gemini from Calendar without sa
   ).toBeNull();
   // A catalog entry without a display name shows its id as title and detail.
   expect(calendar.getAllByText('claude-synthetic').length).toBeGreaterThan(0);
-  expect(calendar.queryByText('gemini-synthetic')).toBeNull();
+  expect(calendar.queryByText('gemini-4-carbon')).toBeNull();
   // The compact header reloads the same shared catalog as the language tab.
   await fireEvent.press(calendar.getByTestId('anthropic-api-model-refresh'));
   expect(refresh).toHaveBeenCalledTimes(1);
@@ -114,7 +118,7 @@ it('shows no API-key models in the Calendar tab when no key is connected', async
   await fireEvent.press(screen.getByTestId('model-tab-calendar'));
   const calendar = within(await screen.findByTestId('calendar-model-settings'));
   expect(calendar.queryByTestId(/settings-provider-api-panel-/)).toBeNull();
-  expect(calendar.queryByText(/claude-synthetic|gemini-synthetic/)).toBeNull();
+  expect(calendar.queryByText(/claude-synthetic|gemini-4-carbon/)).toBeNull();
 });
 
 it('resolves a saved Claude Calendar choice to its exact recipient and permission', async () => {
@@ -159,7 +163,7 @@ it('resolves a saved Claude Calendar choice to its exact recipient and permissio
 });
 
 it('requires reselection of a saved generic Gemini model without a lookup, network, or write', async () => {
-  const stored = { providerId: 'gemini-api', modelId: 'gemini-synthetic' };
+  const stored = { providerId: 'gemini-api', modelId: 'gemini-4-carbon' };
   const selectionStore = {
     load: jest.fn(async () => stored),
     save: jest.fn(async () => undefined),

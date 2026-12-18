@@ -1,4 +1,6 @@
 import '../../../test-support/mocks/liveVoiceRuntime';
+import '../testSupport/mockVoiceSettingsStore';
+import { openAiCatalogRefreshFixture } from '../testSupport/openAiCatalogRefreshFixture';
 import { act, fireEvent, render, within } from '@testing-library/react-native';
 import { Dimensions, StyleSheet } from 'react-native';
 import { providerCatalogContentInset } from '../../layout/providerSettingsPresentation';
@@ -10,22 +12,13 @@ import { createLiveVoicePreferenceStore } from '../liveVoicePreferenceStore';
 import { VoiceSettingsPanel } from '../VoiceSettingsPanel';
 import { voiceSettingsStore } from '../voiceSettingsStore';
 
-jest.mock('../voiceSettingsStore', () => ({
-  voiceSettingsStore: {
-    load: jest.fn(),
-    save: jest.fn(),
-    accountStatus: jest.fn(),
-    discoverModels: jest.fn(),
-    subscribe: jest.fn(() => () => {}),
-  },
-}));
-
 beforeEach(() => {
   jest.clearAllMocks();
   jest
     .mocked(voiceSettingsStore.accountStatus)
     .mockResolvedValue({ connected: true, revision: 1 });
-  jest.mocked(voiceSettingsStore.discoverModels).mockResolvedValue({
+  const list = openAiCatalogRefreshFixture(voiceSettingsStore);
+  list.mockResolvedValue({
     revision: 1,
     ids: ['gpt-live-1.1', 'gpt-6-luna'],
   });

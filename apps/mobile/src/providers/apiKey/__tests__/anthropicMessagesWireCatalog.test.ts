@@ -1,5 +1,8 @@
 import { anthropicMessagesWire as wire } from '../anthropicMessagesWire';
-import { syntheticAnthropicKey as key } from '../testSupport/syntheticApiHttp';
+import {
+  syntheticAnthropicKey as key,
+  syntheticAnthropicModel,
+} from '../testSupport/syntheticApiHttp';
 
 // Catalog and error classification for the Anthropic wire format.
 describe('Anthropic models and errors', () => {
@@ -13,9 +16,9 @@ describe('Anthropic models and errors', () => {
     expect(
       wire.parseModels({
         data: [
-          { id: 'claude-a', display_name: 'Claude A' },
-          { id: '../bad', display_name: 'Bad' },
-          { id: 'claude-b' },
+          syntheticAnthropicModel('claude-a', { display_name: 'Claude A' }),
+          syntheticAnthropicModel('../bad', { display_name: 'Bad' }),
+          syntheticAnthropicModel('claude-b'),
         ],
         has_more: true,
         last_id: 'claude-b',
@@ -29,6 +32,67 @@ describe('Anthropic models and errors', () => {
     });
     expect(wire.parseModels({ object: 'list' })).toBeNull();
   });
+
+  it('uses the catalog lifecycle without guessing from model IDs or dates', () => {
+    expect(
+      wire.parseModels({
+        data: [
+          syntheticAnthropicModel('opaque-family-12-20261025', {
+            display_name: '  Opaque Model  ',
+            max_input_tokens: 8192,
+            capabilities: {
+              image_input: { supported: true },
+              structured_outputs: { supported: true },
+              server_tools: { web_search: { supported: true } },
+            },
+          }),
+          syntheticAnthropicModel('previous-family', {
+            lifecycle: 'deprecated',
+            retires_at: '2000-01-01T00:00:00Z',
+            capabilities: {
+              image_input: { supported: false },
+              structured_outputs: { supported: true },
+            },
+          }),
+          syntheticAnthropicModel('retired-family', {
+            lifecycle: 'retired',
+            capabilities: { image_input: { supported: true } },
+          }),
+          syntheticAnthropicModel('unrecognized-state', {
+            lifecycle: 'unknown',
+          }),
+          { id: 'missing-lifecycle', type: 'model' },
+          { id: 'missing-type', lifecycle: 'active' },
+          syntheticAnthropicModel('wrong-type', { type: 'other' }),
+        ],
+      }),
+    ).toEqual({
+      models: [
+        {
+          id: 'opaque-family-12-20261025',
+          displayName: 'Opaque Model',
+          contextWindowTokens: 8192,
+          directPhoto: true,
+          structuredPhoto: true,
+          publicSearch: true,
+        },
+        {
+          id: 'previous-family',
+          displayName: 'previous-family',
+          structuredPhoto: true,
+        },
+      ],
+    });
+  });
+
+  it.each([undefined, '', '../bad'])(
+    'rejects a next page without a valid model cursor (%p)',
+    last_id => {
+      expect(
+        wire.parseModels({ data: [], has_more: true, last_id }),
+      ).toBeNull();
+    },
+  );
 
   it.each([
     [401, 'authentication_error', 'invalid-key'],

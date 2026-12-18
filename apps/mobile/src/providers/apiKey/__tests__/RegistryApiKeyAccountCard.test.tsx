@@ -6,12 +6,15 @@ import { RegistryApiKeyAccountCard } from '../RegistryApiKeyAccountCard';
 import { apiKeyProviders } from '../apiKeyProviderRegistry';
 import { createApiKeyCredentialStore } from '../apiKeyCredentialStore';
 import type { ApiHttpTransport } from '../apiKeyProviderTypes';
-import { syntheticApiHttp } from '../testSupport/syntheticApiHttp';
+import {
+  syntheticAnthropicModel,
+  syntheticApiHttp,
+} from '../testSupport/syntheticApiHttp';
 
 const [anthropic, gemini] = apiKeyProviders;
 const claudeCatalog = {
   status: 200,
-  json: { data: [{ id: 'claude-synthetic' }] },
+  json: { data: [syntheticAnthropicModel('claude-synthetic')] },
 };
 beforeEach(() => mockKeychain.items.clear());
 

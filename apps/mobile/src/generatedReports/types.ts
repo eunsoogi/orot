@@ -50,6 +50,8 @@ export interface GeneratedReportDetail {
   readonly warning?: string;
   /** Current imported documents a saved report does not reflect, with the reason; shown below the report. */
   readonly documentNotices?: readonly string[];
+  /** Distinct positive page coverage from an admitted saved Possibility artifact only. */
+  readonly documentPartialPageNotices?: readonly string[];
   readonly conversationSources?: {
     readonly target: GeneratedReportSourceTarget;
     readonly citations: readonly import('../ragConversation/savedArchivedCitations').SavedArchivedCitation[];
