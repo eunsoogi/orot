@@ -58,6 +58,7 @@ export interface RagConversationRunOptions {
   readonly typedPossibilityReport?: boolean;
   readonly explicitPossibilityChoice?: boolean;
   readonly fixedOverviewPossibility?: boolean;
+  readonly selectedFileEvidence?: EvidenceItem;
   readonly targetVisitEvidence?: EvidenceItem;
   readonly dailyReportEvidence?: readonly EvidenceItem[];
   /** Photo evidence and its explicit payload consent must arrive together. */
