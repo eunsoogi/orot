@@ -1,4 +1,5 @@
 import { applyDefinitionSnapshot } from './definitions';
+import { trackMedicationDoseRecovery } from './doseAnchorRecovery';
 import { syncDoseEventChanges } from './doseEventSync';
 import type { MedicationSyncOptions, MedicationSyncResult } from './syncTypes';
 import {
@@ -60,6 +61,7 @@ async function importMedications(
   const definitionResult = await options.healthKit.queryMedicationDefinitions(
     MEDICATION_DEFINITION_LIMIT,
   );
+  const recovery = trackMedicationDoseRecovery(options.doseRecoveryOwner);
   const doseEvents = await syncDoseEventChanges(
     options.healthKit,
     options.repository,
@@ -71,12 +73,13 @@ async function importMedications(
     retainedConcepts,
     options.measureCommit,
     markCommitted,
+    recovery,
   );
   // A legacy checkpoint's only durable concept source may be these definitions.
   // Do not remove them before dose scope is committed; failed/partial reads
   // preserve them so a retry can still ask HealthKit for the missing tombstones.
   const definitions = await applyDefinitionSnapshot(
-    options.repository,
+    recovery?.definitionsRepository(options.repository) ?? options.repository,
     definitionResult,
     options.now,
     doseEvents.status === 'completed',
