@@ -1,4 +1,7 @@
-import { measuredModalStyle } from '../layout/useRailPreservingModal';
+import {
+  measuredModalStyle,
+  usePreserveMeasuredModalPresenter,
+} from '../layout/useRailPreservingModal';
 import {
   applyManualMealTime,
   MealTimeInFutureError,
@@ -13,7 +16,6 @@ import { AppButton } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { NavigationModal } from '../navigation/NavigationModal';
-import { usePhotoViewerRail } from '../layout/usePhotoViewerRail';
 import { formatMealTimestamp } from './dietFormat';
 import { MealTimeSheetSurface } from './MealTimeSheetSurface';
 import { MealDetailPill } from './MealDetailPill';
@@ -45,7 +47,7 @@ export function MealTimeSection({
 }) {
   const { meal, photos } = stored;
   const mealTime = formatMealTimestamp(meal.occurredAt, meal.utcOffsetMinutes);
-  const presentingRail = usePhotoViewerRail({ top: 0, bottom: 0 });
+  const preservePresenter = usePreserveMeasuredModalPresenter();
   const [fullWindow, setFullWindow] = useState(false);
   const [value, setValue] = useState<Date | null>(null);
   const open = value !== null;
@@ -83,7 +85,7 @@ export function MealTimeSection({
           setError(null);
           // Freeze UIKit presentation for this opening. The modal still
           // re-proves its own physical viewport before placing a rail.
-          setFullWindow(Boolean(presentingRail));
+          setFullWindow(preservePresenter);
           setValue(pickerValueFor(meal));
         }}
         testID="diet-meal-time-edit"

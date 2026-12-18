@@ -94,7 +94,6 @@ function DietEditorSheetStage({
   const rail = useDietFoodSearchRail(
     frame,
     insets,
-    editRail === 'custom' ? 3 : editRail ? 2 : undefined,
     glassClose && !hideHeader,
     activeCommitId ?? editRail,
   );

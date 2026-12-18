@@ -7,20 +7,29 @@ const same = (a: object | undefined, b: object | undefined) =>
     Object.keys(a).length === Object.keys(b).length &&
     Object.entries(a).every(([key, value]) => Reflect.get(b, key) === value));
 
+/** The viewport admits proven lateral keyboard motion. A modal can also
+ * verify an attached short axis or a keyboard-bounded vertical reflow. */
+export type PendingRailKeyboardContinuity =
+  boolean | 'modal-keyboard-reflow' | 'modal-confirmed-short-axis';
+
 /** Preserve placement through unresolved readings from this viewport. A
  * different side, dimensions or exclusion is positive layout evidence. */
 export function pendingAttachedRail(
   committed: NavigationGeometrySnapshot | undefined,
   incoming: NavigationGeometrySnapshot | null,
-  lateralKeyboardProved = false,
+  keyboardContinuity: PendingRailKeyboardContinuity = false,
 ) {
+  const shortAxis = keyboardContinuity === 'modal-confirmed-short-axis';
+  const modalReflow =
+    shortAxis || keyboardContinuity === 'modal-keyboard-reflow';
   return (
     committed?.hasHinge === true &&
     committed.hingeObservationPending !== true &&
     incoming !== null &&
     incoming.hasHinge !== false &&
     // UIKit can know the hinge while momentarily omitting the mounted frame.
-    (incoming.hingeObservationPending === true ||
+    (shortAxis ||
+      incoming.hingeObservationPending === true ||
       (incoming.hasHinge === true && incoming.navigationFrame === undefined)) &&
     incoming.reservedRegionsSupported === committed.reservedRegionsSupported &&
     (incoming.navigationWidth === undefined ||
@@ -42,11 +51,12 @@ export function pendingAttachedRail(
     (incoming.navigationSide === undefined ||
       incoming.navigationSide === committed.navigationSide) &&
     same(incoming.windowBounds, committed.windowBounds) &&
-    same(incoming.viewportBounds, committed.viewportBounds) &&
-    (incoming.navigationFrame === undefined ||
+    (modalReflow || same(incoming.viewportBounds, committed.viewportBounds)) &&
+    (shortAxis ||
+      incoming.navigationFrame === undefined ||
       same(incoming.navigationFrame, committed.navigationFrame)) &&
-    same(incoming.safeAreaInsets, committed.safeAreaInsets) &&
-    (lateralKeyboardProved ||
+    (modalReflow || same(incoming.safeAreaInsets, committed.safeAreaInsets)) &&
+    (keyboardContinuity ||
       same(incoming.dockedKeyboardFrame, committed.dockedKeyboardFrame)) &&
     same(incoming.systemTopBarFrame, committed.systemTopBarFrame)
   );

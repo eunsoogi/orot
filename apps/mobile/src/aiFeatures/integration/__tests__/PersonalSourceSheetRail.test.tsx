@@ -123,8 +123,9 @@ test.each(['left', 'right'] as const)(
         dockedKeyboardFrame: { x: 0, y: 70, width: 880, height: 690 },
       },
     });
-    expect(screen.queryByTestId(surfaceID)).toBeNull();
-    expect(screen.getByTestId('floating-modal-action-overlay')).toBeVisible();
+    expect(surface()).toHaveProp('layoutMode', side);
+    expect(surface()).toHaveProp('actions', []);
+    expect(screen.queryByTestId('floating-modal-action-overlay')).toBeNull();
     await fireEvent(modalSensor(), 'geometryChange', {
       nativeEvent: geometry(side),
     });

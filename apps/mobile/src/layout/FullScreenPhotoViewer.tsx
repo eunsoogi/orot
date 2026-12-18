@@ -7,7 +7,6 @@ import {
 import { navigationText } from '../i18n/navigation';
 import { NavigationGeometryProvider } from '../navigation/NavigationGeometryProvider';
 import {
-  canFitModalRailActions,
   fullWindowOrientations,
   useModalCompactActionLane,
 } from './MeasuredModalRail';
@@ -20,6 +19,7 @@ import { PhotoZoomViewport } from './PhotoZoomViewport';
 import { FloatingModalPageActions } from './FloatingModalActionHeader';
 import { modalGlassRailProps } from './usePhotoViewerRail';
 import { useRetainedMeasuredModalRail } from './useRetainedMeasuredModalRail';
+import { useModalRailActions } from './useModalRailActions';
 import { NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING } from '../navigation/navigationRootLayout';
 import { useRailPreservingFullscreen } from './useRailPreservingModal';
 const closeActionId = 'page:close-photo';
@@ -101,8 +101,7 @@ function PhotoViewerStage({
     testID: testID + '-close',
   };
   const remove: NavigationGlassAction | undefined =
-    deletePhoto &&
-    ((top && compact.measured) || (rail && canFitModalRailActions(rail, 2)))
+    deletePhoto && ((top && compact.measured) || rail)
       ? {
           id: deleteActionId,
           label: deletePhoto.label,
@@ -118,12 +117,13 @@ function PhotoViewerStage({
     if (id === closeActionId) onClose();
     if (id === deleteActionId && remove) deletePhoto?.onPress();
   };
+  const placement = useModalRailActions(rail, actions, activate, testID);
   const close = (
     <NavigationGlassSurface
-      actions={actions}
+      actions={placement.actions}
       isPageDock
       {...modalGlassRailProps(rail)}
-      onAction={({ nativeEvent }) => activate(nativeEvent.id)}
+      onAction={({ nativeEvent }) => placement.activate(nativeEvent.id)}
       style={
         rail
           ? [styles.railSurface, { width: rail.controlWidth }]
@@ -146,29 +146,20 @@ function PhotoViewerStage({
             : undefined,
         ]}
       >
-        <NavigationActionButton
-          accessibilityLabel={closeLabel}
-          disabled={Boolean(action.disabled)}
-          isDarkAppearance={isDark}
-          onPress={() => activate(closeActionId)}
-          symbol={action.systemImageName}
-          circular={!rail}
-          rail={!!rail}
-          testID={action.testID}
-        />
-        {remove && deletePhoto ? (
+        {placement.actions.map(item => (
           <NavigationActionButton
-            accessibilityLabel={remove.accessibilityLabel}
-            disabled={Boolean(remove.disabled)}
+            key={item.id}
+            accessibilityLabel={item.accessibilityLabel}
+            disabled={Boolean(item.disabled)}
             isDarkAppearance={isDark}
-            onPress={() => activate(deleteActionId)}
-            symbol={remove.systemImageName}
-            destructive
+            onPress={() => placement.activate(item.id)}
+            symbol={item.systemImageName}
+            destructive={item.destructive}
             circular={!rail}
             rail={Boolean(rail)}
-            testID={remove.testID}
+            testID={item.testID}
           />
-        ) : null}
+        ))}
       </View>
     </NavigationGlassSurface>
   );

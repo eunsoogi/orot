@@ -1,6 +1,9 @@
 import { createContext, useLayoutEffect, useRef } from 'react';
 import type { NavigationGeometrySnapshot } from './navigationGeometry';
-import { pendingAttachedRail } from './pendingAttachedRail';
+import {
+  pendingAttachedRail,
+  type PendingRailKeyboardContinuity,
+} from './pendingAttachedRail';
 
 type Observation<T> = {
   geometry: NavigationGeometrySnapshot;
@@ -14,10 +17,10 @@ export function useRetainedAttachedRail<T>(
   geometry: NavigationGeometrySnapshot | null,
   measured: T,
   scope: string | number,
-  provesLateralKeyboard?: (
+  proveKeyboardContinuity?: (
     prior: Observation<T>,
     incoming: NavigationGeometrySnapshot,
-  ) => boolean,
+  ) => PendingRailKeyboardContinuity,
 ) {
   const retained = useRef<Observation<T> | undefined>(undefined);
   const prior = retained.current;
@@ -27,7 +30,7 @@ export function useRetainedAttachedRail<T>(
     pendingAttachedRail(
       prior.geometry,
       geometry,
-      geometry !== null && provesLateralKeyboard?.(prior, geometry) === true,
+      geometry ? (proveKeyboardContinuity?.(prior, geometry) ?? false) : false,
     );
 
   useLayoutEffect(() => {

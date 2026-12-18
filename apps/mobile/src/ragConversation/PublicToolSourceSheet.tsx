@@ -7,7 +7,10 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context';
 import {
   MeasuredModalCloseButton,
   MeasuredModalGeometry,
@@ -15,7 +18,7 @@ import {
   useMeasuredModalPresentation,
 } from '../layout/MeasuredModalRail';
 import { AppText } from '../layout/AppText';
-import { AppButton } from '../layout/AppButton';
+import { FloatingModalActionHeader } from '../layout/FloatingModalActionHeader';
 import { appColors } from '../layout/appColors';
 import { NavigationModal } from '../navigation/NavigationModal';
 import { t } from '../i18n';
@@ -103,11 +106,22 @@ function PublicToolSourceSheetBody({
       accessibilityViewIsModal
       onAccessibilityEscape={close}
     >
+      {!rail && (
+        <SafeAreaView edges={['top', 'left', 'right']}>
+          <FloatingModalActionHeader
+            label={navigationText.close.accessibilityLabel}
+            onPress={close}
+            testID="public-tool-source-close"
+          />
+        </SafeAreaView>
+      )}
       <ScrollView
         contentContainerStyle={[
           styles.content,
           fullWindow && {
-            paddingTop: Math.max(insets.top, appSpacing.xxl),
+            paddingTop: rail
+              ? Math.max(insets.top, appSpacing.xxl)
+              : appSpacing.xxl,
             paddingBottom: Math.max(insets.bottom, appSpacing.xxl),
           },
           rail?.content,
@@ -153,14 +167,6 @@ function PublicToolSourceSheetBody({
             </Pressable>
           ))
         )}
-        {!rail ? (
-          <AppButton
-            variant="cancel"
-            title={navigationText.close.label}
-            accessibilityLabel={navigationText.close.accessibilityLabel}
-            onPress={close}
-          />
-        ) : null}
       </ScrollView>
       {rail && (
         <MeasuredModalCloseButton

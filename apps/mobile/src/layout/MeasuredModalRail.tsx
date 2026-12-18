@@ -16,11 +16,6 @@ import {
   useNavigationGeometry,
 } from '../navigation/NavigationGeometryProvider';
 import { navigationPageActionPlacement } from '../navigation/navigationDuoGeometry';
-import {
-  fitsNavigationRailSegment,
-  NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT,
-  NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING,
-} from '../navigation/navigationRootLayout';
 import { usePhotoViewerRail } from './usePhotoViewerRail';
 import { useRetainedMeasuredModalRail } from './useRetainedMeasuredModalRail';
 import { ModalGlassCloseAction } from './ModalGlassCloseAction';
@@ -117,8 +112,7 @@ export function MeasuredModalCloseButton({
   );
 }
 
-/** Compact modal actions start in a separate top lane while awaiting the
- * modal's own geometry; a settled landscape exception keeps its known dock. */
+/** Without an admitted physical rail, every modal uses its compact top lane. */
 export function useModalCompactActionLane() {
   const geometry = useNavigationGeometry();
   return {
@@ -126,21 +120,8 @@ export function useModalCompactActionLane() {
     top:
       !geometry ||
       geometry.hingeObservationPending === true ||
-      navigationPageActionPlacement(geometry, 'bottom') === 'header',
+      navigationPageActionPlacement(geometry, 'bottom', 'all') === 'header',
   };
-}
-
-export function canFitModalRailActions(
-  rail: NonNullable<ReturnType<typeof usePhotoViewerRail>>,
-  count: number,
-) {
-  return fitsNavigationRailSegment(
-    rail.height,
-    rail.top,
-    rail.bottom,
-    count * NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT +
-      Math.max(0, count - 1) * NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING,
-  );
 }
 
 const styles = StyleSheet.create({

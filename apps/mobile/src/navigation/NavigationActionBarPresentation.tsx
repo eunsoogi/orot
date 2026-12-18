@@ -89,6 +89,7 @@ export function NavigationActionBarPresentation({
     railHeight,
     rightLayout?.railTopInset ?? 0,
     railBottomInset ?? 0,
+    rightLayout?.physicalRail,
   );
   const hasSurface =
     !chrome.moveSettings || Boolean(actions.length + taskActions.length);
@@ -116,6 +117,7 @@ export function NavigationActionBarPresentation({
     directBottom: managedBottom && row.status === 'ready' ? row.directPage : [],
     railCapacity: anchorDock.capacity,
     canUseRail: isRightRail && !keyboardSuspended,
+    ownedOverflow: rightLayout?.physicalRail === true,
   });
   const commit = chrome.commit?.save ? chrome.commit : nativeCommit;
   const overflowPages = row.overflowPages.filter(commit.includes);
@@ -218,9 +220,8 @@ export function NavigationActionBarPresentation({
       </Surface>
     </NavigationSurfacePosition>
   );
-  const { status: hosting } = row;
   const status =
-    hosting === 'pending' || hosting === 'unfit' ? hosting : undefined;
+    row.status === 'pending' || row.status === 'unfit' ? row.status : undefined;
   return (
     <NavigationBarHost
       hasRootTabs={hasRootTabs}

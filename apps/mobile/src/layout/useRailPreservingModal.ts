@@ -15,14 +15,22 @@ export const measuredModalStyle = (fullWindow: boolean) =>
 
 /** An open starts from the current presenter only; a nested modal's own
  * geometry reading cannot inherit another sensor's retained placement. */
-export function usePreserveMeasuredModalPresenter() {
+export function usePreserveMeasuredModalPresenter(
+  allowWindowProjection = false,
+) {
   const geometry = useNavigationGeometry();
   const presenterDetached = useIsNavigationModalPresenterDetached();
   const layout = useContext(NavigationRootLayoutContext);
   // The last settled frame is retained for display, not a fresh opening after detach.
   // With no native attachment protocol, preserve the established geometry-only mode.
   if (presenterDetached) return false;
-  const rail = measurePhotoViewerRail(geometry, noInsets, false);
+  const rail = measurePhotoViewerRail(
+    allowWindowProjection && geometry
+      ? { ...geometry, viewportBounds: geometry.windowBounds }
+      : geometry,
+    noInsets,
+    allowWindowProjection,
+  );
   return (
     rail !== undefined ||
     (geometry !== null &&

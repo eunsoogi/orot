@@ -1,3 +1,4 @@
+import { ActionSheetIOS } from 'react-native';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { NavigationGeometryProvider } from '../../navigation/NavigationGeometryProvider';
 import { photoZoomCanvas } from '../PhotoZoomViewport';
@@ -142,7 +143,64 @@ test('ignores geometry from beneath the modal and bootstraps before rail control
       viewportBounds: { x: 0, y: 0, width: 440, height: 760 },
     },
   });
-  expectCloseOutsideZoom('bottom');
+  expectCloseOutsideZoom('top');
   expect(screen.getByTestId(key + '-zoom')).toBe(zoom);
   expect(screen.getByTestId(key + '-stage').props.style).toEqual(stageStyle);
+});
+
+test('a short owned side rail keeps photo actions in the native menu without changing its canvas', async () => {
+  const remove = jest.fn();
+  const presentMenu = jest
+    .spyOn(ActionSheetIOS, 'showActionSheetWithOptions')
+    .mockImplementation(() => {});
+  const dismissMenu = jest
+    .spyOn(ActionSheetIOS, 'dismissActionSheet')
+    .mockImplementation(() => {});
+  setPhotoRailViewport({ width: 880, height: 760, fontScale: 1, scale: 2 });
+  const view = await render(present(rail('right'), remove));
+  try {
+    await observeModal('right');
+    const zoom = screen.getByTestId(key + '-zoom');
+    const keyboard = (y: number) =>
+      fireEvent(modalSensor(), 'geometryChange', {
+        nativeEvent: {
+          ...modalGeometry('right'),
+          dockedKeyboardFrame: { x: 0, y, width: 880, height: 760 - y },
+        },
+      });
+    await keyboard(132);
+    expect(screen.getByTestId(key + '-close-surface')).toHaveProp(
+      'layoutMode',
+      'right',
+    );
+    expect(screen.queryByTestId(key + '-close')).toBeNull();
+    await fireEvent.press(
+      screen.getByTestId('navigation-page-action-overflow'),
+    );
+    const [options, select] = presentMenu.mock.calls[0]!;
+    expect(options.options).toContain('이 사진 빼기');
+    expect(options.destructiveButtonIndex).toEqual([1]);
+    select(1);
+    expect(remove).toHaveBeenCalledTimes(1);
+    await fireEvent.press(
+      screen.getByTestId('navigation-page-action-overflow'),
+    );
+    const [, staleSelect] = presentMenu.mock.calls[1]!;
+    await keyboard(65);
+    expect(screen.getByTestId(key + '-close-surface')).toHaveProp(
+      'layoutMode',
+      'right',
+    );
+    expect(screen.queryByTestId('navigation-page-action-overflow')).toBeNull();
+    expect(screen.queryByTestId(key + '-close')).toBeNull();
+    staleSelect(1);
+    expect(remove).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId(key + '-zoom')).toBe(zoom);
+    await observeModal('right');
+    expect(screen.getByTestId(key + '-close')).toBeEnabled();
+  } finally {
+    await view.unmount();
+    presentMenu.mockRestore();
+    dismissMenu.mockRestore();
+  }
 });

@@ -35,7 +35,8 @@ export function useCompactChromeGeometry(
   const keyboard = useContext(DockedKeyboardContext);
   const compactPageOwner =
     compact &&
-    navigationPageActionPlacement(geometry, layout.placement) === 'header';
+    navigationPageActionPlacement(geometry, layout.placement, 'all') ===
+      'header';
   const directCount = compactPageOwner
     ? compactRailActionCount(
         layout,

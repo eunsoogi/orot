@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 
 /// Host check for the shared date-selection sheet without UIKit.
@@ -10,6 +11,8 @@ struct DateSelectionSheetControl {
     static func main() {
         checkCivilDays()
         checkRequests()
+        checkActionPlacement()
+        checkMenuOwnership()
         checkPages()
         checkEraBoundary()
         print("Date selection sheet host check passed for system locale \(Locale.current.identifier)")
@@ -63,6 +66,59 @@ struct DateSelectionSheetControl {
         precondition(DateSelectionSheetDate.decision(hasOriginal: false, changed: false, selected: day("2035-06-01"), bounds: bounds) == .commit("2035-06-01"))
         precondition(DateSelectionSheetDate.decision(hasOriginal: false, changed: true, selected: day("2035-05-31"), bounds: bounds) == .invalid)
         precondition(DateSelectionSheetDate.decision(hasOriginal: false, changed: true, selected: day("2035-06-08"), bounds: bounds) == .invalid)
+    }
+
+    /// A real side does not vanish just because its calendar or two controls no longer fit.
+    static func checkActionPlacement() {
+        let bounds = CGRect(x: 0, y: 0, width: 375, height: 700)
+        for side in ["left", "right"] {
+            let rail = DateSelectionSheetRail([
+                "side": side, "laneWidth": 64, "railRightInset": 16, "top": 40, "bottom": 24,
+                "windowWidth": 375, "windowHeight": 700,
+            ])!
+            let keyboardX: CGFloat = side == "left" ? 0 : 311
+            func resolve(host: CGRect = bounds, keyboard: CGRect? = nil) -> DateSelectionSheetActionPlacement? {
+                DateSelectionSheetActionPlacement(
+                    rail: rail, windowFrame: bounds, hostFrame: host, hostBounds: host, safe: host,
+                    controlSize: 48, contiguousHeight: 108, dockedKeyboard: keyboard,
+                )
+            }
+            let normal = resolve()!
+            precondition(normal.side.rawValue == side && normal.capacity == .direct && normal.reserved == 64)
+            precondition(bounds.width - normal.reserved == 311, "Keep the measured side even below the 320pt calendar fit")
+            let keyboardAt = { (y: CGFloat) in CGRect(x: keyboardX, y: y, width: 64, height: 700 - y) }
+            precondition(resolve(keyboard: keyboardAt(148))?.capacity == .direct, "Exactly two safe targets fit")
+            precondition(resolve(keyboard: keyboardAt(147))?.capacity == .overflow, "One target keeps both actions reachable")
+            precondition(resolve(keyboard: keyboardAt(88))?.capacity == .overflow)
+            precondition(resolve(keyboard: keyboardAt(87))?.capacity == .unavailable, "Do not mount an obscured target")
+            precondition(resolve(keyboard: keyboardAt(20))?.bottom == 660)
+            let keyboardAway = CGRect(x: side == "left" ? 64 : 0, y: 88, width: 311, height: 612)
+            precondition(resolve(keyboard: keyboardAway)?.capacity == .direct, "Vertical changes away from the rail do not reduce capacity")
+            precondition(resolve(host: CGRect(x: 0, y: 50, width: 375, height: 650)) == nil, "A non-window host cannot own the rail")
+        }
+        precondition(DateSelectionSheetRail(nil) == nil, "Missing proof cannot invent a sidebar")
+        let narrow = DateSelectionSheetRail([
+            "side": "right", "laneWidth": 50, "railRightInset": 8, "top": 40, "bottom": 24,
+            "windowWidth": 375, "windowHeight": 700,
+        ])!
+        precondition(DateSelectionSheetActionPlacement(
+            rail: narrow, windowFrame: bounds, hostFrame: bounds, hostBounds: bounds, safe: bounds,
+            controlSize: 48, contiguousHeight: 108,
+        )?.capacity == .unavailable, "Side ownership does not make a reserved-width obstruction tappable")
+    }
+
+    static func checkMenuOwnership() {
+        var owner = DateSelectionSheetMenuOwnership()
+        precondition(!owner.isActive)
+        let first = owner.begin()
+        precondition(owner.matches(first))
+        owner.retire()
+        precondition(!owner.matches(first), "A hidden or removed control retires its menu")
+        let replacement = owner.begin()
+        precondition(owner.matches(replacement))
+        precondition(!owner.matches(first), "The same action ID cannot revive an old menu")
+        let refreshed = owner.begin()
+        precondition(owner.matches(refreshed) && !owner.matches(replacement))
     }
 
     /// The tag decides every visible and spoken calendar string whatever the process locale is.

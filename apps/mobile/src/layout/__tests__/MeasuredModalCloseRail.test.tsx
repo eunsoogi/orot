@@ -1,5 +1,8 @@
 import { renderHook } from '@testing-library/react-native';
-import { useNavigationGeometry } from '../../navigation/NavigationGeometryProvider';
+import {
+  useNavigationGeometry,
+  useNavigationWindowObservation,
+} from '../../navigation/NavigationGeometryProvider';
 import { createNavigationGeometrySnapshot } from '../../navigation/navigationGeometry';
 import { leftSplitGeometry } from '../../navigation/testSupport/navigationSplitGeometry';
 import {
@@ -19,9 +22,9 @@ const left = {
 };
 
 function host(payload: Parameters<typeof createNavigationGeometrySnapshot>[0]) {
-  jest
-    .mocked(useNavigationGeometry)
-    .mockReturnValue(createNavigationGeometrySnapshot(payload));
+  const geometry = createNavigationGeometrySnapshot(payload);
+  jest.mocked(useNavigationGeometry).mockReturnValue(geometry);
+  jest.mocked(useNavigationWindowObservation).mockReturnValue({ geometry });
 }
 
 function useHost() {
@@ -33,6 +36,9 @@ function useHost() {
 
 test('measured modal adopts its owned rail without changing UIKit style or jumping for keyboard', async () => {
   jest.mocked(useNavigationGeometry).mockReturnValue(null);
+  jest
+    .mocked(useNavigationWindowObservation)
+    .mockReturnValue({ geometry: null });
   const { result, rerender } = await renderHook(useHost);
   expect(result.current).toEqual({ style: 'pageSheet', rail: undefined });
 
@@ -60,8 +66,6 @@ test('measured modal adopts its owned rail without changing UIKit style or jumpi
 
 test.each([
   [{ x: 20, y: 0, width: 420, height: 500 }, left.navigationFrame],
-  [{ x: 0, y: 0, width: 350, height: 500 }, left.navigationFrame],
-  [{ x: 0, y: 0, width: 440, height: 46 }, left.navigationFrame],
   [{ x: 0, y: 0, width: 440, height: 500 }, undefined],
 ] as const)(
   'rejects clipped, undersized or unmeasured axis %o',
@@ -96,3 +100,15 @@ test('right rail uses the measured edge and declines a clipped host', async () =
   await rerender(undefined);
   expect(result.current.rail).toBeUndefined();
 });
+
+test.each([350, 440])(
+  'short contained sheet retains the physical rail at width %i',
+  async width => {
+    host({ ...left, viewportBounds: { x: 0, y: 0, width, height: 46 } });
+    const { result } = await renderHook(useHost);
+    expect(result.current.rail?.rail).toMatchObject({
+      side: 'left',
+      height: 46,
+    });
+  },
+);

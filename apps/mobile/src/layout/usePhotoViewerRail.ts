@@ -2,9 +2,6 @@ import type { NavigationGeometrySnapshot } from '../navigation/navigationGeometr
 import { observedNavigationSide } from '../navigation/navigationDuoGeometry';
 import { useNavigationGeometry } from '../navigation/NavigationGeometryProvider';
 import {
-  fitsNavigationRailSegment,
-  NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT,
-  NAVIGATION_MINIMUM_COLUMN_WIDTH,
   navigationSideLane,
   resolveNavigationRootLayout,
 } from '../navigation/navigationRootLayout';
@@ -82,7 +79,7 @@ export function measurePhotoViewerRail(
       viewport.x + viewport.width > window.x + window.width + 1 ||
       viewportTop < -1 ||
       viewportBottom < -1 ||
-      viewport.width - (laneWidth - inset) < NAVIGATION_MINIMUM_COLUMN_WIDTH)
+      viewport.width <= laneWidth - inset)
   )
     return;
   const edge = windowEdge - (allowContainedSheet ? inset : 0);
@@ -110,15 +107,8 @@ export function measurePhotoViewerRail(
     insets.bottom,
     layout.railBottomInset - (allowContainedSheet ? viewportBottom : 0),
   );
-  if (
-    !fitsNavigationRailSegment(
-      height,
-      top,
-      bottom,
-      NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT,
-    )
-  )
-    return;
+  // Axis admission is independent of action capacity. A keyboard can cover
+  // every remaining slot without moving the owned rail to the header.
   return {
     side,
     edge,

@@ -127,7 +127,7 @@ export function useBottomActionMenu({
         options: [...labels, navigationText.closeActionMenu],
         cancelButtonIndex: labels.length,
         disabledButtonIndices: entries.flatMap(({ action }, index) =>
-          action.disabled ? [index] : [],
+          action.disabled || action.busy ? [index] : [],
         ),
         destructiveButtonIndex: entries.flatMap(({ kind, action }, index) =>
           kind === 'page' && 'destructive' in action && action.destructive
@@ -150,7 +150,7 @@ export function useBottomActionMenu({
           const action = current.current.navigation.find(
             item => item.id === entry.action.id,
           );
-          if (action && !action.disabled)
+          if (action && !action.disabled && !action.busy)
             current.current.onNavigation({
               nativeEvent: { id: action.id },
             } as NativeSyntheticEvent<NavigationGlassActionEvent>);
@@ -158,7 +158,7 @@ export function useBottomActionMenu({
           const action = current.current.pages.find(
             item => item.id === entry.action.id,
           );
-          if (action && !action.disabled)
+          if (action && !action.disabled && !action.busy)
             settleNavigationRequest(Promise.resolve(action.onPress()));
         }
       },

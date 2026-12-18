@@ -13,6 +13,7 @@ import {
   type NavigationRootLayout,
 } from './navigationRootLayout';
 import { useRetainedAttachedRail } from './useRetainedAttachedRail';
+import { useOwnedNavigationRailReflow } from './useOwnedNavigationRailReflow';
 
 const paintedRailReadings = new WeakMap<
   NavigationRootLayout,
@@ -36,23 +37,33 @@ export function useNavigationViewportRailLayout(
   compact: boolean,
   viewportBounds: NavigationGeometryRect | undefined | null,
 ) {
-  const layout = useMemo(
-    () => resolveNavigationRootLayout(geometry, compact),
-    [geometry, compact],
-  );
-  const side = layout.placement === 'right' && (layout.railSide ?? 'right');
   const { readingWindowID, attachedWindowID } =
     useNavigationWindowObservation();
+  const ownReading = Boolean(
+    active && readingWindowID && attachedWindowID === readingWindowID,
+  );
+  const attachedSide =
+    ownReading &&
+    geometry?.attachedRailReceipt &&
+    !geometry.hingeObservationPending
+      ? observedNavigationSide(geometry)
+      : undefined;
+  const layout = useMemo(
+    () => resolveNavigationRootLayout(geometry, compact, attachedSide),
+    [geometry, compact, attachedSide],
+  );
+  const side = layout.placement === 'right' && (layout.railSide ?? 'right');
   const observedLayout = useMemo(
     () => ({ layout, readingWindowID }),
     [layout, readingWindowID],
   );
+  const scope = JSON.stringify([active, compact, viewportBounds]);
   const held = useRetainedAttachedRail(
     geometry,
     active && geometry && side && observedNavigationSide(geometry) === side
       ? observedLayout
       : undefined,
-    JSON.stringify([active, compact, viewportBounds]),
+    scope,
     ({ placement: previous, geometry: painted }, incoming) => {
       const before = painted.dockedKeyboardFrame;
       const current = incoming.dockedKeyboardFrame;
@@ -77,7 +88,16 @@ export function useNavigationViewportRailLayout(
       );
     },
   );
+  const reflow = useOwnedNavigationRailReflow({
+    geometry,
+    layout,
+    compact,
+    viewportBounds,
+    windowID: ownReading ? readingWindowID : undefined,
+    keepsPendingLayout: Boolean(held),
+  });
   const placement =
+    reflow ??
     held?.placement.layout ??
     (geometry?.hingeObservationPending
       ? BOTTOM_NAVIGATION_ROOT_LAYOUT
@@ -95,15 +115,29 @@ export function useNavigationViewportRailLayout(
       ? geometry
       : undefined;
   const publishedLayout = useMemo(() => {
+    // A contracted sidebar is a root layout observation only, not new
+    // authority to open a reader or sheet at the old geometry.
+    if (reflow || placement.placement !== 'right') return placement;
     const painted = held?.geometry;
-    if (!heldPaintedReading || !painted || placement.placement !== 'right')
-      return placement;
+    // Paint can be retained during a transition, but capacity in another or
+    // detached UIWindow cannot use the last window's physical admission.
+    const owned =
+      !held ||
+      (ownReading &&
+        held.placement.readingWindowID === readingWindowID &&
+        (geometry?.attachedRailReceipt === undefined ||
+          geometry.attachedRailReceipt === painted?.attachedRailReceipt));
+    const current =
+      placement.physicalRail && !owned
+        ? { ...placement, physicalRail: undefined }
+        : placement;
+    if (!heldPaintedReading || !painted) return current;
     // The viewport can retain paint through a non-obstructing lateral move,
     // but the existing stricter opening proof still gates new modals.
     const heldModalPresenter = pendingAttachedRail(painted, heldPaintedReading)
       ? heldPaintedReading
       : undefined;
-    const published = { ...placement, heldModalPresenter };
+    const published = { ...current, heldModalPresenter };
     if (
       heldPaintedReading.attachedRailReceipt === undefined ||
       heldPaintedReading.attachedRailReceipt === painted.attachedRailReceipt
@@ -114,7 +148,15 @@ export function useNavigationViewportRailLayout(
       });
     }
     return published;
-  }, [held?.geometry, heldPaintedReading, placement]);
+  }, [
+    geometry,
+    held,
+    heldPaintedReading,
+    ownReading,
+    placement,
+    readingWindowID,
+    reflow,
+  ]);
   // Never borrow another window's clearance. On the same window, the old
   // rail is only its shape: check the current keyboard, including absence.
   return {

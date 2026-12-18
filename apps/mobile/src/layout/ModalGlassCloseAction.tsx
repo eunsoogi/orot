@@ -9,6 +9,7 @@ import {
 } from '../navigation/NavigationGlassSurface';
 import type { NavigationRouteAction } from '../navigation/useNavigationPrimaryAction';
 import { NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING } from '../navigation/navigationRootLayout';
+import { useModalRailActions } from './useModalRailActions';
 
 /** One compact action or the native contextual rail, shared by modal readers and editors. */
 export function ModalGlassCloseAction({
@@ -70,6 +71,7 @@ export function ModalGlassCloseAction({
     const action = rail && railActions.find(item => item.id === id);
     if (action && !action.disabled && !action.busy) return action.onPress();
   };
+  const placement = useModalRailActions(rail, actions, activate, testID);
   // Capture the exact committed callback on every render, not the next owner.
   useLayoutEffect(() => {
     current.current = activate;
@@ -80,12 +82,12 @@ export function ModalGlassCloseAction({
   return (
     <NavigationGlassSurface
       key={JSON.stringify([actionId, testID, railActions.map(item => item.id)])}
-      actions={actions}
+      actions={placement.actions}
       clearChrome={railActions.length > 0 ? true : undefined}
       isPageDock
       layoutMode={rail?.side ?? 'bottom'}
       onAction={({ nativeEvent }) => {
-        activate(nativeEvent.id);
+        placement.activate(nativeEvent.id);
       }}
       railTopInset={rail?.top}
       railBottomInset={rail?.bottom}
@@ -110,7 +112,7 @@ export function ModalGlassCloseAction({
             : undefined
         }
       >
-        {actions.map(action => (
+        {placement.actions.map(action => (
           <NavigationActionButton
             key={action.id}
             accessibilityLabel={action.accessibilityLabel}
@@ -119,7 +121,7 @@ export function ModalGlassCloseAction({
             destructive={action.destructive}
             clearChrome={railActions.length > 0}
             isDarkAppearance={dark}
-            onPress={() => activate(action.id)}
+            onPress={() => placement.activate(action.id)}
             symbol={action.systemImageName}
             circular={!rail}
             rail={Boolean(rail)}

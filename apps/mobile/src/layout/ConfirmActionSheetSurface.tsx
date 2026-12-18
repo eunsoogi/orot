@@ -10,7 +10,6 @@ import {
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
 import {
-  canFitModalRailActions,
   MeasuredModalGeometry,
   useModalCompactActionLane,
 } from './MeasuredModalRail';
@@ -28,6 +27,7 @@ import {
 import { NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING } from '../navigation/navigationRootLayout';
 import { modalGlassRailProps } from './usePhotoViewerRail';
 import { useRetainedMeasuredModalRail } from './useRetainedMeasuredModalRail';
+import { useModalRailActions } from './useModalRailActions';
 
 export type ConfirmActionSheetAction = {
   readonly id: `page:${string}`;
@@ -78,11 +78,7 @@ function ConfirmActionSheetBody({
   const insets = useSafeAreaInsets();
   const compactTop = useModalCompactActionLane().top;
   // Page sheets can own the native axis when their measured viewport includes it.
-  const measured = useRetainedMeasuredModalRail(insets, true);
-  const rail =
-    measured && canFitModalRailActions(measured, confirm ? 2 : 1)
-      ? measured
-      : undefined;
+  const rail = useRetainedMeasuredModalRail(insets, true);
   const isDark = useColorScheme() === 'dark';
   const actions: NavigationGlassAction[] = [
     {
@@ -110,14 +106,15 @@ function ConfirmActionSheetBody({
     if (id === cancel.id) onCancel();
     if (confirm && id === confirm.id && !confirmDisabled) onConfirm?.();
   };
+  const placement = useModalRailActions(rail, actions, activate, windowTestID);
   const dock = (
     <NavigationGlassSurface
       key={JSON.stringify([cancel.id, confirm?.id])}
       clearChrome={Boolean(rail)}
-      actions={actions}
+      actions={placement.actions}
       isPageDock
       {...modalGlassRailProps(rail)}
-      onAction={({ nativeEvent }) => activate(nativeEvent.id)}
+      onAction={({ nativeEvent }) => placement.activate(nativeEvent.id)}
       style={rail && [styles.railSurface, { width: rail.controlWidth }]}
       testID={dockTestID}
     >
@@ -136,13 +133,13 @@ function ConfirmActionSheetBody({
             : styles.fallbackDock
         }
       >
-        {actions.map(action => (
+        {placement.actions.map(action => (
           <NavigationActionButton
             key={action.id}
             accessibilityLabel={action.accessibilityLabel}
             disabled={Boolean(action.disabled)}
             isDarkAppearance={isDark}
-            onPress={() => activate(action.id)}
+            onPress={() => placement.activate(action.id)}
             primary={action.primary}
             clearChrome={Boolean(rail)}
             circular={!rail}

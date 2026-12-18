@@ -3,9 +3,10 @@ import { requireNativeComponent, StyleSheet } from 'react-native';
 import type { NativeSyntheticEvent, ViewProps } from 'react-native';
 import { appLocaleTag, t } from '../i18n';
 import { measurePhotoViewerRail } from '../layout/usePhotoViewerRail';
-import { useRetainedAttachedRail } from '../navigation/useRetainedAttachedRail';
+import { modalRailContinuity } from '../navigation/modalRailKeyboardReflow';
 import { createNavigationGeometrySnapshot } from '../navigation/navigationGeometry';
-import { useNavigationGeometry } from '../navigation/NavigationGeometryProvider';
+import { useNavigationWindowObservation } from '../navigation/NavigationGeometryProvider';
+import { useRetainedAttachedRail } from '../navigation/useRetainedAttachedRail';
 
 /**
  * One request to open the shared monthly date sheet. Dates are civil
@@ -88,22 +89,28 @@ export function DateSelectionSheet({
     };
   }, [request.id]);
   const locale = appLocaleTag();
-  const geometry = useNavigationGeometry();
+  const { geometry, attachedWindowID, readingWindowID, presentationDetached } =
+    useNavigationWindowObservation();
+  const attached =
+    !presentationDetached && readingWindowID === attachedWindowID;
   // The native date host presents over the full window, even from a nested
   // presenter. It independently validates its own converted frame and axis.
   const windowGeometry =
+    attached &&
     geometry &&
     createNavigationGeometrySnapshot({
       ...geometry,
       viewportBounds: geometry.windowBounds,
     });
   const measured = measurePhotoViewerRail(
-    windowGeometry,
+    windowGeometry || null,
     { top: 0, bottom: 0 },
     true,
   );
+  // Retain the exact native owner of this still-presented request. UIKit
+  // independently evaluates the current control capacity from window geometry.
   const proof = useRetainedAttachedRail(
-    geometry,
+    attached ? geometry : null,
     measured && geometry
       ? {
           side: measured.side,
@@ -115,7 +122,9 @@ export function DateSelectionSheet({
           windowHeight: geometry.windowBounds.height,
         }
       : undefined,
-    request.id,
+    JSON.stringify([readingWindowID, request.id]),
+    ({ geometry: previous }, incoming) =>
+      attachedWindowID ? modalRailContinuity(previous, incoming) : false,
   );
   const native = useMemo<NativeDateSelectionRequest>(() => {
     return {
