@@ -23,7 +23,7 @@ export function minimum(offer: LanguageModelRequest) {
   if (!fitsAnalysisContext(offer, high, high))
     throw new Error('Expected synthetic bounded input.');
   while (low < high) {
-    const mid = (low + high) >>> 1;
+    const mid = Math.floor((low + high) / 2);
     if (fitsAnalysisContext(offer, mid, mid)) high = mid;
     else low = mid + 1;
   }
