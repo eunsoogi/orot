@@ -63,8 +63,8 @@ export function isSnackCategory(family: string, text: string) {
 
 /** Only same-package maker/product-kind annotations are not flavors.
  * Keep any unfamiliar remainder whole, including flavored chip descriptors. */
-function corroboratingSnackQualifier(family: string, qualifier: string) {
-  const descriptor = qualifier.replace(/^농심/u, '');
+function corroboratingSnackQualifier(family: string, hint: string) {
+  const descriptor = hint.replace(/^농심/u, '');
   return descriptor === '' || isSnackCategory(family, descriptor);
 }
 
