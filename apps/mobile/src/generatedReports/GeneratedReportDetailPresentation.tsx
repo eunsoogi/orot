@@ -60,7 +60,7 @@ export function GeneratedReportDetailPresentation({
   readonly isCurrent: () => boolean;
   readonly onOpenCitation?: (
     selection: GeneratedReportCitationSelection,
-    citation: SavedArchivedCitation,
+    citation?: SavedArchivedCitation,
   ) => void;
   readonly sourceOpenFailed?: boolean;
   readonly controlsDisabled?: boolean;
@@ -104,6 +104,12 @@ export function GeneratedReportDetailPresentation({
               detail={state.detail}
               savedReader
               controlsDisabled={controlsDisabled}
+              onOpenVisitSource={
+                onOpenCitation &&
+                (target => {
+                  if (isCurrent()) onOpenCitation({ target, ordinal: 0 });
+                })
+              }
               onOpenCitation={
                 onOpenCitation &&
                 ((selection, citation) => {

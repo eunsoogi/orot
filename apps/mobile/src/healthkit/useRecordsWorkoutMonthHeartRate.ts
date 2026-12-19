@@ -10,13 +10,12 @@ import {
   retireHealthMetricRead,
   settleHealthMetricRefresh,
   refreshHealthMetricRead,
-  type HealthMetricReadState,
 } from './healthMetricReadOwner';
 import type { HealthObservationMonthWindow } from '@orot/storage';
 import { AppState } from 'react-native';
 import { useLayoutEffect, useState } from 'react';
 import { conversationExecutionNative } from '../ragConversation/conversationExecutionNative';
-import { observeRecordsWorkoutSources } from './observeRecordsWorkoutSources';
+import { recordsWorkoutImports } from './observeRecordsWorkoutSources';
 import { acquireWorkoutReadEpoch } from '../storage/protectedReadEpoch';
 import * as workoutTrace from './workoutReadDiagnostics';
 import {
@@ -25,15 +24,12 @@ import {
   confirmRecordsWorkoutRetryCohort,
   createRecordsWorkoutRetryOwner,
   type RecordsWorkoutRetryOwner,
+  type RecordsWorkoutMonthState as State,
   recordsWorkoutPeriodForWindow,
+  openRecordsWorkoutDatabase,
+  recordsWorkoutDatabaseOwner,
 } from './recordsWorkoutMonthScope';
-import {
-  readWorkoutPeriodHeartRate,
-  type WorkoutPeriodResult,
-} from './workoutPeriodNativeRead';
-type State = HealthMetricReadState<
-  Extract<WorkoutPeriodResult, { status: 'available' }>
->;
+import { readWorkoutPeriodHeartRate } from './workoutPeriodNativeRead';
 const trace = workoutTrace.workoutReadDiagnostics('records');
 export function useRecordsWorkoutMonthHeartRate(
   { fromInclusive, toInclusive }: HealthObservationMonthWindow,
@@ -42,6 +38,7 @@ export function useRecordsWorkoutMonthHeartRate(
   const [state, setState] = useState<State>({ status: 'unavailable' });
   useLayoutEffect(() => {
     const protection = conversationExecutionNative();
+    const commits = recordsWorkoutImports(fromInclusive, toInclusive);
     const confirmNative = async () => protection?.protectedDataAvailable();
     let locked = false;
     let visibleOwner: (() => boolean) | undefined;
@@ -65,6 +62,7 @@ export function useRecordsWorkoutMonthHeartRate(
       expected?: RecordsWorkoutRetryOwner,
     ) {
       if (!mounted || active || locked || cleared) return;
+      const commitOwner = commits.take();
       const period = recordsWorkoutPeriodForWindow(fromInclusive, toInclusive);
       if (!period) return;
       const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -82,6 +80,7 @@ export function useRecordsWorkoutMonthHeartRate(
       const current = () =>
         owns() &&
         currentRequest() &&
+        commits.mayDispatch(commitOwner) &&
         (!expected || AppState.currentState === 'active') &&
         Intl.DateTimeFormat().resolvedOptions().timeZone === timeZone;
       setState(refreshHealthMetricRead);
@@ -94,23 +93,20 @@ export function useRecordsWorkoutMonthHeartRate(
             const available = await confirmNative();
             if (!current()) return;
             if (available !== true) {
-              locked = available === false;
+              if (!commitOwner) locked = available === false;
               return;
             }
-            const storage =
-              require('../storage/secureDatabase') as typeof import('../storage/secureDatabase');
-            const database = await trace.observe(
-              'database',
-              storage.openLocalAgentMemoryDatabase,
-            );
+            const database = await openRecordsWorkoutDatabase();
             if (!current()) return;
             retryEpoch = expected && acquireWorkoutReadEpoch(database);
+            const sameDatabase = recordsWorkoutDatabaseOwner(database);
             const admitted = () =>
               current() &&
-              storage.isCurrentLocalAgentMemoryDatabase(database) &&
+              sameDatabase() &&
               (!expected || retryEpoch?.current() === true);
             if (!admitted() || (expected && expected.database !== database))
               return trace.report('epoch', 'cancelled');
+            if (!commits.bind(database, sameDatabase, commitOwner)) return;
             const readCohort = bindRecordsWorkoutMonthCohort(
               database,
               period,
@@ -129,6 +125,7 @@ export function useRecordsWorkoutMonthHeartRate(
               ))
             )
               return;
+            if (!admitted()) return;
             let retryable = false;
             transportAdmitted();
             const value = await readWorkoutPeriodHeartRate(
@@ -182,8 +179,7 @@ export function useRecordsWorkoutMonthHeartRate(
                 },
               };
             } else if (value.status === 'available') {
-              visibleOwner = () =>
-                storage.isCurrentLocalAgentMemoryDatabase(database);
+              visibleOwner = sameDatabase;
               next = { status: 'ready', value };
             } else if (value.status === 'emptyVisible')
               next = { status: 'empty' };
@@ -215,8 +211,9 @@ export function useRecordsWorkoutMonthHeartRate(
     const unsubscribe = protection?.subscribe(event => {
       if (event.kind !== 'protectedData') return;
       if (!event.available) {
+        const discardReceipt = commits.discard();
         locked = true;
-        if (active) retire(retryActive, true);
+        if (active) retire(retryActive || discardReceipt, true);
         else {
           lane.retire();
           setState(retireHealthMetricRetry);
@@ -226,15 +223,16 @@ export function useRecordsWorkoutMonthHeartRate(
         if (!settled) read('protectedRestored');
       }
     });
-    const stopSource = observeRecordsWorkoutSources({
+    const stopSource = commits.observe({
       clear: () => {
         cleared = true;
         retire();
       },
-      reload: cause => {
+      reload: (cause, shouldRead = true) => {
         if (cause === 'sourceCommit') cleared = false;
         retire(false, cause === 'sourceCommit' && visibleOwner?.() === true);
-        read(cause);
+        if (shouldRead) read(cause);
+        else settled = true;
       },
     });
     read('initial');

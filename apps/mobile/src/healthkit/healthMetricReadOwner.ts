@@ -147,7 +147,6 @@ export function createHealthMetricTransportDrain() {
     },
   };
 }
-
 /** Only an interrupted ordinary first pass can be resumed on real unlock.
  * Retry grants are owned and consumed by their original request, not this lane.
  * Drain already-issued SQL before rerunning an unfinished current scope. */
@@ -188,6 +187,11 @@ export function createHealthMetricProtectionContinuity(
   return {
     request,
     observeTransport: transports.observe,
+    cancelPending() {
+      ticket = undefined;
+      resume = false;
+      transports.interrupt();
+    },
     /** The first protected proof can find the gate already closed. A true
      * notification during that async proof may wake only this unfinished lane. */
     admissionClosed(shown?: HealthMetricReadState<unknown>) {

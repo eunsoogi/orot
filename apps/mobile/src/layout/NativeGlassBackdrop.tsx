@@ -10,6 +10,8 @@ import { appColors } from './appColors';
 
 type GlassProps = ViewProps & {
   readonly rectangularMaterial?: boolean;
+  /** Native Glass optical radius for a rectangular slot, not an ancestor mask. */
+  readonly roundedBoxCornerRadius?: number;
   /** Bottom taper of an otherwise fully covered rectangular header. */
   readonly taperedMaterialHeight?: number;
   /** Solid accessibility material must end before any content below the header. */
@@ -28,6 +30,7 @@ const NativeGlass =
 export function NativeGlassBackdrop({
   testID,
   rectangularMaterial,
+  roundedBoxCornerRadius,
   taperedMaterialHeight,
   solidTaperBottomInset,
   canvasColor,
@@ -36,6 +39,7 @@ export function NativeGlassBackdrop({
     <NativeGlass
       testID={testID}
       rectangularMaterial={rectangularMaterial}
+      roundedBoxCornerRadius={roundedBoxCornerRadius}
       taperedMaterialHeight={taperedMaterialHeight}
       solidTaperBottomInset={solidTaperBottomInset}
       canvasColor={canvasColor}
@@ -51,6 +55,10 @@ export function NativeGlassBackdrop({
         {
           backgroundColor: canvasColor ?? appColors.surface,
           bottom: solidTaperBottomInset ?? 0,
+          ...(roundedBoxCornerRadius !== undefined && {
+            borderRadius: roundedBoxCornerRadius,
+            borderCurve: 'continuous',
+          }),
         },
       ]}
     />

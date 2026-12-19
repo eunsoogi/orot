@@ -114,4 +114,50 @@ describe('readWorkoutPeriodHeartRate strict cohort contract', () => {
       }),
     ).resolves.toMatchObject({ status: 'available', mean: 120 });
   });
+
+  it('keeps the daily chart when compensated fractional mean rounds outside equal BPM bounds', async () => {
+    const measured = 96.4;
+    // Compensated native accumulation of these three equal quantities
+    // produces the rounded product below before division.
+    const nativeMean = (measured * 3) / 3;
+    expect(nativeMean).toBeGreaterThan(measured);
+    const zone = 'UTC';
+    const statistics = {
+      sampleCount: 3,
+      minimum: measured,
+      mean: nativeMean,
+      maximum: measured,
+    };
+    const day = { date: '2026-10-01', ...statistics };
+    const query = jest
+      .fn()
+      .mockResolvedValueOnce({
+        ...availableReply,
+        ...statistics,
+        timeZone: zone,
+        days: [day],
+      })
+      .mockResolvedValueOnce({
+        ...availableReply,
+        ...statistics,
+        timeZone: zone,
+        days: [{ ...day, mean: measured + 0.01 }],
+      })
+      .mockResolvedValueOnce({ status: 'emptyVisible' });
+    mockNativeModule.mockReturnValue({
+      queryWorkoutPeriodHeartRate: query,
+      cancelWorkoutPeriodHeartRate: jest.fn(),
+    });
+    const read = () =>
+      readWorkoutPeriodHeartRate(period, [], new AbortController().signal, {
+        timeZone: zone,
+      });
+    await expect(read()).resolves.toMatchObject({
+      status: 'available',
+      mean: measured,
+      days: [{ date: day.date, statistics: { ...statistics, mean: measured } }],
+    });
+    await expect(read()).resolves.not.toHaveProperty('days');
+    await expect(read()).resolves.toEqual({ status: 'emptyVisible' });
+  });
 });

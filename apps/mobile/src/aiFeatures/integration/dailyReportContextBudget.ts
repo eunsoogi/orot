@@ -64,15 +64,20 @@ export function assertDailyAnalysisContext(
     throw new AnalysisContextBudgetError();
 }
 
-/** Keep typed app and SDK context refusals separate from generic provider failures. */
-export function isDailyContextFailure(error: unknown) {
-  return (
-    error instanceof AnalysisContextBudgetError ||
-    (typeof error === 'object' &&
-      error !== null &&
-      'code' in error &&
-      error.code === 'context_limit')
-  );
+/** Only a later app budget refusal changes the stage token, not the outcome. */
+export class DailyReadContinuationBudgetError extends AnalysisContextBudgetError {}
+
+export function dailyReportBudgetBoundary(error: unknown) {
+  if (error instanceof DailyReadContinuationBudgetError) return 'continuation';
+  if (error instanceof AnalysisContextBudgetError) return 'admission';
+  if (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    error.code === 'context_limit'
+  )
+    return 'provider_context';
+  return undefined;
 }
 
 /** Carry private execution metadata without changing the model request consent snapshot. */

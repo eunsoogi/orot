@@ -219,6 +219,7 @@ async function syncCommonObservationChangesExclusive(
             now,
             assertCurrent,
             current: options.operationCurrent,
+            committedCurrent: options.committedWorkoutOwnerCurrent,
             recoveryRejection,
             anchorRecovery,
           }),

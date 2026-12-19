@@ -19,6 +19,7 @@ import {
 import { OverviewMetrics } from '../../routes/overview/OverviewMetrics';
 import { saveOverviewMetricSelection } from '../../routes/overview/metricSelection';
 import { notifyWorkoutImportCommitted } from '../workoutImportEvents';
+import { commitFixtureRecordsWorkoutWake } from '../testSupport/recordsObservedCommitFixture';
 import { workoutReadDiagnostics } from '../workoutReadDiagnostics';
 import { HealthRecordsLibraryScreen } from '../HealthRecordsLibraryScreen';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
@@ -125,7 +126,11 @@ test.each(['Overview', 'Records'] as const)(
           workoutCohortPolicy: 'exact-visible-native-cohort',
         }),
       );
-      await act(() => notifyWorkoutImportCommitted());
+      await act(async () => {
+        if (surface === 'Records')
+          await commitFixtureRecordsWorkoutWake(lane.repository, 'workouts');
+        else notifyWorkoutImportCommitted();
+      });
       // A bridge call count only proves dispatch, not that the new snapshot settled.
       const refreshed = await screen.findByLabelText(/121 BPM/);
       expect(refreshed).toBeVisible();
