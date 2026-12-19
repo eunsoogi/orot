@@ -1,6 +1,5 @@
 import { MealMenuItemSchema, type MealMenuItem } from '@orot/domain';
 import type { ManualNutritionReferenceSearch } from '../nutritionReference/manualNutritionReferenceSearch';
-import { foodSearchName } from '../nutritionReference/foodSearchName';
 import {
   ambiguousProductBrand,
   productLabelHintSeparator,
@@ -22,25 +21,30 @@ import { menuNameKey } from './mealMenuRecognitionResponse';
 import { printedMealCatalog } from './mealMenuCatalogPrintedLabel';
 import type { PrintedMealCatalogEvidence } from './mealMenuCatalogPrintedEvidence';
 import {
+  isColdMealCoffee,
   loadGenericLiquidCoffeeReferences,
   mealMenuCatalogAlternatives,
   mealMenuCatalogSearch,
   printedMealProductSearch,
 } from './mealMenuCatalogSearch';
 import { rankMealCatalog } from './mealMenuCatalogRanking';
+import type { MealFoodPersonalRanking } from './mealFoodPersonalRanking';
+import { resolveRankedMealMenu } from './mealMenuCatalogAllRanked';
 
 type MealCatalogReference = Pick<
   ManualNutritionReferenceSearch,
   'search' | 'searchSimilar'
->;
+> &
+  Partial<Pick<ManualNutritionReferenceSearch, 'dataVersion'>>;
 
 export type ResolveMealMenuCatalog = (
   names: readonly string[],
   current: () => boolean,
   hints?: Readonly<Record<string, string>>,
   prefer?: MenuExampleReference,
-  mode?: 'canonical-only' | 'printed-label',
+  mode?: 'canonical-only' | 'printed-label' | 'all-ranked',
   printedEvidence?: PrintedMealCatalogEvidence,
+  personal?: MealFoodPersonalRanking,
 ) => Promise<ReadonlyMap<string, MealMenuItem>>;
 
 function catalogServing(
@@ -53,17 +57,34 @@ function catalogServing(
     ? parsed.data
     : undefined;
 }
-const coldCoffee =
-  /^(?:아이스커피|커피아이스|냉커피|icedcoffee|coffeeiced|icecoffee)$/u;
 
 /** Match locally after the photo responder, storing the catalog's reference
  * serving rather than inferring the name, brand, recipe or quantity eaten. */
 export function createMealMenuCatalogResolver(
   openReference: () => Promise<MealCatalogReference>,
 ): ResolveMealMenuCatalog {
-  return async (names, current, hintByName, prefer, mode, printedEvidence) => {
+  return async (
+    names,
+    current,
+    hintByName,
+    prefer,
+    mode,
+    printedEvidence,
+    personal,
+  ) => {
     const matches = new Map<string, MealMenuItem>();
     if (!names.length || !current()) return matches;
+    if (mode === 'all-ranked') {
+      let opened: Promise<MealCatalogReference> | undefined;
+      return resolveRankedMealMenu(
+        () => (opened ??= Promise.resolve().then(openReference)),
+        names,
+        current,
+        hintByName,
+        printedEvidence,
+        personal,
+      );
+    }
     const reference = await openReference().catch(() => undefined);
     if (!reference && mode === 'printed-label' && printedEvidence)
       for (const name of names) printedEvidence.withhold(menuNameKey(name));
@@ -139,9 +160,7 @@ export function createMealMenuCatalogResolver(
       );
       if (!current()) break;
       const generic =
-        !brand &&
-        deferred !== 'bare-identity' &&
-        coldCoffee.test(foodSearchName(name))
+        !brand && deferred !== 'bare-identity' && isColdMealCoffee(name)
           ? await loadGenericLiquidCoffeeReferences(reference)
           : undefined;
       if (!current()) break;

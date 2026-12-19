@@ -17,7 +17,7 @@ test.each([
   '푸른샘 (블루베리 요구르트) 4개입',
   '푸른샘 (블루베리)요구르트',
 ] as const)(
-  'does not confuse an exact different package with a paired descriptor: %s',
+  'paired descriptors cannot replace the original exact strawberry All result: %s',
   async title => {
     const fixture = await printedMeal('registration', {
       reply: tagged,
@@ -29,7 +29,11 @@ test.each([
       await fixture.run();
       expect(fixture.packageLabelGroups).toHaveBeenCalledTimes(1);
       expect((await fixture.saved())?.meal.menuItems).toMatchObject([
-        { name: strawberry, foodRef: null, nutritionSource: null },
+        {
+          name: strawberry,
+          foodRef: { kind: 'official_db', code: 'blue-spring-original' },
+          nutrientsPerServing: { energyKcal: 27 },
+        },
       ]);
       expect(JSON.stringify(fixture.photo.requests)).not.toContain(title);
     } finally {
@@ -83,7 +87,7 @@ test('the same exact parenthesized official product still links', async () => {
   }
 });
 
-test('a verified representative locates a nonterminal class in an exact rival title', async () => {
+test('an exact rival representative cannot change the recognized strawberry result', async () => {
   const rival = '푸른샘 요구르트 블루베리';
   const fixture = await printedMeal('registration', {
     reply: tagged,
@@ -97,7 +101,11 @@ test('a verified representative locates a nonterminal class in an exact rival ti
   try {
     await fixture.run();
     expect((await fixture.saved())?.meal.menuItems).toMatchObject([
-      { name: strawberry, foodRef: null, nutritionSource: null },
+      {
+        name: strawberry,
+        foodRef: { kind: 'official_db', code: 'blue-spring-original' },
+        nutrientsPerServing: { energyKcal: 27 },
+      },
     ]);
   } finally {
     fixture.close();
@@ -136,7 +144,7 @@ test('sharing a catalog category and descriptor-only representative is not enoug
   }
 });
 
-test('a genuine possible nonterminal class rival cannot license an unobserved original SKU', async () => {
+test('a different printed flavor cannot displace an original-flavor All row', async () => {
   const fixture = await printedMeal('registration', {
     reply: '포테토칩 오리지널 [상표=농심]',
     labels: async () => ['농심 포테토칩 스위트콘맛'],
@@ -144,14 +152,18 @@ test('a genuine possible nonterminal class rival cannot license an unobserved or
   try {
     await fixture.run();
     expect((await fixture.saved())?.meal.menuItems).toMatchObject([
-      { name: '포테토칩 오리지널', foodRef: null, nutritionSource: null },
+      {
+        name: '포테토칩 오리지널',
+        foodRef: { kind: 'official_db', code: 'potato-original' },
+        nutrientsPerServing: { energyKcal: 150 },
+      },
     ]);
   } finally {
     fixture.close();
   }
 });
 
-test('an exact echoed package cannot choose among distinct matching official serving records', async () => {
+test('an unmeasured exact echo keeps the first true All tie and its own serving', async () => {
   const actual = '푸른샘 요구르트 (플레인)';
   const fixture = await printedMeal('registration', {
     reply: '푸른샘 요구르트 플레인 [상표=푸른샘]',
@@ -164,7 +176,13 @@ test('an exact echoed package cannot choose among distinct matching official ser
   try {
     await fixture.run();
     expect((await fixture.saved())?.meal.menuItems).toMatchObject([
-      { foodRef: null, nutritionSource: null },
+      {
+        foodRef: { kind: 'official_db', code: 'plain-first' },
+        servingAmount: 30,
+        servingUnit: 'g',
+        nutrientsPerServing: { energyKcal: 36 },
+        portion: 1,
+      },
     ]);
   } finally {
     fixture.close();

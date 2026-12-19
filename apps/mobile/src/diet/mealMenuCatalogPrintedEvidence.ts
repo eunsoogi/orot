@@ -27,6 +27,7 @@ export type DeferredPackageCheck = 'package-only' | 'bare-identity';
 export type PrintedMealCatalogEvidence = {
   readonly groups: readonly MealPhotoPackageLabelGroup[];
   readonly admittedPhotoIds?: readonly string[];
+  readonly signal?: AbortSignal;
   readonly withhold: (nameKey: string, scope?: DeferredPackageCheck) => void;
   readonly withholdDishTie?: (nameKey: string) => void;
   readonly deferredPackageChecks?: ReadonlyMap<string, DeferredPackageCheck>;

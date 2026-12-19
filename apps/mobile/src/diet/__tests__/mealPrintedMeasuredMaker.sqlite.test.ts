@@ -1,5 +1,9 @@
 import '../testSupport/mockMealPhotoNative';
-import { printedMeal } from '../testSupport/printedMealCatalogFixture';
+import { keywordNutritionScorer } from '../../nutritionReference/manualNutritionSimilarityScoring';
+import {
+  printedMeal,
+  searchPrintedFixtureFoods,
+} from '../testSupport/printedMealCatalogFixture';
 import { mealFoodPortionLabel } from '../mealFoodDisplay';
 
 const name = '비타500A.C.E';
@@ -52,18 +56,6 @@ const knownMl = {
   unit: 'ml',
   kcal: 40,
 };
-const knownLarge = {
-  code: 'sterile-vita-200ml',
-  serving: 160,
-  unit: 'ml',
-  kcal: 96,
-};
-const knownGrams = {
-  code: 'sterile-vita-100g',
-  serving: 70,
-  unit: 'g',
-  kcal: 56,
-};
 
 describe.each(['manual', 'registration'] as const)(
   '%s measured retail siblings',
@@ -73,42 +65,36 @@ describe.each(['manual', 'registration'] as const)(
         'confirmed maker + normalized 100 mL typography',
         [label('１００㎖')],
         catalog,
-        knownMl,
       ],
-      ['confirmed maker + 200 mL', [label('200 mL')], catalog, knownLarge],
+      ['confirmed maker + 200 mL', [label('200 mL')], catalog],
       [
-        'confirmed maker + same digits in grams',
+        'confirmed maker and grams do not override All order',
         [label('100g')],
         catalog,
-        knownGrams,
       ],
-      [
-        'already supported bare measured label',
-        [name + ' 100mL'],
-        catalog,
-        knownMl,
-      ],
+      ['already supported bare measured label', [name + ' 100mL'], catalog],
       [
         'one matching measured label plus unrelated text',
         ['분리 배출', label('100mL')],
         catalog,
-        knownMl,
       ],
-      ['no size printed', [label('').trim()], catalog, null],
       [
-        'two possible physical packages',
+        'no size printed uses the first true All tie',
+        [label('').trim()],
+        catalog,
+      ],
+      [
+        'two possible physical packages leave All tie order unchanged',
         [label('100mL'), label('200mL')],
         catalog,
-        null,
       ],
       [
-        'same digits do not imply same unit',
+        'a gram cue does not remove tied volume candidates',
         [label('100g')],
         catalog.slice(0, 2),
-        null,
       ],
       [
-        'conflicting raw nutrition for the same exact package',
+        'two matching package weights preserve stable order and missing fiber',
         [label('100mL')],
         [
           ...catalog,
@@ -126,30 +112,38 @@ describe.each(['manual', 'registration'] as const)(
             16,
           ],
         ],
-        null,
       ],
-    ] as const)('%s', async (_title, labels, extraProducts, expected) => {
+    ] as const)('%s', async (_title, labels, extraProducts) => {
       const run = await printedMeal(trigger, {
         reply: name,
         labels: async () => labels,
         extraProducts,
       });
       try {
+        const offered = (await searchPrintedFixtureFoods(run, name)).flatMap(
+          row => (row.kind === 'public' ? [row.food] : []),
+        );
+        expect(offered[0]?.code).toBe(knownMl.code);
+        const rank = keywordNutritionScorer(name, offered);
+        const first = rank(offered[0]!).score;
+        expect(first).toBeGreaterThan(0);
+        expect(offered.map(row => rank(row).score)).toEqual(
+          offered.map(() => first),
+        );
         await run.run();
         const item = (await run.saved())!.meal.menuItems.at(-1)!;
         expect(item).toMatchObject({
           portion: 1,
-          foodRef: expected
-            ? {
-                kind: 'official_db',
-                code: expected.code,
-                dataVersion: 'kr-food-2099-01-01',
-              }
-            : null,
-          nutritionSource: expected ? 'official_db' : null,
-          servingAmount: expected?.serving ?? null,
-          servingUnit: expected?.unit ?? null,
-          nutrientsPerServing: { energyKcal: expected?.kcal ?? null },
+          name,
+          foodRef: {
+            kind: 'official_db',
+            code: knownMl.code,
+            dataVersion: 'kr-food-2099-01-01',
+          },
+          nutritionSource: 'official_db',
+          servingAmount: knownMl.serving,
+          servingUnit: knownMl.unit,
+          nutrientsPerServing: { energyKcal: knownMl.kcal, fiberG: null },
         });
         expect(item.enteredQuantity).toBeUndefined();
         expect(mealFoodPortionLabel(item)).toBe('1인분');
@@ -178,8 +172,11 @@ describe.each(['manual', 'registration'] as const)(
         const item = (await run.saved())!.meal.menuItems.at(-1)!;
         expect(item).toMatchObject({
           portion: 1,
-          foodRef: null,
-          nutrientsPerServing: { energyKcal: null },
+          name,
+          foodRef: { kind: 'official_db', code: knownMl.code },
+          servingAmount: knownMl.serving,
+          servingUnit: 'ml',
+          nutrientsPerServing: { energyKcal: knownMl.kcal, fiberG: null },
         });
         expect(item.enteredQuantity).toBeUndefined();
         expect(mealFoodPortionLabel(item)).toBe('1인분');

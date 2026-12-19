@@ -6,6 +6,7 @@ import {
 import { readMeal } from '@orot/storage';
 import { createMealMenuCatalogResolver } from '../mealMenuCatalog';
 import { manualMenuItem } from '../mealEdits';
+import { localPackagedFoodReference } from '../testSupport/localPackagedFoodReference';
 import { recognitionTarget } from '../mealMenuRecognitionGate';
 import {
   fakePhotoInput,
@@ -26,9 +27,12 @@ const agree = (photo: ReturnType<typeof fakePhotoInput>) =>
   f.consent.grant(recognitionTarget(photo.input));
 const stored = async (id: string) => (await readMeal(f.database, id))!;
 
-test('photo menus link the best valid catalog reference while unrelated results and edits stay untouched', async () => {
+test('the shared All result supplies the original reference serving without inventing a recorded amount', async () => {
   const existing = { ...manualMenuItem('기존 메뉴'), portion: 0.5 };
   await f.addMeal('catalog', { menu: [existing] });
+  // These same-title rows declare different units; neither the photo nor a
+  // typed serving supplies a reliable unit tie-break. Preserve the winner's
+  // own catalog unit without inferring what the person actually ate.
   const roll = officialDish('김밥', '100g', '230g', 100, {
     code: 'D101-synthetic',
   });
@@ -91,22 +95,22 @@ test('photo menus link the best valid catalog reference while unrelated results 
     nameSource: 'ai',
     nutritionSource: 'official_db',
     portion: 1,
-    servingAmount: 230,
-    servingUnit: 'g',
+    servingAmount: 168.32,
+    servingUnit: 'ml',
     foodRef: {
       kind: 'official_db',
-      code: roll.code,
+      code: 'D501-synthetic',
       dataVersion: roll.dataVersion,
     },
-    nutrientsPerServing: { energyKcal: 230, fatG: 0, proteinG: null },
+    nutrientsPerServing: { energyKcal: 269.31, fatG: 0, proteinG: null },
   });
   expect(items[2]).toMatchObject({
-    name: '아이스 커피',
+    name: '아이스아메리카노',
     nameSource: 'ai',
-    servingAmount: 240,
+    servingAmount: 300,
     servingUnit: 'ml',
-    foodRef: { kind: 'official_db', code: coffee.code },
-    nutrientsPerServing: { energyKcal: 12 },
+    foodRef: { kind: 'official_db', code: 'synthetic-아이스아메리카노' },
+    nutrientsPerServing: { energyKcal: 15 },
   });
   expect(items[3]).toMatchObject({
     name: '샐러드 (소스별도)',
@@ -114,6 +118,9 @@ test('photo menus link the best valid catalog reference while unrelated results 
     nutritionSource: 'official_db',
     nutrientsPerServing: { energyKcal: 30 },
   });
+  expect(items.slice(1).every(item => item.enteredQuantity === undefined)).toBe(
+    true,
+  );
   expect(search).toHaveBeenCalledWith('김밥', { limit: 30 });
   await expect(
     run(photo, ['catalog'], { resolveCatalog }),
@@ -161,7 +168,7 @@ test('cancelling a pending catalog lookup leaves the menu and recognition state 
   expect((await stored('retired')).menuRecognition).toBeNull();
 });
 
-test('cold coffee excludes unrelated products and a flavor can fall back to its generic drink', async () => {
+test('an empty real cold-coffee result stays unlinked and a lexical fallback can use a generic drink', async () => {
   await f.addMeal('unmatched');
   await f.addMeal('qualified');
   const generic = officialDish('커피', '100ml', '240ml', 5, {
@@ -169,25 +176,22 @@ test('cold coffee excludes unrelated products and a flavor can fall back to its 
     representative: '액상커피',
     category: '음료류',
   });
-  const resolveRejected = createMealMenuCatalogResolver(async () => ({
-    search: async () => [
-      { ...generic, manufacturer: '합성 브랜드' },
-      { ...generic, name: '아이스아메리카노', kind: 'dish' },
-      { ...generic, name: '커피(타먹는커피)', kind: 'dish' },
-      {
-        ...generic,
-        name: '커피맛 빙과',
-        representativeName: '빙과',
-        category: '빙과류',
-      },
-    ],
-  }));
-  const photo = fakePhotoInput(() => text('아이스 커피'));
-  await agree(photo);
-  await run(photo, ['unmatched'], { resolveCatalog: resolveRejected });
-  expect((await stored('unmatched')).meal.menuItems).toEqual([
-    { ...manualMenuItem('아이스 커피'), nameSource: 'ai' },
+  const reference = localPackagedFoodReference(undefined, [
+    ['unrelated-powder', '타먹는 가루 커피', null, 14000, 2, '300g', '30g'],
+    ['unrelated-dessert', '카페향 얼음과자', 3, 18000, 2, '100g', '30g'],
   ]);
+  const photo = fakePhotoInput(() => text('아이스 커피'));
+  try {
+    await agree(photo);
+    await run(photo, ['unmatched'], {
+      resolveCatalog: createMealMenuCatalogResolver(reference.open),
+    });
+    expect((await stored('unmatched')).meal.menuItems).toEqual([
+      { ...manualMenuItem('아이스 커피'), nameSource: 'ai' },
+    ]);
+  } finally {
+    reference.close();
+  }
   const narrowed = fakePhotoInput(() => text('아이스 커피 (바닐라)'));
   await agree(narrowed);
   const openReference = jest.fn(async () => ({

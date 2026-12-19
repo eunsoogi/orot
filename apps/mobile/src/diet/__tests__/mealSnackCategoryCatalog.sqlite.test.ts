@@ -36,6 +36,7 @@ async function independentPhotoWorkflow(args: {
       store: f.store,
       photos: f.photoSource,
       resolveCatalog: createMealMenuCatalogResolver(async () => ({
+        ...raw,
         search: async (query, options) => {
           searched.push(query);
           if (args.revokeDuringLookup) deopt.current = false;

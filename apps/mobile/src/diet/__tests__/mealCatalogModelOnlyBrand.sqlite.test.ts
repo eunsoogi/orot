@@ -68,7 +68,7 @@ describe.each(['registration', 'manual'] as const)(
       'ambiguous model tags',
       'unknown catalog proof',
     ] as const)(
-      'does not open an unqualified cross-maker fallback on %s',
+      'uses the visible All candidate without fabricating print authority (%s)',
       async mode => {
         const rival = '달빛뜰 검증두부';
         const props =
@@ -92,8 +92,15 @@ describe.each(['registration', 'manual'] as const)(
         });
         try {
           await fixture.run();
+          const unavailable = mode === 'unknown catalog proof';
           expect((await fixture.saved())!.meal.menuItems).toMatchObject([
-            { name, foodRef: null, nutrientsPerServing: { energyKcal: null } },
+            {
+              name,
+              foodRef: unavailable
+                ? null
+                : { kind: 'official_db', code: best[0] },
+              nutrientsPerServing: { energyKcal: unavailable ? null : 21.6 },
+            },
           ]);
         } finally {
           fixture.close();
@@ -101,7 +108,7 @@ describe.each(['registration', 'manual'] as const)(
       },
     );
 
-    test('does not substitute when the food title already identifies a different catalog maker', async () => {
+    test('ignores a conflicting model tag when the explicit title leads the shared All result', async () => {
       const concreteTitle = '달빛뜰 검증두부';
       const fixture = await printedMeal(trigger, {
         reply: concreteTitle + ' [상표=가짜상표]',
@@ -113,8 +120,8 @@ describe.each(['registration', 'manual'] as const)(
         expect((await fixture.saved())!.meal.menuItems).toMatchObject([
           {
             name: concreteTitle,
-            foodRef: null,
-            nutrientsPerServing: { energyKcal: null },
+            foodRef: { kind: 'official_db', code: 'literal-actual-maker' },
+            nutrientsPerServing: { energyKcal: 27.6 },
           },
         ]);
       } finally {
@@ -122,7 +129,7 @@ describe.each(['registration', 'manual'] as const)(
       }
     });
 
-    test('removes an unsupported brand only when a bare product is exact, not just a similar product with the tagged brand', async () => {
+    test('links the stronger bare-query result without rewriting the recognized label', async () => {
       const fixture = await printedMeal(trigger, {
         reply: tagged('푸른샘'),
         extraProducts: [weak, alternate],
@@ -131,7 +138,11 @@ describe.each(['registration', 'manual'] as const)(
       try {
         await fixture.run();
         expect((await fixture.saved())!.meal.menuItems).toMatchObject([
-          { name, foodRef: null, nutrientsPerServing: { energyKcal: null } },
+          {
+            name,
+            foodRef: { kind: 'official_db', code: alternate[0] },
+            nutrientsPerServing: { energyKcal: 25.8 },
+          },
         ]);
       } finally {
         fixture.close();
@@ -164,12 +175,12 @@ describe.each(['registration', 'manual'] as const)(
     });
 
     test.each([
-      ['equivalent rows', 100, 7200, 21.6],
-      ['different package weights', 200, 7200, null],
-      ['different nutrition', 100, 15000, null],
+      ['equivalent rows', 100, 7200],
+      ['different package weights', 200, 7200],
+      ['different nutrition', 100, 15000],
     ] as const)(
-      'handles tied exact references with %s without inventing a SKU',
-      async (_case, weight, kcal, expected) => {
+      'uses the first tied All reference despite %s',
+      async (_case, weight, kcal) => {
         const fixture = await printedMeal(trigger, {
           reply: tagged('가짜상표'),
           extraProducts: [
@@ -185,19 +196,15 @@ describe.each(['registration', 'manual'] as const)(
             {
               name,
               portion: 1,
-              nutrientsPerServing: { energyKcal: expected },
+              foodRef: {
+                kind: 'official_db',
+                code: 'same-measure-has-maker-one',
+              },
+              servingAmount: 30,
+              servingUnit: 'g',
+              nutrientsPerServing: { energyKcal: 21.6 },
             },
           ]);
-          const foodRef = items[0]?.foodRef;
-          if (expected !== null) {
-            expect(foodRef?.kind).toBe('official_db');
-            expect([
-              'same-measure-has-maker-one',
-              'same-measure-has-maker-two',
-            ]).toContain(foodRef?.kind === 'official_db' ? foodRef.code : null);
-          } else {
-            expect(foodRef).toBeNull();
-          }
           expect(mealFoodPortionLabel(items[0]!)).toBe('1인분');
         } finally {
           fixture.close();

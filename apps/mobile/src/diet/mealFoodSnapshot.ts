@@ -1,4 +1,9 @@
 import {
+  calculateMealFoodAmount,
+  hasLegacyMealShareMismatch,
+  initialMealFoodAmount,
+} from './mealFoodPortion';
+import {
   emptyMealNutrients,
   MEAL_LIMITS,
   MEAL_NUTRIENT_KEYS,
@@ -91,6 +96,12 @@ function publicServing(food: NutritionReferenceFood): Serving & {
   return { ...servingFields(basis), nutrientsPerServing: original };
 }
 
+/** Local recognition carries the winning row's canonical name for exact deduplication.
+ * The completion step consumes it; it is never part of the saved menu item. */
+export type MealMenuCatalogMatch = MealMenuItem & {
+  readonly catalogName?: string;
+};
+
 /** Make the saved item independent of edits, deletes, and later public DB updates. */
 export function mealFoodSnapshot(result: MealFoodSearchResult): MealMenuItem {
   const { food } = result;
@@ -172,4 +183,50 @@ export function hasLinkableMealFoodNutrition(item: MealMenuItem): boolean {
     item.nutritionSource !== null &&
     MEAL_NUTRIENT_KEYS.some(key => item.nutrientsPerServing[key] !== null)
   );
+}
+
+/** Attach the reference serving and nutrition without touching what the
+ * person already named, measured, or apportioned for this meal. */
+export function linkMealFoodSnapshot(
+  previous: MealMenuItem,
+  snapshot: MealMenuItem,
+): MealMenuItem | null {
+  const { name, nameSource, enteredQuantity } = previous;
+  let { portion, sharePeople, shareTotal } = previous;
+  if (enteredQuantity && enteredQuantity.unit !== 'servings') {
+    // A reference can rebase a recorded amount only in its exact dimension.
+    if (
+      snapshot.servingUnit !== enteredQuantity.unit ||
+      (previous.servingUnit !== null &&
+        previous.servingUnit !== enteredQuantity.unit) ||
+      hasLegacyMealShareMismatch(previous)
+    )
+      return null;
+    const draft = initialMealFoodAmount(previous);
+    if (previous.servingAmount !== null) {
+      const prior = calculateMealFoodAmount(previous, draft, sharePeople);
+      if (
+        !prior ||
+        prior.portion !== portion ||
+        prior.sharePeople !== sharePeople ||
+        prior.shareTotal !== shareTotal
+      )
+        return null;
+    } else if (sharePeople !== null || shareTotal !== null) {
+      // No original serving explains a historical split without a denominator.
+      return null;
+    }
+    const compatible = calculateMealFoodAmount(snapshot, draft, sharePeople);
+    if (!compatible) return null;
+    ({ portion, sharePeople, shareTotal } = compatible);
+  }
+  return {
+    ...snapshot,
+    name,
+    nameSource,
+    portion,
+    sharePeople,
+    shareTotal,
+    ...(enteredQuantity ? { enteredQuantity } : {}),
+  };
 }

@@ -4,7 +4,6 @@ import type { NutritionReferenceFood } from '../nutritionReference/nutritionRefe
 import { catalogSimilarity } from './mealMenuCatalogSimilarity';
 import {
   comparablePrintedLabelField as comparableLabelField,
-  compatibleVerifiedRetailFiber,
   conflictsPrintedProductSigns,
   printedRetailTitleKey,
   samePrintedReferenceFacts,
@@ -89,7 +88,6 @@ export function mostSimilarCompatiblePrintedProduct(
   foods: readonly NutritionReferenceFood[],
   printedLabel = recognized,
   authority?: 'verified-package' | 'verified-maker-title' | 'explicit-maker',
-  permitsMissingFiber?: (food: NutritionReferenceFood) => boolean,
 ): NutritionReferenceFood | undefined {
   const first = foods[0];
   if (!first) return;
@@ -99,7 +97,7 @@ export function mostSimilarCompatiblePrintedProduct(
   const makers = new Set<string>();
   let best: NutritionReferenceFood | undefined;
   let bestScore = 0;
-  let top: NutritionReferenceFood[] = [];
+  let conflictingReferences = false;
   for (const food of foods) {
     const maker = printedLabelKey(printedManufacturer(food.manufacturer) ?? '');
     if (
@@ -119,21 +117,14 @@ export function mostSimilarCompatiblePrintedProduct(
     if (score > bestScore) {
       best = food;
       bestScore = score;
-      top = [food];
+      conflictingReferences = false;
     } else if (score === bestScore && best) {
-      top.push(food);
-      if (food.code < best.code) best = food;
+      if (!samePrintedReferenceFacts(food, best)) conflictingReferences = true;
+      else if (food.code < best.code) best = food;
     }
   }
-  if (!best || (!corroborated && makers.size < 2)) return;
-  const winner = best;
-  if (
-    top.every(food => samePrintedReferenceFacts(food, winner)) ||
-    (permitsMissingFiber &&
-      top.every(permitsMissingFiber) &&
-      compatibleVerifiedRetailFiber(top))
-  )
-    return winner;
+  const eligibleMakers = corroborated || makers.size > 1;
+  return eligibleMakers && !conflictingReferences ? best : undefined;
 }
 /** Deduplicate the bounded local queries within this one completed photo
  * request only. No labels or results are persisted or used by another run. */

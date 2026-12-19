@@ -20,10 +20,9 @@ import {
 import {
   choosePrintedPackageCandidate,
   exactMeasuredPrintedPackage,
-  printedPackageAuthority,
+  namedPackageLabel,
   printedPackageCandidate,
   printedMakerCandidateQualifier,
-  printedFiber,
 } from './mealMenuCatalogPrintedPackageLookup';
 import {
   resolveDetachedModelBrand,
@@ -31,6 +30,7 @@ import {
   barePrintFallback,
   type PrintedMealCatalogEvidence,
 } from './mealMenuCatalogPrintedEvidence';
+
 type PrintedCatalogResult =
   NutritionReferenceFood | 'ambiguous' | 'bare-identity' | undefined;
 async function uniqueMealProductFromPrintedLabel(
@@ -46,7 +46,6 @@ async function uniqueMealProductFromPrintedLabel(
   const printed = printedLabelForFood(anchor, evidence.groups);
   if (!printed || printed === 'ambiguous') return printed;
   const minimumLength = confirmedClaim ? 2 : anchor.length;
-  const fiber = printedFiber(printed.label, evidence, confirmedClaim);
   const matchesAnchor = (food: NutritionReferenceFood) =>
     matchesPrintedRecognitionAnchor(recognized, anchor, food);
   const qualify = printedMakerCandidateQualifier(
@@ -54,6 +53,11 @@ async function uniqueMealProductFromPrintedLabel(
     confirmedClaim,
     claimedMaker,
   );
+  // An unqualified bare echo still belongs to ordinary catalog ranking.
+  const authority = (foods: readonly NutritionReferenceFood[]) =>
+    foods.some(food => namedPackageLabel(printed.label, food))
+      ? ('verified-package' as const)
+      : undefined;
   if (printed.measured) {
     const measured = await exactMeasuredPrintedPackage(
       printed.label,
@@ -74,11 +78,7 @@ async function uniqueMealProductFromPrintedLabel(
         qualified.rows,
         printed.label,
         qualified.verified ||
-          printedPackageAuthority(
-            printed.label,
-            candidates.map(item => item.comparable),
-          ),
-        fiber,
+          authority(candidates.map(item => item.comparable)),
       ) ?? 'ambiguous'
     );
   }
@@ -101,7 +101,6 @@ async function uniqueMealProductFromPrintedLabel(
         qualified.rows,
         printed.label,
         qualified.verified,
-        fiber,
       ) ?? 'ambiguous'
     );
   let best: NutritionReferenceFood | undefined = candidates[0];
@@ -115,8 +114,7 @@ async function uniqueMealProductFromPrintedLabel(
             recognized,
             candidates,
             printed.label,
-            printedPackageAuthority(printed.label, candidates),
-            fiber,
+            authority(candidates),
           )
         : undefined;
     if (!best) return 'ambiguous';
@@ -127,6 +125,7 @@ async function uniqueMealProductFromPrintedLabel(
     ? best
     : barePrintFallback(best, printed.label, evidence, search, current);
 }
+
 /** Verify visual claims before model hints, ordinary matching or history
  * can attach nutrition. No local label changes a manually recorded item. */
 export async function printedMealCatalog(

@@ -1,12 +1,9 @@
-import { optionalNativeModule } from '../../native/requireNativeModule';
 import { manualMenuItem } from '../mealEdits';
-import { nativeMealMenuRecognitionPhotos } from '../mealMenuRecognitionPhotos';
 import { packageLabelGroupsFixture } from '../testSupport/packageLabelGroupsFixture';
-import { printedMeal } from '../testSupport/printedMealCatalogFixture';
-
-jest.mock('../../native/requireNativeModule', () => ({
-  optionalNativeModule: jest.fn(),
-}));
+import {
+  printedMeal,
+  searchPrintedFixtureFoods,
+} from '../testSupport/printedMealCatalogFixture';
 
 const claimed = '서울우유요구르트';
 const visible = '빙그레 바나나맛우유';
@@ -73,7 +70,7 @@ test.each([
   ['separate maker and product lines', [['빙그레', '바나나맛우유']]],
   ['multiple exact packages in the same photo', [[visible, '빙그레 크림빵']]],
 ] as const)(
-  'does not assign an unproved SKU when there is %s',
+  'keeps the original All lookup without using unproved package evidence: %s',
   async (_case, labels) => {
     const fixture = await printedMeal('registration', {
       reply: claimed,
@@ -89,9 +86,12 @@ test.each([
       expect((await fixture.saved())?.meal.menuItems).toMatchObject([
         {
           name: claimed,
-          foodRef: null,
-          nutritionSource: null,
-          nutrientsPerServing: { energyKcal: null },
+          foodRef: { kind: 'official_db', code: rows[0][0] },
+          nutritionSource: 'official_db',
+          nutrientsPerServing: { energyKcal: 39 },
+          servingAmount: 30,
+          servingUnit: 'g',
+          portion: 1,
         },
       ]);
     } finally {
@@ -100,61 +100,81 @@ test.each([
   },
 );
 
-test('the verified retail title is saved without choosing between authoritative package sizes or manufacturer records', async () => {
+test('the verified title links the first All tie without treating either package size as a serving', async () => {
   const retailMilk = '빙그레 바나나맛 우유';
   const fixture = await printedMeal('registration', {
     reply: claimed,
     extraProducts: [
-      ['catalog-milk-960', retailMilk, 9, 8700, 2, '960ml', '200ml'],
-      ['catalog-milk-240', retailMilk, 11, 8700, 2, '240ml', '200ml'],
-      ['catalog-milk-other-240', retailMilk, 9, 8700, 2, '240ml', '200ml'],
+      [
+        'catalog-milk-960',
+        retailMilk,
+        9,
+        8700,
+        2,
+        '960ml',
+        '200ml',
+        undefined,
+        undefined,
+        null,
+        16,
+      ],
+      [
+        'catalog-milk-240',
+        retailMilk,
+        11,
+        8700,
+        2,
+        '240ml',
+        '200ml',
+        undefined,
+        undefined,
+        null,
+        16,
+      ],
+      [
+        'catalog-milk-other-240',
+        retailMilk,
+        9,
+        8700,
+        2,
+        '240ml',
+        '200ml',
+        undefined,
+        undefined,
+        null,
+        16,
+      ],
       ['catalog-yogurt-oem', claimed, 6, 5400],
       ['catalog-yogurt-maker', '서울우유 요구르트', 12, 6900],
     ],
     labels: async () => ['빙그레바나나맛우유'],
   });
   try {
+    expect(
+      (await searchPrintedFixtureFoods(fixture, retailMilk))[0],
+    ).toMatchObject({
+      food: { code: 'catalog-milk-960', foodWeight: '960ml' },
+    });
     await fixture.run();
-    expect((await fixture.saved())?.meal.menuItems).toMatchObject([
+    const items = (await fixture.saved())?.meal.menuItems;
+    expect(items).toMatchObject([
       {
         name: retailMilk,
         nameSource: 'ai',
-        foodRef: null,
-        nutritionSource: null,
-        nutrientsPerServing: { energyKcal: null },
+        foodRef: { kind: 'official_db', code: 'catalog-milk-960' },
+        nutritionSource: 'official_db',
+        nutrientsPerServing: { energyKcal: 174 },
+        servingAmount: 200,
+        servingUnit: 'ml',
+        portion: 1,
       },
     ]);
+    expect(items?.[0]?.enteredQuantity).toBeUndefined();
   } finally {
     fixture.close();
   }
 });
-
-test('the stock JS adapter obtains local proof for the actually approved photo through the native relay', async () => {
-  const nativeRead = jest.fn(async (ids: readonly string[]) =>
-    packageLabelGroupsFixture(ids, [[visible]]),
-  );
-  jest
-    .mocked(optionalNativeModule)
-    .mockReturnValue({ readCleanPackageLabelGroups: nativeRead });
-  const fixture = await printedMeal('manual', {
-    reply: claimed,
-    extraProducts: rows,
-    groups: async ids =>
-      (await nativeMealMenuRecognitionPhotos.packageLabelGroups?.(ids)) ?? [],
-  });
-  try {
-    await fixture.run();
-    expect(nativeRead).toHaveBeenCalledWith([fixture.added.photos[0]!.id]);
-    expect((await fixture.saved())?.meal.menuItems).toMatchObject([
-      { name: visible, foodRef: { code: 'exact-visible-banana-milk' } },
-    ]);
-  } finally {
-    jest.mocked(optionalNativeModule).mockReset();
-    fixture.close();
-  }
-});
-
-test('a group for another photo never supplies nutrition or a replacement title', async () => {
+test('a group for another photo cannot replace the original All query or display', async () => {
   const fixture = await printedMeal('registration', {
     reply: claimed,
     extraProducts: rows,
@@ -165,7 +185,11 @@ test('a group for another photo never supplies nutrition or a replacement title'
   try {
     await fixture.run();
     expect((await fixture.saved())?.meal.menuItems).toMatchObject([
-      { name: claimed, foodRef: null },
+      {
+        name: claimed,
+        foodRef: { kind: 'official_db', code: rows[0][0] },
+        nutrientsPerServing: { energyKcal: 39 },
+      },
     ]);
   } finally {
     fixture.close();
@@ -203,39 +227,3 @@ test('an actual matching package is not replaced by a different package in the s
     fixture.close();
   }
 });
-
-test.each(['manual', 'registration'] as const)(
-  'retains the detected Korean title without nutrition when the native label proof is incomplete on %s',
-  async trigger => {
-    const nativeRead = jest.fn(async (ids: readonly string[]) => [
-      { photoId: ids[0], complete: false, lines: [visible] },
-    ]);
-    jest
-      .mocked(optionalNativeModule)
-      .mockReturnValue({ readCleanPackageLabelGroups: nativeRead });
-    const fixture = await printedMeal(trigger, {
-      reply: claimed,
-      extraProducts: rows,
-      groups: async ids =>
-        (await nativeMealMenuRecognitionPhotos.packageLabelGroups?.(ids)) ?? [],
-    });
-    try {
-      await fixture.run();
-      expect(nativeRead).toHaveBeenCalledWith([fixture.added.photos[0]!.id]);
-      expect((await fixture.saved())?.meal.menuItems).toMatchObject([
-        {
-          name: claimed,
-          foodRef: null,
-          nutritionSource: null,
-          portion: 1,
-          servingLabel: '1인분',
-          nutrientsPerServing: { energyKcal: null },
-        },
-      ]);
-      expect(JSON.stringify(fixture.photo.requests)).not.toContain(visible);
-    } finally {
-      jest.mocked(optionalNativeModule).mockReset();
-      fixture.close();
-    }
-  },
-);

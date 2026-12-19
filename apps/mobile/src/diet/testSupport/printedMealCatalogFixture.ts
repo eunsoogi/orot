@@ -5,6 +5,7 @@ import { appleImageInputFixture } from '../../providers/apple/testSupport/appleI
 import { createDietMenuAnalysisPorts } from '../dietMenuAnalysisPorts';
 import { createMealMenuCatalogResolver } from '../mealMenuCatalog';
 import { manualMenuItem } from '../mealEdits';
+import { searchMealFoods } from '../mealFoodSearch';
 import { recognitionTarget } from '../mealMenuRecognitionGate';
 import { agreeToMealMenuAutoAnalysis } from '../mealMenuAutoAnalysisSetting';
 import type { MealPhotoPackageLabelGroup } from '../mealPhotoPackageEvidence';
@@ -110,4 +111,16 @@ export async function printedMeal(
     close();
     throw error;
   }
+}
+
+/** Observe All's real official rows before or after a fixture completes. */
+export function searchPrintedFixtureFoods(
+  fixture: Awaited<ReturnType<typeof printedMeal>>,
+  query: string,
+) {
+  return searchMealFoods(
+    { listCustomFoods: async () => [], openReference: fixture.openReference },
+    query,
+    'all',
+  );
 }

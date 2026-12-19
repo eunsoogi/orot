@@ -6,6 +6,7 @@ import {
   stripMenuPromotion,
 } from './mealMenuRecognitionIdentity';
 import { productLabelHintSeparator } from './mealMenuCatalogLabel';
+import { recognizedMenuNames } from './mealRecognizedSnackAliases';
 import {
   isPrintedMenuInitialism,
   startsMenuProse,
@@ -235,14 +236,7 @@ export function parseMealMenuRecognitionReply(
     if (read.catalogHint) catalogHints.set(read.name, read.catalogHint);
     names.push(read.name);
   }
-  if (names.length)
-    return {
-      status: 'names',
-      names,
-      ...(catalogHints.size
-        ? { catalogHints: Object.fromEntries(catalogHints) }
-        : {}),
-    };
+  if (names.length) return recognizedMenuNames(names, catalogHints);
   return prose === lines.length
     ? { status: 'not_found' }
     : { status: 'invalid_response' };

@@ -31,9 +31,8 @@ async function boundedLocalEvidence<T>(
   }
 }
 
-/** The provider reply and prompt stay unchanged. Device-only printed labels can
- * corroborate a recognized food's exact catalog product before fuzzy retrieval.
- * History may refine one name, but only the current catalog supplies nutrition. */
+/** The same ranked public search supplies official nutrition for both entry
+ * points. Existing local photo evidence can refine only the query text. */
 export async function completeMealMenuReply(
   input: MealMenuRecognitionInput,
   meal: StoredMeal,
@@ -60,6 +59,7 @@ export async function completeMealMenuReply(
   const printedEvidence = {
     groups: groups ?? [],
     admittedPhotoIds: sent.ids,
+    signal: input.signal,
     withhold: (key: string, scope?: DeferredPackageCheck) => {
       if (scope) deferredPackageChecks.set(key, scope);
       else withheld.add(key);
@@ -69,10 +69,45 @@ export async function completeMealMenuReply(
       dishTies.add(key);
     },
   };
-  const printed =
-    readPackageLabels && names.length && sent.ids.length && current()
+  // This local read follows the model reply and never becomes a prompt input.
+  const rankedPersonal =
+    names.length &&
+    resolveCatalog &&
+    current() &&
+    input.store.preparePersonalRanking
+      ? await input.store.preparePersonalRanking().catch(() => null)
+      : undefined;
+  if (rankedPersonal === null)
+    for (const name of names) withheld.add(menuNameKey(name));
+  const catalog =
+    names.length && current() && rankedPersonal !== null
       ? await resolveCatalog?.(
           names,
+          current,
+          hints,
+          undefined,
+          'all-ranked',
+          printedEvidence,
+          rankedPersonal,
+        ).catch(() => {
+          for (const name of names) withheld.add(menuNameKey(name));
+          return undefined;
+        })
+      : undefined;
+  // Legacy local evidence is checked only where the common public search did
+  // not link a row. It can keep an existing private fallback restricted, not
+  // choose or deny an official candidate.
+  const unresolved = names.filter(name => !catalog?.has(menuNameKey(name)));
+  const privatelyEligible = unresolved.filter(
+    name => !withheld.has(menuNameKey(name)),
+  );
+  const printed =
+    readPackageLabels &&
+    privatelyEligible.length &&
+    sent.ids.length &&
+    current()
+      ? await resolveCatalog?.(
+          privatelyEligible,
           current,
           hints,
           undefined,
@@ -80,14 +115,14 @@ export async function completeMealMenuReply(
           printedEvidence,
         ).catch(() => undefined)
       : undefined;
-  const unresolved = names.filter(name => {
+  const personalCandidates = privatelyEligible.filter(name => {
     const key = menuNameKey(name);
     return !printed?.has(key) && !withheld.has(key);
   });
   const ordinary =
-    unresolved.length && current()
+    personalCandidates.length && current()
       ? await resolveCatalog?.(
-          unresolved,
+          personalCandidates,
           current,
           hints,
           undefined,
@@ -95,9 +130,6 @@ export async function completeMealMenuReply(
           printedEvidence,
         ).catch(() => undefined)
       : undefined;
-  const catalog = printed?.size
-    ? new Map([...(ordinary ?? []), ...printed])
-    : ordinary;
   const hint = names.length === 1 ? hints?.[names[0]!] : undefined;
   const visibleProduct =
     Boolean(printed?.size || withheld.size || deferredPackageChecks.size) ||
@@ -105,13 +137,15 @@ export async function completeMealMenuReply(
   const complete = input.store.complete.bind(input.store, meal.meal.id);
   const authority = {
     current,
+    rankedPersonal: rankedPersonal ?? undefined,
     // Only unresolved, untagged names outside the package-evidence fence
     // may seek an exact personal definition in the owned write transaction.
     personalNames: new Set(
-      unresolved
+      personalCandidates
         .filter(
           name =>
             !withheld.has(menuNameKey(name)) &&
+            !ordinary?.has(menuNameKey(name)) &&
             !dishTies.has(menuNameKey(name)) &&
             !deferredPackageChecks.has(menuNameKey(name)) &&
             !hints?.[name]?.includes(productLabelHintSeparator),
@@ -128,7 +162,9 @@ export async function completeMealMenuReply(
     current() &&
     resolveCatalog &&
     input.store.example &&
+    !catalog?.size &&
     !visibleProduct &&
+    rankedPersonal !== null &&
     (names.length === 1 ||
       (parsed.status === 'not_found' && text.trim() === '없음'))
   ) {
@@ -138,11 +174,18 @@ export async function completeMealMenuReply(
       3000,
     );
     if (evidence && current()) {
-      const query = names[0] ?? evidence.name;
+      // This fallback is entered only when there was no current official hit.
+      const query = evidence.name;
       const candidate = (
-        await resolveCatalog([query], current, hints, evidence.reference).catch(
-          () => undefined,
-        )
+        await resolveCatalog(
+          [query],
+          current,
+          undefined,
+          undefined,
+          'all-ranked',
+          printedEvidence,
+          rankedPersonal,
+        ).catch(() => undefined)
       )?.get(menuNameKey(query));
       if (
         candidate?.name === evidence.name &&

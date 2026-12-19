@@ -12,6 +12,7 @@ import { openLocalAgentMemoryDatabase } from '../storage/secureDatabase';
 import {
   canLinkMealFoodNutrition,
   hasLinkableMealFoodNutrition,
+  linkMealFoodSnapshot,
 } from './mealFoodSnapshot';
 
 export type MealFoodDestination = {
@@ -69,25 +70,10 @@ export async function saveMealFood(
         !hasLinkableMealFoodNutrition(snapshot)
       )
         throw new Error('The selected menu cannot be linked to a food.');
-      // Choice supplies only the source serving and nutrition; amount and
-      // sharing belong to the saved row, rather than to the search result.
-      const {
-        name,
-        nameSource,
-        portion,
-        sharePeople,
-        shareTotal,
-        enteredQuantity,
-      } = previous;
-      snapshot = {
-        ...snapshot,
-        name,
-        nameSource,
-        portion,
-        sharePeople,
-        shareTotal,
-        ...(enteredQuantity ? { enteredQuantity } : {}),
-      };
+      const linked = linkMealFoodSnapshot(previous, snapshot);
+      if (!linked)
+        throw new Error('The selected menu cannot be linked to a food.');
+      snapshot = linked;
     }
     const now = new Date().toISOString();
     if (saveCustom) {

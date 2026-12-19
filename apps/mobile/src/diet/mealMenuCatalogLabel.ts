@@ -2,7 +2,11 @@ import { foodSearchName } from '../nutritionReference/foodSearchName';
 import type { NutritionReferenceFood } from '../nutritionReference/nutritionReferenceSearch';
 import { conflictsPrintedProductSigns } from './mealMenuCatalogPrintedNutrition';
 
-import { literalRetailForm } from './mealMenuRetailIdentity';
+import {
+  literalRetailForm,
+  retailTitleParts,
+  withoutRetailPackageSyntax,
+} from './mealMenuRetailIdentity';
 
 export const productLabelHintSeparator = '\u001f';
 export const ambiguousProductBrand = '!';
@@ -41,12 +45,38 @@ const variantKey = (key: string) =>
 export const mealProductFamilyKey = (name: string) =>
   mealProductKey(name).replace(productVariants, '');
 
+/** A known factual variant can distinguish two observed names even if All
+ * yields the same nearby catalog row. This is a display identity, not a
+ * condition for the row's source or nutrient eligibility. */
+export function distinctMealCatalogVariants(left: string, right: string) {
+  return (
+    mealProductFamilyKey(left) === mealProductFamilyKey(right) &&
+    variantKey(mealProductKey(left)) !== variantKey(mealProductKey(right))
+  );
+}
+
 /** Extra product-label probes are worthwhile only with an explicit variant witness. */
 export const hasManualMealProductVariant = (value: string) =>
   variantKey(mealProductKey(value)) !== '';
 
 const transformed =
   /젤리|사탕|시럽|빙과|쿠키|분말|powder|컵밥|볶음밥|비빔밥|덮밥/u;
+
+const terminalTransformed = new RegExp(`(?:${transformed.source})$`, 'u');
+
+/** A related indexed title may describe a different actual food form.
+ * This identifies a display difference; it does not exclude an All result. */
+export function differsInCatalogFoodForm(observed: string, catalog: string) {
+  const form = (title: string) => {
+    const explicit = literalRetailForm(title);
+    if (explicit) return explicit;
+    const { main } = retailTitleParts(withoutRetailPackageSyntax(title));
+    return mealProductKey(withoutRetailPackageSyntax(main)).match(
+      terminalTransformed,
+    )?.[0];
+  };
+  return form(observed) !== form(catalog);
+}
 
 /** Text that explicitly names a package brand constrains local nutrition identity. */
 export function matchesMealProductLabel(

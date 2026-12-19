@@ -6,6 +6,8 @@ import {
   mealProductKey,
 } from './mealMenuCatalogLabel';
 import { distance } from './mealMenuCatalogSimilarity';
+import { compatibleMealSnackAlias } from './mealSnackCatalogIdentity';
+import { retainsPrintedProductMarks } from './mealMenuCatalogPrintedNutrition';
 import type {
   NutritionReferenceFood,
   NutritionReferenceSearch,
@@ -24,8 +26,7 @@ export function automaticCatalogDisplayName(
   if (brand || food.manufacturer === null) return referenceName;
   const detected = mealProductKey(recognized);
   const reference = mealProductKey(referenceName);
-  const maker = manualMealManufacturerKey(food.manufacturer);
-  if (maker && reference.includes(maker) && !detected.includes(maker))
+  if (addsUnobservedCatalogMaker(recognized, referenceName, food))
     return recognized;
   return verifiedProduct ||
     detected === reference ||
@@ -33,6 +34,22 @@ export function automaticCatalogDisplayName(
       distance(detected, reference) <= 2)
     ? referenceName
     : recognized;
+}
+
+/** A catalog source reference may have a producer that was not seen. The
+ * immutable row still links; don't add its unseen producer to the menu name. */
+export function addsUnobservedCatalogMaker(
+  recognized: string,
+  referenceName: string,
+  food: NutritionReferenceFood,
+) {
+  const maker =
+    food.manufacturer && manualMealManufacturerKey(food.manufacturer);
+  return Boolean(
+    maker &&
+    mealProductKey(referenceName).includes(maker) &&
+    !mealProductKey(recognized).includes(maker),
+  );
 }
 
 export function mealMenuCatalogSearch(
@@ -84,13 +101,44 @@ export async function mealMenuCatalogAlternatives(
   return alternatives.flat();
 }
 
+const coldCoffee =
+  /^(?:아이스커피|커피아이스|냉커피|icedcoffee|coffeeiced|icecoffee)$/u;
+
+/** Only an empty public page can try an existing recognition alias. Liquid
+ * coffee describes the same catalog family, not a guessed café or recipe. */
+export function mealCatalogEmptyQuery(
+  name: string,
+  request = name,
+  producer?: string,
+) {
+  // Substitute only an equivalent spelling. FTS ignores some punctuation, so
+  // a generated alias must not silently remove a meaningful product sign.
+  const alias =
+    compatibleMealSnackAlias(name, request, producer) ??
+    (!producer && coldCoffee.test(foodSearchName(name))
+      ? '액상커피'
+      : mealProductKey(request));
+  return alias !== foodSearchName(request) &&
+    retainsPrintedProductMarks(name, alias) &&
+    retainsPrintedProductMarks(request, alias)
+    ? alias
+    : undefined;
+}
+
+export function isColdMealCoffee(name: string) {
+  return coldCoffee.test(foodSearchName(name));
+}
+
 export type GenericLiquidCoffeeEvidence =
   readonly NutritionReferenceFood[] | 'incomplete';
 
 export function isGenericLiquidCoffeeReference(food: NutritionReferenceFood) {
+  return food.manufacturer === null && isLiquidCoffeeReference(food);
+}
+
+export function isLiquidCoffeeReference(food: NutritionReferenceFood) {
   return (
     food.kind === 'processed' &&
-    food.manufacturer === null &&
     foodSearchName(food.name) === '커피' &&
     food.representativeName !== null &&
     foodSearchName(food.representativeName) === '액상커피' &&

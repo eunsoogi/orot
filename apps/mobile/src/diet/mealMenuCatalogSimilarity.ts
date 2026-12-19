@@ -13,7 +13,6 @@ const foodKey = (name: string) =>
 const formModifiers = /(?:소스|드레싱)\s*별도/gu;
 const weakWord =
   /^(?:아이스|차가운|핫|따뜻한|오트|바닐라|초코|스페셜|카페|iced|ice|hot)$/u;
-
 const forms = [
   ['dessert', /아이스크림|빙과|빙수|케이크|푸딩|쿠키|icecream|dessert/u],
   ['sauce', /드레싱|시럽|소스|syrup|dressing|sauce/u],
@@ -29,7 +28,6 @@ const forms = [
   ['soup', /찌개|스튜|전골|soup|stew|국$|탕$/u],
   ['rice', /비빔밥|볶음밥|덮밥|공기밥|밥$/u],
 ] as const;
-
 export const foodForm = (text: string) =>
   forms.find(([, identify]) =>
     identify.test(text.replace(/소스별도|무설탕/gu, '')),
@@ -46,7 +44,6 @@ const coffeeStyle = (text: string) =>
       : /라떼|latte/u.test(text)
         ? 'latte'
         : undefined;
-
 function conflicts(wanted: string, candidate: string) {
   const left = foodForm(wanted);
   const right = foodForm(candidate);
@@ -66,7 +63,6 @@ function conflicts(wanted: string, candidate: string) {
     requestedStyle && offeredStyle && requestedStyle !== offeredStyle,
   );
 }
-
 export function distance(left: string, right: string) {
   const a = [...left.normalize('NFD')];
   const b = [...right.normalize('NFD')];
@@ -86,7 +82,6 @@ export function distance(left: string, right: string) {
   }
   return row.at(-1)!;
 }
-
 function hasAllTerms(joined: string, terms: readonly string[]): boolean {
   if (terms.length < 2 || terms.some(term => term.length < 2)) return false;
   let remaining = joined;
@@ -96,7 +91,6 @@ function hasAllTerms(joined: string, terms: readonly string[]): boolean {
   }
   return remaining.trim() === '';
 }
-
 function sameFoodTerms(
   a: string,
   b: string,
@@ -110,7 +104,6 @@ function sameFoodTerms(
     (rightTerms.length === 1 && hasAllTerms(b, leftTerms))
   );
 }
-
 function namesScore(left: string, right: string): number {
   const a = foodKey(left);
   const b = foodKey(right);
@@ -167,8 +160,13 @@ function namesScore(left: string, right: string): number {
     short.length >= 3 && ratio >= 0.7 ? distance(short, long) : Infinity;
   return edits <= 2 && edits / span <= 0.24 ? 85 - edits * 5 : 0;
 }
-
-export function catalogSimilarity(name: string, food: NutritionReferenceFood) {
+export function catalogSimilarity(
+  name: string,
+  food: Pick<
+    NutritionReferenceFood,
+    'name' | 'manufacturer' | 'representativeName' | 'category'
+  >,
+) {
   const wanted = foodKey(name);
   const item = foodKey(food.name);
   const representative = food.representativeName
@@ -223,7 +221,6 @@ export function catalogSimilarity(name: string, food: NutritionReferenceFood) {
   if (score < MIN_SCORE || (brand && !branded && score < 88)) return 0;
   return score + (branded ? 10 : brand ? -14 : 4);
 }
-
 export function catalogQueries(name: string): readonly string[] {
   const key = foodKey(name);
   const tokens = words(name);

@@ -38,7 +38,7 @@ test.each(['registration', 'manual'] as const)(
 );
 
 test.each([false, true])(
-  'two different package labels for the same single-claim photo stay unlinked in both line orders %s',
+  'two unresolved package labels cannot change the original All result in either order %s',
   async reverse => {
     const fixture = await printedMeal('manual', {
       reply: wrong,
@@ -48,7 +48,13 @@ test.each([false, true])(
     try {
       await fixture.run();
       expect((await fixture.saved())?.meal.menuItems).toMatchObject([
-        { name: wrong, foodRef: null, nutritionSource: null },
+        {
+          name: wrong,
+          foodRef: { kind: 'official_db', code: knownWrong[0] },
+          nutrientsPerServing: { energyKcal: 39 },
+          servingAmount: 30,
+          servingUnit: 'g',
+        },
       ]);
     } finally {
       fixture.close();
@@ -56,7 +62,7 @@ test.each([false, true])(
   },
 );
 
-test('a partial photo group containing the alternative product cannot authorize either replacement or original nutrition', async () => {
+test('a partial alternative package cannot replace the original All result', async () => {
   const fixture = await printedMeal('manual', {
     reply: wrong,
     extraProducts: [knownWrong, knownActual],
@@ -69,14 +75,20 @@ test('a partial photo group containing the alternative product cannot authorize 
   try {
     await fixture.run();
     expect((await fixture.saved())?.meal.menuItems).toMatchObject([
-      { name: wrong, foodRef: null, nutritionSource: null },
+      {
+        name: wrong,
+        foodRef: { kind: 'official_db', code: knownWrong[0] },
+        nutrientsPerServing: { energyKcal: 39 },
+        servingAmount: 30,
+        servingUnit: 'g',
+      },
     ]);
   } finally {
     fixture.close();
   }
 });
 
-test('the model-named exact legacy claim sharing no words with the sole admitted package must not link when second model item is an unrelated banana', async () => {
+test('a single package cannot replace one of two independent recognized foods', async () => {
   const fixture = await printedMeal('manual', {
     reply: wrong + '\n바나나',
     extraProducts: [
@@ -89,7 +101,13 @@ test('the model-named exact legacy claim sharing no words with the sole admitted
   try {
     await fixture.run();
     expect((await fixture.saved())?.meal.menuItems).toMatchObject([
-      { name: wrong, foodRef: null, nutritionSource: null },
+      {
+        name: wrong,
+        foodRef: { kind: 'official_db', code: knownWrong[0] },
+        nutrientsPerServing: { energyKcal: 39 },
+        servingAmount: 30,
+        servingUnit: 'g',
+      },
       { name: '바나나', foodRef: { code: 'fresh-banana' } },
     ]);
   } finally {
@@ -97,7 +115,7 @@ test('the model-named exact legacy claim sharing no words with the sole admitted
   }
 });
 
-test('a verified other maker’s yogurt cannot replace an unconfirmed cooperative’s yogurt', async () => {
+test('a different maker’s printed yogurt does not displace the returned OEM row', async () => {
   const fixture = await printedMeal('registration', {
     reply: wrong,
     extraProducts: [alternateOEM],
@@ -106,7 +124,13 @@ test('a verified other maker’s yogurt cannot replace an unconfirmed cooperativ
   try {
     await fixture.run();
     expect((await fixture.saved())?.meal.menuItems).toMatchObject([
-      { name: wrong, foodRef: null, nutritionSource: null },
+      {
+        name: wrong,
+        foodRef: { kind: 'official_db', code: alternateOEM[0] },
+        nutrientsPerServing: { energyKcal: 39 },
+        servingAmount: 30,
+        servingUnit: 'g',
+      },
     ]);
   } finally {
     fixture.close();
@@ -142,7 +166,7 @@ test.each(['registration', 'manual'] as const)(
 );
 
 test.each([false, true])(
-  'when two complete visible rival packages disagree with one multi-detection assertion, unproved official nutrition stays absent in both line orders %s',
+  'two rival labels cannot reshuffle the two original All results in either order %s',
   async reverse => {
     const fixture = await printedMeal('manual', {
       reply: wrong + '\n바나나',
@@ -157,7 +181,13 @@ test.each([false, true])(
     try {
       await fixture.run();
       expect((await fixture.saved())?.meal.menuItems).toMatchObject([
-        { name: wrong, foodRef: null, nutritionSource: null },
+        {
+          name: wrong,
+          foodRef: { kind: 'official_db', code: knownWrong[0] },
+          nutrientsPerServing: { energyKcal: 39 },
+          servingAmount: 30,
+          servingUnit: 'g',
+        },
         { name: '바나나', foodRef: { code: 'fresh-banana' } },
       ]);
     } finally {
@@ -165,7 +195,7 @@ test.each([false, true])(
     }
   },
 );
-test('a matching visible product does not let another unrelated exact recognized package inherit nutrition', async () => {
+test('a visible milk label cannot be assigned to the separate yogurt result', async () => {
   const fixture = await printedMeal('manual', {
     reply: wrong + '\n' + actual,
     extraProducts: [knownWrong, knownActual, knownConflict],
@@ -174,7 +204,13 @@ test('a matching visible product does not let another unrelated exact recognized
   try {
     await fixture.run();
     expect((await fixture.saved())?.meal.menuItems).toMatchObject([
-      { name: wrong, foodRef: null, nutritionSource: null },
+      {
+        name: wrong,
+        foodRef: { kind: 'official_db', code: knownWrong[0] },
+        nutrientsPerServing: { energyKcal: 39 },
+        servingAmount: 30,
+        servingUnit: 'g',
+      },
       { name: actual, foodRef: { code: 'public-shape-visible-milk' } },
     ]);
   } finally {

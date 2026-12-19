@@ -1,12 +1,10 @@
 import {
   catalogQueries,
-  catalogSimilarity,
   distance as catalogSpellingDistance,
 } from '../diet/mealMenuCatalogSimilarity';
 import {
   hasManualMealProductVariant,
   manualMealManufacturerKey,
-  manualMealProductIdentity,
   matchesManualCatalogVariant,
   matchesMealProductLabel,
   mealProductKey,
@@ -32,6 +30,10 @@ import {
 import { foodSearchName } from './foodSearchName';
 import { manualSearchTerms } from './manualNutritionReferenceKeys';
 import {
+  manualNutritionScorer,
+  type ManualNutritionScorer,
+} from './manualNutritionSimilarityScoring';
+import {
   hasUnverifiedSimilarMaker,
   matchesManualRepresentativeFamily,
   preservesUnverifiedRetailLabel,
@@ -43,6 +45,7 @@ type SimilarityOptions = {
   limit: number;
   signal?: AbortSignal;
   keyword: readonly NutritionReferenceFood[];
+  observeScorer?: (score: ManualNutritionScorer) => void;
 };
 
 export type ManualNutritionReferenceSearch = NutritionReferenceSearch & {
@@ -51,44 +54,6 @@ export type ManualNutritionReferenceSearch = NutritionReferenceSearch & {
     options: SimilarityOptions,
   ): Promise<NutritionReferenceFood[]>;
 };
-
-/** Compare the entire dish even when its displayed words are reordered.
- * Parenthetical/package labels do not vote against the actual food name. */
-function manualTermScore(
-  input: string,
-  product: string,
-  label: string,
-): number {
-  const words = manualSearchTerms;
-  const generic = new Set(['커피', '카페', '음료', 'coffee', 'cafe']);
-  const wanted = words(input)
-    .map(mealProductKey)
-    .filter(term => term && product.includes(term));
-  const key = foodSearchName(label);
-  const offered = words(label)
-    .map(foodSearchName)
-    .filter(term => term && key.includes(term) && !generic.has(term));
-  if (wanted.length < 2 || wanted.length !== offered.length) return 0;
-  const pending: string[] = [];
-  for (const term of wanted) {
-    const exact = offered.indexOf(term);
-    if (exact < 0) pending.push(term);
-    else offered.splice(exact, 1);
-  }
-  if (pending.length === 0) return 101;
-  if (pending.length !== 1 || pending[0]!.length < 3 || offered[0]!.length < 3)
-    return 0;
-  return catalogSpellingDistance(pending[0]!, offered[0]!) === 1 ? 88 : 0;
-}
-
-function wholeNameSpellingScore(input: string, label: string): number {
-  // Pack size changes the selected reference, not the product identity.
-  const wanted = manualMealProductIdentity(input);
-  const candidate = manualMealProductIdentity(label);
-  if (wanted.length < 2 || !candidate) return 0;
-  if (wanted === candidate) return 102;
-  return catalogSpellingDistance(wanted, candidate) === 1 ? 96 : 0;
-}
 
 /** Find bounded candidates from the same official rows for the manual picker
  * and photo lookup. The caller, not this read, decides whether to link a result. */
@@ -99,7 +64,7 @@ export function withManualNutritionSimilarity(
   return {
     ...reference,
     async searchSimilar(input, options) {
-      const { limit, kind, signal, keyword } = options;
+      const { limit, kind, signal, keyword, observeScorer } = options;
       if (signal?.aborted || !Number.isSafeInteger(limit) || limit <= 0)
         return [];
       if ([...input].length > MAX_MANUAL_FOOD_QUERY_LENGTH) return [];
@@ -125,8 +90,15 @@ export function withManualNutritionSimilarity(
             manualMealManufacturerKey(food.manufacturer ?? '') ===
               cafe.manufacturer && matchesManualCatalogVariant(input, food),
         );
-        if (matches.length)
+        if (matches.length) {
+          observeScorer?.(
+            manualNutritionScorer(
+              input,
+              resolveManualReferenceManufacturer(terms, matches, cafe),
+            ),
+          );
           return matches.map(food => ({ ...food, match: 'similarity' }));
+        }
       }
       const plan = buildManualNutritionCandidates(
         input,
@@ -146,6 +118,8 @@ export function withManualNutritionSimilarity(
       );
       const observed = [...keyword, ...candidates];
       const brand = resolveManualReferenceManufacturer(terms, observed, cafe);
+      const scoreFood = manualNutritionScorer(input, brand);
+      observeScorer?.(scoreFood);
       if (!brand && hasUnverifiedSimilarMaker(terms, observed)) return [];
       const seen = new Set(keyword.map(food => food.code));
       const ranked: {
@@ -169,18 +143,7 @@ export function withManualNutritionSimilarity(
           })
         )
           continue;
-        const normal = brand
-          ? Math.max(
-              catalogSimilarity(input, food),
-              catalogSimilarity(brand.product, { ...food, manufacturer: null }),
-            )
-          : catalogSimilarity(input, food);
-        // Existing loose phrase overlap is auxiliary, never sufficient by itself.
-        const score = Math.max(
-          normal >= 93 ? normal : 0,
-          wholeNameSpellingScore(brand?.product ?? input, food.name),
-          manualTermScore(input, brand?.product ?? wanted, food.name),
-        );
+        const { score } = scoreFood(food);
         if (score) {
           seen.add(food.code);
           ranked.push({ food, score, order });

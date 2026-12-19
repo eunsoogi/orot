@@ -74,7 +74,7 @@ test.each([
   ['registration', 'invalid photo receipt', 1],
   ['manual', 'native rejection', 1],
 ] as const)(
-  'keeps unrelated generic nutrition and requires photo coverage for branded nutrition (%s, %s, %i photos)',
+  'multiple detections retain their independent All results despite optional photo outcomes (%s, %s, %i photos)',
   async (trigger, coverage, photos) => {
     const read = nativeGroups(coverage);
     const fixture = await printedMeal(trigger, {
@@ -84,19 +84,15 @@ test.each([
       groups: async ids =>
         (await nativeMealMenuRecognitionPhotos.packageLabelGroups?.(ids)) ?? [],
     });
-    const branded =
-      coverage === 'complete same'
-        ? {
-            name: claimed,
-            foodRef: { code: 'fixture-other-brand-cooperative' },
-            nutritionSource: 'official_db',
-          }
-        : {
-            name: claimed,
-            foodRef: null,
-            nutritionSource: null,
-            nutrientsPerServing: { energyKcal: null },
-          };
+    const branded = {
+      name: claimed,
+      foodRef: { kind: 'official_db', code: rows[0][0] },
+      nutritionSource: 'official_db',
+      nutrientsPerServing: { energyKcal: 39 },
+      servingAmount: 30,
+      servingUnit: 'g',
+      portion: 1,
+    };
     try {
       await fixture.run();
       expect(read).toHaveBeenCalledTimes(1);
@@ -180,16 +176,21 @@ test.each([
       }
       await run.run();
       const actual = (await run.saved())!.meal.menuItems;
+      // Only the failed per-name All read stays unlinked, including when an
+      // exact private food with that name exists. Other detections still link.
       expect(actual.find(i => i.name === claimed)).toMatchObject({
         name: claimed,
-        foodRef: null,
-        nutrientsPerServing: { energyKcal: null },
+        foodRef: fail && !genericFirst ? null : { code: rows[0][0] },
+        nutrientsPerServing: { energyKcal: fail && !genericFirst ? null : 39 },
       });
       expect(actual.find(i => i.name === generic)).toMatchObject({
         name: generic,
-        foodRef: { code: 'fixture-fresh-banana' },
-        nutritionSource: 'official_db',
+        foodRef: fail && genericFirst ? null : { code: rows[2][0] },
+        nutrientsPerServing: { energyKcal: fail && genericFirst ? null : 90 },
       });
+      expect(actual.every(item => item.enteredQuantity === undefined)).toBe(
+        true,
+      );
       expect(actual.map(i => mealFoodPortionLabel(i))).toEqual([
         '1인분',
         '1인분',

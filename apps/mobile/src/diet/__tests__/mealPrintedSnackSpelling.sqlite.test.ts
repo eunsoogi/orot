@@ -1,12 +1,16 @@
 import '../testSupport/mockMealPhotoNative';
-import { catalogSimilarity } from '../mealMenuCatalogSimilarity';
-import { printedMeal } from '../testSupport/printedMealCatalogFixture';
+import { keywordNutritionScorer } from '../../nutritionReference/manualNutritionSimilarityScoring';
+import {
+  printedMeal,
+  searchPrintedFixtureFoods,
+} from '../testSupport/printedMealCatalogFixture';
 
 const original = '포테토칩 오리지널';
 const typo = '포테도치';
 const exactPackage = '농심 포테토칩 오리지널 60g';
 const competingSize = '농심 포테토칩 오리지널 125g';
 const differentFlavor = '농심 포테토칩 스위트콘맛 125g';
+const larger = ['large-first', original, 1, 49000, 2, '125g', '30g'] as const;
 const compatible = [
   'official-smaller-potato',
   original,
@@ -22,41 +26,51 @@ describe.each(['manual', 'registration'] as const)(
   trigger => {
     test.each([
       {
-        scene: 'one complete same package distinguishes actual source weights',
+        scene:
+          'a complete label corrects the typo without reordering the All tie',
         evidence: [exactPackage],
-        expected: compatible[0],
       },
       {
-        scene:
-          'non-measured same title cannot choose among different official facts',
+        scene: 'non-measured same title preserves true All tie order',
         evidence: ['농심 포테토칩 오리지널'],
-        expected: null,
       },
       {
-        scene: 'competing same-family weights cannot choose a product',
+        scene: 'competing same-family weights preserve true All tie order',
         evidence: [exactPackage, competingSize],
-        expected: null,
       },
       {
         scene:
-          'actual distinct flavor does not satisfy the original-family request',
+          'a distinct flavor cannot transfer its weight to the original-family match',
         evidence: [differentFlavor],
-        expected: null,
       },
-    ])('$scene', async ({ evidence, expected }) => {
+    ])('$scene', async ({ evidence }) => {
       const fixture = await printedMeal(trigger, {
         reply: typo,
-        extraProducts: [compatible],
+        extraProducts: [larger, compatible],
         labels: async () => evidence,
       });
       try {
+        const offered = (
+          await searchPrintedFixtureFoods(fixture, original)
+        ).flatMap(row => (row.kind === 'public' ? [row.food] : []));
+        const first = offered[0]!;
+        const smaller = offered.find(row => row.code === compatible[0])!;
+        expect(first.code).toBe(larger[0]);
+        expect(smaller.code).toBe(compatible[0]);
+        const rank = keywordNutritionScorer(original, offered);
+        expect(rank(first).score).toBeGreaterThan(0);
+        expect(rank(first).score).toBe(rank(smaller).score);
         await fixture.run();
         const item = (await fixture.saved())?.meal.menuItems[0];
         expect(item).toMatchObject({
-          name: expected ? original : typo,
+          name: original,
           portion: 1,
-          nutrientsPerServing: { energyKcal: expected ? 159 : null },
-          foodRef: expected ? { kind: 'official_db', code: expected } : null,
+          servingAmount: 30,
+          servingUnit: 'g',
+          nutrientsPerServing: {
+            energyKcal: 147,
+          },
+          foodRef: { kind: 'official_db', code: first.code },
         });
         expect(item?.enteredQuantity).toBeUndefined();
       } finally {
@@ -69,7 +83,7 @@ describe.each(['manual', 'registration'] as const)(
       async coverage => {
         const fixture = await printedMeal(trigger, {
           reply: typo,
-          extraProducts: [compatible],
+          extraProducts: [larger, compatible],
           photos: coverage === 'multiple' ? 2 : 1,
           groups: async ids => [
             {
@@ -91,9 +105,12 @@ describe.each(['manual', 'registration'] as const)(
         try {
           await fixture.run();
           expect((await fixture.saved())?.meal.menuItems[0]).toMatchObject({
-            name: typo,
-            foodRef: null,
-            nutrientsPerServing: { energyKcal: null },
+            name: original,
+            foodRef: { kind: 'official_db', code: larger[0] },
+            nutrientsPerServing: { energyKcal: 147 },
+            servingAmount: 30,
+            servingUnit: 'g',
+            portion: 1,
           });
         } finally {
           fixture.close();
@@ -101,7 +118,7 @@ describe.each(['manual', 'registration'] as const)(
       },
     );
 
-    test('a three-item meal assigns the current measured spelling only to the matching family', async () => {
+    test('a three-item meal uses its independent All results without reusing snack weight', async () => {
       const fixture = await printedMeal(trigger, {
         reply: [typo, '새우깡', '콘스낵'].join('\n'),
         extraProducts: [compatible],
@@ -117,7 +134,11 @@ describe.each(['manual', 'registration'] as const)(
             nutrientsPerServing: { energyKcal: 159 },
           },
           { name: '새우깡', foodRef: { code: 'shrimp' } },
-          { name: '콘스낵', foodRef: null },
+          {
+            name: '콘스낵',
+            foodRef: { kind: 'official_db', code: 'corn-branded' },
+            nutrientsPerServing: { energyKcal: 141 },
+          },
         ]);
         expect(
           (await fixture.saved())?.meal.menuItems[0]?.enteredQuantity,
@@ -143,9 +164,12 @@ describe.each(['manual', 'registration'] as const)(
               item.foodRef.code === compatible[0],
           ),
         ).toHaveLength(1);
-        expect(items.find(item => item.name === typo)).toMatchObject({
-          foodRef: null,
-        });
+        // The recognized typo and its exact canonical spelling remain one
+        // meal item, without changing the separate shrimp snack identity.
+        expect(items.map(({ name }) => name)).toEqual([original, '새우깡']);
+        expect(items.every(item => item.enteredQuantity === undefined)).toBe(
+          true,
+        );
       } finally {
         fixture.close();
       }
@@ -172,9 +196,9 @@ describe.each(['manual', 'registration'] as const)(
 
     test.each([
       [50000, 'aaa-identical-125g'],
-      [53000, null],
+      [53000, 'aaa-identical-125g'],
     ] as const)(
-      'distinguishes interchangeable measured refs from conflicting nutrient facts (%s)',
+      'same measured package ties preserve whichever complete source row All returns first (%s)',
       async (energy, code) => {
         const fixture = await printedMeal(trigger, {
           reply: typo,
@@ -187,8 +211,8 @@ describe.each(['manual', 'registration'] as const)(
           await fixture.run();
           const item = (await fixture.saved())?.meal.menuItems[0];
           expect(item).toMatchObject({
-            foodRef: code ? { code } : null,
-            nutrientsPerServing: { energyKcal: code ? 150 : null },
+            foodRef: { kind: 'official_db', code },
+            nutrientsPerServing: { energyKcal: energy === 50000 ? 150 : 159 },
           });
           expect(item?.enteredQuantity).toBeUndefined();
         } finally {
@@ -196,54 +220,5 @@ describe.each(['manual', 'registration'] as const)(
         }
       },
     );
-
-    test('uses the highest eligible maker across nonexact catalog titles', async () => {
-      const recognized = '검증합성부드러운현미인절미';
-      const strongest = [
-        'strong-nonexact',
-        recognized + ' 간식',
-        3,
-        36500,
-      ] as const;
-      const weaker = [
-        'weak-nonexact',
-        recognized + ' 한입팩',
-        4,
-        41000,
-      ] as const;
-      const conflicting = [
-        'wrong-carrier',
-        recognized + '맛 젤리',
-        6,
-        83000,
-      ] as const;
-      const fixture = await printedMeal(trigger, {
-        reply: recognized,
-        extraProducts: [weaker, conflicting, strongest],
-        labels: async () => [],
-      });
-      try {
-        const source = await fixture.openReference();
-        const rows = await source.search(recognized);
-        const winner = rows.find(food => food.code === strongest[0])!;
-        const other = rows.find(food => food.code === weaker[0])!;
-        expect(winner.name).not.toBe(recognized);
-        expect(other.name).not.toBe(recognized);
-        expect(winner.manufacturer).not.toBe(other.manufacturer);
-        expect(catalogSimilarity(recognized, winner)).toBeGreaterThan(
-          catalogSimilarity(recognized, other),
-        );
-        expect(catalogSimilarity(recognized, other)).toBeGreaterThan(0);
-        await fixture.run();
-        const item = (await fixture.saved())?.meal.menuItems[0];
-        expect(item).toMatchObject({
-          foodRef: { kind: 'official_db', code: strongest[0] },
-          nutrientsPerServing: { energyKcal: 109.5 },
-        });
-        expect(item?.enteredQuantity).toBeUndefined();
-      } finally {
-        fixture.close();
-      }
-    });
   },
 );

@@ -40,22 +40,22 @@ const directCompany = [
 const bareCoop = ['bare-coop', '검증두부', 12, 9000, 2, '100g', '30g'] as const;
 
 describe.each(['registration', 'manual'] as const)(
-  '%s: observed cooperative package',
+  '%s: official ranking with a cooperative title',
   trigger => {
     test.each([
       [
-        'literal retail name with a foreign rival',
+        'literal retail title follows unqualified All tie order',
         cooperativeTitle,
         [foreignCoop, coop],
-        coop[0],
-        27,
+        foreignCoop[0],
+        28.5,
       ],
       [
-        'measured exact retail name',
+        'a weight matching both retail rows cannot decide the tie',
         cooperativeTitle + ' 100g',
         [foreignCoop, coop],
-        coop[0],
-        27,
+        foreignCoop[0],
+        28.5,
       ],
       ['sole cooperative exact product', cooperativeTitle, [coop], coop[0], 27],
       [
@@ -73,32 +73,32 @@ describe.each(['registration', 'manual'] as const)(
         21,
       ],
       [
-        'brand stem cannot qualify a bare product name',
+        'a bare producer stem cannot replace the literal All result',
         cooperativeTitle,
         [bareCoop, foreignCoop],
-        null,
-        null,
+        foreignCoop[0],
+        28.5,
       ],
       [
-        'foreign literal does not become a cooperative',
+        'a sole foreign literal remains its own reference',
         cooperativeTitle,
         [foreignCoop],
-        null,
-        null,
+        foreignCoop[0],
+        28.5,
       ],
       [
-        'wrong package amount with a whole label',
+        'a size conflicting with both rows cannot veto the All result',
         cooperativeTitle + ' 200g',
         [coop, foreignCoop],
-        null,
-        null,
+        coop[0],
+        27,
       ],
       [
-        'same cooperative references with conflicting values',
+        'true cooperative ties keep only the first row’s nutrients',
         cooperativeTitle,
         [conflictingCoop, coop, foreignCoop],
-        null,
-        null,
+        conflictingCoop[0],
+        28.2,
       ],
     ] as const)('%s', async (_, label, extraProducts, code, energyKcal) => {
       const fixture = await printedMeal(trigger, {
@@ -108,13 +108,18 @@ describe.each(['registration', 'manual'] as const)(
       });
       try {
         await fixture.run();
-        expect((await fixture.saved())!.meal.menuItems).toMatchObject([
+        const items = (await fixture.saved())!.meal.menuItems;
+        expect(items).toMatchObject([
           {
-            foodRef: code ? { kind: 'official_db', code } : null,
+            name: cooperativeTitle,
+            foodRef: { kind: 'official_db', code },
+            servingAmount: 30,
+            servingUnit: 'g',
             portion: 1,
             nutrientsPerServing: { energyKcal },
           },
         ]);
+        expect(items[0]?.enteredQuantity).toBeUndefined();
       } finally {
         fixture.close();
       }

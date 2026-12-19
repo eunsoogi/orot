@@ -20,7 +20,7 @@ const cases = [
 ] as const;
 
 test.each(cases)(
-  '%s never attaches an unsupported maker to a bare package echo (%j)',
+  '%s preserves the bare recognized title under unsupported separate maker text (%j)',
   async (trigger, lines) => {
     const fixture = await printedMeal(trigger, {
       reply: '바나나맛우유',
@@ -32,9 +32,12 @@ test.each(cases)(
       expect((await fixture.saved())?.meal.menuItems).toMatchObject([
         {
           name: '바나나맛우유',
-          nutritionSource: null,
-          foodRef: null,
-          nutrientsPerServing: { energyKcal: null },
+          nutritionSource: 'official_db',
+          foodRef: { kind: 'official_db', code: otherMaker[0] },
+          nutrientsPerServing: { energyKcal: 19.5 },
+          servingAmount: 30,
+          servingUnit: 'g',
+          portion: 1,
         },
       ]);
       expect(fixture.example).not.toHaveBeenCalled();
@@ -46,10 +49,10 @@ test.each(cases)(
 );
 
 test.each([
-  { badge: 'G빙그레 무가당', selected: null },
+  { badge: 'G빙그레 무가당', selected: 'regular' },
   { badge: '초록나라 옥수수', selected: 'regular' },
 ])(
-  'only a catalog-backed separate modifier denies a default variant: $badge',
+  'a separate modifier cannot change the exact variant returned by All: $badge',
   async ({ badge, selected }) => {
     const fixture = await printedMeal('manual', {
       reply: '바나나맛우유',
@@ -61,8 +64,9 @@ test.each([
       expect((await fixture.saved())?.meal.menuItems).toMatchObject([
         {
           name: '바나나맛우유',
-          foodRef: selected ? { code: selected } : null,
-          nutritionSource: selected ? 'official_db' : null,
+          foodRef: { kind: 'official_db', code: selected },
+          nutritionSource: 'official_db',
+          nutrientsPerServing: { energyKcal: 26.1 },
         },
       ]);
     } finally {
@@ -72,7 +76,7 @@ test.each([
 );
 
 test.each([
-  { alternative: otherMaker, selected: null },
+  { alternative: otherMaker, selected: 'regular' },
   { alternative: noAdded, selected: 'regular' },
 ])(
   'separate photos never license a maker or transfer a modifier: $alternative',
@@ -87,7 +91,11 @@ test.each([
     try {
       await fixture.run();
       expect((await fixture.saved())?.meal.menuItems).toMatchObject([
-        { name: '바나나맛우유', foodRef: selected ? { code: selected } : null },
+        {
+          name: '바나나맛우유',
+          foodRef: { kind: 'official_db', code: selected },
+          nutrientsPerServing: { energyKcal: 26.1 },
+        },
       ]);
     } finally {
       fixture.close();

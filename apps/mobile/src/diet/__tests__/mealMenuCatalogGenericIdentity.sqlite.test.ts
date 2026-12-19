@@ -56,10 +56,10 @@ describe.each(['registration', 'manual'] as const)(
   '%s automatic reference identity',
   trigger => {
     test.each([
-      [yogurt, null, null],
+      [yogurt, 'jelly', 114],
       [flavoredJelly, 'jelly', 114],
     ] as const)(
-      'uses the consumed product, not only its flavor: %s',
+      'separates the recognized food label from the actual All reference: %s',
       async (reply, code, kcal) => {
         const run = await printedMeal(trigger, {
           reply,
@@ -72,9 +72,10 @@ describe.each(['registration', 'manual'] as const)(
           expect(items[0]).toEqual(retained);
           expect(items[1]).toMatchObject({
             name: reply,
-            foodRef: code ? { code } : null,
+            foodRef: { kind: 'official_db', code },
             nutrientsPerServing: { energyKcal: kcal },
           });
+          expect(items[1]?.enteredQuantity).toBeUndefined();
           expect(run.photo.requests).toHaveLength(1);
         } finally {
           run.close();
@@ -83,11 +84,11 @@ describe.each(['registration', 'manual'] as const)(
     );
 
     test.each([
-      [yogurt, '요거트맛 젤리', null],
-      [yogurt, '요구르트 풍미 젤리', null],
+      [yogurt, '요거트맛 젤리', 114],
+      [yogurt, '요구르트 풍미 젤리', 114],
       ['요거트맛 젤리', '요거트맛 젤리', 114],
     ] as const)(
-      'checks the carried food, including representative aliases: %s / %s',
+      'retains the observed form when an All representative alias supplies a reference: %s / %s',
       async (reply, label, kcal) => {
         const run = await printedMeal(trigger, {
           reply,
@@ -102,7 +103,7 @@ describe.each(['registration', 'manual'] as const)(
           expect(items[0]).toEqual(retained);
           expect(items[1]).toMatchObject({
             name: reply,
-            foodRef: kcal === null ? null : { code: 'alias-jelly' },
+            foodRef: { kind: 'official_db', code: 'alias-jelly' },
             nutrientsPerServing: { energyKcal: kcal },
           });
         } finally {
@@ -125,8 +126,8 @@ describe.each(['registration', 'manual'] as const)(
         labels: [printedMilk],
         rows: [rival, plain, milk],
         name: printedMilk,
-        code: null,
-        kcal: null,
+        code: 'firm-milk-rival',
+        kcal: 27.3,
         complete: true,
         photos: 1,
       },
@@ -134,8 +135,8 @@ describe.each(['registration', 'manual'] as const)(
         labels: [printedMilk],
         rows: [milk, plain, rival],
         name: printedMilk,
-        code: null,
-        kcal: null,
+        code: 'firm-milk',
+        kcal: 21.3,
         complete: true,
         photos: 1,
       },
@@ -167,7 +168,7 @@ describe.each(['registration', 'manual'] as const)(
         photos: 2,
       },
     ])(
-      'only uses one complete literal package and a resolved nutrition reference (%#)',
+      'complete literal proof may refine the name; the final All reference owns nutrition (%#)',
       async ({ labels, rows, name, code, kcal, complete, photos }) => {
         const run = await printedMeal(trigger, {
           reply: yogurt,
@@ -190,6 +191,7 @@ describe.each(['registration', 'manual'] as const)(
             foodRef: code ? { code } : null,
             nutrientsPerServing: { energyKcal: kcal },
           });
+          expect(items[1]?.enteredQuantity).toBeUndefined();
           expect(run.photo.requests).toHaveLength(1);
         } finally {
           run.close();

@@ -18,10 +18,12 @@ import {
   withoutPrintedPackageWeight,
   type SearchPrintedProduct,
 } from './mealMenuCatalogPrintedIdentity';
+import { printedRetailTitleKey } from './mealMenuCatalogPrintedNutrition';
 import type { MealPhotoPackageLabelGroup } from './mealPhotoPackageEvidence';
 import {
   choosePrintedPackageCandidate,
   exactMeasuredPrintedPackage,
+  exactNamedTitleWithoutSize,
   namedPackageLabel,
   printedPackageCandidate,
 } from './mealMenuCatalogPrintedPackageLookup';
@@ -160,6 +162,17 @@ export async function verifySinglePhotoPackage(
     )
   )
     return canReplace ? 'matching' : undefined;
+  const oneLiteralLabel =
+    canReplace &&
+    admitted.length === 1 &&
+    new Set(groups[0]!.lines.map(printedRetailTitleKey)).size === 1;
+  const assertedClasses = assertedProducts.map(printedFoodClass);
+  const isDifferent = (food: NutritionReferenceFood) =>
+    assertedClasses.every(
+      claim =>
+        comparePrintedFoodClasses(claim, printedFoodClass(food)) ===
+        'unrelated',
+    );
   const measuredLabels = new Map<string, string>();
   let qualified = false;
   for (const label of labels.values()) {
@@ -170,6 +183,15 @@ export async function verifySinglePhotoPackage(
     if (!current()) return;
     if (!visible || ('complete' in visible && !visible.complete))
       return uncertain;
+    if (oneLiteralLabel && 'titleMatches' in visible && !visible.matches.size) {
+      const name = exactNamedTitleWithoutSize(
+        label,
+        [...visible.titleMatches.values()],
+        food =>
+          !assertedIds.has(printedFoodIdentity(food)) && isDifferent(food),
+      );
+      if (name) return { name, literal: true };
+    }
     if (visible.matches.size && measured?.amount)
       measuredLabels.set(measured.amount, label);
     // Each entry was matched in this one literal package. A separated maker
@@ -184,17 +206,7 @@ export async function verifySinglePhotoPackage(
 
   const products = [...found.values()];
   if (!qualified) return uncertain;
-  const assertedClasses = assertedProducts.map(printedFoodClass);
-  if (
-    products.some(food =>
-      assertedClasses.some(
-        claim =>
-          comparePrintedFoodClasses(claim, printedFoodClass(food)) !==
-          'unrelated',
-      ),
-    )
-  )
-    return uncertain;
+  if (products.some(food => !isDifferent(food))) return uncertain;
   // Different confirmed products can disprove an unsupported link without
   // being uniquely attributable to an individual detected item.
   if (!canReplace) return 'withhold';

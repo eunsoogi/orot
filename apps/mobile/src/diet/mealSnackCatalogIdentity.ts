@@ -189,6 +189,19 @@ export function mealSnackCatalogQuery(
     .join(' ');
 }
 
+/** Only a known compatible family can supply a spelling fallback. */
+export function compatibleMealSnackAlias(
+  name: string,
+  requested: string,
+  producer?: string,
+) {
+  const base = snackName(name);
+  if (!base || (producer && !matchesSnackBrand(producer, base.family))) return;
+  const alias = mealSnackCatalogQuery(name, requested);
+  const maker = producer && removeCompany(producer);
+  return alias && maker === '농심' ? `${maker} ${alias}` : alias;
+}
+
 export function mealSnackAlternateQuery(query: string) {
   // Public rows can place this exact same flavor before or after the family.
   return mealProductKey(query) === '매운새우깡' ? '새우깡 매운맛' : undefined;

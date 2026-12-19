@@ -43,7 +43,7 @@ const corporateKnown = [
 ] as const;
 
 describe.each(['registration', 'manual'] as const)(
-  '%s: complete explicit maker identity',
+  '%s: actual All results under legal or contradictory maker metadata',
   trigger => {
     test.each([
       [
@@ -51,24 +51,24 @@ describe.each(['registration', 'manual'] as const)(
         '푸른샘',
         printedTitle,
         [literalForeign],
-        null,
-        null,
+        literalForeign[0],
+        27.75,
       ],
       [
         'measured foreign singleton',
         '푸른샘',
         printedTitle + ' 100g',
         [literalForeign],
-        null,
-        null,
+        literalForeign[0],
+        27.75,
       ],
       [
         'foreign plus missing maker',
         '푸른샘',
         printedTitle,
         [literalForeign, unknown],
-        null,
-        null,
+        unknown[0],
+        36,
       ],
       [
         'literal legacy maker unknown only',
@@ -83,16 +83,16 @@ describe.each(['registration', 'manual'] as const)(
         '주식회사푸른샘',
         corporateTitle,
         [corporateForeign],
-        null,
-        null,
+        corporateForeign[0],
+        27.75,
       ],
       [
         'measured foreign corporate singleton',
         '주식회사푸른샘',
         corporateTitle + ' 100g',
         [corporateForeign],
-        null,
-        null,
+        corporateForeign[0],
+        27.75,
       ],
       [
         'normalized maker with literal rival',
@@ -139,11 +139,15 @@ describe.each(['registration', 'manual'] as const)(
           const items = (await fixture.saved())!.meal.menuItems;
           expect(items).toMatchObject([
             {
-              foodRef: code ? { kind: 'official_db', code } : null,
+              name: extraProducts.find(row => row[0] === code)?.[1],
+              foodRef: { kind: 'official_db', code },
               portion: 1,
+              servingAmount: 30,
+              servingUnit: 'g',
               nutrientsPerServing: { energyKcal },
             },
           ]);
+          expect(items[0]?.enteredQuantity).toBeUndefined();
           expect(mealFoodPortionLabel(items[0]!)).toBe('1인분');
         } finally {
           fixture.close();

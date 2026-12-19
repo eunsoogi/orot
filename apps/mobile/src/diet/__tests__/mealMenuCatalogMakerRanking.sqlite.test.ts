@@ -1,6 +1,10 @@
+import { catalogSimilarity } from '../mealMenuCatalogSimilarity';
 import { mealFoodPortionLabel } from '../mealFoodDisplay';
 import { manualMenuItem } from '../mealEdits';
-import { printedMeal } from '../testSupport/printedMealCatalogFixture';
+import {
+  printedMeal,
+  searchPrintedFixtureFoods,
+} from '../testSupport/printedMealCatalogFixture';
 
 const milk = '빙그레 바나나맛우유';
 const makers = [
@@ -49,29 +53,41 @@ describe.each(triggers)('%s multi-maker reference selection', trigger => {
       }
     },
   );
-  test.each([true, false])(
-    'equally ranked makers with different nutrients stay unresolved (exact OCR echo: %s)',
-    async echo => {
+  test.each([
+    [true, false],
+    [false, false],
+    [true, true],
+    [false, true],
+  ] as const)(
+    'equal All similarity follows search order (OCR echo %s, reversed %s)',
+    async (echo, reverse) => {
       const name = '합성 검증두부';
+      const pair = [
+        ['tie-first', name, 3, 7500],
+        ['tie-second', name, 4, 9000],
+      ] as const;
+      const expected = reverse ? pair[1] : pair[0];
       const run = await printedMeal(trigger, {
         reply: [name, '가지'].join('\n'),
-        extraProducts: [
-          ['tie-first', name, 3, 7500],
-          ['tie-second', name, 4, 9000],
-          eggplant,
-        ],
+        extraProducts: [...(reverse ? [...pair].reverse() : pair), eggplant],
         labels: async () => (echo ? [name] : []),
       });
       try {
+        expect((await searchPrintedFixtureFoods(run, name))[0]).toMatchObject({
+          food: { code: expected[0] },
+        });
         await run.run();
-        expect((await run.saved())!.meal.menuItems).toMatchObject([
+        const entries = (await run.saved())!.meal.menuItems;
+        expect(entries).toMatchObject([
           {
             name,
-            foodRef: null,
-            nutrientsPerServing: { energyKcal: null },
+            foodRef: { kind: 'official_db', code: expected[0] },
+            nutrientsPerServing: { energyKcal: reverse ? 27 : 22.5 },
+            portion: 1,
           },
           { name: '가지', foodRef: { code: eggplant[0] } },
         ]);
+        expect(entries[0]?.enteredQuantity).toBeUndefined();
       } finally {
         run.close();
       }
@@ -100,111 +116,6 @@ describe.each(triggers)('%s multi-maker reference selection', trigger => {
       run.close();
     }
   });
-  test('equally strong products with different unobserved weights remain unresolved', async () => {
-    const name = '합성 검증두부';
-    const run = await printedMeal(trigger, {
-      reply: name,
-      extraProducts: [
-        ['weight-100', name, 3, 7500, 2, '100g', '30g'],
-        ['weight-200', name, 4, 9000, 2, '200g', '30g'],
-      ],
-      labels: async () => [name],
-    });
-    try {
-      await run.run();
-      expect((await run.saved())!.meal.menuItems).toMatchObject([
-        { name, foodRef: null, nutrientsPerServing: { energyKcal: null } },
-      ]);
-    } finally {
-      run.close();
-    }
-  });
-
-  test.each([
-    [' 100g', 'split'],
-    [' (100g)', 'split'],
-    [' （100g）', 'split'],
-    [' 100g', 'stored'],
-    [' (100g)', 'stored'],
-    [' （100g）', 'mixed'],
-  ] as const)(
-    'literal printed weight disqualifies a stronger product with a different weight: %s (%s)',
-    async (amount, shape) => {
-      const title = shape === 'split' ? milk : milk + ' 100g';
-      const run = await printedMeal(trigger, {
-        reply: milk,
-        extraProducts: [
-          ['sized-factory', title, 11, 13000, 2, '100g', '30g'],
-          [
-            'sized-retail',
-            shape === 'stored' ? title : milk,
-            9,
-            7200,
-            2,
-            '200g',
-            '30g',
-          ],
-        ],
-        labels: async () => [milk + amount],
-      });
-      try {
-        await run.run();
-        expect((await run.saved())!.meal.menuItems).toMatchObject([
-          {
-            name: milk,
-            foodRef: { code: 'sized-factory' },
-            portion: 1,
-            servingAmount: 30,
-            servingUnit: 'g',
-          },
-        ]);
-      } finally {
-        run.close();
-      }
-    },
-  );
-
-  test.each([
-    'unmatched size',
-    'one-photo conflict',
-    'two-photo conflict',
-  ] as const)(
-    'does not guess a SKU when the admitted weight evidence is unresolved: %s',
-    async mode => {
-      const measures =
-        mode === 'unmatched size' ? ['150g'] : ['100g', '(200g)'];
-      const split = mode === 'two-photo conflict';
-      const run = await printedMeal(trigger, {
-        reply: milk,
-        extraProducts: [
-          ['small-milk', milk, 11, 13000, 2, '100g', '30g'],
-          ['large-milk', milk, 9, 7200, 2, '200g', '30g'],
-        ],
-        photos: split ? 2 : 1,
-        groups: async ids =>
-          ids.map((photoId, index) => ({
-            photoId,
-            complete: true,
-            lines: (split ? [measures[index]!] : measures).map(
-              amount => milk + ' ' + amount,
-            ),
-          })),
-      });
-      try {
-        await run.run();
-        expect((await run.saved())!.meal.menuItems).toMatchObject([
-          {
-            name: milk,
-            foodRef: null,
-            portion: 1,
-            nutrientsPerServing: { energyKcal: null },
-          },
-        ]);
-      } finally {
-        run.close();
-      }
-    },
-  );
 
   test('keeps an unobserved producer out of the visible name while linking the best reference', async () => {
     const detected = '검증두부';
@@ -248,3 +159,57 @@ describe.each(triggers)('%s multi-maker reference selection', trigger => {
     }
   });
 });
+
+describe.each(['manual', 'registration'] as const)(
+  '%s printed snack spelling',
+  trigger => {
+    test('uses the highest eligible maker across nonexact catalog titles', async () => {
+      const recognized = '검증합성부드러운현미인절미';
+      const strongest = [
+        'strong-nonexact',
+        recognized + ' 간식',
+        3,
+        36500,
+      ] as const;
+      const weaker = [
+        'weak-nonexact',
+        recognized + ' 한입팩',
+        4,
+        41000,
+      ] as const;
+      const conflicting = [
+        'wrong-carrier',
+        recognized + '맛 젤리',
+        6,
+        83000,
+      ] as const;
+      const fixture = await printedMeal(trigger, {
+        reply: recognized,
+        extraProducts: [weaker, conflicting, strongest],
+        labels: async () => [],
+      });
+      try {
+        const source = await fixture.openReference();
+        const rows = await source.search(recognized);
+        const winner = rows.find(food => food.code === strongest[0])!;
+        const other = rows.find(food => food.code === weaker[0])!;
+        expect(winner.name).not.toBe(recognized);
+        expect(other.name).not.toBe(recognized);
+        expect(winner.manufacturer).not.toBe(other.manufacturer);
+        expect(catalogSimilarity(recognized, winner)).toBeGreaterThan(
+          catalogSimilarity(recognized, other),
+        );
+        expect(catalogSimilarity(recognized, other)).toBeGreaterThan(0);
+        await fixture.run();
+        const item = (await fixture.saved())?.meal.menuItems[0];
+        expect(item).toMatchObject({
+          foodRef: { kind: 'official_db', code: strongest[0] },
+          nutrientsPerServing: { energyKcal: 109.5 },
+        });
+        expect(item?.enteredQuantity).toBeUndefined();
+      } finally {
+        fixture.close();
+      }
+    });
+  },
+);

@@ -91,7 +91,8 @@ test.each([
       );
       expect(photo.requests).toHaveLength(1);
       expect(photo.requests[0]?.route).toBe(expectedRoute);
-      expect((await repository.readMeal(mealId))?.meal.menuItems).toEqual([
+      const items = (await repository.readMeal(mealId))?.meal.menuItems;
+      expect(items).toEqual([
         manual,
         expect.objectContaining({
           name: '포테토칩 오리지널',
@@ -105,10 +106,18 @@ test.each([
         }),
         expect.objectContaining({
           name: '콘스낵',
-          foodRef: null,
-          nutritionSource: null,
+          foodRef: expect.objectContaining({
+            kind: 'official_db',
+            code: 'corn-branded',
+          }),
+          nutritionSource: 'official_db',
+          servingAmount: 30,
+          servingUnit: 'g',
+          portion: 1,
+          nutrientsPerServing: expect.objectContaining({ energyKcal: 141 }),
         }),
       ]);
+      expect(items?.[3]?.enteredQuantity).toBeUndefined();
     } finally {
       await view.unmount();
       catalog.close();

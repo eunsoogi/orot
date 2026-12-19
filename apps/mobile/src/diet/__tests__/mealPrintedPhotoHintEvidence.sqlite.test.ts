@@ -1,5 +1,8 @@
 import { packageLabelGroupsFixture } from '../testSupport/packageLabelGroupsFixture';
-import { printedMeal } from '../testSupport/printedMealCatalogFixture';
+import {
+  printedMeal,
+  searchPrintedFixtureFoods,
+} from '../testSupport/printedMealCatalogFixture';
 
 const branded = '푸른샘 딸기 요구르트';
 const other = '달빛뜰 딸기 요구르트';
@@ -15,7 +18,7 @@ test.each([
   ['different sugar variant', zero + marker, [[branded]]],
   ['bare different sugar variant', zero, [[branded]]],
 ] as const)(
-  'does not invent an official identity from %s',
+  'preserves the original All request despite conflicting or unrelated print: %s',
   async (_case, reply, lines) => {
     const fixture = await printedMeal('manual', {
       reply,
@@ -23,14 +26,28 @@ test.each([
       groups: async ids => packageLabelGroupsFixture(ids, lines),
     });
     try {
+      const original = reply.replace(marker, '');
+      const variant = original.includes('제로');
+      const code = variant ? 'blue-spring-zero' : 'blue-spring-original';
+      expect(
+        (await searchPrintedFixtureFoods(fixture, original))[0],
+      ).toMatchObject({
+        food: { code },
+      });
       await fixture.run();
-      expect((await fixture.saved())?.meal.menuItems).toMatchObject([
+      const saved = (await fixture.saved())?.meal.menuItems;
+      expect(saved).toMatchObject([
         {
-          name: reply.replace(marker, ''),
-          foodRef: null,
-          nutritionSource: null,
+          name: variant ? zero : branded,
+          foodRef: { kind: 'official_db', code },
+          nutritionSource: 'official_db',
+          nutrientsPerServing: { energyKcal: variant ? 16.5 : 27 },
+          servingAmount: 30,
+          servingUnit: 'g',
+          portion: 1,
         },
       ]);
+      expect(saved?.[0]?.enteredQuantity).toBeUndefined();
       expect(fixture.packageLabelGroups).toHaveBeenCalledTimes(1);
       expect(fixture.example).not.toHaveBeenCalled();
       expect(fixture.photo.requests).toHaveLength(1);
@@ -49,7 +66,11 @@ test('a conflicting model hint does not disable an independent unhinted menu', a
   try {
     await fixture.run();
     expect((await fixture.saved())?.meal.menuItems).toMatchObject([
-      { name: branded, foodRef: null, nutritionSource: null },
+      {
+        name: branded,
+        foodRef: { kind: 'official_db', code: 'blue-spring-original' },
+        nutrientsPerServing: { energyKcal: 27 },
+      },
       { name: '바나나' },
     ]);
     expect(fixture.packageLabelGroups).toHaveBeenCalledTimes(1);
@@ -99,7 +120,7 @@ test('unrelated generic catalog matches cannot crowd out a unique exact printed 
   }
 });
 
-test('an exact hinted claim cannot select one labeled SKU if a rival is also present', async () => {
+test('a second printed rival cannot displace the original exact All result', async () => {
   const fixture = await printedMeal('manual', {
     reply: branded + marker,
     photos: 2,
@@ -108,14 +129,18 @@ test('an exact hinted claim cannot select one labeled SKU if a rival is also pre
   try {
     await fixture.run();
     expect((await fixture.saved())?.meal.menuItems).toMatchObject([
-      { name: branded, foodRef: null, nutritionSource: null },
+      {
+        name: branded,
+        foodRef: { kind: 'official_db', code: 'blue-spring-original' },
+        nutrientsPerServing: { energyKcal: 27 },
+      },
     ]);
   } finally {
     fixture.close();
   }
 });
 
-test('omitted inadmissible OCR evidence is not silent absence of a rival', async () => {
+test('incomplete photo evidence does not change the original All result', async () => {
   const fixture = await printedMeal('manual', {
     reply: branded + marker,
     groups: async ids => [{ photoId: ids[0]!, lines: [], complete: false }],
@@ -123,7 +148,11 @@ test('omitted inadmissible OCR evidence is not silent absence of a rival', async
   try {
     await fixture.run();
     expect((await fixture.saved())?.meal.menuItems).toMatchObject([
-      { name: branded, foodRef: null, nutritionSource: null },
+      {
+        name: branded,
+        foodRef: { kind: 'official_db', code: 'blue-spring-original' },
+        nutrientsPerServing: { energyKcal: 27 },
+      },
     ]);
   } finally {
     fixture.close();
@@ -147,7 +176,7 @@ test('a transient catalog error does not turn contrary print into a guessed SKU 
   }
 });
 
-test('a failed manufacturer check cannot reauthorize a bare brand through ordinary ranking', async () => {
+test('a failed optional package probe does not veto a successful All lookup', async () => {
   const fixture = await printedMeal('manual', {
     reply: branded,
     failFirstReferenceSearch: true,
@@ -156,7 +185,11 @@ test('a failed manufacturer check cannot reauthorize a bare brand through ordina
   try {
     await fixture.run();
     expect((await fixture.saved())?.meal.menuItems).toMatchObject([
-      { name: branded, foodRef: null, nutritionSource: null },
+      {
+        name: branded,
+        foodRef: { kind: 'official_db', code: 'blue-spring-original' },
+        nutrientsPerServing: { energyKcal: 27 },
+      },
     ]);
     expect(fixture.openReference).toHaveBeenCalledTimes(1);
   } finally {

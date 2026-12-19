@@ -51,10 +51,10 @@ test.each(['registration', 'manual'] as const)(
       jest.mocked(resolveFeaturePhotoInput).mockResolvedValue(photo.input);
       const soup = food('두부 감자국', 'soup');
       const sameDish = food('뭇국', 'radish-soup');
-      const variantCola = food('콜라 제로', 'wrong-cola', '355ml', 2);
+      const variantCola = food('콜라 제로', 'returned-zero-cola', '355ml', 2);
       const decaf = food(
         '디카페인 아이스 아메리카노',
-        'wrong-decaf',
+        'returned-decaf',
         '300ml',
         2,
       );
@@ -106,8 +106,11 @@ test.each(['registration', 'manual'] as const)(
         ['감자찌개', null],
         ['오이 무침', expect.objectContaining({ code: 'side' })],
         ['뭇국', expect.objectContaining({ code: 'radish-soup' })],
-        ['콜라', null],
-        ['아이스 아메리카노', null],
+        ['콜라', expect.objectContaining({ code: 'returned-zero-cola' })],
+        [
+          '아이스 아메리카노',
+          expect.objectContaining({ code: 'returned-decaf' }),
+        ],
         ['탄산수', expect.objectContaining({ code: 'water' })],
         ['가상콜라', expect.objectContaining({ code: 'cola' })],
         ['별나라 콜라 제로', expect.objectContaining({ code: 'zero' })],
@@ -123,6 +126,9 @@ test.each(['registration', 'manual'] as const)(
                 )),
         ),
       ).toBe(true);
+      // A returned treated variant does not become the text seen on a saved pill.
+      expect(menu?.[4]?.enteredQuantity).toBeUndefined();
+      expect(menu?.[5]?.enteredQuantity).toBeUndefined();
       expect(menu?.[6]?.servingUnit).toBe('ml');
       expect(menu?.[6]?.servingAmount).toBe(355);
       if (!menu) throw new Error('Missing saved meal');

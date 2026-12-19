@@ -32,7 +32,7 @@ test.each(['요구르트', '딸기 요구르트'])(
 );
 
 test.each(['요구르트', '딸기 요구르트'])(
-  'a rival on the second photo inhibits binding the first product: %s',
+  'a rival on another photo cannot replace the original request: %s',
   async reply => {
     const fixture = await printedMeal('manual', {
       reply,
@@ -46,7 +46,14 @@ test.each(['요구르트', '딸기 요구르트'])(
     try {
       await fixture.run();
       expect((await fixture.saved())?.meal.menuItems).toMatchObject([
-        { name: reply, foodRef: null, nutritionSource: null },
+        {
+          name: reply,
+          foodRef:
+            reply === '요구르트'
+              ? null
+              : { kind: 'official_db', code: 'blue-spring-original' },
+          nutrientsPerServing: { energyKcal: reply === '요구르트' ? null : 27 },
+        },
       ]);
     } finally {
       fixture.close();
@@ -55,7 +62,7 @@ test.each(['요구르트', '딸기 요구르트'])(
 );
 
 test.each([false, true])(
-  'same-photo ambiguity survives the other photo and either order (%j)',
+  'same-photo rival order does not change the original All result (%j)',
   async reverse => {
     const evidence = [firstProduct, ...decoys.slice(1, 5), rival];
     const fixture = await printedMeal('manual', {
@@ -70,7 +77,11 @@ test.each([false, true])(
     try {
       await fixture.run();
       expect((await fixture.saved())?.meal.menuItems).toMatchObject([
-        { name: '딸기 요구르트', foodRef: null, nutritionSource: null },
+        {
+          name: '딸기 요구르트',
+          foodRef: { kind: 'official_db', code: 'blue-spring-original' },
+          nutrientsPerServing: { energyKcal: 27 },
+        },
       ]);
       expect(fixture.example).not.toHaveBeenCalled();
     } finally {
@@ -154,7 +165,7 @@ test('the same printed label on two admitted photos is one identity proof', asyn
   }
 });
 
-test('an exact full-name OCR echo cannot choose a newer matching official SKU', async () => {
+test('an unmeasured exact echo leaves true All ties in search order with their own serving', async () => {
   const fixture = await printedMeal('manual', {
     reply: firstProduct,
     extraProducts: [
@@ -165,7 +176,14 @@ test('an exact full-name OCR echo cannot choose a newer matching official SKU', 
   try {
     await fixture.run();
     expect((await fixture.saved())?.meal.menuItems).toMatchObject([
-      { name: firstProduct, foodRef: null, nutritionSource: null },
+      {
+        name: firstProduct,
+        foodRef: { kind: 'official_db', code: 'another-package' },
+        servingAmount: 80,
+        servingUnit: 'g',
+        nutrientsPerServing: { energyKcal: 48 },
+        portion: 1,
+      },
     ]);
     expect(fixture.example).not.toHaveBeenCalled();
   } finally {

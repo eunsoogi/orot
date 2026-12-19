@@ -1,4 +1,5 @@
 import { localPackagedFoodReference } from '../testSupport/localPackagedFoodReference';
+import { searchMealFoods } from '../mealFoodSearch';
 import { readMeal } from '@orot/storage';
 import { resolveFeaturePhotoInput } from '../../aiFeatures/integration/featurePhotoInput';
 import { appleImageInputFixture } from '../../providers/apple/testSupport/appleImageInputFixture';
@@ -26,7 +27,7 @@ test.each([
   ['manual', '포테도치 (농심)'],
   ['manual', '포테도치 (감자칩)'],
 ] as const)(
-  '%s persists canonical food identity for %s through local Food Search and stored completion',
+  '%s persists real All catalog winners for %s without adding a known spelling twice',
   async (trigger, observed) => {
     const meals = await lookupFixture();
     const reference = localPackagedFoodReference();
@@ -62,6 +63,30 @@ test.each([
       expect(
         await referenceSearch.search('새우깡', { exactUnbranded: true }),
       ).toEqual([]);
+      const choose = async (query: string) =>
+        (
+          await searchMealFoods(
+            { listCustomFoods: async () => [], openReference: reference.open },
+            query,
+            'all',
+          )
+        ).flatMap(result =>
+          result.kind === 'public' ? [result.food.code] : [],
+        );
+      // The emitted correct bare spelling supersedes its typo at parse time.
+      // It does not claim Original when the real public query ranks another row.
+      const repeatedBare = observed === '포테도치';
+      const potato = repeatedBare
+        ? { title: '포테토칩 스위트콘맛', code: 'wrong-flavor', kcal: 181.5 }
+        : { title: '포테토칩 오리지널', code: 'potato-original', kcal: 150 };
+      expect(
+        (await choose(repeatedBare ? '포테토칩' : '포테토칩 오리지널'))[0],
+      ).toBe(potato.code);
+      expect(await choose('콘스낵')).toEqual(['corn-branded']);
+      expect(await choose('달빛크런치')).toEqual([
+        'divided-first',
+        'divided-other',
+      ]);
       expect(
         await checkMealMenuRecognition({
           trigger,
@@ -91,19 +116,18 @@ test.each([
           foodRef?.kind === 'official_db' ? foodRef.code : null,
         ]),
       ).toEqual([
-        ['포테토칩 오리지널', 'potato-original'],
+        [potato.title, potato.code],
         ['새우깡', 'shrimp'],
-        ['콘스낵', null],
+        ['콘스낵', 'corn-branded'],
         ['별빛크런치', 'other-processed'],
-        ['달빛크런치', null],
+        ['달빛크런치', 'divided-first'],
       ]);
-      // Same title/quantity and equal rank do not establish the manufacturer.
-      // The two reference rows disagree on nutrition, so keep the item only.
+      // An equal rank keeps the real All order, even if factual nutrients differ.
       expect(
         saved?.meal.menuItems.find(item => item.name === '달빛크런치'),
       ).toMatchObject({
-        foodRef: null,
-        nutrientsPerServing: { energyKcal: null },
+        foodRef: { kind: 'official_db', code: 'divided-first' },
+        nutrientsPerServing: { energyKcal: 90 },
       });
       expect(saved?.meal.menuItems[0]).toMatchObject({
         nameSource: 'ai',
@@ -111,7 +135,7 @@ test.each([
         servingAmount: 30,
         servingUnit: 'g',
         portion: 1,
-        nutrientsPerServing: { energyKcal: 150, sodiumMg: null },
+        nutrientsPerServing: { energyKcal: potato.kcal, sodiumMg: null },
       });
     } finally {
       meals.close();

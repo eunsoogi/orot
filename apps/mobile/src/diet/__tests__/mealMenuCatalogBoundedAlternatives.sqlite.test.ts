@@ -1,4 +1,5 @@
 import { manualMenuItem } from '../mealEdits';
+import { searchMealFoods } from '../mealFoodSearch';
 import { printedMeal } from '../testSupport/printedMealCatalogFixture';
 
 const reported = '푸른샘 바나나맛우유';
@@ -18,7 +19,7 @@ describe.each(['manual', 'registration'] as const)(
       { tied: true, reverse: false },
       { tied: true, reverse: true },
     ])(
-      'evaluates a structured candidate hidden from the first page (tie=$tied, reversed=$reverse)',
+      'ranks all returned rows, using their order only for a tie ($tied; reversed=$reverse)',
       async ({ tied, reverse }) => {
         const primary = [
           'primary-literal',
@@ -41,12 +42,31 @@ describe.each(['manual', 'registration'] as const)(
         });
         try {
           await run.run();
+          const all = await searchMealFoods(
+            {
+              listCustomFoods: async () => [],
+              openReference: run.openReference,
+            },
+            reported,
+            'all',
+          );
+          expect(
+            all.flatMap(result =>
+              result.kind === 'public' ? [result.food.code] : [],
+            ),
+          ).toEqual([primary[0], splitMaker[0]]);
           const items = (await run.saved())!.meal.menuItems;
           expect(items[0]).toEqual(original);
           expect(items[1]).toMatchObject({
             name: reported,
-            foodRef: tied ? null : { code: splitMaker[0] },
-            nutrientsPerServing: { energyKcal: tied ? null : 21.3 },
+            foodRef: {
+              kind: 'official_db',
+              code: tied ? primary[0] : splitMaker[0],
+            },
+            servingAmount: 30,
+            servingUnit: 'g',
+            portion: 1,
+            nutrientsPerServing: { energyKcal: tied ? 147 : 21.3 },
           });
           expect(items[2]).toMatchObject({
             name: '가지',

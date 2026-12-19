@@ -21,7 +21,6 @@ import {
   lookupFixture,
   lookupNow,
 } from '../testSupport/mealMenuRecognitionTestSupport';
-
 const food = (name: string, code: string) =>
   nutritionReferenceFoodFromRow(
     {
@@ -35,7 +34,6 @@ const food = (name: string, code: string) =>
     },
     'kr-food-2099-01-01',
   );
-
 async function fixture() {
   const f = await lookupFixture();
   const known = food('계란김밥류', 'example-b');
@@ -57,7 +55,13 @@ async function fixture() {
   jest
     .mocked(mealPhotoNative)
     .mockReturnValue(fakeNative({ matchMealPhotoExamples: match }).native);
-  const search = jest.fn(async () => [ordinary, known]);
+  // No direct All hit; exact saved titles must still verify independently.
+  const search = jest.fn(async (query: string) => {
+    if (query === known.name) return [known];
+    if (query === ordinary.name) return [ordinary];
+    if (query === '김밥류' || query.startsWith('합성')) return [];
+    return [ordinary, known];
+  });
   const resolveCatalog = createMealMenuCatalogResolver(async () => ({
     search,
   }));
@@ -79,7 +83,6 @@ async function fixture() {
   }
   return { ...f, known, ordinary, first, second, target, ids, match, run };
 }
-
 test.each(['없음', '김밥류'])(
   'uses two manual visual examples only after the normal responder (%s)',
   async text => {
@@ -110,13 +113,13 @@ test.each(['없음', '김밥류'])(
     }
   },
 );
-
 test('a correction or deletion while matching removes stale history at the write boundary', async () => {
   const f = await fixture();
   try {
     await createCustomFood(f.database, {
       id: '00000000-0000-4000-9000-000000000900',
-      name: '김밥류',
+      // An All hit suppresses visual history; keep this fixture on the no-hit path.
+      name: '합성 독립 보리차',
       servingLabel: '100g',
       servingAmount: 100,
       servingUnit: 'g',
@@ -148,7 +151,6 @@ test('a correction or deletion while matching removes stale history at the write
     f.close();
   }
 });
-
 test('never overrides an exact distinct result or rescues a provider refusal', async () => {
   const f = await fixture();
   try {
@@ -166,7 +168,6 @@ test('never overrides an exact distinct result or rescues a provider refusal', a
     f.close();
   }
 });
-
 test.each([
   'renamed aliases',
   'conflicting canonical codes',

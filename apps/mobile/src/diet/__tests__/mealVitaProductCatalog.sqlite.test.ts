@@ -2,7 +2,6 @@ import '../testSupport/mockMealPhotoNative';
 import { localPackagedFoodReference } from '../testSupport/localPackagedFoodReference';
 import { manualMenuItem } from '../mealEdits';
 import { printedMeal } from '../testSupport/printedMealCatalogFixture';
-
 function product(
   code: string,
   title: string,
@@ -32,6 +31,13 @@ const catalog = [
   product('vita-ace-jelly', '비타500 ACE 젤리', 17, 30000, '10g', 18, 2),
   product('vita-zero-beverage', '비타500 ZERO', 17, 0, '200mL', 15, 16),
 ] as const;
+const aceServing = {
+  foodRef: { kind: 'official_db', code: 'vita-ace-beverage' },
+  servingAmount: 200,
+  servingUnit: 'ml',
+  portion: 1,
+  nutrientsPerServing: { energyKcal: 100 },
+};
 const name = '비타500 A.C.E';
 const scenarios = [
   ['model name only', []],
@@ -77,10 +83,7 @@ describe.each(['manual', 'registration'] as const)(
         try {
           await run.run();
           const item = (await run.saved())!.meal.menuItems.at(-1)!;
-          expect(item).toMatchObject({
-            foodRef: { code: 'vita-ace-beverage' },
-            nutrientsPerServing: { energyKcal: 100 },
-          });
+          expect(item).toMatchObject(aceServing);
         } finally {
           run.close();
         }
@@ -88,43 +91,38 @@ describe.each(['manual', 'registration'] as const)(
     );
 
     test.each([
-      ['same facts, separate eligible makers', 4, 5000, 'vita-ace-beverage'],
-      ['different facts, separate makers', 4, 6500, null],
-      ['different facts, same maker and package', 17, 6500, null],
-    ] as const)('%s', async (_lane, manufacturer, kcal, expected) => {
-      const extraProducts = [
-        ...catalog,
-        [
-          'vita-shadow-drink',
-          '비타500 A.C.E',
-          manufacturer,
-          kcal,
-          2,
-          '200mL',
-          '200mL',
-          undefined,
-          15,
-          null,
-          16,
-        ],
-      ] as const;
-      const run = await printedMeal(trigger, { reply: name, extraProducts });
-      try {
-        await run.run();
-        const item = (await run.saved())!.meal.menuItems.at(-1)!;
-        if (expected) {
-          expect(item).toMatchObject({
-            foodRef: { kind: 'official_db', code: expected },
-            nutrientsPerServing: { energyKcal: 100 },
-          });
-        } else {
-          expect(item.foodRef).toBeNull();
-          expect(item.nutrientsPerServing?.energyKcal).toBeNull();
+      ['same facts, separate eligible makers', 4, 5000],
+      ['different facts, separate makers', 4, 6500],
+      ['different facts, same maker and package', 17, 6500],
+    ] as const)(
+      'uses the first real All row on a score tie: %s',
+      async (_lane, manufacturer, kcal) => {
+        const extraProducts = [
+          ...catalog,
+          [
+            'vita-shadow-drink',
+            '비타500 A.C.E',
+            manufacturer,
+            kcal,
+            2,
+            '200mL',
+            '200mL',
+            undefined,
+            15,
+            null,
+            16,
+          ],
+        ] as const;
+        const run = await printedMeal(trigger, { reply: name, extraProducts });
+        try {
+          await run.run();
+          const item = (await run.saved())!.meal.menuItems.at(-1)!;
+          expect(item).toMatchObject(aceServing);
+        } finally {
+          run.close();
         }
-      } finally {
-        run.close();
-      }
-    });
+      },
+    );
 
     test('an eligible exact drink outranks related products from another maker', async () => {
       const extraProducts = [
@@ -154,7 +152,7 @@ describe.each(['manual', 'registration'] as const)(
       }
     });
 
-    test('keeps distinct physical package bases unresolved even if headline kcal agrees', async () => {
+    test('keeps the winning All row’s reference serving when tied package bases differ', async () => {
       const run = await printedMeal(trigger, {
         reply: name,
         extraProducts: [
@@ -173,8 +171,7 @@ describe.each(['manual', 'registration'] as const)(
       try {
         await run.run();
         const item = (await run.saved())!.meal.menuItems.at(-1);
-        expect(item?.foodRef).toBeNull();
-        expect(item?.nutrientsPerServing.energyKcal).toBeNull();
+        expect(item).toMatchObject(aceServing);
       } finally {
         run.close();
       }
@@ -200,7 +197,7 @@ describe.each(['manual', 'registration'] as const)(
   },
 );
 
-test('a display fallback cannot make another equally scored retail title interchangeable', async () => {
+test('a descriptive display qualifier does not veto the stronger official All row', async () => {
   const run = await printedMeal('manual', {
     reply: '비타500 A.C.E (음료)',
     extraProducts: [
@@ -219,7 +216,10 @@ test('a display fallback cannot make another equally scored retail title interch
   });
   try {
     await run.run();
-    expect((await run.saved())!.meal.menuItems.at(-1)?.foodRef).toBeNull();
+    expect((await run.saved())!.meal.menuItems.at(-1)).toMatchObject({
+      foodRef: { kind: 'official_db', code: 'zz-reference-ace' },
+      nutrientsPerServing: { energyKcal: 100 },
+    });
   } finally {
     run.close();
   }

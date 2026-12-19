@@ -24,7 +24,11 @@ test.each([false, true])(
       expect(fixture.packageLabelGroups).toHaveBeenCalledTimes(1);
       expect(JSON.stringify(fixture.photo.requests)).not.toContain(blueberry);
       expect((await fixture.saved())?.meal.menuItems).toMatchObject([
-        { name: strawberry, foodRef: null, nutritionSource: null },
+        {
+          name: strawberry,
+          foodRef: { kind: 'official_db', code: 'blue-spring-original' },
+          nutrientsPerServing: { energyKcal: 27 },
+        },
       ]);
     } finally {
       fixture.close();
@@ -46,7 +50,11 @@ test('an identical OEM cannot merge distinct retail package IDs', async () => {
   try {
     await fixture.run();
     expect((await fixture.saved())?.meal.menuItems).toMatchObject([
-      { name: claimed, foodRef: null, nutritionSource: null },
+      {
+        name: claimed,
+        foodRef: { kind: 'official_db', code: 'same-oem-wrong-retail' },
+        nutrientsPerServing: { energyKcal: 27.03 },
+      },
     ]);
     expect(fixture.example).not.toHaveBeenCalled();
   } finally {
@@ -73,7 +81,7 @@ test('an unrelated exact printed food does not revoke the genuinely verified pro
   }
 });
 
-test('literal manufacturer plus an exact official product title corroborates a real rival', async () => {
+test('a literal same-maker flavor cannot displace the exact strawberry All result', async () => {
   const fixture = await printedMeal('registration', {
     reply: tagged,
     extraProducts: [['qualified-blueberry', '블루베리 요구르트', 5, 12000]],
@@ -82,7 +90,11 @@ test('literal manufacturer plus an exact official product title corroborates a r
   try {
     await fixture.run();
     expect((await fixture.saved())?.meal.menuItems).toMatchObject([
-      { name: strawberry, foodRef: null, nutritionSource: null },
+      {
+        name: strawberry,
+        foodRef: { kind: 'official_db', code: 'blue-spring-original' },
+        nutrientsPerServing: { energyKcal: 27 },
+      },
     ]);
   } finally {
     fixture.close();
@@ -117,7 +129,11 @@ test('a verified matching label does not erase another verified same-form rival'
   try {
     await fixture.run();
     expect((await fixture.saved())?.meal.menuItems).toMatchObject([
-      { name: strawberry, foodRef: null, nutritionSource: null },
+      {
+        name: strawberry,
+        foodRef: { kind: 'official_db', code: 'blue-spring-original' },
+        nutrientsPerServing: { energyKcal: 27 },
+      },
     ]);
   } finally {
     fixture.close();
@@ -143,7 +159,11 @@ test.each([
       await fixture.run();
       expect(fixture.packageLabelGroups).toHaveBeenCalledTimes(1);
       expect((await fixture.saved())?.meal.menuItems).toMatchObject([
-        { foodRef: null, nutritionSource: null },
+        {
+          name: strawberry,
+          foodRef: { kind: 'official_db', code: 'blue-spring-original' },
+          nutrientsPerServing: { energyKcal: 27 },
+        },
       ]);
     } finally {
       fixture.close();
@@ -151,7 +171,7 @@ test.each([
   },
 );
 
-test('compact maker-qualified print can disprove a different product even when the catalog separates manufacturer and title', async () => {
+test('compact maker-qualified rival cannot change the exact strawberry All result', async () => {
   const fixture = await printedMeal('registration', {
     reply: tagged,
     extraProducts: [['qualified-blueberry', '블루베리 요구르트', 5, 12000]],
@@ -160,7 +180,11 @@ test('compact maker-qualified print can disprove a different product even when t
   try {
     await fixture.run();
     expect((await fixture.saved())?.meal.menuItems).toMatchObject([
-      { name: strawberry, foodRef: null, nutritionSource: null },
+      {
+        name: strawberry,
+        foodRef: { kind: 'official_db', code: 'blue-spring-original' },
+        nutrientsPerServing: { energyKcal: 27 },
+      },
     ]);
   } finally {
     fixture.close();
@@ -171,54 +195,6 @@ test('the same official product stays linked when its actual printed label is co
   const fixture = await printedMeal('registration', {
     reply: tagged,
     labels: async () => [compact(strawberry)],
-  });
-  try {
-    await fixture.run();
-    expect((await fixture.saved())?.meal.menuItems).toMatchObject([
-      { name: strawberry, foodRef: { code: 'blue-spring-original' } },
-    ]);
-  } finally {
-    fixture.close();
-  }
-});
-
-test.each([
-  ['푸른샘 요구르트 블루베리맛', '푸른샘 요구르트 블루베리맛'],
-  ['푸른샘 요구르트 (블루베리맛)', '푸른샘 요구르트 (블루베리맛)'],
-  ['푸른샘 요구르트 (블루베리맛)', '푸른샘 요구르트 블루베리맛'],
-  ['요구르트 (블루베리맛)', '푸른샘 요구르트 블루베리맛'],
-  ['푸른샘 요구르트 (블루베리맛)', compact('푸른샘 요구르트 블루베리맛')],
-  ['요구르트 (블루베리맛)', compact('푸른샘 요구르트 블루베리맛')],
-  ['푸른샘 요구르트 아몬드 향', '푸른샘 요구르트 아몬드 향'],
-] as const)(
-  'a documented postfix flavor cannot supply a different SKU (%s / %s)',
-  async (title, label) => {
-    const fixture = await printedMeal('registration', {
-      reply: tagged,
-      extraProducts: [['blueberry-postfix', title, 5, 12000]],
-      photos: 2,
-      groups: async ids => packageLabelGroupsFixture(ids, [decoys, [label]]),
-    });
-    try {
-      await fixture.run();
-      expect((await fixture.saved())?.meal.menuItems).toMatchObject([
-        { name: strawberry, foodRef: null, nutritionSource: null },
-      ]);
-      expect(fixture.packageLabelGroups).toHaveBeenCalledTimes(1);
-    } finally {
-      fixture.close();
-    }
-  },
-);
-
-test('an unrelated confirmed product stays unrelated when yogurt is only its postfix flavor', async () => {
-  const cookie = '푸른샘 쿠키 (요구르트맛)';
-  const fixture = await printedMeal('registration', {
-    reply: tagged,
-    extraProducts: [['unrelated-cookie', cookie, 5, 7600]],
-    photos: 2,
-    groups: async ids =>
-      packageLabelGroupsFixture(ids, [[strawberry], [cookie]]),
   });
   try {
     await fixture.run();

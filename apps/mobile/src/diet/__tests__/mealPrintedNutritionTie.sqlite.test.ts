@@ -1,5 +1,8 @@
 import { mealFoodPortionLabel } from '../mealFoodDisplay';
-import { printedMeal } from '../testSupport/printedMealCatalogFixture';
+import {
+  printedMeal,
+  searchPrintedFixtureFoods,
+} from '../testSupport/printedMealCatalogFixture';
 
 const visible = '빙그레 바나나맛 우유';
 const oldClaim = '서울우유요구르트';
@@ -21,15 +24,13 @@ describe.each(['manual', 'registration'] as const)(
   '%s verified package nutrition',
   trigger => {
     test.each([
-      ['missing vs positive', null, 230, true, null],
-      ['positive vs missing', 230, null, true, 4.6],
-      ['missing vs measured zero', null, 0, true, null],
-      ['measured zero vs missing', 0, null, true, 0],
-      ['measured zero vs positive', 0, 230, false, null],
-      ['equivalent nutrition', null, null, true, null],
+      ['missing vs positive', null, 230],
+      ['positive vs missing', 230, null],
+      ['missing vs measured zero', null, 0],
+      ['equivalent nutrition', null, null],
     ] as const)(
-      'requires compatible complete-source facts for a tied verified printed package (%s)',
-      async (_label, left, right, comparable, outputFiber) => {
+      'uses the first true All tie and keeps only its nutrients (%s)',
+      async (_label, left, right) => {
         const fixture = await printedMeal(trigger, {
           reply: visible,
           extraProducts: [
@@ -39,18 +40,25 @@ describe.each(['manual', 'registration'] as const)(
           labels: async () => [visible + ' 240 g'],
         });
         try {
+          expect(
+            (await searchPrintedFixtureFoods(fixture, visible)).slice(0, 2),
+          ).toMatchObject([
+            { food: { code: 'maker-first' } },
+            { food: { code: 'maker-second' } },
+          ]);
           await fixture.run();
           const item = (await fixture.saved())?.meal.menuItems[0];
           expect(item).toMatchObject({
             name: visible,
             portion: 1,
-            foodRef: comparable ? { code: 'maker-first' } : null,
-            nutritionSource: comparable ? 'official_db' : null,
+            foodRef: { kind: 'official_db', code: 'maker-first' },
+            nutritionSource: 'official_db',
             nutrientsPerServing: {
-              energyKcal: comparable ? 174 : null,
-              fiberG: outputFiber,
+              energyKcal: 174,
+              fiberG: left === null ? null : left / 50,
             },
-            ...(comparable ? { servingAmount: 200, servingUnit: 'g' } : {}),
+            servingAmount: 200,
+            servingUnit: 'g',
           });
           expect(item?.enteredQuantity).toBeUndefined();
           expect(mealFoodPortionLabel(item!)).toBe('1인분');
@@ -98,7 +106,7 @@ describe.each(['manual', 'registration'] as const)(
       [true, false],
       [true, true],
     ] as const)(
-      'verified replacement keeps the printed name but not an ambiguous code (size %s, reverse %s)',
+      'the proved name uses its stable All tie, independent of printed size (%s, reverse %s)',
       async (measured, reverse) => {
         const alternatives = [
           row('unknown-fiber', 11, null),
@@ -113,17 +121,29 @@ describe.each(['manual', 'registration'] as const)(
           labels: async () => [measured ? visible + ' 240 g' : visible],
         });
         try {
+          const expected = reverse ? 'different-fiber' : 'unknown-fiber';
+          expect(
+            (await searchPrintedFixtureFoods(fixture, visible))[0],
+          ).toMatchObject({
+            food: { code: expected },
+          });
           await fixture.run();
           const items = (await fixture.saved())?.meal.menuItems;
           expect(items).toMatchObject([
             {
               name: visible,
               portion: 1,
-              foodRef: null,
-              nutritionSource: null,
-              nutrientsPerServing: { energyKcal: null, fiberG: null },
+              foodRef: { kind: 'official_db', code: expected },
+              nutritionSource: 'official_db',
+              nutrientsPerServing: {
+                energyKcal: 174,
+                fiberG: reverse ? 4.6 : null,
+              },
+              servingAmount: 200,
+              servingUnit: 'g',
             },
           ]);
+          expect(items?.[0]?.enteredQuantity).toBeUndefined();
           expect(mealFoodPortionLabel(items![0]!)).toBe('1인분');
         } finally {
           fixture.close();
@@ -158,7 +178,7 @@ describe.each(['manual', 'registration'] as const)(
       }
     });
 
-    test('a proved title with competing measured packages stays unlinked', async () => {
+    test('competing printed package sizes do not change the strongest All row or measured serving', async () => {
       const fixture = await printedMeal(trigger, {
         reply: oldClaim,
         extraProducts: [
@@ -174,64 +194,19 @@ describe.each(['manual', 'registration'] as const)(
           {
             name: visible,
             portion: 1,
-            foodRef: null,
-            nutritionSource: null,
+            foodRef: { kind: 'official_db', code: 'stronger-960' },
+            nutritionSource: 'official_db',
+            servingAmount: 200,
+            servingUnit: 'g',
+            nutrientsPerServing: { energyKcal: 184 },
           },
         ]);
+        expect(
+          (await fixture.saved())?.meal.menuItems[0]?.enteredQuantity,
+        ).toBeUndefined();
       } finally {
         fixture.close();
       }
     });
-
-    test.each([
-      ['literal exact title', visible + ' 240g', null, 'literal-package'],
-      [
-        'literal title conflicting with metadata',
-        visible + ' 240g',
-        '200g',
-        null,
-      ],
-      ['bare title with only matching serving', visible, null, null],
-    ] as const)(
-      'keeps title and physical proof independent (%s)',
-      async (_case, title, weight, code) => {
-        const fixture = await printedMeal(trigger, {
-          reply: oldClaim,
-          extraProducts: [
-            ['wrong-yogurt', oldClaim, 12, 9600],
-            [
-              'literal-package',
-              title,
-              13,
-              8700,
-              2,
-              weight,
-              title === visible ? '240g' : '200g',
-            ],
-          ],
-          labels: async () => [visible + ' 240 g'],
-        });
-        try {
-          await fixture.run();
-          const item = (await fixture.saved())?.meal.menuItems[0];
-          expect(item).toMatchObject({
-            portion: 1,
-            foodRef: code ? { code } : null,
-            nutritionSource: code ? 'official_db' : null,
-            nutrientsPerServing: {
-              energyKcal: code ? 174 : null,
-            },
-          });
-          if (code) {
-            expect(item?.name).toBe(visible);
-            expect(item?.servingAmount).toBe(200);
-          }
-          expect(item?.enteredQuantity).toBeUndefined();
-          expect(mealFoodPortionLabel(item!)).toBe('1인분');
-        } finally {
-          fixture.close();
-        }
-      },
-    );
   },
 );

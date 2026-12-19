@@ -1,4 +1,6 @@
 import { officialDish } from '../testSupport/officialDish';
+import { localPackagedFoodReference } from '../testSupport/localPackagedFoodReference';
+import { searchMealFoods } from '../mealFoodSearch';
 import {
   mealRecognitionRunner,
   text,
@@ -16,10 +18,19 @@ import {
 
 type Fixture = Awaited<ReturnType<typeof lookupFixture>>;
 let f: Fixture;
+const catalogs: ReturnType<typeof localPackagedFoodReference>[] = [];
+const localCatalog = (
+  rows: NonNullable<Parameters<typeof localPackagedFoodReference>[1]>,
+) => {
+  const reference = localPackagedFoodReference(undefined, rows);
+  catalogs.push(reference);
+  return reference;
+};
 beforeEach(async () => {
   f = await lookupFixture();
 });
 afterEach(() => {
+  for (const catalog of catalogs.splice(0)) catalog.close();
   f.close();
 });
 
@@ -30,35 +41,32 @@ const stored = async (id: string) => (await readMeal(f.database, id))!;
 
 test('distinct dishes and legible products link after the authorized photo response', async () => {
   await f.addMeal('specific', { photos: 4 });
-  const rows = [
-    officialDish('두부 된장국', '100g', '180g', 31, { code: 'soup' }),
-    officialDish('맛있는 오뚜기밥', '100g', '210g', 145, {
-      code: 'rice',
-      kind: 2,
-      manufacturer: '(주)오뚜기',
-    }),
-    officialDish('양념 오징어젓', '100g', '25g', 60, { code: 'squid' }),
-    officialDish('펩시엑스트라피즈', '100ml', '355ml', 30, {
-      code: 'pepsi-fizz',
-      kind: 2,
-      manufacturer: '롯데칠성음료',
-    }),
-    officialDish('가상브랜드 플레인 요거트', '100g', '100g', 80, {
-      code: 'yogurt',
-      kind: 2,
-      manufacturer: '(주)합성유업',
-    }),
-  ];
-  const alternatives = [
-    officialDish('국', '100g', '180g', 10),
-    officialDish('밥', '100g', '210g', 150),
-    officialDish('오뚜기 컵밥', '100g', '210g', 150),
-    officialDish('김치', '100g', '25g', 45),
-    officialDish('펩시 콜라', '100ml', '500ml', 40),
-    officialDish('펩시 제로 슈거', '100ml', '500ml', 0),
-    officialDish('다른 콜라 엑스트라 피즈', '100ml', '500ml', 36),
-    officialDish('다른브랜드 플레인 요거트', '100g', '100g', 85),
-  ];
+  const reference = localCatalog([
+    ['soup', '두부 된장국', null, 3100, 1, '180g', '180g'],
+    ['rice', '맛있는 오뚜기밥', 3, 14500, 2, '210g', '210g'],
+    ['squid', '양념 오징어젓', null, 6000, 1, '25g', '25g'],
+    [
+      'pepsi-fizz',
+      '펩시엑스트라피즈',
+      4,
+      3000,
+      2,
+      '500mL',
+      '355mL',
+      undefined,
+      15,
+      null,
+      16,
+    ],
+    ['yogurt', '가상브랜드 플레인 요거트', 5, 8000, 2, '100g', '100g'],
+    ['too-broad-soup', '국', null, 1000, 1],
+    ['too-broad-rice', '밥', null, 15000, 1],
+    ['different-cup', '오뚜기 컵밥', 3, 15000],
+    ['different-side', '김치', null, 4500, 1],
+    ['different-cola', '펩시 콜라', 4, 4000],
+    ['different-zero', '펩시 제로 슈거', 4, 0],
+    ['different-yogurt', '다른브랜드 플레인 요거트', 6, 8500],
+  ]);
   const photo = fakePhotoInput(() =>
     text(
       [
@@ -72,17 +80,27 @@ test('distinct dishes and legible products link after the authorized photo respo
     ),
   );
   await agree(photo);
-  const searched = new Map<string, readonly ReturnType<typeof officialDish>[]>([
-    ['된장국', [alternatives[0]!, rows[0]!]],
-    ['오뚜기밥', [alternatives[1]!, alternatives[2]!, rows[1]!]],
-    ['오징어젓', [alternatives[3]!, rows[2]!]],
-    ['펩시엑스트라피즈', [...alternatives.slice(4, 7), rows[3]!]],
-    ['가상브랜드 플레인 요거트', [alternatives[7]!, rows[4]!]],
-    ['펩시', [...alternatives.slice(4, 7), rows[3]!]],
+  const choices = (query: string) =>
+    searchMealFoods(
+      { listCustomFoods: async () => [], openReference: reference.open },
+      query,
+      'all',
+    );
+  await expect(choices('된장국')).resolves.toMatchObject([
+    { kind: 'public', food: { code: 'soup' } },
   ]);
-  const resolveCatalog = createMealMenuCatalogResolver(async () => ({
-    search: async query => [...(searched.get(query) ?? [])],
-  }));
+  await expect(choices('오뚜기밥')).resolves.toMatchObject([
+    { kind: 'public', food: { code: 'rice' } },
+  ]);
+  await expect(choices('오징어젓갈')).resolves.toEqual([]);
+  await expect(choices('오징어젓')).resolves.toMatchObject([
+    { kind: 'public', food: { code: 'squid' } },
+  ]);
+  await expect(choices('Pepsi Extra Fizz')).resolves.toMatchObject([
+    { kind: 'public', food: { code: 'pepsi-fizz' } },
+  ]);
+  await expect(choices('펩시 제로 체리')).resolves.toEqual([]);
+  const resolveCatalog = createMealMenuCatalogResolver(reference.open);
   await expect(
     run(photo, ['specific'], { resolveCatalog }),
   ).resolves.toMatchObject({
@@ -101,7 +119,7 @@ test('distinct dishes and legible products link after the authorized photo respo
       foodRef?.kind === 'official_db' ? foodRef.code : (foodRef?.kind ?? null),
     ]),
   ).toEqual([
-    ['된장국', null],
+    ['두부 된장국', 'soup'],
     ['맛있는 오뚜기밥', 'rice'],
     ['양념 오징어젓', 'squid'],
     ['펩시엑스트라피즈', 'pepsi-fizz'],
@@ -155,7 +173,7 @@ test('raw model text may not forge a local product hint', () => {
   });
 });
 
-test('a printed product links its canonical label without consulting an older vote', async () => {
+test('a real All result links without borrowing a prior vote or trusting contradictory model tags', async () => {
   await f.addMeal('printed-product');
   await f.addMeal('ordinary-food');
   const printed = fakePhotoInput(() =>
@@ -173,16 +191,24 @@ test('a printed product links its canonical label without consulting an older vo
   const ordinary = fakePhotoInput(() => text('된장국'));
   await agree(printed);
   await agree(ordinary);
-  const fizz = officialDish('펩시엑스트라피즈', '100ml', '200ml', 30, {
-    code: 'current-fizz',
-    kind: 2,
-    manufacturer: '롯데칠성음료',
-  });
+  const reference = localCatalog([
+    [
+      'current-fizz',
+      '펩시엑스트라피즈',
+      4,
+      3000,
+      2,
+      '500mL',
+      '200mL',
+      undefined,
+      15,
+      null,
+      16,
+    ],
+  ]);
   const example = jest.fn(async () => undefined);
   const store = { ...f.store, example };
-  const resolveCatalog = createMealMenuCatalogResolver(async () => ({
-    search: async query => (query === '펩시엑스트라피즈' ? [fizz] : []),
-  }));
+  const resolveCatalog = createMealMenuCatalogResolver(reference.open);
   await expect(
     run(printed, ['printed-product'], { store, resolveCatalog }),
   ).resolves.toMatchObject({ outcomes: [{ status: 'found', added: 1 }] });
@@ -196,9 +222,9 @@ test('a printed product links its canonical label without consulting an older vo
   await run(conflicted, ['conflicting-labels'], { store, resolveCatalog });
   expect(example).not.toHaveBeenCalled();
   expect((await stored('conflicting-labels')).meal.menuItems[0]).toMatchObject({
-    name: 'Pepsi Extra Fizz',
-    nutritionSource: null,
-    foodRef: null,
+    name: '펩시엑스트라피즈',
+    nutritionSource: 'official_db',
+    foodRef: { code: 'current-fizz' },
   });
   await run(ordinary, ['ordinary-food'], { store, resolveCatalog });
   expect(example).toHaveBeenCalledTimes(1);

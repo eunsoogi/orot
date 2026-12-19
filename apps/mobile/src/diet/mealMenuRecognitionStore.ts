@@ -5,6 +5,7 @@ import type {
 } from '@orot/domain';
 import {
   clearInterruptedMealMenuRecognitions,
+  listCustomFoods,
   MealNotFoundError,
   readMeal,
   setMealMenuRecognition,
@@ -19,22 +20,23 @@ import {
   readMealMenuExamples,
   type MealMenuExample,
 } from './mealMenuExamples';
+import {
+  mealFoodPersonalRanking,
+  reproveRankedMealLinks,
+  type MealFoodPersonalRanking,
+} from './mealFoodPersonalRanking';
 import { includeExactPersonalMealFoods } from './mealMenuPersonalCatalog';
 import { fillRecognizedMenu, type MealMenuAutoFill } from './mealMenuAutoFill';
 import type { ResolveMealMenuCatalog } from './mealMenuCatalog';
-
 type MealMenuPhotoScope = {
   readonly startedAt: string;
   readonly photos: readonly Pick<MealPhoto, 'id' | 'contentHash'>[];
 };
-
 type MealMenuRecognitionCompletion = MealMenuAutoFill | 'source_retired' | null;
-
 export type MealMenuRecognitionFailure = Extract<
   MealMenuRecognition,
   { status: 'failed' }
 >['reason'];
-
 /**
  * Writes of the AI menu lookup. It uses the existing `menu_recognition_json` column
  * beside the meal summary; no table is added. Every write is limited to a visible
@@ -51,6 +53,7 @@ export interface MealMenuRecognitionStore {
     reason: MealMenuRecognitionFailure,
     now: string,
   ): Promise<void>;
+  preparePersonalRanking?(): Promise<MealFoodPersonalRanking>;
   /** On-device evidence only; unavailable similarity never blocks ordinary recognition. */
   example?(
     meal: StoredMeal,
@@ -68,6 +71,7 @@ export interface MealMenuRecognitionStore {
       readonly evidence?: MealMenuExample;
       readonly source?: MealMenuPhotoScope;
       readonly personalNames?: ReadonlySet<string>;
+      readonly rankedPersonal?: MealFoodPersonalRanking;
       readonly fallback?: {
         readonly names: readonly string[];
         readonly catalog?: ReadonlyMap<string, MealMenuItem>;
@@ -76,11 +80,9 @@ export interface MealMenuRecognitionStore {
   ): Promise<MealMenuRecognitionCompletion>;
   recoverInterrupted(): Promise<void>;
 }
-
 const ignoreMissing = (error: unknown) => {
   if (!(error instanceof MealNotFoundError)) throw error;
 };
-
 export function createMealMenuRecognitionStore(
   openDatabase: () => Promise<SqlDatabase>,
 ): MealMenuRecognitionStore {
@@ -110,6 +112,10 @@ export function createMealMenuRecognitionStore(
         reason,
       }).catch(ignoreMissing);
     },
+    async preparePersonalRanking() {
+      const database = await openDatabase();
+      return mealFoodPersonalRanking(database, await listCustomFoods(database));
+    },
     async example(meal, current, resolveCatalog) {
       const target = exampleTarget(meal);
       if (!target || !current()) return;
@@ -125,7 +131,6 @@ export function createMealMenuRecognitionStore(
       let result: MealMenuRecognitionCompletion = null;
       await database
         .transaction(async tx => {
-          // Read inside the write so edits saved during the lookup are kept as they are.
           const stored = await readMeal(tx, mealId);
           if (input?.current() === false) return;
           const source = input?.source;
@@ -172,17 +177,26 @@ export function createMealMenuRecognitionStore(
             };
           }
           if (input?.current() === false) return;
+          const ranked =
+            source && input?.rankedPersonal
+              ? await reproveRankedMealLinks(
+                  database,
+                  tx,
+                  input.rankedPersonal,
+                  recognized.catalog,
+                )
+              : recognized.catalog;
           const personal =
-            source && input?.personalNames?.size
+            source && !input?.rankedPersonal && input?.personalNames?.size
               ? await includeExactPersonalMealFoods(
                   tx,
                   recognized.names,
                   stored.meal.menuItems,
-                  recognized.catalog,
+                  ranked,
                   input.personalNames,
                   input.current,
                 )
-              : recognized.catalog;
+              : ranked;
           if (input?.current() === false) return;
           const fill = fillRecognizedMenu(
             stored.meal,
@@ -190,7 +204,7 @@ export function createMealMenuRecognitionStore(
             now,
             personal,
           );
-          if (fill.added.length) await updateMeal(tx, fill.meal);
+          if (fill.meal !== stored.meal) await updateMeal(tx, fill.meal);
           // The local read can outlast consent or the selected model. Roll back
           // both the menu and lookup status if that authority retires mid-write.
           if (input?.current() === false) throw retired;
@@ -211,7 +225,6 @@ export function createMealMenuRecognitionStore(
     },
   };
 }
-
 let local: MealMenuRecognitionStore | undefined;
 /** The lookup store bound to the app's encrypted database. */
 export function localMealMenuRecognitionStore(): MealMenuRecognitionStore {
@@ -222,12 +235,8 @@ export function localMealMenuRecognitionStore(): MealMenuRecognitionStore {
   );
   return local;
 }
-
 let recovery: Promise<void> | undefined;
-/**
- * Runs the launch cleanup once per app process. A failure is retried on the next
- * launch; it never blocks the diet screens, and nothing is sent again automatically.
- */
+/** Best-effort launch cleanup runs once, without sending anything again. */
 export function recoverMealMenuRecognitionOnce(
   store: () => MealMenuRecognitionStore = localMealMenuRecognitionStore,
 ): Promise<void> {

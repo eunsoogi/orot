@@ -1,5 +1,9 @@
+import { keywordNutritionScorer } from '../../nutritionReference/manualNutritionSimilarityScoring';
 import { mealFoodPortionLabel } from '../mealFoodDisplay';
-import { printedMeal } from '../testSupport/printedMealCatalogFixture';
+import {
+  printedMeal,
+  searchPrintedFixtureFoods,
+} from '../testSupport/printedMealCatalogFixture';
 
 const title = '검증두부';
 const printedTitle = '푸른샘 검증두부';
@@ -52,7 +56,7 @@ describe.each(['registration', 'manual'] as const)(
         'unstructured row first',
         [unknown, opposite, supported],
         printedTitle,
-        supported[0],
+        opposite[0],
       ],
       [
         'unstructured row last',
@@ -70,19 +74,19 @@ describe.each(['registration', 'manual'] as const)(
         'observed package size',
         [unknown, opposite, supported],
         printedTitle + ' 100g',
-        supported[0],
+        opposite[0],
       ],
       [
         'weaker proven spelling',
         [weaker, opposite, supported, unknown],
         printedTitle,
-        supported[0],
+        opposite[0],
       ],
       [
         'equivalent top references in first order',
         [supported, equal, unknown],
         printedTitle,
-        equal[0],
+        supported[0],
       ],
       [
         'equivalent top references in reverse order',
@@ -91,14 +95,27 @@ describe.each(['registration', 'manual'] as const)(
         equal[0],
       ],
     ] as const)(
-      'keeps the strongest eligible reference: %s',
-      async (_, extraProducts, label, expectedCode) => {
+      'ranks the returned references without a separate maker or package tie rule: %s',
+      async (scenario, extraProducts, label, expectedCode) => {
         const fixture = await printedMeal(trigger, {
           reply,
           labels: async () => [label],
           extraProducts,
         });
         try {
+          if (scenario === 'observed package size') {
+            const returned = (
+              await searchPrintedFixtureFoods(fixture, title)
+            ).flatMap(row => (row.kind === 'public' ? [row.food] : []));
+            const tied = returned.filter(row => row.name === title);
+            expect(tied.map(row => row.code)).toEqual([
+              opposite[0],
+              supported[0],
+            ]);
+            const rank = keywordNutritionScorer(title, returned);
+            expect(rank(tied[0]!).score).toBeGreaterThan(0);
+            expect(rank(tied[0]!).score).toBe(rank(tied[1]!).score);
+          }
           await fixture.run();
           const items = (await fixture.saved())!.meal.menuItems;
           expect(items).toMatchObject([
@@ -108,9 +125,12 @@ describe.each(['registration', 'manual'] as const)(
               portion: 1,
               servingAmount: 30,
               servingUnit: 'g',
-              nutrientsPerServing: { energyKcal: 27 },
+              nutrientsPerServing: {
+                energyKcal: expectedCode === opposite[0] ? 27.3 : 27,
+              },
             },
           ]);
+          expect(items[0]?.enteredQuantity).toBeUndefined();
           expect(mealFoodPortionLabel(items[0]!)).toBe('1인분');
           expect(fixture.photo.requests).toHaveLength(1);
           expect(fixture.packageLabelGroups).toHaveBeenCalledTimes(1);
@@ -137,7 +157,7 @@ describe.each(['registration', 'manual'] as const)(
         printedTitle + ' 200g',
       ],
     ] as const)(
-      'does not invent a supported reference: %s',
+      'inconclusive printed evidence does not veto the original All result: %s',
       async (_, extraProducts, label) => {
         const fixture = await printedMeal(trigger, {
           reply,
@@ -149,8 +169,11 @@ describe.each(['registration', 'manual'] as const)(
           expect((await fixture.saved())!.meal.menuItems).toMatchObject([
             {
               name: title,
-              foodRef: null,
-              nutrientsPerServing: { energyKcal: null },
+              foodRef: { kind: 'official_db', code: supported[0] },
+              servingAmount: 30,
+              servingUnit: 'g',
+              portion: 1,
+              nutrientsPerServing: { energyKcal: 27 },
             },
           ]);
         } finally {
