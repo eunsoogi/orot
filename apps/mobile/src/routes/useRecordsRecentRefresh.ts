@@ -55,7 +55,7 @@ export function useRecordsRecentRefresh(
     if (!ownsRefresh() || refreshInFlight.current) return true;
     const liveFailure = currentFailure();
     // An earlier Retry cannot turn into a different atomic refresh.
-    if (liveFailure && liveFailure === renderedFailure) void refresh();
+    if (liveFailure && liveFailure === renderedFailure) refresh();
     return liveFailure !== undefined || renderedFailure !== undefined;
   }
   return { refresh, handleRefreshRetry };
