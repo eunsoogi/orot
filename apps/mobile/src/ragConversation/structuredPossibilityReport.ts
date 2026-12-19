@@ -1,3 +1,4 @@
+import { withCompleteHistoryRecordWindows } from './conversationInstructionBlocks';
 import { acceptPossibilityCreation } from '../conversationTools/possibilityOriginalReceipt';
 import { serializeSourceConversationReport } from './sourceConversationReportTemplate';
 import { renderMixedEvidenceAnswer } from './mixedEvidenceAnswer';
@@ -99,19 +100,7 @@ export function withStructuredPossibilityReport(
     ...base,
     taskVersion: '15',
     // Only current tasks adopt complete-history defaults; restored v14 prompts stay byte-identical.
-    systemPrompt: base.systemPrompt
-      .replace(
-        'local-health-context (30 days, summary detail by default)',
-        'local-health-context (all available imported history, summary detail by default)',
-      )
-      .replace(
-        'Choose 7 or 90 days, or an explicit window for a requested period,',
-        'Choose a positive day count or an explicit window only for a requested period,',
-      )
-      .replace(
-        'exclusive end, at most 90 local calendar days.',
-        'exclusive end.',
-      ),
+    systemPrompt: withCompleteHistoryRecordWindows(base.systemPrompt),
     correctionInstructionForInvalidResult(reason) {
       if (reason !== 'The requested possibility report was not structured.')
         return base.correctionInstructionForInvalidResult?.(reason);

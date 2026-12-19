@@ -1,4 +1,5 @@
 import { freshGuidedLookup, guidedReadOptions } from './guidedLookupTask';
+import { freshScopedConversationTask } from './scopedConversationSelection';
 import {
   freshRoutedPossibilityVersion,
   routedStagedNativeVersion,
@@ -157,10 +158,12 @@ export async function runRagConversationTurn(
             ? routedStagedNativeVersion
             : undefined
         : undefined;
-    const conversationTask = bindPossibilityClinicalRelevance(
-      freshGuidedLookup(options),
-      options.resolveLocalEvidenceIdentity,
-    );
+    const conversationTask = analysisBudget
+      ? bindPossibilityClinicalRelevance(
+          freshGuidedLookup(options),
+          options.resolveLocalEvidenceIdentity,
+        )
+      : freshScopedConversationTask(options, initialEvidence);
     const recovery =
       stagedVersion === routedStagedNarrowVersion
         ? options.documentRangeRecovery

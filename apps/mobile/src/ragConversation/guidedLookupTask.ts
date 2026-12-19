@@ -30,10 +30,12 @@ import {
   withStreamedEvidenceLookup,
 } from './compactOrdinaryConversation';
 
+import { scopedConversationVersion } from './scopedConversationVersion';
+
 type Task = TaskResponderContract<GroundedRagAnswer>;
-const standard = withVersionedConversationPrompt(
-  freshConversationTask,
-  freshConversationTask.systemPrompt
+/** Keep one exact rewrite for both archived prompts and scoped record fragments. */
+export function guidedLookupPrompt(prompt: string) {
+  return prompt
     .replace(
       'Choose a positive day count or an explicit window only for a requested period,',
       'For recent days or weeks copy the user’s quantity and unit directly using period {mode:"duration",recent:{count:N,unit:"days" or "weeks"}}. For fixed dates only use {mode:"dates",fixedDates:{fromInclusive,toExclusive,timeZone}}. Otherwise omit period. Choose summary,',
@@ -41,7 +43,12 @@ const standard = withVersionedConversationPrompt(
     .replace(
       'For a requested period, use an explicit time-zone-aware window with inclusive start and exclusive end.',
       'For a duration always use mode "duration" with the requested unit. Never compute date boundaries from the current date. Only named calendar dates need a time-zone-aware window with inclusive start and exclusive end.',
-    ),
+    );
+}
+
+const standard = withVersionedConversationPrompt(
+  freshConversationTask,
+  guidedLookupPrompt(freshConversationTask.systemPrompt),
   '86',
 );
 const compact = compactOrdinaryTask(standard, '87');
@@ -61,11 +68,12 @@ const historical = [
 
 // Version the period contract independently of the answer and stream layout.
 // Reuse each layout's hooks, including its own mandatory lookup instructions.
-const periodPrompt = (task: Task) =>
-  task.systemPrompt.replace(
+const sharedLookupFragment = (fragment: string) =>
+  fragment.replace(
     'copy the user’s quantity and unit directly',
     'copy the positive integer count and unit from the question',
   );
+const periodPrompt = (task: Task) => sharedLookupFragment(task.systemPrompt);
 const shared = withVersionedConversationPrompt(
   standard,
   periodPrompt(standard),
@@ -101,14 +109,25 @@ export function restoreGuidedLookup(version: string) {
   );
 }
 
+/** Keep each version's exact record guidance when composing scoped prompts. */
+export function scopedGuidedLookupPrompt(version: string) {
+  const saved = restoreGuidedLookup(version);
+  if (!saved) return;
+  return historical.includes(saved)
+    ? guidedLookupPrompt
+    : (fragment: string) => sharedLookupFragment(guidedLookupPrompt(fragment));
+}
+
 export function guidedLookupTools(
   task: Task,
   tools: readonly EvidenceSearchTool[],
   persisted = false,
 ) {
+  // The versioned Disease scout has its own closed schema, not a scoped legacy read.
   if (usesClosedPossibilityScout(task.taskVersion))
     return routedDiseaseNumericTools(task.taskVersion, tools);
-  const saved = restoreGuidedLookup(task.taskVersion);
+  const base = scopedConversationVersion(task.taskVersion)?.base;
+  const saved = restoreGuidedLookup(base ?? task.taskVersion);
   if (!saved) return tools;
   const legacy = historical.includes(saved);
   return tools.map(tool => {
