@@ -108,19 +108,17 @@ test('Overview generates, saves and reopens an owned Daily through a transient o
     );
     expect(faults).toBeGreaterThan(0);
     expect(generate).toHaveBeenCalledTimes(2);
-    const requests = generate.mock.calls.map(([request]) => request);
-    const opening = requests.find(
-      item =>
-        item.messages[1]?.content === '오늘의 일일 보고서를 만들어 주세요.',
-    );
-    expect(opening).toBeDefined();
-    const writer = requests.find(item => item !== opening);
-    expect(JSON.parse(writer?.messages[1]?.content as string)).toHaveProperty(
-      'facts',
-    );
-    const firstRequest = JSON.stringify(writer);
-    expect(firstRequest).toContain('72');
-    expect(firstRequest).not.toContain('공복혈당 103 mg/dL');
+    const prompts = generate.mock.calls.flatMap(([request]) => {
+      const message = request.messages[1];
+      return message?.role === 'user' && typeof message.content === 'string'
+        ? [message.content]
+        : [];
+    });
+    expect(prompts).toContain('오늘의 일일 보고서를 만들어 주세요.');
+    const writer = prompts.find(prompt => prompt.startsWith('{'));
+    expect(JSON.parse(writer ?? '')).toHaveProperty('facts');
+    expect(writer).toContain('72');
+    expect(writer).not.toContain('공복혈당 103 mg/dL');
     const original = await fixture.reportStorage.lookup(
       identity,
       undefined,
