@@ -1,6 +1,7 @@
 import { reportConversationException } from '../../providers/conversationFailureDiagnostic';
 import { reportConversationPreparationFailure } from './conversationHistoryFailure';
 import type { RagConversationOutcome } from '../../ragConversation/service';
+import { providerFailureKind } from '../../ragConversation/outcome';
 import { AiProviderSelectionError } from './provider';
 
 /** Preserve the failed boundary without exposing provider error details. */
@@ -22,7 +23,8 @@ export function ragConversationFailure(
           ? 'provider_configuration'
           : error.status === 'apple-model-not-ready'
             ? 'apple_model_not_ready'
-            : 'provider_unavailable',
+            : (providerFailureKind(error.providerErrorCode, 'report') ??
+              'provider_unavailable'),
     };
   return {
     status: 'failure',

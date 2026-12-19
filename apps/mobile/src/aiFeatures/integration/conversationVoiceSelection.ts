@@ -97,6 +97,8 @@ export async function resolveRagModel(
   input: {
     readonly entry?: import('./conversationIntent').ConversationEntryContext;
     readonly observer?: RagConversationObserver;
+    /** Actual Overview button signal; a linked execution signal is not its receipt. */
+    readonly parentSignal?: AbortSignal;
     readonly hasPhoto: boolean;
   },
 ) {
@@ -109,6 +111,9 @@ export async function resolveRagModel(
   );
   return {
     selectedAi,
-    selected: await resolveConversationSelection(input.observer, selectedAi),
+    selected: await resolveConversationSelection(input.observer, selectedAi, {
+      entry: input.entry,
+      signal: input.parentSignal,
+    }),
   };
 }
