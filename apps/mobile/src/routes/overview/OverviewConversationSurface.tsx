@@ -1,4 +1,3 @@
-import { ConversationLocalFileSources } from '../../ragConversation/ConversationLocalFileSources';
 import { useContext, useState, type ReactNode } from 'react';
 import {
   OverviewAnalysisProgress,
@@ -9,15 +8,14 @@ import { pendingOverviewDirectPhoto } from '../../ragConversation/overviewLiveCo
 import { AppText } from '../../layout/AppText';
 import { OverviewPendingPhoto } from './OverviewPendingPhoto';
 import { useAssistantAppearance } from '../../assistantAppearance/AssistantAppearanceProvider';
-import { View, useWindowDimensions } from 'react-native';
+import { useWindowDimensions } from 'react-native';
 import {
   OverviewFloatingProfileReply,
   overviewReplyChrome,
 } from './OverviewFloatingProfileReply';
 import { overviewProfileReply } from './overviewProfileReply';
 import { FloatingAssistantSurface } from '../../assistantAppearance/FloatingAssistantSurface';
-import { useFloatingIdentityInset } from '../../assistantAppearance/FloatingIdentityInset';
-import { NavigationRouteScrollView } from '../../navigation/NavigationRouteScrollView';
+import { OverviewConversationScroll } from './OverviewConversationScroll';
 import { useNavigationContentFrame } from '../../navigation/navigationContentFrame';
 import { useNavigationGeometry } from '../../navigation/NavigationGeometryProvider';
 import { residualDockedKeyboardHeight } from '../../navigation/navigationGeometry';
@@ -26,10 +24,7 @@ import {
   NavigationOcclusionContext,
   useNavigationOcclusion,
 } from '../../navigation/useNavigationContentInset';
-import {
-  FloatingComposerSurface,
-  useFloatingComposerInset,
-} from '../../ragConversation/FloatingComposerSurface';
+import { FloatingComposerSurface } from '../../ragConversation/FloatingComposerSurface';
 import {
   isOverviewKeyboardAtContentBottom,
   OverviewComposerCompactPlaceholder,
@@ -141,28 +136,8 @@ export function OverviewConversationSurface({
     bodyViewport !== undefined &&
     measured?.replyKey === replyKey &&
     measured.height > bodyViewport + 1;
-  const source = reply?.type === 'final' ? reply.fileSource : undefined;
+  const floating = reply && !inReadingFlow;
   const fallbackAlert = reply?.type === 'error' && !appearance?.ready;
-  const renderReply = (floating: boolean) =>
-    reply && (
-      <OverviewFloatingProfileReply
-        key={replyKey}
-        text={reply.text}
-        error={reply.type === 'error'}
-        floatingMaterial={floating}
-        bodyViewport={floating ? bodyViewport : undefined}
-        scrollable={floating && overflowing}
-        onDismiss={dismiss}
-        sources={source && <ConversationLocalFileSources source={source} />}
-        onContentHeight={height =>
-          setMeasured(current =>
-            current?.replyKey === replyKey && current.height === height
-              ? current
-              : { replyKey, height },
-          )
-        }
-      />
-    );
   return (
     <FloatingAssistantSurface
       session={session}
@@ -172,10 +147,29 @@ export function OverviewConversationSurface({
       }
       showProfileStatusText={showProfileStatusText}
       bottomViewportClearance={keyboardClearance}
-      reply={inReadingFlow ? null : renderReply(true)}
+      reply={
+        floating ? (
+          <OverviewFloatingProfileReply
+            key={replyKey}
+            text={reply.text}
+            error={reply.type === 'error'}
+            floatingMaterial
+            bodyViewport={bodyViewport}
+            scrollable={overflowing}
+            onDismiss={dismiss}
+            onContentHeight={height =>
+              setMeasured(current =>
+                current?.replyKey === replyKey && current.height === height
+                  ? current
+                  : { replyKey, height },
+              )
+            }
+          />
+        ) : null
+      }
       replyBottomClearance={dockHeight}
       onReplyViewport={setReplyViewport}
-      interactiveReply={overflowing || Boolean(dismiss || source)}
+      interactiveReply={overflowing || Boolean(dismiss)}
     >
       <FloatingComposerSurface
         docked={docked}
@@ -197,6 +191,7 @@ export function OverviewConversationSurface({
         }
       >
         <OverviewConversationScroll
+          canHostHeading={!reply && !pendingPhoto}
           ownsBottom={Boolean(composer) && (docked || (dockHeight ?? 0) > 0)}
         >
           {fallbackAlert && reply ? (
@@ -204,7 +199,13 @@ export function OverviewConversationSurface({
               {reply.text}
             </AppText>
           ) : null}
-          {inReadingFlow && appearance?.ready ? renderReply(false) : null}
+          {inReadingFlow && reply && appearance?.ready ? (
+            <OverviewFloatingProfileReply
+              text={reply.text}
+              error={reply.type === 'error'}
+              onDismiss={dismiss}
+            />
+          ) : null}
           {pendingPhoto ? (
             <OverviewPendingPhoto
               key={pendingPhoto.directPhotoTurnId}
@@ -218,27 +219,5 @@ export function OverviewConversationSurface({
         </OverviewConversationScroll>
       </FloatingComposerSurface>
     </FloatingAssistantSurface>
-  );
-}
-
-function OverviewConversationScroll({
-  children,
-  ownsBottom,
-}: {
-  readonly children: ReactNode;
-  readonly ownsBottom: boolean;
-}) {
-  const profile = useFloatingIdentityInset();
-  const composer = useFloatingComposerInset();
-  return (
-    <NavigationRouteScrollView ownedBottomGap={ownsBottom ? 8 : undefined}>
-      <View accessible={false} style={{ height: profile }} />
-      {children}
-      <View
-        accessible={false}
-        testID="overview-composer-end-clearance"
-        style={{ height: composer }}
-      />
-    </NavigationRouteScrollView>
   );
 }
