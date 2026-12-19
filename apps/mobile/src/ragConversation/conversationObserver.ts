@@ -68,8 +68,7 @@ export type RagConversationObserver = Pick<
     text: string,
     signal: AbortSignal,
   ) => Promise<boolean>;
-  /** Opt-in is from the composer dispatch, never inferred from typed route or model output. */
-  /** Exact standing local enrollment for a fresh human composer, not model policy. */
+  /** Fresh local composer opt-in; neither typed routing nor the model grants it. */
   readonly authorizeStandingAuthoredMemory?: (
     statement: string,
     signal: AbortSignal,

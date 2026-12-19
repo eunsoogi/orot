@@ -1,3 +1,4 @@
+import { deferred } from '../../../../test-support/deferred';
 import { AppleFoundationModelsProvider } from '@orot/provider-apple';
 import {
   providerSuccess,
@@ -7,12 +8,15 @@ import {
   observePreparedMainHandoff,
   onceAncillaryRetirement,
 } from '../observePreparedMainHandoff';
+import { guardPreparedOpeningOwner } from '../guardPreparedOpeningOwner';
 
 const request: LanguageModelRequest = {
   messages: [{ role: 'user', content: '합성 본문 요청' }],
 };
 
-function holdAvailability() {
+function holdAvailability(
+  route: 'on-device' | 'private-cloud-compute' = 'on-device',
+) {
   let enter!: () => void;
   let release!: (ready: boolean) => void;
   const entered = new Promise<void>(resolve => {
@@ -27,23 +31,26 @@ function holdAvailability() {
     finishReason: 'complete',
     toolCalls: [],
   } as const;
-  const provider = new AppleFoundationModelsProvider({
-    async getAvailability() {
-      enter();
-      return (await ready)
-        ? { status: 'available' }
-        : { status: 'unsupportedOS' };
+  const provider = new AppleFoundationModelsProvider(
+    {
+      async getAvailability() {
+        enter();
+        return (await ready)
+          ? { status: 'available' }
+          : { status: 'unsupportedOS' };
+      },
+      async generate() {
+        handoff();
+        return response;
+      },
+      async *stream() {
+        handoff();
+        yield { type: 'completed', response };
+      },
+      cancel: jest.fn(),
     },
-    async generate() {
-      handoff();
-      return response;
-    },
-    async *stream() {
-      handoff();
-      yield { type: 'completed', response };
-    },
-    cancel: jest.fn(),
-  });
+    route,
+  );
   return { entered, handoff, provider, release };
 }
 
@@ -143,3 +150,84 @@ test('one failed preview cleanup cannot break first text forwarding or terminal 
   expect(forward).toHaveBeenCalledTimes(1);
   expect(settle).toHaveBeenCalledTimes(1);
 });
+
+test.each(['on-device', 'private-cloud-compute'] as const)(
+  'prepared review requires its same owner after %s availability',
+  async route => {
+    for (const exit of [
+      'none',
+      'phase',
+      'selection',
+      'stop',
+      'prior',
+      'late-selection',
+    ]) {
+      const f = holdAvailability(route);
+      const controller = new AbortController();
+      let current = true;
+      let notify: () => void = () => {};
+      const stop = jest.fn();
+      const priorDispose = jest.fn();
+      const onDispatch = jest.fn();
+      const enteredFence = deferred<void>();
+      const resolveFence = deferred<void>();
+      const guard = guardPreparedOpeningOwner(
+        f.provider,
+        {
+          current: () => current,
+          recheck: async () => current,
+          watch(callback) {
+            notify = callback;
+            return stop;
+          },
+        },
+        controller,
+      );
+      const requestAbort = new AbortController();
+      const iterator = guard.provider.stream!(request, {
+        signal: requestAbort.signal,
+        onTransportDispatch: onDispatch,
+        async nativeHandoffFence() {
+          enteredFence.resolve();
+          if (exit === 'late-selection') await resolveFence.promise;
+          return {
+            current: () => exit !== 'prior',
+            dispose: priorDispose,
+          };
+        },
+      })[Symbol.asyncIterator]();
+      const settled = iterator.next();
+      try {
+        await f.entered;
+        if (exit === 'phase') {
+          notify();
+          // Rapid foreground return cannot revive the previous preview.
+          current = true;
+        }
+        if (exit === 'selection') current = false;
+        if (exit === 'stop') requestAbort.abort();
+        f.release(true);
+        if (exit === 'late-selection') {
+          await enteredFence.promise;
+          current = false;
+          resolveFence.resolve();
+        }
+        if (exit === 'stop') await expect(settled).rejects.toThrow();
+        else await settled;
+        expect(f.handoff).toHaveBeenCalledTimes(exit === 'none' ? 1 : 0);
+        expect(onDispatch).toHaveBeenCalledTimes(exit === 'none' ? 1 : 0);
+        expect(priorDispose).toHaveBeenCalledTimes(
+          ['none', 'prior', 'late-selection'].includes(exit) ? 1 : 0,
+        );
+        expect(requestAbort.signal.aborted).toBe(exit === 'stop');
+      } finally {
+        f.release(false);
+        resolveFence.resolve();
+        await iterator.return?.();
+        guard.dispose();
+        guard.dispose();
+        expect(stop).toHaveBeenCalledTimes(1);
+      }
+    }
+  },
+);
