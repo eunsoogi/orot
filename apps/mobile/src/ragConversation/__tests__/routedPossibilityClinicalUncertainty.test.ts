@@ -133,15 +133,13 @@ test.each([
 
 test('does not exempt ordinary prose from the established clinical check', async () => {
   const f = fixture();
-  f.generate
-    .mockReset()
-    .mockResolvedValue(
-      response({
-        type: 'result',
-        value: { answerKind: 'grounded', answer: limitation },
-        citations: ['synthetic-evidence'],
-      }),
-    );
+  f.generate.mockReset().mockResolvedValue(
+    response({
+      type: 'result',
+      value: { answerKind: 'grounded', answer: limitation },
+      citations: ['synthetic-evidence'],
+    }),
+  );
   const result = await runRagConversationTurn(f.options);
   expect(result).toEqual({ status: 'failure', kind: 'validation_failed' });
   expect(f.generate).toHaveBeenCalledTimes(1);
