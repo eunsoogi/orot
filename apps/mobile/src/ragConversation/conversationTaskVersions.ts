@@ -1,3 +1,4 @@
+import { restoreScopedConversationTask } from './scopedConversationTask';
 import { restoreGuidedLookup, restorePrefixedLookup } from './guidedLookupTask';
 import {
   orderedCompactEvidenceLookupTask,
@@ -54,6 +55,8 @@ export function restoreConversationTask(
   exactInput?: string,
 ): typeof ragConversationTask | undefined {
   if (identity.taskType !== ragConversationTask.taskType) return undefined;
+  if (identity.taskVersion.startsWith('79:'))
+    return restoreScopedConversationTask(identity.taskVersion);
   const guided =
     restorePrefixedLookup(identity.taskVersion) ??
     restoreGuidedLookup(identity.taskVersion);

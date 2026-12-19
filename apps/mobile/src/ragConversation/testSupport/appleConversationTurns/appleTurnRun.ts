@@ -20,7 +20,13 @@ import { createSymptomSummaryStorage } from '../../../storage/symptomSummaryStor
 import type { RagConversationObserver } from '../../conversationObserver';
 import type { AppleTurnScenario } from './appleTurnScenarios';
 
+import {
+  captureBenchmarkAnswer,
+  type BenchAnswerKind,
+} from './appleTurnAnswerWitness';
+
 export interface AppleTurnOutcome {
+  readonly validatedAnswerKind?: BenchAnswerKind;
   readonly status: string;
   readonly startedAt: number;
   /** First reviewed opening or first answer text the observer received. */
@@ -37,7 +43,10 @@ const now = () => clock.timeOrigin + clock.now();
 
 /** Production Conversation services over a synthetic health database. Memory,
  * documents and personal search use the existing empty in-memory fixtures. */
-export async function appleTurnServices(raw: SqlDatabase) {
+export async function appleTurnServices(
+  raw: SqlDatabase,
+  ragRunner?: typeof import('../../service').runRagConversationTurn,
+) {
   const owner = guardedNativeDatabase(raw);
   await completeCanonicalLocalStorageSetup(
     owner,
@@ -68,6 +77,7 @@ export async function appleTurnServices(raw: SqlDatabase) {
     {
       selectedAi: { selectionStore: selectionStore(selection) },
       loadLocalData: async () => data,
+      ...(ragRunner ? { ragRunner } : {}),
       summaryStorage: async () => createSymptomSummaryStorage(database),
       externalQueryConsent: { authorize: async () => 'denied' },
     },
@@ -157,11 +167,14 @@ export async function runAppleTurn(
     },
   };
   const startedAt = now();
-  const result = await services.sendRagMessage(
-    scenario.question,
-    [],
-    new AbortController().signal,
-    observer,
+  const { outcome: result, validatedAnswerKind } = await captureBenchmarkAnswer(
+    () =>
+      services.sendRagMessage(
+        scenario.question,
+        [],
+        new AbortController().signal,
+        observer,
+      ),
   );
   const finishedAt = now();
   const status =
@@ -173,5 +186,12 @@ export async function runAppleTurn(
     firstVisibleAt = finishedAt;
     firstVisibleKind = 'final';
   }
-  return { status, startedAt, firstVisibleAt, firstVisibleKind, finishedAt };
+  return {
+    status,
+    startedAt,
+    firstVisibleAt,
+    firstVisibleKind,
+    finishedAt,
+    validatedAnswerKind,
+  };
 }
