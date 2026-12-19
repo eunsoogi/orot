@@ -125,6 +125,17 @@ test.each([320, 654])(
           320,
           100,
         );
+      expect(
+        choices.map(
+          choice =>
+            screen.getByTestId(`overview-widget-drag-${choice}`).props
+              .accessibilityActions,
+        ),
+      ).toEqual([
+        [{ name: 'increment' }],
+        [{ name: 'increment' }, { name: 'decrement' }],
+        [{ name: 'decrement' }],
+      ]);
       await fireEvent.press(screen.getByTestId('chart-sleep'));
       expect(tap).toHaveBeenCalledTimes(1);
       await act(async () => {

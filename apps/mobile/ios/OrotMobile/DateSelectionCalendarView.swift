@@ -13,7 +13,6 @@ final class DateSelectionCalendarView: UIView, UIPickerViewDataSource, UIPickerV
     private(set) var selected: CivilDay?
     private(set) var isChoosingMonth = false
     private(set) var page: DateSelectionMonthPage
-
     let range: ClosedRange<CivilDay>
     let locale: Locale
     let copy: DateSelectionCalendarCopy
@@ -21,6 +20,8 @@ final class DateSelectionCalendarView: UIView, UIPickerViewDataSource, UIPickerV
     private let text: DateSelectionText
 
     let header = UIStackView()
+    var compactHeaderStacks = false
+    var onHeaderMetricsChanged: (() -> Void)?
     let titleButton = UIButton(type: .system)
     let previousButton = UIButton(type: .system)
     let nextButton = UIButton(type: .system)
@@ -47,6 +48,7 @@ final class DateSelectionCalendarView: UIView, UIPickerViewDataSource, UIPickerV
         if #available(iOS 17.0, *) {
             registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (view: DateSelectionCalendarView, _) in
                 view.applyContentSize(view.traitCollection.preferredContentSizeCategory)
+                view.onHeaderMetricsChanged?()
             }
         }
         render()
@@ -72,7 +74,6 @@ final class DateSelectionCalendarView: UIView, UIPickerViewDataSource, UIPickerV
         titleButton.accessibilityHint = copy.chooseMonthYear
         titleButton.accessibilityIdentifier = "date-selection-month-title"
         titleButton.addTarget(self, action: #selector(toggleChooser), for: .touchUpInside)
-
         for (button, symbol, label, identifier, action) in [
             (previousButton, "chevron.left", copy.previousMonth, "date-selection-previous-month", #selector(showPrevious)),
             (nextButton, "chevron.right", copy.nextMonth, "date-selection-next-month", #selector(showNext)),
@@ -112,7 +113,6 @@ final class DateSelectionCalendarView: UIView, UIPickerViewDataSource, UIPickerV
         wheel.accessibilityLabel = copy.chooseMonthYear
         wheel.accessibilityIdentifier = "date-selection-month-year-wheel"
         wheel.isHidden = true
-
         let content = UIStackView(arrangedSubviews: [header, weekdayRow, grid, wheel])
         content.axis = .vertical
         content.spacing = 12
@@ -137,7 +137,7 @@ final class DateSelectionCalendarView: UIView, UIPickerViewDataSource, UIPickerV
 
     /// Accessibility text sizes put the month buttons below the title instead of overlapping it.
     func applyContentSize(_ category: UIContentSizeCategory) {
-        let large = category.isAccessibilityCategory
+        let large = compactHeaderStacks || category.isAccessibilityCategory
         let axis: NSLayoutConstraint.Axis = large ? .vertical : .horizontal
         let alignment: UIStackView.Alignment = large ? .leading : .center
         if header.axis != axis {
@@ -173,7 +173,6 @@ final class DateSelectionCalendarView: UIView, UIPickerViewDataSource, UIPickerV
         weekdayRow.isHidden = isChoosingMonth
         grid.isHidden = isChoosingMonth
         wheel.isHidden = !isChoosingMonth
-
         grid.arrangedSubviews.forEach { $0.removeFromSuperview() }
         dayButtons = []
         for start in stride(from: 0, to: page.cells.count, by: 7) {
@@ -196,6 +195,7 @@ final class DateSelectionCalendarView: UIView, UIPickerViewDataSource, UIPickerV
             wheel.selectRow(month.month - 1, inComponent: 0, animated: false)
             wheel.selectRow(month.year - range.lowerBound.year, inComponent: 1, animated: false)
         }
+        onHeaderMetricsChanged?()
     }
 
     @objc func showPrevious() {

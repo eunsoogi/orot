@@ -15,29 +15,24 @@ final class MedicalDocumentImportJourneyUITests: OrotFailFastTestCase {
         try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
         let page = recordsPage(app)
         let fileAction = recordsImportBodyAction(app)
-        // VoiceOver uses a button's native accessibility label as its name.
         XCTAssertEqual(fileAction.label, "파일에서 의료 문서 가져오기")
         XCTAssertGreaterThan(fileAction.frame.height, 70, "Accessibility text must wrap within the file action.")
         XCTAssertTrue(fileAction.isHittable && page.frame.contains(fileAction.frame), app.debugDescription)
         capture(app, "medical-document-import-file-action-accessibility-xxxl")
-
         let photoAction = recordsImportPhotoBodyAction(app)
         XCTAssertEqual(photoAction.label, "사진에서 의료 문서 가져오기")
         XCTAssertGreaterThan(photoAction.frame.height, 70, "Accessibility text must wrap within the photo action.")
         XCTAssertTrue(photoAction.isHittable && page.frame.contains(photoAction.frame), app.debugDescription)
         capture(app, "medical-document-import-photo-action-accessibility-xxxl")
-
         recordsImportPhotoBodyAction(app).tap()
         XCTAssertTrue(app.navigationBars["Photos"].waitForAppearance(), app.debugDescription)
         capture(app, "medical-document-photo-picker")
         let photoPickerCancel = app.buttons["Cancel"]
         XCTAssertTrue(photoPickerCancel.waitForAppearance(), app.debugDescription)
         photoPickerCancel.tap()
-
         // The fixture only chooses UIDocumentPicker's starting directory; file selection stays native.
         tapRecordsImportBodyAction(app)
         selectPickerFile(app, "MedicalDocumentTextFixture.pdf")
-
         XCTAssertTrue(node(app, "medical-document-review-title").waitForAppearance(), app.debugDescription)
         let reviewedFilename = node(app, "medical-document-review-filename")
         XCTAssertTrue(reviewedFilename.exists, app.debugDescription)
@@ -68,7 +63,6 @@ final class MedicalDocumentImportJourneyUITests: OrotFailFastTestCase {
         FormUITestConditions.reveal(cancel, in: app, scroll: reviewPage)
         XCTAssertTrue(cancel.isHittable && reviewPage.frame.contains(cancel.frame), app.debugDescription)
         capture(app, "medical-document-review-before-save")
-
         tap(app, "medical-document-save")
         let savedSource = node(app, "medical-document-source-0")
         XCTAssertTrue(savedSource.waitForAppearance(), app.debugDescription)
@@ -76,12 +70,12 @@ final class MedicalDocumentImportJourneyUITests: OrotFailFastTestCase {
         tap(app, "medical-document-source-0")
         try assertSavedSource(app)
         capture(app, "medical-document-source-with-provenance")
+        MedicalDocumentViewerChromeUITestConditions.assertPdfPagesAndClose(app, in: recordsPage(app))
         try MedicalDocumentSwipeBackConditions.assertSwipeBackAndReopen(app)
         try NavigationUITestConditions.tapNavigation(app, "navigation-back")
         XCTAssertTrue(savedSource.waitForAppearance() && savedSource.isHittable, app.debugDescription)
         tap(app, "medical-document-source-0")
         try assertSavedSource(app)
-
         app.terminate()
         app.launch()
         XCTAssertTrue(node(app, "rag-conversation-screen").waitForAppearance(), app.debugDescription)
@@ -104,23 +98,31 @@ final class MedicalDocumentImportJourneyUITests: OrotFailFastTestCase {
     }
 
     @MainActor
+    func testPlainTextOriginalCanPageAndCloseWithoutPdfCounter() throws {
+        try MedicalDocumentViewerChromeUITestConditions.assertPlainTextJourney { app in
+            tapRecordsImportBodyAction(app)
+            selectPickerFile(app, "MedicalDocumentPlainTextFixture.txt")
+            tap(app, "medical-document-save")
+            tap(app, "medical-document-source-0")
+            return recordsPage(app)
+        }
+    }
+
+    @MainActor
     func testDuplicateImportKeepsSavedOriginalAndProvenance() throws {
         let app = XCUIApplication()
         defer { app.terminate() }
         MedicalDocumentImportLaunchConditions.launch(app, fixture: "text-pdf")
         try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
-
         tapRecordsImportBodyAction(app)
         selectPickerFile(app, "MedicalDocumentTextFixture.pdf")
         XCTAssertTrue(node(app, "medical-document-review-title").waitForAppearance(), app.debugDescription)
         tap(app, "medical-document-save")
         XCTAssertTrue(node(app, "medical-document-source-0").waitForAppearance(), app.debugDescription)
-
         tapRecordsImportBodyAction(app)
         selectPickerFile(app, "MedicalDocumentTextFixture.pdf")
         XCTAssertTrue(node(app, "medical-document-review-title").waitForAppearance(), app.debugDescription)
         tap(app, "medical-document-save")
-
         let duplicateStatus = node(app, "medical-document-import-status")
         XCTAssertTrue(duplicateStatus.waitForAppearance(), app.debugDescription)
         XCTAssertTrue(UITestConditions.text(duplicateStatus).contains("같은 문서가 이미 저장되어 있어요."))
@@ -138,7 +140,6 @@ final class MedicalDocumentImportJourneyUITests: OrotFailFastTestCase {
         try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
         tapRecordsImportBodyAction(app)
         selectPickerFile(app, "MedicalDocumentScannedFixture.pdf")
-
         let error = node(app, "medical-document-import-status")
         XCTAssertTrue(error.waitForAppearance(), app.debugDescription)
         // The fixture's first page is OCR-readable; the blank second page must refuse the whole import.

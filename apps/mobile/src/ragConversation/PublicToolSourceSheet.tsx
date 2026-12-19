@@ -1,3 +1,6 @@
+import { useMemo } from 'react';
+import { ModalShortRailCloseEscape } from '../layout/ModalShortRailCloseEscape';
+import { useMeasuredModalShortCloseContent } from '../layout/useMeasuredModalShortCloseContent';
 import type { SourceOpenTiming } from '../providers/sourceOpenDiagnostic';
 import { navigationText } from '../i18n/navigation';
 import {
@@ -7,15 +10,18 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AppSymbol } from '../layout/AppSymbol';
 import {
+  SafeAreaView,
+  useSafeAreaInsets,
+} from 'react-native-safe-area-context';
+import {
+  MeasuredModalCloseButton,
   MeasuredModalGeometry,
-  useMeasuredModalCloseRail,
+  useMeasuredModalClosePlacement,
   useMeasuredModalPresentation,
 } from '../layout/MeasuredModalRail';
 import { AppText } from '../layout/AppText';
-import { AppButton } from '../layout/AppButton';
+import { FloatingModalActionHeader } from '../layout/FloatingModalActionHeader';
 import { appColors } from '../layout/appColors';
 import { NavigationModal } from '../navigation/NavigationModal';
 import { t } from '../i18n';
@@ -96,27 +102,64 @@ function PublicToolSourceSheetBody({
   readonly open: (choice: PublicToolSourceChoice) => void;
 }) {
   const insets = useSafeAreaInsets();
-  const rail = useMeasuredModalCloseRail(appSpacing.xxl);
+  const { rail, showCompactClose, occupiedShort, activateCompactClose } =
+    useMeasuredModalClosePlacement(appSpacing.xxl, close, fullWindow);
+  const label = navigationText.close.accessibilityLabel;
+  const recoverClose = fullWindow && !rail && occupiedShort;
+  const contentKey = useMemo(
+    () => ({ state, destination, suffix }),
+    [state, destination, suffix],
+  );
+  const content = useMeasuredModalShortCloseContent(recoverClose, contentKey);
+  const heading = (
+    <AppText accessibilityRole="header" style={styles.title}>
+      {destination}
+      {suffix}
+    </AppText>
+  );
   return (
     <View
       style={styles.window}
+      ref={content.root}
+      onLayout={recoverClose ? content.invalidate : undefined}
       accessibilityViewIsModal
       onAccessibilityEscape={close}
     >
+      {showCompactClose && (
+        <SafeAreaView edges={['top', 'left', 'right']}>
+          <FloatingModalActionHeader
+            label={label}
+            onPress={activateCompactClose}
+            gutter={appSpacing.xxl}
+            leadingGutter={appSpacing.xxl}
+            testID="public-tool-source-close"
+          >
+            {heading}
+          </FloatingModalActionHeader>
+        </SafeAreaView>
+      )}
       <ScrollView
+        ref={content.scroll}
+        onLayout={recoverClose ? content.invalidate : undefined}
+        onContentSizeChange={recoverClose ? content.invalidate : undefined}
+        onScroll={recoverClose ? content.onScroll : undefined}
+        bounces={recoverClose ? false : undefined}
         contentContainerStyle={[
           styles.content,
+          // Measure this same inner body's actual occupied content when Close
+          // needs a free point, not the viewport's decorative fill.
+          !recoverClose && styles.fill,
           fullWindow && {
-            paddingTop: Math.max(insets.top, appSpacing.xxl),
+            paddingTop: showCompactClose
+              ? appSpacing.lg
+              : Math.max(insets.top, appSpacing.xxl),
             paddingBottom: Math.max(insets.bottom, appSpacing.xxl),
           },
+          !fullWindow && !rail && { paddingTop: appSpacing.lg },
           rail?.content,
         ]}
       >
-        <AppText accessibilityRole="header" style={styles.title}>
-          {destination}
-          {suffix}
-        </AppText>
+        {!showCompactClose && heading}
         {state.failed ? (
           <AppText accessibilityRole="alert">
             {t('ragConversation.tool.sourceUnavailable')}
@@ -153,38 +196,40 @@ function PublicToolSourceSheetBody({
             </Pressable>
           ))
         )}
-        {!rail ? (
-          <AppButton
-            variant="cancel"
-            title={navigationText.close.label}
-            accessibilityLabel={navigationText.close.accessibilityLabel}
-            onPress={close}
-          />
-        ) : null}
       </ScrollView>
-      {rail ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={navigationText.close.accessibilityLabel}
-          onPress={close}
-          style={[styles.railClose, rail.control]}
-        >
-          <AppSymbol name="xmark" size={20} />
-        </Pressable>
-      ) : null}
+      {recoverClose && content.clearance && (
+        <ModalShortRailCloseEscape
+          action={{
+            id: 'page:public-source-close',
+            label: label,
+            accessibilityLabel: label,
+            testID: 'public-tool-source-close',
+          }}
+          onClose={close}
+          testID="public-tool-source-close-escape"
+          contentClearance={content.clearance}
+        />
+      )}
+      {rail && (
+        <MeasuredModalCloseButton
+          measurement={rail}
+          close={close}
+          label={label}
+          testID="public-tool-source-close"
+        />
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   window: { flex: 1, backgroundColor: appColors.background },
-  railClose: { alignItems: 'center', justifyContent: 'center' },
   content: {
     padding: appSpacing.xxl,
     gap: appSpacing.lg,
-    flexGrow: 1,
     backgroundColor: appColors.background,
   },
+  fill: { flexGrow: 1 },
   title: {
     fontSize: appFontSizes.title1,
     fontWeight: '700',

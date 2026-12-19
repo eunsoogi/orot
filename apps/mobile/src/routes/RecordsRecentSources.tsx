@@ -58,6 +58,7 @@ export function RecordsRecentSources(props: RecordsRecentSourcesProps) {
     loadErrors,
     provisional,
     partial,
+    retryableRetainedFailure,
     uncoveredRetained,
   } = useRecordsRecentFeed(props);
   const anchor = useRecentMergeAnchor(
@@ -73,7 +74,6 @@ export function RecordsRecentSources(props: RecordsRecentSourcesProps) {
       if (row) traceRecentFirstRow(row);
     }
   }, [inert, records]);
-  // A source failure must not add an error banner to records that are already usable.
   const hasRecords = records.length > 0;
   const status = (
     <>
@@ -147,7 +147,9 @@ export function RecordsRecentSources(props: RecordsRecentSourcesProps) {
           ))}
         </View>
       ) : null}
-      {hasRecords && !partial && (isLoading || uncoveredRetained) ? (
+      {hasRecords &&
+      !partial &&
+      (isLoading || (uncoveredRetained && !retryableRetainedFailure)) ? (
         <RecordsRecentSourceState
           state="loading"
           waitingForPage={isLoading}
@@ -155,7 +157,10 @@ export function RecordsRecentSources(props: RecordsRecentSourcesProps) {
           onRetry={retrySources}
         />
       ) : null}
-      {hasRecords && partial && loadErrors.length > 0 ? (
+      {/* Retry keeps certified rows and uses the exact failed page request. */}
+      {hasRecords &&
+      (partial || retryableRetainedFailure) &&
+      loadErrors.length > 0 ? (
         <RecordsRecentSourceState
           state="failed"
           errorMessage={loadErrors.join('\n')}

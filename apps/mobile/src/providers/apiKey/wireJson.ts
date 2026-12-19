@@ -19,6 +19,26 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+/** List identity syntax is distinct from the app's supported-model filter. */
+export function isCatalogIdentity(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    value.length > 0 &&
+    !/\s/.test(value) &&
+    [...value].every(
+      part => part.charCodeAt(0) >= 0x20 && part.charCodeAt(0) !== 0x7f,
+    )
+  );
+}
+
+export function hasCatalogFailureSignal(page: Record<string, unknown>) {
+  return (
+    (page.error !== undefined && page.error !== null) ||
+    (page.partial !== undefined && page.partial !== false) ||
+    (page.truncated !== undefined && page.truncated !== false)
+  );
+}
+
 export function isJsonObject(value: unknown): value is JsonObject {
   return isRecord(value);
 }
