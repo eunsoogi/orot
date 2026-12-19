@@ -204,9 +204,9 @@ function PhotoViewerStage({
           insets={insets}
           testID={testID + '-controls'}
         />
-      ) : (
+      ) : rail || !compact.occupiedShort ? (
         controls
-      )}
+      ) : null}
     </View>
   );
 }

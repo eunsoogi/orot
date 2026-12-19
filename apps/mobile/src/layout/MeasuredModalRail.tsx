@@ -13,9 +13,12 @@ import {
 } from 'react-native-safe-area-context';
 import {
   NavigationGeometryProvider,
-  useNavigationGeometry,
+  useNavigationWindowObservation,
 } from '../navigation/NavigationGeometryProvider';
-import { navigationPageActionPlacement } from '../navigation/navigationDuoGeometry';
+import {
+  navigationPageActionPlacement,
+  observedAttachedShortNavigationEdge,
+} from '../navigation/navigationDuoGeometry';
 import { useRetainedMeasuredModalRail } from './useRetainedMeasuredModalRail';
 import { ModalGlassCloseAction } from './ModalGlassCloseAction';
 import {
@@ -69,14 +72,17 @@ export function useMeasuredModalPresentation() {
 
 /** UIKit style is fixed at mount. The active measured host independently owns
  * its close action, including a contained sheet that still spans the axis. */
-export function useMeasuredModalCloseRail(gutter: number) {
+export function useMeasuredModalClosePlacement(gutter: number) {
   const rail = useRetainedMeasuredModalRail(useSafeAreaInsets(), true);
-  if (!rail) return;
-  const content: ViewStyle = {
+  const { occupiedShort } = useModalCompactActionLane();
+  const content: ViewStyle | undefined = rail && {
     [rail.side === 'left' ? 'paddingLeft' : 'paddingRight']:
       rail.laneWidth + gutter,
   };
-  return { rail, content };
+  return {
+    rail: rail && { rail, content },
+    showCompactClose: !rail && !occupiedShort,
+  };
 }
 
 /** The visible measured rail, unlike the ordinary phone header, dispatches
@@ -88,7 +94,9 @@ export function MeasuredModalCloseButton({
   testID,
   disabled,
 }: {
-  measurement: NonNullable<ReturnType<typeof useMeasuredModalCloseRail>>;
+  measurement: NonNullable<
+    ReturnType<typeof useMeasuredModalClosePlacement>['rail']
+  >;
   close: () => void;
   label: string;
   testID: string;
@@ -111,15 +119,26 @@ export function MeasuredModalCloseButton({
   );
 }
 
-/** Without an admitted physical rail, every modal uses its compact top lane. */
+/** A current short contour can rule out a compact action without admitting
+ * a new side or control. Dismissal stays available through the modal itself. */
 export function useModalCompactActionLane() {
-  const geometry = useNavigationGeometry();
+  const { geometry, attachedWindowID, readingWindowID, presentationDetached } =
+    useNavigationWindowObservation();
+  const occupiedShort = Boolean(
+    geometry &&
+    attachedWindowID &&
+    readingWindowID === attachedWindowID &&
+    !presentationDetached &&
+    observedAttachedShortNavigationEdge(geometry),
+  );
   return {
     measured: Boolean(geometry && !geometry.hingeObservationPending),
+    occupiedShort,
     top:
-      !geometry ||
-      geometry.hingeObservationPending === true ||
-      navigationPageActionPlacement(geometry, 'bottom', 'all') === 'header',
+      !occupiedShort &&
+      (!geometry ||
+        geometry.hingeObservationPending === true ||
+        navigationPageActionPlacement(geometry, 'bottom', 'all') === 'header'),
   };
 }
 

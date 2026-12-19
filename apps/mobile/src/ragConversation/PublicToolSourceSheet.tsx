@@ -14,7 +14,7 @@ import {
 import {
   MeasuredModalCloseButton,
   MeasuredModalGeometry,
-  useMeasuredModalCloseRail,
+  useMeasuredModalClosePlacement,
   useMeasuredModalPresentation,
 } from '../layout/MeasuredModalRail';
 import { AppText } from '../layout/AppText';
@@ -99,7 +99,9 @@ function PublicToolSourceSheetBody({
   readonly open: (choice: PublicToolSourceChoice) => void;
 }) {
   const insets = useSafeAreaInsets();
-  const rail = useMeasuredModalCloseRail(appSpacing.xxl);
+  const { rail, showCompactClose } = useMeasuredModalClosePlacement(
+    appSpacing.xxl,
+  );
   const heading = (
     <AppText accessibilityRole="header" style={styles.title}>
       {destination}
@@ -112,7 +114,7 @@ function PublicToolSourceSheetBody({
       accessibilityViewIsModal
       onAccessibilityEscape={close}
     >
-      {!rail && (
+      {showCompactClose && (
         <SafeAreaView edges={['top', 'left', 'right']}>
           <FloatingModalActionHeader
             label={navigationText.close.accessibilityLabel}
@@ -129,16 +131,16 @@ function PublicToolSourceSheetBody({
         contentContainerStyle={[
           styles.content,
           fullWindow && {
-            paddingTop: rail
-              ? Math.max(insets.top, appSpacing.xxl)
-              : appSpacing.lg,
+            paddingTop: showCompactClose
+              ? appSpacing.lg
+              : Math.max(insets.top, appSpacing.xxl),
             paddingBottom: Math.max(insets.bottom, appSpacing.xxl),
           },
           !fullWindow && !rail && { paddingTop: appSpacing.lg },
           rail?.content,
         ]}
       >
-        {rail && heading}
+        {!showCompactClose && heading}
         {state.failed ? (
           <AppText accessibilityRole="alert">
             {t('ragConversation.tool.sourceUnavailable')}

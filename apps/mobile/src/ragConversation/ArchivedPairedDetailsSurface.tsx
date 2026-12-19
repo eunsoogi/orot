@@ -13,7 +13,7 @@ import { appColors } from '../layout/appColors';
 import {
   MeasuredModalCloseButton,
   MeasuredModalGeometry,
-  useMeasuredModalCloseRail,
+  useMeasuredModalClosePlacement,
   useMeasuredModalPresentation,
 } from '../layout/MeasuredModalRail';
 import { ConversationA2UISurface } from './ConversationA2UISurface';
@@ -190,7 +190,7 @@ function ArchivedPairedDetailBody({
   readonly fullWindow: boolean;
 }) {
   const insets = useSafeAreaInsets();
-  const rail = useMeasuredModalCloseRail(0);
+  const { rail, showCompactClose } = useMeasuredModalClosePlacement(0);
   const label = t('savedMemory.close');
   return (
     <View
@@ -208,7 +208,7 @@ function ArchivedPairedDetailBody({
           rail?.content,
         ]}
       >
-        {!rail && (
+        {showCompactClose && (
           <FloatingModalActionHeader
             includeSideInsets
             label={label}

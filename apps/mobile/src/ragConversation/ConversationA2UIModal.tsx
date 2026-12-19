@@ -13,7 +13,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   MeasuredModalCloseButton,
   MeasuredModalGeometry,
-  useMeasuredModalCloseRail,
+  useMeasuredModalClosePlacement,
   useMeasuredModalPresentation,
 } from '../layout/MeasuredModalRail';
 import { appColors } from '../layout/appColors';
@@ -172,7 +172,9 @@ function ConversationA2UIModalBody({
   readonly fullWindow: boolean;
 }) {
   const insets = useSafeAreaInsets();
-  const rail = useMeasuredModalCloseRail(appSpacing.xl);
+  const { rail, showCompactClose } = useMeasuredModalClosePlacement(
+    appSpacing.xl,
+  );
   const label = t('savedMemory.close');
   return (
     <View
@@ -190,7 +192,7 @@ function ConversationA2UIModalBody({
           rail?.content,
         ]}
       >
-        {!rail && (
+        {showCompactClose && (
           <FloatingModalActionHeader
             includeSideInsets
             label={label}

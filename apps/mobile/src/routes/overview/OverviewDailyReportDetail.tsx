@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import {
   MeasuredModalCloseButton,
   MeasuredModalGeometry,
-  useMeasuredModalCloseRail,
+  useMeasuredModalClosePlacement,
 } from '../../layout/MeasuredModalRail';
 import { useAssistantAppearance } from '../../assistantAppearance/AssistantAppearanceProvider';
 import { defaultAssistantName } from '../../assistantAppearance/appearance';
@@ -91,7 +91,7 @@ function OverviewDailyReportModalFrame({
   readonly onClose: () => void;
   readonly children: ReactNode;
 }) {
-  const rail = useMeasuredModalCloseRail(0);
+  const { rail, showCompactClose } = useMeasuredModalClosePlacement(0);
   const label = t('dailyReport.overview.closeDetails');
   return (
     <View
@@ -99,7 +99,7 @@ function OverviewDailyReportModalFrame({
       accessibilityViewIsModal
       onAccessibilityEscape={onClose}
     >
-      {!rail ? (
+      {showCompactClose ? (
         <SafeAreaView edges={['top', 'left', 'right']}>
           <FloatingModalActionHeader label={label} onPress={onClose} />
         </SafeAreaView>

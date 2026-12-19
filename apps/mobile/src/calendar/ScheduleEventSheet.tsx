@@ -5,7 +5,7 @@ import { AppSymbol } from '../layout/AppSymbol';
 import {
   MeasuredModalCloseButton,
   MeasuredModalGeometry,
-  useMeasuredModalCloseRail,
+  useMeasuredModalClosePlacement,
   useMeasuredModalPresentation,
 } from '../layout/MeasuredModalRail';
 import { t } from '../i18n';
@@ -68,8 +68,8 @@ function ScheduleEventSheetBody({
   fullWindow,
 }: ScheduleEventSheetProps & { readonly fullWindow: boolean }) {
   const insets = useSafeAreaInsets();
-  const rail = useMeasuredModalCloseRail(0);
-  const floatingClose = !rail && fullWindow;
+  const { rail, showCompactClose } = useMeasuredModalClosePlacement(0);
+  const floatingClose = showCompactClose && fullWindow;
   const heading = (
     <Text accessibilityRole="header" style={styles.title}>
       {event ? titleFor(event) : formatCalendarDate(date)}
@@ -106,7 +106,7 @@ function ScheduleEventSheetBody({
           rail?.content,
         ]}
       >
-        {!rail &&
+        {showCompactClose &&
           (floatingClose ? (
             <FloatingModalActionHeader
               includeSideInsets

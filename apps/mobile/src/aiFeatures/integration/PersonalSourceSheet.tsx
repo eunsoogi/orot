@@ -13,6 +13,7 @@ import { useRetainedMeasuredModalRail } from '../../layout/useRetainedMeasuredMo
 import {
   MeasuredModalGeometry,
   useMeasuredModalPresentation,
+  useModalCompactActionLane,
 } from '../../layout/MeasuredModalRail';
 import { NavigationModal } from '../../navigation/NavigationModal';
 import { NavigationPrimaryActionContext } from '../../navigation/useNavigationPrimaryAction';
@@ -71,6 +72,7 @@ function PersonalSourceSheetBody({
   // UIKit presentation and swipe policy stay fixed, but the sheet's own
   // viewport and mounted axis decide where Close belongs.
   const rail = useRetainedMeasuredModalRail(insets, true);
+  const { occupiedShort } = useModalCompactActionLane();
   const close = (
     <ModalGlassCloseAction
       actionId="page:close-personal-source"
@@ -108,7 +110,7 @@ function PersonalSourceSheetBody({
           ]}
           testID="conversation-personal-source-content"
         >
-          {rail ? (
+          {rail || occupiedShort ? (
             <PageHeading
               style={styles.heading}
               testID="ai-feature-source-heading"

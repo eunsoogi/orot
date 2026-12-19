@@ -88,11 +88,11 @@ function ConfirmActionSheetBody({
   windowTestID,
 }: Props) {
   const insets = useSafeAreaInsets();
-  const compactTop = useModalCompactActionLane().top;
+  const { top, occupiedShort } = useModalCompactActionLane();
   // Page sheets can own the native axis when their measured viewport includes it.
   const rail = useRetainedMeasuredModalRail(insets, true);
   const centered = useCenteredModalActionClearance();
-  const useTopOverlay = !rail && compactTop;
+  const useTopOverlay = !rail && top;
   const clearsScroll = useModalCenteredScrollClearance(
     centeredScroll,
     confirm ? 2 : 1,
@@ -207,7 +207,7 @@ function ConfirmActionSheetBody({
             children
           )}
         </View>
-        {!rail && !compactTop ? dock : null}
+        {!rail && !top && !occupiedShort ? dock : null}
       </SafeAreaView>
       {useTopOverlay ? (
         <FloatingModalPageActions

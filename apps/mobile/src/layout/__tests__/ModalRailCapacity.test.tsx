@@ -91,6 +91,19 @@ test('a two-action sheet uses the same side or compact top at the current proven
   );
   try {
     expect(screen.getByTestId('preview-actions-top-lane')).toBeVisible();
+    const first = modalGeometry('right');
+    await fireEvent(modalSensor(), 'geometryChange', {
+      nativeEvent: {
+        ...first,
+        windowObservationID: '22486980-d496-40a3-86e8-4cfe1674a462',
+        viewportBounds: first.windowBounds,
+        navigationWidth: 48,
+        navigationFrame: { ...first.navigationFrame, height: 48 },
+      },
+    });
+    expect(screen.queryByTestId('preview-actions-top-lane')).toBeNull();
+    expect(screen.queryByTestId('preview-actions')).toBeNull();
+    expect(screen.getByTestId('preview-content')).toBeVisible();
     await fireEvent(modalSensor(), 'geometryChange', {
       nativeEvent: modalGeometry('right'),
     });
@@ -128,3 +141,77 @@ test('a two-action sheet uses the same side or compact top at the current proven
     dismiss.mockRestore();
   }
 });
+
+test.each([
+  ['left', false],
+  ['left', true],
+  ['right', false],
+  ['right', true],
+] as const)(
+  '%s first attached short rail with keyboard=%s keeps the reader off the top until measured',
+  async (side, keyboard) => {
+    const close = jest.fn();
+    const view = await render(
+      <PublicToolSourceSheet
+        state={{ key: 'local', choices: [] }}
+        destination="Sources"
+        close={close}
+        open={jest.fn()}
+      />,
+    );
+    const button = 'public-tool-source-close';
+    const windowObservationID = '22486980-d496-40a3-86e8-4cfe1674a462';
+    const full = modalGeometry(side);
+    const settled = {
+      ...full,
+      windowObservationID,
+      navigationWidth: 48,
+      viewportBounds: full.windowBounds,
+      dockedKeyboardFrame: keyboard
+        ? { x: 0, y: 132, width: 880, height: 628 }
+        : undefined,
+    };
+    const emit = (nativeEvent: object) =>
+      fireEvent(modalSensor(), 'geometryChange', { nativeEvent });
+    try {
+      // No earlier settled axis. This receipt proves occupancy, not enough
+      // clearance to invent a side action or an overflow button.
+      await emit({
+        ...settled,
+        navigationFrame: { ...full.navigationFrame, height: 48 },
+      });
+      expect(screen.queryByTestId('floating-modal-action-header')).toBeNull();
+      expect(screen.queryByTestId(button)).toBeNull();
+      expect(screen.queryByTestId(button + '-surface')).toBeNull();
+      expect(screen.getAllByRole('header', { name: /Sources/ })).toHaveLength(
+        1,
+      );
+      const escape = screen
+        .UNSAFE_getAllByType(View)
+        .find(view => view.props.onAccessibilityEscape === close);
+      expect(escape).toBeDefined();
+      await fireEvent(escape!, 'accessibilityEscape');
+      expect(close).toHaveBeenCalledTimes(1);
+      await emit({
+        ...settled,
+        attachedRailReceipt: 'd6cd00f1-b25e-44a8-81aa-a484f5d968d5',
+      });
+      expect(screen.getByTestId(button + '-surface')).toHaveProp(
+        'layoutMode',
+        side,
+      );
+      expect(screen.queryByTestId('floating-modal-action-header')).toBeNull();
+      await emit({
+        ...modalGeometry('compact'),
+        windowObservationID: '3cd43aa2-8df7-4a2b-b997-58a0f5c95878',
+      });
+      expect(screen.getByTestId('floating-modal-action-header')).toBeVisible();
+      expect(screen.getAllByTestId(button)).toHaveLength(1);
+      expect(screen.getAllByRole('header', { name: /Sources/ })).toHaveLength(
+        1,
+      );
+    } finally {
+      await view.unmount();
+    }
+  },
+);
