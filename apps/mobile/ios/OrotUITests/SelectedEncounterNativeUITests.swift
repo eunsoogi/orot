@@ -77,9 +77,7 @@ final class SelectedEncounterNativeUITests: OrotFailFastTestCase {
         XCTAssertEqual(try XCTUnwrap(before["records"] as? [[String: Any]]).count, 0)
         XCTAssertEqual(try XCTUnwrap(before["spans"] as? [[String: Any]]).count, 0)
         try tap(app, "encounter-save")
-        let status = UITestConditions.element(app, "encounter-status")
-        let saved = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", "저장했어요"), object: status)
-        XCTAssertEqual(UITestConditions.wait(for: [saved]), .completed)
+        UITestConditions.value(UITestConditions.element(app, "encounter-status"), equals: "검토한 기록을 저장했어요.", rejectingLabelPrefix: "이 검토를 사용할 수 없어요.")
 
         let readback = try detailReceipt(app, sequence: 2)
         let records = try XCTUnwrap(readback["records"] as? [[String: Any]])
@@ -114,6 +112,8 @@ final class SelectedEncounterNativeUITests: OrotFailFastTestCase {
         let analysisMenu = app.buttons["recording-analysis-menu"]
         XCTAssertTrue(UITestConditions.exists(analysisMenu) && analysisMenu.isEnabled)
         XCTAssertFalse(UITestConditions.element(app, "encounter-save").exists)
+        UITestConditions.value(UITestConditions.element(app, "encounter-status"), equals: "검토한 기록을 저장했어요.", rejectingLabelPrefix: "이 검토를 사용할 수 없어요.")
+        XCTAssertEqual(try detailReceipt(app, sequence: 3) as NSDictionary, readback as NSDictionary)
         try checkWidths(app, expected: ["9": [8, 1], "65": [8, 8, 8, 8, 8, 8, 8, 8, 1]])
     }
 
