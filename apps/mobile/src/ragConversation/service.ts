@@ -184,7 +184,7 @@ export async function runRagConversationTurn(
     const result = await runContinuableConversationWorkflow(
       {
         ...options.workflow,
-        provider: reportOutputLengthProvider(provider, reportRemote),
+        provider: reportOutputLengthProvider(provider, reportRemote, 'routed'),
         watchLookupAnswer,
         ...(recovery
           ? { tools: recovery.tools(options.workflow.tools) }

@@ -6,11 +6,17 @@ import {
 } from '@orot/model-runtime';
 import { readTerminalGenerationLimit } from './trustedTerminalGenerationLimit';
 
-function classify<T>(outcome: ProviderResult<T>, terminal: object) {
+type ContextLimitCode = 'context_limit' | 'report_context_limit';
+
+function classify<T>(
+  outcome: ProviderResult<T>,
+  terminal: object,
+  contextLimitCode: ContextLimitCode,
+) {
   const limit = readTerminalGenerationLimit(terminal);
   if (!limit) return outcome;
   return providerFailure<T>({
-    code: limit === 'context_window' ? 'context_limit' : 'output_length_limit',
+    code: limit === 'context_window' ? contextLimitCode : 'output_length_limit',
     message:
       limit === 'context_window'
         ? 'The selected model reached its context window during generation.'
@@ -24,17 +30,31 @@ function classify<T>(outcome: ProviderResult<T>, terminal: object) {
 export function reportOutputLengthProvider(
   provider: LanguageModelProvider,
   remote: boolean,
+  scope?: 'routed',
 ): LanguageModelProvider {
-  if (!remote || provider.capabilities.nativeVisitToolGuidance === true)
+  if (
+    !remote ||
+    provider.capabilities.processing === 'on-device' ||
+    provider.capabilities.nativeVisitToolGuidance === true
+  )
     return provider;
+  // A routed report distinguishes the exact authenticated context terminal
+  // from a provider's generic context error after the graph drops metadata.
+  const contextLimitCode: ContextLimitCode = scope
+    ? 'report_context_limit'
+    : 'context_limit';
   const stream = provider.stream?.bind(provider);
   const observedStream: LanguageModelProvider['stream'] = stream
     ? async function* (request, options) {
         for await (const result of stream(request, options)) {
           const outgoing = !result.ok
-            ? classify<LanguageModelStreamEvent>(result, result.error)
+            ? classify<LanguageModelStreamEvent>(
+                result,
+                result.error,
+                contextLimitCode,
+              )
             : result.value.type === 'completed'
-              ? classify(result, result.value.response)
+              ? classify(result, result.value.response, contextLimitCode)
               : result;
           yield outgoing;
           if (outgoing !== result) return;
@@ -45,7 +65,11 @@ export function reportOutputLengthProvider(
     ...provider,
     async generate(request, options) {
       const result = await provider.generate(request, options);
-      return classify(result, result.ok ? result.value : result.error);
+      return classify(
+        result,
+        result.ok ? result.value : result.error,
+        contextLimitCode,
+      );
     },
     ...(observedStream && { stream: observedStream }),
   };

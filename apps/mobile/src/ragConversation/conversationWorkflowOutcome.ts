@@ -239,7 +239,8 @@ export async function conversationWorkflowOutcome(
     possibilityAttempt &&
       !signal?.aborted &&
       options.workflow.execution.remoteProcessing &&
-      options.workflow.provider.capabilities.nativeVisitToolGuidance !== true
+      'providerErrorCode' in result &&
+      result.providerErrorCode === 'report_context_limit'
       ? 'report'
       : undefined,
   );

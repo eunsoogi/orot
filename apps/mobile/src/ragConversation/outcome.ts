@@ -139,6 +139,7 @@ export function providerFailureKind(
       return 'provider_output_length';
     case 'malformed_response':
       return 'provider_response_malformed';
+    case 'report_context_limit':
     case 'context_limit':
       return surface === 'report'
         ? 'provider_context_limit'

@@ -17,6 +17,7 @@ export type ProviderErrorCode =
   | 'internal_error'
   | 'malformed_response'
   | 'output_length_limit'
+  | 'report_context_limit'
   | 'required_tool_missing'
   | 'response_stalled'
   | 'invalid_provider'

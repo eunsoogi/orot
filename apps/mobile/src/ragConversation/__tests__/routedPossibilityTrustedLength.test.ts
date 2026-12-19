@@ -1,9 +1,12 @@
 import type { EvidenceSearchTool } from '@orot/agent-runtime';
 import { analysisWorkflowBudget } from '../../agent/evidenceWorkflowBudget';
 import { appDataReads } from '../../conversationTools/appDataReads';
+import { createApiKeyLanguageModelProvider } from '../../providers/apiKey/apiKeyLanguageModelProvider';
+import { apiKeyProviderDescriptor } from '../../providers/apiKey/apiKeyProviderRegistry';
 import {
   streamFrame,
   streamKey,
+  toolReply,
 } from '../../providers/apiKey/testSupport/syntheticApiKeyStream';
 import { createOpenAiResponsesConversationProvider } from '../../providers/openAiResponses/openAiResponsesConversationAdapter';
 import { voiceSettingsStore } from '../../voiceSettings/voiceSettingsStore';
@@ -19,7 +22,13 @@ jest.mock('../../storage/secureDatabase', () =>
 );
 afterEach(() => jest.restoreAllMocks());
 
-test.each(['complete', 'length', 'unrelated-terminal', 'refusal'] as const)(
+test.each([
+  'complete',
+  'length',
+  'unrelated-terminal',
+  'refusal',
+  'explicit-context',
+] as const)(
   'does not treat a %s Disease terminal as usable unless complete',
   async mode => {
     jest
@@ -66,76 +75,119 @@ test.each(['complete', 'length', 'unrelated-terminal', 'refusal'] as const)(
       search: read,
     };
     let sends = 0;
-    const modelId = 'gpt-synthetic-response';
-    const provider = createOpenAiResponsesConversationProvider(
-      modelId,
-      7,
-      async function* () {
-        expect(authorize).toHaveBeenCalledTimes(sends + 1);
-        const call = ++sends;
-        const id = 'synthetic-possibility-' + call;
-        const limited =
-          call === 2 && (mode === 'length' || mode === 'unrelated-terminal');
-        const content =
-          mode === 'refusal'
-            ? [
-                {
-                  type: 'refusal',
-                  refusal: 'Synthetic explicit provider refusal.',
+    const modelId =
+      mode === 'explicit-context'
+        ? 'claude-synthetic-context'
+        : 'gpt-synthetic-response';
+    const provider =
+      mode === 'explicit-context'
+        ? createApiKeyLanguageModelProvider({
+            descriptor: apiKeyProviderDescriptor('anthropic-api')!,
+            modelId,
+            modelDisplayName: 'Synthetic context terminal',
+            requestKey: async () => streamKey,
+            transport: async () => {
+              expect(authorize).toHaveBeenCalledTimes(sends + 1);
+              const call = ++sends;
+              return {
+                status: 200,
+                json:
+                  call === 1
+                    ? toolReply('anthropic-api', {
+                        id: 'synthetic-read',
+                        name: tool.id,
+                        arguments: { query: '심박수' },
+                      }).json
+                    : {
+                        type: 'message',
+                        stop_reason: 'model_context_window_exceeded',
+                        content: [
+                          {
+                            type: 'text',
+                            text: JSON.stringify({
+                              type: 'result',
+                              value: {
+                                answerKind: 'grounded',
+                                answer: limitedConsultedAnswer,
+                              },
+                              citations: [record.evidenceId],
+                            }),
+                          },
+                        ],
+                      },
+              };
+            },
+          })
+        : createOpenAiResponsesConversationProvider(
+            modelId,
+            7,
+            async function* () {
+              expect(authorize).toHaveBeenCalledTimes(sends + 1);
+              const call = ++sends;
+              const id = 'synthetic-possibility-' + call;
+              const limited =
+                call === 2 &&
+                (mode === 'length' || mode === 'unrelated-terminal');
+              const content =
+                mode === 'refusal'
+                  ? [
+                      {
+                        type: 'refusal',
+                        refusal: 'Synthetic explicit provider refusal.',
+                      },
+                    ]
+                  : [
+                      {
+                        type: 'output_text',
+                        text: JSON.stringify({
+                          type: 'result',
+                          value: {
+                            answerKind: 'grounded',
+                            answer: limitedConsultedAnswer,
+                          },
+                          citations: [record.evidenceId],
+                        }),
+                      },
+                    ];
+              const output =
+                call === 1
+                  ? [
+                      {
+                        type: 'function_call',
+                        status: 'completed',
+                        call_id: 'synthetic-read',
+                        name: tool.id,
+                        arguments: '{"query":"심박수"}',
+                      },
+                    ]
+                  : [
+                      {
+                        type: 'message',
+                        role: 'assistant',
+                        status: 'completed',
+                        phase: 'final_answer',
+                        content,
+                      },
+                    ];
+              yield { type: 'open' };
+              yield streamFrame({ type: 'response.created', response: { id } });
+              yield streamFrame({
+                type: limited ? 'response.incomplete' : 'response.completed',
+                response: {
+                  id:
+                    mode === 'unrelated-terminal' && call === 2
+                      ? 'different-request'
+                      : id,
+                  status: limited ? 'incomplete' : 'completed',
+                  output,
+                  ...(limited
+                    ? { incomplete_details: { reason: 'max_output_tokens' } }
+                    : {}),
                 },
-              ]
-            : [
-                {
-                  type: 'output_text',
-                  text: JSON.stringify({
-                    type: 'result',
-                    value: {
-                      answerKind: 'grounded',
-                      answer: limitedConsultedAnswer,
-                    },
-                    citations: [record.evidenceId],
-                  }),
-                },
-              ];
-        const output =
-          call === 1
-            ? [
-                {
-                  type: 'function_call',
-                  status: 'completed',
-                  call_id: 'synthetic-read',
-                  name: tool.id,
-                  arguments: '{"query":"심박수"}',
-                },
-              ]
-            : [
-                {
-                  type: 'message',
-                  role: 'assistant',
-                  status: 'completed',
-                  phase: 'final_answer',
-                  content,
-                },
-              ];
-        yield { type: 'open' };
-        yield streamFrame({ type: 'response.created', response: { id } });
-        yield streamFrame({
-          type: limited ? 'response.incomplete' : 'response.completed',
-          response: {
-            id:
-              mode === 'unrelated-terminal' && call === 2
-                ? 'different-request'
-                : id,
-            status: limited ? 'incomplete' : 'completed',
-            output,
-            ...(limited
-              ? { incomplete_details: { reason: 'max_output_tokens' } }
-              : {}),
-          },
-        });
-        yield { type: 'end' };
-      },
-    )!;
+              });
+              yield { type: 'end' };
+            },
+          )!;
     const result = await runRagConversationTurn({
       question: '검진 결과와 증상을 바탕으로 질병 가능성 보고서를 작성해 줘.',
       entryIntent: 'possibilities',
@@ -178,7 +230,9 @@ test.each(['complete', 'length', 'unrelated-terminal', 'refusal'] as const)(
             ? 'provider_output_length'
             : mode === 'refusal'
               ? 'provider_refused'
-              : 'provider_response_malformed',
+              : mode === 'explicit-context'
+                ? 'provider_context_limit'
+                : 'provider_response_malformed',
       });
   },
 );

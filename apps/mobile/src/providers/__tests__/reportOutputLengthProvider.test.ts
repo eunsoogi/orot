@@ -3,6 +3,7 @@ import {
   providerSuccess,
   type LanguageModelProvider,
 } from '@orot/model-runtime';
+import { providerFailureKind } from '../../ragConversation/outcome';
 import { reportOutputLengthProvider } from '../reportOutputLengthProvider';
 import { carryTerminalGenerationLimit } from '../trustedTerminalGenerationLimit';
 
@@ -53,6 +54,16 @@ test('only a selected report opts into an exactly attributed terminal', async ()
         capabilities: { ...base.capabilities, nativeVisitToolGuidance: true },
       },
       true,
+    ).generate,
+  ).toBe(base.generate);
+  expect(
+    reportOutputLengthProvider(
+      {
+        ...base,
+        capabilities: { ...base.capabilities, processing: 'on-device' },
+      },
+      true,
+      'routed',
     ).generate,
   ).toBe(base.generate);
   expect(await base.generate(request)).toEqual({
@@ -112,4 +123,11 @@ test('unknown finish, message text, and reconstructed objects cannot claim an ou
   expect(
     await reportOutputLengthProvider(unknown, true).generate(request),
   ).toMatchObject({ ok: true, value: { finishReason: 'length_limit' } });
+});
+
+test('the scoped context terminal label cannot become the ordinary conversation recovery', () => {
+  expect(providerFailureKind('report_context_limit')).toBe('provider_internal');
+  expect(providerFailureKind('report_context_limit', 'report')).toBe(
+    'provider_context_limit',
+  );
 });
