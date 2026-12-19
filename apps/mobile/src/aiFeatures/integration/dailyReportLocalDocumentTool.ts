@@ -138,6 +138,7 @@ export function bindDailyReportLocalDocumentTool(input: {
         request,
         [...admitted.values()].flatMap(read => (read.span ? [read.span] : [])),
         project(snapshot.values),
+        { values: snapshot.values, groups },
       );
       let messages = quotes.opening;
       let evidence = facts;
