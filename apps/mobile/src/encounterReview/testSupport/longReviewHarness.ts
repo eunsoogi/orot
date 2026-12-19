@@ -22,7 +22,7 @@ import {
   installSyntheticEncounterProtection,
 } from './appleTranscriptPages';
 
-export const fixture = sqliteReviewFixture();
+export const fixture = sqliteReviewFixture(true);
 const originalExecution = NativeModules.ConversationExecutionModule;
 const originalApplePages = NativeModules.OrotAppleTranscriptPages;
 afterEach(() => {

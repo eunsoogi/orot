@@ -7,25 +7,25 @@ import {
 } from '@testing-library/react-native';
 import { providerFailure, providerSuccess } from '@orot/model-runtime';
 import type {
-  JsonObject,
   LanguageModelRequest,
   LanguageModelResponse,
 } from '@orot/model-runtime';
 import type { LocalActionTool } from '@orot/agent-runtime';
 import { apple } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
-import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { ownsCanonicalHealthPromptEvidence } from '../../aiFeatures/integration/healthContextEvidence';
 import { serializeAppleRequest } from '../../providers/apple/serializeRequest';
 import { ConversationScreen } from '../ConversationScreen';
 import type { ConversationScreenProps } from '../ConversationScreenProps';
 import { runRagConversationTurn } from '../service';
-import { optInRoutedPossibilityAliasCorrection } from '../routedPossibilityVersions';
 import { fixture } from '../testSupport/conversationEnvelopeFixtures';
+import {
+  possibilityCorrectionEvidenceFixture,
+  possibilityCorrectionFixtureResponse,
+} from '../testSupport/possibilityCorrectionEvidenceFixture';
 import { submitPossibilityFixture } from '../testSupport/semanticPossibilityBookmarkFixture';
 import {
   answer,
   input,
-  singlePersonalPossibilityEvidence,
 } from '../testSupport/structuredPossibilityReportFixture';
 
 jest.mock('../../storage/secureDatabase', () =>
@@ -35,29 +35,14 @@ jest.mock('../../storage/secureDatabase', () =>
 const marker = 'REJECTED-SYNTHETIC-BODY-ONLY';
 const refusal = 'Synthetic safety refusal';
 const modes = [
-  'corrected',
+  'one',
+  'mixed',
+  'empty',
   'repeated-invalid',
   'refused',
+  'correction-refused',
   'other-shape',
 ] as const;
-
-function complete(
-  evidenceId: string,
-  body: typeof answer | string,
-  guided = true,
-) {
-  const value: JsonObject = {
-    type: 'result',
-    value: { answerKind: 'grounded', answer: body },
-    citations: [evidenceId],
-  };
-  return providerSuccess<LanguageModelResponse>({
-    text: JSON.stringify(value),
-    ...(guided ? { structuredOutput: value } : {}),
-    finishReason: 'complete',
-    toolCalls: [],
-  });
-}
 
 function withRejectedExample(request: LanguageModelRequest) {
   return request.messages.some(
@@ -70,9 +55,9 @@ function withRejectedExample(request: LanguageModelRequest) {
 
 /** Exercise the real composer, scoped report validator and shared correction dispatch. */
 test.each(modes)(
-  'the mounted report keeps current evidence on %s',
+  'the default mounted report omits only rejected prose without widening authority (%s)',
   async mode => {
-    const f = await healthContextFixture();
+    const f = await possibilityCorrectionEvidenceFixture(mode);
     const base = fixture();
     const action: LocalActionTool = {
       id: 'synthetic-report-history-action',
@@ -92,10 +77,7 @@ test.each(modes)(
         conflicts: [],
       })),
     };
-    const { item, registry } = f;
-    const chunk = registry.toSearchChunk(item, 'synthetic scoped evidence', {
-      status: 'unreviewed',
-    });
+    const { item, registry, chunks, citations, readEvidence } = f;
     const requests: LanguageModelRequest[] = [];
     const invalidBody = {
       ...answer,
@@ -103,16 +85,35 @@ test.each(modes)(
     };
     const generate = jest.fn(async (request: LanguageModelRequest) => {
       requests.push(request);
-      if (mode === 'refused')
+      if (mode === 'empty') {
+        const value = {
+          type: 'result',
+          value: {
+            answerKind: 'conversation',
+            answer: 'Synthetic clarification.',
+          },
+          citations: [],
+        };
+        return providerSuccess<LanguageModelResponse>({
+          text: JSON.stringify(value),
+          structuredOutput: value,
+          finishReason: 'complete',
+          toolCalls: [],
+        });
+      }
+      if (
+        mode === 'refused' ||
+        (mode === 'correction-refused' && requests.length === 2)
+      )
         return providerFailure({
           code: 'safety_refusal',
           message: refusal,
           retryable: false,
         });
       if (mode === 'other-shape' && requests.length === 1)
-        return complete(item.evidenceId, marker, false);
-      return complete(
-        item.evidenceId,
+        return possibilityCorrectionFixtureResponse(citations, marker, false);
+      return possibilityCorrectionFixtureResponse(
+        citations,
         requests.length === 1 || mode === 'repeated-invalid'
           ? invalidBody
           : answer,
@@ -124,14 +125,18 @@ test.each(modes)(
       Parameters<ConversationScreenProps['onSend']>
     >((question, previousMessages, signal) =>
       runRagConversationTurn(
-        optInRoutedPossibilityAliasCorrection({
+        {
           ...base.options,
           question,
           entryIntent: 'possibilities',
           explicitPossibilityChoice: true,
           previousMessages,
-          loadCurrentEvidence: singlePersonalPossibilityEvidence(item, chunk),
-          rag: { search: jest.fn(async () => [{ chunk, score: 1 }] as never) },
+          loadCurrentEvidence: readEvidence,
+          rag: {
+            search: jest.fn(
+              async () => chunks.map(chunk => ({ chunk, score: 1 })) as never,
+            ),
+          },
           proveCanonicalHealthPromptEvidence: row =>
             ownsCanonicalHealthPromptEvidence(registry, row),
           resolveLocalEvidenceIdentity: reference =>
@@ -165,7 +170,7 @@ test.each(modes)(
             revalidateEvidence: (references, currentSignal) =>
               registry.revalidateEvidence(references, currentSignal),
           },
-        }),
+        },
         { signal },
       ),
     );
@@ -181,11 +186,21 @@ test.each(modes)(
       await submitPossibilityFixture(input.request);
       await waitFor(() => expect(submitted).toHaveBeenCalledTimes(1));
       const result = await submitted.mock.results[0]!.value;
+      if (mode === 'empty') {
+        expect(generate.mock.calls.length).toBeLessThanOrEqual(1);
+        expect(screen.queryAllByLabelText(/원문 근거 열기/u)).toHaveLength(0);
+        expect(screen.queryByText(answer.observations)).toBeNull();
+        return;
+      }
       expect(generate).toHaveBeenCalledTimes(mode === 'refused' ? 1 : 2);
       expect(action.authorize).not.toHaveBeenCalled();
       expect(action.execute).not.toHaveBeenCalled();
       expect(screen.queryByText(new RegExp(marker))).toBeNull();
-      if (mode === 'refused' || mode === 'repeated-invalid') {
+      if (
+        mode === 'refused' ||
+        mode === 'correction-refused' ||
+        mode === 'repeated-invalid'
+      ) {
         expect(result.status).not.toBe('answer');
         expect(screen.queryByText(answer.observations)).toBeNull();
         expect(screen.queryAllByLabelText(/원문 근거 열기/u)).toHaveLength(0);
@@ -202,7 +217,7 @@ test.each(modes)(
           locator: item.locator,
         });
       }
-      if (mode === 'refused' || mode === 'repeated-invalid') return;
+      if (mode === 'refused') return;
       const correction = requests[1]!;
       if (mode === 'other-shape') {
         expect(withRejectedExample(correction)).toBe(true);
@@ -212,7 +227,7 @@ test.each(modes)(
       expect(wire.mode).toBe('structured');
       expect(wire.schema).toBeDefined();
       expect(wire.toolNames).toEqual([]);
-      expect(wire.prompt).toContain(item.evidenceId);
+      for (const id of citations) expect(wire.prompt).toContain(id);
       expect(wire.prompt).toMatch(/exact evidence IDs only in citations/i);
       expect(withRejectedExample(correction)).toBe(false);
       expect(wire.prompt).not.toContain(marker);
