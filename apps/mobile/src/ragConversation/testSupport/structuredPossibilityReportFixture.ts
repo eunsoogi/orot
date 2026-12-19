@@ -61,3 +61,14 @@ export function singlePersonalPossibilityEvidence(
     chunks: [chunk],
   });
 }
+
+export function syntheticClaudeContextCatalog(modelId: string) {
+  return {
+    catalogModel: {
+      id: modelId,
+      displayName: 'Claude',
+      reportOutputMaximum: 12_345,
+    },
+    credentialCurrent: () => true,
+  };
+}

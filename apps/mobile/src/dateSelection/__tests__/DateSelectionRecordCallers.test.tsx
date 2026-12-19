@@ -7,6 +7,9 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 import { ManualHistoryDateControls } from '../../manualHistory/ManualHistoryDateControls';
 import { MedicalDocumentExamDateControl } from '../../medicalDocuments/MedicalDocumentExamDateControl';
 import * as i18n from '../../i18n';
+import { NavigationGeometryProvider } from '../../navigation/NavigationGeometryProvider';
+import { dividedGeometry } from '../../navigation/testSupport/navigationOpenGeometry';
+import { DateSelectionSheet } from '../DateSelectionSheet';
 import {
   deliver,
   expectLanguage,
@@ -89,3 +92,77 @@ describe.each(languages)('$name', language => {
     );
   });
 });
+
+test.each(['left', 'right'] as const)(
+  'the native date sheet retains a shortened %s rail only for its attached window and request',
+  async side => {
+    const first = '17dc5743-a01b-4096-81a1-49b578af8233';
+    const replacement = 'ad8d5015-e43d-431c-815d-573644709ca3';
+    const { windowBounds } = dividedGeometry;
+    const geometry = {
+      ...dividedGeometry,
+      windowObservationID: first,
+      hasHinge: true,
+      reservedRegions: [],
+      safeAreaInsets: {
+        ...dividedGeometry.safeAreaInsets,
+        left: side === 'left' ? 84 : 0,
+        right: 0,
+      },
+      navigationSide: side,
+      navigationWidth: 48,
+      navigationFrame: {
+        x: side === 'left' ? 16 : windowBounds.width - 64,
+        y: 42,
+        width: 48,
+        height: 700,
+      },
+      attachedRailReceipt: '788359e3-eaaa-44b6-adf2-343a921ea408',
+    };
+    const contracted = {
+      ...geometry,
+      navigationFrame: { ...geometry.navigationFrame, height: 48 },
+      attachedRailReceipt: 'f565b032-94f4-4fa3-a574-e01a2b63e504',
+    };
+    const result = jest.fn();
+    const view = (id: number) => (
+      <NavigationGeometryProvider>
+        <DateSelectionSheet
+          request={{ id, date: '2026-12-14' }}
+          onResult={result}
+        />
+      </NavigationGeometryProvider>
+    );
+    const tree = await render(view(1));
+    const emit = (nativeEvent: object) =>
+      fireEvent(
+        screen.getByTestId('navigation-window-geometry-sensor', {
+          includeHiddenElements: true,
+        }),
+        'geometryChange',
+        { nativeEvent },
+      );
+    await emit(geometry);
+    expect(sent().rail.side).toBe(side);
+    const baseline = sent().rail;
+    await emit(contracted);
+    expect(sent().rail).toEqual(baseline);
+    await tree.rerender(view(2));
+    expect(sent()).toMatchObject({ id: 2, rail: null });
+    await emit(geometry);
+    expect(sent().rail).toEqual(baseline);
+    await emit({ ...geometry, hasHinge: false, navigationSide: 'bottom' });
+    expect(sent().rail).toBeNull();
+    await emit(geometry);
+    expect(sent().rail).toEqual(baseline);
+    await emit({ windowDetached: first });
+    expect(sent().rail).toBeNull();
+    await emit({ ...contracted, windowObservationID: replacement });
+    expect(sent().rail).toBeNull();
+    await emit({ ...geometry, windowObservationID: replacement });
+    expect(sent().rail).toEqual(baseline);
+    await emit({ ...contracted, windowObservationID: replacement });
+    expect(sent().rail).toEqual(baseline);
+    expect(result).not.toHaveBeenCalled();
+  },
+);

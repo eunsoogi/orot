@@ -1,9 +1,10 @@
 import type { DailyReportLocalDocumentTool } from './dailyReportLocalDocumentTool';
+import { buildDailyReportModelRequest as buildRequest } from './dailyReportModelRequest';
 import { dailyReportConsentRequest } from './dailyReportConsentRequest';
 import * as reportAuth from './dailyReportAuthorizationWait';
-import { buildDailyReportModelRequest } from './dailyReportModelRequest';
 import {
   dailyAnalysisRequest,
+  dailyReportOutputControls,
   invokeDailyAnalysis,
   fitsDailyAnalysisContext,
   dailyReportBudgetBoundary,
@@ -28,6 +29,7 @@ import {
   reportDailyBudgetFailure,
   reportDailyModelDiagnostic,
   reportDailyProviderFailure,
+  reportDailyOutputUnavailable,
 } from './dailyReportFailureDiagnostics';
 import type {
   DailyReportDeadlineContext,
@@ -60,6 +62,12 @@ export async function selectDailyReportFacts(input: {
     return { status: 'failed', code: 'cancelled' };
   }
   input.deadlineContext.stage = 'workflow';
+  const { provider, remoteProcessing } = input.selected;
+  const output = dailyReportOutputControls(input.selected);
+  if ('errorCode' in output) {
+    input.localDocumentTool?.close();
+    return reportDailyOutputUnavailable(output.errorCode);
+  }
   const controller = new AbortController();
   let timeout = false;
   let authorizationRetained = false;
@@ -76,17 +84,12 @@ export async function selectDailyReportFacts(input: {
   const localDocumentTool = input.selected.remoteProcessing
     ? undefined
     : input.localDocumentTool;
-  const provider = input.selected.provider;
-  const request = dailyAnalysisRequest(
-    buildDailyReportModelRequest(input),
-    provider,
-  );
+  const request = dailyAnalysisRequest(buildRequest(input), output);
   const original = stableJson(request);
   const cancelled = () => ({
     status: 'failed' as const,
     code: timeout ? ('timeout' as const) : ('cancelled' as const),
   });
-  // Validation diagnostics use fixed tokens; malformed provider text stays local.
   const invalidOutput = () => {
     reportDailyModelDiagnostic('validation', 'invalid_output');
     return { status: 'failed' as const, code: 'malformed_output' as const };
@@ -113,10 +116,8 @@ export async function selectDailyReportFacts(input: {
   );
   const consentCurrent = () =>
     input.supplementCurrent?.() !== false &&
-    (!input.selected.remoteProcessing ||
-      isExecutionConsentCurrent(input.consent, outbound));
+    (!remoteProcessing || isExecutionConsentCurrent(input.consent, outbound));
   try {
-    // Native document dispatch also checks each actual offer, without rewriting consent.
     if (controller.signal.aborted) return cancelled();
     const fits = () => fitsDailyAnalysisContext(request, input.selected);
     if (!localDocumentTool && !fits())
@@ -215,8 +216,7 @@ export async function selectDailyReportFacts(input: {
     const parsed = parseReportModelResponse(
       value,
       facts,
-      // Supplemental relationships may inform selection of the existing
-      // rows, but never persist model prose derived from a one-time read.
+      // Supplemental reads may inform selection but never persist derived model prose.
       input.allowAnalysis !== false && !localDocumentTool?.consulted(),
     );
     if (!parsed) return invalidOutput();

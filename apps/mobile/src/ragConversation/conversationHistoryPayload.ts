@@ -34,6 +34,7 @@ export function conversationHistoryPayload(
         !message.incomplete &&
         !message.historyUnavailable &&
         !message.localClarification &&
+        !message.localFilePrompt &&
         !(
           message.failed &&
           message.role === 'user' &&
@@ -58,6 +59,7 @@ export function retainedHistoryTurns(
       !message.incomplete &&
       !message.historyUnavailable &&
       !message.localClarification &&
+      !message.localFilePrompt &&
       !(
         message.failed &&
         message.role === 'user' &&

@@ -41,7 +41,7 @@ export function ClassificationPagedStage(props: Props) {
   const window = useWindowDimensions();
   const scale = window.fontScale;
   const frame = useClassificationReaderFrame(props.onAction, props.documents);
-  const [bounds, setBounds] = useState({ width: 0, height: 0 });
+  const [bounds, setBounds] = useState({ width: 0, height: 0, opening: 0 });
   const [footerHeight, setFooterHeight] = useState(0);
   const [documentIndex, setDocumentIndex] = useState(0);
   const [pageIndex, setPageIndex] = useState(0);
@@ -101,17 +101,26 @@ export function ClassificationPagedStage(props: Props) {
     }
   };
   return (
-    <ClassificationReaderFrame {...frame}>
+    <ClassificationReaderFrame
+      {...frame}
+      closeBand={
+        (frame.expanded || frame.closing) &&
+        bounds.opening === frame.opening &&
+        bounds.height > 0
+          ? { width, height, emptyTop: geometry.centerOffset }
+          : undefined
+      }
+    >
       <View
         style={styles.fill}
         testID={props.testID}
         onLayout={event => {
           const layout = event.nativeEvent.layout;
-          setBounds(old =>
-            old.width === layout.width && old.height === layout.height
-              ? old
-              : { width: layout.width, height: layout.height },
-          );
+          setBounds({
+            width: layout.width,
+            height: layout.height,
+            opening: frame.opening,
+          });
         }}
       >
         {!props.hideAction && (

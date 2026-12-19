@@ -6,6 +6,8 @@ export const conversationFailureKo = {
     '답변을 만드는 데 시간이 너무 오래 걸렸어요. 다시 시도해 주세요.',
   'ragConversation.failureRateLimited':
     'AI 서비스가 요청을 잠시 제한했어요. 잠시 후 다시 시도해 주세요.',
+  'ragConversation.failureProviderCatalogRefresh':
+    '설정 → 기능별 모델 → 대화에서 선택한 AI 서비스의 모델 목록을 새로고침한 뒤 보고서를 다시 만들어 주세요.',
   'ragConversation.failureProviderConfiguration':
     '선택한 AI 서비스 설정을 확인하거나 다른 제공자를 선택해 주세요.',
   'ragConversation.failureProviderRefused':
@@ -14,6 +16,8 @@ export const conversationFailureKo = {
     '선택한 AI 서비스를 사용할 수 없어요. 계정이나 연결 상태를 확인한 뒤 다시 시도해 주세요.',
   'ragConversation.failureRequiredEvidenceTool':
     '답변에 필요한 자료를 확인하지 못했어요. 질문을 다시 보내 주세요.',
+  'ragConversation.failureOutputLength':
+    'AI 답변이 길이 한도에 도달해 보고서를 완성하지 못했어요.',
   'ragConversation.failureProviderResponseMalformed':
     '앱이 AI 답변 형식을 해석하지 못했어요. 다시 시도해 주세요.',
   'ragConversation.failureConsentRequired':
@@ -22,6 +26,8 @@ export const conversationFailureKo = {
     '답변 생성을 중지했어요. 초안을 다시 보내면 이어서 시도할 수 있어요.',
   'ragConversation.failureRetrieval':
     '저장된 기록을 확인하지 못했어요. 잠시 후 다시 시도해 주세요.',
+  'ragConversation.failurePossibilityConversationOnly':
+    '질병 가능성 보고서는 만들어지지 않았어요. 답변은 대화에 남겼어요.',
   'ragConversation.failureValidation':
     '답변을 확인하지 못해 표시하지 않았어요. 질문을 바꾸거나 다시 시도해 주세요.',
   'ragConversation.failureStaleEvidence':

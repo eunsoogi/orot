@@ -10,7 +10,6 @@ import {
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
 import {
-  canFitModalRailActions,
   MeasuredModalGeometry,
   useModalCompactActionLane,
 } from './MeasuredModalRail';
@@ -20,13 +19,23 @@ import {
   floatingModalActionTarget,
 } from './FloatingModalActionHeader';
 import { appSpacing } from './appSpacing';
+import {
+  useModalCenteredScrollClearance,
+  type ModalCenteredScrollMeasurement,
+} from './ModalCenteredScrollClearance';
+import {
+  CenteredModalActionContent,
+  useCenteredModalActionClearance,
+} from './CenteredModalActionContent';
 import { NavigationActionButton } from '../navigation/NavigationActionButton';
 import {
   NavigationGlassSurface,
   type NavigationGlassAction,
 } from '../navigation/NavigationGlassSurface';
 import { NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING } from '../navigation/navigationRootLayout';
-import { modalGlassRailProps, usePhotoViewerRail } from './usePhotoViewerRail';
+import { modalGlassRailProps } from './usePhotoViewerRail';
+import { useRetainedMeasuredModalRail } from './useRetainedMeasuredModalRail';
+import { useModalRailActions } from './useModalRailActions';
 
 export type ConfirmActionSheetAction = {
   readonly id: `page:${string}`;
@@ -37,6 +46,8 @@ export type ConfirmActionSheetAction = {
 type Props = {
   readonly children: ReactNode;
   readonly backgroundColor?: ColorValue;
+  readonly centeredContent?: boolean;
+  readonly centeredScroll?: ModalCenteredScrollMeasurement;
   readonly cancel: ConfirmActionSheetAction;
   readonly onCancel: () => void;
   readonly dockTestID: string;
@@ -66,6 +77,8 @@ export function ConfirmActionSheetSurface(props: Props) {
 function ConfirmActionSheetBody({
   children,
   backgroundColor,
+  centeredContent = false,
+  centeredScroll,
   cancel,
   confirm,
   confirmDisabled,
@@ -75,13 +88,17 @@ function ConfirmActionSheetBody({
   windowTestID,
 }: Props) {
   const insets = useSafeAreaInsets();
-  const compactTop = useModalCompactActionLane().top;
+  const { top, occupiedShort } = useModalCompactActionLane();
   // Page sheets can own the native axis when their measured viewport includes it.
-  const measured = usePhotoViewerRail(insets, true, true);
-  const rail =
-    measured && canFitModalRailActions(measured, confirm ? 2 : 1)
-      ? measured
-      : undefined;
+  const rail = useRetainedMeasuredModalRail(insets, true);
+  const centered = useCenteredModalActionClearance();
+  const useTopOverlay = !rail && top;
+  const clearsScroll = useModalCenteredScrollClearance(
+    centeredScroll,
+    confirm ? 2 : 1,
+  );
+  const protectTop =
+    useTopOverlay && !clearsScroll && (!centeredContent || !centered.fits);
   const isDark = useColorScheme() === 'dark';
   const actions: NavigationGlassAction[] = [
     {
@@ -109,12 +126,15 @@ function ConfirmActionSheetBody({
     if (id === cancel.id) onCancel();
     if (confirm && id === confirm.id && !confirmDisabled) onConfirm?.();
   };
+  const placement = useModalRailActions(rail, actions, activate, windowTestID);
   const dock = (
     <NavigationGlassSurface
-      actions={actions}
+      key={JSON.stringify([cancel.id, confirm?.id])}
+      clearChrome={Boolean(rail)}
+      actions={placement.actions}
       isPageDock
       {...modalGlassRailProps(rail)}
-      onAction={({ nativeEvent }) => activate(nativeEvent.id)}
+      onAction={({ nativeEvent }) => placement.activate(nativeEvent.id)}
       style={rail && [styles.railSurface, { width: rail.controlWidth }]}
       testID={dockTestID}
     >
@@ -133,14 +153,15 @@ function ConfirmActionSheetBody({
             : styles.fallbackDock
         }
       >
-        {actions.map(action => (
+        {placement.actions.map(action => (
           <NavigationActionButton
             key={action.id}
             accessibilityLabel={action.accessibilityLabel}
             disabled={Boolean(action.disabled)}
             isDarkAppearance={isDark}
-            onPress={() => activate(action.id)}
+            onPress={() => placement.activate(action.id)}
             primary={action.primary}
+            clearChrome={Boolean(rail)}
             circular={!rail}
             rail={Boolean(rail)}
             symbol={action.systemImageName}
@@ -164,7 +185,7 @@ function ConfirmActionSheetBody({
         <View
           style={[
             styles.body,
-            !rail && compactTop && styles.protectedBody,
+            protectTop && styles.protectedBody,
             rail?.side === 'left' && {
               paddingLeft: Math.max(0, rail.laneWidth - insets.left),
             },
@@ -172,13 +193,23 @@ function ConfirmActionSheetBody({
               paddingRight: Math.max(0, rail.laneWidth - insets.right),
             },
           ]}
+          onLayout={centeredContent ? centered.onBodyLayout : undefined}
           testID={windowTestID + '-body'}
         >
-          {children}
+          {centeredContent ? (
+            <CenteredModalActionContent
+              onLayout={centered.onContentLayout}
+              testID={windowTestID + '-centered-content'}
+            >
+              {children}
+            </CenteredModalActionContent>
+          ) : (
+            children
+          )}
         </View>
-        {!rail && !compactTop ? dock : null}
+        {!rail && !top && !occupiedShort ? dock : null}
       </SafeAreaView>
-      {!rail && compactTop ? (
+      {useTopOverlay ? (
         <FloatingModalPageActions
           actions={actions}
           onAction={activate}

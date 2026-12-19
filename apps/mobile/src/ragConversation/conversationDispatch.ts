@@ -1,3 +1,4 @@
+import { currentFileConversationDraft } from './currentFileConversationTurn';
 import type { ExplicitQuestion } from './conversationRequestStart';
 import type { WarmConversationPreparation } from './conversationWarmAdmission';
 import {
@@ -82,7 +83,6 @@ export function conversationDispatch(input: {
       preparing.has(id)
     )
       return;
-    // Noncontinuous callers have no protected preflight and keep their synchronous start contract.
     if (!input.beforeSend) {
       await input.requests.send(
         id,
@@ -91,6 +91,7 @@ export function conversationDispatch(input: {
         prompt === undefined && input.photoDrafts.get(id).status !== 'empty',
         registerOwner,
         visitRetryOf,
+        currentFileConversationDraft(sender),
       );
       return;
     }
@@ -174,7 +175,6 @@ export function conversationDispatch(input: {
         if (typeof ready === 'object' && 'kind' in ready) return;
       }
       if (!ready || !current()) return;
-      // The same owner transitions synchronously into requests.send before another tap can enter.
       dispatched = true;
       const plan =
         typeof ready === 'object' && !('kind' in ready) ? ready : undefined;
@@ -201,12 +201,12 @@ export function conversationDispatch(input: {
         hasPhoto(),
         registerOwner,
         visitRetryOf,
+        currentFileConversationDraft(sender),
       );
       clearPreparation(id, controller);
       await sending;
     } catch (error) {
       if (dispatched) throw error;
-      // A rejected draft must not put its retry notice on newer text.
       if (
         current() &&
         (prompt !== undefined || input.find(id)?.draft === session.draft)

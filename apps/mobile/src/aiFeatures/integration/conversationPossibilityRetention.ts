@@ -10,21 +10,28 @@ import { storeOverviewPossibilityOriginal } from '../../conversationTools/overvi
 import type { ConversationRetentionCandidate } from '../../ragConversation/conversationRetention';
 import type { RagConversationOutcome } from '../../ragConversation/outcome';
 
+type Answer = Extract<RagConversationOutcome, { status: 'answer' }>;
+
 /** Require the fresh structured validator's private seal. Keep every admitted
  * dependency while retaining strict originals only for the all-personal case. */
 export function conversationPossibilityRetention(
-  outcome: Extract<RagConversationOutcome, { status: 'answer' }>,
+  outcome: Answer,
   question: string,
   sources: readonly ConversationArtifactSource[],
   citations: readonly EvidenceReference[],
   requested: boolean,
   photoSources?: PossibilityPhotoSources,
+  typed?: true,
 ): Pick<
   ConversationRetentionCandidate,
   | 'possibilityOriginal'
   | 'possibilityOverviewOriginal'
   | 'possibilityPhotoSources'
+  | 'possibilityConversationOnly'
 > {
+  // A current typed request that saved only a reply is not a pre-receipt report.
+  const reply =
+    requested && typed ? { possibilityConversationOnly: true as const } : {};
   if (
     !requested ||
     outcome.completion ||
@@ -32,7 +39,7 @@ export function conversationPossibilityRetention(
     !citations.length ||
     citations.some(reference => reference.sourceKind !== 'personal_record')
   )
-    return {};
+    return reply;
   if (
     sources.every(source => source.reference.sourceKind === 'personal_record')
   ) {
@@ -46,17 +53,35 @@ export function conversationPossibilityRetention(
           outcome,
           citations,
         )
-      : {};
+      : reply;
   }
-  if (sources.some(isConversationPhotoSource)) return {};
+  if (sources.some(isConversationPhotoSource)) return reply;
   // Supplemental lineage is display-only and requires a fresh full result.
   const report = storePossibilityOriginal(outcome, question.trim(), true);
-  if (!report) return {};
+  if (!report) return reply;
   const original = storeOverviewPossibilityOriginal(report, sources, citations);
   return original
     ? {
         possibilityOverviewOriginal: original,
         ...(photoSources && { possibilityPhotoSources: photoSources }),
       }
+    : reply;
+}
+
+/** Only the transaction's accepted candidate can identify a saved report. */
+export function possibilityCommit(
+  candidate: ConversationRetentionCandidate,
+): Pick<
+  Answer,
+  | 'committedPossibilityOriginal'
+  | 'committedOverviewPossibilityOriginal'
+  | 'possibilityConversationOnly'
+> {
+  if (candidate.possibilityOriginal)
+    return { committedPossibilityOriginal: true };
+  if (candidate.possibilityOverviewOriginal)
+    return { committedOverviewPossibilityOriginal: true };
+  return candidate.possibilityConversationOnly
+    ? { possibilityConversationOnly: true }
     : {};
 }

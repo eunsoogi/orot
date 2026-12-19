@@ -1,3 +1,7 @@
+import {
+  matchesCurrentLocalFileDraft,
+  type LocalFileDraftSnapshot,
+} from './currentFileConversationTurn';
 import { confirmedQuickChoiceId } from './conversationQuickChoicePreview';
 import { getRagConversationCopy } from './copy';
 import { t } from '../i18n';
@@ -16,6 +20,7 @@ export function prepareConversationRequest(
   nextId: () => number,
   prompt?: ExplicitQuestion,
   hasPhoto = false,
+  localFileDraft?: LocalFileDraftSnapshot,
 ) {
   const previous =
     typeof prompt === 'object' ? prompt.failedQuestion : undefined;
@@ -40,6 +45,8 @@ export function prepareConversationRequest(
       session.draft === question);
   if (
     (!question && !hasPhoto) ||
+    (localFileDraft &&
+      (hasPhoto || !matchesCurrentLocalFileDraft(session, localFileDraft))) ||
     session.busy ||
     session.restoring ||
     session.retryingSave ||
@@ -61,6 +68,7 @@ export function prepareConversationRequest(
   const request: PendingTurn = {
     question,
     userMessageId,
+    ...(localFileDraft ? { localFileDraft } : {}),
     liveFinalResponseId: responseId,
     // A retry owns the original input source even when a later edit owns the draft.
     inputOrigin:
@@ -77,6 +85,7 @@ export function prepareConversationRequest(
     ...(restorePromptToComposer ? { draft: '' } : {}),
     // A reopened saved conversation keeps its saved title, as History lists it.
     title:
+      localFileDraft !== undefined ||
       session.messages.length ||
       (session.savedHistoryDisplay?.length &&
         session.title !== copy.newConversation)
@@ -102,6 +111,7 @@ export function prepareConversationRequest(
               : new Date().toISOString(),
         },
         deliveryPending: true,
+        ...(localFileDraft === undefined ? {} : { localFilePrompt: true }),
         ...(hasPhoto ? { photoAttached: true } : {}),
       },
     ],

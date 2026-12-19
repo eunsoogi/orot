@@ -89,7 +89,8 @@ export function createConversationSummaryIntegration(input: {
       const operationSignal = signal ?? new AbortController().signal;
       if (
         originalObserver?.selectedRecordingTranscript ||
-        originalObserver?.selectedMaterial
+        originalObserver?.selectedMaterial ||
+        originalObserver?.selectedLocalFile
       ) {
         if (
           operationSignal.aborted ||

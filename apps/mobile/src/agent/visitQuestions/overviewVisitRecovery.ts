@@ -1,3 +1,7 @@
+import {
+  supportsProviderDefaultReportOutput,
+  type LanguageModelProvider,
+} from '@orot/model-runtime';
 import { t } from '../../i18n';
 import type {
   ConversationToolEvent,
@@ -25,9 +29,21 @@ export function createOverviewVisitRecovery(
     };
   },
   remote: boolean,
+  provider?: LanguageModelProvider,
 ) {
   const enabled = input.directOverview === true;
-  if (remote) return createLegacyOverviewVisitRecovery(enabled, false);
+  if (remote) {
+    const recovery = createLegacyOverviewVisitRecovery(enabled, false);
+    if (!provider || !supportsProviderDefaultReportOutput(provider))
+      return recovery;
+    return {
+      ...recovery,
+      task: (task: ReturnType<typeof visitQuestionPromptFor>) => ({
+        ...recovery.task(task),
+        providerDefaultReportOutput: true as const,
+      }),
+    };
+  }
   if (enabled && input.prepared?.overviewHealthContextTool === undefined)
     return createLegacyOverviewVisitRecovery(true, true);
   const local = createLocalOverviewVisitRecovery(enabled);

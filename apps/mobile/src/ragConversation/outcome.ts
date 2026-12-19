@@ -13,12 +13,15 @@ export type RagConversationFailureKind =
   | 'provider_authentication'
   | 'provider_rate_limited'
   | 'provider_configuration'
+  | 'provider_catalog_refresh_required'
   | 'provider_refused'
   | 'provider_unavailable'
+  | 'apple_model_not_ready'
   | 'provider_internal'
   | 'provider_answer_stalled'
   | 'provider_context_limit'
   | 'provider_response_malformed'
+  | 'provider_output_length'
   | 'required_evidence_tool_missing'
   | 'consent_required'
   | 'cancelled'
@@ -52,6 +55,8 @@ export type RagConversationOutcome =
       readonly answer: string;
       /** Issued by protected storage only after the exact generated original commits. */
       readonly committedPossibilityOriginal?: true;
+      /** The transaction accepted a reply, not a requested report. */
+      readonly possibilityConversationOnly?: true;
       readonly committedOverviewPossibilityOriginal?: true;
       readonly committedRecordingCitations?: CommittedConversationCitations;
       readonly proactiveMemory?: true;
@@ -128,14 +133,19 @@ export function providerFailureKind(
     case 'unsupported_input':
     case 'duplicate_provider':
       return 'provider_configuration';
+    case 'provider_catalog_refresh_required':
+      return code;
     case 'safety_refusal':
       return 'provider_refused';
     case 'response_stalled':
       return 'provider_answer_stalled';
     case 'required_tool_missing':
       return 'required_evidence_tool_missing';
+    case 'output_length_limit':
+      return 'provider_output_length';
     case 'malformed_response':
       return 'provider_response_malformed';
+    case 'report_context_limit':
     case 'context_limit':
       return surface === 'report'
         ? 'provider_context_limit'

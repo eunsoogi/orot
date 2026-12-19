@@ -19,7 +19,7 @@ test('hosted plan retains reads/picker and user journeys, separating only protec
   const hosted = iosTestExecutionPlan().flatMap((entry) =>
     iosTestCohortTasks(entry.cohort).flatMap((task) => task.identifiers),
   );
-  assert.equal(medicalDocumentCoreTests.length, 11);
+  assert.equal(medicalDocumentCoreTests.length, 14);
   assert.equal(medicalDocumentSecurityTests.length, 24);
   assert.equal(medicalDocumentProtectionTests.length, 17);
   for (const id of medicalDocumentCoreTests) assert.ok(hosted.includes(id));

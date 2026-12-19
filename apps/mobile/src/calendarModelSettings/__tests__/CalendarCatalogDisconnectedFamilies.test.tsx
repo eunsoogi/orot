@@ -52,6 +52,7 @@ test.each([320, 760])(
               all: options,
               displayedApiOptions: [],
               apiOptions: [],
+              allowsOpenAiChoice: option => options.includes(option),
               apiKeyCatalog: {
                 refreshing: false,
                 states: {

@@ -10,6 +10,7 @@ import type {
   ApiModelSummary,
 } from './apiKeyProviderTypes';
 import { isRecord, isSafeModelId } from './wireJson';
+import { declaredPositiveReportMaximum } from '@orot/model-runtime';
 import { declaredContextWindow } from '../selection/contextWindow';
 
 const cacheOwner = 'api-key-model-catalog';
@@ -57,6 +58,9 @@ function shape(
       ? { lifecycle: value.lifecycle }
       : {}),
     ...declaredContextWindow(value.contextWindowTokens),
+    ...(includeCapabilities
+      ? declaredPositiveReportMaximum(value.reportOutputMaximum)
+      : {}),
     // These are positive facts from the vendor list, not execution grants.
     ...(includeCapabilities && value.directPhoto === true
       ? { directPhoto: true as const }

@@ -108,7 +108,9 @@ const anchor = () =>
   })[0]!;
 export const sent = () => anchor().props.request;
 export const deliver = (nativeEvent: { date?: string; error?: string }) =>
-  fireEvent(anchor(), 'result', { nativeEvent });
+  fireEvent(anchor(), 'result', {
+    nativeEvent: { ...nativeEvent, id: anchor().props.request.id },
+  });
 
 export function expectLanguage(
   language: Language,

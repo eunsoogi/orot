@@ -1,4 +1,8 @@
-import type { MultiAgentBudget } from '@orot/agent-runtime';
+import {
+  bindNativeReportContext,
+  type MultiAgentBudget,
+  type NativeReportContext,
+} from '@orot/agent-runtime';
 import { conversationWorkflowContext } from '../../ragConversation/conversationWorkflowContext';
 import type { RagConversationRunOptions } from '../../ragConversation/service';
 import type { JsonValue } from '@orot/model-runtime';
@@ -49,12 +53,16 @@ export function routedPossibilityBudget<
 export function withRoutedPossibilityBudget(
   options: RagConversationRunOptions,
   selected?: AnalysisBudgetOption,
+  nativeReport?: NativeReportContext,
 ): RagConversationRunOptions {
   if (options.entryIntent !== 'possibilities' || !selected) return options;
-  const workflow = routedPossibilityBudget(
-    options.workflow,
-    conversationWorkflowContext(options),
-    selected,
-  );
+  const context = conversationWorkflowContext(options);
+  const workflow = routedPossibilityBudget(options.workflow, context, selected);
+  if (
+    nativeReport &&
+    !workflow.photoInput &&
+    requestsRoutedPossibilityReport({ context })
+  )
+    bindNativeReportContext(workflow.execution, nativeReport);
   return workflow === options.workflow ? options : { ...options, workflow };
 }

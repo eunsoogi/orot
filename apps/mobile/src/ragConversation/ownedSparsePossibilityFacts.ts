@@ -1,4 +1,4 @@
-import type { EvidenceItem } from '@orot/agent-runtime';
+import type { EvidenceItem, TaskResponderInput } from '@orot/agent-runtime';
 import type { LocalEvidenceIdentityResolver } from '../aiFeatures/integration/deletionAwareEvidence';
 import { parseHealthContextScope } from '../healthEvidence/healthContext/scope';
 import { HEALTH_CONTEXT_TOPICS } from '../healthEvidence/healthContext/types';
@@ -7,6 +7,7 @@ import {
   readBoundPossibilityProjection,
   renderBoundPossibilityObservation,
 } from './possibilityBoundMedicationNarrative';
+import { hasUnsupportedClinicalClaim } from './clinicalClaimValidation';
 import { isObject } from './taskHistory';
 
 type Focus = 'symptom_timing' | 'measurement_context';
@@ -17,14 +18,14 @@ type Fact = { readonly focus: Focus; readonly rendered: string };
  * comparison windows, and no other positive local topic. Unknown shapes,
  * comparative/multiple observations and clinical sources keep their prior contract. */
 export function ownedSparsePossibilityFacts(
-  items: readonly EvidenceItem[],
+  input: TaskResponderInput,
   owns: (item: EvidenceItem) => boolean,
   resolve: LocalEvidenceIdentityResolver,
 ) {
   const facts: Fact[] = [];
   const seen = new Set<string>();
   let range: readonly string[] | undefined;
-  for (const item of items) {
+  for (const item of input.evidence.items) {
     const original = owns(item) ? resolve(item) : undefined;
     const scope = parseHealthContextScope(original?.locator);
     const row = readBoundPossibilityProjection(
@@ -54,7 +55,16 @@ export function ownedSparsePossibilityFacts(
     if (!selection) continue;
     const rendered = renderBoundPossibilityObservation(item, resolve, true);
     if (!rendered) return;
-    facts.push({ focus: selection, rendered });
+    // A source note may quote medical advice. Keep its exact protected citation,
+    // but do not republish its wording or lose the other verified observations.
+    facts.push({
+      focus: selection,
+      rendered:
+        selection === 'symptom_timing' &&
+        hasUnsupportedClinicalClaim(rendered, input)
+          ? t('ragConversation.possibilityBoundSymptomRecorded')
+          : rendered,
+    });
   }
   if (!facts.length || HEALTH_CONTEXT_TOPICS.some(topic => !seen.has(topic)))
     return;

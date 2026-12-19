@@ -105,7 +105,7 @@ test.each([
       });
       expect(confirmConsent).not.toHaveBeenCalled();
       expect(transport.requests).toHaveLength(sidecar ? 2 : 1);
-      if (mode === 'empty root' || mode === 'cited no topic') {
+      if (mode === 'cited no topic') {
         expect(result.status).toBe('rejected_output');
       } else if (mode === 'no topic') {
         expect(result).toMatchObject({

@@ -1,4 +1,4 @@
-import type { EvidenceItem } from '@orot/agent-runtime';
+import type { EvidenceItem, TaskResponderInput } from '@orot/agent-runtime';
 import type { JsonObject } from '@orot/model-runtime';
 import type { LocalEvidenceIdentityResolver } from '../aiFeatures/integration/deletionAwareEvidence';
 import type { consultedPossibilityGuide } from './consultedPossibilityWire';
@@ -15,12 +15,12 @@ type Writer = NonNullable<ReturnType<typeof consultedPossibilityGuide>>;
  * can become a new observation, symptom class, causal claim, or scope claim. */
 export function ownSparsePossibilityWriter(
   writer: Writer,
-  items: readonly EvidenceItem[],
+  input: TaskResponderInput,
   owns: (item: EvidenceItem) => boolean,
   resolve: LocalEvidenceIdentityResolver,
   repair: boolean,
 ): Writer | undefined {
-  const facts = ownedSparsePossibilityFacts(items, owns, resolve);
+  const facts = ownedSparsePossibilityFacts(input, owns, resolve);
   if (!facts) return writer;
   const format = writer.request.responseFormat;
   const properties = format?.schema.properties;

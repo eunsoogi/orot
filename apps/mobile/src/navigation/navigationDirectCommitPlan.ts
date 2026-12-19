@@ -7,19 +7,22 @@ export function navigationDirectCommitPlan({
   directBottom,
   railCapacity,
   canUseRail,
+  ownedOverflow = false,
 }: {
   actions: readonly NavigationRouteAction[];
   directBottom: readonly NavigationRouteAction[];
   railCapacity: number;
   canUseRail: boolean;
+  ownedOverflow?: boolean;
 }) {
   const save = actions.find(action => action.directCommit?.kind === 'save');
   const cancel = actions.find(action => action.directCommit?.kind === 'cancel');
   const direct = canUseRail
     ? splitPageActions(actions, railCapacity).visible
     : directBottom;
+  // An attached rail's real More target preserves the same commit owner.
   const fallback = Boolean(
-    save && !direct.some(action => action.id === save.id),
+    save && !ownedOverflow && !direct.some(action => action.id === save.id),
   );
   const includes = (action: NavigationRouteAction) =>
     !fallback || (action !== save && action !== cancel);

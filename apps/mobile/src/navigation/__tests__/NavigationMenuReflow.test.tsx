@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { ActionSheetIOS, View } from 'react-native';
 import { NavigationActionBarPresentation } from '../NavigationActionBarPresentation';
 import { NavigationGlassSurface } from '../NavigationGlassSurface';
@@ -57,9 +57,8 @@ test('keeps a side menu and its latest callback when keyboard reflow restores fu
   try {
     const view = await render(fixture(358, oldCallback));
     expect(screen.queryByTestId('navigation-bar-native-surface')).toBeNull();
-    const ready = screen.getByTestId('navigation-right-rail');
-    await act(async () =>
-      ready.props.onAction({ nativeEvent: { id: 'navigation-overflow' } }),
+    await fireEvent.press(
+      screen.getByTestId('navigation-page-action-overflow'),
     );
     expect(show).toHaveBeenCalledTimes(1);
     const index = show.mock.calls[0]![0].options.indexOf('records');

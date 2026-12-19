@@ -20,7 +20,9 @@ export function ragConversationFailure(
       kind:
         error.status === 'selection-required'
           ? 'provider_configuration'
-          : 'provider_unavailable',
+          : error.status === 'apple-model-not-ready'
+            ? 'apple_model_not_ready'
+            : 'provider_unavailable',
     };
   return {
     status: 'failure',
