@@ -17,6 +17,7 @@ export function reportFailureOutcome(code: DailyReportFailureCode): Outcome {
     case 'provider_refused':
       return 'safety_refusal';
     case 'provider_unavailable':
+    case 'provider_catalog_refresh_required':
     case 'partial_stream':
     case 'timeout':
       return 'provider_unavailable';
@@ -97,4 +98,18 @@ export function reportDailyBudgetFailure(
     boundary === 'continuation' ? 'budget_exhausted' : 'budget_exceeded',
   );
   return { status: 'failed', code: 'budget_exceeded' } as const;
+}
+
+/** Internal metadata admission is distinct from actual provider failure. */
+export function reportDailyOutputUnavailable(
+  errorCode: 'credential_unavailable' | 'provider_catalog_refresh_required',
+) {
+  reportDailyModelDiagnostic('workflow', 'provider_unavailable');
+  return {
+    status: 'failed' as const,
+    code:
+      errorCode === 'credential_unavailable'
+        ? 'provider_unavailable'
+        : errorCode,
+  } as const;
 }

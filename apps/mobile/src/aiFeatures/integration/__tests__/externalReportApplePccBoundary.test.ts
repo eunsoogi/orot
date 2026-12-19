@@ -3,7 +3,6 @@ import type {
   OutboundProcessingRequest,
 } from '@orot/agent-runtime';
 import { analysisWorkflowBudget } from '../../../agent/evidenceWorkflowBudget';
-import { ANALYSIS_RESPONSE_RESERVE } from '@orot/agent-runtime';
 import { selectedTextProvider } from '../../../providers/testSupport/selectedTextProvider';
 import { createDailyReportDeadlineContext } from '../dailyReportDeadline';
 import { selectDailyReportFacts } from '../dailyReportModel';
@@ -83,7 +82,7 @@ async function privateCloudFixture(replies: readonly LanguageModelResponse[]) {
   return { option, approved, consent, wireMaxima };
 }
 
-test('the selected real Apple private-cloud Daily preserves its approved native writer maximum', async () => {
+test('the selected real Apple private-cloud Daily authorizes the actual SDK-default writer', async () => {
   const f = await privateCloudFixture([complete('{"indexes":[0]}')]);
   const selection = selectedTextProvider(
     f.option.provider,
@@ -102,12 +101,12 @@ test('the selected real Apple private-cloud Daily preserves its approved native 
   });
   expect(result).toMatchObject({ status: 'selected', indexes: [0] });
   expect(f.approved.map(grant => grant.payload.maxOutputTokens)).toEqual([
-    ANALYSIS_RESPONSE_RESERVE,
+    undefined,
   ]);
-  expect(f.wireMaxima).toEqual([ANALYSIS_RESPONSE_RESERVE]);
+  expect(f.wireMaxima).toEqual([undefined]);
 });
 
-test('the selected real Apple private-cloud Visit preserves the cap and approval for read and report', async () => {
+test('the selected real Apple private-cloud Visit authorizes SDK-default read and writer', async () => {
   const prepared = preparedContext();
   const final = successfulOutputs(
     prepared.initialEvidence,
@@ -136,13 +135,14 @@ test('the selected real Apple private-cloud Visit preserves the cap and approval
   });
   expect(result.status).toBe('ready');
   expect(f.approved.map(grant => grant.payload.maxOutputTokens)).toEqual([
-    1024, 1024,
+    undefined,
+    undefined,
   ]);
-  expect(f.wireMaxima).toEqual([1024, 1024]);
+  expect(f.wireMaxima).toEqual([undefined, undefined]);
   expect(prepared.searchEvidence).toHaveBeenCalledTimes(1);
 });
 
-test('the selected real Apple private-cloud Disease preserves the capped version and cited report', async () => {
+test('an unbound native Disease request retains its previous maximum and cited report', async () => {
   const search = jest.fn(async () => ({
     items: [record],
     conflicts: [],

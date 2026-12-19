@@ -1,4 +1,5 @@
 import { ANALYSIS_CONTEXT_TOKENS } from '@orot/agent-runtime';
+import { selectedAppleReportContext } from './selectedAppleReportContext';
 import {
   appendDailyReadResult,
   dailySnapshotReadSession,
@@ -75,8 +76,8 @@ export function bindDailyReportLocalDocumentTool(input: {
       ? (input.alreadyProjectedObservationIndexes ?? [])
       : [],
   );
+  if (!reads.admitted.size) return;
   const { admitted, available, matches, used } = reads;
-  if (!admitted.size) return;
   const native = input.open({
     selected,
     runId: input.runId,
@@ -109,6 +110,7 @@ export function bindDailyReportLocalDocumentTool(input: {
     owns,
     request => assertDailyAnalysisContext(request, selected),
     (...args) => native.dispatch(...args),
+    selectedAppleReportContext(selected) !== undefined,
   );
   return {
     consulted: () => links?.consulted() === true,
@@ -243,7 +245,6 @@ export function bindDailyReportLocalDocumentTool(input: {
     },
   };
 }
-
 export type DailyReportLocalDocumentTool = NonNullable<
   ReturnType<typeof bindDailyReportLocalDocumentTool>
 >;

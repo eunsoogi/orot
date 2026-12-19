@@ -102,6 +102,12 @@ export function externalReportTransport(
   }
   const provider = createApiKeyLanguageModelProvider({
     descriptor: apiKeyProviderDescriptor(vendor)!,
+    catalogModel: {
+      id: modelId,
+      displayName: 'Synthetic report writer',
+      reportOutputMaximum: syntheticClaudeMaximum,
+    },
+    credentialCurrent: () => true,
     modelId,
     modelDisplayName: 'Synthetic report writer',
     requestKey: async () => streamKey,
@@ -142,6 +148,7 @@ export function externalReportTransport(
   return { provider, modelId, observations };
 }
 
+export const syntheticClaudeMaximum = 12_345;
 const simulatedCost = 1536;
 export const syntheticLongReport = (text: string) => ({
   text,
@@ -160,45 +167,49 @@ export function syntheticReportAuthorization() {
 export function expectedDefaultReportWire(
   vendor: (typeof externalReportVendors)[number],
 ) {
-  return { max: vendor === 'anthropic-api' ? 4096 : undefined, limited: false };
+  return {
+    max: vendor === 'anthropic-api' ? syntheticClaudeMaximum : undefined,
+    limited: false,
+  };
 }
-export function expectNoReportWriterMaximum(
+export function expectProviderReportWriterMaximum(
+  vendor: (typeof externalReportVendors)[number],
   request: OutboundProcessingRequest | undefined,
 ) {
   expect(request?.remoteProcessing).toBe(true);
-  expect(Object.hasOwn(request!.payload, 'maxOutputTokens')).toBe(false);
+  const expected = expectedDefaultReportWire(vendor).max;
+  expect(Object.hasOwn(request!.payload, 'maxOutputTokens')).toBe(
+    expected !== undefined,
+  );
+  if (expected !== undefined)
+    expect(request?.payload).toMatchObject({ maxOutputTokens: expected });
 }
 
-/** Both automatic calls still have live tools; only a separately closed writer defaults. */
-export function expectReportReadAndWriter({
+/** Compare every actual wire and exact authorization, not only a final-looking response. */
+export function expectReportStagesUsingProviderDefault({
   vendor,
   observations,
   authorized,
-  max,
-  offered,
-  closedCorrection,
+  phases,
 }: {
   readonly vendor: Vendor;
   readonly observations: readonly { max: unknown; limited: boolean }[];
   readonly authorized: readonly OutboundProcessingRequest[];
-  readonly max: number;
-  readonly offered: number;
-  readonly closedCorrection: boolean;
+  readonly phases: readonly {
+    readonly offered: number;
+    readonly required?: true;
+  }[];
 }) {
-  expect(observations).toEqual([
-    { max, limited: false },
-    { max, limited: false },
-    ...(closedCorrection ? [expectedDefaultReportWire(vendor)] : []),
-  ]);
-  expect(authorized).toHaveLength(observations.length);
-  for (const approval of authorized.slice(0, 2)) {
-    expect(approval.remoteProcessing).toBe(true);
-    expect(approval.payload.maxOutputTokens).toBe(max);
-    expect(approval.payload.tools).toHaveLength(offered);
-    expect(approval.payload.toolChoice).toBeUndefined();
-  }
-  if (closedCorrection) {
-    expectNoReportWriterMaximum(authorized[2]);
-    expect(authorized[2]?.payload.tools).toBeUndefined();
+  expect(observations).toEqual(
+    phases.map(() => expectedDefaultReportWire(vendor)),
+  );
+  expect(authorized).toHaveLength(phases.length);
+  for (const [index, phase] of phases.entries()) {
+    const approval = authorized[index];
+    expectProviderReportWriterMaximum(vendor, approval);
+    expect(approval?.payload.tools?.length ?? 0).toBe(phase.offered);
+    expect(approval?.payload.toolChoice).toBe(
+      phase.required ? 'required' : undefined,
+    );
   }
 }

@@ -1,4 +1,5 @@
 import type { LanguageModelRequest } from '@orot/model-runtime';
+import { nativeReportContext } from './nativeReportContext';
 import type { TaskResponderInput } from './contracts';
 import { buildTaskRequest } from './requests';
 import type { RuntimeContext } from './runtimeContext';
@@ -51,7 +52,8 @@ export async function planStagedConsultedFinal<TResult>(
       remainingResearchCycles: 0,
     },
   };
-  const previewWire = async (source: TaskResponderInput) => {
+  const sdkReport = nativeReportContext(context.options.provider, context.options.execution);
+  const previewWire = async (source: TaskResponderInput, requireFit = true) => {
     const preview = await buildTaskRequest(
       context.options.provider,
       context.options.task,
@@ -59,7 +61,7 @@ export async function planStagedConsultedFinal<TResult>(
       state.budget,
     );
     const wire = preview.status === 'ready' && adaptStagedConsultedRequest(preview.request, source);
-    if (wire && (await fits(wire)) && !context.signal.aborted) return wire;
+    if (wire && ((await fits(wire)) || !requireFit) && !context.signal.aborted) return wire;
   };
   const researching = ownedConsultedResearchInProgress(context);
   if (contract.initialLocalRead && !researching) {
@@ -88,7 +90,7 @@ export async function planStagedConsultedFinal<TResult>(
         researched: true,
       };
     }
-    const wire = await previewWire(prepared.input);
+    const wire = await previewWire(prepared.input, !sdkReport);
     return wire ? { input: prepared.input, wire } : undefined;
   }
   let history = exposure.get(context);
@@ -96,13 +98,16 @@ export async function planStagedConsultedFinal<TResult>(
     history = { disclosed: new Set(), omitted: new Set() };
     exposure.set(context, history);
   }
-  for (const omitNewest of [false, true]) {
+  // A measured reduction may select the existing optional, undisclosed-read
+  // projection. If none fits, let the SDK judge the original checked wire.
+  const attempts = sdkReport ? ([false, true, 'sdk'] as const) : ([false, true] as const);
+  for (const attempt of attempts) {
     const prepared = prepareStagedConsultedInput(contract, closed, context.nativeToolMessages, {
       ...history,
-      omitNewest,
+      omitNewest: attempt === true,
     });
     if (!prepared || context.signal.aborted) continue;
-    const wire = await previewWire(prepared.input);
+    const wire = await previewWire(prepared.input, attempt !== 'sdk');
     if (!wire) continue;
     const scoped = prepared.input;
     if (prepared.omittedCall) history.omitted.add(prepared.omittedCall);

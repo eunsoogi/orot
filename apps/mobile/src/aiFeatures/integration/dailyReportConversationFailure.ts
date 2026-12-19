@@ -21,6 +21,8 @@ export function dailyReportConversationFailure(
       return { status: 'failure', kind: 'provider_output_length' };
     case 'provider_refused':
       return { status: 'failure', kind: 'provider_refused' };
+    case 'provider_catalog_refresh_required':
+      return { status: 'failure', kind: code };
     case 'provider_unavailable':
     case 'timeout':
     case 'partial_stream':

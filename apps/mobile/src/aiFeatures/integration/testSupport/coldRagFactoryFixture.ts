@@ -20,8 +20,10 @@ export async function coldRagFactoryFixture(
   eager?: ColdConversationSearch,
   prepareData?: (data: import('../localData').AiFeatureLocalData) => void,
   conversationScope?: string,
+  selectedOverride?: ReturnType<typeof publicEvidenceFixture>['selected'],
 ) {
-  const f = publicEvidenceFixture();
+  const base = publicEvidenceFixture();
+  const f = selectedOverride ? { ...base, selected: selectedOverride } : base;
   const local = localData([]);
   prepareData?.(local.data);
   const registry = new LocalEvidenceReferenceRegistry();
@@ -64,10 +66,13 @@ export async function coldRagFactoryFixture(
     context: { previousConversation: [] },
     initialEvidence: { items: [], coverage: [], conflicts: [] },
     task: ragConversationTask,
-    initialSearch: {
-      toolId: initialConversationLookup(external.tools)!.tool.id,
-      input: { topics: ['sleep'] },
-    },
+    initialSearch:
+      eager && selectedOverride
+        ? undefined
+        : {
+            toolId: initialConversationLookup(external.tools)!.tool.id,
+            input: { topics: ['sleep'] },
+          },
   };
   if (eager) {
     Object.assign(options, { initialSearch: undefined });

@@ -1,38 +1,47 @@
+import { selectedAppleReportContext } from './selectedAppleReportContext';
 import { reportOutputLengthProvider } from '../../providers/reportOutputLengthProvider';
 import {
   analysisContextWindow,
   ANALYSIS_RESPONSE_RESERVE,
   AnalysisContextBudgetError,
+  fitsProviderReportInput,
   fitsRoutedAnalysisContext,
   invokeProductionRequest,
 } from '@orot/agent-runtime';
 import {
+  externalReportOutputControls,
   supportsProviderDefaultReportOutput,
+  type ExternalReportOutputControls,
   type LanguageModelProvider,
   type LanguageModelRequest,
 } from '@orot/model-runtime';
 
-/** Apply the existing ceiling unless the selected remote writer uses its own default. */
-export function dailyAnalysisRequest(
-  request: LanguageModelRequest,
-  provider: LanguageModelProvider,
-  remoteWriter = false,
-): LanguageModelRequest {
-  if (remoteWriter && supportsProviderDefaultReportOutput(provider))
-    return request;
+/** Use only the exact selected provider policy; retain other adapters' controls. */
+export function dailyReportOutputControls(
+  selected: AnalysisSelection,
+): ExternalReportOutputControls {
+  if (selectedAppleReportContext(selected)) return {};
+  const { provider, modelId, remoteProcessing } = selected;
+  if (remoteProcessing && supportsProviderDefaultReportOutput(provider))
+    return externalReportOutputControls(provider, modelId);
   return provider.capabilities.requestControls?.includes('maxOutputTokens')
-    ? { ...request, maxOutputTokens: ANALYSIS_RESPONSE_RESERVE }
-    : request;
+    ? { maxOutputTokens: ANALYSIS_RESPONSE_RESERVE }
+    : {};
 }
 
-type AnalysisSelection = {
-  readonly provider: LanguageModelProvider;
-  readonly option: {
-    readonly contextWindowTokens?: number;
-    readonly nativeContextAdmission?: true;
-  };
-  readonly remoteProcessing: boolean;
-};
+export function dailyAnalysisRequest(
+  request: LanguageModelRequest,
+  controls: Pick<LanguageModelRequest, 'maxOutputTokens'>,
+): LanguageModelRequest {
+  return controls.maxOutputTokens === undefined
+    ? request
+    : { ...request, maxOutputTokens: controls.maxOutputTokens };
+}
+
+type AnalysisSelection = Extract<
+  import('./provider').SelectedAiResolution,
+  { status: 'ready' }
+>;
 
 /** Only a verified local selection may defer admission to the in-process SDK. */
 export function dailyNativeContextWindow(selected: AnalysisSelection) {
@@ -52,12 +61,33 @@ export function fitsDailyAnalysisContext(
   request: LanguageModelRequest,
   selected: AnalysisSelection,
 ): boolean {
-  if (dailyNativeContextWindow(selected) !== undefined) return true;
-  return fitsRoutedAnalysisContext(
-    request,
-    selected.remoteProcessing,
-    selected.provider.capabilities.contextWindowTokens,
-    selected.option.contextWindowTokens,
+  if (
+    selectedAppleReportContext(selected) ||
+    dailyNativeContextWindow(selected) !== undefined
+  )
+    return true;
+  const reportInput =
+    selected.remoteProcessing &&
+    selected.provider.id === selected.selection.providerId &&
+    selected.modelId === selected.selection.modelId &&
+    selected.provider === selected.option.provider &&
+    selected.modelId === selected.option.modelId
+      ? fitsProviderReportInput(
+          request,
+          selected.provider,
+          selected.modelId,
+          selected.option.contextWindowTokens,
+          true,
+        )
+      : undefined;
+  return (
+    reportInput ??
+    fitsRoutedAnalysisContext(
+      request,
+      selected.remoteProcessing,
+      selected.provider.capabilities.contextWindowTokens,
+      selected.option.contextWindowTokens,
+    )
   );
 }
 
@@ -100,6 +130,8 @@ export function invokeDailyAnalysis(
     undefined,
     undefined,
     undefined,
-    dailyNativeContextWindow(selected),
+    selectedAppleReportContext(selected)
+      ? undefined
+      : dailyNativeContextWindow(selected),
   );
 }

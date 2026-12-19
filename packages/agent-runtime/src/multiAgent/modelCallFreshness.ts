@@ -1,9 +1,6 @@
 import { isExecutionConsentCurrent } from './consentCurrentness';
 import { observeModelStage } from './modelStageDiagnostics';
-import {
-  supportsProviderDefaultReportOutput,
-  type LanguageModelRequest,
-} from '@orot/model-runtime';
+import type { LanguageModelRequest } from '@orot/model-runtime';
 import type { LanguageModelStreamEvent } from '@orot/model-runtime';
 import { referencesFromBatch } from './evidence';
 import { ownedConsultedResearchReferences } from './ownedInitialConsultedRead';
@@ -53,30 +50,6 @@ export async function revalidateCurrentEvidence<TResult>(
     stop(context, 'Evidence changed while the model request was in progress.', 'stale_evidence');
   }
   return result.kind === 'value' && result.value === true;
-}
-
-/** Apply the report writer default before consent sees the outbound request.
- * Keep the capped builder for context planning, required tools and local SDKs. */
-export function callTaskWriterWithEvidenceFreshness<TResult>(
-  context: RuntimeContext<TResult>,
-  request: LanguageModelRequest,
-  onTextEvent?: Parameters<typeof callModelWithEvidenceFreshness<TResult>>[2],
-  decideVerifiedReplay?: VerifiedModelReplay,
-): Promise<ModelCallOutcome | undefined> {
-  const { execution, task, provider } = context.options;
-  if (
-    execution.remoteProcessing &&
-    task.providerDefaultReportOutput === true &&
-    provider.id === execution.providerId &&
-    supportsProviderDefaultReportOutput(provider) &&
-    (request.toolChoice === 'none' ||
-      (!request.tools?.length && request.toolChoice === undefined)) &&
-    request.maxOutputTokens !== undefined
-  ) {
-    request = { ...request };
-    Reflect.deleteProperty(request, 'maxOutputTokens');
-  }
-  return callModelWithEvidenceFreshness(context, request, onTextEvent, decideVerifiedReplay);
 }
 
 /** Keeps evidence-backed payloads current across consent waits and provider calls. */

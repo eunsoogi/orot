@@ -5,10 +5,7 @@ import { executionLimit } from './executionLimits';
 import type { JsonValue, LanguageModelRequest, LanguageModelResponse } from '@orot/model-runtime';
 import type { TaskResponderInput } from './contracts';
 import { isEvidenceIndependentResult } from './evidenceIndependentResult';
-import {
-  callModelWithEvidenceFreshness,
-  callTaskWriterWithEvidenceFreshness,
-} from './modelCallFreshness';
+import { callModelWithEvidenceFreshness } from './modelCallFreshness';
 import { callLookupAnswer, isLocalLookupAnswer } from './lookupAnswer';
 import { withNativeTools } from './nativeTools';
 import { reportProgress, stop } from './runtimeContext';
@@ -78,12 +75,7 @@ export async function callConversationalResponder<TResult>(
         },
       })
     : onTaskText;
-  // A researched reply can still choose another tool. The graph must have closed research.
-  const invoke =
-    !lookup && !compact && input.research?.canRequestEvidence === false
-      ? callTaskWriterWithEvidenceFreshness
-      : callModelWithEvidenceFreshness;
-  const outcome = await invoke(
+  const outcome = await callModelWithEvidenceFreshness(
     context,
     lookup ?? compact ?? offered,
     lookup ? undefined : observer,

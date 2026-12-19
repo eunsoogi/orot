@@ -1,5 +1,10 @@
 import type { MultiAgentExecutionIdentity } from './contracts';
-import type { LanguageModelMessage, LanguageModelRequest } from '@orot/model-runtime';
+import {
+  supportsProviderDefaultReportOutput,
+  type LanguageModelMessage,
+  type LanguageModelProvider,
+  type LanguageModelRequest,
+} from '@orot/model-runtime';
 import { utf8ByteLength } from './protocol';
 
 export const ANALYSIS_CONTEXT_TOKENS = 8192;
@@ -96,6 +101,40 @@ export function fitsRoutedAnalysisContext(
     (windows.every((window) => Number.isSafeInteger(window) && window > 0) &&
       fitsAnalysisWindow(request, Math.min(...windows)))
   );
+}
+
+/** The selected transport can declare separate input and output limits. This
+ * branch is reached only by an app-owned report stage for the exact account
+ * model. The required wire output maximum is not input. The provider still
+ * decides real overflow (including stricter older-model behavior). */
+export function fitsProviderReportInput(
+  request: LanguageModelRequest,
+  provider: LanguageModelProvider,
+  modelId: string,
+  selectedWindow?: number,
+  requireExactOutput = false,
+): boolean | undefined {
+  if (
+    provider.capabilities.providerReportInputWindow !== 'catalog-input' ||
+    !supportsProviderDefaultReportOutput(provider)
+  )
+    return;
+  const maximum = provider.reportOutputMaximum?.(modelId);
+  if (
+    typeof maximum !== 'number' ||
+    !Number.isSafeInteger(maximum) ||
+    maximum <= 0 ||
+    (requireExactOutput && request.maxOutputTokens !== maximum)
+  )
+    return;
+
+  const windows = [provider.capabilities.contextWindowTokens, selectedWindow].filter(
+    (window): window is number => window !== undefined,
+  );
+  if (!windows.length) return true;
+  if (!windows.every((window) => Number.isSafeInteger(window) && window > 0)) return false;
+  const { messages, maxOutputTokens: _output, ...contract } = request;
+  return estimatedMessagesTokens(messages) + estimatedJsonTokens(contract) <= Math.min(...windows);
 }
 
 function analysisOutputReserve(request: LanguageModelRequest): number | undefined {

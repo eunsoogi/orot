@@ -8,7 +8,7 @@ import type { StagedConsultedResult } from './stagedConsultedFinal';
 export interface TaskContractBase<TResult> extends InitialToolResponseContract {
   /** App-owned fresh tasks can preserve the raw planner catalog without a second native schema copy. */
   readonly portableResearchPlanner?: true;
-  /** App-owned remote report default; does not change evidence-only calls or admission reserves. */
+  /** App-owned report generation can use the selected external adapter's default at every stage. */
   readonly providerDefaultReportOutput?: true;
   /** Keep the ordinary first/within-budget native path; a checked revised request can stage when its full wire does not fit. */
   readonly stageNativeRevisionOnBudgetOverflow?: true;

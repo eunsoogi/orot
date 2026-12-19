@@ -27,6 +27,8 @@ const sharedCapabilities: LanguageModelCapabilities = {
 /** Anthropic API version 2026-10-21 rejects `temperature` on every model. */
 const anthropicCapabilities: LanguageModelCapabilities = {
   ...sharedCapabilities,
+  providerDefaultReportOutput: 'declared-maximum',
+  providerReportInputWindow: 'catalog-input',
   requestControls: ['maxOutputTokens'],
 };
 

@@ -10,10 +10,11 @@ import {
   externalReportTransport,
   externalReportVendors,
   syntheticLongReport,
+  syntheticClaudeMaximum,
   syntheticReportAuthorization,
   expectedDefaultReportWire,
-  expectNoReportWriterMaximum,
-  expectReportReadAndWriter,
+  expectProviderReportWriterMaximum,
+  expectReportStagesUsingProviderDefault,
 } from '../../../providers/testSupport/externalReportWriterTransport';
 import { selectedTextProvider } from '../../../providers/testSupport/selectedTextProvider';
 import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
@@ -50,18 +51,23 @@ describe.each(externalReportVendors)('%s stock external writer', vendor => {
         vendor,
         [syntheticLongReport(content)],
       );
+      const selection = selectedTextProvider(provider, true, modelId);
+      const selectedWindow =
+        vendor === 'anthropic-api' ? syntheticClaudeMaximum : 64_000;
       const run = createDailyReportService({
         database: connection.database,
         now: () => '2035-01-01T12:00:00Z',
         createRunId: () => 'exact-writer-daily',
-        resolveSelected: async () =>
-          selectedTextProvider(provider, true, modelId),
+        resolveSelected: async () => ({
+          ...selection,
+          option: { ...selection.option, contextWindowTokens: selectedWindow },
+        }),
         consent: { authorize: outbound.authorize },
       });
       const result = await run(reportRequest());
       expect(observations).toEqual([expectedDefaultReportWire(vendor)]);
       expect(outbound.authorized).toHaveLength(1);
-      expectNoReportWriterMaximum(outbound.authorized[0]);
+      expectProviderReportWriterMaximum(vendor, outbound.authorized[0]);
       expect(result.status).toBe('completed');
       const saved = await createDailyReportStorage(connection.database).lookup(
         createDailyReportIdentity('2035-01-01', 'UTC'),
@@ -78,10 +84,21 @@ describe.each(externalReportVendors)('%s stock external writer', vendor => {
     }
   });
 
-  test.each([false, true])(
-    'Visit keeps read-capable calls bounded and only a closed correction uses the provider default (%s)',
-    async closedCorrection => {
-      const prepared = preparedContext();
+  test.each(['automatic', 'required', 'correction'] as const)(
+    'Visit uses the selected provider default for every approved report phase (%s)',
+    async phase => {
+      const closedCorrection = phase === 'correction';
+      const stored = preparedContext();
+      const prepared =
+        phase === 'required'
+          ? {
+              ...stored,
+              evidence: {
+                ...stored.evidence,
+                batch: { items: [], coverage: [], conflicts: [] },
+              },
+            }
+          : stored;
       const envelope = JSON.parse(
         successfulOutputs(
           prepared.initialEvidence,
@@ -114,7 +131,7 @@ describe.each(externalReportVendors)('%s stock external writer', vendor => {
                 }),
                 units: 100,
               }
-            : { text: JSON.stringify(envelope), units: 100 },
+            : syntheticLongReport(JSON.stringify(envelope)),
           ...(closedCorrection
             ? [syntheticLongReport(JSON.stringify(envelope))]
             : []),
@@ -125,18 +142,30 @@ describe.each(externalReportVendors)('%s stock external writer', vendor => {
       const result = await runVisitQuestionWorkflow({
         prepared,
         selection: { ...selection, modelId },
-        providerOptions: [{ ...option, modelId, contextWindowTokens: 64000 }],
+        providerOptions: [
+          {
+            ...option,
+            modelId,
+            contextWindowTokens:
+              vendor === 'anthropic-api' ? syntheticClaudeMaximum : 64_000,
+          },
+        ],
         recipient: 'synthetic-selected-owner',
         directOverview: true,
         consent: { authorize: outbound.authorize },
       });
-      expectReportReadAndWriter({
+      expectReportStagesUsingProviderDefault({
         vendor,
         observations,
         authorized: outbound.authorized,
-        max: 1024,
-        offered: 2,
-        closedCorrection,
+        phases: [
+          {
+            offered: 2,
+            ...(phase === 'required' && { required: true as const }),
+          },
+          { offered: 2 },
+          ...(closedCorrection ? [{ offered: 0 }] : []),
+        ],
       });
       expect(prepared.searchEvidence).toHaveBeenCalledTimes(1);
       expect(result.status).toBe('ready');

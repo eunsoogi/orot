@@ -46,7 +46,8 @@ describe.each(
       structuredOutput: true,
       structuredOutputStreaming: false,
       orderedStructuredStream: true,
-      providerDefaultReportOutput: true,
+      providerDefaultReportOutput:
+        id === 'anthropic-api' ? 'declared-maximum' : true,
       toolCalling: true,
       orderedConversationPrefix: true,
       toolChoiceNone: true,

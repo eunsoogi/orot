@@ -4,7 +4,7 @@ import type { TaskResponderInput } from './contracts';
 import type { RuntimeContext } from './runtimeContext';
 import type { WorkflowState } from './state';
 import type { ModelCallOutcome } from './modelCall';
-import { callTaskWriterWithEvidenceFreshness } from './modelCallFreshness';
+import { callModelWithEvidenceFreshness } from './modelCallFreshness';
 import { buildTaskRequest } from './requests';
 import { decodeTaskResponse } from './taskResponseDecoding';
 import { canonicalJson, citationReferences, parseJsonOutput, utf8ByteLength } from './protocol';
@@ -86,7 +86,7 @@ export async function callPartitionedTaskResponse<TResult>(
       return { modelCalls };
     }
     reportProgress(context, { type: 'model_started', phase: 'revised_response' });
-    const outcome = await callTaskWriterWithEvidenceFreshness(
+    const outcome = await callModelWithEvidenceFreshness(
       context,
       {
         ...request.request,

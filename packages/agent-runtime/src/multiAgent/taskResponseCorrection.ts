@@ -1,10 +1,11 @@
 import type { TaskResponderInput } from './contracts';
+import { nativeReportContext } from './nativeReportContext';
 import type { ModelCallOutcome } from './modelCall';
-import { callTaskWriterWithEvidenceFreshness } from './modelCallFreshness';
+import { callModelWithEvidenceFreshness } from './modelCallFreshness';
 import { buildAdmittedStagedFinal, usesStructuredStagedAdmission } from './stagedFinalAdmission';
 import { buildTaskRequest } from './requests';
 import { adaptStagedConsultedRequest, hasStagedConsultedProof } from './stagedConsultedFinal';
-import { fitsSelectedAnalysisContext } from './nativeContextTokens';
+import { fitsSelectedTaskAnalysisContext } from './providerReportOutput';
 import { consumeResponderResponse } from './responses';
 import {
   canceled,
@@ -76,9 +77,9 @@ export async function runTaskCorrection<TResult>(
   }
   if (
     consulted &&
-    !(await fitsSelectedAnalysisContext(
-      context.options.provider,
-      context.options.execution,
+    !nativeReportContext(context.options.provider, context.options.execution) &&
+    !(await fitsSelectedTaskAnalysisContext(
+      context.options,
       wire,
       state.budget.contextWindowTokens,
     ))
@@ -104,11 +105,7 @@ export async function runTaskCorrection<TResult>(
       phase: 'revised_response',
     });
   }
-  const correctionOutcome = await callTaskWriterWithEvidenceFreshness(
-    context,
-    wire,
-    onCorrectionText,
-  );
+  const correctionOutcome = await callModelWithEvidenceFreshness(context, wire, onCorrectionText);
   if (!correctionOutcome) {
     return { ...completeState(), modelCalls: correctionState.modelCalls };
   }

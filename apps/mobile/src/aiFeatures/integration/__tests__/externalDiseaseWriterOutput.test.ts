@@ -15,9 +15,10 @@ import { appDataReads } from '../../../conversationTools/appDataReads';
 import {
   externalReportTransport,
   externalReportVendors,
+  syntheticClaudeMaximum,
   syntheticLongReport,
   syntheticReportAuthorization,
-  expectReportReadAndWriter,
+  expectReportStagesUsingProviderDefault,
 } from '../../../providers/testSupport/externalReportWriterTransport';
 import { runRagConversationTurn } from '../../../ragConversation/service';
 import {
@@ -33,7 +34,7 @@ afterEach(() => jest.restoreAllMocks());
 
 describe.each(externalReportVendors)('%s stock external writer', vendor => {
   test.each([false, true])(
-    'Disease keeps read-capable calls bounded and only a closed correction uses the provider default (%s)',
+    'Disease uses the selected provider default while preserving automatic reads and bounded correction (%s)',
     async closedCorrection => {
       const search = jest.fn(async () => ({
         items: [record],
@@ -105,7 +106,7 @@ describe.each(externalReportVendors)('%s stock external writer', vendor => {
                   },
                 })
               : envelope,
-            units: 100,
+            units: closedCorrection ? 100 : syntheticLongReport(envelope).units,
           },
           ...(closedCorrection ? [syntheticLongReport(envelope)] : []),
         ],
@@ -131,7 +132,10 @@ describe.each(externalReportVendors)('%s stock external writer', vendor => {
             remoteProcessing: true,
             allowedScope: { sourceKinds: ['personal_record'] },
             budget: {
-              ...analysisWorkflowBudget({ contextWindowTokens: 32000 }),
+              ...analysisWorkflowBudget({
+                contextWindowTokens:
+                  vendor === 'anthropic-api' ? syntheticClaudeMaximum : 32000,
+              }),
               maxOutputTokens: 768,
             },
           },
@@ -140,13 +144,15 @@ describe.each(externalReportVendors)('%s stock external writer', vendor => {
           revalidateEvidence: async () => true,
         },
       });
-      expectReportReadAndWriter({
+      expectReportStagesUsingProviderDefault({
         vendor,
         observations,
         authorized: outbound.authorized,
-        max: 768,
-        offered: 1,
-        closedCorrection,
+        phases: [
+          { offered: 1 },
+          { offered: 1 },
+          ...(closedCorrection ? [{ offered: 0 }] : []),
+        ],
       });
       expect(search).toHaveBeenCalledTimes(1);
       expect(result).toMatchObject({
