@@ -1,4 +1,5 @@
 import { createRecordRepository } from '@orot/storage';
+import { appDataReads } from '../../../conversationTools/appDataReads';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import * as evidence from '../../../healthEvidence/healthContext/dailyReportSnapshot';
 import { takeDailyAppleRequest } from '../../../providers/apple/dailyRequestBinding';
@@ -7,6 +8,10 @@ import { createAppleSelectionOption } from '../../../providers/selection/options
 import { observeConversationGraph } from '../../../ragConversation/testSupport/observeConversationGraph';
 import { dailyDocumentOwner } from '../dailyDocumentOwner';
 import { createDailyReportService } from '../dailyReportService';
+import {
+  dailySymptomReadFixture,
+  expectDailySymptomWire,
+} from '../testSupport/dailySymptomReadFixture';
 import * as persistence from '../dailyReportCandidatePersistence';
 import { singleObservationCall } from '../testSupport/dailyReadAppleProvider';
 import {
@@ -26,6 +31,10 @@ test.each([
   'changed-epoch',
   'context-limit',
   'cancelled',
+  'verbatim-symptom-native',
+  'redacted-symptom-native',
+  'mutated-symptom-native',
+  'verbatim-symptom-narrow',
 ] as const)(
   'the local Daily handoff reproves the exact owner after availability (%s)',
   async mode => {
@@ -33,6 +42,20 @@ test.each([
     try {
       const { database } = connection;
       await prepareReportDatabase(database);
+      const symptom = mode.includes('-symptom-')
+        ? dailySymptomReadFixture
+        : undefined;
+      const records = createRecordRepository(database);
+      const redacted = mode === 'redacted-symptom-native';
+      const replacesSymptom = mode === 'mutated-symptom-native';
+      const readsSymptom = redacted || mode === 'verbatim-symptom-narrow';
+      if (symptom)
+        await records.put('symptom_entry', {
+          ...symptom,
+          description: redacted
+            ? symptom.description + ' ' + symptom.id
+            : symptom.description,
+        });
       const nativeWindow = mode.endsWith('-native') ? 8192 : 4096;
       const option = createAppleSelectionOption(
         'available',
@@ -73,19 +96,33 @@ test.each([
               code: 'SAFETY_REFUSAL',
             });
           if (mode === 'mutated-native')
-            await createRecordRepository(database).put('health_observation', {
+            await records.put('health_observation', {
               ...reportObservation,
               value: { kind: 'quantity', amount: 80, unit: 'count/min' },
             });
-          return !wire.tools?.some(
-            tool => tool.name === 'local-health-context',
-          ) || wire.messages.some(m => m.role === 'tool')
-            ? {
-                text: '{"indexes":[0]}',
-                finishReason: 'complete',
-                toolCalls: [],
-              }
-            : singleObservationCall();
+          if (replacesSymptom && symptom)
+            await records.put('symptom_entry', { ...symptom, severity: 4 });
+          const readName = symptom
+            ? appDataReads.personal
+            : appDataReads.health;
+          if (
+            wire.tools?.some(tool => tool.name === readName) &&
+            !wire.messages.some(m => m.role === 'tool')
+          ) {
+            const reply = singleObservationCall();
+            return {
+              ...reply,
+              toolCalls: reply.toolCalls.map(call => ({
+                ...call,
+                name: readName,
+              })),
+            };
+          }
+          return {
+            text: '{"indexes":[0]}',
+            finishReason: 'complete',
+            toolCalls: [],
+          };
         });
       const stream = jest.spyOn(bridge, 'stream');
       const route = observeConversationGraph();
@@ -110,10 +147,17 @@ test.each([
         }),
         consent: { authorize },
       });
-      const result = await service(reportRequest(controller.signal));
-      const completed = mode === 'accepted' || mode === 'accepted-native';
+      const request = {
+        ...reportRequest(controller.signal),
+        ...(symptom ? { scope: { sourceIds: [symptom.id] } } : {}),
+      };
+      const result = await service(request);
+      const completed =
+        mode === 'accepted' ||
+        mode === 'accepted-native' ||
+        (!!symptom && !replacesSymptom);
       const calls =
-        mode === 'accepted'
+        mode === 'accepted' || readsSymptom
           ? 2
           : mode === 'context-limit' || nativeWindow === 8192
             ? 1
@@ -128,7 +172,7 @@ test.each([
                   ? 'budget_exceeded'
                   : mode === 'cancelled'
                     ? 'cancelled'
-                    : mode === 'mutated-native'
+                    : mode === 'mutated-native' || replacesSymptom
                       ? 'source_unconfirmed_after_dispatch'
                       : mode === 'refused-native'
                         ? 'provider_refused'
@@ -137,9 +181,9 @@ test.each([
       );
       expect(generate).toHaveBeenCalledTimes(calls);
       expect(read).toHaveBeenCalledTimes(
-        mode === 'accepted'
+        mode === 'accepted' || readsSymptom
           ? 7
-          : mode === 'accepted-native' || mode === 'mutated-native'
+          : mode === 'accepted-native' || mode === 'mutated-native' || symptom
             ? 4
             : calls
               ? 3
@@ -167,8 +211,31 @@ test.each([
       expect(route.model).toHaveBeenCalledTimes(available.mock.calls.length);
       expect(route.graph).toHaveBeenCalledTimes(1);
       expect(route.steps.get('publish_daily')).toHaveBeenCalledTimes(
-        completed || mode === 'mutated-native' ? 1 : 0,
+        completed || mode === 'mutated-native' || replacesSymptom ? 1 : 0,
       );
+      if (symptom) {
+        expectDailySymptomWire(
+          generate.mock.calls.map(([offer]) => offer),
+          redacted ? 'redacted' : readsSymptom ? 'retained' : 'omitted',
+        );
+        if (completed) {
+          const saved = await service(request);
+          expect(saved).toMatchObject({
+            status: 'reused',
+            context: {
+              sourceSnapshot: {
+                records: [
+                  expect.objectContaining({
+                    source: 'symptom_entry',
+                    recordId: symptom.id,
+                  }),
+                ],
+              },
+            },
+          });
+          expect(generate).toHaveBeenCalledTimes(calls);
+        }
+      }
     } finally {
       connection.close();
     }

@@ -1,4 +1,4 @@
-import { SymptomEntrySchema } from '@orot/domain';
+import { dailySymptomReadFixture as fact } from '../testSupport/dailySymptomReadFixture';
 import { prepareBorrowedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { createRecordRepository } from '@orot/storage';
@@ -24,18 +24,7 @@ test('only a verbatim symptom can omit a duplicate personal read', async () => {
     await prepareBorrowedDatabase(db.database);
     const repository = createRecordRepository(db.database);
     const { context: day } = calendar;
-    const id = 'synthetic-daily-symptom';
-    const fact = SymptomEntrySchema.parse({
-      id,
-      description: 'Synthetic symptom, not a patient record.',
-      effectiveAt: '2035-01-01T04:00:00Z',
-      recordedAt: '2035-01-01T04:15:00Z',
-      ingestedAt: '2035-01-01T04:15:00Z',
-      provenance: { origin: 'user_reported', sourceRecordIds: [] },
-      reviewState: { status: 'unreviewed' },
-      status: 'active',
-      severity: 3,
-    });
+    const { id } = fact;
     const scope = { sourceIds: [id] };
     const data = createLocalEvidenceData(db.database);
     const signal = new AbortController().signal;
