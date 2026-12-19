@@ -1,3 +1,4 @@
+import { reportOutputLengthProvider } from '../providers/reportOutputLengthProvider';
 import { freshGuidedLookup, guidedReadOptions } from './guidedLookupTask';
 import {
   freshRoutedPossibilityVersion,
@@ -137,6 +138,7 @@ export async function runRagConversationTurn(
         ? armPossibilityAttempt(context, question)
         : undefined;
     const { execution, provider, actions } = options.workflow;
+    const reportRemote = !!possibilityAttempt && execution.remoteProcessing;
     const analysisBudget =
       options.entryIntent === 'possibilities' ? execution.budget : undefined;
     const selectedWindow = analysisBudget?.contextWindowTokens;
@@ -182,6 +184,7 @@ export async function runRagConversationTurn(
     const result = await runContinuableConversationWorkflow(
       {
         ...options.workflow,
+        provider: reportOutputLengthProvider(provider, reportRemote, 'routed'),
         watchLookupAnswer,
         ...(recovery
           ? { tools: recovery.tools(options.workflow.tools) }

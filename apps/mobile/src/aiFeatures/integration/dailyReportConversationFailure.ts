@@ -17,6 +17,8 @@ export function dailyReportConversationFailure(
     case 'source_stale':
     case 'source_revision_changed':
       return { status: 'failure', kind: 'stale_evidence' };
+    case 'provider_output_length':
+      return { status: 'failure', kind: 'provider_output_length' };
     case 'provider_refused':
       return { status: 'failure', kind: 'provider_refused' };
     case 'provider_unavailable':
