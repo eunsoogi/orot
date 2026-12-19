@@ -156,7 +156,15 @@ export async function readWorkoutPeriodHeartRate(
       recordsMonthChart &&
       validatedRecordsWorkoutDays(
         result as { days?: unknown; timeZone?: unknown },
-        { ...period, sampleCount, minimum, mean, maximum },
+        {
+          ...period,
+          sampleCount,
+          minimum,
+          mean,
+          maximum,
+          firstSampleAtMs,
+          lastSampleAtMs,
+        },
         recordsMonthChart.timeZone,
       );
     trace.report('decode', 'available');

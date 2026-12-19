@@ -34,6 +34,7 @@ export async function availableWorkoutMonthChart(
   const date = [part('year'), part('month'), part('day')].join('-');
   return {
     ...period,
+    lastSampleAtMs: period.firstSampleAtMs,
     mean: 120.99,
     timeZone,
     days: [{ date, sampleCount: 5, minimum: 60, mean: 120.99, maximum: 180 }],
