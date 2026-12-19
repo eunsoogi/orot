@@ -75,8 +75,14 @@ test.each<{
   rtl?: boolean;
   overlay?: boolean;
   leading?: boolean;
+  bandSize?: readonly [width: number, height: number];
 }>([
   { masks: [firstMask], actionTop: 149 },
+  {
+    masks: [{ x: 132, y: 149, width: 55, height: 669 }],
+    actionTop: 149,
+    bandSize: [96, 96],
+  },
   { masks: [firstMask, secondMask], actionTop: 223 },
   { masks: [firstMask, { ...secondMask, y: 193, height: 1 }], actionTop: 149 },
   { masks: [firstMask, { ...secondMask, y: 192, height: 1 }], actionTop: 201 },
@@ -109,6 +115,7 @@ test.each<{
     rtl = false,
     overlay,
     leading,
+    bandSize = [148, 44],
   }) => {
     const direction = jest.replaceProperty(I18nManager, 'isRTL', rtl);
     try {
@@ -139,8 +146,8 @@ test.each<{
         expect(title.paddingEnd).toBeUndefined();
         expect(band.position).toBe(overlay ? 'absolute' : undefined);
         expect(band.alignSelf).toBe(leading ? 'flex-start' : 'flex-end');
-        expect(band.width).toBe(148);
-        expect(y + 44).toBeLessThanOrEqual(frame.y + frame.height);
+        expect([band.width, band.minHeight]).toEqual(bandSize);
+        expect(y + band.minHeight).toBeLessThanOrEqual(frame.y + frame.height);
         for (const target of selected
           ? selectionActions.map(action => action.testID)
           : ['diet-add', 'diet-export-select']) {

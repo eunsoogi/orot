@@ -153,6 +153,12 @@ export function DietHomeHeader({
                 ? styles.positionedActionsEnd
                 : styles.positionedActionsStart),
             position && { width: position.width },
+            position?.reservedFlowHeight
+              ? [
+                  styles.reservedFlowActions,
+                  { minHeight: position.reservedFlowHeight },
+                ]
+              : undefined,
             position?.end !== undefined
               ? [
                   styles.absoluteActions,
@@ -194,6 +200,7 @@ const styles = StyleSheet.create({
   positionedActions: { minHeight: actionSize, justifyContent: 'flex-end' },
   positionedActionsStart: { alignSelf: 'flex-start' },
   positionedActionsEnd: { alignSelf: 'flex-end' },
+  reservedFlowActions: { alignContent: 'flex-start', alignItems: 'flex-start' },
   absoluteActions: { position: 'absolute' },
   button: {
     borderRadius: appRadii.full,

@@ -19,6 +19,7 @@ interface Options {
 interface ActionBand {
   readonly width: number;
   readonly offset: number;
+  readonly reservedFlowHeight?: number;
   readonly start?: number;
   readonly end?: number;
 }
@@ -89,7 +90,13 @@ export function planDietHomeBelowGear({
       if (top !== undefined) {
         const start =
           x === trailingX ? undefined : rtl ? right - x - width : x - left;
-        return { width, offset: top - rowTop, start };
+        // Reserve all wrapped rows so selection cannot move the body below.
+        return {
+          width,
+          offset: top - rowTop,
+          start,
+          ...(rows > 1 ? { reservedFlowHeight: height } : {}),
+        };
       }
     }
 
