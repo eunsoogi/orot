@@ -1,4 +1,6 @@
+import { APPLE_PROVIDER_ID, APPLE_PCC_PROVIDER_ID } from '@orot/provider-apple';
 import { providerSuccess } from '@orot/model-runtime';
+import type { ExecutionConsentPort } from '@orot/agent-runtime';
 import type {
   LanguageModelProvider,
   LanguageModelResponse,
@@ -8,9 +10,22 @@ import type { SelectedAiResolution } from '../provider';
 export const question =
   '지금 병원에 가는데 검사 결과를 물어볼 건데 질문 뽑아줘';
 const modelId = 'model';
-const providerId = 'chatgpt-plan:test-account:model';
 
-export function fixture(response: LanguageModelResponse, allowed = true) {
+export function fixture(
+  response: LanguageModelResponse,
+  allowed = true,
+  route: boolean | 'chatgpt' | 'claude' | 'gemini' | 'pcc' | 'apple' = false,
+) {
+  const local = route === true || route === 'apple';
+  const providerId = local
+    ? APPLE_PROVIDER_ID
+    : route === 'pcc'
+      ? APPLE_PCC_PROVIDER_ID
+      : route === 'claude'
+        ? 'anthropic-api'
+        : route === 'gemini'
+          ? 'gemini-api'
+          : 'chatgpt-plan:test-account:model';
   const generate = jest.fn<
     ReturnType<LanguageModelProvider['generate']>,
     Parameters<LanguageModelProvider['generate']>
@@ -45,9 +60,10 @@ export function fixture(response: LanguageModelResponse, allowed = true) {
   };
   const controller = new AbortController();
   const signal = controller.signal;
-  const authorization = jest.fn(async () =>
-    allowed ? ('authorized' as const) : ('renewal_required' as const),
-  );
+  const authorization = jest.fn<
+    ReturnType<ExecutionConsentPort['authorize']>,
+    Parameters<ExecutionConsentPort['authorize']>
+  >(async () => (allowed ? 'authorized' : 'renewal_required'));
   const input = {
     question,
     signal,
@@ -58,12 +74,12 @@ export function fixture(response: LanguageModelResponse, allowed = true) {
       selection: { providerId, modelId },
       modelId,
       recipient: 'synthetic-selected-recipient',
-      remoteProcessing: true,
+      remoteProcessing: !local,
       option: {
         provider,
         modelId,
         displayName: 'Synthetic',
-        privacyBoundary: 'selected-context-remote',
+        privacyBoundary: local ? 'on-device' : 'selected-context-remote',
         availability: { status: 'available' },
       },
       provider,
@@ -90,5 +106,19 @@ export function choice(args: Record<string, string>): LanguageModelResponse {
       },
     ],
     finishReason: 'tool_calls',
+  };
+}
+
+/** The proposal can carry review routing metadata without publishing any opening. */
+export function spentProposal(intent: string | undefined) {
+  return {
+    intent,
+    spent: true,
+    combinedOpening: true,
+    openingRecipient: {
+      recipient: 'synthetic-selected-recipient',
+      remoteProcessing: true,
+    },
+    unreviewedOpening: undefined,
   };
 }

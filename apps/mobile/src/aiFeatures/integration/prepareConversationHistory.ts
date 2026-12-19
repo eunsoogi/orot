@@ -137,7 +137,7 @@ export async function prepareConversationHistory(
   };
   return {
     ...prepare(),
-    // Bind the summary only after the preview has settled and only to the
+    // Bind the summary only after the history admission and only to the
     // actual responder's provider, execution identity and consent port.
     async forExecution(
       execution: Parameters<typeof remoteConversationDialogue>[3],
@@ -157,11 +157,14 @@ export async function prepareConversationHistory(
     // receive it. This shares the one readmission allowed during preparation.
     async prepareAfterOpening(opening: {
       readonly done: Promise<unknown>;
+      readonly concurrentReview?: true;
       ready(): void;
       dispose(): void;
     }) {
       opening[history.recoveredOwnerIsCurrent ? 'dispose' : 'ready']();
-      await opening.done;
+      // Combined previews cannot send history. Reprove it independently for
+      // the answer without waiting for an optional review or its authorization.
+      if (!opening.concurrentReview) await opening.done;
       return (await recoverImplicitOnce()) ? prepare() : undefined;
     },
   };

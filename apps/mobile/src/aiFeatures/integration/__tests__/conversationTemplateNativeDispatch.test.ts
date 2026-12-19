@@ -6,10 +6,8 @@ import { createConversationDailyReport } from '../conversationDailyReport';
 import { createConversationHealthSummary } from '../conversationHealthSummary';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import type { SelectedAiResolution } from '../provider';
-
 jest.mock('../conversationDailyReport');
 jest.mock('../conversationHealthSummary');
-
 const today = createDailyReportIdentity('2035-01-02', 'Asia/Seoul');
 const answer = {
   status: 'answer' as const,
@@ -240,9 +238,12 @@ test.each(cases)(
         authored,
         history,
         expect.any(AbortSignal),
-        adapter === 'apple'
-          ? observer
-          : expect.objectContaining({ suppressContextualOpening: true }),
+        expect.objectContaining({
+          preparedTemplateOpening: expect.objectContaining({
+            recipient: selected.recipient,
+            remoteProcessing: selected.remoteProcessing,
+          }),
+        }),
         undefined,
       );
   },

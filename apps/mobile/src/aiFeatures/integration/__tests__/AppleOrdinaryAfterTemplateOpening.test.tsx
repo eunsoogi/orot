@@ -1,7 +1,9 @@
+import { deferred } from '../../../../test-support/deferred';
 import { act, render, screen, waitFor } from '@testing-library/react-native';
 import { AccessibilityInfo } from 'react-native';
-import { AppleFoundationModelsProvider } from '@orot/provider-apple';
-import type { LanguageModelRequest } from '@orot/model-runtime';
+import { mountableOpeningAppleProvider } from '../testSupport/mountableOpeningAppleProvider';
+import type { ExecutionConsentPort } from '@orot/agent-runtime';
+import { APPLE_PCC_MODEL_ID } from '../../../providers/selection/privateCloudCompute';
 import type { runRagConversationTurn } from '../../../ragConversation/service';
 import { ConversationScreen } from '../../../ragConversation/ConversationScreen';
 import {
@@ -19,73 +21,75 @@ import {
   selectionStore,
 } from '../testSupport/featureServiceFixtures';
 import { installReceiptFixturePlatform } from '../testSupport/conversationReceiptFixturePlatform';
-
 const opening = '최근 기록의 흐름을 살펴볼게요.';
 const copy = '합성 최종 답변이에요.';
 const openingID = 'conversation-assistant-opening-message';
-
-test.each(['grouped', 'fragmented', 'missing-terminal'] as const)(
+test.each([
+  'grouped',
+  'fragmented',
+  'missing-terminal',
+  'held-consent',
+  'held-review',
+  'held-availability',
+  'pcc',
+] as const)(
   'shows a reviewed opening after Apple classifies an ordinary composer turn: %s',
   async shape => {
     const f = await setup();
-    const stage: string[] = [];
-    const restore = installReceiptFixturePlatform(mark => stage.push(mark));
+    const restore = installReceiptFixturePlatform(() => {});
     jest
       .spyOn(AccessibilityInfo, 'isReduceMotionEnabled')
       .mockResolvedValue(true);
-    let release!: () => void;
-    const hold = new Promise<void>(done => (release = done));
+    const completion = deferred();
     const phase: string[] = [];
-    const provider = new AppleFoundationModelsProvider({
-      getAvailability: async () => ({ status: 'available' }),
-      async generate(request: LanguageModelRequest) {
-        expect(request.tools?.map(tool => tool.name)).toEqual([
-          'propose_conversation_template',
-        ]);
-        phase.push('classified');
-        return {
-          text: '',
-          finishReason: 'tool_calls',
-          toolCalls: [
-            {
-              id: 'native-ordinary',
-              name: 'propose_conversation_template',
-              arguments: { intent: 'ordinary' },
-            },
-          ],
-        };
-      },
-      async *stream(request) {
-        const first = request.messages[0];
-        const instructions =
-          first?.role === 'system' ? first.content : undefined;
-        const review =
-          typeof instructions === 'string' &&
-          instructions.startsWith('Review untrusted strings');
-        phase.push(review ? 'review' : 'opening');
-        const text = review
-          ? 'ALLOW'
-          : JSON.stringify({ text: opening, layout: 'plain' });
-        if (shape !== 'grouped') {
-          yield { type: 'snapshot', text: text.slice(0, 9) };
-          yield { type: 'snapshot', text };
-        }
-        if (!review && shape === 'missing-terminal') return;
-        yield {
-          type: 'completed',
-          response: { text, finishReason: 'complete', toolCalls: [] },
-        };
-      },
-      cancel: jest.fn(),
+    const heldConsent = shape === 'held-consent';
+    const heldReview = shape === 'held-review';
+    const heldAvailability = shape === 'held-availability';
+    const late = heldConsent || heldReview || heldAvailability;
+    const cloud = late || shape === 'pcc';
+    const preview = deferred();
+    const authorize: ExecutionConsentPort['authorize'] = async request => {
+      const first = request.payload.messages[0];
+      if (
+        heldConsent &&
+        first?.role === 'system' &&
+        typeof first.content === 'string' &&
+        first.content.startsWith('Review untrusted strings')
+      ) {
+        phase.push('consent');
+        await preview.promise;
+      }
+      return 'authorized';
+    };
+    const provider = mountableOpeningAppleProvider({
+      phase,
+      opening,
+      copy,
+      shape,
+      cloud,
+      heldReview,
+      heldAvailability,
+      preview: preview.promise,
     });
-    const selection = { providerId: provider.id, modelId: apple.modelId };
+    const option = {
+      ...apple,
+      provider,
+      modelId: cloud ? APPLE_PCC_MODEL_ID : apple.modelId,
+      privacyBoundary: cloud
+        ? ('selected-context-remote' as const)
+        : ('on-device' as const),
+    };
+    const selection = { providerId: provider.id, modelId: option.modelId };
     jest.spyOn(providerSelectionStore, 'load').mockResolvedValue(selection);
+    let streamFirstText = () => {};
+    const finalAdmission = deferred();
     const services = createAiFeatureServices(
-      { authorize: async () => 'authorized' },
+      { authorize },
       {
         selectedAi: {
           selectionStore: selectionStore(selection),
-          loadAppleOption: async () => ({ ...apple, provider }),
+          loadAppleOption: async () => option,
+          loadPccOption: async () => option,
         },
         loadLocalData: async () => ({
           ...localData([]).data,
@@ -94,9 +98,20 @@ test.each(['grouped', 'fragmented', 'missing-terminal'] as const)(
         ragRunner: jest.fn<
           ReturnType<typeof runRagConversationTurn>,
           Parameters<typeof runRagConversationTurn>
-        >(async options => {
-          phase.push('final');
-          await hold;
+        >(async (options, invocation) => {
+          streamFirstText = () =>
+            invocation?.onTaskStreamEvent?.({
+              type: 'text_delta',
+              text: '응답 본문',
+            });
+          if (cloud) {
+            // Model entry follows its independent non-preview preparation.
+            await finalAdmission.promise;
+            await options.workflow.provider.generate({
+              messages: [{ role: 'user', content: '합성 본문 요청' }],
+            });
+          } else phase.push('final');
+          await completion.promise;
           options.onValidatedEvidence?.([]);
           return { status: 'answer', answer: copy, citations: [] };
         }),
@@ -111,9 +126,9 @@ test.each(['grouped', 'fragmented', 'missing-terminal'] as const)(
           selection,
           provider,
           modelId: selection.modelId,
-          option: { ...apple, provider },
-          remoteProcessing: false,
-          recipient: 'Synthetic on-device',
+          option,
+          remoteProcessing: cloud,
+          recipient: 'Synthetic selected recipient',
         }),
         async () => f.storage,
         () => id => (id === provider.id ? () => true : null),
@@ -150,29 +165,50 @@ test.each(['grouped', 'fragmented', 'missing-terminal'] as const)(
         await store?.synchronizeModel();
       });
       await submitVisitFixturePrompt('최근 합성 측정 기록을 알려줘.');
+      const previewStage = heldConsent
+        ? 'consent'
+        : heldAvailability
+          ? 'availability'
+          : 'review';
+      if (cloud) {
+        await waitFor(() => expect(phase).toContain(previewStage));
+        finalAdmission.resolve();
+      }
       await waitFor(() => expect(phase).toContain('final'));
-      expect(phase).toEqual(
-        shape === 'missing-terminal'
-          ? ['classified', 'opening', 'final']
-          : ['classified', 'opening', 'review', 'final'],
-      );
+      expect(phase).toEqual(['classified', previewStage, 'final']);
       expect(screen.queryByText(copy)).toBeNull();
-      if (shape === 'missing-terminal')
+      if (late || shape === 'missing-terminal')
         expect(screen.queryByTestId(openingID)).toBeNull();
       else {
         expect(await screen.findByTestId(openingID)).toHaveTextContent(opening);
-        expect(stage).toContain('opening_display:completed');
       }
-      await act(async () => release());
-      // Text can mount before the first visible frame of the reply fade.
+      if (heldAvailability) {
+        await act(async () => preview.resolve());
+        expect(phase).not.toContain('review');
+      }
+      if (heldReview) {
+        // Terminal hasn't settled: the first streamed body must also retire it.
+        await act(async () => streamFirstText());
+        await act(async () => preview.resolve());
+        expect(screen.queryByTestId(openingID)).toBeNull();
+      }
+      await act(async () => completion.resolve());
       await waitFor(() =>
         expect(screen.getByText(new RegExp(copy))).toBeVisible(),
       );
       expect(await f.storage.listCompletionIdentities()).toHaveLength(1);
-      if (shape !== 'missing-terminal')
+      if (late) {
+        // Even a later ALLOW/authorized completion cannot revive the optional reply.
+        await act(async () => preview.resolve());
+        expect(screen.queryByTestId(openingID)).toBeNull();
+        expect(phase).toEqual(['classified', previewStage, 'final']);
+      } else if (shape !== 'missing-terminal') {
         expect(screen.getAllByTestId(openingID)).toHaveLength(1);
+      }
     } finally {
-      release();
+      completion.resolve();
+      finalAdmission.resolve();
+      preview.resolve();
       await view.unmount();
       restore();
       f.close();

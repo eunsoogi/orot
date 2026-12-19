@@ -1,8 +1,10 @@
 import { providerProcessingLocation } from '@orot/model-runtime';
+import type { ConversationTemplatePrelude } from '@orot/agent-runtime';
 import { blocksTemplateForUrgency } from './urgentTemplateGate';
 import {
   DEFAULT_MULTI_AGENT_BUDGET,
   generateConversationTemplateProposal,
+  generateConversationTemplatePrelude,
 } from '@orot/agent-runtime';
 import type { ExecutionConsentPort } from '@orot/agent-runtime';
 import type { RagConversationObserver } from './conversationObserver';
@@ -55,8 +57,14 @@ export async function proposeConversationTemplate(input: {
   const relatedRoute = () =>
     admission.current() || admission.retainedRouteCurrent?.() === true;
   const linked = createLinkedAbortController(signal);
-  let spent = false;
-  let localActionOnly = false;
+  const prelude = {
+    combinedOpening: false,
+    localActionOnly: false,
+    spent: false,
+  };
+  // A prepared sentence may only enter a review for the same selected transport.
+  let openingRecipient:
+    { recipient: string; remoteProcessing: boolean } | undefined;
   let ownerChanged = false;
   let unwatch: (() => void) | undefined;
   let stopWaiting: (() => void) | undefined;
@@ -105,8 +113,9 @@ export async function proposeConversationTemplate(input: {
         // Count only actual provider entry after the durable owner recheck.
         // A refused preflight cannot suppress the ordinary reviewed opening.
         onProviderExecution: () => {
-          spent = true;
-          localActionOnly =
+          prelude.spent = true;
+          prelude.localActionOnly =
+            !prelude.combinedOpening &&
             live.status === 'ready' &&
             !live.remoteProcessing &&
             providerProcessingLocation(live.provider.capabilities) ===
@@ -120,7 +129,20 @@ export async function proposeConversationTemplate(input: {
         !current()
       )
         return;
-      const intent = await generateConversationTemplateProposal({
+      prelude.combinedOpening =
+        !voiceHandoff &&
+        !observer.suppressContextualOpening &&
+        !observer.selectedRecordingTranscript &&
+        !observer.selectedMaterial &&
+        !observer.protectedLocalInput;
+      if (prelude.combinedOpening)
+        openingRecipient = {
+          recipient: selected.recipient,
+          remoteProcessing: selected.remoteProcessing,
+        };
+      const request: Parameters<
+        typeof generateConversationTemplateProposal
+      >[0] = {
         provider: selected.provider,
         execution: {
           operationRunId: operationRunId(),
@@ -152,26 +174,40 @@ export async function proposeConversationTemplate(input: {
           ? { priorTemplate: 'visit-questions' }
           : {}),
         signal: linked.controller.signal,
-      });
-      if (!intent || !current()) return;
+      };
+      const result: ConversationTemplatePrelude | undefined =
+        prelude.combinedOpening
+          ? await generateConversationTemplatePrelude(request)
+          : await generateConversationTemplateProposal(request).then(intent =>
+              intent ? { intent } : undefined,
+            );
+      if (!result || !current()) return;
       const verified = await authority.recheck(linked.controller.signal);
       if (current() && !verified) ownerChanged = true;
-      if (current() && verified) return intent;
+      if (current() && verified) return result;
     };
     // Follow the owned request and selected transport. A fixed routing deadline
     // could commit ordinary chat before a valid template choice arrived.
-    const intent = await Promise.race([propose(), retired]);
+    const result = await Promise.race([propose(), retired]);
     return {
-      intent: current() ? intent : undefined,
-      spent,
-      ...(localActionOnly ? { localActionOnly: true } : {}),
+      intent: current() ? result?.intent : undefined,
+      ...(prelude.combinedOpening &&
+        prelude.spent && {
+          combinedOpening: true,
+          openingRecipient,
+          unreviewedOpening: current() ? result?.unreviewedOpening : undefined,
+        }),
+      spent: prelude.spent,
+      ...(prelude.localActionOnly ? { localActionOnly: true } : {}),
       ...(ownerChanged || !authority.current() ? { ownerChanged: true } : {}),
     };
   } catch {
     return {
-      spent,
-      ...(localActionOnly ? { localActionOnly: true } : {}),
+      spent: prelude.spent,
+      ...(prelude.localActionOnly ? { localActionOnly: true } : {}),
       intent: undefined,
+      ...(prelude.combinedOpening &&
+        prelude.spent && { combinedOpening: true, openingRecipient }),
       ...(ownerChanged || !authority.current() ? { ownerChanged: true } : {}),
     };
   } finally {

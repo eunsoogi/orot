@@ -106,6 +106,7 @@ export function createChatGPTPlanProvider(
           continuationsByCallID,
           execution?.midTurnSteering,
           execution?.onResponseStarted,
+          execution?.onTransportDispatch,
         ),
         execution?.signal,
       );

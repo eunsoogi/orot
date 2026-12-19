@@ -78,6 +78,7 @@ export type ApiHttpStreamPacket =
 export type ApiHttpStreamTransport = (
   request: ApiHttpRequest,
   signal?: AbortSignal,
+  onTransportDispatch?: () => void,
 ) => AsyncIterable<ApiHttpStreamPacket>;
 
 export interface ApiKeyStreamDecoder {

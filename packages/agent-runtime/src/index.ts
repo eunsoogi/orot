@@ -1,5 +1,7 @@
 export {
   generateConversationTemplateProposal,
+  generateConversationTemplatePrelude,
+  type ConversationTemplatePrelude,
   type ConversationTemplateProposal,
 } from './multiAgent/conversationTemplateProposal';
 export type { StreamedEvidenceLookup } from './multiAgent/initialToolResponseContract';
@@ -182,11 +184,9 @@ export type {
   WorkflowOperationRecord,
   WorkflowSteeringAppliedReceipt,
 } from './multiAgent/workflowOperationJournal';
-
 export type { PreparedEvidenceSearch } from './multiAgent/evidenceContracts';
 export { isUnavailableReadCoverage, validateEvidenceBatch } from './multiAgent/evidence';
 export type { LocalActionTool } from './multiAgent/actionContracts';
-
 export { preparePendingActionRecovery } from './multiAgent/pendingActionRecoveryOptions';
 
 export type { CoverageDiagnosticCode } from './multiAgent/coverageDiagnostics';
