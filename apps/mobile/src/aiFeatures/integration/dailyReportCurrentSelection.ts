@@ -117,8 +117,7 @@ export async function selectCurrentDailyReportFacts(
             runId,
             snapshot,
             factSourceIndexes: prepared.factSourceIndexes,
-            alreadyProjectedObservationIndexes:
-              prepared.alreadyProjectedObservationIndexes,
+            completeProjectedIndexes: prepared.completeProjectedIndexes,
             links: input.links,
             day: calendar.context,
             data: input.data,
