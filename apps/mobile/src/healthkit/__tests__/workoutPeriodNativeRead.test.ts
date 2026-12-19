@@ -162,7 +162,7 @@ describe('readWorkoutPeriodHeartRate strict cohort contract', () => {
   });
   it('retains the proved aggregate without charting shifted days across the UTC date boundary', async () => {
     const timeZone = 'America/Los_Angeles';
-    const period = {
+    const zonedPeriod = {
       fromInclusive: '2026-03-08T07:00:00.000Z',
       toExclusive: '2026-03-12T07:00:00.000Z',
     };
@@ -182,7 +182,7 @@ describe('readWorkoutPeriodHeartRate strict cohort contract', () => {
     };
     const native = {
       ...availableReply,
-      ...period,
+      ...zonedPeriod,
       timeZone,
       sampleCount: 4,
       minimum: 60,
@@ -206,7 +206,7 @@ describe('readWorkoutPeriodHeartRate strict cohort contract', () => {
       cancelWorkoutPeriodHeartRate: jest.fn(),
     });
     const read = () =>
-      readWorkoutPeriodHeartRate(period, [], new AbortController().signal, {
+      readWorkoutPeriodHeartRate(zonedPeriod, [], new AbortController().signal, {
         timeZone,
       });
     const good = await read();
