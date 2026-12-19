@@ -12,6 +12,7 @@ final class OverviewDuoUITests: OrotFailFastTestCase {
          "-UIPreferredContentSizeCategoryName", category, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
             + (rotation ? ["-OROT_TEST_NAVIGATION_OBSERVATION", "YES"] : [])
     }
+
     /// Measure the large-text regression independently of scroll-driven reachability.
     @MainActor
     func testLargeTextOverviewActionsStayWithinContentWidth() throws {
@@ -50,6 +51,7 @@ final class OverviewDuoUITests: OrotFailFastTestCase {
             XCTAssertLessThanOrEqual(pageFrame.maxX, navigation.toolbar.frame.minX + 1)
         }
     }
+
     /// Measure the presented layout at either text size; rotation has its own registered journey.
     @MainActor
     func testOverviewContentClearsBottomNavigation() throws {
@@ -67,13 +69,16 @@ final class OverviewDuoUITests: OrotFailFastTestCase {
         for cold in [false, true] {
             app.launch()
             try RoutesAppearanceUITestConditions.prepare(app)
-            if cold { assertHeartCardPrecedesSleep(app) } else {
+            if cold {
+                assertHeartCardPrecedesSleep(app)
+            } else {
                 try dragHeartCardAboveSleep(app)
             }
             app.terminate()
             XCTAssertEqual(app.state, .notRunning)
         }
     }
+
     @MainActor
     private func verifyReadingClearance(_ app: XCUIApplication) throws {
         // Observe settled, populated controls before measuring the end of the scroll.
@@ -87,6 +92,7 @@ final class OverviewDuoUITests: OrotFailFastTestCase {
                        "The selected Overview must settle before measuring its reading endpoint")
         try OverviewMetricGeometryConditions.verifyReadingClearance(app, testCase: self)
     }
+
     @MainActor
     func testOverviewSummariesReflowAndVisitPreparationRemainsReachable() throws {
         let app = XCUIApplication()
@@ -100,7 +106,7 @@ final class OverviewDuoUITests: OrotFailFastTestCase {
         try NavigationUITestConditions.openTab(app, "overview", markers: ["overview-title"])
         try verifyOverviewPanelsAndNavigationLane(app) // Preserve the original pre-rotation assurance.
         let portraitFrame = app.frame
-        logOverviewRotationGeometry(app, phase: "before")
+        OverviewMetricGeometryConditions.logRotation(app, phase: "before", testCase: self)
         XCUIDevice.shared.orientation = .landscapeLeft
         let observationStarted = ProcessInfo.processInfo.systemUptime
         var samples = 0
@@ -114,7 +120,7 @@ final class OverviewDuoUITests: OrotFailFastTestCase {
                 let window = app.windows.firstMatch
                 let windowFrame = window.exists ? String(describing: window.frame) : "unavailable"
                 print("OROT_HOME_ROTATION sample=\(samples) device=\(XCUIDevice.shared.orientation.rawValue) initialApp=\(portraitFrame) app=\(frame) window=\(windowFrame)")
-                self.logOverviewRotationGeometry(app, phase: "sample-\(samples)")
+                OverviewMetricGeometryConditions.logRotation(app, phase: "sample-\(samples)", testCase: self)
             }
             return frame.width > frame.height && abs(frame.width - portraitFrame.width) > 0.5
         }, object: nil)
@@ -122,12 +128,11 @@ final class OverviewDuoUITests: OrotFailFastTestCase {
         let rotationResult = XCTWaiter.wait(for: [landscape], timeout: 10)
         let elapsed = ProcessInfo.processInfo.systemUptime - observationStarted
         print("OROT_HOME_ROTATION_END result=\(rotationResult.rawValue) elapsedSeconds=\(elapsed) samples=\(samples) device=\(XCUIDevice.shared.orientation.rawValue) lastApp=\(lastFrame)")
-        logOverviewRotationGeometry(app, phase: "end")
+        OverviewMetricGeometryConditions.logRotation(app, phase: "end", testCase: self)
         XCTAssertEqual(rotationResult, .completed, "The requested landscape frame was not observed within the diagnostic window")
         guard rotationResult == .completed else { return }
         try verifyOverviewPanelsAndNavigationLane(app)
         try verifyReadingClearance(app)
-
         app.terminate()
         XCUIDevice.shared.orientation = .portrait
         app.launchArguments = overviewArguments("UICTContentSizeCategoryAccessibilityXXXL")
@@ -136,19 +141,19 @@ final class OverviewDuoUITests: OrotFailFastTestCase {
         try NavigationUITestConditions.openTab(app, "overview", markers: ["overview-title"])
         try verifyOverviewPanelsAndNavigationLane(app)
     }
+
     @MainActor
     private func assertHeartCardPrecedesSleep(_ app: XCUIApplication) {
-        let heart = UITestConditions.element(app, "overview-heart-panel")
-        let sleep = UITestConditions.element(app, "overview-metric-sleep")
+        let heart = UITestConditions.element(app, "overview-heart-panel"), sleep = UITestConditions.element(app, "overview-metric-sleep")
         let settled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             heart.exists && sleep.exists && heart.frame.minY + 8 < sleep.frame.minY
         }, object: nil)
         XCTAssertEqual(UITestConditions.wait(for: [settled]), .completed, "Heart stays above sleep after drop and relaunch")
     }
+
     @MainActor
     private func dragHeartCardAboveSleep(_ app: XCUIApplication) throws {
-        let heart = UITestConditions.element(app, "overview-heart-panel")
-        let sleep = UITestConditions.element(app, "overview-metric-sleep")
+        let heart = UITestConditions.element(app, "overview-heart-panel"), sleep = UITestConditions.element(app, "overview-metric-sleep")
         let scroll = UITestConditions.element(app, "navigation-route-scroll")
         let navigation = try NavigationUITestConditions.navigationAction(app, "navigation-tab-overview")
         XCTAssertEqual(app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "overview-widget-drag-")).count, 0)
@@ -157,8 +162,7 @@ final class OverviewDuoUITests: OrotFailFastTestCase {
         let reading = scroll.scrollViews.firstMatch.frame.intersection(UITestConditions.element(app, "navigation-content-region").frame)
         let bottom = min(reading.maxY, UITestConditions.element(app, "conversation-floating-composer-overlay").frame.minY)
         let visible = CGRect(x: reading.minX + 16, y: reading.minY + 20, width: reading.width - 32, height: bottom - reading.minY - 34)
-        let below = heart.frame.intersection(visible)
-        let above = sleep.frame.intersection(visible)
+        let below = heart.frame.intersection(visible), above = sleep.frame.intersection(visible)
         XCTAssertGreaterThan(heart.frame.minY, sleep.frame.minY)
         XCTAssertGreaterThan(min(below.height, above.height), 36, "A measurable body-to-body drag needs both visible cards")
         let origin = app.coordinate(withNormalizedOffset: .zero)
@@ -168,12 +172,6 @@ final class OverviewDuoUITests: OrotFailFastTestCase {
             pickup.press(forDuration: 0.65, thenDragTo: drop, withVelocity: .slow, thenHoldForDuration: 0.50)
         }
         assertHeartCardPrecedesSleep(app)
-    }
-
-    /// The test marker keeps UIKit scene geometry separate from XCTest application and window frames.
-    @MainActor
-    private func logOverviewRotationGeometry(_ app: XCUIApplication, phase: String) {
-        OverviewMetricGeometryConditions.logRotation(app, phase: phase, testCase: self)
     }
 
     /// Reflow metric checkboxes and Overview actions, keeping every native target reachable with larger text.
