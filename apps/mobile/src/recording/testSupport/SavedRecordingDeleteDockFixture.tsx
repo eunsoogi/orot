@@ -51,9 +51,6 @@ export function SavedRecordingDeleteDockFixture({
 }
 
 export function tapRecordingTrash() {
-  return fireEvent(
-    screen.getByTestId('navigation-page-action-surface'),
-    'action',
-    { nativeEvent: { id: `page:${trashButton}` } },
-  );
+  // The shared native-surface mock emits the owning rail identity on a real tap.
+  return fireEvent.press(screen.getByTestId(trashButton));
 }

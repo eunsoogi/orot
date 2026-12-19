@@ -7,6 +7,7 @@ import type {
 } from '@orot/model-runtime';
 import type { TranslationKey } from '../../i18n';
 import type { ModelCatalogLifecycle } from '../modelCatalogLifecycle';
+import type { ModelCatalogResponseSignals } from '../modelCatalogResponseSignals';
 
 /** Vendor API identifiers handled by the shared API-key provider. Each identifier is also
  * the persisted `providerId`, so it must never change once shipped. */
@@ -25,6 +26,8 @@ export interface ApiHttpResponse {
   readonly status: number;
   /** Parsed JSON body, or `undefined` when the body was not valid JSON. */
   readonly json: unknown;
+  /** Present only for a complete-inventory transport, never ordinary sends. */
+  readonly catalogPageSignals?: ModelCatalogResponseSignals;
 }
 
 /** Injectable transport; production uses `fetch`, tests use synthetic HTTP doubles. */
@@ -108,7 +111,7 @@ export interface SelectedApiDocument {
 export interface ApiKeyWireFormat {
   modelsRequest(apiKey: string, pageToken?: string): ApiHttpRequest;
   /** Returns `null` when the catalog body does not match the documented shape. */
-  parseModels(json: unknown): ApiModelPage | null;
+  parseModels(json: unknown, authoritative?: boolean): ApiModelPage | null;
   generateRequest(
     apiKey: string,
     modelId: string,

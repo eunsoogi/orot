@@ -35,7 +35,6 @@ export function createVoiceSettingsStore(input: {
     saving = next;
     return next;
   };
-
   const settle = () => saving.catch(() => undefined);
   const menuCatalog = createVoiceCatalogDisplayStore({
     service,
@@ -226,6 +225,7 @@ export function createVoiceSettingsStore(input: {
     responsesCredentials: readOwnedApiKey,
     loadMenuResponsesCatalog: menuCatalog.loadDisplayModelCatalog,
     loadMenuResponsesCatalogProof: menuCatalog.loadDisplayModelCatalogProof,
+    subscribeOpenAiCatalogSettlement: menuCatalog.subscribeSettlement,
     async refreshMenuResponsesCatalog(
       signal: AbortSignal,
       current: () => boolean,
@@ -234,7 +234,7 @@ export function createVoiceSettingsStore(input: {
       const live = () => !signal.aborted && current();
       const epoch = await consentIdentity.consentAccountEpoch(true, live);
       if (!epoch || !live()) throw new Error('account-changed');
-      return menuCatalog.refreshDisplayModels(signal);
+      return menuCatalog.refreshDisplayModels(signal, live);
     },
     accountRevisionMatches(revision: number): boolean {
       return revision === accountRevision;

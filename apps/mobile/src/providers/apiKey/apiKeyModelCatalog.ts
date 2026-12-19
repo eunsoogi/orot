@@ -4,7 +4,11 @@ import type {
   ApiKeyProviderDescriptor,
   ApiModelSummary,
 } from './apiKeyProviderTypes';
-import { connectionErrorKind, fetchApiHttpTransport } from './apiKeyHttp';
+import {
+  connectionErrorKind,
+  fetchApiHttpTransport,
+  fetchApiModelCatalogTransport,
+} from './apiKeyHttp';
 
 /** Bounded pagination: a hostile or broken catalog cannot keep the app requesting. */
 const maxCatalogPages = 5;
@@ -27,7 +31,11 @@ export async function loadApiKeyModelCatalog(
     isCurrent?: () => boolean;
   } = {},
 ): Promise<ApiModelCatalogResult> {
-  const transport = options.transport ?? fetchApiHttpTransport;
+  const transport =
+    options.transport ??
+    (options.requireComplete
+      ? fetchApiModelCatalogTransport
+      : fetchApiHttpTransport);
   const models = new Map<string, ApiModelSummary>();
   const cursors = new Set<string>();
   const current = () =>
@@ -53,8 +61,23 @@ export async function loadApiKeyModelCatalog(
         ok: false,
         kind: descriptor.wire.classifyFailure(response.status, response.json),
       };
-    const parsed = descriptor.wire.parseModels(response.json);
-    if (!parsed) return { ok: false, kind: 'malformed' };
+    // A successful status from a partial transport is not a complete inventory.
+    if (
+      options.requireComplete &&
+      (response.status !== 200 || response.catalogPageSignals?.contentRange)
+    )
+      return { ok: false, kind: 'malformed' };
+    const parsed = descriptor.wire.parseModels(
+      response.json,
+      options.requireComplete,
+    );
+    if (
+      !parsed ||
+      (options.requireComplete &&
+        response.catalogPageSignals?.linkNext &&
+        !parsed.nextPageToken)
+    )
+      return { ok: false, kind: 'malformed' };
     pageToken = parsed.nextPageToken;
     // Repeated continuations can't prove a complete account inventory.
     if (pageToken && cursors.has(pageToken))

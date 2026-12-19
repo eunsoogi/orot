@@ -1,3 +1,4 @@
+import { isAttachedRailReceipt } from './pendingAttachedRail';
 export interface NavigationGeometryRect {
   readonly x: number;
   readonly y: number;
@@ -32,6 +33,7 @@ export interface NavigationGeometryPayload {
   /** UIKit hinge identity persists when the folded display has no division region. */
   readonly hasHinge?: boolean;
   readonly hingeObservationPending?: boolean;
+  readonly attachedRailReceipt?: string;
   /** Actual mounted side controls, reported after UIKit layout; defaults are used only before measurement. */
   readonly navigationWidth?: number;
   readonly navigationSide?: 'bottom' | 'left' | 'right';
@@ -160,10 +162,7 @@ function subtractFrame(
   ].filter(rect => rect.width > 0 && rect.height > 0);
 }
 
-/**
- * Builds usable content rectangles from the native root-view bounds, all four safe-area edges,
- * and active UIKit reserved-region frames. UIKit's region frame already includes its margins.
- */
+/** Intersect native bounds, safe edges and UIKit regions, whose frames already include margins. */
 export function createNavigationGeometrySnapshot(
   payload: NavigationGeometryPayload,
 ): NavigationGeometrySnapshot | null {
@@ -182,6 +181,7 @@ export function createNavigationGeometrySnapshot(
     (payload.hasHinge !== undefined && typeof payload.hasHinge !== 'boolean') ||
     (payload.hingeObservationPending !== undefined &&
       typeof payload.hingeObservationPending !== 'boolean') ||
+    !isAttachedRailReceipt(payload.attachedRailReceipt) ||
     (payload.navigationWidth !== undefined &&
       (!Number.isFinite(payload.navigationWidth) ||
         payload.navigationWidth <= 0)) ||

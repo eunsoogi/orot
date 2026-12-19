@@ -1,12 +1,9 @@
 import { defaultObservationEvidence } from './defaultObservationEvidence';
+import { readObservationPayloadBatch } from './currentObservationPayloadBatch';
+import type { LocalHealthEvidenceRecord } from './localEvidenceQueries';
 import { visitPeriodEvidenceAvailable } from '../storage/visitPeriodEvidencePolicy';
 import { STORAGE_TABLES } from '@orot/storage';
-import type {
-  RecordKind,
-  RecordMap,
-  SqlDatabase,
-  SqlExecutor,
-} from '@orot/storage';
+import type { RecordKind, RecordMap, SqlDatabase } from '@orot/storage';
 import {
   chunkStructuredRecord,
   chunkTranscriptSegment,
@@ -26,56 +23,56 @@ export interface EvidenceRecordIdentity {
 }
 
 const observationBatchSize = 8;
-const observationBatchBytes = 64 * 1024;
 const observationKind = 'health_observation' as const;
 
-/** The batch carries only previously selected same-kind keys. Gate the aggregate
- * bytes before returning bodies; large rows keep the original per-ID path. */
-async function readObservationPayloadBatch(
-  tx: SqlExecutor,
-  ids: readonly string[],
+type CurrentObservation = Extract<
+  LocalHealthEvidenceRecord,
+  { kind: 'health_observation' }
+>;
+
+export function readCurrentEvidenceChunks(
+  database: SqlDatabase,
+  identities: readonly EvidenceRecordIdentity[],
   signal?: AbortSignal,
-) {
-  const table = STORAGE_TABLES[observationKind].table;
-  const { rows } = await tx.execute(
-    `SELECT * FROM (WITH admitted AS MATERIALIZED (
-       SELECT r.id, length(CAST(r.payload_json AS BLOB)) AS payload_bytes
-       FROM ${table} r WHERE r.id IN (${ids.map(() => '?').join(', ')})
-         AND ${currentEvidenceCondition(observationKind)} ${defaultObservationEvidence(observationKind)}
-     ), budget(allowed) AS MATERIALIZED (
-       SELECT coalesce(sum(payload_bytes), 0) <= ? FROM admitted
-     )
-     SELECT r.id, r.payload_json, admitted.payload_bytes, 1 AS within_budget
-     FROM budget CROSS JOIN admitted JOIN ${table} r ON r.id = admitted.id
-     WHERE budget.allowed = 1
-     UNION ALL SELECT NULL, NULL, NULL, 0 FROM budget WHERE budget.allowed = 0)`,
-    [...ids, observationBatchBytes],
+  batchInitialObservationPayloads = false,
+): Promise<EvidenceChunk[]> {
+  return readEvidenceChunks(
+    database,
+    identities,
+    signal,
+    batchInitialObservationPayloads,
   );
-  checkHealthEvidenceAbort(signal);
-  if (rows.length === 1 && rows[0]?.within_budget === 0) return;
-  const byId = new Map<string, Record<string, unknown>>();
-  for (const row of rows) {
-    if (
-      row.within_budget !== 1 ||
-      typeof row.id !== 'string' ||
-      !ids.includes(row.id) ||
-      byId.has(row.id)
-    )
-      throw new Error('Invalid selected observation batch.');
-    byId.set(row.id, row);
-  }
-  return byId;
+}
+
+/** A single selected-observation SQL snapshot supplies both existing exact proofs. */
+export async function readCurrentPatternObservationProofs(
+  database: SqlDatabase,
+  identities: readonly EvidenceRecordIdentity[],
+  signal: AbortSignal,
+) {
+  if (identities.some(({ kind }) => kind !== observationKind))
+    throw new Error('Only selected observations can use the combined proof.');
+  const records = new Map<string, CurrentObservation['record']>();
+  const chunks = await readEvidenceChunks(
+    database,
+    identities,
+    signal,
+    true,
+    entry => records.set(entry.record.id, entry.record),
+  );
+  return { chunks, records };
 }
 
 /**
  * Rebuilds exact selected records only. Deleted rows, corrected transcript revisions,
  * and invalidated derived artifacts disappear from the result, invalidating citations.
  */
-export async function readCurrentEvidenceChunks(
+async function readEvidenceChunks(
   database: SqlDatabase,
   identities: readonly EvidenceRecordIdentity[],
-  signal?: AbortSignal,
-  batchInitialObservationPayloads = false,
+  signal: AbortSignal | undefined,
+  batchInitialObservationPayloads: boolean,
+  captureObservation?: (entry: CurrentObservation) => void,
 ): Promise<EvidenceChunk[]> {
   checkHealthEvidenceAbort(signal);
   const chunks: EvidenceChunk[] = [];
@@ -162,6 +159,7 @@ export async function readCurrentEvidenceChunks(
       if (!row) continue;
       const entry = decodeHealthEvidenceRecord(kind, row);
       if (!(await visitPeriodEvidenceAvailable(transaction, entry))) continue;
+      if (entry.kind === observationKind) captureObservation?.(entry);
       if (entry.kind === 'transcript_segment') {
         const revision = await transaction.execute(
           "SELECT count(*) AS total FROM transcript_segments WHERE json_extract(payload_json, '$.transcriptId') = ? AND json_extract(payload_json, '$.revision') = ?",

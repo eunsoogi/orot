@@ -90,6 +90,7 @@ test('the actual Conversation picker refreshes, asks for consent, saves and reop
   const listed = (data: readonly unknown[]) =>
     ({
       ok: true,
+      status: 200,
       url: 'https://api.openai.com/v1/models',
       json: async () => ({ data }),
     }) as Response;

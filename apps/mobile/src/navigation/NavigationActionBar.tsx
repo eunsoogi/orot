@@ -22,6 +22,9 @@ import type {
   NavigationRouteBackAction,
 } from './useNavigationPrimaryAction';
 import { NavigationCompactChromeContext } from './NavigationTopChrome';
+import { useNavigationGeometry } from './NavigationGeometryProvider';
+import { keyboardOutsideNavigationRail } from './keyboardOutsideNavigationRail';
+import { ViewportRailKeyboardClear } from './useRetainedAttachedRail';
 import { appSpacing } from '../layout/appSpacing';
 
 export type NavigationSurfaceProps = NavigationGlassSurfaceProps;
@@ -83,6 +86,10 @@ export function NavigationActionBar<Name extends string>({
   const rootKeyboard = useContext(DockedKeyboardContext);
   const isKeyboardVisible =
     keyboardVisible ?? rootKeyboard?.visible ?? systemKeyboardHeight > 0;
+  const viewportClear = useContext(ViewportRailKeyboardClear);
+  const geometry = useNavigationGeometry();
+  const railKeyboardClear =
+    viewportClear ?? keyboardOutsideNavigationRail(geometry);
   const keyboardHeight = rootKeyboard?.height ?? systemKeyboardHeight;
 
   useEffect(() => {
@@ -117,12 +124,17 @@ export function NavigationActionBar<Name extends string>({
     rootTabs,
   });
 
+  const currentRoute = () => {
+    const live = controller.getSnapshot();
+    return live.currentRoute === snapshot.currentRoute && !live.isTransitioning;
+  };
   const fallbackBack = {
     accessibilityLabel: navigationText.back.accessibilityLabel,
     disabled: backDisabled,
     isDarkAppearance,
     symbol: 'chevron.backward',
     onPress: () =>
+      currentRoute() &&
       settleNavigationRequest(
         routeBackAction
           ? Promise.resolve(routeBackAction.onPress())
@@ -176,13 +188,16 @@ export function NavigationActionBar<Name extends string>({
     rootTabs && !isKeyboardVisible && !safeAreaHandledByParent;
   return (
     <NavigationActionBarPresentation
+      actionTabKey={rootTabs?.contentKey ?? rootTabs?.activeTab}
       actions={visible}
       bottomActions={actions}
       fallbackRailBack={
         <NavigationActionButton clearChrome {...fallbackBack} rail />
       }
       isDarkAppearance={isDarkAppearance}
-      keyboardHeight={isKeyboardVisible ? keyboardHeight : 0}
+      keyboardHeight={
+        isKeyboardVisible && !railKeyboardClear ? keyboardHeight : 0
+      }
       keyboardVisible={isKeyboardVisible}
       onAction={nativeBindings.onAction}
       primaryAction={directPrimary}

@@ -78,7 +78,6 @@ export function resolveChartTooltipViewport(
       geometry.navigationSide,
       rectKey(geometry.navigationFrame),
       rectKey(geometry.systemTopBarFrame),
-      rectKey(geometry.dockedKeyboardFrame),
     ],
   ]);
   return { route, bottomBarTop, bottomClearance, key };

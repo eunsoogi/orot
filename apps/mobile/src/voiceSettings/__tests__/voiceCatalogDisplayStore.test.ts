@@ -158,9 +158,7 @@ test('Menu refresh preserves the larger provider list in exact order, cached onl
   expect(await reopen().loadMenuResponsesCatalog(0)).toEqual([]);
 
   auth('a'.repeat(64), 'synthetic-account-a');
-  request.mockResolvedValueOnce(
-    listed([...optionsA, optionsA[0], 'bad id', 7]),
-  );
+  request.mockResolvedValueOnce(listed([...optionsA, optionsA[0]]));
   await refresh();
   const reopened = reopen();
   const proof = await reopened.loadMenuResponsesCatalogProof(0);

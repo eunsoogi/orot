@@ -57,7 +57,7 @@ describe('ManualHistoryScreen', () => {
         includeHiddenElements: true,
       }),
       'onResult',
-      { nativeEvent: { date: '2024-02-09' } },
+      { nativeEvent: { id: 1, date: '2024-02-09' } },
     );
     await fireEvent.press(view.getByTestId('manual-history-save'));
 

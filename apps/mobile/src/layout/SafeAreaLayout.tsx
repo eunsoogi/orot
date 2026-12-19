@@ -17,6 +17,7 @@ import { navigationPhysicalRightLayout } from '../navigation/navigationEdgeScrol
 import { NAVIGATION_CONTENT_GAP } from '../navigation/navigationLayout';
 import { appColors } from './appColors';
 import { useSafeAreaHingeEdges, withoutHingeEdges } from './safeAreaHingeEdges';
+import type { ModalShortCloseScrollMeasure } from './useMeasuredModalShortCloseContent';
 
 interface SafeAreaLayoutProps {
   children: ReactNode;
@@ -27,6 +28,8 @@ interface SafeAreaLayoutProps {
   horizontalScrollContent?: boolean;
   scrollContentStyle?: StyleProp<ViewStyle>;
   scrollTestID?: string;
+  /** Opt-in from the current modal; use this exact owned ScrollView. */
+  shortModalCloseMeasure?: ModalShortCloseScrollMeasure;
 }
 
 /** Standalone controls keep safe bounds; standalone scrolling moves that bound to end clearance. */
@@ -58,6 +61,7 @@ function SafeAreaContent({
   reserveSides = true,
   scrollContentStyle,
   scrollTestID = 'safe-area-scroll',
+  shortModalCloseMeasure,
 }: SafeAreaLayoutProps & { reserveSides?: boolean }) {
   const insets = useSafeAreaInsets();
   const hinge = useSafeAreaHingeEdges();
@@ -70,8 +74,11 @@ function SafeAreaContent({
     content?.paddingVertical ??
     content?.padding ??
     NAVIGATION_CONTENT_GAP;
+  // A decorative fill cannot certify that an intrinsically short report
+  // actually occupies the viewport. Retain it for all ordinary readers.
+  const scrollFill = !shortModalCloseMeasure && styles.scrollContent;
   const contentStyle = [
-    styles.scrollContent,
+    scrollFill,
     scrollContentStyle,
     {
       paddingBottom:
@@ -106,11 +113,14 @@ function SafeAreaContent({
     >
       {scrollable ? (
         <ScrollView
+          ref={shortModalCloseMeasure?.scroll}
+          onLayout={shortModalCloseMeasure?.invalidate}
+          onContentSizeChange={shortModalCloseMeasure?.invalidate}
+          onScroll={shortModalCloseMeasure?.onScroll}
+          bounces={shortModalCloseMeasure ? false : undefined}
           automaticallyAdjustKeyboardInsets
           contentInsetAdjustmentBehavior="never"
-          contentContainerStyle={
-            edge ? [styles.scrollContent, edge] : contentStyle
-          }
+          contentContainerStyle={edge ? [scrollFill, edge] : contentStyle}
           {...(edge
             ? {
                 automaticallyAdjustsScrollIndicatorInsets: false,
