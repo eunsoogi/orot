@@ -73,30 +73,8 @@ export function validateVisitQuestionTaskResult(
     };
   }
 
-  if (
-    input.evidence.items.length > 0 &&
-    input.evidence.conflicts.length === 0 &&
-    input.evidence.coverage.some(
-      coverage =>
-        coverage.gaps.length > 0 ||
-        (coverage.truncated &&
-          !(
-            coverage.sourceKind !== 'external_medical' &&
-            coverage.selectionMethod === 'ranked_retrieval'
-          )),
-    ) &&
-    (!result.questions.some(raw => asObject(raw)?.kind === 'clarification') ||
-      !result.questions.some(
-        raw => (asObject(raw)?.kind ?? 'confirmed_fact') === 'confirmed_fact',
-      ))
-  ) {
-    return {
-      status: 'invalid',
-      reason:
-        'Partial evidence requires both supported and clarification questions.',
-    };
-  }
-
+  // Incomplete coverage does not erase an observation: each candidate must
+  // still be supported by exact cited items, without suggesting completeness.
   const evidenceById = new Map(
     input.evidence.items.map(item => [item.evidenceId, item]),
   );

@@ -5,9 +5,8 @@ import {
   successfulOutputs,
 } from '../testSupport/workflowFixtures';
 import { runVisitQuestionWorkflow } from '../workflow';
-import { clarificationQuestions } from '../clarificationQuestions';
 
-test('requires both source-linked and clarification questions when visit coverage has gaps', async () => {
+test('keeps exact source-linked questions without a rewrite when visit coverage has gaps', async () => {
   const prepared = preparedContext();
   const preparedWithGap = {
     ...prepared,
@@ -31,14 +30,7 @@ test('requires both source-linked and clarification questions when visit coverag
     prepared.initialEvidence,
     prepared.supplementalEvidence,
   );
-  const corrected = JSON.parse(outputs[1]!);
-  corrected.value.questions[2] = {
-    ...clarificationQuestions[0],
-    kind: 'clarification',
-    priority: 'routine',
-    evidenceIds: [],
-  };
-  const { provider } = makeProvider([...outputs, JSON.stringify(corrected)]);
+  const { provider, requests } = makeProvider(outputs);
   const { selection, option } = selectedOption(provider, 'on-device');
   const result = await runVisitQuestionWorkflow({
     prepared: preparedWithGap,
@@ -47,11 +39,11 @@ test('requires both source-linked and clarification questions when visit coverag
   });
   expect(result.status).toBe('ready');
   if (result.status !== 'ready') throw new Error('Expected questions');
-  expect(result.questions[0]?.citations).toEqual([
-    prepared.supplementalEvidence,
-  ]);
-  expect(result.questions[2]).toMatchObject({
-    kind: 'clarification',
-    citations: [],
-  });
+  expect(requests).toHaveLength(2);
+  expect(prepared.searchEvidence).toHaveBeenCalledTimes(1);
+  expect(result.questions).toHaveLength(3);
+  for (const question of result.questions) {
+    expect(question.kind).toBe('confirmed_fact');
+    expect(question.citations).toEqual([prepared.supplementalEvidence]);
+  }
 });
