@@ -26,6 +26,7 @@ import { settingsConsentAuthority } from '../../storage/settingsConsentAuthority
 import { settingsConsentRepository } from '../../storage/settingsConsentRepository';
 import { settingsConsentCredential } from './settingsConsentCredential';
 import { commitSettingsConsent } from './commitSettingsConsent';
+import { reviewedGrantGeneration } from './reviewedModelInputs';
 import {
   SETTINGS_CONSENT_CATALOG_VERSION,
   settingsPermissionsForFeature,
@@ -44,6 +45,7 @@ export async function saveModelSettingsConsent(input: {
   reviewedSelectedFileOption?: SelectedFileOption;
   reviewedMealRecords?: true;
   mealGeneration?: string;
+  selectedFileGeneration?: string;
   selection: ProviderSelection;
   recipient: string;
   remote: boolean;
@@ -89,11 +91,16 @@ export async function saveModelSettingsConsent(input: {
     canDiscloseSelectedFile(selectedFile);
   const authority = settingsConsentAuthority(input.slot);
   const prior = await input.store.load();
+  const expectedGeneration = reviewedGrantGeneration(input);
   if (
-    input.mealGeneration &&
+    expectedGeneration &&
     (!recipientMatches || !same(prior, input.selection))
   )
-    throw new Error('Saved meal permission owner changed');
+    throw new Error(
+      input.mealGeneration
+        ? 'Saved meal permission owner changed'
+        : 'Saved file permission owner changed',
+    );
   const requestCurrent = () => !input.signal.aborted && input.isCurrent();
   if (!requestCurrent()) throw new Error('Settings decision cancelled');
   if (
@@ -152,7 +159,7 @@ export async function saveModelSettingsConsent(input: {
   const grants = await settingsConsentRepository();
   await commitSettingsConsent({
     slot: input.slot,
-    expectedGeneration: input.mealGeneration,
+    expectedGeneration,
     authority,
     grants,
     makeGrant: generation => ({

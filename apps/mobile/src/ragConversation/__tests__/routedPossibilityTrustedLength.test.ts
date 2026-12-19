@@ -24,6 +24,9 @@ afterEach(() => jest.restoreAllMocks());
 
 test.each([
   'complete',
+  'complete-with-echo',
+  'partial-echo',
+  'extra-field-with-echo',
   'length',
   'unrelated-terminal',
   'refusal',
@@ -144,6 +147,15 @@ test.each([
                           value: {
                             answerKind: 'grounded',
                             answer: limitedConsultedAnswer,
+                            ...(mode === 'complete-with-echo' ||
+                            mode === 'extra-field-with-echo'
+                              ? { completion: 'complete' }
+                              : mode === 'partial-echo'
+                                ? { completion: 'partial' }
+                                : {}),
+                            ...(mode === 'extra-field-with-echo'
+                              ? { unsupported: true }
+                              : {}),
                           },
                           citations: [record.evidenceId],
                         }),
@@ -217,7 +229,7 @@ test.each([
     expect(sends).toBe(2);
     expect(authorize).toHaveBeenCalledTimes(2);
     expect(read).toHaveBeenCalledTimes(1);
-    if (mode === 'complete')
+    if (mode === 'complete' || mode === 'complete-with-echo')
       expect(result).toMatchObject({
         status: 'answer',
         citations: [expect.objectContaining({ evidenceId: record.evidenceId })],
