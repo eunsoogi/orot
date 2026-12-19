@@ -203,6 +203,8 @@ export function limitationLabel(code: string) {
       return t('dailyReport.limit.examDateUnknown');
     case 'document_inventory_unavailable':
       return t('dailyReport.limit.documentInventoryUnavailable');
+    case 'document_outside_day_count_unavailable':
+      return t('dailyReport.limit.documentOutsideDayCountUnavailable');
     case 'document_text_unavailable':
       return t('dailyReport.limit.documentTextUnavailable');
     case 'document_excerpts_omitted':

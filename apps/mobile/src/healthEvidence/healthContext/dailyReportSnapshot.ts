@@ -2,6 +2,10 @@ import { emptyDailyActivityCoverage } from './dailyReportActivityCoverage';
 import { readDailyReportHistory } from './dailyReportHistory';
 import { readDailyReportMedicationContext } from './dailyReportMedicationContext';
 import { readDailyReportImports } from './dailyReportImports';
+import {
+  recordDailyDocumentOmission,
+  type OmittedDailyDocumentRead,
+} from './dailyReportDocumentInventory';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import {
   finishDailyReportSnapshot,
@@ -30,6 +34,7 @@ export async function readDailyReportSnapshot(
   scope: EvidenceCandidateScope,
   signal?: AbortSignal,
   withinSave?: SqlExecutor,
+  reproveOmission?: OmittedDailyDocumentRead,
 ) {
   validateDailyReportCalendarWindow(calendar);
   if (scope.timeRange)
@@ -84,6 +89,7 @@ export async function readDailyReportSnapshot(
     const imports = await readDailyReportImports(tx, calendar, scope, {
       independentEvidence,
       signal,
+      reproveOmission,
     });
     revisions.push(...imports.revisions);
     values.push(...imports.values);
@@ -217,5 +223,7 @@ export async function readDailyReportSnapshot(
   }
   if (!output || signal?.aborted)
     throw new Error('Daily report snapshot cancelled.');
-  return finishDailyReportSnapshot(output, revisions, signal);
+  return recordDailyDocumentOmission(
+    await finishDailyReportSnapshot(output, revisions, signal),
+  );
 }

@@ -146,7 +146,7 @@ export async function generateDailyReportWithCalendar(
       // Keep the dispatched proof; the atomic save still checks retained
       // records, epochs, Calendar, cancellation and the current owner.
       const latest = await reportData
-        .postProviderProof(request.signal, refresh.inspect)
+        .postProviderProof(request.signal, refresh.inspectAfterDispatch)
         .catch(() => ({
           status: request.signal.aborted
             ? ('retired' as const)
