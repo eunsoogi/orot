@@ -22,7 +22,11 @@ function nativeCounter(): NativeContextTokenCounter & { countPieces: jest.Mock }
     requestPieces: (request: LanguageModelRequest): ContextTokenPiece[] => [
       {
         kind: 'prompt',
-        text: request.messages.map((message) => String(message.content)).join('\n'),
+        text: request.messages
+          .map((message) =>
+            message.role === 'tool' ? JSON.stringify(message.result) : String(message.content),
+          )
+          .join('\n'),
       },
       { kind: 'instructions', text: '' },
       { kind: 'tools', value: [] },
@@ -125,7 +129,6 @@ test('keeps the estimate where native counts are unavailable', async () => {
   failing.countPieces.mockRejectedValue(new Error('unavailable'));
   const cases = [
     [provider(), execution(8192)],
-    [provider(nativeCounter()), execution(8192, true)],
     [provider(failing), execution(8192)],
     [
       provider(nativeCounter()),
@@ -143,6 +146,17 @@ test('keeps the estimate where native counts are unavailable', async () => {
     expect(estimate).toHaveBeenCalledWith(request(text), undefined, 8192);
     estimate.mockRestore();
   }
+});
+
+test('uses a routed estimate rather than a native meter for remote continuations', async () => {
+  const counter = nativeCounter();
+  const selected = provider(counter);
+  const payload = request('가'.repeat(4_000));
+  const remote = execution(32_000, true);
+  expect(analysis.fitsAnalysisContext(payload)).toBe(false);
+  await expect(fitsSelectedAnalysisContext(selected, remote, payload, 32_000)).resolves.toBe(true);
+  await expect(fitsSelectedAnalysisContext(selected, remote, payload, 5_500)).resolves.toBe(false);
+  expect(counter.countPieces).not.toHaveBeenCalled();
 });
 
 /** One token per piece: instructions, tools and every prompt cost 1. */
