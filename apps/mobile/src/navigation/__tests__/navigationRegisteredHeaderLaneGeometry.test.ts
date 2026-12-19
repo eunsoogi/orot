@@ -86,15 +86,18 @@ test('a pinned title lends only proven spare height and keeps its absolute text 
   expect(includePinnedHeadingGutter(pinnedBand, pinnedTitle, 44, 24)).toEqual({
     band: { ...pinnedBand, y: 22, height: 44 },
     title: { ...pinnedTitle, y: 2 },
+    viewportPinned: true,
   });
   expect(includePinnedHeadingGutter(pinnedBand, pinnedTitle, 44, 1)).toEqual({
     band: { ...pinnedBand, y: 23, height: 43 },
     title: { ...pinnedTitle, y: 1 },
+    viewportPinned: true,
   });
   const unpadded = { ...pinnedBand, y: 0 };
   expect(includePinnedHeadingGutter(unpadded, pinnedTitle, 44, 24)).toEqual({
     band: unpadded,
     title: pinnedTitle,
+    viewportPinned: true,
   });
   expect(
     includePinnedHeadingGutter(pinnedBand, pinnedTitle, 44, Number.NaN),
