@@ -57,7 +57,7 @@ test.each(custodyCases)(
       const option = createAppleSelectionOption('available', 8192, true);
       const { provider, modelId } = option;
       const bridge = apple.appleFoundationModelsNativeBridge;
-      const authorize = jest.fn(async () => 'denied' as const);
+      const authorize = jest.fn(async () => 'renewal_required' as const);
       jest.spyOn(apple, 'dailyAppleProtection').mockReturnValue('7');
       jest.spyOn(bridge, 'getAvailability').mockResolvedValue({
         status: 'available',
