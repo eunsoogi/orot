@@ -43,13 +43,22 @@ function GlanceTemplates() {
 import { createRecordRepository } from '@orot/storage';
 import { reportObservation } from '../testSupport/dailyReportFailureStageFixtures';
 import { selectPossibilityCandidates } from '../../../generatedReports/selectPossibilityCandidates';
-import { decodeConversationArtifact } from '../../../storage/conversationArtifactCodec';
+import {
+  failFirstMarkedPossibilitySave,
+  rejectTamperedMarker,
+} from '../testSupport/markedPossibilitySaveRetry';
 import { storePossibilityOriginal } from '../../../conversationTools/possibilityOriginalReceipt';
 
-test.each(['grounded', 'conversation', 'report-shaped-conversation'] as const)(
+test.each([
+  'grounded',
+  'conversation',
+  'report-shaped-conversation',
+  'report-shaped-retry',
+] as const)(
   'typed Disease retains only a verified report in the dedicated view (%s)',
   async shape => {
-    const shaped = shape === 'report-shaped-conversation';
+    const retry = shape === 'report-shaped-retry';
+    const shaped = retry || shape === 'report-shaped-conversation';
     const providerFixtureReply = shaped ? reportShapedDialogue() : undefined;
     const model = typedPossibilitySevenWindowTransport(
       shape === 'grounded' ? shape : 'conversation',
@@ -120,8 +129,10 @@ test.each(['grounded', 'conversation', 'report-shaped-conversation'] as const)(
       }
       await closeAnalysis();
       model.start();
+      const recover = retry && (await failFirstMarkedPossibilitySave(feature));
       await submit(regenerate);
       await waitFor(() => expect(cases).toHaveLength(2), { timeout: 12000 });
+      if (recover) await recover();
       await waitFor(
         async () =>
           expect(
@@ -148,7 +159,7 @@ test.each(['grounded', 'conversation', 'report-shaped-conversation'] as const)(
       expect(newest?.possibilityConversationOnly).toBe(
         replyOnly ? true : undefined,
       );
-      if (replyOnly) {
+      if (replyOnly && !retry) {
         expect(
           await screen.findByText(
             '질병 가능성 보고서는 만들어지지 않았어요. 답변은 대화에 남겼어요.',
@@ -208,30 +219,7 @@ test.each(['grounded', 'conversation', 'report-shaped-conversation'] as const)(
         expect(reply?.answer).toContain('어떤 기록부터 확인할까요?');
         expect(reply?.possibilityConversationOnly).toBe(true);
       }
-      const invalidMarkers = replyOnly
-        ? ['false', 'null', '"unknown"']
-        : ['false', 'null', '"unknown"', 'true'];
-      for (const invalidMarker of invalidMarkers) {
-        const {
-          rows: [persisted],
-        } = await db.execute(
-          'SELECT result_json FROM conversation_artifacts WHERE id=?',
-          [newest!.id],
-        );
-        const tampered = {
-          ...JSON.parse(String(persisted?.result_json)),
-          possibilityConversationOnly: JSON.parse(invalidMarker),
-        };
-        expect(decodeConversationArtifact(JSON.stringify(tampered))).toBeNull();
-        // Simulate invalid persisted shape only in the owned synthetic archive.
-        await db.execute(
-          'UPDATE conversation_artifacts SET result_json=? WHERE id=?',
-          [JSON.stringify(tampered), newest!.id],
-        );
-        expect((await candidates()).some(row => row.id === newest?.id)).toBe(
-          false,
-        );
-      }
+      await rejectTamperedMarker(db, newest!.id, replyOnly);
     } finally {
       await feature.close();
       jest.restoreAllMocks();

@@ -175,6 +175,7 @@ export async function createMountedShortcutRoundTrip(
         showHistory?.(show);
       });
     },
+    conversationSessions: () => store,
     database: () => database,
     storage: () => storage,
     mount,
