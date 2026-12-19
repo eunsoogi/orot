@@ -7,6 +7,7 @@ export type RegisteredHeaderLane = {
   readonly band: NavigationGeometryRect;
   readonly title: NavigationGeometryRect;
   readonly probe?: object;
+  readonly viewportPinned?: true;
 };
 export type RegisteredHeaderActionRow = {
   readonly start: number;
@@ -42,9 +43,10 @@ export function includePinnedHeadingGutter(
   band: NavigationGeometryRect,
   title: NavigationGeometryRect,
   target: number,
-  topGutter = 0,
+  topGutter?: number,
 ): RegisteredHeaderLane {
-  if (!Number.isFinite(topGutter)) return { band, title };
+  if (topGutter === undefined || !Number.isFinite(topGutter) || topGutter < 0)
+    return { band, title };
   const borrowed = Math.max(
     0,
     Math.min(topGutter, band.y, target - band.height),
@@ -53,8 +55,9 @@ export function includePinnedHeadingGutter(
     ? {
         band: { ...band, y: band.y - borrowed, height: band.height + borrowed },
         title: { ...title, y: title.y + borrowed },
+        viewportPinned: true,
       }
-    : { band, title };
+    : { band, title, viewportPinned: true };
 }
 
 type Options = {
@@ -104,23 +107,46 @@ export function fitRegisteredHeaderActionRow({
       x: rect.x - lane.x,
       y: rect.y - lane.y,
     })),
-  ].filter(
-    rect => validHeaderRect(rect) && rect.y < top + target && endY(rect) > top,
-  );
-  // Mirror logical trailing so one interval search handles both writing directions.
+  ].filter(validHeaderRect);
+  // Mirror logical trailing so each candidate uses the same interval search.
   const leading = rtl ? lane.width - insideRight : insideLeft;
-  let trailing = rtl ? lane.width - insideLeft : insideRight;
-  const intervals = blocks
-    .map(rect =>
-      rtl
-        ? { left: lane.width - endX(rect), right: lane.width - rect.x }
-        : { left: rect.x, right: endX(rect) },
-    )
-    .sort((a, b) => b.right - a.right);
-  for (const { left, right } of intervals) {
-    if (left < trailing + gap && right + gap > trailing - width)
-      trailing = Math.min(trailing, left - gap);
+  const fitAt = (rowTop: number): RegisteredHeaderActionRow | undefined => {
+    let trailing = rtl ? lane.width - insideLeft : insideRight;
+    const intervals = blocks
+      .filter(rect => rect.y < rowTop + target && endY(rect) > rowTop)
+      .map(rect =>
+        rtl
+          ? { left: lane.width - endX(rect), right: lane.width - rect.x }
+          : { left: rect.x, right: endX(rect) },
+      )
+      .sort((a, b) => b.right - a.right);
+    for (const { left, right } of intervals) {
+      if (left < trailing + gap && right + gap > trailing - width)
+        trailing = Math.min(trailing, left - gap);
+    }
+    if (trailing - width < leading) return;
+    return { start: trailing - width, top: rowTop, width };
+  };
+  const centered = fitAt(top);
+  if (centered || !receipt.viewportPinned) return centered;
+
+  // Only a physically pinned band remains clear at that window position as
+  // content moves. Collision sets change only at a block edge, so try the
+  // nearest available edge inside the same band without borrowing body space.
+  const candidates = Array.from(
+    new Set([
+      minTop,
+      maxTop,
+      ...blocks.flatMap(rect => [rect.y - target, endY(rect)]),
+    ]),
+  )
+    .filter(value => value >= minTop && value <= maxTop)
+    .sort(
+      (left, right) =>
+        Math.abs(left - top) - Math.abs(right - top) || left - right,
+    );
+  for (const candidate of candidates) {
+    const row = fitAt(candidate);
+    if (row) return row;
   }
-  if (trailing - width < leading) return;
-  return { start: trailing - width, top, width };
 }
