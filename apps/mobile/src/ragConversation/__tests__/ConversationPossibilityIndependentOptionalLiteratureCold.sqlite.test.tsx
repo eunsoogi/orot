@@ -10,7 +10,6 @@ import {
   providerSuccess,
   type LanguageModelResponse,
 } from '@orot/model-runtime';
-import { isAbsolute } from 'node:path';
 import { withReopenableDatabase } from '../../../test-support/withMigratedDatabase';
 import { window } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import {
@@ -22,6 +21,10 @@ import { ConversationScreen } from '../ConversationScreen';
 import { optionalLiteratureReportFixture } from '../testSupport/optionalLiteratureReportFixture';
 import { submitPossibilityFixture } from '../testSupport/semanticPossibilityBookmarkFixture';
 import { syntheticAbstract } from '../testSupport/syntheticLiteraturePublication';
+
+const { isAbsolute } = require('node:path') as {
+  isAbsolute(path: string): boolean;
+};
 
 jest.mock('../../storage/secureDatabase', () =>
   require('../../../test-support/secureDatabaseMock').sourcePresenceMock(),
