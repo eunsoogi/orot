@@ -3,57 +3,12 @@ import {
   printedLabelKey,
   printedLabelWords,
   printedManufacturerTitleKeys,
-  printedTitleHead,
 } from './mealMenuCatalogPrintedIdentity';
 
-const closingPair = new Map([
-  ['(', ')'],
-  ['[', ']'],
-  ['{', '}'],
-]);
-const closing = new Set(closingPair.values());
-const packageCount =
-  /\s*(?:[x×]\s*\d+|\d+\s*(?:개입|개|팩입|팩|입|봉|캔|병|포|세트|인분))\s*$/iu;
-
-/** Descriptor contents may be a whole official title, but only a single
- * balanced wrapper is eligible when there is no outside product text. */
-function catalogTitleParts(title: string) {
-  const expected: string[] = [];
-  const wrapped: string[] = [];
-  let main = '';
-  let start = 0;
-  let balanced = true;
-  for (const [offset, char] of title.split('').entries()) {
-    const next = closingPair.get(char);
-    if (next) {
-      if (!expected.length) {
-        main += ' ';
-        start = offset + 1;
-        balanced = true;
-      }
-      expected.push(next);
-    } else if (closing.has(char)) {
-      if (expected.length) {
-        if (expected.pop() !== char) balanced = false;
-        if (!expected.length && balanced)
-          wrapped.push(title.slice(start, offset));
-      }
-      if (!expected.length) main += ' ';
-    } else if (!expected.length) {
-      main += char;
-    }
-  }
-  return { main, wrapped };
-}
-
-function removePackageSyntax(title: string) {
-  let head = title.trimEnd();
-  for (let previous = ''; previous !== head;) {
-    previous = head;
-    head = printedTitleHead(head).replace(packageCount, '').trimEnd();
-  }
-  return head;
-}
+import {
+  retailTitleParts,
+  withoutRetailPackageSyntax,
+} from './mealMenuRetailIdentity';
 
 function withoutLiteralMaker(words: readonly string[], maker: string) {
   if (maker.length < 2) return words;
@@ -73,9 +28,9 @@ function canonicalProductWords(food: NutritionReferenceFood) {
   const makers = printedManufacturerTitleKeys(food.manufacturer);
   let source = food.name.normalize('NFKC');
   for (;;) {
-    const parts = catalogTitleParts(source);
+    const parts = retailTitleParts(source);
     let words: readonly string[] = printedLabelWords(
-      removePackageSyntax(parts.main),
+      withoutRetailPackageSyntax(parts.main),
     ).map(printedLabelKey);
     for (const maker of makers) {
       const subject = withoutLiteralMaker(words, maker);
