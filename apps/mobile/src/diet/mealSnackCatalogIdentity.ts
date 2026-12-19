@@ -5,6 +5,7 @@ import {
   mealProductKey,
   productLabelHintSeparator,
 } from './mealMenuCatalogLabel';
+import * as qualifier from './mealProductQualifier';
 
 type Snack = {
   readonly family: string;
@@ -18,12 +19,10 @@ const potatoChip = /^(포테도치|포테토치|포테도칩|포테토칩)/u;
 const shrimpSnack = /^(새우깡)/u;
 const original = /^(?:오리지널|오리지날|original|기본맛)$/u;
 const spicyShrimp = /^(?:매운|매운맛)$/u;
-const normalizeVariant = (family: string, variant: string) =>
-  original.test(variant)
-    ? ''
-    : family === '새우깡' && spicyShrimp.test(variant)
-      ? '매운'
-      : variant;
+function normalizeVariant(family: string, variant: string) {
+  if (original.test(variant)) return '';
+  return family === '새우깡' && spicyShrimp.test(variant) ? '매운' : variant;
+}
 
 const removeCompany = (value: string) =>
   mealProductKey(
@@ -69,8 +68,14 @@ function corroboratingSnackQualifier(family: string, qualifier: string) {
   return descriptor === '' || isSnackCategory(family, descriptor);
 }
 
-function categoryHint(name: string, brand?: string) {
-  return brand ? name + productLabelHintSeparator + brand : name;
+const categoryHint = (name: string, brand?: string) =>
+  brand ? name + productLabelHintSeparator + brand : name;
+
+function boundedHint(name: string, variant?: string, brand?: string) {
+  const result = categoryHint(variant ? name + ' ' + variant : name, brand);
+  return result.length <= MEAL_LIMITS.menuNameLength
+    ? result
+    : categoryHint(name, ambiguousProductBrand);
 }
 
 /** Preserve local-only variant evidence before admitting a repeated category. */
@@ -83,22 +88,18 @@ export function snackCategoryCatalogHint(
   if (!snack?.repeatedCategory || parts.length === 0) return;
   const variants = new Map<string, string>();
   for (const part of parts) {
-    const key = mealProductKey(part);
+    const key = qualifier.catalogQualifierProductKey(part);
     if (
       corroboratingSnackQualifier(snack.family, key) ||
       (brand && key === mealProductKey(brand))
     )
       continue;
-    if (!/^[\p{L}][\p{L}\p{N} ]{0,20}$/u.test(part))
+    if (!qualifier.isCatalogQualifierText(part))
       return categoryHint(name, ambiguousProductBrand);
     variants.set(normalizeVariant(snack.family, key), part);
   }
   if (variants.size > 1) return categoryHint(name, ambiguousProductBrand);
-  const variant = variants.values().next().value;
-  const result = categoryHint(variant ? name + ' ' + variant : name, brand);
-  return result.length <= MEAL_LIMITS.menuNameLength
-    ? result
-    : categoryHint(name, ambiguousProductBrand);
+  return boundedHint(name, variants.values().next().value, brand);
 }
 
 /** A repeated detection must not discard a flavor or forget conflicting labels. */
@@ -114,14 +115,20 @@ export function mergeRepeatedMenuCatalogHint(
     previous?.split(productLabelHintSeparator) ?? [];
   const [newName = current, newBrand] =
     next?.split(productLabelHintSeparator) ?? [];
-  if (!snack?.repeatedCategory) {
+  const oldVariant = oldName.slice(earlier.length).trim();
+  const newVariant = newName.slice(current.length).trim();
+  const marked = [oldVariant, newVariant].some(qualifier.markedMealFlavorKey);
+  if (!snack?.repeatedCategory && !marked) {
     if (!newBrand) return;
     const agreed =
       !oldBrand || mealProductKey(oldBrand) === mealProductKey(newBrand);
     return categoryHint(earlier, agreed ? newBrand : ambiguousProductBrand);
   }
-  const oldVariant = oldName.slice(earlier.length).trim();
-  const newVariant = newName.slice(current.length).trim();
+  const variantKey = (text: string) =>
+    normalizeVariant(
+      snack?.family ?? '',
+      qualifier.catalogQualifierProductKey(text),
+    );
   if (
     oldBrand === ambiguousProductBrand ||
     newBrand === ambiguousProductBrand ||
@@ -130,18 +137,10 @@ export function mergeRepeatedMenuCatalogHint(
       mealProductKey(oldBrand) !== mealProductKey(newBrand)) ||
     (oldVariant &&
       newVariant &&
-      normalizeVariant(snack.family, mealProductKey(oldVariant)) !==
-        normalizeVariant(snack.family, mealProductKey(newVariant)))
+      variantKey(oldVariant) !== variantKey(newVariant))
   )
     return categoryHint(earlier, ambiguousProductBrand);
-  const variant = oldVariant || newVariant;
-  const result = categoryHint(
-    variant ? earlier + ' ' + variant : earlier,
-    oldBrand ?? newBrand,
-  );
-  return result.length <= MEAL_LIMITS.menuNameLength
-    ? result
-    : categoryHint(earlier, ambiguousProductBrand);
+  return boundedHint(earlier, oldVariant || newVariant, oldBrand ?? newBrand);
 }
 
 function matchesSnackBrand(brand: string, family: string) {

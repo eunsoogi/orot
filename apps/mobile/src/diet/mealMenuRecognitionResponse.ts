@@ -8,6 +8,7 @@ import {
 } from './mealMenuRecognitionIdentity';
 import { productLabelHintSeparator } from './mealMenuCatalogLabel';
 import { recognizedMenuNames } from './mealRecognizedSnackAliases';
+import { catalogQualifierHints } from './mealProductQualifier';
 import {
   isPrintedMenuInitialism,
   menuDescriptionComma,
@@ -175,9 +176,7 @@ function readLine(
     return { kind: 'other' };
   if (name.length > MEAL_LIMITS.menuNameLength || name.split(' ').length > 6)
     return words > 6 ? { kind: 'prose' } : { kind: 'other' };
-  const simpleHints = hints.filter(part =>
-    /^[\p{L}][\p{L}\p{N} ]{0,20}$/u.test(part),
-  );
+  const simpleHints = catalogQualifierHints(hints);
   const hint =
     snackCategoryCatalogHint(name, brand, hints) ??
     (brand

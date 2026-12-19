@@ -4,10 +4,27 @@ import {
   productLabelHintSeparator,
 } from './mealMenuCatalogLabel';
 import { retailProductMarks } from './mealFoodProductTermEvidence';
+import { canonicalRetailTypography } from './mealMenuRetailIdentity';
 
 const original = /^(?:오리지널|오리지날|original)$/iu;
 const namedFlavor = /^([\p{L}\p{N}]{1,16})(맛|향)$/u;
 const literalQualifier = /^[\p{L}\p{N}]+(?:\s+[맛향])?$/u;
+const simpleCatalogQualifier = /^[\p{L}][\p{L}\p{N} ]{0,20}$/u;
+const markedQualifier = /^[\p{L}\p{N}]+(?:[+-][\p{L}\p{N}]+)+$/u;
+
+/** Validate the whole written modifier without treating a mark as optional.
+ * Folding is only a shape check; comparison keeps the literal marked key. */
+export function markedMealFlavorKey(value: string) {
+  const literal = canonicalRetailTypography(value).trim().toLowerCase();
+  if (literal.length > 21 || !markedQualifier.test(literal)) return;
+  return namedFlavor.test(literal.replace(/[+-]/gu, '')) ? literal : undefined;
+}
+
+export const isCatalogQualifierText = (value: string) =>
+  simpleCatalogQualifier.test(value) || Boolean(markedMealFlavorKey(value));
+
+export const catalogQualifierProductKey = (value: string) =>
+  markedMealFlavorKey(value) ?? mealProductKey(value);
 
 /** A single literal modifier is evidence, not a synthesized flavor or portion. */
 function flavorWord(word: string) {
@@ -26,7 +43,20 @@ function flavorWord(word: string) {
 
 export function isLiteralMealFlavorQualifier(value: string) {
   const normalized = value.normalize('NFKC').trim();
-  return literalQualifier.test(normalized) && Boolean(flavorWord(normalized));
+  return Boolean(
+    markedMealFlavorKey(normalized) ??
+    (literalQualifier.test(normalized) && flavorWord(normalized)),
+  );
+}
+
+/** A bracket is not authority to choose one of two different product marks. */
+export function catalogQualifierHints(parts: readonly string[]) {
+  const hints = parts.filter(isCatalogQualifierText);
+  const flavors = hints.filter(isLiteralMealFlavorQualifier);
+  return flavors.some(markedMealFlavorKey) &&
+    new Set(flavors.map(catalogQualifierProductKey)).size > 1
+    ? hints.filter(part => !isLiteralMealFlavorQualifier(part))
+    : hints;
 }
 
 export function literalMealFlavorQuery(name: string, hint?: string) {
@@ -121,6 +151,12 @@ export function disagreesWithObservedMealFlavor(
     key: mealProductKey(text),
     words: text.normalize('NFKC').match(/[\p{L}\p{N}]+/gu) ?? [],
   });
+  const marked = (value: string) =>
+    (value.normalize('NFKC').match(/[\p{L}\p{N}+\-‐‑−]+/gu) ?? [])
+      .map(markedMealFlavorKey)
+      .filter(Boolean);
+  if (JSON.stringify(marked(observed)) !== JSON.stringify(marked(reference)))
+    return true;
   const wanted = shape(observed);
   const offered = shape(reference);
   if (

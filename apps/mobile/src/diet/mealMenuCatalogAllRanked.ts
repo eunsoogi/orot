@@ -37,6 +37,7 @@ import {
 import {
   disagreesWithObservedMealFlavor,
   literalMealFlavorQuery,
+  markedMealFlavorKey,
 } from './mealProductQualifier';
 import { ownedPrintedSpellingTitle } from './mealOwnedPrintedTitle';
 import { sharePrintedCatalogReads } from './mealMenuCatalogPrintedIdentity';
@@ -145,7 +146,15 @@ export async function resolveRankedMealMenu(
       }
       continue;
     }
-    if (selected.status !== 'match') continue;
+    if (selected.status !== 'match') {
+      // An empty local lookup cannot erase a complete observed marked flavor.
+      const modifier = literal.slice(name.length).trim();
+      if (markedMealFlavorKey(modifier)) {
+        const observed = MealMenuItemSchema.safeParse(manualMenuItem(literal));
+        if (observed.success) matched.set(key, observed.data);
+      }
+      continue;
+    }
     // Like explicit selection, keep the exact source reference even if every
     // nutrient is unreported. Schema-invalid source rows are never saved.
     const snapshot = MealMenuItemSchema.safeParse(
