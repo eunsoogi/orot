@@ -51,7 +51,7 @@ export async function generateDailyReportWithCalendar(
     let selected = await providerSelection();
     if (request.signal.aborted || selected.status === 'cancelled')
       return fail('cancelled');
-    if (selected.status !== 'ready') return fail('provider_unavailable');
+    if (selected.status !== 'ready') return fail(selected.code);
     const preparedSelection = selected;
     let snapshot: Awaited<ReturnType<typeof readInitial>>;
     let prepared: Awaited<ReturnType<typeof prepareDailyReportFacts>>;

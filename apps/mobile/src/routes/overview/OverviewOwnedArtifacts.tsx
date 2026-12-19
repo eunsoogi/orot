@@ -32,6 +32,7 @@ import { useConversationSessions } from '../../ragConversation/ConversationSessi
 import { useOverviewSavedVisitPreviewState } from './useOverviewSavedVisitPreview';
 import { useOverviewDailyShell } from './dailyShellRegistration';
 import { useOverviewDailyReportArtifact } from './useOverviewDailyReportArtifact';
+import { useOverviewReportLease } from './useOverviewReportLease';
 const OverviewOwnedTemplates = createContext<{
   daily?: ReactElement;
   summary?: ReactElement;
@@ -140,8 +141,7 @@ export function OverviewOwnedArtifacts({
   );
   const active = reportOwner.active;
   const runtimeActive = useAppRuntimeActive();
-  // The startup preview stays until the live widget settles, whichever
-  // conversation the live store attaches.
+  useOverviewReportLease(store, active && runtimeActive, actionsCurrent);
   const startup = useStartupOverviewReportViews();
   const health = useOverviewOwnedHealthWidgets({
     ...reportOwner,

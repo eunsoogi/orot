@@ -7,9 +7,11 @@ import {
 } from './conversationWarmDispatchReservation';
 import { isWarmConversationSender } from './warmConversationSender';
 import {
-  appendPlainHistoryToSender,
-  type PlainHistoryPlan,
-} from './plainConversationSendContext';
+  carryReportConversationLease,
+  needsReportConversationLease,
+} from './reportConversationSender';
+import { appendPlainHistoryToSender } from './plainConversationSendContext';
+import type { ConversationDispatchPreflight } from './conversationSendPreflight';
 import { markConversationInput } from '../providers/conversationInputDiagnostic';
 import { reserveQuickChoice } from './conversationQuickChoicePreview';
 import { t } from '../i18n';
@@ -21,7 +23,6 @@ import type {
   ConversationSender,
   ConversationSessionOptions,
 } from './conversationSessionTypes';
-/** Preflight belongs to the same cancellable request as model dispatch, including voice-owned turns. */
 export function conversationDispatch(input: {
   requests: ReturnType<typeof createConversationSessionRequests>;
   photoDrafts: ReturnType<typeof createConversationPhotoImport>;
@@ -42,11 +43,7 @@ export function conversationDispatch(input: {
     sender: ConversationSender,
     warm?: WarmConversationPreparation,
   ) => ConversationSender;
-  beforeSend?: (
-    id: number,
-    signal: AbortSignal,
-    allowWarm: boolean,
-  ) => Promise<boolean | PlainHistoryPlan | WarmConversationPreparation>;
+  beforeSend?: ConversationDispatchPreflight;
 }) {
   const execution = input.options?.execution;
   const preparing = new Map<number, AbortController>();
@@ -108,7 +105,6 @@ export function conversationDispatch(input: {
       cancelPreparation(id);
       return true;
     });
-    // Publish preparation before protected reads, without inventing a model message.
     let release!: () => void;
     const cancelled = new Promise<false>(resolve => {
       release = () => resolve(false);
@@ -122,7 +118,6 @@ export function conversationDispatch(input: {
       once: true,
     });
     try {
-      // The preview is the user's own accepted prompt, with no delivery claim.
       input.update(id, {
         preparingSend: true,
         error: '',
@@ -133,9 +128,10 @@ export function conversationDispatch(input: {
       });
       markConversationInput('conversation_send_preparing');
       if (!current()) return;
+      const report = needsReportConversationLease(sender);
       const prepare = (allowWarm: boolean) =>
         Promise.race([
-          input.beforeSend?.(id, controller.signal, allowWarm) ??
+          input.beforeSend?.(id, controller.signal, allowWarm, report) ??
             Promise.resolve(true),
           cancelled,
         ]);
@@ -159,15 +155,12 @@ export function conversationDispatch(input: {
       if (planned?.stopWatching) stopWatchingSelection = planned.stopWatching;
       let ready = await prepare(allowWarm);
       if (!ready || !current()) return;
-      // Only a certified short-lease failure may fall back to the original foreground path.
       if (early && (await early.started) !== 'short-lease-admitted') {
         if (execution?.currentPhase?.() !== 'active' || !current()) return;
         early = undefined;
       }
       let warm =
         typeof ready === 'object' && 'kind' in ready ? ready : undefined;
-      // A queued picker can change the scope while text-only local proof waits.
-      // Discard that proof and re-enter the original strict model path first.
       if (warm && hasPhoto() && current()) {
         warm = undefined;
         closeReservation();
@@ -244,7 +237,12 @@ export function conversationDispatch(input: {
           : (input.options?.retention ?? input.retention),
         sender,
         start: (ownedSender, registerOwner) =>
-          send(id, ownedSender, prompt, registerOwner),
+          send(
+            id,
+            carryReportConversationLease(sender, ownedSender),
+            prompt,
+            registerOwner,
+          ),
       }),
   };
 }

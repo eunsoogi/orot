@@ -167,8 +167,16 @@ export function createDailyReportFeature(
                 },
                 createRunId:
                   dependencies.createOperationRunId ?? operationRunId,
-                resolveSelected: () =>
-                  resolveSelectedAiProvider(dependencies.selectedAi),
+                resolveSelected: (selectionSignal, isCurrent) =>
+                  resolveSelectedAiProvider(
+                    dependencies.selectedAi,
+                    undefined,
+                    {
+                      kind: 'report',
+                      signal: selectionSignal,
+                      isCurrent,
+                    },
+                  ),
                 captureSelectionCurrent: dependencies.selectedAi
                   ? undefined
                   : () => {

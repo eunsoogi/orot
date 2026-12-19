@@ -24,6 +24,7 @@ import {
   type HealthPatternWindowWeeks,
 } from './healthPatternScreenTypes';
 import { useHealthPatternScreen } from './useHealthPatternScreen';
+import { reportModelSelectionFailure } from '../../aiFeatures/integration/reportModelSelectionFailure';
 
 const messages = {
   'non-comparable': 'healthPatterns.nonComparable',
@@ -177,7 +178,11 @@ export function OverviewHealthPatternContent({
             </Text>
           ) : null}
           {notice ? (
-            <Text accessibilityLiveRegion="polite">{t(messages[notice])}</Text>
+            <Text accessibilityLiveRegion="polite">
+              {(notice.status === 'model-unavailable'
+                ? reportModelSelectionFailure(notice.providerErrorCode)
+                : undefined) ?? t(messages[notice.status])}
+            </Text>
           ) : null}
         </View>
       ) : (

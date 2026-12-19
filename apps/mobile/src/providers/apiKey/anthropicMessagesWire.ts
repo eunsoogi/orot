@@ -56,6 +56,13 @@ export const anthropicMessagesWire: ApiKeyWireFormat = {
       headers: headers(apiKey),
     };
   },
+  reportModelRequest(apiKey, modelId) {
+    return {
+      url: `${baseUrl}/models/${encodeURIComponent(modelId)}`,
+      method: 'GET',
+      headers: headers(apiKey),
+    };
+  },
   parseModels: parseAnthropicCatalogPage,
   generateRequest(apiKey, modelId, request) {
     return {

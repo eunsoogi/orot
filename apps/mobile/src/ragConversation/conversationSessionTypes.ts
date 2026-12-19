@@ -38,6 +38,7 @@ export interface ConversationSessionOptions {
     model: { providerId: string; modelId: string };
     selectionCurrent?: () => boolean;
   }>;
+  readonly continuousReportSession?: ConversationSessionOptions['continuousSession'];
   readonly prepareSavedHistoryRetry?: import('./canonicalHistoryRetry').PrepareSavedHistoryRetry;
   /** A synchronous local owner witness, never permission to dispatch inference. */
   readonly captureWarmExecution?: (lease: {
@@ -175,7 +176,6 @@ export type PendingTurn = {
   coldStopping?: boolean;
   readonly stopCold?: () => void;
 };
-
 export type ConversationSender = (
   question: string,
   history: readonly RagConversationMessage[],

@@ -26,13 +26,13 @@ import { captureOverviewDailyReportProtection } from '../../ragConversation/conv
 export function createRagConversationService(
   deps: RagConversationServiceDependencies,
 ) {
-  const { loadLocalData, selectedAi, registry } = deps;
+  const { loadLocalData, registry } = deps;
   async function sendRagMessage(
     question: string,
     previousMessages: readonly RagConversationMessage[],
     parentSignal?: AbortSignal,
     observer?: import('../../ragConversation/service').RagConversationObserver,
-    entryContext?: ConversationEntryContext,
+    entry?: ConversationEntryContext,
   ): Promise<import('../../ragConversation/service').RagConversationOutcome> {
     const request = question.trim();
     const photo = background.photo(observer);
@@ -46,9 +46,10 @@ export function createRagConversationService(
     let stage: 'selection' | 'data' | 'workflow' = 'data';
     try {
       const target = await targets.resolveConversationTargets({
-        ...deps,
+        loadLocalData,
         resolveDailyReport: deps.resolveDailyReport,
-        context: entryContext,
+        registry,
+        context: entry,
         signal,
       });
       if (target.failure)
@@ -70,13 +71,11 @@ export function createRagConversationService(
         if (early) return early;
       }
       stage = 'selection';
-      const selected = await voiceSelection.resolveConversationSelection(
-        observer,
-        selectedAi,
-        { entry: entryContext, signal: parentSignal },
-      );
+      const owner = { entry, observer, parentSignal, hasPhoto: !!photo };
+      const model = await voiceSelection.resolveRagModel(deps, signal, owner);
+      const { selected, selectedAi } = model;
       if (!selected) return { status: 'failure', kind: 'consent_required' };
-      const scope = { current: report?.isCurrent, entryContext };
+      const scope = { current: report?.isCurrent, entryContext: entry };
       opening = start(selected, request, observer, consent, signal, scope);
       stage = 'data';
       const data =
@@ -100,7 +99,7 @@ export function createRagConversationService(
           signal,
         },
         report,
-        { entry: entryContext, hasPhoto: !!photo, question: request },
+        { entry, hasPhoto: !!photo, question: request },
         selected,
       );
       const prepared =
@@ -120,7 +119,7 @@ export function createRagConversationService(
         observer,
         runId: deps.createOperationRunId?.() ?? operationRunId(),
         question: request,
-        entryIntent: entryContext?.intent,
+        entryIntent: entry?.intent,
         signal,
         continuation: await continuationFor(
           observer,
@@ -129,7 +128,7 @@ export function createRagConversationService(
           { registry, tracker: researchInputs, external, signal },
           () => ({
             history,
-            entryContext,
+            entryContext: entry,
             reportReferences: report?.items ?? [],
             localRetrievalFailed: bundle.localRetrievalFailed(),
             ...bundle.generated.coldPaging(),
@@ -164,7 +163,7 @@ export function createRagConversationService(
         ...(photo ? { submittedInput: photo.submitted } : {}),
         providerId: selected.provider.id,
         modelId: selected.modelId,
-        entryContext,
+        entryContext: entry,
         ...run.conversationRetentionHistoryOptions(history),
         signal,
       });
@@ -182,11 +181,11 @@ export function createRagConversationService(
         observer,
         question: request,
         history,
-        remoteMemory: !searchPlan.literatureOnly && (entryContext ?? true),
+        remoteMemory: !searchPlan.literatureOnly && (entry ?? true),
       });
       const main = overviewRunner(deps, selected, signal, {
         observer,
-        entryContext,
+        entryContext: entry,
         parentSignal,
         enteredWithHistory: previousMessages.length > 0,
         hasHealthWindow: typeof data.resolveHealthContextWindow === 'function',
@@ -197,7 +196,7 @@ export function createRagConversationService(
           onInitialSearchStatus: searchPlan.onInitialSearchStatus,
           question: request,
           photoEvidence,
-          entryContext,
+          entryContext: entry,
           inputOrigin: observer?.inputOrigin,
           analysisSelection: selected,
           targetVisitEvidence: target.evidence,
@@ -222,7 +221,7 @@ export function createRagConversationService(
           Boolean(report || photo) || historyHasDurableContext(history),
           registry,
           { providerId: selected.provider.id, modelId: selected.modelId },
-          run.modelCheckpointScope(signal, deps.consent, entryContext, photo),
+          run.modelCheckpointScope(signal, deps.consent, entry, photo),
         ),
       ).finally(mutation.disposeAnswerMemory);
       return await finish.finishConversationWorkflow({

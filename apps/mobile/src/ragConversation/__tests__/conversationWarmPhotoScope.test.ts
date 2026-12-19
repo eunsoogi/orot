@@ -24,7 +24,7 @@ test.each([false, true])(
       releaseStrict = resolve;
     });
     const beforeSend = jest.fn(
-      (_id: number, _signal: AbortSignal, warm: boolean) => {
+      (_id: number, _signal: AbortSignal, warm?: boolean) => {
         if (warm) return begin;
         reachedStrict();
         return strict;
