@@ -1,8 +1,8 @@
+import { visibleSummary } from '../storage/symptomSummaryQuarantine';
 import {
   dailyReportHistoricalBodies,
   historicalDailyBodyVisible,
-} from '../storage/dailyReportHistoricalBody';
-import { visibleSummary } from '../storage/symptomSummaryQuarantine';
+} from '../storage/dailyReportHistoricalBodyQuery';
 import { summaryCatalogRevisions } from '../storage/summaryCatalogRevisions';
 
 export const summaryPresentation =
@@ -83,21 +83,19 @@ export function summaryCatalogProjection(
         AND EXISTS (SELECT 1 FROM standalone_summary_body_receipts b WHERE b.summary_id=r.id AND b.source_revision=1)
         AND (${visibleSummary})`
       : '0';
-  // Only the full archive may recognize a prospective protected supersession receipt.
-  // Do not read that table or change the indexed Recent feed projection.
-  const readableDailyHistory =
+  // Full Records alone can re-open an exact, prospectively retained run.
+  // Keep the active-only ordinary and indexed Recent projections unchanged.
+  const readableBody =
     !feed &&
     !indexed &&
     daily &&
     versioned &&
+    summaryGuardTables &&
+    tables.has('conversation_invalid_summaries') &&
     tables.has(dailyReportHistoricalBodies) &&
-    tables.has('health_context_generation') &&
-    summaryGuardTables
-      ? `d.run_id IS NOT NULL AND (${historicalDailyBodyVisible}) AND (${visibleSummary})`
-      : undefined;
-  const readableBody = readableDailyHistory
-    ? `(${readableHistory}) OR (${readableDailyHistory})`
-    : readableHistory;
+    tables.has('health_context_generation')
+      ? `(${readableHistory}) OR (d.run_id IS NOT NULL AND (${historicalDailyBodyVisible}) AND (${visibleSummary}))`
+      : readableHistory;
   return `SELECT 'summary:'||r.id AS key,r.id,'summary' AS origin,
     ${indexed ? 'r.rank AS rank,' : ''}
     CASE ${daily ? "WHEN d.run_id IS NOT NULL THEN 'daily_report'" : ''}

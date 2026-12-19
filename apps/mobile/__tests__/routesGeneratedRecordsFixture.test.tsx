@@ -14,25 +14,12 @@ import { createLocalHealthEvidenceRepository } from '../src/healthEvidence/local
 import { createSymptomSummaryStorage } from '../src/storage/symptomSummaryStorage';
 import { createSummaryArtifactDiscovery } from '../src/aiFeatures/integration/summaryArtifactDiscovery';
 import type { AiFeatureLocalData } from '../src/aiFeatures/integration/localData';
-import { currentCanonicalEvidenceOwner } from '../src/storage/canonicalEvidenceOwner';
-import { isCurrentLocalRecordRepository } from '../src/storage/secureDatabase';
-
-jest.mock('../src/storage/canonicalEvidenceOwner');
-jest.mock('../src/storage/secureDatabase', () =>
-  require('../test-support/secureDatabaseMock').secureDatabaseMock(
-    'isCurrentLocalRecordRepository',
-  ),
-);
 
 test('real writers retain four readable generated outputs and a source-backed appointment question; deletion stays strict', async () => {
   const f = openSqliteTestDatabase(':memory:');
   try {
     await runMigrations(f.database);
     const records = createRecordRepository(f.database);
-    jest.mocked(currentCanonicalEvidenceOwner).mockReturnValue(f.database);
-    jest
-      .mocked(isCurrentLocalRecordRepository)
-      .mockImplementation(candidate => candidate === records);
     await seedRoutesGeneratedRecords(f.database, records);
     const data: AiFeatureLocalData = {
       ...createLocalEvidenceData(f.database),
@@ -156,8 +143,6 @@ test('real writers retain four readable generated outputs and a source-backed ap
       ).resolves.toBeNull();
     }
   } finally {
-    jest.mocked(currentCanonicalEvidenceOwner).mockReset();
-    jest.mocked(isCurrentLocalRecordRepository).mockReset();
     f.close();
   }
 });

@@ -1,12 +1,14 @@
 import type { DailyReportContext } from '@orot/domain';
 import type { SqlExecutor } from '@orot/storage';
 import { dailyReportSupplementSources } from '../aiFeatures/integration/dailyReportSupplement';
+import {
+  dailyReportHistoricalBodies,
+  historicalDailyBodyVisible,
+} from './dailyReportHistoricalBodyQuery';
 import { decodeSavedDailyReport } from './dailyReportSavedDecode';
 import type { DailyReportLineage } from './dailyReportStorageTypes';
 import { summaryCatalogRevisions } from './summaryCatalogRevisions';
 import { visibleSummary } from './symptomSummaryQuarantine';
-
-export const dailyReportHistoricalBodies = 'daily_report_historical_bodies';
 
 export async function setupDailyReportHistoricalBodies(tx: SqlExecutor) {
   await tx.execute(`CREATE TABLE IF NOT EXISTS ${dailyReportHistoricalBodies} (
@@ -15,23 +17,25 @@ export async function setupDailyReportHistoricalBodies(tx: SqlExecutor) {
     revision INTEGER NOT NULL,
     body_revision INTEGER NOT NULL,
     deletion_generation INTEGER NOT NULL,
-    successor_run_id TEXT
+    successor_run_id TEXT,
+    successor_body_revision INTEGER
   ) WITHOUT ROWID`);
+  // A destroyed endpoint is never reconstructed from a newer row or from a receipt.
   await tx.execute(`CREATE TRIGGER IF NOT EXISTS daily_historical_body_deleted
     AFTER DELETE ON symptom_summary_runs BEGIN
-    DELETE FROM ${dailyReportHistoricalBodies} WHERE run_id = OLD.id;
+    DELETE FROM ${dailyReportHistoricalBodies} WHERE run_id=OLD.id OR successor_run_id=OLD.id;
   END`);
-  // An explicit post-supersession invalidation uses an UPSERT update. That
-  // single statement must retire the receipt without clearing ancestry.
-  await tx.execute(`CREATE TRIGGER IF NOT EXISTS daily_historical_body_revalidated_invalid
+  // The explicit invalidation command UPSERTs the ancestry marker. Ordinary
+  // supersession still inserts it once and does not use this UPDATE path.
+  await tx.execute(`CREATE TRIGGER IF NOT EXISTS daily_historical_body_invalidated
     AFTER UPDATE ON conversation_invalid_summaries BEGIN
-    DELETE FROM ${dailyReportHistoricalBodies} WHERE run_id IN (OLD.id, NEW.id);
+    DELETE FROM ${dailyReportHistoricalBodies}
+      WHERE run_id IN (OLD.id,NEW.id) OR successor_run_id IN (OLD.id,NEW.id);
   END`);
 }
 
-/** Conservative first scope: retain only newly committed, full snapshots of
- * exact local measurement rows. Never infer absent Calendar/photo/meal/etc.
- * authority from a citation or from an old run's stored schema version. */
+/** Only the exact closed dispatch plus canonical save authorizes receipt
+ * issuance. A mixed, incomplete or historical lineage grants nothing. */
 export async function recordDailyHistoricalBody({
   tx,
   runId,
@@ -67,14 +71,6 @@ export async function recordDailyHistoricalBody({
   );
 }
 
-export async function historicalDailyBodyTableExists(tx: SqlExecutor) {
-  const { rows } = await tx.execute(
-    "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
-    [dailyReportHistoricalBodies],
-  );
-  return rows.length === 1;
-}
-
 export async function recordDailyBodySupersession(
   tx: SqlExecutor,
   prior: string,
@@ -82,35 +78,43 @@ export async function recordDailyBodySupersession(
   identity: string,
   priorRevision: number,
 ) {
-  // Source or payload invalidation before replacement is not supersession.
+  // Both peers must already have canonically committed closed inputs inside
+  // this transaction, with the same identity and the immediate succession.
+  const { rows } = await tx.execute(
+    `SELECT v.revision FROM ${dailyReportHistoricalBodies} n
+      JOIN ${summaryCatalogRevisions} v ON v.summary_id=n.run_id AND v.revision=n.body_revision
+      WHERE n.run_id=? AND n.identity_key=? AND n.revision=? AND n.successor_run_id IS NULL
+        AND n.deletion_generation=(SELECT deletions FROM health_context_generation WHERE singleton=1)`,
+    [successor, identity, priorRevision + 1],
+  );
+  const stamp = rows[0]?.revision;
+  if (typeof stamp !== 'number') return;
   await tx.execute(
-    `UPDATE ${dailyReportHistoricalBodies} SET successor_run_id=?
+    `UPDATE ${dailyReportHistoricalBodies} SET successor_run_id=?, successor_body_revision=?
     WHERE run_id=? AND identity_key=? AND revision=? AND successor_run_id IS NULL
     AND NOT EXISTS (SELECT 1 FROM conversation_invalid_summaries WHERE id=?)
     AND EXISTS (SELECT 1 FROM ${summaryCatalogRevisions} v
       WHERE v.summary_id=run_id AND v.revision=body_revision)
     AND deletion_generation=(SELECT deletions FROM health_context_generation WHERE singleton=1)`,
-    [successor, prior, identity, priorRevision, prior],
+    [successor, stamp, prior, identity, priorRevision, prior],
   );
 }
-
-/** Both listing and exact display use the same positive receipt. A mutation
- * ledger generation or revision never gets re-attested on read. */
-export const historicalDailyBodyVisible = `EXISTS (
-  SELECT 1 FROM ${dailyReportHistoricalBodies} b
-  JOIN ${summaryCatalogRevisions} v ON v.summary_id=b.run_id AND v.revision=b.body_revision
-  JOIN daily_report_revisions n ON n.run_id=b.successor_run_id AND n.identity_key=b.identity_key AND n.revision=b.revision+1
-  JOIN health_context_generation g ON g.singleton=1 AND g.deletions=b.deletion_generation
-  WHERE b.run_id=r.id AND b.identity_key=d.identity_key AND b.revision=d.revision
-)`;
 
 export async function readHistoricalDailyBody(
   tx: SqlExecutor,
   identity: { readonly id: string; readonly createdAt: string },
   current: () => boolean,
 ) {
-  if (!current() || !(await historicalDailyBodyTableExists(tx)) || !current())
-    return null;
+  if (!current()) return null;
+  const installed = await tx.execute(
+    "SELECT name FROM sqlite_master WHERE type='table' AND name IN (?,?,?)",
+    [
+      dailyReportHistoricalBodies,
+      'health_context_generation',
+      'conversation_invalid_summaries',
+    ],
+  );
+  if (!current() || installed.rows.length !== 3) return null;
   const row = (
     await tx.execute(
       `SELECT r.result_json, d.identity_key, d.revision

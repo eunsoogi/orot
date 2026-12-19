@@ -1,9 +1,5 @@
 import { createNativeProtectedDataWitness } from '../../storage/nativeProtectedData';
-import {
-  readMealCitationFact,
-  readMealPeriod,
-  type SqlDatabase,
-} from '@orot/storage';
+import { readMealPeriod } from '@orot/storage';
 import type { VisitQuestionConversationSource } from '@orot/domain';
 import { fingerprint } from '../../aiFeatures/integration/evidenceUtils';
 import { mealModelFact } from '../../healthEvidence/mealRecordEvidence';
@@ -88,29 +84,24 @@ async function current(
 export async function readConversationEvidenceSource(
   source: VisitQuestionConversationSource,
   signal: AbortSignal,
-  savedDisplay?: {
-    readonly database: SqlDatabase;
-    readonly current: () => boolean;
-  },
 ): Promise<
   import('../../aiFeatures/integration/evidenceSourceDocument').EvidenceSourceReadResult
 > {
-  const owned = () => !signal.aborted && savedDisplay?.current() !== false;
-  if (!owned()) return { status: 'unavailable' };
   if (source.kind === 'conversation_photo') {
-    const held = await reviewPhoto(source, owned).catch(() => undefined);
-    if (!owned()) return { status: 'unavailable' };
+    const held = await reviewPhoto(source, () => !signal.aborted).catch(
+      () => undefined,
+    );
+    if (signal.aborted) return { status: 'unavailable' };
     if (!held) return { status: 'missing' };
     const { photoIndex, review, target } = held;
-    const ownerCurrent = () => owned() && review.owned();
     return {
       status: 'available',
-      retainedSourceCurrent: ownerCurrent,
+      retainedSourceCurrent: review.owned,
       document: {
         sourceKind: 'conversation_evidence',
         source,
         photo: {
-          current: ownerCurrent,
+          current: review.owned,
           subscribe: review.subscribe,
           async read(imageSignal) {
             const protection = createNativeProtectedDataWitness();
@@ -122,7 +113,7 @@ export async function readConversationEvidenceSource(
             const active = () =>
               !interrupted &&
               !imageSignal.aborted &&
-              ownerCurrent() &&
+              review.owned() &&
               protection.isForeground();
             try {
               if (!active() || !(await protection.confirmAvailable())) return;
@@ -143,14 +134,8 @@ export async function readConversationEvidenceSource(
       },
     };
   }
-  // A saved display opens the same extant meal by ID even after a time or
-  // menu edit. Model reuse still checks the original instant and revision.
-  const fact = savedDisplay
-    ? await readMealCitationFact(savedDisplay.database, source.id)
-        .then(meal => (meal ? mealModelFact(meal) : undefined))
-        .catch(() => 'unavailable' as const)
-    : await current(source);
-  if (!owned() || fact === 'unavailable') return { status: 'unavailable' };
+  const fact = await current(source);
+  if (signal.aborted) return { status: 'unavailable' };
   if (fact === undefined) return { status: 'missing' };
   return {
     status: 'available',

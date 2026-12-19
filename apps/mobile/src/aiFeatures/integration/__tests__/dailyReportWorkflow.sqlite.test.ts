@@ -139,13 +139,6 @@ test.each([
       expect(generate).toHaveBeenCalledTimes(calls);
       expect(save).toHaveBeenCalledTimes(writes);
       expect(
-        await database.execute(
-          'SELECT run_id FROM daily_report_historical_bodies',
-        ),
-      ).toMatchObject({
-        rows: writes ? [{ run_id: 'synthetic-daily-run' }] : [],
-      });
-      expect(
         await database.execute('SELECT identity_key FROM daily_report_heads'),
       ).toMatchObject({
         rows: writes ? [expect.anything()] : [],

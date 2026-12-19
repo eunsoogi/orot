@@ -40,14 +40,9 @@ const reference = {
 } as const;
 
 const imageId = 'ai-feature-source-conversation-photo';
-test.each([
-  [true, 'live'],
-  [false, 'live'],
-  [true, 'saved'],
-  [false, 'saved'],
-] as const)(
-  'the owned source reads the selected photo only when unlocked=%s, context=%s',
-  async (unlocked, context) => {
+test.each([true, false])(
+  'only an unlocked owned source detail reads the selected stored photo (%s)',
+  async unlocked => {
     const fixture = await openPhotoAnalysis();
     let available = unlocked;
     const losses = new Set<() => void>();
@@ -64,23 +59,19 @@ test.each([
     });
     try {
       await fixture.add('3', [firstJPEG, secondJPEG], 2);
-      const savedDisplay =
-        context === 'saved'
-          ? { database: fixture.archive, current: () => true }
-          : undefined;
       const initial = await readConversationEvidenceSource(
         source,
         new AbortController().signal,
-        savedDisplay,
       );
       expect(initial.status).toBe('available');
       expect(fixture.read).not.toHaveBeenCalled();
+
       const rendered = await render(
         <EvidenceSourceDetailScreen
           sheet
           reference={reference}
           readSource={(_reference, signal) =>
-            readConversationEvidenceSource(source, signal, savedDisplay)
+            readConversationEvidenceSource(source, signal)
           }
           onBack={jest.fn()}
         />,
@@ -120,7 +111,6 @@ test.each([
             await readConversationEvidenceSource(
               source,
               new AbortController().signal,
-              savedDisplay,
             )
           ).status,
         ).toBe('missing');

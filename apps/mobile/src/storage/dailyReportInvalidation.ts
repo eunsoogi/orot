@@ -52,20 +52,23 @@ export function dailyReportCalendarInvalidated(
   return status === 'invalid';
 }
 
-/** Explicit invalidation retires the display receipt even if an older
- * supersession has already written the ancestry tombstone. */
-export async function invalidateDailyReportRun(tx: SqlExecutor, runId: string) {
+/** The first branch makes the ancestry marker if needed. The second always
+ * updates that exact marker once, even on first invalidation, to atomically
+ * retire its historical receipt and any predecessor bound to it. Regular
+ * supersession only inserts the marker and never takes this retirement path. */
+export async function retireDailyReportRun(tx: SqlExecutor, runId: string) {
   await tx.execute(
-    'INSERT INTO conversation_invalid_summaries (id) VALUES (?) ON CONFLICT(id) DO UPDATE SET id=excluded.id',
-    [runId],
+    `INSERT INTO conversation_invalid_summaries (id)
+     SELECT ? WHERE NOT EXISTS (SELECT 1 FROM conversation_invalid_summaries WHERE id=?)
+     UNION ALL SELECT ?
+     ON CONFLICT(id) DO UPDATE SET id=excluded.id`,
+    [runId, runId, runId],
   );
 }
 
-/** The supersession writer proves its own receipt before using this same ancestry fence. */
-export async function writeDailyReportInvalidation(
-  tx: SqlExecutor,
-  runId: string,
-) {
+/** Generic freshness or succession fences live reuse and descendants. It is
+ * not proof of an explicit display withdrawal. */
+export async function invalidateDailyReportRun(tx: SqlExecutor, runId: string) {
   await tx.execute(
     'INSERT INTO conversation_invalid_summaries (id) SELECT ? WHERE NOT EXISTS (SELECT 1 FROM conversation_invalid_summaries WHERE id = ?)',
     [runId, runId],

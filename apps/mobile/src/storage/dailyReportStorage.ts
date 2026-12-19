@@ -17,6 +17,7 @@ import {
   dailyReportCalendarInvalidated,
   invalidateDailyReportRun,
   invalidDailyReportStatus,
+  retireDailyReportRun,
 } from './dailyReportInvalidation';
 import type { DailyReportContext } from '@orot/domain';
 import { writeDailyReportRevision } from './dailyReportRevisionWrite';
@@ -232,7 +233,7 @@ export function createDailyReportStorage(
    * lookup reads it as stale and shows no report body. */
   async function invalidate(runId: string) {
     await ensure();
-    await invalidateDailyReportRun(database, runId);
+    await retireDailyReportRun(database, runId);
   }
   return { lookup, save, invalidate };
 }

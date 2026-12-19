@@ -5,9 +5,9 @@ import { setupLegacySummaryPeriodQuarantine } from './legacySummaryPeriodQuarant
 import { setupSummaryPeriods } from './symptomSummaryPeriods';
 import { memoryContentChangedPredicate } from './memoryContentChange';
 import { setupSummaryParentMutationGuards } from './summaryParentMutationGuards';
+import { setupDailyReportHistoricalBodies } from './dailyReportHistoricalBody';
 import { setupResearchArtifactGuards } from './researchArtifactGuards';
 import { setupResearchInputGuards } from './researchInputGuards';
-import { setupDailyReportHistoricalBodies } from './dailyReportHistoricalBody';
 import { completeSummaryDeletion } from './summaryDeletionPolicy';
 
 /** Install Summary's owned dependency guards within the caller's transaction. */

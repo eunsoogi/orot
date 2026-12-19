@@ -1,5 +1,5 @@
-import type { DailyReportHistoricalDisplayProof } from './dailyReportHistoricalDisplayProof';
 import type { DailyReportContext } from '@orot/domain';
+import type { DailyReportHistoricalDisplayProof } from './dailyReportHistoricalDisplayProof';
 import type { DailyReportSaveStatus } from './dailyReportSaveCancellation';
 import type { RecordKind, SqlExecutor } from '@orot/storage';
 import type { validateDailyReportCompletion } from './dailyReportValidation';

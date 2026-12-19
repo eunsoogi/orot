@@ -1,7 +1,6 @@
 import type { VisitQuestion } from '@orot/domain';
 import type { EvidenceItem } from '@orot/agent-runtime';
 import type { AiFeatureLocalData } from './localData';
-import type { SavedVisitSourceData } from './savedVisitQuestionSourcePorts';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import type { EvidenceSourceReadResult } from './evidenceSourceDocument';
 import { restoreConversationParentSource } from './restoreConversationParentSource';
@@ -66,28 +65,22 @@ function savedGeneratedReference(source: Source) {
  * caller from stored metadata. */
 export function registerSavedGeneratedSources(
   sources: NonNullable<VisitQuestion['generatedArtifactSources']>,
-  sourceData: AiFeatureLocalData | SavedVisitSourceData | undefined,
+  data: AiFeatureLocalData | undefined,
   registry: LocalEvidenceReferenceRegistry,
 ): EvidenceItem[] {
   return sources.map(source => {
+    const current = async (signal: AbortSignal, mode?: 'saved-source') => {
+      if (!data || signal.aborted) return null;
+      return (await restore(source, data, registry, signal, mode)) ?? null;
+    };
     const readSource = async (
       signal: AbortSignal,
       mode?: 'saved-source',
     ): Promise<EvidenceSourceReadResult> => {
       try {
-        if (!sourceData) return { status: 'unavailable' };
-        if (signal.aborted) return { status: 'changed' };
-        const read = async (
-          data: AiFeatureLocalData,
-        ): Promise<EvidenceSourceReadResult> => {
-          const restored = await restore(source, data, registry, signal, mode);
-          return restored
-            ? registry.readSource(restored.reference, signal, mode)
-            : { status: 'changed' };
-        };
-        return await ('run' in sourceData
-          ? sourceData.run(signal, read)
-          : read(sourceData));
+        const restored = await current(signal, mode);
+        if (!restored) return { status: data ? 'changed' : 'unavailable' };
+        return await registry.readSource(restored.reference, signal, mode);
       } catch {
         return { status: 'unavailable' };
       }
