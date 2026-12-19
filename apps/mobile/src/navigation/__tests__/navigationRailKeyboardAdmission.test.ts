@@ -85,3 +85,31 @@ test('a tight mixed group keeps both real actions via the existing tab and Back 
   expect(keyboardTight.pageDock.capacity).toBe(2);
   expect(keyboardTight.keyboardSuspended).toBe(false);
 });
+
+test('keeps a bottom rail exclusion that extends further up than the keyboard', () => {
+  const physical = {
+    placement: 'right',
+    physicalRail: true,
+    reservedRightWidth: 72,
+    contentWidth: 900,
+    windowHeight: 620,
+    railTopInset: 40,
+    railBottomInset: 220,
+    railRightInset: 12,
+    systemBottomInset: 0,
+  } as const;
+  const result = navigationRailPresentation(
+    physical,
+    130,
+    true,
+    0,
+    1,
+    false,
+    [],
+    true,
+  );
+  expect(result.rightLayout).toBe(physical);
+  expect(result.height).toBe(490);
+  expect(result.bottomInset).toBe(90);
+  expect(result.height - (result.bottomInset ?? 0)).toBe(400);
+});

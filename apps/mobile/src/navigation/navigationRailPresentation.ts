@@ -31,7 +31,10 @@ export function navigationRailPresentation(
     : 0;
   const bottomInset =
     candidate && keyboardHeight > 0
-      ? NAVIGATION_ROOT_RAIL_GUTTER
+      ? Math.max(
+          NAVIGATION_ROOT_RAIL_GUTTER,
+          candidate.railBottomInset - keyboardHeight,
+        )
       : candidate?.railBottomInset;
   // Reuse exactly the same action and pin inputs for both measured heights.
   // A keyboard frame may mask a real rail, but cannot create a new rail by
@@ -113,10 +116,12 @@ export function navigationRailPresentation(
       : active;
   const pageLayout = active?.pageLayout;
   const fits = active?.fits === true && nominal?.fits === true;
-  // A genuine compact window still falls back normally. Only an otherwise
-  // usable rail can be retained while the transient keyboard covers it.
+  // A measured sidebar owns page controls even when a full stack no longer
+  // fits. Reuse its compact menu rather than silently allocating a bottom row.
   const keyboardSuspended = Boolean(
-    !compact && keyboardOccludes && !fits && nominal?.fits,
+    !fits &&
+    (candidate?.physicalRail ||
+      (!compact && keyboardOccludes && nominal?.fits)),
   );
   const rightLayout = fits || keyboardSuspended ? candidate : undefined;
   // Top and bottom rail anchors split one non-root dock; other layouts keep the legacy frame.

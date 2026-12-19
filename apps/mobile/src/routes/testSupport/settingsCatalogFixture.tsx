@@ -121,6 +121,7 @@ export function settingsCatalogFixture() {
       return {
         ids: record.ids,
         isCurrent: id => owns() && record.ids.includes(id),
+        shutdownDate: () => undefined,
       };
     });
   jest.mocked(calendarModelStore.load).mockResolvedValue({

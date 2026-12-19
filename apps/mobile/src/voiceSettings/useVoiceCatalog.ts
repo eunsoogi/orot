@@ -59,13 +59,17 @@ export function useVoiceCatalog() {
           });
           if (status.connected) {
             // Cold display uses only the same owner's last successful catalog.
-            const saved = await (
-              voiceSettingsStore === productionVoiceStore
-                ? readOpenAiLiveCatalog(status.revision).then(
-                    value => value?.ids,
-                  )
-                : voiceSettingsStore.loadDisplayModelCatalog?.(status.revision)
-            )?.catch(() => []);
+            const shared = voiceSettingsStore === productionVoiceStore;
+            const stock = shared
+              ? await readOpenAiLiveCatalog(status.revision).catch(
+                  () => undefined,
+                )
+              : undefined;
+            const saved = shared
+              ? stock?.ids.filter(stock.current)
+              : await voiceSettingsStore
+                  .loadDisplayModelCatalog?.(status.revision)
+                  ?.catch(() => []);
             if (
               alive &&
               request === generation.current &&
@@ -107,9 +111,31 @@ export function useVoiceCatalog() {
       generation.current += 1;
       controller.current?.abort();
     };
+    const stopSettlement =
+      voiceSettingsStore === productionVoiceStore
+        ? productionVoiceStore.subscribeOpenAiCatalogSettlement?.(
+            settlement => {
+              const current = revision.current;
+              if (
+                current === null ||
+                !productionVoiceStore.accountRevisionMatches(current)
+              )
+                return;
+              if (settlement.denied) {
+                // A shared denial retires discovery, not saved voice preferences.
+                invalidate();
+                setBusy(false);
+                setFresh(false);
+                setStatusCopy({ message: errors.access, actionRequired: true });
+              }
+              setIds(items => items.filter(settlement.retains));
+            },
+          )
+        : undefined;
     return () => {
       alive = false;
       invalidate();
+      stopSettlement?.();
       unsubscribe();
     };
   }, [voiceSettingsStore]);
@@ -151,11 +177,14 @@ export function useVoiceCatalog() {
       if (result.revision !== revision.current)
         throw new Error('account-changed');
       // Keep both approved subsets from the same explicit account refresh.
-      const supported =
-        voiceSettingsStore === productionVoiceStore
-          ? (await readOpenAiLiveCatalog(result.revision))?.ids
-          : supportedVoiceModelIds(result.ids);
+      const shared = voiceSettingsStore === productionVoiceStore;
+      const stock = shared
+        ? await readOpenAiLiveCatalog(result.revision)
+        : undefined;
       if (!current()) return;
+      const supported = shared
+        ? stock?.ids.filter(stock.current)
+        : supportedVoiceModelIds(result.ids);
       if (!supported) throw new Error('account-changed');
       setIds(supported);
       setFresh(true);
