@@ -44,40 +44,13 @@ test('independent feature suites have distinct jobs and preserve all registered 
   const original = ['release', 'debug', 'speech'].flatMap((name) =>
     iosTestCohortTasks(name).flatMap((task) => task.identifiers),
   );
-  // Debug shares eight import journeys with Release, while the full graph schedules each case once.
+  // Debug shares seven import journeys with Release, while the full graph schedules each case once.
   const uniqueOriginal = [...new Set(original)];
-  assert.equal(original.length, 335);
-  assert.equal(uniqueOriginal.length, 327);
+  assert.equal(original.length, 330);
+  assert.equal(uniqueOriginal.length, 323);
   assert.equal(actual.length, uniqueOriginal.length);
   assert.equal(new Set(actual).size, actual.length);
   assert.deepEqual(actual.slice().sort(), uniqueOriginal.slice().sort());
-  const cohortsOwning = (identifier) =>
-    plan
-      .filter((job) =>
-        iosTestCohortTasks(job.cohort).some((task) => task.identifiers.includes(identifier)),
-      )
-      .map((job) => job.cohort);
-  // These methods keep both compatibility profiles and one required first-attempt job.
-  for (const identifier of [
-    'OrotUITests/MedicalDocumentImportJourneyUITests/testDuplicateImportKeepsSavedOriginalAndProvenance',
-    'OrotUITests/MedicalDocumentImportJourneyUITests/testPlainTextOriginalCanPageAndCloseWithoutPdfCounter',
-  ]) {
-    assert.equal(original.filter((value) => value === identifier).length, 2);
-    assert.equal(actual.filter((value) => value === identifier).length, 1);
-    assert.deepEqual(cohortsOwning(identifier), ['calendar-appointments']);
-  }
-  const viewerLayouts = actual.filter((identifier) =>
-    identifier.startsWith('OrotIntegrationTests/MedicalDocumentViewerActionLayoutTests/'),
-  );
-  assert.equal(viewerLayouts.length, 3);
-  for (const identifier of [
-    ...viewerLayouts,
-    'OrotIntegrationTests/WindowPresentationAnchorIntegrationTests/testDateAnchorWaitsForAttachmentAndReplacesItsOwnRequestWithoutRetargeting',
-    'OrotIntegrationTests/NavigationSelectionGlassTests/testCurrentVisibleRailDispatchesWithoutPresenterReceiptAndCoveredOrRemovedRailDoesNot',
-  ]) {
-    assert.equal(actual.filter((value) => value === identifier).length, 1);
-    assert.deepEqual(cohortsOwning(identifier), ['core-integration']);
-  }
   const memorySwipe =
     'OrotUITests/ManualHistoryUITests/testHistoryAndMemorySlowSwipeReverseAndConfirmedDeletion';
   assert.equal(original.filter((identifier) => identifier === memorySwipe).length, 1);

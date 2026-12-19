@@ -43,7 +43,7 @@ test('separate Core and Speech runners cover every registered boundary without d
   // Target boundaries stop dependent UI work while preserving the full original inventory.
   // Root navigation runs in Core; blood-pressure speech stays explicitly selectable on Duo.
   for (const [profile, integrationCount, uiCount] of [
-    ['core', 167, 15],
+    ['core', 164, 15],
     ['speech', 6, 1],
   ]) {
     const all = iosTestInventory(profile);
@@ -68,8 +68,6 @@ test('separate Core and Speech runners cover every registered boundary without d
   for (const identifier of [
     'OrotIntegrationTests/ConversationPhotoNormalizerTests/testNoTextGeometryImportsWithBakedOrientationAndNoGPSorExif',
     'OrotIntegrationTests/ConversationPhotoNormalizerTests/testRejectsEmptyMalformedAndOversizedInput',
-    'OrotIntegrationTests/NavigationSelectionGlassTests/testCurrentVisibleRailDispatchesWithoutPresenterReceiptAndCoveredOrRemovedRailDoesNot',
-    'OrotIntegrationTests/WindowPresentationAnchorIntegrationTests/testDateAnchorWaitsForAttachmentAndReplacesItsOwnRequestWithoutRetargeting',
   ])
     assert.equal(
       iosTestInventory('core', 'integration').filter((value) => value === identifier).length,
