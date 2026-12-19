@@ -3,6 +3,7 @@ import {
   mealProductKey,
   productLabelHintSeparator,
 } from './mealMenuCatalogLabel';
+import { retailProductMarks } from './mealFoodProductTermEvidence';
 
 const original = /^(?:오리지널|오리지날|original)$/iu;
 const namedFlavor = /^([\p{L}\p{N}]{1,16})(맛|향)$/u;
@@ -36,16 +37,48 @@ export function literalMealFlavorQuery(name: string, hint?: string) {
   return isLiteralMealFlavorQualifier(modifier) ? name + ' ' + modifier : name;
 }
 
-function flavorSpans(words: readonly string[]) {
+function flavorSpans<Flavor>(
+  words: readonly string[],
+  interpret: (word: string) => Flavor | undefined,
+) {
   return words.flatMap((word, index) => {
-    const complete = flavorWord(word);
+    const complete = interpret(word);
     if (complete) return [{ index, width: 1, modifier: complete }];
 
     const suffix = words[index + 1];
     if (suffix !== '맛' && suffix !== '향') return [];
-    const separated = flavorWord(word + suffix);
+    const separated = interpret(word + suffix);
     return separated ? [{ index, width: 2, modifier: separated }] : [];
   });
+}
+
+/** Separate a literal flavor descriptor from its explicitly written outer
+ * food. The caller must corroborate the form, not guess from the modifier. */
+function mealFlavorOuterTitle(title: string) {
+  const literal = title.normalize('NFKC');
+  const terms = [...literal.matchAll(/[\p{L}\p{N}]+/gu)];
+  const spans = flavorSpans(
+    terms.map(term => term[0]),
+    word => (namedFlavor.test(word) ? word : undefined),
+  );
+  if (spans.length !== 1) return;
+  const { index, width } = spans[0]!;
+  const last = terms[index + width - 1]!;
+  // Keep balanced descriptors and punctuation for the stock form parser.
+  return literal.slice(last.index + last[0].length).trimStart() || undefined;
+}
+
+/** Attribute the outer food only if its exact span keeps every product
+ * mark and independently declares the same form as the whole title. */
+export function primaryMealFlavorTitle<
+  Title extends { title: string; key: string; form?: string },
+>(title: Title, describe: (literal: string) => Title): Title {
+  if (!title.form) return title;
+  const outer = mealFlavorOuterTitle(title.title);
+  const primary = outer ? describe(outer) : undefined;
+  if (!primary || primary.form !== title.form) return title;
+  const marks = (key: string) => key.match(retailProductMarks)?.join('');
+  return marks(primary.key) === marks(title.key) ? primary : title;
 }
 
 function flavorComposition(
@@ -54,7 +87,7 @@ function flavorComposition(
 ) {
   // Both the complete modifier and the entire literal base must be accounted
   // for. Spaces can separate the flavor suffix, but not replace a product mark.
-  const spans = flavorSpans(source.words);
+  const spans = flavorSpans(source.words, flavorWord);
   if (spans.length !== 1) return false;
   const { index, width, modifier } = spans[0]!;
   const base = [
@@ -96,6 +129,6 @@ export function disagreesWithObservedMealFlavor(
   )
     return false;
   const flavors = (x: ReturnType<typeof shape>) =>
-    flavorSpans(x.words).map(({ modifier }) => modifier.key);
+    flavorSpans(x.words, flavorWord).map(({ modifier }) => modifier.key);
   return JSON.stringify(flavors(wanted)) !== JSON.stringify(flavors(offered));
 }

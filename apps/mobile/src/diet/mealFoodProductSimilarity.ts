@@ -16,8 +16,10 @@ import {
   packageSizeMatches,
   packageTitleMatches,
 } from './mealPackageSearchIdentity';
-
-import { equivalentMealFlavorComposition } from './mealProductQualifier';
+import {
+  equivalentMealFlavorComposition,
+  primaryMealFlavorTitle,
+} from './mealProductQualifier';
 import {
   completeNamedProductWords,
   declaredManufacturerAlias,
@@ -129,32 +131,47 @@ export function mealFoodProductScorer(query: string) {
     if (target.key && target.key === named.key) return described ? 10010 : 9900;
     if (equivalentMealFlavorComposition(target, named))
       return described ? 9940 : 9890;
+    // A flavor is not its carrier. Compare the literal outer food when forms
+    // differ; when they agree, preserve the full flavor and title evidence.
+    const [coreTarget, coreNamed] =
+      target.form === named.form
+        ? [target, named]
+        : [
+            primaryMealFlavorTitle(target, productTitle),
+            primaryMealFlavorTitle(named, productTitle),
+          ];
     // A named maker can corroborate a complete product phrase, not erase a
     // variant or mark. A verified prepared family can corroborate the whole
     // lexical stem even when the published title includes a preparation detail.
-    const namedWords = described && completeNamedProductWords(target, named);
-    const phrase = namedWords ? spellingSimilarity(target.key, namedWords) : 0;
+    const namedWords =
+      described && completeNamedProductWords(coreTarget, coreNamed);
+    const phrase = namedWords
+      ? spellingSimilarity(coreTarget.key, namedWords)
+      : 0;
     const family =
       food.kind &&
       food.representativeName &&
       matchesManualRepresentativeFamily(query, { ...food, kind: food.kind })
         ? spellingSimilarity(
-            target.key,
+            coreTarget.key,
             mealProductKey(food.representativeName),
           )
         : 0;
     const spelling = Math.max(
-      spellingSimilarity(target.key, named.key),
+      spellingSimilarity(coreTarget.key, coreNamed.key),
       phrase,
       family,
     );
-    const words = Math.max(tokenOverlap(target.words, named.words), phrase);
+    const words = Math.max(
+      tokenOverlap(coreTarget.words, coreNamed.words),
+      phrase,
+    );
     const form =
       target.form || named.form ? (target.form === named.form ? 1 : 0) : 1;
     const variant = target.variant === named.variant ? 1 : 0;
     const alias = food.representativeName
       ? spellingSimilarity(
-          target.key,
+          coreTarget.key,
           productTitle(food.representativeName).key,
         )
       : 0;
