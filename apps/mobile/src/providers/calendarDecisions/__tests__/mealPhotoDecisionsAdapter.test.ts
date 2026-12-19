@@ -56,6 +56,7 @@ function setup() {
     .mockResolvedValue({
       ids: [selected.modelId],
       isCurrent: id => id === selected.modelId && catalogCurrent(),
+      shutdownDate: () => undefined,
     });
   jest.mocked(settingsConsentCredential).mockResolvedValue({
     epoch: 'synthetic-only',

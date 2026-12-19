@@ -4,10 +4,10 @@ import {
   useCalendarSelectableOptions,
 } from './useCatalogCalendarOption';
 import { calendarApiProvider } from './calendarCatalogCache';
-import { readCalendarCatalogDisplay } from './readCalendarCatalogDisplay';
 import type { CalendarModelSettingsPanelProps } from './CalendarModelSettingsPanel.types';
 import { refreshCalendarModels } from './refreshCalendarModels';
 import { useCalendarModelConfirmation } from './useCalendarModelConfirmation';
+import { useOpenAiCalendarOptions } from './useOpenAiCalendarOptions';
 import { useEffect, useRef, useState } from 'react';
 import { useFeatureModelCommit } from '../providers/selection/FeatureModelCommitSurface';
 import { useCalendarModelActions } from './useCalendarModelActions';
@@ -35,16 +35,18 @@ export function CalendarModelSettingsPanel({
   const [connected, setConnected] = useState(false);
   const [saved, setSaved] = useState<ProviderSelection | null>(null);
   const [pending, setPending] = useState<ProviderSelectionOption | null>(null);
-  const [apiOptions, setApiOptions] = useState<ProviderSelectionOption[]>([]);
-  const [displayedApiOptions, setDisplayedApiOptions] = useState<
-    ProviderSelectionOption[]
-  >([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const generation = useRef(0);
   const controller = useRef<AbortController | null>(null);
   const accountRevision = useRef<number | null>(null);
+  const catalog = useOpenAiCalendarOptions(
+    services,
+    [controller, accountRevision, setRefreshing, setPending],
+    saved,
+  );
+  const { setApiOptions, setDisplayedApiOptions, loadDisplayed } = catalog;
   const [loadError, setLoadError] = useState(false);
   const [message, setMessage] = useState('');
   useEffect(() => {
@@ -81,14 +83,8 @@ export function CalendarModelSettingsPanel({
         if (!active || version !== generation.current) return;
         if (status.connected) {
           const current = () => active && version === generation.current;
-          const catalog = await readCalendarCatalogDisplay(
-            services,
-            status.revision,
-            scope.signal,
-            current,
-          );
+          await loadDisplayed(status.revision, scope.signal, current);
           if (!current()) return;
-          setDisplayedApiOptions(catalog);
         }
         setConnected(status.connected);
       } catch {
@@ -119,7 +115,13 @@ export function CalendarModelSettingsPanel({
       invalidate();
       unsubscribe();
     };
-  }, [services, calendarModelStore, voiceSettingsStore]);
+  }, [
+    calendarModelStore,
+    voiceSettingsStore,
+    setApiOptions,
+    setDisplayedApiOptions,
+    loadDisplayed,
+  ]);
   useEffect(() => {
     onBusyChange(pending !== null || saving);
     onStateChange?.(
@@ -127,7 +129,11 @@ export function CalendarModelSettingsPanel({
       true,
     );
   }, [pending, saving, onBusyChange, onStateChange]);
-  const all = useCalendarSelectableOptions(options, apiOptions, setPending);
+  const all = useCalendarSelectableOptions(
+    options,
+    catalog.apiOptions,
+    setPending,
+  );
   const { current, resolution } = calendarPendingChoice(all, pending);
   async function refresh() {
     if (refreshing || !connected) return;
@@ -172,7 +178,7 @@ export function CalendarModelSettingsPanel({
   const hasDock = useCalendarModelActions(
     pending !== null,
     saving,
-    resolution?.ok === true && !loadError,
+    canConfirm,
     confirm,
     () => setPending(null),
     !featureCommit && (featureSection?.active ?? true),
@@ -202,13 +208,14 @@ export function CalendarModelSettingsPanel({
           apiKeyCatalog,
           loading: loading || loadError,
           saving,
-          displayedApiOptions,
+          displayedApiOptions: catalog.displayedApiOptions,
           savedReadOnly,
           savedOption,
           pending,
           saved,
           connected,
-          apiOptions,
+          apiOptions: catalog.apiOptions,
+          allowsOpenAiChoice: catalog.allowsOpenAiChoice,
           refreshing,
         }}
         section={featureSection}
