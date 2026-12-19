@@ -8,7 +8,11 @@ import {
   type StagedFinalEvidenceProjection,
 } from './stagedFinalEvidenceProjection';
 import { hasPreparedInitialStagedLocalRead } from './initialStagedLocalRead';
-import { auditedLocalCompletion, hasAuditedLocalEvidence } from './auditedLocalStagedCompletion';
+import {
+  auditedLocalCompletion,
+  fitsAuditedLocalRequest,
+  hasAuditedLocalEvidence,
+} from './auditedLocalStagedCompletion';
 import { buildTaskRequest, type TaskRequestBuild } from './requests';
 import type { RuntimeContext } from './runtimeContext';
 import type { WorkflowState } from './state';
@@ -94,10 +98,7 @@ export async function buildAdmittedStagedFinal<T>(
     if (!structured.request.responseFormat) return { status: 'unsupported_input' };
     if (strict) {
       if (structured.request.tools?.length) return { status: 'unsupported_input' };
-      const fit = await nativeAnalysisFit(provider, execution, structured.request);
-      // A missing or failed count cannot authorize dispatch, but is not an overage.
-      if (fit === undefined) return { status: 'context_admission_unavailable' };
-      return fit && !context.signal.aborted && !context.timedOut()
+      return (await fitsAuditedLocalRequest(context, structured.request))
         ? accepted(structured)
         : { status: 'budget_exceeded' };
     }
