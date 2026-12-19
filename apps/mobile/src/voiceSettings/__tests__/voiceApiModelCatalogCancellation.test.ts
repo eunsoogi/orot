@@ -1,6 +1,6 @@
+import { mockKeychain } from '../../providers/apiKey/testSupport/mockApiKeychain';
 import { discoverApiModels } from '../voiceApiModelCatalog';
 import { createVoiceSettingsStore } from '../createVoiceSettingsStore';
-import { mockKeychain } from '../../providers/apiKey/testSupport/mockApiKeychain';
 
 test('abort ends catalog refresh even while the response body ignores cancellation', async () => {
   const controller = new AbortController();
@@ -101,6 +101,10 @@ test.each([
   {
     name: 'malformed row next to a valid row',
     response: modelList(200, envelope([sol, { id: 42 }])),
+  },
+  {
+    name: 'whitespace in a model identity',
+    response: modelList(200, envelope([sol, { id: 'bad id' }])),
   },
   {
     name: 'non-list envelope',

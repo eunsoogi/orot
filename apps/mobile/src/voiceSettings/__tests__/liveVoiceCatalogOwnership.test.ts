@@ -64,6 +64,7 @@ beforeEach(() => {
     .mockImplementation(async () => ({
       ids,
       isCurrent: id => valid && ids.includes(id),
+      shutdownDate: () => undefined,
     }));
   jest
     .mocked(voiceSettingsStore.loadCommittedVoicePair)
