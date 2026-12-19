@@ -11,6 +11,7 @@ import { useNavigationContentInset } from '../../navigation/useNavigationContent
 import { NavigationRouteFloatingHeaderHost } from '../../navigation/NavigationRouteFloatingHeader';
 import { useProbedNavigationRouteHeading } from '../../navigation/NavigationRegisteredRouteHeading';
 import { EvidenceSourceHeading } from './EvidenceSourceHeading';
+import { usePersonalSourceMeasuredScroll } from './PersonalSourceModalMeasurement';
 
 interface EvidenceRouteLane {
   readonly width: number;
@@ -40,6 +41,9 @@ export function EvidenceRouteScrollView({
   readonly children: ReactNode | ((lane: EvidenceRouteLane) => ReactNode);
 }) {
   const [width, setWidth] = useState(0);
+  const measure = usePersonalSourceMeasuredScroll(
+    Boolean(localSheet && heading === undefined),
+  );
   const inset = useNavigationContentInset();
   const [headerScroll] = useState(createEvidenceHeaderScroll);
   const lane = {
@@ -71,7 +75,29 @@ export function EvidenceRouteScrollView({
   return (
     <View {...frame}>
       {heading === undefined ? (
-        <ScrollView {...shared}>{body}</ScrollView>
+        <ScrollView
+          {...shared}
+          {...(measure && {
+            ref: measure.ref,
+            onLayout: (event: LayoutChangeEvent) => {
+              measure.layout();
+              props.onLayout?.(event);
+            },
+            onContentSizeChange: (width: number, height: number) => {
+              measure.layout();
+              props.onContentSizeChange?.(width, height);
+            },
+            onScroll: (
+              event: Parameters<NonNullable<ScrollViewProps['onScroll']>>[0],
+            ) => {
+              measure.scroll(event);
+              props.onScroll?.(event);
+            },
+            bounces: false,
+          })}
+        >
+          {body}
+        </ScrollView>
       ) : (
         <NavigationRouteFloatingHeaderHost scroll={headerScroll}>
           <EvidencePageScroll
@@ -133,7 +159,7 @@ function EvidencePageScroll({
         {...props}
         contentContainerStyle={[
           contentContainerStyle,
-          floating && { paddingTop: 0 },
+          floating && styles.transferredHeadingInset,
         ]}
       >
         {floating ? null : heading}
@@ -163,4 +189,7 @@ function createEvidenceHeaderScroll() {
   };
 }
 
-const styles = StyleSheet.create({ fill: { flex: 1, minHeight: 0 } });
+const styles = StyleSheet.create({
+  fill: { flex: 1, minHeight: 0 },
+  transferredHeadingInset: { paddingTop: 0 },
+});

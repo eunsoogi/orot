@@ -3,7 +3,10 @@ import type { NavigationGeometryRect } from '../navigation/navigationGeometry';
 import { useNavigationWindowObservation } from '../navigation/NavigationGeometryProvider';
 import { NavigationWindowActionAttachment } from '../navigation/NavigationWindowActionAttachment';
 import { sameFrame } from '../navigation/navigationViewportMeasurement';
-import { observedAttachedShortNavigationEdge } from '../navigation/navigationDuoGeometry';
+import {
+  occupiedAttachedShortNavigationEdge,
+  observedNavigationSide,
+} from '../navigation/navigationDuoGeometry';
 import type {
   PassiveFullscreenRailLane,
   RailPreservingFullscreenPresentation,
@@ -60,14 +63,17 @@ export function useMeasuredFullscreenActionLane({
     current.navigationSide !== 'right' &&
     (current.hasHinge === false || current.navigationSide === 'bottom'),
   );
-  const shortSide = current && observedAttachedShortNavigationEdge(current);
+  const observedSide =
+    current &&
+    (observedNavigationSide(current) ??
+      occupiedAttachedShortNavigationEdge(current));
   const priorLane = prior.current;
   const lastFootprint =
     priorLane?.kind === 'lateral' ? priorLane.passiveRail : undefined;
   const expectsRail =
     presentation.style === 'overFullScreen' ||
     priorLane?.kind === 'lateral' ||
-    Boolean(shortSide);
+    Boolean(observedSide);
   const showCompact = !rail && (!expectsRail || compactObserved);
   const previousFootprint = compatibleFootprint(
     priorLane ? lastFootprint : presentation.passiveRail,
@@ -75,7 +81,9 @@ export function useMeasuredFullscreenActionLane({
     geometry?.windowBounds,
   );
   const passive =
-    rail || showCompact || (shortSide && previousFootprint?.side !== shortSide)
+    rail ||
+    showCompact ||
+    (observedSide && previousFootprint?.side !== observedSide)
       ? undefined
       : previousFootprint;
   useLayoutEffect(() => {
@@ -89,11 +97,11 @@ export function useMeasuredFullscreenActionLane({
         },
       };
     else if (compactObserved) prior.current = { kind: 'compact' };
-    // Absence of button capacity is not absence of the confirmed side. Keep
+    // A measured side may exclude every action or precede body layout. Keep
     // only that denial during a detach, never a lease or a fabricated width.
-    else if (shortSide)
+    else if (observedSide)
       prior.current = { kind: 'lateral', passiveRail: passive };
-  }, [rail, compactObserved, readingWindowID, geometry, shortSide, passive]);
+  }, [rail, compactObserved, readingWindowID, geometry, observedSide, passive]);
   const activateCompact = () => {
     if (active.current !== activateCompact || !isCurrent(epoch)) return;
     action();

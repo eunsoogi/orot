@@ -1,4 +1,3 @@
-import { FloatingModalActionHeader } from '../layout/FloatingModalActionHeader';
 import {
   useCallback,
   useContext,
@@ -7,21 +6,13 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
-import { Modal, Pressable, View, ScrollView, StyleSheet } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { appColors } from '../layout/appColors';
-import {
-  MeasuredModalCloseButton,
-  MeasuredModalGeometry,
-  useMeasuredModalClosePlacement,
-  useMeasuredModalPresentation,
-} from '../layout/MeasuredModalRail';
+import { Pressable, View } from 'react-native';
+import { ArchivedPairedDetailModal } from './ArchivedPairedDetailModal';
 import { ConversationA2UISurface } from './ConversationA2UISurface';
 import { ConversationA2UILocalDraftOwner } from './conversationA2UILocalDraftOwner';
 import { archivedPairedDetailsFor } from './archivedPairedDetailsBinding';
 import { openArchivedPairedDetail } from './openArchivedPairedDetail';
 import type { ConversationA2UINode } from './conversationA2UI';
-import { t } from '../i18n';
 import {
   subscribeLocalDataClear,
   subscribeLocalSourceDeletion,
@@ -158,79 +149,3 @@ export function ArchivedPairedDetailsSurface({
     </View>
   );
 }
-
-function ArchivedPairedDetailModal({
-  body,
-  close,
-}: {
-  readonly body: ConversationA2UINode;
-  readonly close: () => void;
-}) {
-  const { fullWindow, modalProps } = useMeasuredModalPresentation();
-  return (
-    <Modal visible {...modalProps} onRequestClose={close}>
-      <MeasuredModalGeometry>
-        <ArchivedPairedDetailBody
-          body={body}
-          close={close}
-          fullWindow={fullWindow}
-        />
-      </MeasuredModalGeometry>
-    </Modal>
-  );
-}
-
-function ArchivedPairedDetailBody({
-  body,
-  close,
-  fullWindow,
-}: {
-  readonly body: ConversationA2UINode;
-  readonly close: () => void;
-  readonly fullWindow: boolean;
-}) {
-  const insets = useSafeAreaInsets();
-  const { rail, showCompactClose } = useMeasuredModalClosePlacement(0);
-  const label = t('savedMemory.close');
-  return (
-    <View
-      accessibilityViewIsModal
-      onAccessibilityEscape={close}
-      style={(fullWindow || rail) && styles.window}
-    >
-      <View
-        style={[
-          (fullWindow || rail) && styles.window,
-          fullWindow && {
-            paddingTop: insets.top,
-            paddingBottom: insets.bottom,
-          },
-          rail?.content,
-        ]}
-      >
-        {showCompactClose && (
-          <FloatingModalActionHeader
-            includeSideInsets
-            label={label}
-            onPress={close}
-          />
-        )}
-        <ScrollView>
-          <ConversationA2UISurface root={body} />
-        </ScrollView>
-      </View>
-      {rail && (
-        <MeasuredModalCloseButton
-          measurement={rail}
-          close={close}
-          label={label}
-          testID="saved-paired-details-close"
-        />
-      )}
-    </View>
-  );
-}
-
-const styles = StyleSheet.create({
-  window: { flex: 1, backgroundColor: appColors.background },
-});

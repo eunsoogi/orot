@@ -65,6 +65,7 @@ function modalSensor() {
 
 function modalGeometry(side: 'left' | 'right' | 'compact') {
   return {
+    windowObservationID: 'd9c660be-76b3-45e0-89bd-a5baa7d4cf23',
     windowBounds: {
       x: 0,
       y: 0,

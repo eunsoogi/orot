@@ -147,10 +147,20 @@ function encloses(
 export function observedAttachedShortNavigationEdge(
   geometry: NavigationGeometrySnapshot,
 ) {
+  return geometry.hasHinge === true
+    ? occupiedAttachedShortNavigationEdge(geometry)
+    : undefined;
+}
+
+/** A current physical contour can forbid moving an action to the header
+ * even when the independently delivered hinge reading is false. This is
+ * not a measured rail axis or permission to install any action. */
+export function occupiedAttachedShortNavigationEdge(
+  geometry: NavigationGeometrySnapshot,
+) {
   const frame = geometry.navigationFrame;
   const viewport = geometry.viewportBounds;
   if (
-    geometry.hasHinge !== true ||
     !geometry.reservedRegionsSupported ||
     geometry.hingeObservationPending ||
     !geometry.attachedRailReceipt ||

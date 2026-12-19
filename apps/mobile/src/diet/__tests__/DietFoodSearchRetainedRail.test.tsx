@@ -113,7 +113,19 @@ test.each(['left', 'right'] as const)(
       'accessibilityEscape',
     );
     expect(close).toHaveBeenCalledTimes(3);
+    // Swift reports hinge and mounted frame independently during transition.
+    // A false hinge with a still-mounted side is not compact admission.
     await emit({ ...geometry, hasHinge: false });
+    expect(screen.queryByTestId('floating-modal-action-overlay')).toBeNull();
+    await emit({
+      ...geometry,
+      hasHinge: false,
+      navigationSide: undefined,
+      navigationWidth: undefined,
+      navigationFrame: undefined,
+      attachedRailReceipt: undefined,
+      dockedKeyboardFrame: undefined,
+    });
     expect(screen.queryByTestId('diet-food-search-close-surface')).toBeNull();
     await fireEvent.press(screen.getByTestId('diet-food-search-close'));
     expect(close).toHaveBeenCalledTimes(4);

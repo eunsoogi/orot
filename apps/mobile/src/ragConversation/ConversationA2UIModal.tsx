@@ -1,3 +1,5 @@
+import { ModalShortRailCloseEscape } from '../layout/ModalShortRailCloseEscape';
+import { useMeasuredModalShortCloseContent } from '../layout/useMeasuredModalShortCloseContent';
 import { FloatingModalActionHeader } from '../layout/FloatingModalActionHeader';
 import {
   createContext,
@@ -172,13 +174,16 @@ function ConversationA2UIModalBody({
   readonly fullWindow: boolean;
 }) {
   const insets = useSafeAreaInsets();
-  const { rail, showCompactClose } = useMeasuredModalClosePlacement(
-    appSpacing.xl,
-  );
+  const { rail, showCompactClose, occupiedShort, activateCompactClose } =
+    useMeasuredModalClosePlacement(appSpacing.xl, close, fullWindow);
   const label = t('savedMemory.close');
+  const recoverClose = fullWindow && !rail && occupiedShort;
+  const body = useMeasuredModalShortCloseContent(recoverClose, panel);
   return (
     <View
       accessibilityViewIsModal
+      ref={body.root}
+      onLayout={recoverClose ? body.invalidate : undefined}
       onAccessibilityEscape={close}
       style={styles.window}
     >
@@ -196,12 +201,33 @@ function ConversationA2UIModalBody({
           <FloatingModalActionHeader
             includeSideInsets
             label={label}
-            onPress={close}
+            onPress={activateCompactClose}
             testID="conversation-a2ui-close-modal"
           />
         )}
-        <ScrollView>{panel}</ScrollView>
+        <ScrollView
+          ref={body.scroll}
+          onLayout={recoverClose ? body.invalidate : undefined}
+          onContentSizeChange={recoverClose ? body.invalidate : undefined}
+          onScroll={recoverClose ? body.onScroll : undefined}
+          bounces={recoverClose ? false : undefined}
+        >
+          {panel}
+        </ScrollView>
       </View>
+      {recoverClose && body.clearance && (
+        <ModalShortRailCloseEscape
+          action={{
+            id: 'page:a2ui-close',
+            label,
+            accessibilityLabel: label,
+            testID: 'conversation-a2ui-close-modal',
+          }}
+          onClose={close}
+          testID="conversation-a2ui-close-escape"
+          contentClearance={body.clearance}
+        />
+      )}
       {rail && (
         <MeasuredModalCloseButton
           measurement={rail}

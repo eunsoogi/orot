@@ -1,12 +1,16 @@
 import { DietEditorModalHeader } from './DietEditorModalHeader';
 import { useState, type ReactNode } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 import {
   SafeAreaProvider,
   SafeAreaView,
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
-import { appColors } from '../layout/appColors';
+import {
+  dietEditorSheetStyles as styles,
+  dietEditorScrollInsets,
+} from './dietEditorSheetStyles';
+import { usePreserveMeasuredModalPresenter } from '../layout/useRailPreservingModal';
 import {
   hasNavigationDuoGeometry,
   navigationActionPlacement,
@@ -18,6 +22,7 @@ import {
 import { useDietFoodSearchRail } from './useDietFoodSearchRail';
 import { DietEditorScrollInsetsContext } from './DietEditorEdgeScrollView';
 import { DietFoodSearchClose } from './DietFoodSearchClose';
+import { useDietEditorDismissal } from './useDietEditorDismissal';
 import {
   NavigationPrimaryActionContext,
   useNavigationPrimaryActionHost,
@@ -34,6 +39,7 @@ type Props = {
   readonly testID?: string;
   readonly trailingAction?: ReactNode;
   readonly glassClose?: boolean;
+  readonly preservingRail?: boolean;
   readonly edgeScrollIndicators?: boolean;
   readonly editRail?: 'portion' | 'snapshot' | 'custom';
   readonly compactModalCommit?: boolean;
@@ -44,23 +50,22 @@ type Props = {
 export function DietEditorSheetSurface(props: Props) {
   const geometry = useNavigationGeometry();
   const presenterDuo = hasNavigationDuoGeometry(geometry);
+  const preserve = usePreserveMeasuredModalPresenter(true);
   const presenterPhone = navigationActionPlacement(geometry) === 'header';
+  const stage = (
+    <DietEditorSheetStage
+      {...props}
+      presenterDuo={presenterDuo}
+      preservingRail={props.preservingRail || preserve}
+      presenterPhone={presenterPhone}
+    />
+  );
   return (
     <SafeAreaProvider>
       {props.glassClose ? (
-        <NavigationGeometryProvider>
-          <DietEditorSheetStage
-            {...props}
-            presenterDuo={presenterDuo}
-            presenterPhone={presenterPhone}
-          />
-        </NavigationGeometryProvider>
+        <NavigationGeometryProvider>{stage}</NavigationGeometryProvider>
       ) : (
-        <DietEditorSheetStage
-          {...props}
-          presenterDuo={presenterDuo}
-          presenterPhone={presenterPhone}
-        />
+        stage
       )}
     </SafeAreaProvider>
   );
@@ -83,6 +88,7 @@ function DietEditorSheetStage({
   activeCommitId,
   presenterDuo,
   presenterPhone,
+  preservingRail = false,
   children,
 }: Props & { presenterDuo: boolean; presenterPhone: boolean }) {
   const modalGeometry = useNavigationGeometry();
@@ -97,6 +103,16 @@ function DietEditorSheetStage({
     glassClose && !hideHeader,
     activeCommitId ?? editRail,
   );
+  const { compact, escape } = useDietEditorDismissal({
+    glass: glassClose,
+    hidden: hideHeader,
+    rail,
+    preserving: preservingRail,
+    back: glassBack,
+    close: onCancel,
+    disabled: cancelDisabled,
+    id: cancelTestID,
+  });
   const { host, actions } = useNavigationPrimaryActionHost(
     'diet-food-editor-modal',
   );
@@ -113,25 +129,13 @@ function DietEditorSheetStage({
     (modalGeometry
       ? navigationActionPlacement(modalGeometry) === 'header'
       : presenterPhone);
-  const compactHost =
-    compactModalCommit && !rail && confirmedPhone && glassClose && !hideHeader;
-  const legacyEscape = compactModalCommit && !rail && !confirmedPhone;
-  const leftInset = Math.max(
-    insets.left,
-    rail?.side === 'left' ? rail.laneWidth : 0,
-  );
-  const rightInset = Math.max(
-    insets.right,
-    rail?.side === 'right' ? rail.laneWidth : 0,
-  );
-  const remaining = (frame?.width ?? 0) - leftInset - rightInset;
-  const centeredGutter = Math.max(0, (remaining - maxWidth) / 2);
+  const compactHost = compactModalCommit && confirmedPhone && compact.show;
+  const legacyEscape = compactModalCommit && !rail && !compactHost;
+  const showHeader =
+    !hideHeader &&
+    (compact.show || !glassClose || legacyEscape || title || trailingAction);
   const scrollInsets = edgeScrollIndicators
-    ? {
-        left: remaining > 0 ? leftInset + centeredGutter : 0,
-        right: remaining > 0 ? rightInset + centeredGutter : 0,
-        mirrorIndicator: remaining > 0 && rail?.side === 'left',
-      }
+    ? dietEditorScrollInsets(frame?.width ?? 0, insets, maxWidth, rail)
     : undefined;
 
   const close = glassClose ? (
@@ -152,15 +156,18 @@ function DietEditorSheetStage({
       testID={testID}
       accessibilityViewIsModal={glassClose}
       onAccessibilityEscape={
-        glassClose && !cancelDisabled ? onCancel : undefined
+        glassClose ? escape.accessibilityEscape : undefined
       }
     >
       <View
         style={styles.screen}
         testID={testID ? testID + '-stage' : undefined}
+        ref={escape.root}
+        collapsable={false}
         onLayout={
           glassClose
             ? ({ nativeEvent: { layout } }) => {
+                escape.invalidate();
                 setFrame(previous =>
                   previous?.width === layout.width &&
                   previous.height === layout.height
@@ -171,6 +178,7 @@ function DietEditorSheetStage({
             : undefined
         }
       >
+        {escape.action}
         {rail && (
           <View
             style={[
@@ -194,12 +202,15 @@ function DietEditorSheetStage({
             ]}
           >
             <View
-              onLayout={({ nativeEvent }) =>
-                setMeasuredWidth(nativeEvent.layout.width)
-              }
+              ref={escape.bindLane}
+              collapsable={false}
+              onLayout={({ nativeEvent }) => {
+                escape.invalidate();
+                setMeasuredWidth(nativeEvent.layout.width);
+              }}
               style={[styles.lane, { maxWidth }]}
             >
-              {!hideHeader && (!rail || title || trailingAction) && (
+              {showHeader && (
                 <DietEditorModalHeader
                   title={title}
                   stacked={stacked}
@@ -207,8 +218,10 @@ function DietEditorSheetStage({
                   compactSave={compactHost ? visibleActions[0] : undefined}
                   glassBack={glassBack}
                   rail={Boolean(rail)}
+                  showCompactClose={compact.show && !legacyEscape}
+                  canActivateCompact={compact.canActivate}
                   trailingAction={trailingAction}
-                  onCancel={onCancel}
+                  onCancel={compact.show ? compact.activate : onCancel}
                   cancelDisabled={cancelDisabled}
                   cancelTestID={cancelTestID}
                 />
@@ -231,19 +244,3 @@ function DietEditorSheetStage({
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: { flex: 1, minWidth: 0 },
-  side: { position: 'absolute', top: 0, bottom: 0, zIndex: 1 },
-  left: { left: 0 },
-  right: { right: 0 },
-  surface: {
-    flex: 1,
-    backgroundColor: appColors.background,
-  },
-  lane: {
-    alignSelf: 'center',
-    flex: 1,
-    width: '100%',
-  },
-});

@@ -47,9 +47,13 @@ type NavigationWindowObservation = {
   readonly readingWindowID?: string;
   readonly attachedWindowID?: string;
   readonly presentationDetached?: true;
+  readonly isReadingCurrent: (
+    reading: NavigationGeometrySnapshot | null,
+  ) => boolean;
 };
 const NavigationGeometryContext = createContext<NavigationWindowObservation>({
   geometry: null,
+  isReadingCurrent: () => false,
 });
 
 /** Shares native window geometry with routes while keeping the sensor outside keyboard resizing. */
@@ -65,9 +69,16 @@ export function NavigationGeometryProvider({
     (epoch: number) => attachment.current.epoch === epoch,
     [],
   );
+  // A queued fixed-control activation cannot reuse the previous visible fit.
+  const liveReading = useRef<NavigationGeometrySnapshot | null>(null);
+  const isReadingCurrent = useCallback(
+    (reading: NavigationGeometrySnapshot | null) =>
+      liveReading.current === reading,
+    [],
+  );
   const [observation, setObservation] = useState<
     NavigationWindowObservation & { readonly attachmentEpoch: number }
-  >({ geometry: null, attachmentEpoch: 0 });
+  >({ geometry: null, attachmentEpoch: 0, isReadingCurrent });
   const { geometry, attachmentEpoch: committedEpoch } = observation;
   const actionAttachment = useMemo(
     () => ({ epoch: committedEpoch, isCurrent: isAttachmentCurrent }),
@@ -80,6 +91,7 @@ export function NavigationGeometryProvider({
         if (!windowID || windowID !== nativeEvent.windowDetached) return;
         const nextEpoch = epoch + 1;
         attachment.current = { epoch: nextEpoch };
+        liveReading.current = null;
         // Retire attachment proof without resetting the displayed geometry.
         setObservation(current => ({
           ...current,
@@ -91,6 +103,7 @@ export function NavigationGeometryProvider({
       }
       const { windowObservationID, ...payload } = nativeEvent;
       const snapshot = createNavigationGeometrySnapshot(payload);
+      liveReading.current = snapshot;
       const windowID =
         snapshot && isAttachedRailReceipt(windowObservationID)
           ? windowObservationID

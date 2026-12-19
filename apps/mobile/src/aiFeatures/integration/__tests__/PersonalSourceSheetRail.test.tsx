@@ -94,12 +94,15 @@ test.each(['left', 'right'] as const)(
       });
     const surface = () => screen.getByTestId(surfaceID);
     expect(screen.queryByTestId(surfaceID)).toBeNull();
-    expect(screen.getByTestId('floating-modal-action-overlay')).toBeVisible();
+    // A preserving presenter can establish a lateral policy, never a live
+    // top control before the modal receives its own compact geometry.
+    expect(screen.queryByTestId('floating-modal-action-overlay')).toBeNull();
+    expect(screen.getByTestId(headingID)).toBeVisible();
     await fireEvent(modalSensor(), 'geometryChange', {
       nativeEvent: geometry(side, false),
     });
     expect(screen.queryByTestId(surfaceID)).toBeNull();
-    expect(screen.getByTestId('floating-modal-action-overlay')).toBeVisible();
+    expect(screen.queryByTestId('floating-modal-action-overlay')).toBeNull();
     await fireEvent(modalSensor(), 'geometryChange', {
       nativeEvent: geometry(side),
     });

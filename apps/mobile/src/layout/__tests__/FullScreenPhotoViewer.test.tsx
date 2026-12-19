@@ -143,6 +143,8 @@ test('ignores geometry from beneath the modal and bootstraps before rail control
       viewportBounds: { x: 0, y: 0, width: 440, height: 760 },
     },
   });
+  expect(screen.queryByTestId(key + '-controls')).toBeNull();
+  await observeModal('compact');
   expectCloseOutsideZoom('top');
   expect(screen.getByTestId(key + '-zoom')).toBe(zoom);
   expect(screen.getByTestId(key + '-stage').props.style).toEqual(stageStyle);

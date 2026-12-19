@@ -9,6 +9,7 @@ import { NavigationGeometryProvider } from '../navigation/NavigationGeometryProv
 import {
   fullWindowOrientations,
   useModalCompactActionLane,
+  useOwnedModalCompactClose,
 } from './MeasuredModalRail';
 import { NavigationActionButton } from '../navigation/NavigationActionButton';
 import {
@@ -21,10 +22,13 @@ import { modalGlassRailProps } from './usePhotoViewerRail';
 import { useRetainedMeasuredModalRail } from './useRetainedMeasuredModalRail';
 import { useModalRailActions } from './useModalRailActions';
 import { NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING } from '../navigation/navigationRootLayout';
-import { useRailPreservingFullscreen } from './useRailPreservingModal';
+import {
+  useRailPreservingFullscreenPresentation,
+  type RailPreservingFullscreenPresentation,
+} from './useRailPreservingModal';
+import { ModalShortRailCloseEscape } from './ModalShortRailCloseEscape';
 const closeActionId = 'page:close-photo';
 const deleteActionId = 'page:delete-photo';
-type PhotoDelete = { readonly label: string; readonly onPress: () => void };
 type PhotoViewerProps = {
   readonly photoURI: string;
   readonly imageCache?: 'reload';
@@ -32,48 +36,40 @@ type PhotoViewerProps = {
   readonly onError?: () => void;
   readonly closeLabel?: string;
   readonly imageLabel: string;
-  readonly deletePhoto?: PhotoDelete;
+  readonly deletePhoto?: Readonly<{ label: string; onPress: () => void }>;
   readonly testID: string;
 };
 export function FullScreenPhotoViewer({
-  photoURI,
-  imageCache,
   onClose,
   onError = onClose,
   closeLabel = navigationText.close.accessibilityLabel,
-  imageLabel,
-  deletePhoto,
-  testID,
+  ...photo
 }: PhotoViewerProps) {
-  const presentation = useRailPreservingFullscreen(true);
+  const presentation = useRailPreservingFullscreenPresentation(true);
   return (
     <Modal
       visible
-      presentationStyle={presentation}
+      presentationStyle={presentation.style}
       animationType="fade"
       supportedOrientations={fullWindowOrientations}
       onRequestClose={onClose}
-      testID={testID}
+      testID={photo.testID}
     >
       <SafeAreaProvider>
         <NavigationGeometryProvider>
           <PhotoViewerStage
-            key={photoURI}
-            photoURI={photoURI}
-            imageCache={imageCache}
+            key={photo.photoURI}
+            {...photo}
             onClose={onClose}
             onError={onError}
             closeLabel={closeLabel}
-            imageLabel={imageLabel}
-            deletePhoto={deletePhoto}
-            testID={testID}
+            presentation={presentation}
           />
         </NavigationGeometryProvider>
       </SafeAreaProvider>
     </Modal>
   );
 }
-
 function PhotoViewerStage({
   photoURI,
   imageCache,
@@ -83,14 +79,22 @@ function PhotoViewerStage({
   imageLabel,
   deletePhoto,
   testID,
+  presentation,
 }: PhotoViewerProps & {
+  readonly presentation: RailPreservingFullscreenPresentation;
   readonly onError: () => void;
   readonly closeLabel: string;
 }) {
   const insets = useSafeAreaInsets();
   const rail = useRetainedMeasuredModalRail(insets);
   const compact = useModalCompactActionLane();
-  const top = !rail && compact.top;
+  const owner = useOwnedModalCompactClose(
+    rail,
+    !rail && !compact.occupiedShort,
+    onClose,
+    presentation,
+  );
+  const top = owner.show && compact.top;
   const isDark = useColorScheme() === 'dark';
   const action: NavigationGlassAction = {
     id: closeActionId,
@@ -118,12 +122,15 @@ function PhotoViewerStage({
     if (id === deleteActionId && remove) deletePhoto?.onPress();
   };
   const placement = useModalRailActions(rail, actions, activate, testID);
+  const activateDock = (id: string) => {
+    if (rail || owner.canActivate()) placement.activate(id);
+  };
   const close = (
     <NavigationGlassSurface
       actions={placement.actions}
       isPageDock
       {...modalGlassRailProps(rail)}
-      onAction={({ nativeEvent }) => placement.activate(nativeEvent.id)}
+      onAction={({ nativeEvent }) => activateDock(nativeEvent.id)}
       style={
         rail
           ? [styles.railSurface, { width: rail.controlWidth }]
@@ -152,7 +159,7 @@ function PhotoViewerStage({
             accessibilityLabel={item.accessibilityLabel}
             disabled={Boolean(item.disabled)}
             isDarkAppearance={isDark}
-            onPress={() => placement.activate(item.id)}
+            onPress={() => activateDock(item.id)}
             symbol={item.systemImageName}
             destructive={item.destructive}
             circular={!rail}
@@ -200,12 +207,18 @@ function PhotoViewerStage({
       {top ? (
         <FloatingModalPageActions
           actions={actions}
-          onAction={activate}
+          onAction={id => (owner.canActivate() ? activate(id) : undefined)}
           insets={insets}
           testID={testID + '-controls'}
         />
-      ) : rail || !compact.occupiedShort ? (
+      ) : rail || owner.show ? (
         controls
+      ) : compact.occupiedShort ? (
+        <ModalShortRailCloseEscape
+          action={action}
+          onClose={onClose}
+          testID={testID + '-controls'}
+        />
       ) : null}
     </View>
   );
