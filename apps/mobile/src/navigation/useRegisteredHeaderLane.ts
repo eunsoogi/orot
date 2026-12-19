@@ -69,7 +69,7 @@ export function useRegisteredHeaderLane(
   current.current = owner;
   const report = useMemo<RegisteredHeaderLaneReporter | undefined>(() => {
     if (!ownerKey || boundsWidth === undefined || detached) return;
-    return (band, title, topGutter) => {
+    return (band, title, topGutter, probe) => {
       if (
         !isCurrent(epoch) ||
         current.current !== owner ||
@@ -87,6 +87,8 @@ export function useRegisteredHeaderLane(
           id !== request.current ||
           owner !== current.current ||
           !validHeaderRect(frame) ||
+          (probe !== undefined &&
+            (Math.abs(x) > 0.5 || Math.abs(width - boundsWidth) > 0.5)) ||
           !validHeaderRect(title) ||
           title.x < 0 ||
           title.y < 0 ||
@@ -97,12 +99,15 @@ export function useRegisteredHeaderLane(
         setMeasurement({
           owner,
           request: id,
-          lane: includePinnedHeadingGutter(
-            frame,
-            title,
-            floatingSettingsTarget,
-            topGutter,
-          ),
+          lane: {
+            ...includePinnedHeadingGutter(
+              frame,
+              title,
+              floatingSettingsTarget,
+              topGutter,
+            ),
+            ...(probe === undefined ? {} : { probe }),
+          },
         });
       });
       return () => {

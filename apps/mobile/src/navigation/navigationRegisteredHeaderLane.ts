@@ -6,6 +6,7 @@ import type { NavigationGeometryRect } from './navigationGeometry';
 export type RegisteredHeaderLane = {
   readonly band: NavigationGeometryRect;
   readonly title: NavigationGeometryRect;
+  readonly probe?: object;
 };
 export type RegisteredHeaderActionRow = {
   readonly start: number;
@@ -16,10 +17,12 @@ export type RegisteredHeaderLaneReporter = (
   band: RefObject<HostInstance | null>,
   title: NavigationGeometryRect,
   topGutter?: number,
+  probe?: object,
 ) => (() => void) | undefined;
 export type RegisteredHeaderLaneBinding = {
   readonly attachmentKey: string;
   readonly report: RegisteredHeaderLaneReporter;
+  readonly fittedProbe?: object;
 };
 export const RegisteredHeaderLaneContext = createContext<
   RegisteredHeaderLaneBinding | undefined

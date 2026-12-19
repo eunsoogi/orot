@@ -1,13 +1,24 @@
 import {
   useContext,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type ComponentRef,
   type ReactNode,
 } from 'react';
-import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import {
+  StyleSheet,
+  View,
+  useWindowDimensions,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 import { pageHeadingStyles } from '../layout/pageHeadingPresentation';
+import {
+  FloatingSettingsInsetContext,
+  useFloatingSettingsInset,
+} from '../layout/floatingSettingsInset';
 import {
   NavigationFloatingRouteTitle,
   NavigationRouteFloatingHeaderLeading,
@@ -55,6 +66,60 @@ export function useNavigationRegisteredRouteHeading(
   );
 }
 
+/** Measure the same heading in a non-interactive sibling, independently of
+ * the visible header's mount. Only the current probe can move that title. */
+export function useProbedNavigationRouteHeading(
+  heading: ReactNode,
+  {
+    enabled,
+    gap,
+    insets,
+    probeTitle,
+  }: RegisteredHeadingOptions & {
+    readonly probeTitle: ReactNode;
+  },
+) {
+  const binding = useContext(RegisteredHeaderLaneContext);
+  const canFloat = useNavigationRouteFloatingHeaderAvailable();
+  const leading = useContext(NavigationRouteFloatingHeaderLeading);
+  const floatingSettingsInset = useFloatingSettingsInset();
+  const { width, height, fontScale } = useWindowDimensions();
+  const active = Boolean(enabled && canFloat && binding && !leading?.height);
+  const key = `${binding?.attachmentKey}:${width}:${height}:${fontScale}`;
+  const probe = useMemo(() => ({ key, active }), [key, active]);
+  const bandStyle = [insets ?? pageHeadingStyles.inset, { paddingBottom: gap }];
+  const floating = useNavigationRouteFloatingHeader(
+    <View style={bandStyle}>
+      <View style={styles.title}>
+        <NavigationFloatingRouteTitle>{heading}</NavigationFloatingRouteTitle>
+      </View>
+    </View>,
+    active && binding?.fittedProbe === probe,
+  );
+  return {
+    floating,
+    measurement: active ? (
+      <View
+        key={key}
+        collapsable={false}
+        pointerEvents="none"
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        style={styles.probe}
+        testID="navigation-route-heading-fit-probe"
+      >
+        <FloatingSettingsInsetContext.Provider value={floatingSettingsInset}>
+          <RegisteredHeaderBand style={bandStyle} probe={probe}>
+            <NavigationFloatingRouteTitle>
+              {probeTitle}
+            </NavigationFloatingRouteTitle>
+          </RegisteredHeaderBand>
+        </FloatingSettingsInsetContext.Provider>
+      </View>
+    ) : null,
+  };
+}
+
 /** Lend a title already pinned by its own surface. No standard scroll host
  * is created and the pinned heading keeps its real size and native parent. */
 export function NavigationPinnedRouteHeading({
@@ -79,6 +144,7 @@ type RegisteredHeaderBandProps = {
   readonly children: ReactNode;
   readonly style?: StyleProp<ViewStyle>;
   readonly topGutter?: number;
+  readonly probe?: object;
 };
 
 function RegisteredHeaderBand(props: RegisteredHeaderBandProps) {
@@ -99,6 +165,7 @@ function MeasuredHeaderBand({
   style,
   topGutter,
   report,
+  probe,
 }: RegisteredHeaderBandProps & {
   readonly report?: RegisteredHeaderLaneReporter;
 }) {
@@ -114,8 +181,8 @@ function MeasuredHeaderBand({
     observed?.leadingHeight === leadingHeight ? observed?.bounds : undefined;
   const [title, setTitle] = useState<NavigationGeometryRect>();
   useLayoutEffect(() => {
-    if (bounds && title) return report?.(band, title, topGutter);
-  }, [bounds, report, title, topGutter]);
+    if (bounds && title) return report?.(band, title, topGutter, probe);
+  }, [bounds, report, title, topGutter, probe]);
   return (
     <View
       collapsable={false}
@@ -157,5 +224,6 @@ function MeasuredHeaderBand({
 
 const styles = StyleSheet.create({
   centered: { alignSelf: 'center', width: '100%' },
+  probe: { position: 'absolute', top: 0, left: 0, right: 0, opacity: 0 },
   title: { alignSelf: 'flex-start', maxWidth: '100%' },
 });

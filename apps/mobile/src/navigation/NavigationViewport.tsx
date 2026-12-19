@@ -135,6 +135,14 @@ export function NavigationViewport({
     safeAreaInsets,
     header.lane,
   );
+  const fittedProbe = hosted ? header.lane?.probe : undefined;
+  const headingBinding = useMemo(
+    () =>
+      fittedProbe && header.binding
+        ? { ...header.binding, fittedProbe }
+        : header.binding,
+    [header.binding, fittedProbe],
+  );
   const presentationFrame = withNavigationTopClearance(sharedFrame, clearance);
   useEffect(() => {
     if (active && presentationFrame)
@@ -185,7 +193,7 @@ export function NavigationViewport({
                     value={floatingSettings}
                   >
                     <RegisteredHeaderLaneContext.Provider
-                      value={header.binding}
+                      value={headingBinding}
                     >
                       {children}
                     </RegisteredHeaderLaneContext.Provider>
