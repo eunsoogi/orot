@@ -43,12 +43,16 @@ export function MealFoodDirectPanel({
   nestedNutrition?: boolean;
   id: string;
   saving: boolean;
-  onSave(food: CustomFood): void | Promise<unknown>;
+  onSave(
+    food: CustomFood,
+    enteredBasisAmount: boolean,
+  ): false | void | Promise<unknown>;
   onRemove?(): void | Promise<unknown>;
 }) {
   const [fields, setFields] = useState(() => ({
     name,
     ...initialSavedFoodBasis(original),
+    enteredBasisAmount: false,
     nutrients: Object.fromEntries(
       MEAL_NUTRIENT_KEYS.map(key => [
         key,
@@ -57,6 +61,7 @@ export function MealFoodDirectPanel({
     ),
   }));
   const [attempted, setAttempted] = useState(false);
+  const [declined, setDeclined] = useState<typeof fields>();
   const basis = resolveSavedFoodBasis(fields, original);
   const value = savedFoodEntry(
     fields,
@@ -69,7 +74,13 @@ export function MealFoodDirectPanel({
   const removeLabel = t('diet.food.removeCustom');
   const save = () => {
     setAttempted(true);
-    if (value) return onSave(value.food);
+    if (!value) return;
+    const result = onSave(value.food, fields.enteredBasisAmount);
+    if (result === false) {
+      setDeclined(fields);
+      return;
+    }
+    return result;
   };
   const hosted = useNavigationRouteActions([
     {
@@ -110,7 +121,7 @@ export function MealFoodDirectPanel({
           {t('diet.food.verifyValues')}
         </AppText>
       ) : null}
-      {!value && attempted ? (
+      {(!value || declined === fields) && attempted ? (
         <AppText accessibilityRole="alert" style={mealFoodStyles.error}>
           {t('diet.food.invalid')}
         </AppText>
@@ -131,9 +142,21 @@ export function MealFoodDirectPanel({
           nutrients={fields.nutrients}
           disabled={saving}
           changeQuantity={quantity =>
-            setFields(previous => ({ ...previous, quantity }))
+            setFields(previous => ({
+              ...previous,
+              quantity,
+              enteredBasisAmount: true,
+            }))
           }
-          changeUnit={unit => setFields(previous => ({ ...previous, unit }))}
+          // The prefilled number still belonged to its former dimension.
+          changeUnit={unit =>
+            setFields(previous => ({
+              ...previous,
+              unit,
+              enteredBasisAmount:
+                previous.unit === unit && previous.enteredBasisAmount,
+            }))
+          }
           changeNutrient={changeNutrient}
         >
           {warnings}
