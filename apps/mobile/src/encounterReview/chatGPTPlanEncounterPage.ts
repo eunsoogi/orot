@@ -61,6 +61,8 @@ export function chatGPTPlanEncounterPage(input: {
       transcript,
       model: {
         ...model,
+        // The native Plan owner rebuilds only its closed stock page task.
+        closedNativePage: true,
         provider: {
           id: model.provider.id,
           kind: model.provider.kind,

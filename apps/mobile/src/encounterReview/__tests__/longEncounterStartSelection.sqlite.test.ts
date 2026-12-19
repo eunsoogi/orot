@@ -155,3 +155,66 @@ test.each([
     }
   },
 );
+
+test('a page runs its own tool continuation but never a replay; a bound native page carries no tools', async () => {
+  const f = await harness(17);
+  const selected = await resolveSelectedAiProvider();
+  if (selected.status !== 'ready') throw new Error('Synthetic model missing.');
+  const first = {
+    messages: [{ role: 'user' as const, content: 'synthetic page' }],
+  };
+  const continuation = {
+    messages: [
+      ...first.messages,
+      {
+        role: 'assistant' as const,
+        content: '',
+        toolCalls: [{ id: 'call-1', name: 'read', arguments: {} }],
+      },
+      { role: 'tool' as const, toolCallId: 'call-1', result: { excerpts: [] } },
+    ],
+  };
+  const models: unknown[] = [];
+  const invoke = jest
+    .spyOn(extraction, 'extractEncounterCandidates')
+    .mockImplementation(async ({ model }) => {
+      models.push(model);
+      await model.provider.generate(first);
+      await model.provider.generate(continuation);
+      await model.provider.generate(first);
+      return [];
+    });
+  const transcript = { sourceId: recordingId, segments: [] };
+  const signal = new AbortController().signal;
+  try {
+    const page = encounterPageModel({
+      sourceId: recordingId,
+      executionId: 'generated-run',
+      selected,
+      consent,
+      selectionCurrent: () => true,
+    });
+    await expect(
+      page(transcript, 0, () => Promise.resolve(true), signal),
+    ).rejects.toThrow('The selected transcript page is unavailable.');
+    expect(f.ordinaryGenerate).toHaveBeenCalledTimes(2);
+    expect(models[0]).not.toHaveProperty('closedNativePage');
+
+    const bound = encounterPageModel({
+      sourceId: recordingId,
+      executionId: 'generated-run',
+      selected,
+      consent,
+      selectionCurrent: () => true,
+      bindPage: () => true,
+    });
+    await expect(
+      bound(transcript, 1, () => Promise.resolve(true), signal),
+    ).rejects.toThrow('The selected transcript page is unavailable.');
+    expect(f.ordinaryGenerate).toHaveBeenCalledTimes(3);
+    expect(models[1]).toMatchObject({ closedNativePage: true });
+  } finally {
+    invoke.mockRestore();
+    f.controller.dispose();
+  }
+});
