@@ -39,6 +39,7 @@ export function localPackagedFoodReference(
     INSERT INTO metadata VALUES ('schemaVersion','1'),('dataVersion','kr-food-2099-01-01'),('indexMode','trigram');
     CREATE TABLE label(id INTEGER PRIMARY KEY, text TEXT, search_text TEXT);
     INSERT INTO label VALUES (1,'(주)농심','농심'),(2,'100g',''),(3,'합성회사','합성회사'),(4,'다른회사','다른회사'),(5,'푸른샘','푸른샘'),(6,'달빛뜰','달빛뜰'),(7,'요구르트','요구르트'),(8,'유가공품','유가공품'),(9,'빙그레','빙그레'),(10,'서울우유','서울우유'),(11,'(주)빙그레김해공장','빙그레김해공장'),(12,'서울우유협동조합','서울우유협동조합'),(13,'(주)빙그레','빙그레'),(14,'액상커피','액상커피'),(15,'음료류','음료류'),(16,'100ml','');
+    INSERT INTO label VALUES (17,'광동제약주식회사','광동제약주식회사'),(18,'젤리류','젤리류');
     CREATE TABLE food(
       id INTEGER PRIMARY KEY, code TEXT, kind INTEGER, name TEXT, search_name TEXT,
       serving_reference TEXT, food_weight TEXT, energy_kcal INTEGER, carbohydrate_g INTEGER,

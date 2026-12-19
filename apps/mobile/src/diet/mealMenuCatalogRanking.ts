@@ -5,6 +5,7 @@ import {
   matchesAutomaticFoodIdentity,
   matchesExplicitNutritionVariant,
   matchesMealProductLabel,
+  mealProductKey,
 } from './mealMenuCatalogLabel';
 import { catalogSimilarity } from './mealMenuCatalogSimilarity';
 import {
@@ -32,6 +33,35 @@ interface RankedMealFood {
   food: NutritionReferenceFood;
 }
 
+/** A visual example may disambiguate ordinary dishes, not an unresolved SKU. */
+function ordinaryDishVariants(top: readonly RankedMealFood[]): boolean {
+  const names = new Map<string, NutritionReferenceFood>();
+  for (const { food, item } of top) {
+    if (food.kind !== 'dish' || food.manufacturer !== null) return false;
+    const name = foodSearchName(item.name);
+    const seen = names.get(name);
+    if (seen && !samePrintedReferenceFacts(food, seen)) return false;
+    names.set(name, food);
+  }
+  return names.size > 1;
+}
+
+/** A raw retail title can differ only in its normalized spelling. Display fallback cannot erase product qualifiers from the source labels. */
+function sameRecognizedRetailTitle(
+  name: string,
+  left: RankedMealFood,
+  right: RankedMealFood,
+): boolean {
+  if (left.food.kind !== 'processed' || right.food.kind !== 'processed')
+    return false;
+  const exact = mealProductKey(name);
+  return (
+    exact.length >= 2 &&
+    mealProductKey(left.food.name) === exact &&
+    mealProductKey(right.food.name) === exact
+  );
+}
+
 export function rankMealCatalog(
   name: string,
   foods: readonly NutritionReferenceFood[],
@@ -41,12 +71,13 @@ export function rankMealCatalog(
   brand?: string,
   baseName = name,
   deferredCheck?: DeferredPackageCheck,
-): RankedMealFood | 'ambiguous' | undefined {
+): RankedMealFood | 'ambiguous' | 'ordinary-dish-tie' | undefined {
   let best: RankedMealFood | undefined;
   const incomplete = genericCoffee === 'incomplete';
   const coffeeRows = genericCoffee === 'incomplete' ? [] : genericCoffee;
   const genericCodes = new Set(coffeeRows.map(food => food.code));
   let learned: typeof best;
+  let top: RankedMealFood[] = [];
   let tiedWithDistinctFacts = false;
   const rolls = foodSearchName(name).endsWith('김밥');
   const seen = new Set<string>();
@@ -103,10 +134,13 @@ export function rankMealCatalog(
     const selected = { score, item: { ...item, name: visibleName }, food };
     if (!best || score > best.score) {
       best = selected;
+      top = [selected];
       tiedWithDistinctFacts = false;
     } else if (score === best.score) {
+      top.push(selected);
       if (
-        visibleName !== best.item.name ||
+        (visibleName !== best.item.name &&
+          !sameRecognizedRetailTitle(baseName, selected, best)) ||
         !samePrintedReferenceFacts(food, best.food)
       )
         tiedWithDistinctFacts = true;
@@ -117,11 +151,20 @@ export function rankMealCatalog(
   }
   // An incomplete generic cohort cannot be selected through an overlapping
   // lower-scoring ordinary fallback. Preserve a separately stronger match.
-  if (
-    tiedWithDistinctFacts ||
-    (incomplete && (!best || best.score <= GENERIC_COFFEE_SCORE))
-  )
+  if (incomplete && (!best || best.score <= GENERIC_COFFEE_SCORE))
     return 'ambiguous';
+  if (tiedWithDistinctFacts) {
+    if (
+      brand ||
+      deferredCheck ||
+      incomplete ||
+      !best ||
+      best.score >= 110 ||
+      !ordinaryDishVariants(top)
+    )
+      return 'ambiguous';
+    return learned?.score === best.score ? learned : 'ordinary-dish-tie';
+  }
   // An owned reference can choose between otherwise interchangeable ties.
   return learned && best && best.score < 110 && learned.score === best.score
     ? learned

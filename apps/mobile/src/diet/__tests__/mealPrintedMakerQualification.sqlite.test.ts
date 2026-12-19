@@ -48,27 +48,51 @@ describe.each(['registration', 'manual'] as const)(
   '%s: confirmed printed maker ranking',
   trigger => {
     test.each([
-      ['unstructured row first', [unknown, opposite, supported], printedTitle],
-      ['unstructured row last', [supported, opposite, unknown], printedTitle],
+      [
+        'unstructured row first',
+        [unknown, opposite, supported],
+        printedTitle,
+        supported[0],
+      ],
+      [
+        'unstructured row last',
+        [supported, opposite, unknown],
+        printedTitle,
+        supported[0],
+      ],
       [
         'foreign maker shares the literal name',
         [mistakenLabel, supported],
         printedTitle,
+        supported[0],
       ],
       [
         'observed package size',
         [unknown, opposite, supported],
         printedTitle + ' 100g',
+        supported[0],
       ],
       [
         'weaker proven spelling',
         [weaker, opposite, supported, unknown],
         printedTitle,
+        supported[0],
       ],
-      ['equivalent top references', [supported, equal, unknown], printedTitle],
+      [
+        'equivalent top references in first order',
+        [supported, equal, unknown],
+        printedTitle,
+        equal[0],
+      ],
+      [
+        'equivalent top references in reverse order',
+        [equal, supported, unknown],
+        printedTitle,
+        equal[0],
+      ],
     ] as const)(
       'keeps the strongest eligible reference: %s',
-      async (_, extraProducts, label) => {
+      async (_, extraProducts, label, expectedCode) => {
         const fixture = await printedMeal(trigger, {
           reply,
           labels: async () => [label],
@@ -80,7 +104,7 @@ describe.each(['registration', 'manual'] as const)(
           expect(items).toMatchObject([
             {
               name: title,
-              foodRef: { kind: 'official_db', code: supported[0] },
+              foodRef: { kind: 'official_db', code: expectedCode },
               portion: 1,
               servingAmount: 30,
               servingUnit: 'g',

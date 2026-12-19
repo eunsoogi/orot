@@ -156,7 +156,11 @@ export function createMealMenuCatalogResolver(
         deferred,
       );
       if (winner === 'ambiguous') printedEvidence?.withhold(key);
-      else if (winner) matches.set(key, winner.item);
+      else if (winner === 'ordinary-dish-tie') {
+        if (printedEvidence?.withholdDishTie)
+          printedEvidence.withholdDishTie(key);
+        else printedEvidence?.withhold(key);
+      } else if (winner) matches.set(key, winner.item);
     }
     return matches;
   };

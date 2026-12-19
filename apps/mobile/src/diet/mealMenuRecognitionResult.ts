@@ -55,6 +55,7 @@ export async function completeMealMenuReply(
       : undefined;
   const groups = decodeMealPhotoPackageEvidence(sent.ids, returnedGroups);
   const withheld = new Set<string>();
+  const dishTies = new Set<string>();
   const deferredPackageChecks = new Map<string, DeferredPackageCheck>();
   const printedEvidence = {
     groups: groups ?? [],
@@ -64,6 +65,9 @@ export async function completeMealMenuReply(
       else withheld.add(key);
     },
     deferredPackageChecks,
+    withholdDishTie: (key: string) => {
+      dishTies.add(key);
+    },
   };
   const printed =
     readPackageLabels && names.length && sent.ids.length && current()
@@ -108,6 +112,7 @@ export async function completeMealMenuReply(
         .filter(
           name =>
             !withheld.has(menuNameKey(name)) &&
+            !dishTies.has(menuNameKey(name)) &&
             !deferredPackageChecks.has(menuNameKey(name)) &&
             !hints?.[name]?.includes(productLabelHintSeparator),
         )
@@ -140,7 +145,7 @@ export async function completeMealMenuReply(
         )
       )?.get(menuNameKey(query));
       if (
-        candidate &&
+        candidate?.name === evidence.name &&
         sameExampleReference(candidate.foodRef, evidence.reference) &&
         current()
       ) {

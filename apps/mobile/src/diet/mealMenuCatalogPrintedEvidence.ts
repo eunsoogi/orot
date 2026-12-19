@@ -28,6 +28,7 @@ export type PrintedMealCatalogEvidence = {
   readonly groups: readonly MealPhotoPackageLabelGroup[];
   readonly admittedPhotoIds?: readonly string[];
   readonly withhold: (nameKey: string, scope?: DeferredPackageCheck) => void;
+  readonly withholdDishTie?: (nameKey: string) => void;
   readonly deferredPackageChecks?: ReadonlyMap<string, DeferredPackageCheck>;
 };
 /** Inspect all admitted photos before consulting the catalog. Never assemble
