@@ -10,6 +10,7 @@ import { createConversationArtifactStorage } from '../../storage/conversationArt
 import { ConversationScreen } from '../ConversationScreen';
 import { submitPossibilityFixture } from '../testSupport/semanticPossibilityBookmarkFixture';
 import { answer } from '../testSupport/structuredPossibilityReportFixture';
+import { syntheticBibliography } from '../testSupport/syntheticLiteraturePublication';
 import {
   literatureModes,
   optionalLiteratureReportFixture,
@@ -65,6 +66,15 @@ test.each(literatureModes)(
           ],
         });
         expect(generate).toHaveBeenCalledTimes(2);
+        if (mode === 'bibliography-only') {
+          const finalPrompt = JSON.stringify(
+            generate.mock.lastCall?.[0].messages,
+          );
+          expect(finalPrompt).not.toContain(syntheticBibliography.title);
+          expect(JSON.stringify(result)).not.toContain(
+            syntheticBibliography.title,
+          );
+        }
         expect(result).toMatchObject({
           answer: expect.stringContaining(
             t('ragConversation.unreadSource.notice', {

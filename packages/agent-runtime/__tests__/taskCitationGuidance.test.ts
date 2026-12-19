@@ -84,3 +84,21 @@ test('a partial mirror is opt-in and never contributes an additional citation', 
     }),
   ).toBeUndefined();
 });
+
+test('native decoding retains its writer schema and only supplies an absent mirror', () => {
+  const exactNested = ['current', 'second'];
+  const native = {
+    ...task,
+    keepResultCitationWire: true as const,
+    embeddedResultCitationIds: () => exactNested,
+  };
+  expect(taskResponseSchema(native, input, true)).toEqual(taskResponseSchema(task, input, true));
+  const decode = embeddedResultCitationDecoder(native)!;
+  const withoutMirror = { type: 'result', value: 'Synthetic' };
+  expect(decode(withoutMirror)).toEqual({
+    ...withoutMirror,
+    citations: exactNested,
+  });
+  const suppliedPartial = { ...withoutMirror, citations: ['current'] };
+  expect(decode(suppliedPartial)).toBe(suppliedPartial);
+});

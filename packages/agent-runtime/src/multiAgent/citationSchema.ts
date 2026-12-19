@@ -29,16 +29,20 @@ export function taskCitationSchema(
   };
 }
 
-/** A completed ordinary task may supply its own exact IDs without repeating a mirror. */
-export function mayDeriveResultCitations<TResult>(task: TaskResponderContract<TResult>): boolean {
+function hasEmbeddedResultCitations<TResult>(task: TaskResponderContract<TResult>): boolean {
   return Boolean(task.embeddedResultCitationIds && !task.requireAllEvidenceCitations);
 }
 
-/** The task owns its nested IDs. If explicitly enabled, accept a supplied
- * nonempty unique subset as a partial mirror, never as an additional source.
- * The normal parser, current-batch binder, and task validator still run. */
+/** A completed ordinary task may omit a mirror from its advertised result wire. */
+export function mayDeriveResultCitations<TResult>(task: TaskResponderContract<TResult>): boolean {
+  return !task.keepResultCitationWire && hasEmbeddedResultCitations(task);
+}
+
+/** Interpret only an absent mirror on the exact result envelope. The normal
+ * parser, current-batch reference binder, and task validator still run.
+ * Explicit opt-in also permits a supplied subset of those exact nested IDs. */
 export function embeddedResultCitationDecoder<TResult>(task: TaskResponderContract<TResult>) {
-  if (!mayDeriveResultCitations(task)) return undefined;
+  if (!hasEmbeddedResultCitations(task)) return undefined;
   return (value: unknown) => {
     if (
       !value ||

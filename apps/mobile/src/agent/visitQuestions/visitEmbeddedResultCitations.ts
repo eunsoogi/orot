@@ -55,6 +55,23 @@ function embeddedVisitCitationIds(
   return [...citations];
 }
 
+/** Only the known native result shapes can recover a missing mirror. The
+ * provider still sees the same guided schema and prompt, and the graph still
+ * binds every derived reference before ordinary task validation. */
+function withVisitCitationReadCompatibility(
+  task: TaskResponderContract<VisitQuestionTaskResult>,
+): TaskResponderContract<VisitQuestionTaskResult> {
+  const selectedClarifications =
+    task.createResultSchema === createVisitSelectionResultSchema;
+  if (task.createResultSchema && !selectedClarifications) return task;
+  return {
+    ...task,
+    keepResultCitationWire: true,
+    embeddedResultCitationIds: value =>
+      embeddedVisitCitationIds(value, selectedClarifications),
+  };
+}
+
 function withoutRepeatedCitations(instruction: string) {
   return instruction
     .replace('{type:"result",value,citations}', '{type:"result",value}')
@@ -103,4 +120,13 @@ export function withExternalVisitResult(
       ),
     }),
   };
+}
+
+/** Select the existing external codec or the receive-only native compatibility. */
+export function withVisitResultCodec(
+  task: TaskResponderContract<VisitQuestionTaskResult>,
+  kind: 'api' | 'legacy' | 'local',
+): TaskResponderContract<VisitQuestionTaskResult> {
+  if (kind === 'api') return withExternalVisitResult(task);
+  return kind === 'local' ? withVisitCitationReadCompatibility(task) : task;
 }

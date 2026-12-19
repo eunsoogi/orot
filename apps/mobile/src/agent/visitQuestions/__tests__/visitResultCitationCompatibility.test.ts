@@ -1,7 +1,6 @@
 import { mockKeychain } from '../../../providers/apiKey/testSupport/mockApiKeychain';
 import { runVisitQuestionWorkflow } from '../workflow';
 import {
-  makeProvider,
   preparedContext,
   selectedOption,
   successfulOutputs,
@@ -39,6 +38,7 @@ const cases = [
   ['both-omitted', 'ready'],
   ['ordinary-visit', 'ready'],
   ['bad-json', 'unavailable'],
+  ['rate-limited', 'unavailable'],
   ['bad-kind', 'unavailable'],
   ['null-mirror', 'unavailable'],
   ['wrong-explicit-citation', 'rejected_output'],
@@ -128,6 +128,14 @@ test.each(scenarios)(
       .mockImplementation(async () => current);
     const transport: ApiHttpStreamTransport = async function* (request) {
       const index = requests.push(request);
+      if (mode === 'rate-limited' && index === 2) {
+        yield {
+          type: 'httpError',
+          status: 429,
+          body: 'synthetic private wire detail',
+        };
+        return;
+      }
       const responseId = `synthetic-visit-${index}`;
       yield { type: 'open' };
       yield streamFrame({
@@ -219,32 +227,13 @@ test.each(scenarios)(
       for (const { body } of requests)
         expect(body).not.toContain('private-source-');
     } else if (expected === 'unavailable') {
-      expect(result).toMatchObject({ providerErrorCode: 'malformed_response' });
+      expect(result).toMatchObject({
+        providerErrorCode:
+          mode === 'rate-limited' ? 'rate_limited' : 'malformed_response',
+      });
+      expect(JSON.stringify(result)).not.toContain(
+        'synthetic private wire detail',
+      );
     }
   },
 );
-
-test('the ordinary portable Visit codec also derives the same authorized source once', async () => {
-  const prepared = preparedContext();
-  const [call, completed] = successfulOutputs(
-    prepared.initialEvidence,
-    prepared.supplementalEvidence,
-    prepared.evidence.batch,
-  );
-  const value = JSON.parse(completed!) as ResultFixture;
-  delete value.citations;
-  const { provider, requests } = makeProvider([call!, JSON.stringify(value)]);
-  const { selection, option } = selectedOption(provider);
-  const result = await runVisitQuestionWorkflow({
-    prepared,
-    selection,
-    providerOptions: [option],
-    confirmConsent: async () => true,
-    recipient: 'synthetic-selected-account',
-  });
-  if (result.status !== 'ready') throw new Error(result.status);
-  expect(result.questions.map(question => question.citations)).toEqual(
-    Array.from({ length: 3 }, () => [prepared.supplementalEvidence]),
-  );
-  expect(requests).toHaveLength(2);
-});
