@@ -29,11 +29,37 @@ test.each(
     [{ start: 7, end: 7 }],
     [{ start: 2.5, end: 9 }],
     [{ start: 3, end: 9, prose: 'invented value' }],
-    [],
   ].map(ranges => ({ ranges })),
 )('rejects ambiguous or unsupported ranges: %j', ({ ranges }) => {
   expect(
     selectedDailyDocumentQuotes(completed(ranges), source),
+  ).toBeUndefined();
+});
+
+test('only a completed, exact empty result means no relevant quote', () => {
+  const empty = completed([]);
+  expect(selectedDailyDocumentQuotes(empty, source)).toEqual([]);
+  expect(
+    selectedDailyDocumentQuotes(
+      { ...empty, finishReason: 'content_filtered' },
+      source,
+    ),
+  ).toBeUndefined();
+  expect(
+    selectedDailyDocumentQuotes(
+      { ...empty, text: '{"ranges":[],"extra":true}' },
+      source,
+    ),
+  ).toBeUndefined();
+  expect(
+    selectedDailyDocumentQuotes(
+      {
+        ...empty,
+        structuredOutput: { ranges: [] },
+        toolCalls: [{ id: 'unexpected', name: 'read', arguments: {} }],
+      },
+      source,
+    ),
   ).toBeUndefined();
 });
 

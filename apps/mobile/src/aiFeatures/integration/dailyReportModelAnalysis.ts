@@ -5,7 +5,12 @@ import {
 export type ReportModelAnalysis = DailyReportModelAnalysis;
 import type { DailyReportOutput } from '@orot/domain';
 
-export type ReportModelFact = { text: string; role?: 'evidence' | 'guidance' };
+export type ReportModelFact = {
+  text: string;
+  role?: 'evidence' | 'guidance';
+  // An optional read can find no usable evidence without reopening or renumbering sources.
+  unavailableAsEvidence?: true;
+};
 /** Structural checks establish source membership, not medical truth. Conservative
  * lexical/numeric rejection only catches obvious unsupported claims; the UI must
  * still identify generated interpretation and preserve reviewed guidance. */
@@ -29,8 +34,17 @@ export function parseReportModelResponse(
   if (!selection.success) return null;
   const validIndexes = (items: readonly number[]) =>
     new Set(items).size === items.length &&
-    items.every(index => index < facts.length);
+    items.every(
+      index => index < facts.length && !facts[index]!.unavailableAsEvidence,
+    );
   if (!validIndexes(selection.data)) return null;
+  // Guidance-only completion normally borrows the first admitted observation.
+  // Never let that fallback include an excerpt explicitly found unusable.
+  if (
+    facts.some(fact => fact.unavailableAsEvidence) &&
+    !selection.data.some(index => facts[index]?.role !== 'guidance')
+  )
+    return null;
   const fallback = {
     indexes: selection.data,
     analysis: [] as ReportModelAnalysis[],
