@@ -78,19 +78,21 @@ test.each([
         expect(
           view.queryByTestId('settings-diet-record-sharing-toggle'),
         ).toBeNull();
-        if (files)
-          await fireEvent(
-            view.getByTestId('settings-consent-selected-file'),
-            'valueChange',
-            true,
-          );
+        expect(view.queryByTestId('settings-consent-selected-file')).toBeNull();
         await press('provider-selection-confirm');
-        const scope = await view.findByTestId('inference-disclosure-scope');
+        const toggle = await view.findByTestId(
+          'settings-consent-selected-file',
+        );
+        expect(toggle.props.value).toBe(false);
+        if (files) await fireEvent(toggle, 'valueChange', true);
+        const scope = view.getByTestId('inference-disclosure-scope');
         const mealCopy = /식단 기록/;
         const fileCopy = /PDF 또는 UTF-8 TXT/;
         expect(scope).not.toHaveTextContent(mealCopy);
-        if (files) expect(scope).toHaveTextContent(fileCopy);
-        else expect(scope).not.toHaveTextContent(fileCopy);
+        expect(scope).not.toHaveTextContent(fileCopy);
+        expect(
+          view.getByTestId('settings-selected-file-consent'),
+        ).toHaveTextContent(fileCopy);
         await press('inference-disclosure-allow');
         await waitFor(() => expect(commit).toHaveBeenCalledTimes(1));
 
@@ -151,11 +153,13 @@ test.each([
           'GET',
         ]);
         await open();
-        await waitFor(() =>
-          expect(
-            view.getByTestId('settings-consent-selected-file').props.value,
-          ).toBe(files),
-        );
+        expect(view.queryByTestId('settings-consent-selected-file')).toBeNull();
+        await press('provider-selection-confirm');
+        expect(
+          (await view.findByTestId('settings-consent-selected-file')).props
+            .value,
+        ).toBe(files);
+        await press('inference-disclosure-cancel');
         expect(
           view.queryByTestId('settings-diet-record-sharing-toggle'),
         ).toBeNull();

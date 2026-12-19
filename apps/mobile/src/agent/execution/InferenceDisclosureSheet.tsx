@@ -1,4 +1,5 @@
 import type { SettingsDisclosureSummary } from './settingsDisclosureSummary';
+import type { ReactNode } from 'react';
 import { AppButton } from '../../layout/AppButton';
 import { t } from '../../i18n';
 import { NavigationModal } from '../../navigation/NavigationModal';
@@ -16,11 +17,13 @@ type InferenceDisclosureSheetProps = {
       readonly request: OutboundProcessingRequest | null;
       readonly summary?: never;
       readonly onSaveLocal?: never;
+      readonly settingsChoices?: never;
     }
   | {
       readonly summary: SettingsDisclosureSummary;
       readonly request?: never;
       readonly onSaveLocal?: () => void;
+      readonly settingsChoices?: ReactNode;
     }
 );
 
@@ -67,6 +70,7 @@ export default function InferenceDisclosureSheet({
   canRemember = true,
   summary,
   onSaveLocal,
+  settingsChoices,
 }: InferenceDisclosureSheetProps) {
   if (!request && !summary) return null;
   const calendar =
@@ -99,6 +103,7 @@ export default function InferenceDisclosureSheet({
             canRemember={canRemember}
             calendar={calendar}
             summary={summary}
+            settingsChoices={settingsChoices}
             localSaveAction={
               summary && onSaveLocal ? (
                 <AppButton
