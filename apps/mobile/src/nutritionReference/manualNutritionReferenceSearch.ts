@@ -27,7 +27,6 @@ import {
   NUTRITION_REFERENCE_RESULT_LIMIT,
   type NutritionReferenceKind,
 } from './nutritionReferenceQuery';
-import { foodSearchName } from './foodSearchName';
 import { manualSearchTerms } from './manualNutritionReferenceKeys';
 import {
   manualNutritionScorer,
