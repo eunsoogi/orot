@@ -3,6 +3,7 @@ import {
   providerSuccess,
   type LanguageModelProvider,
 } from '@orot/model-runtime';
+import { checkResponseSchemas } from '../apiKey/responseSchemaCheck';
 import { providerFailureKind } from '../../ragConversation/outcome';
 import { reportOutputLengthProvider } from '../reportOutputLengthProvider';
 import { carryTerminalGenerationLimit } from '../trustedTerminalGenerationLimit';
@@ -130,4 +131,76 @@ test('the scoped context terminal label cannot become the ordinary conversation 
   expect(providerFailureKind('report_context_limit', 'report')).toBe(
     'provider_context_limit',
   );
+});
+
+test('only the owned Disease request drops an exact terminal completion echo', async () => {
+  const typed = {
+    ...request,
+    responseFormat: {
+      name: 'SyntheticDisease',
+      schema: {
+        type: 'object',
+        properties: {
+          type: { const: 'result' },
+          value: {
+            type: 'object',
+            properties: {
+              answerKind: { const: 'grounded' },
+              answer: { type: 'string' },
+            },
+            required: ['answerKind', 'answer'],
+            additionalProperties: false,
+          },
+        },
+        required: ['type', 'value'],
+        additionalProperties: false,
+      },
+    },
+  };
+  const structuredOutput = {
+    type: 'result',
+    value: {
+      answerKind: 'grounded',
+      answer: 'Synthetic supported report.',
+      completion: 'complete',
+    },
+  };
+  const p: LanguageModelProvider = {
+    ...base,
+    async generate(actual) {
+      expect(actual).toEqual(typed);
+      return checkResponseSchemas(
+        providerSuccess({
+          text: JSON.stringify(structuredOutput),
+          structuredOutput,
+          finishReason: 'complete',
+          toolCalls: [],
+        }),
+        actual,
+      );
+    },
+  };
+  expect(
+    await reportOutputLengthProvider(p, true, 'owned-possibility').generate(
+      typed,
+    ),
+  ).toMatchObject({
+    ok: true,
+    value: {
+      structuredOutput: {
+        type: 'result',
+        value: {
+          answerKind: 'grounded',
+          answer: 'Synthetic supported report.',
+        },
+      },
+    },
+  });
+  expect(
+    await reportOutputLengthProvider(p, true, 'routed').generate(typed),
+  ).toMatchObject({ ok: false, error: { code: 'malformed_response' } });
+  expect(await p.generate(typed)).toMatchObject({
+    ok: false,
+    error: { code: 'malformed_response' },
+  });
 });
