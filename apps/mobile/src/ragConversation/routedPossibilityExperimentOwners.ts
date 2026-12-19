@@ -1,3 +1,6 @@
+import { supportsProviderDefaultReportOutput } from '@orot/model-runtime';
+import type { RagConversationRunOptions } from './service';
+
 /** Separate replay identities for checked draft-only modes. Numeric v93/v94
  * already belong to the closed-packing and bounded-scout execution versions. */
 export const routedStagedConsultedVersion = '82-consulted';
@@ -62,13 +65,21 @@ export function optInRoutedPossibilityAliasCorrection<T extends object>(
 
 export function chooseExplicitPossibilityVersion(
   planner: '80' | '82' | '83',
-  options: object | undefined,
+  options: RagConversationRunOptions | undefined,
 ) {
   if (!options) return;
   const consulted = consultedOwners.get(options);
   consultedOwners.delete(options);
   const alias = aliasOwners.delete(options);
   if (consulted && planner === '82') return consulted;
+  if (
+    !alias &&
+    planner === '80' &&
+    options.workflow?.execution.remoteProcessing &&
+    options.workflow.provider.id === options.workflow.execution.providerId &&
+    supportsProviderDefaultReportOutput(options.workflow.provider)
+  )
+    return routedExternalReportOutputVersion;
   if (!alias) return;
   return planner === '82'
     ? routedStagedAliasCorrectionVersion

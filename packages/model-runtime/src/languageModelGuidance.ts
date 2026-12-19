@@ -22,6 +22,8 @@ export interface LanguageModelGuidance {
   readonly canonicalHealthPrompt?: true;
   /** Retain the conservative compact estimate when staging remote report continuations. */
   readonly analysisContinuationContext?: 'compact';
+  /** This external API accepts its own generation limit when the report writer omits an app cap. */
+  readonly providerDefaultReportOutput?: true;
 }
 
 /** Adapter declarations that describe the wire and processing boundary only. */
@@ -40,5 +42,17 @@ export function canStreamOrderedResult(provider?: LanguageModelProvider): boolea
     capabilities.streaming &&
     capabilities.toolCalling &&
     typeof provider?.stream === 'function',
+  );
+}
+
+/** Trust the selected adapter's explicit declaration, not a remote processing flag or model text.
+ * The native tool bridge (including private cloud) retains its app request maximum. */
+export function supportsProviderDefaultReportOutput(provider: LanguageModelProvider): boolean {
+  const { capabilities } = provider;
+  return (
+    capabilities.providerDefaultReportOutput === true &&
+    capabilities.processing !== 'on-device' &&
+    capabilities.nativeVisitToolGuidance !== true &&
+    capabilities.requestControls?.includes('maxOutputTokens') === true
   );
 }

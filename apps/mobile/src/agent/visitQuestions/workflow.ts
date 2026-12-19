@@ -36,7 +36,7 @@ import {
   reportWorkflowOutcome,
 } from '../../providers/diagnostics';
 import { taggedVisitPeriodTool } from './taggedVisitPeriodTool';
-import { createOverviewVisitRecovery } from './overviewVisitRecovery';
+import { createOverviewVisitRecovery as visitRecovery } from './overviewVisitRecovery';
 import { visitNativeToolDenialObserver } from './visitNativeToolDenialObserver';
 type ReadyContext = Extract<VisitQuestionContextResult, { status: 'ready' }>;
 export async function runVisitQuestionWorkflow(input: {
@@ -99,7 +99,8 @@ export async function runVisitQuestionWorkflow(input: {
   }
   const recipient = remoteProcessing ? (requestedRecipient ?? '') : 'on-device';
   const budget = visitTaskBudget(selectedOption);
-  const overview = createOverviewVisitRecovery(input, remoteProcessing);
+  const { provider } = resolution;
+  const overview = visitRecovery(input, remoteProcessing, provider);
   const { evidence } = input.prepared;
   const aliases = createVisitQuestionEvidenceAliases(evidence.batch);
   const periodContent = new Map<string, string>();
@@ -110,8 +111,7 @@ export async function runVisitQuestionWorkflow(input: {
         revalidate: references => input.prepared.revalidateEvidence(references),
       })
     : undefined;
-  const guidedTools =
-    resolution.provider.capabilities.nativeVisitToolGuidance === true;
+  const guidedTools = provider.capabilities.nativeVisitToolGuidance === true;
   const buildTools = (healthContext: EvidenceSearchTool | undefined) =>
     createVisitQuestionEvidenceSearchTools({
       aliases,
@@ -167,7 +167,7 @@ export async function runVisitQuestionWorkflow(input: {
       },
       budget,
     },
-    provider: resolution.provider,
+    provider,
     onModelStage: (stage, event) => providerDiagnostic('visit', stage, event),
     onNativeToolDenial: guidedTools
       ? visitNativeToolDenialObserver()

@@ -1,6 +1,9 @@
 import { isExecutionConsentCurrent } from './consentCurrentness';
 import { observeModelStage } from './modelStageDiagnostics';
-import type { LanguageModelRequest } from '@orot/model-runtime';
+import {
+  supportsProviderDefaultReportOutput,
+  type LanguageModelRequest,
+} from '@orot/model-runtime';
 import type { LanguageModelStreamEvent } from '@orot/model-runtime';
 import { referencesFromBatch } from './evidence';
 import { ownedConsultedResearchReferences } from './ownedInitialConsultedRead';
@@ -60,10 +63,12 @@ export function callTaskWriterWithEvidenceFreshness<TResult>(
   onTextEvent?: Parameters<typeof callModelWithEvidenceFreshness<TResult>>[2],
   decideVerifiedReplay?: VerifiedModelReplay,
 ): Promise<ModelCallOutcome | undefined> {
-  const { execution, task } = context.options;
+  const { execution, task, provider } = context.options;
   if (
     execution.remoteProcessing &&
     task.providerDefaultReportOutput === true &&
+    provider.id === execution.providerId &&
+    supportsProviderDefaultReportOutput(provider) &&
     request.toolChoice !== 'required' &&
     request.maxOutputTokens !== undefined
   ) {

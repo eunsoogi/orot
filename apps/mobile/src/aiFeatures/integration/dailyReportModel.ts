@@ -76,11 +76,12 @@ export async function selectDailyReportFacts(input: {
   const localDocumentTool = input.selected.remoteProcessing
     ? undefined
     : input.localDocumentTool;
-  const provider = input.selected.provider;
-  const built = buildDailyReportModelRequest(input);
-  const request = input.selected.remoteProcessing
-    ? built
-    : dailyAnalysisRequest(built, provider);
+  const { provider, remoteProcessing } = input.selected;
+  const request = dailyAnalysisRequest(
+    buildDailyReportModelRequest(input),
+    provider,
+    remoteProcessing,
+  );
   const original = stableJson(request);
   const cancelled = () => ({
     status: 'failed' as const,
@@ -113,8 +114,7 @@ export async function selectDailyReportFacts(input: {
   );
   const consentCurrent = () =>
     input.supplementCurrent?.() !== false &&
-    (!input.selected.remoteProcessing ||
-      isExecutionConsentCurrent(input.consent, outbound));
+    (!remoteProcessing || isExecutionConsentCurrent(input.consent, outbound));
   try {
     // Native document dispatch also checks each actual offer, without rewriting consent.
     if (controller.signal.aborted) return cancelled();
@@ -215,8 +215,7 @@ export async function selectDailyReportFacts(input: {
     const parsed = parseReportModelResponse(
       value,
       facts,
-      // Supplemental relationships may inform selection of the existing
-      // rows, but never persist model prose derived from a one-time read.
+      // Supplemental reads may inform selection but never persist derived model prose.
       input.allowAnalysis !== false && !localDocumentTool?.consulted(),
     );
     if (!parsed) return invalidOutput();

@@ -1,3 +1,7 @@
+import {
+  supportsProviderDefaultReportOutput,
+  type LanguageModelProvider,
+} from '@orot/model-runtime';
 import { t } from '../../i18n';
 import type {
   ConversationToolEvent,
@@ -25,10 +29,13 @@ export function createOverviewVisitRecovery(
     };
   },
   remote: boolean,
+  provider?: LanguageModelProvider,
 ) {
   const enabled = input.directOverview === true;
   if (remote) {
     const recovery = createLegacyOverviewVisitRecovery(enabled, false);
+    if (!provider || !supportsProviderDefaultReportOutput(provider))
+      return recovery;
     return {
       ...recovery,
       task: (task: ReturnType<typeof visitQuestionPromptFor>) => ({

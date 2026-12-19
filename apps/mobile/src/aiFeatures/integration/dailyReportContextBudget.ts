@@ -5,16 +5,20 @@ import {
   fitsRoutedAnalysisContext,
   invokeProductionRequest,
 } from '@orot/agent-runtime';
-import type {
-  LanguageModelProvider,
-  LanguageModelRequest,
+import {
+  supportsProviderDefaultReportOutput,
+  type LanguageModelProvider,
+  type LanguageModelRequest,
 } from '@orot/model-runtime';
 
-/** Set an output ceiling only on transports declaring this standard control. */
+/** Apply the existing ceiling unless the selected remote writer uses its own default. */
 export function dailyAnalysisRequest(
   request: LanguageModelRequest,
   provider: LanguageModelProvider,
+  remoteWriter = false,
 ): LanguageModelRequest {
+  if (remoteWriter && supportsProviderDefaultReportOutput(provider))
+    return request;
   return provider.capabilities.requestControls?.includes('maxOutputTokens')
     ? { ...request, maxOutputTokens: ANALYSIS_RESPONSE_RESERVE }
     : request;

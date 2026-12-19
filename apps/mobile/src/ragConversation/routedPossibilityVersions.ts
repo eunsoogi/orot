@@ -188,8 +188,7 @@ export function freshRoutedPossibilityVersion(
 ) {
   const explicit = chooseExplicitPossibilityVersion(version, options);
   if (explicit) return explicit;
-  if (version === '80' && options?.workflow.execution.remoteProcessing)
-    return routedExternalReportOutputVersion;
+
   const fixed =
     options?.fixedOverviewPossibility === true &&
     options.entryIntent === 'possibilities' &&
