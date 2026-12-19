@@ -58,6 +58,7 @@ export function createLiveConversationToolsSettingsFixture() {
       return {
         ids: catalog,
         isCurrent: id => expected === revision && catalog.includes(id),
+        shutdownDate: () => undefined,
       };
     });
   jest

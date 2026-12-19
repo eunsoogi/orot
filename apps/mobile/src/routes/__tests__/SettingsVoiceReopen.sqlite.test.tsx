@@ -73,10 +73,12 @@ test.each([
       fetch.mockResolvedValueOnce({
         url: 'https://api.openai.com/v1/models',
         ok: true,
+        status: 200,
         json: async () => ({ data: ids.map(id => ({ id })) }),
       } as Response);
-      await voiceSettingsStore.refreshDisplayModels(
+      await voiceSettingsStore.refreshMenuResponsesCatalog(
         new AbortController().signal,
+        () => true,
       );
       fetch.mockClear();
       jest.mocked(setGenericPassword).mockClear();
@@ -91,15 +93,18 @@ test.each([
           text: 'GPT-Live-1.1',
         },
       );
-      expect(systemChoices('voice-feature-model-model')).toEqual(
-        expect.arrayContaining([
+      const speechChoices = systemChoices('voice-feature-model-model');
+      if (catalog === 'catalog missing saved speech') {
+        expect(speechChoices).toEqual([]);
+      } else {
+        expect(speechChoices).toEqual([
           expect.objectContaining({
             label: 'GPT-Live-1.1',
             checked: true,
             disabled: true,
           }),
-        ]),
-      );
+        ]);
+      }
       const tools = screen.getByTestId('voice-feature-model-tool');
       expect(tools).toHaveProp('accessibilityValue', { text: 'GPT-6 Sol' });
       expect(tools).toBeDisabled();
@@ -129,6 +134,7 @@ test.each([
         fetch.mockResolvedValueOnce({
           url: 'https://api.openai.com/v1/models',
           ok: true,
+          status: 200,
           json: async () => ({ data: ids.map(id => ({ id })) }),
         } as Response);
         await fireEvent.press(screen.getByTestId('voice-model-refresh'));
@@ -190,10 +196,8 @@ test.each([
         pair.credentialEpoch,
       );
       expect(
-        [...items.keys()].some(service =>
-          service.includes('model-catalog-display'),
-        ),
-      ).toBe(true);
+        [...items.keys()].filter(service => service.includes('model-catalog')),
+      ).toEqual([expect.stringMatching(/\.meal-menu-model-catalog\.v1$/)]);
       expect(fetch).toHaveBeenCalledTimes(
         catalog === 'catalog missing saved tool' ? 2 : 1,
       );

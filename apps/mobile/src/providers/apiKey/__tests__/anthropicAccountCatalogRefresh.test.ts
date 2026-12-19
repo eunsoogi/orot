@@ -60,7 +60,7 @@ function loadSaved(http: ReturnType<typeof syntheticApiHttp>) {
 
 test('reopens the exact current membership and Menu photo proof without another listing', async () => {
   const http = syntheticApiHttp(
-    catalog([eligible], 'phase-two'),
+    catalog([eligible], savedId),
     catalog([
       syntheticAnthropicModel(sibling, { lifecycle: 'deprecated' }),
       syntheticAnthropicModel('claude-synthetic-retired', {
@@ -75,7 +75,7 @@ test('reopens the exact current membership and Menu photo proof without another 
   const reopened = await reopen(http);
   expect(reopened.options.map(value => value.modelId)).toEqual([savedId]);
   expect(http.requests).toHaveLength(2);
-  expect(http.requests[1]?.url).toContain('after_id=phase-two');
+  expect(http.requests[1]?.url).toContain('after_id=' + savedId);
   const menu = reopened.options[0]!;
   expect(imageInputPort(menu.provider, menu.recipient ?? '')?.port.model).toBe(
     savedId,
@@ -108,8 +108,8 @@ test('retains complete positive rows through offline/cursor errors but not revoc
   const http = syntheticApiHttp(
     catalog([eligible]),
     'offline',
-    catalog([syntheticAnthropicModel(sibling)], 'repeated'),
-    catalog([], 'repeated'),
+    catalog([syntheticAnthropicModel(sibling)], sibling),
+    catalog([syntheticAnthropicModel(sibling)], sibling),
     catalog([syntheticAnthropicModel(sibling)]),
     catalog([eligible]),
     { status: 401, json: { error: { type: 'authentication_error' } } },
@@ -137,7 +137,7 @@ test('retains complete positive rows through offline/cursor errors but not revoc
 test('does not borrow a receipt across key rotation or accept an earlier conflicting lifecycle row', async () => {
   const http = syntheticApiHttp(
     catalog([eligible]),
-    catalog([eligible], 'page-two'),
+    catalog([eligible], savedId),
     catalog([syntheticAnthropicModel(savedId, { lifecycle: 'retired' })]),
   );
   const earlier = (await fresh(http)).options[0]!;
