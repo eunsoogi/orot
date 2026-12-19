@@ -7,7 +7,7 @@ export const conversationFailureKo = {
   'ragConversation.failureRateLimited':
     'AI 서비스가 요청을 잠시 제한했어요. 잠시 후 다시 시도해 주세요.',
   'ragConversation.failureProviderCatalogRefresh':
-    '설정 → 기능별 모델 → 대화에서 선택한 AI 서비스의 모델 목록을 새로고침한 뒤 보고서를 다시 만들어 주세요.',
+    '선택한 AI 모델의 정보를 확인하지 못했어요. 잠시 후 다시 시도해 주세요.',
   'ragConversation.failureProviderConfiguration':
     '선택한 AI 서비스 설정을 확인하거나 다른 제공자를 선택해 주세요.',
   'ragConversation.failureProviderRefused':

@@ -12,80 +12,50 @@ import {
   APPLE_PCC_DISPLAY_NAME,
   loadPrivateCloudComputeOption,
 } from './privateCloudCompute';
-import type { LanguageModelProvider } from '@orot/model-runtime';
+import {
+  resolveSavedApiReport,
+  type ReportModelSelection,
+} from './resolveSavedApiReport';
 import {
   createAppleSelectionOption,
   createChatGPTSelectionOptions,
   loadAppleSelectionOption,
 } from './options';
-import type {
-  ProviderSelection,
-  ProviderSelectionOption,
-  ProviderSelectionStore,
-} from './types';
-import type { ChatGPTSelectionServices } from './chatGPTServices';
+import type { ProviderSelection } from './types';
 import { nativeChatGPTSelectionServices } from './chatGPTServices';
 import { providerSelectionStore } from './keychainSelectionStore';
 import { apiKeyProviderDescriptor } from '../apiKey/apiKeyProviderRegistry';
 import { loadApiKeyCatalogOptions } from '../apiKey/apiKeySelectionOptions';
 
-export interface OnDeviceSelectionWitness {
-  isCurrent(): boolean;
-  subscribe(listener: () => void): () => void;
-}
-
-export type SavedPlatformChoice = 'on-device' | 'pcc';
-
-/** UI-only observations never grant selection, provider capability, or dispatch. */
-export interface ConversationModelDisplayObserver {
-  readonly platformRefreshOnly?: SavedPlatformChoice;
-  selection(witness: OnDeviceSelectionWitness | null): void;
-  savedPlatformName(name: string, platform: SavedPlatformChoice): void;
-  savedChatGPTName?(name: string, credential: OnDeviceSelectionWitness): void;
-}
-
-export type ResolveConversationModelDisplay = (
-  observer?: ConversationModelDisplayObserver,
-) => Promise<SelectedAiResolution>;
-
-export type SelectedAiResolution =
-  | {
-      readonly status: 'ready';
-      /** Preserve the exact saved choice and validated privacy boundary for the route. */
-      readonly selection: ProviderSelection;
-      readonly option: ProviderSelectionOption;
-      readonly provider: LanguageModelProvider;
-      readonly modelId: string;
-      readonly recipient: string;
-      readonly remoteProcessing: boolean;
-      readonly onDeviceSelectionWitness?: OnDeviceSelectionWitness;
-    }
-  | { readonly status: 'selection-required' }
-  | {
-      readonly status: 'unavailable';
-      readonly reason?: 'transient-catalog';
-      readonly platformMessage?: string;
-    };
-
-export interface SelectedAiResolverOptions {
-  readonly selectionStore?: ProviderSelectionStore;
-  readonly chatGPTServices?: ChatGPTSelectionServices;
-  readonly loadAppleOption?: typeof loadAppleSelectionOption;
-  readonly loadPccOption?: typeof loadPrivateCloudComputeOption;
-  readonly loadSavedApiKeyOption?: typeof import('../apiKey/apiKeySelectionOptions').loadSavedApiKeyOption;
-  readonly loadApiKeyOptions?: typeof loadApiKeyCatalogOptions;
-}
+import type {
+  ConversationModelDisplayObserver,
+  SelectedAiResolution,
+  SelectedAiResolverOptions,
+} from './selectedAiResolverTypes';
+export type {
+  ConversationModelDisplayObserver,
+  OnDeviceSelectionWitness,
+  ResolveConversationModelDisplay,
+  SavedPlatformChoice,
+  SelectedAiResolution,
+  SelectedAiResolverOptions,
+} from './selectedAiResolverTypes';
 
 /** Resolves only the saved provider/model pair; catalog or account failure never selects a substitute. */
 export async function resolveSelectedAiProvider(
   options: SelectedAiResolverOptions = {},
   display?: ConversationModelDisplayObserver,
-  purpose?: 'conversation-text',
+  purpose?: 'conversation-text' | ReportModelSelection,
 ): Promise<SelectedAiResolution> {
   const selectionStore = options.selectionStore ?? providerSelectionStore;
-  const selectionWitness = options.selectionStore
-    ? null
-    : providerSelectionStore.liveWitness();
+  const textPurpose =
+    purpose === 'conversation-text' ||
+    (typeof purpose === 'object' &&
+      purpose.basePurpose === 'conversation-text');
+  const selectionWitness =
+    selectionStore === providerSelectionStore
+      ? providerSelectionStore.liveWitness()
+      : null;
   if (display && !options.selectionStore)
     display.selection(
       selectionWitness && {
@@ -150,7 +120,29 @@ export async function resolveSelectedAiProvider(
   const api = apiKeyProviderDescriptor(selection.providerId);
   if (api) {
     try {
-      if (purpose === 'conversation-text')
+      if (api.id === 'anthropic-api' && typeof purpose === 'object') {
+        // Home report shortcuts need a genuine retained conversation lease.
+        // A healthy existing text selection remains untouched. Only its
+        // selected model metadata may be recovered if the inventory is cold.
+        if (purpose.kind === 'report-lease') {
+          const existing = await savedText(
+            selection,
+            selectionStore,
+            api,
+            options,
+          );
+          if (existing.status !== 'unavailable') return existing;
+        }
+        return await resolveSavedApiReport(
+          api,
+          selection,
+          selectionStore,
+          options,
+          purpose,
+          selectionWitness,
+        );
+      }
+      if (textPurpose)
         return await savedText(selection, selectionStore, api, options);
       const loaded = await (
         options.loadApiKeyOptions ?? loadApiKeyCatalogOptions
@@ -208,7 +200,7 @@ export async function resolveSelectedAiProvider(
       return { status: 'unavailable' };
     }
 
-    if (purpose === 'conversation-text' || display) {
+    if (textPurpose || display) {
       if (display?.savedChatGPTName && selectionWitness && credentialWitness)
         publishSavedChatGPTNames({
           selection,

@@ -1,4 +1,5 @@
 import { t } from '../../i18n';
+import type { ProviderErrorCode } from '@orot/model-runtime';
 import type { SelectedAiResolution } from '../../providers/selection/resolveSelectedAiProvider';
 
 // Keep the feature API stable. Account, catalog and saved-pair validation belong
@@ -15,7 +16,10 @@ export type {
 
 /** Lets the flow move to explicit provider selection without weakening a failed resolution. */
 export class AiProviderSelectionError extends Error {
-  constructor(readonly status: 'selection-required' | 'unavailable') {
+  constructor(
+    readonly status: 'selection-required' | 'unavailable',
+    readonly providerErrorCode?: ProviderErrorCode,
+  ) {
     super(
       status === 'selection-required'
         ? t('nextVisit.selection.required')
@@ -29,6 +33,9 @@ export function requireSelectedAi(
   result: SelectedAiResolution,
 ): Extract<SelectedAiResolution, { status: 'ready' }> {
   if (result.status !== 'ready')
-    throw new AiProviderSelectionError(result.status);
+    throw new AiProviderSelectionError(
+      result.status,
+      result.status === 'unavailable' ? result.providerErrorCode : undefined,
+    );
   return result;
 }

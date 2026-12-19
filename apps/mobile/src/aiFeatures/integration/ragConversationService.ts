@@ -26,7 +26,7 @@ import { captureOverviewDailyReportProtection } from '../../ragConversation/conv
 export function createRagConversationService(
   deps: RagConversationServiceDependencies,
 ) {
-  const { loadLocalData, selectedAi, registry } = deps;
+  const { loadLocalData, registry } = deps;
   async function sendRagMessage(
     question: string,
     previousMessages: readonly RagConversationMessage[],
@@ -46,9 +46,10 @@ export function createRagConversationService(
     let stage: 'selection' | 'data' | 'workflow' = 'data';
     try {
       const target = await targets.resolveConversationTargets({
-        ...deps,
-        context: entryContext,
+        loadLocalData: deps.loadLocalData,
         resolveDailyReport: deps.resolveDailyReport,
+        registry: deps.registry,
+        context: entryContext,
         signal,
       });
       if (target.failure)
@@ -71,10 +72,9 @@ export function createRagConversationService(
         }));
       if (early) return early;
       stage = 'selection';
-      const selected = await voiceSelection.resolveConversationSelection(
-        observer,
-        selectedAi,
-      );
+      const owner = { entry: entryContext, observer, hasPhoto: !!photo };
+      const model = await voiceSelection.resolveRagModel(deps, signal, owner);
+      const { selected, selectedAi } = model;
       if (!selected) return { status: 'failure', kind: 'consent_required' };
       const scope = { current: report?.isCurrent, entryContext };
       opening = start(selected, request, observer, consent, signal, scope);

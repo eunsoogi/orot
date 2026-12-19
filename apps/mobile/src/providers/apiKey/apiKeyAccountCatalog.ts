@@ -192,3 +192,15 @@ export async function readApiKeyAccountCatalog(
   const models = rows(decoded.models, descriptor.id === 'anthropic-api');
   return models && isCurrent() ? { models, isCurrent } : undefined;
 }
+
+/** A selected-model observation cannot cross the start or commit of a newer
+ * full inventory. A refresh already fetching pages can still settle while
+ * the exact-model lookup is in flight. */
+export function captureApiKeyCatalogSequence(
+  descriptor: ApiKeyProviderDescriptor,
+) {
+  const state = stateFor(cacheFor(descriptor));
+  const { sequence, revision } = state;
+  return () =>
+    sequence === state.sequence && revision === state.revision && !state.write;
+}

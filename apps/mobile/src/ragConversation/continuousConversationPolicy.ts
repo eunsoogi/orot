@@ -1,10 +1,11 @@
 import { admittedDisplayLease } from './conversationSavedHistoryDisplay';
-import { leaseRefreshNeeded } from './continuousLeaseRefresh';
+import { planConversationSelectionRefresh } from './conversationRestoreSelectionPlan';
 import {
   createCanonicalHistoryRetry,
   type CanonicalRetryStore,
 } from './canonicalHistoryRetry';
 import { createConversationWarmAdmission } from './conversationWarmAdmission';
+import { reportConversationNavigation } from './reportConversationNavigation';
 import {
   createConversationRootRestoreOwnership,
   createRootRestoreVisibility,
@@ -13,7 +14,6 @@ import {
 import {
   activeRestoringConversation,
   conversationSelectionReady,
-  matchesInterruptedConversation,
   type InterruptedConversation,
   type ContinuousConversationStore,
 } from './conversationSelectionReady';
@@ -22,7 +22,6 @@ import type {
   ConversationSession,
   ConversationSessionOptions,
 } from './conversationSessionTypes';
-/** Block dispatch on selection failure rather than starting an apparently empty conversation. */
 export function continuousConversationPolicy<
   T extends ContinuousConversationStore & CanonicalRetryStore,
 >(
@@ -60,38 +59,40 @@ export function continuousConversationPolicy<
   const synchronizeModel = (
     refresh = false,
     recovery?: 'restart-interrupted-initial-page',
-    origin?: 'send',
+    origin?: 'send' | 'report',
   ): Promise<void> => {
     if (!enabled || disposed) return Promise.resolve();
-    if (pending && !refresh) return pending;
+    if (pending && !refresh && origin !== 'report') return pending;
     const resume = refresh && recovery && resumeRootRestore();
     if (resume) return resume;
-    const reopenInterruptedPage =
-      recovery === 'restart-interrupted-initial-page';
-    if (refresh && reopenInterruptedPage) {
+    if (refresh && recovery) {
       const active = activeRestoration();
       if (pending && active && model) interrupted = { ...active, model };
     } else if (refresh) interrupted = undefined;
     rootRestore.clear();
     controller?.abort();
-    const signal = (controller = new AbortController()).signal;
-    const version = ++epoch;
-    const current = () => version === epoch && !signal.aborted;
-    const start = store.getSnapshot();
-    const activeId = start.activeId;
-    const admitted = start.sessions.find(item => item.id === activeId);
-    const keepDisplay =
-      origin === 'send'
-        ? admittedDisplayLease(admitted, options.retention)
+    controller = new AbortController();
+    const signal = controller.signal;
+    const nav =
+      origin === 'report' && reportLane
+        ? reportConversationNavigation(store, controller)
         : undefined;
+    const version = ++epoch;
+    const current = () =>
+      version === epoch && !signal.aborted && nav?.current() !== false;
+    const { activeId, sessions } = store.getSnapshot();
+    const admitted = sessions.find(item => item.id === activeId);
+    const keepDisplay =
+      origin && admittedDisplayLease(admitted, options.retention);
     update(activeId, {
       modelSelectionPending: true,
       modelSelectionFailed: false,
       modelSelectionKeepsDisplay: Boolean(keepDisplay),
     });
-    const run = async () => {
+    const work = (async () => {
       try {
-        const target = await options.continuousSession!(signal);
+        const select = origin === 'report' && options.continuousReportSession;
+        const target = await (select || options.continuousSession!)(signal);
         keepDisplay?.withholdUnless(target, () => {
           if (current())
             update(activeId, { modelSelectionKeepsDisplay: false });
@@ -106,6 +107,7 @@ export function continuousConversationPolicy<
           signal,
           current,
           retention: options.retention,
+          beforeActivation: nav?.adopt,
         });
         const existing = store
           .getSnapshot()
@@ -113,32 +115,22 @@ export function continuousConversationPolicy<
             session => store.toolSourceSessionId(session.id) === target.id,
           );
         if (existing) {
-          const lease = options.retention?.activeLease(existing.id);
-          const restart =
-            reopenInterruptedPage &&
-            matchesInterruptedConversation(
-              interrupted,
-              existing,
-              activeId,
-              store.getSnapshot().activeId,
-              target,
-              lease,
-            );
-          const renew = leaseRefreshNeeded(lease, target, existing);
-          if (renew) {
-            await store.refreshLease(existing.id, target, current, signal);
-            if (!current()) return;
-          } else if (restart) {
-            await archive.restart(existing.id);
-            if (!current()) return;
-          }
+          const plan = planConversationSelectionRefresh(
+            { store, target, current, signal, restart: archive.restart },
+            existing,
+            options.retention?.activeLease(existing.id),
+            recovery ? interrupted : undefined,
+            activeId,
+          );
+          if (plan.work) await plan.work;
+          if (!current()) return;
           interrupted = undefined;
           if (existing.id !== activeId) store.cancel(activeId);
+          nav?.adopt(existing.id);
           store.select(existing.id);
           update(activeId, {
-            // Saved reports are re-read only when their source changed.
             ...(existing.id === activeId &&
-              (renew || restart) && {
+              plan.changed && {
                 modelSelectionAdmissionRevision: version,
               }),
             modelSelectionPending: false,
@@ -161,12 +153,14 @@ export function continuousConversationPolicy<
             modelSelectionFailed: true,
           });
       }
-    };
-    const work = run();
+    })();
     pending = work;
     work
       .finally(() => {
         if (pending === work) pending = undefined;
+        nav?.finish(version === epoch, id =>
+          update(id, { modelSelectionPending: false }),
+        );
       })
       .catch(() => {});
     return work;
@@ -185,31 +179,37 @@ export function continuousConversationPolicy<
     interrupted = undefined;
     cancelSelection();
   };
-  const ready = conversationSelectionReady({
-    enabled,
-    snapshot: store.getSnapshot,
-    synchronize: () => synchronizeModel(false, undefined, 'send'),
-    controller: () => controller,
-    disposed: () => disposed,
-    cancel() {
-      rootRestore.clear();
-      cancelSelection();
-      update(store.getSnapshot().activeId, { modelSelectionPending: false });
-    },
-  });
+  const readiness = (lane: 'send' | 'report') =>
+    conversationSelectionReady({
+      enabled,
+      snapshot: store.getSnapshot,
+      synchronize: () => synchronizeModel(false, undefined, lane),
+      controller: () => controller,
+      disposed: () => disposed,
+      cancel() {
+        rootRestore.clear();
+        cancelSelection();
+        update(store.getSnapshot().activeId, { modelSelectionPending: false });
+      },
+    });
+  const reportLane = options.continuousReportSession && 'report';
+  const recoverReportSelection = readiness(reportLane || 'send');
   const selectionEpoch = () => (pending || disposed ? -1 : epoch);
   const warm = createConversationWarmAdmission(
     store,
     options,
     selectionEpoch,
-    ready,
+    readiness('send'),
     update,
+    recoverReportSelection,
   );
   return {
     ...store,
     continuous: enabled,
     readPreviousDisplay: options.readPreviousDisplay,
     synchronizeModel,
+    recoverReportSelection,
+    supportsOwnedReportLease: Boolean(reportLane),
     retryRestore: createCanonicalHistoryRetry(
       store,
       options,

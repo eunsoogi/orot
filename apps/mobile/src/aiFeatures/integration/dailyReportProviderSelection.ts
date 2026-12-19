@@ -1,4 +1,5 @@
 import { bindDailyDocumentHandoff } from '../../providers/dailyDocumentHandoff';
+import { providerFailureKind } from '../../ragConversation/outcome';
 import { selectedTextModelError } from '../../providers/selection/providerSelection';
 import { conversationReceiptSelection } from './conversationReceiptSelection';
 import { isOnDeviceAppDataInstance } from '../../agent/execution/appDataModelAllowlist';
@@ -8,6 +9,7 @@ import {
   type SelectedAiResolution,
 } from './provider';
 import type {
+  DailyReportFailureCode,
   DailyReportRunInput,
   DailyReportServiceRequest,
 } from './dailyReportTypes';
@@ -43,9 +45,13 @@ export async function selectDailyReportProvider(
     reportDailyModelDiagnostic('selection', 'started');
     let selected: SelectedAiResolution;
     try {
-      const resolved = await (
-        input.resolveSelected ?? resolveSelectedAiProvider
-      )();
+      const resolved = await (input.resolveSelected
+        ? input.resolveSelected(request.signal, current)
+        : resolveSelectedAiProvider(undefined, undefined, {
+            kind: 'report',
+            signal: request.signal,
+            isCurrent: current,
+          }));
       if (!current()) return { status: 'cancelled' as const };
       selected = conversationReceiptSelection(resolved, request.observer);
       if (
@@ -65,7 +71,10 @@ export async function selectDailyReportProvider(
     } catch {
       if (!current()) return { status: 'cancelled' as const };
       reportDailyModelDiagnostic('selection', 'unavailable');
-      return { status: 'unavailable' as const };
+      return {
+        status: 'unavailable' as const,
+        code: 'provider_unavailable' as const,
+      };
     }
     if (!current()) return { status: 'cancelled' as const };
     // A ready resolver must still offer text through this available option.
@@ -79,12 +88,28 @@ export async function selectDailyReportProvider(
           })
         : 'provider_unavailable';
     if (selected.status !== 'ready' || reason) {
+      const metadata =
+        selected.status === 'unavailable'
+          ? selected.providerErrorCode
+          : undefined;
       reportDailyModelDiagnostic(
         'provider_error',
-        reason ?? 'provider_unavailable',
+        metadata === 'authentication_required' ||
+          metadata === 'credential_unavailable' ||
+          metadata === 'rate_limited' ||
+          metadata === 'malformed_response'
+          ? metadata
+          : (reason ?? 'provider_unavailable'),
       );
       reportDailyModelDiagnostic('selection', 'unavailable');
-      return { status: 'unavailable' as const };
+      const kind = providerFailureKind(metadata, 'report');
+      const code: DailyReportFailureCode =
+        kind === 'provider_authentication' ||
+        kind === 'provider_rate_limited' ||
+        kind === 'provider_response_malformed'
+          ? kind
+          : 'provider_unavailable';
+      return { status: 'unavailable' as const, code };
     }
     reportDailyModelDiagnostic('selection', 'completed');
     return selected;

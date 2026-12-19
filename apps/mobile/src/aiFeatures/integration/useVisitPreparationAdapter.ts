@@ -18,16 +18,22 @@ export function useVisitPreparationAdapter(
   return useMemo(
     () =>
       run
-        ? (question, _history, signal, observer, context) =>
-            run({
+        ? (question, _history, signal, observer, context) => {
+            const active = signal ?? new AbortController().signal;
+            return run({
               question,
               context,
-              signal: signal ?? new AbortController().signal,
+              signal: active,
               observer,
-              resolveSelectedAi,
+              resolveSelectedAi: () =>
+                resolveSelectedAi(undefined, {
+                  kind: 'report',
+                  signal: active,
+                }),
               confirmConsent,
               consent,
-            })
+            });
+          }
         : undefined,
     [run, resolveSelectedAi, confirmConsent, consent],
   );

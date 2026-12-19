@@ -7,6 +7,7 @@ import { bindPossibilityClinicalRelevance } from '../../ragConversation/possibil
 import {
   coldSelectedModelIdentity as modelIdentity,
   createColdPromptDialogueGuard,
+  coldReportSelection as coldPick,
 } from './coldPromptDialogue';
 import { restoreConversationRequestBudget as restoreBudget } from './restoreConversationRequestBudget';
 import { coldArtifactPaging } from './artifactPagingSnapshot';
@@ -35,12 +36,11 @@ import {
   restoreColdRagInvocation,
   type ColdRagInput,
 } from './restoreColdRagInvocation';
-/** Reconstruct only the app-owned RAG task with fresh adapters. Never call send or initial retrieval. */
 export async function restoreColdRagConversationFactory(input: ColdRagInput) {
   const { descriptor: d, dependencies: deps, signal } = input;
   const { saved, original, routedAnalysis, task, photo, nativeReportOutput } =
     restoreColdRagInvocation(input);
-  const selected = await deps.selectedAi();
+  const { select, selected } = await coldPick(input, routedAnalysis);
   const data = await deps.loadLocalData();
   const dialogueCurrent = await createColdPromptDialogueGuard(
     saved.completion,
@@ -216,7 +216,7 @@ export async function restoreColdRagConversationFactory(input: ColdRagInput) {
     historyIsCurrent,
     dialogueCurrent,
     async validateSelection(current: AbortSignal) {
-      const selection = current.aborted ? undefined : await deps.selectedAi();
+      const selection = current.aborted ? undefined : await select(current);
       if (
         !selection ||
         modelIdentity(selection, options.execution.budget) !==

@@ -24,6 +24,7 @@ import { voiceSettingsStore } from '../../voiceSettings/voiceSettingsStore';
 import { voiceSelectionMutation } from '../../voiceSettings/voiceConsentIdentity';
 import { settingsConsentAuthority } from '../../storage/settingsConsentAuthority';
 import { settingsConsentCredential } from './settingsConsentCredential';
+import { apiOptionOwner } from '../../providers/apiKey/apiKeySelectionOptions';
 import type { SettingsConsentOwner } from './settingsConsentAuthorization';
 import type {
   SettingsConsentDomain,
@@ -83,6 +84,7 @@ export async function resolveSettingsConsentTarget(
         ).liveWitness();
   if (!selectionCurrent) return null;
   let selected: { providerId: string; modelId: string; recipient: string };
+  let reportMembership: (() => boolean) | undefined;
   if (slot === 'voice') {
     const value = await voiceSettingsStore.load();
     if (value.mode !== 'openai-api' || !value.hasApiKey) return null;
@@ -92,7 +94,7 @@ export async function resolveSettingsConsentTarget(
     if (!identity) return null;
     selected = identity;
   } else {
-    const value = await (slot === 'calendar'
+    let value = await (slot === 'calendar'
       ? resolveCalendarModel()
       : resolveSelectedAiProvider(
           undefined,
@@ -101,6 +103,30 @@ export async function resolveSettingsConsentTarget(
             ? 'conversation-text'
             : undefined,
         ));
+    // A previously verified report model can re-prove the exact Settings grant
+    // without another lookup, a complete Settings refresh, or new disclosure.
+    if (
+      value.status === 'unavailable' &&
+      slot === 'conversation' &&
+      target.providerId === 'anthropic-api' &&
+      (domain === 'public-web' ||
+        [
+          'visit_questions',
+          'daily_report',
+          'record_conversation',
+          'disease_hypotheses',
+          'symptom_summary',
+        ].includes(purpose ?? ''))
+    ) {
+      value = await resolveSelectedAiProvider(undefined, undefined, {
+        kind: 'report-membership',
+        signal: target.signal,
+        isCurrent: selectionCurrent,
+      });
+      if (value.status !== 'ready') return null;
+      reportMembership = apiOptionOwner(value.option)?.isCurrent;
+      if (!reportMembership?.()) return null;
+    }
     if (
       value.status !== 'ready' ||
       (!value.remoteProcessing && domain !== 'medical-search') ||
@@ -159,6 +185,7 @@ export async function resolveSettingsConsentTarget(
     !state ||
     !credential.isCurrent() ||
     !selectionCurrent() ||
+    reportMembership?.() === false ||
     target.signal.aborted
   )
     return null;
@@ -191,6 +218,7 @@ export async function resolveSettingsConsentTarget(
       !target.signal.aborted &&
       selectionCurrent() &&
       credential.isCurrent() &&
+      reportMembership?.() !== false &&
       authorityCurrent(),
   };
 }

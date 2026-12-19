@@ -8,10 +8,7 @@ import type {
   PreparedHealthPatternQuestion,
 } from './healthPatternScreenTypes';
 
-type Notice = Exclude<
-  HealthPatternScreenOutcome,
-  ComparableHealthPattern
->['status'];
+type Notice = Exclude<HealthPatternScreenOutcome, ComparableHealthPattern>;
 type ViewState = {
   readonly owner: HealthPatternScreenOwner;
   readonly latest?: ComparableHealthPattern;
@@ -118,16 +115,13 @@ export function useHealthPatternScreen(owner: HealthPatternScreenOwner) {
       return cancelled;
     }
     pending.current = undefined;
-    if (
-      outcome.status === 'ready' ||
-      outcome.status === 'no-meaningful-difference'
-    )
+    if ('references' in outcome)
       setView({ owner, latest: outcome, busy: false });
     else
       setView({
         owner,
         latest: displayed.latest,
-        notice: outcome.status,
+        notice: outcome,
         busy: false,
       });
     return outcome;
