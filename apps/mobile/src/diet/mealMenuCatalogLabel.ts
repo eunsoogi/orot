@@ -37,7 +37,7 @@ export const mealProductKey = (name: string) =>
 
 const productVariants =
   /엑스트라피즈|디카페인|제로|라임|레몬|망고|체리|복숭아|피치|파인애플|모히토|바닐라|현미|흑미|잡곡|귀리|보리|곤약|찰밥/gu;
-const variantKey = (key: string) =>
+export const variantKey = (key: string) =>
   [...new Set(key.match(productVariants))].sort().join(',');
 
 /** Broader only when detecting conflicting package evidence. Do not use to
@@ -62,21 +62,23 @@ export const hasManualMealProductVariant = (value: string) =>
 const transformed =
   /젤리|사탕|시럽|빙과|쿠키|분말|powder|컵밥|볶음밥|비빔밥|덮밥/u;
 
-const terminalTransformed = new RegExp(`(?:${transformed.source})$`, 'u');
+const terminalTransformed = new RegExp(
+  `(?:${transformed.source}|캔디|candy)$`,
+  'u',
+);
 
-/** A related indexed title may describe a different actual food form.
- * This identifies a display difference; it does not exclude an All result. */
-export function differsInCatalogFoodForm(observed: string, catalog: string) {
-  const form = (title: string) => {
-    const explicit = literalRetailForm(title);
-    if (explicit) return explicit;
-    const { main } = retailTitleParts(withoutRetailPackageSyntax(title));
-    return mealProductKey(withoutRetailPackageSyntax(main)).match(
-      terminalTransformed,
-    )?.[0];
-  };
-  return form(observed) !== form(catalog);
+/** Literal source form is a ranking signal, not an eligibility rule. */
+export function mealCatalogFoodForm(title: string) {
+  const explicit = literalRetailForm(title);
+  if (explicit) return explicit;
+  const { main } = retailTitleParts(withoutRetailPackageSyntax(title));
+  const form = mealProductKey(withoutRetailPackageSyntax(main)).match(
+    terminalTransformed,
+  )?.[0];
+  return form === '캔디' || form === 'candy' ? '사탕' : form;
 }
+export const differsInCatalogFoodForm = (observed: string, catalog: string) =>
+  mealCatalogFoodForm(observed) !== mealCatalogFoodForm(catalog);
 
 /** Text that explicitly names a package brand constrains local nutrition identity. */
 export function matchesMealProductLabel(

@@ -1,8 +1,10 @@
 import { mealFoodPortionLabel } from '../mealFoodDisplay';
 import { mealFoodSnapshot } from '../mealFoodSnapshot';
-import { searchMealFoods } from '../mealFoodSearch';
 import { manualMenuItem } from '../mealEdits';
-import { printedMeal } from '../testSupport/printedMealCatalogFixture';
+import {
+  printedMeal,
+  searchPrintedFixtureFoods,
+} from '../testSupport/printedMealCatalogFixture';
 
 const product = '빙그레 바나나맛 우유';
 const compact = '빙그레 바나나맛우유';
@@ -25,17 +27,6 @@ const milk = (
     fiber,
     16,
   ] as const;
-
-function allFoods(
-  fixture: Awaited<ReturnType<typeof printedMeal>>,
-  query: string,
-) {
-  return searchMealFoods(
-    { listCustomFoods: async () => [], openReference: fixture.openReference },
-    query,
-    'all',
-  );
-}
 
 describe.each(['manual', 'registration'] as const)(
   '%s shared All ranking',
@@ -62,8 +53,9 @@ describe.each(['manual', 'registration'] as const)(
               .map(row => row.code);
             expect(rawCodes.sort()).toEqual(expectedCodes);
 
-            const offered = await allFoods(fixture, reply);
+            const offered = await searchPrintedFixtureFoods(fixture, reply);
             const offeredCodes = offered
+              .slice(0, rows.length)
               .flatMap(row => (row.kind === 'public' ? [row.food.code] : []))
               .sort();
             expect(offeredCodes).toEqual(expectedCodes);
@@ -98,7 +90,7 @@ describe.each(['manual', 'registration'] as const)(
       },
     );
 
-    test('an appended stronger similarity result can outrank the first keyword result', async () => {
+    test('the same stronger similarity result ranks first in All and automatic matching', async () => {
       const reply = '토마토 새우 볶음밥';
       const fixture = await printedMeal(trigger, {
         reply,
@@ -108,10 +100,10 @@ describe.each(['manual', 'registration'] as const)(
         ],
       });
       try {
-        const offered = await allFoods(fixture, reply);
+        const offered = await searchPrintedFixtureFoods(fixture, reply);
         expect(offered.slice(0, 2).map(result => result.food)).toMatchObject([
-          { code: 'weak-keyword' },
           { code: 'strong-similar' },
+          { code: 'weak-keyword' },
         ]);
         await fixture.run();
         expect((await fixture.saved())?.meal.menuItems).toMatchObject([

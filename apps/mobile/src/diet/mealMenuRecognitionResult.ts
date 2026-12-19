@@ -6,6 +6,7 @@ import {
 } from './mealMenuRecognitionResponse';
 import { productLabelHintSeparator } from './mealMenuCatalogLabel';
 import { sameExampleReference } from './mealMenuExamples';
+import { hasRankedGenericDishTie } from './mealMenuCatalogAllRanked';
 import type { MealMenuRecognitionInput } from './mealMenuRecognition';
 import {
   decodeMealPhotoPackageEvidence,
@@ -162,7 +163,9 @@ export async function completeMealMenuReply(
     current() &&
     resolveCatalog &&
     input.store.example &&
-    !catalog?.size &&
+    (!catalog?.size ||
+      (names.length === 1 &&
+        hasRankedGenericDishTie(catalog.get(menuNameKey(names[0]!))))) &&
     !visibleProduct &&
     rankedPersonal !== null &&
     (names.length === 1 ||
@@ -174,7 +177,8 @@ export async function completeMealMenuReply(
       3000,
     );
     if (evidence && current()) {
-      // This fallback is entered only when there was no current official hit.
+      // Independently owned visual evidence may specify a new query when
+      // there is no official hit or the generic dish's true top score ties.
       const query = evidence.name;
       const candidate = (
         await resolveCatalog(

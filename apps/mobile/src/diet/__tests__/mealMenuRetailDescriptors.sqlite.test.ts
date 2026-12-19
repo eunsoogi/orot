@@ -36,10 +36,10 @@ describe.each(['manual', 'registration'] as const)(
   flow => {
     test.each([
       [
-        'a visible outside form governs over the representative name',
+        'the ordinary yogurt outranks its jelly representative alias',
         '요구르트',
         descriptor,
-        null,
+        'blue-spring-original',
       ],
       [
         'a complete literal title still resolves when a qualifier is flattened',
@@ -48,22 +48,22 @@ describe.each(['manual', 'registration'] as const)(
         descriptor[0],
       ],
       [
-        'an entirely wrapped title still states a real food form',
+        'a wrapped jelly does not overtake a stronger ordinary yogurt',
         '요구르트',
         wholeWrapper,
-        null,
+        'blue-spring-original',
       ],
       [
-        'a nested qualifier or package count does not erase the jelly',
+        'a nested jelly descriptor does not overtake a stronger yogurt',
         '요구르트',
         boxedDescriptor,
-        null,
+        'blue-spring-original',
       ],
       [
-        'an exact parenthetical form cannot supply bare beverage nutrition',
+        'a sole parenthetical jelly source leaves the bare name intact',
         '합성650',
         declared,
-        null,
+        declared[0],
       ],
       [
         'a declared parenthetical jelly is eligible to use its real source',
@@ -85,10 +85,10 @@ describe.each(['manual', 'registration'] as const)(
         namedDrink[0],
       ],
       [
-        'an outer liquid form cannot be changed by a conflicting jelly descriptor',
+        'a returned jelly does not change the outer declared liquid name',
         '합성650 음료 (젤리)',
         declared,
-        null,
+        declared[0],
       ],
     ] as const)('%s', async (...testCase) => {
       const [_description, reply, row, expectedCode, labels] = testCase;
@@ -105,9 +105,15 @@ describe.each(['manual', 'registration'] as const)(
           item?.foodRef?.kind === 'official_db' ? item.foodRef.code : null,
         ).toBe(expectedCode);
         expect(item?.nutrientsPerServing.energyKcal).toBe(
-          expectedCode ? (expectedCode === namedDrink[0] ? 100 : 30) : null,
+          expectedCode === 'blue-spring-original'
+            ? 27
+            : expectedCode === namedDrink[0]
+              ? 100
+              : 30,
         );
         expect(item?.enteredQuantity).toBeUndefined();
+        if (expectedCode === declared[0] && !reply.includes('(젤리)'))
+          expect(item?.name).toBe(reply);
       } finally {
         meal.close();
       }

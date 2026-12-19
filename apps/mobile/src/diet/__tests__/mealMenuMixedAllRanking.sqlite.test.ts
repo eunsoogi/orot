@@ -36,13 +36,24 @@ function reference(
     16,
   ] as const;
 }
+async function allRowIds(f: Awaited<ReturnType<typeof printedMeal>>) {
+  const rows = await searchMealFoods(
+    {
+      listCustomFoods: () => listCustomFoods(f.database),
+      openReference: f.openReference,
+    },
+    title,
+    'all',
+  );
+  return rows.map(row => (row.kind === 'custom' ? row.food.id : row.food.code));
+}
 test.each(['registration', 'manual'] as const)(
-  '%s links the current exact personal row from the full mixed All page',
+  '%s keeps real public results on a full personal page and honors the exact private tie',
   async trigger => {
     const f = await printedMeal(trigger, {
       reply: title,
       menu: [tracked],
-      extraProducts: [reference('outside-mixed-page', title, 3, 7500, null)],
+      extraProducts: [reference('tied-public', title, 3, 7500, null)],
     });
     try {
       for (let idx = 0; idx < NUTRITION_REFERENCE_RESULT_LIMIT; idx++) {
@@ -57,17 +68,10 @@ test.each(['registration', 'manual'] as const)(
           ),
         );
       }
-      const all = await searchMealFoods(
-        {
-          listCustomFoods: () => listCustomFoods(f.database),
-          openReference: f.openReference,
-        },
-        title,
-        'all',
-      );
+      const all = await allRowIds(f);
       expect(all).toHaveLength(NUTRITION_REFERENCE_RESULT_LIMIT);
-      expect(all.every(row => row.kind === 'custom')).toBe(true);
-      expect(f.openReference).not.toHaveBeenCalled();
+      expect(all.slice(0, 2)).toEqual(['only-local-0', 'tied-public']);
+      expect(f.openReference).toHaveBeenCalledTimes(1);
       await f.run();
       const items = (await f.saved())!.meal.menuItems;
       expect(items[0]).toMatchObject(tracked);
@@ -120,8 +124,6 @@ test.each(['registration', 'manual'] as const)(
       ],
     });
     try {
-      // Same private identity, different actual recorded servings and nutrients.
-      // In a genuine tie the current All order, not insertion, chooses one.
       const earlier = personal(
         'older-private',
         title,
@@ -137,17 +139,13 @@ test.each(['registration', 'manual'] as const)(
         f.database,
         personal('weaker-private', '검증석류음료 내 레시피', 100, 12, null),
       );
-      const all = await searchMealFoods(
-        {
-          listCustomFoods: () => listCustomFoods(f.database),
-          openReference: f.openReference,
-        },
-        title,
-        'all',
-      );
-      expect(
-        all.map(row => (row.kind === 'custom' ? row.food.id : row.food.code)),
-      ).toEqual(['winning-private', 'older-private', 'available-public']);
+      const all = await allRowIds(f);
+      expect(all).toEqual([
+        'winning-private',
+        'older-private',
+        'available-public',
+        'stronger-public',
+      ]);
       await f.run();
       const items = (await f.saved())!.meal.menuItems;
       expect(items[1]).toMatchObject({

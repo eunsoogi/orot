@@ -118,7 +118,7 @@ function myFood(id: string, name: string, value: number, amount = 50) {
 }
 
 test.each(['manual', 'registration'] as const)(
-  '%s snaps a unique personal food locally, without replacing the recorded menu',
+  '%s uses the same ranked local foods without overwriting the recorded menu',
   async trigger => {
     const edited = {
       ...manualMenuItem(old),
@@ -151,7 +151,12 @@ test.each(['manual', 'registration'] as const)(
           portion: 1,
           nutrientsPerServing: { energyKcal: 42, sodiumMg: null },
         },
-        { name: '합성 콩 요리', foodRef: null, nutritionSource: null },
+        {
+          name: '합성 콩 요리',
+          foodRef: { kind: 'custom_food', id: 'closename' },
+          nutritionSource: 'user_custom',
+          nutrientsPerServing: { energyKcal: 31 },
+        },
       ]);
       expect(items.slice(1).map(item => mealFoodPortionLabel(item))).toEqual([
         '1인분',
@@ -166,7 +171,7 @@ test.each(['manual', 'registration'] as const)(
 );
 
 test.each(['multiple definitions', 'removed before saving'] as const)(
-  'does not let a private %s choose an automatic reference',
+  'keeps true private tie order, never a removed source: %s',
   async mode => {
     const run = await printedMeal('registration', {
       reply: personal,
@@ -184,8 +189,13 @@ test.each(['multiple definitions', 'removed before saving'] as const)(
       expect((await run.saved())!.meal.menuItems).toMatchObject([
         {
           name: personal,
-          foodRef: null,
-          nutrientsPerServing: { energyKcal: null },
+          foodRef:
+            mode === 'multiple definitions'
+              ? { kind: 'custom_food', id: 'other' }
+              : null,
+          nutrientsPerServing: {
+            energyKcal: mode === 'multiple definitions' ? 43 : null,
+          },
         },
       ]);
     } finally {

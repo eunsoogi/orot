@@ -4,6 +4,9 @@ import { foodSearchName } from '../nutritionReference/foodSearchName';
 export const printedLabelWords = (line: string) =>
   line.normalize('NFKC').match(/[\p{L}\p{N}]+/gu) ?? [];
 
+/** A comma between adjacent digits belongs to the printed label or measure. */
+export const menuDescriptionComma = String.raw`(?:(?<!\p{Nd})[,，]|[,，](?!\p{Nd}))`;
+
 const packageAmount = /\s*\d+(?:[.,]\d+)?\s*(?:ml|kg|g|l|밀리리터|그램)\s*$/iu;
 
 /** Interpret only a complete trailing package measure or a group containing
@@ -45,11 +48,15 @@ function withoutPackageCount(title: string): string {
   return without === title ? title : without.replace(/\s+[x×]\s*$/iu, '');
 }
 
-export function withoutRetailPackageSyntax(title: string) {
+/** Serving and multipack syntax is not a product name; keep literal flavor
+ * and other title qualifiers when comparing whole products. */
+export function withoutRetailPackageSyntax(title: string, retainTitle = false) {
   let head = title.trimEnd();
   for (let previous = ''; previous !== head;) {
     previous = head;
-    head = withoutPackageCount(printedTitleHead(head)).trimEnd();
+    head = withoutPackageCount(
+      retainTitle ? withoutPrintedPackageWeight(head) : printedTitleHead(head),
+    ).trimEnd();
   }
   return head;
 }

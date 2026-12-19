@@ -66,11 +66,11 @@ const matrix = [
     100,
   ],
   [
-    'apostrophe and dotted initials can be real product syntax',
+    'equivalent apostrophe and dotted initials keep stable source order',
     'O’Rott500 A. C. E.',
     [apostropheAlternate, apostrophe],
     ["O'Rott500 A.C.E 200mL"],
-    apostrophe[0],
+    apostropheAlternate[0],
     100,
   ],
   [
@@ -82,28 +82,28 @@ const matrix = [
     120,
   ],
   [
-    'bare exact photo echo uses equivalent official facts',
+    'bare exact print does not reorder equally similar reference rows',
     detected,
     [alternate, strongest],
     [detected],
-    strongest[0],
+    alternate[0],
     100,
   ],
   [
-    'measured bare photo echo uses equivalent official facts',
+    'same verified size and equivalent title retain a genuine tie',
     detected,
     [alternate, strongest],
     [detected + ' 200 mL'],
-    strongest[0],
+    alternate[0],
     100,
   ],
   [
-    'no OCR cannot choose a package size from model text',
+    'model-only amount never changes the stable package tie',
     detected + ' 200mL',
     [capacity, strongest],
     [],
-    null,
-    null,
+    capacity[0],
+    100,
   ],
   [
     'owned measured OCR may choose the exact physical package',
@@ -114,36 +114,36 @@ const matrix = [
     100,
   ],
   [
-    'package signs are identity rather than initials punctuation',
+    'the literal unsigned product beats its marked neighbor',
     '합성250 AC',
     [signedTitle, unsignedTitle],
     ['합성250 AC 200mL'],
-    null,
-    null,
+    unsignedTitle[0],
+    100,
   ],
   [
-    'matching OCR size retains genuine fact conflicts',
+    'different facts at the same verified size keep the true tie order',
     detected,
     [conflicting, strongest],
     [detected + ' 200mL'],
-    null,
-    null,
+    conflicting[0],
+    104,
   ],
   [
-    'plain title cannot use only the jelly variant',
+    'a lone jelly reference does not rename the detected title',
     detected,
     [jelly],
     [],
-    null,
-    null,
+    jelly[0],
+    30,
   ],
   [
-    'an explicit drink hint cannot use jelly',
+    'a drink hint does not hide a returned jelly reference',
     detected + ' (음료)',
     [jelly],
     [],
-    null,
-    null,
+    jelly[0],
+    30,
   ],
   [
     'a recognized jelly remains eligible',
@@ -153,7 +153,14 @@ const matrix = [
     jelly[0],
     30,
   ],
-  ['different ZERO variant remains withheld', detected, [zero], [], null, null],
+  [
+    'a lone ZERO reference does not rename the detected title',
+    detected,
+    [zero],
+    [],
+    zero[0],
+    0,
+  ],
 ] as const;
 
 describe.each(['manual', 'registration'] as const)(
@@ -176,9 +183,18 @@ describe.each(['manual', 'registration'] as const)(
           ).toBe(expectedCode);
           expect(item?.nutrientsPerServing.energyKcal).toBe(kcal);
           expect(item?.enteredQuantity).toBeUndefined();
+          if (
+            expectedCode === zero[0] ||
+            (expectedCode === jelly[0] && reply.startsWith(detected))
+          )
+            expect(item?.name).toBe(detected);
           if (expectedCode) {
             expect(item?.servingAmount).toBe(
-              expectedCode === jelly[0] ? 10 : 200,
+              expectedCode === jelly[0]
+                ? 10
+                : expectedCode === capacity[0]
+                  ? 250
+                  : 200,
             );
             expect(item?.servingUnit).toBe(
               expectedCode === jelly[0] ? 'g' : 'ml',

@@ -1,12 +1,16 @@
 import {
   isDeclaredRetailJelly,
   literalRetailForm,
+  menuDescriptionComma,
   retailTitleParts,
 } from './mealMenuRetailIdentity';
 
 const PROMOTION =
   /\s+(?:[&|/–—-]\s*)?(?:열량|칼로리|당류?|나트륨)\s*(?:함량\s*)?(?:감소|절감|다운)(?=\s|\d|$)/iu;
-const INGREDIENT_SEPARATOR = /\s*[,;，；]\s*/u;
+const INGREDIENT_SEPARATOR = new RegExp(
+  String.raw`\s*(?:${menuDescriptionComma}|[;；])\s*`,
+  'u',
+);
 const FINISHED_DISH =
   /(?:국수|찌개|스튜|국|탕|전골|덮밥|비빔밥|볶음밥|김밥|잡곡밥|공기밥|볶음|조림|구이|찜|무침|젓갈|젓|전|샐러드)$/u;
 

@@ -9,6 +9,7 @@ import { productLabelHintSeparator } from './mealMenuCatalogLabel';
 import { recognizedMenuNames } from './mealRecognizedSnackAliases';
 import {
   isPrintedMenuInitialism,
+  menuDescriptionComma,
   startsMenuProse,
 } from './mealMenuRetailIdentity';
 import {
@@ -55,14 +56,17 @@ const NONE_ANSWERS = new Set([
 const LIST_MARKER =
   /^\s*(?:[-*•·∙◦▪●○]+|\(?\d{1,2}[.)．、:]|\d{1,2}\s+(?=\D))\s*/u;
 /** Anything after these separators is a description, amount or judgment, not the name. */
-const DESCRIPTION_SEPARATOR = /\s+[-–—|/]\s+|\s*[:：|\t]\s*|\s*,\s*(?=.*\d)/u;
+const DESCRIPTION_SEPARATOR = new RegExp(
+  String.raw`\s+[-–—|/]\s+|\s*[:：|\t]\s*|${menuDescriptionComma}\s*(?=.*\p{Nd})`,
+  'u',
+);
 const BRACKETED = /\([^()]*\)|\[[^[\]]*\]|\{[^{}]*\}|（[^（）]*）/gu;
 /**
  * A trailing amount such as "450kcal", "200 g", "1인분" or "약 300칼로리". A bare
  * number counts only after a space, so a name ending in digits ("비타500") stays whole.
  */
 const TRAILING_AMOUNT =
-  /(?:\s*(?:약\s*)?\d[\d.,]*\s*(?:kcal|cal|칼로리|킬로칼로리|g|kg|mg|ml|l|그램|인분|개|컵|접시|그릇|조각|%)|\s+(?:약\s*)?\d[\d.,]*)\s*$/iu;
+  /(?:\s*(?:약\s*)?\p{Nd}[\p{Nd}.,．，]*\s*(?:[kｋ]?[cｃ][aａ][lｌ]|칼로리|킬로칼로리|[kｋmｍ]?[gｇ]|[mｍ]?[lｌ]|[㎉㎈㎏㎎㎖]|그램|인분|개|컵|접시|그릇|조각|[%％])|\s+(?:약\s*)?\p{Nd}[\p{Nd}.,．，]*)\s*$/iu;
 /** Explicit nutrient commentary after a separator is not a recipe ingredient.
  * Only the complete label-and-value/judgment form qualifies. */
 const NUTRIENT_COMMENT =

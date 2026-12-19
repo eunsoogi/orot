@@ -15,6 +15,7 @@ import {
 } from './americanoReferenceSearch';
 import {
   buildManualNutritionCandidates,
+  exactManualNutritionIdentityBucket,
   MAX_MANUAL_FOOD_QUERY_LENGTH,
 } from './manualNutritionReferenceCandidates';
 import {
@@ -34,6 +35,7 @@ import {
 } from './manualNutritionSimilarityScoring';
 import {
   hasUnverifiedSimilarMaker,
+  indexedProductWithoutVerifiedMaker,
   matchesManualRepresentativeFamily,
   preservesUnverifiedRetailLabel,
   resolveManualReferenceManufacturer,
@@ -45,6 +47,8 @@ type SimilarityOptions = {
   signal?: AbortSignal;
   keyword: readonly NutritionReferenceFood[];
   observeScorer?: (score: ManualNutritionScorer) => void;
+  /** Let the shared All ranker see every row in the existing bounded probe. */
+  allCandidates?: boolean;
 };
 
 export type ManualNutritionReferenceSearch = NutritionReferenceSearch & {
@@ -63,7 +67,8 @@ export function withManualNutritionSimilarity(
   return {
     ...reference,
     async searchSimilar(input, options) {
-      const { limit, kind, signal, keyword, observeScorer } = options;
+      const { limit, kind, signal, keyword, observeScorer, allCandidates } =
+        options;
       if (signal?.aborted || !Number.isSafeInteger(limit) || limit <= 0)
         return [];
       if ([...input].length > MAX_MANUAL_FOOD_QUERY_LENGTH) return [];
@@ -76,6 +81,7 @@ export function withManualNutritionSimilarity(
         cafe && keyword.length === 0 && reference.indexMode !== 'none'
           ? correctedManualIcedCafeQuery(cafe, catalogSpellingDistance)
           : undefined;
+      let corrected: readonly NutritionReferenceFood[] = [];
       if (cafe && correctedCafe) {
         // A unique known typo can reuse the existing indexed exact café lookup
         // rather than rank a potentially crowded general maker posting.
@@ -96,7 +102,9 @@ export function withManualNutritionSimilarity(
               resolveManualReferenceManufacturer(terms, matches, cafe),
             ),
           );
-          return matches.map(food => ({ ...food, match: 'similarity' }));
+          if (!allCandidates)
+            return matches.map(food => ({ ...food, match: 'similarity' }));
+          corrected = matches;
         }
       }
       const plan = buildManualNutritionCandidates(
@@ -108,14 +116,40 @@ export function withManualNutritionSimilarity(
         cafe?.manufacturer,
         reference.manualKindIndexes,
         hasManualMealProductVariant(input),
+        allCandidates,
       );
-      if (!plan) return [];
+      if (!plan)
+        return corrected.map(food => ({ ...food, match: 'similarity' }));
       const { rows } = await executor.execute(plan.sql, plan.parameters);
       if (signal?.aborted) return [];
       const candidates = rows.map(row =>
         nutritionReferenceFoodFromRow(row, reference.dataVersion),
       );
-      const observed = [...keyword, ...candidates];
+      const observed = [...keyword, ...corrected, ...candidates];
+      if (allCandidates) {
+        const manufacturer = resolveManualReferenceManufacturer(
+          terms,
+          observed,
+          undefined,
+          true,
+        );
+        const product = manufacturer
+          ? indexedProductWithoutVerifiedMaker(input, manufacturer)
+          : undefined;
+        const bucket = product
+          ? exactManualNutritionIdentityBucket(product)
+          : null;
+        const complete = bucket
+          ? (await executor.execute(bucket.sql, bucket.parameters)).rows.map(
+              row => nutritionReferenceFoodFromRow(row, reference.dataVersion),
+            )
+          : [];
+        if (signal?.aborted) return [];
+        return [...corrected, ...candidates, ...complete].map(food => ({
+          ...food,
+          match: 'similarity',
+        }));
+      }
       const brand = resolveManualReferenceManufacturer(terms, observed, cafe);
       const scoreFood = manualNutritionScorer(input, brand);
       observeScorer?.(scoreFood);

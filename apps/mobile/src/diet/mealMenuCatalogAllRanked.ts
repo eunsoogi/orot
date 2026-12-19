@@ -1,4 +1,4 @@
-import { MealMenuItemSchema } from '@orot/domain';
+import { MealMenuItemSchema, type MealMenuItem } from '@orot/domain';
 import type { ManualNutritionReferenceSearch } from '../nutritionReference/manualNutritionReferenceSearch';
 import { highestRankedMealFood } from './mealFoodSearch';
 import type { MealFoodPersonalRanking } from './mealFoodPersonalRanking';
@@ -18,7 +18,6 @@ import {
   addsUnobservedCatalogMaker,
   isColdMealCoffee,
   isLiquidCoffeeReference,
-  mealCatalogEmptyQuery,
   printedMealProductSearch,
 } from './mealMenuCatalogSearch';
 import { conflictsObservedMealProductSigns } from './mealMenuObservedTitle';
@@ -26,9 +25,20 @@ import { canonicalMealCatalogDisplay } from './mealMenuCatalogPackageMeasure';
 import { isExactPrintedMakerTitle } from './mealMenuCatalogPrintedReference';
 import {
   differsInCatalogFoodForm,
-  productLabelHintSeparator,
+  variantKey,
+  mealProductKey,
 } from './mealMenuCatalogLabel';
 import { menuNameKey } from './mealMenuRecognitionResponse';
+import {
+  mealPackageSearchInput,
+  ownedMealPackageQuery,
+} from './mealPackageSearchIdentity';
+
+// Neither a persisted field nor an alternate tie-break. An owned example may
+// change the observed query, but cannot change the rank of that same query.
+const genericDishTies = new WeakSet<MealMenuItem>();
+export const hasRankedGenericDishTie = (item: MealMenuItem | undefined) =>
+  item !== undefined && genericDishTies.has(item);
 
 /** Only a proven current photo can correct the query text. The matching All
  * page owns candidate ranking and tie order after the query is established. */
@@ -85,8 +95,9 @@ export async function resolveRankedMealMenu(
     const select = (text: string) =>
       highestRankedMealFood(
         openReference,
-        text,
-        personal?.candidates(key, text) ?? [],
+        ownedMealPackageQuery(text, evidence, current) ??
+          mealPackageSearchInput(text).title,
+        aliasQuery => personal?.candidates(key, aliasQuery) ?? [],
         scope,
       );
     let selected = await select(query);
@@ -107,21 +118,6 @@ export async function resolveRankedMealMenu(
       }
       continue;
     }
-    if (selected.status === 'no-match') {
-      const [request, producer] = Object.hasOwn(hints ?? {}, name)
-        ? (hints?.[name]?.split(productLabelHintSeparator) ?? [])
-        : [];
-      const alias = mealCatalogEmptyQuery(name, request, producer);
-      if (
-        alias &&
-        ![name, query].some(
-          previous => menuNameKey(previous) === menuNameKey(alias),
-        )
-      )
-        selected = await select(alias);
-    }
-    if (selected.status === 'cancelled' || !current()) break;
-    if (selected.status === 'unavailable') evidence?.withhold(key);
     if (selected.status !== 'match') continue;
     // Like explicit selection, keep the exact source reference even if every
     // nutrient is unreported. Schema-invalid source rows are never saved.
@@ -143,7 +139,10 @@ export async function resolveRankedMealMenu(
     // The public row can win without proving that its differently marked
     // label or food form is what the meal actually showed.
     const titleChanged =
+      selected.usedAlias ||
       differsInCatalogFoodForm(name, food.name) ||
+      variantKey(mealProductKey(name)) !==
+        variantKey(mealProductKey(food.name)) ||
       conflictsObservedMealProductSigns(name, food.name, maker);
     // Keep an explicitly recognized maker only when the selected reference
     // explicitly accounts for it and its literal product signs agree.
@@ -167,13 +166,15 @@ export async function resolveRankedMealMenu(
     // A materially different source title is not a historical synonym.
     // Keep the reference without letting that title deduplicate this item.
     const otherObservedIdentity = titleChanged && display === name;
-    matched.set(key, {
+    const match = {
       ...snapshot.data,
       name: display ?? canonicalName,
       ...(display && display !== canonicalName && !otherObservedIdentity
         ? { catalogName: canonicalName }
         : {}),
-    });
+    };
+    if (selected.genericDishTie && !isCorrection) genericDishTies.add(match);
+    matched.set(key, match);
   }
   return matched;
 }

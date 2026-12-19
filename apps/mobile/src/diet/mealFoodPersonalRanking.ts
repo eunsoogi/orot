@@ -4,7 +4,7 @@ import {
   type SqlDatabase,
   type SqlExecutor,
 } from '@orot/storage';
-import { visibleCustomMealFoods } from './mealFoodSearch';
+import { findCustomMealFoods } from './mealFoodSearch';
 
 export type MealFoodPersonalRanking = {
   readonly candidates: (
@@ -18,7 +18,7 @@ export type MealFoodPersonalRanking = {
 };
 
 /** Only the local store can create this receipt. Keep exact immutable candidate
- * payloads and page order in memory, never in the model input or a checkpoint. */
+ * payloads and source order in memory, never in the model input or a checkpoint. */
 export function mealFoodPersonalRanking(
   owner: SqlDatabase,
   initial: readonly CustomFood[],
@@ -26,7 +26,7 @@ export function mealFoodPersonalRanking(
   const reads = new Map<string, Map<string, string>>();
   return {
     candidates(nameKey, query) {
-      const candidates = visibleCustomMealFoods(initial, query);
+      const candidates = findCustomMealFoods(initial, query);
       const byQuery = reads.get(nameKey) ?? new Map<string, string>();
       byQuery.set(query, JSON.stringify(candidates));
       reads.set(nameKey, byQuery);
@@ -41,8 +41,7 @@ export function mealFoodPersonalRanking(
           [...reads].flatMap(([name, queries]) =>
             [...queries].some(
               ([query, version]) =>
-                JSON.stringify(visibleCustomMealFoods(current, query)) !==
-                version,
+                JSON.stringify(findCustomMealFoods(current, query)) !== version,
             )
               ? [name]
               : [],
@@ -56,7 +55,7 @@ export function mealFoodPersonalRanking(
   };
 }
 
-/** Withdraw only links scoped to changed personal candidate pages. */
+/** Withdraw only links scoped to changed personal candidate sets. */
 export async function reproveRankedMealLinks(
   database: SqlDatabase,
   executor: SqlExecutor,

@@ -63,39 +63,39 @@ describe.each(['manual', 'registration'] as const)(
         independentPlus[0],
       ],
       [
-        'a sole plus row does not authorize a measured unsigned title',
+        'a sole plus reference leaves a measured unsigned title intact',
         '합성250 AC',
         [independentPlus],
         ['합성250 AC 200mL'],
-        null,
+        independentPlus[0],
       ],
       [
-        'a sole plus row does not authorize a measured hyphenated title',
+        'a sole plus reference leaves a measured hyphenated title intact',
         '합성250 A-C',
         [independentPlus],
         ['합성250 A-C 200mL'],
-        null,
+        independentPlus[0],
       ],
       [
-        'unknown bare beverage name cannot become a distinct decorated jelly form',
+        'a sole decorated jelly reference does not rename a bare drink',
         '비타500 ACE',
         [independentSoftJelly],
         [],
-        null,
+        independentSoftJelly[0],
       ],
       [
-        'without OCR an unsigned title still cannot use a plus package',
+        'an unsigned title remains unsigned without OCR',
         '합성250 AC',
         [independentPlus],
         [],
-        null,
+        independentPlus[0],
       ],
       [
-        'without OCR a different hyphenated title still cannot use a plus package',
+        'a hyphenated title keeps its sign without OCR',
         '합성250 A-C',
         [independentPlus],
         [],
-        null,
+        independentPlus[0],
       ],
       [
         'literal hyphen remains a legitimate identity with spacing',
@@ -105,32 +105,32 @@ describe.each(['manual', 'registration'] as const)(
         independentHyphen[0],
       ],
       [
-        'a declared drink cannot take decorated jelly nutrition',
+        'a returned jelly reference does not rewrite the drink label',
         '비타500 ACE (음료)',
         [independentSoftJelly],
         [],
-        null,
+        independentSoftJelly[0],
       ],
       [
-        'a qualifier cannot hide a plus conflict',
+        'a qualifier on a lone source does not rewrite an unsigned title',
         '합성250 AC',
         [plusWithQualifier],
         [],
-        null,
+        plusWithQualifier[0],
       ],
       [
-        'a decimal cannot become a digit-only product code',
+        'a lone decimal source does not rewrite a digit-only code',
         '합성250 P25',
         [decimal],
         ['합성250 P25 200mL'],
-        null,
+        decimal[0],
       ],
       [
-        'a flavor suffix does not turn decorated jelly into the drink',
+        'a flavored jelly source does not rename the drink',
         '비타500 ACE',
         [flavoredJelly],
         [],
-        null,
+        flavoredJelly[0],
       ],
       [
         'actual explicit jelly can bind its own source despite preparation wording',
@@ -161,8 +161,22 @@ describe.each(['manual', 'registration'] as const)(
           code: expected,
           entered: undefined,
           kcal:
-            expected === independentSoftJelly[0] ? 30 : expected ? 100 : null,
+            expected === independentSoftJelly[0] ||
+            expected === flavoredJelly[0]
+              ? 30
+              : 100,
         });
+        if (
+          (expected === independentPlus[0] && reply !== independentPlus[1]) ||
+          expected === plusWithQualifier[0] ||
+          expected === decimal[0] ||
+          expected === flavoredJelly[0] ||
+          (expected === independentSoftJelly[0] && !reply.includes('젤리'))
+        ) {
+          const parsed = parseMealMenuRecognitionReply(reply);
+          if (parsed.status !== 'names') throw Error('Missing detected title');
+          expect(item?.name).toBe(parsed.names[0]);
+        }
       } finally {
         fixture.close();
       }

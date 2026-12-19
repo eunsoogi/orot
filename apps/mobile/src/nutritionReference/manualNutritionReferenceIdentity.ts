@@ -56,6 +56,7 @@ export function resolveManualReferenceManufacturer(
   terms: readonly string[],
   foods: readonly NutritionReferenceFood[],
   alias: ManufacturerWitness | undefined,
+  requireUnique = false,
 ): ManufacturerWitness | undefined {
   const byManufacturer = new Map<string, NutritionReferenceFood[]>();
   for (const food of foods) {
@@ -65,21 +66,50 @@ export function resolveManualReferenceManufacturer(
     found.push(food);
     byManufacturer.set(maker, found);
   }
+  let unique: ManufacturerWitness | undefined;
   for (const [manufacturer, records] of [...byManufacturer].sort(
     ([a], [b]) => b.length - a.length,
   )) {
     if (alias && manufacturer.length <= alias.manufacturer.length) continue;
     const explicitProduct = termsWithoutMaker(terms, manufacturer)?.join('');
-    if (explicitProduct && explicitProduct.length >= 2)
-      return { manufacturer, product: explicitProduct };
-    const compact = makerSpans(terms, manufacturer).find(
-      span =>
-        span.manufacturer === manufacturer &&
-        records.some(food => nearProduct(span.product, manufacturer, food)),
-    );
-    if (compact) return compact;
+    const witness =
+      explicitProduct && explicitProduct.length >= 2
+        ? { manufacturer, product: explicitProduct }
+        : makerSpans(terms, manufacturer).find(
+            span =>
+              span.manufacturer === manufacturer &&
+              records.some(food =>
+                nearProduct(span.product, manufacturer, food),
+              ),
+          );
+    if (!witness) continue;
+    if (!requireUnique) return witness;
+    if (unique) return undefined;
+    unique = witness;
   }
-  return alias;
+  return unique ?? alias;
+}
+
+/** Retrieve the real literal product key once a catalog manufacturer
+ * independently accounts for the name prefix/suffix. Keep the original
+ * product tokens for the index; do not use a canonical display alias. */
+export function indexedProductWithoutVerifiedMaker(
+  input: string,
+  verified: ManufacturerWitness,
+): string | undefined {
+  const words = manualSearchTerms(input);
+  const choices = new Set<string>();
+  const manufacturerIs = (terms: readonly string[]) =>
+    terms.map(mealProductKey).join('') === verified.manufacturer;
+  const keep = (parts: readonly string[]) => {
+    const literal = parts.join('');
+    if (mealProductKey(literal) === verified.product) choices.add(literal);
+  };
+  for (let n = 1; n < words.length; n++) {
+    if (manufacturerIs(words.slice(0, n))) keep(words.slice(n));
+    if (manufacturerIs(words.slice(-n))) keep(words.slice(0, -n));
+  }
+  return choices.size === 1 ? choices.values().next().value : undefined;
 }
 
 /** A near-miss maker is not permission to substitute that actual company.

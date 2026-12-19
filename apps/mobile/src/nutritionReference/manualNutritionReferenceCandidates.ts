@@ -19,9 +19,46 @@ const MAX_LEGACY_POSTINGS = 36;
 const MAX_LABEL_KEYS = 6;
 export const MAX_MANUAL_FOOD_QUERY_LENGTH = 80;
 
-/** All candidate sources have fixed pre-filter work. New bundles can do exact
- * kind-scoped B-tree seeks; older bundles use the same narrow seeks but cap
- * raw postings before consulting kind. None falls back to a corpus scan. */
+const EXACT_IDENTITY_BUCKET =
+  'SELECT f.id FROM food f INDEXED BY food_search_name WHERE f.search_name = ?';
+
+function candidateRows(
+  ctes: readonly string[],
+  probes: readonly string[],
+  parameters: NutritionReferenceSqlValue[],
+): NutritionReferenceQuery | null {
+  if (!probes.length) return null;
+  return {
+    sql:
+      'WITH ' +
+      [
+        ...ctes,
+        'probes(id) AS (' +
+          probes
+            .map(probe => 'SELECT id FROM (' + probe + ')')
+            .join(' UNION ') +
+          ')',
+      ].join(', ') +
+      '\n' +
+      NUTRITION_REFERENCE_SELECT +
+      ', 4 AS tier\nFROM probes CROSS JOIN food f ON f.id = probes.id' +
+      LABEL_JOINS +
+      '\nORDER BY f.id',
+    parameters,
+  };
+}
+
+export function exactManualNutritionIdentityBucket(product: string) {
+  const key = foodSearchName(product);
+  return key && [...key].length <= MAX_MANUAL_FOOD_QUERY_LENGTH
+    ? candidateRows([], [EXACT_IDENTITY_BUCKET], [key])
+    : null;
+}
+
+/** Broad probes keep bounded postings. All also compares the exact indexed
+ * equality bucket before paging: this key folds literal product punctuation,
+ * so stopping at the first 18 or 30 rows could hide the stronger identity.
+ * Even older bundles have the exact index; this is not a prefix/corpus scan. */
 export function buildManualNutritionCandidates(
   raw: string,
   product: string,
@@ -31,14 +68,20 @@ export function buildManualNutritionCandidates(
   knownManufacturer?: string,
   kindIndexes = false,
   explicitProductVariant = false,
+  includeExactIdentityBucket = false,
 ): NutritionReferenceQuery | null {
-  if (indexMode === 'none') return null;
-  const size = indexMode === 'trigram' ? 3 : 2;
   const key = foodSearchName(raw);
   const chars = [...key].length;
-  if (chars < 2 || chars > MAX_MANUAL_FOOD_QUERY_LENGTH) return null;
+  if (!chars || chars > MAX_MANUAL_FOOD_QUERY_LENGTH) return null;
+  const size = indexMode === 'trigram' ? 3 : 2;
   const edits = shortHangulEdits(foodSearchName(product));
-  if (chars < size && !edits.length) return null;
+  const probes =
+    includeExactIdentityBucket && kind === undefined
+      ? [EXACT_IDENTITY_BUCKET]
+      : [];
+  const parameters: NutritionReferenceSqlValue[] = probes.length ? [key] : [];
+  if (indexMode === 'none' || chars < 2 || (chars < size && !edits.length))
+    return candidateRows([], probes, parameters);
   const terms = manualSearchTerms(raw);
   const { grams, prefixes, exact } = manualNameKeys(
     terms,
@@ -53,8 +96,6 @@ export function buildManualNutritionCandidates(
   const kindClause = seekKind ? 'f.kind = ? AND ' : '';
   const kindIndex = seekKind ? 'food_kind_search_name' : 'food_search_name';
   const rawLimit = kindCode === undefined ? PER_PROBE : MAX_LEGACY_POSTINGS;
-  const parameters: NutritionReferenceSqlValue[] = [];
-  const probes: string[] = [];
   const add = (
     statement: string,
     args: NutritionReferenceSqlValue[],
@@ -185,21 +226,5 @@ export function buildManualNutritionCandidates(
       seekKind,
     );
   }
-  if (!probes.length) return null;
-  ctes.push(
-    'probes(id) AS (' +
-      probes.map(probe => 'SELECT id FROM (' + probe + ')').join(' UNION ') +
-      ')',
-  );
-  return {
-    sql:
-      'WITH ' +
-      ctes.join(', ') +
-      '\n' +
-      NUTRITION_REFERENCE_SELECT +
-      ', 4 AS tier\nFROM probes CROSS JOIN food f ON f.id = probes.id' +
-      LABEL_JOINS +
-      '\nORDER BY f.id',
-    parameters: [...keys, ...parameters],
-  };
+  return candidateRows(ctes, probes, [...keys, ...parameters]);
 }

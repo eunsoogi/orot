@@ -125,39 +125,39 @@ describe.each(['manual', 'registration'] as const)(
         hyphen[0],
       ],
       [
-        'retail multipack text cannot erase the jelly form',
+        'a weak jelly multipack remains a real source',
         '비타500 ACE',
         [jellyPack],
         [],
-        null,
+        jellyPack[0],
       ],
       [
-        'wrapped quantity cannot erase carrier',
+        'a returned wrapped jelly reference remains selectable',
         '비타500 ACE',
         [boxedJelly],
         [],
-        null,
+        boxedJelly[0],
       ],
       [
-        'multiplied measures cannot erase carrier',
+        'a returned multiplied jelly measure still describes its source',
         '비타500 ACE',
         [multipliedJelly],
         [],
-        null,
+        multipliedJelly[0],
       ],
       [
-        'explicit jelly must not take a sole drink nutrition',
+        'a lone drink source does not rewrite an explicit jelly title',
         '비타500 ACE 젤리',
         [ordinaryDrink],
         [],
-        null,
+        ordinaryDrink[0],
       ],
       [
-        'explicit jelly must not take a sole current photo drink',
+        'a printed drink source remains eligible without replacing the novel title',
         '비타500 ACE 젤리',
         [ordinaryDrink],
         ['비타500A.C.E 200mL'],
-        null,
+        ordinaryDrink[0],
       ],
       [
         'compact explicit jelly remains eligible despite a drink hint',
@@ -167,11 +167,11 @@ describe.each(['manual', 'registration'] as const)(
         jellyPack[0],
       ],
       [
-        'typography does not overwrite conflicting nutrition',
+        'conflicting facts at the same size and score retain source order',
         '합성250 A-C',
         [hyphen, zeroCarb],
         ['합성250 A-C 200mL'],
-        null,
+        hyphen[0],
       ],
       [
         'verified jelly multipack remains meaningful',
@@ -181,11 +181,11 @@ describe.each(['manual', 'registration'] as const)(
         jellyPack[0],
       ],
       [
-        'brand and product form govern over generic yogurt representative',
+        'the ordinary yogurt wins when a competing jelly merely has its alias',
         '요구르트',
         [brandedJelly],
         [],
-        null,
+        'blue-spring-original',
       ],
       [
         'an alternative in prose is not a detected product',
@@ -216,9 +216,16 @@ describe.each(['manual', 'registration'] as const)(
             item?.foodRef?.kind === 'official_db' ? item.foodRef.code : null,
           ).toBe(code);
           expect(item?.nutrientsPerServing.energyKcal).toBe(
-            code ? (code === jellyPack[0] ? 30 : 100) : null,
+            code === 'blue-spring-original'
+              ? 27
+              : code === boxedJelly[0] ||
+                  code === multipliedJelly[0] ||
+                  code === jellyPack[0]
+                ? 30
+                : 100,
           );
           expect(item?.enteredQuantity).toBeUndefined();
+          if (code === ordinaryDrink[0]) expect(item?.name).toBe(reply);
         } finally {
           f.close();
         }

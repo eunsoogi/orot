@@ -10,7 +10,8 @@ describe.each(['registration', 'manual'] as const)(
     test.each([
       ['matching dish in first order', false, false],
       ['matching dish in reverse order', true, false],
-      ['conflicting packaged nutrition', false, true],
+      ['equal packaged title keeps first catalog row', false, true],
+      ['equal packaged title follows reversed catalog order', true, true],
     ] as const)('%s', async (_, reverse, packaged) => {
       const chosen = [
         'approved-sqlite',
@@ -61,8 +62,11 @@ describe.each(['registration', 'manual'] as const)(
           expect(items).toMatchObject([
             {
               name: chosen[1],
-              foodRef: null,
-              nutrientsPerServing: { energyKcal: null },
+              foodRef: {
+                kind: 'official_db',
+                code: reverse ? competing[0] : chosen[0],
+              },
+              nutrientsPerServing: { energyKcal: reverse ? 104 : 83 },
             },
           ]);
         } else {
