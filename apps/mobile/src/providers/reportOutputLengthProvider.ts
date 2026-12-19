@@ -1,6 +1,7 @@
 import {
   providerFailure,
   type LanguageModelProvider,
+  type LanguageModelStreamEvent,
   type ProviderResult,
 } from '@orot/model-runtime';
 import { readTerminalGenerationLimit } from './trustedTerminalGenerationLimit';
@@ -31,7 +32,7 @@ export function reportOutputLengthProvider(
     ? async function* (request, options) {
         for await (const result of stream(request, options)) {
           const outgoing = !result.ok
-            ? classify(result, result.error)
+            ? classify<LanguageModelStreamEvent>(result, result.error)
             : result.value.type === 'completed'
               ? classify(result, result.value.response)
               : result;
