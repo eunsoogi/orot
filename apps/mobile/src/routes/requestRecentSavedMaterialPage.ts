@@ -27,10 +27,12 @@ export async function requestRecentSavedMaterialPage<Row extends RecentPageRow>(
   ports: RecentPageRequestPorts<Row>,
   before?: Row,
   epoch?: RecentPageRefresh,
+  expectedCursor?: RecentPageRow,
 ) {
   const {
     captureCurrent,
     canAccess,
+    onPageAttempt,
     load,
     refuse,
     forgetWitnesses,
@@ -58,6 +60,22 @@ export async function requestRecentSavedMaterialPage<Row extends RecentPageRow>(
     return false;
   }
 
+  // Reprove a retry's cursor against the same source, never a replacement cursor.
+  if (
+    expectedCursor &&
+    (!cursor ||
+      cursor.key !== expectedCursor.key ||
+      cursor.createdAt !== expectedCursor.createdAt)
+  )
+    return false;
+  const attempt =
+    before && cursor
+      ? ({
+          kind: 'continuation',
+          tail: before,
+          cursor: { key: cursor.key, createdAt: cursor.createdAt },
+        } as const)
+      : ({ kind: 'first' } as const);
   const operation = new AbortController();
   pending.current = operation;
   startRecentReadAttempt(operation.signal);
@@ -78,6 +96,7 @@ export async function requestRecentSavedMaterialPage<Row extends RecentPageRow>(
   // storage failure surfaces from the source read itself.
   const verify = () => Promise.resolve(current());
   try {
+    onPageAttempt?.('start', attempt);
     setState('loading');
     if (!(await verify()) || !current()) return false;
     const read = () =>
@@ -196,7 +215,10 @@ export async function requestRecentSavedMaterialPage<Row extends RecentPageRow>(
   } catch (error) {
     if (current()) {
       if (witness && error instanceof BoundReadRevisionChanged) refuse();
-      else setState('failed');
+      else {
+        onPageAttempt?.('failed', attempt);
+        setState('failed');
+      }
       epoch?.fail();
     }
     return false;
