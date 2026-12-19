@@ -51,6 +51,8 @@ export const ragConversationKo = {
   'ragConversation.possibilityUnverifiedIntake':
     '인용한 기록에서 실제 복용 여부나 시각을 확인할 수 없어 분석을 표시하지 않았어요. 복용 기록을 확인한 뒤 다시 요청해 주세요.',
   'ragConversation.possibilityBoundSymptom': '사용자가 기록한 증상: “{quote}”',
+  'ragConversation.possibilityBoundSymptomRecorded':
+    '사용자가 남긴 증상 기록 1건을 확인했어요.',
   'ragConversation.possibilityBoundMeasurement':
     '기록된 측정값: {label} {amount} {unit}',
   'ragConversation.possibilityBoundVisitNote':

@@ -1,3 +1,4 @@
+import { possibilityReportPresentation } from '../../ragConversation/conversationReportPresentation';
 import { bindArchivedRichText } from '../../ragConversation/archivedRichTextDisplayBinding';
 import { dailyReportFields } from '../../ragConversation/dailyReportSectionLayout';
 import { isProtectedArchivedA2UILayout } from '../../ragConversation/archivedRichTextDisplayBinding';
@@ -132,9 +133,7 @@ export function conversationSavedHistoryDisplayOption(
               answer: row.answer,
               ...(surface ? { archivedA2UIPresentation: surface } : {}),
               ...(row.directPhoto ? { directPhoto: true } : {}),
-              ...(row.savedPossibilityNarrative
-                ? { savedPossibilityNarrative: true as const }
-                : {}),
+              ...possibilityReportPresentation(row, row.directPhoto),
               ...(row.delivery ? { delivery: row.delivery } : {}),
               ...(row.answerCreatedAt
                 ? { answerCreatedAt: row.answerCreatedAt }

@@ -65,6 +65,19 @@ export function requestsFreshConsultedPossibility(
   );
 }
 
+/** The current owned writer may echo its matching presentation label once.
+ * Remove only that exact prefix; every remaining character is validated. */
+export function stripOwnedPossibilitySectionLabel(field: string, body: string) {
+  const index = fields.indexOf(field);
+  if (index < 0) return body;
+  const label = `## ${possibilityReportTemplate().sections[index]}`;
+  for (const newline of ['\n', '\r\n']) {
+    const prefix = label + newline;
+    if (body.startsWith(prefix)) return body.slice(prefix.length);
+  }
+  return body;
+}
+
 function serializeReport(value: JsonValue) {
   if (
     !isObject(value) ||

@@ -1,3 +1,4 @@
+import { screen, within } from '@testing-library/react-native';
 import { createRecordRepository } from '@orot/storage';
 import { readAvailableHealthContextWindow } from '../../../healthEvidence/healthContext/availableWindow';
 import { mapSleepObservationToHealthRecord } from '../../../healthkit/sleep/recordMapper';
@@ -142,4 +143,18 @@ export function mountPossibilityFollowUpFeature(
   mixedDefault: boolean | 'opaque-source' = false,
 ) {
   return mountPossibilityReportFeature(ragRunner, { mixedDefault });
+}
+
+export async function expectOrdinaryHistory(phrase: string) {
+  const transcript = await screen.findByTestId(
+    'conversation-read-only-transcript',
+  );
+  expect(
+    await within(transcript).findByText(phrase, {}, { timeout: 10000 }),
+  ).toBeVisible();
+  expect(
+    screen
+      .queryAllByTestId('report-a2ui-surface')
+      .some(row => Boolean(within(row).queryByText(phrase))),
+  ).toBe(false);
 }

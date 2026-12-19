@@ -19,6 +19,8 @@ export interface AuditedLocalStagedCompletion {
   readonly provider: LanguageModelProvider;
   /** General app-owned Overview may make one bounded writing attempt before research. */
   readonly attemptFromOwnedInitialSeed?: true;
+  /** The owner can regenerate a malformed citation array from admitted evidence alone. */
+  readonly omitMalformedCitationEcho?: true;
   readonly hasSufficientEvidence: (input: TaskResponderInput) => boolean;
   readonly provesKnownRead: (input: {
     readonly toolId: string;
@@ -94,6 +96,23 @@ export function hasAuditedLocalEvidence<T>(
   } catch {
     return false;
   }
+}
+
+/** Drop the rejected echo only for the exact closed, audited citation repair.
+ * Still send the original evidence, and leave all evidence and output validators in place. */
+export function omitsAuditedCitationEnvelopeEcho<T>(
+  context: RuntimeContext<T>,
+  input: TaskResponderInput,
+  reason: string | undefined,
+) {
+  return (
+    reason === 'The task responder returned an invalid envelope: citations.' &&
+    auditedLocalCompletion(context)?.omitMalformedCitationEcho === true &&
+    input.research?.canRequestEvidence === false &&
+    !input.research.candidateTools.length &&
+    supportsAuditedLocalCompletion(context) &&
+    hasAuditedLocalEvidence(context, input)
+  );
 }
 
 const accepted = new WeakMap<

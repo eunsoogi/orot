@@ -1,4 +1,5 @@
 import { conversationReceiptSelection } from './conversationReceiptSelection';
+import { refreshOwnedOverviewNativeContext } from './overviewPossibilityNativeContext';
 import { isOnDeviceAppDataSelection } from '../../agent/execution/appDataModelAllowlist';
 import type { RagConversationObserver } from '../../ragConversation/service';
 import { AiProviderSelectionError, type requireSelectedAi } from './provider';
@@ -22,8 +23,16 @@ export function voiceSelectionMatches(
 export async function resolveConversationSelection(
   observer: RagConversationObserver | undefined,
   resolve: () => Promise<ReturnType<typeof requireSelectedAi>>,
+  overview?: Parameters<typeof refreshOwnedOverviewNativeContext>[1],
 ) {
-  const ready = await withProviderStage('rag', 'selection', resolve);
+  const ready = await withProviderStage('rag', 'selection', async () =>
+    refreshOwnedOverviewNativeContext(
+      await resolve(),
+      overview,
+      observer,
+      resolve,
+    ),
+  );
   const owner = observer?.expectedConversationModel?.isDurablyCurrent;
   if (owner && !(await owner()))
     throw new AiProviderSelectionError('selection-required');

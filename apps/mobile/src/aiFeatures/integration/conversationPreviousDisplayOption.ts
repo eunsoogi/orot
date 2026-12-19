@@ -1,3 +1,4 @@
+import { possibilityConversationOnlyField } from '../../ragConversation/conversationReportPresentation';
 import { conversationSavedHistoryDisplayOption } from './conversationSavedHistoryDisplayOption';
 import type { createConversationSessionStorage } from './conversationSessionStorage';
 import type { ReadPreviousConversationDisplay } from '../../ragConversation/usePreviousConversationDisplay';
@@ -32,6 +33,9 @@ export function conversationPreviousDisplayOption(
             {
               question: row.question,
               answer: row.answer,
+              ...possibilityConversationOnlyField(
+                row.possibilityConversationOnly,
+              ),
               ...(row.initialResponse
                 ? { initialResponse: row.initialResponse }
                 : {}),

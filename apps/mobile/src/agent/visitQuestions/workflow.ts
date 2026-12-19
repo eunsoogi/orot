@@ -45,9 +45,8 @@ import {
 import { taggedVisitPeriodTool } from './taggedVisitPeriodTool';
 import { createOverviewVisitRecovery as visitRecovery } from './overviewVisitRecovery';
 import { visitNativeToolDenialObserver } from './visitNativeToolDenialObserver';
-type ReadyContext = Extract<VisitQuestionContextResult, { status: 'ready' }>;
 export async function runVisitQuestionWorkflow(input: {
-  readonly prepared: ReadyContext;
+  readonly prepared: Extract<VisitQuestionContextResult, { status: 'ready' }>;
   readonly request?: string;
   readonly directOverview?: boolean;
   readonly generatedTools?: readonly EvidenceSearchTool[];
@@ -174,12 +173,12 @@ export async function runVisitQuestionWorkflow(input: {
     context: input.prepared.appointmentContext,
     task: overview.task(
       visitQuestionPromptFor(
-        createVisitQuestionTaskResponder(),
+        createVisitQuestionTaskResponder(aliases.originalOf),
         budget,
         resolution.provider.capabilities,
         item => periodContent.get(item.evidenceId) === item.content,
         Boolean(input.generatedTools?.length),
-        remoteProcessing && !guidedTools,
+        !remoteProcessing ? 'local' : guidedTools ? 'legacy' : 'api',
       ),
     ),
     initialEvidence: aliases.batch,
@@ -238,6 +237,8 @@ export async function runVisitQuestionWorkflow(input: {
         result,
         aliases,
         prepared: input.prepared,
+        presetRequest: input.directOverview ? input.request : undefined,
+        remoteProcessing,
       }))
     );
   } catch (error) {

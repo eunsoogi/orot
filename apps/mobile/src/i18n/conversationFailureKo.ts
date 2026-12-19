@@ -26,6 +26,8 @@ export const conversationFailureKo = {
     '답변 생성을 중지했어요. 초안을 다시 보내면 이어서 시도할 수 있어요.',
   'ragConversation.failureRetrieval':
     '저장된 기록을 확인하지 못했어요. 잠시 후 다시 시도해 주세요.',
+  'ragConversation.failurePossibilityConversationOnly':
+    '질병 가능성 보고서는 만들어지지 않았어요. 답변은 대화에 남겼어요.',
   'ragConversation.failureValidation':
     '답변을 확인하지 못해 표시하지 않았어요. 질문을 바꾸거나 다시 시도해 주세요.',
   'ragConversation.failureStaleEvidence':

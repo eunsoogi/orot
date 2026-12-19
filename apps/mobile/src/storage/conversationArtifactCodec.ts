@@ -1,3 +1,4 @@
+import { isPossibilityConversationOnly } from '../ragConversation/conversationReportPresentation';
 import { validPossibilityOriginalArtifact } from '../conversationTools/possibilityOriginalReceipt';
 import { readPossibilityPhotoSources } from '../diseaseHypotheses/possibilityPhotoSources';
 import { validDocumentExcerptCoverage } from '../generatedReports/documentExcerptCoverage';
@@ -92,6 +93,11 @@ export function decodeConversationArtifact(
     )
       return null;
     if (!validOverviewPossibilityOriginalArtifact(value)) return null;
+    if (
+      value.possibilityConversationOnly !== undefined &&
+      !isPossibilityConversationOnly(value)
+    )
+      return null;
     if (
       value.possibilityPhotoSources !== undefined &&
       (value.status !== 'complete' ||

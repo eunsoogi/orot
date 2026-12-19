@@ -1,5 +1,6 @@
 import type { JsonValue } from '@orot/model-runtime';
 import { hasUnsupportedQuestionFacts } from './questionFactValidation';
+import type { DatedEvidenceOwner } from './questionDatedEvidence';
 import { isKnownClarification } from './clarificationQuestions';
 import {
   appointmentDateFromContext,
@@ -31,6 +32,7 @@ export const UNSUPPORTED_QUESTION_FACTS_REASON =
 export function validateVisitQuestionTaskResult(
   value: JsonValue,
   input: VisitQuestionResponderInput,
+  datedEvidenceOwner?: DatedEvidenceOwner,
 ): VisitQuestionTaskValidation<VisitQuestionTaskResult> {
   const result = asObject(value);
   if (!result)
@@ -100,7 +102,12 @@ export function validateVisitQuestionTaskResult(
         reason: 'A question contains unsupported fields.',
       };
     }
-    const questionText = readNonEmptyKoreanText(question.questionText, 300);
+    // Full-width U+FF1F is the same interrogative punctuation in Korean text.
+    // Do not add punctuation or normalize interior text, units, or evidence IDs.
+    const questionText = readNonEmptyKoreanText(
+      question.questionText,
+      300,
+    )?.replace(/？$/u, '?');
     const rationale = readNonEmptyKoreanText(question.rationale, 400);
     if (!questionText) {
       return {
@@ -169,6 +176,7 @@ export function validateVisitQuestionTaskResult(
         `${questionText} ${rationale}`,
         exactCitations,
         appointmentDateFromContext(input.context),
+        datedEvidenceOwner,
       )
     ) {
       unsupportedFacts = true;
