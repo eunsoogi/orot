@@ -9,6 +9,7 @@ export const recordingLibraryStyles = StyleSheet.create({
   container: {
     gap: appSpacing.lg,
   },
+  hostedLibraryBody: { paddingTop: 0 },
   libraryHeading: {
     flexDirection: 'row',
     alignItems: 'center',

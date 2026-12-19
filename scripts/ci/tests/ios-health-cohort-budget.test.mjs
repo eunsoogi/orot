@@ -30,6 +30,7 @@ const ordinaryChart =
   'OrotUITests/HealthImportUITests/testRecordsOwnedChartRetryAndDisplaySurviveAppSwitch';
 const documentJourneys = [
   'OrotUITests/MedicalDocumentImportJourneyUITests/testTextBasedPdfCanBeReviewedSavedAndOpenedWithProvenance',
+  'OrotUITests/MedicalDocumentImportJourneyUITests/testPlainTextOriginalCanPageAndCloseWithoutPdfCounter',
   'OrotUITests/MedicalDocumentImportJourneyUITests/testDuplicateImportKeepsSavedOriginalAndProvenance',
   'OrotUITests/MedicalDocumentImportJourneyUITests/testScannedPdfIsRejectedWithoutSavingSource',
   'OrotUITests/MedicalDocumentPhotoJourneyUITests/testSelectedPhotoSavesAndSurvivesRelaunch',
@@ -54,7 +55,7 @@ function report(cohort) {
 }
 
 test('Health cohorts retain their original cases and deadline while both import profiles cover documents', () => {
-  // The six picker journeys belong to both broad profiles; focused Health cohorts remain Health-only.
+  // All eight picker journeys belong to both broad profiles; focused Health cohorts remain Health-only.
   assert.deepEqual(iosTestInventory('health-import'), [
     ...original.slice(0, 3),
     deadline,

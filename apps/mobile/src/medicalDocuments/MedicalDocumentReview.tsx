@@ -1,13 +1,10 @@
 import { Image, Pressable, View } from 'react-native';
-import { useContext } from 'react';
 import type { StagedMedicalDocument } from './medicalDocumentNativeBridge';
 import { AppText as Text } from '../layout/AppText';
 import { PageHeading } from '../layout/PageHeading';
 import { t } from '../i18n';
 import { navigationText } from '../i18n/navigation';
 import { useNavigationRouteActions } from '../navigation/useNavigationRouteActions';
-import { NavigationRootLayoutContext } from '../navigation/navigationRootLayout';
-import { pageActionRailLayout } from '../navigation/navigationPageActionLayout';
 import { styles } from './MedicalDocumentReview.styles';
 
 interface MedicalDocumentReviewProps {
@@ -34,44 +31,32 @@ export function MedicalDocumentReview({
     ? t('medicalDocument.review.saving')
     : t('medicalDocument.review.save');
   const cancelLabel = t('medicalDocument.review.cancel');
-  const layout = useContext(NavigationRootLayoutContext);
-  // When the measured side segment cannot expose both actions, the existing
-  // scrollable review owns them so Save stays direct and no rail is unsafe.
-  const useDock =
-    layout.placement !== 'right' ||
-    pageActionRailLayout({
-      height: layout.windowHeight,
-      top: layout.railTopInset,
-      bottom: layout.railBottomInset,
-      rootTabs: true,
-      navigationCount: 5,
-      actionCount: 2,
-    }).capacity >= 2;
-  const hasDock = useNavigationRouteActions(
-    [
-      {
-        id: 'save-medical-document',
-        label: saveLabel,
-        navigationLabel: busy ? navigationText.saving : navigationText.save,
-        accessibilityLabel: saveLabel,
-        testID: 'medical-document-save',
-        systemImageName: 'checkmark',
-        disabled: busy,
-        busy,
-        onPress: onSave,
-      },
-      {
-        id: 'cancel-medical-document',
-        label: cancelLabel,
-        accessibilityLabel: cancelLabel,
-        testID: 'medical-document-cancel',
-        systemImageName: 'xmark',
-        disabled: busy,
-        onPress: onCancel,
-      },
-    ],
-    useDock,
-  );
+  // Only the active route host knows what fits. Keep the commit registered
+  // through rail contraction; let the shared host choose overflow or no-fit controls.
+  const hasRouteHost = useNavigationRouteActions([
+    {
+      id: 'save-medical-document',
+      label: saveLabel,
+      navigationLabel: busy ? navigationText.saving : navigationText.save,
+      accessibilityLabel: saveLabel,
+      testID: 'medical-document-save',
+      systemImageName: 'checkmark',
+      directCommit: { kind: 'save' },
+      disabled: busy,
+      busy,
+      onPress: onSave,
+    },
+    {
+      id: 'cancel-medical-document',
+      label: cancelLabel,
+      accessibilityLabel: cancelLabel,
+      testID: 'medical-document-cancel',
+      systemImageName: 'xmark',
+      directCommit: { kind: 'cancel' },
+      disabled: busy,
+      onPress: onCancel,
+    },
+  ]);
   return (
     <View style={styles.detailsPanel} testID="medical-document-review-details">
       <PageHeading testID="medical-document-review-title">
@@ -101,7 +86,7 @@ export function MedicalDocumentReview({
         </Text>
       ) : null}
 
-      {!hasDock ? (
+      {!hasRouteHost ? (
         <Pressable
           accessibilityRole="button"
           disabled={busy}
@@ -109,14 +94,10 @@ export function MedicalDocumentReview({
           style={[styles.saveButton, busy && styles.disabled]}
           testID="medical-document-save"
         >
-          <Text style={styles.saveText}>
-            {busy
-              ? t('medicalDocument.review.saving')
-              : t('medicalDocument.review.save')}
-          </Text>
+          <Text style={styles.saveText}>{saveLabel}</Text>
         </Pressable>
       ) : null}
-      {!hasDock ? (
+      {!hasRouteHost ? (
         <Pressable
           accessibilityRole="button"
           disabled={busy}
@@ -124,9 +105,7 @@ export function MedicalDocumentReview({
           style={[styles.cancelButton, busy && styles.disabled]}
           testID="medical-document-cancel"
         >
-          <Text style={styles.cancelText}>
-            {t('medicalDocument.review.cancel')}
-          </Text>
+          <Text style={styles.cancelText}>{cancelLabel}</Text>
         </Pressable>
       ) : null}
     </View>

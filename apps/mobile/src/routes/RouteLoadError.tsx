@@ -5,6 +5,7 @@ import { PageHeading } from '../layout/PageHeading';
 import { pageHeadingStyles } from '../layout/pageHeadingPresentation';
 import { t } from '../i18n';
 import { useNavigationLeaveStateRegistration } from '../navigation';
+import { useNavigationRegisteredRouteHeading } from '../navigation/NavigationRegisteredRouteHeading';
 import { NavigationRouteScrollView } from '../navigation/NavigationRouteScrollView';
 import { useNavigationRouteActions } from '../navigation/useNavigationRouteActions';
 import { appSpacing } from '../layout/appSpacing';
@@ -41,28 +42,60 @@ export function RouteLoadError({
   });
   return (
     <NavigationRouteScrollView>
-      <View style={styles.container} testID="route-load-error-content">
-        <PageHeading testID="route-load-error-title">{title}</PageHeading>
-        <Text accessibilityRole="alert">{message}</Text>
-        {!hasDock ? (
-          <AppButton
-            onPress={onRetry}
-            testID="route-load-retry"
-            title={t('appointments.retry')}
-          />
-        ) : null}
-      </View>
+      <RouteLoadErrorBody
+        title={title}
+        message={message}
+        fallback={hasDock ? undefined : onRetry}
+      />
     </NavigationRouteScrollView>
   );
 }
 
+const readingWidth = 640;
+
+/** The scroll host already carries the title inset; Retry keeps its route owner. */
+function RouteLoadErrorBody({
+  title,
+  message,
+  fallback,
+}: {
+  readonly title: string;
+  readonly message: string;
+  readonly fallback?: () => void | Promise<unknown>;
+}) {
+  const heading = (
+    <PageHeading testID="route-load-error-title">{title}</PageHeading>
+  );
+  const hosted = useNavigationRegisteredRouteHeading(heading, {
+    gap: appSpacing.md,
+    maxWidth: readingWidth,
+  });
+  return (
+    <View
+      style={[styles.container, hosted && styles.hostedBody]}
+      testID="route-load-error-content"
+    >
+      {hosted ? null : heading}
+      <Text accessibilityRole="alert">{message}</Text>
+      {fallback ? (
+        <AppButton
+          onPress={fallback}
+          testID="route-load-retry"
+          title={t('appointments.retry')}
+        />
+      ) : null}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  hostedBody: { paddingTop: 0 },
   // The scroll view owns changing safe-area and rail insets; this cap only limits long reading lines.
   container: {
     alignSelf: 'center',
     flexGrow: 1,
     gap: appSpacing.md,
-    maxWidth: 640,
+    maxWidth: readingWidth,
     ...pageHeadingStyles.inset,
     paddingBottom: appSpacing.xxl,
     width: '100%',

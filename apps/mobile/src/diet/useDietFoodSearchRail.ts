@@ -1,51 +1,34 @@
-import { useState } from 'react';
-import { usePhotoViewerRail } from '../layout/usePhotoViewerRail';
 import {
-  fitsNavigationRailSegment,
-  NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT,
-  NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING,
-  NAVIGATION_MINIMUM_COLUMN_WIDTH,
-  resolveNavigationRootLayout,
-} from '../navigation/navigationRootLayout';
-import { createNavigationGeometrySnapshot } from '../navigation/navigationGeometry';
+  measuredModalStyle,
+  usePreserveMeasuredModalPresenter,
+} from '../layout/useRailPreservingModal';
+import { useState } from 'react';
+import { useRetainedMeasuredModalRail } from '../layout/useRetainedMeasuredModalRail';
 import { useNavigationGeometry } from '../navigation/NavigationGeometryProvider';
 
 type Frame = { readonly width: number; readonly height: number };
 type Inset = { readonly top: number; readonly bottom: number };
-type Presentation = 'fullScreen' | 'pageSheet';
-const noInsets = { top: 0, bottom: 0 };
+type Presentation = ReturnType<typeof measuredModalStyle>;
 
 export type DietFoodSearchRail = NonNullable<
-  ReturnType<typeof usePhotoViewerRail>
+  ReturnType<typeof useRetainedMeasuredModalRail>
 >;
 
 /** Keep UIKit's presentation fixed for the lifetime of this editor sheet. */
 export function useDietFoodSearchPresentation(open: boolean) {
-  const presenterRail = usePhotoViewerRail(noInsets);
-  const geometry = useNavigationGeometry();
-  // A retained route may present from a lane that excludes its parent's rail.
-  // The physical window chooses modal style, never the modal's action axis.
-  const windowLayout =
-    geometry &&
-    resolveNavigationRootLayout(
-      createNavigationGeometrySnapshot({
-        ...geometry,
-        viewportBounds: geometry.windowBounds,
-      }),
-    );
-  const fullEditor =
-    windowLayout?.placement === 'right' &&
-    (windowLayout.railSide ?? 'right') === geometry?.navigationSide &&
-    Boolean(geometry?.navigationFrame);
+  const preservePresenter = usePreserveMeasuredModalPresenter();
+  // A nested meal lane may exclude the sidebar. Only its measured native
+  // window selects a full-screen presentation; the sheet measures itself.
+  const preserveInWindow = usePreserveMeasuredModalPresenter(true);
   const [style, setStyle] = useState<Presentation>('pageSheet');
   return {
     style,
     prepare(savedPortion = false) {
       if (!open)
         setStyle(
-          presenterRail || (savedPortion && fullEditor)
-            ? 'fullScreen'
-            : 'pageSheet',
+          measuredModalStyle(
+            preservePresenter || (savedPortion && preserveInWindow),
+          ),
         );
     },
   };
@@ -57,10 +40,15 @@ export function useDietFoodSearchPresentation(open: boolean) {
 export function useDietFoodSearchRail(
   frame: Frame | undefined,
   insets: Inset,
-  editRailControls?: 2 | 3,
   showRail = true,
+  scope?: string,
 ) {
-  const rail = usePhotoViewerRail(insets, true, true);
+  const rail = useRetainedMeasuredModalRail(
+    insets,
+    true,
+    // Keyboard layout changes height, not the route or its horizontal axis.
+    JSON.stringify([frame?.width, showRail, scope]),
+  );
   const geometry = useNavigationGeometry();
   const viewportWidth =
     geometry?.viewportBounds?.width ?? geometry?.windowBounds.width;
@@ -69,21 +57,15 @@ export function useDietFoodSearchRail(
     !rail ||
     !frame ||
     viewportWidth === undefined ||
-    Math.abs(frame.width - viewportWidth) > 1 ||
-    frame.width - rail.laneWidth < NAVIGATION_MINIMUM_COLUMN_WIDTH
+    Math.abs(frame.width - viewportWidth) > 1
   )
     return;
-  const height = Math.min(frame.height, rail.height);
-  const controls = editRailControls ?? 1;
-  if (
-    !fitsNavigationRailSegment(
-      height,
-      rail.top,
-      rail.bottom,
-      controls * NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT +
-        (controls - 1) * NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING,
-    )
-  )
-    return;
-  return { ...rail, height };
+  // A positively measured keyboard in the opposite pane can shorten only
+  // the React body. Let the native portal use that still-visible full height.
+  return {
+    ...rail,
+    height: rail.keyboardClear
+      ? rail.height
+      : Math.min(frame.height, rail.height),
+  };
 }

@@ -38,18 +38,18 @@ test('dismissal preserves the prior date and Done commits a date-only value', as
     copy: expect.objectContaining({ title: '기준일', done: '완료' }),
   });
   await fireEvent(anchor(), 'onResult', {
-    nativeEvent: {},
+    nativeEvent: { id: anchor().props.request.id },
   });
   expect(view.getByText('달력에서 날짜 선택')).toBeTruthy();
   await fireEvent.press(view.getByTestId('manual-history-open-date-picker'));
   await fireEvent(anchor(), 'onResult', {
-    nativeEvent: { date: '2024-02-29' },
+    nativeEvent: { id: anchor().props.request.id, date: '2024-02-29' },
   });
   expect(view.getByText('2024-02-29')).toBeTruthy();
   await fireEvent.press(view.getByTestId('manual-history-open-date-picker'));
   expect(anchor().props.request.date).toBe('2024-02-29');
   await fireEvent(anchor(), 'onResult', {
-    nativeEvent: {},
+    nativeEvent: { id: anchor().props.request.id },
   });
   expect(view.getByText('2024-02-29')).toBeTruthy();
   const originalAnchor = anchor();
