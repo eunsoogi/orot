@@ -9,7 +9,7 @@ import {
   formatDailyReminderTime,
 } from '../dailyReminders/dailyReminderPresentation';
 import { useDailyReminderSettings } from '../dailyReminders/useDailyReminderSettings';
-import { usePhotoViewerRail } from '../layout/usePhotoViewerRail';
+import { usePreserveMeasuredModalPresenter } from '../layout/useRailPreservingModal';
 import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { t } from '../i18n';
@@ -23,7 +23,7 @@ import { appRadii } from '../layout/appRadii';
 export function SettingsDailyReminderSection() {
   const { refresh, save, state } = useDailyReminderSettings();
   const preference = state.pendingPreference ?? state.preference;
-  const openingRail = usePhotoViewerRail({ top: 0, bottom: 0 });
+  const preservePresenter = usePreserveMeasuredModalPresenter();
   const [fullWindow, setFullWindow] = useState(false);
   const [pickerVisible, setPickerVisible] = useState(false);
   const [pickerValue, setPickerValue] = useState(() => new Date());
@@ -31,7 +31,7 @@ export function SettingsDailyReminderSection() {
   const isBusy = state.loading || state.loadError || state.saving;
 
   function openPicker(enableWhenConfirmed = false) {
-    setFullWindow(Boolean(openingRail));
+    setFullWindow(preservePresenter);
     setPickerValue(dailyReminderPickerDate(preference));
     setEnableAfterPicker(enableWhenConfirmed);
     setPickerVisible(true);

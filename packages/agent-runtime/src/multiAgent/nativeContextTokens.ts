@@ -8,6 +8,7 @@ import {
 import {
   ANALYSIS_RESPONSE_RESERVE,
   fitsAnalysisContext,
+  fitsRoutedAnalysisContext,
   nativeAnalysisWindow,
 } from './analysisContextBudget';
 import type { MultiAgentExecutionIdentity } from './contracts';
@@ -145,8 +146,9 @@ export async function nativeAnalysisFit(
 }
 
 /** Include, trim and stage decisions on the local native route use native
- * counts. Without a counter, or when counting fails, the shared estimate
- * decides exactly as before; the native send-time check stays the final gate. */
+ * counts, falling back to the local estimate if counting is unavailable.
+ * Remote continuations use the same routed limits as their final admission
+ * unless the adapter retains the compact continuation policy. */
 export async function fitsSelectedAnalysisContext(
   provider: LanguageModelProvider,
   execution: MultiAgentExecutionIdentity,
@@ -155,6 +157,17 @@ export async function fitsSelectedAnalysisContext(
 ): Promise<boolean> {
   return (
     (await nativeAnalysisFit(provider, execution, request)) ??
-    fitsAnalysisContext(request, provider.capabilities.contextWindowTokens, selectedWindowTokens)
+    (execution.remoteProcessing && provider.capabilities.analysisContinuationContext !== 'compact'
+      ? fitsRoutedAnalysisContext(
+          request,
+          true,
+          provider.capabilities.contextWindowTokens,
+          selectedWindowTokens,
+        )
+      : fitsAnalysisContext(
+          request,
+          provider.capabilities.contextWindowTokens,
+          selectedWindowTokens,
+        ))
   );
 }

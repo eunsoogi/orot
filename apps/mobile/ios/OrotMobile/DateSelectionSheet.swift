@@ -1,4 +1,3 @@
-import React
 import UIKit
 
 /// Fixed sheet copy supplied by React Native in the app language.
@@ -37,75 +36,6 @@ struct DateSelectionSheetCopy {
         self.invalidTitle = invalidTitle
         self.invalidMessage = invalidMessage
         self.confirm = confirm
-    }
-}
-
-/// Presents the shared date-only sheet from the window containing the React control.
-/// Every date input in the app uses this one anchor; callers differ only in their request.
-final class DateSelectionSheetAnchor: UIView {
-    @objc var onResult: RCTDirectEventBlock?
-    @objc var request: NSDictionary = [:] {
-        didSet {
-            guard let identifier = request["id"] as? Int else { return }
-            let rail = DateSelectionSheetRail(request["rail"] as? NSDictionary)
-            if let sheet, sheet.requestID == identifier {
-                sheet.controller.updateRail(rail)
-                return
-            }
-            guard identifier > lastRequest else { return }
-            lastRequest = identifier
-            presentSheet(request, identifier: identifier, rail: rail)
-        }
-    }
-
-    private var lastRequest = 0
-    /// A refused newer request must not update the currently presenting sheet.
-    private var sheet: (requestID: Int, controller: DateSelectionSheetController)?
-
-    private func presentSheet(_ request: NSDictionary, identifier: Int, rail: DateSelectionSheetRail?) {
-        let value = request["date"] as? String ?? ""
-        guard sheet == nil, let anchor = WindowPresentationAnchor.resolve(from: self),
-              let copy = DateSelectionSheetCopy(request["copy"] as? NSDictionary),
-              let bounds = DateSelectionSheetDate.bounds(
-                  minimum: request["minimum"] as? String, maximum: request["maximum"] as? String,
-              )
-        else {
-            onResult?(["error": "unavailable"])
-            return
-        }
-        let original = CivilDay(string: value)
-        let initial = DateSelectionSheetDate.initial(
-            value: value, suggested: request["initial"] as? String, today: DateSelectionSheetDate.today(), bounds: bounds,
-        )
-        let preservesOriginal = !value.isEmpty && original == nil
-        anchor.window.endEditing(true)
-        let controller = DateSelectionSheetController(
-            initial: initial, bounds: bounds, hasOriginal: !value.isEmpty, showsOriginalNotice: preservesOriginal,
-            locale: DateSelectionSheetLocale.locale(request["locale"] as? String), copy: copy, rail: rail,
-            fullWindow: DateSelectionSheetActionHost.canPresentOnPhysicalRail(rail, in: anchor.window),
-        ) { [weak self] date in
-            guard let self, sheet?.requestID == identifier else { return }
-            sheet = nil
-            onResult?(date.map { ["date": $0] } ?? [:])
-        }
-        sheet = (identifier, controller)
-        anchor.present(controller) { [weak self, weak controller] presented in
-            guard !presented, let self, sheet?.requestID == identifier else { return }
-            controller?.dismiss(animated: false)
-            sheet = nil
-            onResult?(["error": "unavailable"])
-        }
-    }
-}
-
-@objc(DateSelectionSheetAnchorManager)
-final class DateSelectionSheetAnchorManager: RCTViewManager {
-    override static func requiresMainQueueSetup() -> Bool {
-        true
-    }
-
-    override func view() -> UIView! {
-        DateSelectionSheetAnchor()
     }
 }
 
@@ -167,6 +97,13 @@ final class DateSelectionSheetController: UIViewController, UISheetPresentationC
 
         let scroll = UIScrollView()
         scroll.alwaysBounceVertical = true
+        scroll.isDirectionalLockEnabled = true
+        let content = scroll.contentLayoutGuide
+        // Prefer a fitted viewport but retain 44pt day targets. A narrow rail
+        // leaves the calendar horizontally scrollable inside its own lane.
+        let fitContent = content.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor)
+        fitContent.priority = .defaultHigh
+        let sidePadding: CGFloat = 6
         let notice = UILabel()
         notice.text = copy.preserveOriginal
         notice.numberOfLines = 0
@@ -174,7 +111,8 @@ final class DateSelectionSheetController: UIViewController, UISheetPresentationC
         notice.adjustsFontForContentSizeCategory = true
         notice.isHidden = !showsOriginalNotice
         let host = DateSelectionSheetActionHost(
-            copy: copy, body: [notice, scroll], rail: rail,
+            copy: copy, body: [notice, scroll], calendar: calendar,
+            rail: rail, ownsFullWindow: modalPresentationStyle == .overFullScreen,
             cancel: { [weak self] in self?.cancelled() }, done: { [weak self] in self?.done() },
         )
         actionHost = host
@@ -187,15 +125,17 @@ final class DateSelectionSheetController: UIViewController, UISheetPresentationC
             host.bottomAnchor.constraint(equalTo: view.bottomAnchor),
             calendar.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor, constant: 12),
             calendar.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor, constant: -12),
-            calendar.centerXAnchor.constraint(equalTo: scroll.frameLayoutGuide.centerXAnchor),
-            calendar.leadingAnchor.constraint(greaterThanOrEqualTo: scroll.frameLayoutGuide.leadingAnchor, constant: 6),
+            calendar.centerXAnchor.constraint(equalTo: content.centerXAnchor),
+            calendar.leadingAnchor.constraint(greaterThanOrEqualTo: content.leadingAnchor, constant: sidePadding),
+            calendar.widthAnchor.constraint(greaterThanOrEqualToConstant: 7 * 44),
             calendar.widthAnchor.constraint(lessThanOrEqualToConstant: 440),
             {
-                let fill = calendar.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor, constant: -12)
+                let fill = calendar.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor, constant: -2 * sidePadding)
                 fill.priority = .defaultHigh
                 return fill
             }(),
-            scroll.contentLayoutGuide.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor),
+            content.widthAnchor.constraint(greaterThanOrEqualTo: scroll.frameLayoutGuide.widthAnchor),
+            fitContent,
         ])
     }
 
@@ -206,10 +146,21 @@ final class DateSelectionSheetController: UIViewController, UISheetPresentationC
         UIAccessibility.post(notification: .screenChanged, argument: copy.title)
     }
 
+    /// Retire result ownership before UIKit finishes dismissing a replaced sheet.
+    func retire() {
+        finish = nil
+    }
+
     func updateRail(_ rail: DateSelectionSheetRail?) {
         guard rail != self.rail else { return }
         self.rail = rail
         actionHost?.rail = rail
+    }
+
+    override func accessibilityPerformEscape() -> Bool {
+        guard finish != nil else { return false }
+        cancelled()
+        return true
     }
 
     private func cancelled() {
@@ -217,6 +168,7 @@ final class DateSelectionSheetController: UIViewController, UISheetPresentationC
     }
 
     private func done() {
+        guard finish != nil else { return }
         switch DateSelectionSheetDate.decision(
             hasOriginal: hasOriginal, changed: changed, selected: calendar?.selected, bounds: bounds,
         ) {
@@ -232,16 +184,14 @@ final class DateSelectionSheetController: UIViewController, UISheetPresentationC
     }
 
     private func dismissAndFinish(_ value: String?) {
-        dismiss(animated: true) { [weak self] in self?.complete(value) }
+        guard let callback = finish else { return }
+        finish = nil
+        dismiss(animated: true) { callback(value) }
     }
 
     func presentationControllerDidDismiss(_: UIPresentationController) {
-        complete(nil)
-    }
-
-    private func complete(_ value: String?) {
         let callback = finish
         finish = nil
-        callback?(value)
+        callback?(nil)
     }
 }

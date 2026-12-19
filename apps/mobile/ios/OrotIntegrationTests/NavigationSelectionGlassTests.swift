@@ -4,6 +4,49 @@ import XCTest
 
 final class NavigationSelectionGlassTests: OrotFailFastTestCase {
     @MainActor
+    func testCurrentVisibleRailDispatchesWithoutPresenterReceiptAndCoveredOrRemovedRailDoesNot() throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            .first { $0.activationState == .foregroundActive })
+        let window = UIWindow(windowScene: scene)
+        let controller = UIViewController()
+        window.rootViewController = controller
+        window.frame = CGRect(x: 0, y: 0, width: 880, height: 760)
+        controller.view.frame = window.bounds
+        window.isHidden = false
+        defer { window.isHidden = true }
+
+        let surface = NavigationGlassSurfaceView(frame: CGRect(x: 824, y: 0, width: 56, height: 760))
+        surface.isPageDock = true
+        surface.railActionOwner = "mounted-surface"
+        surface.railAvailableHeight = 760
+        surface.railTopInset = 80
+        surface.layoutMode = "right"
+        controller.view.addSubview(surface)
+        surface.actions = [["id": "page:close", "label": "Close", "accessibilityLabel": "Close",
+                            "testID": "current-rail-close", "systemImageName": "xmark", "railAnchor": "top"]]
+        var owners: [String] = []
+        surface.onAction = { value in
+            if let owner = value?["railActionOwner"] as? String {
+                owners.append(owner)
+            }
+        }
+        surface.layoutIfNeeded()
+        let button = try XCTUnwrap(surface.contextualButtons["page:close"])
+        XCTAssertNil(NavigationSurfaceGeometry.attachedRailReceipt(in: window))
+        button.sendActions(for: .touchUpInside)
+        XCTAssertEqual(owners, ["mounted-surface"])
+
+        let cover = UIView(frame: controller.view.bounds)
+        controller.view.addSubview(cover)
+        button.sendActions(for: .touchUpInside)
+        XCTAssertEqual(owners, ["mounted-surface"])
+        cover.removeFromSuperview()
+        surface.removeFromSuperview()
+        button.sendActions(for: .touchUpInside)
+        XCTAssertEqual(owners, ["mounted-surface"])
+    }
+
+    @MainActor
     func testMaterialDropletSettlesAndReplacesInterruptedTransitions() async throws {
         try verifyCompactBottomGlassKeepsFullTabTargetsAndRestoresRailMaterial()
         try await verifyRouteReplacementInWindow()
@@ -196,7 +239,7 @@ final class NavigationSelectionGlassTests: OrotFailFastTestCase {
                                         "accessibilityLabel": "Tab \(index)", "testID": "tab-\(index)",
                                         "rootTab": true, "selected": selected == index])
         }
-        bar.render(actions, animated: false, onAction: { _ in })
+        bar.render(actions, animated: false, onAction: { _, _ in })
         return bar
     }
 }

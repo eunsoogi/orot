@@ -1,3 +1,5 @@
+import { ModalShortRailCloseEscape } from '../layout/ModalShortRailCloseEscape';
+import { useMeasuredModalShortCloseContent } from '../layout/useMeasuredModalShortCloseContent';
 import { FloatingModalActionHeader } from '../layout/FloatingModalActionHeader';
 import {
   createContext,
@@ -10,14 +12,13 @@ import {
 import type { ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AppSymbol } from '../layout/AppSymbol';
 import {
+  MeasuredModalCloseButton,
   MeasuredModalGeometry,
-  useMeasuredModalCloseRail,
+  useMeasuredModalClosePlacement,
   useMeasuredModalPresentation,
 } from '../layout/MeasuredModalRail';
 import { appColors } from '../layout/appColors';
-import { AppText } from '../layout/AppText';
 import { t } from '../i18n';
 import { watchEncounterOperation } from '../encounterReview/encounterOperation';
 import {
@@ -173,26 +174,16 @@ function ConversationA2UIModalBody({
   readonly fullWindow: boolean;
 }) {
   const insets = useSafeAreaInsets();
-  const rail = useMeasuredModalCloseRail(appSpacing.xl);
+  const { rail, showCompactClose, occupiedShort, activateCompactClose } =
+    useMeasuredModalClosePlacement(appSpacing.xl, close, fullWindow);
   const label = t('savedMemory.close');
-  const closeControl = (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={close}
-      testID="conversation-a2ui-close-modal"
-      style={rail && [styles.railClose, rail.control]}
-    >
-      {rail ? (
-        <AppSymbol name="xmark" size={20} />
-      ) : (
-        <AppText allowFontScaling>{label}</AppText>
-      )}
-    </Pressable>
-  );
+  const recoverClose = fullWindow && !rail && occupiedShort;
+  const body = useMeasuredModalShortCloseContent(recoverClose, panel);
   return (
     <View
       accessibilityViewIsModal
+      ref={body.root}
+      onLayout={recoverClose ? body.invalidate : undefined}
       onAccessibilityEscape={close}
       style={styles.window}
     >
@@ -206,17 +197,45 @@ function ConversationA2UIModalBody({
           rail?.content,
         ]}
       >
-        {!rail && (
+        {showCompactClose && (
           <FloatingModalActionHeader
             includeSideInsets
             label={label}
-            onPress={close}
+            onPress={activateCompactClose}
             testID="conversation-a2ui-close-modal"
           />
         )}
-        <ScrollView>{panel}</ScrollView>
+        <ScrollView
+          ref={body.scroll}
+          onLayout={recoverClose ? body.invalidate : undefined}
+          onContentSizeChange={recoverClose ? body.invalidate : undefined}
+          onScroll={recoverClose ? body.onScroll : undefined}
+          bounces={recoverClose ? false : undefined}
+        >
+          {panel}
+        </ScrollView>
       </View>
-      {rail && closeControl}
+      {recoverClose && body.clearance && (
+        <ModalShortRailCloseEscape
+          action={{
+            id: 'page:a2ui-close',
+            label,
+            accessibilityLabel: label,
+            testID: 'conversation-a2ui-close-modal',
+          }}
+          onClose={close}
+          testID="conversation-a2ui-close-escape"
+          contentClearance={body.clearance}
+        />
+      )}
+      {rail && (
+        <MeasuredModalCloseButton
+          measurement={rail}
+          close={close}
+          label={label}
+          testID="conversation-a2ui-close-modal"
+        />
+      )}
     </View>
   );
 }
@@ -224,8 +243,4 @@ function ConversationA2UIModalBody({
 const styles = StyleSheet.create({
   window: { flex: 1, backgroundColor: appColors.background },
   sheet: { flex: 1, padding: appSpacing.xl },
-  railClose: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
 });

@@ -15,45 +15,55 @@ export function RecordingLibraryHeading({
   action,
   description,
   disabled,
+  titleHosted = false,
 }: {
   readonly destination: boolean;
   readonly action?: () => void;
   readonly description?: string;
   readonly disabled?: boolean;
+  readonly titleHosted?: boolean;
 }) {
   const titleInset = useMaterialLibraryTitleInset();
   return (
     <>
-      <View
-        style={[styles.libraryHeading, destination ? titleInset : undefined]}
-      >
-        {destination ? (
-          // The saved-recordings route shares the Settings page title.
-          <PageHeading style={styles.pageTitle} testID="saved-recordings-title">
-            {t('recording.library.title')}
-          </PageHeading>
-        ) : (
-          <Text accessibilityRole="header" style={styles.title}>
-            {t('recording.library.title')}
-          </Text>
-        )}
-        {action ? (
-          <GlassIconButton
-            accessibilityRole="button"
-            accessibilityLabel={t('recording.start')}
-            disabled={disabled}
-            onPress={action}
-            style={styles.listPlaybackButton}
-            testID="saved-recordings-new"
-            symbolName="mic.fill"
-          />
-        ) : null}
-      </View>
+      {titleHosted ? null : (
+        <View
+          style={[styles.libraryHeading, destination ? titleInset : undefined]}
+        >
+          {destination ? (
+            <RecordingLibraryPageTitle />
+          ) : (
+            <Text accessibilityRole="header" style={styles.title}>
+              {t('recording.library.title')}
+            </Text>
+          )}
+          {action ? (
+            <GlassIconButton
+              accessibilityRole="button"
+              accessibilityLabel={t('recording.start')}
+              disabled={disabled}
+              onPress={action}
+              style={styles.listPlaybackButton}
+              testID="saved-recordings-new"
+              symbolName="mic.fill"
+            />
+          ) : null}
+        </View>
+      )}
       {destination ? (
         <Text style={materialLibraryStyles.description}>
           {description ?? t('recording.library.description')}
         </Text>
       ) : null}
     </>
+  );
+}
+
+/** The stock recording destination keeps one shared Settings-style title. */
+export function RecordingLibraryPageTitle() {
+  return (
+    <PageHeading style={styles.pageTitle} testID="saved-recordings-title">
+      {t('recording.library.title')}
+    </PageHeading>
   );
 }

@@ -29,11 +29,11 @@ function report(cohort) {
 
 test('Linux aggregation retains all first-attempt observations from each compatible cohort', () => {
   for (const [cohort, count] of [
-    ['release', 282],
-    ['release-core', 226],
-    ['release-ui', 56],
+    ['release', 288],
+    ['release-core', 231],
+    ['release-ui', 57],
     ['speech', 9],
-    ['debug', 39],
+    ['debug', 40],
   ])
     assert.equal(verifyIosTestCohortResults(report(cohort), cohort, context).length, count);
 });
