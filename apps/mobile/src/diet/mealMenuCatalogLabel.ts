@@ -19,10 +19,11 @@ const normalizedManufacturerLabel = (value: string) =>
     .replace(/\s*(?:\(주\)|주식회사|유한회사)$/u, '');
 
 /** Legal abbreviations are source decoration. Remove them before removing brackets. */
+export const manualMealManufacturerTitle = (value: string) =>
+  normalizedManufacturerLabel(value).replace(/^\(유\)\s*|\s*\(유\)$/gu, '');
+
 export const manualMealManufacturerKey = (value: string) =>
-  mealProductKey(
-    normalizedManufacturerLabel(value).replace(/^\(유\)\s*|\s*\(유\)$/gu, ''),
-  );
+  mealProductKey(manualMealManufacturerTitle(value));
 
 export const mealProductKey = (name: string) =>
   foodSearchName(name.replace(/[()[\]{}（）]/gu, ' '))

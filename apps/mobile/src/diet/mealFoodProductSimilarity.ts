@@ -21,6 +21,8 @@ import { equivalentMealFlavorComposition } from './mealProductQualifier';
 import {
   completeNamedProductWords,
   declaredManufacturerAlias,
+  literalManufacturerRemainder,
+  retailProductMarks,
 } from './mealFoodProductTermEvidence';
 
 type Product = Pick<
@@ -29,21 +31,30 @@ type Product = Pick<
 > &
   Partial<Pick<NutritionReferenceFood, 'kind'>>;
 
-const productMarks = /([+-]|(?<=\d)[.,](?=\d))/gu;
 const separator = /[^\p{L}\p{N}]/u;
+
+function literalProductKey(title: string) {
+  return printedRetailTitleKey(title)
+    .split(retailProductMarks)
+    .map(part =>
+      separator.test(part) && part.length === 1 ? part : mealProductKey(part),
+    )
+    .join('');
+}
+
+function productWords(title: string) {
+  return (title.match(/[\p{L}\p{N}]+/gu) ?? [])
+    .map(mealProductKey)
+    .filter(Boolean);
+}
 
 function productTitle(name: string) {
   const title = withoutRetailPackageSyntax(name, true);
+  const key = literalProductKey(title);
   return {
-    key: printedRetailTitleKey(title)
-      .split(productMarks)
-      .map(part =>
-        separator.test(part) && part.length === 1 ? part : mealProductKey(part),
-      )
-      .join(''),
-    words: (title.normalize('NFKC').match(/[\p{L}\p{N}]+/gu) ?? [])
-      .map(mealProductKey)
-      .filter(Boolean),
+    title,
+    key,
+    words: productWords(title),
     form: mealCatalogFoodForm(name) ?? foodForm(mealProductKey(title)),
     variant: variantKey(mealProductKey(name)),
   };
@@ -51,23 +62,18 @@ function productTitle(name: string) {
 
 function afterNamedManufacturer(
   title: ReturnType<typeof productTitle>,
-  maker: string,
+  registered: string,
+  alias?: string,
 ) {
-  if (!maker) return;
-  for (let span = 1; span < title.words.length; span++) {
-    if (title.words.slice(0, span).join('') === maker)
-      return {
+  const retained = literalManufacturerRemainder(title.title, registered, alias);
+  return retained
+    ? {
         ...title,
-        key: title.key.slice(maker.length),
-        words: title.words.slice(span),
-      };
-    if (title.words.slice(-span).join('') === maker)
-      return {
-        ...title,
-        key: title.key.slice(0, -maker.length),
-        words: title.words.slice(0, -span),
-      };
-  }
+        title: retained,
+        key: literalProductKey(retained),
+        words: productWords(retained),
+      }
+    : undefined;
 }
 
 function tokenOverlap(left: readonly string[], right: readonly string[]) {
@@ -100,23 +106,27 @@ export function mealFoodProductScorer(query: string) {
   const knownMaker = manualCafeManufacturer(wanted.words);
   return (food: Product) => {
     const offered = productTitle(food.name);
-    const maker = manualMealManufacturerKey(food.manufacturer ?? '');
+    const registered = food.manufacturer ?? '';
+    const maker = manualMealManufacturerKey(registered);
+    const makerAlias =
+      knownMaker?.manufacturer === maker
+        ? declaredManufacturerAlias(wanted.words, knownMaker.product)
+        : undefined;
     const described =
-      afterNamedManufacturer(wanted, maker) ??
-      (knownMaker?.manufacturer === maker
-        ? afterNamedManufacturer(
-            wanted,
-            declaredManufacturerAlias(wanted.words, knownMaker.product) ?? '',
-          )
+      afterNamedManufacturer(wanted, registered) ??
+      (makerAlias
+        ? afterNamedManufacturer(wanted, registered, makerAlias)
         : undefined);
     // Registered producer metadata matters only when named in the query.
     // Legal aliases remain equal, as do same-title rows with no named maker.
     if (wanted.key && wanted.key === offered.key)
       return 10000 + (described ? 10 : 0);
-    const unbranded = afterNamedManufacturer(offered, maker);
+    const unbranded = afterNamedManufacturer(offered, registered);
     const target = described ?? wanted;
     const named = unbranded ?? offered;
-    if (target.key && target.key === named.key) return described ? 9950 : 9900;
+    // The same complete product and verified requested maker is an exact
+    // identity even when the official name stores the maker separately.
+    if (target.key && target.key === named.key) return described ? 10010 : 9900;
     if (equivalentMealFlavorComposition(target, named))
       return described ? 9940 : 9890;
     // A named maker can corroborate a complete product phrase, not erase a
