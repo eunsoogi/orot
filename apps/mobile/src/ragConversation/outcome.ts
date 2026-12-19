@@ -19,6 +19,7 @@ export type RagConversationFailureKind =
   | 'provider_answer_stalled'
   | 'provider_context_limit'
   | 'provider_response_malformed'
+  | 'provider_output_length'
   | 'required_evidence_tool_missing'
   | 'consent_required'
   | 'cancelled'
@@ -134,8 +135,11 @@ export function providerFailureKind(
       return 'provider_answer_stalled';
     case 'required_tool_missing':
       return 'required_evidence_tool_missing';
+    case 'output_length_limit':
+      return 'provider_output_length';
     case 'malformed_response':
       return 'provider_response_malformed';
+    case 'report_context_limit':
     case 'context_limit':
       return surface === 'report'
         ? 'provider_context_limit'
