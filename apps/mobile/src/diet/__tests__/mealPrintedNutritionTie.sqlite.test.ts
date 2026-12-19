@@ -21,13 +21,15 @@ describe.each(['manual', 'registration'] as const)(
   '%s verified package nutrition',
   trigger => {
     test.each([
-      ['missing vs positive', null, 230, false],
-      ['missing vs positive, reversed', 230, null, false],
-      ['missing vs measured zero', null, 0, false],
-      ['equivalent nutrition', null, null, true],
+      ['missing vs positive', null, 230, true, null],
+      ['positive vs missing', 230, null, true, 4.6],
+      ['missing vs measured zero', null, 0, true, null],
+      ['measured zero vs missing', 0, null, true, 0],
+      ['measured zero vs positive', 0, 230, false, null],
+      ['equivalent nutrition', null, null, true, null],
     ] as const)(
-      'requires source nutrient agreement only for a tied printed package (%s)',
-      async (_label, left, right, comparable) => {
+      'requires compatible complete-source facts for a tied verified printed package (%s)',
+      async (_label, left, right, comparable, outputFiber) => {
         const fixture = await printedMeal(trigger, {
           reply: visible,
           extraProducts: [
@@ -46,7 +48,7 @@ describe.each(['manual', 'registration'] as const)(
             nutritionSource: comparable ? 'official_db' : null,
             nutrientsPerServing: {
               energyKcal: comparable ? 174 : null,
-              fiberG: null,
+              fiberG: outputFiber,
             },
             ...(comparable ? { servingAmount: 200, servingUnit: 'g' } : {}),
           });

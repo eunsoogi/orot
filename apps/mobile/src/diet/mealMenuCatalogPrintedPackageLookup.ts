@@ -1,3 +1,4 @@
+import type { PrintedMealCatalogEvidence } from './mealMenuCatalogPrintedEvidence';
 import type { NutritionReferenceFood } from '../nutritionReference/nutritionReferenceSearch';
 import {
   exactPrintedIdentities,
@@ -74,6 +75,7 @@ export function choosePrintedPackageCandidate(
   candidates: readonly ReturnType<typeof printedPackageCandidate>[],
   label: string,
   authority?: Parameters<typeof mostSimilarCompatiblePrintedProduct>[3],
+  permitsMissingFiber?: (food: NutritionReferenceFood) => boolean,
 ) {
   // Recheck the amount on the original row, before the score-only title
   // projection removes literal package fields. Do not synthesize metadata.
@@ -91,6 +93,7 @@ export function choosePrintedPackageCandidate(
     compatible.map(item => item.comparable),
     withoutPrintedPackageWeight(label),
     authority,
+    permitsMissingFiber,
   );
   return compatible.find(item => item.comparable === winner)?.original;
 }
@@ -153,4 +156,32 @@ export function printedMakerCandidateQualifier(
     if (foreign) return;
     return { rows, verified: false as const };
   };
+}
+
+/** Only a fully inspected current photo can vouch for the exact printed
+ * producer. Mere model text, split labels and multi-photo runs cannot. */
+export function printedFiber(
+  label: string,
+  evidence: PrintedMealCatalogEvidence,
+  confirmedClaim: boolean,
+) {
+  if (
+    confirmedClaim &&
+    evidence.admittedPhotoIds?.length === 1 &&
+    evidence.groups.length === 1 &&
+    evidence.groups[0]?.complete &&
+    evidence.groups[0].photoId === evidence.admittedPhotoIds[0]
+  )
+    return (food: NutritionReferenceFood) => namedPackageLabel(label, food);
+}
+
+/** A literal maker can corroborate the observed package title. An unqualified
+ * bare echo still belongs to ordinary catalog ranking. */
+export function printedPackageAuthority(
+  label: string,
+  candidates: readonly NutritionReferenceFood[],
+) {
+  return candidates.some(food => namedPackageLabel(label, food))
+    ? ('verified-package' as const)
+    : undefined;
 }

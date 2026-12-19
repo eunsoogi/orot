@@ -109,3 +109,40 @@ export function samePrintedReferenceFacts(
     samePrintedNutrientValues(left, right)
   );
 }
+
+/** A fully attested retail cohort can disagree on whether fiber was reported,
+ * not what was measured. Keep the chosen row and its missing or known value
+ * intact; reconcile neither the reference measures nor the nutrient payload. */
+export function compatibleVerifiedRetailFiber(
+  foods: readonly NutritionReferenceFood[],
+) {
+  const [first] = foods;
+  if (
+    !first ||
+    first.kind !== 'processed' ||
+    !first.foodWeight ||
+    !first.servingReference ||
+    !first.nutrientBasis
+  )
+    return false;
+  const title = printedRetailTitleKey(first.name);
+  let known: number | undefined;
+  for (const food of foods) {
+    if (
+      food.kind !== first.kind ||
+      food.dataVersion !== first.dataVersion ||
+      printedRetailTitleKey(food.name) !== title ||
+      !samePrintedServingMeasures(food, first) ||
+      NUTRITION_REFERENCE_NUTRIENT_KEYS.some(
+        key => key !== 'fiberG' && food.nutrients[key] !== first.nutrients[key],
+      )
+    )
+      return false;
+    const value = food.nutrients.fiberG;
+    if (value !== null) {
+      if (known !== undefined && known !== value) return false;
+      known = value;
+    }
+  }
+  return true;
+}
