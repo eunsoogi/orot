@@ -10,11 +10,7 @@ import {
   type StagedFinalEvidenceProjection,
 } from './stagedFinalEvidenceProjection';
 import { hasPreparedInitialStagedLocalRead } from './initialStagedLocalRead';
-import {
-  auditedLocalCompletion,
-  fitsAuditedLocalRequest,
-  hasAuditedLocalEvidence,
-} from './auditedLocalStagedCompletion';
+import { auditedLocalCompletion, hasAuditedLocalEvidence } from './auditedLocalStagedCompletion';
 import { buildTaskRequest, type TaskRequestBuild } from './requests';
 import type { RuntimeContext } from './runtimeContext';
 import type { WorkflowState } from './state';
@@ -101,9 +97,13 @@ export async function buildAdmittedStagedFinal<T>(
     if (!structured.request.responseFormat) return { status: 'unsupported_input' };
     if (strict) {
       if (structured.request.tools?.length) return { status: 'unsupported_input' };
-      return (await fitsAuditedLocalRequest(context, structured.request)) ||
-        (sdkReport && !context.signal.aborted && !context.timedOut())
-        ? accepted(structured)
+      const fit = await nativeAnalysisFit(provider, execution, structured.request);
+      if (context.signal.aborted || context.timedOut()) return { status: 'budget_exceeded' };
+      // A scoped native SDK report already owns context enforcement. Keep the
+      // unavailable-count distinction for other audited local invocations only.
+      if (sdkReport || fit === true) return accepted(structured);
+      return fit === undefined
+        ? { status: 'context_admission_unavailable' }
         : { status: 'budget_exceeded' };
     }
     const fit = await nativeAnalysisFit(provider, execution, structured.request);

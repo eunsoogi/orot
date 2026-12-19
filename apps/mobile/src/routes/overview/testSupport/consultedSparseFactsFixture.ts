@@ -1,3 +1,4 @@
+import type { AppleFoundationModelsNativeBridge } from '@orot/provider-apple';
 import type { RecordRepository } from '@orot/storage';
 import type { serializeAppleRequest } from '../../../providers/apple/serializeRequest';
 import type { LanguageModelRequest } from '@orot/model-runtime';
@@ -105,8 +106,8 @@ export const consultedWirePhases = {
   'legacy-result': ['scout', 'callback', 'read', 'retire', 'write'],
   'stock-no-observations': ['read', 'scout'],
   'stock-final-refusal': ['read', 'write'],
-  'stock-native-unready': ['read', 'write'],
-  'stock-native-unready-retired': ['read', 'write'],
+  'stock-native-assets-lost': ['read', 'write'],
+  'stock-native-assets-retired': ['read', 'write'],
   'stock-native-overflow': ['read', 'write'],
   'stock-retired-before-read': [],
   'stock-retired-after-read': ['read'],
@@ -157,10 +158,72 @@ export async function expectConsultedCapacityOutcome(
   result: Promise<unknown> | undefined,
 ) {
   const kinds = {
-    'stock-native-unready': 'apple_model_not_ready',
-    'stock-native-unready-retired': 'cancelled',
+    'stock-native-assets-lost': 'provider_unavailable',
+    'stock-native-assets-retired': 'cancelled',
     'stock-native-overflow': 'provider_context_limit',
   } as Partial<Record<ConsultedWireMode, string>>;
   const kind = kinds[mode];
   if (kind) await expect(result).resolves.toMatchObject({ kind });
+}
+
+/** Swift reports asynchronous writer failures as terminal stream packets. */
+export function consultedPossibilityNativeStream(
+  mode: ConsultedWireMode,
+  reply: AppleFoundationModelsNativeBridge['generate'],
+): AppleFoundationModelsNativeBridge['stream'] {
+  return async function* (request, id, analysisWindow) {
+    try {
+      yield {
+        type: 'completed',
+        response: await reply(request, id, analysisWindow),
+      };
+    } catch (error) {
+      if (
+        mode !== 'stock-native-assets-lost' &&
+        mode !== 'stock-native-assets-retired' &&
+        mode !== 'stock-native-overflow'
+      )
+        throw error;
+      const native = error as {
+        code: string;
+        message: string;
+        userInfo?: { status: 'unavailable' };
+      };
+      const overflow = mode === 'stock-native-overflow';
+      expect(native.code).toBe(
+        overflow ? 'CONTEXT_LIMIT_EXCEEDED' : 'APPLE_MODEL_UNAVAILABLE',
+      );
+      expect(native.userInfo?.status).toBe(
+        overflow ? undefined : 'unavailable',
+      );
+      yield {
+        type: 'error',
+        code: native.code,
+        message: native.message,
+        ...(native.userInfo && { status: native.userInfo.status }),
+      };
+    }
+  };
+}
+
+/** Model only failures the uncapped local SDK writer can actually return. */
+export function consultedPossibilityNativeWriterFailure(
+  mode: ConsultedWireMode,
+) {
+  if (mode === 'stock-native-overflow')
+    return Object.assign(new Error('Synthetic native analysis limit'), {
+      code: 'CONTEXT_LIMIT_EXCEEDED',
+    });
+  if (
+    mode === 'stock-native-assets-lost' ||
+    mode === 'stock-native-assets-retired'
+  )
+    return Object.assign(
+      new Error('Synthetic native model assets unavailable'),
+      {
+        code: 'APPLE_MODEL_UNAVAILABLE',
+        userInfo: { status: 'unavailable' },
+      },
+    );
+  return undefined;
 }

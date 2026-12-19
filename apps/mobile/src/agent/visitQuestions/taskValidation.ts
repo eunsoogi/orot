@@ -102,7 +102,12 @@ export function validateVisitQuestionTaskResult(
         reason: 'A question contains unsupported fields.',
       };
     }
-    const questionText = readNonEmptyKoreanText(question.questionText, 300);
+    // Full-width U+FF1F is the same interrogative punctuation in Korean text.
+    // Do not add punctuation or normalize interior text, units, or evidence IDs.
+    const questionText = readNonEmptyKoreanText(
+      question.questionText,
+      300,
+    )?.replace(/？$/u, '?');
     const rationale = readNonEmptyKoreanText(question.rationale, 400);
     if (!questionText) {
       return {

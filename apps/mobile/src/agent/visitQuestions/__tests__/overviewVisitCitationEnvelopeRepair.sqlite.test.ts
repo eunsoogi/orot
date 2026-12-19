@@ -31,20 +31,22 @@ const result = { type: 'result', value };
 const correct = { ...result, citations: ['evidence-1'] };
 const malformed = {
   omitted: result,
+  'null mirror': { ...result, citations: null },
   'single object': {
     ...result,
     citations: { evidenceId: 'unoffered-fixture-id' },
   },
 };
 const cases = [
-  ['omitted', 'recovered', 'ready', 2],
+  ['omitted', 'none', 'ready', 1],
+  ['null mirror', 'recovered', 'ready', 2],
   ['single object', 'recovered', 'ready', 2],
-  ['omitted', 'repeat', 'rejected_output', 2],
+  ['null mirror', 'repeat', 'rejected_output', 2],
   ['single object', 'unknown second', 'rejected_output', 2],
   ['array object', 'none', 'rejected_output', 1],
   ['extra fields', 'none', 'rejected_output', 1],
   ['omitted', 'retired source', 'refresh_required', 1],
-  ['omitted', 'replay-only overage', 'ready', 2],
+  ['null mirror', 'replay-only overage', 'ready', 2],
   ['single object', 'selected artifact scope', 'ready', 3],
   ['unknown array', 'none', 'rejected_output', 1],
   ['empty array', 'none', 'ready', 1],
@@ -187,6 +189,10 @@ test.each(cases)(
             'response_correction',
             'completed',
           ]);
+        }
+        if (shape === 'omitted' && behavior === 'none') {
+          expect(repairCounted).toBe(false);
+          expect(events).toEqual([]);
         }
         if (behavior === 'recovered') {
           expect(events).not.toContainEqual([

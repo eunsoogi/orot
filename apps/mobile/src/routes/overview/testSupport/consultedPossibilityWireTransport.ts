@@ -9,6 +9,8 @@ import { serializeAppleRequest } from '../../../providers/apple/serializeRequest
 import { nativeLikeTokenCounter } from '../../../providers/apple/testSupport/nativeLikeTokenCounter';
 import { answer } from '../../../ragConversation/testSupport/structuredPossibilityReportFixture';
 import {
+  consultedPossibilityNativeStream,
+  consultedPossibilityNativeWriterFailure,
   consultedSparseFocus,
   expectSparseConsultedWire,
   expectEmptyScoutWire,
@@ -125,16 +127,11 @@ export function consultedPossibilityWireTransport(mode: ConsultedWireMode) {
       );
       if (
         mode === 'stock-retired-during-write' ||
-        mode === 'stock-native-unready-retired'
+        mode === 'stock-native-assets-retired'
       )
         current = false;
-      if (mode.startsWith('stock-native-'))
-        throw Object.assign(new Error('Synthetic native analysis limit'), {
-          code: 'CONTEXT_LIMIT_EXCEEDED',
-          ...(mode === 'stock-native-overflow'
-            ? {}
-            : { userInfo: { status: 'modelNotReady' } }),
-        });
+      const failure = consultedPossibilityNativeWriterFailure(mode);
+      if (failure) throw failure;
       if (mode === 'final-refusal' || mode === 'stock-final-refusal')
         throw Object.assign(new Error('Synthetic SDK refusal'), {
           code: 'SAFETY_REFUSAL',
@@ -176,12 +173,7 @@ export function consultedPossibilityWireTransport(mode: ConsultedWireMode) {
     .mockImplementation(nativeReply);
   jest
     .spyOn(appleFoundationModelsNativeBridge, 'stream')
-    .mockImplementation(async function* (request, id, analysisWindow) {
-      yield {
-        type: 'completed',
-        response: await nativeReply(request, id, analysisWindow),
-      };
-    });
+    .mockImplementation(consultedPossibilityNativeStream(mode, nativeReply));
   return {
     wires,
     count,

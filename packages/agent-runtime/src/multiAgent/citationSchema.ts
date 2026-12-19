@@ -29,15 +29,19 @@ export function taskCitationSchema(
   };
 }
 
-/** A completed ordinary task may supply its own exact IDs without repeating a mirror. */
-export function mayDeriveResultCitations<TResult>(task: TaskResponderContract<TResult>): boolean {
+function hasEmbeddedResultCitations<TResult>(task: TaskResponderContract<TResult>): boolean {
   return Boolean(task.embeddedResultCitationIds && !task.requireAllEvidenceCitations);
+}
+
+/** A completed ordinary task may omit a mirror from its advertised result wire. */
+export function mayDeriveResultCitations<TResult>(task: TaskResponderContract<TResult>): boolean {
+  return !task.keepResultCitationWire && hasEmbeddedResultCitations(task);
 }
 
 /** Interpret only an absent mirror on the exact result envelope. The normal
  * parser, current-batch reference binder, and task validator still run. */
 export function embeddedResultCitationDecoder<TResult>(task: TaskResponderContract<TResult>) {
-  if (!mayDeriveResultCitations(task)) return undefined;
+  if (!hasEmbeddedResultCitations(task)) return undefined;
   return (value: unknown) => {
     if (
       !value ||

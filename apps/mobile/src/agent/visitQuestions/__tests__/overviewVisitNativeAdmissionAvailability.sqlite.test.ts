@@ -25,6 +25,9 @@ test.each([
   ['initial', 'over-limit', 'budget_exceeded', 0],
   ['initial', 'unknown', 'unavailable', 0],
   ['initial', 'cancelled', 'cancelled', 0],
+  ['initial', 'sdk-unknown', 'ready', 1],
+  ['initial', 'retired-sdk-unknown', 'unavailable', 0],
+  ['initial', 'sdk-cancelled', 'cancelled', 1],
   ['correction', 'at-limit', 'ready', 2],
   ['correction', 'over-limit', 'budget_exceeded', 1],
   ['correction', 'unknown', 'unavailable', 1],
@@ -34,7 +37,13 @@ test.each([
     withProtectedVisit(async fixture => {
       const controller = new AbortController();
       let counts = 0;
+      const sdk = admission.startsWith('sdk-');
+      const unavailableCount =
+        admission === 'unknown' || admission.endsWith('unknown');
+      const cancelledCount =
+        admission === 'cancelled' || admission === 'sdk-cancelled';
       const transport = scriptedProvider((_request, index) => {
+        if (admission === 'sdk-cancelled') controller.abort();
         const item =
           phase === 'correction' && index === 0
             ? {
@@ -59,12 +68,8 @@ test.each([
             counts++;
             const firstWritingAttempt =
               phase === 'correction' && transport.requests.length === 0;
-            if (!firstWritingAttempt && admission === 'cancelled')
-              controller.abort();
-            if (
-              !firstWritingAttempt &&
-              (admission === 'unknown' || admission === 'cancelled')
-            )
+            if (!firstWritingAttempt && cancelledCount) controller.abort();
+            if (!firstWritingAttempt && (unavailableCount || cancelledCount))
               throw new Error('Synthetic token meter unavailable.');
             const contextInput = firstWritingAttempt
               ? 1000
@@ -82,6 +87,20 @@ test.each([
         prepared: fixture.prepared,
         selection: transport.selection,
         providerOptions: [{ ...original, provider }],
+        ...(sdk || admission === 'retired-sdk-unknown'
+          ? {
+              nativeReportContext: {
+                route: 'on-device' as const,
+                providerId: transport.selection.providerId,
+                modelId: transport.selection.modelId,
+                // A replaced capability tuple cannot inherit the live owner’s SDK admission.
+                capabilities:
+                  admission === 'retired-sdk-unknown'
+                    ? { ...provider.capabilities }
+                    : provider.capabilities,
+              },
+            }
+          : {}),
         generatedTools: passiveTools(),
         request: canonicalVisitRequest,
         directOverview: true,
@@ -92,9 +111,10 @@ test.each([
       expect(transport.requests).toHaveLength(expectedWrites);
       for (const request of transport.requests) {
         expect(request.tools ?? []).toEqual([]);
-        expect(request.maxOutputTokens ?? 1024).toBe(1024);
+        if (sdk) expect(request.maxOutputTokens).toBeUndefined();
+        else expect(request.maxOutputTokens ?? 1024).toBe(1024);
       }
-      expect(counts).toBe(phase === 'correction' ? 2 : 1);
+      expect(counts).toBe(sdk ? 0 : phase === 'correction' ? 2 : 1);
       expect(confirmConsent).not.toHaveBeenCalled();
       if (expected === 'unavailable')
         expect(result).toMatchObject({

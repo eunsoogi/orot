@@ -55,6 +55,8 @@ export type RagConversationOutcome =
       readonly answer: string;
       /** Issued by protected storage only after the exact generated original commits. */
       readonly committedPossibilityOriginal?: true;
+      /** The transaction accepted a reply, not a requested report. */
+      readonly possibilityConversationOnly?: true;
       readonly committedOverviewPossibilityOriginal?: true;
       readonly committedRecordingCitations?: CommittedConversationCitations;
       readonly proactiveMemory?: true;

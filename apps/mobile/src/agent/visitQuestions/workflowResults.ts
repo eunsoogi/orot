@@ -59,6 +59,7 @@ export async function mapVisitQuestionWorkflowResult(input: {
   readonly aliases: VisitQuestionEvidenceAliases;
   readonly prepared: ReadyContext;
   readonly presetRequest?: string;
+  readonly remoteProcessing?: boolean;
 }): Promise<VisitQuestionWorkflowResult> {
   const { result, aliases, prepared } = input;
   if (result.status === 'cancelled') return { status: 'cancelled' };
@@ -127,7 +128,10 @@ export async function mapVisitQuestionWorkflowResult(input: {
     };
   }
 
+  // The on-device graph already binds the envelope. Only independently
+  // revalidated question citations are presented; keep the existing remote policy.
   if (
+    input.remoteProcessing !== false &&
     !acceptsVisitCitationMirror(
       result.value.questions,
       result.citations,
