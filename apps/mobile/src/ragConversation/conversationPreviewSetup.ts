@@ -21,3 +21,15 @@ export function conversationPreviewSetup(input: {
     },
   });
 }
+
+export function bindConversationPreview(
+  find: Parameters<typeof conversationPreviewSetup>[0]['find'],
+  update: Parameters<typeof conversationPreviewSetup>[0]['update'],
+) {
+  return (
+    id: number,
+    retained: Parameters<typeof conversationPreviewSetup>[0]['retained'],
+    current: () => boolean,
+    error: string,
+  ) => conversationPreviewSetup({ id, retained, current, find, update, error });
+}

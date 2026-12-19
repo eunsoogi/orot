@@ -59,6 +59,7 @@ export interface RagConversationRunOptions {
   readonly typedPossibilityReport?: boolean;
   readonly explicitPossibilityChoice?: boolean;
   readonly fixedOverviewPossibility?: boolean;
+  readonly selectedFileEvidence?: EvidenceItem;
   readonly targetVisitEvidence?: EvidenceItem;
   readonly dailyReportEvidence?: readonly EvidenceItem[];
   /** Photo evidence and its explicit payload consent must arrive together. */
@@ -107,7 +108,6 @@ export interface RagConversationRunOptions {
     'request' | 'context' | 'task' | 'initialEvidence'
   >;
 }
-/** Runs local E5 retrieval on a fresh bounded snapshot before every consent-checked model turn. */
 export async function runRagConversationTurn(
   options: RagConversationRunOptions,
   invocation: ConversationGraphInvocation = {},

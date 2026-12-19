@@ -74,8 +74,12 @@ export const conversationAttachmentKo = {
   'ragConversation.file.remove': '첨부 파일 제거',
   'ragConversation.file.pdfLabel': 'PDF 파일',
   'ragConversation.file.textLabel': 'TXT 파일',
+  'ragConversation.file.readSelected':
+    '첨부한 파일의 주요 내용을 요약해 주세요.',
   'ragConversation.file.unsupportedFormat':
     'PDF 또는 UTF-8 TXT 파일만 첨부할 수 있어요.',
+  'ragConversation.file.localReaderBusy':
+    '이전 파일 읽기를 마치고 있어요. 잠시 뒤 다시 보내 주세요.',
   'ragConversation.file.invalidSize': '파일 크기가 허용 범위를 벗어났어요.',
   'ragConversation.file.invalidContent':
     '파일 내용을 확인할 수 없어요. 손상되지 않은 PDF 또는 UTF-8 TXT 파일을 선택해 주세요.',

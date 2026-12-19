@@ -1,3 +1,4 @@
+import { currentFileConversationAnswer } from './currentFileConversationTurn';
 import type { RagConversationOutcome } from './outcome';
 import { dailyReportFields } from './dailyReportSectionLayout';
 import type { ConversationSession } from './conversationSessionTypes';
@@ -22,6 +23,7 @@ export function conversationCompletedAnswer(input: {
     answerCreatedAt?: () => string | undefined;
   }>;
   retentionUnavailable?: boolean;
+  currentFile?: boolean;
   dailyReport?: ConversationSession['dailyReport'];
   copy: { noEvidence: string; insufficient: string };
   outcome: Exclude<
@@ -34,6 +36,16 @@ export function conversationCompletedAnswer(input: {
 }) {
   const { id, messageId, outcome, activity, find, update } = input;
   const session = find(id);
+  if (input.currentFile)
+    return update(
+      id,
+      currentFileConversationAnswer(
+        session,
+        input.userMessageId,
+        messageId,
+        outcome,
+      ),
+    );
   if (
     session.pendingMessage?.withholdHealthBody &&
     outcome.status === 'answer' &&

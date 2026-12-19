@@ -22,7 +22,9 @@ export function selectedSourceRetention(
       // storage owns a materialized candidate, its existing write retry owns it.
       onRetentionFailure: () => observer.onRetentionFailure?.(),
       onRetentionCandidate:
-        observer.onRetentionCandidate &&
+        (observer.selectedLocalFile
+          ? undefined
+          : observer.onRetentionCandidate) &&
         (async (candidate, saveSignal) => {
           if (saveSignal.aborted || !(await protectedCurrent()))
             throw new Error('Selected recording expired before retention.');

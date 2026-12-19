@@ -40,6 +40,7 @@ export interface DisplayMessage extends RagConversationMessage {
   readonly historyUnavailable?: true;
   readonly delivery?: import('./conversationMessageDelivery').ConversationMessageDelivery;
   readonly deliveryPending?: boolean;
+  readonly localFilePrompt?: true;
   /** Render-only quick-choice queue state; never a receipt or stored turn. */
   readonly localChoicePending?: true;
   readonly steeringInstructions?: readonly import('../storage/conversationSteeringStorage').StoredSteeringInstruction[];
