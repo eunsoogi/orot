@@ -1,4 +1,5 @@
 import { carryTerminalGenerationLimit } from '../trustedTerminalGenerationLimit';
+import { withoutNullDailyReportAnalysis } from '../dailyReportTerminalSelection';
 import type {
   JsonObject,
   JsonValue,
@@ -120,7 +121,10 @@ export function completeResponse(
   if (!request.responseFormat || response.finishReason !== 'complete')
     return providerSuccess(carryTerminalGenerationLimit(response, limit));
   try {
-    const structuredOutput = JSON.parse(response.text) as JsonValue;
+    const parsed = JSON.parse(response.text) as JsonValue;
+    const structuredOutput = !response.toolCalls.length
+      ? withoutNullDailyReportAnalysis(request, parsed)
+      : parsed;
     return providerSuccess({ ...response, structuredOutput });
   } catch {
     return malformed('The model returned invalid structured output.');
