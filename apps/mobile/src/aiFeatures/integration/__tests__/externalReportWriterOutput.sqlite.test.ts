@@ -13,6 +13,7 @@ import {
   syntheticReportAuthorization,
   expectedDefaultReportWire,
   expectNoReportWriterMaximum,
+  expectReportReadAndWriter,
 } from '../../../providers/testSupport/externalReportWriterTransport';
 import { selectedTextProvider } from '../../../providers/testSupport/selectedTextProvider';
 import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
@@ -77,46 +78,68 @@ describe.each(externalReportVendors)('%s stock external writer', vendor => {
     }
   });
 
-  test('Visit completes after the exact selected synthetic evidence lookup', async () => {
-    const prepared = preparedContext();
-    const envelope = JSON.parse(
-      successfulOutputs(
-        prepared.initialEvidence,
-        prepared.supplementalEvidence,
-        prepared.evidence.batch,
-      )[1]!,
-    );
-    for (const question of envelope.value.questions) {
-      question.rationale += ' ' + unitText.repeat(14);
-    }
-    const { provider, modelId, observations } = externalReportTransport(
-      vendor,
-      [
-        {
-          tool: {
-            id: 'owned-visit-read',
-            name: 'visit-question-personal-record-search',
-            arguments: { query: '최근 합성 검사 결과' },
+  test.each([false, true])(
+    'Visit keeps read-capable calls bounded and only a closed correction uses the provider default (%s)',
+    async closedCorrection => {
+      const prepared = preparedContext();
+      const envelope = JSON.parse(
+        successfulOutputs(
+          prepared.initialEvidence,
+          prepared.supplementalEvidence,
+          prepared.evidence.batch,
+        )[1]!,
+      );
+      for (const question of envelope.value.questions) {
+        question.rationale += ' ' + unitText.repeat(14);
+      }
+      const { provider, modelId, observations } = externalReportTransport(
+        vendor,
+        [
+          {
+            tool: {
+              id: 'owned-visit-read',
+              name: 'visit-question-personal-record-search',
+              arguments: { query: '최근 합성 검사 결과' },
+            },
           },
-        },
-        syntheticLongReport(JSON.stringify(envelope)),
-      ],
-    );
-    const { selection, option } = selectedOption(provider);
-    const outbound = syntheticReportAuthorization();
-    const result = await runVisitQuestionWorkflow({
-      prepared,
-      selection: { ...selection, modelId },
-      providerOptions: [{ ...option, modelId, contextWindowTokens: 64000 }],
-      recipient: 'synthetic-selected-owner',
-      directOverview: true,
-      consent: { authorize: outbound.authorize },
-    });
-    expect(observations).toHaveLength(2);
-    expect(observations[1]).toEqual(expectedDefaultReportWire(vendor));
-    expect(outbound.authorized).toHaveLength(2);
-    expectNoReportWriterMaximum(outbound.authorized[1]);
-    expect(prepared.searchEvidence).toHaveBeenCalledTimes(1);
-    expect(result.status).toBe('ready');
-  });
+          closedCorrection
+            ? {
+                text: JSON.stringify({
+                  type: 'result',
+                  value: {
+                    status: 'needs_clarification',
+                    message: '진료 목표를 알려 주시겠어요?',
+                  },
+                  citations: [],
+                }),
+                units: 100,
+              }
+            : { text: JSON.stringify(envelope), units: 100 },
+          ...(closedCorrection
+            ? [syntheticLongReport(JSON.stringify(envelope))]
+            : []),
+        ],
+      );
+      const { selection, option } = selectedOption(provider);
+      const outbound = syntheticReportAuthorization();
+      const result = await runVisitQuestionWorkflow({
+        prepared,
+        selection: { ...selection, modelId },
+        providerOptions: [{ ...option, modelId, contextWindowTokens: 64000 }],
+        recipient: 'synthetic-selected-owner',
+        directOverview: true,
+        consent: { authorize: outbound.authorize },
+      });
+      expectReportReadAndWriter({
+        vendor,
+        observations,
+        authorized: outbound.authorized,
+        max: 1024,
+        offered: 2,
+        closedCorrection,
+      });
+      expect(prepared.searchEvidence).toHaveBeenCalledTimes(1);
+      expect(result.status).toBe('ready');
+    },
+  );
 });

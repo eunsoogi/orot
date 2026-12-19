@@ -69,7 +69,8 @@ export function callTaskWriterWithEvidenceFreshness<TResult>(
     task.providerDefaultReportOutput === true &&
     provider.id === execution.providerId &&
     supportsProviderDefaultReportOutput(provider) &&
-    request.toolChoice !== 'required' &&
+    (request.toolChoice === 'none' ||
+      (!request.tools?.length && request.toolChoice === undefined)) &&
     request.maxOutputTokens !== undefined
   ) {
     request = { ...request };

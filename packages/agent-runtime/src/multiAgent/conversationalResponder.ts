@@ -78,7 +78,12 @@ export async function callConversationalResponder<TResult>(
         },
       })
     : onTaskText;
-  const outcome = await callTaskWriterWithEvidenceFreshness(
+  // A researched reply can still choose another tool. The graph must have closed research.
+  const invoke =
+    !lookup && !compact && input.research?.canRequestEvidence === false
+      ? callTaskWriterWithEvidenceFreshness
+      : callModelWithEvidenceFreshness;
+  const outcome = await invoke(
     context,
     lookup ?? compact ?? offered,
     lookup ? undefined : observer,

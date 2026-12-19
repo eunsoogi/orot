@@ -168,3 +168,37 @@ export function expectNoReportWriterMaximum(
   expect(request?.remoteProcessing).toBe(true);
   expect(Object.hasOwn(request!.payload, 'maxOutputTokens')).toBe(false);
 }
+
+/** Both automatic calls still have live tools; only a separately closed writer defaults. */
+export function expectReportReadAndWriter({
+  vendor,
+  observations,
+  authorized,
+  max,
+  offered,
+  closedCorrection,
+}: {
+  readonly vendor: Vendor;
+  readonly observations: readonly { max: unknown; limited: boolean }[];
+  readonly authorized: readonly OutboundProcessingRequest[];
+  readonly max: number;
+  readonly offered: number;
+  readonly closedCorrection: boolean;
+}) {
+  expect(observations).toEqual([
+    { max, limited: false },
+    { max, limited: false },
+    ...(closedCorrection ? [expectedDefaultReportWire(vendor)] : []),
+  ]);
+  expect(authorized).toHaveLength(observations.length);
+  for (const approval of authorized.slice(0, 2)) {
+    expect(approval.remoteProcessing).toBe(true);
+    expect(approval.payload.maxOutputTokens).toBe(max);
+    expect(approval.payload.tools).toHaveLength(offered);
+    expect(approval.payload.toolChoice).toBeUndefined();
+  }
+  if (closedCorrection) {
+    expectNoReportWriterMaximum(authorized[2]);
+    expect(authorized[2]?.payload.tools).toBeUndefined();
+  }
+}

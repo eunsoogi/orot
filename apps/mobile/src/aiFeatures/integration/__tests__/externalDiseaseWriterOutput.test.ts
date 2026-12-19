@@ -17,8 +17,7 @@ import {
   externalReportVendors,
   syntheticLongReport,
   syntheticReportAuthorization,
-  expectedDefaultReportWire,
-  expectNoReportWriterMaximum,
+  expectReportReadAndWriter,
 } from '../../../providers/testSupport/externalReportWriterTransport';
 import { runRagConversationTurn } from '../../../ragConversation/service';
 import {
@@ -33,110 +32,129 @@ jest.mock('../../../storage/secureDatabase', () =>
 afterEach(() => jest.restoreAllMocks());
 
 describe.each(externalReportVendors)('%s stock external writer', vendor => {
-  test('Disease completes its app-issued report while the mandatory evidence tool keeps its ordinary cap', async () => {
-    const search = jest.fn(async () => ({
-      items: [record],
-      conflicts: [],
-      coverage: [
-        {
-          sourceKind: 'personal_record' as const,
-          searchedSourceIds: [record.sourceId],
-          returnedCount: 1,
-          resultLimit: 1,
-          gaps: [],
-          truncated: false,
+  test.each([false, true])(
+    'Disease keeps read-capable calls bounded and only a closed correction uses the provider default (%s)',
+    async closedCorrection => {
+      const search = jest.fn(async () => ({
+        items: [record],
+        conflicts: [],
+        coverage: [
+          {
+            sourceKind: 'personal_record' as const,
+            searchedSourceIds: [record.sourceId],
+            returnedCount: 1,
+            resultLimit: 1,
+            gaps: [],
+            truncated: false,
+          },
+        ],
+      }));
+      const read: EvidenceSearchTool = {
+        id: appDataReads.personal,
+        sourceKind: 'personal_record',
+        execution: 'local_read_only',
+        description: 'Read the current synthetic measured observation.',
+        inputSchema: {
+          type: 'object',
+          properties: { query: { type: 'string' } },
+          required: ['query'],
+          additionalProperties: false,
         },
-      ],
-    }));
-    const read: EvidenceSearchTool = {
-      id: appDataReads.personal,
-      sourceKind: 'personal_record',
-      execution: 'local_read_only',
-      description: 'Read the current synthetic measured observation.',
-      inputSchema: {
-        type: 'object',
-        properties: { query: { type: 'string' } },
-        required: ['query'],
-        additionalProperties: false,
-      },
-      parseInput(value) {
-        return value &&
-          typeof value === 'object' &&
-          'query' in value &&
-          typeof value.query === 'string'
-          ? { query: value.query }
-          : undefined;
-      },
-      search,
-    };
-    const envelope = JSON.stringify({
-      type: 'result',
-      value: {
-        answerKind: 'grounded',
-        answer: {
-          ...limitedConsultedAnswer,
-          unknowns: limitedConsultedAnswer.unknowns.repeat(25),
+        parseInput(value) {
+          return value &&
+            typeof value === 'object' &&
+            'query' in value &&
+            typeof value.query === 'string'
+            ? { query: value.query }
+            : undefined;
         },
-      },
-      citations: [record.evidenceId],
-    });
-    const { provider, modelId, observations } = externalReportTransport(
-      vendor,
-      [
-        {
-          tool: {
-            name: read.id,
-            id: 'owned-disease-read',
-            arguments: { query: '심박수' },
+        search,
+      };
+      const envelope = JSON.stringify({
+        type: 'result',
+        value: {
+          answerKind: 'grounded',
+          answer: {
+            ...limitedConsultedAnswer,
+            unknowns: limitedConsultedAnswer.unknowns.repeat(25),
           },
         },
-        syntheticLongReport(envelope),
-      ],
-    );
-    const outbound = syntheticReportAuthorization();
-    const result = await runRagConversationTurn({
-      question: '검진 결과와 증상을 바탕으로 질병 가능성 보고서를 작성해 줘.',
-      entryIntent: 'possibilities',
-      explicitPossibilityChoice: true,
-      previousMessages: [],
-      loadCurrentEvidence: async () => ({
-        batch: { items: [], coverage: [], conflicts: [] },
-        chunks: [],
-      }),
-      rag: { search: jest.fn(async () => []) },
-      workflow: {
-        provider,
-        execution: {
-          operationRunId: 'exact-writer-possibility',
-          providerId: provider.id,
-          modelId,
-          recipient: 'synthetic-selected-owner',
-          remoteProcessing: true,
-          allowedScope: { sourceKinds: ['personal_record'] },
-          budget: {
-            ...analysisWorkflowBudget({ contextWindowTokens: 32000 }),
-            maxOutputTokens: 768,
+        citations: [record.evidenceId],
+      });
+      const { provider, modelId, observations } = externalReportTransport(
+        vendor,
+        [
+          {
+            tool: {
+              name: read.id,
+              id: 'owned-disease-read',
+              arguments: { query: '심박수' },
+            },
           },
+          {
+            text: closedCorrection
+              ? JSON.stringify({
+                  ...JSON.parse(envelope),
+                  value: {
+                    answerKind: 'grounded',
+                    answer: {
+                      ...limitedConsultedAnswer,
+                      observations:
+                        '내부 식별자 ' + record.evidenceId + '를 보세요.',
+                    },
+                  },
+                })
+              : envelope,
+            units: 100,
+          },
+          ...(closedCorrection ? [syntheticLongReport(envelope)] : []),
+        ],
+      );
+      const outbound = syntheticReportAuthorization();
+      const result = await runRagConversationTurn({
+        question: '검진 결과와 증상을 바탕으로 질병 가능성 보고서를 작성해 줘.',
+        entryIntent: 'possibilities',
+        explicitPossibilityChoice: true,
+        previousMessages: [],
+        loadCurrentEvidence: async () => ({
+          batch: { items: [], coverage: [], conflicts: [] },
+          chunks: [],
+        }),
+        rag: { search: jest.fn(async () => []) },
+        workflow: {
+          provider,
+          execution: {
+            operationRunId: 'exact-writer-possibility',
+            providerId: provider.id,
+            modelId,
+            recipient: 'synthetic-selected-owner',
+            remoteProcessing: true,
+            allowedScope: { sourceKinds: ['personal_record'] },
+            budget: {
+              ...analysisWorkflowBudget({ contextWindowTokens: 32000 }),
+              maxOutputTokens: 768,
+            },
+          },
+          consent: { authorize: outbound.authorize },
+          tools: [read],
+          revalidateEvidence: async () => true,
         },
-        consent: { authorize: outbound.authorize },
-        tools: [read],
-        revalidateEvidence: async () => true,
-      },
-    });
-    expect(observations).toHaveLength(2);
-    expect(observations[1]).toEqual(expectedDefaultReportWire(vendor));
-    expect(outbound.authorized).toHaveLength(2);
-    if (outbound.authorized[0]!.payload.toolChoice === 'required') {
-      expect(outbound.authorized[0]!.payload.maxOutputTokens).toBe(768);
-      expect(observations[0]).toEqual({ max: 768, limited: false });
-    }
-    expectNoReportWriterMaximum(outbound.authorized[1]);
-    expect(search).toHaveBeenCalledTimes(1);
-    expect(result).toMatchObject({
-      status: 'answer',
-      citations: [expect.objectContaining({ evidenceId: record.evidenceId })],
-    });
-  });
+      });
+      expectReportReadAndWriter({
+        vendor,
+        observations,
+        authorized: outbound.authorized,
+        max: 768,
+        offered: 1,
+        closedCorrection,
+      });
+      expect(search).toHaveBeenCalledTimes(1);
+      expect(result).toMatchObject({
+        status: 'answer',
+        citations: [expect.objectContaining({ evidenceId: record.evidenceId })],
+      });
+    },
+  );
 });
 
 test('ordinary finite external response still transmits its existing maximum', async () => {
