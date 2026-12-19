@@ -72,11 +72,7 @@ function validate(
     } as const;
   }
   if ('literature' in value || 'localClaims' in value) {
-    const rendered = renderMixedEvidenceAnswer(
-      value,
-      input.evidence.items,
-      input.request,
-    );
+    const rendered = renderMixedEvidenceAnswer(value, input);
     if (!rendered)
       return {
         status: 'needs_clarification',

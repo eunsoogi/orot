@@ -185,11 +185,7 @@ export function withStructuredPossibilityReport(
       if ('literature' in value || 'localClaims' in value) {
         const result = base.validateResult(value, input);
         if (result.status !== 'valid') return result;
-        const report = renderMixedEvidenceAnswer(
-          value,
-          input.evidence.items,
-          input.request,
-        )!;
+        const report = renderMixedEvidenceAnswer(value, input)!;
         // Never restore discarded free-text medical claims. Only the already source-validated answer is presented.
         return {
           ...result,
