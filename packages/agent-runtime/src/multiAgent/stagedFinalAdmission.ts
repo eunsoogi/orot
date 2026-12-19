@@ -8,11 +8,7 @@ import {
   type StagedFinalEvidenceProjection,
 } from './stagedFinalEvidenceProjection';
 import { hasPreparedInitialStagedLocalRead } from './initialStagedLocalRead';
-import {
-  auditedLocalCompletion,
-  fitsAuditedLocalRequest,
-  hasAuditedLocalEvidence,
-} from './auditedLocalStagedCompletion';
+import { auditedLocalCompletion, hasAuditedLocalEvidence } from './auditedLocalStagedCompletion';
 import { buildTaskRequest, type TaskRequestBuild } from './requests';
 import type { RuntimeContext } from './runtimeContext';
 import type { WorkflowState } from './state';
@@ -32,7 +28,9 @@ export async function buildAdmittedStagedFinal<T>(
   state: WorkflowState,
   input: TaskResponderInput,
   correction?: { readonly instruction: string; readonly precedingResponse?: LanguageModelResponse },
-): Promise<TaskRequestBuild | { status: 'budget_exceeded' }> {
+): Promise<
+  TaskRequestBuild | { status: 'budget_exceeded' } | { status: 'context_admission_unavailable' }
+> {
   const { provider, task, execution } = context.options;
   const { budget } = state;
   if (auditedLocalCompletion(context)) {
@@ -58,7 +56,10 @@ export async function buildAdmittedStagedFinal<T>(
     projection?: StagedFinalEvidenceProjection,
     strict = false,
   ): Promise<
-    TaskRequestBuild | { status: 'budget_exceeded' } | { status: 'projection_unavailable' }
+    | TaskRequestBuild
+    | { status: 'budget_exceeded' }
+    | { status: 'context_admission_unavailable' }
+    | { status: 'projection_unavailable' }
   > {
     const previous = projection ? undefined : correction?.precedingResponse;
     const project = (
@@ -93,7 +94,10 @@ export async function buildAdmittedStagedFinal<T>(
     if (!structured.request.responseFormat) return { status: 'unsupported_input' };
     if (strict) {
       if (structured.request.tools?.length) return { status: 'unsupported_input' };
-      return (await fitsAuditedLocalRequest(context, structured.request))
+      const fit = await nativeAnalysisFit(provider, execution, structured.request);
+      // A missing or failed count cannot authorize dispatch, but is not an overage.
+      if (fit === undefined) return { status: 'context_admission_unavailable' };
+      return fit && !context.signal.aborted && !context.timedOut()
         ? accepted(structured)
         : { status: 'budget_exceeded' };
     }
