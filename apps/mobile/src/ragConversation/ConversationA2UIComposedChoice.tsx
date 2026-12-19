@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
 import { AppSymbol } from '../layout/AppSymbol';
 import { AppText } from '../layout/AppText';
+import { AccentCheckboxIndicator } from '../layout/CheckboxIndicator';
 import { appColors } from '../layout/appColors';
 import type { ComposedControl } from './conversationA2UIComposedControlState';
 import type { ConversationA2UITabSelections } from './conversationA2UITabSelectionLifetime';
@@ -54,6 +55,8 @@ export function ConversationA2UIComposedChoice({
   const visible = control.filterable
     ? control.options.filter(option => matches(option.label, query))
     : control.options;
+  // Chip pickers and radio rows keep their own selection treatment.
+  const squareCheckbox = control.multiple && !control.chips;
   const queryLabel = t('ragConversation.a2ui.filterChoices', {
     label: control.label,
   });
@@ -100,9 +103,11 @@ export function ConversationA2UIComposedChoice({
               style={
                 control.chips
                   ? [styles.option, styles.chip, chosen && styles.chipChosen]
-                  : chosen
-                    ? [styles.option, styles.chosen]
-                    : styles.option
+                  : [
+                      styles.option,
+                      squareCheckbox && styles.checkboxRow,
+                      chosen && styles.chosen,
+                    ]
               }
               onPress={() => {
                 if (!owns() || !matches(option.label, queryRef.current)) return;
@@ -120,10 +125,17 @@ export function ConversationA2UIComposedChoice({
               {control.chips && chosen ? <AppSymbol name="checkmark" /> : null}
               <AppText
                 allowFontScaling
-                style={control.chips ? styles.chipLabel : undefined}
+                style={
+                  control.chips || squareCheckbox
+                    ? styles.wrappingLabel
+                    : undefined
+                }
               >
                 {option.label}
               </AppText>
+              {squareCheckbox ? (
+                <AccentCheckboxIndicator checked={chosen} compact />
+              ) : null}
             </Pressable>
           );
         })}
@@ -144,7 +156,7 @@ const styles = StyleSheet.create({
     borderColor: appColors.border,
     borderRadius: appRadii.xxl,
   },
-  chipLabel: { flexShrink: 1 },
+  wrappingLabel: { flexShrink: 1 },
   chipChosen: {
     borderRadius: appRadii.full,
     borderColor: appColors.primaryText,
@@ -154,6 +166,12 @@ const styles = StyleSheet.create({
     minHeight: 44,
     paddingHorizontal: appSpacing.md,
     justifyContent: 'center',
+  },
+  checkboxRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: appSpacing.tight,
   },
   chosen: { backgroundColor: appColors.primarySoft, borderRadius: appRadii.sm },
 });
