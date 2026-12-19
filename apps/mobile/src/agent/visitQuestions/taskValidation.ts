@@ -25,6 +25,8 @@ import type {
 } from './taskContract';
 
 // Shared by validation reporting and the bounded correction prompt.
+export const VISIT_QUESTION_FORM_REASON =
+  'A visit question must end with a question mark.';
 export const UNSUPPORTED_QUESTION_FACTS_REASON =
   'A visit question contains an unsupported date or numeric value.';
 
@@ -198,7 +200,7 @@ export function validateVisitQuestionTaskResult(
   if (missingQuestionMark) {
     return {
       status: 'invalid',
-      reason: 'A visit question must end with a question mark.',
+      reason: VISIT_QUESTION_FORM_REASON,
     };
   }
   return { status: 'valid', value: { status: 'suggestions', questions } };

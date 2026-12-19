@@ -1,3 +1,4 @@
+import type { JsonValue } from '@orot/model-runtime';
 import type { TaskResponderInput } from './contracts';
 import type { EvidenceReference } from './evidenceContracts';
 import type { InitialToolResponseContract } from './initialToolResponseContract';
@@ -36,6 +37,14 @@ export interface TaskContractBase<TResult> extends InitialToolResponseContract {
   /** Whether the bound top-level citations include every reference the validated result relies on.
    * A miss gets the shared envelope correction once, then fails closed like other citation failures. */
   citationsCoverResult?(value: TResult, citations: readonly EvidenceReference[]): boolean;
+  /** A typed task may prove a reduced result using only citations bound from the intact response.
+   * Used only after the existing correction returns the same recoverable task failure. */
+  recoverCorrectedSubset?(
+    value: JsonValue,
+    input: TaskResponderInput,
+    citations: readonly EvidenceReference[],
+    reason: string,
+  ): { readonly value: JsonValue; readonly citationIds: readonly string[] } | undefined;
   /** Exception for an opted-in port: a nonempty unique subset of exact nested IDs is only a redundant mirror. */
   readonly acceptPartialEmbeddedCitationMirror?: true;
 }
