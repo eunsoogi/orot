@@ -142,8 +142,9 @@ const planners: Readonly<Record<PlannerVersion, true>> = {
   '83': true,
 };
 const freshByPlanner = {
-  '80': '90',
-  '82': '91',
+  // Fresh report prompts and proof are unchanged; only their bound-prose correction drops the rejected example.
+  '80': routedPortableAliasCorrectionVersion,
+  '82': routedStagedAliasCorrectionVersion,
   '83': '92',
 } as const;
 const plannerByFresh = {
