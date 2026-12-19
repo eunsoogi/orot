@@ -30,7 +30,7 @@ const removeCompany = (value: string) =>
     value.normalize('NFKC').replace(/\(주\)|주식회사|유한회사/gu, ''),
   );
 
-function snackName(name: string, aliases = true): Snack | undefined {
+export function snackName(name: string, aliases = true): Snack | undefined {
   const key = mealProductKey(name).replace(/^농심/u, '');
   const prefix = /^(.+?)새우깡$/u.exec(key)?.[1];
   if (prefix)
@@ -55,7 +55,7 @@ function snackName(name: string, aliases = true): Snack | undefined {
 }
 
 /** Match a complete known category, never a substring of an unfamiliar flavor. */
-function isSnackCategory(family: string, text: string) {
+export function isSnackCategory(family: string, text: string) {
   return (
     (family === '포테토칩' && text === '감자칩') ||
     (family === '새우깡' && text === '새우과자')
