@@ -6,7 +6,7 @@ import {
 import { createNavigationGeometrySnapshot } from '../../navigation/navigationGeometry';
 import { leftSplitGeometry } from '../../navigation/testSupport/navigationSplitGeometry';
 import {
-  useMeasuredModalCloseRail,
+  useMeasuredModalClosePlacement,
   useMeasuredModalPresentation,
 } from '../MeasuredModalRail';
 
@@ -30,7 +30,7 @@ function host(payload: Parameters<typeof createNavigationGeometrySnapshot>[0]) {
 function useHost() {
   return {
     style: useMeasuredModalPresentation().modalProps.presentationStyle,
-    rail: useMeasuredModalCloseRail(8),
+    rail: useMeasuredModalClosePlacement(8).rail,
   };
 }
 

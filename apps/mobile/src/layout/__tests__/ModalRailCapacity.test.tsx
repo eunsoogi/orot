@@ -4,7 +4,7 @@ import {
   screen,
   within,
 } from '@testing-library/react-native';
-import { ActionSheetIOS, View } from 'react-native';
+import { ActionSheetIOS } from 'react-native';
 import { PublicToolSourceSheet } from '../../ragConversation/PublicToolSourceSheet';
 import { ConfirmActionSheetSurface } from '../ConfirmActionSheetSurface';
 import {
@@ -186,11 +186,13 @@ test.each([
       expect(screen.getAllByRole('header', { name: /Sources/ })).toHaveLength(
         1,
       );
-      const escape = screen
-        .UNSAFE_getAllByType(View)
-        .find(view => view.props.onAccessibilityEscape === close);
-      expect(escape).toBeDefined();
-      await fireEvent(escape!, 'accessibilityEscape');
+      const escapeOwners = view.container.queryAll(
+        node =>
+          node.props.accessibilityViewIsModal === true &&
+          node.props.onAccessibilityEscape === close,
+      );
+      expect(escapeOwners).toHaveLength(1);
+      await fireEvent(escapeOwners[0]!, 'accessibilityEscape');
       expect(close).toHaveBeenCalledTimes(1);
       await emit({
         ...settled,

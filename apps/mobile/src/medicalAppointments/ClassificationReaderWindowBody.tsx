@@ -10,7 +10,7 @@ import {
 } from '../layout/FloatingModalActionHeader';
 import {
   MeasuredModalCloseButton,
-  useMeasuredModalCloseRail,
+  useMeasuredModalClosePlacement,
 } from '../layout/MeasuredModalRail';
 import { useMeasuredFullscreenActionLane } from '../layout/useMeasuredFullscreenActionLane';
 import type { RailPreservingFullscreenPresentation } from '../layout/useRailPreservingModal';
@@ -32,7 +32,7 @@ export function ClassificationReaderWindowBody({
   readonly closeBand?: ClassificationReaderCloseBand;
   readonly presentation: RailPreservingFullscreenPresentation;
 }) {
-  const rail = useMeasuredModalCloseRail(appSpacing.lg);
+  const { rail } = useMeasuredModalClosePlacement(appSpacing.lg);
   const lane = useMeasuredFullscreenActionLane({
     presentation,
     rail: rail?.rail,

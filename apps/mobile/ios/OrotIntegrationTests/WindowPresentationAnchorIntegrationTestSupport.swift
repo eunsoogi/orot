@@ -61,7 +61,6 @@ extension WindowPresentationAnchorIntegrationTests {
     func assertBridgeFallbackSelectsVisibleModalPresenter(in window: UIWindow, root: UIViewController) throws {
         let visibleChild = try XCTUnwrap(root.children.last)
         XCTAssertTrue(visibleChild.viewIfLoaded?.window === window)
-
         let visiblePresenter = UIViewController()
         visiblePresenter.modalPresentationStyle = .overFullScreen
         visiblePresenter.definesPresentationContext = true
@@ -75,7 +74,6 @@ extension WindowPresentationAnchorIntegrationTests {
         let anchor = try XCTUnwrap(WindowPresentationAnchor.resolve(foregroundKeyWindows: [window]))
         XCTAssertTrue(anchor.window === window)
         XCTAssertTrue(anchor.isCurrent)
-
         let popover = UIViewController()
         popover.modalPresentationStyle = .popover
         XCTAssertEqual(anchor.apply(to: popover), true)
@@ -88,7 +86,6 @@ extension WindowPresentationAnchorIntegrationTests {
             height: 1,
         )
         XCTAssertEqual(item.frame(in: window), visiblePresenter.view.convert(region, to: window))
-
         let nestedController = UIViewController()
         nestedController.modalPresentationStyle = .overCurrentContext
         var didPresent: Bool?
@@ -102,7 +99,6 @@ extension WindowPresentationAnchorIntegrationTests {
         XCTAssertTrue(nestedController.presentingViewController === visiblePresenter)
         XCTAssertTrue(anchor.presentationRelationshipMatches(nestedController))
         XCTAssertTrue(anchor.presentedControllerSharesWindow(nestedController))
-
         let nestedDismissed = expectation(description: "The nested presentation is dismissed")
         nestedController.dismiss(animated: false) { nestedDismissed.fulfill() }
         wait(for: [nestedDismissed], timeout: 5)
@@ -138,7 +134,6 @@ extension WindowPresentationAnchorIntegrationTests {
         picker.request = request(1)
         XCTAssertTrue(events.isEmpty)
         XCTAssertNil(root.presentedViewController)
-
         root.view.addSubview(picker)
         picker.layoutIfNeeded()
         let first = try XCTUnwrap(root.presentedViewController as? DateSelectionSheetController)
@@ -194,7 +189,6 @@ extension WindowPresentationAnchorIntegrationTests {
         XCTAssertTrue(resolutions.isEmpty)
         XCTAssertTrue(rejectionCodes.isEmpty)
         XCTAssertTrue(root.presentedViewController === picker)
-
         let dismissed = expectation(description: "Owned Files picker dismissed")
         picker.dismiss(animated: false) { dismissed.fulfill() }
         wait(for: [dismissed], timeout: 5)
@@ -234,7 +228,6 @@ extension WindowPresentationAnchorIntegrationTests {
         wait(for: [dismissed], timeout: 5)
         XCTAssertNil(root.presentedViewController)
         XCTAssertNil(rejected.presentingViewController)
-
         let foreign = UIViewController()
         let foreignPresented = expectation(description: "Unrelated window presents its own modal")
         foreignRoot.present(foreign, animated: false) { foreignPresented.fulfill() }
