@@ -10,6 +10,8 @@ export type ReportModelFact = {
   role?: 'evidence' | 'guidance';
   // A deferred optional read can lack usable evidence without renumbering sources.
   unavailableAsEvidence?: true;
+  // Owned quote handoff: a still-deferred page or its standalone metadata.
+  undeliveredDocumentEvidence?: true;
 };
 /** Structural checks establish source membership, not medical truth. Conservative
  * lexical/numeric rejection only catches obvious unsupported claims; the UI must
@@ -35,14 +37,18 @@ export function parseReportModelResponse(
   const validIndexes = (items: readonly number[]) =>
     new Set(items).size === items.length &&
     items.every(
-      index => index < facts.length && !facts[index]!.unavailableAsEvidence,
+      index =>
+        index < facts.length &&
+        !facts[index]!.unavailableAsEvidence &&
+        !facts[index]!.undeliveredDocumentEvidence,
     );
   if (!validIndexes(selection.data)) return null;
-  // Guidance-only completion may borrow the first observation. Do not let that
-  // fallback cite a deferred source whose owned read was denied.
+  // A guidance-only result can use the existing first-observation fallback
+  // only when that observation was delivered. Keep the older denial fence.
   if (
-    facts.some(fact => fact.unavailableAsEvidence) &&
-    !selection.data.some(index => facts[index]?.role !== 'guidance')
+    !selection.data.some(index => facts[index]?.role !== 'guidance') &&
+    (facts.some(fact => fact.unavailableAsEvidence) ||
+      facts.find(fact => fact.role !== 'guidance')?.undeliveredDocumentEvidence)
   )
     return null;
   const fallback = {

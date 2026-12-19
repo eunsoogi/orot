@@ -115,29 +115,51 @@ export function dailySnapshotReadSession(
   };
 }
 
-/** Scope the negative receipt to a deferred slot in this owned native run.
- * A later denial is not proof against an earlier admitted quote of that slot. */
+/** Only an exact quote admits its deferred page. The linked parent remains
+ * metadata as a standalone cell; publication can still attach it as lineage. */
 export function dailyDeferredSpanReceipt(
   admitted: ReadonlyMap<number, DailyRead>,
 ) {
+  const deferred = new Set<number>();
+  const metadataParents = new Set<number>();
+  for (const { span } of admitted.values()) {
+    if (!span) continue;
+    deferred.add(span.index);
+    if (span.parentMetadata) metadataParents.add(span.parentMetadata.index);
+  }
   const quoted = new Set<number>();
   let deniedIndex: number | undefined;
   return {
     deny(index: number) {
-      if (admitted.get(index)?.span && !quoted.has(index)) deniedIndex = index;
+      if (deferred.has(index) && !quoted.has(index)) deniedIndex = index;
     },
     quote(index: number, facts: readonly ReportModelFact[]) {
       const fact = facts[index];
-      if (fact?.role !== 'evidence' || fact.unavailableAsEvidence) return;
+      if (
+        !deferred.has(index) ||
+        fact?.role !== 'evidence' ||
+        fact.unavailableAsEvidence
+      )
+        return;
       quoted.add(index);
       if (deniedIndex === index) deniedIndex = undefined;
     },
     forPublication(
       facts: readonly ReportModelFact[],
     ): readonly ReportModelFact[] {
-      if (deniedIndex === undefined) return facts;
+      if (
+        !metadataParents.size &&
+        deniedIndex === undefined &&
+        quoted.size === deferred.size
+      )
+        return facts;
       return facts.map((fact, index) =>
-        index === deniedIndex ? { ...fact, unavailableAsEvidence: true } : fact,
+        index === deniedIndex
+          ? { ...fact, unavailableAsEvidence: true }
+          : metadataParents.has(index) ||
+              (deferred.has(index) && !quoted.has(index))
+            ? { ...fact, undeliveredDocumentEvidence: true }
+            : fact,
       );
     },
   };
