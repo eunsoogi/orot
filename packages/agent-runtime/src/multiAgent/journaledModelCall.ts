@@ -1,5 +1,7 @@
 import { bindLiveScoutGrant, prepareModelToolOffers } from './modelToolOffers';
 import { liveModelSteering } from './liveModelSteering';
+import { providerReportOutput, usesProviderReportOutput } from './providerReportOutput';
+import { nativeReportRequest } from './nativeReportContext';
 import type { LanguageModelRequest, LanguageModelStreamEvent } from '@orot/model-runtime';
 import type { ExecutionConsentPort } from './contracts';
 import { referencesFromBatch } from './evidence';
@@ -61,7 +63,11 @@ export async function journaledModelCall<TResult>(
     return signal.aborted
       ? { status: 'cancelled', providerStop: 'not_started' }
       : { status: 'unavailable', errorCode: 'required_tool_missing' };
-  let { request } = offer;
+  const outputRequest = providerReportOutput(options, offer.request);
+  const providerOwnedReport = usesProviderReportOutput(options);
+  if ('errorCode' in outputRequest)
+    return { status: 'unavailable', errorCode: outputRequest.errorCode };
+  let request = nativeReportRequest(options.provider, options.execution, outputRequest.request);
   const checked = async (outcome: ModelCallOutcome, live = true): Promise<ModelCallOutcome> => {
     if (outcome.status !== 'response') return outcome;
     if (offer.accepts && !(await offer.accepts(outcome.response)))
@@ -86,6 +92,7 @@ export async function journaledModelCall<TResult>(
         onTextEvent,
         options.onModelStage,
         offer.current,
+        providerOwnedReport,
       ),
     );
   }
@@ -161,6 +168,7 @@ export async function journaledModelCall<TResult>(
       consent,
       approvalSignal,
       options.provider,
+      providerOwnedReport,
     );
     approval?.finishApproval();
     notify(false);

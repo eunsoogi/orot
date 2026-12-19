@@ -1,4 +1,5 @@
 import { anthropicModelCapabilities } from './anthropicModelCapabilities';
+import { declaredPositiveReportMaximum } from '@orot/model-runtime';
 import { declaredContextWindow } from '../selection/contextWindow';
 import type { ApiKeyWireFormat, ApiModelSummary } from './apiKeyProviderTypes';
 import {
@@ -93,6 +94,9 @@ export const parseAnthropicCatalogPage: ApiKeyWireFormat['parseModels'] = (
             lifecycle: entry.lifecycle,
             ...anthropicModelCapabilities(entry.capabilities),
             ...declaredContextWindow(entry.max_input_tokens),
+            ...(authoritative
+              ? declaredPositiveReportMaximum(entry.max_tokens)
+              : {}),
             displayName:
               typeof entry.display_name === 'string' &&
               entry.display_name.trim()

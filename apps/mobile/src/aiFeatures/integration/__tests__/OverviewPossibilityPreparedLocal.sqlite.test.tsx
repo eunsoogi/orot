@@ -13,7 +13,6 @@ import {
 } from '../../../ragConversation/routedPossibilityVersions';
 import { mountPossibilityFollowUpFeature } from '../testSupport/possibilityFollowUpRoutingFixture';
 import { stockConversationTemplateTransport } from '../testSupport/stockConversationTemplateTransport';
-// Keep coverage for the rollback contract; the default owned route has its own mounted suite.
 jest.mock('../consultedPossibilityBuild', () => ({
   consultedPossibilityBuildEnabled: () => false,
 }));
@@ -22,6 +21,7 @@ test.each([
   'fits',
   'overflow',
   'unknown_counter',
+  'unknown_counter_sdk_limit',
   'refusal',
   'missing_then_valid',
   'foreign',
@@ -36,14 +36,11 @@ test.each([
     let terminal:
       Awaited<ReturnType<typeof runRagConversationTurn>> | undefined;
     const schemas: string[] = [];
-    const failures = new Set([
-      'foreign',
-      'retired',
-      'body_leak',
-      'invalid_body',
-      'refusal',
-      'unknown_counter',
-    ]);
+    const failures = new Set(
+      'foreign retired body_leak invalid_body refusal unknown_counter_sdk_limit'.split(
+        ' ',
+      ),
+    );
     stockConversationTemplateTransport(
       'apple',
       () => 'possibilities',
@@ -93,6 +90,10 @@ test.each([
             schemas.push(schema);
           }
           finals++;
+          if (mode === 'unknown_counter_sdk_limit')
+            throw Object.assign(new Error(), {
+              code: 'CONTEXT_LIMIT_EXCEEDED',
+            });
           if (mode === 'refusal')
             return {
               text: '',
@@ -187,7 +188,7 @@ test.each([
       .mockImplementation(async inputs =>
         inputs.map(piece => {
           if (piece.kind !== 'schema') return 10;
-          if (mode === 'unknown_counter')
+          if (mode.startsWith('unknown_counter'))
             throw new Error('synthetic token counter unavailable');
           return mode === 'overflow' ? 8190 : 10;
         }),
@@ -229,12 +230,11 @@ test.each([
         ),
       );
       expect(finals).toBe(
-        mode === 'unknown_counter'
-          ? 0
-          : mode === 'missing_then_valid' || mode === 'invalid_body'
-            ? 2
-            : 1,
+        mode === 'missing_then_valid' || mode === 'invalid_body' ? 2 : 1,
       );
+      if (mode.startsWith('unknown_counter')) expect(schemas).toHaveLength(1);
+      if (mode === 'unknown_counter_sdk_limit')
+        expect(terminal).toMatchObject({ kind: 'provider_context_limit' });
       if (mode === 'fits')
         expect(terminal).toMatchObject({
           answer: expect.stringContaining(

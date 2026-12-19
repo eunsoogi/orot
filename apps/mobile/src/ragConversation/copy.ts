@@ -42,6 +42,8 @@ export function getRagConversationFailureCopy(
     provider_authentication: 'ragConversation.failureAuthentication',
     provider_rate_limited: 'ragConversation.failureRateLimited',
     provider_configuration: 'ragConversation.failureProviderConfiguration',
+    provider_catalog_refresh_required:
+      'ragConversation.failureProviderCatalogRefresh',
     provider_output_length: 'ragConversation.failureOutputLength',
     provider_refused: 'ragConversation.failureProviderRefused',
     provider_unavailable: 'ragConversation.failureProviderUnavailable',
