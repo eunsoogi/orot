@@ -106,6 +106,12 @@ export function selectedDailyDocumentQuotes(
   }
   return quotes;
 }
+// Deliberately not all punctuation or symbols: signs, digits, letters and
+// unrecognized marks may be part of a finding and remain untouched.
+function isDailyQuoteDecoration(text: string) {
+  return !/[^ .·─◇◆●□\t\r\n\u00a0\u3000]/u.test(text);
+}
+
 function replaceDailyDocumentModelFact(
   messages: readonly LanguageModelMessage[],
   assets: ReadonlyMap<number, string>,
@@ -179,10 +185,13 @@ export async function prepareDailyDocumentQuoteFlow(
         dailyDocumentQuoteOffer(base, call, span.index, document.text),
       );
       if (!response || !current()) return;
-      const quotes = selectedDailyDocumentQuotes(response, document.text);
+      const ranges = selectedDailyDocumentQuotes(response, document.text);
       const metadata = facts.get(span.index);
-      if (!quotes || metadata === undefined) return;
-      // An empty, completed selection is not a findings excerpt. Keep the
+      if (!ranges || metadata === undefined) return;
+      // Validate every range first. Decorative slices alone are not findings,
+      // but a retained slice must still be the exact approved source text.
+      const quotes = ranges.filter(quote => !isDailyQuoteDecoration(quote));
+      // An empty usable selection is not a findings excerpt. Keep the
       // ordinal bound to the owned document metadata but never cite it as one.
       const noQuote = quotes.length === 0;
       const selected =

@@ -11,6 +11,7 @@ import {
   reportRequest,
 } from '../testSupport/dailyReportFailureStageFixtures';
 import {
+  dailyQuoteDecorationFixture,
   noRelevantQuoteCases,
   scriptDailyNoRelevantQuote,
 } from '../testSupport/dailyNoRelevantDocumentQuoteFixture';
@@ -30,7 +31,10 @@ test.each(noRelevantQuoteCases)(
     const connection = openSqliteTestDatabase(':memory:');
     try {
       const database = connection.database;
-      const fixture = await prepareDailyAppleOwnerFixture(database);
+      const fixture = await prepareDailyAppleOwnerFixture(
+        database,
+        dailyQuoteDecorationFixture(mode),
+      );
       const { controller, excerpt, supplement, originalSources, readSources } =
         fixture;
       const {
@@ -42,6 +46,7 @@ test.each(noRelevantQuoteCases)(
         dispatches,
         databaseCurrent,
         quoteSchema,
+        writerDocumentFact,
       } = scriptDailyNoRelevantQuote(fixture, runId, mode);
       const authorize = jest.fn();
       const resolveSelected = jest.fn(async () => ({
@@ -67,12 +72,16 @@ test.each(noRelevantQuoteCases)(
       });
       const result = await service(reportRequest(controller.signal));
       const persisted = await readAtomicReportPersistence(database, runId);
+      const retainedDocument = mode === 'select decoration and blood pressure';
       const completes =
+        retainedDocument ||
+        mode === 'select decorative only' ||
         mode === 'select existing evidence' ||
         mode === 'cite skipped index in analysis';
       const finalDispatched =
         completes ||
         mode === 'select skipped index' ||
+        mode === 'select skipped decoration' ||
         mode === 'select foreign index';
       expect(dispatches).toEqual([
         'DailyReportResult',
@@ -84,6 +93,16 @@ test.each(noRelevantQuoteCases)(
       expect(authorize).not.toHaveBeenCalled();
       expect(resolveSelected).toHaveBeenCalledTimes(1);
       expect(await readSources()).toEqual(originalSources);
+      if (dailyQuoteDecorationFixture(mode) && finalDispatched) {
+        const selected = writerDocumentFact();
+        expect(selected?.split('\\n').at(-1)).toBe(
+          JSON.stringify(
+            retainedDocument
+              ? { exactExcerptQuotes: [supplement] }
+              : { exactExcerptQuotes: [], selectableAsEvidence: false },
+          ),
+        );
+      }
       if (!completes) {
         expect(result.status).toBe('failed');
         expect(persisted).toEqual({ heads: [], row: [] });
@@ -108,11 +127,14 @@ test.each(noRelevantQuoteCases)(
         ...result.report.observations,
         ...result.report.supportedContext,
       ].flatMap(item => item.sourceReferences);
-      expect(references).not.toContainEqual({
+      const originalExcerpt = {
         source: 'evidence_span',
         recordId: excerpt.id,
-      });
-      expect(JSON.stringify(result.report)).not.toContain(supplement);
+      };
+      if (retainedDocument) expect(references).toContainEqual(originalExcerpt);
+      else expect(references).not.toContainEqual(originalExcerpt);
+      if (!retainedDocument)
+        expect(JSON.stringify(result.report)).not.toContain(supplement);
       expect(JSON.stringify(result.report)).not.toContain(
         'Unsupported summary.',
       );

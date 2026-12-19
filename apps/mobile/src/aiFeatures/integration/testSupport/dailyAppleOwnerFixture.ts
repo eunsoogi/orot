@@ -13,10 +13,15 @@ import {
 } from './dailyReportFailureStageFixtures';
 
 /** Seed the same protected Daily inputs and independently observe reads and ownership. */
-export async function prepareDailyAppleOwnerFixture(database: SqlDatabase) {
+export async function prepareDailyAppleOwnerFixture(
+  database: SqlDatabase,
+  excerptText = {
+    prefix: 'A'.repeat(500),
+    supplement: 'Lab note 2035-01-01T00:00:00+00:00: sodium 139 mmol/L.',
+  },
+) {
   await prepareReportDatabase(database);
-  const prefix = 'A'.repeat(500);
-  const supplement = 'Lab note 2035-01-01T00:00:00+00:00: sodium 139 mmol/L.';
+  const { prefix, supplement } = excerptText;
   const document = syntheticCheckupDocument(
     undefined,
     'Synthetic checkup',

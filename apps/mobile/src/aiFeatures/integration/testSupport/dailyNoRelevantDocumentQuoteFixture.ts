@@ -17,6 +17,10 @@ const completed = {
 
 export const noRelevantQuoteCases = [
   'select existing evidence',
+  'select decorative only',
+  'select skipped decoration',
+  'select decoration and blood pressure',
+  'select decoration with invalid range',
   'cite skipped index in analysis',
   'select skipped index',
   'select foreign index',
@@ -27,6 +31,24 @@ export const noRelevantQuoteCases = [
   'database retired',
   'operation cancelled',
 ] as const;
+
+const dailyQuoteDecorationPrefix = '◇·─ '.repeat(125);
+
+export function dailyQuoteDecorationFixture(
+  mode: (typeof noRelevantQuoteCases)[number],
+) {
+  switch (mode) {
+    case 'select decoration and blood pressure':
+      return {
+        prefix: dailyQuoteDecorationPrefix,
+        supplement: '혈압 122/78 mmHg 기록',
+      };
+    case 'select decorative only':
+    case 'select skipped decoration':
+    case 'select decoration with invalid range':
+      return { prefix: dailyQuoteDecorationPrefix, supplement: '◆ ● □.' };
+  }
+}
 
 /** Script the real owned Apple adapter at its native port without replacing service, evidence or serialization. */
 export function scriptDailyNoRelevantQuote(
@@ -50,6 +72,7 @@ export function scriptDailyNoRelevantQuote(
   const dispatches: string[] = [];
   let databaseCurrent = true;
   let quoteSchema: AppleNativeSchema | undefined;
+  let writerDocumentFact: string | undefined;
   let owned = { observationIndex: -1, documentIndex: -1 };
   const generate = jest
     .spyOn(bridge, 'generate')
@@ -113,6 +136,22 @@ export function scriptDailyNoRelevantQuote(
               ...completed,
               structuredOutput: { ranges: [], excerpt: 'new prose' },
             };
+          if (dailyQuoteDecorationFixture(mode))
+            return {
+              ...completed,
+              structuredOutput: {
+                ranges: [
+                  { start: 0, end: 4 },
+                  {
+                    start: prefix.length,
+                    end:
+                      prefix.length +
+                      supplement.length +
+                      (mode === 'select decoration with invalid range' ? 1 : 0),
+                  },
+                ],
+              },
+            };
           return { ...completed, structuredOutput: { ranges: [] } };
         }
         expect(dispatches).toHaveLength(3);
@@ -120,19 +159,38 @@ export function scriptDailyNoRelevantQuote(
         expect(wire.toolNames).not.toContain(appDataReads.documents);
         expect(wire.nativeToolCalls).toEqual([]);
         expect(wire.nativeToolResults).toEqual([]);
-        expect(wire.prompt).toContain('selectableAsEvidence');
-        expect(wire.prompt).not.toContain(supplement);
+        if (dailyQuoteDecorationFixture(mode)) {
+          const user = request.messages.find(
+            message => message.role === 'user',
+          );
+          if (user?.role !== 'user' || typeof user.content !== 'string')
+            throw new Error('Missing final Daily writer facts.');
+          const { facts } = JSON.parse(user.content) as {
+            facts: { index: number; text: string }[];
+          };
+          const document = facts.find(
+            fact => fact.index === owned.documentIndex,
+          );
+          writerDocumentFact = document?.text;
+        } else {
+          expect(wire.prompt).toContain('selectableAsEvidence');
+          expect(wire.prompt).not.toContain(supplement);
+        }
         expect(wire.prompt).not.toContain(prefix);
         expect(wire.prompt).not.toContain(callbackId);
         return {
           ...completed,
           structuredOutput: {
             indexes: [
-              mode === 'select skipped index'
+              mode === 'select skipped index' ||
+              mode === 'select skipped decoration'
                 ? owned.documentIndex
                 : mode === 'select foreign index'
                   ? 9999
                   : owned.observationIndex,
+              ...(mode === 'select decoration and blood pressure'
+                ? [owned.documentIndex]
+                : []),
             ],
             ...(mode === 'cite skipped index in analysis'
               ? {
@@ -158,5 +216,6 @@ export function scriptDailyNoRelevantQuote(
     dispatches,
     databaseCurrent: () => databaseCurrent,
     quoteSchema: () => quoteSchema,
+    writerDocumentFact: () => writerDocumentFact,
   };
 }
