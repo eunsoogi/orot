@@ -13,6 +13,11 @@ import {
   selectionStore,
 } from '../testSupport/featureServiceFixtures';
 
+import {
+  syntheticPlanCatalog,
+  syntheticPlanCredential,
+} from '../testSupport/syntheticPlanCatalog';
+
 describe('createAiFeatureServices selection and coverage boundaries', () => {
   it('requires an explicit saved AI before opening local records', async () => {
     const loadLocalData = jest.fn(async () => {
@@ -106,6 +111,10 @@ describe('createAiFeatureServices selection and coverage boundaries', () => {
   });
 
   it('binds remote processing and the consent port to the exact saved ChatGPT model', async () => {
+    syntheticPlanCredential();
+    syntheticPlanCatalog('account-1', () => [
+      { slug: 'model-a', displayName: 'Model A' },
+    ]);
     const chatGPTServices: ChatGPTSelectionServices = {
       listAccounts: jest.fn(async () => [
         {

@@ -1,3 +1,4 @@
+import { conversationAssistantTextFormat } from './conversationReportPresentation';
 import { t } from '../i18n';
 import {
   ConversationBubbleCopyHost,
@@ -17,9 +18,7 @@ export function conversationBubbleCopyText(message: DisplayMessage) {
   )
     return undefined;
   const report =
-    message.role === 'assistant' &&
-    !message.incomplete &&
-    !message.directPhotoReply
+    conversationAssistantTextFormat(message) === 'report-capable'
       ? parseConversationReport(content)
       : undefined;
   return report

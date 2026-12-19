@@ -12,6 +12,8 @@ export const reviewedScreenObservers = {
   // Publish scene ownership, lock epochs and window readiness. No window overlays.
   'ios/OrotMobile/AppDelegate.swift': 'lock lock scene scene scene scene',
   'ios/OrotMobile/ConversationExecutionModule.swift': 'bridge bridge lock lock lock scene',
+  // Cancel in-flight protected file reads on lock; leave settled replies unchanged.
+  'ios/OrotMobile/ConversationFilePicker.swift': 'lock',
   'ios/OrotMobile/ConversationNativeSceneOwnership.swift': 'scene scene',
   'ios/OrotMobile/DailyReportPresentationReadiness.swift': 'scene scene scene scene scene scene',
   // Protect active photo file work, cleanup, thumbnail reads and selected-page issuance.
@@ -54,6 +56,12 @@ export const reviewedScreenObservers = {
   'src/aiFeatures/integration/ownedHealthPatternRoute.ts': 'lock phase',
   'src/aiFeatures/integration/useEvidenceSourceDetailRead.ts': 'pending phase',
   'src/healthkit/WorkoutHeartRateAction.tsx': 'lock phase',
+  // Release one deferred read for a committed mirror deletion, only for its current owner.
+  // Without that receipt, returning to the app neither clears nor fetches a chart.
+  'src/healthkit/recordsObservationCommits.ts': 'phase',
+  // Actual protected-data loss retires pending reads and Retry, not settled charts.
+  // Ordinary phase events do not change the chart or start another read.
+  'src/healthkit/useHealthRecordsMonthRead.ts': 'execution',
   'src/healthkit/useRecordsWorkoutMonthHeartRate.ts': 'execution',
   'src/recording/useRecordingTitleEligibility.ts': 'lock phase',
   'src/routes/overview/OverviewOwnedAnalysisRoute.tsx': 'phase',
@@ -113,11 +121,15 @@ export const reviewedScreenObservers = {
   'src/diet/useDietNeighbourPreparation.ts': 'pending',
   'src/diet/useRecentDietDays.ts': 'app',
   'src/ragConversation/useStoredConversationPhoto.ts': 'pending',
+  // Abort only an unfinished read of the currently selected attachment.
+  'src/ragConversation/ConversationLocalFileSources.tsx': 'execution',
   'src/routes/RetainedDietRoot.tsx': 'lock phase',
   // Resume actual commit notifications or unfinished pagination; retain the loaded page.
   'src/generatedReports/useCommittedReportReread.ts': 'lock phase',
   'src/generatedReports/useGeneratedReportAccess.ts': 'lock phase',
   'src/generatedReports/loadReportPresentation.ts': 'pending',
+  // Only the unopened Visit source waits for current access; never reload settled content.
+  'src/generatedReports/loadSavedVisitRecordsSource.ts': 'pending',
   // Revoke only the in-flight system share. Never withdraw the saved list.
   'src/generatedReports/protectedConversationShare.ts': 'lock phase',
   // Finish animation or measure the actual viewport without rerouting or replacing data.

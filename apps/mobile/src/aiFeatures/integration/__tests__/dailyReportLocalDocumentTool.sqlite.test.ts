@@ -87,6 +87,9 @@ test.each([
           throw new Error('Retired synthetic native handoff.');
         const wire = serializeAppleRequest(request);
         expect(wire.nativeResponseSchema?.kind).toBe('object');
+        expect(wire.instructions.includes('Use offered reads only')).toBe(
+          wire.toolNames.length > 0,
+        );
         expect(wire.nativeToolChoice).toBe('auto');
         requests.push(request);
         if (mode === 'health-only') {

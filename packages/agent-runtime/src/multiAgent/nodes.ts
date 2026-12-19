@@ -1,3 +1,4 @@
+import { permitsOwnedConsultedTool } from './ownedInitialConsultedRead';
 import { executionLimit } from './executionLimits';
 import { availableEvidenceTools } from './initialEvidenceSearch';
 import type { JsonObject } from '@orot/model-runtime';
@@ -56,7 +57,9 @@ export function createNodes<TResult>(context: RuntimeContext<TResult>) {
       evidence: context.currentEvidence,
       research: responderResearchAvailability(
         options.execution,
-        availableEvidenceTools(options, state),
+        availableEvidenceTools(options, state).filter((tool) =>
+          permitsOwnedConsultedTool(context, tool),
+        ),
         state,
         revised,
         options.provider.capabilities.toolCalling,

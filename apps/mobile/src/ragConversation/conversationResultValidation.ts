@@ -5,7 +5,11 @@ import type {
   TaskResultValidation,
 } from '@orot/agent-runtime';
 import { t } from '../i18n';
-import { hasUnsupportedClinicalClaim } from './clinicalClaimValidation';
+import {
+  hasUnsupportedClinicalClaim,
+  hasUnsupportedPossibilityClinicalClaim,
+} from './clinicalClaimValidation';
+import { requestsRoutedPossibilityReport } from './structuredPossibilityReport';
 import { renderMixedEvidenceAnswer } from './mixedEvidenceAnswer';
 import { requestsLiteratureExplanation } from './literatureIntent';
 import { isObject } from './taskHistory';
@@ -104,7 +108,11 @@ function validate(
     } as const;
   }
   // A model instruction alone cannot prevent a definitive diagnosis from reaching the user.
-  if (hasUnsupportedClinicalClaim(value.answer, input)) {
+  const clinicalCheck =
+    value.answerKind === 'grounded' && requestsRoutedPossibilityReport(input)
+      ? hasUnsupportedPossibilityClinicalClaim
+      : hasUnsupportedClinicalClaim;
+  if (clinicalCheck(value.answer, input)) {
     return {
       status: 'invalid',
       reason: 'The answer contained a definitive clinical claim.',

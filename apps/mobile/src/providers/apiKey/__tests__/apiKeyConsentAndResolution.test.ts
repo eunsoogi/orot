@@ -9,14 +9,21 @@ import { resolveSelectedAiProvider } from '../../../aiFeatures/integration/provi
 import { settingsConsentRecipient } from '../../../agent/execution/settingsConsentRecipient';
 import { settingsConsentCredential } from '../../../agent/execution/settingsConsentCredential';
 import { apiKeyCredentialMutation } from '../apiKeyCredentialMutation';
-import { syntheticApiHttp } from '../testSupport/syntheticApiHttp';
+import {
+  syntheticAnthropicModel,
+  syntheticApiHttp,
+} from '../testSupport/syntheticApiHttp';
 import type { ProviderSelectionStore } from '../../selection/types';
 
 const [anthropic, gemini] = apiKeyProviders;
 const claudeCatalog = {
   status: 200,
   json: {
-    data: [{ id: 'claude-synthetic', display_name: 'Claude Synthetic' }],
+    data: [
+      syntheticAnthropicModel('claude-synthetic', {
+        display_name: 'Claude Synthetic',
+      }),
+    ],
   },
 };
 const geminiCatalog = {
@@ -24,7 +31,7 @@ const geminiCatalog = {
   json: {
     models: [
       {
-        name: 'models/gemini-synthetic',
+        name: 'models/gemini-4-carbon',
         displayName: 'Gemini Synthetic',
         supportedGenerationMethods: ['generateContent'],
       },
@@ -79,6 +86,7 @@ describe('data-transfer boundaries per API vendor', () => {
     const http = syntheticApiHttp(claudeCatalog);
     const loaded = await loadApiKeySelectionOptions({
       transport: http.transport,
+      explicitRefreshProvider: anthropic!.id,
     });
     expect(loaded.states).toEqual({
       'anthropic-api': { status: 'ready' },
@@ -90,7 +98,7 @@ describe('data-transfer boundaries per API vendor', () => {
       displayName: 'Claude Synthetic',
       privacyBoundary: 'selected-context-remote',
       recipient: 'Anthropic Claude API',
-      catalogGroup: { id: 'anthropic-api', title: 'Claude API' },
+      catalogGroup: { id: 'anthropic-api', title: 'Anthropic API' },
     });
   });
 
@@ -107,6 +115,7 @@ describe('data-transfer boundaries per API vendor', () => {
       (descriptor: NonNullable<typeof anthropic>) =>
         loadApiKeyCatalogOptions(descriptor, {
           transport: syntheticApiHttp(reply).transport,
+          explicitRefreshProvider: descriptor.id,
         });
     const claude = await resolveSelectedAiProvider({
       selectionStore: selectionStore('anthropic-api', 'claude-synthetic'),
@@ -119,14 +128,14 @@ describe('data-transfer boundaries per API vendor', () => {
       remoteProcessing: true,
     });
     const google = await resolveSelectedAiProvider({
-      selectionStore: selectionStore('gemini-api', 'gemini-synthetic'),
+      selectionStore: selectionStore('gemini-api', 'gemini-4-carbon'),
       loadApiKeyOptions: loadFor(geminiCatalog),
     });
     expect(google).toMatchObject({
       status: 'ready',
       recipient: 'Google Gemini API',
     });
-    // A model missing from the catalog or a failed catalog is unavailable, not replaced.
+    // A removed option never substitutes; a failed refresh keeps the last successful same-account result.
     expect(
       await resolveSelectedAiProvider({
         selectionStore: selectionStore('anthropic-api', 'claude-removed'),
@@ -135,9 +144,17 @@ describe('data-transfer boundaries per API vendor', () => {
     ).toEqual({ status: 'unavailable' });
     expect(
       await resolveSelectedAiProvider({
-        selectionStore: selectionStore('gemini-api', 'gemini-synthetic'),
-        loadApiKeyOptions: loadFor({ status: 401, json: {} }),
+        selectionStore: selectionStore('gemini-api', 'gemini-4-carbon'),
+        loadApiKeyOptions: loadFor({ status: 503, json: {} }),
       }),
+    ).toMatchObject({ status: 'ready', modelId: 'gemini-4-carbon' });
+    await apiKeyCredentialStore(gemini!).saveKey('synthetic-key-rotated');
+    expect(
+      await resolveSelectedAiProvider(
+        { selectionStore: selectionStore('gemini-api', 'gemini-4-carbon') },
+        undefined,
+        'conversation-text',
+      ),
     ).toEqual({ status: 'unavailable' });
   });
 
@@ -148,6 +165,7 @@ describe('data-transfer boundaries per API vendor', () => {
     const { options } = await loadApiKeySelectionOptions({
       providers: [gemini!],
       transport: http.transport,
+      explicitRefreshProvider: gemini!.id,
     });
     await store.saveKey('synthetic-gemini-key-2');
     const result = await options[0]!.provider.generate({

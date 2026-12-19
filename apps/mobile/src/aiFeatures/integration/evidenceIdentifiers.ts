@@ -77,14 +77,17 @@ export class LocalEvidenceIdentifiers {
     ];
   }
 
-  redact(value: string, replacement?: string): string {
+  redact(value: string, replacement?: string, noteMatch?: () => void): string {
     // Replace long IDs first so a prefix ID cannot expose the rest of another identifier.
     return [...this.sensitive.entries()]
       .sort(([left], [right]) => right.length - left.length)
-      .reduce(
-        (text, [identifier, alias]) =>
-          text.split(identifier).join(replacement ?? alias),
-        value,
-      );
+      .reduce((text, [identifier, alias]) => {
+        const parts = text.split(identifier);
+        if (parts.length === 1) return text;
+        // A raw identifier can equal its assigned alias even though the
+        // callback's replacement choice would change the text.
+        noteMatch?.();
+        return parts.join(replacement ?? alias);
+      }, value);
   }
 }

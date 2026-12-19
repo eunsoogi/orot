@@ -85,7 +85,7 @@ const days = {
 };
 
 test.each(Object.keys(days) as (keyof typeof days)[])(
-  'owner pattern leads with the judgement and ties actions to records (%s)',
+  'owner pattern cites exact comparisons and keeps only meaningful actions (%s)',
   async day => {
     const native = calendarFixture();
     native.revoke();
@@ -120,49 +120,37 @@ test.each(Object.keys(days) as (keyof typeof days)[])(
         generated
           .filter(item => item.focus === focus)
           .map(item => item.sourceReferences.map(ref => ref.recordId));
-      // In-range blood pressure is judged once in the lead, never restated.
-      expect(
-        generated
-          .filter(item => item.focus === 'similar')
-          .map(item => item.text),
-      ).toEqual(
-        day === 'quiet'
-          ? []
-          : [
-              '혈압 기록은 최근 같은 출처의 관측 범위 안이라 평소 흐름과 비슷해 보여요.',
-            ],
-      );
-      expect(all).not.toMatch(/122|78 mmHg|mmHg/);
-      expect(all.match(/혈압/g)).toHaveLength(2); // One comparison and one evidence-tied action.
-      // No internal source wording; heart rate and sleep carry a meaning.
-      expect(all).not.toMatch(/출처 1|UTC|보고서 구간/);
-      expect(all).toContain('64~92 회/분 범위였어요.');
+      // Same-source comparisons carry the actual day medians, without
+      // claiming medical normality or inventing a paired cuff result.
+      expect(all).toContain('수축기 혈압 중앙값(122 mmHg)');
+      expect(all).toContain('이완기 혈압 중앙값(78 mmHg)');
+      expect(all).not.toMatch(/64~92 회\/분|출처 1|UTC|보고서 구간/);
       expect(all).toContain('4시간 12분이에요.');
+      expect(ids('observation')).toEqual([['sleep']]);
       expect(all).not.toMatch(
-        /쉬는 중인지|수면으로 기록된 구간만|실제보다 짧게/,
+        /진료 일정|비슷한 시간에 같은 기기로|정상이에요|건강해요|용량을 늘|용량을 줄/,
       );
-      expect(ids('observation')).toEqual([['hr-1', 'hr-2'], ['sleep']]);
-      // Actions: 1-3, tied to same-day records, no visit or dose boilerplate.
-      const follow = ids('follow_up');
-      expect(follow.length).toBeGreaterThanOrEqual(1);
-      expect(follow.length).toBeLessThanOrEqual(3);
-      const actions = texts.slice(-follow.length).join(' ');
-      expect(actions).not.toMatch(/진료 일정|상담 시|처방/);
-      expect(all).not.toMatch(/정상이에요|건강해요|용량을 늘|용량을 줄/);
       if (day === 'quiet') {
-        expect(texts[0]).toMatch(
-          /^확인한 기록에서 먼저 살펴볼 변화는 찾지 못했어요\. 오늘 혈압 기록은 .+평소 흐름과 비슷해 보여요\.$/,
-        );
         expect(ids('takeaway')[0]).toEqual(
           expect.arrayContaining(['sys-0', 'dia-0']),
         );
-        expect(follow).toEqual([expect.arrayContaining(['sys-0', 'dia-0'])]);
-        expect(texts.at(-1)).toContain('같은 기기로 혈압 측정을 기록');
-        expect(actions).not.toContain('복약');
+        expect(ids('similar')).toEqual([]);
+        expect(ids('follow_up')).toEqual([]);
       } else {
         expect(texts[0]).toContain('누락 또는 건너뜀');
-        expect(follow[0]).toContain('dose');
-        expect(texts.at(-follow.length)).toContain('복용 여부를 기록');
+        const siblings = ids('similar');
+        expect(siblings).toHaveLength(2);
+        expect(siblings.find(refs => refs.includes('sys-0'))).not.toContain(
+          'dia-0',
+        );
+        expect(siblings.find(refs => refs.includes('dia-0'))).not.toContain(
+          'sys-0',
+        );
+        expect(siblings.flat()).toEqual(
+          expect.arrayContaining(['sys-0', 'dia-0']),
+        );
+        expect(ids('follow_up')).toEqual([expect.arrayContaining(['dose'])]);
+        expect(texts.at(-1)).toContain('복용 여부를 기록');
       }
       const transcript = conversationDailyReportText(reopened);
       const positions = texts.map(text => transcript.indexOf(text));

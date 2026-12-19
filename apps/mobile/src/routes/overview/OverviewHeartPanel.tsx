@@ -1,3 +1,4 @@
+import { OverviewWidgetReorderHeader } from './OverviewWidgetReorderGrip';
 import type { HealthMetricReadState } from '../../healthkit/healthMetricReadOwner';
 import { useStartupOverviewGroupReceipt } from '../../appEntry/StartupOverviewViewReceipts';
 import { useIsFocused } from '@react-navigation/native';
@@ -148,11 +149,13 @@ export function OverviewHeartPanel({
       ]}
       testID="overview-heart-panel"
     >
-      <View style={styles.heading}>
-        <Text accessibilityRole="header" style={overview.widgetTitle}>
-          {t('overview.heartPanel')}
-        </Text>
-      </View>
+      <OverviewWidgetReorderHeader>
+        <View style={styles.heading}>
+          <Text accessibilityRole="header" style={overview.widgetTitle}>
+            {t('overview.heartPanel')}
+          </Text>
+        </View>
+      </OverviewWidgetReorderHeader>
       {allFailed ? (
         <OverviewMetricStatus
           metric="heartRate"

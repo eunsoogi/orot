@@ -2,16 +2,21 @@ import {
   visitTaskBudget,
   visitQuestionPromptFor,
 } from './compactVisitQuestionPrompt';
-import { bindScopedAppReads } from '../../aiFeatures/integration/scopedAppReads';
-import type { ExecutionConsentPort } from '@orot/agent-runtime';
+import { reportNativeContext } from '../../providers/reportNativeContext';
+import {
+  visitQuestionProviderUnavailable,
+  visitQuestionRecipientRequired,
+} from './visitQuestionProviderFailure';
 import { visitBaseConsentScope } from '../execution/inferenceConsentScopes';
 import { withMealRecordScope } from '../execution/conversationSettingsPermissions';
-import { runMultiAgentWorkflow } from '@orot/agent-runtime';
-import type {
-  MultiAgentWorkflowOptions,
-  OutboundProcessingRequest,
-  EvidenceSearchTool,
-  EvidenceItem,
+import * as directVisit from './directOverviewVisitEvidence';
+import {
+  bindNativeReportContext,
+  type ExecutionConsentPort,
+  type MultiAgentWorkflowOptions,
+  type OutboundProcessingRequest,
+  type EvidenceSearchTool,
+  type EvidenceItem,
 } from '@orot/agent-runtime';
 import type { AiWorkflowObserver } from '../workflowActivity';
 import { createExecutionConsentRegistry } from '../execution/consentRegistry';
@@ -21,13 +26,14 @@ import type {
 } from '../../providers/selection/types';
 import { resolveProviderSelection } from '../../providers/selection/providerSelection';
 import { visitRecommendationRequirements } from '../../providers/selection/options';
-import { t } from '../../i18n';
 import { createVisitQuestionEvidenceAliases } from './evidenceAliases';
 import { createVisitQuestionEvidenceSearchTools } from './evidenceTools';
 import type { VisitQuestionContextResult } from './evidenceService';
-import { createVisitQuestionTaskResponder } from './taskContract';
-import type { VisitQuestionTaskResult } from './taskContract';
-import type { VisitQuestionEvidenceItem } from './taskContract';
+import {
+  createVisitQuestionTaskResponder,
+  type VisitQuestionTaskResult,
+  type VisitQuestionEvidenceItem,
+} from './taskContract';
 import { createVisitToolEventMapper } from './workflowToolEvents';
 import { createQuestionIdentity } from '../../nextVisitQuestions/questionIdentity';
 import { mapVisitQuestionWorkflowResult } from './workflowResults';
@@ -37,18 +43,17 @@ import {
   reportWorkflowOutcome,
 } from '../../providers/diagnostics';
 import { taggedVisitPeriodTool } from './taggedVisitPeriodTool';
-import { createOverviewVisitRecovery } from './overviewVisitRecovery';
+import { createOverviewVisitRecovery as visitRecovery } from './overviewVisitRecovery';
 import { visitNativeToolDenialObserver } from './visitNativeToolDenialObserver';
-type ReadyContext = Extract<VisitQuestionContextResult, { status: 'ready' }>;
-/** Runs visit preparation through the shared handoff; consent precedes each remote payload. */
 export async function runVisitQuestionWorkflow(input: {
-  readonly prepared: ReadyContext;
+  readonly prepared: Extract<VisitQuestionContextResult, { status: 'ready' }>;
   readonly request?: string;
   readonly directOverview?: boolean;
   readonly generatedTools?: readonly EvidenceSearchTool[];
   readonly selection: ProviderSelection | null;
   readonly providerOptions: readonly ProviderSelectionOption[];
   readonly recipient?: string;
+  readonly nativeReportContext?: ReturnType<typeof reportNativeContext>;
   readonly consent?: ExecutionConsentPort;
   readonly confirmConsent?: (
     request: OutboundProcessingRequest,
@@ -60,7 +65,6 @@ export async function runVisitQuestionWorkflow(input: {
     validate: (signal: AbortSignal) => Promise<boolean>,
   ) => EvidenceItem;
   readonly reservedPublicSearchCall?: boolean;
-  /** Its Conversation period tool may send meal text under the meal row. */
   readonly includesMeals?: boolean;
 }) {
   if (!input.selection)
@@ -75,37 +79,25 @@ export async function runVisitQuestionWorkflow(input: {
     input.providerOptions,
     visitRecommendationRequirements,
   );
-  if (!resolution.ok) {
-    if (resolution.reason === 'provider-unavailable') {
-      return {
-        status: 'provider_unavailable',
-        message:
-          resolution.message ??
-          t('visitQuestions.workflow.providerUnavailable'),
-      } as const;
-    }
+  if (!resolution.ok || !selectedOption) {
+    if (!resolution.ok && resolution.reason === 'provider-unavailable')
+      return visitQuestionProviderUnavailable(resolution.message);
     return { status: 'provider_selection_required' } as const;
   }
-  if (!selectedOption)
-    return { status: 'provider_selection_required' } as const;
   const remoteProcessing =
     selectedOption.privacyBoundary === 'selected-context-remote';
   const requestedRecipient = input.recipient?.trim();
   if (
     remoteProcessing &&
     (!requestedRecipient || requestedRecipient.length > 256)
-  ) {
-    return {
-      status: 'consent_required',
-      message: t('visitQuestions.workflow.consent.accountRequired'),
-    } as const;
-  }
+  )
+    return visitQuestionRecipientRequired();
   const recipient = remoteProcessing ? (requestedRecipient ?? '') : 'on-device';
   const budget = visitTaskBudget(selectedOption);
-  const overview = createOverviewVisitRecovery(input.directOverview === true);
-  const aliases = createVisitQuestionEvidenceAliases(
-    input.prepared.evidence.batch,
-  );
+  const { provider } = resolution;
+  const overview = visitRecovery(input, remoteProcessing, provider);
+  const { evidence } = input.prepared;
+  const aliases = createVisitQuestionEvidenceAliases(evidence.batch);
   const periodContent = new Map<string, string>();
   const mapToolEvent = input.registerToolSource
     ? createVisitToolEventMapper({
@@ -114,31 +106,30 @@ export async function runVisitQuestionWorkflow(input: {
         revalidate: references => input.prepared.revalidateEvidence(references),
       })
     : undefined;
-  const guidedTools =
-    resolution.provider.capabilities.nativeVisitToolGuidance === true;
-  const healthContext = input.prepared.healthContextTool;
-  const tools = createVisitQuestionEvidenceSearchTools({
-    aliases,
-    searchEvidence: (query, maxEvidenceItems, sourceKind, signal, runtime) =>
-      input.prepared.searchEvidence(
-        query,
-        maxEvidenceItems,
-        sourceKind,
-        signal,
-        runtime,
-      ),
-    initialEvidenceCount: aliases.batch.items.length,
-    nativeQueryGuidance:
-      guidedTools && selectedOption.provider.capabilities.toolCalling === true,
-    maxEvidenceItems: budget.maxEvidenceItems,
-    // Local Foundation Models cannot generate the guided ISO regex. Keep strict local parsing.
-    healthContextTool: guidedTools
-      ? taggedVisitPeriodTool(healthContext, !remoteProcessing)
-      : healthContext,
-    generatedTools: input.generatedTools,
-    notePeriodEvidence: item =>
-      periodContent.set(item.evidenceId, item.content),
-  });
+  const guidedTools = provider.capabilities.nativeVisitToolGuidance === true;
+  const buildTools = (healthContext: EvidenceSearchTool | undefined) =>
+    createVisitQuestionEvidenceSearchTools({
+      aliases,
+      searchEvidence: (query, maxEvidenceItems, sourceKind, signal, runtime) =>
+        input.prepared.searchEvidence(
+          query,
+          maxEvidenceItems,
+          sourceKind,
+          signal,
+          runtime,
+        ),
+      initialEvidenceCount: aliases.batch.items.length,
+      nativeQueryGuidance:
+        guidedTools &&
+        selectedOption.provider.capabilities.toolCalling === true,
+      maxEvidenceItems: budget.maxEvidenceItems,
+      healthContextTool: guidedTools
+        ? taggedVisitPeriodTool(healthContext, !remoteProcessing)
+        : healthContext,
+      generatedTools: input.generatedTools,
+      notePeriodEvidence: item =>
+        periodContent.set(item.evidenceId, item.content),
+    });
   const operationRunId = createQuestionIdentity();
   const legacyConsent = createExecutionConsentRegistry(
     input.confirmConsent ?? (async () => false),
@@ -150,7 +141,6 @@ export async function runVisitQuestionWorkflow(input: {
       modelId: input.selection.modelId,
       recipient: recipient!,
       remoteProcessing,
-      // Meal text moves the request to the exact meal row of the visit scope.
       consentScope: withMealRecordScope(
         visitBaseConsentScope(
           input.generatedTools?.some(
@@ -172,7 +162,7 @@ export async function runVisitQuestionWorkflow(input: {
       },
       budget,
     },
-    provider: resolution.provider,
+    provider,
     onModelStage: (stage, event) => providerDiagnostic('visit', stage, event),
     onNativeToolDenial: guidedTools
       ? visitNativeToolDenialObserver()
@@ -183,15 +173,16 @@ export async function runVisitQuestionWorkflow(input: {
     context: input.prepared.appointmentContext,
     task: overview.task(
       visitQuestionPromptFor(
-        createVisitQuestionTaskResponder(),
+        createVisitQuestionTaskResponder(aliases.originalOf),
         budget,
         resolution.provider.capabilities,
         item => periodContent.get(item.evidenceId) === item.content,
         Boolean(input.generatedTools?.length),
+        !remoteProcessing ? 'local' : guidedTools ? 'legacy' : 'api',
       ),
     ),
     initialEvidence: aliases.batch,
-    tools,
+    tools: buildTools(input.prepared.healthContextTool),
     ...(input.prepared.store ? { store: input.prepared.store } : {}),
     consent: input.consent ?? legacyConsent,
     async revalidateEvidence(references, signal) {
@@ -207,10 +198,14 @@ export async function runVisitQuestionWorkflow(input: {
         : input.prepared.revalidateEvidence(current, { allowEmpty: true });
     },
   };
+  const nativeReport =
+    input.nativeReportContext ?? reportNativeContext(selectedOption);
+  if (nativeReport) bindNativeReportContext(options.execution, nativeReport);
   try {
     providerDiagnostic('visit', 'workflow', 'started');
-    const result = await runMultiAgentWorkflow(
-      { ...options, tools: bindScopedAppReads(options) },
+    const run = await directVisit.runVisitWithDirectEvidence(
+      options,
+      directVisit.overviewVisitPrefetch(input, buildTools, remoteProcessing),
       {
         ...(input.signal ? { signal: input.signal } : {}),
         ...(input.observer?.onProgress
@@ -219,27 +214,33 @@ export async function runVisitQuestionWorkflow(input: {
         ...(input.observer?.onTaskStreamEvent
           ? { onTaskStreamEvent: input.observer.onTaskStreamEvent }
           : {}),
-        onToolEvent: event => {
-          overview.observe(event);
+        onToolEvent: overview.observe(event =>
           input.observer?.onToolEvent?.(
             mapToolEvent ? mapToolEvent(event) : event,
-          );
-        },
+          ),
+        ),
       },
     );
+    if (run.kind === 'early') return run.early;
+    if (run.kind === 'stale')
+      return directVisit.staleVisitPrefetch(evidence.memoryStatus);
+    const { result } = run;
     reportWorkflowOutcome(
       'visit',
       result.status,
       'providerErrorCode' in result ? result.providerErrorCode : undefined,
       'reason' in result ? result.reason : undefined,
     );
-    const empty = overview.empty(result);
-    if (empty) return empty;
-    return await mapVisitQuestionWorkflowResult({
-      result,
-      aliases,
-      prepared: input.prepared,
-    });
+    return (
+      overview.empty(result) ??
+      (await mapVisitQuestionWorkflowResult({
+        result,
+        aliases,
+        prepared: input.prepared,
+        presetRequest: input.directOverview ? input.request : undefined,
+        remoteProcessing,
+      }))
+    );
   } catch (error) {
     reportProviderException('visit', error);
     throw error;

@@ -91,6 +91,39 @@ export function settingsCatalogFixture() {
       revision,
       ids: ['gpt-live-1.1', 'gpt-6-sol', 'gpt-6-luna'],
     }));
+  let observed: { epoch: string; revision: number; ids: string[] } | undefined;
+  jest
+    .mocked(voiceSettingsStore.refreshMenuResponsesCatalog)
+    .mockImplementation(async (signal, current) => {
+      const owner = epoch;
+      const list = await voiceSettingsStore.discoverModels(signal);
+      if (
+        signal.aborted ||
+        !current() ||
+        owner !== epoch ||
+        list.revision !== revision
+      )
+        throw new Error('Synthetic catalog retired');
+      observed = { ...list, epoch };
+      return list;
+    });
+  jest
+    .mocked(voiceSettingsStore.loadMenuResponsesCatalogProof)
+    .mockImplementation(async expected => {
+      const record = observed;
+      const owns = () =>
+        record !== undefined &&
+        observed === record &&
+        record.epoch === epoch &&
+        record.revision === revision &&
+        expected === revision;
+      if (!record || !owns()) return;
+      return {
+        ids: record.ids,
+        isCurrent: id => owns() && record.ids.includes(id),
+        shutdownDate: () => undefined,
+      };
+    });
   jest.mocked(calendarModelStore.load).mockResolvedValue({
     providerId: 'openai-api-decisions',
     modelId: 'gpt-6-luna',

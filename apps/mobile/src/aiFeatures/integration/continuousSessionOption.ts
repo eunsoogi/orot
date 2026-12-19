@@ -1,3 +1,4 @@
+import { apiOptionOwner } from '../../providers/apiKey/apiKeySelectionOptions';
 import { selectedChatGPTAccountId } from './savedChatGPTModelLabel';
 import { isOnDeviceAppDataProvider } from '../../agent/execution/appDataModelAllowlist';
 import { warmNativeChatGPTSelection } from './warmNativeChatGPTSelection';
@@ -9,12 +10,16 @@ import { createConversationDurableIdentity } from '../../ragConversation/convers
 
 /** Reuse the validated saved selection, not a label, refresh counter, credential or health payload. */
 export function continuousSessionOption(
-  selectedAi: (() => Promise<ReturnType<typeof requireSelectedAi>>) | undefined,
+  selectedAi:
+    | ((signal: AbortSignal) => Promise<ReturnType<typeof requireSelectedAi>>)
+    | undefined,
   openStorage: ReturnType<typeof createConversationSessionStorage>,
   captureSelectionWitness?: ConversationSessionOptionInput['captureSelectionWitness'],
+  reportSelected?: ConversationSessionOptionInput['selectRetainedSession'],
 ): Pick<
   ConversationSessionOptions,
   | 'continuousSession'
+  | 'continuousReportSession'
   | 'prepareWarmSend'
   | 'prepareLocalReportModel'
   | 'captureWarmExecution'
@@ -28,6 +33,44 @@ export function continuousSessionOption(
       >
     | undefined;
   let templateSelection: (() => boolean) | null = null;
+  const loadSession = async (
+    signal: AbortSignal,
+    select: NonNullable<typeof selectedAi>,
+    report = false,
+  ) => {
+    previous = undefined;
+    templateSelection = null;
+    const witness = captureSelectionWitness?.();
+    const selected = await select(signal);
+    const metadata = report ? apiOptionOwner(selected.option) : undefined;
+    const check = () => {
+      if (signal.aborted || metadata?.isCurrent() === false)
+        throw new Error('Conversation selection cancelled.');
+    };
+    check();
+    const model = {
+      providerId: selected.provider.id,
+      modelId: selected.modelId,
+    };
+    const storage = await openStorage();
+    check();
+    const lease = await storage.continuousSession(
+      { providerId: selected.provider.id, modelId: selected.modelId },
+      createConversationDurableIdentity(),
+      new Date().toISOString(),
+      signal,
+    );
+    check();
+    const current = witness?.(model.providerId);
+    // A foreground template can prove a strict native selection without
+    // admitting that provider to warm sends, restoration, or saved retries.
+    templateSelection = witness?.(model.providerId, 'template') ?? null;
+    return (previous = {
+      ...lease,
+      model,
+      ...(current ? { selectionCurrent: current } : {}),
+    });
+  };
   return {
     async prepareSavedHistoryRetry(lease, signal) {
       const target = previous;
@@ -112,33 +155,10 @@ export function continuousSessionOption(
     },
     prepareWarmSend: (lease, signal) =>
       warmNativeChatGPTSelection(previous, lease, signal, openStorage),
-    continuousSession: async signal => {
-      previous = undefined;
-      templateSelection = null;
-      const witness = captureSelectionWitness?.();
-      const selected = await selectedAi();
-      if (signal.aborted) throw new Error('Conversation selection cancelled.');
-      const model = {
-        providerId: selected.provider.id,
-        modelId: selected.modelId,
-      };
-      const lease = await (
-        await openStorage()
-      ).continuousSession(
-        { providerId: selected.provider.id, modelId: selected.modelId },
-        createConversationDurableIdentity(),
-        new Date().toISOString(),
-        signal,
-      );
-      const current = witness?.(model.providerId);
-      // A foreground template can prove a strict native selection without
-      // admitting that provider to warm sends, restoration, or saved retries.
-      templateSelection = witness?.(model.providerId, 'template') ?? null;
-      return (previous = {
-        ...lease,
-        model,
-        ...(current ? { selectionCurrent: current } : {}),
-      });
-    },
+    continuousSession: signal => loadSession(signal, selectedAi),
+    ...(reportSelected && {
+      continuousReportSession: (signal: AbortSignal) =>
+        loadSession(signal, reportSelected, true),
+    }),
   };
 }

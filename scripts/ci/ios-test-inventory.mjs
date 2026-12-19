@@ -39,21 +39,26 @@ export const backupTests = [
   'OrotUITests/BackupPersistenceUITests/testSeedAppContainerSnapshot',
   'OrotUITests/BackupPersistenceUITests/testRecoverAppContainerSnapshot',
 ];
-export const healthImportTests = [
-  'OrotUITests/HealthImportUITests/testSyntheticBloodPressurePersistsAndReplaysAfterProcessRestart',
-  'OrotUITests/HealthImportUITests/testCommonObservationsUseEncryptedStorageAndIdempotentReplay',
-  'OrotUITests/HealthImportUITests/testWorkoutHeartRateChartReportsLinkedRangesSingletonsAndMissingDays',
-  'OrotUITests/HealthImportUITests/testRecordsWorkoutNativeDeadlineRequiresExplicitRetry',
-  'OrotUITests/UnifiedImportUITests/testSyntheticConsentMeasurementsAndExplicitCalendarConfirmation',
-  'OrotUITests/UnifiedImportUITests/testCancellationPreventsQueriesAndPersistenceBeforeSameSelectionRetry',
-  // Real document-picker journeys run in both the Debug import suite and Release fixture suite.
+const medicalDocumentPickerJourneys = [
   'OrotUITests/MedicalDocumentImportJourneyUITests/testTextBasedPdfCanBeReviewedSavedAndOpenedWithProvenance',
+  'OrotUITests/MedicalDocumentImportJourneyUITests/testPlainTextOriginalCanPageAndCloseWithoutPdfCounter',
   'OrotUITests/MedicalDocumentImportJourneyUITests/testDuplicateImportKeepsSavedOriginalAndProvenance',
   'OrotUITests/MedicalDocumentImportJourneyUITests/testScannedPdfIsRejectedWithoutSavingSource',
   'OrotUITests/MedicalDocumentPhotoJourneyUITests/testSelectedPhotoSavesAndSurvivesRelaunch',
   'OrotUITests/MedicalDocumentPickerRecoveryUITests/testPhotoPickerCancelRestoresInteraction',
   'OrotUITests/MedicalDocumentPickerRecoveryUITests/testPhotoPickerGestureDismissalRestoresInteraction',
   'OrotUITests/MedicalDocumentPickerRecoveryUITests/testPhotoPickerRecoversAfterBackgroundAndForeground',
+];
+export const healthImportTests = [
+  'OrotUITests/HealthImportUITests/testSyntheticBloodPressurePersistsAndReplaysAfterProcessRestart',
+  'OrotUITests/HealthImportUITests/testCommonObservationsUseEncryptedStorageAndIdempotentReplay',
+  'OrotUITests/HealthImportUITests/testWorkoutHeartRateChartReportsLinkedRangesSingletonsAndMissingDays',
+  'OrotUITests/HealthImportUITests/testRecordsWorkoutNativeDeadlineRequiresExplicitRetry',
+  'OrotUITests/HealthImportUITests/testRecordsOwnedChartRetryAndDisplaySurviveAppSwitch',
+  'OrotUITests/UnifiedImportUITests/testSyntheticConsentMeasurementsAndExplicitCalendarConfirmation',
+  'OrotUITests/UnifiedImportUITests/testCancellationPreventsQueriesAndPersistenceBeforeSameSelectionRetry',
+  // Real document-picker journeys run in both the Debug import suite and Release fixture suite.
+  ...medicalDocumentPickerJourneys,
 ];
 export const localModelTests = [
   'OrotIntegrationTests/LocalModelIntegrationTests/testFreshE5RetrievalMeasurementsAndInferenceCancellation',
@@ -160,15 +165,8 @@ export const fixtureTests = [
   'OrotUITests/ManualHistoryUITests/testUnknownDateAndConfirmedLineageDeletionSurviveProcessRestart',
   'OrotUITests/ManualHistoryUITests/testUnsavedDraftRequiresConfirmationBeforeLeavingManualHistory',
   'OrotUITests/ManualHistoryUITests/testHistoryAndMemorySlowSwipeReverseAndConfirmedDeletion',
-  'OrotUITests/MedicalDocumentImportJourneyUITests/testTextBasedPdfCanBeReviewedSavedAndOpenedWithProvenance',
-  'OrotUITests/MedicalDocumentImportJourneyUITests/testDuplicateImportKeepsSavedOriginalAndProvenance',
-  'OrotUITests/MedicalDocumentImportJourneyUITests/testScannedPdfIsRejectedWithoutSavingSource',
-  'OrotUITests/MedicalDocumentPhotoJourneyUITests/testSelectedPhotoSavesAndSurvivesRelaunch',
-  'OrotUITests/MedicalDocumentPickerRecoveryUITests/testPhotoPickerCancelRestoresInteraction',
-  'OrotUITests/MedicalDocumentPickerRecoveryUITests/testPhotoPickerGestureDismissalRestoresInteraction',
-  'OrotUITests/MedicalDocumentPickerRecoveryUITests/testPhotoPickerRecoversAfterBackgroundAndForeground',
+  ...medicalDocumentPickerJourneys,
 ];
-
 /** Execution and result verification consume the same exact list, so unselected tests cannot silently disappear. */
 export function iosTestInventory(profile, suite = 'all') {
   const spec = iosTestConfig(profile);

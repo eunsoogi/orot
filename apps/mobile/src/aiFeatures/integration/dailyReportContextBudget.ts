@@ -1,33 +1,47 @@
+import { selectedAppleReportContext } from './selectedAppleReportContext';
+import { reportOutputLengthProvider } from '../../providers/reportOutputLengthProvider';
 import {
   analysisContextWindow,
   ANALYSIS_RESPONSE_RESERVE,
   AnalysisContextBudgetError,
+  fitsProviderReportInput,
   fitsRoutedAnalysisContext,
   invokeProductionRequest,
 } from '@orot/agent-runtime';
-import type {
-  LanguageModelProvider,
-  LanguageModelRequest,
+import {
+  externalReportOutputControls,
+  supportsProviderDefaultReportOutput,
+  type ExternalReportOutputControls,
+  type LanguageModelProvider,
+  type LanguageModelRequest,
 } from '@orot/model-runtime';
 
-/** Set an output ceiling only on transports declaring this standard control. */
-export function dailyAnalysisRequest(
-  request: LanguageModelRequest,
-  provider: LanguageModelProvider,
-): LanguageModelRequest {
+/** Use only the exact selected provider policy; retain other adapters' controls. */
+export function dailyReportOutputControls(
+  selected: AnalysisSelection,
+): ExternalReportOutputControls {
+  if (selectedAppleReportContext(selected)) return {};
+  const { provider, modelId, remoteProcessing } = selected;
+  if (remoteProcessing && supportsProviderDefaultReportOutput(provider))
+    return externalReportOutputControls(provider, modelId);
   return provider.capabilities.requestControls?.includes('maxOutputTokens')
-    ? { ...request, maxOutputTokens: ANALYSIS_RESPONSE_RESERVE }
-    : request;
+    ? { maxOutputTokens: ANALYSIS_RESPONSE_RESERVE }
+    : {};
 }
 
-type AnalysisSelection = {
-  readonly provider: LanguageModelProvider;
-  readonly option: {
-    readonly contextWindowTokens?: number;
-    readonly nativeContextAdmission?: true;
-  };
-  readonly remoteProcessing: boolean;
-};
+export function dailyAnalysisRequest(
+  request: LanguageModelRequest,
+  controls: Pick<LanguageModelRequest, 'maxOutputTokens'>,
+): LanguageModelRequest {
+  return controls.maxOutputTokens === undefined
+    ? request
+    : { ...request, maxOutputTokens: controls.maxOutputTokens };
+}
+
+type AnalysisSelection = Extract<
+  import('./provider').SelectedAiResolution,
+  { status: 'ready' }
+>;
 
 /** Only a verified local selection may defer admission to the in-process SDK. */
 export function dailyNativeContextWindow(selected: AnalysisSelection) {
@@ -47,12 +61,33 @@ export function fitsDailyAnalysisContext(
   request: LanguageModelRequest,
   selected: AnalysisSelection,
 ): boolean {
-  if (dailyNativeContextWindow(selected) !== undefined) return true;
-  return fitsRoutedAnalysisContext(
-    request,
-    selected.remoteProcessing,
-    selected.provider.capabilities.contextWindowTokens,
-    selected.option.contextWindowTokens,
+  if (
+    selectedAppleReportContext(selected) ||
+    dailyNativeContextWindow(selected) !== undefined
+  )
+    return true;
+  const reportInput =
+    selected.remoteProcessing &&
+    selected.provider.id === selected.selection.providerId &&
+    selected.modelId === selected.selection.modelId &&
+    selected.provider === selected.option.provider &&
+    selected.modelId === selected.option.modelId
+      ? fitsProviderReportInput(
+          request,
+          selected.provider,
+          selected.modelId,
+          selected.option.contextWindowTokens,
+          true,
+        )
+      : undefined;
+  return (
+    reportInput ??
+    fitsRoutedAnalysisContext(
+      request,
+      selected.remoteProcessing,
+      selected.provider.capabilities.contextWindowTokens,
+      selected.option.contextWindowTokens,
+    )
   );
 }
 
@@ -64,15 +99,20 @@ export function assertDailyAnalysisContext(
     throw new AnalysisContextBudgetError();
 }
 
-/** Keep typed app and SDK context refusals separate from generic provider failures. */
-export function isDailyContextFailure(error: unknown) {
-  return (
-    error instanceof AnalysisContextBudgetError ||
-    (typeof error === 'object' &&
-      error !== null &&
-      'code' in error &&
-      error.code === 'context_limit')
-  );
+/** Only a later app budget refusal changes the stage token, not the outcome. */
+export class DailyReadContinuationBudgetError extends AnalysisContextBudgetError {}
+
+export function dailyReportBudgetBoundary(error: unknown) {
+  if (error instanceof DailyReadContinuationBudgetError) return 'continuation';
+  if (error instanceof AnalysisContextBudgetError) return 'admission';
+  if (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    error.code === 'context_limit'
+  )
+    return 'provider_context';
+  return undefined;
 }
 
 /** Carry private execution metadata without changing the model request consent snapshot. */
@@ -83,13 +123,15 @@ export function invokeDailyAnalysis(
   selected: AnalysisSelection,
 ) {
   return invokeProductionRequest(
-    provider,
+    reportOutputLengthProvider(provider, selected.remoteProcessing === true),
     request,
     signal,
     Boolean(provider.capabilities.streaming && provider.stream),
     undefined,
     undefined,
     undefined,
-    dailyNativeContextWindow(selected),
+    selectedAppleReportContext(selected)
+      ? undefined
+      : dailyNativeContextWindow(selected),
   );
 }

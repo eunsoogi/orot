@@ -7,6 +7,11 @@ import {
   type ResolveConversationModelDisplay,
 } from '../provider';
 
+import {
+  syntheticPlanCatalog,
+  syntheticPlanCredential,
+} from '../testSupport/syntheticPlanCatalog';
+
 test('an inconclusive catalog does not leave a stale unavailable warning when the same model can later resolve', async () => {
   const account = {
     issuedClientID: 'synthetic-account',
@@ -18,18 +23,13 @@ test('an inconclusive catalog does not leave a stale unavailable warning when th
     slug: 'synthetic-model',
     displayName: 'Synthetic current model',
   };
-  const listModels = jest
-    .fn<ReturnType<ChatGPTSelectionServices['listModels']>, [string]>()
-    .mockResolvedValueOnce({
-      ok: false,
-      error: {
-        code: 'provider_unavailable',
-        message: 'Synthetic offline catalog',
-        retryable: true,
-        connectivity: 'offline',
-      },
-    })
-    .mockResolvedValue({ ok: true, value: [model] });
+  const listModels = jest.fn<
+    ReturnType<ChatGPTSelectionServices['listModels']>,
+    [string]
+  >();
+  let catalog: (typeof model)[] = [];
+  syntheticPlanCredential();
+  syntheticPlanCatalog(account.issuedClientID, () => catalog);
   const options = {
     selectionStore: {
       load: async () => ({ providerId: model.id, modelId: model.slug }),
@@ -54,19 +54,23 @@ test('an inconclusive catalog does not leave a stale unavailable warning when th
       revision={0}
     />,
   );
-  expect(await screen.findByText('모델 설정 열기')).toBeTruthy();
-  expect(screen.queryByText('선택한 AI를 확인할 수 없어요.')).toBeNull();
+  expect(await screen.findByText('선택한 AI를 확인할 수 없어요.')).toBeTruthy();
   expect(screen.queryByText(model.displayName)).toBeNull();
-  expect(listModels).toHaveBeenCalledTimes(1);
+  expect(listModels).not.toHaveBeenCalled();
 
   // This is the same resolver used at send, but an independent admission.
-  const sendChoice = await resolveSelectedAiProvider(options);
+  catalog = [model];
+  const sendChoice = await resolveSelectedAiProvider(
+    options,
+    undefined,
+    'conversation-text',
+  );
   expect(sendChoice).toMatchObject({ status: 'ready', modelId: model.slug });
-  expect(listModels).toHaveBeenCalledTimes(2);
+  expect(listModels).not.toHaveBeenCalled();
   expect(screen.queryByText(model.displayName)).toBeNull();
   await fireEvent.press(screen.getByTestId('ai-feature-select-provider'));
   expect(onPress).toHaveBeenCalledTimes(1);
-  expect(listModels).toHaveBeenCalledTimes(2);
+  expect(listModels).not.toHaveBeenCalled();
 
   await view.rerender(
     <AiProviderSelectorRow
@@ -76,5 +80,5 @@ test('an inconclusive catalog does not leave a stale unavailable warning when th
     />,
   );
   expect(await screen.findByText(model.displayName)).toBeTruthy();
-  expect(listModels).toHaveBeenCalledTimes(3);
+  expect(listModels).not.toHaveBeenCalled();
 });

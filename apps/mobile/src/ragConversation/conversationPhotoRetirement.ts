@@ -5,6 +5,7 @@ export function createConversationPhotoRetirement(input: {
   readonly changed?: () => void;
 }) {
   const pending = new Set<string>();
+  let recoveryOwner = {};
   const active = new Map<string, Promise<void>>();
   const listeners = new Set<() => void>();
   const changed = () => {
@@ -18,12 +19,15 @@ export function createConversationPhotoRetirement(input: {
   const retire = (sourceId: string): Promise<void> => {
     const current = active.get(sourceId);
     if (current) return current;
-    pending.add(sourceId);
+    if (!pending.has(sourceId)) {
+      pending.add(sourceId);
+      recoveryOwner = {};
+    }
     const work = Promise.resolve().then(async () => {
       try {
         await input.fence(sourceId);
         await input.discard(sourceId);
-        pending.delete(sourceId);
+        if (pending.delete(sourceId)) recoveryOwner = {};
       } finally {
         active.delete(sourceId);
         changed();
@@ -40,6 +44,7 @@ export function createConversationPhotoRetirement(input: {
       return () => listeners.delete(listener);
     },
     pending: () => [...pending],
+    recoveryOwner: () => (pending.size ? recoveryOwner : undefined),
     isActive: (sourceId: string) => active.has(sourceId),
   };
 }

@@ -52,6 +52,7 @@ test.each([320, 760])(
               all: options,
               displayedApiOptions: [],
               apiOptions: [],
+              allowsOpenAiChoice: option => options.includes(option),
               apiKeyCatalog: {
                 refreshing: false,
                 states: {
@@ -79,14 +80,22 @@ test.each([320, 760])(
     const ui = await render(fixture(false));
     const choice = (name: string) =>
       systemChoices(providerBox).find(item => item.label === name);
-    expect(choice('Claude API (Messages)')).toMatchObject({ disabled: true });
-    expect(choice('Gemini API (Decisions)')).toMatchObject({ disabled: true });
+    expect(choice('Anthropic API (Messages)')).toMatchObject({
+      disabled: true,
+    });
+    expect(choice('Google Cloud API (Decisions)')).toMatchObject({
+      disabled: true,
+    });
     expect(systemChoices(modelBox)).toHaveLength(0);
     expect(choose).not.toHaveBeenCalled();
     await ui.rerender(fixture(true));
-    expect(choice('Claude API (Messages)')).toMatchObject({ disabled: false });
-    expect(choice('Gemini API (Decisions)')).toMatchObject({ disabled: true });
-    await chooseSystemOption(providerBox, 'Claude API (Messages)');
+    expect(choice('Anthropic API (Messages)')).toMatchObject({
+      disabled: false,
+    });
+    expect(choice('Google Cloud API (Decisions)')).toMatchObject({
+      disabled: true,
+    });
+    await chooseSystemOption(providerBox, 'Anthropic API (Messages)');
     expect(choose).not.toHaveBeenCalled();
     expect(systemChoices(modelBox).map(item => item.label)).toEqual([
       currentClaude.modelId,
@@ -94,7 +103,7 @@ test.each([320, 760])(
     await fireEvent.press(
       screen.getByRole('button', {
         name: t('modelSettings.refreshProviderModels', {
-          provider: 'Claude API (Messages)',
+          provider: 'Anthropic API (Messages)',
         }),
       }),
     );

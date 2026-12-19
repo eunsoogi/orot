@@ -7,6 +7,9 @@ import { appTypography } from '../layout/appTypography';
 export const mealFoodStyles = StyleSheet.create({
   screen: { backgroundColor: appColors.background },
   searchScreen: { flex: 1 },
+  // The enclosing modal owns the bottom safe area; the search does not add
+  // the generic editor's trailing gutter to its results.
+  searchContent: { paddingBottom: 0 },
   editorNavigation: {
     alignItems: 'flex-start',
     paddingHorizontal: appSpacing.md,

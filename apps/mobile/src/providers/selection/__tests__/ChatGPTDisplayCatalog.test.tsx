@@ -13,6 +13,7 @@ import {
   readChatGPTConsentCredential,
 } from '../../chatGPTConsentIdentity';
 import ProviderSelectionFlow from '../ProviderSelectionFlow';
+import { resolveSelectedAiProvider } from '../resolveSelectedAiProvider';
 import type { ChatGPTSelectionServices } from '../chatGPTServices';
 import { createAppleSelectionOption } from '../options';
 import { createCredentialMutationOwner } from '../../../agent/execution/credentialMutation';
@@ -101,6 +102,12 @@ test('reopens the checked saved ChatGPT catalog without refreshing or selecting 
       accountRefreshKey={accountRefreshKey}
     />
   );
+  const savedModel = () =>
+    resolveSelectedAiProvider(
+      { selectionStore, chatGPTServices: services },
+      undefined,
+      'conversation-text',
+    );
   const rows = () =>
     screen
       .getAllByRole('radio')
@@ -119,17 +126,24 @@ test('reopens the checked saved ChatGPT catalog without refreshing or selecting 
   await screen.findByText(modelName);
   expect(listModels).toHaveBeenCalledWith(ownerID);
   expect(selected()).toContainElement(screen.getByText(modelName));
-  await waitFor(() => expect(files.size).toBe(1));
-  expect([...files.values()][0]?.password).toEqual(
+  await waitFor(() => expect(files.size).toBe(2));
+  const entry = (item: string) =>
+    [...files.values()].find(value => value.username === item)?.password;
+  expect(entry('chatgpt-display-catalog')).toEqual(
     JSON.stringify({
       epoch,
       models: [{ slug: modelId, displayName: modelName }],
     }),
   );
+  expect(entry('chatgpt-visible-models')).toBeDefined();
   await first.unmount();
 
   const reopened = await render(setup());
   await screen.findByText(modelName);
+  await expect(savedModel()).resolves.toMatchObject({
+    status: 'ready',
+    modelId,
+  });
   expect(listModels).toHaveBeenCalledTimes(1);
   expect(selected()).toContainElement(screen.getByText(modelName));
   expect(selected()).toBeDisabled();
@@ -147,8 +161,20 @@ test('reopens the checked saved ChatGPT catalog without refreshing or selecting 
   await fireEvent.press(screen.getByTestId('settings-provider-load-models'));
   expect(selected()).toContainElement(screen.getByText(modelName));
   expect(selected()).toBeDisabled();
+  await expect(savedModel()).resolves.toMatchObject({
+    status: 'ready',
+    modelId,
+  });
+  listModels.mockResolvedValue(
+    providerSuccess([{ slug: 'new-model', displayName: 'New catalog model' }]),
+  );
+  await fireEvent.press(screen.getByTestId('settings-provider-load-models'));
+  await screen.findByText('New catalog model');
+  await expect(savedModel()).resolves.toEqual({ status: 'unavailable' });
+  expect(listModels).toHaveBeenCalledTimes(3);
   expect(selectionStore.save).not.toHaveBeenCalled();
 
+  const inventoryReads = listAccounts.mock.calls.length;
   await act(() => {
     epoch = 'new-synthetic-epoch';
     for (const listener of listeners) listener();
@@ -156,7 +182,9 @@ test('reopens the checked saved ChatGPT catalog without refreshing or selecting 
   await waitFor(() => expect(screen.queryByText(modelName)).toBeNull());
   listAccounts.mockResolvedValue([other]);
   await reopened.rerender(setup(1));
-  await waitFor(() => expect(listAccounts).toHaveBeenCalledTimes(3));
+  await waitFor(() =>
+    expect(listAccounts.mock.calls.length).toBeGreaterThan(inventoryReads),
+  );
   expect(screen.queryByText(modelName)).toBeNull();
 });
 

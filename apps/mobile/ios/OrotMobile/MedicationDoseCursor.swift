@@ -38,6 +38,22 @@ struct MedicationDoseCursor: Codable {
                                     concepts: concepts.union(current))
     }
 
+    /// Recovery never substitutes a different medication query domain or
+    /// turns a valid/absent anchor into an automatic history replay.
+    func freezingScope(retaining retained: Set<String>, resettingRejectedAnchor reset: Bool,
+                       anchorIsRejected: (String) -> Bool) throws -> MedicationDoseCursor
+    {
+        guard let anchor, retained.isSubset(of: concepts), anchorIsRejected(anchor) == reset
+        else { throw CursorError.invalid }
+        return MedicationDoseCursor(anchor: reset ? nil : anchor, concepts: concepts)
+    }
+
+    /// A changing catalog can invalidate recovery, but cannot widen it.
+    func confirmingFrozenVisibility(_ visible: Set<String>) throws -> MedicationDoseCursor {
+        guard visible.isSubset(of: concepts) else { throw CursorError.invalid }
+        return self
+    }
+
     func encoded(anchor: String?) throws -> String {
         let value = MedicationDoseCursor(anchor: anchor, concepts: concepts)
         let encoder = JSONEncoder()

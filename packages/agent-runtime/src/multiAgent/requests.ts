@@ -6,7 +6,7 @@ import type {
 } from '@orot/model-runtime';
 import type { MultiAgentBudget, TaskResponderContract, TaskResponderInput } from './contracts';
 import { buildTaskMessages, canonicalJson, parseJsonOutput, taskResponseSchema } from './protocol';
-import { formatRequestMessages } from './prompts';
+import { formatRequestMessages, taskResultInstruction } from './prompts';
 export type TaskRequestBuild =
   | { readonly status: 'ready'; readonly request: LanguageModelRequest }
   | { readonly status: 'invalid' | 'unsupported_input' };
@@ -166,9 +166,7 @@ export async function buildTaskRequest<TResult>(
           ].join('\n')
         : [
             contract.scopedFinalSystemPrompt?.(effectiveInput) ?? contract.systemPrompt,
-            compact
-              ? 'Return type=result, a schema-valid value and exact used evidenceIds as citations.'
-              : 'When the supplied evidence supports the task, return type=result with value matching the task schema and citations containing the used evidenceId strings.',
+            taskResultInstruction(contract, compact),
             nativeResearch
               ? 'Call an available tool when a specific missing fact prevents a supported result.'
               : 'Use type=request_evidence only if the task permits more research and a specific missing fact prevents a supported result.',

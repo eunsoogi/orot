@@ -6,7 +6,7 @@ import {
 } from '../layout/ConfirmActionSheetSurface';
 import { appColors } from '../layout/appColors';
 import { NavigationModal } from '../navigation/NavigationModal';
-import { NavigationSheetGrabber } from '../navigation/NavigationSheetGrabber';
+import { NavigationAnchoredSheetGrabber } from '../navigation/NavigationSheetGrabber';
 
 /** One presentation for Conversation references. Each picker still owns all reads,
  * pending selection and cancellation; native dismissal is never a selection. */
@@ -15,12 +15,16 @@ export function ConversationReferencePickerSheet({
   cancel,
   dockTestID,
   windowTestID,
+  visible = true,
+  onDismiss,
   children,
 }: {
   readonly close: () => void;
   readonly cancel: Pick<ConfirmActionSheetAction, 'id' | 'testID'>;
   readonly dockTestID: string;
   readonly windowTestID: string;
+  readonly visible?: boolean;
+  readonly onDismiss?: () => void;
   readonly children: ReactNode;
 }) {
   const active = useRef(false);
@@ -39,12 +43,13 @@ export function ConversationReferencePickerSheet({
   }, [close]);
   return (
     <NavigationModal
-      visible
+      visible={visible}
       // Keep UIKit's drag path on Duo as well as regular iPhone. The measured
       // surface below decides which rail actually fits inside the modal window.
       presentationStyle="pageSheet"
       allowSwipeDismissal
       onRequestClose={closeCurrent}
+      onDismiss={onDismiss}
       testID={windowTestID + '-sheet'}
     >
       <ConfirmActionSheetSurface
@@ -54,7 +59,7 @@ export function ConversationReferencePickerSheet({
         dockTestID={dockTestID}
         windowTestID={windowTestID}
       >
-        <NavigationSheetGrabber testID={windowTestID + '-grabber'} />
+        <NavigationAnchoredSheetGrabber testID={windowTestID + '-grabber'} />
         {children}
       </ConfirmActionSheetSurface>
     </NavigationModal>

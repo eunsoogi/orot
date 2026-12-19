@@ -13,9 +13,9 @@ export const apiKeyPublicModelFamilies = apiKeyProviders.map(
     id,
     label:
       id === 'anthropic-api'
-        ? 'Claude API (Messages)'
+        ? 'Anthropic API (Messages)'
         : id === geminiDecisionsProvider
-          ? 'Gemini API (Generate Content)'
+          ? 'Google Cloud API (Generate Content)'
           : displayName,
   }),
 );

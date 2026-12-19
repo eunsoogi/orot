@@ -163,11 +163,12 @@ export function useRecentSavedMaterial<Row extends RecentPageRow>(
   );
   useRecentTabCover(tabAuthority, metadataOnly ? abort : cover);
   const request = useCallback(
-    (before?: Row, epoch?: RecentPageRefresh) =>
+    (before?: Row, epoch?: RecentPageRefresh, expectedCursor?: RecentPageRow) =>
       requestRecentSavedMaterialPage(
         {
           captureCurrent,
           canAccess,
+          onPageAttempt: cursor.onPageAttempt,
           metadataOnly,
           awaitWriterSettlement,
           load,
@@ -183,10 +184,12 @@ export function useRecentSavedMaterial<Row extends RecentPageRow>(
         },
         before,
         epoch,
+        expectedCursor,
       ),
     [
       canAccess,
       captureCurrent,
+      cursor.onPageAttempt,
       forgetWitnesses,
       load,
       metadataOnly,
@@ -222,9 +225,13 @@ export function useRecentSavedMaterial<Row extends RecentPageRow>(
       metadataOnly ? () => {} : refuse,
     );
   }
-  const pageGeneration = generation.current;
-  const tail = rows[rows.length - 1];
   return {
+    ...cursor.pageControls(
+      request,
+      isRouteCurrent,
+      rows.at(-1),
+      state === 'failed',
+    ),
     rows,
     pageEpoch,
     state: state === 'idle' && active && enabled ? ('loading' as const) : state,
@@ -238,13 +245,5 @@ export function useRecentSavedMaterial<Row extends RecentPageRow>(
       setPageEpoch(version => version + 1);
       return request(undefined, epoch);
     },
-    loadMore: () =>
-      isRouteCurrent() &&
-      generation.current === pageGeneration &&
-      tail === published.current.at(-1)
-        ? tail
-          ? cursor.more(request, tail)
-          : request()
-        : Promise.resolve(false),
   };
 }

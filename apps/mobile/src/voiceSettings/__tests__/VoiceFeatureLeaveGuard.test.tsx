@@ -2,6 +2,7 @@ import { chooseSystemOption } from '../../layout/testSupport/systemSelectionTest
 import '../../../test-support/mocks/safeArea';
 import '../../../test-support/mocks/liveVoiceRuntime';
 import '../testSupport/mockVoiceSettingsStore';
+import { openAiCatalogRefreshFixture } from '../testSupport/openAiCatalogRefreshFixture';
 import {
   act,
   fireEvent,
@@ -25,22 +26,23 @@ jest.mock('../saveReviewedOpenAiVoicePair', () => ({
   saveReviewedOpenAiVoicePair: jest.fn(),
 }));
 const toolSelect = () => screen.getByTestId('voice-feature-model-tool');
-async function chooseTool(label: string) {
-  await chooseSystemOption('voice-feature-model-tool', label);
-}
+const providerSelect = () => screen.getByTestId('voice-feature-model-provider');
+const chooseTool = (label: string) =>
+  chooseSystemOption('voice-feature-model-tool', label);
 const featureSection = { active: true, disabled: false, onEngage: jest.fn() };
 beforeEach(() => {
   jest.clearAllMocks();
   jest
     .mocked(voiceSettingsStore.accountStatus)
     .mockResolvedValue({ connected: true, revision: 1 });
-  jest.mocked(voiceSettingsStore.discoverModels).mockResolvedValue({
+  const list = jest.mocked(voiceSettingsStore.discoverModels);
+  openAiCatalogRefreshFixture(voiceSettingsStore, undefined, list);
+  list.mockResolvedValue({
     revision: 1,
     ids: ['gpt-live-1.1', 'gpt-6-sol', 'gpt-6-luna'],
   });
-  jest
-    .mocked(useVoiceConsentSave)
-    .mockReturnValue(jest.fn(async () => undefined));
+  const save = jest.fn(async () => undefined);
+  jest.mocked(useVoiceConsentSave).mockReturnValue(save);
 });
 test('exact reopened speech unchanged does not hide backend-only or preference-only drafts from the route', async () => {
   jest.mocked(voiceSettingsStore.load).mockResolvedValue({
@@ -166,8 +168,7 @@ test('the compact OpenAI catalog shows its real failure without changing the act
       onFeatureBusy={onFeatureBusy}
     />,
   );
-  const provider = await screen.findByTestId('voice-feature-model-provider');
-  await waitFor(() => expect(provider).toBeEnabled());
+  await waitFor(() => expect(providerSelect()).toBeEnabled());
   await chooseSystemOption('voice-feature-model-provider', 'OpenAI API');
   await fireEvent.press(await screen.findByTestId('voice-model-refresh'));
   const status = t('modelSettings.networkError');
@@ -208,8 +209,7 @@ test('the compact Save reviews, commits and reopens the distinct speech and tool
     });
   const props = { featureSection };
   const view = await render(<VoiceSettingsDockFixture {...props} />);
-  const provider = await screen.findByTestId('voice-feature-model-provider');
-  await waitFor(() => expect(provider).toBeEnabled());
+  await waitFor(() => expect(providerSelect()).toBeEnabled());
   await chooseSystemOption('voice-feature-model-provider', 'OpenAI API');
   await fireEvent.press(await screen.findByTestId('voice-model-refresh'));
   await chooseSystemOption('voice-feature-model-model', 'GPT-Live-1.1');

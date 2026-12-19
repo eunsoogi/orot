@@ -45,8 +45,15 @@ export async function openConversationPhotoReview(
   const photos = createConversationStoredPhotos(async () => links);
   const revision = captureIndependentReadRevision(database);
   if (!revision || !owned()) return;
-  const groups = await readConversationPhotoSubmissions(database, period);
-  if (!owned() || !revision.current()) return;
+  // Optional inventory failure is recoverable only while this same
+  // protected archive and read revision are still current.
+  const groups = await readConversationPhotoSubmissions(database, period).catch(
+    error => {
+      if (!owned() || !revision.current()) throw error;
+      return undefined;
+    },
+  );
+  if (!groups || !owned() || !revision.current()) return;
   const sessions = new Set(groups.map(group => group.direct?.lease.id));
   return {
     groups,

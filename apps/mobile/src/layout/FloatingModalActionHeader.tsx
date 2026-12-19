@@ -18,6 +18,7 @@ export function FloatingModalActionHeader({
   disabled,
   symbol = 'xmark',
   gutter = pageHeadingHorizontalInset,
+  leadingGutter,
   children,
   includeSideInsets = false,
   companion,
@@ -28,6 +29,7 @@ export function FloatingModalActionHeader({
   readonly disabled?: boolean;
   readonly symbol?: string;
   readonly gutter?: number;
+  readonly leadingGutter?: number;
   readonly children?: ReactNode;
   readonly includeSideInsets?: boolean;
   /** Optional peer stays in the same reserved floating header, never over the body. */
@@ -45,6 +47,7 @@ export function FloatingModalActionHeader({
         styles.header,
         children != null && {
           paddingEnd: gutter + (companion ? 2 : 1) * (target + appSpacing.sm),
+          paddingStart: leadingGutter,
         },
       ]}
       testID="floating-modal-action-header"

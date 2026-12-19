@@ -1,6 +1,13 @@
-import { createEuropePmcEvidenceSearchTool } from '@orot/agent-runtime';
+import {
+  createEuropePmcEvidenceSearchTool,
+  isUnavailableLiteratureCoverage,
+} from '@orot/agent-runtime';
 import { createEuropePmcMedicalEvidenceService } from '../../externalMedicalEvidence/europePmc';
 import { ragConversationTask } from '../task';
+import {
+  syntheticAbstract,
+  syntheticBibliography,
+} from '../testSupport/syntheticLiteraturePublication';
 
 test('validates exact source spans from the real Europe PMC adapter output', async () => {
   const abstract =
@@ -69,3 +76,59 @@ test('validates exact source spans from the real Europe PMC adapter output', asy
     ]);
   }
 });
+
+test.each([
+  ['bibliography-only', true, 1, true, 0],
+  ['explicit bibliography', false, 1, false, 1],
+  ['available abstract', true, 1, false, 1],
+  ['mixed with second abstract', true, 2, false, 2],
+  ['abstract beyond offered limit', true, 1, false, 1],
+  ['invalid citation', true, 1, false, 0],
+] as const)(
+  'classifies only complete bibliography-only optional coverage: %s',
+  async (mode, optional, resultLimit, unread, count) => {
+    const first = {
+      ...syntheticBibliography,
+      abstract:
+        mode === 'available abstract' ? 'Synthetic available abstract.' : null,
+      originalUrl:
+        mode === 'invalid citation'
+          ? 'https://example.invalid'
+          : syntheticBibliography.originalUrl,
+    };
+    const tool = createEuropePmcEvidenceSearchTool({
+      service: {
+        async search() {
+          return {
+            status: 'available',
+            publications:
+              mode === 'mixed with second abstract' ||
+              mode === 'abstract beyond offered limit'
+                ? [first, syntheticAbstract]
+                : [first],
+          };
+        },
+      },
+      consent: { authorize: async () => 'authorized' },
+      ...(optional ? { retainUnavailableCoverage: true as const } : {}),
+    });
+    const batch = await tool.search({
+      operationRunId: 'optional-adapter-contract',
+      operationKey: 'call',
+      input: { query: 'sleep' },
+      allowedScope: { sourceKinds: ['external_medical'] },
+      resultLimit,
+      maxPayloadBytes: 65536,
+      signal: new AbortController().signal,
+    });
+    if (!('items' in batch)) throw new Error('Expected evidence');
+    expect(batch.items).toHaveLength(count);
+    expect(batch.coverage.some(isUnavailableLiteratureCoverage)).toBe(unread);
+    if (unread)
+      expect(batch.coverage[0]?.gaps).toEqual([
+        'Europe PMC returned publication metadata, but no abstracts were available.',
+      ]);
+    if (mode === 'mixed with second abstract')
+      expect(batch.items[1]?.content).toContain(syntheticAbstract.abstract);
+  },
+);

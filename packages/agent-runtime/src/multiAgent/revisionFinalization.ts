@@ -1,4 +1,7 @@
+import { fitsTaskReportInput } from './providerReportOutput';
 import { bindModelToolOfferMessage } from './modelToolOffers';
+import { nativeReportContext } from './nativeReportContext';
+import { fitsSelectedAnalysisContext } from './nativeContextTokens';
 import type { LanguageModelRequest, LanguageModelResponse } from '@orot/model-runtime';
 import { fitsRoutedAnalysisContext, nativeAnalysisWindow } from './analysisContextBudget';
 import type { TaskResponderInput } from './contracts';
@@ -25,6 +28,7 @@ export async function prepareRevisionFinalization<TResult>(
   input: TaskResponderInput,
 ) {
   const { options } = context;
+  const sdkReport = nativeReportContext(options.provider, options.execution);
   const research = input.research;
   const firstPortable =
     state.phase === 'task_response' && options.task.allowInitialPortableFinalization;
@@ -35,7 +39,7 @@ export async function prepareRevisionFinalization<TResult>(
     options.actions?.length ||
     (state.phase !== 'revised_response' && !firstPortable) ||
     state.budget.contextProfile !== 'analysis_8k' ||
-    nativeAnalysisWindow(options.execution) !== undefined ||
+    (!sdkReport && nativeAnalysisWindow(options.execution) !== undefined) ||
     !research?.canRequestEvidence ||
     !input.evidence.items.length ||
     missingNativeEvidenceKind(context) ||
@@ -46,13 +50,22 @@ export async function prepareRevisionFinalization<TResult>(
     return;
   const original = withNativeTools(context, state, request);
   const fits = (value: LanguageModelRequest) =>
-    fitsRoutedAnalysisContext(
-      value,
-      options.execution.remoteProcessing,
-      options.provider.capabilities.contextWindowTokens,
-      state.budget.contextWindowTokens,
-    );
-  if (!original.tools?.length || original.toolChoice === 'required' || fits(original)) return;
+    fitsTaskReportInput(options, value, state.budget.contextWindowTokens) ??
+    (sdkReport
+      ? fitsSelectedAnalysisContext(
+          options.provider,
+          options.execution,
+          value,
+          state.budget.contextWindowTokens,
+        )
+      : fitsRoutedAnalysisContext(
+          value,
+          options.execution.remoteProcessing,
+          options.provider.capabilities.contextWindowTokens,
+          state.budget.contextWindowTokens,
+        ));
+  if (!original.tools?.length || original.toolChoice === 'required' || (await fits(original)))
+    return;
   if (
     original.tools.some(
       (definition) =>
@@ -111,9 +124,9 @@ export async function prepareRevisionFinalization<TResult>(
   if (groups) {
     for (const group of groups) {
       const prepared = await buildTaskRequest(options.provider, options.task, group, state.budget);
-      if (prepared.status !== 'ready' || !fits(prepared.request)) return;
+      if (prepared.status !== 'ready' || !(await fits(prepared.request))) return;
     }
-  } else if (final.status !== 'ready' || !fits(final.request)) return;
+  } else if (final.status !== 'ready' || !(await fits(final.request))) return;
   const requestControls = { ...original };
   Reflect.deleteProperty(requestControls, 'responseFormat');
   const decision: LanguageModelRequest = {
@@ -139,7 +152,7 @@ export async function prepareRevisionFinalization<TResult>(
       ? { responseFormat: { name: 'revision_finalization_decision', schema } }
       : {}),
   };
-  const decisionFits = fits(decision);
+  const decisionFits = await fits(decision);
   const readinessOnly =
     !decisionFits &&
     options.task.allowInitialPortableFinalization === true &&
@@ -176,7 +189,7 @@ export async function prepareRevisionFinalization<TResult>(
         (names) =>
           `Allowed scope: ${JSON.stringify(research.allowedScope)}. Available reads: ${names.join(', ')}.`,
       );
-    if (!fits(decisionRequest)) return;
+    if (!(await fits(decisionRequest))) return;
   }
   // Same outstanding native callback is included in the decision. Only a live completed,
   // exact decision may go on to a fresh request without repeating that callback.

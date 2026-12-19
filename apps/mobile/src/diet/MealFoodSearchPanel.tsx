@@ -6,7 +6,7 @@ import {
   type ReactNode,
   type Ref,
 } from 'react';
-import { Pressable, ScrollView, TextInput, View } from 'react-native';
+import { ScrollView, TextInput, View } from 'react-native';
 import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
 import { PillTextInput } from '../layout/PillTextInput';
@@ -15,7 +15,7 @@ import { AppSymbol } from '../layout/AppSymbol';
 import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { appTypography } from '../layout/appTypography';
-import { mealFoodEnergyLabel, mealFoodServingLabel } from './mealFoodDisplay';
+import { MealFoodResultRow } from './MealFoodResultRow';
 import type { MealFoodFilter, MealFoodSearchResult } from './mealFoodSearch';
 import {
   hasLinkableMealFoodNutrition,
@@ -57,9 +57,7 @@ export function MealFoodSearchPanel({
 }) {
   const linking = initialQuery !== undefined;
   const [query, setQuery] = useState(initialQuery ?? '');
-  const [filter, setFilter] = useState<MealFoodFilter>(
-    linking ? 'dish' : 'all',
-  );
+  const [filter, setFilter] = useState<MealFoodFilter>('all');
   const [answer, setAnswer] = useState<Answer>();
   const [attempt, setAttempt] = useState(0);
   const nonEmpty = normalizeFoodName(query) !== '';
@@ -72,17 +70,18 @@ export function MealFoodSearchPanel({
       : undefined;
   useEffect(() => {
     if (!nonEmpty) return;
-    let active = true;
-    // Ignore an out-of-order response after a filter change, another keystroke, or dismissal.
+    // Cancel superseded keyword reads before they can start more catalog probes.
+    const request = new AbortController();
     Promise.resolve()
       .then(() => {
+        if (request.signal.aborted) return [];
         const { searchLocalMealFoods } =
           require('./localMealFoodSearch') as typeof import('./localMealFoodSearch');
-        return searchLocalMealFoods(query, filter);
+        return searchLocalMealFoods(query, filter, request.signal);
       })
       .then(
         results => {
-          if (active)
+          if (!request.signal.aborted)
             setAnswer({
               query,
               filter,
@@ -95,12 +94,11 @@ export function MealFoodSearchPanel({
             });
         },
         () => {
-          if (active) setAnswer({ query, filter, attempt, results: null });
+          if (!request.signal.aborted)
+            setAnswer({ query, filter, attempt, results: null });
         },
       );
-    return () => {
-      active = false;
-    };
+    return () => request.abort();
   }, [query, filter, attempt, nonEmpty, linking]);
   return (
     <>
@@ -207,32 +205,17 @@ export function MealFoodSearchPanel({
         <Text style={styles.secondary}>{t('diet.food.empty')}</Text>
       ) : null}
       {current?.results?.map(result => {
-        const item = mealFoodSnapshot(result);
-        const manufacturer =
-          result.kind === 'public' ? result.food.manufacturer : null;
         const key =
           result.kind === 'public'
             ? `${result.food.kind}-${result.food.code}`
             : result.food.id;
         return (
           <View key={`${result.kind}-${key}`}>
-            <Pressable
-              accessibilityRole="button"
+            <MealFoodResultRow
+              result={result}
               disabled={disabled}
-              onPress={() => onChoose(result)}
-              style={({ pressed }) => [
-                searchStyles.result,
-                pressed && searchStyles.pressed,
-              ]}
-            >
-              <Text style={appTypography.subheadStrong}>
-                {result.food.name}
-                {manufacturer ? ` (${manufacturer})` : ''}
-              </Text>
-              <Text
-                style={styles.secondary}
-              >{`${mealFoodServingLabel(item)} ${mealFoodEnergyLabel(item)}`}</Text>
-            </Pressable>
+              onChoose={onChoose}
+            />
             {result.kind === 'custom' && !linking ? (
               <AppButton
                 disabled={disabled}

@@ -6,6 +6,7 @@ import {
 import { Platform } from 'react-native';
 import type { PeriodWorkout, WorkoutPeriod } from './workoutPeriodCohort';
 import {
+  boundedWorkoutMean,
   validatedRecordsWorkoutDays,
   type RecordsWorkoutDay,
 } from './recordsWorkoutDayWitness';
@@ -149,17 +150,21 @@ export async function readWorkoutPeriodHeartRate(
       !/^v1:[0-9a-f]{64}$/u.test(membershipRevision)
     )
       return reject('membership_invalid');
-    // The native compensated aggregate divides its rounded sum by count.
-    // An exact in-range average may land just outside the measured boundary;
-    // correct only machine-scale error, never a materially different value.
-    const mean = Math.min(maximum, Math.max(minimum, nativeMean));
-    if (Math.abs(nativeMean - mean) > Math.abs(mean) * Number.EPSILON)
-      return reject('statistics_invalid');
+    const mean = boundedWorkoutMean(minimum, nativeMean, maximum);
+    if (mean === undefined) return reject('statistics_invalid');
     const days =
       recordsMonthChart &&
       validatedRecordsWorkoutDays(
         result as { days?: unknown; timeZone?: unknown },
-        { ...period, sampleCount, minimum, mean, maximum },
+        {
+          ...period,
+          sampleCount,
+          minimum,
+          mean,
+          maximum,
+          firstSampleAtMs,
+          lastSampleAtMs,
+        },
         recordsMonthChart.timeZone,
       );
     trace.report('decode', 'available');

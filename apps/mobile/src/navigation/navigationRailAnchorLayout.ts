@@ -3,6 +3,7 @@ import {
   NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING,
   type RightNavigationRootLayout,
 } from './navigationRootLayout';
+import { pageRailSpan } from './navigationPageActionLayout';
 
 interface RailAnchored {
   readonly railAnchor?: 'default' | 'top' | 'bottom';
@@ -67,6 +68,7 @@ export function navigationRailAnchorInsets({
   bottomInset,
   hasRootTabs,
   hasContextualBack,
+  contextualBackOnly = false,
   actions,
   legacy,
 }: {
@@ -75,6 +77,7 @@ export function navigationRailAnchorInsets({
   bottomInset: number | undefined;
   hasRootTabs: boolean;
   hasContextualBack: boolean;
+  contextualBackOnly?: boolean;
   actions: readonly RailAnchored[];
   legacy: { capacity: number; pageTopInset: number; pageBottomInset: number };
 }) {
@@ -92,7 +95,20 @@ export function navigationRailAnchorInsets({
   )
     return fallback;
   const bottom = bottomInset ?? layout.railBottomInset;
+  const top = railAnchorTop(layout, hasContextualBack);
+  // Only tighten an already complete direct run after a lone Back. The
+  // measured span preserves both groups' spacer and never promotes More.
+  const fitsDirectRun =
+    hasContextualBack &&
+    contextualBackOnly &&
+    legacy.capacity >= actions.length &&
+    height - top - bottom >=
+      pageRailSpan(
+        actions.length,
+        actions.some(action => action.railAnchor !== 'top'),
+      );
   if (
+    !fitsDirectRun &&
     !fitsRailAnchorSplit({
       layout,
       height,
@@ -105,7 +121,7 @@ export function navigationRailAnchorInsets({
   return {
     split: true,
     capacity: actions.length,
-    railTopInset: railAnchorTop(layout, hasContextualBack),
+    railTopInset: top,
     railBottomInset: bottom,
   };
 }

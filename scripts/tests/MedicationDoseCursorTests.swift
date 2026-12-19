@@ -28,6 +28,40 @@ final class MedicationDoseCursorTests: MedicationDoseCursorTestCase {
         XCTAssertNil(fresh.anchor)
     }
 
+    func testRejectedAnchorReplayAndContinuationKeepTheSameConcepts() throws {
+        let original = MedicationDoseCursor(anchor: "invalid", concepts: ["A", "B"])
+        let reset = try original.freezingScope(retaining: ["A"], resettingRejectedAnchor: true) {
+            $0 == "invalid"
+        }
+        XCTAssertNil(reset.anchor)
+        XCTAssertEqual(try reset.confirmingFrozenVisibility(["B"]).concepts, ["A", "B"])
+        XCTAssertThrowsError(try reset.confirmingFrozenVisibility(["B", "new-medication"]))
+        XCTAssertThrowsError(try original.freezingScope(retaining: ["new-medication"], resettingRejectedAnchor: true) {
+            $0 == "invalid"
+        })
+
+        let next = try MedicationDoseCursor.decode(reset.encoded(anchor: "valid"))
+        let continued = try next.freezingScope(retaining: [], resettingRejectedAnchor: false) {
+            $0 == "invalid"
+        }
+        XCTAssertEqual(try continued.confirmingFrozenVisibility([]).anchor, "valid")
+        XCTAssertEqual(continued.concepts, original.concepts)
+        XCTAssertThrowsError(try continued.confirmingFrozenVisibility(["new-medication"]))
+        // Ordinary catalog expansion keeps the existing user-initiated replay semantics.
+        XCTAssertEqual(try next.merging(.success(["new-medication"]), replay: true).concepts,
+                       ["A", "B", "new-medication"])
+    }
+
+    func testFrozenScopeRejectsUnconfirmedOrMissingInnerAnchor() {
+        let valid = MedicationDoseCursor(anchor: "valid", concepts: ["A"])
+        let empty = MedicationDoseCursor(anchor: nil, concepts: ["A"])
+        let invalid = MedicationDoseCursor(anchor: "invalid", concepts: ["A"])
+        XCTAssertThrowsError(try valid.freezingScope(retaining: [], resettingRejectedAnchor: true) { _ in false })
+        XCTAssertThrowsError(try empty.freezingScope(retaining: [], resettingRejectedAnchor: true) { _ in true })
+        XCTAssertThrowsError(try empty.freezingScope(retaining: [], resettingRejectedAnchor: false) { _ in false })
+        XCTAssertThrowsError(try invalid.freezingScope(retaining: [], resettingRejectedAnchor: false) { _ in true })
+    }
+
     func testReplayExpansionAndErrorsPreserveCheckpointInvariants() throws {
         let previous = MedicationDoseCursor(anchor: "page", concepts: ["A", "B"])
         let replay = try previous.merging(.success(["B"]), replay: true)

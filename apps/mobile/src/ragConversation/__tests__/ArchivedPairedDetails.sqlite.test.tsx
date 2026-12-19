@@ -1,85 +1,41 @@
+import '../../../test-support/mocks/safeArea';
+import { mockMeasuredModalBody } from '../../layout/testSupport/measuredModalBodyFixture';
+import {
+  modalWindowSensorID,
+  tallModalPresenter,
+} from '../../layout/testSupport/firstShortModalGeometryFixture';
+import { NavigationGeometryProvider } from '../../navigation/NavigationGeometryProvider';
 import '../../../test-support/mocks/conversationExecution';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
-import type { TaskResponderInput } from '@orot/agent-runtime';
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { conversationSavedHistoryDisplayOption } from '../../aiFeatures/integration/conversationSavedHistoryDisplayOption';
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
 import { agentMemoryDatabaseFacade } from '../../storage/agentMemoryDatabaseFacade';
 import { ArchivedPairedDetailsSurface } from '../ArchivedPairedDetailsSurface';
-import { storePairedDetails } from '../archivedPairedDetailsLayout';
 import {
   ConversationA2UILocalDraftOwner,
   useConversationA2UILocalDraftOwner,
 } from '../conversationA2UILocalDraftOwner';
-import { conversationA2UICatalog } from '../conversationA2UI';
 import { conversationExecutionNative } from '../conversationExecutionNative';
 import type { ConversationExecutionEvent } from '../conversationExecutionLease';
 import type { ConversationSessions } from '../conversationSessions';
-import { ragConversationTask } from '../task';
-const title1 = '근거 예시 보기';
-const title2 = '비교 방법 보기';
-const detail1 = '첫 번째 예시 문장';
-const detail2 = '두 번째 예시 문장';
-const answer = ['요약', title1, detail1, title2, detail2].join('\n');
-const artifactId = 'archive-row';
-const sessionId = 'archive-session';
-const createdAt = '2026-11-26T02:00:00.000Z';
-function archivedShape() {
-  const node = (id: string, text: string) => ({ id, component: 'Text', text });
-  const result = ragConversationTask.validateResult(
-    {
-      answer,
-      answerKind: 'conversation',
-      a2uiFrames: [
-        JSON.stringify({
-          version: '1.0',
-          createSurface: {
-            surfaceId: 'orot:response:draft',
-            catalogId: conversationA2UICatalog,
-            components: [
-              {
-                id: 'root',
-                component: 'Column',
-                children: ['intro', 'first', 'second'],
-              },
-              node('intro', '요약'),
-              {
-                id: 'first',
-                component: 'Modal',
-                trigger: 'title1',
-                content: 'content1',
-              },
-              {
-                id: 'second',
-                component: 'Modal',
-                trigger: 'title2',
-                content: 'content2',
-              },
-              node('title1', title1),
-              node('content1', detail1),
-              node('title2', title2),
-              node('content2', detail2),
-            ],
-          },
-        }),
-      ],
-    },
-    {
-      request: '예시를 보여 줘.',
-      context: [],
-      evidence: { items: [], coverage: [], conflicts: [] },
-    } as TaskResponderInput,
-  );
-  if (result.status !== 'valid' || !result.value.a2uiPresentation)
-    throw new Error('Expected a locally admitted paired surface.');
-  const archived = storePairedDetails(result.value.a2uiPresentation, answer);
-  if (!archived) throw new Error('Expected version 8 shape.');
-  return archived;
-}
+import {
+  answer,
+  archivedShape,
+  artifactId,
+  closeFirstShortArchiveModal,
+  createdAt,
+  detail1,
+  detail2,
+  sessionId,
+  title1,
+  title2,
+} from '../testSupport/archivedPairedDetailsLayoutFixture';
 test.each([
   'open',
+  'short',
   'removed',
   'native lock',
   'stale facade',
@@ -179,10 +135,29 @@ test.each([
           </ConversationA2UILocalDraftOwner.Provider>
         );
       };
-      const ui = await render(<Harness />);
+      const short = mode === 'short';
+      const ui = await render(
+        short ? (
+          <NavigationGeometryProvider>
+            <Harness />
+          </NavigationGeometryProvider>
+        ) : (
+          <Harness />
+        ),
+      );
+      const nativeBody = short ? mockMeasuredModalBody() : undefined;
       try {
         expect(nativeProbe).not.toHaveBeenCalled();
         expect(screen.queryByText(detail1)).toBeNull();
+        const presenter = short
+          ? screen.getByTestId(modalWindowSensorID, {
+              includeHiddenElements: true,
+            })
+          : undefined;
+        if (presenter)
+          await fireEvent(presenter, 'geometryChange', {
+            nativeEvent: tallModalPresenter(),
+          });
         if (mode === 'removed')
           await f.database.execute(
             'INSERT INTO conversation_deleted_artifacts (id) VALUES (?)',
@@ -203,6 +178,12 @@ test.each([
         } else {
           expect(screen.getByText(detail2)).toBeTruthy();
           expect(screen.queryByText(detail1)).toBeNull();
+          if (presenter) {
+            reads.mockClear();
+            await closeFirstShortArchiveModal(presenter);
+            expect(reads).not.toHaveBeenCalled();
+            expect(nativeListeners.size).toBe(0);
+          }
           if (mode === 'replacement') {
             stored = (await read(sessionId, 0, new AbortController().signal))
               .rows[0];
@@ -237,6 +218,7 @@ test.each([
           }
         }
       } finally {
+        nativeBody?.restore();
         await ui.unmount();
         expect(nativeListeners.size).toBe(0);
       }

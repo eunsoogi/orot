@@ -101,10 +101,10 @@ final class OrotProviderDiagnostics: NSObject {
             NSLog("OROT_PROVIDER_DIAGNOSTIC layer=app feature=rag stage=%@ elapsed_ms=%d", stage, elapsed)
             return
         }
-        if stage == "tool_result_evidence_check" {
-            // This opt-in Conversation span accepts only the start and end of a wait.
+        if stage == "tool_result_evidence_check" || stage == "overview_apple_context_readiness" {
+            // These opted-in app spans accept only closed lifecycle tokens; no capacity, IDs or content.
             guard feature == "rag", ["started", "completed"].contains(outcome) else { return }
-            NSLog("OROT_PROVIDER_DIAGNOSTIC layer=app feature=rag stage=tool_result_evidence_check outcome=%@", outcome)
+            NSLog("OROT_PROVIDER_DIAGNOSTIC layer=app feature=rag stage=%@ outcome=%@", stage, outcome)
             return
         }
         guard (feature == "health_summary" && (stage.hasPrefix("opening_") || ["selection", "workflow", "validation", "provider_error", "persistence", "summary_result"].contains(stage))) || (stage != "summary_result" && ["rag", "disease", "visit", "daily_report", "storage"].contains(feature)),
@@ -136,7 +136,7 @@ final class OrotProviderDiagnostics: NSObject {
                "saved_memory_delete_vectors", "saved_memory_delete_commit", "saved_memory_delete_receipt", "saved_memory_delete_native_retirement", "saved_memory_delete_native_submission", "saved_memory_delete_native_settlement", "database_transaction", "database_transaction_wait",
                "sql_schema", "sql_generation", "sql_aggregate", "sql_vector", "sql_health_records", "sql_artifact", "sql_other",
                "transaction_healthkit", "transaction_memory", "selection", "data", "workflow", "provider_error", "validation", "persistence", "summary_result", "meal_photo_stamp",
-               "consent_wait", "provider_wait", "evidence_check", "response_correction",
+               "consent_wait", "provider_wait", "evidence_check", "response_correction", "staged_consulted_scout_wait", "staged_consulted_read_wait", "staged_consulted_writer_wait",
                "chatgpt_prompt_cache_unknown", "chatgpt_prompt_cache_reported_zero", "chatgpt_prompt_cache_reported_positive",
                "public_search", "history_preparation", "evidence_appointment", "evidence_period", "evidence_records",
                "evidence_memory", "evidence_presentation",
@@ -203,6 +203,7 @@ final class OrotProviderDiagnostics: NSObject {
                "task_value_object", "task_value_fields", "task_value_completion", "task_value_kind",
                "task_answer_type", "task_answer_empty", "task_answer_length",
                "task_clinical_rejected", "task_validator_exception", "task_validator_other",
+               "owned_writer_disease_odds", "owned_writer_medication_change", "owned_writer_certainty_language",
                "task_json", "task_citations", "task_schema", "task_incomplete", "task_date", "task_quantity",
                "task_required_source",
                "task_hypothesis_fields", "task_hypothesis_citations", "task_hypothesis_certainty", "task_hypothesis_section_count",
@@ -241,7 +242,7 @@ final class OrotProviderDiagnostics: NSObject {
                "task_quantity_ratio", "task_quantity_unit", "task_quantity_precision", "task_quantity_value",
                "task_coverage_gap", "task_coverage_empty", "task_coverage_conflict", "task_coverage_truncated",
                "task_coverage_memory", "task_coverage_sleep", "task_coverage_reader_limit", "task_coverage_payload", "task_coverage_topic_limit",
-               "type_error", "reference_error", "range_error"].contains(outcome) || (feature == "visit" && stage == "validation" && ["visit_native_tool_reply_shape", "visit_native_tool_ambiguous_calls", "visit_native_tool_missing_identity", "visit_native_tool_not_available", "visit_native_tool_arguments_rejected", "visit_native_tool_source_denied", "visit_native_tool_identity_reused", "visit_native_tool_message_invalid"].contains(outcome))
+               "type_error", "reference_error", "range_error"].contains(outcome) || (feature == "disease" && stage == "validation" && ["disease_read_reply_shape", "disease_read_ambiguous_calls", "disease_read_missing_identity", "disease_read_not_available", "disease_read_arguments_rejected", "disease_read_source_denied", "disease_read_identity_reused", "disease_read_message_invalid"].contains(outcome)) || (feature == "rag" && stage == "validation" && ["staged_read_not_chosen", "staged_scout_rejected", "staged_consulted_writer_shape"].contains(outcome)) || (feature == "visit" && stage == "validation" && ["visit_native_tool_reply_shape", "visit_native_tool_ambiguous_calls", "visit_native_tool_missing_identity", "visit_native_tool_not_available", "visit_native_tool_arguments_rejected", "visit_native_tool_source_denied", "visit_native_tool_identity_reused", "visit_native_tool_message_invalid"].contains(outcome))
         else { return }
         NSLog("OROT_PROVIDER_DIAGNOSTIC layer=app feature=%@ stage=%@ outcome=%@", feature, stage, outcome)
     }

@@ -70,11 +70,16 @@ export const conversationAttachmentKo = {
   'ragConversation.recording.unsupported':
     '이 녹음의 전사본을 확인할 수 없어요. 다른 녹음을 선택해 주세요.',
   'ragConversation.recording.unavailable': '저장된 녹음을 불러오지 못했어요.',
+  'ragConversation.composer.noticeDetails': '입력 안내 보기',
   'ragConversation.file.remove': '첨부 파일 제거',
   'ragConversation.file.pdfLabel': 'PDF 파일',
   'ragConversation.file.textLabel': 'TXT 파일',
+  'ragConversation.file.readSelected':
+    '첨부한 파일의 주요 내용을 요약해 주세요.',
   'ragConversation.file.unsupportedFormat':
     'PDF 또는 UTF-8 TXT 파일만 첨부할 수 있어요.',
+  'ragConversation.file.localReaderBusy':
+    '이전 파일 읽기를 마치고 있어요. 잠시 뒤 다시 보내 주세요.',
   'ragConversation.file.invalidSize': '파일 크기가 허용 범위를 벗어났어요.',
   'ragConversation.file.invalidContent':
     '파일 내용을 확인할 수 없어요. 손상되지 않은 PDF 또는 UTF-8 TXT 파일을 선택해 주세요.',
@@ -88,11 +93,11 @@ export const conversationAttachmentKo = {
   'ragConversation.file.consentBody':
     '선택한 파일 원본과 질문이 {recipient}({model})로 전송돼요. 사진 동의와는 별도로 확인해요.',
   'ragConversation.file.settingsConsentRequired':
-    '설정에서 선택한 파일 전송에 동의해야 파일을 보낼 수 있어요. 설정에서 허용하거나 첨부 파일을 제거해 주세요.',
+    '설정의 기능별 모델에서 대화 모델을 선택해 저장을 누른 뒤, 외부 전송 동의에서 파일 전송을 허용하세요. 또는 첨부 파일을 제거해 주세요.',
   'ragConversation.file.settingsConsentLabel':
     '선택한 PDF 또는 TXT 파일 전송 허용 ({recipient})',
   'ragConversation.file.settingsConsentHint':
     '사진 전송 동의와는 별도로 관리되며 언제든 끌 수 있어요.',
   'ragConversation.file.settingsConsentDisclosure':
-    '선택한 PDF 또는 UTF-8 TXT 파일 원본과 질문이 {recipient}({model})로 전송돼요. 사진 동의와는 별도로 허용해요.',
+    '켜면 선택한 PDF 또는 UTF-8 TXT 파일 원본과 질문이 {recipient}({model})로 전송돼요. 사진 전송과는 별도로 허용해요.',
 } as const;

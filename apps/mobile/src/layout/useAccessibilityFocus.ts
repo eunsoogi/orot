@@ -13,6 +13,7 @@ import { AccessibilityInfo, type HostInstance } from 'react-native';
  */
 export function useAccessibilityFocus<T extends HostInstance>(
   key: string | null | undefined,
+  visible = true,
 ) {
   const ref = useRef<T>(null);
   const onTop = useScreenOnTop();
@@ -22,10 +23,10 @@ export function useAccessibilityFocus<T extends HostInstance>(
       moved.current = null;
       return;
     }
-    if (!onTop || !ref.current || moved.current === key) return;
+    if (!visible || !onTop || !ref.current || moved.current === key) return;
     moved.current = key;
     AccessibilityInfo.sendAccessibilityEvent(ref.current, 'focus');
-  }, [key, onTop]);
+  }, [key, onTop, visible]);
   return ref;
 }
 

@@ -45,6 +45,7 @@ export function createExternalConversationEvidence(
   consent = externalConversationConsent,
   options: {
     readonly requireAbstract?: boolean;
+    readonly retainUnavailableCoverage?: true;
     readonly restoredReferences?: ProtectedExternalReferences;
   } = {},
 ) {
@@ -72,6 +73,7 @@ export function createExternalConversationEvidence(
   const adapter = createEuropePmcEvidenceSearchTool({
     service: contextService,
     consent,
+    retainUnavailableCoverage: options.retainUnavailableCoverage,
   });
   return {
     tool: {

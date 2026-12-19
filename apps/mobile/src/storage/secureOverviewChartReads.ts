@@ -52,9 +52,7 @@ export function createSecureOverviewChartReads(run: RunSecureOverviewChart) {
           'overview-display',
           'sleep',
         );
-        const clock = selection.includes('heartRate')
-          ? undefined
-          : await captureDefaultOverviewClock(tx, now, selection);
+        const clock = await captureDefaultOverviewClock(tx, now, ['sleep']);
         return { metric: metrics.sleep, ...(clock ? { clock } : {}) };
       },
       signal,

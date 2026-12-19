@@ -4,6 +4,7 @@ import {
   preferredIcedAmericanoRows,
 } from './americanoReferenceSearch.ts';
 import { foodSearchName } from './foodSearchName.ts';
+import { packagedManufacturerScope } from './nutritionReferenceManufacturer.ts';
 
 /**
  * SQL for searching the bundled nutrition reference database (product specification 15.3).
@@ -13,12 +14,9 @@ import { foodSearchName } from './foodSearchName.ts';
  * assigns as dish, raw ingredient, processed product, then shorter name first. Personal foods are searched
  * separately from the encrypted user database and are always listed before these results.
  *
- * Candidate selection depends on the index the bundled file was built with (`metadata.indexMode`):
- * - `trigram`: queries of three or more characters intersect the trigram index, then confirm with `instr`
- *   because a contentless index cannot check order. Shorter queries scan `search_name`.
- * - `bigram`: queries of two or more characters intersect the two-character gram table, then confirm.
- * - `none`: every query scans `search_name`.
- * This module only builds SQL and parameters; it never opens a database or touches the network.
+ * The selected index constrains substring candidates; `instr` verifies order
+ * since trigram/bigram intersection does not. Unindexed short queries scan.
+ * This module only builds SQL; the executor is separate and stays on device.
  */
 
 export const NUTRITION_REFERENCE_KINDS = Object.freeze({
@@ -45,7 +43,7 @@ SELECT f.id, f.code, f.kind, f.name, f.serving_reference, f.food_weight,
   representative.text AS representative, category.text AS category,
   manufacturer.text AS manufacturer, source.text AS source, basis.text AS nutrient_basis`;
 
-const LABEL_JOINS = `
+export const LABEL_JOINS = `
 LEFT JOIN label representative ON representative.id = f.representative_id
 LEFT JOIN label category ON category.id = f.category_id
 LEFT JOIN label manufacturer ON manufacturer.id = f.manufacturer_id
@@ -159,12 +157,8 @@ LIMIT ?`,
 }
 
 /**
- * Builds the ranked search for user input, or null when nothing searchable remains after normalization.
- * `kind` narrows results to one dataset for the result-type filter (dish, raw ingredient, processed product).
- *
- * Each tier is a separate `ORDER BY id LIMIT n` branch that excludes the better tiers, so SQLite stops reading as
- * soon as a tier has enough rows: exact and prefix matches use the `search_name` index, and the contains tier
- * walks foods in id order instead of ranking every match. The union is already in final order.
+ * Search tiers exclude earlier tiers and use separate bounded, indexed SQL
+ * branches. An explicit package producer narrows those branches before pagination.
  */
 export function buildNutritionReferenceSearch(
   input: string,
@@ -173,13 +167,20 @@ export function buildNutritionReferenceSearch(
     kind?: NutritionReferenceKind;
     limit?: number;
     exactUnbranded?: true;
+    packagedManufacturer?: string;
   },
 ): NutritionReferenceQuery | null {
   const query = foodSearchName(input);
-  if (!query) return null;
+  const qualified = packagedManufacturerScope(
+    options.packagedManufacturer,
+    NUTRITION_REFERENCE_KINDS.processed,
+  );
+  if (!query || (options.packagedManufacturer !== undefined && !qualified))
+    return null;
   const limit = options.limit ?? NUTRITION_REFERENCE_RESULT_LIMIT;
   // Photo recognition must never rank a partial name or a branded product as an exact dish.
   if (options.exactUnbranded) {
+    if (qualified) return null;
     const kind =
       options.kind === undefined
         ? []
@@ -191,11 +192,15 @@ ORDER BY f.id LIMIT ?`,
       parameters: [query, ...kind, limit],
     };
   }
-  const cafe = cafeCandidates(query, options, limit);
+  const cafe = !qualified && cafeCandidates(query, options, limit);
   if (cafe) return cafe;
-  const kindSql = options.kind === undefined ? '' : ' AND f.kind = ?';
+  const kindSql =
+    qualified?.sql ?? (options.kind === undefined ? '' : ' AND f.kind = ?');
   const kind =
-    options.kind === undefined ? [] : [NUTRITION_REFERENCE_KINDS[options.kind]];
+    qualified?.parameters ??
+    (options.kind === undefined
+      ? []
+      : [NUTRITION_REFERENCE_KINDS[options.kind]]);
   const representative =
     'f.representative_id IN (SELECT id FROM label WHERE search_text = ?)';
   // Prefix range on the indexed column: every string starting with the query sorts in [query, query + U+10FFFF).
@@ -241,3 +246,5 @@ LIMIT ?`;
     ],
   };
 }
+
+export { grams as nutritionReferenceIndexGrams };

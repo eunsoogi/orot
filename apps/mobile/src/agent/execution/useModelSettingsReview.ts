@@ -1,113 +1,25 @@
+import { isConversationResponsesOptionCurrent } from '../../providers/openAiResponses/openAiResponsesCatalogPolicy';
+import { apiKeyCatalogOptionCurrent } from '../../providers/apiKey/apiKeySelectionOptions';
 import { canDiscloseAnalysisPhoto } from './analysisPhotoScope';
 import type { ReviewedModelInputs } from './settingsConsentCatalog';
 import { canDiscloseDirectPhoto } from './directPhotoConsentScope';
 import { canDiscloseSelectedFile } from './selectedFileConsentScope';
-import type { JointCalendarReview } from './prepareJointCalendarReview';
+import { useReadSavedSelectedFileConsent } from '../../providers/selection/useSavedSelectedFileConsent';
+import { apiKeyRecipientDisplayName } from '../../providers/apiKey/apiKeyProviderRegistry';
+import { canReuseConsent, consentRevision } from './consentRevision';
 import { useEffect, useRef } from 'react';
-import { t } from '../../i18n';
 import { chatGPTCredentialMutation } from '../../providers/chatGPTConsentIdentity';
 import { apiCredentialMutation } from '../../voiceSettings/voiceConsentIdentity';
 import type { ProviderSelectionOption } from '../../providers/selection/types';
 import type { SettingsSearchChoices } from './settingsSearchGrants';
-import type { SettingsDisclosureSummary } from './settingsDisclosureSummary';
-import { settingsConsentRecipient } from './settingsConsentRecipient';
 import { useModelSettingsServices } from './ModelSettingsServices';
 import type { ProviderSelectionStore } from '../../providers/selection/types';
 import { useSettingsDisclosure } from './useSettingsDisclosure';
+import { disclosureFor } from './modelSettingsDisclosure';
+export { disclosureFor } from './modelSettingsDisclosure';
 import { apiKeyCredentialMutation } from '../../providers/apiKey/apiKeyCredentialMutation';
-import { conversationTransmissionCopy } from './conversationTransmissionDisclosure';
-import { apiKeySelectionNotices } from '../../providers/apiKey/ApiKeyVendorNotices';
 
 type Slot = 'conversation' | 'calendar';
-/** Exported for tests; the hook below is the only production caller. */
-export function disclosureFor(
-  slot: Slot,
-  option: ProviderSelectionOption,
-  search: SettingsSearchChoices | undefined,
-  calendar: JointCalendarReview | undefined,
-  photoDisclosed: boolean,
-  { mealRecords, analysisPhotos, selectedFile }: ReviewedModelInputs = {},
-): SettingsDisclosureSummary | null {
-  const remote = option.privacyBoundary === 'selected-context-remote';
-  const recipient = remote
-    ? settingsConsentRecipient(option.provider.id)
-    : 'Europe PMC';
-  if (!remote && !search?.medical) return null;
-  if (!recipient) throw new Error('Unknown transmission recipient');
-  const copy = remote
-    ? [
-        slot === 'calendar'
-          ? t('modelSettings.consentCalendarData')
-          : conversationTransmissionCopy('conversation').information,
-      ]
-    : [];
-  if (remote && slot === 'conversation' && mealRecords)
-    copy.push(t('modelSettings.consentMealRecords'));
-  if (analysisPhotos && slot === 'conversation' && remote)
-    copy.push(
-      t('modelSettings.consentAnalysisPhotos', {
-        recipient,
-        model: option.displayName,
-      }),
-    );
-  if (photoDisclosed)
-    copy.push(
-      t('ragConversation.photo.imageSettingsConsent', {
-        recipient,
-        model: option.displayName,
-      }),
-    );
-  if (selectedFile)
-    copy.push(
-      t('ragConversation.file.settingsConsentDisclosure', {
-        recipient,
-        model: option.displayName,
-      }),
-    );
-  const jointWeb = slot === 'conversation' && remote && search?.web;
-  if (jointWeb) {
-    copy.push(t('modelSettings.consentJointWeb', { recipient }));
-  }
-  if (calendar)
-    copy.push(
-      t('modelSettings.consentJointCalendar', {
-        recipient: calendar.calendarRecipient,
-        model: calendar.calendarModel,
-      }),
-    );
-  if (search?.medical) copy.push(t('modelSettings.consentJointMedical'));
-  return {
-    providerId: remote ? option.provider.id : 'europe-pmc',
-    modelId: remote ? option.modelId : 'public-medical-search',
-    recipient,
-    subtitle: calendar
-      ? t(
-          jointWeb || search?.medical
-            ? 'modelSettings.consentJointCalendarWebTitle'
-            : 'modelSettings.consentJointCalendarTitle',
-        )
-      : search?.medical
-        ? t(
-            remote
-              ? 'modelSettings.consentJointConversationMedicalTitle'
-              : 'modelSettings.consentMedicalTitle',
-          )
-        : jointWeb
-          ? t('modelSettings.consentJointConversationWebTitle')
-          : t('medicalAppointments.inferenceDisclosure.title'),
-    information: copy.join('\n'),
-    notice: conversationTransmissionCopy('conversation').notice,
-    vendorNotices: Array.from(
-      new Set([
-        ...(remote ? apiKeySelectionNotices(option.provider.id) : []),
-        ...(calendar?.calendarProviderId
-          ? apiKeySelectionNotices(calendar.calendarProviderId)
-          : []),
-      ]),
-    ),
-  };
-}
-
 /** Ownership survives the native sheet, not a replaced account, hidden route or changed selection. No grants here. */
 export function useModelSettingsReview(
   slot: Slot,
@@ -119,7 +31,8 @@ export function useModelSettingsReview(
 ) {
   const { reuseApproval, prepareJointCalendarReview } =
     useModelSettingsServices();
-  const { confirmDisclosure, disclosureSheet, cancelDisclosure } =
+  const readFileConsent = useReadSavedSelectedFileConsent();
+  const { reviewDisclosure, disclosureSheet, cancelDisclosure } =
     useSettingsDisclosure();
   const latest = useRef({ owner, key });
   latest.current = { owner, key };
@@ -139,8 +52,11 @@ export function useModelSettingsReview(
       isCurrent: () => boolean,
       reviewed: ReviewedModelInputs,
     ) => Promise<void>,
-    // Named offers come only from Settings; an absent file offer keeps that grant.
-    offered: Pick<ReviewedModelInputs, 'mealGeneration' | 'selectedFile'> = {},
+    // Only the canonical Conversation save may offer a file choice in the sheet.
+    offered: Pick<ReviewedModelInputs, 'mealGeneration'> & {
+      readonly reviewSelectedFile?: boolean;
+      readonly saveLocal?: (current: () => boolean) => Promise<void>;
+    } = {},
   ) => {
     if (
       pending.current ||
@@ -157,6 +73,12 @@ export function useModelSettingsReview(
           : apiKeyCredentialMutation(option.provider.id);
     const witness = credential ? credential.capture() : () => true;
     if (!witness) return false;
+    const reviewFile =
+      offered.reviewSelectedFile &&
+      enabled &&
+      slot === 'conversation' &&
+      canDiscloseSelectedFile(option);
+    const revision = consentRevision();
     const controller = new AbortController();
     pending.current = controller;
     const unsubscribe = credential?.subscribe(() => controller.abort());
@@ -165,7 +87,10 @@ export function useModelSettingsReview(
       latest.current.key === key &&
       pending.current === controller &&
       !controller.signal.aborted &&
-      witness();
+      witness() &&
+      (!reviewFile || (canReuseConsent() && consentRevision() === revision)) &&
+      apiKeyCatalogOptionCurrent(option) &&
+      isConversationResponsesOptionCurrent(option);
     try {
       const calendar =
         enabled && slot === 'conversation'
@@ -189,13 +114,10 @@ export function useModelSettingsReview(
           ? offered.mealGeneration
           : undefined;
       const mealRecords = mealGeneration !== undefined;
-      const selectedFileDisclosed =
-        offered.selectedFile &&
-        enabled &&
-        slot === 'conversation' &&
-        canDiscloseSelectedFile(option);
-      const selectedFile = selectedFileDisclosed === true;
-      const inputs = { ...reviewed, selectedFile };
+      const file = reviewFile
+        ? await readFileConsent(option, store, controller.signal)
+        : undefined;
+      if (!current() || (reviewFile && !file?.current())) return false;
       const disclosure =
         enabled &&
         disclosureFor(
@@ -204,10 +126,11 @@ export function useModelSettingsReview(
           search,
           calendar ?? undefined,
           photoDisclosed,
-          inputs,
+          reviewed,
         );
       if (
         disclosure &&
+        !file &&
         (await reuseApproval?.(
           {
             slot,
@@ -215,7 +138,6 @@ export function useModelSettingsReview(
             search,
             photoDisclosed,
             mealRecords,
-            selectedFileDisclosed,
             signal: controller.signal,
             isCurrent: current,
           },
@@ -224,14 +146,52 @@ export function useModelSettingsReview(
         (!calendar || (await calendar.alreadyApproved()))
       )
         return current() && (!calendar || calendar.isCurrent());
+      const saveLocal =
+        slot === 'conversation' &&
+        !calendar &&
+        !photoDisclosed &&
+        !analysisPhotos &&
+        !mealRecords &&
+        !file &&
+        option.privacyBoundary === 'on-device' &&
+        search?.medical &&
+        !search.web
+          ? offered.saveLocal
+          : undefined;
+      const decision = disclosure
+        ? await reviewDisclosure(
+            disclosure,
+            controller.signal,
+            !!saveLocal,
+            file
+              ? {
+                  enabled: file.enabled,
+                  recipient: apiKeyRecipientDisplayName(disclosure.recipient),
+                  model: option.displayName,
+                }
+              : undefined,
+          )
+        : 'approve';
       if (
-        disclosure &&
-        !(await confirmDisclosure(disclosure, controller.signal))
+        !current() ||
+        (file && !file.current()) ||
+        (calendar && !calendar.isCurrent()) ||
+        decision === 'cancel'
       )
         return false;
-      if (!current() || (calendar && !calendar.isCurrent())) return false;
+      if (decision === 'keep-local') {
+        if (!saveLocal) return false;
+        await saveLocal(current);
+        return current();
+      }
       const written = disclosure
-        ? { ...inputs, mealRecords, mealGeneration }
+        ? {
+            ...reviewed,
+            mealRecords,
+            mealGeneration,
+            selectedFile: Boolean(file && decision === 'approve-files'),
+            selectedFileGeneration: file?.generation,
+          }
         : {};
       if (calendar) await calendar.commit(written);
       else await commit(current, written);

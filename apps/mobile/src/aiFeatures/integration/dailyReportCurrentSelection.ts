@@ -1,5 +1,5 @@
 import { bindDailyReportLocalDocumentTool } from './dailyReportLocalDocumentTool';
-import { providerDiagnostic } from '../../providers/diagnostics';
+import { reportDailyModelDiagnostic } from './dailyReportFailureDiagnostics';
 import { hasSevereReportBloodPressure } from './dailyReportGuidance';
 import { prepareDailyReportFacts } from './dailyReportPreparedFacts';
 import { observeDailyReportData } from './dailyReportDataDiagnostics';
@@ -59,7 +59,7 @@ export async function selectCurrentDailyReportFacts(
     const revalidate = (signal: AbortSignal) =>
       observeDailyReportData('daily_report_data_reproof', signal, async () => {
         input.deadlineContext.stage = 'source_read';
-        providerDiagnostic('daily_report', 'data', 'started');
+        reportDailyModelDiagnostic('data', 'started');
         if (!currentOwner() || signal.aborted) return false;
         let current: DailyReportSnapshotResult | null;
         let calendarCurrent: boolean;
@@ -79,11 +79,10 @@ export async function selectCurrentDailyReportFacts(
             input.conversationSupplement?.reprove() ?? Promise.resolve(true),
           ]);
         } catch (error) {
-          if (!signal.aborted)
-            providerDiagnostic('daily_report', 'data', 'failed');
+          if (!signal.aborted) reportDailyModelDiagnostic('data', 'failed');
           throw error;
         }
-        providerDiagnostic('daily_report', 'data', 'completed');
+        reportDailyModelDiagnostic('data', 'completed');
         input.deadlineContext.stage = 'workflow';
         if (
           !currentOwner() ||
@@ -118,6 +117,7 @@ export async function selectCurrentDailyReportFacts(
             runId,
             snapshot,
             factSourceIndexes: prepared.factSourceIndexes,
+            completeProjectedIndexes: prepared.completeProjectedIndexes,
             links: input.links,
             day: calendar.context,
             data: input.data,
@@ -218,7 +218,11 @@ export async function selectCurrentDailyReportFacts(
       'daily_report_data_retry_projection',
       request.signal,
       () =>
-        prepareDailyReportFacts(input, request, calendar, snapshot, external),
+        prepareDailyReportFacts(
+          { input, request, calendar, external },
+          snapshot,
+          selected,
+        ),
     );
   }
   return {

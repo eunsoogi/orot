@@ -46,6 +46,7 @@ export function createConversationSessionOptions(
       input.selectText ?? input.selectedAi,
       openStorage,
       input.captureSelectionWitness,
+      input.selectRetainedSession,
     ),
     restoreSteering: restoreConversationSteering(openStorage),
     coldResume: input.coldResume,

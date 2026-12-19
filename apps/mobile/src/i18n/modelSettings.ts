@@ -30,6 +30,7 @@ export const modelSettingsKo = {
   'modelSettings.consentJointConversationMedicalTitle':
     '대화 모델 및 외부 검색 동의',
   'modelSettings.consentMedicalTitle': '의학 문헌 검색 동의',
+  'modelSettings.saveWithoutNewSearchConsent': '새 검색 동의 없이 저장',
   'modelSettings.consentRecipient': '전송받는 곳: {recipient}',
   'modelSettings.consentMealRecordsTitle': '식단 기록 공유',
   'modelSettings.consentMealRecords':

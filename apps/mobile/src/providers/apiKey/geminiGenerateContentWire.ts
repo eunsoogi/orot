@@ -1,5 +1,4 @@
-import { geminiPhotoModelCapabilities } from './geminiPhotoModelCapabilities';
-import { declaredContextWindow } from '../selection/contextWindow';
+import { parseGeminiCatalogPage } from './geminiCatalogPage';
 import { providerFailure, type ToolCall } from '@orot/model-runtime';
 import {
   nextLocalCallSuffix,
@@ -16,7 +15,6 @@ import {
   completeResponse,
   isJsonObject,
   isRecord,
-  isSafeModelId,
   malformed,
   usageFrom,
 } from './wireJson';
@@ -79,38 +77,7 @@ export const geminiGenerateContentWire: ApiKeyWireFormat = {
       headers: headers(apiKey),
     };
   },
-  parseModels(json) {
-    if (!isRecord(json)) return null;
-    if (json.models !== undefined && !Array.isArray(json.models)) return null;
-    const entries: unknown[] = Array.isArray(json.models) ? json.models : [];
-    const models = entries.flatMap(entry => {
-      if (
-        !isRecord(entry) ||
-        typeof entry.name !== 'string' ||
-        !entry.name.startsWith('models/') ||
-        !Array.isArray(entry.supportedGenerationMethods) ||
-        !entry.supportedGenerationMethods.includes('generateContent')
-      )
-        return [];
-      const id = entry.name.slice('models/'.length);
-      if (!isSafeModelId(id)) return [];
-      const displayName =
-        typeof entry.displayName === 'string' && entry.displayName.trim()
-          ? entry.displayName.trim().slice(0, 200)
-          : id;
-      return [
-        {
-          id,
-          displayName,
-          ...declaredContextWindow(entry.inputTokenLimit),
-          ...geminiPhotoModelCapabilities(id),
-        },
-      ];
-    });
-    return typeof json.nextPageToken === 'string' && json.nextPageToken
-      ? { models, nextPageToken: json.nextPageToken }
-      : { models };
-  },
+  parseModels: parseGeminiCatalogPage,
   generateRequest(apiKey, modelId, request) {
     return {
       url: `${baseUrl}/models/${encodeURIComponent(modelId)}:generateContent`,
@@ -229,6 +196,7 @@ export const geminiGenerateContentWire: ApiKeyWireFormat = {
         ...(usage ? { usage } : {}),
       },
       request,
+      finish === 'MAX_TOKENS' ? 'generation_length' : undefined,
     );
   },
   classifyFailure(status, json) {

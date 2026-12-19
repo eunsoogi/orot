@@ -2,7 +2,12 @@ import type { LanguageModelRequest } from '@orot/model-runtime';
 import { runVisitQuestionWorkflow } from '../workflow';
 import { visitHealthFixture } from '../testSupport/healthContextFixture';
 import { selectedOption } from '../testSupport/workflowFixtures';
-import { complete, lookup } from '../testSupport/portableRevisionReplies';
+import {
+  complete,
+  expectFittingCorrection,
+  lookup,
+  malformedCorrection,
+} from '../testSupport/portableRevisionReplies';
 import { workflowOptions } from '../../../diseaseHypotheses/testSupport/taskTestSupport';
 
 test.each([
@@ -15,6 +20,7 @@ test.each([
   'known-small-context',
   'correction',
   'repeated-malformed',
+  'correction-fits-with-prior-answer',
   'correction-over-budget',
   'correction-stale',
   'unoffered-final-tool',
@@ -100,13 +106,7 @@ test.each([
             (requests.length === 3 && mode.startsWith('correction')) ||
             mode === 'repeated-malformed'
           ) {
-            return complete({
-              type: 'result',
-              citations: null,
-              ...(mode === 'correction-over-budget'
-                ? { value: '!'.repeat(1700) }
-                : {}),
-            });
+            return malformedCorrection(mode);
           }
           if (requests.length === 4 && mode.startsWith('correction'))
             expect(
@@ -117,6 +117,7 @@ test.each([
                   message.content.includes('citations as an array'),
               ),
             ).toBe(true);
+          if (requests.length === 4) expectFittingCorrection(mode, request);
           const raw = request.messages.find(
             message =>
               message.role === 'user' &&
@@ -185,6 +186,7 @@ test.each([
     if (
       mode === 'ready' ||
       mode === 'correction' ||
+      mode === 'correction-fits-with-prior-answer' ||
       mode === 'next-lookup-fits'
     ) {
       expect(requests).toHaveLength(mode === 'ready' ? 3 : 4);

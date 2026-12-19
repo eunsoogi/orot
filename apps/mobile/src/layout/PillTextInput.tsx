@@ -12,19 +12,25 @@ import { appSpacing } from './appSpacing';
 import { appFontSizes, appLineHeights } from './appTypography';
 
 export const pillTextInputMinimumHeight = 44;
-export const pillTextEditingStyle = {
+const nativeFontEditingStyle = {
   minHeight: pillTextInputMinimumHeight,
   color: appColors.text,
+} satisfies TextStyle;
+export const pillTextEditingStyle = {
+  ...nativeFontEditingStyle,
   fontSize: appFontSizes.body,
 } satisfies TextStyle;
 
 type EditingInputProps = TextInputProps & {
   readonly inputRef?: Ref<ComponentRef<typeof TextInput>>;
+  /** Retain the platform's inherited font size without adding a style key. */
+  readonly inheritNativeFontSize?: boolean;
 };
 
 /** The native editing surface only. Its parent owns paint and action layout. */
 export function PillTextEditingInput({
   inputRef,
+  inheritNativeFontSize = false,
   style,
   ...input
 }: EditingInputProps) {
@@ -32,7 +38,10 @@ export function PillTextEditingInput({
     <TextInput
       {...input}
       ref={inputRef}
-      style={[pillTextEditingStyle, style]}
+      style={[
+        inheritNativeFontSize ? nativeFontEditingStyle : pillTextEditingStyle,
+        style,
+      ]}
     />
   );
 }
@@ -42,6 +51,7 @@ type ShellProps = {
   readonly tone?: 'surface' | 'background';
   readonly focused?: boolean;
   readonly containerTestID?: string;
+  readonly standaloneSingleLine?: boolean;
 };
 
 type PillTextInputProps = Omit<TextInputProps, 'style'> &
@@ -61,12 +71,14 @@ export function PillTextInputShell({
   tone = 'surface',
   focused = false,
   containerTestID,
+  standaloneSingleLine = false,
   children,
 }: ShellProps & { readonly children: ReactNode }) {
   return (
     <View
       style={[
         styles.field,
+        standaloneSingleLine && styles.singleLineShell,
         tone === 'background' && styles.backgroundField,
         focused && styles.focused,
       ]}
@@ -105,13 +117,14 @@ export function PillTextInput({
       tone={tone}
       focused={focused}
       containerTestID={containerTestID}
+      standaloneSingleLine={!input.multiline}
     >
       <PillTextEditingInput
         {...input}
         inputRef={inputRef}
         style={[
           styles.input,
-          input.multiline && styles.multiline,
+          input.multiline ? styles.multiline : styles.singleLine,
           input.multiline && { minHeight: minimum, maxHeight: maximum },
           inputTypography,
         ]}
@@ -145,9 +158,13 @@ const styles = StyleSheet.create({
   input: {
     flex: 1,
     minWidth: 0,
-    lineHeight: appLineHeights.body,
   },
+  singleLineShell: { paddingHorizontal: appSpacing.lg },
+  // UIKit centres its native one-line font metrics. Do not force the app's
+  // static line height or add an extra native inset inside the pill spacing.
+  singleLine: { padding: 0 },
   multiline: {
+    lineHeight: appLineHeights.body,
     textAlignVertical: 'top',
     paddingVertical: appSpacing.compact,
   },

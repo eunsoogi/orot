@@ -20,11 +20,13 @@ export function createOpenAiResponsesConversationProvider(
   modelId: string,
   revision: number,
   streamTransport: ApiHttpStreamTransport = nativeApiHttpStreamTransport,
+  catalogCurrent: () => boolean = () => true,
 ): LanguageModelProvider | undefined {
   const epoch = apiCredentialMutation.capture();
   if (!epoch) return;
-  const isCurrent = () =>
+  const accountCurrent = () =>
     epoch() && voiceSettingsStore.accountRevisionMatches(revision);
+  const isCurrent = () => accountCurrent() && catalogCurrent();
   if (!isCurrent()) return;
   const displayName = 'OpenAI API (Responses)';
   const stream: NonNullable<LanguageModelProvider['stream']> = async function* (
@@ -32,10 +34,13 @@ export function createOpenAiResponsesConversationProvider(
     execution,
   ) {
     if (!isCurrent()) {
+      const connected = accountCurrent();
       yield providerFailure({
-        code: 'credential_unavailable',
+        code: connected ? 'unsupported_capability' : 'credential_unavailable',
         retryable: false,
-        message: 'OpenAI API is not connected.',
+        message: connected
+          ? 'The selected model is not available for Responses.'
+          : 'OpenAI API is not connected.',
       });
       return;
     }
@@ -102,6 +107,7 @@ export function createOpenAiResponsesConversationProvider(
       structuredOutput: true,
       toolCalling: true,
       requestControls: ['maxOutputTokens'],
+      providerDefaultReportOutput: true,
     },
     stream,
     async generate(request, execution) {
