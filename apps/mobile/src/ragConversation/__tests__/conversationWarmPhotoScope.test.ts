@@ -24,7 +24,7 @@ test.each([false, true])(
       releaseStrict = resolve;
     });
     const beforeSend = jest.fn(
-      (_id: number, _signal: AbortSignal, warm: boolean) => {
+      (_id: number, _signal: AbortSignal, warm?: boolean) => {
         if (warm) return begin;
         reachedStrict();
         return strict;
@@ -68,12 +68,13 @@ test.each([false, true])(
     if (stopped) expect(send).not.toHaveBeenCalled();
     else {
       expect(bind).toHaveBeenCalledWith(sender, undefined);
-      // The strict photo handoff carries no interrupted Visit turn identity.
+      // The strict photo handoff carries neither a Visit retry nor a local file draft.
       expect(send).toHaveBeenCalledWith(
         1,
         sender,
         undefined,
         true,
+        undefined,
         undefined,
         undefined,
       );

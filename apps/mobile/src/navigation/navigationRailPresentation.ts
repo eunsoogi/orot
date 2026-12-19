@@ -131,6 +131,7 @@ export function navigationRailPresentation(
     bottomInset,
     hasRootTabs: rootTabs,
     hasContextualBack,
+    contextualBackOnly: navigationCount === 1,
     actions,
     legacy: {
       capacity: pageLayout?.capacity ?? 1,

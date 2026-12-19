@@ -142,10 +142,35 @@ export function revalidateWithLocalDeletionGuard(
     })
   )
     return Promise.resolve(false);
+  const attachedFiles = (identities as EvidenceReference[]).filter(
+    reference =>
+      reference.sourceKind === 'personal_record' &&
+      reference.locator &&
+      typeof reference.locator === 'object' &&
+      !Array.isArray(reference.locator) &&
+      (reference.locator as Record<string, unknown>).kind ===
+        'attached-local-document',
+  );
+  // An attended native receipt is not a database row. Its exact file and
+  // revocable live protection are revalidated by the request-owned registry.
+  if (
+    attachedFiles.some(
+      reference =>
+        !resolveIdentity ||
+        !reference.sourceId ||
+        reference.sourceId !== reference.evidenceId ||
+        reference.sourceRevision !== reference.evidenceRevision ||
+        !/^sha256:[0-9a-f]{64}$/u.test(reference.sourceRevision) ||
+        reference.reviewState !== 'unreviewed' ||
+        reference.effectiveTime !== null,
+    )
+  )
+    return Promise.resolve(false);
   const ordinary = (identities as EvidenceReference[]).filter(reference => {
     const locator = reference.locator;
     return (
       !photos.includes(reference) &&
+      !attachedFiles.includes(reference) &&
       !overviewHeartRates.includes(reference) &&
       !overviewComparisons.includes(reference) &&
       !(
@@ -161,6 +186,7 @@ export function revalidateWithLocalDeletionGuard(
     reference =>
       !ordinary.includes(reference) &&
       !photos.includes(reference) &&
+      !attachedFiles.includes(reference) &&
       !overviewHeartRates.includes(reference) &&
       !overviewComparisons.includes(reference),
   );

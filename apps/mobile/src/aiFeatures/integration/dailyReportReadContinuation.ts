@@ -3,6 +3,7 @@ import type {
   LanguageModelRequest,
   LanguageModelResponse,
 } from '@orot/model-runtime';
+import type { ReportModelFact } from './dailyReportModelAnalysis';
 import { appDataReads } from '../../conversationTools/appDataReads';
 import type { DailyReportSnapshotResult } from '../../healthEvidence/healthContext/dailyReportSnapshotResult';
 import type { DailyReportCalendarWindow } from '../../healthEvidence/healthContext/dailyReportWindow';
@@ -102,6 +103,34 @@ export function dailySnapshotReadSession(
           row.span?.text === initial.span?.text
         );
       });
+    },
+  };
+}
+
+/** Scope the negative receipt to a deferred slot in this owned native run.
+ * A later denial is not proof against an earlier admitted quote of that slot. */
+export function dailyDeferredSpanReceipt(
+  admitted: ReadonlyMap<number, DailyRead>,
+) {
+  const quoted = new Set<number>();
+  let deniedIndex: number | undefined;
+  return {
+    deny(index: number) {
+      if (admitted.get(index)?.span && !quoted.has(index)) deniedIndex = index;
+    },
+    quote(index: number, facts: readonly ReportModelFact[]) {
+      const fact = facts[index];
+      if (fact?.role !== 'evidence' || fact.unavailableAsEvidence) return;
+      quoted.add(index);
+      if (deniedIndex === index) deniedIndex = undefined;
+    },
+    forPublication(
+      facts: readonly ReportModelFact[],
+    ): readonly ReportModelFact[] {
+      if (deniedIndex === undefined) return facts;
+      return facts.map((fact, index) =>
+        index === deniedIndex ? { ...fact, unavailableAsEvidence: true } : fact,
+      );
     },
   };
 }

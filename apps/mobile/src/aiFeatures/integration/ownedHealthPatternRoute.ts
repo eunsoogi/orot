@@ -190,11 +190,8 @@ export function createOwnedHealthPatternRoute(
             },
             settled(result) {
               if (!active()) return;
-              if (
-                result.status !== 'ready' &&
-                result.status !== 'no-meaningful-difference'
-              ) {
-                settled = { status: result.status };
+              if (!('references' in result)) {
+                settled = result;
               } else if (presented && retainedAnswer) {
                 const saved = Object.freeze({ ...presented, retainedAnswer });
                 results.set(saved, result);

@@ -117,6 +117,7 @@ export function createOpenAiResponsesConversationProvider(
       structuredOutput: true,
       toolCalling: true,
       requestControls: ['maxOutputTokens'],
+      providerDefaultReportOutput: true,
     },
     stream,
     async generate(request, execution) {

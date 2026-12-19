@@ -14,8 +14,9 @@ const typedCandidates = (
   JOIN conversation_artifact_generation g ON g.singleton=1 AND s.generation=g.generation
   WHERE ${all ? 'NOT EXISTS (SELECT 1 FROM conversation_artifact_removed_sessions x WHERE x.id=s.id)' : 'a.session_id=?'} AND
     CASE WHEN json_valid(a.result_json)
-      THEN json_type(a.result_json, '$.possibilityOriginal') IS NOT NULL
-        OR (? = 'overview' AND json_type(a.result_json, '$.possibilityOverviewOriginal') IS NOT NULL)
+      THEN json_type(a.result_json, '$.possibilityConversationOnly') IS NULL AND
+        (json_type(a.result_json, '$.possibilityOriginal') IS NOT NULL
+        OR (? = 'overview' AND json_type(a.result_json, '$.possibilityOverviewOriginal') IS NOT NULL))
       ELSE 0 END`;
 
 /** Order both formats in SQLite so IDs use the same collation on a timestamp

@@ -1,4 +1,5 @@
 import type { ExecutionConsentPort } from '@orot/agent-runtime';
+import { selectedAppleReportContext } from './selectedAppleReportContext';
 import type { EvidenceCoverage } from '@orot/agent-runtime';
 import { observeVisitPreflight } from './visitPreflightDiagnostics';
 import {
@@ -214,6 +215,7 @@ async function generate(
         includesMeals: value.includesMeals,
         selection: input.selectedAi.selection as ProviderSelection,
         providerOptions: [input.selectedAi.option],
+        nativeReportContext: selectedAppleReportContext(input.selectedAi),
         recipient: input.selectedAi.recipient,
         // Selection does not imply permission to transmit the resulting health context.
         confirmConsent: input.confirmConsent,

@@ -9,6 +9,7 @@ import { MealFoodDirectPanel } from './MealFoodDirectPanel';
 import { MealFoodNewPanel } from './MealFoodNewPanel';
 import { MealFoodPortionPanel } from './MealFoodPortionPanel';
 import { editMealFoodSnapshot, mealFoodSnapshot } from './mealFoodSnapshot';
+import { prepareManualNutritionSnapshot } from './manualMealFoodNutritionSnapshot';
 import { mealFoodStyles as styles } from './mealFoodStyles';
 import type { useMealFoodSave } from './useMealFoodSave';
 
@@ -199,13 +200,18 @@ function MealFoodEditorFields({
               ? () => manage(panel.original!, 'remove')
               : undefined
           }
-          onSave={food => {
+          onSave={(food, enteredBasisAmount) => {
             const item = mealFoodSnapshot({ kind: 'custom', food });
             if (panel.destination) {
-              return persist(
-                editMealFoodSnapshot(panel.destination.previous, item),
-                panel.destination,
-              );
+              const { previous } = panel.destination;
+              const snapshot = nestedNutrition
+                ? prepareManualNutritionSnapshot(
+                    previous,
+                    item,
+                    enteredBasisAmount,
+                  )
+                : editMealFoodSnapshot(previous, item);
+              return snapshot ? persist(snapshot, panel.destination) : false;
             }
             if (panel.original) return manage(food, 'update');
           }}

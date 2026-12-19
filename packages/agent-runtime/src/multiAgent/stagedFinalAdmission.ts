@@ -1,6 +1,8 @@
 import type { LanguageModelResponse } from '@orot/model-runtime';
+import { nativeReportContext } from './nativeReportContext';
 import type { TaskResponderInput } from './contracts';
-import { fitsSelectedAnalysisContext, nativeAnalysisFit } from './nativeContextTokens';
+import { nativeAnalysisFit } from './nativeContextTokens';
+import { fitsSelectedTaskAnalysisContext } from './providerReportOutput';
 import {
   bindStagedFinalEvidenceProjection,
   hasBoundStagedFinalEvidenceProjection,
@@ -8,11 +10,7 @@ import {
   type StagedFinalEvidenceProjection,
 } from './stagedFinalEvidenceProjection';
 import { hasPreparedInitialStagedLocalRead } from './initialStagedLocalRead';
-import {
-  auditedLocalCompletion,
-  fitsAuditedLocalRequest,
-  hasAuditedLocalEvidence,
-} from './auditedLocalStagedCompletion';
+import { auditedLocalCompletion, hasAuditedLocalEvidence } from './auditedLocalStagedCompletion';
 import { buildTaskRequest, type TaskRequestBuild } from './requests';
 import type { RuntimeContext } from './runtimeContext';
 import type { WorkflowState } from './state';
@@ -32,8 +30,11 @@ export async function buildAdmittedStagedFinal<T>(
   state: WorkflowState,
   input: TaskResponderInput,
   correction?: { readonly instruction: string; readonly precedingResponse?: LanguageModelResponse },
-): Promise<TaskRequestBuild | { status: 'budget_exceeded' }> {
+): Promise<
+  TaskRequestBuild | { status: 'budget_exceeded' } | { status: 'context_admission_unavailable' }
+> {
   const { provider, task, execution } = context.options;
+  const sdkReport = nativeReportContext(provider, execution);
   const { budget } = state;
   if (auditedLocalCompletion(context)) {
     if (!hasAuditedLocalEvidence(context, input)) return { status: 'unsupported_input' };
@@ -58,7 +59,10 @@ export async function buildAdmittedStagedFinal<T>(
     projection?: StagedFinalEvidenceProjection,
     strict = false,
   ): Promise<
-    TaskRequestBuild | { status: 'budget_exceeded' } | { status: 'projection_unavailable' }
+    | TaskRequestBuild
+    | { status: 'budget_exceeded' }
+    | { status: 'context_admission_unavailable' }
+    | { status: 'projection_unavailable' }
   > {
     const previous = projection ? undefined : correction?.precedingResponse;
     const project = (
@@ -93,22 +97,33 @@ export async function buildAdmittedStagedFinal<T>(
     if (!structured.request.responseFormat) return { status: 'unsupported_input' };
     if (strict) {
       if (structured.request.tools?.length) return { status: 'unsupported_input' };
-      return (await fitsAuditedLocalRequest(context, structured.request))
-        ? accepted(structured)
+      const fit = await nativeAnalysisFit(provider, execution, structured.request);
+      if (context.signal.aborted || context.timedOut()) return { status: 'budget_exceeded' };
+      // A scoped native SDK report already owns context enforcement. Keep the
+      // unavailable-count distinction for other audited local invocations only.
+      if (sdkReport || fit === true) return accepted(structured);
+      return fit === undefined
+        ? { status: 'context_admission_unavailable' }
         : { status: 'budget_exceeded' };
     }
     const fit = await nativeAnalysisFit(provider, execution, structured.request);
     if (fit === true) return accepted(structured);
     // Unknown counting does not authorize a format or evidence-view change.
-    if (fit === undefined || context.signal.aborted) return { status: 'unsupported_input' };
+    if (context.signal.aborted) return { status: 'unsupported_input' };
+    if (fit === undefined)
+      return sdkReport ? accepted(structured) : { status: 'unsupported_input' };
     const portable = project(
       await buildTaskRequest(provider, task, input, budget, correction?.instruction, previous),
     );
-    if (portable.status !== 'ready') return portable;
-    if (portable.request.responseFormat) return { status: 'budget_exceeded' };
-    return (await nativeAnalysisFit(provider, execution, portable.request)) === true
+    if (portable.status !== 'ready') return sdkReport ? accepted(structured) : portable;
+    if (portable.request.responseFormat)
+      return sdkReport ? accepted(structured) : { status: 'budget_exceeded' };
+    const compactFits = await nativeAnalysisFit(provider, execution, portable.request);
+    return compactFits === true
       ? accepted(portable)
-      : { status: 'budget_exceeded' };
+      : sdkReport && !context.signal.aborted
+        ? accepted(structured)
+        : { status: 'budget_exceeded' };
   }
 
   const stock = await buildTaskRequest(
@@ -119,10 +134,9 @@ export async function buildAdmittedStagedFinal<T>(
     correction?.instruction,
     correction?.precedingResponse,
   );
-  if (stock.status !== 'ready') return stock;
-  return (await fitsSelectedAnalysisContext(
-    provider,
-    execution,
+  if (stock.status !== 'ready' || sdkReport) return stock;
+  return (await fitsSelectedTaskAnalysisContext(
+    context.options,
     stock.request,
     budget.contextWindowTokens,
   ))

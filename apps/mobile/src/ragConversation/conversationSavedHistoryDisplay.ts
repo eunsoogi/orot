@@ -1,3 +1,7 @@
+import {
+  possibilityReportPresentation,
+  type PossibilityReportPresentation,
+} from './conversationReportPresentation';
 import type { ArchivedConversationPresentationMetadata } from '../storage/archivedConversationPresentationMetadata';
 import { dailyReportFields } from './dailyReportSectionLayout';
 import type { ConversationHistoryCursor } from './conversationHistoryPage';
@@ -16,25 +20,25 @@ export type SavedHistoryDisplayRow = {
   readonly id: string;
   readonly createdAt: string;
 } & (
-  | (ArchivedConversationPresentationMetadata & {
-      readonly kind: 'answer';
-      readonly question: string;
-      readonly answer: string;
-      readonly archivedA2UIPresentation?: DisplayMessage['archivedA2UIPresentation'];
-      readonly directPhoto?: true;
-      readonly savedPossibilityNarrative?: true;
-      readonly archivedCitationTarget?: import('./useArchivedCitationOpen').ArchivedCitationTarget;
-      readonly interruptionReason?: ConversationRecoveryReason;
-      readonly partial?: true;
-      readonly healthPattern?: DisplayMessage['healthPattern'];
-      readonly healthSummary?: NonNullable<DisplayMessage['healthSummary']>;
-      readonly dailyReport?: NonNullable<DisplayMessage['dailyReport']>;
-      readonly dailyReportSections?: DisplayMessage['dailyReportSections'];
-      readonly archivedVisitBookmark?: DisplayMessage['archivedVisitBookmark'];
-      readonly savedCitations?: readonly SavedArchivedCitation[];
-      readonly savedCitationSourceCount?: number;
-      readonly steeringInstructions?: DisplayMessage['steeringInstructions'];
-    })
+  | (ArchivedConversationPresentationMetadata &
+      PossibilityReportPresentation & {
+        readonly kind: 'answer';
+        readonly question: string;
+        readonly answer: string;
+        readonly archivedA2UIPresentation?: DisplayMessage['archivedA2UIPresentation'];
+        readonly directPhoto?: true;
+        readonly archivedCitationTarget?: import('./useArchivedCitationOpen').ArchivedCitationTarget;
+        readonly interruptionReason?: ConversationRecoveryReason;
+        readonly partial?: true;
+        readonly healthPattern?: DisplayMessage['healthPattern'];
+        readonly healthSummary?: NonNullable<DisplayMessage['healthSummary']>;
+        readonly dailyReport?: NonNullable<DisplayMessage['dailyReport']>;
+        readonly dailyReportSections?: DisplayMessage['dailyReportSections'];
+        readonly archivedVisitBookmark?: DisplayMessage['archivedVisitBookmark'];
+        readonly savedCitations?: readonly SavedArchivedCitation[];
+        readonly savedCitationSourceCount?: number;
+        readonly steeringInstructions?: DisplayMessage['steeringInstructions'];
+      })
   | { readonly kind: 'authored'; readonly question: string }
   | {
       readonly kind: 'opening';
@@ -154,10 +158,8 @@ export function savedHistoryTranscript(
           ? { archivedA2UIPresentation: row.archivedA2UIPresentation }
           : {}),
         ...(directPhoto ? { directPhotoReply: true } : {}),
-        ...(row.kind === 'answer' &&
-        row.savedPossibilityNarrative &&
-        !directPhoto
-          ? { savedPossibilityNarrative: true as const }
+        ...(row.kind === 'answer'
+          ? possibilityReportPresentation(row, directPhoto)
           : {}),
         ...(row.kind !== 'interrupted' &&
         row.kind !== 'authored' &&
@@ -199,7 +201,6 @@ export function savedHistoryTranscript(
   }
   return [...historical, ...live];
 }
-
 /** Never paint another route, pending account owner, or replaced lease's retained prose. */
 export function visibleSavedHistoryDisplay(
   session: ConversationSession,
@@ -217,7 +218,6 @@ export function visibleSavedHistoryDisplay(
     return undefined;
   return session.savedHistoryDisplay;
 }
-
 /** A send may retain mounted, already admitted rows during model confirmation.
  * It does not authorize dispatch, rehydrate data, or borrow a replacement lease. */
 export function admittedDisplayLease(

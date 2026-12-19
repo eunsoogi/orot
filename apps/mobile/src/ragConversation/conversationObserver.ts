@@ -141,6 +141,15 @@ export type RagConversationObserver = Pick<
       signal: AbortSignal,
     ): Promise<boolean>;
   };
+  readonly selectedLocalFile?: import('./conversationFileNativeModule').ConversationLocalFileText & {
+    readonly sourceId: string;
+    readonly signal: AbortSignal;
+    readonly isCurrent: () => boolean;
+    readonly protectedCurrent: () => Promise<boolean>;
+    readonly citationProtection?: (current: () => boolean) => Promise<boolean>;
+    readonly confirm?: never;
+    readonly holdRevision?: never;
+  };
   readonly selectedRecordingTranscript?: {
     readonly confirm?: NonNullable<
       RagConversationObserver['selectedMaterial']

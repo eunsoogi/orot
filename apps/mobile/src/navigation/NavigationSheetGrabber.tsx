@@ -3,6 +3,12 @@ import { appColors } from '../layout/appColors';
 import { appRadii } from '../layout/appRadii';
 import { appSpacing } from '../layout/appSpacing';
 
+const grabberHeight = 5;
+const standardMargins = {
+  marginTop: appSpacing.sm,
+  marginBottom: appSpacing.cozy,
+};
+
 /** Fixed top grip for a UIKit pageSheet. Let UIKit own the pull-down gesture. */
 export function NavigationSheetGrabber({
   compact = false,
@@ -23,16 +29,41 @@ export function NavigationSheetGrabber({
   );
 }
 
+/** Keeps the reference grip centered on the safe body frame, not inside its
+ * variable action padding. One flow spacer retains the original clearance. */
+export function NavigationAnchoredSheetGrabber({
+  testID,
+}: {
+  readonly testID: string;
+}) {
+  return (
+    <>
+      <View pointerEvents="none" style={styles.reservedSpace} />
+      <View
+        pointerEvents="none"
+        style={styles.anchoredSlot}
+        testID={testID + '-anchor'}
+      >
+        <NavigationSheetGrabber testID={testID} />
+      </View>
+    </>
+  );
+}
+
 const styles = StyleSheet.create({
   grabber: {
     // Reserve the previous 26pt top inset outside the scroller so text cannot cover the cue.
-    marginTop: appSpacing.sm,
-    marginBottom: appSpacing.cozy,
+    ...standardMargins,
     alignSelf: 'center',
     width: 36,
-    height: 5,
+    height: grabberHeight,
     borderRadius: appRadii.full,
     backgroundColor: appColors.secondary,
   },
+  reservedSpace: {
+    height:
+      standardMargins.marginTop + grabberHeight + standardMargins.marginBottom,
+  },
+  anchoredSlot: { position: 'absolute', top: 0, left: 0, right: 0 },
   compactGrabber: { marginTop: appSpacing.tight, marginBottom: appSpacing.sm },
 });

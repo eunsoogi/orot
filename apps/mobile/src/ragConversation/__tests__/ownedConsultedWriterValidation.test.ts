@@ -1,6 +1,11 @@
 import { mockNativeModulePerTest } from '../../../test-support/installNativeModule';
+import { consultedPossibilityGuide } from '../consultedPossibilityWire';
+import { discriminatePossibilityAnswer } from '../discriminatedPossibilitySchema';
 import { routedPossibilityTerminalContract } from '../consultedPossibilityContract';
-import { parseConversationReport } from '../conversationReportTemplate';
+import {
+  parseConversationReport,
+  possibilityReportTemplate,
+} from '../conversationReportTemplate';
 import {
   routedOverviewDirectVersion,
   routedOverviewOwnedReadVersion,
@@ -69,3 +74,77 @@ test.each([
     ]);
   },
 );
+
+/** Exercise the real stock codec with its generated schema and current source
+ * payload. The same full final validator still owns unsafe body rejection. */
+function validateWriterHeading(observations: string, ownedFirstRead = true) {
+  const codec = consultedPossibilityGuide(
+    {
+      messages: base.createMessages(input),
+      responseFormat: {
+        name: 'synthetic_writer',
+        schema: {
+          type: 'object',
+          properties: {
+            type: { const: 'result' },
+            value: discriminatePossibilityAnswer(
+              base.createResultSchema!(input),
+            ),
+          },
+        },
+      },
+    },
+    input.evidence.items,
+    undefined,
+    undefined,
+    false,
+    false,
+    ownedFirstRead,
+  );
+  const value = codec?.decode({
+    ...answer,
+    answerKind: 'grounded',
+    observations,
+  });
+  if (!value) throw new Error('Expected the stock structured writer shape.');
+  return (ownedFirstRead ? owned : prior).validateResult!(value, input);
+}
+
+test.each(['\n', '\r\n'])(
+  'removes only the assigned leading presentation label for the current writer (%j)',
+  newline => {
+    const [heading] = possibilityReportTemplate().sections;
+    const result = validateWriterHeading(
+      `## ${heading}${newline}${answer.observations}`,
+    );
+    expect(result.status).toBe('valid');
+    if (result.status !== 'valid') throw new Error('Expected a report.');
+    expect(
+      parseConversationReport(result.value.answer)?.sections[0]?.content.trim(),
+    ).toBe(answer.observations);
+    expect(
+      validateWriterHeading(
+        `## ${heading}${newline}${answer.observations}`,
+        false,
+      ),
+    ).toMatchObject({ status: 'invalid' });
+  },
+);
+
+test('does not normalize a wrong, nested or second heading, or admit unsafe remaining prose', () => {
+  const [heading, other] = possibilityReportTemplate().sections;
+  for (const field of [
+    `## ${other}\n${answer.observations}`,
+    `${answer.observations}\n## ${heading}\n${answer.observations}`,
+    `## ${heading}\n## ${heading}\n${answer.observations}`,
+    `## ${heading}\n`,
+  ])
+    expect(validateWriterHeading(field)).toMatchObject({ status: 'invalid' });
+  expect(validateWriterHeading(`## ${heading}\n확진입니다.`)).toEqual(invalid);
+  expect(
+    validateWriterHeading(`## ${heading}\n당뇨 가능성은 90%입니다.`),
+  ).toEqual(invalid);
+  expect(validateWriterHeading(`## ${heading}\n약을 지금 중단하세요.`)).toEqual(
+    invalid,
+  );
+});

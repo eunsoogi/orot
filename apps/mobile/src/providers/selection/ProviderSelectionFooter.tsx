@@ -5,9 +5,7 @@ import { ModelSelectionSummary } from '../../layout/ModelSelectionSummary';
 import { View } from 'react-native';
 import { AppButton as Button } from '../../layout/AppButton';
 import { AppText as Text } from '../../layout/AppText';
-import ProviderSelectionConfirmation, {
-  selectedFileConsentControl,
-} from './ProviderSelectionConfirmation';
+import ProviderSelectionConfirmation from './ProviderSelectionConfirmation';
 import {
   providerSelectionScreenStyles as styles,
   resolutionMessage,
@@ -37,7 +35,6 @@ export function ProviderSelectionFooter({
   registerActions = true,
   featureLayout = false,
   onSearchChoices,
-  selectedFile,
 }: {
   readonly option: ProviderSelectionOption | null | undefined;
   readonly resolution: ProviderSelectionResolution | null;
@@ -52,10 +49,6 @@ export function ProviderSelectionFooter({
   readonly registerActions?: boolean;
   readonly featureLayout?: boolean;
   readonly onSearchChoices?: (value: SettingsSearchChoices) => void;
-  readonly selectedFile?: {
-    readonly enabled: boolean;
-    readonly setEnabled: (checked: boolean) => void;
-  };
   readonly onConfirm: () => void;
   readonly onCancel: () => void;
 }) {
@@ -121,21 +114,13 @@ export function ProviderSelectionFooter({
   const searchNotice =
     option && !featureCommit && searchReviewStatus !== 'ready';
   const blockedMessage = featureCommit ? null : resolutionMessage(resolution);
-  const searchControl =
+  const consentChoices =
     option && searchChoices && onSearchChoices ? (
       <SettingsSearchConsentChoices
         value={searchChoices}
         onChange={onSearchChoices}
         disabled={saving || searchReviewStatus !== 'ready'}
       />
-    ) : null;
-  const fileControl = selectedFileConsentControl(option, selectedFile, saving);
-  const consentChoices =
-    searchControl || fileControl ? (
-      <>
-        {searchControl}
-        {fileControl}
-      </>
     ) : null;
   const showConfirmation =
     option &&

@@ -5,10 +5,10 @@ import {
   completeResponse,
   isJsonObject,
   isRecord,
-  malformed,
   textContent,
   usageFrom,
 } from '../apiKey/wireJson';
+import { incompleteResponsesFailure } from './openAiResponsesTerminal';
 import { isResponsesCatalogModelId } from './openAiResponsesIdentity';
 
 const endpoint = 'https://api.openai.com/v1/responses';
@@ -151,7 +151,7 @@ export const openAiResponsesTextWire: ApiKeyStreamWire = {
       finish(request) {
         if (!done) return undefined;
         if (done.status === 'incomplete')
-          return malformed('The Responses API turn was incomplete.');
+          return incompleteResponsesFailure(done);
         if (!Array.isArray(done.output) || done.output.length > 128)
           throw bad();
         const toolCalls: ToolCall[] = [];

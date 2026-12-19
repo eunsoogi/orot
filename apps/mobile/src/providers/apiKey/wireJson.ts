@@ -1,3 +1,5 @@
+import { carryTerminalGenerationLimit } from '../trustedTerminalGenerationLimit';
+import { withoutNullDailyReportAnalysis } from '../dailyReportTerminalSelection';
 import type {
   JsonObject,
   JsonValue,
@@ -102,6 +104,7 @@ export function systemText(
 export function completeResponse(
   response: Omit<LanguageModelResponse, 'structuredOutput'>,
   request: LanguageModelRequest,
+  limit?: Parameters<typeof carryTerminalGenerationLimit>[1],
 ): ProviderResult<LanguageModelResponse> {
   if (request.toolChoice === 'none' && response.toolCalls.length)
     return malformed('The model called a disabled tool.');
@@ -114,23 +117,30 @@ export function completeResponse(
           message: 'The model did not call a required tool.',
           retryable: false,
         })
-      : malformed('The model did not complete the required tool call.');
+      : malformed('The model did not complete the required tool call.', limit);
   if (!request.responseFormat || response.finishReason !== 'complete')
-    return providerSuccess(response);
+    return providerSuccess(carryTerminalGenerationLimit(response, limit));
   try {
-    const structuredOutput = JSON.parse(response.text) as JsonValue;
+    const parsed = JSON.parse(response.text) as JsonValue;
+    const structuredOutput = !response.toolCalls.length
+      ? withoutNullDailyReportAnalysis(request, parsed)
+      : parsed;
     return providerSuccess({ ...response, structuredOutput });
   } catch {
     return malformed('The model returned invalid structured output.');
   }
 }
 
-export function malformed<T = never>(message: string): ProviderResult<T> {
-  return providerFailure({
-    code: 'malformed_response',
-    message,
-    retryable: false,
-  });
+export function malformed<T = never>(
+  message: string,
+  limit?: Parameters<typeof carryTerminalGenerationLimit>[1],
+): ProviderResult<T> {
+  return providerFailure(
+    carryTerminalGenerationLimit(
+      { code: 'malformed_response' as const, message, retryable: false },
+      limit,
+    ),
+  );
 }
 
 /** For inclusive prompt totals a cache read is already part of the input. */

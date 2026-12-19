@@ -6,11 +6,9 @@ import type {
   MultiAgentRunResult,
 } from '@orot/agent-runtime';
 import { providerDiagnostic } from '../../providers/diagnostics';
-import {
-  visitQuestionEvidenceIdentityKey,
-  type VisitQuestionEvidenceAliases,
-} from './evidenceAliases';
+import type { VisitQuestionEvidenceAliases } from './evidenceAliases';
 import { validateVisitQuestionPresentation } from './presentation';
+import { acceptsVisitCitationMirror } from './visitCitationMirror';
 import type {
   VisitQuestionCandidate,
   VisitQuestionEvidenceItem,
@@ -60,6 +58,8 @@ export async function mapVisitQuestionWorkflowResult(input: {
   readonly result: MultiAgentRunResult<VisitQuestionTaskResult>;
   readonly aliases: VisitQuestionEvidenceAliases;
   readonly prepared: ReadyContext;
+  readonly presetRequest?: string;
+  readonly remoteProcessing?: boolean;
 }): Promise<VisitQuestionWorkflowResult> {
   const { result, aliases, prepared } = input;
   if (result.status === 'cancelled') return { status: 'cancelled' };
@@ -71,21 +71,23 @@ export async function mapVisitQuestionWorkflowResult(input: {
   }
   if (result.status !== 'result') {
     // Provider error codes are safe classifications; never display provider-supplied error text.
+    const code =
+      result.status === 'unavailable' ? result.providerErrorCode : undefined;
     const providerMessage =
-      result.status === 'unavailable' &&
-      result.providerErrorCode === 'context_limit'
-        ? t('ragConversation.possibilityContextLimit')
-        : result.status === 'unavailable' &&
-            result.providerErrorCode === 'safety_refusal'
-          ? t('ragConversation.failureProviderRefused')
-          : result.status === 'unavailable' &&
-              (result.providerErrorCode === 'unsupported_capability' ||
-                result.providerErrorCode === 'unsupported_input')
-            ? t('ragConversation.failureProviderConfiguration')
-            : result.status === 'unavailable' &&
-                result.providerErrorCode === 'provider_unavailable'
-              ? t('visitQuestions.workflow.providerUnavailable')
-              : undefined;
+      code === 'provider_catalog_refresh_required'
+        ? t('ragConversation.failureProviderCatalogRefresh')
+        : code === 'context_limit'
+          ? t('ragConversation.possibilityContextLimit')
+          : code === 'output_length_limit'
+            ? t('ragConversation.failureOutputLength')
+            : code === 'safety_refusal'
+              ? t('ragConversation.failureProviderRefused')
+              : code === 'unsupported_capability' ||
+                  code === 'unsupported_input'
+                ? t('ragConversation.failureProviderConfiguration')
+                : code === 'provider_unavailable'
+                  ? t('visitQuestions.workflow.providerUnavailable')
+                  : undefined;
     const messageKey =
       SAFE_FAILURE_MESSAGE_KEYS[
         result.status as keyof typeof SAFE_FAILURE_MESSAGE_KEYS
@@ -126,17 +128,15 @@ export async function mapVisitQuestionWorkflowResult(input: {
     };
   }
 
-  const questionCitationKeys = new Set(
-    result.value.questions.flatMap(question =>
-      question.citations.map(visitQuestionEvidenceIdentityKey),
-    ),
-  );
-  const resultCitationKeys = new Set(
-    result.citations.map(visitQuestionEvidenceIdentityKey),
-  );
+  // The on-device graph already binds the envelope. Only independently
+  // revalidated question citations are presented; keep the existing remote policy.
   if (
-    questionCitationKeys.size !== resultCitationKeys.size ||
-    [...questionCitationKeys].some(key => !resultCitationKeys.has(key))
+    input.remoteProcessing !== false &&
+    !acceptsVisitCitationMirror(
+      result.value.questions,
+      result.citations,
+      input.presetRequest,
+    )
   ) {
     // Keep an envelope union mismatch distinct from a valid reference the alias map cannot restore.
     providerDiagnostic('visit', 'validation', 'task_envelope_citations');

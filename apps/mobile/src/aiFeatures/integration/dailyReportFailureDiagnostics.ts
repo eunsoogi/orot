@@ -1,4 +1,8 @@
-import { isNativeModelSafetyRefusal } from '@orot/agent-runtime';
+import {
+  isOutputLengthLimited,
+  isNativeModelRateLimited,
+  isNativeModelSafetyRefusal,
+} from '@orot/agent-runtime';
 import {
   providerDiagnostic,
   reportProviderException,
@@ -13,7 +17,10 @@ export function reportFailureOutcome(code: DailyReportFailureCode): Outcome {
       return 'cancelled';
     case 'provider_refused':
       return 'safety_refusal';
+    case 'provider_rate_limited':
+      return 'rate_limited';
     case 'provider_unavailable':
+    case 'provider_catalog_refresh_required':
     case 'partial_stream':
     case 'timeout':
       return 'provider_unavailable';
@@ -25,6 +32,7 @@ export function reportFailureOutcome(code: DailyReportFailureCode): Outcome {
     case 'source_stale':
     case 'source_unconfirmed_after_dispatch':
       return 'stale_evidence';
+    case 'provider_output_length':
     case 'malformed_output':
       return 'invalid_output';
     default:
@@ -58,11 +66,19 @@ export function reportDailyWorkflowFailure(code: DailyReportFailureCode) {
   reportDailyModelDiagnostic('workflow', reportFailureOutcome(code));
 }
 
-/** Report closed provider failure tokens; only a trusted typed refusal is terminal here. */
+/** Preserve trusted provider terminal failures without including their payloads. */
 export function reportDailyProviderFailure(error: unknown) {
+  if (isOutputLengthLimited(error)) {
+    reportDailyModelDiagnostic('provider_error', 'invalid_output');
+    return 'provider_output_length' as const;
+  }
   if (isNativeModelSafetyRefusal(error)) {
     reportDailyModelDiagnostic('provider_error', 'safety_refusal');
     return 'provider_refused' as const;
+  }
+  if (isNativeModelRateLimited(error)) {
+    reportDailyModelDiagnostic('provider_error', 'rate_limited');
+    return 'provider_rate_limited' as const;
   }
   try {
     if (
@@ -89,4 +105,18 @@ export function reportDailyBudgetFailure(
     boundary === 'continuation' ? 'budget_exhausted' : 'budget_exceeded',
   );
   return { status: 'failed', code: 'budget_exceeded' } as const;
+}
+
+/** Internal metadata admission is distinct from actual provider failure. */
+export function reportDailyOutputUnavailable(
+  errorCode: 'credential_unavailable' | 'provider_catalog_refresh_required',
+) {
+  reportDailyModelDiagnostic('workflow', 'provider_unavailable');
+  return {
+    status: 'failed' as const,
+    code:
+      errorCode === 'credential_unavailable'
+        ? 'provider_unavailable'
+        : errorCode,
+  } as const;
 }

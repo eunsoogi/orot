@@ -52,6 +52,7 @@ export type ApiConnectionErrorKind =
 export interface ApiModelSummary {
   readonly lifecycle?: ModelCatalogLifecycle;
   readonly contextWindowTokens?: number;
+  readonly reportOutputMaximum?: number;
   readonly id: string;
   readonly displayName: string;
   readonly directPhoto?: true;
@@ -110,6 +111,8 @@ export interface SelectedApiDocument {
 /** Vendor wire format: pure request builders and response parsers with no I/O. */
 export interface ApiKeyWireFormat {
   modelsRequest(apiKey: string, pageToken?: string): ApiHttpRequest;
+  /** Optional selected-model facts for mandatory report wire parameters. */
+  reportModelRequest?(apiKey: string, modelId: string): ApiHttpRequest;
   /** Returns `null` when the catalog body does not match the documented shape. */
   parseModels(json: unknown, authoritative?: boolean): ApiModelPage | null;
   generateRequest(

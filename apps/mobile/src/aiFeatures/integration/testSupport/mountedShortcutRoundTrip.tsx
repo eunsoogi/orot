@@ -5,6 +5,7 @@ import {
   rmSync,
   tmpdir,
 } from '../../../../../../packages/storage/__tests__/sourceEvidenceTestSupport';
+import { useState } from 'react';
 import type { EvidenceReference } from '@orot/agent-runtime';
 import type { ColdConversationSourceOwner } from '../coldConversationSourceResolvers';
 import { ResolveArchivedCitationContext } from '../../../ragConversation/useArchivedCitationOpen';
@@ -87,6 +88,7 @@ export async function createMountedShortcutRoundTrip(
     registerLeaveState: () => () => {},
   };
   const isCurrent = () => true;
+  let showHistory: ((show: boolean) => void) | undefined;
 
   async function mount() {
     const { services, dependencies, consent } = await setup(database);
@@ -109,12 +111,21 @@ export async function createMountedShortcutRoundTrip(
     }
     function Scene() {
       store = useConversationSessions();
+      const [history, show] = useState(false);
+      showHistory = show;
+      // Select the stock History route without mocking the renderer or its restoration.
+      const navigation = history
+        ? {
+            ...route,
+            route: { ...route.route, name: 'conversation-history' as const },
+          }
+        : route;
       const feature = (
         <AiFeatureFlow
           consent={consent}
           services={services}
           serviceDependencies={dependencies}
-          navigation={route}
+          navigation={navigation}
           onOpenArticle={jest.fn()}
           isEntryCurrent={isCurrent}
         />
@@ -159,6 +170,12 @@ export async function createMountedShortcutRoundTrip(
     return open;
   }
   return {
+    async showHistory(show: boolean) {
+      await act(async () => {
+        showHistory?.(show);
+      });
+    },
+    conversationSessions: () => store,
     database: () => database,
     storage: () => storage,
     mount,

@@ -151,6 +151,7 @@ export async function printedMealCatalog(
           localSearch,
           current,
           names.length === 1,
+          names,
         )
       : undefined;
     if (!current()) break;

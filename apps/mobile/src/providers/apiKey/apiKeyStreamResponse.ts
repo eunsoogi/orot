@@ -1,3 +1,4 @@
+import { readTerminalGenerationLimit } from '../trustedTerminalGenerationLimit';
 import {
   providerFailure,
   providerSuccess,
@@ -144,7 +145,10 @@ export function streamApiKeyResponse(
             (result.value.finishReason === 'length_limit' ||
               (result.value.structuredOutput === undefined && !calls.length))
           ) {
-            yield malformed('The structured stream was incomplete.');
+            yield malformed(
+              'The structured stream was incomplete.',
+              readTerminalGenerationLimit(result.value),
+            );
             return;
           }
           if (new Set(calls.map(call => call.id)).size !== calls.length)

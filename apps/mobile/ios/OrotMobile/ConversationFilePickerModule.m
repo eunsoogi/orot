@@ -12,4 +12,8 @@ RCT_EXTERN_METHOD(consumeVerifiedOriginal : (NSString *)draftKey receiptId : (NS
                       receiptId mediaType : (NSString *)mediaType byteCount : (nonnull NSNumber *)
                           byteCount resolver : (RCTPromiseResolveBlock)
                               resolve rejecter : (RCTPromiseRejectBlock)reject)
+RCT_EXTERN_METHOD(consumeVerifiedLocalText : (NSString *)draftKey receiptId : (NSString *)
+                      receiptId mediaType : (NSString *)mediaType byteCount : (nonnull NSNumber *)
+                          byteCount resolver : (RCTPromiseResolveBlock)
+                              resolve rejecter : (RCTPromiseRejectBlock)reject)
 @end

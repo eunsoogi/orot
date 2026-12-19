@@ -111,7 +111,7 @@ export function routedPossibilityTerminalContract<T>(
         return writer && ownedFirstRead && ownsHealth && resolveHealth
           ? ownSparsePossibilityWriter(
               writer,
-              input.evidence.items,
+              input,
               ownsHealth,
               resolveHealth,
               repair,

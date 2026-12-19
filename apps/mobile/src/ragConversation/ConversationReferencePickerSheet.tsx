@@ -6,7 +6,7 @@ import {
 } from '../layout/ConfirmActionSheetSurface';
 import { appColors } from '../layout/appColors';
 import { NavigationModal } from '../navigation/NavigationModal';
-import { NavigationSheetGrabber } from '../navigation/NavigationSheetGrabber';
+import { NavigationAnchoredSheetGrabber } from '../navigation/NavigationSheetGrabber';
 
 /** One presentation for Conversation references. Each picker still owns all reads,
  * pending selection and cancellation; native dismissal is never a selection. */
@@ -59,7 +59,7 @@ export function ConversationReferencePickerSheet({
         dockTestID={dockTestID}
         windowTestID={windowTestID}
       >
-        <NavigationSheetGrabber testID={windowTestID + '-grabber'} />
+        <NavigationAnchoredSheetGrabber testID={windowTestID + '-grabber'} />
         {children}
       </ConfirmActionSheetSurface>
     </NavigationModal>
