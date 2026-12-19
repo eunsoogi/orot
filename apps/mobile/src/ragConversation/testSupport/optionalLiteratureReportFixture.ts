@@ -45,8 +45,9 @@ export const literatureModes = [
 /** Script the selected model and query port; the graph, registry and archive are stock. */
 export async function optionalLiteratureReportFixture(
   mode: (typeof literatureModes)[number],
+  databasePath?: string,
 ) {
-  const f = await healthContextFixture();
+  const f = await healthContextFixture(undefined, databasePath);
   const base = fixture();
   let authorizationCurrent = true;
   const authorize = jest.fn(async () =>
