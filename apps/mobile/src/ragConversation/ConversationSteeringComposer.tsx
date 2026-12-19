@@ -66,6 +66,7 @@ export function ConversationSteeringComposer({
       composer={{
         ...props,
         retryAnswer,
+        isNoticeCurrent: isEntryCurrent,
         value: session.draft,
         busy: session.busy || Boolean(session.preparingSend),
         onSteer: session.preparingSend

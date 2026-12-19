@@ -1,13 +1,12 @@
+import type { ComposerInputInstance } from './ConversationComposerInput';
+import { useConversationComposerAccessoryLayout } from './useConversationComposerAccessoryLayout';
 import {
   ConversationAttachmentTray,
   conversationAttachmentTrayHeight,
   type ComposerDocumentAttachment,
 } from './ConversationAttachmentTray';
-import { useContext } from 'react';
-import type { ReactNode } from 'react';
+import { useContext, useRef, type ReactNode } from 'react';
 import { View, type ViewProps } from 'react-native';
-import { t } from '../i18n';
-import { AppButton } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
 import {
   useNavigationContentInset,
@@ -15,6 +14,7 @@ import {
 } from '../navigation/useNavigationContentInset';
 import { ComposerGlassBackground } from './ComposerGlassBackground';
 import { ComposerInlineActionContext } from './ComposerInlineAction';
+import { ComposerPreflightAccessory } from './ComposerPreflightNotice';
 import { ComposerField, ComposerFrame } from './ComposerField';
 import { ConversationGlassAction } from './ConversationGlassAction';
 import {
@@ -47,6 +47,8 @@ export function ConversationComposer({
   status = '',
   documents,
   preflightError = '',
+  isNoticeCurrent,
+  attachmentOwner,
   retryAnswer,
   cancelling = false,
   steeringControls,
@@ -75,13 +77,17 @@ export function ConversationComposer({
   readonly status?: string;
   readonly documents?: readonly ComposerDocumentAttachment[];
   readonly preflightError?: string;
+  readonly isNoticeCurrent?: () => boolean;
+  readonly attachmentOwner?: unknown;
   readonly retryAnswer?: () => void;
   readonly photo?: Omit<
     ConversationPhotoAttachmentProps,
-    'compact' | 'disabled' | 'children'
+    'compact' | 'disabled' | 'children' | 'renderAccessories' | 'previewWindow'
   >;
 }) {
+  const localInput = useRef<ComposerInputInstance>(null);
   const scopedInput = useContext(ConversationComposerFocus);
+  const editor = inputRef ?? scopedInput ?? localInput;
   const navigationInset = useNavigationContentInset(compact ? 0 : 4);
   const copy = getRagConversationCopy();
   const omitFooter = useContext(OverviewComposerOmitsFooter);
@@ -93,8 +99,7 @@ export function ConversationComposer({
       : undefined;
   const gap = useContext(OverviewComposerKeyboardGap);
   const stopping = busy && cancelling;
-  // A draft changes the primary intent to steering, never an implicit cancellation.
-  // An unready durable owner disables Send rather than falling back to Stop.
+  // An authored draft steers instead of stopping; unavailable steering never falls back to Stop.
   const steering = busy && Boolean(value.trim()) && Boolean(onSteer);
   const stopAction = busy && !steering;
   const hasPhoto =
@@ -106,18 +111,44 @@ export function ConversationComposer({
     hasPhoto || documents?.length
       ? conversationAttachmentTrayHeight(compact)
       : 0;
+  const retry =
+    !busy && (!photo || photo.status === 'empty') ? retryAnswer : undefined;
+  const accessoryLayout = useConversationComposerAccessoryLayout({
+    warning: preflightError,
+    retry: Boolean(retry),
+    fieldBudget: maximumInputHeight,
+    trayHeight,
+    photo,
+    attachmentIdentity: documents?.map(doc => doc.kind).join(',') ?? '',
+    attachmentOwner:
+      attachmentOwner ?? photo?.previewGroup ?? photo?.previewData,
+    editor: typeof editor === 'function' ? localInput : editor,
+    isCurrent: isNoticeCurrent,
+  });
+  const accessories = (attachment: ReactNode, viewer?: ReactNode) =>
+    accessoryLayout.render(
+      <ComposerPreflightAccessory
+        message={preflightError}
+        retry={retry}
+        retryDisabled={disabled || stopping}
+      >
+        {attachment}
+      </ComposerPreflightAccessory>,
+      viewer,
+    );
   const controls = (
     <>
       <ConversationComposerInput
-        inputRef={inputRef ?? scopedInput}
+        inputRef={editor}
         value={value}
         onChangeText={onChangeText}
-        availableHeight={(maximumInputHeight ?? Infinity) - trayHeight}
+        availableHeight={accessoryLayout.available}
         accessibilityLabel={copy.placeholder}
       />
       <ComposerInlineActionContext.Provider value={true}>
         {trailingAction}
       </ComposerInlineActionContext.Provider>
+      {accessoryLayout.opener}
       <View style={styles.composerSendSlot}>
         <ConversationGlassAction
           busy={stopAction}
@@ -168,7 +199,6 @@ export function ConversationComposer({
       testID="rag-conversation-composer"
       onLayout={onLayout}
     >
-      {/* Long voice and attachment warnings need the full row; inline status can consume the editor's width. */}
       {stopping ? (
         <Text accessibilityLiveRegion="polite" style={styles.composerStatus}>
           {copy.cancelling}
@@ -180,24 +210,6 @@ export function ConversationComposer({
         </Text>
       ) : null}
       {steeringControls}
-      {preflightError ? (
-        <Text
-          accessibilityRole="alert"
-          style={[styles.error, styles.composerRecovery]}
-          testID="rag-conversation-error"
-        >
-          {preflightError}
-        </Text>
-      ) : null}
-      {retryAnswer && !busy && (!photo || photo.status === 'empty') ? (
-        <AppButton
-          variant="text"
-          size="compact"
-          title={t('assistantAppearance.retry')}
-          disabled={disabled || stopping}
-          onPress={retryAnswer}
-        />
-      ) : null}
       <ComposerField
         occupied={Boolean(
           stopping || status || steeringControls || preflightError,
@@ -207,18 +219,23 @@ export function ConversationComposer({
         {photo ? (
           <ConversationPhotoAttachment
             {...photo}
+            onRetryCleanup={accessoryLayout.retryPhotoCleanup}
             compact={compact}
             documents={documents}
+            renderAccessories={accessories}
+            previewWindow={accessoryLayout.previewWindow}
             disabled={disabled || busy}
           >
             {controls}
           </ConversationPhotoAttachment>
         ) : (
           <>
-            <ConversationAttachmentTray
-              compact={compact}
-              documents={documents}
-            />
+            {accessories(
+              <ConversationAttachmentTray
+                compact={compact}
+                documents={documents}
+              />,
+            )}
             <View style={styles.composerRow}>{controls}</View>
           </>
         )}
