@@ -17,7 +17,7 @@ import { createConversationRetentionBridge } from './conversationRetentionBridge
 import * as run from './conversationRunOptions';
 import type { ConversationEntryContext } from './conversationIntent';
 import { conversationEarlyResponse } from './conversationEarlyResponse';
-import { prepareConversationHistory } from './prepareConversationHistory';
+import { prepareOverviewPossibilityHistory as prepareConversationHistory } from './overviewConsultedPossibilityOwner';
 import * as voiceSelection from './conversationVoiceSelection';
 import { prepareConversationPhoto as preparePhoto } from './conversationPhotoService';
 import * as targets from './conversationEntryTargets';
@@ -26,7 +26,7 @@ import { captureOverviewDailyReportProtection } from '../../ragConversation/conv
 export function createRagConversationService(
   deps: RagConversationServiceDependencies,
 ) {
-  const { loadLocalData, registry } = deps;
+  const { loadLocalData, selectedAi, registry } = deps;
   async function sendRagMessage(
     question: string,
     previousMessages: readonly RagConversationMessage[],
@@ -46,9 +46,8 @@ export function createRagConversationService(
     let stage: 'selection' | 'data' | 'workflow' = 'data';
     try {
       const target = await targets.resolveConversationTargets({
-        loadLocalData: deps.loadLocalData,
+        ...deps,
         resolveDailyReport: deps.resolveDailyReport,
-        registry: deps.registry,
         context: entryContext,
         signal,
       });
@@ -56,10 +55,8 @@ export function createRagConversationService(
         return voiceSelection.conversationTargetFailure(signal, target.failure);
       const report = target.report;
       stage = 'selection';
-      const early =
-        !report &&
-        !photo &&
-        (await conversationEarlyResponse({
+      if (!report && !photo) {
+        const early = await conversationEarlyResponse({
           question: request,
           observer,
           loadLocalData,
@@ -69,12 +66,15 @@ export function createRagConversationService(
           onData: () => {
             stage = 'data';
           },
-        }));
-      if (early) return early;
+        });
+        if (early) return early;
+      }
       stage = 'selection';
-      const owner = { entry: entryContext, observer, hasPhoto: !!photo };
-      const model = await voiceSelection.resolveRagModel(deps, signal, owner);
-      const { selected, selectedAi } = model;
+      const selected = await voiceSelection.resolveConversationSelection(
+        observer,
+        selectedAi,
+        { entry: entryContext, signal: parentSignal },
+      );
       if (!selected) return { status: 'failure', kind: 'consent_required' };
       const scope = { current: report?.isCurrent, entryContext };
       opening = start(selected, request, observer, consent, signal, scope);
@@ -188,7 +188,7 @@ export function createRagConversationService(
         observer,
         entryContext,
         parentSignal,
-        previousMessages,
+        enteredWithHistory: previousMessages.length > 0,
         hasHealthWindow: typeof data.resolveHealthContextWindow === 'function',
       });
       const outcome = await main(
