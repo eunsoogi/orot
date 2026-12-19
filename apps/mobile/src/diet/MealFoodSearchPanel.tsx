@@ -6,7 +6,7 @@ import {
   type ReactNode,
   type Ref,
 } from 'react';
-import { Pressable, ScrollView, TextInput, View } from 'react-native';
+import { ScrollView, TextInput, View } from 'react-native';
 import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
 import { PillTextInput } from '../layout/PillTextInput';
@@ -15,7 +15,7 @@ import { AppSymbol } from '../layout/AppSymbol';
 import { AppText as Text } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { appTypography } from '../layout/appTypography';
-import { mealFoodEnergyLabel, mealFoodServingLabel } from './mealFoodDisplay';
+import { MealFoodResultRow } from './MealFoodResultRow';
 import type { MealFoodFilter, MealFoodSearchResult } from './mealFoodSearch';
 import {
   hasLinkableMealFoodNutrition,
@@ -205,32 +205,17 @@ export function MealFoodSearchPanel({
         <Text style={styles.secondary}>{t('diet.food.empty')}</Text>
       ) : null}
       {current?.results?.map(result => {
-        const item = mealFoodSnapshot(result);
-        const manufacturer =
-          result.kind === 'public' ? result.food.manufacturer : null;
         const key =
           result.kind === 'public'
             ? `${result.food.kind}-${result.food.code}`
             : result.food.id;
         return (
           <View key={`${result.kind}-${key}`}>
-            <Pressable
-              accessibilityRole="button"
+            <MealFoodResultRow
+              result={result}
               disabled={disabled}
-              onPress={() => onChoose(result)}
-              style={({ pressed }) => [
-                searchStyles.result,
-                pressed && searchStyles.pressed,
-              ]}
-            >
-              <Text style={appTypography.subheadStrong}>
-                {result.food.name}
-                {manufacturer ? ` (${manufacturer})` : ''}
-              </Text>
-              <Text
-                style={styles.secondary}
-              >{`${mealFoodServingLabel(item)} ${mealFoodEnergyLabel(item)}`}</Text>
-            </Pressable>
+              onChoose={onChoose}
+            />
             {result.kind === 'custom' && !linking ? (
               <AppButton
                 disabled={disabled}
