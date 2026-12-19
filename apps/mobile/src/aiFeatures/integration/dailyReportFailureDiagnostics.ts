@@ -1,4 +1,7 @@
-import { isNativeModelSafetyRefusal } from '@orot/agent-runtime';
+import {
+  isNativeModelRateLimited,
+  isNativeModelSafetyRefusal,
+} from '@orot/agent-runtime';
 import {
   providerDiagnostic,
   reportProviderException,
@@ -13,6 +16,8 @@ export function reportFailureOutcome(code: DailyReportFailureCode): Outcome {
       return 'cancelled';
     case 'provider_refused':
       return 'safety_refusal';
+    case 'provider_rate_limited':
+      return 'rate_limited';
     case 'provider_unavailable':
     case 'partial_stream':
     case 'timeout':
@@ -58,11 +63,15 @@ export function reportDailyWorkflowFailure(code: DailyReportFailureCode) {
   reportDailyModelDiagnostic('workflow', reportFailureOutcome(code));
 }
 
-/** Report closed provider failure tokens; only a trusted typed refusal is terminal here. */
+/** Preserve trusted typed terminal failures without exposing provider detail. */
 export function reportDailyProviderFailure(error: unknown) {
   if (isNativeModelSafetyRefusal(error)) {
     reportDailyModelDiagnostic('provider_error', 'safety_refusal');
     return 'provider_refused' as const;
+  }
+  if (isNativeModelRateLimited(error)) {
+    reportDailyModelDiagnostic('provider_error', 'rate_limited');
+    return 'provider_rate_limited' as const;
   }
   try {
     if (

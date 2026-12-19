@@ -45,3 +45,7 @@ export function nativeModelFailure(error: unknown): {
 export function isNativeModelSafetyRefusal(error: unknown): boolean {
   return nativeModelFailure(error).errorCode === 'safety_refusal';
 }
+
+export function isNativeModelRateLimited(error: unknown): boolean {
+  return nativeModelFailure(error).errorCode === 'rate_limited';
+}
