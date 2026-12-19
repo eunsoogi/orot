@@ -4,7 +4,7 @@ import {
   screen,
   within,
 } from '@testing-library/react-native';
-import { ActionSheetIOS } from 'react-native';
+import { ActionSheetIOS, View } from 'react-native';
 import { PublicToolSourceSheet } from '../../ragConversation/PublicToolSourceSheet';
 import { ConfirmActionSheetSurface } from '../ConfirmActionSheetSurface';
 import {
