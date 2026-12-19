@@ -11,6 +11,7 @@ import {
   syntheticCheckupDocument,
 } from '../../../medicalDocuments/testSupport/syntheticCheckupDocument';
 import { conversationExecutionNative } from '../../../ragConversation/conversationExecutionNative';
+import { activeSessionExecution } from '../../../ragConversation/testSupport/continuousSessionFixture';
 import {
   useOverviewDailyReportArtifact,
   type OverviewDailyReportOwner,
@@ -70,15 +71,9 @@ export async function optionalDailyDocumentRace(
   const previousPhase = AppState.currentState;
   AppState.currentState = 'active';
   const clock = jest.spyOn(today, 'todayIdentity').mockReturnValue(identity);
-  jest.mocked(conversationExecutionNative).mockReturnValue({
-    bridgeAvailable: true,
-    currentPhase: () => 'active',
-    protectedDataAvailable: async () => true,
-    begin: async () => true,
-    isActive: async () => true,
-    end: jest.fn(),
-    subscribe: () => () => undefined,
-  });
+  jest
+    .mocked(conversationExecutionNative)
+    .mockReturnValue(activeSessionExecution());
   await saveSyntheticDocument(database, document, undefined, beforeReport);
   const result = { sawWriter: false, rejected: 0, recovered: 0 };
   const delegate = reportProvider();
