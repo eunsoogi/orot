@@ -1,3 +1,7 @@
+import {
+  coldRagFactoryVersion,
+  coldRagFactoryVersions,
+} from './coldNativeReportOutput';
 import { routedPossibilityAnalysisBaseVersion } from '../../ragConversation/compactRoutedPossibilityPrompt';
 import { conversationPhotoContextLines } from '../../healthEvidence/conversationEvidenceText';
 import { coldActionContracts } from './restoreColdConversationActions';
@@ -14,7 +18,7 @@ import { captureConversationSources } from './captureConversationSources';
 import { overviewSummaryView } from '../../conversationTools/overviewSummaryReceipt';
 
 /** Bump when the allowlisted task/tool factory semantics change; no stored functions or grants. */
-export const COLD_RAG_FACTORY_VERSION = 'rag-cold-v1';
+export const COLD_RAG_FACTORY_VERSION = coldRagFactoryVersions.legacy;
 
 /** Capture current local provenance before storage's epoch/claim fence, without external dispatch. */
 export async function captureColdRagConversationState(input: {
@@ -96,7 +100,7 @@ export async function captureColdRagConversationState(input: {
   });
   return JSON.parse(
     JSON.stringify({
-      factoryVersion: COLD_RAG_FACTORY_VERSION,
+      factoryVersion: coldRagFactoryVersion(input.options),
       invocation: {
         request: input.options.request,
         actions: coldActionContracts(input.options.actions),

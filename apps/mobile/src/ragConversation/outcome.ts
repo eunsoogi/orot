@@ -13,6 +13,7 @@ export type RagConversationFailureKind =
   | 'provider_authentication'
   | 'provider_rate_limited'
   | 'provider_configuration'
+  | 'provider_catalog_refresh_required'
   | 'provider_refused'
   | 'provider_unavailable'
   | 'provider_internal'
@@ -129,6 +130,8 @@ export function providerFailureKind(
     case 'unsupported_input':
     case 'duplicate_provider':
       return 'provider_configuration';
+    case 'provider_catalog_refresh_required':
+      return code;
     case 'safety_refusal':
       return 'provider_refused';
     case 'response_stalled':

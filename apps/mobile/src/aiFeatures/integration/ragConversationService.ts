@@ -199,7 +199,7 @@ export function createRagConversationService(
           photoEvidence,
           entryContext,
           inputOrigin: observer?.inputOrigin,
-          analysisOption: selected.option,
+          analysisSelection: selected,
           targetVisitEvidence: target.evidence,
           dailyReportEvidence: report?.items,
           history,

@@ -71,13 +71,21 @@ describe.each(['openai-api-responses', 'anthropic-api', 'gemini-api'] as const)(
         expect(authorize).toHaveBeenCalledTimes(sends + 1);
         sends++;
       };
+      const modelId =
+        vendor === 'openai-api-responses'
+          ? 'synthetic-responses'
+          : 'selected-model';
+      const claudeMaximum = 23_456;
       const provider =
         vendor === 'openai-api-responses'
           ? createOpenAiResponsesConversationProvider(
-              'synthetic-responses',
+              modelId,
               (await voiceSettingsStore.accountStatus()).revision,
-              async function* () {
+              async function* (request) {
                 send();
+                expect(
+                  JSON.parse(request.body ?? '{}').max_output_tokens,
+                ).toBeUndefined();
                 const id = 'daily-typed-terminal-synthetic';
                 yield { type: 'open' };
                 yield streamFrame({
@@ -110,11 +118,24 @@ describe.each(['openai-api-responses', 'anthropic-api', 'gemini-api'] as const)(
             )!
           : createApiKeyLanguageModelProvider({
               descriptor: apiKeyProviderDescriptor(vendor)!,
-              modelId: 'selected-model',
+              modelId,
+              catalogModel: {
+                id: modelId,
+                displayName: 'Synthetic provider',
+                reportOutputMaximum: claudeMaximum,
+              },
+              credentialCurrent: () => true,
               modelDisplayName: 'Synthetic provider',
               requestKey: async () => streamKey,
-              streamTransport: async function* () {
+              streamTransport: async function* (request) {
                 send();
+                const wire = JSON.parse(request.body ?? '{}');
+                if (vendor === 'anthropic-api')
+                  expect(wire.max_tokens).toBe(claudeMaximum);
+                else
+                  expect(
+                    wire.generationConfig?.maxOutputTokens,
+                  ).toBeUndefined();
                 yield { type: 'open' };
                 for (const item of textFrames(
                   vendor,
@@ -136,7 +157,7 @@ describe.each(['openai-api-responses', 'anthropic-api', 'gemini-api'] as const)(
                 yield { type: 'end' };
               },
             });
-      const selected = selectedReportProvider(provider, true);
+      const selected = selectedReportProvider(provider, true, modelId);
       if (selected.status !== 'ready')
         throw new Error('no synthetic model selected');
       const outcome = await selectDailyReportFacts({

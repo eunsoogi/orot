@@ -1,16 +1,14 @@
 import type { JsonObject } from '@orot/model-runtime';
 import type { SqlDatabase } from '@orot/storage';
-import { captureColdRagConversationState } from '../coldRagConversationState';
 import { registerHealthContextEvidence } from '../healthContextEvidence';
 import {
   coldRagFactoryFixture,
-  emptyLegacyColdCompletion,
+  pauseColdRagAtConsent,
 } from './coldRagFactoryFixture';
 import { window } from './healthContextPersistenceFixture';
 import type { HealthContextReader } from '../../../healthEvidence/healthContext/reader';
 import type { HealthContextReport } from '../../../healthEvidence/healthContext/types';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
-import { runContinuableConversationWorkflow } from '../../../ragConversation/conversationWorkflowContinuation';
 import { armPossibilityAttempt } from '../../../conversationTools/possibilityOriginalReceipt';
 import { canonicalPossibilityFixture } from '../../../ragConversation/testSupport/semanticPossibilityBookmarkFixture';
 import { t } from '../../../i18n';
@@ -104,43 +102,14 @@ export async function prepareColdPossibilityReceipt(input: {
       conflicts: [],
     },
   };
-  let pause = () => {};
-  f.authorize.mockImplementation(async () => {
-    pause();
-    return 'authorized';
-  });
-  const persisted = await storage.openWorkflowContinuation(
+  const interrupted = await pauseColdRagAtConsent({
+    fixture: f,
+    storage,
     identity,
-    async boundary => ({
-      ...(await captureColdRagConversationState({
-        registry: f.registry,
-        tracker: f.tracker,
-        external: f.external,
-        sessionId: identity.sessionId,
-        operationRunId: 'run',
-        options,
-        signal: f.controller.signal,
-        batches: boundary.evidenceBatches!,
-        knownCallIds: boundary.knownCallIds,
-      })),
-      publicSearch: eager,
-      completion: {
-        ...emptyLegacyColdCompletion,
-        entryContext: entry,
-      },
-    }),
-  );
-  const interrupted = await runContinuableConversationWorkflow(
     options,
-    {},
-    {
-      persisted,
-      bindPause: next => {
-        pause = next;
-      },
-      waitForContinue: async () => false,
-    },
-  );
+    publicSearch: eager,
+    entryContext: entry,
+  });
   if (interrupted.status !== 'paused') throw Error(JSON.stringify(interrupted));
   expect(generate).not.toHaveBeenCalled();
   expect(await storage.read(identity.requestId)).toBeNull();

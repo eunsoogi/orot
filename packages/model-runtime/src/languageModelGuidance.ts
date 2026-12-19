@@ -1,4 +1,4 @@
-import type { LanguageModelProvider } from './contracts';
+import type { LanguageModelProvider, LanguageModelRequest } from './contracts';
 import type { ProcessingDeclaration } from './processing';
 
 /** Optional wire guidance. None of these change a feature's access to data or tools. */
@@ -22,6 +22,10 @@ export interface LanguageModelGuidance {
   readonly canonicalHealthPrompt?: true;
   /** Retain the conservative compact estimate when staging remote report continuations. */
   readonly analysisContinuationContext?: 'compact';
+  /** External report output uses a wire default or an account-model declared maximum. */
+  readonly providerDefaultReportOutput?: true | 'declared-maximum';
+  /** The account catalog publishes a separate input maximum, not an input/output sum. */
+  readonly providerReportInputWindow?: 'catalog-input';
 }
 
 /** Adapter declarations that describe the wire and processing boundary only. */
@@ -41,4 +45,62 @@ export function canStreamOrderedResult(provider?: LanguageModelProvider): boolea
     capabilities.toolCalling &&
     typeof provider?.stream === 'function',
   );
+}
+
+/** Trust the selected adapter's explicit declaration, not a remote processing flag or model text.
+ * The native tool bridge (including private cloud) retains its app request maximum. */
+export function supportsProviderDefaultReportOutput(provider: LanguageModelProvider): boolean {
+  const { capabilities } = provider;
+  return (
+    (capabilities.providerDefaultReportOutput === true ||
+      capabilities.providerDefaultReportOutput === 'declared-maximum') &&
+    capabilities.processing !== 'on-device' &&
+    capabilities.nativeVisitToolGuidance !== true &&
+    capabilities.requestControls?.includes('maxOutputTokens') === true
+  );
+}
+
+/** Model catalog limits are provider facts, not an app output policy. */
+export function declaredPositiveReportMaximum(value: unknown) {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0
+    ? { reportOutputMaximum: value }
+    : {};
+}
+
+type ExternalReportOutputFailure = {
+  readonly errorCode: 'credential_unavailable' | 'provider_catalog_refresh_required';
+};
+export type ExternalReportOutputControls =
+  Pick<LanguageModelRequest, 'maxOutputTokens'> | ExternalReportOutputFailure;
+export type ExternalReportOutputRequest =
+  { readonly request: LanguageModelRequest } | ExternalReportOutputFailure;
+
+/** Mandatory wire output values come only from the current account/model. */
+export function externalReportOutputControls(
+  provider: LanguageModelProvider,
+  modelId: string,
+): ExternalReportOutputControls {
+  if (provider.capabilities.providerDefaultReportOutput !== 'declared-maximum') return {};
+  const maximum = provider.reportOutputMaximum?.(modelId);
+  if (maximum === null) return { errorCode: 'credential_unavailable' };
+  const { reportOutputMaximum } = declaredPositiveReportMaximum(maximum);
+  return reportOutputMaximum === undefined
+    ? { errorCode: 'provider_catalog_refresh_required' }
+    : { maxOutputTokens: reportOutputMaximum };
+}
+
+/** Resolve before the exact request is authorized and journaled. */
+export function externalReportOutputRequest(
+  provider: LanguageModelProvider,
+  modelId: string,
+  request: LanguageModelRequest,
+): ExternalReportOutputRequest {
+  if (!supportsProviderDefaultReportOutput(provider)) return { request };
+  const controls = externalReportOutputControls(provider, modelId);
+  if ('errorCode' in controls) return controls;
+  if (controls.maxOutputTokens !== undefined) return { request: { ...request, ...controls } };
+  if (request.maxOutputTokens === undefined) return { request };
+  const result = { ...request };
+  Reflect.deleteProperty(result, 'maxOutputTokens');
+  return { request: result };
 }

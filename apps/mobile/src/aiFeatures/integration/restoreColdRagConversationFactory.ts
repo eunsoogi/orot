@@ -1,3 +1,4 @@
+import { coldNativeReportAdmission } from './coldNativeReportOutput';
 import { guidedLookupTools } from '../../ragConversation/guidedLookupTask';
 import { restoreColdRoutedPossibilityTask } from './restoreColdRoutedPossibilityTask';
 import { optionalPossibilityLiteratureRequest } from '../../ragConversation/literatureIntent';
@@ -14,10 +15,7 @@ import { restoreColdPhotoExecution } from './restoreColdPhotoExecution';
 import { readColdConversationSearch } from './coldConversationSearch';
 import { budgetAfterPublicSearch } from './defaultPublicSearch';
 import { validateColdRagBatches } from './validateColdRagBatches';
-import type {
-  EvidenceBatch,
-  MultiAgentWorkflowOptions,
-} from '@orot/agent-runtime';
+import type * as Runtime from '@orot/agent-runtime';
 import type { JsonObject } from '@orot/model-runtime';
 import { continuationInput } from '../../storage/conversationWorkflowContinuationIdentity';
 import type { GroundedRagAnswer } from '../../ragConversation/task';
@@ -40,7 +38,7 @@ import {
 /** Reconstruct only the app-owned RAG task with fresh adapters. Never call send or initial retrieval. */
 export async function restoreColdRagConversationFactory(input: ColdRagInput) {
   const { descriptor: d, dependencies: deps, signal } = input;
-  const { saved, original, routedAnalysis, task, photo } =
+  const { saved, original, routedAnalysis, task, photo, nativeReportOutput } =
     restoreColdRagInvocation(input);
   const selected = await deps.selectedAi();
   const data = await deps.loadLocalData();
@@ -135,7 +133,7 @@ export async function restoreColdRagConversationFactory(input: ColdRagInput) {
     !signal.aborted &&
     ((await dialogueCurrent?.(signal)) ?? true) &&
     (!aliases.length || (await registry.revalidateEvidence(aliases, signal)));
-  let options: MultiAgentWorkflowOptions<GroundedRagAnswer> = {
+  let options: Runtime.MultiAgentWorkflowOptions<GroundedRagAnswer> = {
     ...guardHistory(execution, historyIsCurrent, true),
     tools: guidedLookupTools(task, execution.tools, true),
     ...(publicSearch
@@ -160,7 +158,7 @@ export async function restoreColdRagConversationFactory(input: ColdRagInput) {
     }),
     request: original.request,
     context: original.context as JsonObject,
-    initialEvidence: original.initialEvidence as EvidenceBatch,
+    initialEvidence: original.initialEvidence as Runtime.EvidenceBatch,
     ...(original.initialSearch
       ? { initialSearch: original.initialSearch }
       : {}),
@@ -190,7 +188,7 @@ export async function restoreColdRagConversationFactory(input: ColdRagInput) {
   options =
     routed?.options ?? restoreBudget(options, d.exactInput, selected.option);
   await validateColdRagBatches(
-    saved.evidenceBatches as unknown as EvidenceBatch[],
+    saved.evidenceBatches as unknown as Runtime.EvidenceBatch[],
     options,
     external,
     signal,
@@ -198,6 +196,11 @@ export async function restoreColdRagConversationFactory(input: ColdRagInput) {
     routed?.recover,
   );
   const expectedSelection = modelIdentity(selected, options.execution.budget);
+  const admitNativeReport = coldNativeReportAdmission(
+    nativeReportOutput,
+    selected,
+    options,
+  );
   if (
     continuationInput(options) !== d.exactInput ||
     !(await historyIsCurrent())
@@ -205,6 +208,7 @@ export async function restoreColdRagConversationFactory(input: ColdRagInput) {
     throw new Error('Cold invocation no longer matches current policy.');
   return {
     options,
+    admitNativeReport,
     submittedInput: photo?.submitted,
     publicSearch,
     registry,
@@ -212,17 +216,19 @@ export async function restoreColdRagConversationFactory(input: ColdRagInput) {
     historyIsCurrent,
     dialogueCurrent,
     async validateSelection(current: AbortSignal) {
+      const selection = current.aborted ? undefined : await deps.selectedAi();
       if (
-        current.aborted ||
-        modelIdentity(await deps.selectedAi(), options.execution.budget) !==
+        !selection ||
+        modelIdentity(selection, options.execution.budget) !==
           expectedSelection ||
+        admitNativeReport?.current(selection) === false ||
         current.aborted ||
         !(await historyIsCurrent())
       )
         throw new Error('Cold selection or original sources changed.');
     },
     capture: async (
-      batches: readonly EvidenceBatch[],
+      batches: readonly Runtime.EvidenceBatch[],
     ): Promise<JsonObject> => ({
       ...(await captureColdRagConversationState({
         registry,

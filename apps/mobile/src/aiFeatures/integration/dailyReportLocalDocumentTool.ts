@@ -1,9 +1,11 @@
 import { ANALYSIS_CONTEXT_TOKENS } from '@orot/agent-runtime';
+import { selectedAppleReportContext } from './selectedAppleReportContext';
 import {
   appendDailyReadResult,
   dailySnapshotReadSession,
   deniedDailyReadIndex,
   exactDailyReadCall,
+  dailyDeferredSpanReceipt,
 } from './dailyReportReadContinuation';
 import {
   assertDailyAnalysisContext,
@@ -75,8 +77,8 @@ export function bindDailyReportLocalDocumentTool(input: {
       ? (input.alreadyProjectedObservationIndexes ?? [])
       : [],
   );
+  if (!reads.admitted.size) return;
   const { admitted, available, matches, used } = reads;
-  if (!admitted.size) return;
   const native = input.open({
     selected,
     runId: input.runId,
@@ -109,6 +111,7 @@ export function bindDailyReportLocalDocumentTool(input: {
     owns,
     request => assertDailyAnalysisContext(request, selected),
     (...args) => native.dispatch(...args),
+    selectedAppleReportContext(selected) !== undefined,
   );
   return {
     consulted: () => links?.consulted() === true,
@@ -139,9 +142,11 @@ export function bindDailyReportLocalDocumentTool(input: {
       let messages = quotes.opening;
       let evidence = facts;
       let correction: 'unused' | 'awaiting' | 'consumed' = 'unused';
+      const spanReceipt = dailyDeferredSpanReceipt(admitted);
       const readCurrent = async () => {
         const fresh = await input.reprove(signal);
-        return !!fresh && matches(fresh) && (!links || (await links.recheck()));
+        if (!fresh || !owns(signal) || !matches(fresh)) return false;
+        return (!links || (await links.recheck())) && owns(signal);
       };
       while (owns(signal)) {
         const tools = [
@@ -159,18 +164,11 @@ export function bindDailyReportLocalDocumentTool(input: {
         const response = await dispatch(offer, signal, readCurrent);
         if (!response) return;
         if (response.finishReason !== 'tool_calls') {
-          if (used.length) {
-            const finalProof = await input.reprove(signal);
-            if (
-              !finalProof ||
-              !owns(signal) ||
-              !matches(finalProof) ||
-              (links && !(await links.recheck())) ||
-              !owns(signal)
-            )
-              return;
-          }
-          return { response, facts: evidence };
+          if (used.length && !(await readCurrent())) return;
+          return {
+            response,
+            facts: spanReceipt.forPublication(evidence),
+          };
         }
         const accepted = exactDailyReadCall(response.toolCalls, tools, ids);
         if (!accepted) return;
@@ -182,6 +180,7 @@ export function bindDailyReportLocalDocumentTool(input: {
         if (canonical && !canonical.includes(index)) {
           if (correction !== 'unused') return;
           correction = 'awaiting';
+          spanReceipt.deny(index);
           messages = appendDailyReadResult(
             messages,
             accepted,
@@ -212,6 +211,7 @@ export function bindDailyReportLocalDocumentTool(input: {
             dispatch: quote => dispatch(quote, signal, readCurrent),
           });
           if (!quotation) return;
+          spanReceipt.quote(read.index, quotation.evidence);
           ({ messages, evidence } = quotation);
           continue;
         }
@@ -243,7 +243,6 @@ export function bindDailyReportLocalDocumentTool(input: {
     },
   };
 }
-
 export type DailyReportLocalDocumentTool = NonNullable<
   ReturnType<typeof bindDailyReportLocalDocumentTool>
 >;
