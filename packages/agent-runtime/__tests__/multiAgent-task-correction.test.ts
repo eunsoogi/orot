@@ -187,48 +187,32 @@ test.each(['deadline', 'caller'] as const)(
   },
 );
 
-test('rechecks evidence after consent for the correction before its provider dispatch', async () => {
-  const generate = jest.fn(async () => response('invalid'));
-  const options = fixture(generate);
-  let fresh = true;
-  let consentCalls = 0;
-  // Both responses cite the same synthetic evidence. Only the second consent changes its revision fence.
-  generate.mockImplementation(async () =>
-    providerSuccess({
-      text: JSON.stringify({ type: 'result', value: 'invalid', citations: [reference] }),
-      toolCalls: [],
-      finishReason: 'complete',
-    }),
-  );
-  const result = await runMultiAgentWorkflow({
-    ...options,
-    execution: { ...options.execution, remoteProcessing: true },
-    initialEvidence: {
-      items: [{ ...reference, content: 'Synthetic current evidence' }],
-      coverage: [
-        {
-          sourceKind: 'personal_record',
-          searchedSourceIds: ['synthetic-record'],
-          gaps: [],
-          truncated: false,
-          resultLimit: 1,
-          returnedCount: 1,
+test.each(['stale_evidence', 'consent_required'] as const)(
+  'stops the sole correction before dispatch when evidence or approval changed (%s)',
+  async (outcome) => {
+    const generate = jest.fn(async () => response('invalid'));
+    const options = fixture(generate, outcome === 'consent_required');
+    let fresh = true;
+    let consentCalls = 0;
+    const result = await runMultiAgentWorkflow({
+      ...options,
+      execution: { ...options.execution, remoteProcessing: true },
+      consent: {
+        authorize: async () => {
+          if (++consentCalls === 2) {
+            if (outcome === 'consent_required') return 'denied';
+            fresh = false;
+          }
+          return 'authorized';
         },
-      ],
-      conflicts: [],
-    },
-    consent: {
-      authorize: async () => {
-        if (++consentCalls === 2) fresh = false;
-        return 'authorized';
       },
-    },
-    revalidateEvidence: async () => fresh,
-  });
-  expect(result.status).toBe('stale_evidence');
-  expect(consentCalls).toBe(2);
-  expect(generate).toHaveBeenCalledTimes(1);
-});
+      revalidateEvidence: async () => fresh,
+    });
+    expect(result.status).toBe(outcome);
+    expect(consentCalls).toBe(2);
+    expect(generate).toHaveBeenCalledTimes(1);
+  },
+);
 
 test('a correction-guidance exception stays terminal rather than accepting or regenerating invalid output', async () => {
   const generate = jest.fn(async () => response('invalid'));
