@@ -39,6 +39,29 @@ export function installOverviewWidgetViewport(width: number) {
     } as unknown as ReturnType<
       typeof routeScroll.useNavigationRouteScrollPosition
     >);
+  const clock = installOverviewGestureClock();
+  const tick = async () => {
+    await clock.tick(0);
+  };
+  return {
+    edge,
+    release,
+    tick,
+    position,
+    get frame() {
+      return clock.frame;
+    },
+    restore() {
+      scroll.mockRestore();
+      clock.restore();
+      dimensions.mockRestore();
+      measured.mockRestore();
+    },
+  };
+}
+
+/** One pending synthetic frame. A cancelled gesture cannot advance its old edge scroll. */
+export function installOverviewGestureClock() {
   let frame: FrameRequestCallback | undefined;
   const raf = jest
     .spyOn(globalThis, 'requestAnimationFrame')
@@ -51,23 +74,16 @@ export function installOverviewWidgetViewport(width: number) {
     .mockImplementation(() => {
       frame = undefined;
     });
-  const tick = async () => {
-    await act(async () => frame?.(0));
-  };
   return {
-    edge,
-    release,
-    tick,
-    position,
     get frame() {
       return frame;
     },
+    async tick(time: number) {
+      await act(async () => frame?.(time));
+    },
     restore() {
-      scroll.mockRestore();
       raf.mockRestore();
       cancelRaf.mockRestore();
-      dimensions.mockRestore();
-      measured.mockRestore();
     },
   };
 }

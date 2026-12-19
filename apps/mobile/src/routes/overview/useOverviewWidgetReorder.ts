@@ -116,7 +116,7 @@ export function useOverviewWidgetReorder(
     Boolean(routeActive() && !saving.current && !state.current);
   const begin = (
     from: number,
-    sample: OverviewWidgetLongPress,
+    heldTouch: OverviewWidgetLongPress,
     slots: Slots,
   ) => {
     const slot = slots[from];
@@ -124,26 +124,26 @@ export function useOverviewWidgetReorder(
     const origin = readGeometry();
     if (!origin) return false;
     const pickup = {
-      anchor: { x: sample.localX, y: sample.localY },
-      windowPoint: { x: sample.x, y: sample.y },
+      anchor: { x: heldTouch.localX, y: heldTouch.localY },
+      windowPoint: { x: heldTouch.x, y: heldTouch.y },
     };
-    const point = readOverviewWidgetPickup(
+    const pickupPoint = readOverviewWidgetPickup(
       slot,
       origin.frame,
       pickup.anchor,
       pickup.windowPoint,
     );
-    if (!point) return false;
+    if (!pickupPoint) return false;
     const edgeLease = scroll?.beginDragScroll();
     const current: Drag = {
       from,
       captured: captureOverviewWidgetOwner().catch(() => undefined),
-      sequence: sample.sequence,
+      sequence: heldTouch.sequence,
       pickup,
       slots,
       origin,
       releaseScroll: edgeLease?.release ?? scroll?.suspendScroll(),
-      ...overviewDragPointer.start(point.x, point.y),
+      ...overviewDragPointer.start(pickupPoint.x, pickupPoint.y),
       target: from,
     };
     state.current = current;
