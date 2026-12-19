@@ -5,6 +5,7 @@ import {
 } from './apiKeyAccountCatalog';
 import { beginGeminiDecisionCatalogRefresh } from './closedDecisions/decisionCatalog';
 import { loadApiKeyModelCatalog } from './apiKeyModelCatalog';
+import { observeGeminiConversationMethods } from './geminiCatalogPage';
 import {
   geminiConversationModelSupported,
   geminiPhotoModelCapabilities,
@@ -96,8 +97,12 @@ export async function loadGoogleAccountCatalog(
     { ...credential, isCurrent: ticket.current },
     dependencies.signal,
   );
+  const methods = observeGeminiConversationMethods();
   const result = await loadApiKeyModelCatalog(descriptor, key, {
-    observeModelPage: decisions.observe,
+    observeModelPage(page) {
+      methods.observe(page);
+      decisions.observe(page);
+    },
     transport: dependencies.transport,
     signal: dependencies.signal,
     requireComplete: true,
@@ -120,7 +125,9 @@ export async function loadGoogleAccountCatalog(
       kind: result.kind,
     });
   }
-  const retained = await ticket.remember(result.models);
+  const retained = await ticket.remember(
+    result.models.filter(model => methods.allows(model.id)),
+  );
   if (decisions.current()) await decisions.publish().catch(() => {});
   if (!ticket.current()) return cancelled;
   return currentCatalog(

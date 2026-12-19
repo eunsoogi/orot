@@ -1,26 +1,30 @@
 import type { ProviderError } from '@orot/model-runtime';
+import { modelCatalogResponseSignals } from '../modelCatalogResponseSignals';
 import type {
   ApiConnectionErrorKind,
   ApiHttpRequest,
+  ApiHttpResponse,
   ApiHttpTransport,
 } from './apiKeyProviderTypes';
 
 /** Production transport over React Native `fetch`. Redirects are refused because a
  * redirect could forward the credential header to a host the user never chose. Any
  * thrown error is replaced so platform messages cannot echo request details. */
-export const fetchApiHttpTransport: ApiHttpTransport = async (
+async function fetchApiHttp(
   request: ApiHttpRequest,
   signal?: AbortSignal,
-) => {
+  inspectCatalog = false,
+): Promise<ApiHttpResponse> {
   let response: Response;
   try {
-    response = await fetch(request.url, {
+    const init: RequestInit & { redirect: 'error' } = {
       method: request.method,
       headers: request.headers,
       ...(request.body === undefined ? {} : { body: request.body }),
       redirect: 'error',
       ...(signal ? { signal } : {}),
-    });
+    };
+    response = await fetch(request.url, init);
   } catch {
     throw new ApiConnectionError(signal?.aborted ? 'cancelled' : 'network');
   }
@@ -34,8 +38,22 @@ export const fetchApiHttpTransport: ApiHttpTransport = async (
   } catch {
     json = undefined;
   }
-  return { status: response.status, json };
-};
+  return {
+    status: response.status,
+    json,
+    ...(inspectCatalog && {
+      catalogPageSignals: modelCatalogResponseSignals(response.headers),
+    }),
+  };
+}
+
+export const fetchApiHttpTransport: ApiHttpTransport = (request, signal) =>
+  fetchApiHttp(request, signal);
+
+export const fetchApiModelCatalogTransport: ApiHttpTransport = (
+  request,
+  signal,
+) => fetchApiHttp(request, signal, true);
 
 const originOf = (url: string) =>
   /^https?:\/\/[^/?#]+/i.exec(url)?.[0].toLowerCase();
