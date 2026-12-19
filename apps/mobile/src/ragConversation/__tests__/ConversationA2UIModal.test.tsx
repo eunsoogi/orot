@@ -1,3 +1,7 @@
+import { observeModalCompactAfterDetach } from '../../layout/testSupport/modalCompactOwnerFixture';
+import '../../../test-support/mocks/safeArea';
+import { mockMeasuredModalBody } from '../../layout/testSupport/measuredModalBodyFixture';
+import { NavigationGeometryProvider } from '../../navigation/NavigationGeometryProvider';
 import '../../../test-support/mocks/conversationExecution';
 import { a2uiAnswerContract } from '../testSupport/a2uiAnswerContract';
 import type { TaskResponderInput } from '@orot/agent-runtime';
@@ -133,4 +137,89 @@ it('opens only from an exact live tap, closes on retirement, and restores inline
   expect(screen.queryByTestId('conversation-a2ui-open-modal')).toBeNull();
   await ui.unmount();
   expect(nativeListeners.size).toBe(0);
+});
+
+it('keeps a touch-close for an exact first short attached conversation detail', async () => {
+  const root = select([frame()])!;
+  const owner = {
+    surface: (node: typeof root) => (node === root ? 'orot:1:2' : undefined),
+    subscribe: (_listener: () => void) => () => {},
+  };
+  jest.mocked(conversationExecutionNative).mockReturnValue({
+    bridgeAvailable: true,
+    currentPhase: () => 'active',
+    begin: async () => false,
+    end: () => {},
+    isActive: async () => false,
+    protectedDataAvailable: async () => true,
+    subscribe: () => () => {},
+  });
+  await render(
+    <NavigationGeometryProvider>
+      <ConversationA2UILocalDraftOwner.Provider value={owner}>
+        <ConversationA2UISurface root={root} />
+      </ConversationA2UILocalDraftOwner.Provider>
+    </NavigationGeometryProvider>,
+  );
+  const sensorID = 'navigation-window-geometry-sensor';
+  const parent = screen.getByTestId(sensorID, { includeHiddenElements: true });
+  const windowBounds = { x: 0, y: 0, width: 880, height: 760 };
+  const geometry = {
+    windowObservationID: '10caf34c-cfb3-41bb-bb97-b8dcdf53b741',
+    windowBounds,
+    viewportBounds: windowBounds,
+    safeAreaInsets: { top: 34, right: 0, bottom: 16, left: 0 },
+    reservedRegionsSupported: true,
+    reservedRegions: [],
+    hasHinge: true,
+    navigationSide: 'right',
+    navigationWidth: 48,
+    navigationFrame: { x: 816, y: 120, width: 48, height: 480 },
+    attachedRailReceipt: '262c5a3b-da68-432d-a0e6-819ccaaaccab',
+  };
+  await fireEvent(parent, 'geometryChange', { nativeEvent: geometry });
+  await fireEvent.press(screen.getByTestId('conversation-a2ui-open-modal'));
+  const panel = await screen.findByText('검증된 내용');
+  const native = mockMeasuredModalBody();
+  try {
+    let modal = panel.parent;
+    while (modal && modal.type !== 'Modal') modal = modal.parent;
+    if (!modal) throw Error('Missing stock native Modal');
+    expect(modal.props.presentationStyle).toBe('overFullScreen');
+    expect(modal.props.allowSwipeDismissal).not.toBe(true);
+    const earlyTop = Boolean(
+      screen.queryByTestId('conversation-a2ui-close-modal'),
+    );
+    const sensor = screen
+      .getAllByTestId(sensorID, { includeHiddenElements: true })
+      .find(node => node !== parent);
+    if (!sensor) throw Error('Missing active synthetic modal sensor');
+    await fireEvent(sensor, 'geometryChange', {
+      nativeEvent: {
+        ...geometry,
+        attachedRailReceipt: '262c5a3b-da68-432d-a0e6-819ccaaaccac',
+        navigationFrame: { ...geometry.navigationFrame, height: 48 },
+      },
+    });
+    expect(panel).toBeVisible();
+    const close = screen.getByTestId('conversation-a2ui-close-modal');
+    expect(close).toBeEnabled();
+    expect(native.count()).toBeGreaterThan(0);
+    expect(screen.getByTestId('conversation-a2ui-close-escape')).toHaveStyle({
+      bottom: 16,
+    });
+    const { compact, detachedTop } = await observeModalCompactAfterDetach(
+      sensor,
+      geometry.windowObservationID,
+      () => screen.queryByTestId('conversation-a2ui-close-modal'),
+    );
+    await fireEvent.press(compact);
+    expect(screen.queryByText('검증된 내용')).toBeNull();
+    expect({ earlyTop, detachedTop }).toEqual({
+      earlyTop: false,
+      detachedTop: false,
+    });
+  } finally {
+    native.restore();
+  }
 });

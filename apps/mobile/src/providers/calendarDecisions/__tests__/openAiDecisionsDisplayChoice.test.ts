@@ -24,6 +24,7 @@ test('returns only the exact calendar display model with its own live revision',
   readCatalog.mockResolvedValueOnce({
     ids: ['unrelated-synthetic-model', calendarDecisionsModel],
     isCurrent,
+    shutdownDate: () => undefined,
   });
   const choice = await readOpenAiDecisionsDisplayChoice(7);
   if (!choice) throw Error('Expected exact display catalog choice.');
@@ -49,7 +50,11 @@ test('does not publish a preceding credential catalog after a replacement starts
   const waiting = readOpenAiDecisionsDisplayChoice(7);
   const settle = apiCredentialMutation.begin();
   try {
-    resolve({ ids: [calendarDecisionsModel], isCurrent: () => true });
+    resolve({
+      ids: [calendarDecisionsModel],
+      isCurrent: () => true,
+      shutdownDate: () => undefined,
+    });
     await expect(waiting).resolves.toBeUndefined();
   } finally {
     settle();
@@ -60,6 +65,7 @@ test('unrelated listed models do not become a calendar choice', async () => {
   readCatalog.mockResolvedValueOnce({
     ids: ['unrelated-synthetic-model'],
     isCurrent: () => true,
+    shutdownDate: () => undefined,
   });
   await expect(readOpenAiDecisionsDisplayChoice(7)).resolves.toBeUndefined();
 });

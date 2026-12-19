@@ -1,4 +1,6 @@
+import { useContext } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
+import { NavigationWindowActionAttachment } from './NavigationWindowActionAttachment';
 import { AppSymbol } from '../layout/AppSymbol';
 import { appColors } from '../layout/appColors';
 import { NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT as railSize } from './navigationRootLayout';
@@ -38,6 +40,9 @@ export function NavigationActionButton({
   clearChrome = false,
   testID,
 }: NavigationActionButtonProps) {
+  const { retainedRailActivation } = useContext(
+    NavigationWindowActionAttachment,
+  );
   // Danger wins over primary. Clear chrome distinguishes actions by glyph only.
   const primary = primaryProp && !destructive;
   const chromeGlyph = destructive
@@ -52,7 +57,13 @@ export function NavigationActionButton({
       accessibilityRole="button"
       accessibilityState={{ disabled, busy }}
       disabled={disabled}
-      onPress={onPress}
+      onPress={
+        retainedRailActivation
+          ? () => {
+              if (retainedRailActivation.current()) onPress();
+            }
+          : onPress
+      }
       style={[
         styles.action,
         circular && styles.circular,

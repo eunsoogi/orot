@@ -153,7 +153,7 @@ it('reopens the exact committed dated correction in the same Memory detail', asy
         }),
         'result',
         {
-          nativeEvent: { date: '2024-02-09' },
+          nativeEvent: { id: 1, date: '2024-02-09' },
         },
       );
       jest.useFakeTimers();

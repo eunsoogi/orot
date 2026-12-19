@@ -10,15 +10,10 @@ import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { FloatingSettingsInsetContext } from '../layout/floatingSettingsInset';
 import { NavigationOcclusionContext } from './useNavigationContentInset';
 import { useNavigationGeometry } from './NavigationGeometryProvider';
-import {
-  measureNavigationBottomOcclusion,
-  measureNavigationSafeBottom,
-  resolveNavigationOcclusion,
-} from './navigationLayout';
-import {
-  NavigationRootLayoutContext,
-  resolveNavigationRootLayout,
-} from './navigationRootLayout';
+import { NavigationRootLayoutContext } from './navigationRootLayout';
+import { RetainedRootRailActionAttachment } from './NavigationWindowActionAttachment';
+import { useNavigationViewportRailLayout } from './useNavigationViewportRailLayout';
+import { ViewportRailKeyboardClear } from './useRetainedAttachedRail';
 import {
   NavigationContentFrameContext,
   resolveNavigationContentFrame,
@@ -33,15 +28,17 @@ import {
   useCompactChromeGeometry,
   withNavigationTopClearance,
 } from './useCompactChromeGeometry';
+import { RegisteredHeaderLaneContext } from './navigationRegisteredHeaderLane';
+import { useRegisteredHeaderLane } from './useRegisteredHeaderLane';
 import { NavigationViewportContent } from './NavigationViewportContent';
 import { NavigationOverlayLayoutContext } from './navigationOverlayLayout';
 import { useNavigationFrameDiagnostic } from './navigationVisibilityDiagnostics';
 import {
+  navigationViewportOcclusion,
   navigationContentRegionStyle,
   sameFrame,
   useNavigationViewportMeasurement,
 } from './navigationViewportMeasurement';
-/** Shares shell geometry with the bar, preserves routes beside reserved lanes, and separates scroll-only action overlap. */
 export function NavigationViewport({
   children,
   actionBar,
@@ -64,9 +61,12 @@ export function NavigationViewport({
   const { viewportBounds, measureViewport } = useNavigationViewportMeasurement(
     geometry?.windowBounds,
   );
-  const layout = useMemo(
-    () => resolveNavigationRootLayout(geometry, Boolean(compact)),
-    [geometry, compact],
+  const { layout, keyboardClear } = useNavigationViewportRailLayout(
+    geometry,
+    active,
+    Boolean(compact),
+    viewportBounds,
+    compact?.headerOwner,
   );
   const sharedFrame = useMemo(
     () =>
@@ -94,6 +94,10 @@ export function NavigationViewport({
     (layout.placement === 'right' ? (layout.railSide ?? 'right') : 'bottom');
   const viewport = sharedFrame?.viewportFrame;
   const available = sharedFrame?.availableContentFrame;
+  const header = useRegisteredHeaderLane(
+    active ? compact?.headerOwner : undefined,
+    available,
+  );
   const consumed =
     viewport && available
       ? {
@@ -103,51 +107,17 @@ export function NavigationViewport({
           bottom: viewport.y + viewport.height - available.y - available.height,
         }
       : null;
-  const occlusionInput = {
-    placement:
-      visibleSide === 'bottom' ? ('bottom' as const) : ('right' as const),
-    reservedRightWidth:
-      consumed?.right ??
-      (layout.placement === 'right' ? layout.reservedRightWidth : 0),
-    reservedLeftWidth: consumed?.left ?? 0,
-    systemBottomInset: consumed?.bottom ?? 0,
-    systemInsets: {
-      top: safeAreaInsets?.top ?? 0,
-      right: safeAreaInsets?.right ?? 0,
-      bottom: safeAreaInsets?.bottom ?? 0,
-      left: safeAreaInsets?.left ?? 0,
-    },
-  };
-  const viewportOcclusion = resolveNavigationOcclusion({
-    ...occlusionInput,
-    measuredBottomActionOcclusion: null,
+  const occlusion = navigationViewportOcclusion({
+    layout,
+    visibleSide,
+    consumed,
+    safeAreaInsets,
+    contentFrame,
+    actionFrame,
+    viewport,
+    available,
+    safeArea: geometry?.safeAreaFrame,
   });
-  const measuredBottomActionOcclusion =
-    contentFrame && actionFrame
-      ? measureNavigationBottomOcclusion(
-          contentFrame,
-          actionFrame,
-          consumed ? 0 : viewportOcclusion.viewportInsets.bottom,
-        )
-      : null;
-  const resolvedOcclusion = resolveNavigationOcclusion({
-    ...occlusionInput,
-    measuredBottomActionOcclusion,
-  });
-  // Share one bottom edge without clipping items above the keyboard.
-  const safeArea = geometry?.safeAreaFrame;
-  const scrollSafeBottom = measureNavigationSafeBottom(viewport, safeArea) ?? 0;
-  const occlusion = {
-    ...resolvedOcclusion,
-    contentBottomSafeInset: measureNavigationSafeBottom(available, safeArea),
-    scrollContentInsets: {
-      ...resolvedOcclusion.scrollContentInsets,
-      bottom: Math.max(
-        resolvedOcclusion.scrollContentInsets.bottom,
-        scrollSafeBottom,
-      ),
-    },
-  };
   const {
     chrome,
     frame,
@@ -155,6 +125,7 @@ export function NavigationViewport({
     clearance,
     settingsPlacement,
     floatingSettings,
+    hosted,
     topPages,
   } = useCompactChromeGeometry(
     compact,
@@ -164,6 +135,15 @@ export function NavigationViewport({
     viewportBounds?.width,
     consumed,
     safeAreaInsets,
+    header.lane,
+  );
+  const fittedProbe = hosted ? header.lane?.probe : undefined;
+  const headingBinding = useMemo(
+    () =>
+      fittedProbe && header.binding
+        ? { ...header.binding, fittedProbe }
+        : header.binding,
+    [header.binding, fittedProbe],
   );
   const presentationFrame = withNavigationTopClearance(sharedFrame, clearance);
   useEffect(() => {
@@ -192,6 +172,8 @@ export function NavigationViewport({
               testID="navigation-visible-viewport"
             >
               <View
+                ref={header.content}
+                collapsable={false}
                 onLayout={({ nativeEvent: { layout: bounds } }) =>
                   setContentFrame(previous =>
                     previous && sameFrame(previous, bounds) ? previous : bounds,
@@ -212,7 +194,11 @@ export function NavigationViewport({
                   <FloatingSettingsInsetContext.Provider
                     value={floatingSettings}
                   >
-                    {children}
+                    <RegisteredHeaderLaneContext.Provider
+                      value={headingBinding}
+                    >
+                      {children}
+                    </RegisteredHeaderLaneContext.Provider>
                   </FloatingSettingsInsetContext.Provider>
                 </NavigationViewportContent>
               </View>
@@ -227,12 +213,27 @@ export function NavigationViewport({
                 }
               >
                 <NavigationOverlayLayoutContext.Provider value={actionFrame}>
-                  {actionBar}
+                  <ViewportRailKeyboardClear.Provider value={keyboardClear}>
+                    <RetainedRootRailActionAttachment
+                      validate={
+                        layout.placement === 'right'
+                          ? layout.retainedRailActivation
+                          : undefined
+                      }
+                    >
+                      {actionBar}
+                    </RetainedRootRailActionAttachment>
+                  </ViewportRailKeyboardClear.Provider>
                 </NavigationOverlayLayoutContext.Provider>
               </View>
               {compact && (plan.height > 0 || compact.settings) ? (
                 <View pointerEvents="box-none" style={frame}>
-                  {compact.renderTop(topPages, plan.columns, settingsPlacement)}
+                  {compact.renderTop(
+                    topPages,
+                    plan.columns,
+                    settingsPlacement,
+                    hosted,
+                  )}
                 </View>
               ) : null}
             </View>

@@ -10,7 +10,7 @@ import {
 import { RecordsRoute } from '../../routes/RecordsRoute';
 import type { MedicalDocumentImportService } from '../medicalDocumentImportService';
 
-test('moves review actions without retaining the discarded photo after a save failure', async () => {
+test('keeps the registered commit on the current photo after a save failure', async () => {
   const photo = (id: string) => ({
     id,
     displayName: `${id}.jpg`,
@@ -73,17 +73,17 @@ test('moves review actions without retaining the discarded photo after a save fa
       </NavigationRootLayoutContext.Provider>
     );
   }
-  // With three root tabs, 320pt still leaves fewer than two safe rail slots.
+  // The route owns both descriptors even at a height that needs overflow.
   const view = await render(<Fixture height={320} />);
   await fireEvent.press(screen.getByTestId('records-import-medical-photo'));
   expect(
     screen.getByTestId('medical-document-review-filename'),
   ).toHaveTextContent('first.jpg');
-  expect(screen.queryByTestId('dock-save-medical-document')).toBeNull();
-  expect(screen.queryByTestId('dock-cancel-medical-document')).toBeNull();
-  await fireEvent.press(screen.getByTestId('medical-document-save'));
+  expect(screen.queryByTestId('medical-document-save')).toBeNull();
+  expect(screen.queryByTestId('medical-document-cancel')).toBeNull();
+  await fireEvent.press(screen.getByTestId('dock-save-medical-document'));
   expect(screen.getByTestId('medical-document-import-status')).toBeTruthy();
-  await fireEvent.press(screen.getByTestId('medical-document-cancel'));
+  await fireEvent.press(screen.getByTestId('dock-cancel-medical-document'));
   expect(jest.mocked(service.discardDocument).mock.calls).toEqual([[first]]);
   expect(screen.queryByText('first.jpg')).toBeNull();
   await fireEvent.press(screen.getByTestId('records-import-medical-photo'));

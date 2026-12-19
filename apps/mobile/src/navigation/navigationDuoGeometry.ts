@@ -1,4 +1,7 @@
-import type { NavigationGeometrySnapshot } from './navigationGeometry';
+import type {
+  NavigationGeometryRect,
+  NavigationGeometrySnapshot,
+} from './navigationGeometry';
 
 /** Reuses native hinge evidence without inferring a device from viewport width or safe insets. */
 export function navigationDuoDivisions(
@@ -60,7 +63,12 @@ export function navigationPageActionPlacement(
   placement: 'bottom' | 'right',
   floatWithoutRail: 'portrait-only' | 'all' = 'portrait-only',
 ) {
-  if (!geometry || geometry.hingeObservationPending) return 'contextual';
+  if (
+    !geometry ||
+    geometry.hingeObservationPending ||
+    occupiedAttachedNavigationEdge(geometry)
+  )
+    return 'contextual';
   if (navigationActionPlacement(geometry) === 'header') return 'header';
   const { width, height } = geometry.windowBounds;
   return placement === 'bottom' &&
@@ -100,7 +108,7 @@ export function canResolveNavigationDuoRail(
   );
 }
 
-export function observedNavigationSide(geometry: NavigationGeometrySnapshot) {
+function measuredLateralNavigationEdge(geometry: NavigationGeometrySnapshot) {
   const window = geometry.windowBounds;
   const side = geometry.navigationSide;
   const frame = geometry.navigationFrame;
@@ -111,11 +119,72 @@ export function observedNavigationSide(geometry: NavigationGeometrySnapshot) {
       : window.x + window.width - frame.x - frame.width;
   return frame.width > 0 &&
     frame.width <= 72 &&
-    frame.height > frame.width &&
+    frame.height > 0 &&
     frame.y >= window.y - 1 &&
     frame.y + frame.height <= window.y + window.height + 1 &&
     gap >= -1 &&
     gap <= Math.max(72, geometry.safeAreaInsets[side])
     ? side
     : undefined;
+}
+
+export function observedNavigationSide(geometry: NavigationGeometrySnapshot) {
+  const frame = geometry.navigationFrame;
+  return frame && frame.height > frame.width
+    ? measuredLateralNavigationEdge(geometry)
+    : undefined;
+}
+
+function encloses(
+  outer: NavigationGeometryRect,
+  inner: NavigationGeometryRect,
+) {
+  return (
+    inner.x >= outer.x &&
+    inner.y >= outer.y &&
+    inner.x + inner.width <= outer.x + outer.width &&
+    inner.y + inner.height <= outer.y + outer.height
+  );
+}
+
+/** A first short native contour proves only that the lateral edge is occupied.
+ * It cannot authorize a menu or button without an independently admitted axis. */
+export function observedAttachedShortNavigationEdge(
+  geometry: NavigationGeometrySnapshot,
+) {
+  return geometry.hasHinge === true
+    ? occupiedAttachedShortNavigationEdge(geometry)
+    : undefined;
+}
+
+/** A current physical contour can forbid moving an action to the header
+ * even when the independently delivered hinge reading is false. This is
+ * not a measured rail axis or permission to install any action. */
+export function occupiedAttachedShortNavigationEdge(
+  geometry: NavigationGeometrySnapshot,
+) {
+  const frame = geometry.navigationFrame;
+  return frame && frame.height <= frame.width
+    ? occupiedAttachedNavigationEdge(geometry)
+    : undefined;
+}
+
+/** This proves physical occupancy, not a new side-action owner. */
+export function occupiedAttachedNavigationEdge(
+  geometry: NavigationGeometrySnapshot,
+) {
+  const frame = geometry.navigationFrame;
+  const viewport = geometry.viewportBounds;
+  if (
+    !geometry.reservedRegionsSupported ||
+    geometry.hingeObservationPending ||
+    !geometry.attachedRailReceipt ||
+    !frame ||
+    !viewport ||
+    geometry.navigationWidth !== frame.width ||
+    !encloses(geometry.windowBounds, frame) ||
+    !encloses(viewport, frame)
+  )
+    return;
+  return measuredLateralNavigationEdge(geometry);
 }

@@ -8,15 +8,14 @@ import { pendingOverviewDirectPhoto } from '../../ragConversation/overviewLiveCo
 import { AppText } from '../../layout/AppText';
 import { OverviewPendingPhoto } from './OverviewPendingPhoto';
 import { useAssistantAppearance } from '../../assistantAppearance/AssistantAppearanceProvider';
-import { View, useWindowDimensions } from 'react-native';
+import { useWindowDimensions } from 'react-native';
 import {
   OverviewFloatingProfileReply,
   overviewReplyChrome,
 } from './OverviewFloatingProfileReply';
 import { overviewProfileReply } from './overviewProfileReply';
 import { FloatingAssistantSurface } from '../../assistantAppearance/FloatingAssistantSurface';
-import { useFloatingIdentityInset } from '../../assistantAppearance/FloatingIdentityInset';
-import { NavigationRouteScrollView } from '../../navigation/NavigationRouteScrollView';
+import { OverviewConversationScroll } from './OverviewConversationScroll';
 import { useNavigationContentFrame } from '../../navigation/navigationContentFrame';
 import { useNavigationGeometry } from '../../navigation/NavigationGeometryProvider';
 import { residualDockedKeyboardHeight } from '../../navigation/navigationGeometry';
@@ -25,10 +24,7 @@ import {
   NavigationOcclusionContext,
   useNavigationOcclusion,
 } from '../../navigation/useNavigationContentInset';
-import {
-  FloatingComposerSurface,
-  useFloatingComposerInset,
-} from '../../ragConversation/FloatingComposerSurface';
+import { FloatingComposerSurface } from '../../ragConversation/FloatingComposerSurface';
 import {
   isOverviewKeyboardAtContentBottom,
   OverviewComposerCompactPlaceholder,
@@ -195,6 +191,7 @@ export function OverviewConversationSurface({
         }
       >
         <OverviewConversationScroll
+          canHostHeading={!reply && !pendingPhoto}
           ownsBottom={Boolean(composer) && (docked || (dockHeight ?? 0) > 0)}
         >
           {fallbackAlert && reply ? (
@@ -222,27 +219,5 @@ export function OverviewConversationSurface({
         </OverviewConversationScroll>
       </FloatingComposerSurface>
     </FloatingAssistantSurface>
-  );
-}
-
-function OverviewConversationScroll({
-  children,
-  ownsBottom,
-}: {
-  readonly children: ReactNode;
-  readonly ownsBottom: boolean;
-}) {
-  const profile = useFloatingIdentityInset();
-  const composer = useFloatingComposerInset();
-  return (
-    <NavigationRouteScrollView ownedBottomGap={ownsBottom ? 8 : undefined}>
-      <View accessible={false} style={{ height: profile }} />
-      {children}
-      <View
-        accessible={false}
-        testID="overview-composer-end-clearance"
-        style={{ height: composer }}
-      />
-    </NavigationRouteScrollView>
   );
 }

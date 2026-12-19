@@ -179,8 +179,7 @@ RCT_EXPORT_VIEW_PROPERTY(onComposerPress, RCTDirectEventBlock)
 
 // Register the Swift view manager with React Native's UIKit view registry.
 @interface RCT_EXTERN_MODULE (NavigationGlassViewManager, RCTViewManager)
-// Keep measured rail placement with action descriptors so UIKit can move
-// existing controls in place.
+// Rail placement travels with action descriptors so UIKit can move existing controls.
 RCT_EXPORT_VIEW_PROPERTY(actions, NSArray)
 // Page controls share the lane but never replace navigation's measured frame.
 RCT_EXPORT_VIEW_PROPERTY(isPageDock, BOOL)
@@ -195,6 +194,7 @@ RCT_EXPORT_VIEW_PROPERTY(railBackTopInset, CGFloat)
 RCT_EXPORT_VIEW_PROPERTY(railBottomInset, CGFloat)
 RCT_EXPORT_VIEW_PROPERTY(railRightInset, CGFloat)
 RCT_EXPORT_VIEW_PROPERTY(railAvailableHeight, CGFloat)
+RCT_EXPORT_VIEW_PROPERTY(railActionOwner, NSString)
 RCT_EXPORT_VIEW_PROPERTY(bottomHeight, CGFloat)
 @end
 

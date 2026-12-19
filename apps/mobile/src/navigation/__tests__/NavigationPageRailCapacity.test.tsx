@@ -178,6 +178,7 @@ test('the native adapter delivers only a live left-rail route action', async () 
   const ownActions = [{ ...actions[0]!, onPress: nativeShare }, actions[1]!];
   const present = (owner: string, disabled = false) => (
     <NavigationPageActionDock
+      key={owner}
       actions={ownActions}
       capacity={2}
       disabled={disabled}
@@ -201,11 +202,24 @@ test('the native adapter delivers only a live left-rail route action', async () 
     expect.objectContaining({ id: 'page:share', railAnchor: 'top' }),
     expect.objectContaining({ id: 'page:delete', destructive: true }),
   ]);
-  const original = surface().props.onAction;
-  await fireEvent(surface(), 'action', { nativeEvent: { id: 'page:share' } });
+  const { onAction: original, railActionOwner } = surface().props;
+  await fireEvent.press(screen.getByTestId('test-route-share'));
   expect(nativeShare).toHaveBeenCalledTimes(1);
+  // A real old surface owner must not be mistaken for the new route's enabled button.
+  await host.rerender(present('second'));
+  expect(surface().props.railActionOwner).not.toBe(railActionOwner);
+  const stale = { nativeEvent: { id: 'page:share', railActionOwner } };
+  original(stale);
+  await fireEvent(surface(), 'action', stale);
+  expect(nativeShare).toHaveBeenCalledTimes(1);
+  await fireEvent.press(screen.getByTestId('test-route-share'));
+  expect(nativeShare).toHaveBeenCalledTimes(2);
   await host.rerender(present('second', true));
-  original({ nativeEvent: { id: 'page:share' } });
-  await fireEvent(surface(), 'action', { nativeEvent: { id: 'page:share' } });
-  expect(nativeShare).toHaveBeenCalledTimes(1);
+  await fireEvent(surface(), 'action', {
+    nativeEvent: {
+      id: 'page:share',
+      railActionOwner: surface().props.railActionOwner,
+    },
+  });
+  expect(nativeShare).toHaveBeenCalledTimes(2);
 });

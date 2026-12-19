@@ -116,6 +116,22 @@ export async function readCustomFood(
   return typeof value === 'string' ? CustomFoodSchema.parse(JSON.parse(value)) : null;
 }
 
+/** Photo analysis may snapshot a person's food on an exact name only, and
+ * cannot choose a serving when that name has several personal definitions. */
+export async function readUniqueCustomFoodByName(
+  executor: SqlExecutor,
+  name: string,
+): Promise<CustomFood | null> {
+  const key = normalizeFoodName(name);
+  if (!key) return null;
+  const { rows } = await executor.execute(
+    'SELECT id FROM custom_foods WHERE normalized_name = ? LIMIT 2',
+    [key],
+  );
+  const id = rows[0]?.id;
+  return rows.length === 1 && typeof id === 'string' ? readCustomFood(executor, id) : null;
+}
+
 /** All custom foods, most recently used first, then most recently changed. */
 export async function listCustomFoods(executor: SqlExecutor): Promise<CustomFood[]> {
   const rows = await executor.execute(

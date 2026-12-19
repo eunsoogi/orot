@@ -60,12 +60,13 @@ it('preserves legacy credential and revision when a write fails', async () => {
 it('uses only model discovery and returns sanitized IDs, not secrets or provider bodies', async () => {
   fetchMock.mockResolvedValue({
     ok: true,
+    status: 200,
     url: 'https://api.openai.com/v1/models',
     json: async () => ({
       data: [
         { id: 'gpt-realtime-2.1' },
         { id: 'gpt-realtime-2.1' },
-        { id: 'invalid\nvalue' },
+        { id: 'ft:gpt-realtime:synthetic-account' },
       ],
     }),
   });
@@ -114,6 +115,7 @@ it('rejects stale discovery after the connected credential changes', async () =>
   await voiceSettingsStore.setAccountKey('synthetic-new');
   resolve({
     ok: true,
+    status: 200,
     url: 'https://api.openai.com/v1/models',
     json: async () => ({ data: [{ id: 'gpt-realtime-2.1' }] }),
   });

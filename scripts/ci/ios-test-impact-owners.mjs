@@ -51,6 +51,10 @@ export const maintainedNativeTestOwners = new Map([
     'apps/mobile/ios/orotintegrationtests/navigationrailframeintegrationtests.swift',
     ['core-integration'],
   ],
+  [
+    'apps/mobile/ios/orotintegrationtests/navigationselectionglasstests.swift',
+    ['core-integration'],
+  ],
 ]);
 
 // Shared UI and recording sources retain all of their independently scheduled test dependents.
