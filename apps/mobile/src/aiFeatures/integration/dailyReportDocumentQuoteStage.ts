@@ -6,6 +6,10 @@ import type {
 } from '@orot/model-runtime';
 import type { SpanFact } from './dailyReportDocumentSupplementSource';
 import type { ReportModelFact } from './dailyReportModelAnalysis';
+import {
+  dailyQuoteUnavailableSlots,
+  settleDailyQuoteEvidence,
+} from './dailyReportDocumentQuoteEvidence';
 import { dailyReportProviderFacts } from './dailyReportProjection';
 import type { LocalEvidenceData } from '../../healthEvidence/localEvidenceData';
 import type { LocalHealthEvidenceRecord } from '../../healthEvidence/localEvidenceQueries';
@@ -106,12 +110,6 @@ export function selectedDailyDocumentQuotes(
   }
   return quotes;
 }
-// Deliberately not all punctuation or symbols: signs, digits, letters and
-// unrecognized marks may be part of a finding and remain untouched.
-function isDailyQuoteDecoration(text: string) {
-  return !/[^ .·─◇◆●□\t\r\n\u00a0\u3000]/u.test(text);
-}
-
 function replaceDailyDocumentModelFact(
   messages: readonly LanguageModelMessage[],
   assets: ReadonlyMap<number, string>,
@@ -146,6 +144,10 @@ export async function prepareDailyDocumentQuoteFlow(
   base: LanguageModelRequest,
   spans: readonly SpanFact[],
   projectMetadata: Project,
+  snapshot: {
+    values: readonly LocalHealthEvidenceRecord[];
+    groups: readonly (readonly number[])[];
+  },
 ) {
   const documents = new Map(
     spans.flatMap(span => [
@@ -162,6 +164,7 @@ export async function prepareDailyDocumentQuoteFlow(
     [...documents.keys()].map((index, slot) => [index, projected[slot]!.text]),
   );
   const receipts: EarlierReceipt[] = [];
+  const unavailable = dailyQuoteUnavailableSlots(documents.keys(), snapshot);
   return {
     opening: replaceDailyDocumentModelFact(base.messages, facts),
     note(receipt: EarlierReceipt) {
@@ -185,24 +188,16 @@ export async function prepareDailyDocumentQuoteFlow(
         dailyDocumentQuoteOffer(base, call, span.index, document.text),
       );
       if (!response || !current()) return;
-      const ranges = selectedDailyDocumentQuotes(response, document.text);
-      const metadata = facts.get(span.index);
-      if (!ranges || metadata === undefined) return;
-      // Validate every range first. Decorative slices alone are not findings,
-      // but a retained slice must still be the exact approved source text.
-      const quotes = ranges.filter(quote => !isDailyQuoteDecoration(quote));
-      // An empty usable selection is not a findings excerpt. Keep the
-      // ordinal bound to the owned document metadata but never cite it as one.
-      const noQuote = quotes.length === 0;
-      const selected =
-        metadata +
-        '\\n' +
-        JSON.stringify(
-          noQuote
-            ? { exactExcerptQuotes: [], selectableAsEvidence: false }
-            : { exactExcerptQuotes: quotes },
-        );
-      facts.set(span.index, selected);
+      const quotes = selectedDailyDocumentQuotes(response, document.text);
+      if (!quotes) return;
+      const selected = settleDailyQuoteEvidence(
+        facts,
+        evidence,
+        unavailable,
+        span.index,
+        quotes,
+      );
+      if (!selected) return;
       const messages = replaceDailyDocumentModelFact(base.messages, facts);
       return {
         messages: receipts.length
@@ -214,15 +209,7 @@ export async function prepareDailyDocumentQuoteFlow(
               },
             ]
           : messages,
-        evidence: evidence.map((fact, index) =>
-          index === span.index
-            ? {
-                ...fact,
-                text: selected,
-                ...(noQuote ? { unavailableAsEvidence: true as const } : {}),
-              }
-            : fact,
-        ),
+        evidence: selected,
       };
     },
   };

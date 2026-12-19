@@ -1,84 +1,76 @@
-import type { LanguageModelResponse } from '@orot/model-runtime';
+import type {
+  LanguageModelRequest,
+  LanguageModelResponse,
+} from '@orot/model-runtime';
+import type { createRecordRepository } from '@orot/storage';
 import { appDataReads } from '../../../conversationTools/appDataReads';
 import { takeDailyAppleRequest } from '../../../providers/apple/dailyRequestBinding';
-import type { AppleNativeSchema } from '../../../providers/apple/schema';
 import { serializeAppleRequest } from '../../../providers/apple/serializeRequest';
 import { createAppleSelectionOption } from '../../../providers/selection/options';
 import type { prepareDailyAppleOwnerFixture } from './dailyAppleOwnerFixture';
-import { openingDailyMixedIndexes } from './dailyDocumentQuoteExchange';
+import { dailyQuoteRangeReply } from './dailyDocumentQuoteExchange';
 import { reportObservation } from './dailyReportFailureStageFixtures';
+import {
+  selectedFixtureDocument,
+  unreadDocumentWriterSelection,
+  type NoQuoteMode,
+} from './dailyUnreadDocumentQuoteFixture';
 
 const callbackId = 'synthetic-only-quote';
-const completed = {
+const done = {
   text: '',
   finishReason: 'complete' as const,
   toolCalls: [],
 };
 
-export const noRelevantQuoteCases = [
-  'select existing evidence',
-  'select decorative only',
-  'select skipped decoration',
-  'select decoration and blood pressure',
-  'select decoration with invalid range',
-  'cite skipped index in analysis',
-  'select skipped index',
-  'select foreign index',
-  'provider refusal',
-  'length limit',
-  'invalid range',
-  'wrong reply shape',
-  'database retired',
-  'operation cancelled',
-] as const;
-
-const dailyQuoteDecorationPrefix = '◇·─ '.repeat(125);
-
-export function dailyQuoteDecorationFixture(
-  mode: (typeof noRelevantQuoteCases)[number],
-) {
-  switch (mode) {
-    case 'select decoration and blood pressure':
-      return {
-        prefix: dailyQuoteDecorationPrefix,
-        supplement: '혈압 122/78 mmHg 기록',
-      };
-    case 'select decorative only':
-    case 'select skipped decoration':
-    case 'select decoration with invalid range':
-      return { prefix: dailyQuoteDecorationPrefix, supplement: '◆ ● □.' };
-  }
+function requestFacts(request: LanguageModelRequest) {
+  const entry = request.messages.find(message => message.role === 'user');
+  if (entry?.role !== 'user' || typeof entry.content !== 'string')
+    throw new Error('No synthetic writer facts.');
+  return (
+    JSON.parse(entry.content) as {
+      facts: readonly { index: number; text: string }[];
+    }
+  ).facts;
 }
 
-/** Script the real owned Apple adapter at its native port without replacing service, evidence or serialization. */
+/** Run the signed native-shaped adapter by scripting only its isolated native port. */
 export function scriptDailyNoRelevantQuote(
   {
     bridge,
     controller,
     prefix,
     supplement,
+    excerpt,
   }: Awaited<ReturnType<typeof prepareDailyAppleOwnerFixture>>,
+  records: ReturnType<typeof createRecordRepository>,
   runId: string,
-  mode: (typeof noRelevantQuoteCases)[number],
+  mode: NoQuoteMode,
 ) {
   const option = createAppleSelectionOption('available', 8192, true);
   const { provider, modelId } = option;
-  const stream = jest.spyOn(bridge, 'stream');
+  const authorizer = jest.fn();
+  let selectionCurrent = true;
+  let databaseCurrent = true;
   jest.spyOn(bridge, 'getAvailability').mockResolvedValue({
     status: 'available',
     nativeContextAdmission: true,
     contextWindowTokens: 8192,
   });
-  const dispatches: string[] = [];
-  let databaseCurrent = true;
-  let quoteSchema: AppleNativeSchema | undefined;
-  let writerDocumentFact: string | undefined;
-  let owned = { observationIndex: -1, documentIndex: -1 };
+  const stream = jest.spyOn(bridge, 'stream');
+  const scopes: string[] = [];
+  let observation = -1;
+  let document = -1;
+  let parent: number | undefined;
+  let quoteSchema: ReturnType<
+    typeof serializeAppleRequest
+  >['nativeResponseSchema'];
   const generate = jest
     .spyOn(bridge, 'generate')
     .mockImplementation(
       async (request, _signal, capacity): Promise<LanguageModelResponse> => {
-        expect(capacity).toBe(8192);
+        expect(capacity).toBeUndefined();
+        expect(request.maxOutputTokens).toBeUndefined();
         expect(takeDailyAppleRequest(request)).toEqual({
           dailyOwner: runId,
           dailyProtection: '1',
@@ -86,111 +78,117 @@ export function scriptDailyNoRelevantQuote(
         expect(takeDailyAppleRequest(request)).toBeNull();
         const wire = serializeAppleRequest(request);
         const stage = request.responseFormat?.name ?? '';
-        dispatches.push(stage);
-        if (dispatches.length === 1) {
+        scopes.push(stage);
+        if (scopes.length === 1) {
           expect(wire.toolNames).toContain(appDataReads.documents);
           expect(wire.prompt).not.toContain(supplement);
-          owned = openingDailyMixedIndexes(request, reportObservation.concept);
+          const facts = requestFacts(request);
+          observation =
+            facts.find(fact => fact.text.includes(reportObservation.concept))
+              ?.index ?? -1;
+          if (mode !== 'underlying document is the only evidence')
+            expect(observation).toBeGreaterThanOrEqual(0);
+          else expect(observation).toBe(-1);
+          const deferred = selectedFixtureDocument(facts, mode);
+          if (!deferred)
+            throw new Error('Missing true owned deferred excerpt.');
+          document = deferred.index;
+          parent = (JSON.parse(deferred.text) as { parentFact?: number })
+            .parentFact;
           return {
-            ...completed,
+            ...done,
             finishReason: 'tool_calls',
             toolCalls: [
               {
                 id: callbackId,
                 name: appDataReads.documents,
-                arguments: { index: owned.documentIndex },
+                arguments: { index: document },
               },
             ],
           };
         }
-        if (dispatches.length === 2) {
+        if (scopes.length === 2) {
           expect(stage).toBe('DailyDocumentQuoteRanges');
-          quoteSchema = wire.nativeResponseSchema;
           expect(wire.toolNames).toEqual([]);
+          quoteSchema = wire.nativeResponseSchema;
           expect(wire.nativeToolCalls.map(call => call.id)).toEqual([
             callbackId,
           ]);
           expect(wire.nativeToolResults).toEqual([
             {
               toolCallId: callbackId,
-              result: {
-                index: owned.documentIndex,
-                quoteSelectionPending: true,
-              },
+              result: { index: document, quoteSelectionPending: true },
             },
           ]);
           expect(wire.prompt).toContain(supplement);
-          if (mode === 'database retired') databaseCurrent = false;
+          if (mode === 'valid nonempty quote')
+            return dailyQuoteRangeReply(request, supplement, done);
+          if (mode === 'actual source deletion')
+            await records.delete('evidence_span', excerpt.id);
+          if (mode === 'selected owner withdrawn') selectionCurrent = false;
+          if (mode === 'database retired during the quote')
+            databaseCurrent = false;
           if (mode === 'operation cancelled') controller.abort();
-          if (mode === 'provider refusal')
-            return { ...completed, finishReason: 'content_filtered' };
-          if (mode === 'length limit')
-            return { ...completed, finishReason: 'length_limit' };
+          if (mode === 'typed provider refusal')
+            throw Object.assign(new Error('synthetic typed refusal'), {
+              code: 'SAFETY_REFUSAL',
+            });
+          if (mode === 'unfinished quote')
+            return { ...done, finishReason: 'length_limit' };
           if (mode === 'invalid range')
             return {
-              ...completed,
+              ...done,
               structuredOutput: { ranges: [{ start: 0, end: 10000 }] },
             };
-          if (mode === 'wrong reply shape')
+          if (mode === 'malformed empty reply')
             return {
-              ...completed,
-              structuredOutput: { ranges: [], excerpt: 'new prose' },
-            };
-          if (dailyQuoteDecorationFixture(mode))
-            return {
-              ...completed,
+              ...done,
               structuredOutput: {
-                ranges: [
-                  { start: 0, end: 4 },
-                  {
-                    start: prefix.length,
-                    end:
-                      prefix.length +
-                      supplement.length +
-                      (mode === 'select decoration with invalid range' ? 1 : 0),
-                  },
-                ],
+                ranges: [],
+                excerpt: 'synthetic unsupported prose',
               },
             };
-          return { ...completed, structuredOutput: { ranges: [] } };
+          return { ...done, structuredOutput: { ranges: [] } };
         }
-        expect(dispatches).toHaveLength(3);
+        expect(scopes).toHaveLength(3);
         expect(stage).toBe('DailyReportResult');
         expect(wire.toolNames).not.toContain(appDataReads.documents);
         expect(wire.nativeToolCalls).toEqual([]);
         expect(wire.nativeToolResults).toEqual([]);
-        if (dailyQuoteDecorationFixture(mode)) {
-          const user = request.messages.find(
-            message => message.role === 'user',
-          );
-          if (user?.role !== 'user' || typeof user.content !== 'string')
-            throw new Error('Missing final Daily writer facts.');
-          const { facts } = JSON.parse(user.content) as {
-            facts: { index: number; text: string }[];
-          };
-          const document = facts.find(
-            fact => fact.index === owned.documentIndex,
-          );
-          writerDocumentFact = document?.text;
-        } else {
-          expect(wire.prompt).toContain('selectableAsEvidence');
-          expect(wire.prompt).not.toContain(supplement);
-        }
-        expect(wire.prompt).not.toContain(prefix);
         expect(wire.prompt).not.toContain(callbackId);
+        expect(wire.prompt).not.toContain(prefix);
+        if (mode === 'valid nonempty quote')
+          expect(wire.prompt).toContain(supplement);
+        else {
+          expect(wire.prompt).not.toContain(supplement);
+          const facts = requestFacts(request);
+          expect(facts.find(fact => fact.index === document)?.text).toContain(
+            'selectableAsEvidence',
+          );
+          if (parent !== undefined)
+            expect(facts.find(fact => fact.index === parent)?.text).toContain(
+              'selectableAsEvidence',
+            );
+        }
+        if (mode === 'select owning document metadata' && parent === undefined)
+          throw new Error(
+            'Expected the actual owning document metadata index.',
+          );
         return {
-          ...completed,
+          ...done,
           structuredOutput: {
-            indexes: [
-              mode === 'select skipped index' ||
-              mode === 'select skipped decoration'
-                ? owned.documentIndex
-                : mode === 'select foreign index'
-                  ? 9999
-                  : owned.observationIndex,
-              ...(mode === 'select decoration and blood pressure'
-                ? [owned.documentIndex]
-                : []),
+            indexes: unreadDocumentWriterSelection(
+              requestFacts(request),
+              mode,
+            ) ?? [
+              mode === 'select skipped index'
+                ? document
+                : mode === 'select owning document metadata'
+                  ? parent!
+                  : mode === 'select foreign index'
+                    ? 9999
+                    : observation,
+              ...(mode === 'valid nonempty quote' ? [document] : []),
             ],
             ...(mode === 'cite skipped index in analysis'
               ? {
@@ -198,7 +196,7 @@ export function scriptDailyNoRelevantQuote(
                     {
                       kind: 'interpretation',
                       text: 'Unsupported summary.',
-                      evidenceIndexes: [owned.documentIndex],
+                      evidenceIndexes: [document],
                     },
                   ],
                 }
@@ -207,15 +205,26 @@ export function scriptDailyNoRelevantQuote(
         };
       },
     );
-  return {
+  const resolveSelected = jest.fn(async () => ({
+    status: 'ready' as const,
     option,
     provider,
     modelId,
+    selection: { providerId: provider.id, modelId },
+    recipient: 'on-device',
+    remoteProcessing: false,
+    onDeviceSelectionWitness: {
+      isCurrent: () => selectionCurrent,
+      subscribe: () => () => {},
+    },
+  }));
+  return {
+    authorizer,
     stream,
+    scopes,
     generate,
-    dispatches,
+    resolveSelected,
+    schema: () => quoteSchema,
     databaseCurrent: () => databaseCurrent,
-    quoteSchema: () => quoteSchema,
-    writerDocumentFact: () => writerDocumentFact,
   };
 }
