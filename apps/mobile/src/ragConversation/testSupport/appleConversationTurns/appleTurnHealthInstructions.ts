@@ -2,9 +2,12 @@ import { appDataReads } from '../../../conversationTools/appDataReads';
 import type { runRagConversationTurn } from '../../service';
 import type { BridgeRequestRecord } from './appleTurnNativeModule';
 import type { HostGeneration } from './appleTurnTransport';
+import type { AppleTurnOutcome } from './appleTurnRun';
+import { isBenchAnswerKind } from './appleTurnAnswerWitness';
 
 export const appleHealthInstructionsPlanId =
   'apple-health-instructions-3928-v1';
+export const appleHealthInstructionsRounds = 3;
 
 /** The synthetic benchmark narrows eligible app-owned declarations once at
  * the runner boundary, before task composition or serialization. The stock
@@ -30,6 +33,8 @@ export function healthContextOnlyBenchmarkRunner(
 const missing = (
   reason:
     | 'no_answer_request'
+    | 'app_not_accepted'
+    | 'ambiguous_answer_request'
     | 'not_health_only'
     | 'native_unverified'
     | 'failed_first_answer'
@@ -47,8 +52,17 @@ export function findFirstHealthAnswerGeneration(input: {
   readonly bridge: readonly BridgeRequestRecord[];
   readonly generations: readonly HostGeneration[];
 }) {
-  const request = input.bridge.find(r => finalAnswer(r.stage));
+  const answers = input.bridge.filter(r => finalAnswer(r.stage));
+  const request = answers[0];
   if (!request) return missing('no_answer_request');
+  // The app attests the accepted graph result, not a native request ID.
+  // A later, retried, or unclassified model call could own that result instead.
+  if (
+    answers.length !== 1 ||
+    input.bridge[input.bridge.length - 1] !== request ||
+    input.bridge.some(r => r.stage === 'other')
+  )
+    return missing('ambiguous_answer_request');
   if (request.tools.length !== 1 || request.tools[0] !== appDataReads.health)
     return missing('not_health_only');
   if (request.outcome === 'tool_calls' || request.calledTools?.length)
@@ -57,14 +71,18 @@ export function findFirstHealthAnswerGeneration(input: {
     return missing('failed_first_answer');
   if (input.bridge.filter(r => r.requestId === request.requestId).length !== 1)
     return missing('ambiguous_generation');
-  const ordered = input.generations
-    .filter(g => g.bridgeRequestId === request.requestId)
-    .sort((a, b) => a.index - b.index);
-  const first = ordered[0];
+  const matches = input.generations.filter(
+    g => g.bridgeRequestId === request.requestId,
+  );
+  const first = matches[0];
   if (
     !first ||
-    ordered.some(g => !Number.isSafeInteger(g.index) || g.index < 0) ||
-    ordered.some((g, i) => i > 0 && g.index === ordered[i - 1]!.index)
+    matches.length !== 1 ||
+    !Number.isSafeInteger(first.index) ||
+    first.index < 0 ||
+    input.generations.some(
+      g => !input.bridge.some(r => r.requestId === g.bridgeRequestId),
+    )
   )
     return missing('ambiguous_generation');
   if (first.failure || first.failureCategory || first.endedAt === undefined)
@@ -77,7 +95,11 @@ export function firstHealthAnswerInstructions(
   input: Parameters<typeof findFirstHealthAnswerGeneration>[0],
   /** The same generation object passed through checkAppleTurnCounts. */
   verifiedGeneration: HostGeneration | undefined,
+  outcome: Pick<AppleTurnOutcome, 'status' | 'validatedAnswerKind'>,
 ) {
+  const { validatedAnswerKind } = outcome;
+  if (outcome.status !== 'answer' || !isBenchAnswerKind(validatedAnswerKind))
+    return missing('app_not_accepted');
   const selected = findFirstHealthAnswerGeneration(input);
   if (selected.status !== 'selected') return selected;
   if (selected.generation !== verifiedGeneration)
@@ -93,6 +115,7 @@ export function firstHealthAnswerInstructions(
     status: 'measured',
     stage: selected.request.stage as 'answer' | 'answer_after_lookup',
     nativeInstructions,
+    answerKind: validatedAnswerKind,
   } as const;
 }
 
@@ -102,14 +125,20 @@ export type HealthInstructionWitness = ReturnType<
 
 /** A cohort may have several runs. Never drop a failed or missing round and
  * compare only the survivors. The signed baseline is always the denominator. */
-export function compareHealthInstructions(
+function compareHealthInstructions(
   baseline: readonly HealthInstructionWitness[],
   candidate: readonly HealthInstructionWitness[],
 ) {
   if (
     baseline.length === 0 ||
     candidate.length !== baseline.length ||
-    [...baseline, ...candidate].some(x => x.status !== 'measured')
+    [...baseline, ...candidate].some(
+      x =>
+        x.status !== 'measured' ||
+        !isBenchAnswerKind(x.answerKind) ||
+        !Number.isSafeInteger(x.nativeInstructions) ||
+        x.nativeInstructions < 1,
+    )
   )
     return { status: 'unmeasured_pair' } as const;
   const values = (samples: readonly HealthInstructionWitness[]) =>
@@ -139,7 +168,11 @@ export function compareHealthInstructions(
 }
 
 export type HealthInstructionBenchReport = {
-  readonly plan: { readonly id: string; readonly sha256: string };
+  readonly plan: {
+    readonly id: string;
+    readonly sha256: string;
+    readonly rounds: number;
+  };
   readonly sourceRevision: string;
   readonly samples: readonly {
     readonly round: number;
@@ -154,6 +187,12 @@ export function compareHealthInstructionReports(
   if (
     baseline.plan.id !== appleHealthInstructionsPlanId ||
     candidate.plan.id !== baseline.plan.id ||
+    // Equal prefixes do not prove completion of the approved paired cohort.
+    [baseline, candidate].some(
+      report =>
+        report.plan.rounds !== appleHealthInstructionsRounds ||
+        report.samples.length !== appleHealthInstructionsRounds,
+    ) ||
     !/^[a-f0-9]{64}$/.test(baseline.plan.sha256) ||
     baseline.plan.sha256 !== candidate.plan.sha256 ||
     !/^[a-f0-9]{40}$/.test(baseline.sourceRevision) ||
@@ -167,7 +206,8 @@ export function compareHealthInstructionReports(
       return (
         s.witness.status === 'measured' &&
         peer?.status === 'measured' &&
-        s.witness.stage !== peer.stage
+        (s.witness.stage !== peer.stage ||
+          s.witness.answerKind !== peer.answerKind)
       );
     })
   )

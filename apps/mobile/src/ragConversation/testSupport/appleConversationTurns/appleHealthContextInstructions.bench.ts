@@ -4,9 +4,11 @@ import {
   SYNTHETIC_HEALTH_TIME_ZONE,
 } from '../../../healthEvidence/healthContext/testSupport/healthToolLatency/syntheticHealthShapes';
 import { APPLE_TURN_SCENARIOS } from './appleTurnScenarios';
+import { installAppleTurnAcceptanceObservers } from './appleTurnAnswerMocks';
 import { checkAppleTurnCounts } from './appleTurnCountCheck';
 import {
   appleHealthInstructionsPlanId,
+  appleHealthInstructionsRounds,
   findFirstHealthAnswerGeneration,
   firstHealthAnswerInstructions,
   healthContextOnlyBenchmarkRunner,
@@ -25,6 +27,7 @@ jest.mock('../../../providers/apple/serializeRequest', () => {
   );
   return trackAppleSerializer(actual);
 });
+installAppleTurnAcceptanceObservers();
 const install = mockNativeModulePerTest('AppleFoundationModelsModule');
 declare const __dirname: string;
 
@@ -51,13 +54,14 @@ test('counts the first actual health-context-only answer through the real SDK', 
   const executable = env.OROT_APPLE_TURN_HOST;
   const out = env.OROT_APPLE_TURN_OUT;
   const revision = env.OROT_APPLE_TURN_COMMIT ?? '';
-  const rounds = Number(env.OROT_APPLE_TURN_ROUNDS ?? 3);
+  const rounds = Number(
+    env.OROT_APPLE_TURN_ROUNDS ?? appleHealthInstructionsRounds,
+  );
   if (
     !executable ||
     !out ||
     !/^[a-f0-9]{40}$/.test(revision) ||
-    !Number.isSafeInteger(rounds) ||
-    rounds < 1 ||
+    rounds !== appleHealthInstructionsRounds ||
     env.OROT_APPLE_TURN_SCENARIOS ||
     env.OROT_APPLE_TURN_REAL_CLOCK === '1' ||
     env.OROT_APPLE_TURN_PLAN !== appleHealthInstructionsPlanId
@@ -87,6 +91,7 @@ test('counts the first actual health-context-only answer through the real SDK', 
         fixtureSources: fixtureHash.digest('hex'),
         clock: 'fixture-end-plus-three-hours-per-sample',
         scope: 'canonical-health-context-only',
+        attribution: 'single-first-request-with-app-acceptance',
         scenario,
       }),
     )
@@ -120,11 +125,9 @@ test('counts the first actual health-context-only answer through the real SDK', 
         const restoreClock = shiftedClock(
           Date.parse(SYNTHETIC_HEALTH_END_AT) + 3 * 3_600_000,
         );
-        try {
-          await runAppleTurn(services, scenario, round);
-        } finally {
-          restoreClock();
-        }
+        const outcome = await runAppleTurn(services, scenario, round).finally(
+          restoreClock,
+        );
         const generations = await transport.drain();
         const bridge = native.peek();
         const selected = findFirstHealthAnswerGeneration({
@@ -132,7 +135,11 @@ test('counts the first actual health-context-only answer through the real SDK', 
           generations,
         });
         let verified: import('./appleTurnTransport').HostGeneration | undefined;
-        if (selected.status === 'selected') {
+        if (
+          selected.status === 'selected' &&
+          outcome.status === 'answer' &&
+          outcome.validatedAnswerKind
+        ) {
           try {
             const counts = await checkAppleTurnCounts(
               native,
@@ -152,6 +159,7 @@ test('counts the first actual health-context-only answer through the real SDK', 
           witness: firstHealthAnswerInstructions(
             { bridge, generations },
             verified,
+            outcome,
           ),
           loadBefore,
           loadAfter: machineLoad(),
@@ -167,7 +175,7 @@ test('counts the first actual health-context-only answer through the real SDK', 
     join(out, 'apple-health-instructions.json'),
     JSON.stringify(
       {
-        plan: { id: appleHealthInstructionsPlanId, sha256: seal },
+        plan: { id: appleHealthInstructionsPlanId, sha256: seal, rounds },
         sourceRevision: revision,
         samples,
       },

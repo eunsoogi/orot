@@ -32,3 +32,22 @@ export function trackBenchmarkPresentation(
     },
   };
 }
+
+/** Install before importing the stock workflow, so attribution cannot treat
+ * a raw packet or reviewed opening as the final accepted graph result. */
+export function installAppleTurnAcceptanceObservers(): void {
+  jest.doMock('../../conversationWorkflowOutcome', () =>
+    trackBenchmarkGraph(
+      jest.requireActual('../../conversationWorkflowOutcome'),
+    ),
+  );
+  jest.doMock(
+    '../../../aiFeatures/integration/finishConversationWorkflow',
+    () =>
+      trackBenchmarkPresentation(
+        jest.requireActual(
+          '../../../aiFeatures/integration/finishConversationWorkflow',
+        ),
+      ),
+  );
+}

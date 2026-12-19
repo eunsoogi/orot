@@ -15,7 +15,8 @@ const kinds: ReadonlySet<unknown> = new Set([
   'conversation',
   'prior_output',
 ]);
-const isKind = (value: unknown): value is BenchAnswerKind => kinds.has(value);
+export const isBenchAnswerKind = (value: unknown): value is BenchAnswerKind =>
+  kinds.has(value);
 
 type Run = {
   graph: WeakMap<AppOutcome, BenchAnswerKind>;
@@ -39,7 +40,7 @@ export function noteBenchmarkGraph(result: GraphResult, accepted: AppOutcome) {
   run.graphCount++;
   if (result.status !== 'result' || accepted.status !== 'answer') return;
   const kind = 'value' in result ? result.value?.answerKind : undefined;
-  if (isKind(kind)) run.graph.set(accepted, kind);
+  if (isBenchAnswerKind(kind)) run.graph.set(accepted, kind);
 }
 
 /** The app may decorate that same accepted outcome during final retention.
