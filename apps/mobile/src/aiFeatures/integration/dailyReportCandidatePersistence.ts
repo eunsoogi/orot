@@ -11,7 +11,7 @@ import type {
   DailyReportRunInput,
   DailyReportFailureCode,
 } from './dailyReportTypes';
-import { providerDiagnostic } from '../../providers/diagnostics';
+import { reportDailyModelDiagnostic } from './dailyReportFailureDiagnostics';
 import { observeDailyReportData } from './dailyReportDataDiagnostics';
 
 type ContextCandidate = DailyReportSave & { context: DailyReportContext };
@@ -177,8 +177,7 @@ export async function persistDailyReportCandidate(
       publicationCurrent: () => !signal.aborted && current(),
     };
   if (!input.deadlineContext.timedOut)
-    providerDiagnostic(
-      'daily_report',
+    reportDailyModelDiagnostic(
       'persistence',
       signal.aborted || saved.status === 'cancelled' ? 'cancelled' : 'failed',
     );

@@ -140,6 +140,8 @@ export interface HealthKitSampleChangesQuery {
   readonly cursor: string | null;
   /** Medication replay preserves the cursor's historical scope while resetting only its native anchor. */
   readonly resetAnchor?: boolean;
+  /** Freeze the exact composite scope for rejected-anchor recovery and its continuation only. */
+  readonly freezeMedicationDoseScope?: true;
   /** Legacy checkpoint migration retains previously imported medication metadata, including tombstone scope. */
   readonly medicationConceptIdentifiers?: readonly string[];
 }

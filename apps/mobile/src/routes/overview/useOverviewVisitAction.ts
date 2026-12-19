@@ -48,10 +48,10 @@ export function useOverviewVisitAction({
 }) {
   const starting = useRef(false);
   const [pending, setPending] = useState(false);
-  type EmptyScope = 'generic' | 'recent_local_health';
-  const [emptyResult, setEmptyResult] = useState<{
+  type TerminalScope = 'generic' | 'recent_local_health' | 'no_supported_topic';
+  const [terminalResult, setTerminalResult] = useState<{
     appointment: Appointment;
-    scope: EmptyScope;
+    scope: TerminalScope;
   }>();
   const start = async () => {
     if (
@@ -68,7 +68,7 @@ export function useOverviewVisitAction({
     starting.current = true;
     setPending(true);
     clearFailure();
-    setEmptyResult(undefined);
+    setTerminalResult(undefined);
     try {
       if (!current(appointment)) return;
       if (!(await loadAppointment(appointment))) {
@@ -82,7 +82,7 @@ export function useOverviewVisitAction({
         snapshot.sessions.find(item => item.id === session.id)?.messages,
         appointment,
       )?.retainedTurnId;
-      const observed: { scope?: EmptyScope } = {};
+      const observed: { scope?: TerminalScope } = {};
       await startOverviewVisitQuestions({
         store,
         appointment,
@@ -92,7 +92,10 @@ export function useOverviewVisitAction({
           observed.scope =
             result.status === 'no_evidence'
               ? (result.visitEmptyScope ?? 'generic')
-              : undefined;
+              : result.status === 'insufficient' &&
+                  result.visitNoSupportedTopic === true
+                ? 'no_supported_topic'
+                : undefined;
           return result;
         },
         current: () => current(appointment),
@@ -103,8 +106,13 @@ export function useOverviewVisitAction({
       )
         failed();
       else if (observed.scope && current(appointment))
-        setEmptyResult({ appointment, scope: observed.scope });
-      else if (settle && !(await settle(previous)) && current(appointment))
+        setTerminalResult({ appointment, scope: observed.scope });
+      else if (
+        current(appointment) &&
+        settle &&
+        !(await settle(previous)) &&
+        current(appointment)
+      )
         failed();
     } catch {
       if (current(appointment)) failed();
@@ -113,10 +121,14 @@ export function useOverviewVisitAction({
       setPending(false);
     }
   };
+  const scope =
+    terminalResult?.appointment === appointment
+      ? terminalResult?.scope
+      : undefined;
   return {
     pending,
     start,
-    noEvidence:
-      emptyResult?.appointment === appointment ? emptyResult?.scope : undefined,
+    noEvidence: scope === 'no_supported_topic' ? undefined : scope,
+    noSupportedTopic: scope === 'no_supported_topic',
   };
 }

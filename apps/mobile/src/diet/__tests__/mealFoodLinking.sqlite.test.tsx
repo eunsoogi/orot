@@ -1,8 +1,13 @@
 import '../../../test-support/mocks/memoryDatabase';
 import '../../../test-support/mocks/safeArea';
-import type { MealMenuItem } from '@orot/domain';
+import { emptyMealNutrients, type MealMenuItem } from '@orot/domain';
 import { readMeal, runMigrations, updateMeal } from '@orot/storage';
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import {
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react-native';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { nutritionReferenceFoodFromRow } from '../../nutritionReference/nutritionReferenceSearch';
 import { openLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
@@ -65,20 +70,48 @@ async function openLink() {
   ).toHaveDisplayValue('김 밥');
   expect(screen.queryByTestId('diet-food-search-direct')).toBeNull();
   await waitFor(() =>
-    expect(searchLocalMealFoods).toHaveBeenCalledWith('김 밥', 'dish'),
+    expect(searchLocalMealFoods).toHaveBeenCalledWith(
+      '김 밥',
+      'all',
+      expect.objectContaining({ aborted: false }),
+    ),
   );
-  return screen.findByText('330 mL 99 kcal');
+  const result = await screen.findByRole('button', {
+    name: '김밥, 330 mL, 99킬로칼로리',
+  });
+  expect(within(result).getByText('330 mL')).toBeVisible();
+  expect(within(result).getByText('99 kcal')).toBeVisible();
+  return result;
 }
 
 test('explicit catalog choice links only the selected AI row with the exact saved sharing, even when the meal is full', async () => {
   const others = Array.from({ length: 11 }, (_, index) =>
     manualMenuItem('기존 ' + index),
   );
-  jest.mocked(searchLocalMealFoods).mockResolvedValue(rows);
+  const missing = candidate('not-linkable', 550, 'g');
+  jest.mocked(searchLocalMealFoods).mockResolvedValue([
+    ...rows.slice(0, -1),
+    ...Array.from({ length: 12 }, (_, index) =>
+      candidate('earlier-' + index, 100 + index, 'g'),
+    ),
+    rows[rows.length - 1]!,
+    {
+      ...missing,
+      food: { ...missing.food, nutrients: emptyMealNutrients() },
+    },
+  ]);
   await seedMealFoodPortionEditor(connection.database, id, [roll, ...others]);
   expect(screen.queryByTestId('diet-meal-menu-link-food-1')).toBeNull();
   const result = await openLink();
-  expect(await screen.findByText('230 g 69 kcal')).toBeVisible();
+  const viewport = screen.getByTestId('diet-food-search-screen');
+  expect(viewport).toHaveProp('automaticallyAdjustKeyboardInsets', true);
+  expect(viewport).toHaveProp('keyboardShouldPersistTaps', 'handled');
+  expect(within(viewport).queryByText('550 g')).toBeNull();
+  const massResult = await screen.findByRole('button', {
+    name: '김밥, 230 g, 69킬로칼로리',
+  });
+  expect(within(massResult).getByText('230 g')).toBeVisible();
+  expect(within(massResult).getByText('69 kcal')).toBeVisible();
   expect((await readMeal(connection.database, id))?.meal.menuItems[0]).toEqual(
     roll,
   );

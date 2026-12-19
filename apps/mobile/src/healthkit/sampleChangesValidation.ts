@@ -13,7 +13,17 @@ import {
 
 const MAX_CURSOR_LENGTH = 1_000_000;
 
-/** Only the native workout query can reject an already-validated opaque anchor. */
+/** Emitted only for a native bridge decode rejection, not a malformed JS
+ * request, a response error, or a generic HealthKit read failure. */
+export class NativeHealthKitAnchorRejectedError extends Error {
+  readonly code = 'INVALID_CURSOR';
+
+  constructor(readonly feature: HealthKitSampleChangesQuery['feature']) {
+    super('Health record cursor is invalid.');
+  }
+}
+
+/** Preserve the historical workout-only recovery contract. */
 export class NativeWorkoutAnchorRejectedError extends Error {
   readonly code = 'INVALID_CURSOR';
 
@@ -43,6 +53,17 @@ export function validateSampleChangesQuery(
       concepts.join('').length > MAX_CURSOR_LENGTH)
   ) {
     throw codedError('INVALID_REQUEST', 'Medication query scope is invalid.');
+  }
+  if (
+    query.freezeMedicationDoseScope !== undefined &&
+    (query.freezeMedicationDoseScope !== true ||
+      query.feature !== 'medications' ||
+      query.cursor === null)
+  ) {
+    throw codedError(
+      'INVALID_REQUEST',
+      'Medication recovery needs a scoped cursor.',
+    );
   }
   if (
     query.resetAnchor !== undefined &&

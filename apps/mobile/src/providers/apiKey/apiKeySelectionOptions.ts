@@ -18,6 +18,10 @@ import type {
   ApiModelSummary,
 } from './apiKeyProviderTypes';
 import { apiKeyProviders } from './apiKeyProviderRegistry';
+import {
+  providerModelLifecycleAllows,
+  type ModelCatalogPurpose,
+} from '../modelCatalogLifecycle';
 import { isSafeModelId } from './wireJson';
 import type {
   ProviderSelection,
@@ -47,6 +51,7 @@ export interface ApiKeySelectionDependencies {
   readonly transport?: ApiHttpTransport;
   readonly signal?: AbortSignal;
   readonly explicitRefreshProvider?: string;
+  readonly lifecyclePurpose?: ModelCatalogPurpose;
 }
 
 // Keep the epoch witness on the exact adapter. It is not a grant, and a
@@ -102,15 +107,24 @@ export async function loadApiKeyCatalogOptions(
     );
     return {
       state: catalog.state,
-      options: catalog.models.map(model =>
-        apiKeyOption(
-          descriptor,
-          model,
-          store,
-          { ...credential, isCurrent: catalog.isCurrent },
-          dependencies.transport,
+      options: catalog.models
+        .filter(
+          model =>
+            descriptor.id !== 'anthropic-api' ||
+            providerModelLifecycleAllows(
+              model.lifecycle,
+              dependencies.lifecyclePurpose ?? 'adoption',
+            ),
+        )
+        .map(model =>
+          apiKeyOption(
+            descriptor,
+            model,
+            store,
+            { ...credential, isCurrent: catalog.isCurrent },
+            dependencies.transport,
+          ),
         ),
-      ),
     };
   }
   return { state: { status: 'disconnected' }, options: [] };

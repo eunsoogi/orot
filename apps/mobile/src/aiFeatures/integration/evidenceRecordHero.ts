@@ -1,6 +1,7 @@
 import { t } from '../../i18n';
 import type { LocalHealthEvidenceRecord } from '../../healthEvidence/localEvidenceRepository';
 import { fieldLabels, visibleValue } from './evidenceSourceValues';
+import type { HealthEvidenceFormatting } from './healthContextDisplay';
 import { sleepRecordSemantics } from '../../healthkit/sleep/sleepRecordSemantics';
 import { linkedDoseMedication } from '../../healthEvidence/doseMedicationLink';
 
@@ -16,10 +17,32 @@ export interface EvidenceRecordHero {
   readonly consumedLabels: readonly string[];
 }
 
+/** Only measurement concepts are internal metric identities. A diagnosis or
+ * other observation can carry the person's literal concept and keeps it. */
+export function evidenceRecordDisplayValue(
+  entry: LocalHealthEvidenceRecord,
+  key: string,
+  value: unknown,
+  display?: HealthEvidenceFormatting,
+): string | undefined {
+  if (
+    display &&
+    entry.kind === 'health_observation' &&
+    entry.record.observationKind === 'measurement'
+  ) {
+    if (key === 'concept') return display.label(entry.record.concept);
+    const saved = entry.record.value;
+    if (key === 'value' && saved.kind === 'quantity')
+      return display.quantity(entry.record.concept, saved.amount, saved.unit);
+  }
+  return visibleValue(value, key);
+}
+
 /** Projects existing fields only. Never generates a summary, computes a trend, or pairs unlinked measurements. */
 export function evidenceRecordHero(
   entry: LocalHealthEvidenceRecord,
   records: readonly LocalHealthEvidenceRecord[] = [],
+  display?: HealthEvidenceFormatting,
 ): EvidenceRecordHero {
   const record = entry.record as unknown as Record<string, unknown>;
   const consumed = ['effectiveAt'];
@@ -35,7 +58,7 @@ export function evidenceRecordHero(
         ? medication.record.medicationName
         : undefined;
   const heading = headingKey
-    ? visibleValue(record[headingKey], headingKey)
+    ? evidenceRecordDisplayValue(entry, headingKey, record[headingKey], display)
     : linkedName;
   let value: string | undefined;
   let body: string | undefined;
@@ -57,7 +80,12 @@ export function evidenceRecordHero(
           : saved.unit === 'count/min'
             ? t('sourceDisplay.perMinute')
             : saved.unit;
-      value = `${saved.amount} ${unit}`;
+      value =
+        display &&
+        entry.kind === 'health_observation' &&
+        entry.record.observationKind === 'measurement'
+          ? evidenceRecordDisplayValue(entry, 'value', saved, display)
+          : `${saved.amount} ${unit}`;
     } else if (saved.kind === 'boolean') value = visibleValue(saved.value);
     else if (saved.kind === 'text')
       body =

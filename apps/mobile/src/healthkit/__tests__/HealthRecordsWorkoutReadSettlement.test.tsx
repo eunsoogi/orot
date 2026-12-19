@@ -23,6 +23,7 @@ import {
   notifyLocalSourceDeleted,
 } from '../../storage/localDataClearEvents';
 import { HealthRecordsLibraryScreen } from '../HealthRecordsLibraryScreen';
+import { bindFixtureRecordsRepository } from '../testSupport/recordsObservedCommitFixture';
 
 const empty = /이 기간에 표시할 운동 심박수 기록이 없어요/;
 const unavailable = /운동과 연결된 심박수를 확인할 수 없어요/;
@@ -87,6 +88,8 @@ test.each(['unavailable', 'emptyVisible'] as const)(
     AppState.currentState = 'active';
     const lane = await setup();
     try {
+      // Mirror the production startup binding before committing this fixture's pages.
+      await bindFixtureRecordsRepository(lane.repository);
       lane.queryWorkoutPeriodHeartRate.mockImplementationOnce(
         async request => ({
           ...resultFor(request),

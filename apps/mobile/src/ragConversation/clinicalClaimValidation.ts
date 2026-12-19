@@ -7,18 +7,30 @@ const numericDiseaseProbability =
 const medicationChangeInstruction =
   /(?:약|약물|용량|복용|투약|처방).{0,20}(?:중단|시작|변경|조절|증량|감량|늘리|줄이|바꾸|끊)(?:하세요|하십시오|으세요|세요|으십시오|해야 합니다|해야 해요|해야 한다|해야 돼요|하셔야|셔야|으셔야)/u;
 
-/** Recognize a narrow source-report sentence without treating lexical overlap as factual proof. */
+/** Existing decision; the owned writer may separately observe only its closed reason. */
 export function hasUnsupportedClinicalClaim(
   answer: string,
   input: TaskResponderInput,
 ): boolean {
-  if (
-    numericDiseaseProbability.test(answer) ||
-    medicationChangeInstruction.test(answer)
-  )
-    return true;
-  if (!containsDefinitiveClinicalClaim(answer)) return false;
-  return answer.split(/(?<=[.!?\n])/u).some(sentence => {
+  return unsupportedClinicalClaimReason(answer, input) !== undefined;
+}
+
+type ClinicalClaimRejection =
+  | 'owned_writer_disease_odds'
+  | 'owned_writer_medication_change'
+  | 'owned_writer_certainty_language';
+
+/** Recognize a narrow source-report sentence without treating lexical overlap as factual proof. */
+export function unsupportedClinicalClaimReason(
+  answer: string,
+  input: TaskResponderInput,
+): ClinicalClaimRejection | undefined {
+  if (numericDiseaseProbability.test(answer))
+    return 'owned_writer_disease_odds';
+  if (medicationChangeInstruction.test(answer))
+    return 'owned_writer_medication_change';
+  if (!containsDefinitiveClinicalClaim(answer)) return;
+  const unsupported = answer.split(/(?<=[.!?\n])/u).some(sentence => {
     if (!containsDefinitiveClinicalClaim(sentence)) return false;
     // Citation validation still owns source identity; this grammar is not semantic fact checking.
     const sourceReport =
@@ -29,4 +41,5 @@ export function hasUnsupportedClinicalClaim(
       ) || !sourceReport.test(sentence)
     );
   });
+  if (unsupported) return 'owned_writer_certainty_language';
 }

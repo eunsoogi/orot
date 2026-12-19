@@ -1,4 +1,9 @@
+import { useState } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
+import { PillTextEditingInput } from '../../../layout/PillTextInput';
+import { VisitQuestionReviewCard } from '../VisitQuestionReviewCard';
+import { visitQuestionReviewStyles } from '../VisitQuestionReview.styles';
 import { appRadii } from '../../../layout/appRadii';
 import { t } from '../../../i18n';
 import type {
@@ -6,6 +11,17 @@ import type {
   VisitQuestionEvidenceItem,
 } from '../taskContract';
 import { VisitQuestionReview } from '../VisitQuestionReview';
+
+// Observe the shared component while retaining its actual native editing and shell.
+jest.mock('../../../layout/PillTextInput', () => {
+  const original = jest.requireActual<
+    typeof import('../../../layout/PillTextInput')
+  >('../../../layout/PillTextInput');
+  return {
+    ...original,
+    PillTextEditingInput: jest.fn(original.PillTextEditingInput),
+  };
+});
 
 const evidence: VisitQuestionEvidenceItem = {
   sourceKind: 'personal_record',
@@ -139,4 +155,61 @@ test('removing a question from the draft and cancelling never saves the removal'
   await fireEvent.press(screen.getByTestId('visit-question-cancel'));
   expect(onCancel).toHaveBeenCalledTimes(1);
   expect(onConfirm).not.toHaveBeenCalled();
+});
+
+test('keeps both multiline drafts in their existing fields while reusing native editing', async () => {
+  const editor = jest.mocked(PillTextEditingInput);
+  editor.mockClear();
+  const onMove = jest.fn();
+  const onRemove = jest.fn();
+  function Harness({ saving }: { saving: boolean }) {
+    const [draft, setDraft] = useState(questions[0]!);
+    return (
+      <VisitQuestionReviewCard
+        question={draft}
+        index={0}
+        count={1}
+        saving={saving}
+        onUpdate={setDraft}
+        onMove={onMove}
+        onRemove={onRemove}
+      />
+    );
+  }
+
+  const view = await render(<Harness saving={false} />);
+  const promptLabel = t('visitQuestions.review.question.label', { number: 1 });
+  const rationaleLabel = t('visitQuestions.review.question.rationale', {
+    number: 1,
+  });
+  const prompt = screen.getByLabelText(promptLabel);
+  const rationale = screen.getByLabelText(rationaleLabel);
+  expect(StyleSheet.flatten(prompt.props.style)).toEqual(
+    visitQuestionReviewStyles.questionInput,
+  );
+  expect(StyleSheet.flatten(rationale.props.style)).toEqual(
+    visitQuestionReviewStyles.rationaleInput,
+  );
+  expect(prompt).toHaveProp('multiline', true);
+  expect(rationale).toHaveProp('multiline', true);
+  expect(prompt).toHaveProp('editable', true);
+  expect(rationale).toHaveProp('editable', true);
+  expect(
+    new Set(editor.mock.calls.map(([props]) => props.accessibilityLabel)),
+  ).toEqual(new Set([promptLabel, rationaleLabel]));
+
+  await fireEvent.changeText(prompt, '합성 질문 첫 줄\n둘째 줄');
+  expect(rationale).toHaveDisplayValue(questions[0]!.rationale);
+  await fireEvent.changeText(rationale, '합성 근거 첫 줄\n둘째 줄');
+  await view.rerender(<Harness saving />);
+  expect(prompt).toBeOnTheScreen();
+  expect(rationale).toBeOnTheScreen();
+  const savedPrompt = screen.getByLabelText(promptLabel);
+  const savedRationale = screen.getByLabelText(rationaleLabel);
+  expect(savedPrompt).toHaveDisplayValue('합성 질문 첫 줄\n둘째 줄');
+  expect(savedRationale).toHaveDisplayValue('합성 근거 첫 줄\n둘째 줄');
+  expect(savedPrompt).toHaveProp('editable', false);
+  expect(savedRationale).toHaveProp('editable', false);
+  expect(onMove).not.toHaveBeenCalled();
+  expect(onRemove).not.toHaveBeenCalled();
 });

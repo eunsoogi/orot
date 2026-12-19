@@ -1,4 +1,10 @@
-import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native';
 import { EvidenceSourceDetailScreen } from '../EvidenceSourceDetailScreen';
 import type { EvidenceSourceReadResult } from '../evidenceRegistry';
 import {
@@ -19,7 +25,7 @@ describe('source detail visual-state content', () => {
   it.each([
     ['medication', '1 정'],
     ['measurement', '70.5 kg'],
-    ['activity', '2400 걸음'],
+    ['activity', '2,400걸음'],
     ['sleep', '코어 수면'],
   ] as const)(
     'renders the saved %s value and event provenance',
@@ -89,7 +95,12 @@ describe('source detail visual-state content', () => {
     expect(
       screen.getByRole('tab', { name: '체중 측정 출처 2 3', selected: true }),
     ).toBeTruthy();
-    expect(screen.getByText('70.5 kg')).toBeTruthy();
+    const rows = screen.getAllByTestId(/^ai-feature-source-row-\d+$/u);
+    for (const label of ['기록된 날짜의 일평균 평균', '개별 측정 범위']) {
+      const row = rows.find(candidate => within(candidate).queryByText(label));
+      expect(row).toBeDefined();
+      expect(within(row!).getByText('70.5 kg')).toBeTruthy();
+    }
     expect(screen.getByText(/2026\. 10\. 2\./u)).toBeTruthy();
   });
 

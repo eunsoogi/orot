@@ -1,5 +1,6 @@
 import type { AggregateSyncStatusOrder } from '../healthkit/aggregateSyncStatusOrder';
 import { bindOverviewPointCommitOwner } from '../routes/overview/overviewPointCommits';
+import { bindRecordsObservationImportOwner } from '../healthkit/recordsObservationCommits';
 import { agentMemoryDatabaseFacade } from './agentMemoryDatabaseFacade';
 import { reportHealthImportDiagnostic } from '../healthkit/healthImportDiagnostic';
 import {
@@ -53,11 +54,9 @@ export function bindProtectedLocalRepositories(
 ) {
   if (!isRecordRepositoryForDatabase(stock, database)) return stock;
   const repository = bindTranscriptCorrectionVisibility(stock, database);
-  bindOverviewPointCommitOwner(
-    repository,
-    agentMemoryDatabaseFacade(database),
-    current,
-  );
+  const facade = agentMemoryDatabaseFacade(database);
+  bindOverviewPointCommitOwner(repository, facade, current);
+  bindRecordsObservationImportOwner(repository, facade, current);
   return bindKnownStepAnchorRepository(repository, database, current);
 }
 

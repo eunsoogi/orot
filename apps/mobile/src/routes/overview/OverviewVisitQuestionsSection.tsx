@@ -22,6 +22,7 @@ export function OverviewVisitQuestionsSection({
   actionBusy,
   generationFailed = false,
   generationNoEvidence,
+  generationNoSupportedTopic = false,
   onCreate,
   onRetry,
 }: {
@@ -32,6 +33,7 @@ export function OverviewVisitQuestionsSection({
   readonly actionBusy: boolean;
   readonly generationFailed?: boolean;
   readonly generationNoEvidence?: 'generic' | 'recent_local_health';
+  readonly generationNoSupportedTopic?: boolean;
   readonly onCreate: () => void;
   readonly onRetry?: () => void;
 }) {
@@ -39,11 +41,13 @@ export function OverviewVisitQuestionsSection({
   const statusMessage =
     !actionBusy && generationFailed
       ? 'overview.artifact.error'
-      : !actionBusy && generationNoEvidence
-        ? generationNoEvidence === 'recent_local_health'
-          ? 'overview.widget.visit.recentHealthEmpty'
-          : 'ragConversation.noEvidence'
-        : undefined;
+      : !actionBusy && generationNoSupportedTopic
+        ? 'overview.widget.visit.noSupportedTopic'
+        : !actionBusy && generationNoEvidence
+          ? generationNoEvidence === 'recent_local_health'
+            ? 'overview.widget.visit.recentHealthEmpty'
+            : 'ragConversation.noEvidence'
+          : undefined;
   const label = t(
     actionBusy
       ? 'overview.widget.visit.creating'

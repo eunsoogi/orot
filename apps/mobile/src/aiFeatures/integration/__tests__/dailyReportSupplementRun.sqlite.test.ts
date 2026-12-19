@@ -1,3 +1,11 @@
+import * as revisions from '../../../storage/protectedReadRevision';
+import { insertMeal } from '@orot/storage';
+import {
+  food,
+  hash,
+  mealWith,
+  photo,
+} from '../../../../../../packages/storage/__tests__/mealStorageSupport';
 import {
   decoded,
   firstJPEG,
@@ -144,3 +152,93 @@ test('nothing in the day sends no image and adds no supplement', async () => {
     f.close();
   }
 });
+
+test('the Daily wrapper admits nutrition locally and retires its proof on a nutrients-only edit', async () => {
+  const f = await openPhotoAnalysis();
+  try {
+    const id = 'synthetic-meal';
+    const images = [
+      photo(id, 0, hash('a'), { capturedAt: period.fromInclusive }),
+    ];
+    await insertMeal(
+      f.archive,
+      { ...mealWith(id, images), menuItems: [food()] },
+      images,
+    );
+    await f.approve('text');
+    const denied = await daily(f);
+    expect(denied?.mealNutrition).toBeUndefined();
+    expect(denied?.facts).toEqual([]);
+
+    await f.approve('meal');
+    const approved = await daily(f);
+    expect(approved?.mealNutrition?.text).toContain('열량 300 kcal');
+    expect(approved?.facts[0]?.modelText).not.toContain('300 kcal');
+    expect(approved?.includesMeals).toBe(true);
+    await expect(approved?.reprove()).resolves.toBe(true);
+    await f.archive.execute(
+      "UPDATE meal_entries SET payload_json = json_set(payload_json, '$.menuItems[0].nutrientsPerServing.energyKcal', 310) WHERE id = ?",
+      [id],
+    );
+    await expect(approved?.reprove()).resolves.toBe(false);
+  } finally {
+    f.close();
+  }
+});
+
+test.each(['none', 'contributed', 'omission'] as const)(
+  'the same meal is independent only when Conversation photos contributed nothing (%s)',
+  async photos => {
+    const f = await openPhotoAnalysis();
+    try {
+      const id = 'synthetic-meal';
+      const attached = [
+        photo(id, 0, hash('a'), { capturedAt: period.fromInclusive }),
+      ];
+      await insertMeal(
+        f.archive,
+        { ...mealWith(id, attached), menuItems: [food()] },
+        attached,
+      );
+      await f.approve('analysis', true);
+      if (photos === 'contributed') await f.add('a', [firstJPEG]);
+      if (photos === 'omission') await f.legacy('a');
+      const outcome = await runDailyReportWithSupplement({
+        selected: f.selected,
+        day,
+        includesSystemCalendar: false,
+        signal: f.photo.controller.signal,
+        run: async supplement => {
+          expect(supplement?.mealNutrition?.text).toContain('열량 300 kcal');
+          expect(await supplement?.reprove()).toBe(true);
+          const photoWasUsed = supplement?.records.some(
+            row => row.source === 'conversation_image',
+          );
+          expect(photoWasUsed).toBe(photos === 'contributed');
+          expect(supplement?.notices.length ?? 0).toBe(
+            photos === 'omission' ? 1 : 0,
+          );
+          // Model-free loss confined to the next Conversation archive receipt.
+          // The same SQLite ownership, exact meal row and consent are untouched.
+          const proof = jest
+            .spyOn(revisions, 'captureIndependentReadRevision')
+            .mockReturnValueOnce(undefined);
+          try {
+            return {
+              admitted: await supplement?.reprove(),
+              current: supplement?.current(),
+            };
+          } finally {
+            proof.mockRestore();
+          }
+        },
+      });
+      expect(outcome).toEqual({
+        admitted: photos === 'none',
+        current: photos === 'none',
+      });
+    } finally {
+      f.close();
+    }
+  },
+);

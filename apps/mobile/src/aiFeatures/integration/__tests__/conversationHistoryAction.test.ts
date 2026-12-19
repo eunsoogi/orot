@@ -1,3 +1,4 @@
+import { isProvenEmptyPastHistoryAction } from '../pastHistoryActionCandidates';
 import { conversationHistoryActionFixture as fixture } from '../testSupport/conversationHistoryActionFixture';
 
 const signal = new AbortController().signal;
@@ -161,4 +162,25 @@ test('a useful ordinary source still requires fresh approval and excludes the re
   expect(await action.authorize(selected, signal)).toBe(false);
   expect(confirmHistorySave).toHaveBeenCalledWith(project, signal);
   expect(saveConversationHistory).not.toHaveBeenCalled();
+});
+
+test('only the exact existing binder can prove there is no selectable write', async () => {
+  const empty = fixture('그 내용을 건강 기록에 저장해줘', []);
+  const ambiguous = fixture(undefined, [
+    '예전에 수술했어요.',
+    '예전에 수술했어요.',
+  ]);
+  expect(isProvenEmptyPastHistoryAction(empty.action)).toBe(true);
+  expect(isProvenEmptyPastHistoryAction(ambiguous.action)).toBe(true);
+  expect(isProvenEmptyPastHistoryAction({ ...empty.action })).toBe(false);
+
+  const prior = fixture();
+  expect(isProvenEmptyPastHistoryAction(prior.action)).toBe(false);
+  expect(prior.confirmHistorySave).not.toHaveBeenCalled();
+  expect(prior.saveConversationHistory).not.toHaveBeenCalled();
+  const input = { userMessage: prior.source };
+  expect(await prior.action.authorize(input, signal)).toBe(true);
+  await prior.action.execute(request(input));
+  expect(prior.confirmHistorySave).toHaveBeenCalledTimes(1);
+  expect(prior.saveConversationHistory).toHaveBeenCalledTimes(1);
 });

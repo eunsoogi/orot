@@ -2,7 +2,7 @@ import type {
   HealthObservationMonthChart,
   HealthObservationMonthWindow,
 } from '@orot/storage';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { conversationExecutionNative } from '../ragConversation/conversationExecutionNative';
 import {
@@ -21,8 +21,9 @@ import {
   healthMetricRetryAfterTransport,
 } from './healthMetricReadOwner';
 import {
-  canAffectHealthMetric,
+  healthMetricSourceScope,
   observeHealthMetricSources,
+  recordsChartImportScope,
 } from './observeHealthMetricSources';
 import {
   bindHealthMonthChartDrain,
@@ -30,28 +31,20 @@ import {
   type HealthMonthChartDrain,
   type HealthMonthChartLoader,
   type OwnedHealthMonthChart,
+  useOwnedHealthMonthChartKey,
 } from './ownedHealthMonthChart';
-
 type State = HealthMetricReadState<HealthObservationMonthChart>;
-type Category = Parameters<HealthMonthChartLoader>[0];
 type Display = { key: object; state: State; lease?: OwnedHealthMonthChart };
-
 /** Bind one source/date owner and time only confirmed local SQL. */
 export function useHealthRecordsMonthRead(
-  metric: Category,
+  metric: Parameters<HealthMonthChartLoader>[0],
   load: HealthMonthChartLoader,
   window: HealthObservationMonthWindow,
   refreshRevision: number,
 ) {
-  const open = load.openOwnedRead;
-  const { fromInclusive: start, toInclusive: end } = window;
-  const unowned = open ? undefined : load;
-  const key = useMemo(
-    () => [metric, start, end, open, unowned] as const,
-    [metric, start, end, open, unowned],
-  );
+  const key = useOwnedHealthMonthChartKey(metric, load, window);
   const [result, setResult] = useState<Display>();
-  const displayed = useRef<Display>(undefined);
+  const displayed = useRef(result);
   const locked = useRef(false);
   const scopedDrain = useRef<HealthMonthChartDrain>(undefined);
   useLayoutEffect(() => {
@@ -60,14 +53,18 @@ export function useHealthRecordsMonthRead(
   useEffect(() => {
     const [category, fromInclusive, toInclusive, acquire] = key;
     const scope = { fromInclusive, toInclusive };
+    const commits = recordsChartImportScope(category, scope);
     const owner = createHealthMetricReadOwner();
     let generation = 0;
     const updateChart =
       (change: (state: State) => State) => (prior: Display | undefined) =>
         prior?.key === key ? { ...prior, state: change(prior.state) } : prior;
     async function run(stamp: number, expected?: OwnedHealthMonthChart) {
+      const commitOwner = commits.take();
       const active = () =>
-        stamp === generation && load.openOwnedRead === acquire;
+        stamp === generation &&
+        load.openOwnedRead === acquire &&
+        commits.mayDispatch(commitOwner);
       if (!active()) return;
       const visible = () => active() && AppState.currentState === 'active';
       const { controller, current } = owner.begin(active);
@@ -124,6 +121,7 @@ export function useHealthRecordsMonthRead(
               );
               if (!current()) return;
               if (acquired === closedHealthMonthChartProtection) {
+                if (commitOwner) return unavailable();
                 const shown = displayed.current;
                 continuity.admissionClosed(
                   shown?.key === key ? shown.state : undefined,
@@ -136,12 +134,12 @@ export function useHealthRecordsMonthRead(
               scoped = acquired ?? undefined;
             }
             const lease = scoped;
+            if (!commits.bindRepository(lease?.identity, commitOwner)) return;
             const accepted = () =>
               current() &&
               (!expected || visible()) &&
               (!lease || lease.current());
             if (!accepted()) return;
-            // A late Retry proof after bounded setup cannot admit a query.
             if (expected && !(await expected.confirm(accepted))) {
               if (current()) unavailable();
               return;
@@ -149,7 +147,6 @@ export function useHealthRecordsMonthRead(
             if (!accepted()) return;
             const prior = displayed.current;
             retained = !acquire && prior?.key === key && !prior.lease;
-            // Reprove the old lease before retaining the same window's chart.
             if (
               lease &&
               prior?.key === key &&
@@ -195,8 +192,7 @@ export function useHealthRecordsMonthRead(
             : undefined,
         );
         if (expired) return unavailable(draining !== undefined);
-        if (data !== undefined && current())
-          publish({ status: 'ready', value: data });
+        if (data && current()) publish({ status: 'ready', value: data });
       } catch (reason) {
         if (current()) unavailable(isRetryableHealthMetricRead(reason));
       }
@@ -207,15 +203,18 @@ export function useHealthRecordsMonthRead(
       () => run(++generation),
       bindHealthMonthChartDrain(scopedDrain, key, load, refreshRevision),
     );
-    const reload = continuity.request;
-    const invalidate = () => {
+    const invalidate = (read = true) => {
       setResult(undefined);
-      reload();
+      if (read) return continuity.request();
+      continuity.cancelPending();
+      owner.retire();
+      generation++;
     };
     const stopProtection =
       acquire &&
       conversationExecutionNative()?.subscribe(event => {
         if (event.kind !== 'protectedData') return;
+        if (!event.available && commits.discard()) continuity.cancelPending();
         const prior = displayed.current;
         if (
           !continuity.protectionChanged(
@@ -228,12 +227,14 @@ export function useHealthRecordsMonthRead(
         owner.retire();
         setResult(updateChart(retireHealthMetricOnProtectionLoss));
       });
-    reload();
+    continuity.request();
     const stopSource = observeHealthMetricSources({
       clear: invalidate,
-      remove: ids => {
-        if (canAffectHealthMetric(ids, category)) invalidate();
-      },
+      committed: () => commits.subscribe(continuity.request),
+      affects: healthMetricSourceScope(category, scope),
+      withdraw: commits.withdraw,
+      discard: commits.discard,
+      remove: invalidate,
     });
     return () => {
       generation++;

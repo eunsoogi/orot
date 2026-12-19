@@ -1,10 +1,10 @@
-import type { DailyReportOutput } from '@orot/domain';
 import { createDailyReportContext } from '../../../healthEvidence/healthContext/dailyReportContext';
 import { createDailyReportCalendarWindow } from '../../../healthEvidence/healthContext/dailyReportWindow';
 import { parseDailyReportLineage } from '../../../storage/dailyReportLineage';
 import { validateDailyReportCompletion } from '../../../storage/dailyReportValidation';
 import { dailyReportConsentRequest } from '../dailyReportConsentRequest';
 import {
+  dailyReportMealCitations,
   dailyReportRevision,
   dailyReportSupplement,
   withDailyReportSupplement,
@@ -88,14 +88,19 @@ test('a saved context admits the evidence, cites it and keeps it out of the loca
     },
     { providerId: 'synthetic-local', modelId: 'synthetic-model' },
   );
-  const supportedContext = withDailyReportSupplement<
-    DailyReportOutput['supportedContext'][number]
-  >([], supplement);
+  const supportedContext = withDailyReportSupplement([], supplement);
+  const observations = dailyReportMealCitations(supplement);
   expect(supportedContext.map(c => c.section)).toEqual([
     'history',
-    'history',
     'limits',
     'limits',
+  ]);
+  expect(observations).toEqual([
+    {
+      section: 'history',
+      text: supplement.facts[1]!.text,
+      sourceReferences: supplement.facts[1]!.sourceReferences,
+    },
   ]);
   const checked = validateDailyReportCompletion(
     context,
@@ -105,7 +110,7 @@ test('a saved context admits the evidence, cites it and keeps it out of the loca
         schemaVersion: 1,
         identity: context.identity,
         generatedAt: day.generationCutoff,
-        observations: [],
+        observations,
         supportedContext,
         coverage: [],
         focusedPresentation: true,

@@ -5,6 +5,7 @@ import {
   type ConversationArtifactSource,
 } from '../../conversationTools/conversationArtifactSources';
 import { storePossibilityOriginal } from '../../conversationTools/possibilityOriginalReceipt';
+import { retainPossibilityConsultedSourceProof } from '../../conversationTools/possibilityConsultedSources';
 import { storeOverviewPossibilityOriginal } from '../../conversationTools/overviewPossibilityOriginal';
 import type { ConversationRetentionCandidate } from '../../ragConversation/conversationRetention';
 import type { RagConversationOutcome } from '../../ragConversation/outcome';
@@ -37,10 +38,14 @@ export function conversationPossibilityRetention(
   ) {
     const report = storePossibilityOriginal(outcome, question.trim());
     return report
-      ? {
-          possibilityOriginal: report,
-          ...(photoSources && { possibilityPhotoSources: photoSources }),
-        }
+      ? retainPossibilityConsultedSourceProof(
+          {
+            possibilityOriginal: report,
+            ...(photoSources && { possibilityPhotoSources: photoSources }),
+          },
+          outcome,
+          citations,
+        )
       : {};
   }
   if (sources.some(isConversationPhotoSource)) return {};

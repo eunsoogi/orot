@@ -1,7 +1,138 @@
+import { conversationIntentRequests } from '../aiFeatures/integration/conversationIntent';
+import type { RagConversationRunOptions } from './service';
+import { createClosedReportEvidenceNames } from './closedReportEvidenceNames';
+import { ownedPossibilityFinalGuidance } from './ownedPossibilityFinalGuidance';
+import type {
+  EvidenceItem,
+  TaskResponderContract,
+  TaskResponderInput,
+} from '@orot/agent-runtime';
+import type { LocalEvidenceIdentityResolver } from '../aiFeatures/integration/deletionAwareEvidence';
+import { createOwnedRepeatedHealthReadProof } from './ownedRepeatedHealthReadProof';
+import {
+  chooseExplicitPossibilityVersion,
+  routedPortableAliasCorrectionVersion,
+  routedStagedAliasCorrectionVersion,
+  routedStagedConsultedVersion,
+  overviewConsultedPossibilityPlanners,
+} from './routedPossibilityExperimentOwners';
+export {
+  correctsRoutedPossibilityWithoutRejectedResponse,
+  optInRoutedPossibilityAliasCorrection,
+  optInStagedConsultedPossibility,
+  routedStagedConsultedVersion,
+} from './routedPossibilityExperimentOwners';
 export const routedPossibilityAnalysisVersion = '79';
 export const routedPortableResearchVersion = '80';
 export const routedStagedNativeVersion = '82';
 export const routedStagedNarrowVersion = '83';
+export const routedClosedNativePackingVersion = '93';
+export const routedClosedNativeScoutVersion = '94';
+export const routedFixedOverviewPossibilityVersion = '95';
+export const routedEvidenceAwareOverviewVersion = '96';
+export const routedRelativeOverviewVersion = '97';
+export const routedCompactScoutOverviewVersion = '98';
+export const routedSettledRepeatOverviewVersion = '99';
+export const routedPreparedOverviewVersion = '100';
+export const routedStructuredOverviewVersion = '101';
+export const routedStructuredCorrectionOverviewVersion = '102';
+export const routedGuidedBodyOverviewVersion = '103';
+export const routedSupportingEvidenceOverviewVersion = '104';
+export const routedNamedEvidenceOverviewVersion = '105';
+export const routedRecoveredCitationOverviewVersion = '108';
+const usesNamedEvidence = (version: string) =>
+  version === routedNamedEvidenceOverviewVersion ||
+  version === routedRecoveredCitationOverviewVersion;
+export const usesOwnedSupportingEvidence = (version: string) =>
+  version === routedSupportingEvidenceOverviewVersion ||
+  usesNamedEvidence(version);
+export const usesCompactScoutOverview = (version: string) =>
+  version === routedCompactScoutOverviewVersion ||
+  version === routedSettledRepeatOverviewVersion ||
+  version === routedPreparedOverviewVersion ||
+  usesStructuredOverview(version);
+const usesStructuredOverview = (version: string) =>
+  version === routedStructuredOverviewVersion ||
+  version === routedStructuredCorrectionOverviewVersion ||
+  version === routedGuidedBodyOverviewVersion ||
+  usesOwnedSupportingEvidence(version);
+export const usesRelativeOverview = (version: string | undefined) =>
+  version === routedRelativeOverviewVersion ||
+  (version !== undefined && usesCompactScoutOverview(version));
+export const usesEvidenceAwareOverview = (version: string | undefined) =>
+  version === routedEvidenceAwareOverviewVersion ||
+  usesRelativeOverview(version);
+export const usesFixedOverviewRead = (version: string | undefined) =>
+  version === routedFixedOverviewPossibilityVersion ||
+  usesEvidenceAwareOverview(version);
+
+export const usesClosedPossibilityScout = (version: string | undefined) =>
+  version === routedClosedNativeScoutVersion || usesFixedOverviewRead(version);
+
+export function routedScoutFlags<T>(
+  version: string,
+  ownsHealth: ((item: EvidenceItem) => boolean) | undefined,
+  resolveHealth: LocalEvidenceIdentityResolver | undefined,
+  owned?: {
+    task: TaskResponderContract<T>;
+    packedNativeFinal: (input: TaskResponderInput) => boolean;
+  },
+) {
+  return {
+    ...(owned &&
+      ownedPossibilityFinalGuidance(
+        owned.task,
+        version === routedGuidedBodyOverviewVersion ||
+          usesOwnedSupportingEvidence(version),
+        owned.packedNativeFinal,
+        usesOwnedSupportingEvidence(version),
+      )),
+    ...(usesNamedEvidence(version) &&
+      owned &&
+      resolveHealth && {
+        createStagedFinalEvidenceProjection: (input: TaskResponderInput) =>
+          owned.packedNativeFinal(input)
+            ? createClosedReportEvidenceNames(
+                input,
+                resolveHealth,
+                version === routedRecoveredCitationOverviewVersion,
+              )
+            : undefined,
+      }),
+    ...(usesClosedPossibilityScout(version) && {
+      closedNativeAnalysisScout: true as const,
+    }),
+    ...(usesEvidenceAwareOverview(version) && {
+      evidenceAwareNativeScout: true as const,
+    }),
+    ...(usesCompactScoutOverview(version) && {
+      preferBoundedNativeFinalization: true as const,
+    }),
+    ...((version === routedSettledRepeatOverviewVersion ||
+      version === routedPreparedOverviewVersion ||
+      usesStructuredOverview(version)) &&
+      ownsHealth &&
+      resolveHealth && {
+        proveStagedRepeatedRead: createOwnedRepeatedHealthReadProof(
+          ownsHealth,
+          resolveHealth,
+        ),
+      }),
+    ...((version === routedPreparedOverviewVersion ||
+      usesStructuredOverview(version)) && {
+      prepareStagedInitialLocalRead: true as const,
+    }),
+    ...(usesStructuredOverview(version) && {
+      preferStructuredStagedFinal:
+        version !== routedStructuredOverviewVersion
+          ? ('final_and_correction' as const)
+          : (true as const),
+    }),
+    ...(usesRelativeOverview(version) && {
+      retireStagedNativeCallback: true as const,
+    }),
+  };
+}
 
 type PlannerVersion = '79' | '80' | '82' | '83';
 const planners: Readonly<Record<PlannerVersion, true>> = {
@@ -11,18 +142,34 @@ const planners: Readonly<Record<PlannerVersion, true>> = {
   '83': true,
 };
 const freshByPlanner = {
-  '80': '90',
-  '82': '91',
+  // Fresh report prompts and proof are unchanged; only their bound-prose correction drops the rejected example.
+  '80': routedPortableAliasCorrectionVersion,
+  '82': routedStagedAliasCorrectionVersion,
   '83': '92',
 } as const;
 const plannerByFresh = {
   '90': '80',
   '91': '82',
   '92': '83',
-} as const satisfies Record<
-  (typeof freshByPlanner)[keyof typeof freshByPlanner],
-  PlannerVersion
->;
+  [routedPortableAliasCorrectionVersion]: '80',
+  [routedStagedAliasCorrectionVersion]: '82',
+  [routedStagedConsultedVersion]: '82',
+  ...overviewConsultedPossibilityPlanners,
+  [routedClosedNativePackingVersion]: '82',
+  [routedClosedNativeScoutVersion]: '82',
+  [routedFixedOverviewPossibilityVersion]: '82',
+  [routedEvidenceAwareOverviewVersion]: '82',
+  [routedRelativeOverviewVersion]: '82',
+  [routedCompactScoutOverviewVersion]: '82',
+  [routedSettledRepeatOverviewVersion]: '82',
+  [routedPreparedOverviewVersion]: '82',
+  [routedStructuredOverviewVersion]: '82',
+  [routedStructuredCorrectionOverviewVersion]: '82',
+  [routedGuidedBodyOverviewVersion]: '82',
+  [routedSupportingEvidenceOverviewVersion]: '82',
+  [routedNamedEvidenceOverviewVersion]: '82',
+  [routedRecoveredCitationOverviewVersion]: '82',
+} as const satisfies Readonly<Record<string, PlannerVersion>>;
 
 export type RoutedPossibilityTaskVersion =
   PlannerVersion | keyof typeof plannerByFresh;
@@ -39,8 +186,30 @@ export function routedPossibilityTaskVersion(
 
 export function freshRoutedPossibilityVersion(
   version: '80' | '82' | '83' = routedPortableResearchVersion,
+  options?: RagConversationRunOptions,
 ) {
-  return freshByPlanner[version];
+  const explicit = chooseExplicitPossibilityVersion(version, options);
+  if (explicit) return explicit;
+  const fixed =
+    options?.fixedOverviewPossibility === true &&
+    options.entryIntent === 'possibilities' &&
+    options.explicitPossibilityChoice === true &&
+    !options.authoredCurrentRequest &&
+    !options.typedPossibilityReport &&
+    !options.photoEvidence?.length &&
+    !options.conversationPhotoContext?.length &&
+    !options.previousMessages.length &&
+    !options.validatedPriorTurns?.length &&
+    !options.priorDialogueSummary &&
+    options.question === conversationIntentRequests.possibilities;
+  if (version !== '82' || !fixed) return freshByPlanner[version];
+  const local =
+    options.workflow.execution.remoteProcessing === false &&
+    !options.workflow.initialSearch &&
+    !options.publicEvidence;
+  return local
+    ? routedRecoveredCitationOverviewVersion
+    : freshByPlanner[version];
 }
 
 export function hasDiscriminatedPossibilitySchema(
