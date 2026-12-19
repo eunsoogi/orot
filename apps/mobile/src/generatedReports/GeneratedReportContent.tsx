@@ -12,8 +12,8 @@ import { AiResponseText } from '../layout/AiResponseText';
 import { OMITTED_SUMMARY_CONTENT_NOTE } from '../diseaseHypotheses/summaryPartialValidation';
 import type {
   GeneratedReportCitationSelection,
-  SavedVisitSourceTarget,
   GeneratedReportDetail,
+  SavedVisitSourceTarget,
 } from './types';
 import { SavedSummaryReviewWarnings } from '../diseaseHypotheses/SavedSummaryReviewWarnings';
 import { ConversationPhotosUsed } from '../diseaseHypotheses/ConversationPhotosUsed';
@@ -120,8 +120,8 @@ export function GeneratedReportContent({
     ) : detail.visitQuestions ? (
       <GeneratedVisitQuestions
         questions={detail.visitQuestions}
-        sourceDisabled={controlsDisabled}
-        openSource={onOpenVisitSource}
+        disabled={controlsDisabled}
+        onOpenSource={onOpenVisitSource}
       />
     ) : (
       detail.paragraphs.map((text, index) => {
@@ -157,6 +157,16 @@ export function GeneratedReportContent({
       ) : (
         body
       )}
+      {showPossibilityDocumentNotice && detail.conversationPossibility
+        ? detail.documentPartialPageNotices?.map((line, index) => (
+            <AppText
+              key={index}
+              testID={`saved-possibility-partial-page-notice-${index}`}
+            >
+              {line}
+            </AppText>
+          ))
+        : null}
       <ConversationPhotosUsed
         analysis={detail.analysis}
         archived={detail.archivedPossibilityPhotos}
@@ -165,6 +175,11 @@ export function GeneratedReportContent({
       />
       {(detail.analysis || detail.dailyReport) && !sources ? (
         <AppText>{copy.sourceNavigationUnavailable}</AppText>
+      ) : null}
+      {sources?.consulted && onOpenCitation ? (
+        <AppText accessibilityRole="header">
+          {t('ragConversation.possibility.consultedSources')}
+        </AppText>
       ) : null}
       {sources && onOpenCitation ? (
         <ConversationSources

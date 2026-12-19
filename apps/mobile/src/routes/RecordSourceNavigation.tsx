@@ -142,7 +142,9 @@ export function useRecordNav(
                     ? {
                         turnId,
                         createdAt,
-                        visitQuestion: { ...target.visitQuestion },
+                        // Only exact stored identities are passed; the child
+                        // reopens locally under its own route lease.
+                        visitQuestion: target.visitQuestion,
                       }
                     : 'standaloneSummaryRevision' in target
                       ? {

@@ -1,13 +1,13 @@
-import { parseConversationLocator } from '../agent/visitQuestions/conversationEvidence';
-import { parseHealthContextScope } from '../healthEvidence/healthContext/scope';
-import { savedSpanId } from '../agent/visitQuestions/savedSpanReference';
 import { selectedRecentSummary } from './catalogRowOwner';
-import { deferSavedVisitSourceData } from './deferSavedVisitSourceData';
 import { readRecentVisitDetailScope } from './recentVisitDetailScope';
+import {
+  isCurrentVisitRecords,
+  savedVisitRecordsTarget,
+  savedVisitCatalogVersions,
+} from './savedVisitRecordsSource';
 import { dailyReportPresentation } from '../aiFeatures/integration/conversationDailyReportText';
 import { readSavedHealthSummaryDetail } from './savedHealthSummaryDetail';
 import { readConversationReportEvidence } from './conversationReportEvidence';
-import { readHistoricalDailyBody } from '../storage/dailyReportHistoricalBody';
 import { readSavedDailyReportArtifact } from '../storage/dailyReportArtifactValidation';
 import { createSymptomSummaryPersistence } from '../aiFeatures/integration/symptomSummaryPersistence';
 import { loadSavedVisitQuestionState } from '../aiFeatures/integration/savedVisitQuestions';
@@ -31,6 +31,7 @@ export async function readSelected(
   possibilityAdmission?: SelectedPossibilityAdmission,
   historicalPrepared?: boolean,
   selected?: () => boolean,
+  ownsRecords?: () => boolean,
 ): Promise<GeneratedReportDetail | null> {
   const current = () => !signal.aborted && selected?.() !== false;
   if (!current()) return null;
@@ -57,39 +58,29 @@ export async function readSelected(
         )
       : null;
   if (row.kind === 'daily_report') {
-    // Only the new supersession receipt admits a non-active exact body.
+    // Superseded and invalidated runs share a tombstone. Never guess the reason or
+    // substitute the current head for the selected historical run.
     // Shown as saved: no record or Calendar re-read, whatever the Calendar
     // access now (it governs only reading the Calendar again).
     const state: {
       result: Awaited<ReturnType<typeof readSavedDailyReportArtifact>>;
     } = { result: null };
-    const retained: {
-      result: Awaited<ReturnType<typeof readHistoricalDailyBody>>;
-    } = { result: null };
     await database.transaction(async tx => {
-      if (!current()) return;
-      const active = await readSavedDailyReportArtifact(tx, row.id);
-      if (!current()) return;
-      if (active) {
-        state.result = active;
-        return;
-      }
-      const historical = await readHistoricalDailyBody(tx, row, current);
-      if (historical && current()) retained.result = historical;
+      if (current())
+        state.result = await readSavedDailyReportArtifact(tx, row.id);
     });
-    const result = state.result ?? retained.result;
-    if (!current() || !result) return null;
+    if (!current() || !state.result) return null;
     return {
       paragraphs: [],
       dailyReport: dailyReportPresentation({
         status: 'saved',
-        ...result,
+        ...state.result,
       }),
       savedDailySources: {
-        savedSources: result.context.sourceSnapshot?.records.map(
+        savedSources: state.result.context.sourceSnapshot?.records.map(
           ({ source, occurrence }) => ({ source, occurrence }),
         ),
-        timeZone: result.context.identity.timeZone,
+        timeZone: state.result.context.identity.timeZone,
       },
     };
   }
@@ -102,64 +93,44 @@ export async function readSelected(
     const ownsVisit = () =>
       current() && (!hasRecentProof || scoped?.current() === true);
     if (!ownsVisit()) return null;
+    // Recent has its own scoped proof and keeps the same reader. The full
+    // Records detail can restore the body without opening feature source data.
+    const data = scoped?.data;
     const records = scoped?.records ?? (await dependencies.records());
     if (!ownsVisit()) return null;
-    const sourceAccess = scoped
-      ? {
-          sourceReader: scoped.data.repository,
-          readHealthContext: scoped.data.readHealthContext,
-          data: scoped.data,
-          currentReadOnly: ownsVisit,
-          sourceData: undefined,
-        }
-      : {
-          sourceData: deferSavedVisitSourceData({
-            database,
-            records,
-            current: ownsVisit,
-            open: dependencies.data,
-          }),
-        };
-    const ownsBody = () =>
-      ownsVisit() && sourceAccess.sourceData?.current(signal) !== false;
-    if (!ownsBody()) return null;
     const saved = await loadSavedVisitQuestionState({
       appointmentId: row.id,
       records,
+      sourceReader: data?.repository,
       registry,
-      ...sourceAccess,
+      readHealthContext: data?.readHealthContext,
+      data,
+      currentReadOnly: hasRecentProof ? ownsVisit : undefined,
     });
-    if (!ownsBody() || saved.status !== 'ready' || saved.questions.length === 0)
+    if (
+      !ownsVisit() ||
+      saved.status !== 'ready' ||
+      saved.questions.length === 0
+    )
       return null;
+    const versions =
+      !hasRecentProof &&
+      ownsRecords?.() === true &&
+      isCurrentVisitRecords(database, records)
+        ? savedVisitCatalogVersions(row.removalVersion)
+        : undefined;
     return {
       paragraphs: [],
-      // Keep the stored order and wording, without transferring edit authority.
+      // Only the owned full Records reader offers local typed source links;
+      // neither Recent nor a reader without canonical ownership gets them.
       visitQuestions: saved.questions.map(question => {
-        const sourceLinks = sourceAccess.sourceData
+        const version = versions?.get(question.identity.id);
+        const sourceLinks = version
           ? question.citations.flatMap(citation => {
-              const original = saved.resolveCitation?.(citation);
-              const spanId = savedSpanId(original);
-              const source =
-                original && parseConversationLocator(original.locator);
-              const identity = spanId
-                ? { spanId }
-                : source
-                  ? {
-                      savedConversation: {
-                        kind: source.kind,
-                        id: source.id,
-                        revision: source.revision,
-                      },
-                    }
-                  : original && parseHealthContextScope(original.locator)
-                    ? {
-                        savedPeriod: {
-                          id: original.sourceId,
-                          revision: original.sourceRevision,
-                        },
-                      }
-                    : undefined;
-              return identity
+              const original = savedVisitRecordsTarget(
+                saved.resolveCitation?.(citation),
+              );
+              return original
                 ? [
                     {
                       turnId: row.id,
@@ -167,7 +138,8 @@ export async function readSelected(
                       visitQuestion: {
                         id: question.identity.id,
                         revision: question.identity.expectedRevision,
-                        ...identity,
+                        version,
+                        ...original,
                       },
                     },
                   ]

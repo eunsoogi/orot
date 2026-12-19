@@ -18,11 +18,11 @@ export interface GeneratedReportRow {
 }
 /** Display projection of an admitted saved question, with no evidence or edit capabilities. */
 export interface GeneratedVisitQuestion {
-  readonly sourceLinks?: readonly SavedVisitSourceTarget[];
   readonly id: string;
   readonly questionText: string;
   readonly rationale: string;
   readonly priority: 'routine' | 'important';
+  readonly sourceLinks?: readonly SavedVisitSourceTarget[];
 }
 export interface GeneratedReportDetail {
   /** Exact saved report date, independent of whether the report has a source link. */
@@ -51,8 +51,12 @@ export interface GeneratedReportDetail {
   readonly warning?: string;
   /** Current imported documents a saved report does not reflect, with the reason; shown below the report. */
   readonly documentNotices?: readonly string[];
+  /** Distinct positive page coverage from an admitted saved Possibility artifact only. */
+  readonly documentPartialPageNotices?: readonly string[];
   readonly conversationSources?: {
     readonly target: GeneratedReportSourceTarget;
+    /** The app owns this report-level label; no claim links or new read authority. */
+    readonly consulted?: boolean;
     readonly citations: readonly import('../ragConversation/savedArchivedCitations').SavedArchivedCitation[];
   };
   /** Bound only to the exact rendered committed standalone possibility snapshot. */
@@ -71,22 +75,17 @@ export type SavedVisitSourceTarget = Readonly<{
   turnId: string;
   createdAt: string;
   visitQuestion: {
-    id: string;
-    revision: string;
+    readonly id: string;
+    readonly revision: string;
+    readonly version: string;
   } & (
     | { readonly spanId: string }
     | {
-        readonly savedPeriod: {
-          readonly id: string;
-          readonly revision: string;
-        };
-      }
-    | {
-        readonly savedConversation: {
-          readonly kind: string;
-          readonly id: string;
-          readonly revision: string;
-        };
+        readonly savedConversation: Readonly<{
+          kind: 'meal_record';
+          id: string;
+          revision: string;
+        }>;
       }
   );
 }>;
@@ -101,7 +100,7 @@ export interface GeneratedReportReader {
     typeof import('../aiFeatures/integration/archivedCitationService').createArchivedCitationService
   >;
   readonly savedVisitSource?: ReturnType<
-    typeof import('./savedVisitSource').createSavedVisitSource
+    typeof import('./savedVisitRecordsSource').createSavedVisitRecordsSource
   >;
   readonly standaloneSummarySources?: ReturnType<
     typeof import('./standaloneSummarySources').createStandaloneSummarySources

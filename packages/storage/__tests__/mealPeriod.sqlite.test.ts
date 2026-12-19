@@ -4,11 +4,11 @@ import {
   createMealTables,
   insertMeal,
   markMealDeleted,
+  readMealCitationFacts,
   readMealPeriod,
-  readMealCitationFact,
-  updateMeal,
   setMealMenuRecognition,
   undoMealDeletion,
+  updateMeal,
 } from '../src';
 import { createdAt, food, hash, mealWith, photo } from './mealStorageSupport';
 import { openSqliteTestDatabase } from './sqliteTestDatabase';
@@ -65,6 +65,14 @@ test('meal facts are projected once per meal in instant order, within the half-o
     expect(all.omittedCount).toBe(0);
     expect(all.records[1]).toMatchObject({ id: 'c', recognition: failure, menuNames: [] });
     expect(JSON.stringify(all)).not.toMatch(/sha256|assetLocalId|energyKcal|partySize|1인분/);
+    const local = await readMealPeriod(database, period, true);
+    expect(local.records[0]?.nutrition?.energyKcal).toMatchObject({
+      value: 600,
+      counted: 2,
+      foods: 2,
+    });
+    expect(local.records[1]?.nutrition).toBeUndefined();
+    expect(JSON.stringify(local)).not.toMatch(/sha256|assetLocalId|partySize|1인분/);
   } finally {
     close();
   }
@@ -93,37 +101,42 @@ test('pending and final deletion exclude a meal before counting, limiting or dec
   }
 });
 
-test('a saved meal locator selects the same edited row outside its old period, then respects deletion', async () => {
+test('an exact saved Visit meal keeps its time and slot after removing the last item or undoing removal', async () => {
   const { database, close } = openSqliteTestDatabase(':memory:');
   try {
     await createMealTables(database);
-    const photos = [photo('exact', 0, hash('c'))];
-    const meal = { ...mealWith('exact', photos), menuItems: [food({ name: 'original-meal' })] };
-    await insertMeal(database, meal, photos);
+    const pictures = [photo('saved-meal', 0, hash('c'))];
+    const opened = { ...mealWith('saved-meal', pictures), menuItems: [food()] };
+    const moved = { ...opened, occurredAt: '2035-03-10T11:00:00.000Z', menuItems: [] };
+    await insertMeal(database, opened, pictures);
+    await updateMeal(database, moved);
+    const decoyPhotos = [photo('same-time-decoy', 0, hash('d'))];
+    const decoy = { ...mealWith('same-time-decoy', decoyPhotos), occurredAt: moved.occurredAt };
     await insertMeal(
       database,
-      { ...meal, id: 'neighbor', menuItems: [food({ name: 'wrong-meal' })] },
-      [photo('neighbor', 0, hash('d'))],
+      { ...decoy, menuItems: [food({ name: '다른 합성 식사' })] },
+      decoyPhotos,
     );
-    await updateMeal(database, {
-      ...meal,
-      occurredAt: '2035-03-10T11:00:00.000Z',
-      menuItems: [food({ name: 'edited-meal' })],
+    const retained = {
+      id: moved.id,
+      occurredAt: moved.occurredAt,
+      slot: moved.slot,
+      utcOffsetMinutes: moved.utcOffsetMinutes,
+      menuNames: [],
+    };
+    const removed = await readMealCitationFacts(database, moved.id);
+    await markMealDeleted(database, moved.id, createdAt);
+    expect(await readMealCitationFacts(database, moved.id)).toBeUndefined();
+    await undoMealDeletion(database, moved.id);
+    const undone = await readMealCitationFacts(database, moved.id);
+    await markMealDeleted(database, moved.id, createdAt);
+    await commitMealDeletion(database, moved.id);
+    expect(await readMealCitationFacts(database, moved.id)).toBeUndefined();
+    expect(await readMealCitationFacts(database, decoy.id)).toMatchObject({
+      id: decoy.id,
+      menuNames: ['다른 합성 식사'],
     });
-    const execute = jest.spyOn(database, 'execute');
-    expect(await readMealCitationFact(database, 'exact')).toMatchObject({
-      id: 'exact',
-      occurredAt: '2035-03-10T11:00:00.000Z',
-      menuNames: ['edited-meal'],
-    });
-    expect(execute).toHaveBeenCalledTimes(1);
-    expect(execute.mock.calls[0]![0]).not.toMatch(/meal_photos|nutrient|partySize|serving/i);
-    expect(execute.mock.calls[0]![1]).toEqual(['exact']);
-    await markMealDeleted(database, 'exact', createdAt);
-    expect(await readMealCitationFact(database, 'exact')).toBeNull();
-    expect(await readMealCitationFact(database, 'neighbor')).toMatchObject({
-      menuNames: ['wrong-meal'],
-    });
+    expect({ removed, undone }).toEqual({ removed: retained, undone: retained });
   } finally {
     close();
   }

@@ -13,63 +13,58 @@ export function GeneratedVisitQuestions({
   questions,
   savedQuestionTestIDPrefix,
   presentation,
-  sourceDisabled = false,
-  openSource,
+  disabled = false,
+  onOpenSource,
 }: {
   readonly questions: readonly GeneratedVisitQuestion[];
   readonly savedQuestionTestIDPrefix?: string;
-  readonly sourceDisabled?: boolean;
-  readonly openSource?: (target: SavedVisitSourceTarget) => void;
   readonly presentation?: ComponentProps<typeof QuestionCard>['presentation'];
+  readonly disabled?: boolean;
+  readonly onOpenSource?: (target: SavedVisitSourceTarget) => void;
 }) {
   const theme = createNextVisitQuestionsTheme(useColorScheme() === 'dark');
   return (
     <View style={{ gap: theme.tokens.spacing.sm }}>
       {questions.map(
-        ({ id, questionText, rationale, priority, sourceLinks }, index) => {
-          const links = sourceLinks?.map(target => ({
-            ...savedSpanReference(
-              'spanId' in target.visitQuestion
-                ? target.visitQuestion.spanId
-                : 'savedConversation' in target.visitQuestion
-                  ? target.visitQuestion.savedConversation.id
-                  : target.visitQuestion.savedPeriod.id,
-            ),
-            content: '',
-            target,
-          }));
-          return (
-            <Fragment key={id}>
-              <QuestionCard
-                question={{ questionText, rationale, priority, citations: [] }}
+        ({ id, questionText, rationale, priority, sourceLinks }, index) => (
+          <Fragment key={id}>
+            <QuestionCard
+              question={{ questionText, rationale, priority, citations: [] }}
+              index={index}
+              count={questions.length}
+              editable={false}
+              disabled
+              readOnlyArchive
+              presentation={presentation}
+              savedQuestionTestID={
+                savedQuestionTestIDPrefix &&
+                `${savedQuestionTestIDPrefix}-${id}`
+              }
+              theme={theme}
+              onUpdate={noAction}
+              onMove={noAction}
+              onRemove={noAction}
+              onOpenSource={noAction}
+            />
+            {onOpenSource && sourceLinks?.length ? (
+              <QuestionCardSourcePills
+                citations={sourceLinks.map(target => ({
+                  ...savedSpanReference(
+                    'spanId' in target.visitQuestion
+                      ? target.visitQuestion.spanId
+                      : target.visitQuestion.savedConversation.id,
+                  ),
+                  content: '',
+                  target,
+                }))}
+                generated={[]}
+                disabled={disabled}
                 index={index}
-                count={questions.length}
-                editable={false}
-                disabled
-                readOnlyArchive
-                presentation={presentation}
-                savedQuestionTestID={
-                  savedQuestionTestIDPrefix &&
-                  `${savedQuestionTestIDPrefix}-${id}`
-                }
-                theme={theme}
-                onUpdate={noAction}
-                onMove={noAction}
-                onRemove={noAction}
-                onOpenSource={noAction}
+                onOpenSource={({ target }) => onOpenSource(target)}
               />
-              {openSource && links?.length ? (
-                <QuestionCardSourcePills
-                  citations={links}
-                  generated={[]}
-                  disabled={sourceDisabled}
-                  index={index}
-                  onOpenSource={({ target }) => openSource(target)}
-                />
-              ) : null}
-            </Fragment>
-          );
-        },
+            ) : null}
+          </Fragment>
+        ),
       )}
     </View>
   );

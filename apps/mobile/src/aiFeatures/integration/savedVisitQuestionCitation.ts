@@ -79,7 +79,7 @@ async function linkedSourceRevision(
 type SavedCitationInput = {
   readonly spanId: string;
   readonly records: RecordRepository;
-  readonly sourceReader: Pick<LocalHealthEvidenceRepository, 'querySource'>;
+  readonly sourceReader: LocalHealthEvidenceRepository;
 };
 
 /** Reads one saved source link while checking transcript invalidations around
@@ -201,25 +201,22 @@ async function readSavedCitation(input: SavedCitationInput) {
  * checks it then; reuse validates it in full, and an unusable link is only
  * reported for that link. */
 export function registerSavedSpanCitation(
-  input: SavedCitationInput & {
+  input: Omit<SavedCitationInput, 'sourceReader'> & {
+    readonly sourceReader?: LocalHealthEvidenceRepository;
     readonly registry: LocalEvidenceReferenceRegistry;
-    readonly sourceCurrent?: (signal: AbortSignal) => boolean;
   },
 ): EvidenceItem {
-  const { registry, sourceCurrent, ...saved } = input;
+  const { registry, sourceReader, ...identity } = input;
+  // A Records body registers stored identities only; it never opens a
+  // reader to grant those aliases live model or source privileges.
+  const saved = sourceReader && { ...identity, sourceReader };
   return registry.add({
     reference: savedSpanReference(input.spanId),
     content: '',
     async readSource(signal): Promise<EvidenceSourceReadResult> {
-      if (signal.aborted) return { status: 'unavailable' };
+      if (!saved || signal.aborted) return { status: 'unavailable' };
       try {
-        if (sourceCurrent?.(signal) === false) return { status: 'unavailable' };
-        const result = await (
-          await readSavedCitation(saved)
-        ).readSource(signal);
-        return sourceCurrent?.(signal) === false
-          ? { status: 'unavailable' }
-          : result;
+        return await (await readSavedCitation(saved)).readSource(signal);
       } catch (error) {
         if (!(error instanceof SavedVisitQuestionsReadError))
           return { status: 'unavailable' };
@@ -229,10 +226,9 @@ export function registerSavedSpanCitation(
       }
     },
     async validate(signal) {
+      if (!saved) return false;
       try {
-        if (sourceCurrent?.(signal) === false) return false;
-        const valid = await (await readSavedCitation(saved)).validate(signal);
-        return sourceCurrent?.(signal) !== false && valid;
+        return await (await readSavedCitation(saved)).validate(signal);
       } catch {
         return false;
       }

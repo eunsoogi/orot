@@ -90,7 +90,7 @@ export function openSavedReportCitation({
   readonly row: GeneratedReportRow;
   readonly detail: GeneratedReportDetail;
   readonly selection: GeneratedReportCitationSelection;
-  readonly citation: SavedArchivedCitation | undefined;
+  readonly citation?: SavedArchivedCitation;
   readonly owner: AbortController;
   readonly reportOwner?: () => boolean;
   readonly isCurrent: () => boolean;
@@ -104,36 +104,40 @@ export function openSavedReportCitation({
   ) => boolean;
   readonly externalCitation: ReturnType<typeof useSavedReportPublicCitation>;
 }) {
+  const { target } = selection;
   if (
     !isCurrent() ||
-    selection.target.turnId !== row.id ||
-    selection.target.createdAt !== row.createdAt
+    target.turnId !== row.id ||
+    target.createdAt !== row.createdAt
   )
     return;
-  if ('visitQuestion' in selection.target) {
-    const target = selection.target;
+  if ('visitQuestion' in target) {
+    // Only an owned pill in the precise mounted body can start the local trip.
     if (
-      row.origin !== 'visit' ||
-      citation ||
+      !reportOwner?.() ||
+      selection.ordinal !== 0 ||
       !detail.visitQuestions?.some(question =>
         question.sourceLinks?.includes(target),
       )
     )
       return;
-  } else if (
-    !citation ||
-    !detail.conversationSources?.citations.includes(citation) ||
-    detail.conversationSources.target !== selection.target
-  )
-    return;
-  if (
-    citation?.kind === 'public_web' ||
-    citation?.kind === 'external_medical'
-  ) {
-    externalCitation.open(selection, citation, owner.signal, isCurrent);
-    return;
+  } else {
+    if (
+      !citation ||
+      !detail.conversationSources?.citations.includes(citation) ||
+      detail.conversationSources.target !== target
+    )
+      return;
+    if (
+      citation.kind === 'public_web' ||
+      citation.kind === 'external_medical'
+    ) {
+      externalCitation.open(selection, citation, owner.signal, isCurrent);
+      return;
+    }
+    if (citation.kind !== 'personal_record') return;
   }
-  if (citation && citation.kind !== 'personal_record') return;
+  // Keep the original report mounted and preserve scroll across the child.
   sourceTrip.current = {
     phase: 'leaving',
     target: selection.target,
