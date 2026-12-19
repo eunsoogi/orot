@@ -221,3 +221,26 @@ test('explicit Live settings save commits an exact audio-only grant, not result 
     f.connection.close();
   }
 });
+
+test('a failed local selection restores the exact unchanged previous authority', async () => {
+  const f = fixture();
+  try {
+    await saveModelSettingsConsent(f.input);
+    const previous = await f.authority.current();
+    expect(previous).not.toBeNull();
+    f.input.store.save.mockRejectedValueOnce(Error('synthetic save failure'));
+    await expect(
+      saveModelSettingsConsent({
+        ...f.input,
+        remote: false,
+        recipient: 'On device',
+        selection: { providerId: 'synthetic-local', modelId: 'local' },
+      }),
+    ).rejects.toThrow('synthetic save failure');
+    expect(await f.input.store.load()).toEqual(f.input.selection);
+    expect(await f.authority.current()).toEqual(previous);
+    expect(await f.grants.read('conversation', 'medical-search')).toBeNull();
+  } finally {
+    f.connection.close();
+  }
+});

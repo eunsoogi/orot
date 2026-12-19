@@ -1,110 +1,22 @@
 import { isConversationResponsesOptionCurrent } from '../../providers/openAiResponses/openAiResponsesCatalogPolicy';
 import { apiKeyCatalogOptionCurrent } from '../../providers/apiKey/apiKeySelectionOptions';
-import { apiKeyRecipientDisplayName } from '../../providers/apiKey/apiKeyProviderRegistry';
 import { canDiscloseAnalysisPhoto } from './analysisPhotoScope';
 import type { ReviewedModelInputs } from './settingsConsentCatalog';
 import { canDiscloseDirectPhoto } from './directPhotoConsentScope';
 import { canDiscloseSelectedFile } from './selectedFileConsentScope';
-import type { JointCalendarReview } from './prepareJointCalendarReview';
 import { useEffect, useRef } from 'react';
-import { t } from '../../i18n';
 import { chatGPTCredentialMutation } from '../../providers/chatGPTConsentIdentity';
 import { apiCredentialMutation } from '../../voiceSettings/voiceConsentIdentity';
 import type { ProviderSelectionOption } from '../../providers/selection/types';
 import type { SettingsSearchChoices } from './settingsSearchGrants';
-import type { SettingsDisclosureSummary } from './settingsDisclosureSummary';
-import { settingsConsentRecipient } from './settingsConsentRecipient';
 import { useModelSettingsServices } from './ModelSettingsServices';
 import type { ProviderSelectionStore } from '../../providers/selection/types';
 import { useSettingsDisclosure } from './useSettingsDisclosure';
+import { disclosureFor } from './modelSettingsDisclosure';
+export { disclosureFor } from './modelSettingsDisclosure';
 import { apiKeyCredentialMutation } from '../../providers/apiKey/apiKeyCredentialMutation';
-import { conversationTransmissionCopy } from './conversationTransmissionDisclosure';
-import { apiKeySelectionNotices } from '../../providers/apiKey/ApiKeyVendorNotices';
 
 type Slot = 'conversation' | 'calendar';
-/** Exported for tests; the hook below is the only production caller. */
-export function disclosureFor(
-  slot: Slot,
-  option: ProviderSelectionOption,
-  search: SettingsSearchChoices | undefined,
-  calendar: JointCalendarReview | undefined,
-  photoDisclosed: boolean,
-  { mealRecords, analysisPhotos, selectedFile }: ReviewedModelInputs = {},
-): SettingsDisclosureSummary | null {
-  const remote = option.privacyBoundary === 'selected-context-remote';
-  const recipient = remote
-    ? settingsConsentRecipient(option.provider.id)
-    : 'Europe PMC';
-  if (!remote && !search?.medical) return null;
-  if (!recipient) throw new Error('Unknown transmission recipient');
-  const recipientLabel = apiKeyRecipientDisplayName(recipient);
-  const displayTarget = {
-    recipient: recipientLabel,
-    model: option.displayName,
-  };
-  const copy = remote
-    ? [
-        slot === 'calendar'
-          ? t('modelSettings.consentCalendarData')
-          : conversationTransmissionCopy('conversation').information,
-      ]
-    : [];
-  if (remote && slot === 'conversation' && mealRecords)
-    copy.push(t('modelSettings.consentMealRecords'));
-  if (analysisPhotos && slot === 'conversation' && remote)
-    copy.push(t('modelSettings.consentAnalysisPhotos', displayTarget));
-  if (photoDisclosed)
-    copy.push(t('ragConversation.photo.imageSettingsConsent', displayTarget));
-  if (selectedFile)
-    copy.push(
-      t('ragConversation.file.settingsConsentDisclosure', displayTarget),
-    );
-  const jointWeb = slot === 'conversation' && remote && search?.web;
-  if (jointWeb) {
-    copy.push(
-      t('modelSettings.consentJointWeb', { recipient: recipientLabel }),
-    );
-  }
-  if (calendar)
-    copy.push(
-      t('modelSettings.consentJointCalendar', {
-        recipient: apiKeyRecipientDisplayName(calendar.calendarRecipient),
-        model: calendar.calendarModel,
-      }),
-    );
-  if (search?.medical) copy.push(t('modelSettings.consentJointMedical'));
-  return {
-    providerId: remote ? option.provider.id : 'europe-pmc',
-    modelId: remote ? option.modelId : 'public-medical-search',
-    recipient,
-    subtitle: calendar
-      ? t(
-          jointWeb || search?.medical
-            ? 'modelSettings.consentJointCalendarWebTitle'
-            : 'modelSettings.consentJointCalendarTitle',
-        )
-      : search?.medical
-        ? t(
-            remote
-              ? 'modelSettings.consentJointConversationMedicalTitle'
-              : 'modelSettings.consentMedicalTitle',
-          )
-        : jointWeb
-          ? t('modelSettings.consentJointConversationWebTitle')
-          : t('medicalAppointments.inferenceDisclosure.title'),
-    information: copy.join('\n'),
-    notice: conversationTransmissionCopy('conversation').notice,
-    vendorNotices: Array.from(
-      new Set([
-        ...(remote ? apiKeySelectionNotices(option.provider.id) : []),
-        ...(calendar?.calendarProviderId
-          ? apiKeySelectionNotices(calendar.calendarProviderId)
-          : []),
-      ]),
-    ),
-  };
-}
-
 /** Ownership survives the native sheet, not a replaced account, hidden route or changed selection. No grants here. */
 export function useModelSettingsReview(
   slot: Slot,
@@ -116,7 +28,7 @@ export function useModelSettingsReview(
 ) {
   const { reuseApproval, prepareJointCalendarReview } =
     useModelSettingsServices();
-  const { confirmDisclosure, disclosureSheet, cancelDisclosure } =
+  const { reviewDisclosure, disclosureSheet, cancelDisclosure } =
     useSettingsDisclosure();
   const latest = useRef({ owner, key });
   latest.current = { owner, key };
@@ -137,7 +49,9 @@ export function useModelSettingsReview(
       reviewed: ReviewedModelInputs,
     ) => Promise<void>,
     // Named offers come only from Settings; an absent file offer keeps that grant.
-    offered: Pick<ReviewedModelInputs, 'mealGeneration' | 'selectedFile'> = {},
+    offered: Pick<ReviewedModelInputs, 'mealGeneration' | 'selectedFile'> & {
+      readonly saveLocal?: (current: () => boolean) => Promise<void>;
+    } = {},
   ) => {
     if (
       pending.current ||
@@ -223,12 +137,32 @@ export function useModelSettingsReview(
         (!calendar || (await calendar.alreadyApproved()))
       )
         return current() && (!calendar || calendar.isCurrent());
+      const saveLocal =
+        slot === 'conversation' &&
+        !calendar &&
+        !photoDisclosed &&
+        !analysisPhotos &&
+        !mealRecords &&
+        !selectedFile &&
+        option.privacyBoundary === 'on-device' &&
+        search?.medical &&
+        !search.web
+          ? offered.saveLocal
+          : undefined;
+      const decision = disclosure
+        ? await reviewDisclosure(disclosure, controller.signal, !!saveLocal)
+        : 'approve';
       if (
-        disclosure &&
-        !(await confirmDisclosure(disclosure, controller.signal))
+        !current() ||
+        (calendar && !calendar.isCurrent()) ||
+        decision === 'cancel'
       )
         return false;
-      if (!current() || (calendar && !calendar.isCurrent())) return false;
+      if (decision === 'keep-local') {
+        if (!saveLocal) return false;
+        await saveLocal(current);
+        return current();
+      }
       const written = disclosure
         ? { ...inputs, mealRecords, mealGeneration }
         : {};

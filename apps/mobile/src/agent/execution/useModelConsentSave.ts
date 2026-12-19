@@ -1,7 +1,9 @@
 import type { ReviewedModelInputs } from './settingsConsentCatalog';
 import type { SettingsSearchChoices } from './settingsSearchGrants';
 import { useEffect, useRef } from 'react';
+import { providerSelectionStore } from '../../providers/selection/keychainSelectionStore';
 import type {
+  ProviderSelection,
   ProviderSelectionOption,
   ProviderSelectionStore,
 } from '../../providers/selection/types';
@@ -32,6 +34,10 @@ export function useModelConsentSave(
     search?: SettingsSearchChoices,
     isCurrentDraft: () => boolean = () => true,
     reviewed: ReviewedModelInputs = {},
+    ownedLocalChoice?: {
+      readonly previous: ProviderSelection | null;
+      readonly witness: () => boolean;
+    },
   ) => {
     if (!mounted.current || pending.current || !isCurrentDraft())
       throw new Error('Settings save unavailable');
@@ -39,9 +45,45 @@ export function useModelConsentSave(
     pending.current = controller;
     const remote = option.privacyBoundary === 'selected-context-remote';
     const recipient = settingsConsentRecipient(option.provider.id);
+    let selectionCurrent = ownedLocalChoice?.witness;
+    const draftCurrent = () =>
+      mounted.current &&
+      !controller.signal.aborted &&
+      pending.current === controller &&
+      isCurrentDraft();
+    const current = () => draftCurrent() && (selectionCurrent?.() ?? true);
     try {
       if (remote && !recipient)
         throw new Error('Unknown transmission recipient');
+      if (
+        ownedLocalChoice &&
+        (slot !== 'conversation' ||
+          store !== providerSelectionStore ||
+          option.privacyBoundary !== 'on-device' ||
+          search !== undefined ||
+          Object.keys(reviewed).length !== 0)
+      )
+        throw new Error('Invalid owned local selection');
+      // Use the same consent transaction for a real switch, but CAS the
+      // reviewed saved pair instead of displacing a newer Settings writer.
+      const ownedStore = ownedLocalChoice
+        ? {
+            load: () => providerSelectionStore.loadStrict(),
+            clear: async () => {
+              throw new Error('Invalid owned local selection clear');
+            },
+            async save(selection: ProviderSelection) {
+              const owned = await providerSelectionStore.replaceOwned(
+                ownedLocalChoice.previous,
+                selection,
+                ownedLocalChoice.witness,
+                draftCurrent,
+              );
+              if (!owned) throw new Error('Settings save cancelled');
+              selectionCurrent = owned;
+            },
+          }
+        : store;
       await saveConsent({
         slot,
         search,
@@ -58,19 +100,14 @@ export function useModelConsentSave(
               mealGeneration: reviewed.mealGeneration,
             }
           : {}),
-        store,
+        store: ownedStore,
         remote,
         recipient: recipient ?? '',
         selection: { providerId: option.provider.id, modelId: option.modelId },
         signal: controller.signal,
-        isCurrent: () =>
-          mounted.current &&
-          !controller.signal.aborted &&
-          pending.current === controller &&
-          isCurrentDraft(),
+        isCurrent: current,
       });
-      if (!mounted.current || controller.signal.aborted || !isCurrentDraft())
-        throw new Error('Settings save cancelled');
+      if (!current()) throw new Error('Settings save cancelled');
     } finally {
       if (pending.current === controller) pending.current = null;
     }
