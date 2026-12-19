@@ -20,6 +20,7 @@ type Data = Pick<
   readonly all: readonly ProviderSelectionOption[];
   readonly displayedApiOptions: readonly ProviderSelectionOption[];
   readonly apiOptions: readonly ProviderSelectionOption[];
+  readonly allowsOpenAiChoice: (option: ProviderSelectionOption) => boolean;
   readonly saved: ProviderSelection | null;
   readonly pending: ProviderSelectionOption | null;
   readonly savedReadOnly?: ProviderSelectionOption;
@@ -54,8 +55,12 @@ export function CalendarModelCatalog({
     saved,
     connected,
     apiOptions,
+    allowsOpenAiChoice,
     refreshing,
   } = data;
+  const chooseCurrent = (option: ProviderSelectionOption) => {
+    if (allowsOpenAiChoice(option)) choose(option);
+  };
   return (
     <>
       {section ? (
@@ -72,6 +77,7 @@ export function CalendarModelCatalog({
           pending={pending}
           disabled={loading || saving || section.disabled}
           allows={option =>
+            allowsOpenAiChoice(option) &&
             (isCatalogDecisionsModel(option.provider.id, option.modelId)
               ? catalogCalendarOptionCurrent(option)
               : apiKeyCatalog?.states?.[option.provider.id]?.status !==
@@ -82,7 +88,7 @@ export function CalendarModelCatalog({
               requirements,
             ).ok
           }
-          onChoose={choose}
+          onChoose={chooseCurrent}
           active={section.active}
           onEngage={section.onEngage}
           chatGPTSetup={chatGPTSetup}
@@ -128,7 +134,7 @@ export function CalendarModelCatalog({
           savedReadOnly={savedReadOnly}
           savedOption={savedOption}
           pending={pending}
-          choose={choose}
+          choose={chooseCurrent}
           refreshing={refreshing}
           apiFirst={saved?.providerId === calendarApiProvider}
           preferredProviderId={saved?.providerId}

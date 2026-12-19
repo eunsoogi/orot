@@ -22,6 +22,7 @@ export function useOpenAiResponsesCatalog(
     [],
   );
   const running = useRef<AbortController | null>(null);
+  const catalogVersion = useRef(0);
   const enabled = enabledForRoute && hasTransport();
   useEffect(() => {
     if (!enabled) return;
@@ -35,7 +36,16 @@ export function useOpenAiResponsesCatalog(
     const unsubscribe = apiCredentialMutation.subscribe(invalidate, () =>
       setVersion(current => current + 1),
     );
+    const stopSettlement =
+      voiceSettingsStore.subscribeOpenAiCatalogSettlement?.(settlement => {
+        catalogVersion.current += 1;
+        // Another feature may withdraw rows, not adopt on this picker's behalf.
+        setCatalog(items =>
+          items.filter(item => settlement.retains(item.modelId)),
+        );
+      });
     return () => {
+      stopSettlement?.();
       unsubscribe();
       invalidate();
     };
@@ -46,12 +56,18 @@ export function useOpenAiResponsesCatalog(
     if (!witness) return;
     let live = true;
     async function loadCatalog(current: () => boolean) {
+      const observedCatalogVersion = catalogVersion.current;
       try {
         const account = await voiceSettingsStore.accountStatus();
         if (!live || !current()) return;
         setConnected(account.connected);
         const items = await loadOptions(account);
-        if (live && current()) setCatalog(items);
+        if (
+          live &&
+          current() &&
+          catalogVersion.current === observedCatalogVersion
+        )
+          setCatalog(items);
       } catch {
         if (live && current()) setCatalog([]);
       }
@@ -74,10 +90,17 @@ export function useOpenAiResponsesCatalog(
         controller.signal,
         () => running.current === controller && witness(),
       );
+      const observedCatalogVersion = catalogVersion.current;
       const items = await loadOptions();
-      if (running.current === controller && witness()) setCatalog(items);
+      if (
+        running.current === controller &&
+        witness() &&
+        catalogVersion.current === observedCatalogVersion
+      )
+        setCatalog(items);
     } catch {
-      // Keep last successfully discovered same-account catalog, not a mixed result.
+      // Transient failure retains the last same-account catalog. Only an
+      // accepted account snapshot or explicit denial withdraws its ready rows.
     } finally {
       if (running.current === controller) {
         running.current = null;
