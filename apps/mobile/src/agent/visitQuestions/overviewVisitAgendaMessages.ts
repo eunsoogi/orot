@@ -54,6 +54,16 @@ function topicSummary(content: string) {
           ? [{ name: row.name, useEvidence: row.useEvidence }]
           : [],
       );
+      // Three rows already save more repeated field names than the column
+      // header costs. Keep every name and use-evidence string in source order.
+      if (records.length >= 3)
+        return {
+          topic,
+          medicationsByColumn: {
+            columns: ['name', 'useEvidence'],
+            rows: records.map(row => [row.name, row.useEvidence]),
+          },
+        };
       if (records.length) return { topic, records };
       break;
     }
