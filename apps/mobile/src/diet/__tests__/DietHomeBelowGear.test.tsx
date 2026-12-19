@@ -11,6 +11,7 @@ const none = () => {};
 const selectionActions = ['cancel', 'delete', 'export'].map(id => ({
   id,
   label: id,
+  accessibilityLabel: id,
   testID: 'diet-selection-' + id,
   onPress: none,
 }));

@@ -147,19 +147,17 @@ export function DietHomeHeader({
             styles.actions,
             stacked ? styles.stackedActions : styles.inlineActions,
             trailing > 0 && !stacked && { end: trailing },
-            position && {
-              width: position.width,
-              minHeight: actionSize,
-              alignSelf:
-                position.start === undefined ? 'flex-end' : 'flex-start',
-              justifyContent: 'flex-end',
-            },
+            position && styles.positionedActions,
+            position &&
+              (position.start === undefined
+                ? styles.positionedActionsEnd
+                : styles.positionedActionsStart),
+            position && { width: position.width },
             position?.end !== undefined
-              ? {
-                  position: 'absolute',
-                  end: position.end,
-                  top: position.offset,
-                }
+              ? [
+                  styles.absoluteActions,
+                  { end: position.end, top: position.offset },
+                ]
               : position && {
                   marginStart: position.start,
                   marginTop: position.offset,
@@ -193,6 +191,10 @@ const styles = StyleSheet.create({
   actions: { alignItems: 'center', flexDirection: 'row', gap: actionGap },
   inlineActions: { position: 'absolute', end: 0, top: 0, bottom: 0 },
   stackedActions: { alignSelf: 'flex-end', flexWrap: 'wrap', maxWidth: '100%' },
+  positionedActions: { minHeight: actionSize, justifyContent: 'flex-end' },
+  positionedActionsStart: { alignSelf: 'flex-start' },
+  positionedActionsEnd: { alignSelf: 'flex-end' },
+  absoluteActions: { position: 'absolute' },
   button: {
     borderRadius: appRadii.full,
     height: actionSize,
