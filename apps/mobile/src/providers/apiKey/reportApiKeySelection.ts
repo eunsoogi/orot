@@ -12,6 +12,19 @@ import type {
 import { loadAnthropicReportModel } from './anthropicReportModel';
 import { isSafeModelId } from './wireJson';
 
+const reportModelMetadataAdapters = new Map<
+  string,
+  typeof loadAnthropicReportModel
+>([['anthropic-api', loadAnthropicReportModel]]);
+
+/** Feature routes ask for the registered read port without learning the
+ * vendor identity. A metadata read is not membership or consent. */
+export function supportsReportModelLookup(providerId: string | undefined) {
+  return (
+    providerId !== undefined && reportModelMetadataAdapters.has(providerId)
+  );
+}
+
 type ReportSelectionDependencies = Pick<
   ApiKeySelectionDependencies,
   'storeFor' | 'transport' | 'signal'
@@ -34,8 +47,9 @@ export async function loadReportApiKeyOption(
     }
   | { readonly errorCode: ProviderErrorCode }
 > {
+  const loadModel = reportModelMetadataAdapters.get(descriptor.id);
   if (
-    descriptor.id !== 'anthropic-api' ||
+    !loadModel ||
     selection.providerId !== descriptor.id ||
     !isSafeModelId(selection.modelId)
   )
@@ -44,7 +58,7 @@ export async function loadReportApiKeyOption(
   const credential = await store.consentCredential();
   if (!credential || dependencies.signal?.aborted || !dependencies.current())
     return { errorCode: 'credential_unavailable' };
-  const proof = await loadAnthropicReportModel(
+  const proof = await loadModel(
     descriptor,
     store,
     credential,

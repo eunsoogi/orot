@@ -26,6 +26,7 @@ import { nativeChatGPTSelectionServices } from './chatGPTServices';
 import { providerSelectionStore } from './keychainSelectionStore';
 import { apiKeyProviderDescriptor } from '../apiKey/apiKeyProviderRegistry';
 import { loadApiKeyCatalogOptions } from '../apiKey/apiKeySelectionOptions';
+import { supportsReportModelLookup } from '../apiKey/reportApiKeySelection';
 
 import type {
   ConversationModelDisplayObserver,
@@ -52,10 +53,13 @@ export async function resolveSelectedAiProvider(
     purpose === 'conversation-text' ||
     (typeof purpose === 'object' &&
       purpose.basePurpose === 'conversation-text');
-  const selectionWitness =
+  const nativeStoreWitness =
     selectionStore === providerSelectionStore
       ? providerSelectionStore.liveWitness()
       : null;
+  // A supplied store is not the implicit native selection entry, even when
+  // it is the same object. Its witness may fence metadata, not issue native authority.
+  const selectionWitness = options.selectionStore ? null : nativeStoreWitness;
   if (display && !options.selectionStore)
     display.selection(
       selectionWitness && {
@@ -120,7 +124,7 @@ export async function resolveSelectedAiProvider(
   const api = apiKeyProviderDescriptor(selection.providerId);
   if (api) {
     try {
-      if (api.id === 'anthropic-api' && typeof purpose === 'object') {
+      if (typeof purpose === 'object' && supportsReportModelLookup(api.id)) {
         // Home report shortcuts need a genuine retained conversation lease.
         // A healthy existing text selection remains untouched. Only its
         // selected model metadata may be recovered if the inventory is cold.
@@ -139,7 +143,7 @@ export async function resolveSelectedAiProvider(
           selectionStore,
           options,
           purpose,
-          selectionWitness,
+          nativeStoreWitness,
         );
       }
       if (textPurpose)

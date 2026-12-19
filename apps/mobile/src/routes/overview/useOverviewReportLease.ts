@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import type { ConversationSessions } from '../../ragConversation/conversationSessions';
 import { providerSelectionStore } from '../../providers/selection/keychainSelectionStore';
+import { supportsReportModelLookup } from '../../providers/apiKey/reportApiKeySelection';
 
 /** At a Glance is the only automatic owner of cold report metadata. Try once
  * for a visible route. The original model retry remains available afterwards. */
@@ -39,7 +40,7 @@ export function useOverviewReportLease(
         .load()
         .then(choice => {
           if (
-            choice?.providerId === 'anthropic-api' &&
+            supportsReportModelLookup(choice?.providerId) &&
             witness?.() &&
             !lifetime.signal.aborted &&
             live.current() &&

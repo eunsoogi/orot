@@ -25,6 +25,7 @@ import { voiceSelectionMutation } from '../../voiceSettings/voiceConsentIdentity
 import { settingsConsentAuthority } from '../../storage/settingsConsentAuthority';
 import { settingsConsentCredential } from './settingsConsentCredential';
 import { apiOptionOwner } from '../../providers/apiKey/apiKeySelectionOptions';
+import { supportsReportModelLookup } from '../../providers/apiKey/reportApiKeySelection';
 import type { SettingsConsentOwner } from './settingsConsentAuthorization';
 import type {
   SettingsConsentDomain,
@@ -108,7 +109,7 @@ export async function resolveSettingsConsentTarget(
     if (
       value.status === 'unavailable' &&
       slot === 'conversation' &&
-      target.providerId === 'anthropic-api' &&
+      supportsReportModelLookup(target.providerId) &&
       (domain === 'public-web' ||
         [
           'visit_questions',
