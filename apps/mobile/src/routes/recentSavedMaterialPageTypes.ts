@@ -50,7 +50,19 @@ export type LoadRecentPage<Row> = ((
   readonly cursorForPageRow?: (row: Row) => RecentPageRow | null;
 };
 
+export type RecentPageAttempt<Row> =
+  | { readonly kind: 'first' }
+  | {
+      readonly kind: 'continuation';
+      readonly tail: Row;
+      readonly cursor: RecentPageRow;
+    };
+
 export type RecentPageRequestPorts<Row extends RecentPageRow> = {
+  readonly onPageAttempt?: (
+    phase: 'start' | 'failed',
+    attempt: RecentPageAttempt<Row>,
+  ) => void;
   readonly captureCurrent: () => () => boolean;
   readonly canAccess: () => boolean;
   readonly metadataOnly?: boolean;
