@@ -23,16 +23,18 @@ export type SearchPrintedProduct = (
   query: string,
   manufacturer?: string,
 ) => Promise<readonly NutritionReferenceFood[]>;
+/** Read physical package size, never the catalog serving basis. */
+export const printedFoodPackageAmount = (food: NutritionReferenceFood) =>
+  comparableLabelField(food.foodWeight) ??
+  printedPackageMeasure(food.name)?.amount;
+
 export function matchesPrintedPackageAmount(
   label: string,
   food: NutritionReferenceFood,
 ): boolean {
   const measure = printedPackageMeasure(label);
   if (!measure) return true;
-  const weight = comparableLabelField(food.foodWeight);
-  return (
-    measure.amount === (weight ?? printedPackageMeasure(food.name)?.amount)
-  );
+  return measure.amount === printedFoodPackageAmount(food);
 }
 
 export const printedLabelKey = (line: string) =>

@@ -22,6 +22,35 @@ export function printedPackageMeasure(line: string) {
     amount: measured[0].replace(/\s+/gu, '').toLowerCase(),
   };
 }
+/** Normalize literal package metadata only to compare labels. No amount or
+ * nutrient in the selected food snapshot is filled from these measurements. */
+export function retailPackageQuantity(amount: string) {
+  const match = /^(\d+)(?:\.(\d+))?(ml|kg|g|l|밀리리터|그램)$/u.exec(amount);
+  if (!match) return;
+  const [, whole = '', fraction = '', unit] = match;
+  // Preserve the accepted numeric domain, but never use a binary float for
+  // equality or to apply the metric unit shift.
+  const finite = Number(fraction ? whole + '.' + fraction : whole);
+  if (!Number.isFinite(finite) || finite <= 0) return;
+  const digits = (whole + fraction).replace(/^0+/u, '');
+  const coefficient = digits.replace(/0+$/u, '');
+  const unitShift = unit === 'kg' || unit === 'l' ? 3 : 0;
+  const exponent =
+    unitShift - fraction.length + digits.length - coefficient.length;
+  return {
+    value: coefficient + 'e' + exponent,
+    volume: unit === 'ml' || unit === 'l' || unit === '밀리리터',
+  };
+}
+
+/** Comparable within an axis. A nonzero integral part followed by a
+ * three-digit comma group may be thousands punctuation, not a decimal. */
+export function printedPackageQuantityKey(amount: string) {
+  if (/^0*[1-9]\d*,\d{3}\D/u.test(amount)) return;
+  const quantity = retailPackageQuantity(amount.replace(',', '.'));
+  if (quantity) return (quantity.volume ? 'volume:' : 'mass:') + quantity.value;
+}
+
 export const withoutPrintedPackageWeight = (line: string) =>
   printedPackageMeasure(line)?.title ?? line.normalize('NFKC');
 

@@ -6,11 +6,15 @@ import {
 import {
   matchesExactPrintedLabel,
   matchesPrintedPackageAmount,
+  printedFoodPackageAmount,
   printedLabelKey,
   withoutPrintedPackageWeight,
 } from './mealMenuCatalogPrintedIdentity';
 import { retainsPrintedProductMarks } from './mealMenuCatalogPrintedNutrition';
-import { printedPackageMeasure } from './mealMenuRetailIdentity';
+import {
+  printedPackageMeasure,
+  printedPackageQuantityKey,
+} from './mealMenuRetailIdentity';
 
 /** A separated retail measure stays ranking context, not consumed amount.
  * Do not split a contiguous product token or a decimal code. */
@@ -49,7 +53,9 @@ export function ownedMealPackageQuery(
     return;
   const anchor = printedLabelKey(recognized);
   if (anchor.length < 2) return;
-  const printed = printedLabelForFood(anchor, groups);
+  const printed = printedLabelForFood(anchor, groups, {
+    equivalentMeasuredTie: true,
+  });
   if (!printed || printed === 'ambiguous' || !printed.measured) return;
   const measured = printedPackageMeasure(printed.label);
   return measured && measured.title.trim()
@@ -72,5 +78,11 @@ export function packageSizeMatches(
   label: string,
   food: NutritionReferenceFood,
 ) {
-  return matchesPrintedPackageAmount(label, food);
+  if (matchesPrintedPackageAmount(label, food)) return true;
+  const requested = printedPackageMeasure(label)?.amount;
+  const offered = printedFoodPackageAmount(food);
+  const quantity = requested && printedPackageQuantityKey(requested);
+  return Boolean(
+    quantity && offered && quantity === printedPackageQuantityKey(offered),
+  );
 }

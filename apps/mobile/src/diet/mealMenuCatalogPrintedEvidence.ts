@@ -1,7 +1,11 @@
 import type { NutritionReferenceFood } from '../nutritionReference/nutritionReferenceSearch';
 import { printedFoodClass } from './mealMenuCatalogPrintedClass';
 import { namedPackageLabel } from './mealMenuCatalogPrintedPackageLookup';
-import { samePrintedNutrientValues } from './mealMenuCatalogPrintedNutrition';
+import {
+  printedRetailTitleKey,
+  samePrintedNutrientValues,
+} from './mealMenuCatalogPrintedNutrition';
+import { printedPackageQuantityKey } from './mealMenuRetailIdentity';
 import {
   ambiguousProductBrand,
   matchesExplicitNutritionVariant,
@@ -13,6 +17,7 @@ import {
   exactPrintedIdentities,
   mostSimilarCompatiblePrintedProduct,
   printedLabelKey as labelKey,
+  printedPackageMeasure,
   printedLabelWords,
   withoutPrintedPackageWeight,
   type SearchPrintedProduct,
@@ -41,9 +46,20 @@ type PrintedLabel = {
   readonly measured?: true;
 };
 
+/** For the equal-rank package query only, repeated same-title capacities
+ * are one observation. Preserve all literal product marks and qualifiers. */
+function measuredTieLabelKey(line: string, rawKey: string) {
+  const measured = printedPackageMeasure(line);
+  const key = measured && printedPackageQuantityKey(measured.amount);
+  return measured && key
+    ? JSON.stringify([printedRetailTitleKey(measured.title), key])
+    : rawKey;
+}
+
 export function printedLabelForFood(
   anchor: string,
   groups: readonly MealPhotoPackageLabelGroup[],
+  options?: { readonly equivalentMeasuredTie: true },
 ): PrintedLabel | 'ambiguous' | undefined {
   const labels = new Map<string, PrintedLabel>();
   let exact: string | undefined;
@@ -55,11 +71,14 @@ export function printedLabelForFood(
       const kindWithPrintedSize = key !== head && head.endsWith(anchor);
       if (key === anchor) exact ??= line;
       else if (direct || kindWithPrintedSize)
-        labels.set(key, {
-          label: line,
-          refines: direct,
-          ...(kindWithPrintedSize ? { measured: true } : {}),
-        });
+        labels.set(
+          options?.equivalentMeasuredTie ? measuredTieLabelKey(line, key) : key,
+          {
+            label: line,
+            refines: direct,
+            ...(kindWithPrintedSize ? { measured: true } : {}),
+          },
+        );
     }
   }
   if (!labels.size && !exact) return;
