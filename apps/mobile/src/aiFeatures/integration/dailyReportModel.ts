@@ -77,10 +77,10 @@ export async function selectDailyReportFacts(input: {
     ? undefined
     : input.localDocumentTool;
   const provider = input.selected.provider;
-  const request = dailyAnalysisRequest(
-    buildDailyReportModelRequest(input),
-    provider,
-  );
+  const built = buildDailyReportModelRequest(input);
+  const request = input.selected.remoteProcessing
+    ? built
+    : dailyAnalysisRequest(built, provider);
   const original = stableJson(request);
   const cancelled = () => ({
     status: 'failed' as const,

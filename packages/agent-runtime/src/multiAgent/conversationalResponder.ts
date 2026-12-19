@@ -5,7 +5,10 @@ import { executionLimit } from './executionLimits';
 import type { JsonValue, LanguageModelRequest, LanguageModelResponse } from '@orot/model-runtime';
 import type { TaskResponderInput } from './contracts';
 import { isEvidenceIndependentResult } from './evidenceIndependentResult';
-import { callModelWithEvidenceFreshness } from './modelCallFreshness';
+import {
+  callModelWithEvidenceFreshness,
+  callTaskWriterWithEvidenceFreshness,
+} from './modelCallFreshness';
 import { callLookupAnswer, isLocalLookupAnswer } from './lookupAnswer';
 import { withNativeTools } from './nativeTools';
 import { reportProgress, stop } from './runtimeContext';
@@ -75,7 +78,7 @@ export async function callConversationalResponder<TResult>(
         },
       })
     : onTaskText;
-  const outcome = await callModelWithEvidenceFreshness(
+  const outcome = await callTaskWriterWithEvidenceFreshness(
     context,
     lookup ?? compact ?? offered,
     lookup ? undefined : observer,

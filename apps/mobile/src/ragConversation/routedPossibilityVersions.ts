@@ -12,12 +12,14 @@ import { createOwnedRepeatedHealthReadProof } from './ownedRepeatedHealthReadPro
 import {
   chooseExplicitPossibilityVersion,
   routedPortableAliasCorrectionVersion,
+  routedExternalReportOutputVersion,
   routedStagedAliasCorrectionVersion,
   routedStagedConsultedVersion,
   overviewConsultedPossibilityPlanners,
 } from './routedPossibilityExperimentOwners';
 export {
   correctsRoutedPossibilityWithoutRejectedResponse,
+  routedExternalReportOutputVersion,
   optInRoutedPossibilityAliasCorrection,
   optInStagedConsultedPossibility,
   routedStagedConsultedVersion,
@@ -135,12 +137,7 @@ export function routedScoutFlags<T>(
 }
 
 type PlannerVersion = '79' | '80' | '82' | '83';
-const planners: Readonly<Record<PlannerVersion, true>> = {
-  '79': true,
-  '80': true,
-  '82': true,
-  '83': true,
-};
+const planners = { '79': true, '80': true, '82': true, '83': true } as const;
 const freshByPlanner = {
   // Fresh report prompts and proof are unchanged; only their bound-prose correction drops the rejected example.
   '80': routedPortableAliasCorrectionVersion,
@@ -152,6 +149,7 @@ const plannerByFresh = {
   '91': '82',
   '92': '83',
   [routedPortableAliasCorrectionVersion]: '80',
+  [routedExternalReportOutputVersion]: '80',
   [routedStagedAliasCorrectionVersion]: '82',
   [routedStagedConsultedVersion]: '82',
   ...overviewConsultedPossibilityPlanners,
@@ -190,6 +188,8 @@ export function freshRoutedPossibilityVersion(
 ) {
   const explicit = chooseExplicitPossibilityVersion(version, options);
   if (explicit) return explicit;
+  if (version === '80' && options?.workflow.execution.remoteProcessing)
+    return routedExternalReportOutputVersion;
   const fixed =
     options?.fixedOverviewPossibility === true &&
     options.entryIntent === 'possibilities' &&

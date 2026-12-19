@@ -1,6 +1,6 @@
 import type { TaskResponderInput } from './contracts';
 import type { ModelCallOutcome } from './modelCall';
-import { callModelWithEvidenceFreshness } from './modelCallFreshness';
+import { callTaskWriterWithEvidenceFreshness } from './modelCallFreshness';
 import { buildAdmittedStagedFinal, usesStructuredStagedAdmission } from './stagedFinalAdmission';
 import { buildTaskRequest } from './requests';
 import { adaptStagedConsultedRequest, hasStagedConsultedProof } from './stagedConsultedFinal';
@@ -104,7 +104,11 @@ export async function runTaskCorrection<TResult>(
       phase: 'revised_response',
     });
   }
-  const correctionOutcome = await callModelWithEvidenceFreshness(context, wire, onCorrectionText);
+  const correctionOutcome = await callTaskWriterWithEvidenceFreshness(
+    context,
+    wire,
+    onCorrectionText,
+  );
   if (!correctionOutcome) {
     return { ...completeState(), modelCalls: correctionState.modelCalls };
   }

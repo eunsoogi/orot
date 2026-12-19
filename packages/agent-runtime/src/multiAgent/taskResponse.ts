@@ -3,7 +3,7 @@ import { steeringFinalBoundary } from './steeringFinalBoundary';
 import type { LanguageModelRequest } from '@orot/model-runtime';
 import type { TaskResponderInput } from './contracts';
 import type { ModelCallOutcome } from './modelCall';
-import { callModelWithEvidenceFreshness } from './modelCallFreshness';
+import { callTaskWriterWithEvidenceFreshness } from './modelCallFreshness';
 import { observeModelStage } from './modelStageDiagnostics';
 import { consumeResponderResponse } from './responses';
 import { canceled, completeState, reportTaskStreamEvent, stop } from './runtimeContext';
@@ -133,7 +133,7 @@ export async function consumeTaskModelResponse<TResult>(
     if (!staged.final) return completeState();
     const observe = createTaskTextObserver(context, staged.finalInput);
     if (observe) reportTaskStreamEvent(context, { type: 'started' });
-    const answer = await callModelWithEvidenceFreshness(context, staged.final, observe);
+    const answer = await callTaskWriterWithEvidenceFreshness(context, staged.final, observe);
     const result = await consumeInitialOutcome(
       context,
       finalized,

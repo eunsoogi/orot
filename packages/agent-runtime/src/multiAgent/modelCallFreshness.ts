@@ -52,6 +52,27 @@ export async function revalidateCurrentEvidence<TResult>(
   return result.kind === 'value' && result.value === true;
 }
 
+/** Apply the report writer default before consent sees the outbound request.
+ * Keep the capped builder for context planning, required tools and local SDKs. */
+export function callTaskWriterWithEvidenceFreshness<TResult>(
+  context: RuntimeContext<TResult>,
+  request: LanguageModelRequest,
+  onTextEvent?: Parameters<typeof callModelWithEvidenceFreshness<TResult>>[2],
+  decideVerifiedReplay?: VerifiedModelReplay,
+): Promise<ModelCallOutcome | undefined> {
+  const { execution, task } = context.options;
+  if (
+    execution.remoteProcessing &&
+    task.providerDefaultReportOutput === true &&
+    request.toolChoice !== 'required' &&
+    request.maxOutputTokens !== undefined
+  ) {
+    request = { ...request };
+    Reflect.deleteProperty(request, 'maxOutputTokens');
+  }
+  return callModelWithEvidenceFreshness(context, request, onTextEvent, decideVerifiedReplay);
+}
+
 /** Keeps evidence-backed payloads current across consent waits and provider calls. */
 export async function callModelWithEvidenceFreshness<TResult>(
   context: RuntimeContext<TResult>,

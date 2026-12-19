@@ -17,6 +17,8 @@ export const usesConsultedPossibilityResult = (version: string) =>
   version === routedStagedConsultedVersion ||
   usesOverviewConsultedResult(version);
 export const routedPortableAliasCorrectionVersion = '80-alias-correction';
+/** New provider wire identity; the old capped correction remains resumable. */
+export const routedExternalReportOutputVersion = '80-provider-report-output';
 export const routedStagedAliasCorrectionVersion = '82-alias-correction';
 
 const consultedOwners = new WeakMap<
@@ -80,6 +82,7 @@ export function correctsRoutedPossibilityWithoutRejectedResponse(
 ) {
   return (
     version === routedPortableAliasCorrectionVersion ||
+    version === routedExternalReportOutputVersion ||
     version === routedStagedAliasCorrectionVersion
   );
 }

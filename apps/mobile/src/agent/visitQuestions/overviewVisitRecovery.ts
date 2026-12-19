@@ -27,7 +27,16 @@ export function createOverviewVisitRecovery(
   remote: boolean,
 ) {
   const enabled = input.directOverview === true;
-  if (remote) return createLegacyOverviewVisitRecovery(enabled, false);
+  if (remote) {
+    const recovery = createLegacyOverviewVisitRecovery(enabled, false);
+    return {
+      ...recovery,
+      task: (task: ReturnType<typeof visitQuestionPromptFor>) => ({
+        ...recovery.task(task),
+        providerDefaultReportOutput: true as const,
+      }),
+    };
+  }
   if (enabled && input.prepared?.overviewHealthContextTool === undefined)
     return createLegacyOverviewVisitRecovery(true, true);
   const local = createLocalOverviewVisitRecovery(enabled);
