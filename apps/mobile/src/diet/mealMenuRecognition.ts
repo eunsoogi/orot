@@ -96,7 +96,8 @@ async function recognizeMeal(
   const { now } = run;
   const stored = await input.store.readMeal(mealId);
   if (!run.live()) return 'skipped';
-  if (!stored || !(await input.store.begin(mealId, now()))) return 'gone';
+  const startedAt = now();
+  if (!stored || !(await input.store.begin(mealId, startedAt))) return 'gone';
   // Cancellation can happen while SQLite saves the running state.
   if (!run.live()) {
     await input.store.clear(mealId);
@@ -145,13 +146,20 @@ async function recognizeMeal(
     outcome = { mealId, status: 'failed', reason: 'timeout', ...sent };
   } else if (reply.status === 'text') {
     const current = () => run.live() && run.consentValid();
+    // Match only the clean photo prefix used by this request. Label text never
+    // joins the provider prompt and is never retained after local matching.
+    const labelSource = input.photos.packageLabelGroups?.bind(input.photos);
+    const sentIds = plan.photoIds.slice(0, sent.sentCount);
     const parsed = await completeMealMenuReply(
       input,
       stored,
       reply.text,
       current,
       now,
+      { ids: sentIds, startedAt },
+      labelSource ? () => labelSource(sentIds) : undefined,
     );
+    if (parsed.fill === 'source_retired') return 'skipped';
     if (!parsed.fill && !current()) {
       await input.store.clear(mealId);
       return run.consentValid() ? 'skipped' : 'not_consented';
