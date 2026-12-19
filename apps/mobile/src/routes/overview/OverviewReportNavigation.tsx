@@ -151,12 +151,14 @@ export function OverviewReportDetail({
   onBack,
   subtitle,
   interactive,
+  registeredRouteHeading,
   children,
 }: {
   readonly kind: OverviewReportKind | 'daily-summary';
   readonly onBack?: () => void;
   readonly subtitle?: string;
   readonly interactive?: boolean;
+  readonly registeredRouteHeading?: boolean;
   readonly children: ReactNode;
 }) {
   const appearance = useAssistantAppearance();
@@ -167,6 +169,7 @@ export function OverviewReportDetail({
       kind={reportKinds[kind]}
       focusKey={kind}
       interactive={interactive}
+      registeredRouteHeading={registeredRouteHeading}
       leading={
         onBack ? (
           <Pressable

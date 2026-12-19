@@ -61,8 +61,11 @@ export function VoiceSettingsPanel({
     revision,
   );
   // Show the proven pair despite partial cache; only new models require fresh discovery.
+  const savedBackend = saved ? restoredToolModel(saved) : undefined;
   const preview =
-    catalog.fresh || !saved ? undefined : restoredToolModel(saved);
+    savedBackend && (!catalog.fresh || !catalog.toolIds.includes(savedBackend))
+      ? savedBackend
+      : undefined;
   usePreviouslyReviewedVoicePair({
     revision,
     eligible:

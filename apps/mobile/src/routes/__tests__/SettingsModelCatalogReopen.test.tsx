@@ -95,20 +95,15 @@ test('reopens all three tabs with owner-scoped saved choices and read-only model
   expectValue(screen, conversationModel, 'Synthetic saved model');
   expect(selectionStore.save).not.toHaveBeenCalled();
   await openFeatureModelChoices('calendar', 'OpenAI API (Decisions)');
-  await waitFor(() =>
-    expectMenuOption(calendarModel, {
-      label: 'GPT-6 Luna',
-      checked: true,
-      disabled: true,
-    }),
-  );
-  expectValue(screen, calendarModel, 'GPT-6 Luna');
+  await waitFor(() => expectValue(screen, calendarModel, 'GPT-6 Luna'));
+  expect(systemChoices(calendarModel)).toEqual([]);
   expect(voiceSettingsStore.discoverModels).not.toHaveBeenCalled();
   jest
     .mocked(voiceSettingsStore.discoverModels)
     .mockRejectedValueOnce(new Error('network'));
   await fireEvent.press(screen.getByTestId('calendar-model-refresh'));
-  expectMenuOption(calendarModel, { checked: true, disabled: true });
+  expectValue(screen, calendarModel, 'GPT-6 Luna');
+  expect(systemChoices(calendarModel)).toEqual([]);
   expect(calendarModelStore.save).not.toHaveBeenCalled();
   await openFeatureModelChoices('voice', 'OpenAI API');
   await waitFor(() => expectValue(screen, voiceTool, 'GPT-6 Sol'));

@@ -28,7 +28,7 @@ const neon = { id: 'gemini-4-neon', displayName: 'Neon fixture' };
 
 it('stops a repeated cursor and never publishes a partial eligible catalog', async () => {
   const anthropicPage = {
-    data: [syntheticAnthropicModel('claude-positive')],
+    data: [syntheticAnthropicModel('cursor-loop')],
     has_more: true,
     last_id: 'cursor-loop',
   };
@@ -58,14 +58,17 @@ it('stops a repeated cursor and never publishes a partial eligible catalog', asy
 
 it('requiring a complete listing rejects a unique cursor after the checked page cap', async () => {
   let page = 0;
-  const transport = jest.fn(async () => ({
-    status: 200,
-    json: {
-      data: [syntheticAnthropicModel('claude-seen')],
-      has_more: true,
-      last_id: `cursor-${++page}`,
-    },
-  }));
+  const transport = jest.fn(async () => {
+    const received = `cursor-${++page}`;
+    return {
+      status: 200,
+      json: {
+        data: [syntheticAnthropicModel(received)],
+        has_more: true,
+        last_id: received,
+      },
+    };
+  });
   await expect(
     loadApiKeyModelCatalog(anthropic!, 'synthetic-not-a-key', {
       transport,
@@ -90,7 +93,7 @@ it('leaves the Anthropic eligible terminal page and Google positive rows distinc
             syntheticAnthropicModel('claude-retired', { lifecycle: 'retired' }),
           ],
           has_more: true,
-          last_id: 'retired-cursor',
+          last_id: 'claude-retired',
         },
       })
       .mockResolvedValueOnce({

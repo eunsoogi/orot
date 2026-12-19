@@ -19,7 +19,7 @@ const action = {
   busy: true,
 };
 
-test('passes the new appearance only to native navigation, not a real confirmation sheet', async () => {
+test('uses neutral chrome on navigation and a measured confirmation rail without enabling an invalid confirm', async () => {
   const confirm = jest.fn();
   await render(
     <>
@@ -64,9 +64,17 @@ test('passes the new appearance only to native navigation, not a real confirmati
   const confirmAction = sheet.props.actions.find(
     (item: { id: string }) => item.id === 'page:confirm',
   );
-  expect(confirmAction).toMatchObject({ primary: true, disabled: true });
-  expect(confirmAction).not.toHaveProperty('clearChrome');
-  await fireEvent(sheet, 'action', { nativeEvent: { id: 'page:confirm' } });
+  expect(confirmAction).toMatchObject({
+    primary: true,
+    disabled: true,
+    clearChrome: true,
+  });
+  await fireEvent(sheet, 'action', {
+    nativeEvent: {
+      id: 'page:confirm',
+      railActionOwner: sheet.props.railActionOwner,
+    },
+  });
   expect(confirm).not.toHaveBeenCalled();
 });
 

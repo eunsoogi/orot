@@ -20,9 +20,7 @@ const food = (
   );
 
 test('a protected photo lookup chooses close Korean words, reordered terms and a genuine recipe variant', async () => {
-  const search = jest.fn(async (query: string, options?: { kind?: string }) => {
-    if (query === '김' && options?.kind === 'dish')
-      return [food('김치', 'different-short'), food('김밥', 'one-jamo')];
+  const search = jest.fn(async (query: string) => {
     if (query === '참치김밥')
       return [
         food('김밥', 'plain-roll'),
@@ -39,7 +37,13 @@ test('a protected photo lookup chooses close Korean words, reordered terms and a
       ];
     return [];
   });
-  const resolve = createMealMenuCatalogResolver(async () => ({ search }));
+  const resolve = createMealMenuCatalogResolver(async () => ({
+    search,
+    searchSimilar: async query =>
+      query === '김빕'
+        ? [food('김치', 'different-short'), food('김밥', 'one-jamo')]
+        : [],
+  }));
   const rows = await resolve(
     [
       '김빕',
