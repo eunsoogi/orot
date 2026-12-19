@@ -22,7 +22,7 @@ jest.mock('../../storage/secureDatabase', () => ({
 }));
 import {
   choices,
-  grip,
+  dragSurface,
   grid,
   layout,
   measureRenderedMarker,
@@ -152,7 +152,7 @@ test.each([
       );
     if (scenario === 'accessible increment') {
       await act(async () =>
-        grip().props.onAccessibilityAction({
+        screen.getByText('sleep').props.onAccessibilityAction({
           nativeEvent: { actionName: 'increment' },
         }),
       );
@@ -162,9 +162,9 @@ test.each([
       expect(screen.queryByTestId('overview-widget-insertion-slot')).toBeNull();
       return;
     }
-    await act(async () => grip().props.onResponderGrant(pointer(x, 115)));
+    await act(async () => dragSurface().begin(pointer(x, 115)));
     expect(screen.getByTestId('overview-widget-insertion-slot')).toBeVisible();
-    await act(async () => grip().props.onResponderMove(pointer(x, 236)));
+    await act(async () => dragSurface().change(pointer(x, 236)));
     const oldTarget = screen.getByTestId('overview-widget-insertion-slot').props
       .accessibilityLabel;
     expect(
@@ -188,14 +188,14 @@ test.each([
     if (scenario === 'preview changes grid height without moving its origin')
       measuredHeight = 240;
     const dropY = scrolled ? 142 : 236;
-    await act(async () => grip().props.onResponderMove(pointer(x, dropY)));
+    await act(async () => dragSurface().change(pointer(x, dropY)));
     await act(async () => frame?.(0));
     const during = screen.queryByTestId('overview-widget-insertion-slot')?.props
       .accessibilityLabel;
     if (scenario === 'grid moves immediately before release') origin = 350;
     delayMeasure = scenario === 'late release measurement';
     invalidateSample = scenario === 'offset changes during the native sample';
-    await act(async () => grip().props.onResponderRelease(pointer(x, dropY)));
+    await act(async () => dragSurface().end(pointer(x, dropY)));
     if (scenario === 'view hides during prior storage capture') {
       await view.rerender(dashboard(false));
       await act(async () => storage.release());
@@ -203,11 +203,11 @@ test.each([
     if (delayMeasure) {
       await act(async () => lateMeasure?.());
       delayMeasure = false;
-      await act(async () => grip().props.onResponderGrant(pointer(x, 115)));
+      await act(async () => dragSurface().begin(pointer(x, 115)));
       expect(
         screen.getByTestId('overview-widget-insertion-slot'),
       ).toBeVisible();
-      await act(async () => grip().props.onResponderTerminate());
+      await act(async () => dragSurface().cancel());
     }
     expect(screen.queryByTestId('overview-widget-insertion-slot')).toBeNull();
     expect(release).toHaveBeenCalledTimes(

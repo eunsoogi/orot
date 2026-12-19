@@ -1,16 +1,15 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import {
   isOverviewArtifactChoice,
   isOverviewSnapshotMetric,
   type OverviewWidgetChoice,
 } from './metricSelection';
-import {
-  OverviewReorderGrip,
-  OverviewWidgetReorderGrip,
-} from './OverviewWidgetReorderGrip';
+import { OverviewWidgetOrder } from './OverviewWidgetReorderGrip';
+import { OverviewWidgetLongPressSurface } from './OverviewWidgetLongPressSurface';
+import { OverviewWidgetInsertionMarker } from './OverviewWidgetInsertionMarker';
 import { AppText } from '../../layout/AppText';
-import { NativeGlassBackdrop } from '../../layout/NativeGlassBackdrop';
+import { appColors } from '../../layout/appColors';
 import { appRadii } from '../../layout/appRadii';
 import { t } from '../../i18n';
 import { overviewWidgetInsertionSlots } from './overviewWidgetInsertionSlots';
@@ -19,7 +18,7 @@ import {
   overviewMetricGridColumnGap,
   resolveOverviewMetricGridLayout,
 } from './overviewMetricLayout';
-import { packOverviewTiles } from './packOverviewTiles';
+import { placeOverviewWidgets } from './overviewWidgetPlacement';
 
 const rowGap = 16;
 type Size = { width: number; height: number };
@@ -65,18 +64,16 @@ export function OverviewMetricTiles({
       ? size.height
       : undefined;
   });
-  const packed =
-    layout.columns === 2 &&
-    typeof layout.cardWidth === 'number' &&
-    heights.every((height): height is number => height !== undefined)
-      ? packOverviewTiles(
-          heights,
-          layout.cardWidth,
-          overviewMetricGridColumnGap,
-          rowGap,
-        )
-      : undefined;
-
+  const measuredHeights = heights.every(
+    (height): height is number => height !== undefined,
+  )
+    ? heights
+    : undefined;
+  // Finger samples change tile transforms, not the expensive chart tree.
+  const tiles = useMemo(
+    () => choices.map(choice => renderTile(choice, layout.cardWidth)),
+    [choices, renderTile, layout.cardWidth],
+  );
   const visual = choices.map((_, index) => index);
   if (reorder.preview)
     visual.splice(
@@ -84,54 +81,47 @@ export function OverviewMetricTiles({
       0,
       visual.splice(reorder.preview.from, 1)[0]!,
     );
-  const projected =
-    reorder.preview &&
+  const packed =
+    measuredHeights &&
     typeof layout.cardWidth === 'number' &&
-    heights.every((height): height is number => height !== undefined)
-      ? layout.columns === 2
-        ? packOverviewTiles(
-            visual.map(index => heights[index]!),
-            layout.cardWidth,
-            overviewMetricGridColumnGap,
-            rowGap,
-          )
-        : {
-            positions: visual.map((_, index) => ({
-              x: 0,
-              y: visual
-                .slice(0, index)
-                .reduce((y, item) => y + heights[item]! + rowGap, 0),
-            })),
-            height:
-              heights.reduce((total, height) => total + height, 0) +
-              Math.max(0, heights.length - 1) * rowGap,
-          }
+    (layout.columns === 2 || reorder.lift)
+      ? placeOverviewWidgets(
+          measuredHeights,
+          visual,
+          layout.cardWidth,
+          overviewMetricGridColumnGap,
+          rowGap,
+          layout.columns,
+        )
       : undefined;
   return (
     <View
       ref={reorder.grid}
       testID="overview-metric-grid"
-      style={[
-        styles.grid,
-        (projected ?? packed) && { height: (projected ?? packed)!.height },
-      ]}
+      style={[styles.grid, packed && { height: packed.height }]}
       onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}
+      onTouchStart={({ nativeEvent }) => {
+        if (nativeEvent.touches.length > 1) reorder.stop();
+      }}
     >
+      {reorder.preview && packed ? (
+        <OverviewWidgetInsertionMarker
+          marker={reorder.marker}
+          slot={reorder.preview.slot}
+          total={choices.length}
+        />
+      ) : null}
       {choices.map((choice, index) => {
-        const placement =
-          projected?.positions[visual.indexOf(index)] ??
-          packed?.positions[index];
-        const moving = reorder.preview?.from === index;
-        const grip =
+        const moving = reorder.lift?.from === index ? reorder.lift : undefined;
+        const supported =
           choices.length > 1 &&
           choices.every(item => !isOverviewArtifactChoice(item)) &&
           !isOverviewArtifactChoice(choice) &&
           isOverviewSnapshotMetric(choice);
         const makeSlots = () =>
-          typeof layout.cardWidth === 'number' &&
-          heights.every((height): height is number => height !== undefined)
+          typeof layout.cardWidth === 'number' && measuredHeights
             ? overviewWidgetInsertionSlots(
-                heights.map(height => ({ height })),
+                measuredHeights.map(height => ({ height })),
                 index,
                 layout.cardWidth,
                 overviewMetricGridColumnGap,
@@ -139,6 +129,9 @@ export function OverviewMetricTiles({
                 layout.columns,
               )
             : [];
+        const placement =
+          moving?.home ?? packed?.positions[visual.indexOf(index)];
+        const content = tiles[index];
         return (
           <View
             key={choice}
@@ -147,7 +140,15 @@ export function OverviewMetricTiles({
             style={[
               styles.tile,
               { width: layout.cardWidth },
-              moving && styles.dragged,
+              moving && [
+                styles.lifted,
+                {
+                  transform: [
+                    { translateX: moving.x },
+                    { translateY: moving.y },
+                  ],
+                },
+              ],
               placement && styles.placed,
               placement && { start: placement.x, top: placement.y },
             ]}
@@ -173,52 +174,28 @@ export function OverviewMetricTiles({
               setSizes(next);
             }}
           >
-            <OverviewReorderGrip.Provider
-              value={
-                grip ? (
-                  <OverviewWidgetReorderGrip
-                    choice={choice}
-                    index={index}
-                    total={choices.length}
-                    reorder={reorder}
-                    makeSlots={makeSlots}
-                  />
-                ) : null
-              }
-            >
-              {renderTile(choice, layout.cardWidth)}
-            </OverviewReorderGrip.Provider>
+            {supported ? (
+              <OverviewWidgetOrder.Provider
+                value={{ choice, index, total: choices.length, reorder }}
+              >
+                <OverviewWidgetLongPressSurface
+                  enabled={!!measuredHeights}
+                  testID={`overview-widget-card-gesture-${choice}`}
+                  onDrag={sample =>
+                    sample.phase === 'begin'
+                      ? reorder.begin(index, sample, makeSlots())
+                      : reorder.update(index, sample)
+                  }
+                >
+                  {content}
+                </OverviewWidgetLongPressSurface>
+              </OverviewWidgetOrder.Provider>
+            ) : (
+              content
+            )}
           </View>
         );
       })}
-      {reorder.preview && projected ? (
-        <View
-          ref={reorder.marker}
-          collapsable={false}
-          accessible
-          pointerEvents="none"
-          accessibilityLabel={t('overview.metricReorderPosition', {
-            position: reorder.preview.slot.slot + 1,
-            total: choices.length,
-          })}
-          testID="overview-widget-insertion-slot"
-          style={[
-            styles.placeholder,
-            {
-              start: reorder.preview.slot.x,
-              top: reorder.preview.slot.y,
-              width: reorder.preview.slot.width,
-              height: reorder.preview.slot.height,
-            },
-          ]}
-        >
-          {/* The measured slot stays the only drop and accessibility owner. */}
-          <NativeGlassBackdrop
-            roundedBoxCornerRadius={appRadii.glass}
-            testID="overview-widget-insertion-material"
-          />
-        </View>
-      ) : null}
       {reorder.failed ? (
         <AppText accessibilityRole="alert">
           {t('overview.metricSaveError')}
@@ -239,6 +216,9 @@ const styles = StyleSheet.create({
   },
   tile: { flexShrink: 0 },
   placed: { position: 'absolute' },
-  dragged: { opacity: 0.2 },
-  placeholder: { position: 'absolute' },
+  lifted: {
+    zIndex: 2,
+    borderRadius: appRadii.xl,
+    backgroundColor: appColors.surface,
+  },
 });
