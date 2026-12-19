@@ -107,7 +107,9 @@ enum AppleNativeToolTrace {
                 else { throw appleContextLimitFailure() }
                 let occupied = usage.prompt + usage.instructions + usage.tools + usage.schema + outputLimit + 256
                 let room = min(usage.capacity, analysisWindow) - occupied
-                guard room >= 0 else { throw appleContextLimitFailure() }
+                // A measured zero is a late readiness loss, not proof of a too-large request.
+                // Preserve the old terminal code outside the live owning route.
+                guard room >= 0 else { throw appleContextLimitFailure(nativeWindowUnready: usage.capacity == 0) }
                 callbackRoom = room
             }
             if diagnostic {

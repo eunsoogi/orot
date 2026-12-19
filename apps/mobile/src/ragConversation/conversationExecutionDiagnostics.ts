@@ -81,6 +81,7 @@ const outcomes = new Set<RagConversationFailureKind>([
   'provider_configuration',
   'provider_refused',
   'provider_unavailable',
+  'apple_model_not_ready',
   'provider_internal',
   'provider_answer_stalled',
   'provider_response_malformed',

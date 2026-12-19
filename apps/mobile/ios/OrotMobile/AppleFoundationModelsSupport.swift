@@ -76,8 +76,8 @@ func appleFoundationModelsNativeFailure(_ error: Error) -> NSError {
 }
 
 /// Share one closed failure without retaining SDK debug data or token counts.
-func appleContextLimitFailure() -> NSError {
-    appleFoundationModelsFailure("CONTEXT_LIMIT_EXCEEDED", "The selected Apple model context was exceeded.", nil)
+func appleContextLimitFailure(nativeWindowUnready: Bool = false) -> NSError {
+    appleFoundationModelsFailure("CONTEXT_LIMIT_EXCEEDED", "The selected Apple model context was exceeded.", nativeWindowUnready ? "modelNotReady" : nil)
 }
 
 #if canImport(FoundationModels) && !(OROT_TESTS && targetEnvironment(simulator))

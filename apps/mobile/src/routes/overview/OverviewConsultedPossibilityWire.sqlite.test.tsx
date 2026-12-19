@@ -13,16 +13,15 @@ import * as build from '../../aiFeatures/integration/consultedPossibilityBuild';
 import { localData } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { appleContextTokenCounter } from '../../providers/apple/contextTokenCounter';
-import { createAppleSelectionOption } from '../../providers/selection/options';
-import { createConversationSessions } from '../../ragConversation/conversationSessions';
 import { runRagConversationTurn } from '../../ragConversation/service';
 import { answer } from '../../ragConversation/testSupport/structuredPossibilityReportFixture';
 import {
-  calfNote,
+  consultedSparseDisplayWitness,
   consultedWireModes,
   consultedWirePhases,
-  seedConsultedCalfNote,
-  seedRichConsultedMeasurements,
+  expectConsultedCapacityOutcome,
+  consultedSeed,
+  successfulConsultedMode,
 } from './testSupport/consultedSparseFactsFixture';
 import * as owners from '../../ragConversation/routedPossibilityExperimentOwners';
 import {
@@ -31,7 +30,8 @@ import {
   consultedPossibilityWireTransport,
 } from './testSupport/consultedPossibilityWireTransport';
 import { openLocalConversationArchiveDatabase } from '../../storage/secureConversationArchiveDatabase';
-import { expectConsultedSavedResult } from './testSupport/expectConsultedSavedResult';
+import { consultedPossibilityWireSelection } from './testSupport/consultedPossibilityWireSelection';
+import * as saved from './testSupport/expectConsultedSavedResult';
 import {
   isCurrentLocalAgentMemoryDatabase,
   openLocalStorage,
@@ -46,19 +46,22 @@ jest.mock('../../storage/secureConversationArchiveDatabase', () => ({
   openLocalConversationArchiveDatabase: jest.fn(),
 }));
 
-test.each(consultedWireModes)(
+test.each([
+  ...consultedWireModes,
+  'result-with-prior',
+  'cold-native-with-prior',
+] as const)(
   'the real Overview CTA keeps the selected read and saved evidence in one scope: %s',
-  async mode => {
+  async scenario => {
+    const cold = scenario === 'cold-native-with-prior';
+    const hasPrior = cold || scenario === 'result-with-prior';
+    const mode = hasPrior ? 'result' : scenario;
     const f = await healthContextFixture(
       undefined,
       ':memory:',
       undefined,
       0,
-      mode === 'stock-rich'
-        ? seedRichConsultedMeasurements
-        : mode === 'result' || mode === 'stock-unbound-facts'
-          ? seedConsultedCalfNote
-          : undefined,
+      consultedSeed(mode),
     );
     const fallback = mode === 'stock-no-observations';
     const legacy = mode !== 'result' && !mode.startsWith('stock-');
@@ -91,114 +94,104 @@ test.each(consultedWireModes)(
       isCurrent,
       withdraw,
     } = consultedPossibilityWireTransport(mode);
-    const option = createAppleSelectionOption('available', 8192, true);
-    const { provider, modelId } = option;
-    const model = { providerId: provider.id, modelId };
-    const constructed = createConversationSessions({
-      ...sessionOptions(),
-      continuousSession: async () => ({
-        id: 'selected',
-        version: 0,
-        updatedAt: now,
-        model,
-      }),
-    });
+    const { model, selectedAi } = consultedPossibilityWireSelection(
+      cold,
+      isCurrent,
+    );
+    const constructed = saved.createConsultedWireStore(sessionOptions, model);
+    const actionCounts: number[] = [];
     const outcomes: string[] = [];
     const local = consultedPossibilityLocalEvidence(database);
     const saveConversationHistory = jest.fn(
       async () => 'cannot-save-a-shortcut',
     );
     const externalSearch = jest.fn();
-    const send = createRagConversationService({
-      selectedAi: async () => ({
-        status: 'ready',
-        ...model,
-        provider,
-        option,
-        selection: model,
-        recipient: 'on-device',
-        remoteProcessing: false,
-        onDeviceSelectionWitness: {
-          isCurrent,
-          subscribe: () => () => {},
+    const send = jest.fn(
+      createRagConversationService({
+        selectedAi,
+        consent: { authorize: async () => 'authorized' },
+        queryConsent: { authorize: async () => 'denied' },
+        externalEvidence: { search: externalSearch },
+        loadLocalData: async () => {
+          const { data } = localData([]);
+          return {
+            ...data,
+            ...local,
+            saveConversationHistory,
+            openConversationArtifactStorage: async () => storage,
+            repository: {
+              ...data.repository,
+              readRecord: f.repository.get.bind(f.repository),
+            },
+          };
+        },
+        registry: f.registry,
+        ragRunner: async (options, invocation) => {
+          expect(nativeContextTokenCounter(options.workflow.provider)).toBe(
+            appleContextTokenCounter,
+          );
+          expect(options.workflow.execution.budget).toMatchObject({
+            contextProfile: 'analysis_8k',
+            ...native,
+          });
+          actionCounts.push(options.workflow.actions?.length ?? 0);
+          const outcome = await runRagConversationTurn(options, {
+            ...invocation,
+            onProgress(event) {
+              if (
+                mode === 'stock-retired-before-read' &&
+                event.type === 'evidence_search' &&
+                event.status === 'started'
+              )
+                withdraw();
+              invocation?.onProgress?.(event);
+            },
+            onToolEvent(event) {
+              if (fallback && event.toolName !== 'local-health-context')
+                sequence.push(event.toolName);
+              if (
+                event.toolName === 'local-health-context' &&
+                event.status === 'completed'
+              ) {
+                sequence.push('read');
+                if (mode === 'stock-retired-after-read') withdraw();
+              }
+              invocation?.onToolEvent?.(event);
+            },
+          });
+          outcomes.push(
+            outcome.status === 'failure' ? outcome.kind : outcome.status,
+          );
+          return outcome;
         },
       }),
-      consent: { authorize: async () => 'authorized' },
-      queryConsent: { authorize: async () => 'denied' },
-      externalEvidence: { search: externalSearch },
-      loadLocalData: async () => {
-        const { data } = localData([]);
-        return {
-          ...data,
-          ...local,
-          saveConversationHistory,
-          openConversationArtifactStorage: async () => storage,
-          repository: {
-            ...data.repository,
-            readRecord: f.repository.get.bind(f.repository),
-          },
-        };
-      },
-      registry: f.registry,
-      ragRunner: async (options, invocation) => {
-        expect(nativeContextTokenCounter(options.workflow.provider)).toBe(
-          appleContextTokenCounter,
-        );
-        expect(options.workflow.execution.budget).toMatchObject({
-          contextProfile: 'analysis_8k',
-          ...native,
-        });
-        expect(options.workflow.actions).toHaveLength(0);
-        const outcome = await runRagConversationTurn(options, {
-          ...invocation,
-          onProgress(event) {
-            if (
-              mode === 'stock-retired-before-read' &&
-              event.type === 'evidence_search' &&
-              event.status === 'started'
-            )
-              withdraw();
-            invocation?.onProgress?.(event);
-          },
-          onToolEvent(event) {
-            if (fallback && event.toolName !== 'local-health-context')
-              sequence.push(event.toolName);
-            if (
-              event.toolName === 'local-health-context' &&
-              event.status === 'completed'
-            ) {
-              sequence.push('read');
-              if (mode === 'stock-retired-after-read') withdraw();
-            }
-            invocation?.onToolEvent?.(event);
-          },
-        });
-        outcomes.push(
-          outcome.status === 'failure' ? outcome.kind : outcome.status,
-        );
-        return outcome;
-      },
-    });
+    );
     let unmount: (() => Promise<void>) | undefined;
     try {
       await constructed.attachExisting('selected', 0, now);
+      const prior = hasPrior
+        ? await saved.seedConsultedPriorDialogue(constructed, storage, model)
+        : undefined;
       ({ unmount } = await render(<Screen store={constructed} send={send} />));
       await fireEvent.press(
         await screen.findByTestId('overview-create-possibility'),
       );
       await waitFor(() => expect(outcomes).toHaveLength(1));
+      if (cold) expect(selectedAi).toHaveBeenCalledTimes(2);
       const phases: readonly string[] = consultedWirePhases[mode];
       expect(sequence).toEqual(phases);
       diagnostic.expectStages(phases);
+      expect(actionCounts).toEqual([0]);
       if (fallback) expectEmptyScout(outcomes);
       expect(externalSearch).not.toHaveBeenCalled();
+      await expectConsultedCapacityOutcome(mode, send.mock.results[0]?.value);
       expect(retire).toHaveBeenCalledTimes(phases.includes('retire') ? 1 : 0);
       expect(cancel).toHaveBeenCalledTimes(
         mode === 'unsolicited-period' ? 1 : 0,
       );
       if (mode === 'stock-retired-before-read')
         expect(local.resolveHealthContextWindow).not.toHaveBeenCalled();
-      if (!['result', 'legacy-result', 'stock-rich'].includes(mode)) {
+      if (!successfulConsultedMode(mode)) {
         if (!legacy)
           expect(wires).toHaveLength(
             phases.filter(phase => ['scout', 'write', 'repair'].includes(phase))
@@ -216,7 +209,7 @@ test.each(consultedWireModes)(
       expect(wires.map(wire => wire.toolNames)).toEqual(
         legacy ? [[], ['local-health-context'], []] : [[]],
       );
-      expect(count).toHaveBeenCalled();
+      if (!prior) expect(count).toHaveBeenCalled();
       const wire = wires.at(-1)!;
       expect(wire.analysisContextWindow).toBe(8192);
       expect(wire.mode).toBe('structured');
@@ -226,17 +219,19 @@ test.each(consultedWireModes)(
       );
       expect(wire.prompt).toContain('72');
       expect(wire.prompt).not.toContain(f.item.evidenceId);
+      if (prior) expect(wire.prompt).not.toContain(prior.question);
       expect(saveConversationHistory).not.toHaveBeenCalled();
       await screen.findByText(
-        mode === 'result' ? calfNote : answer.observations,
+        consultedSparseDisplayWitness(mode) ?? answer.observations,
         { exact: false },
       );
-      await expectConsultedSavedResult(
+      await saved.expectConsultedSavedResult(
         database,
         storage,
         model,
         legacy,
-        mode === 'result',
+        mode,
+        prior,
       );
     } finally {
       await unmount?.();

@@ -19,6 +19,7 @@ export type Stage =
   | 'report_query_other'
   | ConversationHistoryStage
   | 'conversation_model_preflight'
+  | 'overview_apple_context_readiness'
   | 'conversation_history_preflight'
   | 'conversation_dispatch'
   | 'conversation_request_write_wait'

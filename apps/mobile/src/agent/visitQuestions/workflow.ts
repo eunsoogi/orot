@@ -178,7 +178,7 @@ export async function runVisitQuestionWorkflow(input: {
     context: input.prepared.appointmentContext,
     task: overview.task(
       visitQuestionPromptFor(
-        createVisitQuestionTaskResponder(),
+        createVisitQuestionTaskResponder(aliases.originalOf),
         budget,
         resolution.provider.capabilities,
         item => periodContent.get(item.evidenceId) === item.content,
@@ -238,6 +238,7 @@ export async function runVisitQuestionWorkflow(input: {
         result,
         aliases,
         prepared: input.prepared,
+        presetRequest: input.directOverview ? input.request : undefined,
       }))
     );
   } catch (error) {

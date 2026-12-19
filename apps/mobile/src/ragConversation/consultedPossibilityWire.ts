@@ -10,6 +10,7 @@ import { ownedConsultedWriterGuidance } from './ownedConsultedWriterGuidance';
 import {
   requestsFreshConsultedPossibility,
   requestsRoutedPossibilityReport,
+  stripOwnedPossibilitySectionLabel,
 } from './structuredPossibilityReport';
 import type { RoutedPossibilityTaskVersion } from './routedPossibilityVersions';
 import { usesConsultedPossibilityResult } from './routedPossibilityExperimentOwners';
@@ -235,7 +236,11 @@ export function consultedPossibilityGuide(
           !field.trim()
         )
           return;
-        answer[name] = field;
+        // The stock section title is presentation, not source or model prose.
+        // Leave unexpected, repeated or internal headings to the original guard.
+        answer[name] = ownedFirstRead
+          ? stripOwnedPossibilitySectionLabel(name, field)
+          : field;
       }
       return { answerKind: 'grounded', answer };
     },

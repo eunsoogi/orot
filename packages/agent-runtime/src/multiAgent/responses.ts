@@ -16,6 +16,7 @@ import type { WorkflowState } from './state';
 import { decodeTaskResponse } from './taskResponseDecoding';
 import { missingNativeEvidenceKind } from './nativeEvidenceRequirements';
 import { isEvidenceIndependentResult } from './evidenceIndependentResult';
+import { omitsAuditedCitationEnvelopeEcho } from './auditedLocalStagedCompletion';
 export async function consumeResponderResponse<TResult>(
   context: RuntimeContext<TResult>,
   state: WorkflowState,
@@ -60,6 +61,8 @@ export async function consumeResponderResponse<TResult>(
         if (instruction?.trim()) {
           // The same one-shot correction path rechecks budget, freshness and final validation.
           context.responseCorrectionInstruction = instruction.trim();
+          if (omitsAuditedCitationEnvelopeEcho(context, input, reason))
+            context.responseCorrectionOmitRejectedResponse = true;
           return completeState();
         }
       } catch {}

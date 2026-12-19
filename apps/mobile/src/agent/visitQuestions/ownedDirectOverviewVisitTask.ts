@@ -75,7 +75,9 @@ export function ownedDirectOverviewVisitTask(
     !consentScope.dataCategories.includes('meal_records');
   return withAuditedLocalStagedCompletion(task, {
     provider,
-    ...(generalOverview ? { attemptFromOwnedInitialSeed: true } : {}),
+    ...(generalOverview
+      ? { attemptFromOwnedInitialSeed: true, omitMalformedCitationEcho: true }
+      : {}),
     hasSufficientEvidence,
     provesKnownRead: current =>
       !signal.aborted &&

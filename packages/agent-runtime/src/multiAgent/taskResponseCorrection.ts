@@ -52,6 +52,8 @@ export async function runTaskCorrection<TResult>(
     canceled(context);
     return { ...completeState(), modelCalls: state.modelCalls };
   }
+  if (correctionRequest.status === 'context_admission_unavailable')
+    return { ...finishUnavailableNativeCount(context), modelCalls: state.modelCalls };
   if (correctionRequest.status === 'budget_exceeded') {
     stop(context, 'The model request exceeded the payload limit.', 'budget_exceeded');
     return { ...completeState(), modelCalls: state.modelCalls };
@@ -125,6 +127,19 @@ export async function runTaskCorrection<TResult>(
     )),
     modelCalls: correctionState.modelCalls,
   };
+}
+
+/** A failed preflight does not authorize a model call or imply a measured overage. */
+export function finishUnavailableNativeCount<TResult>(context: RuntimeContext<TResult>) {
+  if (context.signal.aborted || context.timedOut()) canceled(context);
+  else {
+    context.outcome = {
+      status: 'unavailable',
+      reason: 'The native context count could not be verified.',
+      providerErrorCode: 'provider_unavailable',
+    };
+  }
+  return completeState();
 }
 
 /** Maps local budget and provider failures without exposing request or evidence content. */
