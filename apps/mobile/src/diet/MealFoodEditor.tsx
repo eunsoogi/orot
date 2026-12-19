@@ -183,14 +183,16 @@ export function MealFoodEditor({
           >
             {searchOpen ? (
               <DietEditorEdgeScrollView
+                automaticallyAdjustContentInsets={false}
                 automaticallyAdjustKeyboardInsets
+                contentInsetAdjustmentBehavior="never"
                 keyboardShouldPersistTaps="handled"
                 style={[
                   styles.screen,
                   styles.searchScreen,
                   panel && styles.hidden,
                 ]}
-                contentContainerStyle={styles.sheet}
+                contentContainerStyle={[styles.sheet, styles.searchContent]}
                 testID="diet-food-search-screen"
               >
                 {error && !panel ? (

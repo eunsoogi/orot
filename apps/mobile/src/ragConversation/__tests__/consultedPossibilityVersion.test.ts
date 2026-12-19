@@ -1,4 +1,5 @@
 import {
+  chooseExplicitPossibilityVersion,
   routedOverviewConsultedVersion,
   routedOverviewDirectVersion,
   routedOverviewOwnedReadVersion,
@@ -74,28 +75,32 @@ const descriptor = (
     },
   }) satisfies ConversationColdResumeDescriptor;
 
-test('only the exact owner binds one opted invocation; shipped defaults and underlying structured history remain unchanged', () => {
+test('only the exact owner binds a consulted invocation; fresh unowned reports use evidence-only alias correction', () => {
   const run = optInStagedConsultedPossibility(fixture().options);
-  expect(freshRoutedPossibilityVersion('82', { ...run })).toBe('91');
+  expect(freshRoutedPossibilityVersion('82', { ...run })).toBe(
+    '82-alias-correction',
+  );
   expect(freshRoutedPossibilityVersion('82', run)).toBe(
     routedStagedConsultedVersion,
   );
-  expect(freshRoutedPossibilityVersion('82', run)).toBe('91');
-  expect(freshRoutedPossibilityVersion('80')).toBe('90');
+  expect(freshRoutedPossibilityVersion('82', run)).toBe('82-alias-correction');
+  expect(freshRoutedPossibilityVersion('80')).toBe('80-alias-correction');
   expect(freshRoutedPossibilityVersion('83')).toBe('92');
   const correction = optInRoutedPossibilityAliasCorrection(fixture().options);
-  expect(freshRoutedPossibilityVersion('80', { ...correction })).toBe('90');
-  expect(freshRoutedPossibilityVersion('80', correction)).toBe(
+  expect(
+    chooseExplicitPossibilityVersion('80', { ...correction }),
+  ).toBeUndefined();
+  expect(chooseExplicitPossibilityVersion('80', correction)).toBe(
     '80-alias-correction',
   );
-  expect(freshRoutedPossibilityVersion('80', correction)).toBe('90');
+  expect(chooseExplicitPossibilityVersion('80', correction)).toBeUndefined();
   const two = optInRoutedPossibilityAliasCorrection(
     optInStagedConsultedPossibility(fixture().options),
   );
   expect(freshRoutedPossibilityVersion('82', two)).toBe(
     routedStagedConsultedVersion,
   );
-  expect(freshRoutedPossibilityVersion('82', two)).toBe('91');
+  expect(freshRoutedPossibilityVersion('82', two)).toBe('82-alias-correction');
 });
 
 test.each([
