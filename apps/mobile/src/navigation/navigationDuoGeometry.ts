@@ -63,7 +63,12 @@ export function navigationPageActionPlacement(
   placement: 'bottom' | 'right',
   floatWithoutRail: 'portrait-only' | 'all' = 'portrait-only',
 ) {
-  if (!geometry || geometry.hingeObservationPending) return 'contextual';
+  if (
+    !geometry ||
+    geometry.hingeObservationPending ||
+    occupiedAttachedNavigationEdge(geometry)
+  )
+    return 'contextual';
   if (navigationActionPlacement(geometry) === 'header') return 'header';
   const { width, height } = geometry.windowBounds;
   return placement === 'bottom' &&
@@ -159,6 +164,16 @@ export function occupiedAttachedShortNavigationEdge(
   geometry: NavigationGeometrySnapshot,
 ) {
   const frame = geometry.navigationFrame;
+  return frame && frame.height <= frame.width
+    ? occupiedAttachedNavigationEdge(geometry)
+    : undefined;
+}
+
+/** This proves physical occupancy, not a new side-action owner. */
+export function occupiedAttachedNavigationEdge(
+  geometry: NavigationGeometrySnapshot,
+) {
+  const frame = geometry.navigationFrame;
   const viewport = geometry.viewportBounds;
   if (
     !geometry.reservedRegionsSupported ||
@@ -166,7 +181,6 @@ export function occupiedAttachedShortNavigationEdge(
     !geometry.attachedRailReceipt ||
     !frame ||
     !viewport ||
-    frame.height > frame.width ||
     geometry.navigationWidth !== frame.width ||
     !encloses(geometry.windowBounds, frame) ||
     !encloses(viewport, frame)

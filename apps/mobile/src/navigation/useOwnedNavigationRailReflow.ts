@@ -12,7 +12,16 @@ import {
   isRestoringSidebarFromKeyboard,
   isRetainedSidebarContraction,
   isSameOrKeyboardClippedRailViewport,
+  isUnchangedAttachedTallRail,
+  sameOptionalFrame,
 } from './retainedSidebarContraction';
+
+type LiveRoot = {
+  routeOwner: string;
+  epoch: number;
+  railRevision: number;
+  readAttachedRailRevision(): number;
+};
 
 type RootRailOwner = {
   reading: NavigationGeometrySnapshot;
@@ -21,6 +30,7 @@ type RootRailOwner = {
   compact: boolean;
   viewport?: NavigationGeometryRect | null;
   contraction?: NavigationGeometrySnapshot;
+  liveRoot?: LiveRoot;
 };
 
 type Reading = {
@@ -30,6 +40,7 @@ type Reading = {
   viewportBounds?: NavigationGeometryRect | null;
   windowID?: string;
   keepsPendingLayout: boolean;
+  liveRoot?: LiveRoot;
 };
 
 /** The owner ledger is local to the mounted route viewport. Its temporary
@@ -41,6 +52,7 @@ export function useOwnedNavigationRailReflow({
   viewportBounds,
   windowID,
   keepsPendingLayout,
+  liveRoot,
 }: Reading) {
   const settled = useRef<RootRailOwner | null>(null);
   const last = settled.current;
@@ -70,6 +82,27 @@ export function useOwnedNavigationRailReflow({
       viewportBounds,
       owner.contraction,
     );
+  const stableTallRail = useMemo(
+    () =>
+      owner?.liveRoot &&
+      liveRoot &&
+      owner.liveRoot.routeOwner === liveRoot.routeOwner &&
+      owner.liveRoot.epoch === liveRoot.epoch &&
+      owner.liveRoot.railRevision === liveRoot.railRevision &&
+      geometry &&
+      sameOptionalFrame(owner.viewport, viewportBounds) &&
+      isUnchangedAttachedTallRail(owner.reading, geometry)
+        ? {
+            ...owner.layout,
+            retainedRailActivation: {
+              revision: liveRoot.railRevision,
+              current: () =>
+                liveRoot.readAttachedRailRevision() === liveRoot.railRevision,
+            },
+          }
+        : undefined,
+    [geometry, liveRoot, owner, viewportBounds],
+  );
   const retained = contraction || restoring ? owner : null;
   const reflow = useMemo(() => {
     if (!retained || !geometry) return;
@@ -94,24 +127,41 @@ export function useOwnedNavigationRailReflow({
         layout,
         compact,
         viewport: viewportBounds,
+        liveRoot,
       };
-    else if (contraction && owner && geometry) {
+    else if (stableTallRail) {
+      // Only the unchanged local root view keeps its established layout.
+      // Do not renew the admission from this conflicting hinge reading.
+      return;
+    } else if (contraction && owner && geometry) {
       // Preserve the last positively admitted short contour across an
       // intervening frame omission; native can re-send it on dismissal.
       if (geometry.navigationFrame || !owner.contraction?.navigationFrame)
-        settled.current = { ...owner, contraction: geometry };
-    } else if (!owner || (!restoring && !keepsPendingLayout))
+        settled.current = {
+          ...owner,
+          contraction: geometry,
+          liveRoot: undefined,
+        };
+      else if (owner.liveRoot)
+        settled.current = { ...owner, liveRoot: undefined };
+    } else if (!owner || (!restoring && !keepsPendingLayout)) {
       settled.current = null;
+    } else if (owner.liveRoot) {
+      // Pending/keyboard display continuity must not revive tall admission.
+      settled.current = { ...owner, liveRoot: undefined };
+    }
   }, [
     compact,
     contraction,
     geometry,
     keepsPendingLayout,
     layout,
+    liveRoot,
     owner,
     restoring,
+    stableTallRail,
     viewportBounds,
     windowID,
   ]);
-  return reflow;
+  return stableTallRail ?? reflow;
 }

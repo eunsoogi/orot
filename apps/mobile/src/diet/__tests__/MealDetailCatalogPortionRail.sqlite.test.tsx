@@ -21,6 +21,7 @@ test.each(cases)(
     const geometry = {
       ...base,
       navigationSide: side,
+      navigationWidth: 48,
       attachedRailReceipt: '788359e3-eaaa-44b6-adf2-343a921ea405',
       windowObservationID: '22135554-b7a8-499c-8591-b104fa3aa328',
       navigationFrame: {
@@ -72,12 +73,28 @@ test.each(cases)(
       );
       await fireEvent.changeText(amount(), '275');
       if (_name === 'expanded') {
-        // This viewport excludes the observed right rail, rather than only
-        // reducing the space available to its buttons.
+        // A partial clip still intersects the real contour; it is not a
+        // compact admission. No fabricated Top or duplicate Save can appear.
         await measurePortion({
           ...geometry,
           viewportBounds: { ...base.windowBounds, width: width - 40 },
         });
+        expect(
+          screen.queryByTestId('floating-modal-action-overlay'),
+        ).toBeNull();
+        const visibleSave = screen.queryAllByRole('button', { name: '저장' });
+        expect(visibleSave.length).toBeLessThanOrEqual(1);
+        // A viewport clear of the contour only admits compact after its
+        // own attached measurement, even for a preserving opening.
+        const disjoint = {
+          ...geometry,
+          viewportBounds: { ...base.windowBounds, width: width - 72 },
+        };
+        await measurePortion({ ...disjoint, attachedRailReceipt: undefined });
+        expect(
+          screen.queryByTestId('floating-modal-action-overlay'),
+        ).toBeNull();
+        await measurePortion(disjoint);
         expect(
           screen.queryByTestId('diet-food-editor-back-surface'),
         ).toBeNull();

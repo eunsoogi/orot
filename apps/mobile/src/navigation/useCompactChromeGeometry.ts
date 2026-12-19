@@ -166,7 +166,9 @@ export function useCompactChromeGeometry(
       directCount: compactPageOwner ? directCount : null,
       commit,
       hideBack: Boolean(
-        compact && navigationActionPlacement(geometry) === 'header',
+        compact &&
+        !(layout.placement === 'right' && layout.physicalRail) &&
+        navigationActionPlacement(geometry) === 'header',
       ),
     },
     frame: {

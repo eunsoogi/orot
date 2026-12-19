@@ -9,11 +9,13 @@ export function useNativeRailDispatch(
   measured: boolean,
 ) {
   const id = useId();
-  const { epoch, isCurrent } = useContext(NavigationWindowActionAttachment);
+  const { epoch, isCurrent, retainedRailActivation } = useContext(
+    NavigationWindowActionAttachment,
+  );
   const wasMeasured = useRef(measured);
   const [presentationEpoch, setPresentationEpoch] = useState(0);
   const actionOwner = measured
-    ? `${id}:${epoch}:${presentationEpoch}`
+    ? `${id}:${epoch}:${presentationEpoch}${retainedRailActivation ? ':' + retainedRailActivation.revision : ''}`
     : undefined;
   const committed = useRef<{
     actionOwner?: string;

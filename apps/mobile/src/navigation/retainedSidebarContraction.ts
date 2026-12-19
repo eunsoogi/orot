@@ -5,6 +5,10 @@ import type {
 } from './navigationGeometry';
 import { pendingAttachedRail } from './pendingAttachedRail';
 import { sameFrame } from './navigationViewportMeasurement';
+import {
+  occupiedAttachedNavigationEdge,
+  observedNavigationSide,
+} from './navigationDuoGeometry';
 
 /** A compact More host may stop reporting a frame, or UIKit may issue a new
  * receipt for a single control. The caller separately checks live UIWindow ownership. */
@@ -113,5 +117,72 @@ export function isSameOrKeyboardClippedRailViewport(
     keyboard !== undefined &&
     after.height < before.height &&
     Math.abs(origin + after.y + after.height - keyboard.y) <= 1
+  );
+}
+
+/** The old mounted view must still report exactly its own tall footprint.
+ * A conflicting hinge reading does not reclassify the device or admit a new rail. */
+export function isUnchangedAttachedTallRail(
+  previous: NavigationGeometrySnapshot,
+  current: NavigationGeometrySnapshot,
+): boolean {
+  return (
+    previous.hasHinge === true &&
+    current.hasHinge === false &&
+    sameAttachedTallRailFootprint(previous, current)
+  );
+}
+
+/** Exact physical equivalence for a live receipt, independent of hinge identity. */
+export function sameAttachedTallRailFootprint(
+  previous: NavigationGeometrySnapshot,
+  current: NavigationGeometrySnapshot,
+): boolean {
+  const side = observedNavigationSide(current);
+  const footprint = observedNavigationSide(previous);
+  return Boolean(
+    !previous.dockedKeyboardFrame &&
+    !current.dockedKeyboardFrame &&
+    side &&
+    side === footprint &&
+    occupiedAttachedNavigationEdge(current) === side &&
+    previous.attachedRailReceipt === current.attachedRailReceipt &&
+    previous.navigationFrame &&
+    current.navigationFrame &&
+    sameFrame(previous.navigationFrame, current.navigationFrame) &&
+    sameFrame(previous.windowBounds, current.windowBounds) &&
+    previous.viewportBounds &&
+    current.viewportBounds &&
+    sameFrame(previous.viewportBounds, current.viewportBounds) &&
+    sameFrame(previous.safeAreaFrame, current.safeAreaFrame) &&
+    sameOptionalFrame(previous.systemTopBarFrame, current.systemTopBarFrame) &&
+    previous.usableRegions.length === current.usableRegions.length &&
+    previous.usableRegions.every((region, index) =>
+      sameFrame(region, current.usableRegions[index]),
+    ) &&
+    previous.reservedRegions.length === current.reservedRegions.length &&
+    previous.reservedRegions.every((region, index) => {
+      const next = current.reservedRegions[index];
+      return (
+        region.id === next.id &&
+        region.kind === next.kind &&
+        region.isActive === next.isActive &&
+        sameFrame(region.frame, next.frame) &&
+        region.margins.top === next.margins.top &&
+        region.margins.right === next.margins.right &&
+        region.margins.bottom === next.margins.bottom &&
+        region.margins.left === next.margins.left
+      );
+    }),
+  );
+}
+
+export function sameOptionalFrame(
+  previous: NavigationGeometryRect | null | undefined,
+  current: NavigationGeometryRect | null | undefined,
+): boolean {
+  return (
+    previous === current ||
+    Boolean(previous && current && sameFrame(previous, current))
   );
 }

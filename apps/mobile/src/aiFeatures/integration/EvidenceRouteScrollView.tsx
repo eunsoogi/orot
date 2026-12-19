@@ -83,9 +83,9 @@ export function EvidenceRouteScrollView({
               measure.layout();
               props.onLayout?.(event);
             },
-            onContentSizeChange: (width: number, height: number) => {
+            onContentSizeChange: (contentWidth: number, height: number) => {
               measure.layout();
-              props.onContentSizeChange?.(width, height);
+              props.onContentSizeChange?.(contentWidth, height);
             },
             onScroll: (
               event: Parameters<NonNullable<ScrollViewProps['onScroll']>>[0],

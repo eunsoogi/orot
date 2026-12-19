@@ -1,4 +1,5 @@
 import { createContext } from 'react';
+import type { RetainedRailActivation } from './NavigationWindowActionAttachment';
 import { appSpacing } from '../layout/appSpacing';
 import { rootTabItems } from './rootTabs';
 import {
@@ -12,7 +13,6 @@ import {
   navigationDuoDivisions,
   observedNavigationSide,
 } from './navigationDuoGeometry';
-
 export const NAVIGATION_ROOT_RAIL_WIDTH = 48;
 export const NAVIGATION_ROOT_RAIL_GUTTER = 12;
 /** Compact decoration only; native safe areas and occlusions remain fully reserved. */
@@ -71,6 +71,7 @@ export interface RightNavigationRootLayout {
   readonly railSide?: 'left' | 'right';
   /** Measured in the currently attached native window; capacity never revokes ownership. */
   readonly physicalRail?: true;
+  readonly retainedRailActivation?: RetainedRailActivation;
   /** The exact unresolved reading in an active, still-attached viewport. */
   readonly heldModalPresenter?: NavigationGeometrySnapshot;
   readonly reservedLeftWidth?: number;

@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useContext, useMemo } from 'react';
 import { observedNavigationSide } from './navigationDuoGeometry';
 import { useNavigationWindowObservation } from './NavigationGeometryProvider';
 import { keyboardOutsideNavigationRail } from './keyboardOutsideNavigationRail';
@@ -14,6 +14,7 @@ import {
 } from './navigationRootLayout';
 import { useRetainedAttachedRail } from './useRetainedAttachedRail';
 import { useOwnedNavigationRailReflow } from './useOwnedNavigationRailReflow';
+import { NavigationWindowActionAttachment } from './NavigationWindowActionAttachment';
 
 const paintedRailReadings = new WeakMap<
   NavigationRootLayout,
@@ -36,9 +37,15 @@ export function useNavigationViewportRailLayout(
   active: boolean,
   compact: boolean,
   viewportBounds: NavigationGeometryRect | undefined | null,
+  routeOwner?: string,
 ) {
-  const { readingWindowID, attachedWindowID } =
-    useNavigationWindowObservation();
+  const {
+    readingWindowID,
+    attachedWindowID,
+    isReadingCurrent,
+    readAttachedRailRevision,
+  } = useNavigationWindowObservation();
+  const { epoch, isCurrent } = useContext(NavigationWindowActionAttachment);
   const ownReading = Boolean(
     active && readingWindowID && attachedWindowID === readingWindowID,
   );
@@ -88,12 +95,30 @@ export function useNavigationViewportRailLayout(
       );
     },
   );
+  const liveRoute =
+    routeOwner && ownReading && isCurrent(epoch) && isReadingCurrent(geometry)
+      ? routeOwner
+      : undefined;
+  const railRevision = readAttachedRailRevision?.();
+  const liveRoot = useMemo(
+    () =>
+      liveRoute && railRevision !== undefined && readAttachedRailRevision
+        ? {
+            routeOwner: liveRoute,
+            epoch,
+            railRevision,
+            readAttachedRailRevision,
+          }
+        : undefined,
+    [epoch, liveRoute, railRevision, readAttachedRailRevision],
+  );
   const reflow = useOwnedNavigationRailReflow({
     geometry,
     layout,
     compact,
     viewportBounds,
     windowID: ownReading ? readingWindowID : undefined,
+    liveRoot,
     keepsPendingLayout: Boolean(held),
   });
   const placement =

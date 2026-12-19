@@ -6,6 +6,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react-native';
 import { StyleSheet } from 'react-native';
 import { NavigationActionBar } from '../../navigation/NavigationActionBar';
@@ -187,7 +188,43 @@ test.each(sides)(
 
       await fireEvent.press(screen.getByTestId('diet-meal-food-search'));
       await screen.findByTestId('diet-food-search-input');
-      await fireEvent.press(screen.getByTestId('diet-food-search-close'));
+      const search = within(screen.getByTestId('diet-food-search-sheet'));
+      expect(search.queryByTestId('diet-food-search-close')).toBeNull();
+      const childWindow = geometry.windowBounds;
+      await fireEvent(
+        search.getByTestId('diet-food-search-surface-stage'),
+        'layout',
+        { nativeEvent: { layout: childWindow } },
+      );
+      await fireEvent(
+        search.getByTestId('navigation-window-geometry-sensor', {
+          includeHiddenElements: true,
+        }),
+        'geometryChange',
+        {
+          nativeEvent: {
+            ...geometry,
+            viewportBounds: childWindow,
+            safeAreaInsets: {
+              ...geometry.safeAreaInsets,
+              left: side === 'left' ? 84 : 0,
+            },
+            windowObservationID: '6ad18257-fd04-497f-8edf-47d5400a6898',
+            attachedRailReceipt: 'e162e5cf-8d0e-4fd5-bdde-4034ff707453',
+            navigationFrame: {
+              x: side === 'left' ? 0 : childWindow.width - 64,
+              y: 48,
+              width: nativeRailWidth,
+              height: childWindow.height - 96,
+            },
+          },
+        },
+      );
+      expect(search.getByTestId('diet-food-search-close-surface')).toHaveProp(
+        'layoutMode',
+        side,
+      );
+      await fireEvent.press(search.getByTestId('diet-food-search-close'));
       expect(screen.queryByTestId('diet-food-search-input')).toBeNull();
       assertRail();
       expect(

@@ -11,6 +11,7 @@ import { FloatingSettingsInsetContext } from '../layout/floatingSettingsInset';
 import { NavigationOcclusionContext } from './useNavigationContentInset';
 import { useNavigationGeometry } from './NavigationGeometryProvider';
 import { NavigationRootLayoutContext } from './navigationRootLayout';
+import { RetainedRootRailActionAttachment } from './NavigationWindowActionAttachment';
 import { useNavigationViewportRailLayout } from './useNavigationViewportRailLayout';
 import { ViewportRailKeyboardClear } from './useRetainedAttachedRail';
 import {
@@ -65,6 +66,7 @@ export function NavigationViewport({
     active,
     Boolean(compact),
     viewportBounds,
+    compact?.headerOwner,
   );
   const sharedFrame = useMemo(
     () =>
@@ -212,7 +214,15 @@ export function NavigationViewport({
               >
                 <NavigationOverlayLayoutContext.Provider value={actionFrame}>
                   <ViewportRailKeyboardClear.Provider value={keyboardClear}>
-                    {actionBar}
+                    <RetainedRootRailActionAttachment
+                      validate={
+                        layout.placement === 'right'
+                          ? layout.retainedRailActivation
+                          : undefined
+                      }
+                    >
+                      {actionBar}
+                    </RetainedRootRailActionAttachment>
                   </ViewportRailKeyboardClear.Provider>
                 </NavigationOverlayLayoutContext.Provider>
               </View>

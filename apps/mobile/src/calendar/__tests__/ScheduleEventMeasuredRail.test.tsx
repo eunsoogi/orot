@@ -37,6 +37,7 @@ test('a measured schedule preview keeps one accessible close on a proven axis an
     navigationSide: 'right',
     navigationFrame: { x: 816, y: 42, width: 48, height: 670 },
     attachedRailReceipt: receipt,
+    windowObservationID: 'f781484f-6915-48ee-8cfb-d21e52f9a24d',
   };
   const closeRail = () =>
     screen.getByTestId('schedule-event-sheet-close-surface');
@@ -55,11 +56,22 @@ test('a measured schedule preview keeps one accessible close on a proven axis an
   await measure({
     ...geometry,
     hingeObservationPending: true,
+    navigationSide: undefined,
+    navigationFrame: undefined,
+    attachedRailReceipt: undefined,
     safeAreaInsets: { ...geometry.safeAreaInsets, top: 48 },
   });
   expect(screen.queryByTestId('schedule-event-sheet-close-surface')).toBeNull();
-  await fireEvent.press(screen.getByTestId('schedule-event-sheet-close'));
+  expect(screen.queryByTestId('schedule-event-sheet-close')).toBeNull();
+  await fireEvent(screen.getByTestId('schedule-event-sheet'), 'requestClose');
   expect(close).toHaveBeenCalledTimes(2);
+  await measure({
+    ...modalGeometry('compact'),
+    windowObservationID: geometry.windowObservationID,
+  });
+  expect(screen.getAllByTestId('schedule-event-sheet-close')).toHaveLength(1);
+  await fireEvent.press(screen.getByTestId('schedule-event-sheet-close'));
+  expect(close).toHaveBeenCalledTimes(3);
 });
 
 test('fullscreen agenda shares the existing heading with floating Close if the preview itself has no rail', async () => {

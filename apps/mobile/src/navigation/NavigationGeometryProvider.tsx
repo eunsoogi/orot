@@ -23,6 +23,7 @@ import {
 } from './navigationGeometry';
 import { observeNavigationTest } from './navigationTestObservation';
 import { isAttachedRailReceipt } from './pendingAttachedRail';
+import { sameAttachedTallRailFootprint } from './retainedSidebarContraction';
 import { NavigationWindowActionAttachment } from './NavigationWindowActionAttachment';
 
 type NavigationGeometryReading =
@@ -50,6 +51,7 @@ type NavigationWindowObservation = {
   readonly isReadingCurrent: (
     reading: NavigationGeometrySnapshot | null,
   ) => boolean;
+  readonly readAttachedRailRevision?: () => number;
 };
 const NavigationGeometryContext = createContext<NavigationWindowObservation>({
   geometry: null,
@@ -71,6 +73,11 @@ export function NavigationGeometryProvider({
   );
   // A queued fixed-control activation cannot reuse the previous visible fit.
   const liveReading = useRef<NavigationGeometrySnapshot | null>(null);
+  const attachedRailRevision = useRef(0);
+  const readAttachedRailRevision = useCallback(
+    () => attachedRailRevision.current,
+    [],
+  );
   const isReadingCurrent = useCallback(
     (reading: NavigationGeometrySnapshot | null) =>
       liveReading.current === reading,
@@ -78,7 +85,12 @@ export function NavigationGeometryProvider({
   );
   const [observation, setObservation] = useState<
     NavigationWindowObservation & { readonly attachmentEpoch: number }
-  >({ geometry: null, attachmentEpoch: 0, isReadingCurrent });
+  >({
+    geometry: null,
+    attachmentEpoch: 0,
+    isReadingCurrent,
+    readAttachedRailRevision,
+  });
   const { geometry, attachmentEpoch: committedEpoch } = observation;
   const actionAttachment = useMemo(
     () => ({ epoch: committedEpoch, isCurrent: isAttachmentCurrent }),
@@ -92,6 +104,7 @@ export function NavigationGeometryProvider({
         const nextEpoch = epoch + 1;
         attachment.current = { epoch: nextEpoch };
         liveReading.current = null;
+        attachedRailRevision.current += 1;
         // Retire attachment proof without resetting the displayed geometry.
         setObservation(current => ({
           ...current,
@@ -103,12 +116,23 @@ export function NavigationGeometryProvider({
       }
       const { windowObservationID, ...payload } = nativeEvent;
       const snapshot = createNavigationGeometrySnapshot(payload);
-      liveReading.current = snapshot;
       const windowID =
         snapshot && isAttachedRailReceipt(windowObservationID)
           ? windowObservationID
           : undefined;
-      if (windowID && attachment.current.windowID !== windowID) {
+      const attachedWindowID = attachment.current.windowID;
+      const previous = liveReading.current;
+      // Equivalent paint cannot renew a retained action without a current window identity.
+      if (
+        !windowID ||
+        windowID !== attachedWindowID ||
+        !previous ||
+        !snapshot ||
+        !sameAttachedTallRailFootprint(previous, snapshot)
+      )
+        attachedRailRevision.current += 1;
+      liveReading.current = snapshot;
+      if (windowID && attachedWindowID !== windowID) {
         attachment.current = { windowID, epoch: attachment.current.epoch + 1 };
       }
       const attachmentEpoch = attachment.current.epoch;

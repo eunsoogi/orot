@@ -73,12 +73,22 @@ test.each(['left', 'right'] as const)(
     expect(close).not.toHaveBeenCalled();
     await fireEvent.press(expectCloseOutsideZoom(side));
     expect(close).toHaveBeenCalledTimes(1);
+    const changedWindow = { ...base.windowBounds, width: 760, height: 880 };
     await emit({
       ...pending,
-      windowBounds: { ...base.windowBounds, width: 760, height: 880 },
+      windowBounds: changedWindow,
+      viewportBounds: changedWindow,
+      navigationFrame: undefined,
+      navigationSide: undefined,
+      attachedRailReceipt: undefined,
     });
-    expect(screen.getAllByRole('button')).toHaveLength(1);
+    expect(screen.queryAllByRole('button')).toHaveLength(0);
     expect(screen.queryByTestId(key + '-close-surface')).toBeNull();
+    await fireEvent(screen.getByTestId(key + '-stage'), 'accessibilityEscape');
+    expect(close).toHaveBeenCalledTimes(2);
+    await emit(modalGeometry('compact'));
+    await fireEvent.press(expectCloseOutsideZoom('top'));
+    expect(close).toHaveBeenCalledTimes(3);
   },
 );
 

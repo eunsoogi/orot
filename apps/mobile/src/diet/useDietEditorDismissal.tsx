@@ -45,6 +45,7 @@ export function useDietEditorDismissal({
     close,
     preserving,
     disabled,
+    true,
   );
   const railCanClose =
     rail &&

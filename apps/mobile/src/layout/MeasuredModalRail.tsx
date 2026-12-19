@@ -24,12 +24,12 @@ import {
 import {
   navigationPageActionPlacement,
   occupiedAttachedShortNavigationEdge,
-  observedNavigationSide,
 } from '../navigation/navigationDuoGeometry';
 import { NavigationWindowActionAttachment } from '../navigation/NavigationWindowActionAttachment';
 import { useRetainedMeasuredModalRail } from './useRetainedMeasuredModalRail';
 import { ModalGlassCloseAction } from './ModalGlassCloseAction';
 import { useMeasuredFullscreenActionLane } from './useMeasuredFullscreenActionLane';
+import { admitContainedModalClose } from './measuredModalCompactAdmission';
 import {
   measuredModalStyle,
   usePreserveMeasuredModalPresenter,
@@ -121,6 +121,7 @@ export function useOwnedModalCompactClose(
   close: () => void,
   owner: CompactModalOwner,
   disabled = false,
+  allowProvenContainment = false,
 ) {
   const presentation = owner === true ? lateral : owner || ordinary;
   const lane = useMeasuredFullscreenActionLane({
@@ -129,35 +130,14 @@ export function useOwnedModalCompactClose(
     action: close,
     disabled,
   });
-  const { geometry, isReadingCurrent, presentationDetached } =
-    useNavigationWindowObservation();
+  const observation = useNavigationWindowObservation();
+  const { geometry, isReadingCurrent } = observation;
   const { epoch, isCurrent } = useContext(NavigationWindowActionAttachment);
-  // A real contained reading can use the existing compact affordance even
-  // if the outer window has a rail. A lost reading cannot substitute one
-  // after this modal has already established a lateral presentation.
-  const viewport = geometry?.viewportBounds;
-  const contour = geometry?.navigationFrame;
-  const lateralAxis =
-    geometry &&
-    (observedNavigationSide(geometry) ??
-      occupiedAttachedShortNavigationEdge(geometry));
-  const excludesRail =
-    !lateralAxis ||
-    (viewport &&
-      contour &&
-      (viewport.x >= contour.x + contour.width ||
-        viewport.x + viewport.width <= contour.x));
-  const contained =
-    !owner &&
-    excludesRail &&
-    geometry &&
-    viewport &&
-    !geometry.hingeObservationPending &&
-    !presentationDetached &&
-    viewport.width + 1 < geometry.windowBounds.width &&
-    viewport.x >= geometry.windowBounds.x - 1 &&
-    viewport.x + viewport.width <=
-      geometry.windowBounds.x + geometry.windowBounds.width + 1;
+  const contained = admitContainedModalClose(
+    observation,
+    Boolean(owner),
+    allowProvenContainment,
+  );
   const show = unobstructed && (lane.showCompact || Boolean(contained));
   const active = useRef<(() => boolean) | null>(null);
   const canActivate = () =>
@@ -175,7 +155,7 @@ export function useOwnedModalCompactClose(
     canActivate,
     activate() {
       if (!canActivate()) return;
-      if (!owner) return close();
+      if (!owner || contained) return close();
       lane.activateCompact();
     },
   };
