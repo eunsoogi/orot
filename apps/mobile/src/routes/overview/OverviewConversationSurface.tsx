@@ -1,3 +1,4 @@
+import { ConversationLocalFileSources } from '../../ragConversation/ConversationLocalFileSources';
 import { useContext, useState, type ReactNode } from 'react';
 import {
   OverviewAnalysisProgress,
@@ -136,8 +137,28 @@ export function OverviewConversationSurface({
     bodyViewport !== undefined &&
     measured?.replyKey === replyKey &&
     measured.height > bodyViewport + 1;
-  const floating = reply && !inReadingFlow;
+  const source = reply?.type === 'final' ? reply.fileSource : undefined;
   const fallbackAlert = reply?.type === 'error' && !appearance?.ready;
+  const renderReply = (floating: boolean) =>
+    reply && (
+      <OverviewFloatingProfileReply
+        key={replyKey}
+        text={reply.text}
+        error={reply.type === 'error'}
+        floatingMaterial={floating}
+        bodyViewport={floating ? bodyViewport : undefined}
+        scrollable={floating && overflowing}
+        onDismiss={dismiss}
+        sources={source && <ConversationLocalFileSources source={source} />}
+        onContentHeight={height =>
+          setMeasured(current =>
+            current?.replyKey === replyKey && current.height === height
+              ? current
+              : { replyKey, height },
+          )
+        }
+      />
+    );
   return (
     <FloatingAssistantSurface
       session={session}
@@ -147,29 +168,10 @@ export function OverviewConversationSurface({
       }
       showProfileStatusText={showProfileStatusText}
       bottomViewportClearance={keyboardClearance}
-      reply={
-        floating ? (
-          <OverviewFloatingProfileReply
-            key={replyKey}
-            text={reply.text}
-            error={reply.type === 'error'}
-            floatingMaterial
-            bodyViewport={bodyViewport}
-            scrollable={overflowing}
-            onDismiss={dismiss}
-            onContentHeight={height =>
-              setMeasured(current =>
-                current?.replyKey === replyKey && current.height === height
-                  ? current
-                  : { replyKey, height },
-              )
-            }
-          />
-        ) : null
-      }
+      reply={inReadingFlow ? null : renderReply(true)}
       replyBottomClearance={dockHeight}
       onReplyViewport={setReplyViewport}
-      interactiveReply={overflowing || Boolean(dismiss)}
+      interactiveReply={overflowing || Boolean(dismiss || source)}
     >
       <FloatingComposerSurface
         docked={docked}
@@ -199,13 +201,7 @@ export function OverviewConversationSurface({
               {reply.text}
             </AppText>
           ) : null}
-          {inReadingFlow && reply && appearance?.ready ? (
-            <OverviewFloatingProfileReply
-              text={reply.text}
-              error={reply.type === 'error'}
-              onDismiss={dismiss}
-            />
-          ) : null}
+          {inReadingFlow && appearance?.ready ? renderReply(false) : null}
           {pendingPhoto ? (
             <OverviewPendingPhoto
               key={pendingPhoto.directPhotoTurnId}

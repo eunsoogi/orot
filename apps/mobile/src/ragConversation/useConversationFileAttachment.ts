@@ -1,3 +1,4 @@
+import { formatByteSize } from './conversationFileByteSize';
 import { ownsAttachment } from './conversationAttachmentRoute';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { t } from '../i18n';
@@ -15,14 +16,8 @@ import {
 import { shouldBlockTextOnlySendForFileDraft } from './conversationFileTransferPolicy';
 import { dispatchConversationFileSend } from './dispatchConversationFileSend';
 import { useRootConversationVisibilitySubscription } from './ConversationSessionsContext';
+import type { ConversationScreenProps } from './ConversationScreenProps';
 import type { ConversationSessions } from './conversationSessionTypes';
-
-function formatByteSize(byteCount: number): string {
-  if (byteCount < 1024) return `${byteCount} B`;
-  const kilobytes = byteCount / 1024;
-  if (kilobytes < 1024) return `${Math.max(1, Math.round(kilobytes))} KB`;
-  return `${(kilobytes / 1024).toFixed(1)} MB`;
-}
 
 function errorMessageFor(code: ConversationFilePickerErrorCode): string {
   switch (code) {
@@ -45,11 +40,13 @@ export function useConversationFileAttachment(input: {
   readonly store: ConversationSessions;
   readonly id: number;
   readonly enabled: boolean;
+  readonly send?: ConversationScreenProps['onSend'];
   readonly routeKey?: string;
   readonly modelRevision?: number;
   readonly isEntryCurrent?: () => boolean;
 }) {
-  const { store, id, enabled, routeKey, modelRevision, isEntryCurrent } = input;
+  const { store, id, enabled, routeKey, modelRevision, isEntryCurrent, send } =
+    input;
   const subscribeRoot = useRootConversationVisibilitySubscription();
   const draftKey = `conversation-file:${id}:${routeKey ?? 'root'}:${modelRevision ?? 0}`;
   const [selected, setSelected] = useState<ConversationFileReceipt | null>(
@@ -187,6 +184,7 @@ export function useConversationFileAttachment(input: {
         selectedLabel,
         signal: controller.signal,
         isCurrent: owns,
+        send,
         onConsumed: () => {
           if (mounted.current) setSelected(null);
         },
@@ -202,6 +200,10 @@ export function useConversationFileAttachment(input: {
         setError(t('ragConversation.file.invalidSize'));
       } else if (result.status === 'route_changed') {
         setError(t('ragConversation.file.routeChanged'));
+      } else if (result.status === 'busy') {
+        setError(t('ragConversation.file.localReaderBusy'));
+      } else if (result.status === 'unreadable') {
+        setError(t('ragConversation.file.invalidContent'));
       } else if (result.status === 'unavailable') {
         setError(t('ragConversation.file.unavailable'));
       }
@@ -219,6 +221,7 @@ export function useConversationFileAttachment(input: {
     selected,
     selectedLabel,
     sending,
+    send,
     store,
   ]);
 

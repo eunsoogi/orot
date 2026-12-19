@@ -96,7 +96,7 @@ export function rankMealCatalog(
       isUnverifiedPackageLink(food, [name, baseName], brand, deferredCheck)
     )
       continue;
-    if (!matchesAutomaticFoodIdentity(baseName, food)) continue;
+    if (!matchesAutomaticFoodIdentity(baseName, food, name)) continue;
     const snack = mealSnackCatalogScore(baseName, name, brand, food);
     let match = snack ?? 0;
     if (snack === undefined) {

@@ -15,6 +15,7 @@ import {
 import type { RoutedPossibilityTaskVersion } from './routedPossibilityVersions';
 import { usesConsultedPossibilityResult } from './routedPossibilityExperimentOwners';
 import { compactRoutedHealthEvidence } from './compactRoutedHealthEvidence';
+import { ownedConsultedCalendarMessage } from './consultedPossibilityCalendar';
 import {
   consultedDocumentContent,
   consultedDocumentDateGuidance,
@@ -197,10 +198,13 @@ export function consultedPossibilityGuide(
           return limits;
         });
       }
-      messages.push({
-        role: 'user',
-        content: JSON.stringify({ ...retained, evidence: supplied }),
-      });
+
+      const reportData = { ...retained, evidence: supplied };
+      const content =
+        ownedFirstRead && !withDocument
+          ? ownedConsultedCalendarMessage(reportData, items, ownsHealth)
+          : JSON.stringify(reportData);
+      messages.push({ role: 'user', content });
       data = true;
     }
   }

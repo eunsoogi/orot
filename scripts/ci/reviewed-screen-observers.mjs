@@ -12,6 +12,8 @@ export const reviewedScreenObservers = {
   // Publish scene ownership, lock epochs and window readiness. No window overlays.
   'ios/OrotMobile/AppDelegate.swift': 'lock lock scene scene scene scene',
   'ios/OrotMobile/ConversationExecutionModule.swift': 'bridge bridge lock lock lock scene',
+  // Cancel in-flight protected file reads on lock; leave settled replies unchanged.
+  'ios/OrotMobile/ConversationFilePicker.swift': 'lock',
   'ios/OrotMobile/ConversationNativeSceneOwnership.swift': 'scene scene',
   'ios/OrotMobile/DailyReportPresentationReadiness.swift': 'scene scene scene scene scene scene',
   // Protect active photo file work, cleanup, thumbnail reads and selected-page issuance.
@@ -119,6 +121,8 @@ export const reviewedScreenObservers = {
   'src/diet/useDietNeighbourPreparation.ts': 'pending',
   'src/diet/useRecentDietDays.ts': 'app',
   'src/ragConversation/useStoredConversationPhoto.ts': 'pending',
+  // Abort only an unfinished read of the currently selected attachment.
+  'src/ragConversation/ConversationLocalFileSources.tsx': 'execution',
   'src/routes/RetainedDietRoot.tsx': 'lock phase',
   // Resume actual commit notifications or unfinished pagination; retain the loaded page.
   'src/generatedReports/useCommittedReportReread.ts': 'lock phase',

@@ -205,14 +205,9 @@ export function createVisitQuestionTaskResponder(owner?: DatedEvidenceOwner) {
         return 'Rewrite only supported, useful clinician decisions about management, symptom impact, evaluation choices or follow-up. Do not turn ordinary variation or missing comparability into a demand to verify the record. Preserve explicitly documented measurement errors or actual conflicts and the user’s explicit reliability question. Omit unrelated generic testing questions. Never invent a concern or pad a count; if no useful topic remains, return needs_clarification with one focused visit-goal question. Preserve all clinical, citation, consent and uncertainty constraints.';
       // All corrections share one retry and the original budget, consent and freshness checks.
       // Keep each measurement and unit from the same cited item; validation never converts units.
-      // Unsafe copy and invalid citation bindings remain terminal; incomplete evidence may request safe wording.
+      // Unsafe copy and invalid citation bindings remain terminal.
       if (reason === 'An uncited clarification must use app-owned wording.')
         return 'Rewrite the response. For each clarification, copy a distinct questionText and rationale pair exactly from the app-owned list in the user message, with no evidenceIds. Keep confirmed facts supported by their cited records and obey all other constraints.';
-      if (
-        reason ===
-        'Partial evidence requires both supported and clarification questions.'
-      )
-        return 'Rewrite the response with both confirmed_fact questions supported by current citations and clarification questions copied exactly from the app-owned list. Do not assume missing personal information.';
       if (
         reason ===
         'Conflicting or absent evidence requires clarification-only questions.'

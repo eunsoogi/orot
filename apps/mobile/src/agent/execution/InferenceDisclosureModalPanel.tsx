@@ -2,7 +2,7 @@ import { apiKeyRecipientDisplayName } from '../../providers/apiKey/apiKeyProvide
 import type { SettingsDisclosureSummary } from './settingsDisclosureSummary';
 import { InferenceDisclosureScopeText } from './InferenceDisclosureScopeText';
 import { inferenceConsentCopy } from './inferenceConsentCopy';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import type { OutboundProcessingRequest } from '@orot/agent-runtime';
@@ -28,6 +28,8 @@ interface InferenceDisclosureModalPanelProps {
   readonly canRemember: boolean;
   readonly calendar: boolean;
   readonly summary?: SettingsDisclosureSummary;
+  readonly localSaveAction?: ReactNode;
+  readonly settingsChoices?: ReactNode;
 }
 
 /** Measures and lays out disclosure content within the native Modal window. */
@@ -37,6 +39,8 @@ export default function InferenceDisclosureModalPanel({
   canRemember,
   calendar,
   summary,
+  localSaveAction,
+  settingsChoices,
 }: InferenceDisclosureModalPanelProps) {
   const realtimeResult =
     request?.providerId === 'openai-realtime' && !request.consentScope;
@@ -157,6 +161,7 @@ export default function InferenceDisclosureModalPanel({
             ) : null}
           </View>
         </View>
+        {settingsChoices}
         <ApiKeyVendorNotices
           notices={summary?.vendorNotices}
           testID="inference-disclosure-vendor-notice"
@@ -228,6 +233,7 @@ export default function InferenceDisclosureModalPanel({
                 onPress={() => onDecision(true)}
                 testID="inference-disclosure-allow"
               />
+              {localSaveAction}
               <AppButton
                 variant="neutral"
                 title={t('medicalAppointments.inferenceDisclosure.cancel')}

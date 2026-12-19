@@ -128,10 +128,17 @@ export async function resumeColdRagConversation(input: {
       validateSelection: factory.validateSelection,
       onSteeringReady: observer.onSteeringReady,
       onAdmittedContext: (context: JsonValue | undefined) => {
-        if (opened?.actionRecovery || factory.submittedInput || signal.aborted)
+        const intent =
+          !opened?.actionRecovery &&
+          !factory.submittedInput &&
+          !signal.aborted &&
+          coldPossibilityIntent(context, completion.entryContext);
+        if (!intent) {
+          if (factory.admitNativeReport)
+            throw new Error('Cold report owner unavailable.');
           return;
-        const intent = coldPossibilityIntent(context, completion.entryContext);
-        if (!intent) return;
+        }
+        factory.admitNativeReport?.bind();
         possibilityAttempt = armPossibilityAttempt(context, descriptor.request);
         // Typed turns can arm a report attempt without becoming an app action.
         explicitPossibilityChoice =

@@ -1,5 +1,8 @@
 import { foodSearchName } from '../nutritionReference/foodSearchName';
 import type { NutritionReferenceFood } from '../nutritionReference/nutritionReferenceSearch';
+import { conflictsPrintedProductSigns } from './mealMenuCatalogPrintedNutrition';
+
+import { literalRetailForm } from './mealMenuRetailIdentity';
 
 export const productLabelHintSeparator = '\u001f';
 export const ambiguousProductBrand = '!';
@@ -185,9 +188,27 @@ const carrierForms = [
 export function matchesAutomaticFoodIdentity(
   name: string,
   food: NutritionReferenceFood,
+  request = name,
 ) {
   const wanted = mealProductKey(name);
   const offered = mealProductKey(food.name);
+  if (
+    conflictsPrintedProductSigns(
+      name,
+      food.name,
+      manualMealManufacturerKey(food.manufacturer ?? ''),
+    )
+  )
+    return false;
+  // A catalog representative (or a manufacturer) cannot make a literal
+  // processed carrier into its flavor ingredient. Counts and measures are
+  // syntax only here; the source title and portion fields remain intact.
+  const requestedForm = literalRetailForm(name) ?? literalRetailForm(request);
+  const offeredForm = literalRetailForm(food.name);
+  // A complete literal name may flatten a balanced source descriptor. A
+  // partial alias or a contrary explicit form cannot supply that identity.
+  if (wanted === offered && !requestedForm) return true;
+  if ((requestedForm === 'jelly') !== (offeredForm === 'jelly')) return false;
   if (!wanted || wanted === offered) return true;
   const marker = flavorMarker.exec(offered);
   if (!marker) return true;

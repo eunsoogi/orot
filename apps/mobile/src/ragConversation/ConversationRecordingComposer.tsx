@@ -58,6 +58,7 @@ export function ConversationRecordingComposer({
     store,
     id,
     enabled: unified,
+    send,
     routeKey,
     modelRevision,
     isEntryCurrent,

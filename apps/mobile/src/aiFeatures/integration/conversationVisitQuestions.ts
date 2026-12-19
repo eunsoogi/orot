@@ -87,6 +87,7 @@ export async function generateConversationVisitQuestions(input: {
       generate: async () => {
         opening = startContextualConversationOpening({
           diagnosticFeature: 'visit',
+          reportOutput: true,
           selected: selectedAi,
           request: input.request,
           observer: input.observer,

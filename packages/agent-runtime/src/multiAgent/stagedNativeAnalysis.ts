@@ -1,4 +1,5 @@
 import { hasPreparedInitialStagedLocalRead } from './initialStagedLocalRead';
+import { nativeReportContext } from './nativeReportContext';
 import {
   auditedLocalCompletion,
   fitsAuditedLocalRequest,
@@ -23,10 +24,9 @@ import { completeState, stop, type RuntimeContext } from './runtimeContext';
 import type { WorkflowState } from './state';
 import { finishModelFailure, finishUnavailableNativeCount } from './taskResponseCorrection';
 import { missingNativeEvidenceKind } from './nativeEvidenceRequirements';
-import { fitsSelectedAnalysisContext } from './nativeContextTokens';
+import { fitsSelectedTaskAnalysisContext } from './providerReportOutput';
 import { planStagedConsultedFinal } from './planStagedConsultedFinal';
-/** All model subcalls keep their existing per-node protected journal identity.
- * An exact completed scout is replayed before a prepared single-tool/final request. */
+/** Replay the exact completed scout before a protected single-tool/final request. */
 export async function runStagedNativeAnalysis<TResult>(
   context: RuntimeContext<TResult>,
   state: WorkflowState,
@@ -61,15 +61,11 @@ export async function runStagedNativeAnalysis<TResult>(
   )
     return fail('invalid_output', 'Staged analysis is unavailable for this request.');
   const consultedTask = options.task.stagedConsultedResult;
+  const sdkReport = nativeReportContext(options.provider, options.execution);
   const fits = (wire: LanguageModelRequest) =>
     audited
       ? fitsAuditedLocalRequest(context, wire)
-      : fitsSelectedAnalysisContext(
-          options.provider,
-          options.execution,
-          wire,
-          state.budget.contextWindowTokens,
-        );
+      : fitsSelectedTaskAnalysisContext(options, wire, state.budget.contextWindowTokens);
   const consulted = consultedTask && (await planStagedConsultedFinal(context, state, input, fits));
   if (context.outcome) return { state: completeState() };
   if (consultedTask && !consulted)
@@ -169,7 +165,7 @@ export async function runStagedNativeAnalysis<TResult>(
     return finish({ ...state, modelCalls: state.modelCalls + 1 });
   if (!recovery && canFinalize && hasSettledRepeatedLocalRead(context, state))
     return finish({ ...state, modelCalls: state.modelCalls + 1 });
-  if (!(await fits(control)))
+  if (!sdkReport && !(await fits(control)))
     return fail('budget_exceeded', 'The available evidence does not fit the read selection stage.');
   const scout = await dispatch('staged_consulted_scout_wait', control);
   if (!scout) return { state: completeState() };
@@ -202,7 +198,7 @@ export async function runStagedNativeAnalysis<TResult>(
       tools: [tool],
       toolChoice: 'required',
     };
-    if (!(await fits(scoped)))
+    if (!sdkReport && !(await fits(scoped)))
       return fail('budget_exceeded', 'The selected read does not fit its context budget.');
     const outcome = await dispatch('staged_consulted_read_wait', scoped);
     if (!outcome) return { state: { ...completeState(), modelCalls: next.modelCalls } };

@@ -8,6 +8,8 @@ import type { StagedConsultedResult } from './stagedConsultedFinal';
 export interface TaskContractBase<TResult> extends InitialToolResponseContract {
   /** App-owned fresh tasks can preserve the raw planner catalog without a second native schema copy. */
   readonly portableResearchPlanner?: true;
+  /** App-owned report generation can use the selected external adapter's default at every stage. */
+  readonly providerDefaultReportOutput?: true;
   /** Keep the ordinary first/within-budget native path; a checked revised request can stage when its full wire does not fit. */
   readonly stageNativeRevisionOnBudgetOverflow?: true;
   /** Let an overflowing local 4K first required read use the same staged plan. */
@@ -26,6 +28,9 @@ export interface TaskContractBase<TResult> extends InitialToolResponseContract {
   readonly stagedConsultedResult?: StagedConsultedResult;
   /** When a bound local result failed the task presentation contract, rebuild from its evidence instead of echoing the bad example. */
   omitRejectedResponseForInvalidResult?(reason: string): boolean;
+  /** Exact task-owned nested citation IDs may supply an absent envelope mirror.
+   * A supplied mirror is still checked verbatim; exhaustive contracts cannot opt in. */
+  embeddedResultCitationIds?(value: unknown): readonly string[] | undefined;
   /** Whether the bound top-level citations include every reference the validated result relies on.
    * A miss gets the shared envelope correction once, then fails closed like other citation failures. */
   citationsCoverResult?(value: TResult, citations: readonly EvidenceReference[]): boolean;
