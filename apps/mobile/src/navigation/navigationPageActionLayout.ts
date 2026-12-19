@@ -17,7 +17,7 @@ type AnchoredRailAction = { readonly railAnchor?: RailAnchor };
 
 /** Only the separator between two genuine groups gets two intervals. An
  * elastic spacer at the edge is not a control and owns no fixed clearance. */
-function pageRailSpan(count: number, hasTwoGroups: boolean): number {
+export function pageRailSpan(count: number, hasTwoGroups: boolean): number {
   return count === 0
     ? 0
     : count * step -
@@ -126,9 +126,8 @@ export function pageActionRailLayout({
       (compact ? 54 : 0) +
       (hasContextualBack ? NAVIGATION_ROOT_BACK_GROUP_HEIGHT : 0)
     : navigationCount * step;
-  const pinnedPageStart = Boolean(
-    rootTabs && pinContextualBack && hasContextualBack && actionCount > 0,
-  );
+  const pinnedPageStart =
+    rootTabs && pinContextualBack && hasContextualBack && actionCount > 0;
   const pageSpace =
     available -
     navHeight -
@@ -151,16 +150,24 @@ export function pageActionRailLayout({
     displayed,
     hasSplitPageRailGroups(actions, displayed),
   );
-  // Legacy standalone Back/Home keeps the whole group bottom-anchored;
-  // root-tab layouts instead split the page dock and navigation below.
+  // A fully displayed contextual Back/top action run shares one button pitch.
+  const backGap =
+    !rootTabs &&
+    hasContextualBack &&
+    !pinContextualBack &&
+    navigationCount === 1 &&
+    displayed === actionCount &&
+    displayed === actions.length &&
+    actions.some(action => action.railAnchor === 'top')
+      ? 0
+      : groupGap;
   const actionGroupHeight =
-    displayed > 0 ? displayedActionHeight + railGapCount * groupGap : 0;
+    displayed > 0 ? displayedActionHeight + railGapCount * backGap : 0;
   const groupTop = Math.max(
     top,
     height - bottom - navHeight - actionGroupHeight,
   );
-  // Moving right-rail Back above the root dock spends its existing height at
-  // the safe top rather than beside the bottom-anchored tabs.
+  // A pinned root Back spends its existing height at the safe top.
   const pageTopInset = rootTabs
     ? top +
       (pinnedPageStart
@@ -169,7 +176,7 @@ export function pageActionRailLayout({
           ? NAVIGATION_ROOT_BACK_GROUP_HEIGHT
           : 0)
     : navigationCount > 0
-      ? groupTop + step + groupGap
+      ? groupTop + step + backGap
       : groupTop;
   const pageBottom = pageTopInset + displayedActionHeight;
   return {
