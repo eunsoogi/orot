@@ -49,7 +49,7 @@ test.each(literatureModes)(
       const result = await submitted.mock.results[0]!.value;
       expect(authorize).toHaveBeenCalledTimes(1);
       expect(search).toHaveBeenCalledTimes(mode === 'denied' ? 0 : 1);
-      if (mode === 'unavailable') {
+      if (mode === 'unavailable' || mode === 'bibliography-only') {
         expect(search).toHaveBeenCalledWith(
           'sleep',
           expect.objectContaining({ externalQueryConsented: true }),
@@ -87,6 +87,7 @@ test.each(literatureModes)(
             expect.objectContaining({ sourceKind: 'personal_record' }),
           ],
         });
+        expect(retained?.possibilityOriginal?.ranges).toHaveLength(5);
         expect(retained?.answer).toContain(
           t('ragConversation.unreadSource.externalMedical'),
         );
@@ -102,7 +103,14 @@ test.each(literatureModes)(
       }
       if (
         mode.startsWith('explicit-') ||
-        ['unknown-error', 'withdrawn', 'denied', 'stale-local'].includes(mode)
+        [
+          'unknown-error',
+          'withdrawn',
+          'denied',
+          'stale-local',
+          'withdrawn-bibliography',
+          'stale-local-bibliography',
+        ].includes(mode)
       )
         expect(generate).toHaveBeenCalledTimes(1);
       if (mode === 'provider-refused')

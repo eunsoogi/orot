@@ -24,8 +24,13 @@ import {
 } from './structuredPossibilityReportFixture';
 import { optionalPossibilityLiteratureRequest } from '../literatureIntent';
 import { conversationIntentRequests } from '../../aiFeatures/integration/conversationIntent';
+import { syntheticBibliography } from './syntheticLiteraturePublication';
+
 export const literatureModes = [
   'unavailable',
+  'bibliography-only',
+  'stale-local-bibliography',
+  'withdrawn-bibliography',
   'unknown-error',
   'withdrawn',
   'stale-local',
@@ -47,12 +52,15 @@ export async function optionalLiteratureReportFixture(
     mode === 'denied' ? ('denied' as const) : ('authorized' as const),
   );
   const search = jest.fn(async () => {
-    if (mode === 'withdrawn') authorizationCurrent = false;
-    if (mode === 'stale-local')
+    if (mode === 'withdrawn' || mode === 'withdrawn-bibliography')
+      authorizationCurrent = false;
+    if (mode === 'stale-local' || mode === 'stale-local-bibliography')
       await f.repository.delete('health_observation', f.inside.id);
     if (mode === 'unknown-error')
       throw new Error('synthetic unknown external error');
-    return { status: 'unavailable' as const };
+    return mode.endsWith('bibliography') || mode === 'bibliography-only'
+      ? { status: 'available' as const, publications: [syntheticBibliography] }
+      : { status: 'unavailable' as const };
   });
   const { item, registry } = f;
   const question =

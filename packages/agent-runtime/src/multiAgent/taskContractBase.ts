@@ -27,8 +27,11 @@ export interface TaskContractBase<TResult> extends InitialToolResponseContract {
   /** When a bound local result failed the task presentation contract, rebuild from its evidence instead of echoing the bad example. */
   omitRejectedResponseForInvalidResult?(reason: string): boolean;
   /** Exact task-owned nested citation IDs may supply an absent envelope mirror.
-   * A supplied mirror is still checked verbatim; exhaustive contracts cannot opt in. */
+   * If not explicitly opted in, a supplied mirror is checked verbatim. Exhaustive
+   * contracts cannot request derivation. */
   embeddedResultCitationIds?(value: unknown): readonly string[] | undefined;
+  /** A nonempty unique subset of exact nested IDs is a redundant partial mirror. */
+  readonly acceptPartialEmbeddedCitationMirror?: true;
   /** Whether the bound top-level citations include every reference the validated result relies on.
    * A miss gets the shared envelope correction once, then fails closed like other citation failures. */
   citationsCoverResult?(value: TResult, citations: readonly EvidenceReference[]): boolean;

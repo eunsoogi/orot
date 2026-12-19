@@ -1,3 +1,4 @@
+import { embeddedResultCitationDecoder } from '../src/multiAgent/citationSchema';
 import { taskResponseSchema } from '../src/multiAgent/protocol';
 import type { TaskResponderContract } from '../src';
 
@@ -43,4 +44,43 @@ test('ordinary tasks retain non-enumerating citation guidance', () => {
     JSON.stringify(taskResponseSchema({ ...task, constrainCitationIds: false }, input, true)),
   );
   expect(schema.properties.citations.items.enum).toBeUndefined();
+});
+
+test('a partial mirror is opt-in and never contributes an additional citation', () => {
+  const embeddedResultCitationIds = () => ['current', 'second'];
+  const inferred = embeddedResultCitationDecoder({
+    ...task,
+    embeddedResultCitationIds,
+    acceptPartialEmbeddedCitationMirror: true,
+  })!;
+  const strict = embeddedResultCitationDecoder({ ...task, embeddedResultCitationIds })!;
+  const result = { type: 'result', value: 'Synthetic', citations: ['current'] };
+  expect(strict(result)).toBe(result);
+  expect(inferred(result)).toEqual({ ...result, citations: ['current', 'second'] });
+  expect(inferred({ type: 'result', value: 'Synthetic' })).toEqual({
+    ...result,
+    citations: ['current', 'second'],
+  });
+  for (const citations of [
+    [],
+    Array(1),
+    [null],
+    [{ evidenceId: 'current' }],
+    ['current', 'current'],
+    ['foreign'],
+    ['current', 'second', 'foreign'],
+  ]) {
+    const invalid = { ...result, citations };
+    expect(inferred(invalid)).toBe(invalid);
+  }
+  const extra = { ...result, extra: true };
+  expect(inferred(extra)).toBe(extra);
+  expect(
+    embeddedResultCitationDecoder({
+      ...task,
+      embeddedResultCitationIds,
+      acceptPartialEmbeddedCitationMirror: true,
+      requireAllEvidenceCitations: true,
+    }),
+  ).toBeUndefined();
 });
