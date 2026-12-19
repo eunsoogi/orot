@@ -70,6 +70,7 @@ export const conversationAttachmentKo = {
   'ragConversation.recording.unsupported':
     '이 녹음의 전사본을 확인할 수 없어요. 다른 녹음을 선택해 주세요.',
   'ragConversation.recording.unavailable': '저장된 녹음을 불러오지 못했어요.',
+  'ragConversation.composer.noticeDetails': '입력 안내 보기',
   'ragConversation.file.remove': '첨부 파일 제거',
   'ragConversation.file.pdfLabel': 'PDF 파일',
   'ragConversation.file.textLabel': 'TXT 파일',

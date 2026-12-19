@@ -50,7 +50,11 @@ test('only a fresh, exact app-owned local Overview request receives the V108 rou
     followUp,
     otherQuestion,
   ])
-    expect(freshRoutedPossibilityVersion('82', input)).toBe('91');
+    expect(freshRoutedPossibilityVersion('82', input)).toBe(
+      '82-alias-correction',
+    );
   expect(freshRoutedPossibilityVersion('83', fixed)).toBe('92');
-  expect(freshRoutedPossibilityVersion('80', fixed)).toBe('90');
+  expect(freshRoutedPossibilityVersion('80', fixed)).toBe(
+    '80-alias-correction',
+  );
 });
