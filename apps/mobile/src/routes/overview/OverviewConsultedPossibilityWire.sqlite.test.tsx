@@ -16,12 +16,12 @@ import { appleContextTokenCounter } from '../../providers/apple/contextTokenCoun
 import { runRagConversationTurn } from '../../ragConversation/service';
 import { answer } from '../../ragConversation/testSupport/structuredPossibilityReportFixture';
 import {
-  calfNote,
+  consultedSparseDisplayWitness,
   consultedWireModes,
   consultedWirePhases,
   expectConsultedCapacityOutcome,
-  seedConsultedCalfNote,
-  seedRichConsultedMeasurements,
+  consultedSeed,
+  successfulConsultedMode,
 } from './testSupport/consultedSparseFactsFixture';
 import * as owners from '../../ragConversation/routedPossibilityExperimentOwners';
 import {
@@ -61,11 +61,7 @@ test.each([
       ':memory:',
       undefined,
       0,
-      mode === 'stock-rich'
-        ? seedRichConsultedMeasurements
-        : mode === 'result' || mode === 'stock-unbound-facts'
-          ? seedConsultedCalfNote
-          : undefined,
+      consultedSeed(mode),
     );
     const fallback = mode === 'stock-no-observations';
     const legacy = mode !== 'result' && !mode.startsWith('stock-');
@@ -195,7 +191,7 @@ test.each([
       );
       if (mode === 'stock-retired-before-read')
         expect(local.resolveHealthContextWindow).not.toHaveBeenCalled();
-      if (!['result', 'legacy-result', 'stock-rich'].includes(mode)) {
+      if (!successfulConsultedMode(mode)) {
         if (!legacy)
           expect(wires).toHaveLength(
             phases.filter(phase => ['scout', 'write', 'repair'].includes(phase))
@@ -226,7 +222,7 @@ test.each([
       if (prior) expect(wire.prompt).not.toContain(prior.question);
       expect(saveConversationHistory).not.toHaveBeenCalled();
       await screen.findByText(
-        mode === 'result' ? calfNote : answer.observations,
+        consultedSparseDisplayWitness(mode) ?? answer.observations,
         { exact: false },
       );
       await saved.expectConsultedSavedResult(
@@ -234,7 +230,7 @@ test.each([
         storage,
         model,
         legacy,
-        mode === 'result',
+        mode,
         prior,
       );
     } finally {

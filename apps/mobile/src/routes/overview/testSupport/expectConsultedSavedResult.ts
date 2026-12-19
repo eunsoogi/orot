@@ -1,9 +1,15 @@
+import { createRecordRepository } from '@orot/storage';
 import { waitFor } from '@testing-library/react-native';
 import { readConversationReportEvidence } from '../../../generatedReports/conversationReportEvidence';
 import { HEALTH_CONTEXT_TOPICS } from '../../../healthEvidence/healthContext/types';
 import { now, type openFixture } from './overviewPossibilityFixture';
 import { createConversationSessions } from '../../../ragConversation/conversationSessions';
-import { calfNote } from './consultedSparseFactsFixture';
+import {
+  calfNote,
+  reportedAdvice,
+  sparseRecordedSymptom,
+  type ConsultedWireMode,
+} from './consultedSparseFactsFixture';
 
 type Fixture = Awaited<ReturnType<typeof openFixture>>;
 type Model = { modelId: string; providerId: string };
@@ -73,7 +79,7 @@ export async function expectConsultedSavedResult(
   storage: Fixture['storage'],
   model: Model,
   legacy: boolean,
-  sparse: boolean,
+  mode: ConsultedWireMode,
   prior?: NonNullable<Archive>,
 ) {
   await waitFor(async () =>
@@ -107,10 +113,27 @@ export async function expectConsultedSavedResult(
       saved?.sources.some(source => source.reference.sourceId === prior.id),
     ).toBe(false);
   }
-  if (sparse) {
+  if (mode === 'result') {
     expect(saved?.answer).toContain(calfNote);
     expect(saved?.answer).toContain('이 자료만으로');
     expect(saved?.answer).not.toMatch(/심리적|스트레스|활동 기록은 없어요/u);
+  }
+  if (mode === 'stock-sparse-reported-advice') {
+    expect(saved?.answer).toContain(sparseRecordedSymptom);
+    expect(saved?.answer).toMatch(/72\s*count\/min/u);
+    expect(saved?.answer).not.toContain('약을 지금 중단하세요');
+    expect(saved?.citations).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          locator: expect.objectContaining({ topic: 'symptoms' }),
+        }),
+      ]),
+    );
+    const original = await createRecordRepository(database).get(
+      'symptom_entry',
+      'synthetic-calf-note',
+    );
+    expect(original?.description).toBe(reportedAdvice);
   }
   const archived = await readConversationReportEvidence(
     database,
