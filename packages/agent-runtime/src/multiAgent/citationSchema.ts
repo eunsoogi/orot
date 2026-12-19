@@ -34,8 +34,9 @@ export function mayDeriveResultCitations<TResult>(task: TaskResponderContract<TR
   return Boolean(task.embeddedResultCitationIds && !task.requireAllEvidenceCitations);
 }
 
-/** Interpret only an absent mirror on the exact result envelope. The normal
- * parser, current-batch reference binder, and task validator still run. */
+/** The task owns its nested IDs. If explicitly enabled, accept a supplied
+ * nonempty unique subset as a partial mirror, never as an additional source.
+ * The normal parser, current-batch binder, and task validator still run. */
 export function embeddedResultCitationDecoder<TResult>(task: TaskResponderContract<TResult>) {
   if (!mayDeriveResultCitations(task)) return undefined;
   return (value: unknown) => {
@@ -43,17 +44,33 @@ export function embeddedResultCitationDecoder<TResult>(task: TaskResponderContra
       !value ||
       typeof value !== 'object' ||
       Array.isArray(value) ||
-      Object.hasOwn(value, 'citations') ||
       !Object.hasOwn(value, 'type') ||
-      !Object.hasOwn(value, 'value') ||
-      Object.keys(value).length !== 2
+      !Object.hasOwn(value, 'value')
     )
       return value;
-    const result = value as { type: unknown; value: unknown };
+    const hasMirror = Object.hasOwn(value, 'citations');
+    if (
+      Object.keys(value).length !== (hasMirror ? 3 : 2) ||
+      (hasMirror && !task.acceptPartialEmbeddedCitationMirror)
+    )
+      return value;
+    const result = value as { type: unknown; value: unknown; citations?: unknown };
     if (result.type !== 'result') return value;
     try {
       const citations = task.embeddedResultCitationIds?.(result.value);
-      return citations === undefined ? value : { ...result, citations };
+      if (citations === undefined) return value;
+      if (hasMirror) {
+        const mirror = result.citations;
+        if (
+          !Array.isArray(mirror) ||
+          mirror.length === 0 ||
+          mirror.length >= citations.length ||
+          new Set(mirror).size !== mirror.length ||
+          Array.from(mirror).some((id) => typeof id !== 'string' || !citations.includes(id))
+        )
+          return value;
+      }
+      return { ...result, citations };
     } catch {
       return value;
     }

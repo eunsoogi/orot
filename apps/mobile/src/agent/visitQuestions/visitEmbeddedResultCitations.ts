@@ -83,6 +83,9 @@ export function withExternalVisitResult(
   const { closedBoundedSystemPrompt, compactPortableResultInstructions } = task;
   return {
     ...task,
+    // Some external writers repeat only their first reference at the top.
+    // Keep every cited question, not the incomplete copy of its IDs.
+    acceptPartialEmbeddedCitationMirror: true,
     embeddedResultCitationIds: value =>
       embeddedVisitCitationIds(value, selectedClarifications),
     ...(selectedClarifications

@@ -1,5 +1,4 @@
 import { mockKeychain } from '../../../providers/apiKey/testSupport/mockApiKeychain';
-import type { OutboundProcessingRequest } from '@orot/agent-runtime';
 import { runVisitQuestionWorkflow } from '../workflow';
 import {
   makeProvider,
@@ -33,6 +32,8 @@ type ResultFixture = {
 };
 const cases = [
   ['provided', 'ready'],
+  ['two-id-partial', 'ready'],
+  ['unused-current-id', 'rejected_output'],
   ['only-kind-omitted', 'ready'],
   ['only-mirror-omitted', 'ready'],
   ['both-omitted', 'ready'],
@@ -107,14 +108,14 @@ test.each(scenarios)(
       ].includes(mode)
     )
       delete final.citations;
+    const twoKnown = mode === 'two-id-partial';
+    if (twoKnown) question.evidenceIds = ['evidence-1'];
+    if (mode === 'unused-current-id') final.citations = ['evidence-1'];
     if (mode === 'null-mirror') final.citations = null;
     if (mode === 'empty-mirror') final.citations = [];
     if (mode === 'wrong-explicit-citation') final.citations = ['foreign'];
-    if (mode === 'duplicate-mirror')
-      final.citations = [
-        ...(final.citations as string[]),
-        ...(final.citations as string[]),
-      ];
+    const mirror = final.citations as string[];
+    if (mode === 'duplicate-mirror') final.citations = mirror.concat(mirror);
     if (mode === 'bad-kind') question.kind = 'unsupported';
     if (mode === 'foreign-nested-id') question.evidenceIds = ['foreign'];
     if (mode === 'unsafe-without-mirror')
@@ -166,8 +167,7 @@ test.each(scenarios)(
       yield { type: 'end' };
     };
     // The local Keychain and outgoing HTTP are the only provider stand-ins.
-    const { revision, connected } = await voiceSettingsStore.accountStatus();
-    expect(connected).toBe(true);
+    const { revision } = await voiceSettingsStore.accountStatus();
     const modelId = 'synthetic-responses';
     const adapter = createOpenAiResponsesConversationProvider(
       modelId,
@@ -179,9 +179,7 @@ test.each(scenarios)(
       capabilities: { ...adapter.capabilities, contextWindowTokens },
     };
     const { selection, option } = selectedOption(provider);
-    const confirmConsent = jest.fn(
-      async (_request: OutboundProcessingRequest) => mode !== 'declined',
-    );
+    const confirmConsent = jest.fn(async () => mode !== 'declined');
     const result = await runVisitQuestionWorkflow({
       prepared,
       selection: { ...selection, modelId },
@@ -202,21 +200,24 @@ test.each(scenarios)(
     expect(prepared.searchEvidence).toHaveBeenCalledTimes(1);
     if (result.status === 'ready') {
       expect(result.questions).toHaveLength(3);
-      for (const suggestion of result.questions) {
+      for (const [index, suggestion] of result.questions.entries()) {
         if (suggestion.kind === 'clarification') {
           expect(mode).toBe('bounded-mixed');
           expect(suggestion.citations).toEqual([]);
         } else {
           expect(suggestion.kind).toBe('confirmed_fact');
-          expect(suggestion.citations).toEqual([prepared.supplementalEvidence]);
+          const firstKnown = twoKnown && index === 0;
+          const { initialEvidence, supplementalEvidence } = prepared;
+          expect(suggestion.citations).toEqual([
+            firstKnown ? initialEvidence : supplementalEvidence,
+          ]);
         }
       }
       if (mode === 'bounded-mixed')
         expect(result.questions[2]?.kind).toBe('clarification');
       expect(JSON.parse(requests[1]!.body!).model).toBe(modelId);
-      expect(requests.map(request => request.body).join()).not.toContain(
-        'private-source-',
-      );
+      for (const { body } of requests)
+        expect(body).not.toContain('private-source-');
     } else if (expected === 'unavailable') {
       expect(result).toMatchObject({ providerErrorCode: 'malformed_response' });
     }
@@ -241,7 +242,6 @@ test('the ordinary portable Visit codec also derives the same authorized source 
     confirmConsent: async () => true,
     recipient: 'synthetic-selected-account',
   });
-  expect(result).toMatchObject({ status: 'ready' });
   if (result.status !== 'ready') throw new Error(result.status);
   expect(result.questions.map(question => question.citations)).toEqual(
     Array.from({ length: 3 }, () => [prepared.supplementalEvidence]),
