@@ -103,8 +103,8 @@ test('the owned full Records route cold-opens the exact committed Daily predeces
           destination
           ownership={ownership}
           open={async () => reader}
-          onOpenDestination={row => {
-            const selected = carryCatalogRowOwner(row, { ...row });
+          onOpenDestination={listedRow => {
+            const selected = carryCatalogRowOwner(listedRow, { ...listedRow });
             opened(selected);
             pick(selected);
           }}
