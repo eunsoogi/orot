@@ -1,9 +1,11 @@
 import {
   providerFailure,
   type LanguageModelProvider,
+  type LanguageModelRequest,
   type LanguageModelStreamEvent,
   type ProviderResult,
 } from '@orot/model-runtime';
+import { bindPossibilityCompletion } from './apiKey/responseSchemaCheck';
 import { readTerminalGenerationLimit } from './trustedTerminalGenerationLimit';
 
 type ContextLimitCode = 'context_limit' | 'report_context_limit';
@@ -30,7 +32,7 @@ function classify<T>(
 export function reportOutputLengthProvider(
   provider: LanguageModelProvider,
   remote: boolean,
-  scope?: 'routed',
+  scope?: 'routed' | 'owned-possibility',
 ): LanguageModelProvider {
   if (
     !remote ||
@@ -43,10 +45,14 @@ export function reportOutputLengthProvider(
   const contextLimitCode: ContextLimitCode = scope
     ? 'report_context_limit'
     : 'context_limit';
+  const bind = (request: LanguageModelRequest) =>
+    scope === 'owned-possibility'
+      ? bindPossibilityCompletion(request)
+      : request;
   const stream = provider.stream?.bind(provider);
   const observedStream: LanguageModelProvider['stream'] = stream
     ? async function* (request, options) {
-        for await (const result of stream(request, options)) {
+        for await (const result of stream(bind(request), options)) {
           const outgoing = !result.ok
             ? classify<LanguageModelStreamEvent>(
                 result,
@@ -64,7 +70,7 @@ export function reportOutputLengthProvider(
   return {
     ...provider,
     async generate(request, options) {
-      const result = await provider.generate(request, options);
+      const result = await provider.generate(bind(request), options);
       return classify(
         result,
         result.ok ? result.value : result.error,
