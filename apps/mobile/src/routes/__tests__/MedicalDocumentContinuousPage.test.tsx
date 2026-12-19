@@ -1,24 +1,17 @@
 import '../../../test-support/mocks/bottomSafeArea';
 import '../../../test-support/mocks/hiddenSymbols';
 import { mockMeasureInWindow } from '../../../test-support/measureInWindow';
-import {
-  fireEvent,
-  render,
-  screen,
-  within,
-} from '@testing-library/react-native';
+import { fireEvent, screen, within } from '@testing-library/react-native';
 import { Dimensions, StyleSheet } from 'react-native';
-import { NavigationRouteAdapter } from '../../navigation/NavigationRouteAdapter';
-import { appContentLayoutOwner } from '../../navigation/appContentLayoutPolicy';
-import { createNavigationController } from '../../navigation/navigationController';
 import { savedSourceDocument } from '../../medicalDocuments/testSupport/medicalDocumentSourceViewFixtures';
-import type { MedicalDocumentImportService } from '../../medicalDocuments/medicalDocumentImportService';
-import type { StagedMedicalDocument } from '../../medicalDocuments/medicalDocumentNativeBridge';
-import { RecordsRoute } from '../RecordsRoute';
-import type { AppNavigationRoute } from '../appNavigationRoute';
 import { hubSpacing } from '../../layout/hubSpacing';
 import { navigationText } from '../../i18n/navigation';
 import { pressPageAction } from '../../aiFeatures/integration/testSupport/pressPageAction';
+import {
+  createMedicalDocumentImportTestService as service,
+  renderMedicalDocumentRecords as renderRecords,
+  stagedMedicalDocument as staged,
+} from '../testSupport/renderMedicalDocumentRecords';
 
 const originalWindow = Dimensions.get('window');
 const originalScreen = Dimensions.get('screen');
@@ -30,61 +23,6 @@ afterEach(() => {
   Dimensions.set({ window: originalWindow, screen: originalScreen });
   jest.restoreAllMocks();
 });
-
-const staged: StagedMedicalDocument = {
-  id: 'synthetic-document',
-  displayName: 'Synthetic source.pdf',
-  contentHash: `sha256:${'a'.repeat(64)}`,
-  sections: Array.from({ length: 24 }, (_, index) => ({
-    id: `synthetic-page-${index}`,
-    text: `Synthetic source page ${index + 1}`,
-    pageNumber: index + 1,
-    startOffset: index * 24,
-    endOffset: (index + 1) * 24,
-  })),
-};
-
-function service(
-  overrides: Partial<MedicalDocumentImportService> = {},
-): MedicalDocumentImportService {
-  return {
-    listDocuments: jest.fn().mockResolvedValue([]),
-    getDocument: jest.fn().mockResolvedValue(null),
-    selectDocument: jest.fn().mockResolvedValue(staged),
-    saveDocument: jest.fn().mockResolvedValue('saved'),
-    discardDocument: jest.fn().mockResolvedValue(undefined),
-    ...overrides,
-  };
-}
-
-async function renderRecords(
-  documentImportService: MedicalDocumentImportService,
-  fontScale: number,
-) {
-  const viewport = { ...originalWindow, width: 390, height: 700, fontScale };
-  Dimensions.set({ window: viewport, screen: viewport });
-  await render(
-    <NavigationRouteAdapter
-      controller={createNavigationController<AppNavigationRoute>('root')}
-      contentLayoutOwner={appContentLayoutOwner}
-      rootTabs={{ activeTab: 'records', onSelect: jest.fn() }}
-      scrollable={route => route.name === 'root'}
-    >
-      {() => (
-        <RecordsRoute
-          recordings={[]}
-          recordingState="ready"
-          onRetryRecordings={jest.fn()}
-          onOpenSavedRecordings={jest.fn()}
-          onOpenRecording={jest.fn()}
-          onOpenHealthLibrary={jest.fn()}
-          onOpenManualHistory={jest.fn()}
-          documentImportService={documentImportService}
-        />
-      )}
-    </NavigationRouteAdapter>,
-  );
-}
 
 function pageContent() {
   // Match App's root Records scene: document children must contribute content, never another vertical viewport.

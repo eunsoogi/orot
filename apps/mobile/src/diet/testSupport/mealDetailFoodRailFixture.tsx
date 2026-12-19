@@ -116,7 +116,9 @@ export async function measurePortion(
   const surface = screen.getByTestId('diet-food-search-surface');
   if (!surface.parent) throw new Error('Missing modal-local geometry owner.');
   await fireEvent(
-    within(surface.parent).getByTestId('navigation-window-geometry-sensor'),
+    within(surface.parent).getByTestId('navigation-window-geometry-sensor', {
+      includeHiddenElements: true,
+    }),
     'geometryChange',
     {
       nativeEvent: geometry,

@@ -1,4 +1,3 @@
-import { useEffect, useRef, useState } from 'react';
 import {
   canReuseConsent,
   consentRevision,
@@ -13,82 +12,63 @@ import { settingsConsentRecipient } from '../../agent/execution/settingsConsentR
 import { useSettingsConsentReadServices } from '../../agent/execution/SettingsConsentReadServices';
 import type { ProviderSelectionOption, ProviderSelectionStore } from './types';
 
-/**
- * Tracks the Settings toggle for `conversation_selected_file` separately from photo consent.
- * Starts off for newly chosen models and preloads the saved grant only for an unchanged target.
- */
-export function useSavedSelectedFileConsent(store: ProviderSelectionStore) {
+/** Read the exact active file grant when opening the Settings review, not when picking a model.
+ * A different target never inherits a checked choice. Only a completed read may preselect it. */
+export function useReadSavedSelectedFileConsent() {
   const services = useSettingsConsentReadServices();
-  const pending = useRef<AbortController | undefined>(undefined);
-  const [enabled, setEnabled] = useState(false);
-
-  useEffect(() => () => pending.current?.abort(), [services, store]);
-
-  // A switch edit owns the draft even when it returns to the initial off value.
-  // Storage reads can finish after cancellation, so retire their owner too.
-  function change(checked: boolean) {
-    pending.current?.abort();
-    pending.current = undefined;
-    setEnabled(checked);
-  }
-
-  function choose(option?: ProviderSelectionOption, sameTarget = false) {
-    change(false);
-    if (!option || !sameTarget || !canDiscloseSelectedFile(option)) return;
-    const recipient = settingsConsentRecipient(option.provider.id);
-    if (!recipient || !services.resolveTarget || !canReuseConsent()) return;
-    const controller = new AbortController();
-    pending.current = controller;
+  return async (
+    option: ProviderSelectionOption,
+    store: ProviderSelectionStore,
+    signal: AbortSignal,
+  ) => {
     const revision = consentRevision();
+    const current = () =>
+      !signal.aborted && canReuseConsent() && consentRevision() === revision;
+    const recipient = settingsConsentRecipient(option.provider.id);
+    if (!recipient || !canDiscloseSelectedFile(option) || !current())
+      return null;
     const selected = {
       providerId: option.provider.id,
       modelId: option.modelId,
     };
-
-    (async () => {
-      try {
-        const owner = await services.resolveTarget?.('conversation', 'model', {
-          ...selected,
-          recipient,
-          selected,
-          signal: controller.signal,
-        });
-        if (
-          controller.signal.aborted ||
-          pending.current !== controller ||
-          consentRevision() !== revision ||
-          !owner?.isCurrent()
-        )
-          return;
-        const raw = await services.readGrant('conversation', 'model');
-        const grant = parseSettingsConsentGrant(raw);
-        if (
-          controller.signal.aborted ||
-          pending.current !== controller ||
-          consentRevision() !== revision ||
-          !owner.isCurrent() ||
-          !grant ||
-          grant.catalogVersion !== SETTINGS_CONSENT_CATALOG_VERSION ||
-          grant.identity.providerId !== owner.identity.providerId ||
-          grant.identity.modelId !== owner.identity.modelId ||
-          grant.identity.recipient !== owner.identity.recipient ||
-          grant.identity.authorityGeneration !==
-            owner.identity.authorityGeneration ||
-          grant.identity.credentialEpoch !== owner.identity.credentialEpoch
-        )
-          return;
-        setEnabled(grant.permissions.some(isExactSelectedFilePermission));
-      } catch {
-        // An unreadable grant must not overwrite a later manual choice.
-      } finally {
-        if (pending.current === controller) pending.current = undefined;
-      }
-    })();
-  }
-
-  return {
-    choose,
-    enabled,
-    setEnabled: change,
+    const prior = await store.load();
+    if (!current()) return null;
+    const off = { enabled: false, current, generation: undefined };
+    if (
+      prior?.providerId !== selected.providerId ||
+      prior.modelId !== selected.modelId
+    )
+      return off;
+    if (!services.resolveTarget) return null;
+    const owner = await services.resolveTarget('conversation', 'model', {
+      ...selected,
+      recipient,
+      selected,
+      signal,
+    });
+    if (!current()) return null;
+    if (!owner) return off;
+    const owns = () => current() && owner.isCurrent();
+    if (!owns()) return null;
+    const grant = parseSettingsConsentGrant(
+      await services.readGrant('conversation', 'model'),
+    );
+    if (!owns()) return null;
+    const identity = owner.identity;
+    if (
+      !grant ||
+      grant.catalogVersion !== SETTINGS_CONSENT_CATALOG_VERSION ||
+      grant.identity.providerId !== identity.providerId ||
+      grant.identity.modelId !== identity.modelId ||
+      grant.identity.recipient !== identity.recipient ||
+      grant.identity.authorityGeneration !== identity.authorityGeneration ||
+      grant.identity.credentialEpoch !== identity.credentialEpoch
+    )
+      return off;
+    return {
+      enabled: grant.permissions.some(isExactSelectedFilePermission),
+      current: owns,
+      generation: identity.authorityGeneration,
+    };
   };
 }

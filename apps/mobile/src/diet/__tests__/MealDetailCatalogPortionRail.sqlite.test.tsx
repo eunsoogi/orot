@@ -21,6 +21,9 @@ test.each(cases)(
     const geometry = {
       ...base,
       navigationSide: side,
+      navigationWidth: 48,
+      attachedRailReceipt: '788359e3-eaaa-44b6-adf2-343a921ea405',
+      windowObservationID: '22135554-b7a8-499c-8591-b104fa3aa328',
       navigationFrame: {
         x: side === 'left' ? 0 : width - 66,
         y: 64,
@@ -61,7 +64,7 @@ test.each(cases)(
       expect(dock().props.actions[1].primary).toBeUndefined();
       expect(bodySave('queryByRole')).toBeNull();
       expect(screen.getAllByRole('button', { name: '저장' })).toHaveLength(1);
-      const staleAction = dock().props.onAction;
+      const { onAction: staleAction, railActionOwner } = dock().props;
       const amount = () => screen.getByLabelText('내가 먹은 양');
       await fireEvent.changeText(amount(), '0');
       await fireEvent.press(screen.getByTestId('diet-food-portion-rail-save'));
@@ -70,21 +73,59 @@ test.each(cases)(
       );
       await fireEvent.changeText(amount(), '275');
       if (_name === 'expanded') {
-        await measurePortion(geometry, {
-          ...base.windowBounds,
-          width: width - 40,
+        // A partial clip still intersects the real contour; it is not a
+        // compact admission. No fabricated Top or duplicate Save can appear.
+        await measurePortion({
+          ...geometry,
+          viewportBounds: { ...base.windowBounds, width: width - 40 },
         });
+        expect(
+          screen.queryByTestId('floating-modal-action-overlay'),
+        ).toBeNull();
+        const visibleSave = screen.queryAllByRole('button', { name: '저장' });
+        expect(visibleSave.length).toBeLessThanOrEqual(1);
+        // A viewport clear of the contour only admits compact after its
+        // own attached measurement, even for a preserving opening.
+        const disjoint = {
+          ...geometry,
+          viewportBounds: { ...base.windowBounds, width: width - 72 },
+        };
+        await measurePortion({ ...disjoint, attachedRailReceipt: undefined });
+        expect(
+          screen.queryByTestId('floating-modal-action-overlay'),
+        ).toBeNull();
+        await measurePortion(disjoint);
+        expect(
+          screen.queryByTestId('diet-food-editor-back-surface'),
+        ).toBeNull();
+        expect(
+          screen.getByTestId('floating-modal-action-overlay'),
+        ).toBeVisible();
+        expect(bodySave('getByRole')).toBeEnabled();
       } else {
         await measurePortion({
           ...geometry,
           viewportBounds: { ...base.windowBounds, height: 80 },
         });
+        // The split view still contains the axis. The left rail fits one
+        // overflow target; the right fixture's 84pt status inset fits none.
+        expect(dock()).toHaveProp('layoutMode', side);
+        expect(dock()).toHaveProp('railAvailableHeight', 80);
+        expect(
+          dock().props.actions.map(({ id }: { id: string }) => id),
+        ).toEqual(side === 'left' ? ['page:overflow'] : []);
+        expect(
+          screen.queryByTestId('floating-modal-action-overlay'),
+        ).toBeNull();
+        expect(bodySave('queryByRole')).toBeNull();
       }
-      expect(screen.queryByTestId('diet-food-editor-back-surface')).toBeNull();
-      expect(screen.getByTestId('floating-modal-action-overlay')).toBeVisible();
-      expect(bodySave('getByRole')).toBeEnabled();
       await act(() =>
-        staleAction({ nativeEvent: { id: 'page:save-food-portion' } }),
+        staleAction({
+          nativeEvent: {
+            id: 'page:save-food-portion',
+            railActionOwner,
+          },
+        }),
       );
       expect((await fixture.item())?.enteredQuantity).toEqual(
         item.enteredQuantity,

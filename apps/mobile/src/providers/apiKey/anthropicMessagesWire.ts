@@ -1,8 +1,7 @@
-import { anthropicModelCapabilities } from './anthropicModelCapabilities';
-import { declaredContextWindow } from '../selection/contextWindow';
+import { parseAnthropicCatalogPage } from './anthropicCatalogPage';
 import type { ToolCall } from '@orot/model-runtime';
 import { providerFailure } from '@orot/model-runtime';
-import type { ApiKeyWireFormat, ApiModelSummary } from './apiKeyProviderTypes';
+import type { ApiKeyWireFormat } from './apiKeyProviderTypes';
 import { parseCitedSearch } from './anthropicSearch';
 import { createAnthropicStreamDecoder } from './anthropicStreamDecoder';
 import { buildAnthropicDocumentRequest } from './apiKeyDocumentRequest';
@@ -15,7 +14,6 @@ import {
   completeResponse,
   isJsonObject,
   isRecord,
-  isSafeModelId,
   malformed,
   splitInputUsageFrom,
 } from './wireJson';
@@ -58,42 +56,7 @@ export const anthropicMessagesWire: ApiKeyWireFormat = {
       headers: headers(apiKey),
     };
   },
-  parseModels(json) {
-    if (
-      !isRecord(json) ||
-      !Array.isArray(json.data) ||
-      (json.has_more !== undefined && typeof json.has_more !== 'boolean') ||
-      (json.has_more === undefined && json.last_id != null)
-    )
-      return null;
-    // The catalog's lifecycle state is authoritative. An overdue date alone
-    // cannot retire a deprecated model that this account can still call.
-    const models = json.data.flatMap<ApiModelSummary>(entry =>
-      isRecord(entry) &&
-      entry.type === 'model' &&
-      (entry.lifecycle === 'active' || entry.lifecycle === 'deprecated') &&
-      isSafeModelId(entry.id)
-        ? [
-            {
-              id: entry.id,
-              lifecycle: entry.lifecycle,
-              ...anthropicModelCapabilities(entry.capabilities),
-              ...declaredContextWindow(entry.max_input_tokens),
-              displayName:
-                typeof entry.display_name === 'string' &&
-                entry.display_name.trim()
-                  ? entry.display_name.trim().slice(0, 200)
-                  : entry.id,
-            },
-          ]
-        : [],
-    );
-    if (json.has_more !== true) return { models };
-    // A missing continuation must not look like a complete catalog.
-    return isSafeModelId(json.last_id)
-      ? { models, nextPageToken: json.last_id }
-      : null;
-  },
+  parseModels: parseAnthropicCatalogPage,
   generateRequest(apiKey, modelId, request) {
     return {
       url: `${baseUrl}/messages`,
@@ -214,6 +177,11 @@ export const anthropicMessagesWire: ApiKeyWireFormat = {
     return completeResponse(
       { text, toolCalls, finishReason, ...(usage ? { usage } : {}) },
       request,
+      json.stop_reason === 'max_tokens'
+        ? 'generation_length'
+        : json.stop_reason === 'model_context_window_exceeded'
+          ? 'context_window'
+          : undefined,
     );
   },
   classifyFailure(status, json) {

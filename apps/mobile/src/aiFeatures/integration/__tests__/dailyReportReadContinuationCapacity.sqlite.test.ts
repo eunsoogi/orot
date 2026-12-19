@@ -1,4 +1,3 @@
-import { fitsAnalysisContext } from '@orot/agent-runtime';
 import { dailyFixtureLinkId } from '../testSupport/dailyLinkedRows';
 import {
   atMost,
@@ -7,54 +6,32 @@ import {
 } from '../testSupport/dailyReportContinuationCapacityFixture';
 
 test.each([1, 2] as const)(
-  'admits one unchanged canonical continuation under the existing ceiling after %i approved local reads',
+  'canonical Daily retains the original evidence and reads with no fixed output or SDK window hint after %i approved reads',
   async readCount => {
     const original = await run(atMost, readCount);
-    const finalIndex = readCount;
-    const limit = minimum(original.calls[finalIndex]!) - 1;
-    expect(
-      original.calls
-        .slice(0, finalIndex)
-        .every(offer => minimum(offer) <= limit),
-    ).toBe(true);
-    const narrowed = await run(limit, readCount);
-    expect(narrowed.report.status).toBe('completed');
+    const oldAppLimit = minimum(original.calls[0]!);
+    const narrowed = await run(oldAppLimit, readCount);
+    expect(original.report.status).toBe('completed');
     expect(narrowed.report).toEqual(original.report);
     expect(narrowed.heads).toBe(1);
     expect(narrowed.calls).toHaveLength(readCount + 1);
-    expect(narrowed.calls.slice(0, finalIndex)).toEqual(
-      original.calls.slice(0, finalIndex),
-    );
-    const offer = narrowed.calls[finalIndex]!;
-    const before = original.calls[finalIndex]!;
-    expect(narrowed.offers.at(-2)).toEqual(before);
-    expect(narrowed.offers.at(-1)).toEqual(offer);
-    expect(fitsAnalysisContext(offer, limit, limit)).toBe(true);
-    expect(fitsAnalysisContext(before, limit, limit)).toBe(false);
-    expect(offer.messages.at(-1)).toEqual(before.messages.at(-1));
-    expect(offer.messages.at(-2)).toEqual(before.messages.at(-2));
-    expect(offer.messages.filter(message => message.role === 'user')).toEqual(
-      before.messages.filter(message => message.role === 'user'),
-    );
-    expect({ ...offer, messages: [] }).toEqual({ ...before, messages: [] });
-    const wire = narrowed.wires[finalIndex]!;
-    const originalWire = original.wires[finalIndex]!;
-    expect(wire.nativeToolCalls.at(-1)).toEqual(
-      originalWire.nativeToolCalls.at(-1),
-    );
+    expect(narrowed.calls).toEqual(original.calls);
+    expect(narrowed.wires).toEqual(original.wires);
+    for (const wire of narrowed.wires) {
+      expect(wire.analysisContextWindow).toBeUndefined();
+      expect(wire.maxOutputTokens).toBeUndefined();
+    }
+    const before = original.wires[readCount]!;
+    const wire = narrowed.wires[readCount]!;
+    expect(wire.nativeToolCalls.at(-1)).toEqual(before.nativeToolCalls.at(-1));
     expect(wire.nativeToolResults.at(-1)).toEqual(
-      originalWire.nativeToolResults.at(-1),
+      before.nativeToolResults.at(-1),
     );
     expect(wire.nativeToolResults.map(result => result.result)).toEqual(
-      originalWire.nativeToolResults.map(result => result.result),
+      before.nativeToolResults.map(result => result.result),
     );
-    expect(
-      wire.nativeToolCalls.map(({ arguments: args, name }) => ({ args, name })),
-    ).toEqual(
-      originalWire.nativeToolCalls.map(({ arguments: args, name }) => ({
-        args,
-        name,
-      })),
+    expect(wire.nativeToolResults.at(-1)?.toolCallId).toBe(
+      wire.nativeToolCalls.at(-1)?.id,
     );
     if (readCount === 2) {
       expect(wire.nativeToolCalls[0]?.id).toBe('h0');
@@ -64,44 +41,24 @@ test.each([1, 2] as const)(
   },
 );
 
-test('keeps the existing over-cap, native measurement and typed refusal boundaries', async () => {
-  const original = await run(atMost, 1);
-  const openingCapacity = minimum(original.calls[0]!);
-  const continuationCapacity = minimum(original.calls[1]!) - 1;
-  const over = await run(openingCapacity, 1);
-  expect(over.report).toEqual({ status: 'failed', code: 'budget_exceeded' });
-  expect(over.calls).toHaveLength(1);
-  expect(over.heads).toBe(0);
-  expect(over.offers).toHaveLength(3);
-  expect(
-    fitsAnalysisContext(over.offers[2]!, openingCapacity, openingCapacity),
-  ).toBe(false);
-
-  const native = await run(continuationCapacity, 1, true, {
-    index: 1,
-    code: 'CONTEXT_LIMIT_EXCEEDED',
-  });
-  expect(native.report).toEqual(over.report);
-  expect(native.calls).toHaveLength(2);
-  expect(native.heads).toBe(0);
-  expect(native.offers).toHaveLength(2);
-  expect(native.wires[1]?.analysisContextWindow).toBe(continuationCapacity);
-  expect(native.wires[1]?.nativeToolResults.at(-1)).toEqual(
-    original.wires[1]?.nativeToolResults.at(-1),
-  );
-
-  const refused = await run(continuationCapacity, 1, false, {
-    index: 1,
-    code: 'SAFETY_REFUSAL',
-  });
-  expect(refused.report).toEqual({
-    status: 'failed',
-    code: 'provider_refused',
-  });
-  expect(refused.calls).toHaveLength(2);
-  expect(refused.heads).toBe(0);
-  expect(refused.offers).toHaveLength(3);
-});
+test.each([
+  ['CONTEXT_LIMIT_EXCEEDED', 'budget_exceeded'],
+  ['SAFETY_REFUSAL', 'provider_refused'],
+] as const)(
+  'typed SDK %s still stops a real authorized Daily continuation',
+  async (code, failure) => {
+    const original = await run(atMost, 1);
+    const stopped = await run(atMost, 1, false, { index: 1, code });
+    expect(stopped.report).toEqual({ status: 'failed', code: failure });
+    expect(stopped.calls).toHaveLength(2);
+    expect(stopped.heads).toBe(0);
+    expect(stopped.wires[1]?.analysisContextWindow).toBeUndefined();
+    expect(stopped.wires[1]?.maxOutputTokens).toBeUndefined();
+    expect(stopped.wires[1]?.nativeToolResults.at(-1)).toEqual(
+      original.wires[1]?.nativeToolResults.at(-1),
+    );
+  },
+);
 
 test('cannot send a compact continuation after native protection is retired', async () => {
   const original = await run(atMost, 1);

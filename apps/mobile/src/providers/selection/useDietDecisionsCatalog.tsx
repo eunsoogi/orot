@@ -63,10 +63,26 @@ function useDietDecisionsCatalog(enabled: boolean) {
       );
     }
     const stop = voice.subscribe(update);
+    const stopSettlement = voice.subscribeOpenAiCatalogSettlement?.(
+      settlement => {
+        if (settlement.denied) {
+          // A pending read or refresh cannot republish a denied account's row.
+          projection.current += 1;
+          request.current?.abort();
+          request.current = undefined;
+          setRefreshing(false);
+          setMessage(t('modelSettings.modelLoadFailed'));
+        }
+        setOptions(items =>
+          items.filter(item => settlement.retains(item.modelId)),
+        );
+      },
+    );
     update();
     return () => {
       controller.abort();
       request.current?.abort();
+      stopSettlement?.();
       stop();
       owner.current = undefined;
       request.current = undefined;

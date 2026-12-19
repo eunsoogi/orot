@@ -34,6 +34,7 @@ import {
   requireCurrentEncounterRecording,
 } from './openSessions';
 import { createLongEncounterReview } from './longEncounterReview';
+import { restoreEncounterWithoutGraph } from './restoreEncounterWithoutGraph';
 import { providerSelectionStore } from '../providers/selection/keychainSelectionStore';
 // Missing checkpoints must never initiate extraction on restore.
 async function readSessionResult(
@@ -48,7 +49,8 @@ async function readSessionResult(
   await requireCurrentEncounterRecording(repository, sourceId);
   if (signal.aborted) return { status: 'cancelled' };
   diagnostics?.stage('session_read');
-  const { storage, discovery } = await openEncounterReviewSessions(sourceId);
+  const { database, storage, discovery } =
+    await openEncounterReviewSessions(sourceId);
   if (signal.aborted) return { status: 'cancelled' };
   const session = await discovery.read();
   if (signal.aborted) return { status: 'cancelled' };
@@ -67,10 +69,12 @@ async function readSessionResult(
     },
   });
   if (signal.aborted) return { status: 'cancelled' };
-  if (!checkpoint) {
-    diagnostics?.unavailable('checkpoint_lookup');
-    return { status: 'unavailable' };
-  }
+  if (!checkpoint)
+    return restoreEncounterWithoutGraph(
+      { repository, database, sourceId, threadId: session.threadId, signal },
+      !approval,
+      diagnostics,
+    );
   if (approval)
     validateEncounterApproval(
       checkpoint.checkpoint.channel_values.pending as EncounterPending,

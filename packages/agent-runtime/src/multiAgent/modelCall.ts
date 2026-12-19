@@ -1,5 +1,6 @@
 import { guidedStreamObserver, observeEvidenceDecision } from './streamedEvidenceDecision';
 import { nativeAnalysisWindow } from './analysisContextBudget';
+import { nativeReportContext, nativeReportRequest } from './nativeReportContext';
 import { observePromptCache } from './promptCacheObservation';
 import { guardProviderAuthorization } from './authorizedProvider';
 import { observeModelStage, type ModelStageObserver } from './modelStageDiagnostics';
@@ -132,7 +133,7 @@ function recordTelemetry(
 // Consent and payload bounds are checked on the exact request immediately before provider use.
 export async function callModel(
   provider: LanguageModelProvider,
-  request: LanguageModelRequest,
+  initialRequest: LanguageModelRequest,
   execution: MultiAgentExecutionIdentity,
   consent: ExecutionConsentPort,
   signal: AbortSignal,
@@ -140,8 +141,17 @@ export async function callModel(
   onTextEvent?: ModelTextObserver,
   onModelStage?: ModelStageObserver,
   confirmToolOffer?: () => boolean,
+  providerOwnedReport = false,
 ): Promise<ModelCallOutcome> {
-  const authorization = await authorizeModelCall(request, execution, consent, signal, provider);
+  const request = nativeReportRequest(provider, execution, initialRequest);
+  const authorization = await authorizeModelCall(
+    request,
+    execution,
+    consent,
+    signal,
+    provider,
+    providerOwnedReport,
+  );
   if (authorization.status !== 'authorized') return authorization;
   if (confirmToolOffer?.() === false) return { status: 'consent_required' };
   return dispatchAuthorizedModelCall(
@@ -186,10 +196,9 @@ export async function dispatchAuthorizedModelCall(
   );
   return observeModelStage(onModelStage, 'provider_wait', async (): Promise<ModelCallOutcome> => {
     // A selected SDK window does not overrule a smaller adapter limit.
-    const analysisContextWindow = nativeAnalysisWindow(
-      execution,
-      provider.capabilities.contextWindowTokens,
-    );
+    const analysisContextWindow = nativeReportContext(provider, execution)
+      ? undefined
+      : nativeAnalysisWindow(execution, provider.capabilities.contextWindowTokens);
     const guided = request.responseFormat !== undefined || Boolean(request.tools?.length);
     const stream = guided ? guidedStreamObserver(provider, onTextEvent) : { observer: onTextEvent };
     if (provider.capabilities.streaming && provider.stream && stream) {

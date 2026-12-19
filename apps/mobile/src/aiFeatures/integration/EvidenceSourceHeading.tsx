@@ -10,14 +10,18 @@ import { appFontSizes } from '../../layout/appTypography';
 export function EvidenceSourceHeading({
   page,
   onLayout,
+  measurement = false,
 }: {
   readonly page: boolean;
-  readonly onLayout: (event: LayoutChangeEvent) => void;
+  readonly onLayout?: (event: LayoutChangeEvent) => void;
+  readonly measurement?: boolean;
 }) {
   if (page)
     return (
       <View onLayout={onLayout}>
-        <PageHeading testID="ai-feature-source-heading">
+        <PageHeading
+          testID={measurement ? undefined : 'ai-feature-source-heading'}
+        >
           {t('sourceDisplay.inspect')}
         </PageHeading>
       </View>

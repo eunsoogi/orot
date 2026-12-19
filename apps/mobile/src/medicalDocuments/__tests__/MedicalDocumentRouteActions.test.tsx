@@ -10,7 +10,7 @@ import { MedicalDocumentImportAction } from '../MedicalDocumentImportAction';
 import { MedicalDocumentReview } from '../MedicalDocumentReview';
 import { NavigationRootLayoutContext } from '../../navigation/navigationRootLayout';
 
-test('moves review actions into the document when the safe rail cannot hold them', async () => {
+test('keeps a guarded route commit registered regardless of nominal rail height', async () => {
   const save = jest.fn();
   const cancel = jest.fn();
   const compact = {
@@ -55,6 +55,7 @@ test('moves review actions into the document when the safe rail cannot hold them
               key={action.id}
               title={action.label}
               testID={`dock-${action.id}`}
+              disabled={action.disabled}
               onPress={() => action.onPress()}
             />
           ))}
@@ -63,27 +64,29 @@ test('moves review actions into the document when the safe rail cannot hold them
     );
   }
   const view = await render(<Fixture height={444} />);
-  expect(screen.getByTestId('dock-save-medical-document')).toBeTruthy();
-  // The four-tab root rail fits two adjacent document actions from 370 points.
-  await view.rerender(<Fixture height={370} />);
-  expect(screen.getByTestId('dock-save-medical-document')).toBeTruthy();
-  await view.rerender(<Fixture height={369} />);
-  expect(screen.queryByTestId('dock-save-medical-document')).toBeNull();
-  await view.rerender(<Fixture height={280} />);
-  expect(screen.queryByTestId('dock-save-medical-document')).toBeNull();
+  for (const height of [370, 369, 280]) {
+    await view.rerender(<Fixture height={height} />);
+    expect(screen.getByTestId('dock-save-medical-document')).toBeEnabled();
+    expect(screen.getByTestId('dock-cancel-medical-document')).toBeEnabled();
+    expect(screen.queryByTestId('medical-document-save')).toBeNull();
+    expect(screen.queryByTestId('medical-document-cancel')).toBeNull();
+  }
   expect(screen.getByText('Synthetic retry')).toBeTruthy();
   await view.rerender(<Fixture height={280} busy />);
-  expect(screen.getByTestId('medical-document-save')).toBeDisabled();
-  expect(screen.getByTestId('medical-document-cancel')).toBeDisabled();
+  const saveButton = screen.getByTestId('dock-save-medical-document');
+  const cancelButton = screen.getByTestId('dock-cancel-medical-document');
+  expect(saveButton).toBeDisabled();
+  expect(cancelButton).toBeDisabled();
+  await fireEvent.press(saveButton);
+  await fireEvent.press(cancelButton);
+  expect(save).not.toHaveBeenCalled();
+  expect(cancel).not.toHaveBeenCalled();
   await view.rerender(<Fixture height={280} name="Reselected.pdf" />);
   expect(screen.getByText('Reselected.pdf')).toBeTruthy();
-  await fireEvent.press(screen.getByTestId('medical-document-save'));
-  await fireEvent.press(screen.getByTestId('medical-document-cancel'));
+  await fireEvent.press(screen.getByTestId('dock-save-medical-document'));
+  await fireEvent.press(screen.getByTestId('dock-cancel-medical-document'));
   expect(save).toHaveBeenCalledTimes(1);
   expect(cancel).toHaveBeenCalledTimes(1);
-  await view.rerender(<Fixture height={444} />);
-  expect(screen.queryByTestId('medical-document-save')).toBeNull();
-  expect(screen.getByTestId('dock-save-medical-document')).toBeTruthy();
 });
 
 test('keeps picker import in the Records body and review actions in the navigation dock', async () => {

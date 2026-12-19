@@ -169,11 +169,19 @@ enum ManualHistoryDateSheetUITestSupport {
         let done = app.buttons["date-selection-done"]
         XCTAssertTrue(cancel.isHittable && done.isHittable, app.debugDescription)
         XCTAssertEqual(cancel.frame.midY, done.frame.midY, accuracy: 1)
-        // Compact sheet buttons sit 16pt below the safe top. Drag above them at
-        // the centered grabber, not from either interactive button or the picker.
+        let header = UITestConditions.element(app, "date-selection-compact-header").frame
+        let picker = UITestConditions.element(app, "date-selection-native-picker")
+        XCTAssertTrue(header.contains(cancel.frame) && header.contains(done.frame), app.debugDescription)
+        for id in ["date-selection-month-title", "date-selection-previous-month", "date-selection-next-month"] {
+            let month = app.buttons[id]
+            XCTAssertTrue(month.exists && !month.frame.intersects(cancel.frame) && !month.frame.intersects(done.frame))
+        }
+        picker.swipeUp()
+        XCTAssertEqual(cancel.frame.midY, header.midY, accuracy: 1, app.debugDescription)
         let window = app.frame
         let origin = app.coordinate(withNormalizedOffset: .zero)
-        let start = origin.withOffset(CGVector(dx: window.width / 2, dy: min(cancel.frame.minY, done.frame.minY) - window.minY - 8))
+        let grabberTop = UITestConditions.element(app, "date-selection-native-sheet").frame.minY
+        let start = origin.withOffset(CGVector(dx: window.width / 2, dy: grabberTop - window.minY + 8))
         let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95))
         start.press(forDuration: 0.1, thenDragTo: end)
         XCTAssertTrue(UITestConditions.element(app, "manual-history-open-date-picker").isHittable, app.debugDescription)

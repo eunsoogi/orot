@@ -1,7 +1,5 @@
-import { navigationKeyboardRailActions } from './navigationKeyboardRailActions';
 import { useContext } from 'react';
 import { NavigationCompactChromeContext } from './NavigationTopChrome';
-import { Platform } from 'react-native';
 import { NavigationGlassSurface } from './NavigationGlassSurface';
 import { navigationActionBarStyles as styles } from './navigationActionBarStyles';
 import { NavigationRootLayoutContext } from './navigationRootLayout';
@@ -11,9 +9,8 @@ import {
 } from './NavigationSurfacePosition';
 import { pageActionsForPlacement } from './navigationActionBarPagePlacement';
 import { NavigationCommitControls } from './NavigationCommitControls';
-import { navigationDirectCommitPlan } from './navigationDirectCommitPlan';
 import { useBottomNavigationRow } from './useBottomNavigationRow';
-import { useBottomActionMenu } from './useBottomActionMenu';
+import { useNavigationBarOverflow } from './useNavigationBarOverflow';
 import { NavigationBarHost } from './NavigationBarHost';
 import {
   navigationRailFrameStyle,
@@ -21,8 +18,10 @@ import {
   navigationRailPresentation,
 } from './navigationRailPresentation';
 import { useNavigationAllocationObservation } from './useNavigationAllocationObservation';
+import * as railSurface from './navigationRailActionProps';
 import type { NavigationActionBarPresentationProps } from './NavigationActionBarPresentationProps';
 export function NavigationActionBarPresentation({
+  actionTabKey,
   actions,
   bottomActions,
   fallbackRailBack,
@@ -54,19 +53,14 @@ export function NavigationActionBarPresentation({
       ]
     : pageActions;
   const hasRootTabs = actions.some(action => action.rootTab);
+  const activeTab =
+    actionTabKey ??
+    actions.find(action => action.rootTab && action.selected)?.id;
   const contextualActionCount = actions.filter(
     action => !action.rootTab && action.id !== 'primary',
   ).length;
   const hasContextualBack = actions.some(action => action.id === 'back');
-  const {
-    rightLayout,
-    keyboardSuspended,
-    pinRightBack,
-    pageLayout,
-    pageDock: anchorDock,
-    height: railHeight,
-    bottomInset: railBottomInset,
-  } = navigationRailPresentation(
+  const rail = navigationRailPresentation(
     layout,
     keyboardHeight,
     hasRootTabs,
@@ -76,23 +70,23 @@ export function NavigationActionBarPresentation({
     taskActions,
     chrome.moveSettings,
   );
+  const {
+    rightLayout,
+    keyboardSuspended,
+    pinRightBack,
+    pageLayout,
+    pageDock: anchorDock,
+    height: railHeight,
+    bottomInset: railBottomInset,
+  } = rail;
   const isRightRail = rightLayout !== undefined;
   const laneActions = actions.some(action => action.id === 'primary')
     ? actions.filter(action => action.id !== 'primary')
     : actions;
-  const compactRail = navigationKeyboardRailActions(
-    laneActions,
-    railHeight,
-    rightLayout?.railTopInset ?? 0,
-    railBottomInset ?? 0,
-  );
   const hasSurface =
     !chrome.moveSettings || Boolean(actions.length + taskActions.length);
   const managedBottom =
-    hasSurface &&
-    !isRightRail &&
-    Platform.OS === 'ios' &&
-    Surface === NavigationGlassSurface;
+    hasSurface && !isRightRail && railSurface.isNative(Surface);
   const row = useBottomNavigationRow({
     actions: laneActions,
     taskActions,
@@ -110,32 +104,28 @@ export function NavigationActionBarPresentation({
     isRightRail,
     bottomStatus: row.status,
   });
-  const nativeCommit = navigationDirectCommitPlan({
-    actions: taskActions,
-    directBottom: managedBottom && row.status === 'ready' ? row.directPage : [],
-    railCapacity: anchorDock.capacity,
-    canUseRail: isRightRail && !keyboardSuspended,
-  });
-  const commit = chrome.commit?.save ? chrome.commit : nativeCommit;
-  const overflowPages = row.overflowPages.filter(commit.includes);
-  const overflow = row.overflowNavigation.length + overflowPages.length > 0;
-  const showMore = useBottomActionMenu({
+  const {
+    compact,
+    commit,
+    escape,
+    hasOverflow: overflow,
+    showMore,
+  } = useNavigationBarOverflow({
     routeKey,
     navigation: laneActions,
-    pages: taskActions.filter(commit.includes),
-    overflowNavigationIds: keyboardSuspended
-      ? compactRail.overflow
-      : row.overflowNavigation.map(action => action.id),
-    overflowPageIds: keyboardSuspended
-      ? taskActions.filter(commit.includes).map(action => action.id)
-      : overflowPages.map(action => action.id),
+    pages: taskActions,
+    rail,
+    row,
+    managedBottom,
+    chromeCommit: chrome.commit,
+    keyboardHeight,
     disabled: pageActionsDisabled,
     onNavigation: onAction,
   });
   const singleRow = managedBottom && row.status === 'ready';
   const { navWidth = 0, pageWidth = 0, pageLeft = 0 } = row.plan ?? {};
   const displayedNavigation = keyboardSuspended
-    ? compactRail.actions
+    ? compact.actions
     : singleRow
       ? hasRootTabs && !row.plan?.centeredRoot && overflow
         ? [
@@ -145,10 +135,6 @@ export function NavigationActionBarPresentation({
         : row.directNavigation
       : laneActions;
   const railFrameStyle = navigationRailFrameStyle(rightLayout, railHeight);
-  const surfaceTestID =
-    Surface === NavigationGlassSurface && Platform.OS === 'ios'
-      ? 'navigation-bar-native-surface'
-      : 'navigation-bar-fallback';
   const showRailBack = displayedNavigation.some(action => action.id === 'back');
   const railProps = navigationRailSurfaceProps(
     rightLayout,
@@ -178,7 +164,7 @@ export function NavigationActionBarPresentation({
     hasRootTabs,
     hasContextualBack,
     railHeight,
-    routeKey,
+    routeKey: activeTab ? routeKey + ':' + activeTab : routeKey,
   });
   const surfacePosition = (
     <NavigationSurfacePosition
@@ -192,14 +178,16 @@ export function NavigationActionBarPresentation({
       }
     >
       <Surface
+        key={routeKey}
         clearChrome
-        actions={displayedNavigation}
-        onAction={event =>
-          event.nativeEvent.id === 'navigation-overflow'
-            ? showMore()
-            : onAction(event)
-        }
-        testID={isRightRail ? 'navigation-right-rail' : surfaceTestID}
+        {...railSurface.navigationRailActionProps(
+          displayedNavigation,
+          onAction,
+          showMore,
+          isRightRail
+            ? 'navigation-right-rail'
+            : railSurface.surfaceTestID(Surface),
+        )}
         style={isRightRail ? styles.railSurface : undefined}
         bottomHeight={managedBottom ? row.navigationHeight : undefined}
         pageMetricsRequest={row.measurement}
@@ -219,9 +207,8 @@ export function NavigationActionBarPresentation({
       </Surface>
     </NavigationSurfacePosition>
   );
-  const { status: hosting } = row;
   const status =
-    hosting === 'pending' || hosting === 'unfit' ? hosting : undefined;
+    row.status === 'pending' || row.status === 'unfit' ? row.status : undefined;
   return (
     <NavigationBarHost
       hasRootTabs={hasRootTabs}
@@ -232,13 +219,17 @@ export function NavigationActionBarPresentation({
       keyboardVisible={keyboardVisible}
       pageDock={pageDock}
       commitFallback={
-        <NavigationCommitControls
-          {...commit}
-          reason={chrome.commit?.reason ?? commit.reason}
-          disabled={pageActionsDisabled}
-          railSide={rightLayout?.railSide}
-          railWidth={railFrameStyle?.width}
-        />
+        escape !== undefined ? (
+          escape
+        ) : (
+          <NavigationCommitControls
+            {...commit}
+            reason={chrome.commit?.reason ?? commit.reason}
+            disabled={pageActionsDisabled}
+            railSide={rightLayout?.railSide}
+            railWidth={railFrameStyle?.width}
+          />
+        )
       }
       pageWidth={pageWidth}
       safeAreaHandledByParent={safeAreaHandledByParent}

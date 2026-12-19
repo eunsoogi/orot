@@ -87,13 +87,15 @@ test('the current ordinary response edits the day in the shared sheet and the ti
       locale: 'ko-KR',
     });
     // Cancel keeps the draft; Done moves only the local day and keeps the wall-clock time.
-    await fireEvent(sheet(), 'result', { nativeEvent: {} });
+    await fireEvent(sheet(), 'result', {
+      nativeEvent: { id: sheet().props.request.id },
+    });
     expect(wheel()).toHaveProp('value', value);
     const moved = new Date(value);
     moved.setDate(moved.getDate() - 1);
     await fireEvent.press(day());
     await fireEvent(sheet(), 'result', {
-      nativeEvent: { date: localDay(moved) },
+      nativeEvent: { id: sheet().props.request.id, date: localDay(moved) },
     });
     expect(wheel()).toHaveProp('value', moved);
     const late: unknown = wheel().props.onValueChange;

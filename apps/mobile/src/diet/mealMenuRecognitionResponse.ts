@@ -1,14 +1,19 @@
 import { MEAL_LIMITS } from '@orot/domain';
 import {
+  brandedRetailTitle,
   headOfMenuName,
   keepPrintedMenuVariants,
   stripMenuPromotion,
 } from './mealMenuRecognitionIdentity';
+import { productLabelHintSeparator } from './mealMenuCatalogLabel';
 import {
-  ambiguousProductBrand,
-  mealProductKey,
-  productLabelHintSeparator,
-} from './mealMenuCatalogLabel';
+  isPrintedMenuInitialism,
+  startsMenuProse,
+} from './mealMenuRetailIdentity';
+import {
+  mergeRepeatedMenuCatalogHint,
+  snackCategoryCatalogHint,
+} from './mealSnackCatalogIdentity';
 
 /**
  * The fixed instruction sent with meal photos. It is the whole text of the request:
@@ -25,10 +30,8 @@ export const MEAL_MENU_RECOGNITION_PROMPT = [
   '번호, 설명, 열량, 영양성분, 양, 평가는 적지 마세요.',
   "음식이 보이지 않으면 '없음'이라고만 적어 주세요.",
 ].join('\n');
-
 /** At most this many names are accepted from one reply. */
 export const MEAL_MENU_RECOGNITION_MAX_NAMES = 8;
-
 export type MealMenuRecognitionParse =
   | {
       readonly status: 'names';
@@ -40,7 +43,6 @@ export type MealMenuRecognitionParse =
   | { readonly status: 'not_found' }
   /** Lines were present but none had the expected one-name shape. */
   | { readonly status: 'invalid_response' };
-
 const NONE_ANSWERS = new Set([
   '없음',
   '없습니다',
@@ -103,7 +105,6 @@ function jsonLines(reply: string): string[] | null {
   // Values that are not strings stay as structure, so the reply is a format error.
   return values.map(item => (typeof item === 'string' ? item : '{}'));
 }
-
 /** Classifies one line as a food name, prose, or neither. */
 function readLine(
   raw: string,
@@ -126,13 +127,16 @@ function readLine(
     : annotated;
   if (!line) return { kind: 'other' };
   if (NONE_ANSWERS.has(line.toLowerCase())) return { kind: 'prose' };
-  if (HEADING.test(line)) return { kind: 'prose' };
+  if (HEADING.test(line) || startsMenuProse(line)) return { kind: 'prose' };
   // Markup or JSON structure left on the line (a key, a bracket) is never a name.
   if (STRUCTURE.test(line.replace(BRACKETED, ' '))) return { kind: 'other' };
+  const brand = product?.[1]?.trim();
   const words = line.split(/\s+/u).length;
   if (
     KOREAN_SENTENCE_ENDING.test(line) ||
-    (SENTENCE_PUNCTUATION.test(line) && words >= 3)
+    (SENTENCE_PUNCTUATION.test(line) &&
+      words >= 3 &&
+      !isPrintedMenuInitialism(line, brand))
   )
     return { kind: 'prose' };
   const clean = keepPrintedMenuVariants(stripMenuPromotion(line));
@@ -150,7 +154,7 @@ function readLine(
     .map(part => part.trim().replace(TRAILING_AMOUNT, '').trim())
     .filter(
       part =>
-        /^[\p{L}][\p{L}\p{N} ]{0,20}$/u.test(part) &&
+        part.length > 0 &&
         !NUTRIENT_COMMENT.test(part) &&
         !/^(?:열량|칼로리|나트륨|탄수화물|단백질|지방|당류)(?:\s|$)/u.test(
           part,
@@ -168,11 +172,18 @@ function readLine(
     return { kind: 'other' };
   if (name.length > MEAL_LIMITS.menuNameLength || name.split(' ').length > 6)
     return words > 6 ? { kind: 'prose' } : { kind: 'other' };
-  const hint = product?.[1]
-    ? `${name}${productLabelHintSeparator}${product[1].trim()}`
-    : hints.length
-      ? `${name} ${hints.join(' ')}`
-      : undefined;
+  const simpleHints = hints.filter(part =>
+    /^[\p{L}][\p{L}\p{N} ]{0,20}$/u.test(part),
+  );
+  const hint =
+    snackCategoryCatalogHint(name, brand, hints) ??
+    (brand
+      ? brandedRetailTitle(name, line, simpleHints) +
+        productLabelHintSeparator +
+        brand
+      : simpleHints.length
+        ? name + ' ' + simpleHints.join(' ')
+        : undefined);
   return {
     kind: 'name',
     name,
@@ -181,12 +192,10 @@ function readLine(
       : {}),
   };
 }
-
 /** Name comparison ignores spacing and letter case only. */
 export function menuNameKey(name: string): string {
   return name.normalize('NFKC').replace(/\s+/gu, '').toLowerCase();
 }
-
 /**
  * Reads only food names from a model reply: one name per line, 1 to 60 characters,
  * at most 8, list markers removed, repeated names merged. Calories, nutrients,
@@ -212,19 +221,13 @@ export function parseMealMenuRecognitionReply(
     const key = menuNameKey(read.name);
     const earlier = seen.get(key);
     if (earlier) {
-      const brand = read.catalogHint?.split(productLabelHintSeparator)[1];
-      if (!brand) continue;
-      const previous = catalogHints
-        .get(earlier)
-        ?.split(productLabelHintSeparator)[1];
-      const agreed =
-        !previous || mealProductKey(previous) === mealProductKey(brand);
-      catalogHints.set(
+      const hint = mergeRepeatedMenuCatalogHint(
         earlier,
-        earlier +
-          productLabelHintSeparator +
-          (agreed ? brand : ambiguousProductBrand),
+        catalogHints.get(earlier),
+        read.name,
+        read.catalogHint,
       );
+      if (hint) catalogHints.set(earlier, hint);
       continue;
     }
     if (names.length === MEAL_MENU_RECOGNITION_MAX_NAMES) continue;

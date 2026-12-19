@@ -1,5 +1,6 @@
 import Foundation
 @testable import Orot
+import UIKit
 import XCTest
 
 /// Protected-store checks for meal photos. They run with the separate protected
@@ -171,9 +172,7 @@ final class MealPhotoFileStoreTests: XCTestCase {
         let store = MealPhotoFileStore(rootDirectory: root)
         XCTAssertEqual(try Data(contentsOf: store.existingFileURL(kept.uppercased(), .display)), display)
         XCTAssertEqual(try Data(contentsOf: store.existingFileURL(kept, .thumbnail)), thumbnail)
-
         try store.reconcile(retainedIDs: [kept, staged])
-
         XCTAssertEqual(try Set(FileManager.default.contentsOfDirectory(atPath: root.path)), [
             "\(kept).jpg", "\(kept).thumb.jpg", "\(kept).capture-v2.jpg", "\(staged).jpg", "\(staged).thumb.jpg",
         ])
@@ -187,6 +186,53 @@ final class MealPhotoFileStoreTests: XCTestCase {
         try store.stage(kept)
         try store.restore(kept)
         XCTAssertEqual(try Data(contentsOf: store.existingFileURL(kept, .stamped)), Data("stamp".utf8))
+    }
+
+    /// Use different readable text for the clean, thumbnail and stamped variants.
+    /// The package source must read clean pixels, never UI derivatives.
+    @MainActor
+    func testMenuPackageLabelsComeFromCleanDisplayPixels() throws {
+        let root = temporaryRoot()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try requireMedicalDocumentProtectionSupport(root)
+        let store = MealPhotoFileStore(rootDirectory: root)
+        let id = UUID().uuidString.lowercased()
+        let display = try labelImage("BLUE SPRING STRAWBERRY YOGURT")
+        try store.store(display: display, thumbnail: labelImage("THUMBNAIL TEXT"), id: id)
+        _ = try store.writeStamped(labelImage("STAMPED SCREEN TEXT"), id: id, key: "synthetic")
+        let groups = MealMenuRecognitionPhotoModule.packageLabelGroups([id], store: store)
+        let lines = groups.flatMap(\.lines)
+        XCTAssertEqual(groups.map { $0.complete ? $0.photoId : "" }, [id])
+        XCTAssertEqual(lines.map { $0.uppercased() }, ["BLUE SPRING STRAWBERRY YOGURT"])
+        XCTAssertTrue(MealMenuRecognitionPhotoModule.packageLabelGroups(Array(repeating: id, count: 4), store: store).isEmpty)
+        let observations: [[(text: String, confidence: Float)?]] = [
+            (1 ... 9).map { (String($0), 0.99) },
+            [("서울우유요구르트", 0.79), ("빙그레 바나나맛우유", 0.8)],
+            [(String(repeating: "X", count: 61), 0.99), ("THIRD LABEL", 0.99)],
+        ]
+        let bounded = MealMenuRecognitionPhotoModule.packageLabelGroups(["0", "1", "2"]) {
+            MedicalDocumentTextRecognition.retainConfidentLines(observations[Int($0)!], minimumConfidence: 0.8)
+        }
+        XCTAssertEqual(bounded.map(\.complete), [false, false, false])
+        XCTAssertEqual(bounded.map(\.lines.count), [8, 1, 1])
+        XCTAssertEqual(bounded[1].lines, ["빙그레 바나나맛우유"])
+        XCTAssertEqual(bounded.last?.lines.last, "THIRD LABEL")
+    }
+
+    @MainActor
+    private func labelImage(_ label: String) throws -> Data {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 1800, height: 500), format: format).image { renderer in
+            UIColor.white.setFill()
+            renderer.cgContext.fill(CGRect(x: 0, y: 0, width: 1800, height: 500))
+            (label as NSString).draw(at: CGPoint(x: 100, y: 190), withAttributes: [
+                .font: UIFont.monospacedSystemFont(ofSize: 64, weight: .bold),
+                .foregroundColor: UIColor.black,
+            ])
+        }
+        return try XCTUnwrap(image.jpegData(compressionQuality: 0.94))
     }
 
     private func temporaryRoot() -> URL {

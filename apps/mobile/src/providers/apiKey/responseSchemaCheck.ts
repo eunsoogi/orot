@@ -5,15 +5,58 @@ import type {
 } from '@orot/model-runtime';
 import { providerFailure } from '@orot/model-runtime';
 import { jsonSchemaViolation } from './jsonSchemaValidation';
-import { malformed } from './wireJson';
+import { isJsonObject, malformed } from './wireJson';
+
+/** Bind only the actual remote request for one app-owned possibility report.
+ * The witness is not part of the authorized JSON, serialized wire or checkpoint. */
+const possibilityCompletions = new WeakSet<LanguageModelRequest>();
+
+export function bindPossibilityCompletion(request: LanguageModelRequest) {
+  if (!request.responseFormat) return request;
+  const bound = { ...request };
+  possibilityCompletions.add(bound);
+  return bound;
+}
+
+function withoutRedundantPossibilityCompletion(
+  result: ProviderResult<LanguageModelResponse>,
+  request: LanguageModelRequest,
+): ProviderResult<LanguageModelResponse> {
+  if (
+    !possibilityCompletions.has(request) ||
+    !result.ok ||
+    result.value.finishReason !== 'complete' ||
+    result.value.toolCalls.length
+  )
+    return result;
+  const envelope = result.value.structuredOutput;
+  if (!isJsonObject(envelope) || envelope.type !== 'result') return result;
+  const body = envelope.value;
+  if (
+    !isJsonObject(body) ||
+    body.answerKind !== 'grounded' ||
+    !Object.hasOwn(body, 'completion') ||
+    body.completion !== 'complete'
+  )
+    return result;
+  const value = { ...body };
+  delete value.completion;
+  // This old no-op marker adds no fact or source. The unmodified original
+  // schema still checks all remaining terminal fields, before clinical validation.
+  return {
+    ...result,
+    value: { ...result.value, structuredOutput: { ...envelope, value } },
+  };
+}
 
 /** Every vendor response is checked against the caller's original schemas, including
  * constraints a wire format had to drop before sending, so feature code only receives
  * output that satisfies what it asked for. Messages never quote model output. */
 export function checkResponseSchemas(
-  result: ProviderResult<LanguageModelResponse>,
+  incoming: ProviderResult<LanguageModelResponse>,
   request: LanguageModelRequest,
 ): ProviderResult<LanguageModelResponse> {
+  const result = withoutRedundantPossibilityCompletion(incoming, request);
   if (!result.ok) return result;
   const { structuredOutput, toolCalls } = result.value;
   if (

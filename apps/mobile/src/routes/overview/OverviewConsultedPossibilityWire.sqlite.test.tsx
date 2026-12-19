@@ -218,7 +218,7 @@ test.each(consultedWireModes)(
       );
       expect(count).toHaveBeenCalled();
       const wire = wires.at(-1)!;
-      expect(wire.analysisContextWindow).toBe(8192);
+      expect(wire.analysisContextWindow).toBeUndefined();
       expect(wire.mode).toBe('structured');
       if (legacy) expect(wire.instructions).toContain('Do not diagnose');
       expect(JSON.stringify(wire)).not.toMatch(
