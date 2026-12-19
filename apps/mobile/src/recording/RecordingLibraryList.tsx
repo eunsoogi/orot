@@ -8,7 +8,14 @@ import {
   MaterialLibraryScreen,
 } from '../layout/MaterialLibraryRows';
 import { t } from '../i18n';
-import { RecordingLibraryHeading } from './RecordingLibraryHeading';
+import { useNavigationGeometry } from '../navigation/NavigationGeometryProvider';
+import { useNavigationRegisteredRouteHeading } from '../navigation/NavigationRegisteredRouteHeading';
+import { appSpacing } from '../layout/appSpacing';
+import { hubSpacing } from '../layout/hubSpacing';
+import {
+  RecordingLibraryHeading,
+  RecordingLibraryPageTitle,
+} from './RecordingLibraryHeading';
 import RecordingLibrarySummaryRow from './RecordingLibrarySummaryRow';
 import type { RecordingLibrarySummary } from './recordingLibraryService';
 import type { RecordingSourceRecord } from './recordingTypes';
@@ -90,13 +97,33 @@ export default function RecordingLibraryList({
         ]
       : [],
   );
+  const geometry = useNavigationGeometry();
+  // Do not move a column-owned title out of its region across a physical seam.
+  const split = geometry?.reservedRegions.some(
+    region => region.isActive && region.kind === 'division',
+  );
+  const hosted = useNavigationRegisteredRouteHeading(
+    <RecordingLibraryPageTitle />,
+    {
+      enabled: Boolean(onNewRecording) && hasDock && !split,
+      gap: appSpacing.md,
+      insets: {
+        paddingHorizontal: hubSpacing.horizontal,
+        paddingTop: hubSpacing.top,
+      },
+    },
+  );
   const materials = Boolean(onNewRecording || onShare);
   const Lane = onNewRecording ? MaterialLibraryScreen : View;
   const List = materials ? MaterialLibraryRows : View;
   return (
-    <Lane style={styles.libraryLane} testID="recording-library-lane">
+    <Lane
+      style={[styles.libraryLane, hosted && styles.hostedLibraryBody]}
+      testID="recording-library-lane"
+    >
       <RecordingLibraryHeading
         destination={Boolean(onNewRecording)}
+        titleHosted={hosted}
         action={hasDock ? undefined : onNewRecording}
         disabled={disabled}
       />

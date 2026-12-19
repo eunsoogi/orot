@@ -10,8 +10,10 @@ import {
   type LanguageModelRequest,
 } from '@orot/model-runtime';
 import * as analysis from '../../../../../packages/agent-runtime/src/multiAgent/analysisContextBudget';
+import { fitsSelectedAnalysisContext } from '../../../../../packages/agent-runtime/src/multiAgent/nativeContextTokens';
 import { buildTaskRequest } from '../../../../../packages/agent-runtime/src/multiAgent/requests';
 import { analysisWorkflowBudget } from '../../agent/evidenceWorkflowBudget';
+import { applePrivateCloudComputeProvider } from '../../providers/apple';
 import { appleRequestPieces } from '../../providers/apple/contextTokenCounter';
 import { nativeLikeTokenCounter } from '../../providers/apple/testSupport/nativeLikeTokenCounter';
 import {
@@ -176,4 +178,33 @@ test('stops a numeric table the estimate admits before any dispatch', async () =
   expect(estimateCalls).toBe(0);
   expect(wires).toHaveLength(0);
   expect(result.status).toBe('budget_exceeded');
+});
+
+test('retains the compact continuation estimate on the stock native private-cloud route', async () => {
+  const provider = applePrivateCloudComputeProvider;
+  const execution = {
+    operationRunId: 'synthetic-private-cloud-evidence',
+    providerId: provider.id,
+    modelId: 'apple-private-cloud-compute-default',
+    recipient: 'synthetic-private-cloud-recipient',
+    remoteProcessing: true,
+    allowedScope: scope,
+    budget: analysisWorkflowBudget({}),
+  };
+  const small: LanguageModelRequest = {
+    messages: [{ role: 'user', content: korean(0) }],
+  };
+  const large: LanguageModelRequest = {
+    messages: [{ role: 'user', content: korean(0).repeat(7) }],
+  };
+  expect(provider.capabilities.processing).toBe('remote');
+  expect(provider.capabilities.contextWindowTokens).toBeUndefined();
+  expect(fitsAnalysisContext(large)).toBe(false);
+  expect(analysis.fitsRoutedAnalysisContext(large, true)).toBe(true);
+  await expect(
+    fitsSelectedAnalysisContext(provider, execution, small, undefined),
+  ).resolves.toBe(true);
+  await expect(
+    fitsSelectedAnalysisContext(provider, execution, large, undefined),
+  ).resolves.toBe(false);
 });

@@ -18,6 +18,8 @@ export function DietEditorModalHeader({
   glassClose,
   glassBack,
   rail,
+  showCompactClose,
+  canActivateCompact,
   trailingAction,
   compactSave,
   onCancel,
@@ -29,6 +31,8 @@ export function DietEditorModalHeader({
   readonly glassClose: boolean;
   readonly glassBack: boolean;
   readonly rail: boolean;
+  readonly showCompactClose: boolean;
+  readonly canActivateCompact: () => boolean;
   readonly trailingAction?: ReactNode;
   readonly compactSave?: NavigationRouteAction;
   readonly onCancel: () => void;
@@ -55,7 +59,7 @@ export function DietEditorModalHeader({
   );
   return (
     <View style={styles.header}>
-      {glassClose && !rail ? (
+      {glassClose && showCompactClose ? (
         <FloatingModalActionHeader
           label={
             (glassBack ? navigationText.back : navigationText.close)
@@ -78,6 +82,7 @@ export function DietEditorModalHeader({
                   },
                   onPress: () => {
                     if (
+                      canActivateCompact() &&
                       !cancelDisabled &&
                       !compactSave.disabled &&
                       !compactSave.busy

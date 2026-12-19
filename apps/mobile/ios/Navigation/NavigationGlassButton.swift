@@ -72,6 +72,10 @@ enum NavigationGlassButton {
 
     /// Creates a UIKit control once for a stable navigation action ID.
     static func make(for action: NavigationActionDescriptor, onAction: @escaping (String) -> Void) -> UIButton {
+        make(for: action, onSelection: { id, _ in onAction(id) })
+    }
+
+    static func make(for action: NavigationActionDescriptor, onSelection: @escaping (String, UIButton) -> Void) -> UIButton {
         let button = UIButton(type: .system)
         configure(button, for: action)
         button.translatesAutoresizingMaskIntoConstraints = false
@@ -98,14 +102,16 @@ enum NavigationGlassButton {
                 content.centerYAnchor.constraint(equalTo: button.centerYAnchor),
             ])
         }
-        button.addAction(UIAction(title: action.label) { _ in
+        button.addAction(UIAction(title: action.label) { [weak button] _ in
             // Dispatch follows the immutable action ID captured when the control is created.
             #if OROT_TESTS
                 if action.testID == "navigation-page-action-overflow", UserDefaults.standard.string(forKey: "OROT_TEST_MENU_PRESENTATION") == "YES" {
                     TestLifecycleObservation.record("menu-native-dispatch", fields: ["actionID": action.id])
                 }
             #endif
-            onAction(action.id)
+            if let button {
+                onSelection(action.id, button)
+            }
         }, for: .touchUpInside)
 
         return button
@@ -185,5 +191,25 @@ enum NavigationGlassButton {
             accessibilityTraits.insert(.notEnabled)
         }
         button.accessibilityTraits = accessibilityTraits
+    }
+}
+
+extension NavigationGlassSurfaceView {
+    /// The button belongs to this visible control host, not the surface that
+    /// measured the side. A covered, removed or replaced host cannot forward it.
+    @MainActor func dispatchOwnedRailAction(_ id: String, button: UIButton) {
+        var event = ["id": id]
+        if layoutMode != "bottom" {
+            guard let window, button.window === window, button.isEnabled,
+                  NavigationSurfaceGeometry.isVisible(self), NavigationSurfaceGeometry.isVisible(button),
+                  button.isDescendant(of: innerActions) || button.isDescendant(of: rootBar),
+                  renderedActions.contains(where: { $0.id == id && !$0.disabled }), !button.bounds.isEmpty
+            else { return }
+            let center = CGPoint(x: button.bounds.midX, y: button.bounds.midY)
+            guard let hit = window.hitTest(button.convert(center, to: window), with: nil),
+                  hit === button || hit.isDescendant(of: button) else { return }
+            event["railActionOwner"] = railActionOwner
+        }
+        onAction?(event)
     }
 }

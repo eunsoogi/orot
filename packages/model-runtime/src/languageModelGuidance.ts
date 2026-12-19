@@ -20,6 +20,8 @@ export interface LanguageModelGuidance {
   readonly compactConversationPrompt?: true;
   /** Serializer can compact app-proven health rows while retaining source identity. */
   readonly canonicalHealthPrompt?: true;
+  /** Retain the conservative compact estimate when staging remote report continuations. */
+  readonly analysisContinuationContext?: 'compact';
 }
 
 /** Adapter declarations that describe the wire and processing boundary only. */
