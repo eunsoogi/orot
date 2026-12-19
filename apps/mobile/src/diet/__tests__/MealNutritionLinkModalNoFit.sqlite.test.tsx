@@ -34,7 +34,7 @@ jest.mock('../../layout/PillTextInput', () => {
     ...actual,
     PillTextInput({ inputRef, ...props }: InputProps) {
       // The host has no native text-input instance. Observe only its focus port.
-      useImperativeHandle(inputRef, () => ({ focus: mockFocus }), [inputRef]);
+      useImperativeHandle(inputRef, () => ({ focus: mockFocus }), []);
       return createElement(actual.PillTextInput, props);
     },
   };

@@ -21,10 +21,18 @@ const left = {
   navigationFrame: { x: 12, y: 10, width: 48, height: 250 },
 };
 
-function host(payload: Parameters<typeof createNavigationGeometrySnapshot>[0]) {
-  const geometry = createNavigationGeometrySnapshot(payload);
+let currentGeometry: ReturnType<typeof useNavigationGeometry>;
+function observe(geometry: ReturnType<typeof useNavigationGeometry>) {
+  currentGeometry = geometry;
   jest.mocked(useNavigationGeometry).mockReturnValue(geometry);
-  jest.mocked(useNavigationWindowObservation).mockReturnValue({ geometry });
+  jest.mocked(useNavigationWindowObservation).mockReturnValue({
+    geometry,
+    isReadingCurrent: reading => reading === currentGeometry,
+  });
+}
+
+function host(payload: Parameters<typeof createNavigationGeometrySnapshot>[0]) {
+  observe(createNavigationGeometrySnapshot(payload));
 }
 
 function useHost() {
@@ -35,10 +43,7 @@ function useHost() {
 }
 
 test('measured modal adopts its owned rail without changing UIKit style or jumping for keyboard', async () => {
-  jest.mocked(useNavigationGeometry).mockReturnValue(null);
-  jest
-    .mocked(useNavigationWindowObservation)
-    .mockReturnValue({ geometry: null });
+  observe(null);
   const { result, rerender } = await renderHook(useHost);
   expect(result.current).toEqual({ style: 'pageSheet', rail: undefined });
 

@@ -20,11 +20,13 @@ jest.mock('../localMealFoodSearch', () => ({
   searchLocalMealFoods: jest.fn(),
 }));
 
+export const mockNutritionLinkSearch = jest.mocked(searchLocalMealFoods);
+
 export const id = 'menu-linking';
 export let connection: ReturnType<typeof openSqliteTestDatabase>;
 export function registerNutritionLinkFixture() {
   beforeEach(async () => {
-    jest.mocked(searchLocalMealFoods).mockClear();
+    mockNutritionLinkSearch.mockClear();
     connection = openSqliteTestDatabase(':memory:');
     await runMigrations(connection.database);
     jest
@@ -34,7 +36,7 @@ export function registerNutritionLinkFixture() {
   afterEach(() => connection.close());
 }
 
-function candidate(code: string, amount: number, unit: 'g' | 'ml') {
+export function candidate(code: string, amount: number, unit: 'g' | 'ml') {
   return {
     kind: 'public' as const,
     food: nutritionReferenceFoodFromRow(
@@ -58,7 +60,7 @@ export const roll: MealMenuItem = {
   sharePeople: 3,
   shareTotal: 1.5,
 };
-const rows = [
+export const rows = [
   candidate('mass', 230, 'g'),
   candidate('small-volume', 168.32, 'ml'),
   candidate('volume', 330, 'ml'),
@@ -88,7 +90,7 @@ export async function openLink() {
 }
 
 export async function editor() {
-  jest.mocked(searchLocalMealFoods).mockResolvedValue(rows);
+  mockNutritionLinkSearch.mockResolvedValue(rows);
   const photo = preparedPhoto('a');
   const meal = {
     ...newMealFromPhotos(id, [photo], '2026-12-12T03:00:00.000Z'),
