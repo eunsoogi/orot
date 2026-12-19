@@ -160,4 +160,75 @@ describe('readWorkoutPeriodHeartRate strict cohort contract', () => {
     await expect(read()).resolves.not.toHaveProperty('days');
     await expect(read()).resolves.toEqual({ status: 'emptyVisible' });
   });
+  it('retains the proved aggregate without charting shifted days across the UTC date boundary', async () => {
+    const timeZone = 'America/Los_Angeles';
+    const zonedPeriod = {
+      fromInclusive: '2026-03-08T07:00:00.000Z',
+      toExclusive: '2026-03-12T07:00:00.000Z',
+    };
+    const first = {
+      date: '2026-03-08',
+      sampleCount: 3,
+      minimum: 60,
+      mean: 80,
+      maximum: 100,
+    };
+    const last = {
+      date: '2026-03-10',
+      sampleCount: 1,
+      minimum: 150,
+      mean: 150,
+      maximum: 150,
+    };
+    const native = {
+      ...availableReply,
+      ...zonedPeriod,
+      timeZone,
+      sampleCount: 4,
+      minimum: 60,
+      mean: 97.5,
+      maximum: 150,
+      firstSampleAtMs: Date.parse('2026-03-08T10:05:00.000Z'),
+      lastSampleAtMs: Date.parse('2026-03-11T06:59:59.000Z'),
+    };
+    const query = jest
+      .fn()
+      .mockResolvedValueOnce({ ...native, days: [first, last] })
+      .mockResolvedValueOnce({
+        ...native,
+        days: [
+          { ...first, date: '2026-03-09' },
+          { ...last, date: '2026-03-11' },
+        ],
+      });
+    mockNativeModule.mockReturnValue({
+      queryWorkoutPeriodHeartRate: query,
+      cancelWorkoutPeriodHeartRate: jest.fn(),
+    });
+    const read = () =>
+      readWorkoutPeriodHeartRate(
+        zonedPeriod,
+        [],
+        new AbortController().signal,
+        {
+          timeZone,
+        },
+      );
+    const good = await read();
+    const shifted = await read();
+    expect(good.status).toBe('available');
+    expect(shifted.status).toBe('available');
+    if (good.status !== 'available' || shifted.status !== 'available')
+      throw new Error('Missing aggregate');
+    expect(
+      good.days?.filter(day => day.statistics).map(day => day.date),
+    ).toEqual(['2026-03-08', '2026-03-10']);
+    expect(
+      good.days?.find(day => day.date === '2026-03-09')?.statistics,
+    ).toBeNull();
+    const { days, ...headline } = good;
+    expect(days).toBeDefined();
+    expect(shifted).toEqual(headline);
+    expect(query).toHaveBeenCalledTimes(2);
+  });
 });
