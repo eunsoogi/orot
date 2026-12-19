@@ -153,7 +153,6 @@ export type DeletedConversation = {
   previous?: DeletedConversation | null;
   handle?: { id: string; version: number | null } | null;
 };
-
 export interface ConversationSnapshot {
   readonly activeId: number;
   readonly sessions: readonly ConversationSession[];
@@ -162,6 +161,7 @@ export interface ConversationSnapshot {
 
 /** An in-flight write must settle before cancellation determines the visible result. */
 export type PendingTurn = {
+  readonly localFileDraft?: Readonly<{ text: string; editRevision: number }>;
   readonly question: string;
   readonly userMessageId: number;
   readonly inputOrigin?: RagConversationObserver['inputOrigin'];

@@ -19,12 +19,34 @@ enum MedicalDocumentTextRecognition {
     static let maximumRenderedPageSide: CGFloat = 3000
 
     /// Returns recognized lines joined by newlines, or an empty string when Vision finds no text.
-    /// Throws only when Vision itself fails, which callers treat as an import failure rather than an unread page.
+    /// The selected-file caller can additionally cancel and bound the bytes retained.
     static func recognizeText(
         in image: CGImage,
         orientation: CGImagePropertyOrientation = .up,
+        tracked: MedicalDocumentReadCancellation? = nil,
+        remainingUTF8Bytes: Int? = nil,
     ) throws -> String {
-        try recognizeLines(in: image, orientation: orientation).joined(separator: "\n")
+        guard tracked != nil || remainingUTF8Bytes != nil else {
+            return try recognizeLines(in: image, orientation: orientation).joined(separator: "\n")
+        }
+        let observations = try recognizeObservations(
+            in: image, orientation: orientation, correctsLanguage: true, tracked: tracked,
+        )
+        var lines: [String] = []
+        var remaining = remainingUTF8Bytes
+        for observation in observations {
+            try tracked?.check()
+            guard let line = observation.topCandidates(1).first?.string else { continue }
+            if let budget = remaining {
+                let separator = lines.isEmpty ? 0 : 1
+                guard budget >= separator, let bytes = limitedUTF8Bytes(line, atMost: budget - separator)
+                else { throw MedicalDocumentExtractionFailure.extractionLimit }
+                remaining = budget - bytes - separator
+            }
+            lines.append(line)
+        }
+        try tracked?.check()
+        return lines.joined(separator: "\n")
     }
 
     /// Report filtered observations separately so a consumer cannot mistake
@@ -56,15 +78,37 @@ enum MedicalDocumentTextRecognition {
         correctsLanguage: Bool = true,
         minimumConfidence: Float = 0,
     ) throws -> RecognizedLines {
+        let observations = try recognizeObservations(
+            in: image, orientation: orientation, correctsLanguage: correctsLanguage,
+        )
+        let candidates = observations.map { result in
+            result.topCandidates(1).first.map { (text: $0.string, confidence: $0.confidence) }
+        }
+        return retainConfidentLines(candidates, minimumConfidence: minimumConfidence)
+    }
+
+    private static func recognizeObservations(
+        in image: CGImage,
+        orientation: CGImagePropertyOrientation,
+        correctsLanguage: Bool,
+        tracked: MedicalDocumentReadCancellation? = nil,
+    ) throws -> [VNRecognizedTextObservation] {
+        try tracked?.check()
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         request.recognitionLanguages = recognitionLanguages
         request.usesLanguageCorrection = correctsLanguage
-        try VNImageRequestHandler(cgImage: image, orientation: orientation).perform([request])
-        let candidates = (request.results ?? []).map { result in
-            result.topCandidates(1).first.map { (text: $0.string, confidence: $0.confidence) }
+        try tracked?.beginVision { request.cancel() }
+        defer { tracked?.finishVision() }
+        try tracked?.check()
+        do {
+            try VNImageRequestHandler(cgImage: image, orientation: orientation).perform([request])
+        } catch {
+            try tracked?.check()
+            throw error
         }
-        return retainConfidentLines(candidates, minimumConfidence: minimumConfidence)
+        try tracked?.check()
+        return request.results ?? []
     }
 
     static func retainConfidentLines(
@@ -110,4 +154,52 @@ enum MedicalDocumentTextRecognition {
         page.draw(with: box, to: context)
         return context.makeImage()
     }
+}
+
+/// Live selected file OCR only. Lock serializes request registration with
+/// cancel; no Apple API is called while the lock is held.
+final class MedicalDocumentReadCancellation: @unchecked Sendable {
+    private let lock = NSLock()
+    private var cancelled = false
+    private var cancelVision: (() -> Void)?
+
+    func check() throws {
+        if lock.withLock({ cancelled }) {
+            throw CancellationError()
+        }
+        try Task.checkCancellation()
+    }
+
+    func beginVision(_ cancel: @escaping () -> Void) throws {
+        let accepted = lock.withLock {
+            guard !cancelled else { return false }
+            cancelVision = cancel
+            return true
+        }
+        guard accepted else {
+            cancel()
+            throw CancellationError()
+        }
+    }
+
+    func finishVision() {
+        lock.withLock { cancelVision = nil }
+    }
+
+    func cancel() {
+        let action = lock.withLock {
+            cancelled = true
+            let action = cancelVision
+            cancelVision = nil
+            return action
+        }
+        action?()
+    }
+}
+
+/// Guarantees incremental, allocation-free UTF-8 admission for text returned by PDFKit or Vision.
+func limitedUTF8Bytes(_ text: String, atMost limit: Int) -> Int? {
+    guard limit >= 0, limit < Int.max else { return nil }
+    let bytes = text.utf8.prefix(limit + 1).count
+    return bytes <= limit ? bytes : nil
 }

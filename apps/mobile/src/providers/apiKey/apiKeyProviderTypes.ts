@@ -52,6 +52,7 @@ export type ApiConnectionErrorKind =
 export interface ApiModelSummary {
   readonly lifecycle?: ModelCatalogLifecycle;
   readonly contextWindowTokens?: number;
+  readonly reportOutputMaximum?: number;
   readonly id: string;
   readonly displayName: string;
   readonly directPhoto?: true;

@@ -3,6 +3,10 @@ import type { NutritionReferenceFood } from '../nutritionReference/nutritionRefe
 import { productLabelHintSeparator } from './mealMenuCatalogLabel';
 import { verifyGenericDairyPackage } from './mealMenuCatalogGenericPackage';
 import {
+  canonicalSnackSpellingMatch,
+  measuredSnackSpellingCorrection,
+} from './mealMenuCatalogPrintedSnackAlias';
+import {
   comparePrintedFoodClasses,
   printedFoodClass,
 } from './mealMenuCatalogPrintedClass';
@@ -63,6 +67,7 @@ export async function verifySinglePhotoPackage(
   search: SearchPrintedProduct,
   current: () => boolean,
   canReplace: boolean,
+  detectedNames?: readonly string[],
 ): Promise<PackageCorrection> {
   if (!current() || !admitted.length) return;
   const hasUsableCoverage =
@@ -76,6 +81,26 @@ export async function verifySinglePhotoPackage(
   const parts = hint?.split(productLabelHintSeparator);
   const request = parts?.at(0) ?? recognized;
   const declaredProducer = parts?.at(1);
+  const alias =
+    hasUsableCoverage &&
+    admitted.length === 1 &&
+    canonicalSnackSpellingMatch(
+      recognized,
+      detectedNames ?? (canReplace ? [recognized] : []),
+    );
+  if (alias) {
+    const corrected = await measuredSnackSpellingCorrection({
+      recognized,
+      request,
+      producer: declaredProducer,
+      lines: groups[0]!.lines,
+      sameFamily: alias,
+      search,
+      current,
+    });
+    if (!current()) return;
+    if (corrected) return corrected;
+  }
   const title =
     declaredProducer &&
     !printedLabelKey(request).startsWith(printedLabelKey(declaredProducer))

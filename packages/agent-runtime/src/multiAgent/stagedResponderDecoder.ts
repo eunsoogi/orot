@@ -1,5 +1,6 @@
 import type { TaskResponderInput } from './contracts';
 import type { RuntimeContext } from './runtimeContext';
+import { embeddedResultCitationDecoder } from './citationSchema';
 import { stagedConsultedDecoder } from './stagedConsultedFinal';
 import { stagedFinalEvidenceDecoder } from './stagedFinalEvidenceProjection';
 
@@ -12,7 +13,9 @@ export function stagedResponderDecoderArgs<TResult>(
 ) {
   const consulted = stagedConsultedDecoder(input);
   return [
-    consulted ?? stagedFinalEvidenceDecoder(context, input, correctionCap),
+    consulted ??
+      stagedFinalEvidenceDecoder(context, input, correctionCap) ??
+      embeddedResultCitationDecoder(context.options.task),
     consulted ? 'consulted_shape' : undefined,
   ] as const;
 }

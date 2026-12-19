@@ -37,6 +37,7 @@ export function dailyScopedReadDispatch(
   owns: (signal: AbortSignal) => boolean,
   admit: (offer: LanguageModelRequest) => void,
   dispatch: NativeDispatch,
+  sdkDefault = false,
 ) {
   let hadDispatch = false;
   let lastCall: PendingCall | undefined;
@@ -48,20 +49,28 @@ export function dailyScopedReadDispatch(
   ) => {
     if (!owns(signal)) return;
     const pendingResult = pendingResultOf(request, lastCall);
-    let offer = request;
+    const compact = () => {
+      const alias = compactSettledDailyLinkIds(request.messages, delivered);
+      const messages = compactDailyReadGuide(alias);
+      return messages === request.messages ? request : { ...request, messages };
+    };
+    // On the selected SDK route use the proven identical continuation's
+    // shorter representation without testing a guessed input/output reserve.
+    // No fresh quote or unpaired request can nominate an older receipt.
+    let offer =
+      sdkDefault && hadDispatch && pendingResult ? compact() : request;
     try {
       admit(offer);
     } catch (error) {
       if (!hadDispatch || !(error instanceof AnalysisContextBudgetError))
         throw error;
       if (!pendingResult) throw new DailyReadContinuationBudgetError();
-      const alias = compactSettledDailyLinkIds(request.messages, delivered);
-      const messages = compactDailyReadGuide(alias);
-      if (messages === request.messages)
+      const alternate = compact();
+      if (alternate === request || sdkDefault)
         throw new DailyReadContinuationBudgetError();
       // One smaller build of the same offer, not a retry of any provider call.
       // Do not change a fact, argument, pending ID, result, limit or tool set.
-      offer = { ...request, messages };
+      offer = alternate;
       try {
         admit(offer);
       } catch (compactedError) {

@@ -18,6 +18,8 @@ import {
 } from './coldRagConversationState';
 import type { RagConversationServiceDependencies } from './ragConversationServiceDependencies';
 import { readColdPhotoBinding } from './coldPhotoBinding';
+import { coldRagFactoryVersions } from './coldNativeReportOutput';
+import { requestsRoutedPossibilityReport } from '../../ragConversation/structuredPossibilityReport';
 
 export interface ColdRagInput {
   descriptor: ConversationColdResumeDescriptor;
@@ -34,7 +36,12 @@ export function restoreColdRagInvocation({
   observer,
 }: Pick<ColdRagInput, 'descriptor' | 'signal' | 'observer'>) {
   const saved = d.reconstruction;
-  if (signal.aborted || saved.factoryVersion !== COLD_RAG_FACTORY_VERSION)
+  const nativeReportOutput =
+    saved.factoryVersion === coldRagFactoryVersions.native;
+  if (
+    signal.aborted ||
+    (!nativeReportOutput && saved.factoryVersion !== COLD_RAG_FACTORY_VERSION)
+  )
     throw new Error('Unsupported cold conversation factory.');
   assertColdRagFactoryState(saved);
   const original = saved.invocation as unknown as {
@@ -77,6 +84,11 @@ export function restoreColdRagInvocation({
   const photo = readColdPhotoBinding(d, observer?.confirmPhotoResume);
   if (routedAnalysis && photo)
     throw new Error('Unsupported cold analysis photo.');
+  if (
+    nativeReportOutput &&
+    (photo || !requestsRoutedPossibilityReport(original))
+  )
+    throw new Error('Unsupported cold report generation recipe.');
   const admittedAnalysis =
     routedAnalysis === undefined
       ? undefined
@@ -87,6 +99,7 @@ export function restoreColdRagInvocation({
     saved,
     original,
     routedAnalysis: admittedAnalysis,
+    nativeReportOutput,
     task,
     photo,
   } as const;

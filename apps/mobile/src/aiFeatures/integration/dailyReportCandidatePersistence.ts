@@ -43,7 +43,13 @@ async function refreshedCandidate(
     const latest = await observeDailyReportData(
       'daily_report_data_save_reproof',
       signal,
-      () => proof.refresh!(signal, transaction),
+      async () => {
+        const status = await proof.refresh!.inspectAfterDispatch(
+          signal,
+          transaction,
+        );
+        return status.status === 'equivalent' ? status.snapshot : null;
+      },
     );
     if (!latest || signal.aborted || !proof.current()) return null;
     if (calendarCurrent && !(await calendarCurrent(signal))) return null;

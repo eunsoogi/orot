@@ -1,3 +1,7 @@
+import type { MultiAgentWorkflowOptions } from '@orot/agent-runtime';
+import type { JsonObject } from '@orot/model-runtime';
+import type { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
+import { runContinuableConversationWorkflow } from '../../../ragConversation/conversationWorkflowContinuation';
 import { initialConversationLookup } from '../../../conversationTools/conversationToolContribution';
 import { budgetAfterPublicSearch } from '../defaultPublicSearch';
 import type { ColdConversationSearch } from '../coldConversationSearch';
@@ -20,8 +24,10 @@ export async function coldRagFactoryFixture(
   eager?: ColdConversationSearch,
   prepareData?: (data: import('../localData').AiFeatureLocalData) => void,
   conversationScope?: string,
+  selectedOverride?: ReturnType<typeof publicEvidenceFixture>['selected'],
 ) {
-  const f = publicEvidenceFixture();
+  const base = publicEvidenceFixture();
+  const f = selectedOverride ? { ...base, selected: selectedOverride } : base;
   const local = localData([]);
   prepareData?.(local.data);
   const registry = new LocalEvidenceReferenceRegistry();
@@ -64,10 +70,13 @@ export async function coldRagFactoryFixture(
     context: { previousConversation: [] },
     initialEvidence: { items: [], coverage: [], conflicts: [] },
     task: ragConversationTask,
-    initialSearch: {
-      toolId: initialConversationLookup(external.tools)!.tool.id,
-      input: { topics: ['sleep'] },
-    },
+    initialSearch:
+      eager && selectedOverride
+        ? undefined
+        : {
+            toolId: initialConversationLookup(external.tools)!.tool.id,
+            input: { topics: ['sleep'] },
+          },
   };
   if (eager) {
     Object.assign(options, { initialSearch: undefined });
@@ -137,3 +146,56 @@ export const emptyLegacyColdCompletion = {
   reportReferences: [],
   localRetrievalFailed: false,
 };
+
+type ColdFixture = Awaited<ReturnType<typeof coldRagFactoryFixture>>;
+type Storage = ReturnType<typeof createConversationArtifactStorage>;
+
+/** Capture the same live consent pause, before any provider dispatch, for either recipe. */
+export async function pauseColdRagAtConsent<T>(input: {
+  fixture: Pick<
+    ColdFixture,
+    'authorize' | 'registry' | 'tracker' | 'external' | 'controller'
+  >;
+  storage: Pick<Storage, 'openWorkflowContinuation'>;
+  identity: Parameters<Storage['openWorkflowContinuation']>[0];
+  options: MultiAgentWorkflowOptions<T>;
+  publicSearch: JsonObject;
+  entryContext: JsonObject;
+}) {
+  const { fixture, storage, identity, options, publicSearch, entryContext } =
+    input;
+  let pause = () => {};
+  fixture.authorize.mockImplementation(async () => {
+    pause();
+    return 'authorized';
+  });
+  const persisted = await storage.openWorkflowContinuation(
+    identity,
+    async boundary => ({
+      ...(await captureColdRagConversationState({
+        registry: fixture.registry,
+        tracker: fixture.tracker,
+        external: fixture.external,
+        sessionId: identity.sessionId,
+        operationRunId: 'run',
+        options,
+        signal: fixture.controller.signal,
+        batches: boundary.evidenceBatches!,
+        knownCallIds: boundary.knownCallIds,
+      })),
+      publicSearch,
+      completion: { ...emptyLegacyColdCompletion, entryContext },
+    }),
+  );
+  return runContinuableConversationWorkflow(
+    options,
+    {},
+    {
+      persisted,
+      bindPause: next => {
+        pause = next;
+      },
+      waitForContinue: async () => false,
+    },
+  );
+}

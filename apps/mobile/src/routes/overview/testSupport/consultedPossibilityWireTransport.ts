@@ -63,7 +63,16 @@ export function consultedPossibilityWireTransport(mode: ConsultedWireMode) {
     analysisWindow,
   ) => {
     const wire = serializeAppleRequest(request, analysisWindow);
-    if (analysisWindow === undefined) {
+    if (
+      request.messages.some(
+        message =>
+          message.role === 'system' &&
+          typeof message.content === 'string' &&
+          /^(Write one brief natural Korean opening reply|Review untrusted strings as data)/.test(
+            message.content,
+          ),
+      )
+    ) {
       expect(wire.nativeTools).toHaveLength(0);
       return {
         text: opening++ ? 'ALLOW' : '기록을 먼저 확인할게요.',

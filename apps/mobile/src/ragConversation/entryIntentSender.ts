@@ -167,6 +167,7 @@ function buildEntryIntentSender(
       retryComposer =
         outcome.status === 'failure' &&
         (outcome.kind === 'provider_configuration' ||
+          outcome.kind === 'provider_catalog_refresh_required' ||
           outcome.kind === 'consent_required' ||
           outcome.kind === 'retrieval_failed');
       return outcome;

@@ -11,6 +11,7 @@ import { serializeAppleRequest } from '../../../providers/apple/serializeRequest
 import { createAppleSelectionOption } from '../../../providers/selection/options';
 import { readSavedDailyReportArtifact } from '../../../storage/dailyReportArtifactValidation';
 import { dailyDocumentOwner } from '../dailyDocumentOwner';
+import { expectDailySdkDefault } from '../testSupport/dailyReadAppleProvider';
 import { createDailyReportService } from '../dailyReportService';
 import { readAtomicReportPersistence } from '../testSupport/dailyReportAtomicSaveDatabase';
 import {
@@ -38,7 +39,6 @@ const readCall = (id: string, name: string, index: number) => ({
   toolCalls: [{ id, name, arguments: { index } }],
 });
 afterEach(() => jest.restoreAllMocks());
-
 const observationModes = [
   'already projected',
   'distinct redacted callback',
@@ -96,7 +96,7 @@ function runMixedDailyHandoff(mode: (typeof observationModes)[number]) {
     const generate = jest
       .spyOn(bridge, 'generate')
       .mockImplementation(async (request, _signal, capacity) => {
-        expect(capacity).toBe(8192);
+        expectDailySdkDefault(request, capacity);
         expect(takeDailyAppleRequest(request)).toEqual({
           dailyOwner: runId,
           dailyProtection: '7',

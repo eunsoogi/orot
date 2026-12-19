@@ -8,7 +8,10 @@ import { observeConversationGraph } from '../../../ragConversation/testSupport/o
 import { dailyDocumentOwner } from '../dailyDocumentOwner';
 import { createDailyReportService } from '../dailyReportService';
 import * as persistence from '../dailyReportCandidatePersistence';
-import { singleObservationCall } from '../testSupport/dailyReadAppleProvider';
+import {
+  expectDailySdkDefault,
+  singleObservationCall,
+} from '../testSupport/dailyReadAppleProvider';
 import {
   prepareReportDatabase,
   reportObservation,
@@ -149,7 +152,7 @@ test.each([
       expect(authorize).not.toHaveBeenCalled();
       expect(stream).not.toHaveBeenCalled();
       for (const [index, [wire, , capacity]] of generate.mock.calls.entries()) {
-        expect(capacity).toBe(nativeWindow);
+        expectDailySdkDefault(wire, capacity);
         if (nativeWindow === 8192)
           expect(wire.tools?.map(tool => tool.name) ?? []).not.toContain(
             'local-health-context',

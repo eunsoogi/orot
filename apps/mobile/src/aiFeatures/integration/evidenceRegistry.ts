@@ -209,7 +209,7 @@ export class LocalEvidenceReferenceRegistry {
         return false;
       }
     }
-    return true;
+    return context.current();
   }
 }
 
