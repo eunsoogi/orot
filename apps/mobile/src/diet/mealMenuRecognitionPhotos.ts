@@ -1,20 +1,28 @@
 import { optionalNativeModule } from '../native/requireNativeModule';
 import { isSendablePhotoJPEG } from '../aiFeatures/integration/conversationModelPhotoInput';
 import type { MealPhoto } from '@orot/domain';
+import {
+  decodeMealPhotoPackageEvidence,
+  MEAL_MENU_RECOGNITION_PHOTO_LIMIT,
+  type MealPhotoPackageLabelGroup,
+} from './mealPhotoPackageEvidence';
 
-/** At most this many photos of one meal are sent, the first ones in display order. */
-export const MEAL_MENU_RECOGNITION_PHOTO_LIMIT = 3;
+export { MEAL_MENU_RECOGNITION_PHOTO_LIMIT } from './mealPhotoPackageEvidence';
 /** Total decoded size of one request, the same bound as conversation photos. */
 const MAX_TOTAL_BYTES = 4 * 1024 * 1024;
 
 /**
  * Source of the photos sent to find menu names. It receives photo ids only and returns
  * freshly re-encoded JPEGs made from the clean stored copy `<id>.jpg`: long edge 1440px,
- * at most 2MB each, no metadata (`ConversationPhotoNormalizer`). The time-stamped copy
- * `<id>.stamped.jpg` is never a source, because a stamped time must not leave the device.
+ * at most 2MB each, no metadata (`ConversationPhotoNormalizer`). Time-stamped variants
+ * are never a source, because stamped time must not leave the device.
  */
 export interface MealMenuRecognitionPhotoSource {
   cleanPhotos(photoIds: readonly string[]): Promise<readonly string[]>;
+  /** Optional photo-bound evidence from the same clean copies, never outbound. */
+  packageLabelGroups?(
+    photoIds: readonly string[],
+  ): Promise<readonly MealPhotoPackageLabelGroup[] | undefined>;
 }
 
 export interface MealMenuRecognitionPhotoPlan {
@@ -60,6 +68,7 @@ export function boundRecognitionPhotos(
 
 interface NativeRecognitionPhotos {
   cleanRecognitionPhotos(ids: readonly string[]): Promise<unknown>;
+  readCleanPackageLabelGroups?(ids: readonly string[]): Promise<unknown>;
 }
 
 /** Native source (`MealMenuRecognitionPhotoModule.swift`). */
@@ -73,5 +82,13 @@ export const nativeMealMenuRecognitionPhotos: MealMenuRecognitionPhotoSource = {
     if (!Array.isArray(value) || value.some(item => typeof item !== 'string'))
       throw new Error('Invalid meal photo export.');
     return value as string[];
+  },
+  async packageLabelGroups(photoIds) {
+    const module = optionalNativeModule<NativeRecognitionPhotos>(
+      'MealMenuRecognitionPhotoModule',
+    );
+    if (!photoIds.length || !module?.readCleanPackageLabelGroups) return;
+    const value = await module.readCleanPackageLabelGroups([...photoIds]);
+    return decodeMealPhotoPackageEvidence(photoIds, value);
   },
 };

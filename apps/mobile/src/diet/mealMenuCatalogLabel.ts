@@ -32,6 +32,12 @@ const productVariants =
   /엑스트라피즈|디카페인|제로|라임|레몬|망고|체리|복숭아|피치|파인애플|모히토|바닐라|현미|흑미|잡곡|귀리|보리|곤약|찰밥/gu;
 const variantKey = (key: string) =>
   [...new Set(key.match(productVariants))].sort().join(',');
+
+/** Broader only when detecting conflicting package evidence. Do not use to
+ * identify a product or equate branded variants for nutrition. */
+export const mealProductFamilyKey = (name: string) =>
+  mealProductKey(name).replace(productVariants, '');
+
 /** Extra product-label probes are worthwhile only with an explicit variant witness. */
 export const hasManualMealProductVariant = (value: string) =>
   variantKey(mealProductKey(value)) !== '';
@@ -162,4 +168,29 @@ export function matchesManualCatalogVariant(
     (!cold.test(query) || cold.test(label)) &&
     (!hot.test(query) || hot.test(label))
   );
+}
+
+const flavorMarker = /맛|향|풍미|flavou?r(?:ed)?/u;
+const carrierForms = [
+  /젤리|jelly|gummy|gummies/u,
+  /사탕|캔디|candy/u,
+  /시럽|syrup/u,
+  /빙과/u,
+  /쿠키|cookie/u,
+  /분말|powder/u,
+] as const;
+
+/** A named flavor (including an official representative alias) is not the
+ * food that carries it. Manual discovery remains free to show related items. */
+export function matchesAutomaticFoodIdentity(
+  name: string,
+  food: NutritionReferenceFood,
+) {
+  const wanted = mealProductKey(name);
+  const offered = mealProductKey(food.name);
+  if (!wanted || wanted === offered) return true;
+  const marker = flavorMarker.exec(offered);
+  if (!marker) return true;
+  const carrier = offered.slice(marker.index + marker[0].length);
+  return !carrierForms.some(form => form.test(carrier) && !form.test(wanted));
 }

@@ -90,8 +90,8 @@ function wholeNameSpellingScore(input: string, label: string): number {
   return catalogSpellingDistance(wanted, candidate) === 1 ? 96 : 0;
 }
 
-/** This adapter is only requested by the manual picker. It reads the same
- * versioned reference rows without calling the photo path, saving, or selecting. */
+/** Find bounded candidates from the same official rows for the manual picker
+ * and photo lookup. The caller, not this read, decides whether to link a result. */
 export function withManualNutritionSimilarity(
   executor: NutritionReferenceExecutor,
   reference: NutritionReferenceSearch,
