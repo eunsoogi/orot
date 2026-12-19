@@ -49,3 +49,7 @@ export function isNativeModelSafetyRefusal(error: unknown): boolean {
 export function isOutputLengthLimited(error: unknown): boolean {
   return nativeModelFailure(error).errorCode === 'output_length_limit';
 }
+
+export function isNativeModelRateLimited(error: unknown): boolean {
+  return nativeModelFailure(error).errorCode === 'rate_limited';
+}

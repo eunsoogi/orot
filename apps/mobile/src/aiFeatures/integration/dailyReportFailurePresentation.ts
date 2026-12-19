@@ -26,6 +26,8 @@ export function dailyReportFailureMessage(
       return t('ragConversation.failureProviderResponseMalformed');
     case 'provider_refused':
       return t('ragConversation.failureProviderRefused');
+    case 'provider_rate_limited':
+      return t('ragConversation.failureRateLimited');
     case 'provider_catalog_refresh_required':
       return t('ragConversation.failureProviderCatalogRefresh');
     case 'provider_unavailable':

@@ -11,6 +11,7 @@ export { runDailyReportWorkflow } from './dailyReportWorkflow';
 export type { RecapExtractionOptions, RecapExtractionOutcome } from './recap/extract';
 export { createProductionChatModel, invokeProductionRequest } from './langchain/production';
 export { isOutputLengthLimited, isNativeModelSafetyRefusal } from './langchain/chatModelSupport';
+export { isNativeModelRateLimited } from './langchain/chatModelSupport';
 export {
   createLocalRecordQueryService,
   LOCAL_MEMORY_MAX_RESULTS,
@@ -160,7 +161,6 @@ function createStatefulGraphBuilder() {
 type StatefulGraphCompileOptions = Parameters<
   ReturnType<typeof createStatefulGraphBuilder>['compile']
 >[0];
-
 export function createStatefulTwoNodeGraph(options?: StatefulGraphCompileOptions) {
   return createStatefulGraphBuilder().compile(options);
 }
