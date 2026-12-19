@@ -4,31 +4,25 @@ import type { NutritionReferenceFood } from '../nutritionReference/nutritionRefe
 import { catalogSimilarity } from './mealMenuCatalogSimilarity';
 import {
   comparablePrintedLabelField as comparableLabelField,
+  conflictsPrintedProductSigns,
+  printedRetailTitleKey,
   samePrintedReferenceFacts,
 } from './mealMenuCatalogPrintedNutrition';
+import {
+  printedLabelWords,
+  printedPackageMeasure,
+  printedTitleHead,
+} from './mealMenuRetailIdentity';
+export {
+  printedLabelWords,
+  printedPackageMeasure,
+  withoutPrintedPackageWeight,
+} from './mealMenuRetailIdentity';
 
 export type SearchPrintedProduct = (
   query: string,
   manufacturer?: string,
 ) => Promise<readonly NutritionReferenceFood[]>;
-const packageAmount = /\s*\d+(?:[.,]\d+)?\s*(?:ml|kg|g|l|밀리리터|그램)\s*$/iu;
-
-/** Interpret only a complete trailing package measure or a group containing
- * nothing else. A bracketed flavor/variant is still part of the title. */
-export function printedPackageMeasure(line: string) {
-  const normalized = line.normalize('NFKC');
-  const group = /\s*\(([^()]*)\)\s*$/u.exec(normalized);
-  const measured = packageAmount.exec(group ? group[1]! : normalized);
-  if (!measured || (group && measured[0].trim() !== group[1]!.trim()))
-    return undefined;
-  return {
-    title: normalized.slice(0, group?.index ?? measured.index),
-    amount: comparableLabelField(measured[0]),
-  };
-}
-export const withoutPrintedPackageWeight = (line: string) =>
-  printedPackageMeasure(line)?.title ?? line.normalize('NFKC');
-
 export function matchesPrintedPackageAmount(
   label: string,
   food: NutritionReferenceFood,
@@ -41,9 +35,6 @@ export function matchesPrintedPackageAmount(
   );
 }
 
-// Parenthesized flavor words can be part of the official printed name.
-export const printedLabelWords = (line: string) =>
-  line.normalize('NFKC').match(/[\p{L}\p{N}]+/gu) ?? [];
 export const printedLabelKey = (line: string) =>
   foodSearchName(printedLabelWords(line).join(' '));
 
@@ -91,7 +82,7 @@ export const printedFoodIdentity = (food: NutritionReferenceFood) =>
     food.nutrients,
   ]);
 
-/** Rank qualifying exact references, then check agreement only at the top. */
+/** Rank equivalent printed spellings, then check reference facts only at the top. */
 export function mostSimilarCompatiblePrintedProduct(
   recognized: string,
   foods: readonly NutritionReferenceFood[],
@@ -102,7 +93,7 @@ export function mostSimilarCompatiblePrintedProduct(
   if (!first) return;
   const corroborated =
     authority === 'verified-maker-title' || authority === 'explicit-maker';
-  const title = comparableLabelField(first.name);
+  const title = printedRetailTitleKey(first.name);
   const makers = new Set<string>();
   let best: NutritionReferenceFood | undefined;
   let bestScore = 0;
@@ -112,7 +103,7 @@ export function mostSimilarCompatiblePrintedProduct(
     if (
       !maker ||
       food.dataVersion !== first.dataVersion ||
-      (!corroborated && comparableLabelField(food.name) !== title)
+      (!corroborated && printedRetailTitleKey(food.name) !== title)
     )
       return;
     makers.add(maker);
@@ -151,12 +142,6 @@ export function sharePrintedCatalogReads(
     return pending;
   };
 }
-// Grammatical postfixes, not a vocabulary of flavors. Keep these words in
-// the full official identity; ignore them only for form or index candidates.
-const flavorPostfix =
-  /(?:\s*\([^()]*[맛향]\s*\)|\s+[\p{L}\p{N}]+\s*[맛향])\s*$/u;
-export const printedTitleHead = (label: string) =>
-  withoutPrintedPackageWeight(label).replace(flavorPostfix, '').trimEnd();
 function compactPostfixHead(shown: string, knownForms: readonly string[]) {
   const heads = new Set<string>();
   for (const form of knownForms) {
@@ -200,8 +185,7 @@ export async function exactPrintedIdentities(
         .slice(0, count)
         .map(part => part[0])
         .join(' ') || undefined;
-    // The bundled index ignores brackets. Also query the literal indexed
-    // spelling, while matchesExactPrintedLabel below retains their contents.
+    // Search the literal and tokenized spelling.
     addProbe(count ? visible.slice(parts[count].index) : visible, maker);
     addProbe(
       parts
@@ -237,9 +221,13 @@ export async function exactPrintedIdentities(
     const found = await search(query, maker).catch(() => undefined);
     if (!current() || !found) return;
     if (found.length >= NUTRITION_REFERENCE_RESULT_LIMIT) complete = false;
-    for (const row of found)
-      if (matchesExactPrintedLabel(row, shown))
-        matches.set(printedFoodIdentity(row), row);
+    for (const row of found) {
+      if (!matchesExactPrintedLabel(row, shown)) continue;
+      const producer = printedManufacturer(row.manufacturer);
+      if (conflictsPrintedProductSigns(visible, row.name, producer))
+        complete = false;
+      else matches.set(printedFoodIdentity(row), row);
+    }
   }
   return { matches, complete };
 }
