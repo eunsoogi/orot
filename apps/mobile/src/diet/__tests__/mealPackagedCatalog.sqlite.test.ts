@@ -97,6 +97,14 @@ test.each([
         ['별빛크런치', 'other-processed'],
         ['달빛크런치', null],
       ]);
+      // Same title/quantity and equal rank do not establish the manufacturer.
+      // The two reference rows disagree on nutrition, so keep the item only.
+      expect(
+        saved?.meal.menuItems.find(item => item.name === '달빛크런치'),
+      ).toMatchObject({
+        foodRef: null,
+        nutrientsPerServing: { energyKcal: null },
+      });
       expect(saved?.meal.menuItems[0]).toMatchObject({
         nameSource: 'ai',
         nutritionSource: 'official_db',
