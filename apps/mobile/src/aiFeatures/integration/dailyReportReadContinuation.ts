@@ -76,19 +76,27 @@ export function dailySnapshotReadSession(
   snapshot: DailyReportSnapshotResult,
   groups: readonly (readonly number[])[],
   day: DailyReportCalendarWindow,
-  alreadyProjectedObservationIndexes: readonly number[],
+  completeProjectedIndexes: readonly number[],
 ) {
   const { admitted, available } = collectDailyReadOffers(snapshot, groups, day);
   const used: DailyRead[] = [];
-  const projected = new Set(alreadyProjectedObservationIndexes);
-  const healthIndexes = available.get(appDataReads.health) ?? [];
-  const present = healthIndexes.flatMap(index =>
-    projected.has(index) ? [admitted.get(index)!] : [],
-  );
-  if (present.length) {
-    const remaining = healthIndexes.filter(index => !projected.has(index));
-    if (remaining.length) available.set(appDataReads.health, remaining);
-    else available.delete(appDataReads.health);
+  const projected = new Set(completeProjectedIndexes);
+  const present: DailyRead[] = [];
+  for (const [name, indexes] of available) {
+    if (name !== appDataReads.health && name !== appDataReads.personal)
+      continue;
+    const remaining = indexes.filter(index => {
+      const members = groups[index]!;
+      const symptom =
+        members.length === 1 &&
+        snapshot.values[members[0]!]!.kind === 'symptom_entry';
+      if (!projected.has(index) || (name === appDataReads.personal && !symptom))
+        return true;
+      present.push(admitted.get(index)!);
+      return false;
+    });
+    if (remaining.length) available.set(name, remaining);
+    else available.delete(name);
   }
   return {
     admitted,

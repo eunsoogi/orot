@@ -40,7 +40,7 @@ export function bindDailyReportLocalDocumentTool(input: {
   readonly runId: string;
   readonly snapshot: DailyReportSnapshotResult;
   readonly factSourceIndexes: readonly (readonly number[])[];
-  readonly alreadyProjectedObservationIndexes?: readonly number[];
+  readonly completeProjectedIndexes?: readonly number[];
   readonly day: DailyReportCalendarWindow;
   readonly data: Pick<LocalEvidenceData, 'findIdentifiers'>;
   readonly current: () => boolean;
@@ -67,14 +67,13 @@ export function bindDailyReportLocalDocumentTool(input: {
   )
     return;
   const groups = input.factSourceIndexes;
-  // On the verified analysis route, identical observation text already in
-  // the initial facts is current evidence, not a second model read.
+  // Only the verified analysis route may omit an already identical local read.
   const reads = dailySnapshotReadSession(
     snapshot,
     groups,
     day,
     dailyNativeContextWindow(selected) === ANALYSIS_CONTEXT_TOKENS
-      ? (input.alreadyProjectedObservationIndexes ?? [])
+      ? (input.completeProjectedIndexes ?? [])
       : [],
   );
   if (!reads.admitted.size) return;

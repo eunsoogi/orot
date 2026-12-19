@@ -158,7 +158,7 @@ export async function prepareDailyReportFacts(
     facts,
     baselineFacts,
     sleepFacts,
-    alreadyProjectedObservationIndexes: proveProjection
+    completeProjectedIndexes: proveProjection
       ? local.facts.flatMap((fact, index) =>
           hasCompleteDailyObservationProjection(
             providerFacts[index]!,
