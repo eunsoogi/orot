@@ -178,6 +178,7 @@ export function ConversationLocalFileSources({ source }: { source: Citation }) {
             </EvidenceRouteScrollView>
           ) : (
             <PersonalSourceSheetStatus
+              ownsModalStatus
               unavailable={panel.unavailable === true}
             />
           )}
