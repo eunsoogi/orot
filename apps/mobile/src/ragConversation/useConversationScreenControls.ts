@@ -18,7 +18,7 @@ export function useConversationScreenControls(
   retainedActions?: ConversationScreenProps['retainedActions'],
   prepareVisitQuestions?: ConversationScreenProps['prepareVisitQuestions'],
 ) {
-  const photo = useConversationPhotoControls(store, id);
+  const photo = useConversationPhotoControls(store, id, isEntryCurrent);
   const [voiceMessage, setVoiceMessage] = useState({
     sessionId: id,
     status: '',

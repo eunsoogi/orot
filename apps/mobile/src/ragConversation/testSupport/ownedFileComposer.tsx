@@ -31,6 +31,8 @@ export async function renderOwnedFileComposer(
     hasPhoto: false,
     pickerDisabled: false,
     cleanupPending: false,
+    cleanupOwner: undefined,
+    isCleanupCurrent: () => false,
     deliveryReady: false,
     deliveryMode: 'ocr',
     onSelect: jest.fn(),

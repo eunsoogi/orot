@@ -15,12 +15,16 @@ export function ConversationReferencePickerSheet({
   cancel,
   dockTestID,
   windowTestID,
+  visible = true,
+  onDismiss,
   children,
 }: {
   readonly close: () => void;
   readonly cancel: Pick<ConfirmActionSheetAction, 'id' | 'testID'>;
   readonly dockTestID: string;
   readonly windowTestID: string;
+  readonly visible?: boolean;
+  readonly onDismiss?: () => void;
   readonly children: ReactNode;
 }) {
   const active = useRef(false);
@@ -39,12 +43,13 @@ export function ConversationReferencePickerSheet({
   }, [close]);
   return (
     <NavigationModal
-      visible
+      visible={visible}
       // Keep UIKit's drag path on Duo as well as regular iPhone. The measured
       // surface below decides which rail actually fits inside the modal window.
       presentationStyle="pageSheet"
       allowSwipeDismissal
       onRequestClose={closeCurrent}
+      onDismiss={onDismiss}
       testID={windowTestID + '-sheet'}
     >
       <ConfirmActionSheetSurface
