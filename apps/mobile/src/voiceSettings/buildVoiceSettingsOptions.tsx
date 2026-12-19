@@ -122,7 +122,10 @@ export function buildVoiceSettingsOptions({
     );
   const tools = {
     models:
-      preview && !catalog.toolIds.includes(preview)
+      preview &&
+      !compact &&
+      !apiSelectable &&
+      !catalog.toolIds.includes(preview)
         ? [...catalog.toolIds, preview]
         : catalog.toolIds,
     selected: tool?.revision === revision ? tool.model : undefined,

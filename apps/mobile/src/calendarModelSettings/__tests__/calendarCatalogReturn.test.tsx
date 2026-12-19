@@ -196,3 +196,55 @@ test.each([true, false])(
     expect(mockKeychain.module.setGenericPassword).not.toHaveBeenCalled();
   },
 );
+
+test.each([
+  [200, true],
+  [200, false],
+  [403, true],
+  [403, false],
+] as const)(
+  'shared authoritative %i withdraws the Calendar row but retains saved presentation: %s',
+  async (status, selected) => {
+    if (!selected) jest.mocked(calendar.load).mockResolvedValue(null);
+    const request = jest
+      .spyOn(globalThis, 'fetch')
+      .mockRejectedValue(new Error('Synthetic offline'))
+      .mockResolvedValueOnce({
+        url: endpoint,
+        status: 200,
+        ok: true,
+        json: async () => ({ data: [{ id: saved.modelId }] }),
+      } as Response);
+    const refreshFromAnotherFeature = async () => {
+      await voiceSettingsStore
+        .refreshMenuResponsesCatalog(new AbortController().signal, () => true)
+        .catch(() => undefined);
+    };
+
+    await mount();
+    await fireEvent.press(refresh());
+    await waitFor(() => expect(api()).not.toBeDisabled());
+    await act(refreshFromAnotherFeature);
+    expect(api()).not.toBeDisabled();
+
+    request.mockResolvedValueOnce({
+      url: endpoint,
+      status,
+      ok: status === 200,
+      json: async () => ({ data: [{ id: 'gpt-6-sol' }] }),
+    } as Response);
+    await act(refreshFromAnotherFeature);
+    if (selected) {
+      expect(api()).toBeDisabled();
+      expect(api().props.accessibilityState.selected).toBe(true);
+      expect(within(api()).getByText(saved.modelId)).toBeTruthy();
+      await fireEvent.press(api());
+    } else {
+      expect(screen.queryByText('GPT-6 Luna')).toBeNull();
+    }
+    expect(screen.queryByTestId('provider-selection-confirmation')).toBeNull();
+    expect(calendar.save).not.toHaveBeenCalled();
+    expect(saveConsent).not.toHaveBeenCalled();
+    expect(request).toHaveBeenCalledTimes(3);
+  },
+);

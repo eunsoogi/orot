@@ -1,26 +1,21 @@
+import { getGenericPassword } from 'react-native-keychain';
+import { writeVoiceCatalogCache } from './writeVoiceCatalogCache';
 import {
-  ACCESSIBLE,
-  getGenericPassword,
-  setGenericPassword,
-} from 'react-native-keychain';
+  createVoiceCatalogMembership,
+  type VoiceCatalogDates,
+  type VoiceCatalogSettlement,
+} from './voiceCatalogMembership';
 import { isResponsesCatalogModelId } from '../providers/openAiResponses/openAiResponsesIdentity';
+import { modelLifecycleDates } from '../providers/openAiResponses/openAiModelLifecycle';
 import {
-  modelLifecycleDates,
-  shutdownHasTakenEffect,
-  type ModelShutdownDates,
-} from '../providers/openAiResponses/openAiModelLifecycle';
-import { discoverApiModels } from './voiceApiModelCatalog';
+  discoverApiModels,
+  OpenAiCatalogAccessDenied,
+} from './voiceApiModelCatalog';
 import { liveModel } from './liveVoicePreferences';
 import { isLiveResponsesBackend } from './liveResponsesSettingsIdentity';
 import type { StoredVoiceSettings } from './voiceSettingsTypes';
 
-type CatalogDates = { ids: string[]; shutdownDates?: ModelShutdownDates };
-type CatalogProof = {
-  readonly ids: string[];
-  isCurrent(id: string): boolean;
-  /** Omitted by older proof fixtures; actual catalog proofs expose the date. */
-  shutdownDate?(id: string): string | undefined;
-};
+type CatalogOwner = { revision: number; apiKey: string; epoch?: string };
 
 export const supportedVoiceModelIds = (ids: readonly unknown[]) => [
   ...new Set(
@@ -52,91 +47,129 @@ export function createVoiceCatalogDisplayStore(input: {
   // Menu can list the entire provider catalogue; Voice still stores a few IDs.
   const maxCache = input.catalogPurpose === 'meal-menu' ? 65_536 : 4096;
   let menuCatalog:
-    ({ revision: number; epoch: string } & CatalogDates) | undefined;
-  let catalogGeneration = 0;
+    ({ revision: number; epoch: string } & VoiceCatalogDates) | undefined;
+  const membership = createVoiceCatalogMembership(input.revision);
   const snapshot = async () => {
     await input.settle();
     const revision = input.revision();
     const record = await input.read();
     return { revision, apiKey: record.apiKey, epoch: record.credentialEpoch };
   };
-  async function discover(signal: AbortSignal, persist: boolean) {
-    let observed: Awaited<ReturnType<typeof snapshot>> | undefined;
-    const result = await discoverApiModels(
-      signal,
-      async () => (observed = await snapshot()),
-      async revision => {
-        await input.settle();
-        return !signal.aborted && input.revision() === revision;
-      },
-      input.catalogPurpose === 'meal-menu'
-        ? isResponsesCatalogModelId
-        : undefined,
-    );
-    const ids = acceptedIds(result.ids);
-    const accepted = new Set(ids);
-    const shutdownDates = result.shutdownDates?.filter(([id]) =>
-      accepted.has(id),
-    );
-    if (persist && observed?.epoch) {
-      const captured = observed;
-      const body = JSON.stringify({
-        version: 1,
-        epoch: captured.epoch,
-        ids,
-        shutdownDates,
-      });
-      const fitsCache = body.length <= maxCache;
-      if (!fitsCache && input.catalogPurpose !== 'meal-menu')
-        throw new Error('invalid');
-      // Order cache publication with existing account writes. Failure to store
-      // presentation data never invalidates otherwise fresh network discovery.
-      if (fitsCache)
-        await input
-          .enqueue(async () => {
-            if (signal.aborted || input.revision() !== result.revision) return;
-            const current = await input.read();
-            if (
-              signal.aborted ||
-              captured.apiKey !== current.apiKey ||
-              captured.epoch !== current.credentialEpoch
-            )
-              return;
-            await setGenericPassword(cacheAccount, body, {
-              service,
-              accessible: ACCESSIBLE.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
-            });
-          })
-          .catch(() => {});
-    }
-    if (persist && input.catalogPurpose === 'meal-menu' && observed?.epoch) {
-      const current = await snapshot();
+  let refreshSequence = 0;
+  let retirePriorCache = false;
+  const settlements = new Set<(settlement: VoiceCatalogSettlement) => void>();
+  const shared = input.catalogPurpose === 'meal-menu';
+  async function remember(
+    owner: CatalogOwner & { epoch: string },
+    catalog: VoiceCatalogDates,
+    current: () => boolean,
+    denied: boolean,
+  ) {
+    const { revision, apiKey, epoch } = owner;
+    const body = JSON.stringify({ version: 1, epoch, ...catalog });
+    const fitsCache = body.length <= maxCache;
+    if (!fitsCache && !shared) throw new Error('invalid');
+    const admitted = () => current() && revision === input.revision();
+    let accepted = false;
+    await input
+      .enqueue(async () => {
+        if (!admitted()) return;
+        const record = await input.read();
+        if (
+          !admitted() ||
+          record.apiKey !== apiKey ||
+          record.credentialEpoch !== epoch
+        )
+          return;
+        accepted = true;
+        if (shared) {
+          menuCatalog = { revision, epoch, ...catalog };
+          const { settlement, retiresPrior } = membership.accept(
+            revision,
+            catalog,
+            denied,
+          );
+          retirePriorCache ||= retiresPrior;
+          // Publish only after the exact account settles; UI cannot veto proof.
+          for (const listener of settlements) {
+            try {
+              listener(settlement);
+            } catch {
+              /* One view cannot prevent other views from retiring rows. */
+            }
+          }
+        }
+        const cacheSettled = await writeVoiceCatalogCache(
+          service,
+          cacheAccount,
+          fitsCache ? body : undefined,
+          retirePriorCache,
+        );
+        if (cacheSettled) retirePriorCache = false;
+      })
+      .catch(() => {});
+    return accepted;
+  }
+
+  async function discover(
+    signal: AbortSignal,
+    persist: boolean,
+    routeCurrent = () => true,
+  ) {
+    const ticket = persist && shared ? ++refreshSequence : undefined;
+    const current = () =>
+      !signal.aborted &&
+      routeCurrent() &&
+      (ticket === undefined || refreshSequence === ticket);
+    let observed: CatalogOwner | undefined;
+    let result: Awaited<ReturnType<typeof discoverApiModels>>;
+    try {
+      result = await discoverApiModels(
+        signal,
+        async () => (observed = await snapshot()),
+        async revision => {
+          await input.settle();
+          return current() && input.revision() === revision;
+        },
+        shared ? isResponsesCatalogModelId : undefined,
+      );
+    } catch (error) {
       if (
-        signal.aborted ||
-        current.revision !== result.revision ||
-        input.revision() !== result.revision ||
-        current.apiKey !== observed.apiKey ||
-        current.epoch !== observed.epoch
-      )
-        throw new Error('account-changed');
-      // Discovery succeeded even if the secure display cache could not be written.
-      catalogGeneration += 1;
-      menuCatalog = {
-        revision: result.revision,
-        epoch: observed.epoch,
-        ids,
-        shutdownDates,
-      };
-      return result;
+        ticket !== undefined &&
+        error instanceof OpenAiCatalogAccessDenied &&
+        observed?.epoch
+      ) {
+        await remember(
+          { ...observed, epoch: observed.epoch },
+          { ids: [] },
+          current,
+          true,
+        );
+      }
+      throw error;
+    }
+    if (persist && observed?.epoch) {
+      const ids = acceptedIds(result.ids);
+      const accepted = new Set(ids);
+      const shutdownDates = result.shutdownDates?.filter(([id]) =>
+        accepted.has(id),
+      );
+      const saved = await remember(
+        { ...observed, epoch: observed.epoch },
+        { ids, shutdownDates },
+        current,
+        false,
+      );
+      if (shared && !saved) throw new Error('account-changed');
     }
     await input.settle();
-    if (signal.aborted || input.revision() !== result.revision)
+    if (!current() || input.revision() !== result.revision)
       throw new Error('account-changed');
     return result;
   }
   async function readDisplayCatalog(
     expected: number,
-  ): Promise<CatalogDates | undefined> {
+  ): Promise<VoiceCatalogDates | undefined> {
     const first = await snapshot();
     if (!first.apiKey || !first.epoch || first.revision !== expected) return;
     const currentOwner = (current: typeof first) =>
@@ -182,28 +215,10 @@ export function createVoiceCatalogDisplayStore(input: {
     };
   }
 
-  async function loadDisplayModelCatalogProof(
-    expected: number,
-  ): Promise<CatalogProof | undefined> {
-    const generation = catalogGeneration;
+  async function loadDisplayModelCatalogProof(expected: number) {
+    const stamp = shared ? membership.stamp() : undefined;
     const catalog = await readDisplayCatalog(expected);
-    if (!catalog || generation !== catalogGeneration) return;
-    const dated = new Map(catalog.shutdownDates);
-    const visible = catalog.ids.filter(
-      id => !shutdownHasTakenEffect(dated.get(id)),
-    );
-    const choices = new Set(visible);
-    return {
-      ids: visible,
-      shutdownDate: id => dated.get(id),
-      // Revalidation on Save is synchronous and invalidated even if the
-      // account stays connected but a newer refresh removes this model.
-      isCurrent: (id: string) =>
-        generation === catalogGeneration &&
-        expected === input.revision() &&
-        choices.has(id) &&
-        !shutdownHasTakenEffect(dated.get(id)),
-    };
+    return catalog && membership.proof(expected, catalog, stamp);
   }
 
   return {
@@ -211,7 +226,16 @@ export function createVoiceCatalogDisplayStore(input: {
       return (await loadDisplayModelCatalogProof(expected))?.ids ?? [];
     },
     loadDisplayModelCatalogProof,
+    subscribeSettlement(
+      listener: (settlement: VoiceCatalogSettlement) => void,
+    ) {
+      settlements.add(listener);
+      return () => {
+        settlements.delete(listener);
+      };
+    },
     discoverModels: (signal: AbortSignal) => discover(signal, false),
-    refreshDisplayModels: (signal: AbortSignal) => discover(signal, true),
+    refreshDisplayModels: (signal: AbortSignal, current?: () => boolean) =>
+      discover(signal, true, current),
   };
 }

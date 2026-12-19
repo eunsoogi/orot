@@ -13,7 +13,11 @@ import { isCatalogDecisionsModel } from '../apiKey/closedDecisions/identity';
 import { classifiedCatalogProvider } from '../apiKey/apiKeyPickerRoutes';
 import { catalogDietDecisionsFamily } from '../apiKey/closedDecisions/dietPhotoAdapter';
 import { t } from '../../i18n';
-import { isCalendarDecisionsProvider } from '../calendarDecisions/calendarDecisionsIdentity';
+import {
+  isCalendarDecisionsProvider,
+  isCalendarDecisionsSelection,
+} from '../calendarDecisions/calendarDecisionsIdentity';
+import { OPENAI_RESPONSES_PROVIDER_ID } from '../openAiResponses/openAiResponsesIdentity';
 import { calendarDecisionsModelLabel } from '../../calendarModelSettings/calendarDecisionsPresentation';
 import { APPLE_PCC_PROVIDER_ID } from './privateCloudCompute';
 import { FeatureModelSelectors } from './FeatureModelSelectors';
@@ -150,7 +154,16 @@ export function FeatureLanguageModelPicker({
   const provider =
     groups.get(chosenFamily ?? '') ?? groups.get(selectedFamily?.id ?? '');
   const models = [...choices.values()]
-    .filter(option => family(option.provider.id, option)?.id === provider?.id)
+    .filter(option => {
+      const id = option.provider.id;
+      const sharedOpenAi =
+        id === OPENAI_RESPONSES_PROVIDER_ID || isCalendarDecisionsProvider(id);
+      // A cached OpenAI choice can supply the saved label, not a chooser row.
+      return (
+        family(id, option)?.id === provider?.id &&
+        (!sharedOpenAi || options.includes(option))
+      );
+    })
     .map(option => ({
       id: keyOf(option),
       label: modelLabel(option),
@@ -160,7 +173,11 @@ export function FeatureLanguageModelPicker({
     selectedKey && provider?.id === selectedFamily?.id
       ? {
           id: selectedKey,
-          label: selected ? modelLabel(selected) : (saved?.modelId ?? ''),
+          label: selected
+            ? modelLabel(selected)
+            : saved && isCalendarDecisionsSelection(saved)
+              ? calendarDecisionsModelLabel
+              : (saved?.modelId ?? ''),
         }
       : undefined;
   const plan =

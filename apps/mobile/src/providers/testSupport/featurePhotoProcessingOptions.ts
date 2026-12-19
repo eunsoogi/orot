@@ -27,7 +27,11 @@ export async function featureResponsesProcessingOptions() {
     const ids = [calendarDecisionsModel, model];
     jest
       .spyOn(voiceSettingsStore, 'loadMenuResponsesCatalogProof')
-      .mockResolvedValue({ ids, isCurrent: (id: string) => ids.includes(id) });
+      .mockResolvedValue({
+        ids,
+        isCurrent: (id: string) => ids.includes(id),
+        shutdownDate: () => undefined,
+      });
     const catalog = await readOpenAiDecisionsWitness(revision);
     const diet =
       catalog &&
