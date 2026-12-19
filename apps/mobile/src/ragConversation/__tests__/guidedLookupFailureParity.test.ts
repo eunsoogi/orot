@@ -19,7 +19,12 @@ import { routes } from '../testSupport/orderedEvidenceAdapters';
 import { evidenceWorkflow } from '../testSupport/streamedEvidenceFixture';
 
 type Route = (typeof routes)[number];
-type Reply = LanguageModelResponse | 'malformed' | 'authentication' | 'outage';
+type Reply =
+  | LanguageModelResponse
+  | 'malformed'
+  | 'authentication'
+  | 'outage'
+  | 'throttle';
 const name = 'local-health-context';
 const call = (args: JsonObject) => ({
   id: 'synthetic-lookup',
@@ -58,9 +63,12 @@ function adapter(route: Route, outputs: readonly Reply[]) {
         const current = next();
         if (typeof current === 'string')
           return {
-            status: { malformed: 200, authentication: 401, outage: 503 }[
-              current
-            ],
+            status: {
+              malformed: 200,
+              authentication: 401,
+              outage: 503,
+              throttle: 429,
+            }[current],
             json: { unexpected: 'synthetic-private-detail' },
           };
         return {
@@ -191,6 +199,7 @@ describe.each(['anthropic-api', 'gemini-api'] as const)(
       ['malformed', 'provider_response_malformed'],
       ['authentication', 'provider_authentication'],
       ['outage', 'provider_unavailable'],
+      ['throttle', 'provider_rate_limited'],
     ] as const)(
       'a %s response during correction is not mistaken for missing evidence',
       async (response, kind) => {

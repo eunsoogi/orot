@@ -193,11 +193,11 @@ export async function selectDailyReportFacts(input: {
       const budget = dailyReportBudgetBoundary(error);
       if (budget) return reportDailyBudgetFailure(budget);
       reportDailyModelDiagnostic('provider_error', 'failed');
-      const terminal = reportDailyProviderFailure(error);
+      const refused = reportDailyProviderFailure(error);
       return {
         status: 'failed',
         code:
-          terminal ?? (partial() ? 'partial_stream' : 'provider_unavailable'),
+          refused ?? (partial() ? 'partial_stream' : 'provider_unavailable'),
       };
     }
     input.deadlineContext.stage = 'validation';
