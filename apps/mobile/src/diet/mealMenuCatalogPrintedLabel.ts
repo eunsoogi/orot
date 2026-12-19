@@ -11,12 +11,12 @@ import {
   withoutPrintedPackageWeight,
   type SearchPrintedProduct,
 } from './mealMenuCatalogPrintedIdentity';
+import { verifySinglePhotoPackage } from './mealMenuCatalogVerifySinglePhoto';
 import {
   isExactPrintedMakerTitle,
+  matchesPrintedRecognitionAnchor,
   verifiedPrintedReferenceItem,
-  verifySinglePhotoPackage,
-} from './mealMenuCatalogVerifySinglePhoto';
-import { catalogSimilarity } from './mealMenuCatalogSimilarity';
+} from './mealMenuCatalogPrintedReference';
 import {
   choosePrintedPackageCandidate,
   exactMeasuredPrintedPackage,
@@ -47,9 +47,7 @@ async function uniqueMealProductFromPrintedLabel(
   if (!printed || printed === 'ambiguous') return printed;
   const minimumLength = confirmedClaim ? 2 : anchor.length;
   const matchesAnchor = (food: NutritionReferenceFood) =>
-    isExactPrintedMakerTitle(food, recognized) ||
-    (labelKey(food.name).endsWith(anchor) &&
-      catalogSimilarity(recognized, { ...food, manufacturer: null }));
+    matchesPrintedRecognitionAnchor(recognized, anchor, food);
   const qualify = printedMakerCandidateQualifier(
     printed.label,
     confirmedClaim,
@@ -163,7 +161,7 @@ export async function printedMealCatalog(
       else {
         const verified = verifiedPrintedReferenceItem(
           correction.sku,
-          name,
+          correction.literal ? correction.name : name,
           evidence.groups,
           toItem,
         );

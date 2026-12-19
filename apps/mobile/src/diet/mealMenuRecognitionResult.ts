@@ -107,6 +107,7 @@ export async function completeMealMenuReply(
       unresolved
         .filter(
           name =>
+            !withheld.has(menuNameKey(name)) &&
             !deferredPackageChecks.has(menuNameKey(name)) &&
             !hints?.[name]?.includes(productLabelHintSeparator),
         )

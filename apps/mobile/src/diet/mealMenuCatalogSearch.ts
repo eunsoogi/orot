@@ -1,4 +1,3 @@
-import type { MealMenuItem } from '@orot/domain';
 import { foodSearchName } from '../nutritionReference/foodSearchName';
 import { NUTRITION_REFERENCE_RESULT_LIMIT } from '../nutritionReference/nutritionReferenceQuery';
 import type { ManualNutritionReferenceSearch } from '../nutritionReference/manualNutritionReferenceSearch';
@@ -85,26 +84,36 @@ export async function mealMenuCatalogAlternatives(
   return alternatives.flat();
 }
 
-export function genericLiquidCoffee(
-  foods: readonly NutritionReferenceFood[],
-  toItem: (food: NutritionReferenceFood) => MealMenuItem | undefined,
-) {
-  // The bundled generic liquid drink is a fallback reference for composition,
-  // not an identification of cold preparation, recipe, brand or amount eaten.
-  for (const food of foods) {
-    if (
-      food.kind !== 'processed' ||
-      food.manufacturer !== null ||
-      foodSearchName(food.name) !== '커피' ||
-      food.representativeName === null ||
-      foodSearchName(food.representativeName) !== '액상커피' ||
-      food.category === null ||
-      foodSearchName(food.category) !== '음료류'
-    )
-      continue;
-    const item = toItem(food);
-    if (item?.servingUnit === 'ml') return item;
-  }
+export type GenericLiquidCoffeeEvidence =
+  readonly NutritionReferenceFood[] | 'incomplete';
+
+export function isGenericLiquidCoffeeReference(food: NutritionReferenceFood) {
+  return (
+    food.kind === 'processed' &&
+    food.manufacturer === null &&
+    foodSearchName(food.name) === '커피' &&
+    food.representativeName !== null &&
+    foodSearchName(food.representativeName) === '액상커피' &&
+    food.category !== null &&
+    foodSearchName(food.category) === '음료류'
+  );
+}
+
+/** Read the next indexed row as a completeness witness only. A full
+ * candidate window does not prove all generic compositions agree. */
+export async function loadGenericLiquidCoffeeReferences(
+  reference: Pick<NutritionReferenceSearch, 'search'>,
+): Promise<GenericLiquidCoffeeEvidence> {
+  const rows = await reference
+    .search('커피', {
+      kind: 'processed',
+      exactUnbranded: true,
+      limit: NUTRITION_REFERENCE_RESULT_LIMIT + 1,
+    })
+    .catch(() => undefined);
+  if (!rows || rows.length > NUTRITION_REFERENCE_RESULT_LIMIT)
+    return 'incomplete';
+  return rows.filter(isGenericLiquidCoffeeReference);
 }
 
 /** Narrow on the printed manufacturer and processed kind before paging; any

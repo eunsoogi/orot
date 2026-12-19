@@ -169,3 +169,28 @@ export function matchesManualCatalogVariant(
     (!hot.test(query) || hot.test(label))
   );
 }
+
+const flavorMarker = /맛|향|풍미|flavou?r(?:ed)?/u;
+const carrierForms = [
+  /젤리|jelly|gummy|gummies/u,
+  /사탕|캔디|candy/u,
+  /시럽|syrup/u,
+  /빙과/u,
+  /쿠키|cookie/u,
+  /분말|powder/u,
+] as const;
+
+/** A named flavor (including an official representative alias) is not the
+ * food that carries it. Manual discovery remains free to show related items. */
+export function matchesAutomaticFoodIdentity(
+  name: string,
+  food: NutritionReferenceFood,
+) {
+  const wanted = mealProductKey(name);
+  const offered = mealProductKey(food.name);
+  if (!wanted || wanted === offered) return true;
+  const marker = flavorMarker.exec(offered);
+  if (!marker) return true;
+  const carrier = offered.slice(marker.index + marker[0].length);
+  return !carrierForms.some(form => form.test(carrier) && !form.test(wanted));
+}

@@ -27,3 +27,17 @@ export function samePrintedNutrientValues(
     key => left.nutrients[key] === right.nutrients[key],
   );
 }
+
+/** Equally ranked references can be exchanged only when their actual facts
+ * agree. Neither producer order nor the rounded display can decide. */
+export function samePrintedReferenceFacts(
+  left: NutritionReferenceFood,
+  right: NutritionReferenceFood,
+) {
+  return (
+    left.kind === right.kind &&
+    left.dataVersion === right.dataVersion &&
+    samePrintedServingMeasures(left, right) &&
+    samePrintedNutrientValues(left, right)
+  );
+}

@@ -50,7 +50,7 @@ describe.each(triggers)('%s multi-maker reference selection', trigger => {
     },
   );
   test.each([true, false])(
-    'equal compatible makers use the stable catalog tier/order (exact OCR echo: %s)',
+    'equally ranked makers with different nutrients stay unresolved (exact OCR echo: %s)',
     async echo => {
       const name = '합성 검증두부';
       const run = await printedMeal(trigger, {
@@ -67,8 +67,8 @@ describe.each(triggers)('%s multi-maker reference selection', trigger => {
         expect((await run.saved())!.meal.menuItems).toMatchObject([
           {
             name,
-            foodRef: { code: 'tie-first', dataVersion: menuVersion },
-            nutrientsPerServing: { energyKcal: 22.5 },
+            foodRef: null,
+            nutrientsPerServing: { energyKcal: null },
           },
           { name: '가지', foodRef: { code: eggplant[0] } },
         ]);

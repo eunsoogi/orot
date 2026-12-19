@@ -4,8 +4,7 @@ import type { NutritionReferenceFood } from '../nutritionReference/nutritionRefe
 import { catalogSimilarity } from './mealMenuCatalogSimilarity';
 import {
   comparablePrintedLabelField as comparableLabelField,
-  samePrintedNutrientValues,
-  samePrintedServingMeasures,
+  samePrintedReferenceFacts,
 } from './mealMenuCatalogPrintedNutrition';
 
 export type SearchPrintedProduct = (
@@ -128,13 +127,9 @@ export function mostSimilarCompatiblePrintedProduct(
       best = food;
       bestScore = score;
       conflictingReferences = false;
-    } else if (
-      score === bestScore &&
-      best &&
-      (!samePrintedServingMeasures(food, best) ||
-        (authority !== undefined && !samePrintedNutrientValues(food, best)))
-    ) {
-      conflictingReferences = true;
+    } else if (score === bestScore && best) {
+      if (!samePrintedReferenceFacts(food, best)) conflictingReferences = true;
+      else if (food.code < best.code) best = food;
     }
   }
   const eligibleMakers = corroborated || makers.size > 1;
