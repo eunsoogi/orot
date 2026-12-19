@@ -75,7 +75,7 @@ describe.each(['manual', 'registration'] as const)(
           extraProducts: catalog,
         });
         try {
-          const result = await run.run();
+          await run.run();
           const item = (await run.saved())!.meal.menuItems.at(-1)!;
           expect(item).toMatchObject({
             foodRef: { code: 'vita-ace-beverage' },
@@ -113,8 +113,10 @@ describe.each(['manual', 'registration'] as const)(
         await run.run();
         const item = (await run.saved())!.meal.menuItems.at(-1)!;
         if (expected) {
-          expect(item.foodRef?.code).toBe(expected);
-          expect(item.nutrientsPerServing?.energyKcal).toBe(100);
+          expect(item).toMatchObject({
+            foodRef: { kind: 'official_db', code: expected },
+            nutrientsPerServing: { energyKcal: 100 },
+          });
         } else {
           expect(item.foodRef).toBeNull();
           expect(item.nutrientsPerServing?.energyKcal).toBeNull();
@@ -143,8 +145,10 @@ describe.each(['manual', 'registration'] as const)(
       try {
         await run.run();
         const item = (await run.saved())!.meal.menuItems.at(-1)!;
-        expect(item.foodRef?.code).toBe('vita-ace-beverage');
-        expect(item.nutrientsPerServing?.energyKcal).toBe(100);
+        expect(item).toMatchObject({
+          foodRef: { kind: 'official_db', code: 'vita-ace-beverage' },
+          nutrientsPerServing: { energyKcal: 100 },
+        });
       } finally {
         run.close();
       }
@@ -184,7 +188,8 @@ describe.each(['manual', 'registration'] as const)(
       try {
         await run.run();
         const item = (await run.saved())!.meal.menuItems.at(-1);
-        expect(item?.foodRef?.code).toBe('vita-zero-beverage');
+        expect(item?.foodRef).toHaveProperty('kind', 'official_db');
+        expect(item?.foodRef).toHaveProperty('code', 'vita-zero-beverage');
         expect(item?.servingAmount).toBe(200);
         expect(item?.servingUnit).toBe('ml');
         expect(item?.nutrientsPerServing.energyKcal).toBe(0);
