@@ -6,6 +6,7 @@ import {
 } from './clarificationSelection';
 import { externalVisitQuestionResultSchema } from './taskPrompt';
 import type { VisitQuestionTaskResult } from './taskContract';
+import { recoverCorrectedVisitForm } from './recoverCorrectedVisitForm';
 
 /** Collect IDs, not references or facts. The runtime binds every ID to the
  * exact current evidence; clinical and question validators still own acceptance. */
@@ -129,4 +130,13 @@ export function withVisitResultCodec(
 ): TaskResponderContract<VisitQuestionTaskResult> {
   if (kind === 'api') return withExternalVisitResult(task);
   return kind === 'local' ? withVisitCitationReadCompatibility(task) : task;
+}
+
+/** Preserve the chosen codec. Only known Visit wires expose their embedded citation binder. */
+export function withInlineVisitFormRecovery(
+  task: TaskResponderContract<VisitQuestionTaskResult>,
+) {
+  return task.embeddedResultCitationIds
+    ? { ...task, recoverCorrectedSubset: recoverCorrectedVisitForm }
+    : task;
 }
