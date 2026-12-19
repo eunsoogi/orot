@@ -1,3 +1,4 @@
+import { reportOutputLengthProvider } from '../../providers/reportOutputLengthProvider';
 import {
   analysisContextWindow,
   ANALYSIS_RESPONSE_RESERVE,
@@ -88,7 +89,7 @@ export function invokeDailyAnalysis(
   selected: AnalysisSelection,
 ) {
   return invokeProductionRequest(
-    provider,
+    reportOutputLengthProvider(provider, selected.remoteProcessing === true),
     request,
     signal,
     Boolean(provider.capabilities.streaming && provider.stream),

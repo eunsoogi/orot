@@ -177,6 +177,11 @@ export const anthropicMessagesWire: ApiKeyWireFormat = {
     return completeResponse(
       { text, toolCalls, finishReason, ...(usage ? { usage } : {}) },
       request,
+      json.stop_reason === 'max_tokens'
+        ? 'generation_length'
+        : json.stop_reason === 'model_context_window_exceeded'
+          ? 'context_window'
+          : undefined,
     );
   },
   classifyFailure(status, json) {

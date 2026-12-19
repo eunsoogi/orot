@@ -1,3 +1,4 @@
+import { reportOutputLengthProvider } from '../../providers/reportOutputLengthProvider';
 import { admitDirectVisitToolSeed } from './directVisitToolSeed';
 import { ownedDirectOverviewVisitTask } from './ownedDirectOverviewVisitTask';
 import { hasOnlyPassiveVisitDiscovery } from './overviewVisitPrefetch';
@@ -127,7 +128,14 @@ export async function runVisitWithDirectEvidence(
     | undefined,
   invocation: MultiAgentInvocation,
 ) {
-  const bound = { ...options, tools: bindScopedAppReads(options) };
+  const bound = {
+    ...options,
+    provider: reportOutputLengthProvider(
+      options.provider,
+      options.execution.remoteProcessing === true,
+    ),
+    tools: bindScopedAppReads(options),
+  };
   const fallback = async () =>
     ({
       kind: 'result',
