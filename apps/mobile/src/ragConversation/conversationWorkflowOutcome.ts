@@ -234,5 +234,14 @@ export async function conversationWorkflowOutcome(
     result.providerErrorCode === 'context_limit'
   )
     return { status: 'failure', kind: 'provider_context_limit' };
-  return failureFromWorkflow(result);
+  return failureFromWorkflow(
+    result,
+    possibilityAttempt &&
+      !signal?.aborted &&
+      options.workflow.execution.remoteProcessing &&
+      'providerErrorCode' in result &&
+      result.providerErrorCode === 'report_context_limit'
+      ? 'report'
+      : undefined,
+  );
 }
