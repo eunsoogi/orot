@@ -53,7 +53,10 @@ export function OverviewWidgetReorderGrip({
           total: total,
         }),
       }}
-      accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+      accessibilityActions={[
+        ...(index + 1 < total ? [{ name: 'increment' }] : []),
+        ...(index > 0 ? [{ name: 'decrement' }] : []),
+      ]}
       onAccessibilityAction={({ nativeEvent }) => {
         if (!reorder.canStart()) return;
         const target =

@@ -2,11 +2,15 @@ import {
   createContext,
   useContext,
   useLayoutEffect,
+  useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
+  type ComponentRef,
   type ReactNode,
 } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { useAccessibilityFocus } from '../layout/useAccessibilityFocus';
 import { useNavigationActionPlacement } from './useNavigationActionPlacement';
 
 type Scroll = {
@@ -122,20 +126,66 @@ export function useNavigationRouteFloatingHeaderAvailable(
  * within its own clip with the same accessible visible lifetime. */
 export function NavigationFloatingRouteTitle({
   children,
+  accessibilityAction,
 }: {
   readonly children: ReactNode;
+  readonly accessibilityAction?: {
+    readonly title: string;
+    readonly label: string;
+    readonly focusKey?: string | null;
+    readonly onPress: () => void;
+  };
 }) {
   const offset = useContext(TitleOffset);
   const [height, setHeight] = useState(0);
   const clipped = height > 0 && offset >= height;
+  // A retained scroll may arrive before this title's first native layout.
+  const awaitingHeight = offset > 0 && !(height > 0);
+  const shortcut = clipped || awaitingHeight ? undefined : accessibilityAction;
+  const hasShortcut = shortcut !== undefined;
+  const titleRef = useAccessibilityFocus<ComponentRef<typeof View>>(
+    accessibilityAction?.focusKey,
+    hasShortcut,
+  );
+  const exposure = useMemo(() => ({ hasShortcut }), [hasShortcut]);
+  const visible = useRef<typeof exposure | undefined>(undefined);
+  useLayoutEffect(() => {
+    if (!exposure.hasShortcut) return;
+    visible.current = exposure;
+    return () => {
+      if (visible.current === exposure) visible.current = undefined;
+    };
+  }, [exposure]);
   return (
     <View
+      ref={accessibilityAction ? titleRef : undefined}
+      accessible={hasShortcut || undefined}
+      accessibilityRole={hasShortcut ? 'header' : undefined}
+      accessibilityLabel={shortcut?.title}
+      accessibilityActions={
+        shortcut ? [{ name: 'activate', label: shortcut.label }] : undefined
+      }
+      onAccessibilityAction={
+        shortcut
+          ? ({ nativeEvent }) => {
+              if (
+                visible.current === exposure &&
+                nativeEvent.actionName === 'activate'
+              )
+                shortcut.onPress();
+            }
+          : undefined
+      }
       accessibilityElementsHidden={clipped}
       importantForAccessibility={clipped ? 'no-hide-descendants' : 'auto'}
       onLayout={({ nativeEvent: { layout } }) => setHeight(layout.height)}
       style={styles.title}
     >
       <View
+        accessibilityElementsHidden={hasShortcut || undefined}
+        importantForAccessibility={
+          hasShortcut ? 'no-hide-descendants' : undefined
+        }
         style={
           offset > 0 ? { transform: [{ translateY: -offset }] } : undefined
         }
