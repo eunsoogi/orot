@@ -19,6 +19,8 @@ export function dailyReportConversationFailure(
       return { status: 'failure', kind: 'stale_evidence' };
     case 'provider_refused':
       return { status: 'failure', kind: 'provider_refused' };
+    case 'provider_rate_limited':
+      return { status: 'failure', kind: 'provider_rate_limited' };
     case 'provider_unavailable':
     case 'timeout':
     case 'partial_stream':

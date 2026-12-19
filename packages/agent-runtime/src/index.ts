@@ -11,6 +11,7 @@ export { runDailyReportWorkflow } from './dailyReportWorkflow';
 export type { RecapExtractionOptions, RecapExtractionOutcome } from './recap/extract';
 export { createProductionChatModel, invokeProductionRequest } from './langchain/production';
 export { isNativeModelSafetyRefusal } from './langchain/chatModelSupport';
+export { isNativeModelRateLimited } from './langchain/chatModelSupport';
 export {
   createLocalRecordQueryService,
   LOCAL_MEMORY_MAX_RESULTS,
@@ -186,7 +187,6 @@ export type {
 export type { PreparedEvidenceSearch } from './multiAgent/evidenceContracts';
 export { isUnavailableReadCoverage, validateEvidenceBatch } from './multiAgent/evidence';
 export type { LocalActionTool } from './multiAgent/actionContracts';
-
 export { preparePendingActionRecovery } from './multiAgent/pendingActionRecoveryOptions';
 
 export type { CoverageDiagnosticCode } from './multiAgent/coverageDiagnostics';
