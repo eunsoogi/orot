@@ -1,10 +1,10 @@
 import { createRecordRepository } from '@orot/storage';
+import { installNativeModule } from '../../../test-support/installNativeModule';
 import { AppState } from 'react-native';
 import { prepareReportDatabase } from '../../aiFeatures/integration/testSupport/dailyReportFailureStageFixtures';
-import type { AiFeatureLocalData } from '../../aiFeatures/integration/localData';
+import { localData } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { ensureHealthContextGeneration } from '../../healthEvidence/healthContext/generation';
 import { createLocalHealthEvidenceRepository } from '../../healthEvidence/localEvidenceRepository';
-import * as nativeOwner from '../../ragConversation/conversationExecutionNativeModule';
 import { currentCanonicalEvidenceOwner } from '../../storage/canonicalEvidenceOwner';
 import { isCurrentLocalRecordRepository } from '../../storage/secureDatabase';
 import { openFinalSaveSqlite } from '../../storage/testSupport/finalSaveSqlite';
@@ -53,13 +53,9 @@ test.each<Case>([
     const sample = jest.fn(async () => protectedGeneration);
     if (mode === 'before push changed')
       sample.mockResolvedValueOnce(generation).mockResolvedValueOnce(moved);
-    const witness = jest
-      .spyOn(nativeOwner, 'optionalConversationExecutionModule')
-      .mockReturnValue({
-        encounterProtectedDataGeneration: sample,
-      } as NonNullable<
-        ReturnType<typeof nativeOwner.optionalConversationExecutionModule>
-      >);
+    const restoreBridge = installNativeModule('ConversationExecutionModule', {
+      encounterProtectedDataGeneration: sample,
+    });
     try {
       await prepareReportDatabase(database);
       await ensureHealthContextGeneration(database);
@@ -75,10 +71,11 @@ test.each<Case>([
         throw Error('The body must not open the source period.');
       });
       const data = {
+        ...localData([]).data,
         repository: createLocalHealthEvidenceRepository(database),
         isCurrentDatabase: () => owned,
         readHealthContext: rawPeriod,
-      } as AiFeatureLocalData;
+      };
       const reader = createGeneratedReportReader(
         database,
         {
@@ -160,7 +157,7 @@ test.each<Case>([
       });
       expect(rawPeriod).not.toHaveBeenCalled();
     } finally {
-      witness.mockRestore();
+      restoreBridge();
       AppState.currentState = phase;
       jest.mocked(currentCanonicalEvidenceOwner).mockReset();
       jest.mocked(isCurrentLocalRecordRepository).mockReset();

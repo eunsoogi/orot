@@ -1,5 +1,5 @@
 import { AppState } from 'react-native';
-import * as nativeOwner from '../../ragConversation/conversationExecutionNativeModule';
+import { installNativeModule } from '../../../test-support/installNativeModule';
 import { tapCatalogRow } from '../retainedReportTap';
 import type { GeneratedReportReader, GeneratedReportRow } from '../types';
 
@@ -17,13 +17,9 @@ export async function attemptRejectedDailyArchiveRenewal(
     .fn<Promise<string | null>, []>()
     .mockResolvedValueOnce('00000000-0000-4000-8000-000000000001')
     .mockResolvedValue(nextGeneration);
-  const witness = jest
-    .spyOn(nativeOwner, 'optionalConversationExecutionModule')
-    .mockReturnValue({
-      encounterProtectedDataGeneration: sample,
-    } as NonNullable<
-      ReturnType<typeof nativeOwner.optionalConversationExecutionModule>
-    >);
+  const restoreBridge = installNativeModule('ConversationExecutionModule', {
+    encounterProtectedDataGeneration: sample,
+  });
   try {
     const opened = jest.fn();
     await tapCatalogRow(
@@ -36,7 +32,7 @@ export async function attemptRejectedDailyArchiveRenewal(
     );
     return { opened, sample };
   } finally {
-    witness.mockRestore();
+    restoreBridge();
     AppState.currentState = activity;
   }
 }
