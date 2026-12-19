@@ -196,6 +196,7 @@ export const geminiGenerateContentWire: ApiKeyWireFormat = {
         ...(usage ? { usage } : {}),
       },
       request,
+      finish === 'MAX_TOKENS' ? 'generation_length' : undefined,
     );
   },
   classifyFailure(status, json) {

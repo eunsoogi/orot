@@ -14,6 +14,8 @@ export const conversationFailureKo = {
     '선택한 AI 서비스를 사용할 수 없어요. 계정이나 연결 상태를 확인한 뒤 다시 시도해 주세요.',
   'ragConversation.failureRequiredEvidenceTool':
     '답변에 필요한 자료를 확인하지 못했어요. 질문을 다시 보내 주세요.',
+  'ragConversation.failureOutputLength':
+    'AI 답변이 길이 한도에 도달해 보고서를 완성하지 못했어요.',
   'ragConversation.failureProviderResponseMalformed':
     '앱이 AI 답변 형식을 해석하지 못했어요. 다시 시도해 주세요.',
   'ragConversation.failureConsentRequired':
