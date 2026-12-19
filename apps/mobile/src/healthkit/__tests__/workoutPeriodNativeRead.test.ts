@@ -206,9 +206,14 @@ describe('readWorkoutPeriodHeartRate strict cohort contract', () => {
       cancelWorkoutPeriodHeartRate: jest.fn(),
     });
     const read = () =>
-      readWorkoutPeriodHeartRate(zonedPeriod, [], new AbortController().signal, {
-        timeZone,
-      });
+      readWorkoutPeriodHeartRate(
+        zonedPeriod,
+        [],
+        new AbortController().signal,
+        {
+          timeZone,
+        },
+      );
     const good = await read();
     const shifted = await read();
     expect(good.status).toBe('available');
