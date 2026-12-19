@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
+import { useRetainedRootRailActivation } from './NavigationWindowActionAttachment';
 import { ActionSheetIOS, Platform, useWindowDimensions } from 'react-native';
 import { navigationText } from '../i18n/navigation';
 import { pageActionDescriptor } from './navigationActionDescriptor';
@@ -19,7 +20,6 @@ import {
 } from './navigationPageActionLayout';
 import { useNavigationContentFrame } from './navigationContentFrame';
 import type { NavigationRouteAction } from './useNavigationPrimaryAction';
-
 /** One page-owned group shares the navigation overlay's measured clearance. */
 export function NavigationPageActionDock({
   actions,
@@ -57,6 +57,7 @@ export function NavigationPageActionDock({
   const current = useRef({ actions, routeKey, disabled });
   current.current = { actions, routeKey, disabled };
   const alive = useRef(true);
+  const retainedRailActivation = useRetainedRootRailActivation();
   const sheetOpen = useRef(false);
   useLayoutEffect(() => {
     alive.current = true;
@@ -119,6 +120,7 @@ export function NavigationPageActionDock({
     const action = now.actions.find(item => item.id === id);
     if (
       !alive.current ||
+      retainedRailActivation?.current() === false ||
       now.routeKey !== routeKey ||
       now.disabled ||
       !action ||

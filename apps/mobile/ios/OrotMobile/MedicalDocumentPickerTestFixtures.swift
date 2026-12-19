@@ -1,7 +1,7 @@
 import Foundation
 import UIKit
 
-/// Creates synthetic PDFs only for Simulator test launches, so the UI journey still selects through UIKit.
+/// Creates synthetic files only for Simulator test launches; selection still goes through UIKit.
 enum MedicalDocumentPickerTestFixtures {
     static func prepareDirectoryIfRequested() throws -> URL? {
         #if OROT_TESTS && targetEnvironment(simulator)
@@ -20,6 +20,10 @@ enum MedicalDocumentPickerTestFixtures {
             case "text-pdf":
                 filename = "MedicalDocumentTextFixture.pdf"
                 data = textPDF()
+            case "plain-text":
+                filename = "MedicalDocumentPlainTextFixture.txt"
+                let lines = (1 ... 120).map { "Synthetic viewer paragraph \($0). No real medical data." }
+                data = Data(lines.joined(separator: "\n").utf8)
             case "scanned-pdf":
                 filename = "MedicalDocumentScannedFixture.pdf"
                 data = scannedPDF()

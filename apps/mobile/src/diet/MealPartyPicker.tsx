@@ -1,9 +1,12 @@
+import {
+  measuredModalStyle,
+  usePreserveMeasuredModalPresenter,
+} from '../layout/useRailPreservingModal';
 import { MEAL_LIMITS } from '@orot/domain';
 import { useRef, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { t } from '../i18n';
 import { appSpacing } from '../layout/appSpacing';
-import { usePhotoViewerRail } from '../layout/usePhotoViewerRail';
 import { NavigationModal } from '../navigation/NavigationModal';
 import { ConfirmActionSheetSurface } from '../layout/ConfirmActionSheetSurface';
 import { NativeDietWheel } from './NativeDietWheel';
@@ -27,10 +30,10 @@ export function MealPartyPicker({
   readonly onConfirm: (value: number | null) => void;
 }) {
   const { height } = useWindowDimensions();
-  const presentingRail = usePhotoViewerRail({ top: 0, bottom: 0 });
+  const preservePresenter = usePreserveMeasuredModalPresenter();
   // The editor itself rechecks its viewport. UIKit presentation stays fixed
   // until dismissal so an in-flight wheel selection is never discarded.
-  const [fullWindow] = useState(() => Boolean(presentingRail));
+  const [fullWindow] = useState(() => preservePresenter);
   const [requested, setRequested] = useState(false);
   const pending = useRef(false);
   if (!NativeDietWheel) return null;
@@ -47,9 +50,10 @@ export function MealPartyPicker({
     <NavigationModal
       visible
       onRequestClose={cancel}
-      presentationStyle={fullWindow ? 'fullScreen' : 'pageSheet'}
+      presentationStyle={measuredModalStyle(fullWindow)}
     >
       <ConfirmActionSheetSurface
+        centeredContent
         cancel={{
           id: 'page:cancel-meal-party',
           label: t('diet.cancel'),
@@ -96,10 +100,9 @@ export function MealPartyPicker({
 
 const styles = StyleSheet.create({
   wheelLane: {
-    flex: 1,
+    width: '100%',
     minWidth: 0,
     alignItems: 'center',
-    justifyContent: 'center',
     paddingHorizontal: appSpacing.lg,
   },
   wheelBounds: { width: '100%', maxWidth: 320, overflow: 'hidden' },

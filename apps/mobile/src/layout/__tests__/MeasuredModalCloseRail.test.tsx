@@ -1,9 +1,12 @@
 import { renderHook } from '@testing-library/react-native';
-import { useNavigationGeometry } from '../../navigation/NavigationGeometryProvider';
+import {
+  useNavigationGeometry,
+  useNavigationWindowObservation,
+} from '../../navigation/NavigationGeometryProvider';
 import { createNavigationGeometrySnapshot } from '../../navigation/navigationGeometry';
 import { leftSplitGeometry } from '../../navigation/testSupport/navigationSplitGeometry';
 import {
-  useMeasuredModalCloseRail,
+  useMeasuredModalClosePlacement,
   useMeasuredModalPresentation,
 } from '../MeasuredModalRail';
 
@@ -18,21 +21,29 @@ const left = {
   navigationFrame: { x: 12, y: 10, width: 48, height: 250 },
 };
 
+let currentGeometry: ReturnType<typeof useNavigationGeometry>;
+function observe(geometry: ReturnType<typeof useNavigationGeometry>) {
+  currentGeometry = geometry;
+  jest.mocked(useNavigationGeometry).mockReturnValue(geometry);
+  jest.mocked(useNavigationWindowObservation).mockReturnValue({
+    geometry,
+    isReadingCurrent: reading => reading === currentGeometry,
+  });
+}
+
 function host(payload: Parameters<typeof createNavigationGeometrySnapshot>[0]) {
-  jest
-    .mocked(useNavigationGeometry)
-    .mockReturnValue(createNavigationGeometrySnapshot(payload));
+  observe(createNavigationGeometrySnapshot(payload));
 }
 
 function useHost() {
   return {
     style: useMeasuredModalPresentation().modalProps.presentationStyle,
-    rail: useMeasuredModalCloseRail(8),
+    rail: useMeasuredModalClosePlacement(8).rail,
   };
 }
 
 test('measured modal adopts its owned rail without changing UIKit style or jumping for keyboard', async () => {
-  jest.mocked(useNavigationGeometry).mockReturnValue(null);
+  observe(null);
   const { result, rerender } = await renderHook(useHost);
   expect(result.current).toEqual({ style: 'pageSheet', rail: undefined });
 
@@ -41,7 +52,7 @@ test('measured modal adopts its owned rail without changing UIKit style or jumpi
   const baseline = result.current;
   expect(baseline).toMatchObject({
     style: 'pageSheet',
-    rail: { control: { left: 12 }, content: { paddingLeft: 80 } },
+    rail: { rail: { side: 'left', edge: 12 }, content: { paddingLeft: 80 } },
   });
   host({
     ...left,
@@ -49,13 +60,17 @@ test('measured modal adopts its owned rail without changing UIKit style or jumpi
     dockedKeyboardFrame: { x: 0, y: 310, width: 469, height: 359 },
   });
   await rerender(undefined);
-  expect(result.current).toEqual(baseline);
+  expect(result.current).toMatchObject({
+    style: 'pageSheet',
+    rail: {
+      rail: { side: 'left', edge: 12, height: 310 },
+      content: { paddingLeft: 80 },
+    },
+  });
 });
 
 test.each([
   [{ x: 20, y: 0, width: 420, height: 500 }, left.navigationFrame],
-  [{ x: 0, y: 0, width: 350, height: 500 }, left.navigationFrame],
-  [{ x: 0, y: 0, width: 440, height: 46 }, left.navigationFrame],
   [{ x: 0, y: 0, width: 440, height: 500 }, undefined],
 ] as const)(
   'rejects clipped, undersized or unmeasured axis %o',
@@ -78,11 +93,27 @@ test('right rail uses the measured edge and declines a clipped host', async () =
   host({ ...right, viewportBounds: { ...windowBounds, height: 450 } });
   const { result, rerender } = await renderHook(useHost);
   const first = result.current.rail;
-  expect(first?.control).toMatchObject({ right: 12 });
+  expect(first?.rail).toMatchObject({ side: 'right', edge: 12 });
   host({ ...right, viewportBounds: { ...windowBounds, height: 260 } });
   await rerender(undefined);
-  expect(result.current.rail).toEqual(first);
+  expect(result.current.rail?.rail).toMatchObject({
+    side: 'right',
+    edge: 12,
+    height: 260,
+  });
   host({ ...right, viewportBounds: { ...windowBounds, width: 680 } });
   await rerender(undefined);
   expect(result.current.rail).toBeUndefined();
 });
+
+test.each([350, 440])(
+  'short contained sheet retains the physical rail at width %i',
+  async width => {
+    host({ ...left, viewportBounds: { x: 0, y: 0, width, height: 46 } });
+    const { result } = await renderHook(useHost);
+    expect(result.current.rail?.rail).toMatchObject({
+      side: 'left',
+      height: 46,
+    });
+  },
+);

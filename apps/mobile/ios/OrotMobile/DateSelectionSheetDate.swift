@@ -1,3 +1,6 @@
+#if canImport(CoreGraphics)
+    import CoreGraphics
+#endif
 import Foundation
 
 /// Request rules for the shared date-selection sheet, in civil days only.
@@ -63,5 +66,138 @@ enum DateSelectionSheetLocale {
     static func locale(_ identifier: String?) -> Locale {
         guard let identifier, !identifier.isEmpty else { return Locale(identifier: fallbackIdentifier) }
         return Locale(identifier: identifier)
+    }
+}
+
+/// Only the shared native navigation snapshot supplies the physical side.
+struct DateSelectionSheetRail: Equatable {
+    enum Side: String {
+        case left, right
+    }
+
+    let side: Side
+    let laneWidth: CGFloat
+    let railRightInset: CGFloat
+    let top: CGFloat
+    let bottom: CGFloat
+    let windowWidth: CGFloat
+    let windowHeight: CGFloat
+
+    init?(_ payload: NSDictionary?) {
+        func measurement(_ name: String) -> CGFloat? {
+            guard let value = (payload?[name] as? NSNumber)?.doubleValue,
+                  value.isFinite, value >= 0
+            else { return nil }
+            return CGFloat(value)
+        }
+        guard let name = payload?["side"] as? String, let side = Side(rawValue: name),
+              let laneWidth = measurement("laneWidth"), let railRightInset = measurement("railRightInset"),
+              let top = measurement("top"), let bottom = measurement("bottom"),
+              let windowWidth = measurement("windowWidth"), let windowHeight = measurement("windowHeight"),
+              laneWidth > 0, laneWidth < windowWidth,
+              railRightInset < laneWidth, top + bottom < windowHeight
+        else { return nil }
+        self.side = side
+        self.laneWidth = laneWidth
+        self.railRightInset = railRightInset
+        self.top = top
+        self.bottom = bottom
+        self.windowWidth = windowWidth
+        self.windowHeight = windowHeight
+    }
+}
+
+/// A date modal's measured lateral ownership is independent of space for its actions.
+struct DateSelectionSheetActionPlacement: Equatable {
+    enum Capacity: Equatable {
+        case direct, overflow, unavailable
+    }
+
+    let side: DateSelectionSheetRail.Side
+    let inset: CGFloat
+    let top: CGFloat
+    let bottom: CGFloat
+    let availableHeight: CGFloat
+    let reserved: CGFloat
+    let capacity: Capacity
+
+    init?(
+        rail: DateSelectionSheetRail, windowFrame: CGRect, hostFrame: CGRect,
+        hostBounds: CGRect, safe: CGRect, controlSize: CGFloat, contiguousHeight: CGFloat,
+        dockedKeyboard: CGRect? = nil,
+    ) {
+        guard abs(windowFrame.width - rail.windowWidth) <= 1,
+              abs(windowFrame.height - rail.windowHeight) <= 1,
+              abs(hostFrame.minX - windowFrame.minX) <= 1,
+              abs(hostFrame.maxX - windowFrame.maxX) <= 1,
+              abs(hostFrame.minY - windowFrame.minY) <= 1,
+              abs(hostFrame.maxY - windowFrame.maxY) <= 1
+        else { return nil }
+
+        let safeEdge = rail.side == .left ? safe.minX - hostBounds.minX : hostBounds.maxX - safe.maxX
+        let laneX = rail.side == .left ? windowFrame.minX : windowFrame.maxX - rail.laneWidth
+        let lane = CGRect(x: laneX, y: windowFrame.minY, width: rail.laneWidth, height: windowFrame.height)
+        let top = min(windowFrame.height, max(rail.top, safe.minY - hostBounds.minY))
+        var bottom = max(rail.bottom, hostBounds.maxY - safe.maxY)
+        if let dockedKeyboard, !lane.intersection(dockedKeyboard).isEmpty {
+            bottom = max(bottom, windowFrame.maxY - dockedKeyboard.minY)
+        }
+        // Rails with no safe adjacent target stay rails. Avoid negative space and
+        // expose controls again when their original lane regains a usable target.
+        bottom = min(bottom, windowFrame.height - top)
+        let height = windowFrame.height - top - bottom
+        side = rail.side
+        inset = rail.railRightInset
+        self.top = top
+        self.bottom = bottom
+        availableHeight = windowFrame.height
+        reserved = min(safe.width, max(0, rail.laneWidth - max(0, safeEdge)))
+        capacity = if rail.railRightInset + controlSize > rail.laneWidth + 1 || height < controlSize {
+            .unavailable
+        } else if height < contiguousHeight {
+            .overflow
+        } else {
+            .direct
+        }
+    }
+}
+
+/// A menu is scoped to one visible control composition, never to its reusable action ID.
+struct DateSelectionSheetMenuOwnership {
+    private var active: UUID?
+    var isActive: Bool {
+        active != nil
+    }
+
+    mutating func begin() -> UUID {
+        let token = UUID()
+        active = token
+        return token
+    }
+
+    mutating func retire() {
+        active = nil
+    }
+
+    func matches(_ token: UUID) -> Bool {
+        token == active
+    }
+}
+
+/** The compact overlay shares the existing calendar header, whose own month
+ * controls remain a full-width target group within the non-overlapping lane. */
+enum DateSelectionCompactActionFit: Equatable {
+    case unmeasured, inline, stacked, tooNarrow
+
+    static func resolve(
+        laneWidth: CGFloat, actionsWidth: CGFloat, monthWidth: CGFloat,
+        titleWidth: CGFloat, gap: CGFloat, prefersStacked: Bool,
+    ) -> Self {
+        guard [laneWidth, actionsWidth, monthWidth, titleWidth, gap].allSatisfy(\.isFinite),
+              laneWidth > 0, actionsWidth > 0, monthWidth > 0, titleWidth >= 0, gap >= 0
+        else { return .unmeasured }
+        let headingWidth = laneWidth - actionsWidth - gap
+        guard headingWidth >= monthWidth else { return .tooNarrow }
+        return prefersStacked || headingWidth < monthWidth + gap + titleWidth ? .stacked : .inline
     }
 }
