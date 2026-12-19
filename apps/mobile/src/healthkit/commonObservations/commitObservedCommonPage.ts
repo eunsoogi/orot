@@ -41,11 +41,12 @@ export async function commitObservedCommonPage(input: {
     input.feature === 'steps' || input.feature === 'bodyMass'
       ? captureOverviewPointCommit(input.repository)
       : undefined;
+  const mayRefresh = input.committedCurrent ?? input.current;
   const inserts = captureRecordsObservationCommit(
     input.repository,
     input.feature,
+    mayRefresh,
   );
-  const mayRefresh = input.committedCurrent ?? input.current;
   let retiredPeriod = false;
   function noteEdit(
     previous: RecordMap['health_observation'],
