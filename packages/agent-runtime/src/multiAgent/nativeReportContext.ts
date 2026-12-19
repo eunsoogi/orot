@@ -63,6 +63,7 @@ export function nativeReportRequest(
 ): LanguageModelRequest {
   if (request.maxOutputTokens === undefined || !nativeReportContext(provider, execution))
     return request;
-  const { maxOutputTokens: _removed, ...sdkDefault } = request;
+  const sdkDefault = { ...request };
+  Reflect.deleteProperty(sdkDefault, 'maxOutputTokens');
   return sdkDefault;
 }

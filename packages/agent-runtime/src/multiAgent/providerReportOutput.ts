@@ -8,19 +8,18 @@ import {
 } from '@orot/model-runtime';
 import type { MultiAgentWorkflowOptions } from './contracts';
 
-type SelectedReport<TResult> = Pick<
-  MultiAgentWorkflowOptions<TResult>,
-  'task' | 'execution' | 'provider'
->;
+type SelectedReport<TResult> = Pick<MultiAgentWorkflowOptions<TResult>, 'execution' | 'provider'> &
+  Partial<Pick<MultiAgentWorkflowOptions<TResult>, 'task'>>;
 
-/** Only the app-issued task and same selected adapter/model opt in. */
+/** Ordinary calls can omit a report task. Only an explicit app opt-in on the
+ * same selected adapter/model can change generation or context accounting. */
 export function usesProviderReportOutput<TResult>({
   task,
   execution,
   provider,
 }: SelectedReport<TResult>): boolean {
   return (
-    task.providerDefaultReportOutput === true &&
+    task?.providerDefaultReportOutput === true &&
     execution.remoteProcessing &&
     provider.id === execution.providerId &&
     supportsProviderDefaultReportOutput(provider)

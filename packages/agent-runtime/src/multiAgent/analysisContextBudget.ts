@@ -133,7 +133,8 @@ export function fitsProviderReportInput(
   );
   if (!windows.length) return true;
   if (!windows.every((window) => Number.isSafeInteger(window) && window > 0)) return false;
-  const { messages, maxOutputTokens: _output, ...contract } = request;
+  const { messages, ...contract } = request;
+  Reflect.deleteProperty(contract, 'maxOutputTokens');
   return estimatedMessagesTokens(messages) + estimatedJsonTokens(contract) <= Math.min(...windows);
 }
 

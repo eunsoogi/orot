@@ -48,6 +48,9 @@ describe.each(
       orderedStructuredStream: true,
       providerDefaultReportOutput:
         id === 'anthropic-api' ? 'declared-maximum' : true,
+      ...(id === 'anthropic-api'
+        ? { providerReportInputWindow: 'catalog-input' }
+        : {}),
       toolCalling: true,
       orderedConversationPrefix: true,
       toolChoiceNone: true,

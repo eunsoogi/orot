@@ -11,7 +11,6 @@ import {
 import { createOpenAiResponsesConversationProvider } from '../../../providers/openAiResponses/openAiResponsesConversationAdapter';
 import { voiceSettingsStore } from '../../../voiceSettings/voiceSettingsStore';
 import { localVoiceModel } from '../../../voiceSettings/voiceModels';
-import { providerFailureKind } from '../../../ragConversation/outcome';
 import { runVisitQuestionWorkflow } from '../workflow';
 import {
   preparedContext,
@@ -19,6 +18,7 @@ import {
   successfulOutputs,
 } from '../testSupport/workflowFixtures';
 
+const reportMaximum = 12_345;
 const terminalModes = [
   'complete',
   'limit-valid-looking',
@@ -152,8 +152,22 @@ describe.each(vendors)('%s goes through selected stock Visit', vendor => {
             descriptor: apiKeyProviderDescriptor(vendor)!,
             modelId,
             modelDisplayName: 'Synthetic dated provider',
+            ...(vendor === 'anthropic-api'
+              ? {
+                  catalogModel: {
+                    id: modelId,
+                    displayName: 'Synthetic dated provider',
+                    reportOutputMaximum: reportMaximum,
+                  },
+                  credentialCurrent: () => true,
+                }
+              : {}),
             requestKey: async () => streamKey,
-            transport: async () => {
+            transport: async wire => {
+              if (vendor === 'anthropic-api')
+                expect(JSON.parse(wire.body ?? '{}').max_tokens).toBe(
+                  reportMaximum,
+                );
               const index = send();
               let json: unknown;
               if (index === 1) json = toolReply(vendor, lookup).json;
@@ -208,6 +222,11 @@ describe.each(vendors)('%s goes through selected stock Visit', vendor => {
     const k =
       'providerErrorCode' in result ? result.providerErrorCode : undefined;
     expect(auth).toHaveLength(2);
+    if (vendor === 'anthropic-api')
+      expect(auth.map(request => request.maxOutputTokens)).toEqual([
+        reportMaximum,
+        reportMaximum,
+      ]);
     expect(dispatched).toBe(2);
     expect(context.searchEvidence).toHaveBeenCalledTimes(1);
     if (mode === 'complete') expect(result.status).toBe('ready');
@@ -223,15 +242,5 @@ describe.each(vendors)('%s goes through selected stock Visit', vendor => {
       expect(k).toBe('malformed_response');
     if (mode === 'limit-valid-looking') expect(k).toBe('output_length_limit');
     if (mode === 'explicit-context') expect(k).toBe('context_limit');
-    console.log(
-      'OROT_LENGTH_TERMINAL',
-      JSON.stringify({
-        vendor,
-        mode,
-        status: result.status,
-        code: k,
-        kind: k ? providerFailureKind(k, 'report') : undefined,
-      }),
-    );
   });
 });

@@ -4,14 +4,12 @@ import {
 } from './healthContextPersistenceFixture';
 import {
   coldRagFactoryFixture,
-  emptyLegacyColdCompletion,
+  pauseColdRagAtConsent,
 } from './coldRagFactoryFixture';
 import {
   registerHealthContextEvidence,
   ownsCanonicalHealthPromptEvidence,
 } from '../healthContextEvidence';
-import { captureColdRagConversationState } from '../coldRagConversationState';
-import { runContinuableConversationWorkflow } from '../../../ragConversation/conversationWorkflowContinuation';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { bindPossibilityClinicalRelevance } from '../../../ragConversation/possibilityClinicalRelevance';
 import { guidedLookupTools } from '../../../ragConversation/guidedLookupTask';
@@ -152,40 +150,14 @@ export async function pauseColdNativeReport(
   };
   if (!legacy)
     bindNativeReportContext(options.execution, reportNativeContext(option)!);
-  let pause = () => {};
-  f.authorize.mockImplementation(async () => {
-    pause();
-    return 'authorized';
-  });
-  const persisted = await storage.openWorkflowContinuation(
+  const interrupted = await pauseColdRagAtConsent({
+    fixture: f,
+    storage,
     identity,
-    async boundary => ({
-      ...(await captureColdRagConversationState({
-        registry: f.registry,
-        tracker: f.tracker,
-        external: f.external,
-        sessionId: identity.sessionId,
-        operationRunId: 'run',
-        options,
-        signal: f.controller.signal,
-        batches: boundary.evidenceBatches!,
-        knownCallIds: boundary.knownCallIds,
-      })),
-      publicSearch: eager,
-      completion: { ...emptyLegacyColdCompletion, entryContext: entry },
-    }),
-  );
-  const interrupted = await runContinuableConversationWorkflow(
     options,
-    {},
-    {
-      persisted,
-      bindPause: cb => {
-        pause = cb;
-      },
-      waitForContinue: async () => false,
-    },
-  );
+    publicSearch: eager,
+    entryContext: entry,
+  });
   if (interrupted.status !== 'paused')
     throw Error(
       JSON.stringify({
