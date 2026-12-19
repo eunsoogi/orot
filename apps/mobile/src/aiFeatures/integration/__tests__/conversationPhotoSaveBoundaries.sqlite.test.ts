@@ -1,5 +1,12 @@
 import { visitConversationToolReach } from '../../../agent/visitQuestions/conversationEvidenceTool';
-import { openPhotoAnalysis } from '../../../healthEvidence/testSupport/conversationPhotoAnalysisFixture';
+import {
+  firstJPEG,
+  openPhotoAnalysis,
+} from '../../../healthEvidence/testSupport/conversationPhotoAnalysisFixture';
+import { installOverviewNativeSceneFixture } from '../../../routes/overview/testSupport/overviewNativeSceneFixture';
+import * as protection from '../../../storage/nativeProtectedData';
+import { isCurrentLocalAgentMemoryDatabase } from '../../../storage/secureDatabase';
+import { runWithDiseaseConversationPhotos } from '../diseaseConversationEvidence';
 import {
   addMeal,
   runVisit,
@@ -152,3 +159,79 @@ test('the period tool never reads a meal recorded after generation start', async
     f.close();
   }
 });
+
+test.each([
+  'unavailable',
+  'protected-data',
+  'owner',
+  'revision',
+  'abort',
+] as const)(
+  'initial photo inventory failure cannot lend retired evidence to Disease (%s)',
+  async state => {
+    const f = await openPhotoAnalysis();
+    let available = true;
+    const scene = installOverviewNativeSceneFixture({
+      protectedDataAvailable: async () => available,
+    });
+    try {
+      // Observe the real native witness through the fixture's module and events.
+      jest.mocked(protection.createNativeProtectedDataWitness).mockRestore();
+      await f.approve();
+      await f.add('1', [firstJPEG]);
+      const execute = f.archive.execute.bind(f.archive);
+      let attempts = 0;
+      const fault = jest
+        .spyOn(f.archive, 'execute')
+        .mockImplementation(async (sql, args) => {
+          if (!sql.includes('SELECT MIN(p.attached_at)'))
+            return execute(sql, args);
+          attempts++;
+          try {
+            return await execute(
+              'SELECT unavailable_fixture_column FROM conversation_direct_photo_replies',
+            );
+          } catch (error) {
+            if (state === 'protected-data') {
+              available = false;
+              scene.lock();
+            }
+            if (state === 'owner')
+              jest
+                .mocked(isCurrentLocalAgentMemoryDatabase)
+                .mockReturnValue(false);
+            if (state === 'revision')
+              await f.store.createSession(
+                'concurrent-session',
+                await f.store.currentGeneration(),
+              );
+            if (state === 'abort') f.photo.controller.abort();
+            throw error;
+          }
+        });
+      const run = jest.fn(async () => 'synthetic text report');
+      const report = runWithDiseaseConversationPhotos({
+        selected: f.selected,
+        signal: f.photo.controller.signal,
+        now: visitNow,
+        run,
+        stale: () => 'stale',
+      });
+      if (state === 'unavailable') {
+        await expect(report).resolves.toBe('synthetic text report');
+        expect(run).toHaveBeenCalledTimes(1);
+        expect(run).toHaveBeenCalledWith([], expect.any(Array), []);
+      } else {
+        await expect(report).rejects.toThrow(/no such column/u);
+        expect(run).not.toHaveBeenCalled();
+      }
+      expect(attempts).toBe(1);
+      expect(f.read).not.toHaveBeenCalled();
+      expect(f.photo.startPhotoResponse).not.toHaveBeenCalled();
+      fault.mockRestore();
+    } finally {
+      scene.restore();
+      f.close();
+    }
+  },
+);
