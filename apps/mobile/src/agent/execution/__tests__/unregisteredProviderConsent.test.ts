@@ -14,6 +14,7 @@ import { saveModelSettingsConsent } from '../saveModelSettingsConsent';
 import { settingsPermissionsForFeature } from '../settingsConsentCatalog';
 import { settingsConsentCredential } from '../settingsConsentCredential';
 import { settingsConsentRecipient } from '../settingsConsentRecipient';
+import { settingsConsentAuthority as syntheticAuthority } from '../testSupport/syntheticConsentAuthority';
 import { useModelConsentSave } from '../useModelConsentSave';
 import {
   disclosureFor,
@@ -75,13 +76,15 @@ it('builds no disclosure and commits nothing for an unregistered remote provider
 
 it('saves an unregistered on-device selection without writing a grant', async () => {
   const store = selectionStore();
-  const suspend = jest.fn();
+  // Exercise the real presentation and serialized suspension lifecycle, not a legacy dispatch-only fake.
+  const authority = syntheticAuthority('conversation');
+  const suspend = jest.spyOn(authority, 'suspendForJointReplacement');
   const grants = jest
     .spyOn(consentRepository, 'settingsConsentRepository')
     .mockRejectedValue(new Error('grant storage must stay closed'));
   jest
     .spyOn(consentAuthority, 'settingsConsentAuthority')
-    .mockReturnValue({ current: async () => null, suspend } as never);
+    .mockReturnValue(authority);
   const local = option(localId, 'on-device');
   const { result } = await renderHook(() => ({
     review: useModelSettingsReview(
@@ -104,7 +107,44 @@ it('saves an unregistered on-device selection without writing a grant', async ()
   expect(store.save).toHaveBeenCalledTimes(1);
   expect(store.save).toHaveBeenCalledWith({ providerId: localId, modelId });
   expect(suspend).toHaveBeenCalledTimes(1);
+  expect(await authority.reviewPresentationState()).toMatchObject({
+    kind: 'suspended',
+  });
   expect(grants).not.toHaveBeenCalled();
+});
+
+it('does not save an on-device selection after its authority observation retires', async () => {
+  const store = selectionStore();
+  const authority = syntheticAuthority('calendar');
+  const observe = authority.reviewPresentationState;
+  jest
+    .spyOn(authority, 'reviewPresentationState')
+    .mockImplementationOnce(async () => {
+      const observed = await observe();
+      // Retire the real captured presentation before the writer can commit.
+      await authority.revoke();
+      return observed;
+    });
+  const suspend = jest.spyOn(authority, 'suspendForJointReplacement');
+  jest
+    .spyOn(consentAuthority, 'settingsConsentAuthority')
+    .mockReturnValue(authority);
+  const grants = jest.spyOn(consentRepository, 'settingsConsentRepository');
+  await expect(
+    saveModelSettingsConsent({
+      slot: 'calendar',
+      remote: false,
+      recipient: 'On device',
+      selection: { providerId: localId, modelId },
+      store: store as never,
+      isCurrent: () => true,
+      signal: new AbortController().signal,
+    }),
+  ).rejects.toThrow('Settings decision cancelled');
+  expect(suspend).not.toHaveBeenCalled();
+  expect(store.save).not.toHaveBeenCalled();
+  expect(grants).not.toHaveBeenCalled();
+  expect(await observe()).toMatchObject({ kind: 'revoked' });
 });
 
 it.each(['conversation', 'calendar'] as const)(

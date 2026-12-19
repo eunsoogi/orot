@@ -7,16 +7,18 @@ import { appSpacing } from '../../layout/appSpacing';
 import { appFontSizes } from '../../layout/appTypography';
 
 /**
- * Separate Settings toggle for user-selected PDF/TXT transfer (`conversation_selected_file`).
+ * Optional choice on the unified external-transmission sheet for user-selected PDF/TXT transfer (`conversation_selected_file`).
  * Kept distinct from `conversation_direct_photo` so users can grant or revoke file transfer independently.
  */
 export function SettingsSelectedFileConsentChoice({
   recipient,
+  model,
   value,
   onChange,
   disabled,
 }: {
   readonly recipient: string;
+  readonly model: string;
   readonly value: boolean;
   readonly onChange: (checked: boolean) => void;
   readonly disabled: boolean;
@@ -27,7 +29,10 @@ export function SettingsSelectedFileConsentChoice({
       <View style={styles.copy}>
         <AppText style={styles.label}>{label}</AppText>
         <AppText style={styles.hint}>
-          {t('ragConversation.file.settingsConsentHint')}
+          {t('ragConversation.file.settingsConsentDisclosure', {
+            recipient,
+            model,
+          })}
         </AppText>
       </View>
       <Switch

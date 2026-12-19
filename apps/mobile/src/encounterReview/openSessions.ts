@@ -16,6 +16,7 @@ export async function openEncounterReviewSessions(sourceId: string) {
     sourceRecordId: sourceId,
   });
   return {
+    database,
     storage,
     discovery: createEncounterReviewSessions(storage, sourceId),
   };

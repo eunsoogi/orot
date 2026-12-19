@@ -71,21 +71,23 @@ export async function mapVisitQuestionWorkflowResult(input: {
   }
   if (result.status !== 'result') {
     // Provider error codes are safe classifications; never display provider-supplied error text.
+    const code =
+      result.status === 'unavailable' ? result.providerErrorCode : undefined;
     const providerMessage =
-      result.status === 'unavailable' &&
-      result.providerErrorCode === 'context_limit'
-        ? t('ragConversation.possibilityContextLimit')
-        : result.status === 'unavailable' &&
-            result.providerErrorCode === 'safety_refusal'
-          ? t('ragConversation.failureProviderRefused')
-          : result.status === 'unavailable' &&
-              (result.providerErrorCode === 'unsupported_capability' ||
-                result.providerErrorCode === 'unsupported_input')
-            ? t('ragConversation.failureProviderConfiguration')
-            : result.status === 'unavailable' &&
-                result.providerErrorCode === 'provider_unavailable'
-              ? t('visitQuestions.workflow.providerUnavailable')
-              : undefined;
+      code === 'provider_catalog_refresh_required'
+        ? t('ragConversation.failureProviderCatalogRefresh')
+        : code === 'context_limit'
+          ? t('ragConversation.possibilityContextLimit')
+          : code === 'output_length_limit'
+            ? t('ragConversation.failureOutputLength')
+            : code === 'safety_refusal'
+              ? t('ragConversation.failureProviderRefused')
+              : code === 'unsupported_capability' ||
+                  code === 'unsupported_input'
+                ? t('ragConversation.failureProviderConfiguration')
+                : code === 'provider_unavailable'
+                  ? t('visitQuestions.workflow.providerUnavailable')
+                  : undefined;
     const messageKey =
       SAFE_FAILURE_MESSAGE_KEYS[
         result.status as keyof typeof SAFE_FAILURE_MESSAGE_KEYS
