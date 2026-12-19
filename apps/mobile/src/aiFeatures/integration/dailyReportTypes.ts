@@ -27,9 +27,7 @@ export type DailyReportFailureCode =
   | 'report_read_failed'
   | 'provider_unavailable'
   | 'provider_catalog_refresh_required'
-  | 'provider_authentication'
   | 'provider_rate_limited'
-  | 'provider_response_malformed'
   | 'provider_refused'
   | 'provider_output_length'
   | 'budget_exceeded'
@@ -64,10 +62,7 @@ export interface DailyReportServiceInput {
   readonly consent: ExecutionConsentPort;
   readonly now: () => string;
   readonly createRunId: () => string;
-  readonly resolveSelected?: (
-    signal: AbortSignal,
-    isCurrent: () => boolean,
-  ) => Promise<SelectedAiResolution>;
+  readonly resolveSelected?: () => Promise<SelectedAiResolution>;
   /** Positive, non-secret native selection ownership for concurrent preparation. */
   readonly captureSelectionCurrent?: () => (() => boolean) | undefined;
   readonly timeoutMs?: number | null;
@@ -126,6 +121,7 @@ export type DailyReportModelFailureCode = Extract<
   | 'consent_required'
   | 'provider_unavailable'
   | 'provider_catalog_refresh_required'
+  | 'provider_rate_limited'
   | 'provider_refused'
   | 'provider_output_length'
   | 'budget_exceeded'
