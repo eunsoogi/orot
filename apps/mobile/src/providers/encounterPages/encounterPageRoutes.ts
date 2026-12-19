@@ -1,6 +1,7 @@
 import type { LanguageModelRequest } from '@orot/model-runtime';
 import { APPLE_PCC_PROVIDER_ID, APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import type { AppleTranscriptReceipt } from '../../encounterReview/appleTranscriptRevisionLease';
+import { OPENAI_RESPONSES_PROVIDER_ID } from '../openAiResponses/openAiResponsesIdentity';
 import { apiKeyProviderDescriptor } from '../apiKey/apiKeyProviderRegistry';
 import { bindAppleEncounterPage } from '../apple/encounterPageBinding';
 
@@ -25,6 +26,7 @@ export function localEncounterPageHandoff(
 export function sendsEncounterPagesThroughSelectedModel(providerId: string) {
   return (
     providerId === APPLE_PCC_PROVIDER_ID ||
+    providerId === OPENAI_RESPONSES_PROVIDER_ID ||
     Boolean(apiKeyProviderDescriptor(providerId))
   );
 }
