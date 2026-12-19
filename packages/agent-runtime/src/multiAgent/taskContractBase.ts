@@ -36,4 +36,6 @@ export interface TaskContractBase<TResult> extends InitialToolResponseContract {
   /** Whether the bound top-level citations include every reference the validated result relies on.
    * A miss gets the shared envelope correction once, then fails closed like other citation failures. */
   citationsCoverResult?(value: TResult, citations: readonly EvidenceReference[]): boolean;
+  /** Exception for an opted-in port: a nonempty unique subset of exact nested IDs is only a redundant mirror. */
+  readonly acceptPartialEmbeddedCitationMirror?: true;
 }

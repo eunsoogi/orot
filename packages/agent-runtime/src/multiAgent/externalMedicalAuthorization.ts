@@ -14,6 +14,28 @@ import type {
 import { EUROPE_PMC_SOURCE_ID } from './literatureQueryGuidance';
 
 const unavailableGap = 'Europe PMC was unavailable; no publications were retrieved.';
+const bibliographyOnlyGap =
+  'Europe PMC returned publication metadata, but no abstracts were available.';
+
+export function unreadLiteratureBatch(
+  resultLimit: number,
+  reason: 'unavailable' | 'bibliography-only',
+): EvidenceBatch {
+  return {
+    items: [],
+    conflicts: [],
+    coverage: [
+      {
+        sourceKind: 'external_medical',
+        searchedSourceIds: [EUROPE_PMC_SOURCE_ID],
+        gaps: [reason === 'unavailable' ? unavailableGap : bibliographyOnlyGap],
+        truncated: true,
+        resultLimit,
+        returnedCount: 0,
+      },
+    ],
+  };
+}
 
 /** Matches only the closed, body-free result produced after authorized dispatch. */
 export function isUnavailableLiteratureCoverage(value: EvidenceCoverage): boolean {
@@ -22,7 +44,7 @@ export function isUnavailableLiteratureCoverage(value: EvidenceCoverage): boolea
     value.searchedSourceIds.length === 1 &&
     value.searchedSourceIds[0] === EUROPE_PMC_SOURCE_ID &&
     value.gaps.length === 1 &&
-    value.gaps[0] === unavailableGap &&
+    (value.gaps[0] === unavailableGap || value.gaps[0] === bibliographyOnlyGap) &&
     value.returnedCount === 0 &&
     value.truncated &&
     value.requestedTimeRange === undefined &&
@@ -113,20 +135,7 @@ export function createExternalMedicalAuthorization(options: {
               throw new Error('The external query was unavailable.');
             // Preserve a known retrieval failure, never an empty successful
             // result, after the same query and revocation fence have passed.
-            return {
-              items: [],
-              conflicts: [],
-              coverage: [
-                {
-                  sourceKind: 'external_medical',
-                  searchedSourceIds: [EUROPE_PMC_SOURCE_ID],
-                  gaps: [unavailableGap],
-                  truncated: true,
-                  resultLimit: limit,
-                  returnedCount: 0,
-                },
-              ],
-            };
+            return unreadLiteratureBatch(limit, 'unavailable');
           }
           return options.toBatch(result.status === 'available' ? result.publications : [], limit);
         } finally {
