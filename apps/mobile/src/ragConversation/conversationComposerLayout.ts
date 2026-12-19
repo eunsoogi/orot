@@ -1,3 +1,8 @@
+/** Minimum editable row, shared by the composer budget and the actual input. */
+export function minimumConversationComposerInputHeight(fontScale: number) {
+  return Math.max(44, Math.ceil(22 * Math.max(1, fontScale) + 22));
+}
+
 /** Reserves one scaled reading line before allowing the editor to grow. */
 export function conversationComposerLayout(
   height: number,
@@ -5,7 +10,7 @@ export function conversationComposerLayout(
   fontScale: number,
 ) {
   const scale = Math.max(1, fontScale);
-  const minimumInputHeight = Math.max(44, Math.ceil(22 * scale + 22));
+  const minimumInputHeight = minimumConversationComposerInputHeight(scale);
   const readingHeight = Math.ceil(24 * scale);
   const disclaimerHeight = Math.ceil(18 * scale);
   const normalChrome = 16 + 4 + disclaimerHeight + 16;
