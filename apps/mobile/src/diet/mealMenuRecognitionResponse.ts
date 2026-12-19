@@ -4,11 +4,11 @@ import {
   keepPrintedMenuVariants,
   stripMenuPromotion,
 } from './mealMenuRecognitionIdentity';
+import { productLabelHintSeparator } from './mealMenuCatalogLabel';
 import {
-  ambiguousProductBrand,
-  mealProductKey,
-  productLabelHintSeparator,
-} from './mealMenuCatalogLabel';
+  mergeRepeatedMenuCatalogHint,
+  snackCategoryCatalogHint,
+} from './mealSnackCatalogIdentity';
 
 /**
  * The fixed instruction sent with meal photos. It is the whole text of the request:
@@ -150,7 +150,7 @@ function readLine(
     .map(part => part.trim().replace(TRAILING_AMOUNT, '').trim())
     .filter(
       part =>
-        /^[\p{L}][\p{L}\p{N} ]{0,20}$/u.test(part) &&
+        part.length > 0 &&
         !NUTRIENT_COMMENT.test(part) &&
         !/^(?:열량|칼로리|나트륨|탄수화물|단백질|지방|당류)(?:\s|$)/u.test(
           part,
@@ -168,11 +168,17 @@ function readLine(
     return { kind: 'other' };
   if (name.length > MEAL_LIMITS.menuNameLength || name.split(' ').length > 6)
     return words > 6 ? { kind: 'prose' } : { kind: 'other' };
-  const hint = product?.[1]
-    ? `${name}${productLabelHintSeparator}${product[1].trim()}`
-    : hints.length
-      ? `${name} ${hints.join(' ')}`
-      : undefined;
+  const brand = product?.[1]?.trim();
+  const simpleHints = hints.filter(part =>
+    /^[\p{L}][\p{L}\p{N} ]{0,20}$/u.test(part),
+  );
+  const hint =
+    snackCategoryCatalogHint(name, brand, hints) ??
+    (brand
+      ? name + productLabelHintSeparator + brand
+      : simpleHints.length
+        ? name + ' ' + simpleHints.join(' ')
+        : undefined);
   return {
     kind: 'name',
     name,
@@ -212,19 +218,13 @@ export function parseMealMenuRecognitionReply(
     const key = menuNameKey(read.name);
     const earlier = seen.get(key);
     if (earlier) {
-      const brand = read.catalogHint?.split(productLabelHintSeparator)[1];
-      if (!brand) continue;
-      const previous = catalogHints
-        .get(earlier)
-        ?.split(productLabelHintSeparator)[1];
-      const agreed =
-        !previous || mealProductKey(previous) === mealProductKey(brand);
-      catalogHints.set(
+      const hint = mergeRepeatedMenuCatalogHint(
         earlier,
-        earlier +
-          productLabelHintSeparator +
-          (agreed ? brand : ambiguousProductBrand),
+        catalogHints.get(earlier),
+        read.name,
+        read.catalogHint,
       );
+      if (hint) catalogHints.set(earlier, hint);
       continue;
     }
     if (names.length === MEAL_MENU_RECOGNITION_MAX_NAMES) continue;
