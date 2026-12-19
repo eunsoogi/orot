@@ -23,7 +23,9 @@ test.each([
   [64, 116, 'ready'],
   [64, 120, 'ready'],
   [64, 124, 'ready'],
-  [64, 128, 'budget_exceeded'],
+  [64, 128, 'ready'],
+  [64, 132, 'ready'],
+  [64, 144, 'budget_exceeded'],
 ] as const)(
   'the local Overview writer keeps all medication sources within the measured cap (%i rows, %i syllables, %s)',
   async (rowCount, syllables, expectedStatus) => {
@@ -111,18 +113,32 @@ test.each([
               );
               if (meds) {
                 scopedSource = meds[0];
-                const { records, medicationsByColumn } = meds[2];
-                if (medicationsByColumn)
-                  expect(medicationsByColumn.columns).toEqual([
-                    'name',
-                    'useEvidence',
+                const {
+                  records,
+                  medicationsByColumn,
+                  medicationsByUseEvidencePrefix,
+                } = meds[2];
+                if (medicationsByUseEvidencePrefix) {
+                  const { useEvidenceByPrefix, names: prefixedNames } =
+                    medicationsByUseEvidencePrefix;
+                  expect(useEvidenceByPrefix).toEqual({
+                    'R:': 'recorded_doses_in_period',
+                    'C:': 'catalog_only',
+                  });
+                  medNamesStates = prefixedNames.map((row: string) => [
+                    row.slice(2),
+                    useEvidenceByPrefix[row.slice(0, 2)],
                   ]);
-                medNamesStates =
-                  medicationsByColumn?.rows ??
-                  records.map((row: { name: string; useEvidence: string }) => [
-                    row.name,
-                    row.useEvidence,
-                  ]);
+                } else {
+                  medNamesStates =
+                    medicationsByColumn?.rows ??
+                    records.map(
+                      (row: { name: string; useEvidence: string }) => [
+                        row.name,
+                        row.useEvidence,
+                      ],
+                    );
+                }
               }
             }
             counted = result;
@@ -160,8 +176,9 @@ test.each([
       expect(transport.requests).toHaveLength(
         expectedStatus === 'ready' ? 1 : 0,
       );
-      if (expectedStatus === 'ready')
-        expect(packet.includes('medicationsByColumn')).toBe(rowCount >= 3);
+      expect(packet.includes('medicationsByUseEvidencePrefix')).toBe(
+        rowCount >= 3,
+      );
       if (result.status === 'ready') {
         const cite = result.questions[0]?.citations[0];
         expect(cite?.locator).toMatchObject({
