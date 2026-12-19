@@ -10,8 +10,7 @@ export { extractTranscriptRecap } from './recap/extract';
 export { runDailyReportWorkflow } from './dailyReportWorkflow';
 export type { RecapExtractionOptions, RecapExtractionOutcome } from './recap/extract';
 export { createProductionChatModel, invokeProductionRequest } from './langchain/production';
-export { isNativeModelSafetyRefusal } from './langchain/chatModelSupport';
-export { isNativeModelRateLimited } from './langchain/chatModelSupport';
+export { isOutputLengthLimited, isNativeModelSafetyRefusal } from './langchain/chatModelSupport';
 export {
   createLocalRecordQueryService,
   LOCAL_MEMORY_MAX_RESULTS,
@@ -118,7 +117,6 @@ export {
   projectConversationToolEvent,
   mergeConversationToolEvents,
 } from './multiAgent/toolEvents';
-
 export type {
   LocalAppointmentQueryResult,
   LocalMemoryHit,
@@ -133,14 +131,11 @@ export type {
   LocalStaleTranscriptArtifact,
   LocalTranscriptQueryResult,
 } from './localRecordQueryService';
-
 export type AgentGraphNode = 'increment' | 'double';
-
 export type AgentGraphState = {
   value: number;
   nodeRuns: AgentGraphNode[];
 };
-
 const State = Annotation.Root({
   value: Annotation<number>(),
   nodeRuns: Annotation<AgentGraphNode[]>({
@@ -148,7 +143,6 @@ const State = Annotation.Root({
     default: () => [],
   }),
 });
-
 function createStatefulGraphBuilder() {
   return new StateGraph(State)
     .addNode('increment', (state) => ({
@@ -163,7 +157,6 @@ function createStatefulGraphBuilder() {
     .addEdge('increment', 'double')
     .addEdge('double', END);
 }
-
 type StatefulGraphCompileOptions = Parameters<
   ReturnType<typeof createStatefulGraphBuilder>['compile']
 >[0];
@@ -187,13 +180,13 @@ export type {
 export type { PreparedEvidenceSearch } from './multiAgent/evidenceContracts';
 export { isUnavailableReadCoverage, validateEvidenceBatch } from './multiAgent/evidence';
 export type { LocalActionTool } from './multiAgent/actionContracts';
+
 export { preparePendingActionRecovery } from './multiAgent/pendingActionRecoveryOptions';
 
 export type { CoverageDiagnosticCode } from './multiAgent/coverageDiagnostics';
 
 export { isExecutionConsentCurrent } from './multiAgent/consentCurrentness';
 export { guardProviderAuthorization } from './multiAgent/authorizedProvider';
-
 export {
   ANALYSIS_CONTEXT_TOKENS,
   ANALYSIS_RESPONSE_RESERVE,
@@ -203,6 +196,7 @@ export {
   estimatedTextTokens,
   fitsAnalysisContext,
   fitsRoutedAnalysisContext,
+  fitsProviderReportInput,
 } from './multiAgent/analysisContextBudget';
 export {
   NativeContextTokenMeter,
@@ -211,6 +205,11 @@ export {
   nativeTokenMeter,
 } from './multiAgent/nativeContextTokens';
 export { authorizeModelCall } from './multiAgent/modelAuthorization';
+export {
+  bindNativeReportContext,
+  nativeReportContext,
+  type NativeReportContext,
+} from './multiAgent/nativeReportContext';
 export { guidedSchema as nativeToolParameterSchema } from './multiAgent/guidedSchema';
 export { conversationNativeToolDefinition } from './multiAgent/guidedSchema';
 export {
@@ -248,3 +247,4 @@ export {
 } from './conversationContext/summaryRequest';
 export { prepareConversationContext } from './conversationContext/contextWorkflow';
 export { readStagedConsultedSources } from './multiAgent/stagedConsultedFinal';
+export { utf8ByteLength } from './multiAgent/protocol';
