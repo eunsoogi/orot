@@ -1,7 +1,8 @@
 import { guidedLookupTools } from '../../ragConversation/guidedLookupTask';
 import { restoreColdRoutedPossibilityTask } from './restoreColdRoutedPossibilityTask';
+import { optionalPossibilityLiteratureRequest } from '../../ragConversation/literatureIntent';
 import { requestsRoutedPossibilityReport } from '../../ragConversation/structuredPossibilityReport';
-import { bindScopedConversationTask } from '../../ragConversation/scopedConversationTask';
+import { bindPossibilityClinicalRelevance } from '../../ragConversation/possibilityClinicalRelevance';
 import {
   coldSelectedModelIdentity as modelIdentity,
   createColdPromptDialogueGuard,
@@ -86,6 +87,13 @@ export async function restoreColdRagConversationFactory(input: ColdRagInput) {
     loadLocalData: deps.loadLocalData,
     observer: input.observer,
     researchInputs: tracker,
+    optionalReportLiterature:
+      !photo &&
+      original.context?.explicitPossibilityChoice === true &&
+      optionalPossibilityLiteratureRequest(
+        original.request,
+        original.context.intent,
+      ),
     restored: saved.external as unknown as SelectedExternalEvidenceSnapshot,
   });
   const publicSearch = readColdConversationSearch(saved);
@@ -157,7 +165,7 @@ export async function restoreColdRagConversationFactory(input: ColdRagInput) {
       ? { initialSearch: original.initialSearch }
       : {}),
     task: requestsRoutedPossibilityReport({ context: original.context })
-      ? bindScopedConversationTask(task, reference =>
+      ? bindPossibilityClinicalRelevance(task, reference =>
           registry.resolve(reference),
         )
       : task,

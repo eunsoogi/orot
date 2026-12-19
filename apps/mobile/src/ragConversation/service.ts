@@ -1,11 +1,12 @@
-import { guidedReadOptions } from './guidedLookupTask';
-import { freshScopedConversationTask } from './scopedConversationSelection';
+import { freshGuidedLookup, guidedReadOptions } from './guidedLookupTask';
 import {
   freshRoutedPossibilityVersion,
   routedStagedNativeVersion,
   routedStagedNarrowVersion,
   withRoutedPossibilityAnalysisTask,
 } from './compactRoutedPossibilityPrompt';
+import { usesClosedPossibilityScout } from './routedPossibilityVersions';
+import { bindPossibilityClinicalRelevance } from './possibilityClinicalRelevance';
 import { withCanonicalHealthPromptWitness } from '../providers/canonicalHealthPromptWitness';
 import { armPossibilityAttempt } from '../conversationTools/possibilityOriginalReceipt';
 import { reportConversationException } from '../providers/conversationFailureDiagnostic';
@@ -39,14 +40,11 @@ import type { ConversationIntent } from '../aiFeatures/integration/conversationI
 import { bufferPossibilityStream } from './possibilityStreamBoundary';
 import { validConversationPhotoRun } from './conversationPhotoRunValidation';
 import { conversationA2UIEnvelopeProbe } from './conversationA2UIFinalDiagnostic';
-
 export type {
   RagConversationFailureKind,
   RagConversationOutcome,
 } from './outcome';
-
 export type { RagConversationObserver } from './conversationObserver';
-
 export interface RagConversationRunOptions {
   readonly continuation?: ConversationWorkflowContinuation;
   readonly onInitialSearchStatus?: (
@@ -59,6 +57,7 @@ export interface RagConversationRunOptions {
   readonly authoredCurrentRequest?: boolean;
   readonly typedPossibilityReport?: boolean;
   readonly explicitPossibilityChoice?: boolean;
+  readonly fixedOverviewPossibility?: boolean;
   readonly targetVisitEvidence?: EvidenceItem;
   readonly dailyReportEvidence?: readonly EvidenceItem[];
   /** Photo evidence and its explicit payload consent must arrive together. */
@@ -99,7 +98,6 @@ export interface RagConversationRunOptions {
     reference: EvidenceReference,
     signal: AbortSignal,
   ) => Promise<EvidenceSourceReadResult>;
-  /** The caller may capture all admitted inputs only after the final answer passes validation. */
   readonly onValidatedEvidence?: (
     references: readonly EvidenceReference[],
   ) => void;
@@ -108,7 +106,6 @@ export interface RagConversationRunOptions {
     'request' | 'context' | 'task' | 'initialEvidence'
   >;
 }
-
 /** Runs local E5 retrieval on a fresh bounded snapshot before every consent-checked model turn. */
 export async function runRagConversationTurn(
   options: RagConversationRunOptions,
@@ -132,8 +129,6 @@ export async function runRagConversationTurn(
       invocation.signal,
     );
     providerDiagnostic('rag', 'data', 'completed');
-    // The model may answer a social or clarifying turn even when retrieval has no hits.
-    // The task/runtime still require a lookup and citations for substantive factual claims.
     stage = 'workflow';
     providerDiagnostic('rag', 'workflow', 'started');
     const { context, watchLookupAnswer } = liveTurnContext(options);
@@ -142,11 +137,8 @@ export async function runRagConversationTurn(
         ? armPossibilityAttempt(context, question)
         : undefined;
     const { execution, provider, actions } = options.workflow;
-    // Ordinary chat never selects or reads the report-specific context envelope.
     const analysisBudget =
       options.entryIntent === 'possibilities' ? execution.budget : undefined;
-    // The same scout preflights each exact read and final request in the
-    // selected window. A 4K profile cannot borrow the 8K native admission.
     const selectedWindow = analysisBudget?.contextWindowTokens;
     const stagedVersion =
       !validPhoto &&
@@ -165,11 +157,10 @@ export async function runRagConversationTurn(
             ? routedStagedNativeVersion
             : undefined
         : undefined;
-    const conversationTask = freshScopedConversationTask(
-      options,
-      initialEvidence,
+    const conversationTask = bindPossibilityClinicalRelevance(
+      freshGuidedLookup(options),
+      options.resolveLocalEvidenceIdentity,
     );
-    // This live owner can survive a warm pause; cold reconstruction lacks it.
     const recovery =
       stagedVersion === routedStagedNarrowVersion
         ? options.documentRangeRecovery
@@ -179,12 +170,13 @@ export async function runRagConversationTurn(
           conversationTask,
           { context },
           analysisBudget,
-          freshRoutedPossibilityVersion(stagedVersion),
+          freshRoutedPossibilityVersion(stagedVersion, options),
           stagedVersion
             ? options.proveCanonicalHealthPromptEvidence
             : undefined,
           options.proveCanonicalDocumentPromptEvidence,
           options.proveCanonicalMedicationSensorPromptEvidence,
+          options.resolveLocalEvidenceIdentity,
         )
       : conversationTask;
     const result = await runContinuableConversationWorkflow(
@@ -193,7 +185,12 @@ export async function runRagConversationTurn(
         watchLookupAnswer,
         ...(recovery
           ? { tools: recovery.tools(options.workflow.tools) }
-          : guidedReadOptions(conversationTask, options.workflow)),
+          : guidedReadOptions(
+              usesClosedPossibilityScout(reportTask.taskVersion)
+                ? reportTask
+                : conversationTask,
+              options.workflow,
+            )),
         onCoverageDiagnostic: code => {
           try {
             options.workflow.onCoverageDiagnostic?.(code);
