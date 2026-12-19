@@ -95,6 +95,13 @@ export async function restoreVisitQuestionHealthContext(
   return registerCurrentPeriod(source, current, registry);
 }
 
+/** Stable identity shared by saved period registration and the selected viewer. */
+export function savedVisitPeriodId(
+  scope: NonNullable<ReturnType<typeof parseHealthContextScope>>,
+) {
+  return `health-context-${fingerprint(scope)}`;
+}
+
 /** Register a saved period link from its stored scope and revision alone.
  * Showing the saved question reads no period: the link carries no facts, and
  * opening it reads the period then. Reuse validates the period in full. A
@@ -109,7 +116,7 @@ export function registerSavedVisitPeriod(
   const scope = parsed.success && parseHealthContextScope(parsed.data.scope);
   // Invalid persisted provenance does not establish that health data changed.
   if (!scope) throw new SavedVisitQuestionsReadError('invalid_question');
-  const id = `health-context-${fingerprint(scope)}`;
+  const id = savedVisitPeriodId(scope);
   const current = async (signal: AbortSignal) => {
     if (!read || signal.aborted) return null;
     const report = await read(scope.window, [scope.topic], signal);

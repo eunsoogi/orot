@@ -9,6 +9,7 @@ import { readSelected } from './readSelectedGeneratedReport';
 import {
   bindCatalogRowOwner,
   catalogRowOwner,
+  fullRecordsDailyTap,
   bindSelectedRecentSummary,
   selectedRecentSummary,
 } from './catalogRowOwner';
@@ -123,6 +124,8 @@ export function createGeneratedReportReader(
       retainedDisplay,
     ) {
       // Direct selections can outlive both the listing and the original reader.
+      const dailyTap = fullRecordsDailyTap(row);
+      if (dailyTap && dailyTap !== database) return null;
       const listedBy = catalogRowOwner(row);
       const admitted = () =>
         !signal.aborted &&
@@ -187,6 +190,9 @@ export function createGeneratedReportReader(
           prepareHistorical,
           admitted,
           owns && (() => owns(database)),
+          Boolean(
+            retainedDisplay && verify && dailyTap === database && current(),
+          ),
         );
         displayed =
           result !== null &&

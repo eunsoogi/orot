@@ -8,7 +8,12 @@ import {
 } from '@orot/storage';
 import { parseConversationLocator } from '../agent/visitQuestions/conversationEvidence';
 import { localEvidenceFingerprint } from '../agent/visitQuestions/evidence';
-import { savedSpanId } from '../agent/visitQuestions/savedSpanReference';
+import { savedVisitRecordsTarget } from './savedVisitRecordsIdentity';
+export {
+  savedVisitRecordsTarget,
+  savedVisitCatalogVersions,
+} from './savedVisitRecordsIdentity';
+import { openSavedVisitRecordsPeriod } from './readSavedVisitRecordsPeriod';
 import { LocalEvidenceReferenceRegistry } from '../aiFeatures/integration/evidenceRegistry';
 import type { EvidenceSourceReadResult } from '../aiFeatures/integration/evidenceSourceDocument';
 import { loadSavedVisitQuestionState } from '../aiFeatures/integration/savedVisitQuestions';
@@ -26,56 +31,10 @@ export type UnrelatedVisitConversationNotice = (
 ) => boolean;
 
 const unavailable = { status: 'unavailable' } as const;
-// Keep the discriminant in the returned union; no locator or source contents
-// cross navigation, and only these two existing citation types get Records links.
-export function savedVisitRecordsTarget(
-  reference: ReturnType<LocalEvidenceReferenceRegistry['resolve']>,
-) {
-  const spanId = savedSpanId(reference);
-  if (spanId) return { spanId } as const;
-  const source = reference && parseConversationLocator(reference.locator);
-  if (source?.kind === 'meal_record')
-    return {
-      savedConversation: {
-        kind: source.kind,
-        id: source.id,
-        revision: source.revision,
-      },
-    } as const;
-}
-
 export type SavedVisitRecordsDependencies = {
   data: typeof import('../aiFeatures/integration/localData').openAiFeatureLocalData;
   records: typeof import('../storage/secureDatabase').openLocalStorage;
 };
-
-/** The settled Records catalog has already stamped each saved member. Using
- * the per-question counter (not the entire group) rejects a rewritten or
- * deleted/reinserted ID without invalidating an unrelated sibling. */
-export function savedVisitCatalogVersions(serialized?: string) {
-  if (!serialized) return new Map<string, string>();
-  try {
-    const entries: unknown = JSON.parse(serialized);
-    if (!Array.isArray(entries)) return new Map<string, string>();
-    const versions = new Map<string, string>();
-    for (const entry of entries) {
-      if (
-        !Array.isArray(entry) ||
-        entry.length !== 2 ||
-        typeof entry[0] !== 'string' ||
-        versions.has(entry[0]) ||
-        typeof entry[1] !== 'number' ||
-        !Number.isSafeInteger(entry[1]) ||
-        entry[1] <= 0
-      )
-        return new Map<string, string>();
-      versions.set(entry[0], `v1:${entry[1]}`);
-    }
-    return versions;
-  } catch {
-    return new Map<string, string>();
-  }
-}
 
 /** Ownership belongs to the exact canonical database and record repository,
  * not to a same-looking report or a later connection. */
@@ -98,7 +57,7 @@ export function createSavedVisitRecordsSource(
   owns?: (database: SqlDatabase) => boolean,
 ) {
   return async (
-    { turnId, visitQuestion }: SavedVisitSourceTarget,
+    { turnId, visitQuestion: selectedQuestion }: SavedVisitSourceTarget,
     signal: AbortSignal,
     selected: () => boolean,
   ) => {
@@ -108,6 +67,14 @@ export function createSavedVisitRecordsSource(
       owns?.(database) === true &&
       currentCanonicalEvidenceOwner() === database;
     if (!admitted()) return;
+    // A delayed read cannot adopt caller mutations to the selected period.
+    const visitQuestion =
+      'savedPeriod' in selectedQuestion
+        ? {
+            ...selectedQuestion,
+            savedPeriod: { ...selectedQuestion.savedPeriod },
+          }
+        : selectedQuestion;
     const records = await dependencies.records();
     const current = () =>
       admitted() && isCurrentVisitRecords(database, records);
@@ -117,7 +84,7 @@ export function createSavedVisitRecordsSource(
       reading: AbortSignal = signal,
     ) => {
       const allows = () => !reading.aborted && current();
-      if (!allows()) return false;
+      if (!allows()) return;
       const row = await repository.get('visit_question', visitQuestion.id);
       if (
         !allows() ||
@@ -125,12 +92,24 @@ export function createSavedVisitRecordsSource(
         row.appointmentId !== turnId ||
         localEvidenceFingerprint(row) !== visitQuestion.revision
       )
-        return false;
-      return (
+        return;
+      if (
         (await readVisitQuestionRevision(sql, visitQuestion.id)) ===
-          visitQuestion.version && allows()
-      );
+          visitQuestion.version &&
+        allows()
+      )
+        return row;
     };
+    if ('savedPeriod' in visitQuestion) {
+      return openSavedVisitRecordsPeriod({
+        database,
+        records,
+        exact,
+        current,
+        signal,
+        target: visitQuestion.savedPeriod,
+      });
+    }
     if (!(await exact())) return;
 
     const registry = new LocalEvidenceReferenceRegistry();

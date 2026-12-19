@@ -1,4 +1,5 @@
 import type { SqlExecutor } from '@orot/storage';
+import { withDailyReportHistoricalDisplay } from './dailyReportHistoricalDispatch';
 import type { DailyReportDispatchAuthority } from './dailyReportDispatchAuthority';
 import type { DailyReportContext } from '@orot/domain';
 import { createDailyReportContext } from '../../healthEvidence/healthContext/dailyReportContext';
@@ -105,7 +106,11 @@ export async function persistDailyReportCandidate(
     options?: Parameters<typeof input.storage.save>[2],
   ): ReturnType<typeof input.storage.save> => {
     try {
-      return await input.storage.save(value, saveSignal, options);
+      return await input.storage.save(
+        withDailyReportHistoricalDisplay(input, value),
+        saveSignal,
+        options,
+      );
     } catch {
       return saveSignal.aborted ? { status: 'cancelled' } : { status: 'error' };
     }
