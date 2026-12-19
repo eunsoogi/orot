@@ -149,6 +149,7 @@ export function DietHomeRoute({
   const heading = (
     <DietHomeHeader
       busy={busy}
+      canOpenMenu={guard(() => active && actions.ownership?.isCurrent())}
       canExport={exporting.rail.canSelect}
       focusKey={titleFocusKey}
       onAdd={onAdd}
