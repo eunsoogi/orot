@@ -1,4 +1,4 @@
-import { analysisWorkflowBudget } from '../evidenceWorkflowBudget';
+export { analysisWorkflowBudget as visitTaskBudget } from '../evidenceWorkflowBudget';
 import { compactVisitEvidence } from './compactVisitEvidenceProjection';
 import { ANALYSIS_CONTEXT_TOKENS } from '@orot/agent-runtime';
 import type {
@@ -8,6 +8,7 @@ import type {
 } from '@orot/agent-runtime';
 import type { VisitQuestionTaskResult } from './taskContract';
 import { boundedVisitQuestionTask } from './boundedVisitQuestionTask';
+import { withExternalVisitResult } from './visitEmbeddedResultCitations';
 import { clarificationQuestionsForContext } from './questionDecisionRelevance';
 import { visitClarificationIds } from './clarificationSelection';
 import {
@@ -228,23 +229,22 @@ export function visitQuestionPromptFor(
     Parameters<typeof withCompactVisitQuestionPrompt>[3]
   >,
   wideToolCatalog: boolean,
+  externalTransport = false,
 ) {
   const { contextWindowTokens: providerWindow, structuredOutput } =
     capabilities;
-  return budget.contextWindowTokens === undefined &&
-    providerWindow === undefined
-    ? packOriginalVisitQuestionTask(
-        task,
-        isCanonicalHealth,
-        structuredOutput && !wideToolCatalog,
-      )
-    : withCompactVisitQuestionPrompt(
-        task,
-        budget,
-        providerWindow,
-        isCanonicalHealth,
-      );
+  const selected =
+    budget.contextWindowTokens === undefined && providerWindow === undefined
+      ? packOriginalVisitQuestionTask(
+          task,
+          isCanonicalHealth,
+          structuredOutput && !wideToolCatalog,
+        )
+      : withCompactVisitQuestionPrompt(
+          task,
+          budget,
+          providerWindow,
+          isCanonicalHealth,
+        );
+  return externalTransport ? withExternalVisitResult(selected) : selected;
 }
-
-/** New Visit runs use the service ceiling even when the selected adapter has no declared limit. */
-export const visitTaskBudget = analysisWorkflowBudget;

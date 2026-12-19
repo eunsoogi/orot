@@ -183,6 +183,7 @@ export async function runVisitQuestionWorkflow(input: {
         resolution.provider.capabilities,
         item => periodContent.get(item.evidenceId) === item.content,
         Boolean(input.generatedTools?.length),
+        remoteProcessing && !guidedTools,
       ),
     ),
     initialEvidence: aliases.batch,
