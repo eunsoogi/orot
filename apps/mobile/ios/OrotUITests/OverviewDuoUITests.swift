@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 
 /// Exercises the production Overview route with a local appointment fixture and live native navigation geometry.
@@ -7,13 +8,14 @@ final class OverviewDuoUITests: OrotFailFastTestCase {
         continueAfterFailure = false
     }
 
+    private static let fixtureLanguage = "en"
+
     private func overviewArguments(_ category: String, rotation: Bool = false) -> [String] {
         ["-OROT_E2E_PROBE", "medical-appointment-app-navigation", "-OROT_HOME_CONVERSATION_VISIT", "YES",
-         "-UIPreferredContentSizeCategoryName", category, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+         "-UIPreferredContentSizeCategoryName", category, "-AppleLanguages", "(\(Self.fixtureLanguage))", "-AppleLocale", "en_US"]
             + (rotation ? ["-OROT_TEST_NAVIGATION_OBSERVATION", "YES"] : [])
     }
 
-    /// Measure the large-text regression independently of scroll-driven reachability.
     @MainActor
     func testLargeTextOverviewActionsStayWithinContentWidth() throws {
         let app = XCUIApplication()
@@ -30,7 +32,6 @@ final class OverviewDuoUITests: OrotFailFastTestCase {
         for identifier in identifiers {
             XCTAssertTrue(UITestConditions.element(app, identifier).waitForExistence(timeout: 25), identifier)
         }
-        // The edit action is disabled until the metric read completes and its cards are rendered.
         let edit = UITestConditions.element(app, "overview-metrics-edit")
         let metricsReady = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in edit.isEnabled }, object: nil)
         XCTAssertEqual(UITestConditions.wait(for: [metricsReady]), .completed)
@@ -47,12 +48,9 @@ final class OverviewDuoUITests: OrotFailFastTestCase {
             XCTAssertLessThanOrEqual(frame.maxX, pageFrame.maxX + 1, identifier)
             previousY = frame.minY
         }
-        if navigation.toolbar.frame.height > navigation.toolbar.frame.width {
-            XCTAssertLessThanOrEqual(pageFrame.maxX, navigation.toolbar.frame.minX + 1)
-        }
+        XCTAssertTrue(!(navigation.toolbar.frame.height > navigation.toolbar.frame.width) || pageFrame.maxX <= navigation.toolbar.frame.minX + 1)
     }
 
-    /// Measure the presented layout at either text size; rotation has its own registered journey.
     @MainActor
     func testOverviewContentClearsBottomNavigation() throws {
         let app = XCUIApplication()
@@ -66,14 +64,11 @@ final class OverviewDuoUITests: OrotFailFastTestCase {
             app.terminate()
         }
         app.launchArguments = overviewArguments("UICTContentSizeCategoryLarge")
-        for cold in [false, true] {
+        var layout: (width: CGFloat, paired: Bool)?
+        for _ in 0 ..< 2 {
             app.launch()
             try RoutesAppearanceUITestConditions.prepare(app)
-            if cold {
-                assertHeartCardPrecedesSleep(app)
-            } else {
-                try dragHeartCardAboveSleep(app)
-            }
+            layout = try checkWidgetSlots(app, prior: layout)
             app.terminate()
             XCTAssertEqual(app.state, .notRunning)
         }
@@ -81,10 +76,7 @@ final class OverviewDuoUITests: OrotFailFastTestCase {
 
     @MainActor
     private func verifyReadingClearance(_ app: XCUIApplication) throws {
-        // Observe settled, populated controls before measuring the end of the scroll.
-        let visit = UITestConditions.element(app, "overview-artifact-visit-questions-create")
-        let edit = UITestConditions.element(app, "overview-metrics-edit")
-        let overview = app.buttons.matching(identifier: "navigation-tab-overview").firstMatch
+        let visit = UITestConditions.element(app, "overview-artifact-visit-questions-create"), edit = UITestConditions.element(app, "overview-metrics-edit"), overview = app.buttons.matching(identifier: "navigation-tab-overview").firstMatch
         let metricsReady = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             visit.exists && edit.exists && edit.isEnabled && overview.exists && overview.isSelected
         }, object: nil)
@@ -142,39 +134,51 @@ final class OverviewDuoUITests: OrotFailFastTestCase {
         try verifyOverviewPanelsAndNavigationLane(app)
     }
 
-    @MainActor
-    private func assertHeartCardPrecedesSleep(_ app: XCUIApplication) {
-        let heart = UITestConditions.element(app, "overview-heart-panel"), sleep = UITestConditions.element(app, "overview-metric-sleep")
-        let settled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            heart.exists && sleep.exists && heart.frame.minY + 8 < sleep.frame.minY
-        }, object: nil)
-        XCTAssertEqual(UITestConditions.wait(for: [settled]), .completed, "Heart stays above sleep after drop and relaunch")
+    /// First-two slots use the admitted grid, not a diagonal or a wrapped approximation.
+    private static func cardPrecedes(_ first: CGRect, _ second: CGRect, grid: CGRect, paired: Bool, rightToLeft: Bool) -> Bool {
+        let width = paired ? (grid.width - 14) / 2 : grid.width, (leading, trailing) = paired && rightToLeft ? (second, first) : (first, second)
+        let start = CGRect(x: grid.minX, y: grid.minY, width: width, height: leading.height), end = CGRect(x: paired ? grid.maxX - width : grid.minX, y: paired ? grid.minY : grid.minY + leading.height + 16, width: width, height: trailing.height)
+        return FormScrollGeometry.valid(grid) && max(first.maxY, second.maxY) <= grid.maxY + 1 &&
+            FormScrollGeometry.stableStageFrame(leading, start) && FormScrollGeometry.stableStageFrame(trailing, end)
     }
 
     @MainActor
-    private func dragHeartCardAboveSleep(_ app: XCUIApplication) throws {
-        let heart = UITestConditions.element(app, "overview-heart-panel"), sleep = UITestConditions.element(app, "overview-metric-sleep")
+    private func checkWidgetSlots(_ app: XCUIApplication, prior: (width: CGFloat, paired: Bool)?) throws -> (width: CGFloat, paired: Bool) {
+        let nodes = app.descendants(matching: .any)
+        let heartQuery = nodes.matching(identifier: "overview-heart-panel"), sleepQuery = nodes.matching(identifier: "overview-metric-sleep")
+        let grid = UITestConditions.element(app, "overview-metric-grid")
+        let rtl = NSParagraphStyle.defaultWritingDirection(forLanguage: Self.fixtureLanguage) == .rightToLeft
+        let layout = try prior ?? dragHeartCardBeforeSleep(app, heart: heartQuery.firstMatch, sleep: sleepQuery.firstMatch, grid: grid)
+        let settled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            guard grid.exists, heartQuery.count == 1, sleepQuery.count == 1 else { return false }
+            let measured = grid.frame
+            return abs(measured.width - layout.width) <= 1 &&
+                Self.cardPrecedes(heartQuery.firstMatch.frame, sleepQuery.firstMatch.frame, grid: measured, paired: layout.paired, rightToLeft: rtl)
+        }, object: nil)
+        XCTAssertEqual(UITestConditions.wait(for: [settled]), .completed, "Heart keeps the leading slot after drop and relaunch")
+        return layout
+    }
+
+    @MainActor
+    private func dragHeartCardBeforeSleep(_ app: XCUIApplication, heart: XCUIElement, sleep: XCUIElement, grid: XCUIElement) throws -> (width: CGFloat, paired: Bool) {
         let scroll = UITestConditions.element(app, "navigation-route-scroll")
         let navigation = try NavigationUITestConditions.navigationAction(app, "navigation-tab-overview")
         XCTAssertEqual(app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "overview-widget-drag-")).count, 0)
         OverviewMetricScrollUITestConditions.revealCard(heart, in: app, homeScroll: scroll, navigationOcclusion: navigation.toolbar)
-        let frame = app.frame
-        let reading = scroll.scrollViews.firstMatch.frame.intersection(UITestConditions.element(app, "navigation-content-region").frame)
-        let bottom = min(reading.maxY, UITestConditions.element(app, "conversation-floating-composer-overlay").frame.minY)
-        let visible = CGRect(x: reading.minX + 16, y: reading.minY + 20, width: reading.width - 32, height: bottom - reading.minY - 34)
-        let below = heart.frame.intersection(visible), above = sleep.frame.intersection(visible)
-        XCTAssertGreaterThan(heart.frame.minY, sleep.frame.minY)
-        XCTAssertGreaterThan(min(below.height, above.height), 36, "A measurable body-to-body drag needs both visible cards")
-        let origin = app.coordinate(withNormalizedOffset: .zero)
-        let pickup = origin.withOffset(CGVector(dx: below.minX + below.width * 0.30 - frame.minX, dy: below.minY + 22 - frame.minY))
-        let drop = origin.withOffset(CGVector(dx: above.midX - frame.minX, dy: above.midY - frame.minY))
+        OverviewMetricGeometryConditions.verify(app, testCase: self)
+        let layout: (width: CGFloat, paired: Bool) = (grid.frame.width, abs(sleep.frame.minY - heart.frame.minY) <= 1)
+        let frame = app.frame, origin = app.coordinate(withNormalizedOffset: .zero), reading = scroll.scrollViews.firstMatch.frame.intersection(UITestConditions.element(app, "navigation-content-region").frame)
+        let visible = CGRect(x: reading.minX + 16, y: reading.minY + 20, width: reading.width - 32, height: min(reading.maxY, UITestConditions.element(app, "conversation-floating-composer-overlay").frame.minY) - reading.minY - 34)
+        let from = heart.frame.intersection(visible), to = sleep.frame.intersection(visible)
+        XCTAssertGreaterThan(min(from.width, from.height, to.width, to.height), 36, "A body-to-body drag needs both visible cards")
+        let pickup = origin.withOffset(CGVector(dx: from.minX + from.width * 0.30 - frame.minX, dy: from.minY + 22 - frame.minY))
+        let drop = origin.withOffset(CGVector(dx: to.midX - frame.minX, dy: to.midY - frame.minY))
         XCTContext.runActivity(named: "Whole widget body: hold, continuous drag, dwell and release") { _ in
             pickup.press(forDuration: 0.65, thenDragTo: drop, withVelocity: .slow, thenHoldForDuration: 0.50)
         }
-        assertHeartCardPrecedesSleep(app)
+        return layout
     }
 
-    /// Reflow metric checkboxes and Overview actions, keeping every native target reachable with larger text.
     @MainActor
     private func verifyOverviewPanelsAndNavigationLane(_ app: XCUIApplication) throws {
         let page = UITestConditions.element(app, "overview-overview-sections")
@@ -203,7 +207,6 @@ final class OverviewDuoUITests: OrotFailFastTestCase {
                 let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in action.isEnabled }, object: nil)
                 XCTAssertEqual(UITestConditions.wait(for: [ready]), .completed)
             }
-            // Frames preserve geometry checks independently of automatic target reveal.
             let frame = action.frame
             let pageFrame = page.frame
             XCTAssertFalse(frame.isEmpty, identifier)
@@ -240,9 +243,6 @@ final class OverviewDuoUITests: OrotFailFastTestCase {
                 XCTAssertTrue(try NavigationUITestConditions.navigationAction(app, "navigation-tab-overview").control.isSelected)
             }
         }
-        if navigation.toolbar.frame.height > navigation.toolbar.frame.width {
-            XCTAssertLessThanOrEqual(page.frame.maxX, navigation.toolbar.frame.minX + 1,
-                                     "Overview content must stay outside the measured right navigation lane")
-        }
+        XCTAssertTrue(!(navigation.toolbar.frame.height > navigation.toolbar.frame.width) || page.frame.maxX <= navigation.toolbar.frame.minX + 1, "Overview content must stay outside the measured right navigation lane")
     }
 }
