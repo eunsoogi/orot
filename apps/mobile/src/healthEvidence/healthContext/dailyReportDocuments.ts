@@ -11,6 +11,7 @@ import {
   STORAGE_TABLES,
   type SqlExecutor,
 } from '@orot/storage';
+import { sqliteFailureLabel } from '../../storage/storageFailureDetail';
 import { candidateScopeCondition } from '../evidenceCandidateScope';
 import type { EvidenceCandidateScope } from '../evidenceCandidateScope';
 import type { LocalHealthEvidenceRecord } from '../localEvidenceQueries';
@@ -44,6 +45,10 @@ export async function readDailyReportDocuments(
   tx: SqlExecutor,
   calendar: DailyReportCalendarWindow,
   scope: EvidenceCandidateScope,
+  options: {
+    readonly independentEvidence: boolean;
+    readonly signal?: AbortSignal;
+  },
 ): Promise<{
   values: LocalHealthEvidenceRecord[];
   revisions: SnapshotRevisionInput[];
@@ -71,14 +76,41 @@ export async function readDailyReportDocuments(
     ...selected.parameters,
     localQueryTimestampKey(calendar.generationCutoff),
   ];
-  const rows = (
-    await tx.execute(
+  const inventory = await tx
+    .execute(
       `SELECT r.id, r.payload_json FROM ${STORAGE_TABLES.source_record.table} r
         WHERE ${scoped} AND ${ofDay}
         ORDER BY r.ingested_at, r.id LIMIT ${documentLimit + 1}`,
       [...scopedParameters, ...day, ...day],
     )
-  ).rows;
+    .catch((error: unknown) => {
+      const failure = sqliteFailureLabel(error);
+      // This optional SELECT alone may be skipped. Required/scoped sources,
+      // a cancelled owner, decode failures and other SQL errors are unchanged.
+      if (
+        options.signal?.aborted ||
+        !options.independentEvidence ||
+        scope.sourceIds ||
+        scope.selection ||
+        (failure !== 'BUSY' &&
+          failure !== 'LOCKED' &&
+          failure !== 'CODE_5' &&
+          failure !== 'CODE_6')
+      )
+        throw error;
+      return null;
+    });
+  if (!inventory)
+    return {
+      values,
+      revisions,
+      coverage: {
+        source: 'medical_document',
+        status: 'unknown',
+        limitationCodes: ['document_inventory_unavailable'],
+      },
+    };
+  const { rows } = inventory;
   // Documents of other days are only counted, never read.
   const [other] = (
     await tx.execute(

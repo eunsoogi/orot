@@ -48,6 +48,9 @@ export async function readDailyReportSnapshot(
       signal,
     );
     const { values, coverage } = primary;
+    const independentEvidence = values.some(
+      ({ record }) => record.provenance.sourceRecordIds.length === 0,
+    );
     revisions.push(...primary.revisions);
     // Supporting identity records retain their original times and own deletion lineage.
     const medications = await readDailyReportMedicationContext(
@@ -78,7 +81,10 @@ export async function readDailyReportSnapshot(
       values.push(item.value);
       item.doses.forEach(id => linkedDoses.add(id));
     }
-    const imports = await readDailyReportImports(tx, calendar, scope);
+    const imports = await readDailyReportImports(tx, calendar, scope, {
+      independentEvidence,
+      signal,
+    });
     revisions.push(...imports.revisions);
     values.push(...imports.values);
     coverage.push(...imports.coverage);
