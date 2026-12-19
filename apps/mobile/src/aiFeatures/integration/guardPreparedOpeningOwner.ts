@@ -12,7 +12,9 @@ export function guardPreparedOpeningOwner(
   owner: Pick<ConversationTemplateOwner, 'current' | 'recheck' | 'watch'>,
   controller: AbortController,
 ) {
-  const dispose = onceAncillaryRetirement(owner.watch(() => controller.abort()));
+  const dispose = onceAncillaryRetirement(
+    owner.watch(() => controller.abort()),
+  );
   const bind = (
     options: LanguageModelExecutionOptions | undefined,
   ): LanguageModelExecutionOptions => {
@@ -28,7 +30,9 @@ export function guardPreparedOpeningOwner(
         const prior = options?.nativeHandoffFence;
         const witness = await prior?.();
         if (prior && !witness) return;
-        const dispose = onceAncillaryRetirement(() => witness?.dispose());
+        const disposeWitness = onceAncillaryRetirement(() =>
+          witness?.dispose(),
+        );
         let handedOff = false;
         try {
           if (
@@ -40,10 +44,10 @@ export function guardPreparedOpeningOwner(
           handedOff = true;
           return {
             current: () => current() && (witness?.current() ?? true),
-            dispose,
+            dispose: disposeWitness,
           };
         } finally {
-          if (!handedOff) dispose();
+          if (!handedOff) disposeWitness();
         }
       },
     };
