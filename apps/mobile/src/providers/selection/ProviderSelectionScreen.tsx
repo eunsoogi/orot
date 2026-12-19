@@ -94,7 +94,7 @@ export default function ProviderSelectionScreen({
     : null;
   const currentPendingOption = findSelectedOption(options, pendingSelection);
   const confirmationOption = currentPendingOption ?? pendingOption;
-  const { unifiedReview, selectedFile, confirmSelection, disclosureSheet } =
+  const { unifiedReview, confirmSelection, disclosureSheet } =
     useConversationModelConfirmation({
       presentation,
       navigationRouteKey,
@@ -131,7 +131,6 @@ export default function ProviderSelectionScreen({
       option.provider.id === savedSelection?.providerId &&
       option.modelId === savedSelection.modelId;
     search.choose(option, sameTarget, unifiedReview);
-    selectedFile.choose(option, sameTarget);
     setPendingOption(option);
     setSaveError(false);
   };
@@ -145,7 +144,6 @@ export default function ProviderSelectionScreen({
         searchChoices={unifiedReview ? undefined : search.choices}
         searchReviewStatus={search.status}
         onSearchChoices={search.change}
-        selectedFile={unifiedReview ? selectedFile : undefined}
         message={selectionMessage}
         saveError={saveError}
         remoteAvailable={canShowRemoteSelectionSummary(options)}
@@ -156,7 +154,6 @@ export default function ProviderSelectionScreen({
             true,
           );
           search.choose();
-          selectedFile.choose();
           setPendingOption(null);
         }}
         onConfirm={() => {

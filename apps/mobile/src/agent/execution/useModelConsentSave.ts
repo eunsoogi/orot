@@ -100,6 +100,9 @@ export function useModelConsentSave(
               mealGeneration: reviewed.mealGeneration,
             }
           : {}),
+        ...(reviewed.selectedFileGeneration
+          ? { selectedFileGeneration: reviewed.selectedFileGeneration }
+          : {}),
         store: ownedStore,
         remote,
         recipient: recipient ?? '',

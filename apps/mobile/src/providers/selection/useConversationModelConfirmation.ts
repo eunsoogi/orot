@@ -10,7 +10,6 @@ import {
 } from '../chatGPTConsentIdentity';
 import { useModelSettingsReview } from '../../agent/execution/useModelSettingsReview';
 import { useModelConsentSave } from '../../agent/execution/useModelConsentSave';
-import { useSavedSelectedFileConsent } from './useSavedSelectedFileConsent';
 import type { SettingsSearchChoices } from '../../agent/execution/settingsSearchGrants';
 import type { ProviderSelectionScreenProps } from './ProviderSelectionScreenProps';
 import type { useProviderSelectionNavigationState } from './providerSelectionNavigationState';
@@ -61,7 +60,6 @@ export function useConversationModelConfirmation({
   >;
 }) {
   const saveConsent = useModelConsentSave('conversation', selectionStore);
-  const selectedFile = useSavedSelectedFileConsent(selectionStore);
   const unifiedReview = presentation === 'settings-provider';
   const consent = useModelSettingsReview(
     'conversation',
@@ -76,7 +74,6 @@ export function useConversationModelConfirmation({
       Boolean(confirmationOption?.provider.searchPublicWeb),
       searchChoices,
       mealGeneration,
-      selectedFile.enabled,
     ]),
     selectionStore,
     unifiedReview, // Only the canonical Settings disclosure may approve a photo.
@@ -156,7 +153,7 @@ export function useConversationModelConfirmation({
           saveConsent(currentPendingOption, search, isCurrent, reviewed),
         {
           mealGeneration: unifiedReview && remote ? mealGeneration : undefined,
-          selectedFile: unifiedReview ? selectedFile.enabled : undefined,
+          reviewSelectedFile: unifiedReview,
           saveLocal,
         },
       );
@@ -216,7 +213,6 @@ export function useConversationModelConfirmation({
 
   return {
     unifiedReview,
-    selectedFile,
     confirmSelection: () => {
       confirmSelection();
     },

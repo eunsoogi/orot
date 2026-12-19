@@ -1,6 +1,4 @@
 import { apiKeyRecipientDisplayName } from '../apiKey/apiKeyProviderRegistry';
-import { canDiscloseSelectedFile } from '../../agent/execution/selectedFileConsentScope';
-import { SettingsSelectedFileConsentChoice } from '../../agent/execution/SettingsSelectedFileConsentChoice';
 import type { ReactNode } from 'react';
 import { ModelSettingsConsentDisclosure } from '../../agent/execution/ModelSettingsConsentDisclosure';
 import { settingsConsentRecipient } from '../../agent/execution/settingsConsentRecipient';
@@ -20,32 +18,6 @@ import {
   ApiKeyVendorNotices,
   apiKeySelectionNotices,
 } from '../apiKey/ApiKeyVendorNotices';
-
-/** A concrete recipient and active choice are required, so callers can omit
- * the entire confirmation stack when no child actually needs this row. */
-export function selectedFileConsentControl(
-  option: ProviderSelectionOption | null | undefined,
-  selectedFile:
-    | {
-        readonly enabled: boolean;
-        readonly setEnabled: (checked: boolean) => void;
-      }
-    | undefined,
-  disabled: boolean,
-) {
-  const recipient =
-    option && selectedFile && canDiscloseSelectedFile(option)
-      ? settingsConsentRecipient(option.provider.id)
-      : undefined;
-  return selectedFile && recipient ? (
-    <SettingsSelectedFileConsentChoice
-      recipient={recipient}
-      value={selectedFile.enabled}
-      onChange={selectedFile.setEnabled}
-      disabled={disabled}
-    />
-  ) : null;
-}
 
 interface ProviderSelectionConfirmationProps {
   readonly option: ProviderSelectionOption;

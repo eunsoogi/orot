@@ -89,11 +89,11 @@ export const conversationAttachmentKo = {
   'ragConversation.file.consentBody':
     '선택한 파일 원본과 질문이 {recipient}({model})로 전송돼요. 사진 동의와는 별도로 확인해요.',
   'ragConversation.file.settingsConsentRequired':
-    '설정에서 선택한 파일 전송에 동의해야 파일을 보낼 수 있어요. 설정에서 허용하거나 첨부 파일을 제거해 주세요.',
+    '설정의 기능별 모델에서 대화 모델을 선택해 저장을 누른 뒤, 외부 전송 동의에서 파일 전송을 허용하세요. 또는 첨부 파일을 제거해 주세요.',
   'ragConversation.file.settingsConsentLabel':
     '선택한 PDF 또는 TXT 파일 전송 허용 ({recipient})',
   'ragConversation.file.settingsConsentHint':
     '사진 전송 동의와는 별도로 관리되며 언제든 끌 수 있어요.',
   'ragConversation.file.settingsConsentDisclosure':
-    '선택한 PDF 또는 UTF-8 TXT 파일 원본과 질문이 {recipient}({model})로 전송돼요. 사진 동의와는 별도로 허용해요.',
+    '켜면 선택한 PDF 또는 UTF-8 TXT 파일 원본과 질문이 {recipient}({model})로 전송돼요. 사진 전송과는 별도로 허용해요.',
 } as const;
