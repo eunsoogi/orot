@@ -22,3 +22,38 @@ test.each([
     });
   },
 );
+
+test.each([
+  ['합성 광휘 음료 x 3', '합성 광휘 음료'],
+  ['합성 광휘 음료 Ｘ　３', '합성 광휘 음료'],
+  ['합성 광휘 음료 X', '합성 광휘 음료 X'],
+  ['합성 광휘 음료 X318', '합성 광휘 음료 X318'],
+  ['합성 광휘 음료 x318', '합성 광휘 음료 x318'],
+  ['합성 광휘 음료 X318 x 3', '합성 광휘 음료 X318'],
+  ['합성 광휘 음료 X318 125g x5', '합성 광휘 음료 X318'],
+  ['합성 광휘 음료 X (라벨) 3', '합성 광휘 음료 X'],
+])(
+  'removes a complete multiplier, not a literal series suffix: %s',
+  (reply, name) => {
+    expect(parseMealMenuRecognitionReply(reply)).toMatchObject({
+      status: 'names',
+      names: [name],
+    });
+  },
+);
+
+test.each([
+  ['합성 광휘 음료 X 3.2', '합성 광휘 음료 X 3.2'],
+  ['합성 광휘 음료 X 3,2', '합성 광휘 음료 X 3,2'],
+  ['합성 광휘 음료 Ｘ ３．２', '합성 광휘 음료 Ｘ ３．２'],
+  ['합성 광휘 음료 3.2', '합성 광휘 음료'],
+  ['합성 광휘 음료 X 3.2 200mL', '합성 광휘 음료 X 3.2'],
+])(
+  'keeps a literal spaced decimal series instead of bare quantity: %s',
+  (reply, name) => {
+    expect(parseMealMenuRecognitionReply(reply)).toEqual({
+      status: 'names',
+      names: [name],
+    });
+  },
+);

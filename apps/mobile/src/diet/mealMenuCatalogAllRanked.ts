@@ -34,6 +34,13 @@ import {
   ownedMealPackageQuery,
 } from './mealPackageSearchIdentity';
 
+import {
+  disagreesWithObservedMealFlavor,
+  literalMealFlavorQuery,
+} from './mealProductQualifier';
+import { ownedPrintedSpellingTitle } from './mealOwnedPrintedTitle';
+import { sharePrintedCatalogReads } from './mealMenuCatalogPrintedIdentity';
+
 // Neither a persisted field nor an alternate tie-break. An owned example may
 // change the observed query, but cannot change the rank of that same query.
 const genericDishTies = new WeakSet<MealMenuItem>();
@@ -70,28 +77,45 @@ export async function resolveRankedMealMenu(
   const corrected =
     evidence && witnessed.size
       ? await openReference()
-          .then(reference =>
-            printedMealCatalog(
+          .then(async reference => {
+            const search = sharePrintedCatalogReads(
+              printedMealProductSearch(reference),
+            );
+            const matches = await printedMealCatalog(
               names,
               hints,
               { ...evidence, withhold: () => {} },
               current,
-              printedMealProductSearch(reference),
+              search,
               food => manualMenuItem(food.name),
               menuNameKey,
-            ),
-          )
+            );
+            return { matches, search };
+          })
           .catch(() => undefined)
       : undefined;
   for (const name of names) {
     if (!current()) break;
     const key = menuNameKey(name);
-    const label = corrected?.get(key)?.name;
+    const literal = literalMealFlavorQuery(name, hints?.[name]);
+    const label = corrected?.matches.get(key)?.name;
     const recognized = label && withoutPrintedPackageWeight(label).trim();
-    const query =
+    const retained =
       recognized && witnessed.has(printedLabelKey(recognized))
         ? recognized
-        : name;
+        : undefined;
+    const spelling =
+      !retained && corrected
+        ? await ownedPrintedSpellingTitle(
+            literal,
+            names.filter(value => value !== name),
+            evidence,
+            corrected.search,
+            current,
+          )
+        : undefined;
+    if (!current() || scope.signal?.aborted) break;
+    const query = retained ?? spelling?.query ?? literal;
     const select = (text: string) =>
       highestRankedMealFood(
         openReference,
@@ -101,19 +125,22 @@ export async function resolveRankedMealMenu(
         scope,
       );
     let selected = await select(query);
-    const isCorrection = menuNameKey(query) !== key;
+    const isCorrection =
+      Boolean(retained || spelling) && menuNameKey(query) !== key;
     const failedVerifiedQuery =
       isCorrection && selected.status === 'unavailable';
     // Only a completed empty corrected lookup can use the existing fallback.
-    if (selected.status === 'no-match' && isCorrection)
-      selected = await select(name);
+    if (selected.status === 'no-match' && retained && isCorrection)
+      selected = await select(literal);
     if (selected.status === 'cancelled' || !current()) break;
     if (selected.status === 'unavailable') {
       evidence?.withhold(key);
       // Complete current printed evidence already proved the name, but a
       // failed All search cannot attach a public/personal nutrition source.
       if (failedVerifiedQuery) {
-        const observed = MealMenuItemSchema.safeParse(manualMenuItem(query));
+        const observed = MealMenuItemSchema.safeParse(
+          manualMenuItem(spelling?.display ?? query),
+        );
         if (observed.success) matched.set(key, observed.data);
       }
       continue;
@@ -130,7 +157,10 @@ export async function resolveRankedMealMenu(
     }
     if (selected.result.kind === 'custom') {
       // A private reference supplies its own nutrition, not the observed title.
-      matched.set(key, { ...snapshot.data, name });
+      matched.set(key, {
+        ...snapshot.data,
+        name: spelling?.display ?? literal,
+      });
       continue;
     }
     const food = selected.result.food;
@@ -140,7 +170,8 @@ export async function resolveRankedMealMenu(
     // label or food form is what the meal actually showed.
     const titleChanged =
       selected.usedAlias ||
-      differsInCatalogFoodForm(name, food.name) ||
+      differsInCatalogFoodForm(literal, food.name) ||
+      disagreesWithObservedMealFlavor(literal, food.name) ||
       variantKey(mealProductKey(name)) !==
         variantKey(mealProductKey(food.name)) ||
       conflictsObservedMealProductSigns(name, food.name, maker);
@@ -151,7 +182,8 @@ export async function resolveRankedMealMenu(
       printedLabelKey(withoutPrintedPackageWeight(food.name)) ===
         printedLabelKey(query);
     const display =
-      isColdMealCoffee(name) && isLiquidCoffeeReference(food)
+      spelling?.display ??
+      (isColdMealCoffee(name) && isLiquidCoffeeReference(food)
         ? name
         : ([query, name].find(
             text =>
@@ -161,11 +193,12 @@ export async function resolveRankedMealMenu(
           ) ??
           (titleChanged ||
           addsUnobservedCatalogMaker(name, snapshot.data.name, food)
-            ? name
-            : undefined));
+            ? literal
+            : undefined)));
     // A materially different source title is not a historical synonym.
     // Keep the reference without letting that title deduplicate this item.
-    const otherObservedIdentity = titleChanged && display === name;
+    const otherObservedIdentity =
+      titleChanged && display === literal && !spelling;
     const match = {
       ...snapshot.data,
       name: display ?? canonicalName,

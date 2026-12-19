@@ -33,17 +33,42 @@ export const printedTitleHead = (label: string) =>
   withoutPrintedPackageWeight(label).replace(flavorPostfix, '').trimEnd();
 
 const packageCount =
-  /\s*(?:[x×]\s*\d+|\d+\s*(?:개입|개|팩입|팩|입|봉|캔|병|포|세트|인분))\s*$/iu;
+  /\s*(?:×\s*\d+|\d+\s*(?:개입|개|팩입|팩|입|봉|캔|병|포|세트|인분))\s*$/iu;
+// A bare X318 can be a series code, regardless of case. Latin x is
+// multiplication when separated from the count, wrapped by itself, or
+// immediately after a verified physical package measure.
+const asciiMultiplier = /(?:^|\s)[xｘ](\s*)\p{Nd}+\s*$/iu;
+const wrappedMultiplier = /^x\s*\d+$/iu;
 const wrappedCount = /\s*(?:\(([^()]*)\)|\[([^[\]]*)\])\s*$/u;
+
+/** Strip a known whole multiplier before generic amount handling can keep
+ * an orphaned X. Preserve the literal spelling of the remaining food title. */
+export function withoutExplicitPackageMultiplier(title: string): string {
+  const symbolic = /\s*×\s*\p{Nd}+\s*$/u.exec(title);
+  if (symbolic && symbolic.index > 0)
+    return title.slice(0, symbolic.index).trimEnd();
+  const multiplier = asciiMultiplier.exec(title);
+  if (!multiplier) return title;
+  const base = title.slice(0, multiplier.index).trimEnd();
+  return base && (multiplier[1] || printedPackageMeasure(base)) ? base : title;
+}
+
+/** A spaced single-letter series and a decimal code are the same literal
+ * identity as the attached spelling, not an unqualified consumed amount. */
+export const hasSpacedRetailDecimalSeries = (title: string) =>
+  /(?:^|\s)[a-zａ-ｚ]\s+\p{Nd}+[.,．，]\p{Nd}+\s*$/iu.test(title);
 
 function withoutPackageCount(title: string): string {
   const group = wrappedCount.exec(title);
   if (group) {
     const content = (group[1] ?? group[2] ?? '').trim();
-    return content && !content.replace(packageCount, '')
+    return content &&
+      (!content.replace(packageCount, '') || wrappedMultiplier.test(content))
       ? title.slice(0, group.index)
       : title;
   }
+  const withoutMultiplier = withoutExplicitPackageMultiplier(title);
+  if (withoutMultiplier !== title) return withoutMultiplier;
   const without = title.replace(packageCount, '');
   return without === title ? title : without.replace(/\s+[x×]\s*$/iu, '');
 }

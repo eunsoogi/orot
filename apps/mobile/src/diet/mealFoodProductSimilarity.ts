@@ -1,5 +1,7 @@
 import type { MealFoodSearchResult } from './mealFoodSearch';
 import type { NutritionReferenceFood } from '../nutritionReference/nutritionReferenceSearch';
+import { manualCafeManufacturer } from '../nutritionReference/americanoReferenceSearch';
+import { matchesManualRepresentativeFamily } from '../nutritionReference/manualNutritionReferenceIdentity';
 import {
   mealCatalogFoodForm,
   variantKey,
@@ -15,10 +17,17 @@ import {
   packageTitleMatches,
 } from './mealPackageSearchIdentity';
 
+import { equivalentMealFlavorComposition } from './mealProductQualifier';
+import {
+  completeNamedProductWords,
+  declaredManufacturerAlias,
+} from './mealFoodProductTermEvidence';
+
 type Product = Pick<
   NutritionReferenceFood,
   'name' | 'manufacturer' | 'representativeName'
->;
+> &
+  Partial<Pick<NutritionReferenceFood, 'kind'>>;
 
 const productMarks = /([+-]|(?<=\d)[.,](?=\d))/gu;
 const separator = /[^\p{L}\p{N}]/u;
@@ -88,20 +97,48 @@ function spellingSimilarity(left: string, right: string) {
  * two equally named source rows rank differently. */
 export function mealFoodProductScorer(query: string) {
   const wanted = productTitle(query);
+  const knownMaker = manualCafeManufacturer(wanted.words);
   return (food: Product) => {
     const offered = productTitle(food.name);
-    // Same literal product, including marks, really ties across registered
-    // makers/plant labels. Separate maker metadata cannot break that tie.
-    if (wanted.key && wanted.key === offered.key) return 10000;
     const maker = manualMealManufacturerKey(food.manufacturer ?? '');
-    const described = afterNamedManufacturer(wanted, maker);
+    const described =
+      afterNamedManufacturer(wanted, maker) ??
+      (knownMaker?.manufacturer === maker
+        ? afterNamedManufacturer(
+            wanted,
+            declaredManufacturerAlias(wanted.words, knownMaker.product) ?? '',
+          )
+        : undefined);
+    // Registered producer metadata matters only when named in the query.
+    // Legal aliases remain equal, as do same-title rows with no named maker.
+    if (wanted.key && wanted.key === offered.key)
+      return 10000 + (described ? 10 : 0);
     const unbranded = afterNamedManufacturer(offered, maker);
     const target = described ?? wanted;
     const named = unbranded ?? offered;
     if (target.key && target.key === named.key) return described ? 9950 : 9900;
-    // Full title, not a source category or alias, supplies most of the evidence.
-    const spelling = spellingSimilarity(target.key, named.key);
-    const words = tokenOverlap(target.words, named.words);
+    if (equivalentMealFlavorComposition(target, named))
+      return described ? 9940 : 9890;
+    // A named maker can corroborate a complete product phrase, not erase a
+    // variant or mark. A verified prepared family can corroborate the whole
+    // lexical stem even when the published title includes a preparation detail.
+    const namedWords = described && completeNamedProductWords(target, named);
+    const phrase = namedWords ? spellingSimilarity(target.key, namedWords) : 0;
+    const family =
+      food.kind &&
+      food.representativeName &&
+      matchesManualRepresentativeFamily(query, { ...food, kind: food.kind })
+        ? spellingSimilarity(
+            target.key,
+            mealProductKey(food.representativeName),
+          )
+        : 0;
+    const spelling = Math.max(
+      spellingSimilarity(target.key, named.key),
+      phrase,
+      family,
+    );
+    const words = Math.max(tokenOverlap(target.words, named.words), phrase);
     const form =
       target.form || named.form ? (target.form === named.form ? 1 : 0) : 1;
     const variant = target.variant === named.variant ? 1 : 0;

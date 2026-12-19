@@ -1,9 +1,13 @@
 import {
+  hasSpacedRetailDecimalSeries,
   isDeclaredRetailJelly,
   literalRetailForm,
   menuDescriptionComma,
   retailTitleParts,
+  withoutRetailPackageSyntax,
 } from './mealMenuRetailIdentity';
+
+import { isLiteralMealFlavorQualifier } from './mealProductQualifier';
 
 const PROMOTION =
   /\s+(?:[&|/–—-]\s*)?(?:열량|칼로리|당류?|나트륨)\s*(?:함량\s*)?(?:감소|절감|다운)(?=\s|\d|$)/iu;
@@ -13,6 +17,20 @@ const INGREDIENT_SEPARATOR = new RegExp(
 );
 const FINISHED_DISH =
   /(?:국수|찌개|스튜|국|탕|전골|덮밥|비빔밥|볶음밥|김밥|잡곡밥|공기밥|볶음|조림|구이|찜|무침|젓갈|젓|전|샐러드)$/u;
+
+/**
+ * A trailing amount such as "450kcal", "200 g", "1인분" or "약 300칼로리". A bare
+ * number counts only after a space, so a name ending in digits ("비타500") stays whole.
+ */
+const TRAILING_AMOUNT =
+  /(?:\s*(?:약\s*)?\p{Nd}[\p{Nd}.,．，]*\s*(?:[kｋ]?[cｃ][aａ][lｌ]|칼로리|킬로칼로리|[kｋmｍ]?[gｇ]|[mｍ]?[lｌ]|[㎉㎈㎏㎎㎖]|그램|인분|개|컵|접시|그릇|조각|[%％])|\s+(?:약\s*)?\p{Nd}[\p{Nd}.,．，]*)\s*$/iu;
+/** A names-only response cannot supply consumption. A unitless decimal
+ * with an explicit series letter remains part of the detected literal title. */
+export function withoutMenuRecognitionAmount(line: string, keepSeries = false) {
+  return keepSeries && hasSpacedRetailDecimalSeries(line)
+    ? line
+    : line.replace(TRAILING_AMOUNT, '');
+}
 
 export function stripMenuPromotion(line: string): string {
   // A short serial-like product code may print a spaced hyphen. Keep it
@@ -76,11 +94,12 @@ export function brandedRetailTitle(
   hints: readonly string[],
 ) {
   const qualifier = retailTitleParts(
-    original.normalize('NFKC'),
+    withoutRetailPackageSyntax(original, true),
   ).terminalQualifier?.trim();
   return qualifier &&
     hints.includes(qualifier) &&
-    literalRetailForm(title) === 'jelly'
+    (literalRetailForm(title) === 'jelly' ||
+      isLiteralMealFlavorQualifier(qualifier))
     ? title + ' ' + qualifier
     : title;
 }

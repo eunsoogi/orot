@@ -4,6 +4,7 @@ import {
   headOfMenuName,
   keepPrintedMenuVariants,
   stripMenuPromotion,
+  withoutMenuRecognitionAmount,
 } from './mealMenuRecognitionIdentity';
 import { productLabelHintSeparator } from './mealMenuCatalogLabel';
 import { recognizedMenuNames } from './mealRecognizedSnackAliases';
@@ -11,6 +12,7 @@ import {
   isPrintedMenuInitialism,
   menuDescriptionComma,
   startsMenuProse,
+  withoutExplicitPackageMultiplier,
 } from './mealMenuRetailIdentity';
 import {
   mergeRepeatedMenuCatalogHint,
@@ -61,12 +63,6 @@ const DESCRIPTION_SEPARATOR = new RegExp(
   'u',
 );
 const BRACKETED = /\([^()]*\)|\[[^[\]]*\]|\{[^{}]*\}|（[^（）]*）/gu;
-/**
- * A trailing amount such as "450kcal", "200 g", "1인분" or "약 300칼로리". A bare
- * number counts only after a space, so a name ending in digits ("비타500") stays whole.
- */
-const TRAILING_AMOUNT =
-  /(?:\s*(?:약\s*)?\p{Nd}[\p{Nd}.,．，]*\s*(?:[kｋ]?[cｃ][aａ][lｌ]|칼로리|킬로칼로리|[kｋmｍ]?[gｇ]|[mｍ]?[lｌ]|[㎉㎈㎏㎎㎖]|그램|인분|개|컵|접시|그릇|조각|[%％])|\s+(?:약\s*)?\p{Nd}[\p{Nd}.,．，]*)\s*$/iu;
 /** Explicit nutrient commentary after a separator is not a recipe ingredient.
  * Only the complete label-and-value/judgment form qualifies. */
 const NUTRIENT_COMMENT =
@@ -148,7 +144,9 @@ function readLine(
   const [first, ...descriptions] = clean
     .replace(/[.!。！]+$/u, '')
     .split(DESCRIPTION_SEPARATOR);
-  let name = headOfMenuName(first ?? '', BRACKETED);
+  let name = withoutExplicitPackageMultiplier(
+    headOfMenuName(first ?? '', BRACKETED),
+  );
   if (!name) return { kind: 'other' };
   const qualifiers = [...name.matchAll(BRACKETED)].map(([part]) =>
     part.slice(1, -1),
@@ -156,7 +154,7 @@ function readLine(
   // Short ingredient/flavor words can help rank a catalog variant. Any
   // measured amount, nutrient judgment, or explanatory prose stays discarded.
   const hints = [...descriptions, ...qualifiers]
-    .map(part => part.trim().replace(TRAILING_AMOUNT, '').trim())
+    .map(part => withoutMenuRecognitionAmount(part.trim()).trim())
     .filter(
       part =>
         part.length > 0 &&
@@ -171,7 +169,7 @@ function readLine(
     name = name.replace(BRACKETED, ' ');
   }
   name = stripQuotes(
-    name.replace(TRAILING_AMOUNT, '').replace(/\s+/gu, ' ').trim(),
+    withoutMenuRecognitionAmount(name, true).replace(/\s+/gu, ' ').trim(),
   );
   if (!name || !HAS_LETTER.test(name) || STRUCTURE.test(name))
     return { kind: 'other' };

@@ -13,7 +13,7 @@ import type { NutritionReferenceFood } from './nutritionReferenceSearch';
 
 type ManufacturerWitness = { manufacturer: string; product: string };
 
-const manufacturerKey = (food: NutritionReferenceFood) =>
+const manufacturerKey = (food: Pick<NutritionReferenceFood, 'manufacturer'>) =>
   manualMealManufacturerKey(food.manufacturer ?? '');
 
 function nearProduct(
@@ -174,7 +174,10 @@ export function preservesUnverifiedRetailLabel(
  * independently identify that same preparation. */
 export function matchesManualRepresentativeFamily(
   input: string,
-  food: NutritionReferenceFood,
+  food: Pick<
+    NutritionReferenceFood,
+    'kind' | 'name' | 'manufacturer' | 'representativeName'
+  >,
 ) {
   if (food.kind !== 'dish' || manufacturerKey(food) || !food.representativeName)
     return false;

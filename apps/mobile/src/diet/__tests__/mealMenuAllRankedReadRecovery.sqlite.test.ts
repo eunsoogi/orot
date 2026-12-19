@@ -53,9 +53,9 @@ describe.each(['registration', 'manual'] as const)(
         });
         try {
           const manual = await all(fixture, query);
-          expect(manual.map(({ food }) => 'code' in food && food.code)).toEqual(
-            [weak[0], strong[0]],
-          );
+          expect(
+            manual.slice(0, 2).map(({ food }) => 'code' in food && food.code),
+          ).toEqual([strong[0], weak[0]]);
           const open = fixture.openReference.getMockImplementation()!;
           const controller = new AbortController();
           let keywordReads = 0;
