@@ -216,16 +216,16 @@ export async function printedMealCatalog(
           })),
         }
       : evidence;
+    const [claimedTitle, maker] = hint?.split(productLabelHintSeparator) ?? [];
+    const confirmed = claim === 'matching' && Boolean(maker);
     const food = await uniqueMealProductFromPrintedLabel(
-      name,
+      confirmed ? (claimedTitle ?? name) : name,
       relevant,
       localSearch,
       current,
-      correction === 'matching' ||
-        (claim === 'matching' &&
-          Boolean(hint?.includes(productLabelHintSeparator))),
+      correction === 'matching' || confirmed,
       {
-        name: hint?.split(productLabelHintSeparator)[1],
+        name: maker,
         complete: claim === 'matching',
       },
     );

@@ -1,3 +1,9 @@
+import {
+  isDeclaredRetailJelly,
+  literalRetailForm,
+  retailTitleParts,
+} from './mealMenuRetailIdentity';
+
 const PROMOTION =
   /\s+(?:[&|/–—-]\s*)?(?:열량|칼로리|당류?|나트륨)\s*(?:함량\s*)?(?:감소|절감|다운)(?=\s|\d|$)/iu;
 const INGREDIENT_SEPARATOR = /\s*[,;，；]\s*/u;
@@ -5,7 +11,13 @@ const FINISHED_DISH =
   /(?:국수|찌개|스튜|국|탕|전골|덮밥|비빔밥|볶음밥|김밥|잡곡밥|공기밥|볶음|조림|구이|찜|무침|젓갈|젓|전|샐러드)$/u;
 
 export function stripMenuPromotion(line: string): string {
-  return line.split(PROMOTION, 1)[0]?.trim() ?? '';
+  // A short serial-like product code may print a spaced hyphen. Keep it
+  // attached before the ordinary parser treats separated dashes as prose.
+  const title = line.replace(
+    /^((?:\p{L}{2,20}\s+)?\p{L}+(?:['’]\p{L}+)*\d+\s+[a-z])\s+([-‐‑−])\s+([a-z])(?=\s*(?:\d|$))/iu,
+    '$1$2$3',
+  );
+  return title.split(PROMOTION, 1)[0]?.trim() ?? '';
 }
 
 /** Keep a complete prepared-food head, never invent dishes from ingredients. */
@@ -28,8 +40,10 @@ export function keepPrintedMenuVariants(line: string): string {
   const shrimp = /^(?:농심\s*)?새우깡\s*(?=[[（(–—-])/u.test(line);
   const potato =
     /^(?:농심\s*)?포테(?:토칩|도치|토치|도칩)\s*(?=[[（(–—-])/u.test(line);
+  const form = literalRetailForm(line);
   const printed = (word: string) =>
     PRINTED_VARIANT.test(word) ||
+    (form === 'jelly' && isDeclaredRetailJelly(word)) ||
     (shrimp && /^(?:매운|매운맛)$/u.test(word)) ||
     (potato && /^(?:오리지널|오리지날|original)$/iu.test(word));
   return line
@@ -48,4 +62,21 @@ export function keepPrintedMenuVariants(line: string): string {
     .replace(/\s+[-–—]\s+([^:]+)$/u, (label, ending: string) =>
       printed(ending.trim()) ? ` ${ending.trim()}` : label,
     );
+}
+
+/** Keep a short complete terminal qualifier in the structured branded claim.
+ * It is only a request until the current photo corroborates the whole title. */
+export function brandedRetailTitle(
+  title: string,
+  original: string,
+  hints: readonly string[],
+) {
+  const qualifier = retailTitleParts(
+    original.normalize('NFKC'),
+  ).terminalQualifier?.trim();
+  return qualifier &&
+    hints.includes(qualifier) &&
+    literalRetailForm(title) === 'jelly'
+    ? title + ' ' + qualifier
+    : title;
 }
