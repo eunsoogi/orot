@@ -53,8 +53,11 @@ function createDraftInputOwner(
     }
     return (activation ??= {});
   };
+  const owns = (admitted: object | undefined) =>
+    mounted && admitted !== undefined && admitted === snapshot();
   return {
     snapshot,
+    owns,
     mount(refresh: () => void) {
       mounted = true;
       if (didMount) refresh();
@@ -83,8 +86,7 @@ function createDraftInputOwner(
       };
     },
     write(admitted: object | undefined, value: string) {
-      if (mounted && admitted && admitted === snapshot())
-        store.setDraft(id, value);
+      if (owns(admitted)) store.setDraft(id, value);
     },
   };
 }
@@ -133,10 +135,32 @@ export function ConversationOwnedComposer({
     draftInput.subscribe,
     draftInput.snapshot,
   );
+  const photo = controls.photo;
+  const cleanupOwner = useMemo(
+    () =>
+      photo.cleanupOwner
+        ? { recovery: photo.cleanupOwner, draftActivation, draftInput }
+        : undefined,
+    [draftActivation, draftInput, photo.cleanupOwner],
+  );
+  // Unlike a pending cleanup group, this activation expires on route loss
+  // even when the same route/session is restored between two React paints.
+  const isCleanupCurrent = () =>
+    draftInput.owns(draftActivation) && photo.isCleanupCurrent();
   const overviewDock = useContext(OverviewComposerOmitsFooter);
   const references = useContext(ReferencePickerEnabled);
   const props = {
     ...controls,
+    photo: cleanupOwner
+      ? {
+          ...photo,
+          cleanupOwner,
+          isCleanupCurrent,
+          onRetryCleanup: () => {
+            if (isCleanupCurrent()) photo.onRetryCleanup();
+          },
+        }
+      : photo,
     trailingAction:
       extraAction || onOpenHistory ? (
         <>
