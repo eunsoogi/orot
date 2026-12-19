@@ -31,6 +31,8 @@ export interface TaskContractBase<TResult> extends InitialToolResponseContract {
   /** Exact task-owned nested citation IDs may supply an absent envelope mirror.
    * A supplied mirror is still checked verbatim; exhaustive contracts cannot opt in. */
   embeddedResultCitationIds?(value: unknown): readonly string[] | undefined;
+  /** Decode a missing mirror without changing the established native writer schema or prompt. */
+  readonly keepResultCitationWire?: true;
   /** Whether the bound top-level citations include every reference the validated result relies on.
    * A miss gets the shared envelope correction once, then fails closed like other citation failures. */
   citationsCoverResult?(value: TResult, citations: readonly EvidenceReference[]): boolean;

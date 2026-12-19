@@ -41,6 +41,9 @@ export function createAppleSelectionOption(
           ...(nativeContextAdmission === true && contextWindow !== undefined
             ? { nativeContextAdmission: true as const }
             : {}),
+          ...(nativeContextAdmission === true && nativeContextWindow === 0
+            ? { nativeContextProbePending: true as const }
+            : {}),
           contextWindowTokens: contextWindow ?? LEGACY_APPLE_CONTEXT_WINDOW,
         }
       : {}),

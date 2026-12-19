@@ -8,7 +8,7 @@ import type {
 } from '@orot/agent-runtime';
 import type { VisitQuestionTaskResult } from './taskContract';
 import { boundedVisitQuestionTask } from './boundedVisitQuestionTask';
-import { withExternalVisitResult } from './visitEmbeddedResultCitations';
+import { withVisitResultCodec } from './visitEmbeddedResultCitations';
 import { clarificationQuestionsForContext } from './questionDecisionRelevance';
 import { visitClarificationIds } from './clarificationSelection';
 import {
@@ -229,7 +229,7 @@ export function visitQuestionPromptFor(
     Parameters<typeof withCompactVisitQuestionPrompt>[3]
   >,
   wideToolCatalog: boolean,
-  externalTransport = false,
+  resultCodec: 'api' | 'legacy' | 'local' = 'legacy',
 ) {
   const { contextWindowTokens: providerWindow, structuredOutput } =
     capabilities;
@@ -246,5 +246,5 @@ export function visitQuestionPromptFor(
           providerWindow,
           isCanonicalHealth,
         );
-  return externalTransport ? withExternalVisitResult(selected) : selected;
+  return withVisitResultCodec(selected, resultCodec);
 }

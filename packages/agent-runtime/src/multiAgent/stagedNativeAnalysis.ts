@@ -22,7 +22,7 @@ import { canonicalJson } from './protocol';
 import { buildAdmittedStagedFinal } from './stagedFinalAdmission';
 import { completeState, stop, type RuntimeContext } from './runtimeContext';
 import type { WorkflowState } from './state';
-import { finishModelFailure } from './taskResponseCorrection';
+import { finishModelFailure, finishUnavailableNativeCount } from './taskResponseCorrection';
 import { missingNativeEvidenceKind } from './nativeEvidenceRequirements';
 import { fitsSelectedTaskAnalysisContext } from './providerReportOutput';
 import { planStagedConsultedFinal } from './planStagedConsultedFinal';
@@ -230,13 +230,12 @@ export async function runStagedNativeAnalysis<TResult>(
     const final = consulted?.wire
       ? { status: 'ready' as const, request: consulted.wire }
       : await buildAdmittedStagedFinal(context, state, finalInput);
-    if (options.task.preferStructuredStagedFinal && final.status === 'unsupported_input')
-      return fail('invalid_output', 'The structured final request could not be admitted.');
+    if (final.status === 'context_admission_unavailable')
+      return { state: finishUnavailableNativeCount(context) };
     if (final.status !== 'ready')
-      return fail(
-        'budget_exceeded',
-        'The verified evidence does not fit the final context budget.',
-      );
+      return options.task.preferStructuredStagedFinal && final.status === 'unsupported_input'
+        ? fail('invalid_output', 'The structured final request could not be admitted.')
+        : fail('budget_exceeded', 'The verified evidence does not fit the final context budget.');
     const outcome = await dispatch('staged_consulted_writer_wait', final.request);
     if (outcome?.status === 'response' && outcome.response.toolCalls.length)
       return fail('invalid_output', 'Finalization cannot request a read.', finalizing.modelCalls);

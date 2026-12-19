@@ -37,7 +37,8 @@ export function overviewVisitProvider(positiveSeed: boolean, remote: boolean) {
   const { provider, requests } = makeProvider([
     ...(positiveSeed ? [] : [lookup]),
     clarification,
-    suggestionOutput(question),
+    // The stock button binds the already-validated question sources, not a model copy.
+    suggestionOutput(question, positiveSeed ? [] : undefined),
   ]);
   const { selection, option } = selectedOption(
     provider,
