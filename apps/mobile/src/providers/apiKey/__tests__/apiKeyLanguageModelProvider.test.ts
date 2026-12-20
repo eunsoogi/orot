@@ -46,7 +46,14 @@ describe.each(
       structuredOutput: true,
       structuredOutputStreaming: false,
       orderedStructuredStream: true,
+      providerDefaultReportOutput:
+        id === 'anthropic-api' ? 'declared-maximum' : true,
+      ...(id === 'anthropic-api'
+        ? { providerReportInputWindow: 'catalog-input' }
+        : {}),
       toolCalling: true,
+      orderedConversationPrefix: true,
+      toolChoiceNone: true,
       // Anthropic API version 2026-10-21 removes `temperature`.
       requestControls:
         id === 'anthropic-api'

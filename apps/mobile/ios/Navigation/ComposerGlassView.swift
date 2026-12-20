@@ -8,6 +8,7 @@ final class ComposerGlassSurfaceView: UIVisualEffectView {
     private let taperedMask = HeaderMaterialMask()
     private var installedTaper: (start: CGFloat, end: CGFloat, solid: Bool) = (0, 0, false)
     private var titleBlurInstalled = false
+    private var appliedBoxCorners: CGFloat?
     private var appRenderedBlur: AppRenderedTitleBlurView?
     @objc var solidTaperBottomInset: CGFloat = 0 {
         didSet { setNeedsLayout() }
@@ -28,6 +29,10 @@ final class ComposerGlassSurfaceView: UIVisualEffectView {
 
     private var tapered: Bool {
         taperedMaterialHeight.isFinite && taperedMaterialHeight > 0
+    }
+
+    @objc var roundedBoxCornerRadius: CGFloat = 0 {
+        didSet { setNeedsLayout() }
     }
 
     @objc var rectangularMaterial = false {
@@ -63,7 +68,16 @@ final class ComposerGlassSurfaceView: UIVisualEffectView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        layer.cornerRadius = rectangularMaterial || tapered ? 0 : min(maximumCornerRadius ?? bounds.width / 2, bounds.height / 2)
+        let square = rectangularMaterial || tapered
+        let requestedBox = roundedBoxCornerRadius
+        let box = min(requestedBox, bounds.width / 2, bounds.height / 2)
+        let boxRadius: CGFloat? = !square && requestedBox.isFinite && box > 0 ? box : nil
+        if #available(iOS 26.0, *), boxRadius != appliedBoxCorners {
+            // UIKit uses its own optical shape for Glass; a layer radius alone is not the optical radius.
+            cornerConfiguration = boxRadius.map { UICornerConfiguration.corners(radius: .fixed(Double($0))) } ?? .capsule()
+            appliedBoxCorners = boxRadius
+        }
+        layer.cornerRadius = boxRadius ?? (square ? 0 : min(maximumCornerRadius ?? bounds.width / 2, bounds.height / 2))
         updateBackdropMask()
         keepTitleBlurColorless()
     }

@@ -29,7 +29,7 @@ mkdir -p "$orot_host_root/Sources/NativeSwiftRegressions" "$orot_host_root/Tests
 
 # The temporary package compiles shipping sources and original assertions without
 # changing the iOS inventory or leaving host build products in the checkout.
-for source in MedicationDoseCursor WorkoutPeriodQuantityAccumulator AppleNativeToolRegistry AppleNativeToolGeneration AppleNativeToolTrace ProcessDiagnosticWitness LiveContinuationAudioAttribution \
+for source in MedicationDoseCursor WorkoutPeriodQuantityAccumulator WorkoutPeriodDiagnostics AppleNativeToolRegistry AppleNativeToolGeneration AppleNativeToolTrace ProcessDiagnosticWitness LiveContinuationAudioAttribution \
   BackupEnvelopeFormat BackupEnvelope BackupKeyRing BackupKeychainStorage ICloudBackupFailure ICloudBackupRecords ICloudBackupOperationResults ICloudBackupStore ICloudBackupAvailability \
   ICloudBackupFileSets ICloudBackupManifest ICloudBackupLedger ICloudBackupRetention ICloudBackupRemote ICloudBackupStaging \
   ICloudBackupEngine ICloudBackupCleanup ICloudBackupSnapshotReader ICloudBackupRunner ICloudBackupRestore ICloudBackupRestorePlacement ICloudBackupRestorer; do
@@ -43,10 +43,10 @@ for suite in MedicationDoseCursorTests WorkoutPeriodQuantityRoutingTests AppleNa
 done
 # Stamped meal photo copies: the shipping renderer and file store with synthetic images only.
 for source in MealPhotoFileStore MealPhotoFileStoreFailure ProtectedFileDirectory StagedProtectedFiles MealPhotoStampStore MealPhotoStamper \
-  MealPhotoImporter MealPhotoProcessor ProtectedExportFolder MealPhotoExportFiles; do
+  MealPhotoImporter MealPhotoProcessor ProtectedExportFolder MealPhotoExportFiles MealPhotoCardBatch MealPhotoCardDecodedImages MealPhotoCardReadAuthority MealPhotoCardPixels; do
   cp "$repository_root/apps/mobile/ios/OrotMobile/$source.swift" "$orot_host_root/Sources/NativeSwiftRegressions/"
 done
-for suite in MealPhotoStampTests MealPhotoStampFixtures MealPhotoExportFilesTests MealPhotoDayPreviewBatchTests; do
+for suite in MealPhotoStampTests MealPhotoStampFixtures MealPhotoExportFilesTests MealPhotoDayPreviewBatchTests MealPhotoCardStampTests MealPhotoCardDecodedLRUTests MealPhotoCardPixelsTests MealPhotoCardPixelsUnprotectedFixtureTests; do
   cp "$repository_root/scripts/tests/$suite.swift" "$orot_host_root/Tests/NativeSwiftRegressionsTests/"
 done
 cat >"$orot_host_root/Package.swift" <<'SWIFT'
@@ -232,6 +232,8 @@ xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-mac
   "$repository_root/apps/mobile/ios/OrotMobile/ConversationFileValidation.swift" \
   "$repository_root/apps/mobile/ios/OrotMobile/ConversationLocalFile.swift" \
   "$repository_root/apps/mobile/ios/OrotMobile/ConversationFileDraft.swift" \
+  "$repository_root/apps/mobile/ios/OrotMobile/MedicalDocumentTextExtractor.swift" \
+  "$repository_root/apps/mobile/ios/OrotMobile/MedicalDocumentTextRecognition.swift" \
   "$repository_root/apps/mobile/ios/OrotMobile/ConversationFilePicker.swift" \
   "$repository_root/scripts/tests/ConversationFilePickerHostRegression.swift" \
   -o "$orot_host_root/conversation-file-picker"

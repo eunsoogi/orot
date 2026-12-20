@@ -1,4 +1,8 @@
-import type { DailyReportSourceRecord } from '@orot/domain';
+import type { DailyReportOutput, DailyReportSourceRecord } from '@orot/domain';
+import {
+  dailyMealRevision,
+  dailyReportMealNutrition,
+} from './dailyReportMealNutrition';
 import type {
   PhotoObservation,
   PhotoPresentation,
@@ -11,7 +15,8 @@ import {
 import { fingerprint } from './evidenceUtils';
 import { t } from '../../i18n';
 
-type Reference = { source: string; recordId: string };
+type Claim = DailyReportOutput['supportedContext'][number];
+type Reference = Claim['sourceReferences'][number];
 type MealEvidence = NonNullable<
   Awaited<
     ReturnType<NonNullable<Awaited<ReturnType<typeof prepareMealRecordReader>>>>
@@ -31,6 +36,7 @@ export type DailyReportSupplement = Readonly<{
   facts: readonly DailyReportSupplementFact[];
   notices: readonly { text: string; sourceReferences: Reference[] }[];
   includesMeals: boolean;
+  mealNutrition?: Claim;
   current: () => boolean;
   /** Recheck used photos and meal access before text dispatch and storage.
    * A failure retires `current`, so the report is not kept. */
@@ -94,9 +100,14 @@ export function dailyReportSupplement(input: {
     const names = meal.menuNames.join(', ');
     records.push({
       ...ref,
-      revision: fingerprint({ ...meal, occurredAt: source.occurredAt }),
+      revision: dailyMealRevision(
+        meal,
+        source.occurredAt,
+        source.localNutrition,
+        source.localDates,
+      ),
       occurrence: { startInclusive: source.occurredAt },
-      ingestedAt: source.occurredAt,
+      ingestedAt: source.localDates?.ingestedAt ?? source.occurredAt,
     });
     facts.push({
       text: `${source.label}: ${names}`,
@@ -133,6 +144,10 @@ export function dailyReportSupplement(input: {
     facts,
     notices,
     includesMeals: facts.some(f => f.sourceReferences[0]?.source === 'meal'),
+    mealNutrition:
+      !meals?.omittedCount && !meals?.exclusion
+        ? dailyReportMealNutrition(meals?.sources ?? [])
+        : undefined,
     current: input.current,
     reprove: input.reprove,
   };
@@ -160,24 +175,51 @@ export function dailyReportRevision(
   });
 }
 
-/** Append saved prose for used photos and meals, then the app-only notices. */
-export function withDailyReportSupplement<
-  T extends { text: string; sourceReferences: Reference[] },
->(claims: T[], supplement: DailyReportSupplement | undefined) {
+/** App-owned source label rows remain citeable but are not meal findings. */
+export function dailyReportMealCitations(
+  supplement?: DailyReportSupplement,
+): Claim[] {
+  return (supplement?.facts ?? [])
+    .filter(item => item.sourceReferences[0]?.source === 'meal')
+    .map(({ text, sourceReferences }) => ({
+      text,
+      sourceReferences,
+      section: 'history',
+    }));
+}
+
+/** Place just the cited meal finding in the body; retain photo observations
+ * and explicit app notices. Meal labels stay available via source controls. */
+export function withDailyReportSupplement(
+  claims: Claim[],
+  supplement: DailyReportSupplement | undefined,
+): Claim[] {
   if (!supplement) return claims;
   return [
     ...claims,
-    ...supplement.facts.map(({ text, sourceReferences }) => ({
-      text,
-      sourceReferences,
-      section: 'history' as const,
-    })),
+    ...(supplement.mealNutrition
+      ? [
+          {
+            ...supplement.mealNutrition,
+            focus: claims.some(item => item.focus === 'takeaway')
+              ? ('observation' as const)
+              : ('takeaway' as const),
+          },
+        ]
+      : []),
+    ...supplement.facts
+      .filter(item => item.sourceReferences[0]?.source !== 'meal')
+      .map(({ text, sourceReferences }) => ({
+        text,
+        sourceReferences,
+        section: 'history' as const,
+      })),
     ...supplement.notices.map(({ text, sourceReferences }) => ({
       text,
       sourceReferences,
       section: 'limits' as const,
     })),
-  ] as T[];
+  ];
 }
 
 // A used photo can change without a notice while the save commits, as a

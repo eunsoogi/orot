@@ -28,7 +28,7 @@ export async function readOverviewWorkoutChoicePeriod(
         result: undefined,
         stale: false,
         nativeUnavailable: false,
-        transientBridgeFailure: false,
+        transientBridgeFailure: undefined,
       };
     if (owner.observeSelection)
       await owner.observeSelection(preference.witness ?? null);
@@ -46,7 +46,7 @@ export async function readOverviewWorkoutChoicePeriod(
         result: undefined,
         stale: status === 'stale',
         nativeUnavailable: false,
-        transientBridgeFailure: false,
+        transientBridgeFailure: undefined,
       };
   }
   const read = await readOwnedWorkoutPeriod(period, {

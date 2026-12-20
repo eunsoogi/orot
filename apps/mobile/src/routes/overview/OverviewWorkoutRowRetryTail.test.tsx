@@ -37,11 +37,9 @@ const skeleton = () =>
   screen.queryByTestId('overview-widget-skeleton-workoutHeartRate', {
     includeHiddenElements: true,
   });
-// The producer publishes the ordinary chart ready first; the workout read
-// follows it. The row re-read must last until that workout result arrives.
 test.each([
-  ['value', '120'],
-  ['busy', busyText],
+  ['value', '120 BPM'],
+  ['busy', refusedText],
   ['permanent', refusedText],
 ] as const)(
   'the section retry reads only the failed workout lane -> %s',
@@ -86,7 +84,6 @@ test.each([
         await enteredTail;
       });
       await tick();
-      // The chart is ready and the workout read is held: still reading.
       const reads = lane.queryWorkoutPeriodHeartRate.mock.calls.length;
       expect(screen.queryByTestId(retry)).toBeNull();
       expect(ordinary).toHaveBeenCalledTimes(1);
@@ -95,13 +92,12 @@ test.each([
       expect(screen.queryByTestId(retiredRowAction)).toBeNull();
       expect(screen.queryAllByRole('alert')).toHaveLength(0);
       await act(async () => release());
-      await tick();
-      expect(skeleton()).toBeNull();
-      expect(screen.getByText(new RegExp(shown))).toBeOnTheScreen();
-      expect(screen.queryAllByTestId(retry)).toHaveLength(
-        outcome === 'busy' ? 1 : 0,
-      );
-      // No second read started behind the held one.
+      await waitFor(() => {
+        const row = screen.getByTestId('overview-workout-heart-rate-result');
+        expect(row).toHaveTextContent(shown);
+        expect(skeleton()).toBeNull();
+      });
+      expect(screen.queryAllByTestId(retry)).toHaveLength(0);
       expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(reads);
     } finally {
       await view.unmount();
@@ -139,8 +135,6 @@ test('an unproved full-read failure withdraws the workout row and retries from t
     );
     await act(async () => notifyOverviewHeartRateImportCommitted());
     await screen.findByTestId('overview-metric-load-error');
-    // With no positively owned replacement, the section is the only retry
-    // and the earlier workout row must not keep its own error or action.
     expect(screen.getByRole('alert')).toHaveTextContent(
       t('overview.metricError'),
     );
@@ -172,7 +166,12 @@ test('an unproved full-read failure withdraws the workout row and retries from t
     lane.close();
   }
 });
-test.each(['same owner', 'retired'] as const)(
+test.each([
+  'same owner',
+  'retired',
+  'protection denied',
+  'protection stalled',
+] as const)(
   'the section retry after the workout deadline protects the %s scope',
   async mode => {
     const lane = await setup();
@@ -199,7 +198,10 @@ test.each(['same owner', 'retired'] as const)(
       );
       return 'published';
     });
-    const held = lane.holdNativeQuery();
+    lane.queryWorkoutPeriodHeartRate.mockImplementationOnce(async q => {
+      await new Promise(resolve => setTimeout(resolve, 15_000));
+      return { ...resultFor(q), status: 'unavailable', reason: 'timeout' };
+    });
     const view = await render(
       <ConversationOverviewVisibility.Provider value={true}>
         <OverviewMetrics onEdit={jest.fn()} />
@@ -209,7 +211,7 @@ test.each(['same owner', 'retired'] as const)(
       await waitFor(() =>
         expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(1),
       );
-      await act(() => jest.advanceTimersByTime(15_000));
+      await act(async () => jest.advanceTimersByTimeAsync(15_000));
       const action = await screen.findByTestId(retry);
       expect(
         screen.getByTestId('overview-fixture-ordinary-heart-value'),
@@ -219,17 +221,25 @@ test.each(['same owner', 'retired'] as const)(
         current = false;
         lane.replaceOwner();
       }
+      const probe =
+        mode.startsWith('protection') && lane.holdFirstProtectionProbe();
       await fireEvent.press(action);
+      if (probe)
+        await act(async () => {
+          await probe.entered;
+          if (mode === 'protection denied') probe.release(false);
+          else await jest.advanceTimersByTimeAsync(15_000);
+        });
+      await waitFor(() => expect(screen.queryByTestId(retry)).toBeNull());
+      if (probe) probe.release(false);
       if (mode === 'same owner') await screen.findByText(/120\s*BPM/u);
       else expect(screen.queryByText(/120\s*BPM/u)).toBeNull();
-      await act(async () => held.release(true));
       expect(screen.queryByTestId(retiredRowAction)).toBeNull();
       expect(ordinary).toHaveBeenCalledTimes(1);
       expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(
         mode === 'same owner' ? 2 : 1,
       );
     } finally {
-      held.release(true);
       await view.unmount();
       jest.useRealTimers();
       app.restore();

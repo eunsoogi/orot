@@ -1,4 +1,8 @@
 import {
+  modelWireWithoutSelectedPeriod,
+  syntheticHealthPatternTools,
+} from '../testSupport/healthPatternToolsFixture';
+import {
   listRecentMaterial,
   listGeneratedReports,
 } from '../../../generatedReports/catalog';
@@ -116,6 +120,7 @@ test.each([2, 4, 8])(
           },
         }),
         consent: { authorize: async () => 'authorized' },
+        tools: syntheticHealthPatternTools(),
       });
       const plan = healthPatternPlanFor(
         'body-mass',
@@ -167,7 +172,14 @@ test.each([2, 4, 8])(
       await operation;
       expect(read).toHaveBeenCalledTimes(1);
       expect(generate).toHaveBeenCalledTimes(1);
-      const modelWire = JSON.stringify(generate.mock.calls[0]?.[0]);
+      const modelWire = modelWireWithoutSelectedPeriod(
+        generate.mock.calls[0]?.[0],
+        {
+          fromInclusive: '2035-01-01T00:00:00Z',
+          toExclusive: createdAt,
+          timeZone: 'UTC',
+        },
+      );
       expect(modelWire).not.toContain('2035-01');
       expect(modelWire).not.toContain('weight-1');
       expect(modelWire).not.toMatch(/"evidenceId":"e2"/);

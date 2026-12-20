@@ -71,7 +71,7 @@ test('the Settings entry opens one exact provider form and the same Duo rail goe
   await screen.findByRole('header', { name: '외부 제공자' });
   expect(controller.getSnapshot().currentRoute.name).toBe('settings-accounts');
   expect(
-    await screen.findByRole('button', { name: 'Gemini API, 연결 안 됨' }),
+    await screen.findByRole('button', { name: 'Google Cloud API, 연결 안 됨' }),
   ).toBeVisible();
   expect(screen.queryByTestId('gemini-api-connect')).toBeNull();
 
@@ -79,7 +79,7 @@ test('the Settings entry opens one exact provider form and the same Duo rail goe
     screen.getByTestId('settings-external-provider-gemini-api'),
   );
   expect(
-    await screen.findByRole('header', { name: 'Gemini API' }),
+    await screen.findByRole('header', { name: 'Google Cloud API' }),
   ).toBeVisible();
   expect(controller.getSnapshot().currentRoute.name).toBe(
     'settings-account-gemini-api',

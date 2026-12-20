@@ -24,6 +24,8 @@ module.exports = {
   ],
   transform: {
     '^.+\\.[jt]sx?$': fastTransformer,
+    '[/\\\\]scripts[/\\\\]nutrition-reference[/\\\\]database\\.mjs$':
+      fastTransformer,
     '^.+\\.(bmp|gif|jpg|jpeg|mp4|png|psd|svg|webp)$': assetFileTransformer,
   },
   transformIgnorePatterns: [

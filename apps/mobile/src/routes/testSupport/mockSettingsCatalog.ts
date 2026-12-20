@@ -12,6 +12,7 @@ jest.mock('../../voiceSettings/liveResponsesSettings', () => ({
 jest.mock('../../voiceSettings/voiceSettingsStore', () => ({
   voiceSettingsStore: {
     load: jest.fn(),
+    loadCommittedVoicePair: jest.fn(),
     save: jest.fn(),
     accountStatus: jest.fn(),
     accountRevisionMatches: jest.fn(),
@@ -19,6 +20,8 @@ jest.mock('../../voiceSettings/voiceSettingsStore', () => ({
     consentAccountEpoch: jest.fn(),
     subscribe: jest.fn(),
     loadDisplayModelCatalog: jest.fn(),
+    loadMenuResponsesCatalogProof: jest.fn(),
+    refreshMenuResponsesCatalog: jest.fn(),
   },
 }));
 jest.mock('../../calendarModelSettings/calendarModelStore', () => ({

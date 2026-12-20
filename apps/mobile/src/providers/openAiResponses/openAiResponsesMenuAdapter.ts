@@ -11,11 +11,12 @@ import {
   localMealMenuRecognitionConsent,
 } from '../../diet/mealMenuRecognitionConsent';
 import { nativeApiHttpStreamTransport } from '../apiKey/nativeApiHttpStream';
+import type { ModelCatalogPurpose } from '../modelCatalogLifecycle';
 import type { ProviderSelectionOption } from '../selection/types';
+import { hasMenuResponsesEvidence } from './openAiResponsesCatalogPolicy';
 import {
   OPENAI_RESPONSES_PROVIDER_ID,
   OPENAI_RESPONSES_RECIPIENT,
-  isDocumentedResponsesImageModel,
 } from './openAiResponsesIdentity';
 import {
   readResponsesPhoto,
@@ -28,12 +29,12 @@ const options = new WeakMap<ProviderSelectionOption, () => boolean>();
 export function isMenuResponsesOptionCurrent(option: ProviderSelectionOption) {
   return (
     option.provider.id !== OPENAI_RESPONSES_PROVIDER_ID ||
-    options.get(option)?.() === true
+    isMenuResponsesOption(option)
   );
 }
 
 export function isMenuResponsesOption(option: ProviderSelectionOption) {
-  return options.has(option);
+  return options.get(option)?.() === true;
 }
 
 type NativeStream = { start?: unknown; cancel?: unknown };
@@ -44,10 +45,11 @@ export function hasMenuResponsesTransport() {
   );
 }
 
-/** Only the Menu picker/loader ask for this provider. Catalog presence proves
- * eligibility, not authority to resolve the key or send a meal photo. */
+/** Narrow current account discovery to the exact transport used by Menu.
+ * Catalog evidence cannot authorize sending a meal photo. */
 export async function loadMenuResponsesOptions(
   account?: Account,
+  purpose: ModelCatalogPurpose = 'adoption',
 ): Promise<ProviderSelectionOption[]> {
   if (!hasMenuResponsesTransport()) return [];
   const credential = apiCredentialMutation.capture();
@@ -55,23 +57,35 @@ export async function loadMenuResponsesOptions(
   const currentAccount = account ?? (await voiceSettingsStore.accountStatus());
   if (!currentAccount.connected || !credential()) return [];
   const { revision } = currentAccount;
-  const ids = await voiceSettingsStore.loadMenuResponsesCatalog(revision);
-  if (!credential() || !voiceSettingsStore.accountRevisionMatches(revision))
-    return [];
-  return ids
-    .filter(isDocumentedResponsesImageModel)
-    .map(modelId => createMenuResponsesOption(modelId, revision, credential));
+  const catalog =
+    await voiceSettingsStore.loadMenuResponsesCatalogProof(revision);
+  const accountCurrent = () =>
+    credential() && voiceSettingsStore.accountRevisionMatches(revision);
+  if (!catalog || !accountCurrent()) return [];
+  return catalog.ids.flatMap(modelId => {
+    const current = () =>
+      accountCurrent() &&
+      catalog.isCurrent(modelId) &&
+      hasMenuResponsesEvidence(
+        modelId,
+        purpose,
+        catalog.shutdownDate?.(modelId),
+      );
+    return current()
+      ? [createMenuResponsesOption(modelId, revision, current)]
+      : [];
+  });
 }
 
 function createMenuResponsesOption(
   modelId: string,
   revision: number,
-  credential: () => boolean,
+  accountCurrent: () => boolean,
 ) {
   const provider: LanguageModelProvider = {
     id: OPENAI_RESPONSES_PROVIDER_ID,
     kind: 'language-model',
-    displayName: 'OpenAI API - Responses',
+    displayName: 'OpenAI API (Responses)',
     capabilities: {
       inputTypes: ['text', 'image'],
       structuredOutput: false,
@@ -92,8 +106,6 @@ function createMenuResponsesOption(
     modelId,
     recipient: OPENAI_RESPONSES_RECIPIENT,
   });
-  const accountCurrent = () =>
-    credential() && voiceSettingsStore.accountRevisionMatches(revision);
   bindImageInputPort(provider, {
     model: modelId,
     destination: 'remote',
@@ -119,7 +131,7 @@ function createMenuResponsesOption(
           !live()
         )
           return null;
-        const key = await voiceSettingsStore.menuResponsesCredentials(
+        const key = await voiceSettingsStore.responsesCredentials(
           revision,
           controller.signal,
         );

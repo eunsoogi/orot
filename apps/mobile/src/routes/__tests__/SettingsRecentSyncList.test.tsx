@@ -7,6 +7,7 @@ import {
 import { StyleSheet } from 'react-native';
 import { emptyCalendarAutoSyncState } from '../../calendar/calendarAutoSync';
 import { healthKitAutoSyncFeatures } from '../../healthkit/autoSyncCheckpoint';
+import { formatDateTime } from '../../i18n';
 import { settingsListColors } from '../settingsListColors';
 import { SettingsRecentSyncList } from '../SettingsRecentSyncList';
 
@@ -24,11 +25,19 @@ test('reports mixed per-category states, keeps unknown rows neutral and exposes 
   await render(
     <SettingsRecentSyncList
       calendar={calendar}
-      selected={['sleep', 'bloodPressure', 'medications']}
+      selected={[
+        'sleep',
+        'bloodPressure',
+        'medications',
+        'heartRate',
+        'bodyMass',
+      ]}
+      selectionKnown
       progress={{
         phase: 'running',
         features: [
           { feature: 'sleep', state: 'complete' },
+          { feature: 'heartRate', state: 'noChange' },
           { feature: 'bloodPressure', state: 'retryable' },
           { feature: 'medications', state: 'running' },
         ],
@@ -84,14 +93,19 @@ test('reports mixed per-category states, keeps unknown rows neutral and exposes 
   expect(
     list.getByTestId('settings-sync-category-steps-status').props
       .accessibilityLabel,
-  ).toMatch(/대기$/);
+  ).toMatch(/꺼짐$/);
+  expect(list.getByLabelText(/변경 없음$/)).toBeTruthy();
+  expect(
+    list.getByTestId('settings-sync-category-bodyMass-status').props
+      .accessibilityLabel,
+  ).toMatch(/상태 미확인$/);
   expect(
     StyleSheet.flatten(
       list.getByTestId('settings-sync-category-sleep-status').props.style,
     ),
   ).toMatchObject({ alignItems: 'center', minHeight: 48 });
   expect(list.getByTestId('settings-sync-status-updated-at')).toHaveTextContent(
-    /^마지막 동기화:/,
+    /^저장된 동기화:/,
   );
   const dividers = list.getAllByTestId('settings-row-divider', {
     includeHiddenElements: true,
@@ -112,3 +126,101 @@ test('reports mixed per-category states, keeps unknown rows neutral and exposes 
   expect(refresh).not.toHaveBeenCalled();
   expect(requestAccess).not.toHaveBeenCalled();
 });
+
+function inactiveCalendar() {
+  return {
+    ...emptyCalendarAutoSyncState,
+    refresh: jest.fn(async () => {}),
+    requestAccess: jest.fn(async () => null),
+  };
+}
+
+test('reopening an older aggregate does not guess item outcomes or trigger sync', async () => {
+  const onRetry = jest.fn();
+  const calendar = inactiveCalendar();
+  const view = (snapshot: { updatedAt: string; status: 'complete' } | null) => (
+    <SettingsRecentSyncList
+      calendar={calendar}
+      selected={['steps']}
+      selectionKnown
+      progress={{
+        phase: 'idle',
+        features: [],
+        succeededCount: 0,
+        failedCount: 0,
+      }}
+      message=""
+      snapshot={snapshot}
+      readbackFailed={false}
+      loadFailed={false}
+      onRetry={onRetry}
+      retryBusy={false}
+      retryDisabled={false}
+    />
+  );
+  const initial = await render(view(null));
+  const label = (id: string) =>
+    screen.getByTestId(`settings-sync-category-${id}-status`).props
+      .accessibilityLabel;
+  expect(label('steps')).toMatch(/확인 전$/);
+  await initial.unmount();
+  await render(
+    view({ status: 'complete', updatedAt: '2026-12-10T14:00:00.000Z' }),
+  );
+  expect(label('steps')).toMatch(/상태 미확인$/);
+  expect(label('sleep')).toMatch(/꺼짐$/);
+  expect(
+    screen.getByTestId('settings-sync-status-updated-at'),
+  ).toHaveTextContent(/^저장된 동기화:/);
+  expect(onRetry).not.toHaveBeenCalled();
+  expect(calendar.refresh).not.toHaveBeenCalled();
+  expect(calendar.requestAccess).not.toHaveBeenCalled();
+});
+
+test.each([
+  ['new authorization failed over an older run settlement', 'retryable'],
+  ['fresh owner completed before a stale checkpoint is replaced', 'complete'],
+] as const)(
+  'does not assign the saved time to current progress: %s',
+  async (_, currentStatus) => {
+    const at = '2026-12-10T14:00:00.000Z';
+    const later = '2026-12-11T14:00:00.000Z';
+    const onRetry = jest.fn();
+    const calendar = inactiveCalendar();
+    const view = (updatedAt: string) => (
+      <SettingsRecentSyncList
+        calendar={calendar}
+        selected={['steps']}
+        selectionKnown
+        progress={{
+          phase: 'idle',
+          features: [],
+          succeededCount: 0,
+          failedCount: 0,
+          settledStatus: currentStatus,
+          runSettlement: { status: 'complete' },
+        }}
+        message=""
+        snapshot={{ status: 'complete', updatedAt }}
+        readbackFailed={false}
+        loadFailed={false}
+        onRetry={onRetry}
+        retryBusy={false}
+        retryDisabled={false}
+      />
+    );
+    const { rerender } = await render(view(at));
+    const savedTime = () =>
+      screen.getByTestId('settings-sync-status-updated-at');
+    expect(savedTime()).toHaveTextContent(
+      `저장된 동기화: ${formatDateTime(new Date(at))}`,
+    );
+    await rerender(view(later));
+    expect(savedTime()).toHaveTextContent(
+      `저장된 동기화: ${formatDateTime(new Date(later))}`,
+    );
+    expect(onRetry).not.toHaveBeenCalled();
+    expect(calendar.refresh).not.toHaveBeenCalled();
+    expect(calendar.requestAccess).not.toHaveBeenCalled();
+  },
+);

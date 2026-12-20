@@ -1,8 +1,9 @@
-import { createRecordRepository } from '@orot/storage';
+import {
+  modelWireWithoutSelectedPeriod,
+  syntheticHealthPatternTools,
+} from '../testSupport/healthPatternToolsFixture';
 import { healthPatternPlanFor } from '../../../healthEvidence/healthContext/healthPatternCatalog';
 import { compareHealthPattern } from '../../../healthEvidence/healthContext/healthPatternComparison';
-import { initializeMemoryOnlyTempStore } from '../../../storage/memoryOnlyTempStore';
-import { openFinalSaveSqlite } from '../../../storage/testSupport/finalSaveSqlite';
 import {
   supportsSelectedHealthPatternPlan,
   createSelectedPatternQuantityReader,
@@ -16,21 +17,18 @@ import {
   readCommittedHealthPatternRecommendations,
 } from '../../../healthEvidence/healthContext/healthPatternSummary';
 import {
-  prepareReportDatabase,
   reportObservation,
   reportProvider,
   selectedReportProvider,
 } from '../testSupport/dailyReportFailureStageFixtures';
-
-const at = (day: number, time: string) =>
-  `2035-01-${String(day).padStart(2, '0')}T${time}:00Z`;
+import {
+  openSelectedPatternDatabase,
+  syntheticJanuaryInstant as at,
+} from '../testSupport/selectedPatternDatabase';
 
 it('uses local bedtime dates, shares one protected source series, and keeps exact sleep citations', async () => {
-  const f = openFinalSaveSqlite(true);
+  const { sqlite: f, repository } = await openSelectedPatternDatabase();
   try {
-    await prepareReportDatabase(f.database);
-    await initializeMemoryOnlyTempStore(f.database);
-    const repository = createRecordRepository(f.database);
     const dates = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16];
     for (const day of dates) {
       const morning = new Date(at(day, '12:00')).getUTCDay();
@@ -137,6 +135,7 @@ it('uses local bedtime dates, shares one protected source series, and keeps exac
       selectedAi: async () =>
         requireSelectedAi(selectedReportProvider(provider)),
       consent: { authorize: jest.fn(async () => 'authorized' as const) },
+      tools: syntheticHealthPatternTools(),
     });
     const question = {
       plan: plans[0]!,
@@ -155,9 +154,9 @@ it('uses local bedtime dates, shares one protected source series, and keeps exac
       throw Error('Missing shared answer: ' + answer.status);
     expect(answer.references).toHaveLength(dates.length);
     expect(generate).toHaveBeenCalledTimes(1);
-    expect(JSON.stringify(generate.mock.calls)).not.toMatch(
-      /sleep-3|synthetic.watch|2035-01-/,
-    );
+    expect(
+      modelWireWithoutSelectedPeriod(generate.mock.calls, scope.window),
+    ).not.toMatch(/sleep-3|synthetic.watch|2035-01-/);
     await repository.delete('health_observation', 'sleep-3');
     expect(await confirmHealthPatternRecommendationGeneration(proof)).toBe(
       false,

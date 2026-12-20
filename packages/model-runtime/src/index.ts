@@ -1,5 +1,14 @@
 export * from './contracts';
-export { canStreamOrderedResult } from './languageModelGuidance';
+export { reportedCacheTokens, tokenCount, type TokenUsage } from './tokenUsage';
+export {
+  canStreamOrderedResult,
+  supportsProviderDefaultReportOutput,
+  declaredPositiveReportMaximum,
+  externalReportOutputControls,
+  externalReportOutputRequest,
+  type ExternalReportOutputControls,
+  type ExternalReportOutputRequest,
+} from './languageModelGuidance';
 export { providerProcessingLocation } from './processing';
 export type { ProviderProcessingLocation } from './processing';
 export { nativeContextTokenCounter } from './contextTokens';

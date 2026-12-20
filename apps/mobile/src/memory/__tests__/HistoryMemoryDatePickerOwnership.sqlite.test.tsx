@@ -30,7 +30,9 @@ function picker() {
 }
 
 function deliverDate(date: string) {
-  return fireEvent(picker(), 'result', { nativeEvent: { date } });
+  return fireEvent(picker(), 'result', {
+    nativeEvent: { id: picker().props.request.id, date },
+  });
 }
 
 test.each([

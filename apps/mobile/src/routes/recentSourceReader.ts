@@ -1,5 +1,6 @@
 import { loadRecentSourceStorage } from './recentSourceStorage';
-import type { RecentSourceRow, SqlDatabase } from '@orot/storage';
+import type { RecentSourceRow } from '@orot/storage';
+import { createOwnedRecentPageContinuation } from '../storage/ownedRecentPageContinuation';
 import { bindIndexedRecentDocumentOwner } from './indexedRecentDocumentOwner';
 import { readCommittedRecentSourcePage } from '../storage/committedRecentSourcePage';
 
@@ -8,27 +9,12 @@ export interface RecentMediaRow extends RecentSourceRow {
 }
 
 type RecentMediaCursor = Pick<RecentMediaRow, 'key' | 'createdAt'>;
-type MediaPageOwner = {
-  readonly database: SqlDatabase;
-  readonly current: () => boolean;
-  readonly cursor: RecentMediaCursor;
-};
-
-// Only published rows and their exact in-process cursors carry this witness.
-const pageOwners = new WeakMap<RecentMediaRow, MediaPageOwner>();
-const cursorOwners = new WeakMap<RecentMediaCursor, MediaPageOwner>();
+const unavailable = () => new Error('Recent sources are unavailable.');
+const continuations =
+  createOwnedRecentPageContinuation<RecentMediaRow>(unavailable);
 
 export function isRecentAudioPageCurrent(row: RecentMediaRow): boolean {
-  return (
-    row.kind === 'audio_recording' && pageOwners.get(row)?.current() === true
-  );
-}
-
-function cursorForPageRow(row: RecentMediaRow) {
-  const owner = pageOwners.get(row);
-  if (!owner?.current()) return null;
-  cursorOwners.set(owner.cursor, owner);
-  return owner.cursor;
+  return row.kind === 'audio_recording' && continuations.isRowCurrent(row);
 }
 
 /** One protected indexed page; bodies and original locators stay in the detail repository. */
@@ -43,10 +29,8 @@ export async function loadRecentSourceMaterial(
   const requestCurrent = () =>
     !options?.signal.aborted && (options?.isCurrent?.() ?? true);
   if (!requestCurrent()) return [];
-  const unavailable = () => new Error('Recent sources are unavailable.');
-  const cursorOwner = before && cursorOwners.get(before);
-  const cursorCurrent = () => !before || cursorOwner?.current() === true;
-  if (!cursorCurrent()) throw unavailable();
+  const cursorOwner = continuations.requireOwnedCursor(before);
+  const cursorCurrent = () => cursorOwner?.current() ?? true;
   const { isCurrentLocalAgentMemoryDatabase, openLocalAgentMemoryDatabase } =
     await loadRecentSourceStorage();
   if (!requestCurrent()) return [];
@@ -69,19 +53,16 @@ export async function loadRecentSourceMaterial(
   if (!current()) throw unavailable();
   return rows.map(row => {
     const published = bindIndexedRecentDocumentOwner(row, current);
-    pageOwners.set(published, {
+    continuations.bind(published, {
       database: owner,
+      scope: owner,
       current: () => isCurrentLocalAgentMemoryDatabase(owner),
-      cursor: Object.freeze({
-        key: published.key,
-        createdAt: published.createdAt,
-      }),
     });
     return published;
   });
 }
 
-loadRecentSourceMaterial.cursorForPageRow = cursorForPageRow;
+loadRecentSourceMaterial.cursorForPageRow = continuations.cursorForPageRow;
 
 /** Called only for the selected audio row; never restore all audio/transcripts to build a feed. */
 export async function readSelectedRecentRecording(

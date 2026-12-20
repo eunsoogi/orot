@@ -1,4 +1,4 @@
-import { readChatGPTConsentCredential } from '../chatGPTConsentIdentity';
+import { readSavedChatGPTCatalogModel } from './chatGPTCatalogReceipt';
 import { createChatGPTSelectionOptions } from './options';
 import type { ProviderSelection, ProviderSelectionStore } from './types';
 import { loadSavedApiKeyOption } from '../apiKey/apiKeySelectionOptions';
@@ -22,17 +22,16 @@ export async function savedConversationProvider(
     )(source, selection, store);
     return readySelection(selection, option ? [option] : []);
   }
+  const receipt = await readSavedChatGPTCatalogModel(source, selection.modelId);
+  if (!receipt?.current()) return { status: 'unavailable' };
   const saved = await store.loadTextModel?.(selection).catch(() => undefined);
-  const owner = saved?.midTurnSteering
-    ? await readChatGPTConsentCredential()
-    : null;
+  if (!receipt.current()) return { status: 'unavailable' };
   return readySelection(
     selection,
     createChatGPTSelectionOptions(source, [
       {
-        slug: selection.modelId,
-        displayName: 'ChatGPT',
-        ...(owner?.isCurrent() && owner.epoch === saved?.epoch
+        ...receipt.model,
+        ...(saved?.midTurnSteering && receipt.epoch === saved.epoch
           ? { supportsMidTurnSteering: true }
           : {}),
       },

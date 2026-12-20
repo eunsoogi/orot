@@ -1,4 +1,5 @@
 import type { EvidenceReference } from '@orot/agent-runtime';
+import type { ProviderErrorCode } from '@orot/model-runtime';
 import type { HealthPatternPlan } from '../../healthEvidence/healthContext/healthPatternCatalog';
 import type { healthPatternDisplayFacts } from '../../healthEvidence/healthContext/healthPatternComparison';
 import type { HealthPatternSeries } from '../../healthEvidence/healthContext/healthPatternPairing';
@@ -9,6 +10,11 @@ import type { PatternPresentation } from './healthPatternAnswerTask';
 import { stableJson } from './evidenceUtils';
 
 export type Ready = Parameters<typeof executionOptions>[0]['selected'];
+export type PatternAiSelector = (
+  signal?: AbortSignal,
+  isCurrent?: () => boolean,
+  kind?: 'report' | 'report-membership',
+) => Promise<Ready>;
 export type Question = Readonly<{ plan: HealthPatternPlan; question: string }>;
 export type Window = Readonly<HealthContextWindow>;
 export type Selection = Readonly<{ signal: AbortSignal; isCurrent(): boolean }>;
@@ -40,13 +46,9 @@ export interface HealthPatternQuestionOwner {
 }
 export type SelectedHealthPatternOutcome =
   | {
-      status:
-        | 'denied'
-        | 'failed'
-        | 'cancelled'
-        | 'non-comparable'
-        | 'model-unavailable';
+      status: 'denied' | 'failed' | 'cancelled' | 'non-comparable';
     }
+  | { status: 'model-unavailable'; providerErrorCode?: ProviderErrorCode }
   | {
       status: 'ready' | 'no-meaningful-difference';
       question: Question;

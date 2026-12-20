@@ -7,7 +7,8 @@ import {
   useState,
   type ComponentProps,
 } from 'react';
-import { AccessibilityInfo, TextInput, type View } from 'react-native';
+import type { View } from 'react-native';
+import { restoreConversationComposerFocus } from './conversationComposerFocusReturn';
 import { t } from '../i18n';
 import { AttachmentMenuRow } from './AttachmentMenuRow';
 import { ConversationReferenceActions } from './ConversationReferenceActions';
@@ -119,17 +120,12 @@ export function ConversationAttachmentChooser({
     } finally {
       if (active.current?.choice === sheet) {
         active.current = null;
-        const editor = sheet.editor;
-        if (
-          !openedReference &&
-          editor &&
-          editor === input.current &&
-          current() &&
-          !TextInput.State.currentlyFocusedInput()
-        )
-          editor.focus();
-        else if (outcome === 'cancel' && !editor && current() && anchor.current)
-          AccessibilityInfo.sendAccessibilityEvent(anchor.current, 'focus');
+        if (!openedReference && current())
+          restoreConversationComposerFocus(
+            sheet.editor,
+            input.current,
+            outcome === 'cancel' ? anchor.current : null,
+          );
       }
     }
   };

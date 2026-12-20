@@ -1,3 +1,4 @@
+import { syntheticHealthPatternTools } from '../testSupport/healthPatternToolsFixture';
 import type { ExecutionConsentPort } from '@orot/agent-runtime';
 import { createSettingsConsentAuthorization } from '../../../agent/execution/settingsConsentAuthorization';
 import { markSettingsOnlyExecutionConsent } from '../../../agent/execution/settingsOnlyExecutionConsent';
@@ -96,12 +97,9 @@ function example(
   };
   let current = true;
   const service = createPatternRecommendations(
-    settings ?? {
-      async authorize() {
-        throw Error('No new prompt permitted');
-      },
-    },
+    settings ?? { authorize: () => Promise.reject(Error('No new prompt')) },
     async () => selected,
+    syntheticHealthPatternTools(),
     () => () => current,
     {
       readCommittedHealthPatternSummary: async () => ({

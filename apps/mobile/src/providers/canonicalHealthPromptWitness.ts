@@ -26,8 +26,8 @@ export function withCanonicalHealthPromptWitness<T>(
   if (!owns) return task;
   return {
     ...task,
-    createMessages(input) {
-      const messages = task.createMessages(input);
+    createMessages(input, phase) {
+      const messages = task.createMessages(input, phase);
       const admitted = new Map<string, string>();
       const counts = new Map<string, number>();
       for (const { evidenceId } of input.evidence.items)

@@ -1,16 +1,11 @@
-import {
-  SettingsConsentSwitch,
-  SettingsSearchConsentChoices,
-} from '../../agent/execution/SettingsSearchConsentChoices';
+import { SettingsSearchConsentChoices } from '../../agent/execution/SettingsSearchConsentChoices';
 import type { SettingsSearchChoices } from '../../agent/execution/settingsSearchGrants';
 import { t } from '../../i18n';
 import { ModelSelectionSummary } from '../../layout/ModelSelectionSummary';
 import { View } from 'react-native';
 import { AppButton as Button } from '../../layout/AppButton';
 import { AppText as Text } from '../../layout/AppText';
-import ProviderSelectionConfirmation, {
-  selectedFileConsentControl,
-} from './ProviderSelectionConfirmation';
+import ProviderSelectionConfirmation from './ProviderSelectionConfirmation';
 import {
   providerSelectionScreenStyles as styles,
   resolutionMessage,
@@ -34,14 +29,12 @@ export function ProviderSelectionFooter({
   onConfirm,
   onCancel,
   searchChoices,
-  mealChoice,
   searchReviewStatus = 'ready',
   inlineConsent = true,
   showSummary = true,
   registerActions = true,
   featureLayout = false,
   onSearchChoices,
-  selectedFile,
 }: {
   readonly option: ProviderSelectionOption | null | undefined;
   readonly resolution: ProviderSelectionResolution | null;
@@ -50,17 +43,12 @@ export function ProviderSelectionFooter({
   readonly saveError: boolean;
   readonly remoteAvailable: boolean;
   readonly searchChoices?: SettingsSearchChoices;
-  readonly mealChoice?: { value: boolean; onChange(checked: boolean): void };
   readonly searchReviewStatus?: 'ready' | 'loading' | 'unreadable';
   readonly inlineConsent?: boolean;
   readonly showSummary?: boolean;
   readonly registerActions?: boolean;
   readonly featureLayout?: boolean;
   readonly onSearchChoices?: (value: SettingsSearchChoices) => void;
-  readonly selectedFile?: {
-    readonly enabled: boolean;
-    readonly setEnabled: (checked: boolean) => void;
-  };
   readonly onConfirm: () => void;
   readonly onCancel: () => void;
 }) {
@@ -126,31 +114,13 @@ export function ProviderSelectionFooter({
   const searchNotice =
     option && !featureCommit && searchReviewStatus !== 'ready';
   const blockedMessage = featureCommit ? null : resolutionMessage(resolution);
-  const searchControl =
-    option &&
-    mealChoice &&
-    option.privacyBoundary === 'selected-context-remote' ? (
-      <SettingsConsentSwitch
-        name="mealRecords"
-        copy={t('modelSettings.consentMealRecords')}
-        value={mealChoice.value}
-        onChange={mealChoice.onChange}
-        disabled={saving || searchReviewStatus !== 'ready'}
-      />
-    ) : option && searchChoices && onSearchChoices ? (
+  const consentChoices =
+    option && searchChoices && onSearchChoices ? (
       <SettingsSearchConsentChoices
         value={searchChoices}
         onChange={onSearchChoices}
         disabled={saving || searchReviewStatus !== 'ready'}
       />
-    ) : null;
-  const fileControl = selectedFileConsentControl(option, selectedFile, saving);
-  const consentChoices =
-    searchControl || fileControl ? (
-      <>
-        {searchControl}
-        {fileControl}
-      </>
     ) : null;
   const showConfirmation =
     option &&

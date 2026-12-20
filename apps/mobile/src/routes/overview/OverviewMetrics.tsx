@@ -64,11 +64,14 @@ export function OverviewMetrics({
   const retryFocus = useOverviewRetryFocus();
   const sectionFailed =
     data.state === 'failed' || loadingDisplay === 'timed-out';
+  const retryMetric =
+    data.workoutRead?.status === 'unavailable'
+      ? data.workoutRead.retry
+      : undefined;
   const workoutRetryable =
     (data.state === 'ready' || data.state === 'stale') &&
     data.selection.includes('heartRate') &&
-    data.heart?.retryWorkout !== undefined &&
-    !data.workoutRetryPending;
+    retryMetric !== undefined;
   const retrySection = sectionFailed || workoutRetryable;
   const panelState = loadingDisplay === 'timed-out' ? 'failed' : data.state;
   const cards = useMemo(
@@ -79,9 +82,6 @@ export function OverviewMetrics({
     possibilities: diseasePossibilityWidget,
     'health-summary': healthSummaryWidget,
   };
-  // The legacy widget sidecar still carries historical report IDs. Its
-  // health order survives, but Analysis is owned by the mounted report
-  // routes, independently of the old editor's report visibility or order.
   const healthWidgets = useMemo(
     () =>
       (data.widgets ?? cards).filter(
@@ -207,7 +207,7 @@ export function OverviewMetrics({
             <OverviewArtifactRetry
               testID="overview-metric-load"
               onRetry={retryFocus.after(
-                sectionFailed ? reread : (data.workoutRetry ?? (() => false)),
+                sectionFailed ? reread : (retryMetric ?? (() => false)),
               )}
             />
           </>
@@ -228,8 +228,7 @@ export function OverviewMetrics({
                       state={panelState}
                       receiptState={data.state}
                       workout={data.heart?.workout}
-                      workoutTransient={data.heart?.retryWorkout !== undefined}
-                      workoutPending={data.workoutRetryPending}
+                      workoutRead={data.workoutRead}
                       sectionError={retrySection}
                     />,
                     width,

@@ -1,6 +1,12 @@
 import type { EdgeInsets } from 'react-native-safe-area-context';
 import { useMemo, useState } from 'react';
 import type { NavigationGeometryRect } from './navigationGeometry';
+import {
+  measureNavigationBottomOcclusion,
+  measureNavigationSafeBottom,
+  resolveNavigationOcclusion,
+} from './navigationLayout';
+import type { NavigationRootLayout } from './navigationRootLayout';
 
 export function sameFrame(
   a: NavigationGeometryRect,
@@ -45,11 +51,83 @@ export function navigationContentRegionStyle(
   consumed: EdgeInsets | null,
   clearance: number,
 ) {
+  // A measured top overlay owns this exact edge. Prevent a scrolled or
+  // transformed route child from painting or receiving touches beneath it.
+  const clip = clearance > 0 ? { overflow: 'hidden' as const } : {};
   return consumed
     ? {
+        ...clip,
         position: 'absolute' as const,
         ...consumed,
         top: consumed.top + clearance,
       }
-    : { marginTop: clearance };
+    : { ...clip, marginTop: clearance };
+}
+
+/** Compute content and scroll edges once from the same viewport and overlay frames. */
+export function navigationViewportOcclusion({
+  layout,
+  visibleSide,
+  consumed,
+  safeAreaInsets,
+  contentFrame,
+  actionFrame,
+  viewport,
+  available,
+  safeArea,
+}: {
+  layout: NavigationRootLayout;
+  visibleSide: 'bottom' | 'left' | 'right';
+  consumed: EdgeInsets | null;
+  safeAreaInsets: EdgeInsets | null;
+  contentFrame: NavigationGeometryRect | null;
+  actionFrame: NavigationGeometryRect | null;
+  viewport: NavigationGeometryRect | undefined;
+  available: NavigationGeometryRect | undefined;
+  safeArea: NavigationGeometryRect | undefined;
+}) {
+  const occlusionInput = {
+    placement:
+      visibleSide === 'bottom' ? ('bottom' as const) : ('right' as const),
+    reservedRightWidth:
+      consumed?.right ??
+      (layout.placement === 'right' ? layout.reservedRightWidth : 0),
+    reservedLeftWidth: consumed?.left ?? 0,
+    systemBottomInset: consumed?.bottom ?? 0,
+    systemInsets: {
+      top: safeAreaInsets?.top ?? 0,
+      right: safeAreaInsets?.right ?? 0,
+      bottom: safeAreaInsets?.bottom ?? 0,
+      left: safeAreaInsets?.left ?? 0,
+    },
+  };
+  const viewportOcclusion = resolveNavigationOcclusion({
+    ...occlusionInput,
+    measuredBottomActionOcclusion: null,
+  });
+  const measuredBottomActionOcclusion =
+    contentFrame && actionFrame
+      ? measureNavigationBottomOcclusion(
+          contentFrame,
+          actionFrame,
+          consumed ? 0 : viewportOcclusion.viewportInsets.bottom,
+        )
+      : null;
+  const resolvedOcclusion = resolveNavigationOcclusion({
+    ...occlusionInput,
+    measuredBottomActionOcclusion,
+  });
+  // Share one bottom edge without clipping items above the keyboard.
+  const scrollSafeBottom = measureNavigationSafeBottom(viewport, safeArea) ?? 0;
+  return {
+    ...resolvedOcclusion,
+    contentBottomSafeInset: measureNavigationSafeBottom(available, safeArea),
+    scrollContentInsets: {
+      ...resolvedOcclusion.scrollContentInsets,
+      bottom: Math.max(
+        resolvedOcclusion.scrollContentInsets.bottom,
+        scrollSafeBottom,
+      ),
+    },
+  };
 }

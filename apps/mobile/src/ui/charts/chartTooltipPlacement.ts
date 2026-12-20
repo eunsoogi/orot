@@ -1,4 +1,87 @@
-import type { NavigationGeometryRect as Rect } from '../../navigation/navigationGeometry';
+import type { NavigationContentFrame } from '../../navigation/navigationContentFrame';
+import type {
+  NavigationGeometryInsets,
+  NavigationGeometryRect as Rect,
+  NavigationGeometrySnapshot,
+  NavigationReservedRegion,
+} from '../../navigation/navigationGeometry';
+
+const rectKey = (rect?: Rect | null) =>
+  rect ? [rect.x, rect.y, rect.width, rect.height] : null;
+const insetKey = ({ top, right, bottom, left }: NavigationGeometryInsets) => [
+  top,
+  right,
+  bottom,
+  left,
+];
+const regionKey = ({
+  id,
+  kind,
+  isActive,
+  frame,
+  margins,
+}: NavigationReservedRegion) => [
+  id,
+  kind,
+  isActive,
+  rectKey(frame),
+  insetKey(margins),
+];
+
+/** Keep selection through an identical window reading. Include the active
+ * clipping inputs, not any inset already shadowed by measured geometry. */
+export function resolveChartTooltipViewport(
+  frame: NavigationContentFrame | null,
+  geometry: NavigationGeometrySnapshot | null,
+  safe: NavigationGeometryInsets | null,
+  width: number,
+  height: number,
+  measuredBottom: number,
+) {
+  const bottomBarTop =
+    frame?.side === 'bottom' ? frame.navigationFrame?.y : undefined;
+  const bottomClearance = bottomBarTop === undefined ? measuredBottom : 0;
+  const fallback = frame
+    ? null
+    : [safe?.left ?? 0, safe?.top ?? 0, safe?.right ?? 0];
+  const [left, top, right] = fallback ?? [0, 0, 0];
+  const route = frame?.availableContentFrame ?? {
+    x: left,
+    y: top,
+    width: width - left - right,
+    height: height - top,
+  };
+  const key = JSON.stringify([
+    fallback,
+    bottomClearance,
+    frame && [
+      rectKey(frame.windowFrame),
+      rectKey(frame.viewportFrame),
+      rectKey(frame.availableContentFrame),
+      frame.reservedRegions.map(regionKey),
+      frame.side,
+      frame.systemIndicatorAtTop,
+      rectKey(frame.navigationFrame),
+      frame.preChromeContentTop,
+    ],
+    geometry && [
+      rectKey(geometry.windowBounds),
+      rectKey(geometry.viewportBounds),
+      rectKey(geometry.safeAreaFrame),
+      insetKey(geometry.safeAreaInsets),
+      geometry.reservedRegionsSupported,
+      geometry.reservedRegions.map(regionKey),
+      geometry.usableRegions.map(rectKey),
+      geometry.hasHinge,
+      geometry.hingeObservationPending,
+      geometry.navigationWidth,
+      geometry.navigationSide,
+      rectKey(geometry.navigationFrame),
+      rectKey(geometry.systemTopBarFrame),
+    ],
+  ]);
+  return { route, bottomBarTop, bottomClearance, key };
+}
 
 type Point = { x: number; y: number };
 

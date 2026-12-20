@@ -30,8 +30,8 @@ test.each(providers)(
       modelMs,
     });
     const shown = sections(run.outcome);
-    // The legacy budget splits the same evidence into three typed writers.
-    expect(run.modelCalls).toBe(provider === 'remote' ? 4 : 6);
+    // The bounded legacy path still splits this evidence into three typed writers.
+    expect(run.modelCalls).toBe(provider === 'remote' ? 3 : 6);
     expect(run.stages.finalAttempts).toBe(provider === 'remote' ? 1 : 3);
     expect(
       run.diagnostics.filter(item => item.includes(':validation:')),
@@ -129,7 +129,7 @@ test.each(providers)(
     expect(sections(run.outcome).length).toBeGreaterThan(0);
     // Each route reads once and explicitly closes research. At 4096 the two
     // observed topics require separate typed writers; both retain one answer.
-    expect(run.modelCalls).toBe(provider === 'remote' ? 3 : 4);
+    expect(run.modelCalls).toBe(provider === 'remote' ? 2 : 4);
     expect(run.saved).toHaveLength(1);
   },
 );

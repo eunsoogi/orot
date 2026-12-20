@@ -9,7 +9,8 @@ import {
   routedPossibilityAnalysisBaseVersion,
   routedPossibilityTaskVersion,
 } from '../../ragConversation/compactRoutedPossibilityPrompt';
-import { requestsRoutedPossibilityReport } from '../../ragConversation/structuredPossibilityReport';
+import { usesOverviewConsultedResult } from '../../ragConversation/routedPossibilityExperimentOwners';
+import { routedPossibilityMatchesRequest } from '../../ragConversation/consultedPossibilityWire';
 import { restoreConversationTask } from '../../ragConversation/conversationTaskVersions';
 import {
   assertColdRagFactoryState,
@@ -17,6 +18,8 @@ import {
 } from './coldRagConversationState';
 import type { RagConversationServiceDependencies } from './ragConversationServiceDependencies';
 import { readColdPhotoBinding } from './coldPhotoBinding';
+import { coldRagFactoryVersions } from './coldNativeReportOutput';
+import { requestsRoutedPossibilityReport } from '../../ragConversation/structuredPossibilityReport';
 
 export interface ColdRagInput {
   descriptor: ConversationColdResumeDescriptor;
@@ -33,7 +36,12 @@ export function restoreColdRagInvocation({
   observer,
 }: Pick<ColdRagInput, 'descriptor' | 'signal' | 'observer'>) {
   const saved = d.reconstruction;
-  if (signal.aborted || saved.factoryVersion !== COLD_RAG_FACTORY_VERSION)
+  const nativeReportOutput =
+    saved.factoryVersion === coldRagFactoryVersions.native;
+  if (
+    signal.aborted ||
+    (!nativeReportOutput && saved.factoryVersion !== COLD_RAG_FACTORY_VERSION)
+  )
     throw new Error('Unsupported cold conversation factory.');
   assertColdRagFactoryState(saved);
   const original = saved.invocation as unknown as {
@@ -53,11 +61,16 @@ export function restoreColdRagInvocation({
   const routedAnalysis = routedPossibilityTaskVersion(
     original.task.taskVersion,
   );
+  // A process restart cannot prove settlement of a live native tool producer.
+  if (usesOverviewConsultedResult(routedAnalysis))
+    throw new Error('Start a fresh Overview analysis.');
   const clinicalVersion = routedPossibilityAnalysisBaseVersion(original.task);
   if (
     routedAnalysis &&
     (!clinicalVersion ||
-      !requestsRoutedPossibilityReport({ context: original.context }))
+      !routedPossibilityMatchesRequest(routedAnalysis, {
+        context: original.context,
+      }))
   )
     throw new Error('Unsupported cold analysis identity.');
   const task = restoreConversationTask(
@@ -71,5 +84,23 @@ export function restoreColdRagInvocation({
   const photo = readColdPhotoBinding(d, observer?.confirmPhotoResume);
   if (routedAnalysis && photo)
     throw new Error('Unsupported cold analysis photo.');
-  return { saved, original, routedAnalysis, task, photo };
+  if (
+    nativeReportOutput &&
+    (photo || !requestsRoutedPossibilityReport(original))
+  )
+    throw new Error('Unsupported cold report generation recipe.');
+  const admittedAnalysis =
+    routedAnalysis === undefined
+      ? undefined
+      : routedPossibilityTaskVersion(routedAnalysis);
+  if (routedAnalysis !== undefined && admittedAnalysis === undefined)
+    throw new Error('Unsupported cold analysis identity.');
+  return {
+    saved,
+    original,
+    routedAnalysis: admittedAnalysis,
+    nativeReportOutput,
+    task,
+    photo,
+  } as const;
 }

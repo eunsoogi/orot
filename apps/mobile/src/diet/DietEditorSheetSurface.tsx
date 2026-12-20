@@ -1,20 +1,28 @@
+import { DietEditorModalHeader } from './DietEditorModalHeader';
 import { useState, type ReactNode } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useWindowDimensions, View } from 'react-native';
 import {
   SafeAreaProvider,
   SafeAreaView,
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
-import { t } from '../i18n';
-import { AppButton } from '../layout/AppButton';
-import { AppText } from '../layout/AppText';
-import { appColors } from '../layout/appColors';
-import { appSpacing } from '../layout/appSpacing';
-import { NavigationGeometryProvider } from '../navigation/NavigationGeometryProvider';
+import {
+  dietEditorSheetStyles as styles,
+  dietEditorScrollInsets,
+} from './dietEditorSheetStyles';
+import { usePreserveMeasuredModalPresenter } from '../layout/useRailPreservingModal';
+import {
+  hasNavigationDuoGeometry,
+  navigationActionPlacement,
+} from '../navigation/navigationDuoGeometry';
+import {
+  NavigationGeometryProvider,
+  useNavigationGeometry,
+} from '../navigation/NavigationGeometryProvider';
 import { useDietFoodSearchRail } from './useDietFoodSearchRail';
 import { DietEditorScrollInsetsContext } from './DietEditorEdgeScrollView';
 import { DietFoodSearchClose } from './DietFoodSearchClose';
-import { appFontSizes } from '../layout/appTypography';
+import { useDietEditorDismissal } from './useDietEditorDismissal';
 import {
   NavigationPrimaryActionContext,
   useNavigationPrimaryActionHost,
@@ -31,21 +39,33 @@ type Props = {
   readonly testID?: string;
   readonly trailingAction?: ReactNode;
   readonly glassClose?: boolean;
+  readonly preservingRail?: boolean;
   readonly edgeScrollIndicators?: boolean;
   readonly editRail?: 'portion' | 'snapshot' | 'custom';
+  readonly compactModalCommit?: boolean;
+  readonly activeCommitId?: string;
   readonly children: ReactNode;
 };
 
-/** Use a single sheet background and a bounded action header inside the modal. */
 export function DietEditorSheetSurface(props: Props) {
+  const geometry = useNavigationGeometry();
+  const presenterDuo = hasNavigationDuoGeometry(geometry);
+  const preserve = usePreserveMeasuredModalPresenter(true);
+  const presenterPhone = navigationActionPlacement(geometry) === 'header';
+  const stage = (
+    <DietEditorSheetStage
+      {...props}
+      presenterDuo={presenterDuo}
+      preservingRail={props.preservingRail || preserve}
+      presenterPhone={presenterPhone}
+    />
+  );
   return (
     <SafeAreaProvider>
       {props.glassClose ? (
-        <NavigationGeometryProvider>
-          <DietEditorSheetStage {...props} />
-        </NavigationGeometryProvider>
+        <NavigationGeometryProvider>{stage}</NavigationGeometryProvider>
       ) : (
-        <DietEditorSheetStage {...props} />
+        stage
       )}
     </SafeAreaProvider>
   );
@@ -64,8 +84,15 @@ function DietEditorSheetStage({
   glassBack = false,
   edgeScrollIndicators = false,
   editRail,
+  compactModalCommit,
+  activeCommitId,
+  presenterDuo,
+  presenterPhone,
+  preservingRail = false,
   children,
-}: Props) {
+}: Props & { presenterDuo: boolean; presenterPhone: boolean }) {
+  const modalGeometry = useNavigationGeometry();
+  const modalDuo = hasNavigationDuoGeometry(modalGeometry);
   const { width, fontScale } = useWindowDimensions();
   const [measuredWidth, setMeasuredWidth] = useState<number>();
   const [frame, setFrame] = useState<{ width: number; height: number }>();
@@ -73,29 +100,42 @@ function DietEditorSheetStage({
   const rail = useDietFoodSearchRail(
     frame,
     insets,
-    editRail === 'custom' ? 3 : editRail ? 2 : undefined,
     glassClose && !hideHeader,
+    activeCommitId ?? editRail,
   );
+  const { compact, escape } = useDietEditorDismissal({
+    glass: glassClose,
+    hidden: hideHeader,
+    rail,
+    preserving: preservingRail,
+    back: glassBack,
+    close: onCancel,
+    disabled: cancelDisabled,
+    id: cancelTestID,
+  });
   const { host, actions } = useNavigationPrimaryActionHost(
     'diet-food-editor-modal',
   );
-  const railActions = editRail && rail ? actions : undefined;
-  const leftInset = Math.max(
-    insets.left,
-    rail?.side === 'left' ? rail.laneWidth : 0,
-  );
-  const rightInset = Math.max(
-    insets.right,
-    rail?.side === 'right' ? rail.laneWidth : 0,
-  );
-  const remaining = (frame?.width ?? 0) - leftInset - rightInset;
-  const centeredGutter = Math.max(0, (remaining - maxWidth) / 2);
+  // The render can change route before the old host registration cleans up.
+  const visibleActions = activeCommitId
+    ? actions.filter(action => action.id === activeCommitId)
+    : actions;
+  const railActions = editRail && rail ? visibleActions : undefined;
+  // The modal owns its first hinge observation. Only an absent modal
+  // snapshot may borrow the presenter's confirmed phone placement.
+  const confirmedPhone =
+    !presenterDuo &&
+    !modalDuo &&
+    (modalGeometry
+      ? navigationActionPlacement(modalGeometry) === 'header'
+      : presenterPhone);
+  const compactHost = compactModalCommit && confirmedPhone && compact.show;
+  const legacyEscape = compactModalCommit && !rail && !compactHost;
+  const showHeader =
+    !hideHeader &&
+    (compact.show || !glassClose || legacyEscape || title || trailingAction);
   const scrollInsets = edgeScrollIndicators
-    ? {
-        left: remaining > 0 ? leftInset + centeredGutter : 0,
-        right: remaining > 0 ? rightInset + centeredGutter : 0,
-        mirrorIndicator: remaining > 0 && rail?.side === 'left',
-      }
+    ? dietEditorScrollInsets(frame?.width ?? 0, insets, maxWidth, rail)
     : undefined;
 
   const close = glassClose ? (
@@ -108,34 +148,26 @@ function DietEditorSheetStage({
       rail={rail}
     />
   ) : null;
-  // A sheet can be substantially narrower than the window on unfolded devices.
   const laneWidth = Math.min(width, maxWidth, measuredWidth ?? width);
   const stacked = laneWidth < 380 || fontScale >= 1.5;
-  const heading = title ? (
-    <AppText
-      accessibilityRole="header"
-      style={[styles.title, !stacked && styles.titleInline]}
-    >
-      {title}
-    </AppText>
-  ) : null;
-  const cancel = (
-    <AppButton
-      disabled={cancelDisabled}
-      onPress={onCancel}
-      size="compact"
-      testID={cancelTestID}
-      title={t('diet.cancel')}
-      variant="cancel"
-    />
-  );
   return (
-    <View style={styles.surface} testID={testID}>
+    <View
+      style={styles.surface}
+      testID={testID}
+      accessibilityViewIsModal={glassClose}
+      onAccessibilityEscape={
+        glassClose ? escape.accessibilityEscape : undefined
+      }
+    >
       <View
         style={styles.screen}
+        testID={testID ? testID + '-stage' : undefined}
+        ref={escape.root}
+        collapsable={false}
         onLayout={
           glassClose
             ? ({ nativeEvent: { layout } }) => {
+                escape.invalidate();
                 setFrame(previous =>
                   previous?.width === layout.width &&
                   previous.height === layout.height
@@ -146,6 +178,7 @@ function DietEditorSheetStage({
             : undefined
         }
       >
+        {escape.action}
         {rail && (
           <View
             style={[
@@ -169,32 +202,34 @@ function DietEditorSheetStage({
             ]}
           >
             <View
-              onLayout={({ nativeEvent }) =>
-                setMeasuredWidth(nativeEvent.layout.width)
-              }
+              ref={escape.bindLane}
+              collapsable={false}
+              onLayout={({ nativeEvent }) => {
+                escape.invalidate();
+                setMeasuredWidth(nativeEvent.layout.width);
+              }}
               style={[styles.lane, { maxWidth }]}
             >
-              {!hideHeader && (!rail || heading || trailingAction) && (
-                <View style={styles.header}>
-                  {stacked && heading}
-                  <View style={styles.actions}>
-                    {glassClose ? (rail ? null : close) : cancel}
-                    {!stacked && heading}
-                    {trailingAction ??
-                      (heading && !stacked && !rail && (
-                        <View
-                          style={
-                            glassClose ? styles.glassSpacer : styles.spacer
-                          }
-                        />
-                      ))}
-                  </View>
-                </View>
+              {showHeader && (
+                <DietEditorModalHeader
+                  title={title}
+                  stacked={stacked}
+                  glassClose={glassClose && !legacyEscape}
+                  compactSave={compactHost ? visibleActions[0] : undefined}
+                  glassBack={glassBack}
+                  rail={Boolean(rail)}
+                  showCompactClose={compact.show && !legacyEscape}
+                  canActivateCompact={compact.canActivate}
+                  trailingAction={trailingAction}
+                  onCancel={compact.show ? compact.activate : onCancel}
+                  cancelDisabled={cancelDisabled}
+                  cancelTestID={cancelTestID}
+                />
               )}
               <DietEditorScrollInsetsContext.Provider value={scrollInsets}>
                 {editRail ? (
                   <NavigationPrimaryActionContext.Provider
-                    value={rail ? host : null}
+                    value={rail || compactHost ? host : null}
                   >
                     {children}
                   </NavigationPrimaryActionContext.Provider>
@@ -209,41 +244,3 @@ function DietEditorSheetStage({
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: { flex: 1, minWidth: 0 },
-  side: { position: 'absolute', top: 0, bottom: 0, zIndex: 1 },
-  left: { left: 0 },
-  right: { right: 0 },
-  surface: {
-    flex: 1,
-    backgroundColor: appColors.background,
-  },
-  lane: {
-    alignSelf: 'center',
-    flex: 1,
-    width: '100%',
-  },
-  header: {
-    gap: appSpacing.xs,
-    paddingHorizontal: appSpacing.lg,
-    paddingVertical: appSpacing.xs,
-  },
-  actions: {
-    alignItems: 'center',
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    gap: appSpacing.xs,
-  },
-  title: {
-    color: appColors.text,
-    flexShrink: 1,
-    fontSize: appFontSizes.headline,
-    fontWeight: '700',
-    textAlign: 'center',
-  },
-  titleInline: { flex: 1 },
-  spacer: { width: 60 },
-  glassSpacer: { width: 72 },
-});

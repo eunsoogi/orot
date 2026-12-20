@@ -39,7 +39,8 @@ export async function readRegistrySource(
       !(await selected.validate(
         signal,
         saved ? { ...context, savedSource: true } : context,
-      ))
+      )) ||
+      !context.current()
     ) {
       const latest = await read();
       return latest.status === 'missing' || latest.status === 'unavailable'

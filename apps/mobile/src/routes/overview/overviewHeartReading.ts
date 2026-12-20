@@ -1,9 +1,8 @@
+import type { HealthMetricReadState } from '../../healthkit/healthMetricReadOwner';
 import type { WorkoutPeriodResult } from '../../healthkit/workoutPeriodNativeRead';
 import { t } from '../../i18n';
-import {
-  formatHeartRateBpm,
-  isHeartRateDisplayUnit,
-} from '../../i18n/heartRateDisplay';
+import { isHeartRateDisplayUnit } from '../../i18n/heartRateDisplay';
+import { formatHealthHeartRateReading } from '../../i18n/healthMeasurementDisplay';
 import { formatOverviewMetricValue } from './metricFormatting';
 import type { OverviewMetricProjection } from './metricProjection';
 
@@ -67,10 +66,10 @@ export function projectHeartReading(
         ? [
             t('overview.heartPanelRange', {
               minimum: isHeartRateDisplayUnit(value.unit)
-                ? formatHeartRateBpm(range.minimum, false)
+                ? formatHealthHeartRateReading(range.minimum, false)
                 : formatOverviewMetricValue(metric, range.minimum, value.unit),
               maximum: isHeartRateDisplayUnit(value.unit)
-                ? formatHeartRateBpm(range.maximum)
+                ? formatHealthHeartRateReading(range.maximum)
                 : formatOverviewMetricValue(metric, range.maximum, value.unit),
             }),
           ]
@@ -105,4 +104,39 @@ export function projectWorkoutReading(
     return { status: transient ? 'failed' : 'unavailable' };
   if (result?.status === 'emptyVisible') return { status: 'empty' };
   return { status: 'loading' };
+}
+
+/** An adapter keeps source-specific data, but publishes the shared row phase. */
+export function workoutMetricReadState(
+  result: WorkoutPeriodResult | undefined,
+  pending = false,
+  retry?: () => boolean,
+): HealthMetricReadState<
+  Extract<WorkoutPeriodResult, { status: 'available' }>,
+  () => boolean
+> {
+  if (result?.status === 'available')
+    return { status: pending ? 'refreshing' : 'ready', value: result };
+  if (pending || !result) return { status: 'reading' };
+  return result.status === 'emptyVisible'
+    ? { status: 'empty' }
+    : { status: 'unavailable', retry };
+}
+
+export function resolveMetricReading<T>(
+  source: HealthMetricReadState<T>,
+  value: (data: T) => Reading,
+): Reading {
+  switch (source.status) {
+    case 'ready':
+    case 'refreshing':
+    case 'refresh-failed':
+      return value(source.value);
+    case 'empty':
+      return { status: 'empty' };
+    case 'reading':
+      return { status: 'loading' };
+    case 'unavailable':
+      return { status: source.retry ? 'failed' : 'unavailable' };
+  }
 }

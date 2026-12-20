@@ -19,6 +19,7 @@ export interface ConversationToolRequest {
     | 'conversation'
     | 'voice-call'
     | 'disease-possibility'
+    | 'health-pattern'
     | 'recording-candidates'
     | 'recording-recap';
   /** What the selected model can do. */

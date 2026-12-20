@@ -1,13 +1,15 @@
 import { bindDailyDocumentHandoff } from '../../providers/dailyDocumentHandoff';
+import { providerFailureKind } from '../../ragConversation/outcome';
 import { selectedTextModelError } from '../../providers/selection/providerSelection';
 import { conversationReceiptSelection } from './conversationReceiptSelection';
 import { isOnDeviceAppDataInstance } from '../../agent/execution/appDataModelAllowlist';
-import { providerDiagnostic } from '../../providers/diagnostics';
+import { reportDailyModelDiagnostic } from './dailyReportFailureDiagnostics';
 import {
   resolveSelectedAiProvider,
   type SelectedAiResolution,
 } from './provider';
 import type {
+  DailyReportFailureCode,
   DailyReportRunInput,
   DailyReportServiceRequest,
 } from './dailyReportTypes';
@@ -40,12 +42,16 @@ export async function selectDailyReportProvider(
   if (!current()) return { status: 'cancelled' as const };
   try {
     input.deadlineContext.stage = 'provider_selection';
-    providerDiagnostic('daily_report', 'selection', 'started');
+    reportDailyModelDiagnostic('selection', 'started');
     let selected: SelectedAiResolution;
     try {
-      const resolved = await (
-        input.resolveSelected ?? resolveSelectedAiProvider
-      )();
+      const resolved = await (input.resolveSelected
+        ? input.resolveSelected(request.signal, current)
+        : resolveSelectedAiProvider(undefined, undefined, {
+            kind: 'report',
+            signal: request.signal,
+            isCurrent: current,
+          }));
       if (!current()) return { status: 'cancelled' as const };
       selected = conversationReceiptSelection(resolved, request.observer);
       if (
@@ -64,8 +70,11 @@ export async function selectDailyReportProvider(
       }
     } catch {
       if (!current()) return { status: 'cancelled' as const };
-      providerDiagnostic('daily_report', 'selection', 'unavailable');
-      return { status: 'unavailable' as const };
+      reportDailyModelDiagnostic('selection', 'unavailable');
+      return {
+        status: 'unavailable' as const,
+        code: 'provider_unavailable' as const,
+      };
     }
     if (!current()) return { status: 'cancelled' as const };
     // A ready resolver must still offer text through this available option.
@@ -79,15 +88,30 @@ export async function selectDailyReportProvider(
           })
         : 'provider_unavailable';
     if (selected.status !== 'ready' || reason) {
-      providerDiagnostic(
-        'daily_report',
+      const metadata =
+        selected.status === 'unavailable'
+          ? selected.providerErrorCode
+          : undefined;
+      reportDailyModelDiagnostic(
         'provider_error',
-        reason ?? 'provider_unavailable',
+        metadata === 'authentication_required' ||
+          metadata === 'credential_unavailable' ||
+          metadata === 'rate_limited' ||
+          metadata === 'malformed_response'
+          ? metadata
+          : (reason ?? 'provider_unavailable'),
       );
-      providerDiagnostic('daily_report', 'selection', 'unavailable');
-      return { status: 'unavailable' as const };
+      reportDailyModelDiagnostic('selection', 'unavailable');
+      const kind = providerFailureKind(metadata, 'report');
+      const code: DailyReportFailureCode =
+        kind === 'provider_authentication' ||
+        kind === 'provider_rate_limited' ||
+        kind === 'provider_response_malformed'
+          ? kind
+          : 'provider_unavailable';
+      return { status: 'unavailable' as const, code };
     }
-    providerDiagnostic('daily_report', 'selection', 'completed');
+    reportDailyModelDiagnostic('selection', 'completed');
     return selected;
   } finally {
     if (stillCurrent() && input.deadlineContext.stage === 'provider_selection')

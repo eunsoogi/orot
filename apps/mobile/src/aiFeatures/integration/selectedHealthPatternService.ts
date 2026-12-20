@@ -8,6 +8,7 @@ import { validateHealthContextWindow } from '../../healthEvidence/healthContext/
 import { createHealthPatternResultReceipts } from './healthPatternResultReceipts';
 import { createLinkedAbortController } from './linkedAbortController';
 import { runHealthPatternPresentation } from './healthPatternAnswerTask';
+import type { HealthPatternToolSource } from './healthPatternSharedTools';
 export type {
   HealthPatternQuestionOwner,
   SelectedHealthPatternOutcome,
@@ -15,7 +16,7 @@ export type {
 import {
   referenceOnly,
   selectionIdentity,
-  type Ready,
+  type PatternAiSelector,
   type Selection,
   type Question,
   type PatternResult,
@@ -23,6 +24,8 @@ import {
   type SelectedHealthPatternOutcome,
 } from './selectedHealthPatternTypes';
 import { stableJson } from './evidenceUtils';
+import { apiOptionOwner } from '../../providers/apiKey/apiKeySelectionOptions';
+import { AiProviderSelectionError } from './provider';
 
 const safeFailure = { status: 'failed' } as const;
 const cancelled = { status: 'cancelled' } as const;
@@ -32,10 +35,13 @@ const noComparison = { status: 'non-comparable' } as const;
 export function createSelectedHealthPatternService({
   selectedAi,
   consent,
+  tools,
   requireOnDeviceSelectionWitness = false,
 }: {
-  selectedAi(): Promise<Ready>;
+  selectedAi: PatternAiSelector;
   consent: MultiAgentWorkflowOptions['consent'];
+  /** The shared tool list of the answer step, bound to the question period. */
+  tools: HealthPatternToolSource;
   requireOnDeviceSelectionWitness?: boolean;
 }) {
   const prepared = new WeakMap<
@@ -96,18 +102,20 @@ export function createSelectedHealthPatternService({
       let retired = false;
       let selectionCurrent = () => true;
       let unsubscribeSelection: (() => void) | undefined;
+      const ownsAction = () =>
+        !retired &&
+        !launchSignal.aborted &&
+        input.isCurrent() &&
+        owner.isCurrent() &&
+        owner.stamp === stableJson(question);
       const actionCurrent = () => {
-        retired ||=
-          launchSignal.aborted ||
-          !selectionCurrent() ||
-          !input.isCurrent() ||
-          !owner.isCurrent() ||
-          owner.stamp !== stableJson(question);
+        retired ||= !ownsAction() || !selectionCurrent();
         return !retired;
       };
       try {
-        const selected = await selectedAi();
+        const selected = await selectedAi(launchSignal, ownsAction);
         const witness = selected.onDeviceSelectionWitness;
+        const account = apiOptionOwner(selected.option);
         // The canonical resolver captures this before the async saved-choice
         // lookup. Do not mint a fresh proof for a selection that no longer owns it.
         if (
@@ -116,10 +124,11 @@ export function createSelectedHealthPatternService({
           witness?.isCurrent() !== true
         )
           return { status: 'model-unavailable' };
-        if (witness) {
-          selectionCurrent = () => witness.isCurrent();
+        const ownership = witness ?? account;
+        if (ownership) {
+          selectionCurrent = () => ownership.isCurrent();
           if (!actionCurrent()) return cancelled;
-          unsubscribeSelection = witness.subscribe(() => {
+          unsubscribeSelection = ownership.subscribe(() => {
             if (!selectionCurrent()) linked.controller.abort();
           });
         }
@@ -127,7 +136,9 @@ export function createSelectedHealthPatternService({
         const identity = selectionIdentity(selected);
         const selectedCurrent = async () =>
           actionCurrent() &&
-          selectionIdentity(await selectedAi()) === identity &&
+          selectionIdentity(
+            await selectedAi(launchSignal, actionCurrent, 'report-membership'),
+          ) === identity &&
           actionCurrent();
         const scope = Object.freeze({ window: owner.window });
         const details = await owner.readSelectedSeries(question.plan, scope, {
@@ -183,6 +194,8 @@ export function createSelectedHealthPatternService({
           result,
           registry,
           references,
+          window: owner.window,
+          tools,
           signal: launchSignal,
           actionCurrent,
           selectedCurrent: async () =>
@@ -217,8 +230,14 @@ export function createSelectedHealthPatternService({
           modelId: selected.modelId,
         });
         return ready;
-      } catch {
-        return actionCurrent() ? safeFailure : cancelled;
+      } catch (error) {
+        if (!actionCurrent()) return cancelled;
+        return error instanceof AiProviderSelectionError
+          ? {
+              status: 'model-unavailable',
+              providerErrorCode: error.providerErrorCode,
+            }
+          : safeFailure;
       } finally {
         unsubscribeSelection?.();
         if (active === linked.controller) active = undefined;

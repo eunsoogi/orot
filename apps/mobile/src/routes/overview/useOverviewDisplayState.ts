@@ -36,12 +36,14 @@ export function useOverviewDisplayState(
     defaultOverviewMetrics,
   );
   const [widgets, setWidgets] = useState<readonly OverviewWidgetChoice[]>();
-  // Keep diagnostic provenance with the rows through React batching.
-  const [{ metrics, traceAttempt, bloodPressureEmpty }, setChart] = useState<{
+  // Keep the exact owner witness and diagnostic provenance with the painted rows.
+  const [chart, setChart] = useState<{
     metrics: Partial<Record<OverviewMetric, OverviewMetricProjection>>;
     traceAttempt?: number | undefined;
     bloodPressureEmpty?: 'unpaired' | 'truncated' | undefined;
+    ownerCurrent?: OverviewReadContinuity['ownerCurrent'];
   }>({ metrics: {} });
+  const { metrics, traceAttempt, bloodPressureEmpty, ownerCurrent } = chart;
   const [unconfirmedSteps, setUnconfirmedSteps] = useState(false);
   const [settledSteps, setSettledSteps] =
     useState<SelectedOverviewSnapshot['settledSteps']>();
@@ -118,12 +120,36 @@ export function useOverviewDisplayState(
             : nextMetrics,
         traceAttempt: attempt,
         bloodPressureEmpty: snapshot.chart.bloodPressureEmpty,
+        ownerCurrent: prove?.ownerCurrent,
       }));
       if (attempt !== undefined)
         markColdOverview('ordinary', 'publication', 'completed', attempt);
       setQuantityTruncated(snapshot.chart.quantityTruncated);
       hasSnapshot.current = true;
       setState('ready');
+    },
+    [],
+  );
+  const publishLocalMetric = useCallback(
+    (
+      metric: 'sleep' | 'bodyMass' | 'bloodPressure' | 'workouts' | 'steps',
+      value: OverviewMetricProjection | undefined,
+      empty?: typeof bloodPressureEmpty | 'partial-empty',
+    ) => {
+      if (metric === 'steps') {
+        setStepRequest(undefined);
+        setUnconfirmedSteps(false);
+        setSettledSteps(empty === 'partial-empty' ? empty : undefined);
+      }
+      setChart(previous => ({
+        ...previous,
+        metrics: { ...previous.metrics, [metric]: value },
+        ...(metric === 'bloodPressure'
+          ? {
+              bloodPressureEmpty: empty === 'partial-empty' ? undefined : empty,
+            }
+          : {}),
+      }));
     },
     [],
   );
@@ -169,7 +195,7 @@ export function useOverviewDisplayState(
       const park = pending !== undefined && receipt === pending;
       const refusal =
         receipt?.workout.status === 'unavailable' &&
-        receipt.recoverWorkoutOnForeground !== undefined &&
+        receipt.retryWorkout !== undefined &&
         receipt.recoveryOwnerCurrent?.() === true;
       clearSnapshot(false, park || refusal);
       if (park) heartReceipt.current = undefined;
@@ -201,6 +227,7 @@ export function useOverviewDisplayState(
     widgets,
     save,
     metrics: displayedMetrics,
+    ownerRetired: ownerCurrent?.() === false,
     traceAttempt,
     bloodPressureEmpty,
     stepsStatus,
@@ -213,6 +240,7 @@ export function useOverviewDisplayState(
     selectionGeneration,
     hasSnapshot,
     publishChart,
+    publishLocalMetric,
     clearSnapshot,
     discardOrdinaryChart,
     retireWorkout,

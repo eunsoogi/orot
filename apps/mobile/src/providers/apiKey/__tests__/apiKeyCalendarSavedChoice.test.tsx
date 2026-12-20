@@ -20,7 +20,10 @@ import {
   loadApiKeyCatalogOptions,
   type ApiKeyCatalogState,
 } from '../apiKeySelectionOptions';
-import { syntheticApiHttp } from '../testSupport/syntheticApiHttp';
+import {
+  syntheticAnthropicModel,
+  syntheticApiHttp,
+} from '../testSupport/syntheticApiHttp';
 
 const [anthropic, gemini] = apiKeyProviders;
 const apple = createAppleSelectionOption('available');
@@ -43,6 +46,7 @@ async function loadVendors(reply: (id: string) => ApiHttpResponse | 'offline') {
     await store.saveKey(`synthetic-${descriptor.id}`);
     const loaded = await loadApiKeyCatalogOptions(descriptor, {
       storeFor: () => store,
+      explicitRefreshProvider: descriptor.id,
       transport: syntheticApiHttp(reply(descriptor.id)).transport,
     });
     options.push(...loaded.options);
@@ -65,7 +69,7 @@ const mount = (
 
 it.each([
   ['anthropic-api', 'claude-synthetic'],
-  ['gemini-api', 'gemini-synthetic'],
+  ['gemini-api', 'gemini-4-carbon'],
 ])(
   'keeps a saved %s calendar choice visible and selected when its catalog fails',
   async (providerId, modelId) => {
@@ -128,13 +132,16 @@ it('shows no read-only row for a saved vendor whose key is gone', async () => {
 it('names each vendor in its refresh label and locks the headers while saving', async () => {
   const { options, states } = await loadVendors(id =>
     id === 'anthropic-api'
-      ? { status: 200, json: { data: [{ id: 'claude-synthetic' }] } }
+      ? {
+          status: 200,
+          json: { data: [syntheticAnthropicModel('claude-synthetic')] },
+        }
       : {
           status: 200,
           json: {
             models: [
               {
-                name: 'models/gemini-synthetic',
+                name: 'models/gemini-4-carbon',
                 supportedGenerationMethods: ['generateContent'],
               },
             ],
@@ -148,8 +155,8 @@ it('names each vendor in its refresh label and locks the headers while saving', 
         .accessibilityLabel as string,
   );
   expect(labels).toEqual([
-    'Claude API 모델 새로고침',
-    'Gemini API 모델 새로고침',
+    'Anthropic API 모델 새로고침',
+    'Google Cloud API 모델 새로고침',
   ]);
   const all = screen
     .getAllByTestId(/-model-refresh$/)
@@ -178,7 +185,10 @@ it('keeps a missing saved model checked alongside the same vendor’s live choic
   } as never);
   const { options, states } = await loadVendors(id =>
     id === 'anthropic-api'
-      ? { status: 200, json: { data: [{ id: 'claude-current' }] } }
+      ? {
+          status: 200,
+          json: { data: [syntheticAnthropicModel('claude-current')] },
+        }
       : 'offline',
   );
   await mount(options, states);

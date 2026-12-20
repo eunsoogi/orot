@@ -21,7 +21,10 @@ type Props = {
   navigation: NavigationRouteActions<AiFeatureRouteName>;
   onBack: () => void;
   onNavigationStateChange: AiFeatureNavigationStateChange;
-  services: AiFeatureServices;
+  services: Pick<
+    AiFeatureServices,
+    'readSource' | 'readColdConversationSource'
+  >;
   shared: AiFeatureSharedNavigationState;
   sourceDetailOpen: boolean;
   sourceReference: EvidenceReference | null;
@@ -92,6 +95,7 @@ function PendingDetail({
   if (!admitted || unavailable || lease.signal.aborted)
     return (
       <PersonalSourceSheetStatus
+        ownsModalStatus
         unavailable={unavailable || lease.signal.aborted}
         onLayout={() => presented.current()}
       />

@@ -1,6 +1,8 @@
 import { render, screen } from '@testing-library/react-native';
 import { Text } from 'react-native';
 import { appColors } from '../appColors';
+import { appRadii } from '../appRadii';
+import { NativeGlassBackdrop } from '../NativeGlassBackdrop';
 import { TitleBlurSurface } from '../TitleBlurSurface';
 
 // Load the backdrop as a host without the UIKit material, which is the path
@@ -44,4 +46,20 @@ test('the opaque fallback fills with the screen canvas, hidden, passive and abov
   });
   expect(material.props.pointerEvents).toBe('none');
   expect(screen.getByText('Synthetic title')).toBeVisible();
+});
+
+test('a boxed marker uses a rounded opaque view only when native Glass is absent', async () => {
+  await render(
+    <NativeGlassBackdrop
+      testID="box"
+      roundedBoxCornerRadius={appRadii.glass}
+    />,
+  );
+  const fallback = screen.getByTestId('box');
+  expect(fallback.type).toBe('View');
+  expect(fallback).toHaveStyle({
+    backgroundColor: appColors.surface,
+    borderRadius: appRadii.glass,
+  });
+  expect(fallback.props.pointerEvents).toBe('none');
 });

@@ -4,6 +4,10 @@ import type { StreamedEvidenceLookup } from '@orot/agent-runtime';
 import type { LocalEvidenceIdentityResolver } from '../aiFeatures/integration/deletionAwareEvidence';
 import { parseHealthContextScope } from '../healthEvidence/healthContext/scope';
 import { unsupportedIntake } from './possibilityIntakeEvidence';
+import {
+  administrativePresence,
+  recoverObservationOnlyPossibility,
+} from './possibilityClinicalSupport';
 import { localClaimKey } from './localEvidenceClaims';
 import { requestsRoutedPossibilityReport } from './structuredPossibilityReport';
 import type { GroundedRagAnswer } from './task';
@@ -20,7 +24,7 @@ export const possibilityAdministrativeCitation =
 export const possibilityUnverifiedIntake = 'possibility_unverified_intake';
 type Task = TaskResponderContract<GroundedRagAnswer>;
 const originalTasks = new WeakMap<Task, Task>();
-// Ordered (early stop) and p1 (period guidance) replay as separate identities.
+// Ordered (early stop), p1 (period) and -prefix (layout) replay separately.
 const earlier = ['73', '75', '77', '78', '84', '86', '88', '86p1'] as const;
 const later = ['88p1', '84-ordered', '88-ordered', '88-ordered-p1'] as const;
 const mixed = [...earlier, ...later] as const;
@@ -31,7 +35,6 @@ const administrativeObservationStatuses: ReadonlySet<unknown> = new Set([
   'not_logged',
   'unknown',
 ]);
-
 function isAdministrativeObservation(dose: unknown): boolean {
   return (
     isObject(dose) &&
@@ -106,15 +109,6 @@ function administrativeMedicationPresence(
       )
     : undefined;
 }
-
-function administrativePresence<T>(
-  rows: readonly T[],
-  isAdministrative: (row: T) => boolean,
-) {
-  const count = rows.filter(isAdministrative).length;
-  return count === 0 ? undefined : count === rows.length ? 'all' : 'some';
-}
-
 const reportRelevance =
   'Focus on reported symptoms and changes, relevant clinical findings, measured trends, and explicitly recorded intake where pertinent. ' +
   'Medication registration, archive flags and scheduled/reminder times are administrative context, not evidence for or against disease or actual intake. Omit those fields from report claims, citations and next steps. Do not ask the user to collect scheduling or registration details. ' +
@@ -125,7 +119,7 @@ export function withPossibilityClinicalRelevance(
   resolve?: LocalEvidenceIdentityResolver,
   taskVersion = '73',
 ): Task {
-  const mixedPolicy = mixed.some(version => version === taskVersion);
+  const mixedPolicy = mixed.some(v => v === taskVersion.split('-prefix')[0]);
   const task: Task = {
     ...base,
     taskVersion,
@@ -168,17 +162,27 @@ export function withPossibilityClinicalRelevance(
         };
       const validated = base.validateResult(value, input, boundCitations);
       if (validated.status !== 'valid' || !boundCitations) return validated;
-      if (taskVersion !== '71') {
-        const keys = new Set(boundCitations.map(localClaimKey));
-        const cited = input.evidence.items.filter(item =>
-          keys.has(localClaimKey(item)),
-        );
-        if (unsupportedIntake(validated.value.answer, cited, resolve))
-          return {
+      const keys = new Set(boundCitations.map(localClaimKey));
+      const cited = input.evidence.items.filter(item =>
+        keys.has(localClaimKey(item)),
+      );
+      if (
+        taskVersion !== '71' &&
+        unsupportedIntake(validated.value.answer, cited, resolve)
+      )
+        return (
+          recoverObservationOnlyPossibility(
+            base,
+            value,
+            input,
+            boundCitations,
+            cited,
+            resolve,
+          ) ?? {
             status: 'needs_clarification',
             message: possibilityUnverifiedIntake,
-          };
-      }
+          }
+        );
       if (!administrative.length && !hasMixedAdministrativeAlias)
         return validated;
       const adminKeys = new Set(administrative.map(localClaimKey));
@@ -197,10 +201,6 @@ export function withPossibilityClinicalRelevance(
         !('literature' in value) &&
         !('localClaims' in value)
       ) {
-        const keys = new Set(boundCitations.map(localClaimKey));
-        const cited = input.evidence.items.filter(item =>
-          keys.has(localClaimKey(item)),
-        );
         const answer =
           cited.length === boundCitations.length &&
           composeMixedMedicationPossibility(
@@ -240,7 +240,7 @@ export function bindPossibilityClinicalRelevance(
 export function withVersionedConversationPrompt(
   task: Task,
   systemPrompt: string,
-  taskVersion: (typeof mixed)[number],
+  taskVersion: (typeof mixed)[number] | `${(typeof mixed)[number]}-prefix`,
   lookup?: StreamedEvidenceLookup,
 ): Task {
   const base = originalTasks.get(task);

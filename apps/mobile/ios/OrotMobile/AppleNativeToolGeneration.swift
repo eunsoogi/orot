@@ -1,8 +1,7 @@
 import Foundation
 
-/// One SDK generation owns one accepted Tool callback; additional proposals are declined.
-/// Bridge replies and SDK termination are separate: publishing the accepted call must
-/// not release its suspended native producer.
+/// One SDK generation owns one accepted Tool callback; additional proposals are declined. Bridge replies and SDK
+/// termination are separate: publishing the accepted call must not release its suspended native producer.
 final class AppleNativeToolGeneration: @unchecked Sendable {
     enum FailureCategory: String {
         case requiredToolMissing = "required_tool_missing"
@@ -11,8 +10,7 @@ final class AppleNativeToolGeneration: @unchecked Sendable {
         case bridgeState = "bridge_state"
     }
 
-    /// The SDK output hook throws only this marker, after the admitted callback returned.
-    /// Ordinary producer failures and caller cancellation must still fail the waiting request.
+    /// The SDK output hook throws only this marker, after the admitted callback returned. Ordinary producer failures and caller cancellation must still fail the waiting request.
     struct ResultDelivered: Error {}
     enum Phase { case generating, waiting, draining, terminated }
     typealias Response = [String: Any]
@@ -95,9 +93,8 @@ final class AppleNativeToolGeneration: @unchecked Sendable {
             lock.lock()
             if phase == .waiting || phase == .draining {
                 lock.unlock()
-                // The SDK may propose parallel calls despite the one-at-a-time instruction.
-                // Decline extras explicitly without executing them or cancelling the accepted
-                // callback. Its producer must exit before the next common-runtime request.
+                // The SDK may propose parallel calls despite the one-at-a-time instruction. Decline extras explicitly without
+                // executing them or cancelling the accepted callback. Its producer must exit before the next common-runtime request.
                 if ProcessInfo.processInfo.arguments.contains("-OROT_PROVIDER_DIAGNOSTICS") {
                     NSLog("OROT_PROVIDER_DIAGNOSTIC provider=apple category=extra_callback_rejected")
                 }
@@ -121,8 +118,7 @@ final class AppleNativeToolGeneration: @unchecked Sendable {
         }
     }
 
-    /// Transition before resuming Tool.call so an SDK follow-up callback cannot escape
-    /// into another JS search while the obsolete response is being discarded.
+    /// Transition before resuming Tool.call so an SDK follow-up callback cannot escape into another JS search while the obsolete response is being discarded.
     @discardableResult
     func consume(call expected: Response, result: Any) async throws -> AppleNativeToolHandoff? {
         let data = try JSONSerialization.data(withJSONObject: result, options: [.fragmentsAllowed, .sortedKeys])
@@ -165,8 +161,7 @@ final class AppleNativeToolGeneration: @unchecked Sendable {
         return analysisCallbackCheck
     }
 
-    /// Only a matched result can transfer the session. A cancelled generation releases
-    /// its reference, even if the SDK is still unwinding a callback.
+    /// Only a matched result can transfer the session. A cancelled generation releases its reference, even if the SDK is still unwinding a callback.
     func exchangeSession(_ value: AppleNativeToolHandoff?) throws -> AppleNativeToolHandoff? {
         lock.lock(); defer { lock.unlock() }
         guard !Task.isCancelled, admitted(), phase == .generating else { throw CancellationError() }
@@ -198,9 +193,18 @@ final class AppleNativeToolGeneration: @unchecked Sendable {
         finish(.failure(error), cancelProducer: true)
     }
 
-    private func finish(_ result: Result<Response, Error>, cancelProducer: Bool = false) {
+    @discardableResult
+    func finish(_ result: Result<Response, Error>, cancelProducer: Bool = false,
+                retireWaitingCall expected: String? = nil) -> Task<Void, Never>?
+    {
         lock.lock()
-        guard phase != .terminated else { lock.unlock(); return }
+        guard phase != .terminated else { lock.unlock(); return nil }
+        if let expected, !(cancelProducer && phase == .waiting && toolResult != nil &&
+            callId == expected && dailyOwner == nil && modelRoute == "on-device" &&
+            !stopAfterResult && admitted() && producer != nil)
+        {
+            lock.unlock(); return nil
+        }
         let previous = phase
         phase = .terminated
         let stopped: Bool = if case .failure(is ResultDelivered) = result {
@@ -235,6 +239,7 @@ final class AppleNativeToolGeneration: @unchecked Sendable {
         if previous == .draining {
             pendingDrain?.resume(with: stopped ? .success(next) : result.map { _ in nil })
         }
+        return task
     }
 
     private func failure(_ message: String) -> NSError {

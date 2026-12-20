@@ -128,7 +128,7 @@ test.each([
   let deadline: (() => void) | undefined;
   globalThis.setTimeout = new Proxy(stockSetTimeout, {
     apply(target, receiver, args) {
-      if (args[1] === 15_000 && mode === 'presentation deadline')
+      if (args[1] === 35_000 && mode === 'presentation deadline')
         deadline = args[0];
       return Reflect.apply(target, receiver, args);
     },
@@ -183,15 +183,10 @@ test.each([
       });
       const phase = bindFixturePhase(lane.transition);
       try {
-        lane.queryWorkoutPeriodHeartRate
-          .mockImplementationOnce(async input => {
-            await pending;
-            return { ...resultFor(input), mean: 146 };
-          })
-          .mockImplementationOnce(async input => ({
-            ...resultFor(input),
-            mean: 153,
-          }));
+        lane.queryWorkoutPeriodHeartRate.mockImplementationOnce(async input => {
+          await pending;
+          return { ...resultFor(input), mean: 146 };
+        });
         await act(async () => notifyWorkoutImportCommitted());
         await waitFor(() =>
           expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(2),
@@ -204,10 +199,12 @@ test.each([
         await act(async () => {
           phase('active');
         });
-        expect(await screen.findByText('153 BPM')).toBeVisible();
+        expect(screen.getByText('120 BPM')).toBeVisible();
+        expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(2);
         await act(async () => release());
-        expect(screen.queryByText('146 BPM')).toBeNull();
-        expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(3);
+        expect(await screen.findByText('146 BPM')).toBeVisible();
+        expect(screen.queryByText('120 BPM')).toBeNull();
+        expect(lane.queryWorkoutPeriodHeartRate).toHaveBeenCalledTimes(2);
       } finally {
         release();
       }

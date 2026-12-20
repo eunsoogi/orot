@@ -69,6 +69,28 @@ final class AppleNativeToolRegistry: @unchecked Sendable {
         catch { generation.cancel(error); throw error }
     }
 
+    func retireAndWait(_ requestId: String, callId: String, deadline: TimeInterval = 2) async -> String {
+        guard deadline > 0, deadline <= 2, !Task.isCancelled,
+              let task = captureExactRetirement(requestId, callId: callId) else { return "unverified" }
+        return await withCheckedContinuation { continuation in
+            let receipt = AppleExactDrainReceipt(continuation)
+            DispatchQueue.global().asyncAfter(deadline: .now() + deadline) {
+                receipt.finish("deadline")
+            }
+            Task.detached {
+                await task.value
+                receipt.finish("drained")
+            }
+        }
+    }
+
+    private func captureExactRetirement(_ requestId: String, callId: String) -> Task<Void, Never>? {
+        lock.lock()
+        let generation = generations[requestId]
+        lock.unlock()
+        return generation?.finish(.failure(CancellationError()), cancelProducer: true, retireWaitingCall: callId)
+    }
+
     func cancel(_ requestId: String) {
         lock.lock(); let generation = generations[requestId]; lock.unlock()
         generation?.cancel()
@@ -141,5 +163,22 @@ final class AppleNativeToolCallback: @unchecked Sendable {
     func bind(_ generation: AppleNativeToolGeneration) {
         lock.lock(); defer { lock.unlock() }
         owner = generation
+    }
+}
+
+/** Independent deadline never waits for a cancelled SDK task to cooperate. */
+private final class AppleExactDrainReceipt: @unchecked Sendable {
+    private let lock = NSLock()
+    private var completion: CheckedContinuation<String, Never>?
+    init(_ completion: CheckedContinuation<String, Never>) {
+        self.completion = completion
+    }
+
+    func finish(_ outcome: String) {
+        lock.lock()
+        let exact = completion
+        completion = nil
+        lock.unlock()
+        exact?.resume(returning: outcome)
     }
 }

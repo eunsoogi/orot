@@ -1,3 +1,4 @@
+import { apiKeyRecipientDisplayName } from './apiKeyProviderRegistry';
 import { t } from '../../i18n';
 import { ProviderAccountHelp } from '../ProviderAccountHelp';
 import type { ApiKeyCardProvider } from './apiKeyCardProvider';
@@ -19,7 +20,9 @@ export function ApiKeyCardNotes({
       lines={[
         {
           key: 'recipient',
-          text: t('apiKeyCard.recipient', { recipient: provider.recipient }),
+          text: t('apiKeyCard.recipient', {
+            recipient: apiKeyRecipientDisplayName(provider.recipient),
+          }),
           testID: `${testID}-recipient`,
         },
         ...(features

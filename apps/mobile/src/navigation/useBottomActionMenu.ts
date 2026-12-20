@@ -13,6 +13,8 @@ import type { NavigationRouteAction } from './useNavigationPrimaryAction';
 /** A route or action-state change invalidates an open menu and its callback. */
 export function useBottomActionMenu({
   routeKey,
+  presentationKey,
+  isPresentationCurrent,
   navigation,
   pages,
   overflowNavigationIds,
@@ -21,6 +23,8 @@ export function useBottomActionMenu({
   onNavigation,
 }: {
   routeKey: string;
+  presentationKey?: string;
+  isPresentationCurrent?: () => boolean;
   navigation: readonly NavigationGlassAction[];
   pages: readonly NavigationRouteAction[];
   overflowNavigationIds: readonly string[];
@@ -30,6 +34,8 @@ export function useBottomActionMenu({
 }) {
   const current = useRef({
     routeKey,
+    presentationKey,
+    isPresentationCurrent,
     navigation,
     pages,
     overflowNavigationIds,
@@ -39,6 +45,8 @@ export function useBottomActionMenu({
   });
   current.current = {
     routeKey,
+    presentationKey,
+    isPresentationCurrent,
     navigation,
     pages,
     overflowNavigationIds,
@@ -46,11 +54,13 @@ export function useBottomActionMenu({
     disabled,
     onNavigation,
   };
+  const presented = useRef(false);
   const generation = useRef(0);
   const sequence = useRef(0);
   const open = useRef<number | null>(null);
   const signature = JSON.stringify([
     routeKey,
+    presentationKey,
     disabled,
     navigation.map(
       ({
@@ -74,6 +84,7 @@ export function useBottomActionMenu({
     ),
   ]);
   useLayoutEffect(() => {
+    presented.current = true;
     generation.current += 1;
     if (open.current) {
       observeNavigationTest('menu-dismiss', { reason: 'signature-change' });
@@ -81,6 +92,7 @@ export function useBottomActionMenu({
       ActionSheetIOS.dismissActionSheet();
     }
     return () => {
+      presented.current = false;
       generation.current += 1;
       if (open.current) {
         observeNavigationTest('menu-dismiss', { reason: 'effect-cleanup' });
@@ -92,6 +104,15 @@ export function useBottomActionMenu({
   return useCallback(() => {
     const snapshot = current.current;
     observeNavigationTest('menu-handler', { routeKey: snapshot.routeKey });
+    if (
+      !presented.current ||
+      snapshot.routeKey !== routeKey ||
+      snapshot.presentationKey !== presentationKey ||
+      snapshot.isPresentationCurrent?.() === false
+    ) {
+      observeNavigationTest('menu-rejected', { reason: 'stale-presentation' });
+      return;
+    }
     if (snapshot.disabled || open.current !== null) {
       observeNavigationTest('menu-rejected', {
         reason: snapshot.disabled ? 'disabled' : 'already-open',
@@ -126,6 +147,8 @@ export function useBottomActionMenu({
       {
         options: [...labels, navigationText.closeActionMenu],
         cancelButtonIndex: labels.length,
+        // Busy is an accessibility state, not an additional disable flag.
+        // An owner that must prevent another action registers it as disabled.
         disabledButtonIndices: entries.flatMap(({ action }, index) =>
           action.disabled ? [index] : [],
         ),
@@ -140,6 +163,8 @@ export function useBottomActionMenu({
           open.current !== menuID ||
           generation.current !== token ||
           current.current.routeKey !== snapshot.routeKey ||
+          current.current.presentationKey !== snapshot.presentationKey ||
+          snapshot.isPresentationCurrent?.() === false ||
           current.current.disabled
         )
           return;
@@ -163,5 +188,5 @@ export function useBottomActionMenu({
         }
       },
     );
-  }, []);
+  }, [routeKey, presentationKey]);
 }

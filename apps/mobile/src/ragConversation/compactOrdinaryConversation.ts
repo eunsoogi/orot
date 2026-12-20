@@ -7,6 +7,7 @@ import { utf8ByteLength } from '../aiFeatures/integration/evidenceUtils';
 import { appDataReads } from '../conversationTools/appDataReads';
 import { HEALTH_CONTEXT_TOPICS } from '../healthEvidence/healthContext/types';
 import { priorDialogue } from './priorDialogue';
+import { splitConversationTurn } from './conversationRequestHistory';
 import { withVersionedConversationPrompt } from './possibilityClinicalRelevance';
 import { isObject, priorMessages } from './taskHistory';
 import { ragConversationTask, type GroundedRagAnswer } from './task';
@@ -79,7 +80,9 @@ export function compactOrdinaryTask(
     | '89p1'
     | '85-ordered'
     | '89-ordered'
-    | '89-ordered-p1',
+    | '89-ordered-p1'
+    | '85-ordered-prefix'
+    | '89-ordered-p1-prefix',
 ): TaskResponderContract<GroundedRagAnswer> {
   return {
     ...base,
@@ -194,6 +197,18 @@ export const orderedEvidenceLookupTask = withStreamedEvidenceLookup(
 export const orderedCompactEvidenceLookupTask = compactOrdinaryTask(
   orderedEvidenceLookupTask,
   '85-ordered',
+);
+
+/** The same text and lookup hooks, sent in the ordered request layout. */
+export const prefixedEvidenceLookupTask = withVersionedConversationPrompt(
+  orderedEvidenceLookupTask,
+  orderedEvidenceLookupTask.systemPrompt,
+  '84-ordered-prefix',
+  { splitConversationTurn },
+);
+export const prefixedCompactEvidenceLookupTask = compactOrdinaryTask(
+  prefixedEvidenceLookupTask,
+  '85-ordered-prefix',
 );
 
 export function conversationTaskForRequest(options: RagConversationRunOptions) {

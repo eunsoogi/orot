@@ -1,4 +1,9 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import {
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react-native';
 import { ConversationScreen } from '../ConversationScreen';
 import { ReferencePickerEnabled } from '../ConversationReferenceActions';
 
@@ -77,13 +82,21 @@ it('opens both protected lists on one draft and blocks unsupported material send
   );
   try {
     const input = () => screen.getByTestId('rag-conversation-input');
+    const strip = () =>
+      within(
+        within(
+          screen.getByTestId('rag-conversation-composer-field'),
+        ).getByTestId('conversation-photo-tray'),
+      );
     await fireEvent.changeText(input(), 'Unsent draft');
     expect(screen.queryByTestId('conversation-recording-choose')).toBeNull();
     await fireEvent.press(screen.getByTestId('recordings'));
     await fireEvent.press(
       await screen.findByRole('button', { name: /^Synthetic recording/ }),
     );
-    expect(screen.getByTestId('conversation-recording-selection')).toBeTruthy();
+    expect(
+      strip().getByTestId('conversation-recording-selection'),
+    ).toBeVisible();
     await fireEvent.press(
       screen.getByRole('button', { name: '선택한 녹음 제거' }),
     );
@@ -91,7 +104,10 @@ it('opens both protected lists on one draft and blocks unsupported material send
     await fireEvent.press(
       await screen.findByRole('button', { name: /^진료 질문/ }),
     );
-    expect(await screen.findByText(/생성 자료는 아직 전송/)).toBeTruthy();
+    expect(screen.queryByText(/생성 자료는 아직 전송/)).toBeNull();
+    expect(
+      strip().getByTestId('conversation-material-selection'),
+    ).toBeVisible();
     expect(send).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByTestId('rag-conversation-send'));
     expect(mockRecheck).toHaveBeenCalledTimes(1);

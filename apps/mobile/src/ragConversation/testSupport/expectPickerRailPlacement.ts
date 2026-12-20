@@ -5,7 +5,8 @@ import { leftSplitGeometry } from '../../navigation/testSupport/navigationSplitG
 /** Replay both public window fixtures inside the active sheet, not its parent route. */
 export async function expectPickerRailPlacement(sheet: string, dock: string) {
   const pick = within(screen.getByTestId(sheet));
-  expect(pick.getByTestId(dock)).toHaveProp('layoutMode', 'bottom');
+  expect(pick.getByTestId(dock + '-top-lane')).toBeVisible();
+  expect(pick.queryByTestId(dock)).toBeNull();
   for (const [side, geometry] of [
     ['left', leftSplitGeometry],
     ['right', openGeometry],
@@ -31,5 +32,6 @@ export async function expectPickerRailPlacement(sheet: string, dock: string) {
       },
     );
     expect(pick.getByTestId(dock)).toHaveProp('layoutMode', side);
+    expect(pick.queryByTestId(dock + '-top-lane')).toBeNull();
   }
 }

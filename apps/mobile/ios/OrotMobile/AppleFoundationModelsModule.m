@@ -14,6 +14,9 @@ RCT_EXTERN_METHOD(generateEncounterPage : (NSDictionary *)payload requestId : (N
                           RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(startStream : (NSDictionary *)payload requestId : (NSString *)requestId)
 RCT_EXTERN_METHOD(cancel : (NSString *)requestId)
+RCT_EXTERN_METHOD(retireToolCallback : (NSString *)requestId callId : (NSString *)
+                      callId resolver : (RCTPromiseResolveBlock)
+                          resolve rejecter : (RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(countTokens : (NSArray *)pieces resolver : (RCTPromiseResolveBlock)
                       resolve rejecter : (RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(getImageInputSupport : (NSString *)route resolver : (RCTPromiseResolveBlock)
@@ -24,6 +27,7 @@ RCT_EXTERN_METHOD(analyzeImages : (NSDictionary *)payload requestId : (NSString 
 @end
 
 @interface RCT_EXTERN_MODULE (OrotProviderDiagnostics, NSObject)
+RCT_EXTERN_METHOD(reportPromptCache : (NSNumber *)read creation : (NSNumber *)creation)
 RCT_EXTERN_METHOD(report : (NSString *)feature stage : (NSString *)stage outcome : (NSString *)
                       outcome)
 RCT_EXTERN_METHOD(reportRecentAttempt : (NSString *)stage outcome : (NSString *)

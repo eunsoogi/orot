@@ -77,16 +77,16 @@ export function EvidenceSourceDetailScreen({
       readColdSource,
       attempt,
     });
+  const unavailable = state.status === 'unavailable';
   const quarantined =
-    state.status === 'unavailable' &&
-    state.reason === 'unverifiable_legacy_period';
+    unavailable && state.reason === 'unverifiable_legacy_period';
   const retryLabel = quarantined
     ? t('aiFeatures.source.regenerateResearch')
     : t('appointments.retry');
   const recover = () =>
     quarantined ? onBack() : setAttempt(value => value + 1);
   const hasDock = useNavigationRouteActions(
-    state.status === 'unavailable'
+    unavailable
       ? [
           {
             id: 'retry-source',
@@ -114,10 +114,16 @@ export function EvidenceSourceDetailScreen({
     state.status === 'available'
       ? presentEvidenceSourceForDisplay(state.document)
       : [];
+  const heading = (
+    <EvidenceSourceHeading page={pageHeading} onLayout={onHeaderLayout} />
+  );
+  const pageLane = pageHeading && Boolean(navigationRouteKey) && !sheet;
   return (
     <EvidenceRouteScrollView
       routeKey={navigationRouteKey}
       localSheet={sheet}
+      heading={pageLane ? (sourceStack.length ? null : heading) : undefined}
+      lendHeading={hasDock && unavailable}
       style={styles.screen}
       contentContainerStyle={
         sheet
@@ -150,10 +156,7 @@ export function EvidenceSourceDetailScreen({
             />
           ) : (
             <>
-              <EvidenceSourceHeading
-                page={pageHeading}
-                onLayout={onHeaderLayout}
-              />
+              {(!pageLane || sourceStack.length > 0) && heading}
               <Text style={styles.subtitle}>
                 {t('sourceDisplay.citedRecords')}
               </Text>
@@ -186,7 +189,7 @@ export function EvidenceSourceDetailScreen({
               {t('aiFeatures.source.changed')}
             </Text>
           ) : null}
-          {state.status === 'unavailable' ? (
+          {unavailable ? (
             <View>
               <Text
                 accessibilityRole="alert"

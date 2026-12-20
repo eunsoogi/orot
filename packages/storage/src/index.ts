@@ -20,7 +20,12 @@ export type { DatabaseFileState, RandomByteSource, SecureKeyStore } from './key'
 export { initializeOpenedEncryptedStorage, openEncryptedStorage } from './open';
 export { prepareOpenedEncryptedDatabase } from './prepareOpenedEncryptedDatabase';
 export type { OpenEncryptedStorageOptions } from './open';
-export { findExactRecordingTime, listRecentSourcePage } from './recentSourcePage';
+export {
+  findExactRecordingTime,
+  listRecentSourcePage,
+  readMedicalDocumentCatalogPage,
+  readMedicalDocumentCatalogSource,
+} from './recentSourcePage';
 export type { RecentSourceCursor, RecentSourceRow } from './recentSourcePage';
 export { createRecordRepository } from './repository';
 export {
@@ -165,7 +170,12 @@ export {
 } from './visitPreparation';
 export * from './mealRecords';
 export { readMealDay } from './mealDayRead';
-export { countMealsInPeriod, readMealPeriod, type PeriodMeal } from './mealPeriod';
+export {
+  countMealsInPeriod,
+  readMealPeriod,
+  readMealCitationFacts,
+  type PeriodMeal,
+} from './mealPeriod';
 export * from './mealPhotoRecords';
 export * from './mealDeletion';
 export * from './mealPhotoExclusions';

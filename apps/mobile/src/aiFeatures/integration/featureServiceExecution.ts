@@ -117,6 +117,11 @@ export function executionOptions(input: {
   readonly medicalExplanation?: boolean;
   readonly consentPurpose:
     'symptom_summary' | 'disease_hypotheses' | 'record_conversation';
+  /** A period-bound feature limits every tool read to this range. */
+  readonly timeRange?: {
+    readonly fromInclusive: string;
+    readonly toExclusive: string;
+  };
 }) {
   const generatedArtifacts = input.tools.some(
     tool => tool.sourceKind === 'generated_artifact',
@@ -141,6 +146,7 @@ export function executionOptions(input: {
           ...(generatedArtifacts ? (['generated_artifact'] as const) : []),
           ...(input.external ? (['external_medical'] as const) : []),
         ],
+        ...(input.timeRange ? { timeRange: input.timeRange } : {}),
       },
       // Both local and literature tools need time for retrieval plus a cited answer.
       budget:

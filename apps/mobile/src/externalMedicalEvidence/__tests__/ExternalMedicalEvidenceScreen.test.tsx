@@ -100,20 +100,17 @@ test('requires query consent and presents provenance and dates', async () => {
     appColors.text,
   );
   expect(queryInput.props.placeholderTextColor).toBe(appColors.secondary);
-  expect(StyleSheet.flatten(queryInput.props.style)).toMatchObject({
-    backgroundColor: appColors.surface,
-    color: appColors.text,
-  });
+  const field = () => screen.getByTestId('external-evidence-query-field');
+  expect(queryInput).toHaveStyle({ color: appColors.text });
+  expect(field()).toHaveStyle({ backgroundColor: appColors.surface });
+  expect(StyleSheet.flatten(field().props.style).borderWidth).toBeUndefined();
+  expect(queryInput).toHaveProp('maxLength', 240);
   await fireEvent(queryInput, 'focus');
-  expect(StyleSheet.flatten(queryInput.props.style)).toMatchObject({
-    borderColor: appColors.primaryText,
-    borderWidth: 2,
-  });
+  expect(screen.getByTestId('external-evidence-query')).toBe(queryInput);
+  expect(field()).toHaveStyle({ backgroundColor: appColors.primarySoft });
+  expect(StyleSheet.flatten(field().props.style).borderWidth).toBeUndefined();
   await fireEvent(queryInput, 'blur');
-  expect(StyleSheet.flatten(queryInput.props.style)).toMatchObject({
-    borderColor: 'transparent',
-    borderWidth: 2,
-  });
+  expect(field()).toHaveStyle({ backgroundColor: appColors.surface });
   await fireEvent.changeText(queryInput, 'sleep and blood pressure');
   expect(screen.getByTestId('external-evidence-search')).not.toBeDisabled();
   expect(service.search).not.toHaveBeenCalled();

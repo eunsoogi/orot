@@ -1,3 +1,4 @@
+import { syntheticHealthPatternTools } from '../testSupport/healthPatternToolsFixture';
 import { AppState, DeviceEventEmitter } from 'react-native';
 import { installOverviewNativeSceneFixture } from '../../../routes/overview/testSupport/overviewNativeSceneFixture';
 import type { SqlDatabase } from '@orot/storage';
@@ -27,6 +28,7 @@ test('the stock owner distinguishes native protection loss from an ordinary AppS
   const capability = createOwnedHealthPatternRoute({
     selectedAi,
     consent: { authorize: async () => 'authorized' },
+    tools: syntheticHealthPatternTools(),
   });
   const store = createConversationSessions();
   const retire = jest.fn();

@@ -10,7 +10,10 @@ import {
   readIsolatedOverview,
   isCurrentLocalAgentMemoryDatabase,
 } from '../../storage/secureDatabase';
-import { independentReadMutation } from '../../storage/protectedReadEpoch';
+import { guardedNativeDatabase } from '../../storage/protectedReadEpoch';
+import { bindOverviewReadContinuity } from '../../storage/overviewReadContinuity';
+import { notifyLocalDataCleared } from '../../storage/localDataClearEvents';
+import { openMigratedMemoryDatabase } from '../../../test-support/withMigratedDatabase';
 import OverviewRoute from '../OverviewRoute';
 import {
   createStartupOverviewHandoff,
@@ -29,12 +32,12 @@ test.each([
   'native-lock-aba',
   'protected-lock',
   'different-zone',
-  'writer-change',
+  'unrelated-write',
   'selection-change',
-  'writer-replaced',
+  'writer-replaced-after-clear',
   'missing-native-proof',
 ] as const)(
-  'independently restarts interrupted workout only with exact ordinary chart continuity: %s',
+  'preserves ordinary chart continuity across an interrupted workout: %s',
   async outcome => {
     const lane = await setup();
     const originalPhase = AppState.currentState;
@@ -55,7 +58,10 @@ test.each([
     lane.queryWorkoutPeriodHeartRate.mockImplementationOnce(async request => {
       enterWorkout();
       await workoutHeld;
-      return nativeResult(request);
+      const result = await nativeResult(request);
+      return outcome === 'writer-replaced-after-clear'
+        ? { ...result, mean: 169 }
+        : result;
     });
     const resolved = new Intl.DateTimeFormat().resolvedOptions();
     let timeZone = resolved.timeZone;
@@ -72,32 +78,35 @@ test.each([
         : { encounterProtectedDataGeneration: async () => generation },
     );
     const owner = await openLocalAgentMemoryDatabase();
-    // Writer-only continuity: the same owner with no write since the read.
-    const acquire = () => {
-      const stamp = independentReadMutation(owner);
-      return async () =>
-        jest.mocked(isCurrentLocalAgentMemoryDatabase)(owner) &&
-        independentReadMutation(owner) === stamp;
-    };
+    let replacement:
+      Awaited<ReturnType<typeof openMigratedMemoryDatabase>> | undefined;
     confirm.mockImplementation(async (_when, _signal, publish) => {
       const first = confirm.mock.calls.length === 1;
-      const proof = acquire();
-      publish(
+      const readOwner = await openLocalAgentMemoryDatabase();
+      const ownerIsCurrent = () => isCurrentLocalAgentMemoryDatabase(readOwner);
+      const continuity = bindOverviewReadContinuity(
         {
-          selection:
-            !first && outcome === 'selection-change'
-              ? ['sleep', 'steps']
-              : ['sleep', 'heartRate'],
-          chart: {
-            metrics: {
-              heartRate: metric('heartRate', first ? 74 : 78),
-              sleep: metric('sleep', 410),
-            },
-            quantityTruncated: false,
-          },
+          owner: readOwner,
+          ownerIsCurrent,
+          protectedChart: true,
+          publish,
         },
-        proof,
+        async () => ownerIsCurrent(),
       );
+      if (!(await continuity.confirm())) return 'discarded';
+      continuity.publish({
+        selection:
+          !first && outcome === 'selection-change'
+            ? ['sleep', 'steps']
+            : ['sleep', 'heartRate'],
+        chart: {
+          metrics: {
+            heartRate: metric('heartRate', first ? 74 : 78),
+            sleep: metric('sleep', 410),
+          },
+          quantityTruncated: false,
+        },
+      });
       return 'published';
     });
     const startup =
@@ -147,10 +156,32 @@ test.each([
         expect(screen.getByText('74 BPM')).toBeVisible();
         await act(() => lane.restoreProtection());
       }
-      if (outcome === 'writer-replaced') lane.replaceOwner();
+      if (outcome === 'writer-replaced-after-clear') {
+        replacement = await openMigratedMemoryDatabase();
+        const next = guardedNativeDatabase(replacement.database);
+        lane.replaceOwner();
+        jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue(next);
+        jest
+          .mocked(isCurrentLocalAgentMemoryDatabase)
+          .mockImplementation(candidate => candidate === next);
+        lane.queryWorkoutPeriodHeartRate.mockImplementationOnce(
+          async request => {
+            expect(request.workouts).toEqual([]);
+            return {
+              status: 'emptyVisible',
+              workoutCohortPolicy: 'exact-visible-native-cohort',
+            };
+          },
+        );
+        await act(() => notifyLocalDataCleared());
+        expect(screen.queryByText('74 BPM')).toBeNull();
+        expect(confirm).toHaveBeenCalledTimes(1);
+      }
       if (outcome === 'selection-change')
-        await saveOverviewMetricSelection(lane.repository, ['sleep', 'steps']);
-      if (outcome === 'writer-change')
+        await act(() =>
+          saveOverviewMetricSelection(lane.repository, ['sleep', 'steps']),
+        );
+      if (outcome === 'unrelated-write')
         await owner.execute(
           'UPDATE health_observations SET ingested_at = ingested_at',
         );
@@ -158,15 +189,20 @@ test.each([
         app.move('active');
         lane.transition('active');
       });
+      if (outcome === 'writer-replaced-after-clear') {
+        expect(screen.queryByText('169 BPM')).toBeNull();
+        expect(screen.queryByText('120 BPM')).toBeNull();
+      }
       await act(async () => releaseWorkout());
-      // A lock notification or a changed/missing native generation keeps the
-      // displayed chart; only a real write, owner, zone or selection change rereads.
+      // Lock and irrelevant writes retain the chart. A committed data clear,
+      // different civil window, or explicit selection change retires it.
       const retained = [
         'unchanged',
         'adopted-unchanged',
         'native-lock-aba',
         'protected-lock',
         'missing-native-proof',
+        'unrelated-write',
       ].includes(outcome);
       if (retained) {
         await waitFor(() => expect(screen.getByText('120 BPM')).toBeVisible());
@@ -178,6 +214,15 @@ test.each([
       } else {
         expect(await screen.findByText('78 BPM')).toBeVisible();
         expect(screen.queryByText('74 BPM')).toBeNull();
+        if (outcome === 'writer-replaced-after-clear') {
+          expect(screen.queryByText('169 BPM')).toBeNull();
+          expect(screen.queryByText('120 BPM')).toBeNull();
+          expect(
+            lane.queryWorkoutPeriodHeartRate.mock.calls.map(
+              ([request]) => request.workouts.length,
+            ),
+          ).toEqual([2, 0]);
+        }
       }
       expect(screen.getByTestId('overview-recent-change-sleep')).toBeVisible();
       expect(confirm).toHaveBeenCalledTimes(retained ? 1 : 2);
@@ -188,6 +233,7 @@ test.each([
       restoreExecution();
       app.restore();
       AppState.currentState = originalPhase;
+      await replacement?.close();
       await lane.close();
     }
   },

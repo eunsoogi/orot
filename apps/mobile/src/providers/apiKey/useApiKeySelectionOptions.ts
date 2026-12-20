@@ -13,7 +13,7 @@ import {
 export interface ApiKeyCatalogControls {
   readonly refreshing: boolean;
   readonly states?: Readonly<Record<string, ApiKeyCatalogState>>;
-  refresh(): void;
+  refresh(providerId?: string): void;
 }
 
 /** Loads connected API-key catalogs for the selection screen and reloads them when the
@@ -34,6 +34,7 @@ export function useApiKeySelectionOptions(
   const [refreshing, setRefreshing] = useState(false);
   // A manual refresh keeps the current rows so the header that started it stays put.
   const keepRows = useRef(false);
+  const manualProvider = useRef<string | undefined>(undefined);
   useEffect(() => {
     const storeFor = dependencies?.storeFor ?? apiKeyCredentialStore;
     const unsubscribe = (dependencies?.providers ?? apiKeyProviders).map(
@@ -49,8 +50,14 @@ export function useApiKeySelectionOptions(
       setStates(undefined);
     }
     keepRows.current = false;
+    const explicitRefreshProvider = manualProvider.current;
+    manualProvider.current = undefined;
     setRefreshing(true);
-    loadApiKeySelectionOptions({ ...dependencies, signal: controller.signal })
+    loadApiKeySelectionOptions({
+      ...dependencies,
+      explicitRefreshProvider,
+      signal: controller.signal,
+    })
       .then(loaded => {
         if (controller.signal.aborted) return;
         setOptions(loaded.options);
@@ -62,8 +69,9 @@ export function useApiKeySelectionOptions(
       });
     return () => controller.abort();
   }, [refreshKey, revision, requested, dependencies]);
-  const refresh = useCallback(() => {
+  const refresh = useCallback((providerId?: string) => {
     keepRows.current = true;
+    manualProvider.current = providerId;
     setRequested(value => value + 1);
   }, []);
   return { options, refreshing, states, refresh };

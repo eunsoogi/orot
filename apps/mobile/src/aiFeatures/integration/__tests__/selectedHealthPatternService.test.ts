@@ -1,3 +1,4 @@
+import { modelWireWithoutSelectedPeriod } from '../testSupport/healthPatternToolsFixture';
 import { selectedPatternServiceFixture as fixture } from '../testSupport/selectedPatternServiceFixture';
 
 test.each([false, true])(
@@ -28,7 +29,10 @@ test.each([false, true])(
     if (result.status !== 'ready')
       throw new Error('Missing synthetic app-computed result');
     expect(result.references).toHaveLength(16);
-    const sent = JSON.stringify(f.generate.mock.calls);
+    const sent = modelWireWithoutSelectedPeriod(
+      f.generate.mock.calls,
+      f.window,
+    );
     expect(sent).not.toContain('private-synthetic-id');
     expect(sent).not.toContain('Raw synthetic note');
     expect(sent).not.toContain('2035-01-');

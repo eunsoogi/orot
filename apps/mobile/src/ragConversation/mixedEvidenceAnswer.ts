@@ -1,26 +1,44 @@
-import type { EvidenceItem } from '@orot/agent-runtime';
+import type { TaskResponderInput } from '@orot/agent-runtime';
 import { t } from '../i18n';
 import { renderLocalClaims } from './localEvidenceClaims';
 import { renderLiteratureAnswer } from './literatureStatistics';
-import { requestsLiteratureExplanation } from './literatureIntent';
+import {
+  optionalPossibilityLiteratureRequest,
+  requestsLiteratureExplanation,
+} from './literatureIntent';
+import { isObject } from './taskHistory';
 
 /** Compose only independently validated source material; a comparison needs its own evidence. */
 export function renderMixedEvidenceAnswer(
   value: Record<string, unknown>,
-  items: readonly EvidenceItem[],
-  request: string,
+  input: Pick<TaskResponderInput, 'context' | 'evidence' | 'request'>,
 ) {
+  const {
+    context,
+    evidence: { items },
+    request,
+  } = input;
   const local =
     'localClaims' in value
       ? renderLocalClaims(value.localClaims, items)
       : undefined;
-  const literature =
-    'literature' in value
-      ? renderLiteratureAnswer(value.literature, items)
-      : undefined;
+  // The owned report may include an empty optional list. Only that exact
+  // absence is equivalent to omission; a supplied claim must still bind.
+  const emptyOptionalLiterature =
+    value.answerKind === 'grounded' &&
+    Array.isArray(value.literature) &&
+    value.literature.length === 0 &&
+    isObject(context) &&
+    context.explicitPossibilityChoice === true &&
+    !context.photoAttachment &&
+    optionalPossibilityLiteratureRequest(request, context.intent);
+  const hasLiterature = 'literature' in value && !emptyOptionalLiterature;
+  const literature = hasLiterature
+    ? renderLiteratureAnswer(value.literature, items)
+    : undefined;
   if (
     ('localClaims' in value && !local) ||
-    ('literature' in value && !literature) ||
+    (hasLiterature && !literature) ||
     (!local && !literature)
   )
     return undefined;

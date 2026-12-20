@@ -2,6 +2,7 @@ import {
   dailyReportFocusHeading,
   dailyReportMainClaims,
 } from './dailyReportFocus';
+import { dailyMealNutritionDisplayOnly } from './dailyReportMealNutrition';
 import { dailyReportCoverageMeaning } from './dailyReportCoverageMeaning';
 import {
   sourceLabel,
@@ -53,6 +54,7 @@ export function dailyReportPresentation(
   saved: Extract<DailyReportLookup, { status: 'saved' }>,
   /** Display-only: receives each shown section's stored sources, in order. */
   collect?: (sources: readonly Source[]) => void,
+  scope: 'local-display' | 'conversation-text' = 'local-display',
 ): ConversationReport {
   const coverage = dailyReportVisibleSourceErrors(saved);
   const sections: ConversationReport['sections'][number][] = [];
@@ -83,12 +85,18 @@ export function dailyReportPresentation(
     saved.report.supportedContext,
     saved.report.focusedPresentation,
   );
-  for (const [index, claim] of primary.entries()) {
+  // The answer is also prompt history and a generated-artifact source.
+  // The owned section receipt displays these local paragraphs separately.
+  const visible =
+    scope === 'local-display'
+      ? primary
+      : primary.filter(claim => !dailyMealNutritionDisplayOnly(claim));
+  for (const [index, claim] of visible.entries()) {
     if (
-      (claim.focus && claim.focus !== primary[index - 1]?.focus) ||
+      (claim.focus && claim.focus !== visible[index - 1]?.focus) ||
       (!claim.focus &&
         claim.section &&
-        claim.section !== primary[index - 1]?.section)
+        claim.section !== visible[index - 1]?.section)
     ) {
       // A gap names what the records cannot yet judge, so it reads as a list.
       add(heading, claims, { sources, list: focus === 'gap' });
@@ -131,11 +139,19 @@ export function dailyReportPresentation(
   };
 }
 
+/** Conversation and tool payloads cannot include local-only display claims. */
+export function dailyReportConversationPresentation(
+  saved: Extract<DailyReportLookup, { status: 'saved' }>,
+) {
+  return dailyReportPresentation(saved, undefined, 'conversation-text');
+}
+
 /** Keep the existing text contract for persisted chat answers. */
 export function conversationDailyReportText(
   saved: Extract<DailyReportLookup, { status: 'saved' }>,
 ) {
-  const { title, introduction, sections } = dailyReportPresentation(saved);
+  const { title, introduction, sections } =
+    dailyReportConversationPresentation(saved);
   return [
     `# ${title}`,
     introduction,

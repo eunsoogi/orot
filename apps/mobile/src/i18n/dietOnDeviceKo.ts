@@ -18,8 +18,6 @@ export const dietOnDeviceKo = {
   'diet.analysis.photosAnalyzingOnDevice': '사진 {count}장 분석 중',
   'diet.analysis.photosFirstThreeOnDevice':
     '사진 {count}장 중 앞의 3장 분석 중',
-  'settings.dietMenuAuto.infoOnDevice':
-    '새 식사를 등록하면 저장한 사진(식사당 최대 3장)을 기기 안의 Apple Intelligence가 분석해 메뉴 이름을 자동으로 채워요. 사진은 이 iPhone 밖으로 나가지 않아요.',
   'settings.dietMenuAuto.pendingOnDevice':
     '다음 등록 때 기기 안 분석 동의를 확인해요.',
   'settings.dietMenuAuto.offOnDevice':

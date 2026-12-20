@@ -8,8 +8,9 @@ final class NavigationGeometryView: UIView {
     }
 
     private var lastSnapshotData: Data?
-    private var hasHinge = false
-
+    private var hasHinge: Bool?
+    private var hingeProbe: UIInteraction?
+    private var windowObservationID: String?
     private let keyboard: NavigationDockedKeyboard
 
     /// Observe public hinge identity and the actual mounted controls, without inspecting route contents.
@@ -19,11 +20,6 @@ final class NavigationGeometryView: UIView {
         keyboard.changed = { [weak self] in self?.publishGeometryIfNeeded() }
         if #available(iOS 27.1, *) {
             registerForTraitChanges(UITraitCollection.systemTraitsAffectingVerticalBarEdge, action: #selector(setNeedsLayout))
-            addInteraction(UIHingeInteraction { [weak self] _, update in
-                guard let self else { return }
-                hasHinge = update.hinge != nil
-                publishGeometryIfNeeded()
-            })
         }
     }
 
@@ -60,11 +56,38 @@ final class NavigationGeometryView: UIView {
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
+        let nextWindowID = window.map { NavigationSurfaceGeometry.windowObservationID(in: $0) }
+        if let windowObservationID, windowObservationID != nextWindowID {
+            onGeometryChange?(["windowDetached": windowObservationID])
+        }
+        windowObservationID = nextWindowID
         lastSnapshotData = nil
+        observeHingeInWindow()
         keyboard.attach(to: window)
         setNeedsUpdateConstraints()
         setNeedsLayout()
         publishGeometryIfNeeded()
+    }
+
+    private func observeHingeInWindow() {
+        guard #available(iOS 27.1, *) else { return }
+        let oldProbe = hingeProbe
+        hingeProbe = nil
+        hasHinge = nil
+        if let oldProbe {
+            removeInteraction(oldProbe)
+        }
+        guard let window else {
+            return
+        }
+        let probe = UIHingeInteraction { [weak self, weak window] interaction, update in
+            guard let self, let window, self.window === window,
+                  hingeProbe === interaction, interaction.view === self else { return }
+            hasHinge = update.hinge != nil
+            publishGeometryIfNeeded()
+        }
+        hingeProbe = probe
+        addInteraction(probe)
     }
 
     override func safeAreaInsetsDidChange() {
@@ -89,7 +112,6 @@ final class NavigationGeometryView: UIView {
         else {
             return
         }
-
         let snapshot = geometryPayload(in: window)
         guard JSONSerialization.isValidJSONObject(snapshot),
               let data = try? JSONSerialization.data(
@@ -100,7 +122,6 @@ final class NavigationGeometryView: UIView {
         else {
             return
         }
-
         lastSnapshotData = data
         onGeometryChange(snapshot)
     }
@@ -123,7 +144,6 @@ final class NavigationGeometryView: UIView {
         }
 
         var payload: [String: Any] = [
-            "hasHinge": hasHinge,
             // Keep the physical window domain distinct from a nested or safe-area-contracted sensor.
             "windowBounds": rectPayload(window.bounds),
             "viewportBounds": rectPayload(convert(bounds, to: window)),
@@ -131,10 +151,20 @@ final class NavigationGeometryView: UIView {
             "reservedRegionsSupported": reservedRegionsSupported,
             "reservedRegions": reservedRegionEntries,
         ]
-        if let frame = keyboard.frame(in: window) {
+        payload["windowObservationID"] = windowObservationID.map { $0 as Any }
+        if reservedRegionsSupported {
+            if let hasHinge {
+                payload["hasHinge"] = hasHinge
+            } else {
+                payload["hingeObservationPending"] = true
+            }
+        }
+        let sameWindowKeyboard = keyboard.frame(in: window)
+        if let frame = sameWindowKeyboard {
             payload["dockedKeyboardFrame"] = rectPayload(frame)
         }
-        if let mounted = NavigationSurfaceGeometry.mountedFrame(in: window) {
+        if let mounted = NavigationSurfaceGeometry.mountedFrame(in: window, dockedKeyboard: sameWindowKeyboard) {
+            payload["attachedRailReceipt"] = NavigationSurfaceGeometry.attachedRailReceipt(in: window)
             payload["navigationFrame"] = rectPayload(mounted.frame)
             payload["navigationSide"] = mounted.side
             if mounted.side != "bottom" {

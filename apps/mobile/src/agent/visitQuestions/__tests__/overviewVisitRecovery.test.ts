@@ -1,3 +1,6 @@
+import { createOverviewVisitRecovery } from '../overviewVisitRecovery';
+import type { visitQuestionPromptFor } from '../compactVisitQuestionPrompt';
+import type { ConversationToolEvent } from '@orot/agent-runtime';
 import { runVisitQuestionWorkflow } from '../workflow';
 import { suggestionOutput } from '../testSupport/responseCorrectionFixtures';
 import {
@@ -90,3 +93,77 @@ test.each([false, true])(
     else expect(result.status).toBe('no_evidence');
   },
 );
+
+test.each([
+  'no event',
+  'missing receipt',
+  'wrong tool',
+  'failed',
+  'cancelled',
+  'canonical adapter',
+  'ordinary chat',
+] as const)('generic local ranked-empty is not admitted for %s', mode => {
+  const recovery = createOverviewVisitRecovery(
+    {
+      directOverview: mode !== 'ordinary chat',
+      prepared: {
+        overviewHealthContextTool:
+          mode === 'canonical adapter'
+            ? {
+                id: 'local-health-context',
+                sourceKind: 'personal_record',
+                execution: 'local_read_only',
+                description: 'synthetic',
+                inputSchema: {},
+                parseInput: () => undefined,
+                search: jest.fn(),
+              }
+            : undefined,
+      },
+    },
+    false,
+  );
+  const value = {
+    status: 'needs_clarification',
+    message: '합성 진료 질문',
+  } as const;
+  const valid = { status: 'valid', value } as const;
+  const task = recovery.task({
+    validateResult: () => valid,
+  } as unknown as ReturnType<typeof visitQuestionPromptFor>);
+  task.validateResult(value, {
+    evidence: {
+      items: [],
+      conflicts: [],
+      coverage: [
+        {
+          sourceKind: 'personal_record',
+          returnedCount: 0,
+          gaps: [],
+          truncated: false,
+        },
+      ],
+    },
+  } as unknown as Parameters<typeof task.validateResult>[1]);
+  const event: ConversationToolEvent = {
+    version: 1,
+    operationRunId: 'synthetic-owner',
+    callId: 'synthetic-read',
+    order: 0,
+    toolName:
+      mode === 'wrong tool'
+        ? 'local-health-context'
+        : 'visit-question-personal-record-search',
+    status: 'completed',
+    inputSummary: { sourceKind: 'personal_record' },
+    sources: [],
+    ...(mode === 'missing receipt'
+      ? {}
+      : { resultSummary: { referenceCount: 0 } }),
+  };
+  const observe = recovery.observe(jest.fn());
+  if (mode !== 'no event') observe(event);
+  if (mode === 'failed' || mode === 'cancelled')
+    observe({ ...event, status: mode });
+  expect(recovery.empty(value)).toBeUndefined();
+});

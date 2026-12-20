@@ -10,6 +10,10 @@ import { formatDateTime } from '../../i18n';
 import type { ConversationScreenProps } from '../ConversationScreenProps';
 import { openSource } from '../testSupport/openConversationReferencePicker';
 import { ConversationScreen } from '../ConversationScreen';
+import {
+  expectGeneratedMaterialAttachment,
+  expectRecordingAttachment,
+} from '../testSupport/expectComposerAttachment';
 const mockRecheck = jest.fn(async () => true);
 let mockSupported = false;
 const mockRead = jest.fn();
@@ -100,13 +104,8 @@ it('opens both protected lists on one draft and blocks unsupported material send
       expect(summary).toContain(':' + seconds);
       expect(within(rows[index]!).getByText(summary)).toBeTruthy();
       await fireEvent.press(rows[index]!);
-      expect(screen.getByText('진료 질문 ' + summary)).toBeTruthy();
-      expect(
-        screen.getByRole('button', {
-          name: '선택한 생성 자료 제거, 진료 질문 ' + summary,
-        }),
-      ).toBeTruthy();
-      expect(await screen.findByText(/생성 자료는 아직 전송/)).toBeTruthy();
+      expectGeneratedMaterialAttachment('진료 질문', summary);
+      expect(screen.queryByText(/생성 자료는 아직 전송/)).toBeNull();
       expect(send).not.toHaveBeenCalled();
       await fireEvent.press(screen.getByTestId('rag-conversation-send'));
       expect(mockRecheck).toHaveBeenCalledTimes(index + 1);
@@ -121,7 +120,6 @@ it('opens both protected lists on one draft and blocks unsupported material send
     await view.unmount();
   }
 });
-
 it('passes the exact selection to the stock sender only after a send tap', async () => {
   mockSupported = true;
   const send = jest.fn(async () => ({ status: 'unavailable' as const }));
@@ -135,7 +133,10 @@ it('passes the exact selection to the stock sender only after a send tap', async
     await fireEvent.press(
       (await screen.findAllByRole('button', { name: /^진료 질문/ }))[1]!,
     );
-    expect(await screen.findByText(/처리할 모델과 수신자/)).toBeTruthy();
+    expect(
+      await screen.findByTestId('conversation-material-selection'),
+    ).toBeVisible();
+    expect(screen.queryByText(/처리할 모델과 수신자/)).toBeNull();
     expect(send).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByTestId('rag-conversation-send'));
     expect(send).toHaveBeenCalledTimes(1);
@@ -209,8 +210,7 @@ it.each([1, 2, 3])(
       expect(within(row).getByText(visibleDate)).toBeTruthy();
       expect(within(row).getByText('길이 확인 불가')).toBeTruthy();
       await fireEvent.press(row);
-      expect(screen.getByLabelText(name)).toBeTruthy();
-      expect(screen.getByText(name)).toBeTruthy();
+      expectRecordingAttachment(name);
       expect(send).not.toHaveBeenCalled();
       await fireEvent.press(screen.getByTestId('rag-conversation-send'));
       expect(alert.mock.calls[0]?.[0]).toContain(name);

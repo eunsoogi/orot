@@ -19,6 +19,7 @@ import {
 import { createEncounterReviewService } from '../service';
 import { EncounterReviewController } from '../controller';
 import type { ReviewDiagnostics } from '../diagnostics';
+import { ownedSqliteFixtureDatabase } from '../../storage/testSupport/nativeTransactionOwnershipFixture';
 
 jest.mock('../../agent/polyfills', () => ({}));
 jest.mock('../../agent/execution/consentFingerprint', () => ({
@@ -36,15 +37,23 @@ export const consent = {
 };
 
 /** Only native module access is replaced; production service, graph and SQLite transactions execute unchanged. */
-export function sqliteReviewFixture() {
+export function sqliteReviewFixture(ownedTransactions = false) {
   let directory: string;
   let handle: ReturnType<typeof openSqliteTestDatabase>;
+  let writer: typeof handle.database | undefined;
   const database = () => handle.database;
-  const repository = () => createRecordRepository(handle.database);
+  // Long explicit Save needs the same transaction capability as the canonical owner.
+  const repository = () =>
+    createRecordRepository(
+      ownedTransactions
+        ? (writer ??= ownedSqliteFixtureDatabase(database()))
+        : database(),
+    );
   const openSecondConnection = () =>
     openSqliteTestDatabase(join(directory, 'records.sqlite'));
   const reopen = () => {
     handle.close();
+    writer = undefined;
     handle = openSecondConnection();
   };
   const controllerFor = (
@@ -88,6 +97,7 @@ export function sqliteReviewFixture() {
   };
   beforeEach(async () => {
     directory = mkdtempSync(join(tmpdir(), 'orot-review-'));
+    writer = undefined;
     handle = openSecondConnection();
     await prepareBorrowedDatabase(handle.database);
     jest.mocked(openLocalStorage).mockImplementation(async () => repository());

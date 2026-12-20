@@ -1,4 +1,3 @@
-import type { ComponentRef, ReactNode } from 'react';
 import {
   createContext,
   useCallback,
@@ -7,6 +6,8 @@ import {
   useMemo,
   useRef,
   useState,
+  type ComponentRef,
+  type ReactNode,
 } from 'react';
 import {
   RefreshControl,
@@ -19,6 +20,7 @@ import {
   NavigationRouteRefreshContext,
   useNavigationRouteRefreshHost,
 } from './navigationRouteRefresh';
+import { NavigationRouteFloatingHeaderHost } from './NavigationRouteFloatingHeader';
 import { useNavigationContentInset } from './useNavigationContentInset';
 import { useNavigationEdgeVerticalScroll } from './navigationEdgeScroll';
 import {
@@ -26,7 +28,14 @@ import {
   type RouteScrollViewport,
 } from './navigationRouteScrollViewport';
 
+import type { createRouteDragScroll } from './createRouteDragScroll';
+import { useRouteScrollSuspension } from './useRouteScrollSuspension';
+
 interface NavigationRouteScrollPosition {
+  readonly beginDragScroll: () =>
+    | { release: () => void; edge: ReturnType<typeof createRouteDragScroll> }
+    | undefined;
+  readonly readOffset: () => number;
   readonly preserve: () => void;
   readonly restore: () => void;
   readonly scrollToTop: () => void;
@@ -41,17 +50,14 @@ interface NavigationRouteScrollPosition {
 const NavigationRouteScrollPositionContext =
   createContext<NavigationRouteScrollPosition | null>(null);
 
-/** Returns scroll preservation for content that temporarily replaces a long route list. */
 export function useNavigationRouteScrollPosition() {
   return useContext(NavigationRouteScrollPositionContext);
 }
 
-/** Gives a live descendant gesture a temporary lock on this route's scroll host. */
 export function useNavigationRouteScrollSuspension() {
   return useNavigationRouteScrollPosition()?.suspendScroll;
 }
 
-/** Lets route content fill its viewport and scroll behind the shared glass actions. */
 export function NavigationRouteScrollView({
   children,
   pullToRefresh = false,
@@ -71,23 +77,6 @@ export function NavigationRouteScrollView({
   });
   const scrollViewRef = useRef<ComponentRef<typeof ScrollView> | null>(null);
   const [scrollEnabled, setScrollEnabled] = useState(true);
-  const scrollHolds = useRef(new Set<symbol>());
-  const suspendScroll = useCallback(() => {
-    const hold = Symbol();
-    scrollHolds.current.add(hold);
-    // Block native pan at grant, rather than waiting for React to commit.
-    scrollViewRef.current
-      ?.getNativeScrollRef()
-      ?.setNativeProps({ scrollEnabled: false });
-    setScrollEnabled(false);
-    return () => {
-      if (!scrollHolds.current.delete(hold) || scrollHolds.current.size) return;
-      scrollViewRef.current
-        ?.getNativeScrollRef()
-        ?.setNativeProps({ scrollEnabled: true });
-      setScrollEnabled(true);
-    };
-  }, []);
   const viewportListeners = useRef(new Set<() => void>());
   const observeViewportScroll = useCallback((listener: () => void) => {
     viewportListeners.current.add(listener);
@@ -159,8 +148,16 @@ export function NavigationRouteScrollView({
         : null,
     [],
   );
+  const { suspendScroll, beginDragScroll } = useRouteScrollSuspension(
+    scrollViewRef,
+    setScrollEnabled,
+    readViewport,
+    mounted,
+  );
   const position = useMemo(
     () => ({
+      beginDragScroll,
+      readOffset: () => currentOffset.current,
       preserve,
       restore,
       scrollToTop,
@@ -170,6 +167,7 @@ export function NavigationRouteScrollView({
       observeViewportScroll,
     }),
     [
+      beginDragScroll,
       preserve,
       restore,
       scrollToTop,
@@ -186,7 +184,6 @@ export function NavigationRouteScrollView({
     },
     [updateViewport],
   );
-
   useEffect(() => {
     mounted.current = true;
     const frames = capturedFrames.current;
@@ -196,8 +193,7 @@ export function NavigationRouteScrollView({
         cancelAnimationFrame(restoreFrame.current);
         restoreFrame.current = null;
       }
-      // Foreground recovery can queue a captured offset immediately before
-      // unmount. The route owns those frames as well as regular restoration.
+      // Unmount retires any queued foreground capture and restore.
       frames.forEach(frame => cancelAnimationFrame(frame));
       frames.clear();
     };
@@ -208,36 +204,38 @@ export function NavigationRouteScrollView({
       <NavigationRouteRefreshContext.Provider
         value={pullToRefresh ? refresh.register : null}
       >
-        <ScrollView
-          ref={scrollViewRef}
-          automaticallyAdjustKeyboardInsets
-          {...edge.indicatorProps}
-          contentContainerStyle={[
-            styles.content,
-            navigationInset,
-            ownedBottomGap !== undefined && { paddingBottom: ownedBottomGap },
-            edge.contentStyle,
-          ]}
-          keyboardShouldPersistTaps="handled"
-          onScroll={updateCurrentOffset}
-          onScrollBeginDrag={noteTouch}
-          onTouchStart={noteTouch}
-          refreshControl={
-            pullToRefresh ? (
-              <RefreshControl
-                testID="navigation-route-refresh"
-                refreshing={refresh.refreshing}
-                onRefresh={refresh.onRefresh}
-              />
-            ) : undefined
-          }
-          scrollEnabled={scrollEnabled}
-          scrollEventThrottle={16}
-          style={[styles.fill, edge.scrollViewStyle]}
-          testID={testID}
-        >
-          {children}
-        </ScrollView>
+        <NavigationRouteFloatingHeaderHost scroll={position}>
+          <ScrollView
+            ref={scrollViewRef}
+            automaticallyAdjustKeyboardInsets
+            {...edge.indicatorProps}
+            contentContainerStyle={[
+              styles.content,
+              navigationInset,
+              ownedBottomGap !== undefined && { paddingBottom: ownedBottomGap },
+              edge.contentStyle,
+            ]}
+            keyboardShouldPersistTaps="handled"
+            onScroll={updateCurrentOffset}
+            onScrollBeginDrag={noteTouch}
+            onTouchStart={noteTouch}
+            refreshControl={
+              pullToRefresh ? (
+                <RefreshControl
+                  testID="navigation-route-refresh"
+                  refreshing={refresh.refreshing}
+                  onRefresh={refresh.onRefresh}
+                />
+              ) : undefined
+            }
+            scrollEnabled={scrollEnabled}
+            scrollEventThrottle={16}
+            style={[styles.fill, edge.scrollViewStyle]}
+            testID={testID}
+          >
+            {children}
+          </ScrollView>
+        </NavigationRouteFloatingHeaderHost>
       </NavigationRouteRefreshContext.Provider>
     </NavigationRouteScrollPositionContext.Provider>
   );

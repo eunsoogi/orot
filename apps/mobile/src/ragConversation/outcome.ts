@@ -13,12 +13,15 @@ export type RagConversationFailureKind =
   | 'provider_authentication'
   | 'provider_rate_limited'
   | 'provider_configuration'
+  | 'provider_catalog_refresh_required'
   | 'provider_refused'
   | 'provider_unavailable'
+  | 'apple_model_not_ready'
   | 'provider_internal'
   | 'provider_answer_stalled'
   | 'provider_context_limit'
   | 'provider_response_malformed'
+  | 'provider_output_length'
   | 'required_evidence_tool_missing'
   | 'consent_required'
   | 'cancelled'
@@ -43,12 +46,17 @@ export type CommittedConversationCitations = {
 };
 
 export type RagConversationOutcome =
-  | { readonly status: 'no_evidence' }
+  | {
+      readonly status: 'no_evidence';
+      readonly visitEmptyScope?: 'recent_local_health';
+    }
   | {
       readonly status: 'answer';
       readonly answer: string;
       /** Issued by protected storage only after the exact generated original commits. */
       readonly committedPossibilityOriginal?: true;
+      /** The transaction accepted a reply, not a requested report. */
+      readonly possibilityConversationOnly?: true;
       readonly committedOverviewPossibilityOriginal?: true;
       readonly committedRecordingCitations?: CommittedConversationCitations;
       readonly proactiveMemory?: true;
@@ -79,6 +87,13 @@ export type RagConversationOutcome =
   | {
       readonly status: 'insufficient';
       readonly guidance?: 'visit_goal' | 'recording_selector';
+      readonly visitNoSupportedTopic?: never;
+    }
+  | {
+      /** Exact terminal Home-button read found no useful topic, not no records. */
+      readonly status: 'insufficient';
+      readonly visitNoSupportedTopic: true;
+      readonly guidance?: never;
     }
   | {
       readonly status: 'failure';
@@ -118,14 +133,19 @@ export function providerFailureKind(
     case 'unsupported_input':
     case 'duplicate_provider':
       return 'provider_configuration';
+    case 'provider_catalog_refresh_required':
+      return code;
     case 'safety_refusal':
       return 'provider_refused';
     case 'response_stalled':
       return 'provider_answer_stalled';
     case 'required_tool_missing':
       return 'required_evidence_tool_missing';
+    case 'output_length_limit':
+      return 'provider_output_length';
     case 'malformed_response':
       return 'provider_response_malformed';
+    case 'report_context_limit':
     case 'context_limit':
       return surface === 'report'
         ? 'provider_context_limit'

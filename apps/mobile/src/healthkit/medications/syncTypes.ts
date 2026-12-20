@@ -2,6 +2,7 @@ import type { MeasureHealthSyncOperation } from '../syncTimingDiagnostic';
 import type { RecordRepository } from '@orot/storage';
 import type { HealthKitNativeModule } from '../types';
 import { healthKitSampleChangesCheckpointKey } from '../sampleChangesCheckpoint';
+import type { MedicationDoseRecoveryOwner } from './doseAnchorRecovery';
 
 // A full definition query is required before the importer can consider deletions.
 export const MEDICATION_DEFINITION_LIMIT = 0;
@@ -47,6 +48,8 @@ export interface MedicationSyncOptions {
   readonly now: () => string;
   /** Explicit re-import replays history in bounded pages; background refresh keeps the saved anchor. */
   readonly refreshDoseHistory?: boolean;
+  /** Optional authority for a fresh replay after a native inner-anchor rejection. */
+  readonly doseRecoveryOwner?: MedicationDoseRecoveryOwner;
   /** Set only by the explicit Settings setup after the user selected medication records. */
   readonly rememberForAutoSync?: boolean;
 }

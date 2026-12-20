@@ -1,8 +1,10 @@
+import { minimumConversationComposerInputHeight } from './conversationComposerLayout';
 import { useContext, useEffect, useState } from 'react';
-import { TextInput, useWindowDimensions, View } from 'react-native';
+import { type TextInput, useWindowDimensions, View } from 'react-native';
 import { t } from '../i18n';
 import { appColors } from '../layout/appColors';
 import { AppText as Text } from '../layout/AppText';
+import { PillTextEditingInput } from '../layout/PillTextInput';
 import { OverviewComposerCompactPlaceholder } from './ConversationOverviewContent';
 import { styles } from './ConversationScreen.styles';
 
@@ -30,7 +32,7 @@ export function ConversationComposerInput({
   const { fontScale, height } = useWindowDimensions();
   const textScale = Math.max(1, fontScale);
   // Native text scales its line but not its insets; reserve a full scaled line.
-  const minimumHeight = Math.max(44, Math.ceil(22 * textScale + 22));
+  const minimumHeight = minimumConversationComposerInputHeight(textScale);
   // Reserve the optional tray and keep at least one scaled line of input.
   const maximumHeight = Math.max(
     minimumHeight,
@@ -65,8 +67,8 @@ export function ConversationComposerInput({
       >
         {placeholder}
       </Text>
-      <TextInput
-        ref={inputRef}
+      <PillTextEditingInput
+        inputRef={inputRef}
         accessibilityLabel={accessibilityLabel}
         // Keep the keyboard available so users can draft while a response runs.
         editable

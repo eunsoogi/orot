@@ -1,10 +1,17 @@
+import { MEAL_LIMITS } from '@orot/domain';
 import type { NutritionReferenceFood } from '../nutritionReference/nutritionReferenceSearch';
-import { mealProductKey } from './mealMenuCatalogLabel';
+import {
+  ambiguousProductBrand,
+  mealProductKey,
+  productLabelHintSeparator,
+} from './mealMenuCatalogLabel';
 
 type Snack = {
   readonly family: string;
   readonly variant: string;
   readonly explicit: boolean;
+  /** An input category repeated after the identified package name, not a flavor. */
+  readonly repeatedCategory?: true;
 };
 
 const potatoChip = /^(포테도치|포테토치|포테도칩|포테토칩)/u;
@@ -23,7 +30,7 @@ const removeCompany = (value: string) =>
     value.normalize('NFKC').replace(/\(주\)|주식회사|유한회사/gu, ''),
   );
 
-function snackName(name: string, aliases = true): Snack | undefined {
+export function snackName(name: string, aliases = true): Snack | undefined {
   const key = mealProductKey(name).replace(/^농심/u, '');
   const prefix = /^(.+?)새우깡$/u.exec(key)?.[1];
   if (prefix)
@@ -41,18 +48,100 @@ function snackName(name: string, aliases = true): Snack | undefined {
     family,
     variant: normalizeVariant(family, suffix),
     explicit: suffix.length > 0,
+    ...(aliases && isSnackCategory(family, suffix)
+      ? { repeatedCategory: true }
+      : {}),
   };
+}
+
+/** Match a complete known category, never a substring of an unfamiliar flavor. */
+export function isSnackCategory(family: string, text: string) {
+  return (
+    (family === '포테토칩' && text === '감자칩') ||
+    (family === '새우깡' && text === '새우과자')
+  );
 }
 
 /** Only same-package maker/product-kind annotations are not flavors.
  * Keep any unfamiliar remainder whole, including flavored chip descriptors. */
 function corroboratingSnackQualifier(family: string, qualifier: string) {
   const descriptor = qualifier.replace(/^농심/u, '');
-  return (
-    descriptor === '' ||
-    (family === '포테토칩' && descriptor === '감자칩') ||
-    (family === '새우깡' && descriptor === '새우과자')
+  return descriptor === '' || isSnackCategory(family, descriptor);
+}
+
+function categoryHint(name: string, brand?: string) {
+  return brand ? name + productLabelHintSeparator + brand : name;
+}
+
+/** Preserve local-only variant evidence before admitting a repeated category. */
+export function snackCategoryCatalogHint(
+  name: string,
+  brand: string | undefined,
+  parts: readonly string[],
+): string | undefined {
+  const snack = snackName(name);
+  if (!snack?.repeatedCategory || parts.length === 0) return;
+  const variants = new Map<string, string>();
+  for (const part of parts) {
+    const key = mealProductKey(part);
+    if (
+      corroboratingSnackQualifier(snack.family, key) ||
+      (brand && key === mealProductKey(brand))
+    )
+      continue;
+    if (!/^[\p{L}][\p{L}\p{N} ]{0,20}$/u.test(part))
+      return categoryHint(name, ambiguousProductBrand);
+    variants.set(normalizeVariant(snack.family, key), part);
+  }
+  if (variants.size > 1) return categoryHint(name, ambiguousProductBrand);
+  const variant = variants.values().next().value;
+  const result = categoryHint(variant ? name + ' ' + variant : name, brand);
+  return result.length <= MEAL_LIMITS.menuNameLength
+    ? result
+    : categoryHint(name, ambiguousProductBrand);
+}
+
+/** A repeated detection must not discard a flavor or forget conflicting labels. */
+export function mergeRepeatedMenuCatalogHint(
+  earlier: string,
+  previous: string | undefined,
+  current: string,
+  next: string | undefined,
+): string | undefined {
+  const snack = snackName(earlier);
+  if (!previous && !next) return;
+  const [oldName = earlier, oldBrand] =
+    previous?.split(productLabelHintSeparator) ?? [];
+  const [newName = current, newBrand] =
+    next?.split(productLabelHintSeparator) ?? [];
+  if (!snack?.repeatedCategory) {
+    if (!newBrand) return;
+    const agreed =
+      !oldBrand || mealProductKey(oldBrand) === mealProductKey(newBrand);
+    return categoryHint(earlier, agreed ? newBrand : ambiguousProductBrand);
+  }
+  const oldVariant = oldName.slice(earlier.length).trim();
+  const newVariant = newName.slice(current.length).trim();
+  if (
+    oldBrand === ambiguousProductBrand ||
+    newBrand === ambiguousProductBrand ||
+    (oldBrand &&
+      newBrand &&
+      mealProductKey(oldBrand) !== mealProductKey(newBrand)) ||
+    (oldVariant &&
+      newVariant &&
+      normalizeVariant(snack.family, mealProductKey(oldVariant)) !==
+        normalizeVariant(snack.family, mealProductKey(newVariant)))
+  )
+    return categoryHint(earlier, ambiguousProductBrand);
+  const variant = oldVariant || newVariant;
+  const result = categoryHint(
+    variant ? earlier + ' ' + variant : earlier,
+    oldBrand ?? newBrand,
   );
+  return result.length <= MEAL_LIMITS.menuNameLength
+    ? result
+    : categoryHint(earlier, ambiguousProductBrand);
 }
 
 function matchesSnackBrand(brand: string, family: string) {
@@ -73,10 +162,18 @@ export function mealSnackCatalogQuery(
   const base = snackName(name);
   if (!base) return;
   const detailed = snackName(requested);
-  const variant =
-    detailed?.family === base.family &&
-    !base.explicit &&
-    !corroboratingSnackQualifier(base.family, detailed.variant)
+  const qualifiedCategory =
+    base.repeatedCategory && requested.startsWith(name + ' ')
+      ? normalizeVariant(
+          base.family,
+          mealProductKey(requested.slice(name.length)),
+        )
+      : '';
+  const variant = base.repeatedCategory
+    ? qualifiedCategory
+    : detailed?.family === base.family &&
+        !base.explicit &&
+        !corroboratingSnackQualifier(base.family, detailed.variant)
       ? detailed.variant
       : base.variant;
   if (
@@ -136,8 +233,4 @@ export function isGenericPackagedSnack(name: string) {
   return /^(?:콘|옥수수|감자|고구마|곡물|쌀|현미|크림|초코|새우|치즈)?(?:스낵|스넥|과자|칩|비스킷|크래커|팝콘|젤리|사탕)$/u.test(
     mealProductKey(name),
   );
-}
-
-export function packagedCatalogManufacturer(food: NutritionReferenceFood) {
-  return removeCompany(food.manufacturer ?? '');
 }

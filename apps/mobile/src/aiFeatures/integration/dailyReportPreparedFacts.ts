@@ -1,3 +1,6 @@
+import { ANALYSIS_CONTEXT_TOKENS } from '@orot/agent-runtime';
+import { dailyNativeContextWindow } from './dailyReportContextBudget';
+import type { SelectedAiResolution } from './provider';
 import { dailyReportSleepContext } from './dailyReportSleepContext';
 import { dailyReportGuidance } from './dailyReportGuidance';
 import { dailyReportActions } from './dailyReportActions';
@@ -9,7 +12,8 @@ import {
   incomparableDailyReportIndexes,
 } from './dailyReportFacts';
 import { dailyReportSensorFacts } from './dailyReportSensorFacts';
-import { dailyReportProviderFacts } from './dailyReportProjection';
+import { dailyReportProviderProjection } from './dailyReportProjection';
+import { hasCompleteDailyObservationProjection } from './dailyReportReadPolicy';
 import type { prepareReportCalendar } from './dailyReportSystemCalendar';
 import type {
   DailyReportRunInput,
@@ -17,18 +21,26 @@ import type {
 } from './dailyReportTypes';
 import type { DailyReportCalendarWindow } from '../../healthEvidence/healthContext/dailyReportWindow';
 
+type DailyFactsScope = {
+  input: DailyReportRunInput;
+  request: DailyReportServiceRequest;
+  calendar: { context: DailyReportCalendarWindow };
+  external: Awaited<ReturnType<typeof prepareReportCalendar>> | undefined;
+};
+
 /** Combine local facts and minimal plan facts while retaining separate source coverage. */
 export async function prepareDailyReportFacts(
-  input: DailyReportRunInput,
-  request: DailyReportServiceRequest,
-  calendar: { context: DailyReportCalendarWindow },
+  { input, request, calendar, external }: DailyFactsScope,
   snapshot: Awaited<
     ReturnType<
       NonNullable<DailyReportRunInput['data']['readDailyReportSnapshot']>
     >
   >,
-  external?: Awaited<ReturnType<typeof prepareReportCalendar>>,
+  selected: Extract<SelectedAiResolution, { status: 'ready' }>,
 ) {
+  const proveProjection =
+    !!input.openNativeDailyDocumentOwner &&
+    dailyNativeContextWindow(selected) === ANALYSIS_CONTEXT_TOKENS;
   const conflicts = conflictingDailyReportIndexes(snapshot.values);
   const incomparable = incomparableDailyReportIndexes(snapshot.values);
   const sources = snapshot.sourceSnapshot.records.slice(
@@ -127,7 +139,7 @@ export async function prepareDailyReportFacts(
     ...sleepFacts,
     ...guidance,
   ];
-  const providerFacts = await dailyReportProviderFacts(
+  const providerFacts = await dailyReportProviderProjection(
     input.data,
     [
       ...snapshot.values,
@@ -136,6 +148,8 @@ export async function prepareDailyReportFacts(
     ],
     facts,
     request.signal,
+    undefined,
+    proveProjection,
   );
   return {
     required,
@@ -144,8 +158,19 @@ export async function prepareDailyReportFacts(
     facts,
     baselineFacts,
     sleepFacts,
-    providerFacts: providerFacts.map((fact, index) => ({
-      ...fact,
+    completeProjectedIndexes: proveProjection
+      ? local.facts.flatMap((fact, index) =>
+          hasCompleteDailyObservationProjection(
+            providerFacts[index]!,
+            local.sourceIndexes[index]!.length,
+            fact.sensorSummary?.sampleCount,
+          )
+            ? [index]
+            : [],
+        )
+      : [],
+    providerFacts: providerFacts.map(({ text }, index) => ({
+      text,
       role:
         index >= facts.length - guidance.length
           ? ('guidance' as const)

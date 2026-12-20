@@ -1,4 +1,5 @@
 import { createContext } from 'react';
+import type { RetainedRailActivation } from './NavigationWindowActionAttachment';
 import { appSpacing } from '../layout/appSpacing';
 import { rootTabItems } from './rootTabs';
 import {
@@ -8,10 +9,10 @@ import {
 } from './navigationGeometry';
 import { resolveNavigationSystemSide } from './navigationSystemSide';
 import {
-  hasNavigationDuoGeometry,
+  canResolveNavigationDuoRail,
   navigationDuoDivisions,
+  observedNavigationSide,
 } from './navigationDuoGeometry';
-
 export const NAVIGATION_ROOT_RAIL_WIDTH = 48;
 export const NAVIGATION_ROOT_RAIL_GUTTER = 12;
 /** Compact decoration only; native safe areas and occlusions remain fully reserved. */
@@ -23,7 +24,6 @@ export const NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT = 48;
 export const NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING = appSpacing.md;
 export const NAVIGATION_ROOT_BACK_GROUP_HEIGHT =
   NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT + 4;
-
 /** Checks a fixed native control stack against its measured usable vertical segment. */
 export function fitsNavigationRailSegment(
   availableHeight: number,
@@ -43,7 +43,6 @@ export function fitsNavigationRailSegment(
     availableHeight - topInset - bottomInset >= requiredControlHeight
   );
 }
-
 export function fitsNavigationRootRail(
   availableHeight: number,
   topInset: number,
@@ -60,18 +59,21 @@ export function fitsNavigationRootRail(
       (hasContextualBack ? NAVIGATION_ROOT_BACK_GROUP_HEIGHT : 0),
   );
 }
-
 export interface BottomNavigationRootLayout {
   readonly placement: 'bottom';
   readonly reservedRightWidth: 0;
 }
-
 export interface RightNavigationRootLayout {
   readonly placement: 'right';
   readonly reservedRightWidth: number;
   readonly contentWidth: number;
   /** Legacy placement discriminator stays stable; side identifies the observed system edge. */
   readonly railSide?: 'left' | 'right';
+  /** Measured in the currently attached native window; capacity never revokes ownership. */
+  readonly physicalRail?: true;
+  readonly retainedRailActivation?: RetainedRailActivation;
+  /** The exact unresolved reading in an active, still-attached viewport. */
+  readonly heldModalPresenter?: NavigationGeometrySnapshot;
   readonly reservedLeftWidth?: number;
   readonly railWidth?: number;
   readonly windowHeight: number;
@@ -81,19 +83,15 @@ export interface RightNavigationRootLayout {
   /** Keeps route content clear of the system edge without treating the rail as bottom flow. */
   readonly systemBottomInset: number;
 }
-
 export type NavigationRootLayout =
   BottomNavigationRootLayout | RightNavigationRootLayout;
-
 export const BOTTOM_NAVIGATION_ROOT_LAYOUT: BottomNavigationRootLayout = {
   placement: 'bottom',
   reservedRightWidth: 0,
 };
-
 export const NavigationRootLayoutContext = createContext<NavigationRootLayout>(
   BOTTOM_NAVIGATION_ROOT_LAYOUT,
 );
-
 /** Native control width and the system edge define one lane; callers clip it to their own viewport. */
 export function navigationSideLane(
   geometry: NavigationGeometrySnapshot,
@@ -106,16 +104,16 @@ export function navigationSideLane(
   );
   return { width, laneWidth, edgeInset: (laneWidth - width) / 2 };
 }
-
 /** Resolves controls and content in window coordinates, consuming each native edge once. */
 export function resolveNavigationRootLayout(
   geometry: NavigationGeometrySnapshot | null,
   compact = false,
+  observedAttachedSide?: 'left' | 'right',
 ): NavigationRootLayout {
   if (
     !geometry ||
     navigationSystemTopBarBottom(geometry) !== null ||
-    !hasNavigationDuoGeometry(geometry)
+    !canResolveNavigationDuoRail(geometry)
   )
     return BOTTOM_NAVIGATION_ROOT_LAYOUT;
   const window = geometry.windowBounds;
@@ -123,13 +121,12 @@ export function resolveNavigationRootLayout(
   const windowRight = window.x + window.width;
   const windowBottom = window.y + window.height;
   const divisions = navigationDuoDivisions(geometry);
-  const side = resolveNavigationSystemSide(geometry, divisions);
-  const {
-    width,
-    laneWidth,
-    edgeInset: centeredInset,
-  } = navigationSideLane(geometry, side);
-  // Inspect the selected edge in window coordinates without expanding the content reservation.
+  const side =
+    (window.width < window.height
+      ? observedNavigationSide(geometry)
+      : undefined) ?? resolveNavigationSystemSide(geometry, divisions);
+  const lane = navigationSideLane(geometry, side);
+  const { width, laneWidth, edgeInset: centeredInset } = lane;
   const laneStart = side === 'left' ? window.x : windowRight - laneWidth;
   const laneEnd = laneStart + laneWidth;
   const measuredEdgeReservation = geometry.reservedRegions.some(
@@ -188,7 +185,6 @@ export function resolveNavigationRootLayout(
   const contentWidth = Math.max(0, contentRight - contentLeft);
   if (contentWidth < NAVIGATION_MINIMUM_COLUMN_WIDTH)
     return BOTTOM_NAVIGATION_ROOT_LAYOUT;
-
   // Active seams still need a readable content region opposite the controls. Inactive frames never carve panels.
   if (
     divisions.some(
@@ -209,15 +205,18 @@ export function resolveNavigationRootLayout(
     viewportBounds: window,
     safeAreaInsets: { ...geometry.safeAreaInsets, left: 0, right: 0 },
   });
+  const physicalRail =
+    observedAttachedSide === side && observedNavigationSide(geometry) === side;
   const segment = railGeometry?.usableRegions
     .filter(
       region =>
         region.x <= railLeft + 0.5 &&
         region.x + region.width >= railRight - 0.5 &&
-        region.height >=
-          NAVIGATION_ROOT_RAIL_HEIGHT -
-            (compact ? 54 : 0) +
-            2 * NAVIGATION_RAIL_VERTICAL_GAP,
+        (physicalRail ||
+          region.height >=
+            NAVIGATION_ROOT_RAIL_HEIGHT -
+              (compact ? 54 : 0) +
+              2 * NAVIGATION_RAIL_VERTICAL_GAP),
     )
     .sort(
       (first, second) => second.height - first.height || first.y - second.y,
@@ -229,6 +228,7 @@ export function resolveNavigationRootLayout(
   const usableBottom = geometry.safeAreaFrame.y + geometry.safeAreaFrame.height;
   return {
     placement: 'right',
+    ...(physicalRail ? { physicalRail: true } : {}),
     ...(side === 'left'
       ? {
           railSide: side,

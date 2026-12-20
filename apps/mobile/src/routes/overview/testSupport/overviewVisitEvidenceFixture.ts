@@ -9,6 +9,8 @@ import {
   selectedOption,
 } from '../../../agent/visitQuestions/testSupport/workflowFixtures';
 
+const canonicalPrefetch = 'overview-visit-health-period';
+
 const clarification = JSON.stringify({
   type: 'result',
   value: {
@@ -31,28 +33,35 @@ const lookup = JSON.stringify({
 export const question =
   '수면 중 깨어나는 변화는 다음 진료에서 어떻게 설명할까요?';
 
-export function overviewVisitProvider() {
+export function overviewVisitProvider(positiveSeed: boolean, remote: boolean) {
   const { provider, requests } = makeProvider([
-    lookup,
+    ...(positiveSeed ? [] : [lookup]),
     clarification,
-    suggestionOutput(question),
+    // The stock button binds the already-validated question sources, not a model copy.
+    suggestionOutput(question, positiveSeed ? [] : undefined),
   ]);
-  const { selection, option } = selectedOption(provider, 'on-device');
+  const { selection, option } = selectedOption(
+    provider,
+    remote ? 'selected-context-remote' : 'on-device',
+  );
   return { provider, requests, selection, option };
 }
 
-/** Seam for the unavailable host-native opener; captures actual read attempts
- * without replacing the Visit graph, save route, or SQLite source registry. */
+/** Observe ordinary and canonical reads without replacing the Visit graph,
+ * save route or SQLite registry. Fail the accepted read, not its prefetch. */
 export function installOverviewVisitEvidenceContext(
   f: Awaited<ReturnType<typeof visitHealthFixture>>,
-  failRead: boolean,
+  failCheckedRead: boolean,
 ) {
   const row = f.prepared.appointment;
   const tool = f.prepared.healthContextTool!;
-  const read = jest.fn((request: Parameters<typeof tool.search>[0]) =>
-    failRead
-      ? Promise.reject(new Error('Synthetic local database read failed'))
-      : tool.search(request),
+  const ownerTool = f.prepared.overviewHealthContextTool!;
+  const ordinaryRead = jest.fn(tool.search);
+  const canonicalRead = jest.fn(
+    (request: Parameters<typeof ownerTool.search>[0]) =>
+      failCheckedRead && request.operationKey !== canonicalPrefetch
+        ? Promise.reject(new Error('Synthetic local database read failed'))
+        : ownerTool.search(request),
   );
   type Source = Extract<
     Awaited<ReturnType<typeof prepareUpcomingVisitQuestionContext>>,
@@ -60,7 +69,8 @@ export function installOverviewVisitEvidenceContext(
   >;
   const source: Source = {
     ...f.prepared,
-    healthContextTool: { ...tool, search: read },
+    healthContextTool: { ...tool, search: ordinaryRead },
+    overviewHealthContextTool: { ...ownerTool, search: canonicalRead },
     saveReviewedQuestions(
       questions,
       expectedSavedQuestions,
@@ -89,5 +99,26 @@ export function installOverviewVisitEvidenceContext(
       })),
     );
 
-  return read;
+  return async (
+    mode: 'populated' | 'empty' | 'remote generic empty' | 'read failed',
+  ) => {
+    if (mode === 'remote generic empty') {
+      expect(ordinaryRead).toHaveBeenCalledTimes(1);
+      expect(canonicalRead).not.toHaveBeenCalled();
+      return;
+    }
+    expect(ordinaryRead).not.toHaveBeenCalled();
+    expect(canonicalRead).toHaveBeenCalledTimes(mode === 'populated' ? 1 : 2);
+    expect(canonicalRead.mock.calls[0]?.[0].operationKey).toBe(
+      canonicalPrefetch,
+    );
+    if (mode !== 'populated')
+      expect(canonicalRead.mock.calls[1]?.[0].operationKey).not.toBe(
+        canonicalPrefetch,
+      );
+    if (failCheckedRead)
+      await expect(canonicalRead.mock.results[1]?.value).rejects.toThrow(
+        'Synthetic local database read failed',
+      );
+  };
 }

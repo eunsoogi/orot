@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
+import { useRetainedRootRailActivation } from './NavigationWindowActionAttachment';
 import { ActionSheetIOS, Platform, useWindowDimensions } from 'react-native';
 import { navigationText } from '../i18n/navigation';
 import { pageActionDescriptor } from './navigationActionDescriptor';
@@ -13,12 +14,12 @@ import { settleNavigationRequest } from './nativeNavigationActions';
 import * as menuObservation from './navigationTestObservation';
 import { navigationPageOverflowAction } from './navigationPageOverflowAction';
 import {
+  fittedPageRailRun,
   splitMeasuredPageActions,
   splitPageActions,
 } from './navigationPageActionLayout';
 import { useNavigationContentFrame } from './navigationContentFrame';
 import type { NavigationRouteAction } from './useNavigationPrimaryAction';
-
 /** One page-owned group shares the navigation overlay's measured clearance. */
 export function NavigationPageActionDock({
   actions,
@@ -31,6 +32,7 @@ export function NavigationPageActionDock({
   navigationActions = [],
   onRowMetrics,
   routeKey,
+  railAlignment,
   surface: Surface,
   surfaceProps,
 }: {
@@ -48,12 +50,14 @@ export function NavigationPageActionDock({
     height: number;
   }) => void;
   routeKey: string;
+  railAlignment?: 'start' | 'end';
   surface: NavigationSurface;
   surfaceProps: Partial<NavigationGlassSurfaceProps>;
 }) {
   const current = useRef({ actions, routeKey, disabled });
   current.current = { actions, routeKey, disabled };
   const alive = useRef(true);
+  const retainedRailActivation = useRetainedRootRailActivation();
   const sheetOpen = useRef(false);
   useLayoutEffect(() => {
     alive.current = true;
@@ -116,6 +120,7 @@ export function NavigationPageActionDock({
     const action = now.actions.find(item => item.id === id);
     if (
       !alive.current ||
+      retainedRailActivation?.current() === false ||
       now.routeKey !== routeKey ||
       now.disabled ||
       !action ||
@@ -189,11 +194,12 @@ export function NavigationPageActionDock({
   ]);
   // React page actions use the same dock allocation as the native surface.
   const side = surfaceProps.layoutMode;
+  const fitted = fittedPageRailRun(shown, surfaceProps, railAlignment);
   const railPosition =
     side === 'left' || side === 'right'
       ? {
-          top: surfaceProps.railTopInset,
-          bottom: surfaceProps.railBottomInset,
+          top: fitted.top,
+          bottom: fitted.bottom,
           ...(side === 'left'
             ? { left: surfaceProps.railRightInset }
             : { right: surfaceProps.railRightInset }),
@@ -204,6 +210,8 @@ export function NavigationPageActionDock({
   return (
     <Surface
       {...surfaceProps}
+      railTopInset={fitted.top}
+      railBottomInset={fitted.bottom}
       clearChrome
       actions={descriptors}
       isPageDock

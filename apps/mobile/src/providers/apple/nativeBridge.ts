@@ -39,13 +39,13 @@ interface NativeAppleModule {
   ): Promise<LanguageModelResponse>;
   startStream(request: AppleNativeRequest, requestId: string): void;
   cancel(requestId: string): void;
+  retireToolCallback?(requestId: string, callId: string): Promise<unknown>;
   getImageInputSupport?(route: AppleImageRoute): Promise<string>;
   analyzeImages?(request: AppleImageRequest, id: string): Promise<unknown>;
   countTokens?(pieces: readonly object[]): Promise<readonly number[]>;
 }
 /** Photo and token-count calls; each calling file owns its own admission. */
 export const appleFoundationModelsNative = () => nativeModule;
-
 interface NativeAppleEvent {
   readonly requestId: string;
   readonly packet: AppleNativeStreamPacket;
@@ -108,8 +108,10 @@ export const appleFoundationModelsNativeBridge: AppleFoundationModelsNativeBridg
       }
     },
     cancel: requestId => nativeModule?.cancel(requestId),
+    async retireToolCallback(requestId, callId) {
+      return nativeModule?.retireToolCallback?.(requestId, callId);
+    },
   };
-
 /** A distinct bridge binds every request to PCC; no network fallback changes consent. */
 export const applePrivateCloudComputeNativeBridge: AppleFoundationModelsNativeBridge =
   {
@@ -161,7 +163,6 @@ export const appleRecapNativeBridge: AppleFoundationModelsNativeBridge = {
   },
   cancel: requestId => appleFoundationModelsNativeBridge.cancel(requestId),
 };
-
 async function* createNativeStream(
   request: AppleNativeRequest,
   requestId: string,
@@ -212,7 +213,6 @@ async function* createNativeStream(
     if (!terminal) cancelGeneration();
   }
 }
-
 async function* singleError(
   error: unknown,
 ): AsyncIterable<AppleNativeStreamPacket> {
@@ -226,7 +226,6 @@ async function* singleError(
         : 'Apple model request is invalid.',
   };
 }
-
 function isPacket(value: unknown): value is AppleNativeStreamPacket {
   if (!value || typeof value !== 'object') return false;
   const packet = value as Record<string, unknown>;

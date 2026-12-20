@@ -76,8 +76,8 @@ func appleFoundationModelsNativeFailure(_ error: Error) -> NSError {
 }
 
 /// Share one closed failure without retaining SDK debug data or token counts.
-func appleContextLimitFailure() -> NSError {
-    appleFoundationModelsFailure("CONTEXT_LIMIT_EXCEEDED", "The selected Apple model context was exceeded.", nil)
+func appleContextLimitFailure(nativeWindowUnready: Bool = false) -> NSError {
+    appleFoundationModelsFailure("CONTEXT_LIMIT_EXCEEDED", "The selected Apple model context was exceeded.", nativeWindowUnready ? "modelNotReady" : nil)
 }
 
 #if canImport(FoundationModels) && !(OROT_TESTS && targetEnvironment(simulator))
@@ -153,6 +153,15 @@ func rejectApplePromise(_ reject: RCTPromiseRejectBlock, _ error: NSError) {
 }
 
 public extension AppleFoundationModelsModule {
+    /// The bridge exposes only a terminal acknowledgement for the original owned producer.
+    @objc(retireToolCallback:callId:resolver:rejecter:)
+    func retireToolCallback(_ requestId: String, callId: String,
+                            resolver resolve: @escaping RCTPromiseResolveBlock,
+                            rejecter _: @escaping RCTPromiseRejectBlock)
+    {
+        Task { await resolve(AppleNativeToolRegistry.shared.retireAndWait(requestId, callId: callId)) }
+    }
+
     /// Native counts for on-device packing. Any failure leaves JS on its estimate;
     /// the send-time check still certifies the request that is actually sent.
     @objc(countTokens:resolver:rejecter:)

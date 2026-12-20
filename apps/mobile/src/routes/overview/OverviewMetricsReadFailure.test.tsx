@@ -57,6 +57,7 @@ function read(
         }
       : {}),
     quantityTruncated: false,
+    workoutRead: { status: state === 'ready' ? 'empty' : 'reading' } as const,
     state,
     retry,
     save: jest.fn(),

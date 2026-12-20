@@ -1,9 +1,13 @@
+import { useContext } from 'react';
 import { useNavigationGeometry } from './NavigationGeometryProvider';
-import { hasNavigationDuoGeometry } from './navigationDuoGeometry';
+import { navigationPageActionPlacement } from './navigationDuoGeometry';
+import { NavigationRootLayoutContext } from './navigationRootLayout';
 
-/** Action ownership follows observed Duo capability, independently of the bar's current side. */
-export function useNavigationActionPlacement(): 'contextual' | 'header' {
-  return hasNavigationDuoGeometry(useNavigationGeometry())
-    ? 'contextual'
-    : 'header';
+/** Registered route actions float at the top unless a real side rail owns them. */
+export function useNavigationActionPlacement(
+  floatWithoutRail: Parameters<typeof navigationPageActionPlacement>[2] = 'all',
+): 'contextual' | 'header' {
+  const geometry = useNavigationGeometry();
+  const { placement } = useContext(NavigationRootLayoutContext);
+  return navigationPageActionPlacement(geometry, placement, floatWithoutRail);
 }

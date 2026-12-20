@@ -32,7 +32,7 @@ test.each([
     const f = openOpSqliteFileQueue();
     const nativeRejections: unknown[] = [];
     const completedRollbacks: string[] = [];
-    let blockedMetadataWrites = 0;
+    const metadataWrites: ('cursor' | 'status')[] = [];
     const owner = guardedNativeDatabase(
       f.database,
       undefined,
@@ -54,7 +54,13 @@ test.each([
       if (query === 'ROLLBACK;') completedRollbacks.push(query);
     });
     f.observeSubmit(query => {
-      if (query.includes('RETURNING 1 AS advanced')) blockedMetadataWrites++;
+      if (query.includes('RETURNING 1 AS advanced')) {
+        metadataWrites.push(
+          query.includes('healthkit:auto-sync:last-status')
+            ? 'status'
+            : 'cursor',
+        );
+      }
     });
     let reading: Promise<unknown> | undefined;
     let epoch: ReturnType<typeof acquireIndependentReadEpoch>;
@@ -151,7 +157,7 @@ test.each([
         expect(await awaitIndependentReadSettlementResult(owner, 1000)).toBe(
           'settled',
         );
-        expect(blockedMetadataWrites).toBe(2); // one cursor and one status, no replay
+        expect(metadataWrites).toEqual(['cursor', 'status', 'status']);
         releaseReader.release();
         await reading;
         expect(epoch?.current()).toBe(false);

@@ -1,3 +1,4 @@
+import { OPENAI_RESPONSES_PROVIDER_ID } from '../openAiResponses/openAiResponsesIdentity';
 import { APPLE_PROVIDER_ID } from '@orot/provider-apple';
 import { createConsentGeneration } from '../../agent/execution/consentGeneration';
 import { apiKeyProviderDescriptor } from '../apiKey/apiKeyProviderRegistry';
@@ -11,6 +12,7 @@ import type {
 
 export function remoteConversationModel(providerId: string) {
   return (
+    providerId === OPENAI_RESPONSES_PROVIDER_ID ||
     providerId.startsWith('chatgpt-plan:') ||
     apiKeyProviderDescriptor(providerId) !== undefined
   );

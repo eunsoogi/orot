@@ -1,14 +1,13 @@
 import { MEAL_LIMITS, type MealNutrientKey } from '@orot/domain';
-import { StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { t } from '../i18n';
 import { AppText } from '../layout/AppText';
 import { appSpacing } from '../layout/appSpacing';
 import { appTypography } from '../layout/appTypography';
-import { MealFoodInlineNumber } from './MealFoodInlineNumber';
-import { MealFoodUnitDial } from './MealFoodUnitDial';
+import { PillTextInput } from '../layout/PillTextInput';
+import { MealFoodAmountField } from './MealFoodAmountField';
 import { mealFoodUnitLabel } from './mealFoodDisplay';
 import type { MealFoodAmountUnit } from './mealFoodPortion';
-import { mealFoodStyles } from './mealFoodStyles';
 
 export function MealEntryNameField({
   value,
@@ -23,10 +22,10 @@ export function MealEntryNameField({
   return (
     <View style={styles.group}>
       <AppText style={appTypography.subheadStrong}>{label}</AppText>
-      <TextInput
+      <PillTextInput
         accessibilityLabel={label}
+        containerTestID="diet-food-entry-name-pill"
         editable={!disabled}
-        style={mealFoodStyles.input}
         value={value}
         onChangeText={onChange}
         maxLength={MEAL_LIMITS.menuNameLength}
@@ -53,28 +52,24 @@ export function MealEntryBasisField({
 }) {
   const label = t('diet.food.basis');
   return (
-    <View style={styles.group}>
+    <View style={styles.group} testID={testID}>
       <AppText style={appTypography.subheadStrong}>{label}</AppText>
-      <View style={styles.amount} testID={testID}>
-        <View style={styles.amountInput}>
-          <MealFoodInlineNumber
-            label={label}
-            value={quantity}
-            saving={disabled}
-            onChangeText={changeQuantity}
-          />
-        </View>
-        <MealFoodUnitDial
-          options={[
-            { value: 'portion', label: t('diet.food.unitServings') },
-            { value: 'g', label: mealFoodUnitLabel('g') },
-            { value: 'ml', label: mealFoodUnitLabel('ml') },
-          ]}
-          value={unit === 'servings' ? 'portion' : unit}
-          disabled={disabled}
-          onChange={next => changeUnit(next === 'portion' ? 'servings' : next)}
-        />
-      </View>
+      <MealFoodAmountField
+        label={label}
+        value={quantity}
+        amountDisabled={disabled}
+        onChangeText={changeQuantity}
+        unitOptions={[
+          { value: 'portion', label: t('diet.food.unitServings') },
+          { value: 'g', label: mealFoodUnitLabel('g') },
+          { value: 'ml', label: mealFoodUnitLabel('ml') },
+        ]}
+        unit={unit === 'servings' ? 'portion' : unit}
+        unitDisabled={disabled}
+        onUnitChange={next =>
+          changeUnit(next === 'portion' ? 'servings' : next)
+        }
+      />
     </View>
   );
 }
@@ -103,13 +98,9 @@ export function MealEntryNutrientFields({
             key={key}
             style={[styles.nutrient, fontScale >= 1.5 && styles.fullWidth]}
           >
-            <AppText style={appTypography.subhead}>{label}</AppText>
-            <TextInput
-              accessibilityLabel={label}
-              editable={!disabled}
-              keyboardType="decimal-pad"
-              maxLength={12}
-              style={mealFoodStyles.input}
+            <MealEntryNutrientInput
+              label={label}
+              disabled={disabled}
               value={values[key] ?? ''}
               onChangeText={text => onChange(key, text)}
             />
@@ -120,10 +111,35 @@ export function MealEntryNutrientFields({
   );
 }
 
+/** Keep numeric entry, limits and assistive labels shared with the saved-food form. */
+export function MealEntryNutrientInput({
+  label,
+  disabled,
+  value,
+  onChangeText,
+}: {
+  label: string;
+  disabled: boolean;
+  value: string;
+  onChangeText(value: string): void;
+}) {
+  return (
+    <>
+      <AppText style={appTypography.subhead}>{label}</AppText>
+      <PillTextInput
+        accessibilityLabel={label}
+        editable={!disabled}
+        keyboardType="decimal-pad"
+        maxLength={12}
+        value={value}
+        onChangeText={onChangeText}
+      />
+    </>
+  );
+}
+
 const styles = StyleSheet.create({
   group: { gap: appSpacing.sm },
-  amount: { flexDirection: 'row', alignItems: 'center', gap: appSpacing.sm },
-  amountInput: { flex: 1, minWidth: 0 },
   nutrients: { flexDirection: 'row', flexWrap: 'wrap', gap: appSpacing.sm },
   nutrient: { flexBasis: '45%', flexGrow: 1, gap: appSpacing.xs, minWidth: 0 },
   fullWidth: { flexBasis: '100%' },

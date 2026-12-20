@@ -13,7 +13,7 @@ import { createConversationArtifactStorage } from '../../storage/conversationArt
 import { createConversationSessionRetention } from '../conversationSessionRetention';
 import { Transcript } from '../testSupport/VerifiedStreamTranscript';
 import { createConversationSessions } from '../conversationSessions';
-import { providerFailureKind } from '../outcome';
+import { providerFailureKind, type RagConversationOutcome } from '../outcome';
 import { SeparatedConversationActivity } from '../ConversationWorkspaceContext';
 
 const question = 'Synthetic question';
@@ -134,8 +134,10 @@ test.each(
             // Simulate a producer resolving after the original request was stopped.
             return outcome;
           }
-          if (terminal === 'no_evidence' || terminal === 'insufficient')
-            return { status: terminal };
+          if (terminal === 'no_evidence')
+            return { status: 'no_evidence' } satisfies RagConversationOutcome;
+          if (terminal === 'insufficient')
+            return { status: 'insufficient' } satisfies RagConversationOutcome;
           const failures = {
             consent_revoked: 'consent_required',
             validation_failed: 'validation_failed',
