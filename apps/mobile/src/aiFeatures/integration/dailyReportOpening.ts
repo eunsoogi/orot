@@ -26,6 +26,7 @@ export async function generateDailyReportOpening(
     consent: reportConsent(input.consent, input.deadlineContext),
     signal: request.signal,
     diagnosticFeature: 'daily_report',
+    reportOutput: true,
     allowedScope: { sourceKinds: ['personal_record'] },
     consentScope: {
       purpose: 'daily_report',

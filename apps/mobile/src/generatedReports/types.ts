@@ -22,6 +22,7 @@ export interface GeneratedVisitQuestion {
   readonly questionText: string;
   readonly rationale: string;
   readonly priority: 'routine' | 'important';
+  readonly sourceLinks?: readonly SavedVisitSourceTarget[];
 }
 export interface GeneratedReportDetail {
   /** Exact saved report date, independent of whether the report has a source link. */
@@ -50,8 +51,12 @@ export interface GeneratedReportDetail {
   readonly warning?: string;
   /** Current imported documents a saved report does not reflect, with the reason; shown below the report. */
   readonly documentNotices?: readonly string[];
+  /** Distinct positive page coverage from an admitted saved Possibility artifact only. */
+  readonly documentPartialPageNotices?: readonly string[];
   readonly conversationSources?: {
     readonly target: GeneratedReportSourceTarget;
+    /** The app owns this report-level label; no claim links or new read authority. */
+    readonly consulted?: boolean;
     readonly citations: readonly import('../ragConversation/savedArchivedCitations').SavedArchivedCitation[];
   };
   /** Bound only to the exact rendered committed standalone possibility snapshot. */
@@ -66,8 +71,27 @@ export type GeneratedReportSourceTarget =
   | import('../ragConversation/useArchivedCitationOpen').ArchivedCitationTarget
   | StandaloneSummarySourceTarget;
 /** Only the existing archive selector's exact protected identity crosses the native stack. */
+export type SavedVisitSourceTarget = Readonly<{
+  turnId: string;
+  createdAt: string;
+  visitQuestion: {
+    readonly id: string;
+    readonly revision: string;
+    readonly version: string;
+  } & (
+    | { readonly spanId: string }
+    | { readonly savedPeriod: Readonly<{ id: string; revision: string }> }
+    | {
+        readonly savedConversation: Readonly<{
+          kind: 'meal_record';
+          id: string;
+          revision: string;
+        }>;
+      }
+  );
+}>;
 export interface GeneratedReportCitationSelection {
-  readonly target: GeneratedReportSourceTarget;
+  readonly target: GeneratedReportSourceTarget | SavedVisitSourceTarget;
   readonly ordinal: number;
 }
 export interface GeneratedReportReader {
@@ -75,6 +99,9 @@ export interface GeneratedReportReader {
   /** Optional for reader-only previews, which must never mint source actions. */
   readonly archivedSources?: ReturnType<
     typeof import('../aiFeatures/integration/archivedCitationService').createArchivedCitationService
+  >;
+  readonly savedVisitSource?: ReturnType<
+    typeof import('./savedVisitRecordsSource').createSavedVisitRecordsSource
   >;
   readonly standaloneSummarySources?: ReturnType<
     typeof import('./standaloneSummarySources').createStandaloneSummarySources

@@ -31,7 +31,7 @@ export async function loadLocalHealthKitAutoSyncSelection(): Promise<
 > {
   const { openLocalStorage } = await import('../storage/secureDatabase');
   const repository = await openLocalStorage();
-  return loadHealthKitAutoSyncSelection(repository);
+  return loadHealthKitAutoSyncSelection(repository, { requireKnown: true });
 }
 
 /** Reads only the last aggregate status and time for the Settings recovery view. */

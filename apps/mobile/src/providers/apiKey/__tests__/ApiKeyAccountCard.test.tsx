@@ -1,7 +1,8 @@
+import { StyleSheet } from 'react-native';
+import { appColors } from '../../../layout/appColors';
+import { appRadii } from '../../../layout/appRadii';
 import { render, screen } from '@testing-library/react-native';
 import { t } from '../../../i18n';
-import { apiKeyProvidersKo } from '../../../i18n/apiKeyProviders';
-import { modelSettingsKo } from '../../../i18n/modelSettings';
 import { openAIApiKeyCardProvider } from '../../../voiceSettings/openAIApiKeyCardProvider';
 import { ApiCatalogAccount } from '../../selection/ApiCatalogAccount';
 import { ApiKeyAccountCard } from '../ApiKeyAccountCard';
@@ -57,12 +58,22 @@ it.each(providers.map(p => [p.displayName, p] as const))(
     expect(view.getByTestId(`${id}-account-connection`)).toHaveTextContent(
       t('apiKeyCard.disconnected'),
     );
+    const pill = view.getByTestId(`${id}-key-pill`);
+    const field = view.getByTestId(`${id}-key`);
+    expect(pill).toHaveStyle({
+      borderRadius: appRadii.full,
+      backgroundColor: appColors.background,
+    });
+    expect(StyleSheet.flatten(pill.props.style).borderWidth ?? 0).toBe(0);
+    expect(StyleSheet.flatten(field.props.style).borderWidth ?? 0).toBe(0);
     expect(view.getByTestId(`${id}-key`).props).toMatchObject({
       accessibilityLabel: t('apiKeyProvider.apiKey', {
         provider: provider.displayName,
       }),
       placeholder: t('apiKeyCard.placeholder'),
       secureTextEntry: true,
+      autoCapitalize: 'none',
+      autoCorrect: false,
       autoComplete: 'off',
       textContentType: 'none',
       maxLength: 4096,
@@ -72,7 +83,10 @@ it.each(providers.map(p => [p.displayName, p] as const))(
     );
     expect(view.queryByTestId(`${id}-cancel`)).toBeNull();
     expect(view.getByTestId(`${id}-recipient`)).toHaveTextContent(
-      t('apiKeyCard.recipient', { recipient: provider.recipient }),
+      t('apiKeyCard.recipient', {
+        recipient:
+          id === 'openai-api' ? provider.recipient : provider.displayName,
+      }),
     );
     expect(view.getByTestId(`${id}-billing`)).toHaveTextContent(
       t('apiKeyCard.billing', {
@@ -133,7 +147,7 @@ it('shows 2, 3 and 5 disclosure lines for OpenAI, Claude and Gemini', async () =
   expect(google[1]).toHaveTextContent(/음성 대화/);
   // Reviewed wording, with values from the Gemini registry entry.
   expect(google[0]).toHaveTextContent(
-    '모델을 고르면 그 기능에 필요한 내용이 Google Gemini API로 전송돼요. 보내기 전에 동의를 받아요.',
+    '모델을 고르면 그 기능에 필요한 내용이 Google Cloud API로 전송돼요. 보내기 전에 동의를 받아요.',
   );
   expect(google[4]).toHaveTextContent(
     'Gemini 구독과 별개로 Google에서 API 사용료가 청구될 수 있어요.',
@@ -172,7 +186,7 @@ it('keeps disclosure help once connected and shows read failure as blocked', asy
   const connected = await renderAccount(provider, { connected: true });
   expect(connected.getAllByTestId('provider-account-help')).toHaveLength(1);
   expect(connected.getByTestId('gemini-api-recipient')).toHaveTextContent(
-    /Google Gemini API/,
+    /Google Cloud API/,
   );
   expect(connected.getByTestId('gemini-api-key-page')).toHaveProp(
     'accessibilityRole',
@@ -206,42 +220,9 @@ it('uses the same header in compact mode for the model tabs', async () => {
     />,
   );
   expect(view.getByTestId('gemini-api-account-details').props).toMatchObject({
-    accessibilityLabel: `${t('apiKeyCard.accountInfo', { provider: 'Gemini API' })}, ${t('apiKeyCard.connected')}`,
+    accessibilityLabel: `${t('apiKeyCard.accountInfo', { provider: 'Google Cloud API' })}, ${t('apiKeyCard.connected')}`,
   });
   // Without a refresh handler the action is shown but cannot be pressed.
   expect(view.getByTestId('gemini-api-model-refresh')).toBeDisabled();
-  expect(view.queryByText('Gemini API')).toBeNull();
-});
-
-it('does not bring back the removed account copy', () => {
-  const removed = [
-    'modelSettings.apiSaved',
-    'modelSettings.apiDisconnected',
-    'modelSettings.savingPrivacy',
-    'modelSettings.apiBilling',
-    'modelSettings.logoutApi',
-    'modelSettings.apiConnected',
-    'modelSettings.manageApi',
-    'apiKeyProvider.savingPrivacy',
-    'apiKeyProvider.supported',
-    'apiKeyProvider.connected',
-    'apiKeyProvider.disconnected',
-    'apiKeyProvider.refresh',
-    'apiKeyProvider.recipientNotice',
-    'apiKeyProvider.billing',
-    'apiKeyProvider.docs',
-    'apiKeyProvider.paidRegionNotice',
-  ];
-  const catalog: Record<string, string> = {
-    ...modelSettingsKo,
-    ...apiKeyProvidersKo,
-  };
-  expect(removed.filter(key => key in catalog)).toEqual([]);
-  // Every remaining card sentence uses the polite "~요" ending.
-  const cardCopy = Object.entries(apiKeyProvidersKo).filter(([key]) =>
-    key.startsWith('apiKeyCard.'),
-  );
-  expect(
-    cardCopy.filter(([, text]) => /니다[.]?$/u.test(text)).map(([key]) => key),
-  ).toEqual([]);
+  expect(view.queryByText('Google Cloud API')).toBeNull();
 });

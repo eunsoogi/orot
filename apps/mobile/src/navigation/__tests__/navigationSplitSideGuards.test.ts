@@ -58,10 +58,16 @@ test('keeps split-window edge selection when an active left occlusion is present
   ).toMatchObject({ railSide: 'left', reservedRightWidth: 0 });
 });
 
+test('keeps a bare portrait hinge without a division in the bottom lane', () => {
+  expect(resolve({ ...leftSplitGeometry, reservedRegions: [] })).toEqual({
+    placement: 'bottom',
+    reservedRightWidth: 0,
+  });
+});
+
 // These variations are synthetic guard tests. Only leftSplitGeometry is an
 // actual window observation; mirrored input does not prove right-window behavior.
 test.each([
-  ['absent', []],
   ['left edge', [{ ...seam, frame: { ...seam.frame, x: 0 } }]],
   ['center', [{ ...seam, frame: { ...seam.frame, x: 220 } }]],
   [

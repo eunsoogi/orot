@@ -1,3 +1,4 @@
+import { settleConversationSessionList } from '../conversationSessionList';
 import {
   screenReads,
   type JournalMode,
@@ -139,6 +140,9 @@ describe.each<JournalMode>(['DELETE', 'WAL'])('journal %s', journal => {
         const loop = (async () => {
           for (let pass = 0; reading && pass < 10_000; pass++)
             for (const screen of screenReads) {
+              // main settles one pending batch before reading History (#4072).
+              if (condition === 'mainReading' && screen.name === 'historyList')
+                await settleConversationSessionList(context.store.database);
               await screen.read(context.store);
               reads.set(condition, reads.get(condition)! + 1);
             }

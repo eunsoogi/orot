@@ -107,7 +107,10 @@ export async function setup(
       fromInclusive: string;
       toExclusive: string;
       workouts: readonly { id: string }[];
-    }): Promise<ReturnType<typeof resultFor> | { status: 'emptyVisible' }> =>
+    }): Promise<
+      | ReturnType<typeof resultFor>
+      | { status: 'emptyVisible' | 'unavailable'; reason?: 'busy' | 'timeout' }
+    > =>
       resultFor({
         fromInclusive: request.fromInclusive,
         toExclusive: request.toExclusive,

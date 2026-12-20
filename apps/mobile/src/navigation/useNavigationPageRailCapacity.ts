@@ -4,21 +4,25 @@ import { NavigationRootLayoutContext } from './navigationRootLayout';
 import { useNavigationActionPlacement } from './useNavigationActionPlacement';
 
 /** Keep actions registered on either observed Duo edge. When the rail cannot
- * hold the whole group, the shared host owns More or its bottom fallback. */
+ * hold the whole group, the shared host owns More or its necessary fallback. */
 export function useNavigationPageRailCapacity({
   actionCount,
   rootTabs,
   hasContextualBack = !rootTabs,
+  floatWithoutRail,
 }: {
   readonly actionCount: number;
   readonly rootTabs: boolean;
   readonly hasContextualBack?: boolean;
+  readonly floatWithoutRail?: Parameters<
+    typeof useNavigationActionPlacement
+  >[0];
 }) {
-  const placement = useNavigationActionPlacement();
+  const placement = useNavigationActionPlacement(floatWithoutRail);
   const layout = useContext(NavigationRootLayoutContext);
   if (placement !== 'contextual')
     return { admitted: false as const, capacity: 0, side: undefined };
-  // A measured Duo can still be too short or folded into the common bottom host.
+  // An unresolved startup still uses the contextual host until geometry settles.
   if (layout.placement !== 'right')
     return { admitted: true as const, capacity: 0, side: undefined };
   const side = layout.railSide ?? 'right';

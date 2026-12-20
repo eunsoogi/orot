@@ -1,4 +1,8 @@
 import { visibleSummary } from '../storage/symptomSummaryQuarantine';
+import {
+  dailyReportHistoricalBodies,
+  historicalDailyBodyVisible,
+} from '../storage/dailyReportHistoricalBodyQuery';
 import { summaryCatalogRevisions } from '../storage/summaryCatalogRevisions';
 
 export const summaryPresentation =
@@ -79,12 +83,25 @@ export function summaryCatalogProjection(
         AND EXISTS (SELECT 1 FROM standalone_summary_body_receipts b WHERE b.summary_id=r.id AND b.source_revision=1)
         AND (${visibleSummary})`
       : '0';
+  // Full Records alone can re-open an exact, prospectively retained run.
+  // Keep the active-only ordinary and indexed Recent projections unchanged.
+  const readableBody =
+    !feed &&
+    !indexed &&
+    daily &&
+    versioned &&
+    summaryGuardTables &&
+    tables.has('conversation_invalid_summaries') &&
+    tables.has(dailyReportHistoricalBodies) &&
+    tables.has('health_context_generation')
+      ? `(${readableHistory}) OR (d.run_id IS NOT NULL AND (${historicalDailyBodyVisible}) AND (${visibleSummary}))`
+      : readableHistory;
   return `SELECT 'summary:'||r.id AS key,r.id,'summary' AS origin,
     ${indexed ? 'r.rank AS rank,' : ''}
     CASE ${daily ? "WHEN d.run_id IS NOT NULL THEN 'daily_report'" : ''}
       WHEN ${presentation}='symptom_summary' THEN 'health_summary'
       ELSE 'possibilities' END AS kind,r.created_at AS createdAt,
-    ((${invalid}) AND ${savedAsSaved} AND NOT COALESCE((${readableHistory}), 0)) OR (${quarantine}) AS unavailable,
+    ((${invalid}) AND ${savedAsSaved} AND NOT COALESCE((${readableBody}), 0)) OR (${quarantine}) AS unavailable,
     ${removalVersion} AS removalVersion
     FROM ${source} r ${daily ? 'LEFT JOIN daily_report_revisions d ON d.run_id=r.id' : ''}
     ${versioned ? `LEFT JOIN ${summaryCatalogRevisions} v ON v.summary_id=r.id` : ''}

@@ -12,6 +12,7 @@ import { createConversationArtifactDiscovery } from '../conversationArtifactDisc
 import { localData } from '../testSupport/featureServiceFixtures';
 import {
   chooseApiModel,
+  remoteConversationFixtureModel,
   connectTextVendor,
   syntheticConversation,
   reply,
@@ -110,7 +111,11 @@ test('switching to a larger model discards the old summary, as do provider and k
     const initial = syntheticConversation(target, [summarize, answer]);
     await initial.send();
     expect(initial.requests).toHaveLength(2);
-    await chooseApiModel(vendor, 32768, 'synthetic-larger');
+    await chooseApiModel(
+      vendor,
+      32768,
+      remoteConversationFixtureModel(vendor, true),
+    );
     const larger = syntheticConversation(target, [answer]);
     await larger.send();
     expect(larger.requests).toHaveLength(1);
@@ -126,8 +131,13 @@ test('switching to a larger model discards the old summary, as do provider and k
       'New summary',
     );
     await apiKeyCredentialStore(vendor).saveKey('synthetic-new-credential');
+    const unverified = syntheticConversation(target, []);
+    expect(await unverified.send()).toMatchObject({ status: 'failure' });
+    expect(unverified.requests).toHaveLength(0);
+    await chooseApiModel(vendor, 32768);
     const newKey = syntheticConversation(target, [answer]);
-    await newKey.send();
+    expect(await newKey.send()).toMatchObject({ status: 'answer' });
+    expect(newKey.requests).toHaveLength(1);
     expect(postText(newKey.requests[0]!).priorDialogue).toHaveLength(20);
     expect(await checkpointCount(db)).toBe(0);
     await chooseApiModel(vendor, 640);

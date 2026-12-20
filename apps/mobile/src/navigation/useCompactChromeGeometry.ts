@@ -1,7 +1,20 @@
 import type { NavigationContentFrame } from './navigationContentFrame';
 import { useContext } from 'react';
+import type { RegisteredHeaderLane } from './navigationRegisteredHeaderLane';
+import {
+  compactTopExtra,
+  fitHostedActions,
+  floatingSettingsOffset,
+} from './navigationCompactTopOcclusion';
+export {
+  compactTopExtra,
+  floatingSettingsOffset,
+} from './navigationCompactTopOcclusion';
 import type { EdgeInsets } from 'react-native-safe-area-context';
-import { hasNavigationDuoGeometry } from './navigationDuoGeometry';
+import {
+  navigationActionPlacement,
+  navigationPageActionPlacement,
+} from './navigationDuoGeometry';
 import type {
   NavigationGeometryRect,
   NavigationGeometrySnapshot,
@@ -28,9 +41,14 @@ export function useCompactChromeGeometry(
   fallbackWidth: number | undefined,
   consumed: EdgeInsets | null,
   safeArea: EdgeInsets | null,
+  header: RegisteredHeaderLane | undefined,
 ) {
   const keyboard = useContext(DockedKeyboardContext);
-  const directCount = compact
+  const compactPageOwner =
+    compact &&
+    navigationPageActionPlacement(geometry, layout.placement, 'all') ===
+      'header';
+  const directCount = compactPageOwner
     ? compactRailActionCount(
         layout,
         compact,
@@ -38,7 +56,9 @@ export function useCompactChromeGeometry(
       )
     : 0;
   const pages = compact?.pages ?? [];
-  const inline = pages.slice(directCount);
+  // A side rail owns registered controls only when admitted. Settings and
+  // Back retain their independent behavior.
+  const inline = compactPageOwner ? pages.slice(directCount) : [];
   const width =
     physical?.width ??
     fallbackWidth ??
@@ -59,19 +79,30 @@ export function useCompactChromeGeometry(
     return { plan, extra };
   };
   const proposed = layoutTop(inline.length);
+  const hosted =
+    physical && geometry && header && inline.length
+      ? fitHostedActions(
+          physical,
+          geometry,
+          header,
+          inline.length,
+          Boolean(compact?.settings),
+        )
+      : undefined;
   // The Top Strip and the native rail share one commit owner. Keep the same
   // callbacks in the existing fallback until an actual measured lane can fit.
   const topFits =
-    physical !== undefined &&
-    width >= minimumNavigationTopControlWidth &&
-    proposed.plan.height + proposed.extra <= physical.height;
+    Boolean(hosted) ||
+    (physical !== undefined &&
+      width >= minimumNavigationTopControlWidth &&
+      proposed.plan.height + proposed.extra <= physical.height);
   const fitsRailAlone = !inline.some(action => action.directCommit);
   const directBottom = topFits
     ? pages
     : fitsRailAlone
       ? pages.slice(0, directCount)
       : [];
-  const commit = compact
+  const commit = compactPageOwner
     ? navigationDirectCommitPlan({
         actions: pages,
         directBottom,
@@ -80,8 +111,12 @@ export function useCompactChromeGeometry(
       })
     : null;
   const topPages = commit ? inline.filter(commit.includes) : inline;
-  const { plan, extra } =
-    topPages.length === inline.length ? proposed : layoutTop(topPages.length);
+  const { plan, extra } = hosted
+    ? { plan: proposed.plan, extra: 0 }
+    : topPages.length === inline.length
+      ? proposed
+      : layoutTop(topPages.length);
+  const clearance = hosted ? 0 : plan.height + extra;
   const frameTop = (consumed?.top ?? safeArea?.top ?? 0) + extra;
   const title = useFloatingSettingsTitle(
     compact?.settings ? (compact.settingsPageKey ?? 'root') : undefined,
@@ -101,18 +136,21 @@ export function useCompactChromeGeometry(
       ? Math.max(settingsOffset, floatingSettingsOffset(lane, bounds))
       : settingsOffset;
   return {
-    clearance: plan.height + extra,
+    clearance,
+    hosted,
     settingsPlacement: { offset: settingsOffset, top: settingsTop },
     floatingSettings: {
       viewport: title.viewport,
       measureTitle: title.measureTitle,
+      // The route body already starts below measured registered top actions.
       clearBelow: compact?.settings
         ? Math.max(
             0,
             settingsTop +
               floatingSettingsTarget +
               floatingSettingsGap -
-              plan.height,
+              clearance +
+              extra,
           )
         : undefined,
       inset: compact?.settings
@@ -125,9 +163,13 @@ export function useCompactChromeGeometry(
     topPages,
     chrome: {
       moveSettings: Boolean(compact),
-      directCount: compact ? directCount : null,
+      directCount: compactPageOwner ? directCount : null,
       commit,
-      hideBack: Boolean(compact && !hasNavigationDuoGeometry(geometry)),
+      hideBack: Boolean(
+        compact &&
+        !(layout.placement === 'right' && layout.physicalRail) &&
+        navigationActionPlacement(geometry) === 'header',
+      ),
     },
     frame: {
       position: 'absolute' as const,
@@ -158,7 +200,6 @@ export function withNavigationTopClearance(
     },
   };
 }
-
 /** Reuses the real rail allocator on measured native geometry before moving any actions. */
 export function compactRailActionCount(
   layout: NavigationRootLayout,
@@ -178,56 +219,4 @@ export function compactRailActionCount(
   return measured.rightLayout
     ? Math.min(compact.pages.length, measured.pageDock.capacity)
     : 0;
-}
-
-/** Advance only past active window occlusions that intersect this actual top strip. */
-export function compactTopExtra(
-  lane: NavigationGeometryRect,
-  height: number,
-  geometry: NavigationGeometrySnapshot,
-) {
-  if (!height) return 0;
-  let start = lane.y;
-  const regions = geometry.reservedRegions
-    .filter(
-      ({ kind, isActive, frame }) =>
-        kind === 'occlusion' &&
-        isActive &&
-        frame.x < lane.x + lane.width &&
-        frame.x + frame.width > lane.x,
-    )
-    .sort((a, b) => a.frame.y - b.frame.y);
-  for (const { frame } of regions) {
-    if (frame.y < start + height && frame.y + frame.height > start)
-      start = frame.y + frame.height;
-  }
-  return start - lane.y;
-}
-
-/** Seek laterally in the admitted safe/rail lane, not down into the title. */
-export function floatingSettingsOffset(
-  lane: NavigationGeometryRect,
-  geometry: NavigationGeometrySnapshot,
-  gearTop: number = floatingSettingsGap,
-) {
-  const gap = floatingSettingsGap;
-  const right = lane.x + lane.width - floatingSettingsTrailingGutter;
-  const top = lane.y + gearTop;
-  let edge = right;
-  for (const { frame } of geometry.reservedRegions
-    .filter(r => r.kind === 'occlusion' && r.isActive)
-    .sort((a, b) => b.frame.x - a.frame.x)) {
-    if (
-      frame.y < top + floatingSettingsTarget &&
-      frame.y + frame.height > top &&
-      frame.x < edge &&
-      frame.x + frame.width > edge - floatingSettingsTarget
-    ) {
-      edge = frame.x - gap;
-    }
-  }
-  return Math.min(
-    Math.max(0, right - lane.x - gap - floatingSettingsTarget),
-    right - edge,
-  );
 }

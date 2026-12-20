@@ -4,7 +4,7 @@ import { PillTextInput } from '../layout/PillTextInput';
 import { AvatarArtwork as AvatarSymbol } from './AvatarArtwork';
 import { appearanceEditorStyles as styles } from './appearanceEditorStyles';
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Pressable, TextInput, View } from 'react-native';
+import { AccessibilityInfo, Pressable, View } from 'react-native';
 import { AppButton } from '../layout/AppButton';
 import { AppText } from '../layout/AppText';
 import { AppSymbol } from '../layout/AppSymbol';
@@ -179,14 +179,10 @@ export function AppearanceEditor({
       <AppText nativeID="assistant-name-label">
         {t('assistantAppearance.nameOptional')}
       </AppText>
-      {screen ? (
-        <TextInput {...nameInput} style={styles.input} />
-      ) : (
-        <PillTextInput
-          {...nameInput}
-          containerTestID="assistant-appearance-name-field"
-        />
-      )}
+      <PillTextInput
+        {...nameInput}
+        containerTestID="assistant-appearance-name-field"
+      />
       <AppText>{t('assistantAppearance.nameHelp')}</AppText>
       <AppText>{t('assistantAppearance.privacy')}</AppText>
       {error ? (

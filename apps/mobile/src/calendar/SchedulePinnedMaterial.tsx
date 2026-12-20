@@ -1,4 +1,6 @@
 import {
+  createContext,
+  useContext,
   useMemo,
   useRef,
   useState,
@@ -183,10 +185,21 @@ export function SchedulePinnedMaterial({
           testID="schedule-pinned-material"
         />
       </View>
-      {heading ? <View style={styles.heading}>{heading}</View> : null}
+      {heading ? (
+        <SchedulePinnedHeadingContext.Provider value>
+          <View style={styles.heading}>{heading}</View>
+        </SchedulePinnedHeadingContext.Provider>
+      ) : null}
       <ScheduleCalendarHeader visible={visible} />
     </View>
   );
+}
+
+const SchedulePinnedHeadingContext = createContext(false);
+
+/** Both timeline variants render their one fixed heading through this host. */
+export function useIsPinnedScheduleHeading() {
+  return useContext(SchedulePinnedHeadingContext);
 }
 
 const styles = StyleSheet.create({

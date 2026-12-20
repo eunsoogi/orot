@@ -12,6 +12,8 @@ export interface EvidenceValidationContext {
    * keeps the strict validator, including during protected source capture. */
   readonly savedSource?: true;
   once<T>(key: object, load: () => Promise<T>): Promise<T>;
+  /** A merged proof may borrow only the exact revision at its own load. */
+  requireCurrent?(revision: () => boolean): void;
   readSelectedChunks?(
     reader: ReadValidationChunks,
     identity: EvidenceRecordIdentity,
@@ -45,7 +47,7 @@ export function bindExactReproof(
 
 export function validationContext(
   validators: readonly (Validator | undefined)[] = [],
-): EvidenceValidationContext {
+): EvidenceValidationContext & { current(): boolean } {
   const selections = new Map<
     ReadValidationChunks,
     Map<string, EvidenceRecordIdentity>
@@ -59,7 +61,12 @@ export function validationContext(
     selections.set(plan.reader, identities);
   }
   const loads = new Map<object, Promise<unknown>>();
-  const context: EvidenceValidationContext = {
+  const requiredRevisions = new Set<() => boolean>();
+  const context = {
+    current: () => [...requiredRevisions].every(current => current()),
+    requireCurrent: (revision: () => boolean) => {
+      requiredRevisions.add(revision);
+    },
     once<T>(key: object, load: () => Promise<T>): Promise<T> {
       let result = loads.get(key) as Promise<T> | undefined;
       if (!result) {
@@ -68,7 +75,11 @@ export function validationContext(
       }
       return result;
     },
-    readSelectedChunks(reader, identity, signal) {
+    readSelectedChunks(
+      reader: ReadValidationChunks,
+      identity: EvidenceRecordIdentity,
+      signal: AbortSignal,
+    ) {
       const identities = selections.get(reader);
       if (!identities?.has(keyFor(identity))) return;
       return context.once(reader, () =>

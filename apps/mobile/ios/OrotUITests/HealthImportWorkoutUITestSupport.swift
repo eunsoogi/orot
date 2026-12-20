@@ -2,6 +2,11 @@ import XCTest
 
 extension HealthImportUITests {
     @MainActor
+    func node(_ app: XCUIApplication, _ id: String) -> XCUIElement {
+        UITestConditions.element(app, id)
+    }
+
+    @MainActor
     func launch(
         _ app: XCUIApplication, scenario: String, updated: Bool = false, arguments: [String] = [],
         workoutFixture: (mode: String, utcMidnight: Int64)? = nil,
@@ -15,8 +20,15 @@ extension HealthImportUITests {
                 ["-OROT_RECORDS_WORKOUT_FIXTURE", $0.mode, "-OROT_RECORDS_WORKOUT_UTC_MIDNIGHT", String($0.utcMidnight)]
             } ?? [])
         app.launch()
+        let conversation = "rag-conversation-screen"
         let failure = "healthkit-fixture-failure"
-        NavigationUITestConditions.route(app, markers: ["rag-conversation-screen", failure])
+        let recordSync = "onboarding-sync-scroll"
+        // The Later action may sit below the viewport. Wait for its owning scroll view.
+        NavigationUITestConditions.route(app, markers: [conversation, failure, recordSync])
+        if node(app, recordSync).exists, !node(app, failure).exists {
+            FirstRunOnboardingUITestConditions.skipRecordSync(app, before: node(app, conversation))
+            NavigationUITestConditions.route(app, markers: [conversation, failure])
+        }
         let failedFixture = UITestConditions.element(app, failure)
         // The fixture renders a terminal state when startup cannot mount the app.
         if failedFixture.exists {
@@ -33,7 +45,7 @@ extension HealthImportUITests {
         fromHealthDataSettings: Bool = true,
     ) throws {
         if fromHealthDataSettings {
-            tap(app, "navigation-back")
+            try NavigationUITestConditions.tapNavigation(app, "navigation-back")
             NavigationUITestConditions.route(app, markers: ["settings-title"])
         } else {
             try NavigationUITestConditions.openTab(app, "settings", markers: ["settings-title"])
@@ -46,7 +58,7 @@ extension HealthImportUITests {
             UITestConditions.text(message).contains("동기화 완료"),
             app.debugDescription,
         )
-        tap(app, "navigation-back")
+        try NavigationUITestConditions.tapNavigation(app, "navigation-back")
         NavigationUITestConditions.route(app, markers: ["settings-title"])
     }
 

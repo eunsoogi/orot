@@ -1,4 +1,5 @@
 import type { EvidenceReference } from '@orot/agent-runtime';
+import type { ProviderErrorCode } from '@orot/model-runtime';
 import type { HealthPatternPlan } from '../../healthEvidence/healthContext/healthPatternCatalog';
 import type { healthPatternDisplayFacts } from '../../healthEvidence/healthContext/healthPatternComparison';
 import type { HealthPatternSeries } from '../../healthEvidence/healthContext/healthPatternPairing';
@@ -40,13 +41,9 @@ export interface HealthPatternQuestionOwner {
 }
 export type SelectedHealthPatternOutcome =
   | {
-      status:
-        | 'denied'
-        | 'failed'
-        | 'cancelled'
-        | 'non-comparable'
-        | 'model-unavailable';
+      status: 'denied' | 'failed' | 'cancelled' | 'non-comparable';
     }
+  | { status: 'model-unavailable'; providerErrorCode?: ProviderErrorCode }
   | {
       status: 'ready' | 'no-meaningful-difference';
       question: Question;

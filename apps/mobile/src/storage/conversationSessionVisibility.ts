@@ -16,6 +16,10 @@ import { protectedDatabaseOwnerIdentity } from './protectedReadEpoch';
 import { drainVisitQuestionRemovals } from './visitQuestionRemovalLog';
 import { listConversationSessionPage } from './conversationSessionPages';
 import { readCommittedScreen } from './committedScreenRead';
+import {
+  readConversationSessionTitles,
+  type SavedSessionTitle,
+} from './conversationSessionTitles';
 import { isConversationPhotoSourceId } from '../ragConversation/conversationSubmittedInput';
 
 // Match the native deletion fence. Completed claims keep the ownership ban.
@@ -72,11 +76,38 @@ export function createConversationSessionVisibility(
       limit = 50,
     ) {
       await ensure();
-      return readCommittedScreen(
-        database,
-        reader => listConversationSessionPage(reader, cursor, limit),
-        'one',
-      );
+      return readCommittedScreen(database, async reader => {
+        let page!: Awaited<ReturnType<typeof listConversationSessionPage>>;
+        let titles!: Awaited<ReturnType<typeof readConversationSessionTitles>>;
+        // One read: each row's title belongs to the version it is listed with.
+        await reader.transaction(async tx => {
+          page = await listConversationSessionPage(tx, cursor, limit);
+          titles = await readConversationSessionTitles(tx, page.items);
+        });
+        return {
+          ...page,
+          items: page.items.map(
+            (item): typeof item & { readonly title?: SavedSessionTitle } => {
+              const title = titles.get(item.id);
+              return title ? { ...item, title } : item;
+            },
+          ),
+        };
+      });
+    },
+    async readSessionTitles(
+      sessions: readonly { readonly id: string; readonly version: number }[],
+    ) {
+      if (sessions.length > 50)
+        throw new RangeError('Invalid conversation title request.');
+      await ensure();
+      return readCommittedScreen(database, async reader => {
+        let titles!: Awaited<ReturnType<typeof readConversationSessionTitles>>;
+        await reader.transaction(async tx => {
+          titles = await readConversationSessionTitles(tx, sessions);
+        });
+        return titles;
+      });
     },
     hideSession: createHideOwnedConversationSession(database, ensure),
     async undoHiddenSession(

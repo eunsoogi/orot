@@ -26,6 +26,7 @@ export function useVoiceSettingsSavePresentation({
   saving,
   selection,
   pairedSave,
+  preferenceSave,
 }: {
   active: boolean;
   featureSection?: FeatureSectionState;
@@ -36,11 +37,13 @@ export function useVoiceSettingsSavePresentation({
   saving: boolean;
   selection: Pick<ReturnType<typeof useVoiceSelection>, 'save'>;
   pairedSave: Pick<ReturnType<typeof useOpenAiVoicePairSave>, 'save' | 'busy'>;
+  preferenceSave?: () => Promise<void>;
 }) {
   const saveLabel = t('modelSettings.confirmVoice');
   const requestSave = (): void => {
     if (saveDisabled) return;
-    if (apiDraft) pairedSave.save();
+    if (preferenceSave) preferenceSave();
+    else if (apiDraft) pairedSave.save();
     else selection.save();
   };
   const featureCommit = useFeatureModelCommit(

@@ -190,6 +190,32 @@ test('iPhone root keeps one gear, detail puts real actions at the top and Escape
   await act(async () => {
     controller.push('detail');
   });
+  const activeSensor = screen
+    .getAllByTestId('navigation-window-geometry-sensor', {
+      includeHiddenElements: true,
+    })
+    .at(-1);
+  if (!activeSensor) throw Error('Expected active detail geometry sensor');
+  const geometryEvent = (nativeEvent: object) =>
+    fireEvent(activeSensor, 'geometryChange', { nativeEvent });
+  await geometryEvent({
+    windowBounds: { x: 0, y: 0, width: 390, height: 760 },
+    safeAreaInsets: { top: 59, left: 0, right: 0, bottom: 34 },
+    reservedRegionsSupported: true,
+    reservedRegions: [],
+    hingeObservationPending: true,
+  });
+  expect(screen.queryByTestId('navigation-top-chrome')).toBeNull();
+  expect(screen.getByTestId('navigation-back')).toBeVisible();
+  await fireEvent(activeSensor, 'geometryChange', {
+    nativeEvent: {
+      windowBounds: { x: 0, y: 0, width: 390, height: 760 },
+      safeAreaInsets: { top: 59, left: 0, right: 0, bottom: 34 },
+      reservedRegionsSupported: true,
+      reservedRegions: [],
+      hasHinge: false,
+    },
+  });
   const top = await screen.findByTestId('navigation-top-chrome');
   const save = within(top).getByTestId('fixture-save');
   const deletion = within(top).getByTestId('fixture-delete');

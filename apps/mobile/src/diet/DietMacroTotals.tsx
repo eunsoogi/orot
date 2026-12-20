@@ -1,4 +1,5 @@
 import type { MealNutritionTotals } from '@orot/domain';
+import type { ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
 import { AppText } from '../layout/AppText';
@@ -29,6 +30,7 @@ export function DietMacroTotals({
   showSodium = false,
   noteDetail = 'full',
   compact = false,
+  renderEditValue,
 }: {
   readonly totals: MealNutritionTotals | null;
   readonly testIDPrefix: string;
@@ -37,6 +39,11 @@ export function DietMacroTotals({
   readonly showSodium?: boolean;
   readonly noteDetail?: 'full' | 'compact';
   readonly compact?: boolean;
+  /** Forms may keep the same metric geometry without parsing display totals. */
+  readonly renderEditValue?: (
+    key: keyof typeof labels,
+    unit: string,
+  ) => ReactNode;
 }) {
   const keys: (keyof typeof labels)[] = [...dietMacroKeys];
   if (showEnergy) keys.push('energyKcal');
@@ -56,35 +63,43 @@ export function DietMacroTotals({
         ]}
         testID={`${testIDPrefix}-${key}`}
       >
-        <AppText style={styles.label}>{t(labels[key])}</AppText>
-        <AppText
-          style={compact ? appTypography.subheadStrong : appTypography.title3}
-          accessibilityLabel={
-            describeMissing && nutrient.amount === null
-              ? t('diet.nutrition.missing')
-              : noteDetail === 'compact' && notes.length
-                ? `${nutrient.amount} ${nutrient.unit}, ${notes.join(', ')}`
-                : undefined
-          }
-        >
-          {nutrient.amount ?? '-'}{' '}
-          <AppText style={styles.label}>{nutrient.unit}</AppText>
-        </AppText>
-        {notes.map(note => (
-          <AppText
-            key={note}
-            accessible={noteDetail === 'compact' ? false : undefined}
-            accessibilityElementsHidden={
-              noteDetail === 'compact' ? true : undefined
-            }
-            importantForAccessibility={
-              noteDetail === 'compact' ? 'no' : undefined
-            }
-            style={styles.note}
-          >
-            {note}
-          </AppText>
-        ))}
+        {renderEditValue ? (
+          renderEditValue(key, nutrient.unit)
+        ) : (
+          <>
+            <AppText style={styles.label}>{t(labels[key])}</AppText>
+            <AppText
+              style={
+                compact ? appTypography.subheadStrong : appTypography.title3
+              }
+              accessibilityLabel={
+                describeMissing && nutrient.amount === null
+                  ? t('diet.nutrition.missing')
+                  : noteDetail === 'compact' && notes.length
+                    ? `${nutrient.amount} ${nutrient.unit}, ${notes.join(', ')}`
+                    : undefined
+              }
+            >
+              {nutrient.amount ?? '-'}{' '}
+              <AppText style={styles.label}>{nutrient.unit}</AppText>
+            </AppText>
+            {notes.map(note => (
+              <AppText
+                key={note}
+                accessible={noteDetail === 'compact' ? false : undefined}
+                accessibilityElementsHidden={
+                  noteDetail === 'compact' ? true : undefined
+                }
+                importantForAccessibility={
+                  noteDetail === 'compact' ? 'no' : undefined
+                }
+                style={styles.note}
+              >
+                {note}
+              </AppText>
+            ))}
+          </>
+        )}
       </View>
     );
   });
@@ -95,6 +110,7 @@ export function DietMacroTotals({
     <ScrollView
       horizontal
       alwaysBounceHorizontal={false}
+      keyboardShouldPersistTaps={renderEditValue ? 'handled' : undefined}
       style={styles.scroll}
       contentContainerStyle={[...rowStyle, styles.singleRow]}
       testID={`${testIDPrefix}-strip`}

@@ -1,3 +1,4 @@
+import { requiresClassificationReselection } from '../providers/selection/classificationRoutePolicy';
 import { providerSupportsApiKeyFeature } from '../providers/apiKey/apiKeyProviderRegistry';
 import type { ProviderSelectionOption } from '../providers/selection/types';
 
@@ -7,7 +8,12 @@ import type { ProviderSelectionOption } from '../providers/selection/types';
 export function calendarCapableOptions(
   options: readonly ProviderSelectionOption[],
 ): readonly ProviderSelectionOption[] {
-  return options.filter(option =>
-    providerSupportsApiKeyFeature(option.provider.id, 'calendarClassification'),
+  return options.filter(
+    option =>
+      !requiresClassificationReselection(option.provider.id, option.modelId) &&
+      providerSupportsApiKeyFeature(
+        option.provider.id,
+        'calendarClassification',
+      ),
   );
 }

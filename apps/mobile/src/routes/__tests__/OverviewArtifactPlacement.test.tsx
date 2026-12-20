@@ -31,6 +31,7 @@ beforeEach(() => {
     selection: [],
     metrics: {},
     quantityTruncated: false,
+    workoutRead: { status: 'reading' as const },
     retry: jest.fn(),
     save: jest.fn(),
   });

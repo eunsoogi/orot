@@ -1,3 +1,6 @@
+import { stagedResponderDecoderArgs } from './stagedResponderDecoder';
+import { attachStagedConsultedSources } from './stagedConsultedFinal';
+import { validateTaskResponseResult } from './validateTaskResponseResult';
 import { executionLimit } from './executionLimits';
 import { reportCoverageDiagnostics } from './coverageDiagnostics';
 import { clarificationMessageFromValidation } from './clarificationResult';
@@ -13,7 +16,7 @@ import type { WorkflowState } from './state';
 import { decodeTaskResponse } from './taskResponseDecoding';
 import { missingNativeEvidenceKind } from './nativeEvidenceRequirements';
 import { isEvidenceIndependentResult } from './evidenceIndependentResult';
-
+import { omitsAuditedCitationEnvelopeEcho } from './auditedLocalStagedCompletion';
 export async function consumeResponderResponse<TResult>(
   context: RuntimeContext<TResult>,
   state: WorkflowState,
@@ -21,10 +24,14 @@ export async function consumeResponderResponse<TResult>(
   input: TaskResponderInput,
   revised: boolean,
   correctionAttempted = false,
+  correctionMayRecover?: true,
 ): Promise<Partial<WorkflowState>> {
   if (context.signal.aborted) {
     context.outcome = context.timedOut()
-      ? { status: 'budget_exceeded', reason: 'The run exceeded its time limit.' }
+      ? {
+          status: 'budget_exceeded',
+          reason: 'The run exceeded its time limit.',
+        }
       : { status: 'cancelled', providerStop: 'underlying_call_unconfirmed' };
     return completeState();
   }
@@ -36,13 +43,17 @@ export async function consumeResponderResponse<TResult>(
     );
     return completeState();
   }
-  if (await outputExceedsLimit(response, executionLimit(state.budget, 'maxPayloadBytes'))) {
+  const payloadCap = executionLimit(state.budget, 'maxPayloadBytes');
+  if (await outputExceedsLimit(response, payloadCap)) {
     stop(context, 'The task responder output exceeded the payload limit.', 'budget_exceeded');
     return completeState();
   }
+  const correctionCap =
+    correctionAttempted && response.structuredOutput !== undefined ? payloadCap : undefined;
   const { output: decoded, reason } = await decodeTaskResponse<TResult>(
     response,
     context.options.decodedPropertyProbe,
+    ...stagedResponderDecoderArgs(context, input, correctionCap),
   );
   if (!decoded) {
     if (!correctionAttempted) {
@@ -51,11 +62,11 @@ export async function consumeResponderResponse<TResult>(
         if (instruction?.trim()) {
           // The same one-shot correction path rechecks budget, freshness and final validation.
           context.responseCorrectionInstruction = instruction.trim();
+          if (omitsAuditedCitationEnvelopeEcho(context, input, reason))
+            context.responseCorrectionOmitRejectedResponse = true;
           return completeState();
         }
-      } catch {
-        // Malformed output stays terminal when task-specific guidance fails.
-      }
+      } catch {}
     }
     stop(context, reason!, 'invalid_output');
     return completeState();
@@ -134,8 +145,8 @@ export async function consumeResponderResponse<TResult>(
     };
     return completeState();
   }
-  const citations = citationReferences(decoded.citations, input.evidence);
-  if (!citations) {
+  const bound = citationReferences(decoded.citations, input.evidence);
+  if (!bound) {
     if (!correctionAttempted) {
       try {
         const instruction = context.options.task.correctionInstructionForInvalidEnvelope?.(
@@ -145,9 +156,7 @@ export async function consumeResponderResponse<TResult>(
           context.responseCorrectionInstruction = instruction.trim();
           return completeState();
         }
-      } catch {
-        // Failed guidance never authorizes unbound or duplicate citations.
-      }
+      } catch {}
     }
     stop(
       context,
@@ -156,35 +165,16 @@ export async function consumeResponderResponse<TResult>(
     );
     return completeState();
   }
-  let validation;
-  try {
-    // Exhaustive batch tasks cannot silently accept an otherwise valid result with missing sources.
-    validation =
-      context.options.task.requireAllEvidenceCitations &&
-      citations.length !== input.evidence.items.length
-        ? { status: 'invalid' as const, reason: 'Every supplied evidence item must be cited.' }
-        : context.options.task.validateResult(decoded.value as JsonValue, input, citations);
-  } catch {
-    validation = { status: 'invalid' as const, reason: 'Task validation failed.' };
-  }
-  if (validation.status === 'invalid') {
-    let correctionInstruction: string | undefined;
-    if (!correctionAttempted) {
-      try {
-        correctionInstruction = context.options.task.correctionInstructionForInvalidResult?.(
-          validation.reason,
-        );
-      } catch {
-        // Task correction guidance cannot turn a failed local validation into an accepted result.
-      }
-    }
-    if (correctionInstruction?.trim()) {
-      context.responseCorrectionInstruction = correctionInstruction.trim();
-      return completeState();
-    }
-    stop(context, 'The task result did not pass local validation.', 'invalid_output');
-    return completeState();
-  }
+  const checked = validateTaskResponseResult(
+    context,
+    decoded.value as JsonValue,
+    input,
+    bound,
+    correctionAttempted,
+    correctionMayRecover,
+  );
+  if (!checked) return completeState();
+  const { validation, citations } = checked;
   if (
     validation.status === 'valid' &&
     context.options.task.citationsCoverResult &&
@@ -199,9 +189,7 @@ export async function consumeResponderResponse<TResult>(
           context.responseCorrectionInstruction = instruction.trim();
           return completeState();
         }
-      } catch {
-        // Failed guidance never accepts a result whose citations omit its own sources.
-      }
+      } catch {}
     }
     stop(context, uncovered, 'invalid_output');
     return completeState();
@@ -222,6 +210,7 @@ export async function consumeResponderResponse<TResult>(
       return completeState();
     }
   }
+  if (!partial) attachStagedConsultedSources(input, validation.value, citations);
   context.outcome = {
     status: 'result',
     value: validation.value,
@@ -233,7 +222,6 @@ export async function consumeResponderResponse<TResult>(
     evidenceReferences: referencesFromBatch(input.evidence),
   };
 }
-
 export function requireTaskContract<TResult>(contract: TaskResponderContract<TResult>): boolean {
   return Boolean(
     contract.taskType.trim() && contract.taskVersion.trim() && contract.systemPrompt.trim(),

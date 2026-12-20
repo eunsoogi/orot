@@ -3,11 +3,11 @@ import {
   withReopenableDatabase,
 } from '../../../test-support/withMigratedDatabase';
 import { type SqlDatabase } from '@orot/storage';
+import { conversationPreviousDisplayOption } from '../../aiFeatures/integration/conversationPreviousDisplayOption';
 import { conversationSavedHistoryDisplayOption } from '../../aiFeatures/integration/conversationSavedHistoryDisplayOption';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import { continuousConversationStorage } from '../continuousConversationStorage';
 import { guardedNativeDatabase } from '../protectedReadEpoch';
-
 const at = '2026-11-16T00:00:00.000Z';
 const modelA = { providerId: 'synthetic-apple', modelId: 'a' };
 const modelB = { providerId: 'synthetic-plan', modelId: 'b' };
@@ -22,6 +22,7 @@ async function saveTurn(
   sessionId: string,
   id: string,
   createdAt: string,
+  dialogueOnly = false,
 ) {
   const question = 'Synthetic question';
   const opening = { callId: 'approved-opening', text: 'Synthetic first' };
@@ -49,61 +50,86 @@ async function saveTurn(
     ...modelA,
     status: 'complete',
     answer: 'Synthetic final',
+    ...(dialogueOnly
+      ? {
+          entryIntent: 'possibilities' as const,
+          possibilityConversationOnly: true as const,
+        }
+      : {}),
     sources: [],
   });
   return opening;
 }
-
-test('cold-reopens the exact previous owner, not the latest unrelated archived turn', async () => {
-  await withReopenableDatabase(async file => {
-    const storage = ownedStorage(file.database);
-    const a = await storage.continuousSession(modelA, 'first', at, signal());
-    const opening = await saveTurn(storage, a.id, 'first-turn', at);
-    const generation = await storage.currentGeneration();
-    await storage.createSession('unrelated', generation);
-    await saveTurn(
-      storage,
-      'unrelated',
-      'newer-unrelated',
-      '2026-11-17T00:00:00.000Z',
-    );
-    const b = await storage.continuousSession(modelB, 'second', at, signal());
-    file.reopen();
-    const reopened = ownedStorage(file.database);
-    expect(
-      await reopened.continuousSession(modelB, 'unused', at, signal()),
-    ).toEqual(b);
-    const authority = { id: b.id, version: b.version, generation };
-    const readPrior = reopened.readConversationDisplayPredecessor;
-    const predecessor = await readPrior(authority, signal());
-    expect(predecessor).toEqual({ id: a.id, version: a.version, generation });
-    if (!predecessor) throw new Error('Missing exact display predecessor');
-    const readDisplay = conversationSavedHistoryDisplayOption(
-      async () => reopened,
-    );
-    const old = await readDisplay(
-      predecessor.id,
-      predecessor.version,
-      signal(),
-    );
-    expect(old.rows).toMatchObject([
-      {
-        id: 'first-turn',
-        kind: 'answer',
-        initialResponse: opening,
-        answer: 'Synthetic final',
-      },
-    ]);
-    expect((await readDisplay(b.id, b.version, signal())).rows).toEqual([]);
-    for (const stale of [
-      { ...authority, id: a.id },
-      { ...authority, version: b.version + 1 },
-      { ...authority, generation: generation + 1 },
-    ])
-      expect(await readPrior(stale, signal())).toBeNull();
-    expect(await readPrior(authority, AbortSignal.abort())).toBeNull();
-  });
-});
+test.each([false, true])(
+  'cold-reopens the exact owner of old dialogue, not the latest unrelated turn (typed: %s)',
+  async dialogueOnly => {
+    await withReopenableDatabase(async file => {
+      const storage = ownedStorage(file.database);
+      const a = await storage.continuousSession(modelA, 'first', at, signal());
+      const opening = await saveTurn(
+        storage,
+        a.id,
+        'first-turn',
+        at,
+        dialogueOnly,
+      );
+      const generation = await storage.currentGeneration();
+      await storage.createSession('unrelated', generation);
+      await saveTurn(
+        storage,
+        'unrelated',
+        'newer-unrelated',
+        '2026-11-17T00:00:00.000Z',
+      );
+      const b = await storage.continuousSession(modelB, 'second', at, signal());
+      file.reopen();
+      const reopened = ownedStorage(file.database);
+      expect(
+        await reopened.continuousSession(modelB, 'unused', at, signal()),
+      ).toEqual(b);
+      const authority = { id: b.id, version: b.version, generation };
+      const readPrior = reopened.readConversationDisplayPredecessor;
+      const predecessor = await readPrior(authority, signal());
+      expect(predecessor).toEqual({ id: a.id, version: a.version, generation });
+      if (!predecessor) throw new Error('Missing exact display predecessor');
+      const readDisplay = conversationSavedHistoryDisplayOption(
+        async () => reopened,
+      );
+      const old = await readDisplay(
+        predecessor.id,
+        predecessor.version,
+        signal(),
+      );
+      expect(old.rows).toMatchObject([
+        {
+          id: 'first-turn',
+          kind: 'answer',
+          initialResponse: opening,
+          answer: 'Synthetic final',
+        },
+      ]);
+      const previousDisplay = await conversationPreviousDisplayOption(
+        async () => reopened,
+      )({ id: b.id, version: b.version }, signal());
+      expect(previousDisplay?.rows).toEqual([
+        {
+          question: 'Synthetic question',
+          answer: 'Synthetic final',
+          initialResponse: opening,
+          ...(dialogueOnly ? { possibilityConversationOnly: true } : {}),
+        },
+      ]);
+      expect((await readDisplay(b.id, b.version, signal())).rows).toEqual([]);
+      for (const stale of [
+        { ...authority, id: a.id },
+        { ...authority, version: b.version + 1 },
+        { ...authority, generation: generation + 1 },
+      ])
+        expect(await readPrior(stale, signal())).toBeNull();
+      expect(await readPrior(authority, AbortSignal.abort(null))).toBeNull();
+    });
+  },
+);
 
 test.each(['hide-undo', 'delete', 'clear', 'hide-active'] as const)(
   'retires the persisted predecessor when its exact owner changes: %s',

@@ -8,9 +8,11 @@ import {
 import {
   ANALYSIS_RESPONSE_RESERVE,
   fitsAnalysisContext,
+  fitsRoutedAnalysisContext,
   nativeAnalysisWindow,
 } from './analysisContextBudget';
 import type { MultiAgentExecutionIdentity } from './contracts';
+import { nativeReportContext } from './nativeReportContext';
 
 /** Matches the fixed framing room the native send-time check adds. */
 export const NATIVE_ENVELOPE_RESERVE = 256;
@@ -135,6 +137,19 @@ export async function nativeAnalysisFit(
   execution: MultiAgentExecutionIdentity,
   request: LanguageModelRequest,
 ): Promise<boolean | undefined> {
+  const report = nativeReportContext(provider, execution);
+  if (report) {
+    if (report.route !== 'on-device' || report.measuredWindow === undefined) return;
+    const meter = nativeTokenMeter(provider);
+    if (!meter) return;
+    try {
+      // Only actual SDK counts and the selected measured window inform fit.
+      // Do not discard the last 1,280 tokens for a fictional output reservation.
+      return (await meter.requestTokens(request)) < report.measuredWindow;
+    } catch {
+      return;
+    }
+  }
   const native = nativeContextMeter(provider, execution);
   if (!native) return undefined;
   try {
@@ -145,16 +160,32 @@ export async function nativeAnalysisFit(
 }
 
 /** Include, trim and stage decisions on the local native route use native
- * counts. Without a counter, or when counting fails, the shared estimate
- * decides exactly as before; the native send-time check stays the final gate. */
+ * counts, falling back to the local estimate if counting is unavailable.
+ * Remote continuations use the same routed limits as their final admission
+ * unless the adapter retains the compact continuation policy. */
 export async function fitsSelectedAnalysisContext(
   provider: LanguageModelProvider,
   execution: MultiAgentExecutionIdentity,
   request: LanguageModelRequest,
   selectedWindowTokens: number | undefined,
 ): Promise<boolean> {
+  const measured = await nativeAnalysisFit(provider, execution, request);
+  // PCC does not expose the selected session window here. Neither a local
+  // counter nor the compact prompt contract describes PCC capacity.
+  if (nativeReportContext(provider, execution)) return measured ?? true;
   return (
-    (await nativeAnalysisFit(provider, execution, request)) ??
-    fitsAnalysisContext(request, provider.capabilities.contextWindowTokens, selectedWindowTokens)
+    measured ??
+    (execution.remoteProcessing && provider.capabilities.analysisContinuationContext !== 'compact'
+      ? fitsRoutedAnalysisContext(
+          request,
+          true,
+          provider.capabilities.contextWindowTokens,
+          selectedWindowTokens,
+        )
+      : fitsAnalysisContext(
+          request,
+          provider.capabilities.contextWindowTokens,
+          selectedWindowTokens,
+        ))
   );
 }

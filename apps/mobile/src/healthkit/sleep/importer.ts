@@ -1,14 +1,15 @@
-import { preserveIngestedAt } from '../commonObservations/syncIdentity';
+import {
+  FeatureAnchorRecovery,
+  type FeatureAnchorRecoverySelection,
+} from '../featureAnchorRecovery';
 import {
   measureHealthSyncOperation,
   type MeasureHealthSyncOperation,
 } from '../syncTimingDiagnostic';
 import { tryAdvanceSpecialEmptyObservationAnchor } from '../../storage/workoutStepAnchorContract';
-import { commitHealthKitChanges } from '../commitHealthKitChanges';
-import {
-  insertAbsentHealthObservations,
-  type RecordRepository,
-} from '@orot/storage';
+import type { RecordRepository } from '@orot/storage';
+import { commitSleepPage } from './commitSleepPage';
+import type { PublishOverviewSleepCommit } from '../../routes/overview/overviewSleepCommits';
 import type { HealthKitNativeModule, HealthKitSampleSnapshot } from '../types';
 import { healthKitSampleChangesCheckpointKey } from '../sampleChangesCheckpoint';
 import { rememberHealthKitAutoSyncRequest } from '../autoSyncCheckpoint';
@@ -41,6 +42,8 @@ export interface SleepSyncOptions {
   readonly repository: SleepSyncRepository;
   readonly now: () => string;
   readonly rememberForAutoSync?: boolean;
+  readonly anchorRecoverySelection?: FeatureAnchorRecoverySelection;
+  readonly onOverviewCommit?: PublishOverviewSleepCommit | undefined;
 }
 
 export interface SleepSyncResult {
@@ -71,6 +74,12 @@ export async function syncHealthKitSleep(
   const checkpoint = await options.repository.getSyncCheckpoint(
     SLEEP_SAMPLE_CHECKPOINT_KEY,
   );
+  const recovery = new FeatureAnchorRecovery(
+    options.repository,
+    'sleep',
+    checkpoint,
+    options.anchorRecoverySelection,
+  );
   let cursor = checkpoint?.value ?? null;
   let upserted = 0;
   let deleted = 0;
@@ -78,12 +87,18 @@ export async function syncHealthKitSleep(
   let pages = 0;
 
   while (true) {
-    const result = await options.healthKit.querySampleChanges({
-      feature: 'sleep',
-      sampleKind: 'sleep',
-      limit: SLEEP_SAMPLE_PAGE_SIZE,
-      cursor,
-    });
+    const received = await recovery.read(
+      query => options.healthKit.querySampleChanges(query),
+      {
+        feature: 'sleep',
+        sampleKind: 'sleep',
+        limit: SLEEP_SAMPLE_PAGE_SIZE,
+        cursor,
+      },
+      pages,
+    );
+    const result = received.result;
+    cursor = received.cursor;
     if (result.status !== 'completed' || result.availability !== 'available') {
       return {
         status: pages === 0 ? 'notRun' : 'partial',
@@ -131,16 +146,23 @@ export async function syncHealthKitSleep(
       );
     }
 
-    const advanced = nextCursor !== null && nextCursor !== cursor;
+    const persistedCursor = recovery.active
+      ? recovery.cursorForCommit(nextCursor, result.hasMore)
+      : nextCursor;
+    const advanced =
+      persistedCursor !== null &&
+      (recovery.active || persistedCursor !== cursor);
     const emptyAdvance =
       advanced &&
+      persistedCursor !== null &&
+      !recovery.active &&
       result.addedSamples.length === 0 &&
       result.deletedSampleIds.length === 0
         ? tryAdvanceSpecialEmptyObservationAnchor(
             options.repository,
             'sleep',
             cursor,
-            nextCursor,
+            persistedCursor,
             options.now,
           )
         : undefined;
@@ -155,54 +177,21 @@ export async function syncHealthKitSleep(
       const candidates = pageState.samples.map(sample =>
         mapSleepObservationToHealthRecord(sample, transactionTime),
       );
-      let pageUpserted = 0;
-      deleted += await measureHealthSyncOperation(options.measureCommit, () =>
-        commitHealthKitChanges(
-          options.repository,
-          async (writer, sql, beforeBatchInsert) => {
-            let pageDeleted = 0;
-            // All-new pages can use the canonical observation batch. Replays and
-            // deletion pages retain the per-row provenance and invalidation path.
-            const inserted =
-              deletedIds.length === 0 &&
-              sql &&
-              beforeBatchInsert &&
-              (await insertAbsentHealthObservations(
-                sql,
-                candidates,
-                beforeBatchInsert,
-              ));
-            if (inserted) {
-              pageUpserted = candidates.length;
-            } else {
-              for (const candidate of candidates) {
-                const existing = await writer.get(
-                  'health_observation',
-                  candidate.id,
-                );
-                const next = preserveIngestedAt(existing, candidate);
-                if (next !== existing) {
-                  await writer.put('health_observation', next);
-                  pageUpserted += 1;
-                }
-              }
+      const changed = await commitSleepPage(
+        options,
+        candidates,
+        deletedIds,
+        advanced && persistedCursor
+          ? {
+              nextCursor: persistedCursor,
+              key: SLEEP_SAMPLE_CHECKPOINT_KEY,
+              at: transactionTime,
             }
-            for (const id of deletedIds) {
-              if (await writer.delete('health_observation', id))
-                pageDeleted += 1;
-            }
-            if (advanced && nextCursor) {
-              await writer.putSyncCheckpoint({
-                key: SLEEP_SAMPLE_CHECKPOINT_KEY,
-                value: nextCursor,
-                updatedAt: transactionTime,
-              });
-            }
-            return pageDeleted;
-          },
-        ),
+          : undefined,
+        recovery,
       );
-      upserted += pageUpserted;
+      deleted += changed.deleted;
+      upserted += changed.upserted;
     }
 
     cursorAdvanced ||= advanced;

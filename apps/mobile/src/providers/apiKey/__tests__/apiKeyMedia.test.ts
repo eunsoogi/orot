@@ -10,7 +10,7 @@ import { createConversationPhotoImageSend } from '../../../aiFeatures/integratio
 import { apiKeyProviderDescriptor } from '../apiKeyProviderRegistry';
 import { createApiKeyLanguageModelProvider } from '../apiKeyLanguageModelProvider';
 import type { ApiKeyProviderId, ApiHttpResponse } from '../apiKeyProviderTypes';
-import { syntheticApiHttp, jsonBody } from '../testSupport/syntheticApiHttp';
+import * as httpFixtures from '../testSupport/syntheticApiHttp';
 
 function fixture(
   id: ApiKeyProviderId,
@@ -22,26 +22,22 @@ function fixture(
     id === 'anthropic-api'
       ? {
           data: [
-            {
-              id: 'synthetic',
+            httpFixtures.syntheticAnthropicModel('synthetic', {
               capabilities: {
                 image_input: { supported },
                 server_tools: { web_search: { supported } },
               },
-            },
+            }),
           ],
         }
-      : {
-          models: [
-            {
-              name: supported ? 'models/gemini-4-hydrogen' : 'models/unknown',
-              supportedGenerationMethods: ['generateContent'],
-            },
-          ],
-        },
+      : { models: [httpFixtures.syntheticGeminiCatalogModel()] },
   );
-  const model = catalog!.models[0]!;
-  const http = syntheticApiHttp(reply);
+  const listed = catalog!.models[0]!;
+  const model =
+    id === 'gemini-api' && !supported
+      ? httpFixtures.syntheticGeminiWithoutPhoto(listed)
+      : listed;
+  const http = httpFixtures.syntheticApiHttp(reply);
   const requestKey = jest.fn(async () => 'synthetic-key');
   const provider = createApiKeyLanguageModelProvider({
     descriptor,
@@ -108,7 +104,7 @@ describe.each(['anthropic-api', 'gemini-api'] as const)(
       expect(beforeNativeStart).toHaveBeenCalledTimes(1);
       const decision = input.confirm.mock.calls[0]?.[0];
       expect(decision?.recipient).toBe(input.selected.recipient);
-      const body = jsonBody(http.requests[0]);
+      const body = httpFixtures.jsonBody(http.requests[0]);
       expect(body).toEqual(
         id === 'anthropic-api'
           ? {
@@ -203,7 +199,7 @@ it('accepts only controlled public topics and returns links without search histo
     ok: true,
     value: { callCount: 1, text: 'answer', citations: [citation] },
   });
-  expect(jsonBody(http.requests[0])).toEqual({
+  expect(httpFixtures.jsonBody(http.requests[0])).toEqual({
     model: 'synthetic',
     max_tokens: 2048,
     messages: [{ role: 'user', content: query }],

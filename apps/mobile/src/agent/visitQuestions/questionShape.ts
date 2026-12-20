@@ -19,7 +19,9 @@ export function readKoreanQuestionText(
   maximumLength: number,
 ): string | null {
   if (typeof value !== 'string') return null;
-  const normalized = value.trim();
+  // Compose canonically equivalent Hangul before validating length or content.
+  // Do not fold compatibility characters, units, or evidence IDs.
+  const normalized = value.trim().normalize('NFC');
   return normalized.length > 1 &&
     normalized.length <= maximumLength &&
     /[\uac00-\ud7a3]/u.test(normalized)

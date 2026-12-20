@@ -63,12 +63,13 @@ export function readOverviewChartHealthContext(
   executor: SqlExecutor,
   window: HealthContextWindow,
   presentation?: 'overview-display',
+  sleepOnly = false,
 ): Promise<OverviewChartHealthContext> {
-  return readHealthContext(presentation ?? 'overviewCharts', executor, window, [
-    'measurements',
-    'activity',
-    'sleep',
-  ]);
+  const purpose = presentation ?? 'overviewCharts';
+  const topics: HealthContextTopic[] = sleepOnly
+    ? ['sleep']
+    : ['measurements', 'activity', 'sleep'];
+  return readHealthContext(purpose, executor, window, topics);
 }
 
 /** Reusable inside an existing transaction: no nested transactions, raw history transfer or implicit native reads. */

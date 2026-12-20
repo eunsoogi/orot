@@ -32,17 +32,42 @@ final class CalendarDecisionsTransport: NSObject {
         start(body, apiKey: apiKey, requestId: requestId, purpose: .mealPhotos, resolver: resolve, rejecter: reject)
     }
 
+    @objc(postGeminiCalendar:apiKey:requestId:resolver:rejecter:)
+    func postGeminiCalendar(_ body: String, apiKey: String, requestId: String,
+                            resolver resolve: @escaping RCTPromiseResolveBlock,
+                            rejecter reject: @escaping RCTPromiseRejectBlock)
+    {
+        start(body, apiKey: apiKey, requestId: requestId, purpose: .geminiCalendar, resolver: resolve, rejecter: reject)
+    }
+
+    @objc(postGeminiMealPhotos:apiKey:requestId:resolver:rejecter:)
+    func postGeminiMealPhotos(_ body: String, apiKey: String, requestId: String,
+                              resolver resolve: @escaping RCTPromiseResolveBlock,
+                              rejecter reject: @escaping RCTPromiseRejectBlock)
+    {
+        start(body, apiKey: apiKey, requestId: requestId, purpose: .geminiMealPhotos, resolver: resolve, rejecter: reject)
+    }
+
+    private static let prefixes: [(String, Purpose)] = [
+        ("calendar-decisions", .calendar), ("meal-photo-decisions", .mealPhotos),
+        ("gemini-calendar-decisions", .geminiCalendar), ("gemini-meal-photo-decisions", .geminiMealPhotos),
+    ]
+
     private func start(_ body: String, apiKey: String, requestId: String,
                        purpose: CalendarDecisionsRequest.Purpose,
                        resolver resolve: @escaping RCTPromiseResolveBlock,
                        rejecter reject: @escaping RCTPromiseRejectBlock)
     {
         lock.lock()
-        let calendar = purpose == .calendar
-        let prefix = calendar ? "calendar-decisions" : "meal-photo-decisions"
+        let calendar = purpose.isCalendar
+        guard let prefix = Self.prefixes.first(where: { $0.1 == purpose })?.0 else {
+            lock.unlock()
+            reject("DECISIONS_REQUEST_UNAVAILABLE", "Classification request is unavailable.", nil)
+            return
+        }
         let pattern = "^\(prefix)-[0-9]{10,16}-[1-9][0-9]{0,12}$"
         // Shared total stays four. Three Diet batches leave capacity for Calendar.
-        let activeDiet = requests.keys.lazy.filter { $0.hasPrefix("meal-photo-decisions-") }.count
+        let activeDiet = requests.keys.lazy.filter { $0.hasPrefix("meal-photo-decisions-") || $0.hasPrefix("gemini-meal-photo-decisions-") }.count
         guard !invalidated, !closedPurposes.contains(purpose),
               purpose.admits(activeTotal: requests.count, activeDiet: activeDiet),
               requestId.range(of: pattern, options: .regularExpression) != nil, requests[requestId] == nil,
@@ -73,10 +98,11 @@ final class CalendarDecisionsTransport: NSObject {
 
     @objc(cancel:)
     func cancel(_ requestId: String) {
-        guard requestId.range(of: #"^(calendar-decisions|meal-photo-decisions)-[0-9]{10,16}-[1-9][0-9]{0,12}$"#, options: .regularExpression) != nil else { return }
+        guard let purpose = Self.prefixes.first(where: {
+            requestId.range(of: "^\($0.0)-[0-9]{10,16}-[1-9][0-9]{0,12}$", options: .regularExpression) != nil
+        })?.1 else { return }
         lock.lock()
         let request = requests[requestId]
-        let purpose: Purpose = requestId.hasPrefix("calendar-decisions-") ? .calendar : .mealPhotos
         // Never evict pre-registration cancellations and accidentally permit a delayed sensitive POST.
         // Fail closed at a bounded tombstone limit until this bridge is recreated.
         if cancelled[purpose, default: []].count >= 1024 {

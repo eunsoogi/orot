@@ -10,6 +10,8 @@ export { extractTranscriptRecap } from './recap/extract';
 export { runDailyReportWorkflow } from './dailyReportWorkflow';
 export type { RecapExtractionOptions, RecapExtractionOutcome } from './recap/extract';
 export { createProductionChatModel, invokeProductionRequest } from './langchain/production';
+export { isOutputLengthLimited, isNativeModelSafetyRefusal } from './langchain/chatModelSupport';
+export { isNativeModelRateLimited } from './langchain/chatModelSupport';
 export {
   createLocalRecordQueryService,
   LOCAL_MEMORY_MAX_RESULTS,
@@ -40,6 +42,13 @@ export type {
   EncounterTranscript,
 } from './encounter/contracts';
 export { runMultiAgentWorkflow } from './multiAgent/workflow';
+export { observeUntilAbort } from './multiAgent/operationObservation';
+export { deferEvidenceAdapter } from './multiAgent/modelCallFreshness';
+export {
+  withAuditedLocalStagedCompletion,
+  type AuditedLocalStagedCompletion,
+} from './multiAgent/auditedLocalStagedCompletion';
+export type { AuditedOwnerPeriodProof } from './multiAgent/auditedKnownReadCoverage';
 export {
   bindOwnedLiveFinalizedRequest,
   canPrepareLiveActions,
@@ -58,6 +67,7 @@ export {
   createLocalTranscriptEvidenceTool,
 } from './multiAgent/localQueryEvidence';
 export { createEuropePmcEvidenceSearchTool } from './multiAgent/externalMedicalEvidence';
+export { isUnavailableLiteratureCoverage } from './multiAgent/externalMedicalAuthorization';
 export type {
   EuropePmcAdapterPublication,
   EuropePmcAdapterSearchResult,
@@ -108,7 +118,6 @@ export {
   projectConversationToolEvent,
   mergeConversationToolEvents,
 } from './multiAgent/toolEvents';
-
 export type {
   LocalAppointmentQueryResult,
   LocalMemoryHit,
@@ -123,14 +132,11 @@ export type {
   LocalStaleTranscriptArtifact,
   LocalTranscriptQueryResult,
 } from './localRecordQueryService';
-
 export type AgentGraphNode = 'increment' | 'double';
-
 export type AgentGraphState = {
   value: number;
   nodeRuns: AgentGraphNode[];
 };
-
 const State = Annotation.Root({
   value: Annotation<number>(),
   nodeRuns: Annotation<AgentGraphNode[]>({
@@ -138,7 +144,6 @@ const State = Annotation.Root({
     default: () => [],
   }),
 });
-
 function createStatefulGraphBuilder() {
   return new StateGraph(State)
     .addNode('increment', (state) => ({
@@ -153,11 +158,9 @@ function createStatefulGraphBuilder() {
     .addEdge('increment', 'double')
     .addEdge('double', END);
 }
-
 type StatefulGraphCompileOptions = Parameters<
   ReturnType<typeof createStatefulGraphBuilder>['compile']
 >[0];
-
 export function createStatefulTwoNodeGraph(options?: StatefulGraphCompileOptions) {
   return createStatefulGraphBuilder().compile(options);
 }
@@ -184,7 +187,6 @@ export type { CoverageDiagnosticCode } from './multiAgent/coverageDiagnostics';
 
 export { isExecutionConsentCurrent } from './multiAgent/consentCurrentness';
 export { guardProviderAuthorization } from './multiAgent/authorizedProvider';
-
 export {
   ANALYSIS_CONTEXT_TOKENS,
   ANALYSIS_RESPONSE_RESERVE,
@@ -193,6 +195,8 @@ export {
   estimatedMessagesTokens,
   estimatedTextTokens,
   fitsAnalysisContext,
+  fitsRoutedAnalysisContext,
+  fitsProviderReportInput,
 } from './multiAgent/analysisContextBudget';
 export {
   NativeContextTokenMeter,
@@ -201,6 +205,11 @@ export {
   nativeTokenMeter,
 } from './multiAgent/nativeContextTokens';
 export { authorizeModelCall } from './multiAgent/modelAuthorization';
+export {
+  bindNativeReportContext,
+  nativeReportContext,
+  type NativeReportContext,
+} from './multiAgent/nativeReportContext';
 export { guidedSchema as nativeToolParameterSchema } from './multiAgent/guidedSchema';
 export { conversationNativeToolDefinition } from './multiAgent/guidedSchema';
 export {
@@ -237,3 +246,5 @@ export {
   type ConversationSummaryBound,
 } from './conversationContext/summaryRequest';
 export { prepareConversationContext } from './conversationContext/contextWorkflow';
+export { readStagedConsultedSources } from './multiAgent/stagedConsultedFinal';
+export { utf8ByteLength } from './multiAgent/protocol';

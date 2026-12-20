@@ -20,6 +20,8 @@ export interface ConversationRetentionCandidate {
   readonly submittedInput?: import('./conversationSubmittedInput').ConversationSubmittedInput;
   readonly answer: string;
   readonly possibilityOriginal?: StoredPossibilityOriginal;
+  /** A current typed request saved a Conversation reply, not a report. */
+  readonly possibilityConversationOnly?: true;
   readonly possibilityOverviewOriginal?: import('../conversationTools/overviewPossibilityOriginal').StoredOverviewPossibilityOriginal;
   readonly possibilityPhotoSources?: import('../diseaseHypotheses/possibilityPhotoSources').PossibilityPhotoSources;
   /** Local layout only; not provider history or authority. */

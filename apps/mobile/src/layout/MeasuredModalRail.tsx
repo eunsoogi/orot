@@ -1,6 +1,14 @@
-import { useContext, useState, type ReactNode } from 'react';
 import {
+  useContext,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import {
+  StyleSheet,
   useWindowDimensions,
+  View,
   type ModalProps,
   type ViewStyle,
 } from 'react-native';
@@ -9,11 +17,26 @@ import {
   SafeAreaProvider,
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
-import { NavigationGeometryProvider } from '../navigation/NavigationGeometryProvider';
-import { NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT } from '../navigation/navigationRootLayout';
-import { usePhotoViewerRail } from './usePhotoViewerRail';
+import {
+  NavigationGeometryProvider,
+  useNavigationWindowObservation,
+} from '../navigation/NavigationGeometryProvider';
+import {
+  navigationPageActionPlacement,
+  occupiedAttachedShortNavigationEdge,
+} from '../navigation/navigationDuoGeometry';
+import { NavigationWindowActionAttachment } from '../navigation/NavigationWindowActionAttachment';
+import { useRetainedMeasuredModalRail } from './useRetainedMeasuredModalRail';
+import { ModalGlassCloseAction } from './ModalGlassCloseAction';
+import { useMeasuredFullscreenActionLane } from './useMeasuredFullscreenActionLane';
+import { admitContainedModalClose } from './measuredModalCompactAdmission';
+import {
+  measuredModalStyle,
+  usePreserveMeasuredModalPresenter,
+  type RailPreservingFullscreenPresentation,
+} from './useRailPreservingModal';
 
-const fullWindowOrientations: ModalProps['supportedOrientations'] = [
+export const fullWindowOrientations: ModalProps['supportedOrientations'] = [
   'portrait',
   'portrait-upside-down',
   'landscape-left',
@@ -45,36 +68,157 @@ export function MeasuredModalGeometry({
 
 /** A route measurement may choose the UIKit style once, never position modal controls. */
 export function useMeasuredModalPresentation() {
-  const routeRail = usePhotoViewerRail({ top: 0, bottom: 0 });
-  const [fullWindow] = useState(() => Boolean(routeRail));
+  const preserve = usePreserveMeasuredModalPresenter();
+  const [fullWindow] = useState(() => preserve);
   const modalProps: Pick<
     ModalProps,
     'presentationStyle' | 'supportedOrientations'
   > = {
-    presentationStyle: fullWindow ? 'fullScreen' : 'pageSheet',
+    presentationStyle: measuredModalStyle(fullWindow),
     supportedOrientations: fullWindow ? fullWindowOrientations : undefined,
   };
   return { fullWindow, modalProps };
 }
 
-/** Read only the active modal viewport; an unmeasured or hosted compact sheet stays inline. */
-export function useMeasuredModalCloseRail(gutter: number, fullWindow = true) {
-  const rail = usePhotoViewerRail(useSafeAreaInsets());
-  if (!fullWindow || !rail) return;
-  const width = rail.controlWidth - rail.edge;
-  const physicalEdge =
-    rail.side === 'left' ? rail.edge : rail.laneWidth - rail.controlWidth;
-  if (width <= 0 || physicalEdge < 0) return;
-  const control: ViewStyle = {
-    position: 'absolute',
-    [rail.side]: physicalEdge,
-    top: rail.top,
-    width,
-    height: NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT,
-  };
-  const content: ViewStyle = {
+/** UIKit style is fixed at mount. The active measured host independently owns
+ * its close action, including a contained sheet that still spans the axis. */
+export function useMeasuredModalClosePlacement(
+  gutter: number,
+  close = idleClose,
+  owner: CompactModalOwner = false,
+) {
+  const rail = useRetainedMeasuredModalRail(useSafeAreaInsets(), true);
+  const { occupiedShort } = useModalCompactActionLane();
+  const compact = useOwnedModalCompactClose(
+    rail,
+    !rail && !occupiedShort,
+    close,
+    owner,
+  );
+
+  const content: ViewStyle | undefined = rail && {
     [rail.side === 'left' ? 'paddingLeft' : 'paddingRight']:
       rail.laneWidth + gutter,
   };
-  return { control, content };
+  return {
+    rail: rail && { rail, content },
+    showCompactClose: compact.show,
+    activateCompactClose: compact.activate,
+    occupiedShort,
+  };
 }
+
+type CompactModalOwner = boolean | RailPreservingFullscreenPresentation;
+const idleClose = () => {};
+const ordinary = { style: 'fullScreen' } as const;
+const lateral = { style: 'overFullScreen' } as const;
+
+/** A preserving opening can retain lateral policy, never a compact hit lease.
+ * Contained sheets keep their existing independent compact behavior. */
+export function useOwnedModalCompactClose(
+  rail: ReturnType<typeof useRetainedMeasuredModalRail>,
+  unobstructed: boolean,
+  close: () => void,
+  owner: CompactModalOwner,
+  disabled = false,
+  allowProvenContainment = false,
+) {
+  const presentation = owner === true ? lateral : owner || ordinary;
+  const lane = useMeasuredFullscreenActionLane({
+    presentation,
+    rail,
+    action: close,
+    disabled,
+  });
+  const observation = useNavigationWindowObservation();
+  const { geometry, isReadingCurrent } = observation;
+  const { epoch, isCurrent } = useContext(NavigationWindowActionAttachment);
+  const contained = admitContainedModalClose(
+    observation,
+    Boolean(owner),
+    allowProvenContainment,
+  );
+  const show = unobstructed && (lane.showCompact || Boolean(contained));
+  const active = useRef<(() => boolean) | null>(null);
+  const canActivate = () =>
+    active.current === canActivate &&
+    isCurrent(epoch) &&
+    isReadingCurrent(geometry);
+  useLayoutEffect(() => {
+    active.current = show && !disabled ? canActivate : null;
+    return () => {
+      active.current = null;
+    };
+  });
+  return {
+    show,
+    canActivate,
+    activate() {
+      if (!canActivate()) return;
+      if (!owner || contained) return close();
+      lane.activateCompact();
+    },
+  };
+}
+
+/** The visible measured rail, unlike the ordinary phone header, dispatches
+ * through the native same-window owner. It never adds a second Close button. */
+export function MeasuredModalCloseButton({
+  measurement: { rail },
+  close,
+  label,
+  testID,
+  disabled,
+}: {
+  measurement: NonNullable<
+    ReturnType<typeof useMeasuredModalClosePlacement>['rail']
+  >;
+  close: () => void;
+  label: string;
+  testID: string;
+  disabled?: boolean;
+}) {
+  return (
+    <View
+      pointerEvents="box-none"
+      style={[styles.closeRail, styles[rail.side]]}
+    >
+      <ModalGlassCloseAction
+        actionId="page:measured-modal-close"
+        close={close}
+        disabled={disabled}
+        closeAccessibilityLabel={label}
+        testID={testID}
+        rail={rail}
+      />
+    </View>
+  );
+}
+
+/** Physical occupancy disallows compact placement; no action is admitted. */
+export function useModalCompactActionLane() {
+  const { geometry, attachedWindowID, readingWindowID, presentationDetached } =
+    useNavigationWindowObservation();
+  const occupiedShort = Boolean(
+    geometry &&
+    attachedWindowID &&
+    readingWindowID === attachedWindowID &&
+    !presentationDetached &&
+    occupiedAttachedShortNavigationEdge(geometry),
+  );
+  return {
+    measured: Boolean(geometry && !geometry.hingeObservationPending),
+    occupiedShort,
+    top:
+      !occupiedShort &&
+      (!geometry ||
+        geometry.hingeObservationPending === true ||
+        navigationPageActionPlacement(geometry, 'bottom', 'all') === 'header'),
+  };
+}
+
+const styles = StyleSheet.create({
+  closeRail: { position: 'absolute', top: 0, bottom: 0, zIndex: 1 },
+  left: { left: 0 },
+  right: { right: 0 },
+});

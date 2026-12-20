@@ -1,10 +1,15 @@
 import { SavedReportDetail } from '../../layout/SavedReportDetail';
-import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
-import { AppSymbol } from '../../layout/AppSymbol';
+import { useMemo, type ReactNode } from 'react';
+import { ModalShortRailCloseEscape } from '../../layout/ModalShortRailCloseEscape';
 import {
+  useMeasuredModalShortCloseContent,
+  type ModalShortCloseScrollMeasure,
+} from '../../layout/useMeasuredModalShortCloseContent';
+import { StyleSheet, View } from 'react-native';
+import {
+  MeasuredModalCloseButton,
   MeasuredModalGeometry,
-  useMeasuredModalCloseRail,
+  useMeasuredModalClosePlacement,
 } from '../../layout/MeasuredModalRail';
 import { useAssistantAppearance } from '../../assistantAppearance/AssistantAppearanceProvider';
 import { defaultAssistantName } from '../../assistantAppearance/appearance';
@@ -12,7 +17,8 @@ import { t } from '../../i18n';
 import { generatedMaterialDate } from '../../generatedReports/generatedMaterialDate';
 import { AppText } from '../../layout/AppText';
 import { appColors } from '../../layout/appColors';
-import { AppButton } from '../../layout/AppButton';
+import { FloatingModalActionHeader } from '../../layout/FloatingModalActionHeader';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { ReportActionButton } from '../../layout/ReportActionButton';
 import SafeAreaLayout from '../../layout/SafeAreaLayout';
 import { NavigationModal } from '../../navigation/NavigationModal';
@@ -22,6 +28,10 @@ import {
 } from '../../generatedReports/SavedDailyReportBody';
 import type { ConversationReport } from '../../ragConversation/conversationReportTemplate';
 
+import {
+  useRailPreservingFullscreenPresentation,
+  type RailPreservingFullscreenPresentation,
+} from '../../layout/useRailPreservingModal';
 export function OverviewDailyReportDetail({
   report,
   date,
@@ -43,28 +53,56 @@ export function OverviewDailyReportDetail({
   readonly onDismiss: () => void;
   readonly onRegenerate?: () => void;
 }) {
+  const presentation = useRailPreservingFullscreenPresentation(
+    report !== undefined,
+  );
   const subtitle = useDailyReportDetailSubtitle(date);
+  const hasRegenerate = Boolean(onRegenerate);
+  const reading = useMemo(
+    () => ({
+      report,
+      revision,
+      subtitle,
+      sources,
+      savedSources,
+      sourceTimeZone,
+      hasRegenerate,
+    }),
+    [
+      report,
+      revision,
+      subtitle,
+      sources,
+      savedSources,
+      sourceTimeZone,
+      hasRegenerate,
+    ],
+  );
   return (
     <NavigationModal
       visible={report !== undefined}
       onRequestClose={onClose}
       onDismiss={onDismiss}
-      presentationStyle="fullScreen"
+      presentationStyle={presentation.style}
     >
       {report ? (
         <MeasuredModalGeometry>
-          <OverviewDailyReportModalFrame onClose={onClose}>
-            {inlineClose => (
+          <OverviewDailyReportModalFrame
+            onClose={onClose}
+            reading={reading}
+            presentation={presentation}
+          >
+            {shortModalCloseMeasure => (
               <SafeAreaLayout
                 scrollable
                 outerScrollIndicator
                 scrollTestID="overview-daily-report-detail"
+                shortModalCloseMeasure={shortModalCloseMeasure}
               >
                 <SavedReportDetail
                   testID="overview-daily-report-reading-column"
                   focusKey={revision}
                   kind="daily_report"
-                  leading={inlineClose}
                   metadata={
                     <AppText style={styles.subtitle}>{subtitle}</AppText>
                   }
@@ -88,42 +126,60 @@ export function OverviewDailyReportDetail({
 
 function OverviewDailyReportModalFrame({
   onClose,
+  reading,
+  presentation,
   children,
 }: {
   readonly onClose: () => void;
-  readonly children: (inlineClose: ReactNode) => ReactNode;
+  readonly reading: object;
+  readonly presentation: RailPreservingFullscreenPresentation;
+  readonly children: (measure?: ModalShortCloseScrollMeasure) => ReactNode;
 }) {
-  const rail = useMeasuredModalCloseRail(0);
+  const { rail, showCompactClose, occupiedShort, activateCompactClose } =
+    useMeasuredModalClosePlacement(0, onClose, presentation);
   const label = t('dailyReport.overview.closeDetails');
+  const recoverClose = !rail && occupiedShort;
+  const measure = useMeasuredModalShortCloseContent(recoverClose, reading);
   return (
     <View
       style={styles.window}
       accessibilityViewIsModal
+      ref={measure.root}
+      onLayout={recoverClose ? measure.invalidate : undefined}
       onAccessibilityEscape={onClose}
     >
-      <View style={[styles.window, rail?.content]}>
-        {children(
-          rail ? null : (
-            <AppButton
-              title={label}
-              size="compact"
-              variant="text"
-              style={styles.close}
-              onPress={onClose}
-            />
-          ),
-        )}
-      </View>
-      {rail ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={label}
-          onPress={onClose}
-          style={[styles.railClose, rail.control]}
-        >
-          <AppSymbol name="xmark" size={20} />
-        </Pressable>
+      {showCompactClose ? (
+        <SafeAreaView edges={['top', 'left', 'right']}>
+          <FloatingModalActionHeader
+            label={label}
+            onPress={activateCompactClose}
+          />
+        </SafeAreaView>
       ) : null}
+      <View style={[styles.window, rail?.content]}>
+        {children(recoverClose ? measure : undefined)}
+      </View>
+      {recoverClose && measure.clearance && (
+        <ModalShortRailCloseEscape
+          action={{
+            id: 'page:daily-report-detail-close',
+            label,
+            accessibilityLabel: label,
+            testID: 'daily-report-detail-close',
+          }}
+          onClose={onClose}
+          testID="daily-report-detail-close-escape"
+          contentClearance={measure.clearance}
+        />
+      )}
+      {rail && (
+        <MeasuredModalCloseButton
+          measurement={rail}
+          close={onClose}
+          label={label}
+          testID="daily-report-detail-close"
+        />
+      )}
     </View>
   );
 }
@@ -172,7 +228,5 @@ export function OverviewDailyReportContent({
 
 const styles = StyleSheet.create({
   window: { flex: 1, backgroundColor: appColors.background },
-  railClose: { alignItems: 'center', justifyContent: 'center' },
-  close: { alignSelf: 'flex-start' },
   subtitle: { color: appColors.secondary },
 });

@@ -29,6 +29,7 @@ test('each new Workout selection retires the previous protected reading and igno
   const query = lane.queryWorkoutPeriodHeartRate;
   const snapshot = (request: Parameters<typeof query>[0], mean: number) => ({
     ...resultFor(request),
+    lastSampleAtMs: Date.parse(request.fromInclusive) + 10_000,
     mean,
     timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     days: [

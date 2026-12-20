@@ -45,7 +45,7 @@ test('retains actual measured controls until a new native side arrives, then rel
     navigationSide: right.navigationSide,
     navigationFrame: right.navigationFrame,
   });
-  expect(pending.candidate).toMatchObject({ railSide: 'left' });
+  expect(pending.candidate).toMatchObject({ placement: 'right' });
   // A candidate alone cannot prove that mounted controls have moved. Preserve
   // their measurement instead of claiming a new frame from safe-area inputs.
   expect(pending.shared).toMatchObject({
@@ -72,7 +72,10 @@ test('honors a freshly measured bottom fallback before returning to a side rail'
     navigationWidth: undefined,
     navigationFrame: { x: 100, y: 450, width: 480, height: 48 },
   });
-  expect(fallback.candidate).toMatchObject({ railSide: 'left' });
+  expect(fallback.candidate).toEqual({
+    placement: 'bottom',
+    reservedRightWidth: 0,
+  });
   expect(fallback.shared).toMatchObject({
     side: 'bottom',
     availableContentFrame: { x: 84, width: 516 },
@@ -110,7 +113,7 @@ test('moves the observed split lane only after a fresh native side and releases 
     navigationFrame: previousFrame,
     navigationWidth: 48,
   });
-  expect(pending.candidate).toMatchObject({ railSide: 'left' });
+  expect(pending.candidate).toMatchObject({ placement: 'right' });
   expect(pending.shared).toMatchObject({
     side: 'right',
     navigationFrame: previousFrame,

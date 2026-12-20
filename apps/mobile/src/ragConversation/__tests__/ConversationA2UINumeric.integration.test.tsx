@@ -1,3 +1,5 @@
+import { appRadii } from '../../layout/appRadii';
+import { appColors } from '../../layout/appColors';
 import { textFieldFixture } from '../testSupport/a2uiTextFieldFixture';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { ConversationA2UISurface } from '../ConversationA2UISurface';
@@ -49,6 +51,10 @@ test('the current reply mounts a native bounded quantity input only for its exac
     });
   try {
     expect(field()).toHaveProp('maxLength', 256);
+    expect(screen.getByTestId('a2ui-composed-text-pill')).toHaveStyle({
+      borderRadius: appRadii.full,
+      backgroundColor: appColors.surface,
+    });
     expect(field()).toHaveProp('value', '');
     for (const number of ['-0.125', '+2500', '−2,75', '.50', '+', '']) {
       await fireEvent.changeText(field(), number);

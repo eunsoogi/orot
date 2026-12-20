@@ -16,7 +16,8 @@ export function retainedVisitInputs(
     onOpenProviderSelection: () => read().onOpenProviderSelection(),
     onOpenSource: reference => read().onOpenSource(reference),
     onRouteStateChange: state => read().onRouteStateChange(state),
-    resolveSelectedAi: () => read().resolveSelectedAi(),
+    resolveSelectedAi: (display, report) =>
+      read().resolveSelectedAi(display, report),
     confirmConsent: request => read().confirmConsent(request),
     resolveSource: reference => read().resolveSource(reference),
     registerVisitQuestionSource: (reference, validate) =>

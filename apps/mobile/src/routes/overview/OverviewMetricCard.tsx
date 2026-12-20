@@ -1,3 +1,4 @@
+import { OverviewWidgetReorderHeader } from './OverviewWidgetReorderGrip';
 import { OverviewSleepStageTimeline } from './OverviewSleepStageTimeline';
 import { View } from 'react-native';
 import { MeasuredOverviewMetricChart } from './MeasuredOverviewMetricChart';
@@ -86,34 +87,36 @@ export function OverviewMetricCard({
       ]}
       testID={`overview-metric-${metric.metric}`}
     >
-      <View
-        style={styles.metricSummary}
-        testID={`overview-metric-summary-${metric.metric}`}
-        accessibilityLabel={accessibilityLabel}
-        accessible
-      >
-        <OverviewWidgetHeading
-          title={overviewMetricTitle(metric.metric)}
-          symbol={
-            heartPlacement || cardless
-              ? undefined
-              : overviewMetricSymbol(metric.metric)
-          }
-        />
-        {pressure && metric.measuredAt ? (
-          <OverviewBloodPressureReading reading={pressure} />
-        ) : (
-          <Text
-            style={[
-              styles.number,
-              heartPlacement === 'featured' && styles.heartNumber,
-              heartPlacement === 'supporting' && styles.heartSupportingNumber,
-            ]}
-          >
-            <OverviewReadingValue formatted={latestValue} />
-          </Text>
-        )}
-      </View>
+      <OverviewWidgetReorderHeader>
+        <View
+          style={styles.metricSummary}
+          testID={`overview-metric-summary-${metric.metric}`}
+          accessibilityLabel={accessibilityLabel}
+          accessible
+        >
+          <OverviewWidgetHeading
+            title={overviewMetricTitle(metric.metric)}
+            symbol={
+              heartPlacement || cardless
+                ? undefined
+                : overviewMetricSymbol(metric.metric)
+            }
+          />
+          {pressure && metric.measuredAt ? (
+            <OverviewBloodPressureReading reading={pressure} />
+          ) : (
+            <Text
+              style={[
+                styles.number,
+                heartPlacement === 'featured' && styles.heartNumber,
+                heartPlacement === 'supporting' && styles.heartSupportingNumber,
+              ]}
+            >
+              <OverviewReadingValue formatted={latestValue} />
+            </Text>
+          )}
+        </View>
+      </OverviewWidgetReorderHeader>
       {metric.metric === 'sleep' ? (
         <OverviewSleepStageTimeline
           cardWidth={width}

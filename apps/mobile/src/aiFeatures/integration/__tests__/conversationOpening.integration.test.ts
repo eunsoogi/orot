@@ -5,7 +5,7 @@ import {
   candidate,
 } from '../../../agent/visitQuestions/testSupport/persistenceFixtures';
 import { generateConversationVisitQuestions } from '../conversationVisitQuestions';
-import type { SelectedAiResolution } from '../provider';
+import { selectedTextProvider } from '../../../providers/testSupport/selectedTextProvider';
 import type {
   VisitQuestionRouteOperations,
   VisitQuestionRouteGenerationInput,
@@ -33,13 +33,12 @@ test.each(['ALLOW', 'DENY'])(
           finishReason: 'complete',
         }),
       );
-    const selected = {
-      status: 'ready',
-      provider: f.provider,
-      modelId: f.options.execution.modelId,
-      recipient: f.options.execution.recipient,
-      remoteProcessing: true,
-    } as unknown as Extract<SelectedAiResolution, { status: 'ready' }>;
+    const selected = selectedTextProvider(
+      f.provider,
+      true,
+      f.options.execution.modelId,
+      f.options.execution.recipient,
+    );
     const generate = jest.fn(
       async (input: VisitQuestionRouteGenerationInput) => {
         // The route now starts local preparation early, then gates research on the opening.

@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
-import { TextInput, View } from 'react-native';
+import { View } from 'react-native';
 import { AppButton as Button } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
+import { PillTextInput } from '../layout/PillTextInput';
 import { PageHeading } from '../layout/PageHeading';
 import { appColors } from '../layout/appColors';
 import { t } from '../i18n';
@@ -81,40 +82,44 @@ export default function AppointmentForm({
         <Text style={styles.message} testID="appointment-form-explanation">
           {t('appointments.description')}
         </Text>
-        <TextInput
+        <PillTextInput
           accessibilityLabel={t('appointments.form.clinicLabel')}
           onChangeText={onClinicLabelChange}
           placeholder={t('appointments.form.clinicLabel')}
           placeholderTextColor={appColors.secondary}
-          style={styles.input}
+          tone="background"
+          containerTestID="appointment-clinic-pill"
           testID="appointment-clinic-input"
           value={clinicLabel}
         />
-        <TextInput
+        <PillTextInput
           accessibilityLabel={t('appointments.form.dateLabel')}
           onChangeText={onDateChange}
           placeholder="YYYY-MM-DD"
           placeholderTextColor={appColors.secondary}
-          style={styles.input}
+          tone="background"
+          containerTestID="appointment-date-pill"
           testID="appointment-date-input"
           value={date}
         />
-        <TextInput
+        <PillTextInput
           accessibilityLabel={t('appointments.form.timeLabel')}
           onChangeText={onTimeChange}
           placeholder="HH:MM"
           placeholderTextColor={appColors.secondary}
-          style={styles.input}
+          tone="background"
+          containerTestID="appointment-time-pill"
           testID="appointment-time-input"
           value={time}
         />
         <Text style={styles.hint}>{t('appointments.form.timezoneHint')}</Text>
-        <TextInput
+        <PillTextInput
           accessibilityLabel={t('appointments.form.noteLabel')}
           onChangeText={onNoteChange}
           placeholder={t('appointments.form.noteLabel')}
           placeholderTextColor={appColors.secondary}
-          style={[styles.input, styles.note]}
+          tone="background"
+          containerTestID="appointment-note-pill"
           testID="appointment-note-input"
           value={note}
         />

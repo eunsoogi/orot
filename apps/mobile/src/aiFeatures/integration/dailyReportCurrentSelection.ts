@@ -1,9 +1,13 @@
 import { bindDailyReportLocalDocumentTool } from './dailyReportLocalDocumentTool';
-import { providerDiagnostic } from '../../providers/diagnostics';
+import { reportDailyModelDiagnostic } from './dailyReportFailureDiagnostics';
 import { hasSevereReportBloodPressure } from './dailyReportGuidance';
 import { prepareDailyReportFacts } from './dailyReportPreparedFacts';
 import { observeDailyReportData } from './dailyReportDataDiagnostics';
 import { selectDailyReportFacts } from './dailyReportModel';
+import {
+  dailyReportRemoteFacts,
+  remapDailyReportSelection,
+} from './dailyReportRecipientFacts';
 import { stableJson } from './evidenceUtils';
 import type { DailyReportSnapshotResult } from '../../healthEvidence/healthContext/dailyReportSnapshotResult';
 import type { createDailyReportCalendarWindow } from '../../healthEvidence/healthContext/dailyReportWindow';
@@ -55,7 +59,7 @@ export async function selectCurrentDailyReportFacts(
     const revalidate = (signal: AbortSignal) =>
       observeDailyReportData('daily_report_data_reproof', signal, async () => {
         input.deadlineContext.stage = 'source_read';
-        providerDiagnostic('daily_report', 'data', 'started');
+        reportDailyModelDiagnostic('data', 'started');
         if (!currentOwner() || signal.aborted) return false;
         let current: DailyReportSnapshotResult | null;
         let calendarCurrent: boolean;
@@ -75,11 +79,10 @@ export async function selectCurrentDailyReportFacts(
             input.conversationSupplement?.reprove() ?? Promise.resolve(true),
           ]);
         } catch (error) {
-          if (!signal.aborted)
-            providerDiagnostic('daily_report', 'data', 'failed');
+          if (!signal.aborted) reportDailyModelDiagnostic('data', 'failed');
           throw error;
         }
-        providerDiagnostic('daily_report', 'data', 'completed');
+        reportDailyModelDiagnostic('data', 'completed');
         input.deadlineContext.stage = 'workflow';
         if (
           !currentOwner() ||
@@ -93,8 +96,10 @@ export async function selectCurrentDailyReportFacts(
           return false;
         if (
           !refresh &&
-          stableJson(current.sourceSnapshot) !==
-            stableJson(snapshot.sourceSnapshot)
+          (stableJson(current.sourceSnapshot) !==
+            stableJson(snapshot.sourceSnapshot) ||
+            stableJson(current.recipientProvenance ?? null) !==
+              stableJson(snapshot.recipientProvenance ?? null))
         )
           return false;
         // No asynchronous check can keep a retired request current.
@@ -112,6 +117,7 @@ export async function selectCurrentDailyReportFacts(
             runId,
             snapshot,
             factSourceIndexes: prepared.factSourceIndexes,
+            completeProjectedIndexes: prepared.completeProjectedIndexes,
             links: input.links,
             day: calendar.context,
             data: input.data,
@@ -127,11 +133,24 @@ export async function selectCurrentDailyReportFacts(
             },
           })
         : undefined;
+    const recipientFacts = selected.remoteProcessing
+      ? dailyReportRemoteFacts(
+          prepared,
+          snapshot,
+          external,
+          input.conversationSupplement,
+        )
+      : undefined;
+    if (
+      recipientFacts &&
+      !recipientFacts.facts.some(fact => fact.role === 'evidence')
+    )
+      return { status: 'failed' as const, code: 'source_unavailable' as const };
     const selection = await selectDailyReportFacts({
       selected,
       consent: input.consent,
       runId,
-      facts: prepared.providerFacts,
+      facts: recipientFacts?.facts ?? prepared.providerFacts,
       allowAnalysis,
       reportContext: {
         localDate: calendar.context.identity.localDate,
@@ -153,7 +172,12 @@ export async function selectCurrentDailyReportFacts(
     if (selection.status === 'selected')
       return {
         status: 'selected' as const,
-        selection,
+        selection: recipientFacts
+          ? {
+              status: 'selected' as const,
+              ...remapDailyReportSelection(selection, recipientFacts.indexes),
+            }
+          : selection,
         snapshot,
         prepared,
         refresh,
@@ -188,7 +212,11 @@ export async function selectCurrentDailyReportFacts(
       'daily_report_data_retry_projection',
       request.signal,
       () =>
-        prepareDailyReportFacts(input, request, calendar, snapshot, external),
+        prepareDailyReportFacts(
+          { input, request, calendar, external },
+          snapshot,
+          selected,
+        ),
     );
   }
   return {

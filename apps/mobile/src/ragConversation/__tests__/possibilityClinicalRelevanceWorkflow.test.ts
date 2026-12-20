@@ -147,18 +147,34 @@ test.each<[string, EvidenceItem[], EvidenceItem, string]>([
   ['mixed page with key collision', [symptom, mixed], mixed, scheduled],
   ['mixed page with intact keys', [uniqueSymptom, mixed], mixed, scheduled],
 ])(
-  'rejects an unsupported intake statement: %s',
+  'rejects the unsupported intake, retaining only independently bound observations: %s',
   async (_, rows, cited, explanations) => {
     const f = setup(rows, [cited.evidenceId], { ...answer, explanations });
     if (cited === mixed || cited === reminders)
       expect(f.items[1]?.content === cited.content).toBe(
         rows[0] === uniqueSymptom,
       );
-    expect(await f.result).toEqual({
-      status: 'answer',
-      answer: t('ragConversation.possibilityUnverifiedIntake'),
-      citations: [],
-    });
+    const result = await f.result;
+    if (cited === symptom) {
+      expect(result).toMatchObject({
+        status: 'answer',
+        answer: expect.stringContaining(
+          t('ragConversation.possibilityBoundNoFinding'),
+        ),
+        citations: [
+          expect.objectContaining({ evidenceId: f.items[0]!.evidenceId }),
+        ],
+      });
+      expect(result).not.toMatchObject({
+        answer: expect.stringContaining(explanations),
+      });
+    } else {
+      expect(result).toEqual({
+        status: 'answer',
+        answer: t('ragConversation.possibilityUnverifiedIntake'),
+        citations: [],
+      });
+    }
     expect(f.generate).toHaveBeenCalledTimes(1);
   },
 );

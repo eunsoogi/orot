@@ -1,3 +1,7 @@
+import { mealNutritionTotals } from '@orot/domain';
+import { food } from '../../../../../../packages/storage/__tests__/mealStorageSupport';
+import { dailyReportPresentation } from '../conversationDailyReportText';
+import { dailyReportSupplementDisplayRows } from '../dailyReportSupplementDisplay';
 import { createRecordRepository } from '@orot/storage';
 import { withMigratedDatabase } from '../../../../test-support/withMigratedDatabase';
 import { calendarTestObservation } from '../testSupport/dailyReportCalendarTestFixture';
@@ -16,6 +20,7 @@ import {
 // Consent for a text request cannot outlive the evidence it contains.
 test.each([
   ['unchanged', 'completed'],
+  ['unchanged remote', 'completed'],
   ['removed during generation', 'failed'],
   ['removed during consent', 'failed'],
   ['revoked during consent', 'failed'],
@@ -38,6 +43,7 @@ test.each([
       const provider = reportProvider();
       const generate = jest.spyOn(provider, 'generate');
       const duringConsent = state.endsWith('during consent');
+      const remote = duringConsent || state === 'unchanged remote';
       let authorized = false;
       const reprove = jest.fn(async () =>
         state === 'removed during generation'
@@ -56,8 +62,7 @@ test.each([
           },
           now,
           createRunId: () => 'photo-proof-run',
-          resolveSelected: async () =>
-            selectedReportProvider(provider, duringConsent),
+          resolveSelected: async () => selectedReportProvider(provider, remote),
           deadlineContext: createDailyReportDeadlineContext(),
           conversationSupplement: dailyReportSupplement({
             day: calendar.context,
@@ -75,6 +80,25 @@ test.each([
                 },
               ],
             },
+            meals: {
+              modelFacts: [
+                {
+                  time: '1월 1일 08:00',
+                  slot: '아침',
+                  menuNames: ['합성 메뉴'],
+                },
+              ],
+              sources: [
+                {
+                  id: 'synthetic-nutrition-citation',
+                  label: '식단 기록 · 1월 1일 08:00 아침',
+                  occurredAt: '2035-01-01T08:00:00.000Z',
+                  slot: '아침',
+                  localNutrition: mealNutritionTotals([food()])!,
+                },
+              ],
+              omittedCount: 0,
+            },
             current: () => !(authorized && state === 'revoked during consent'),
             reprove,
           }),
@@ -82,7 +106,7 @@ test.each([
         calendarTestRequest(),
         calendar,
       );
-      expect(authorized).toBe(duringConsent);
+      expect(authorized).toBe(remote);
       expect(generate).toHaveBeenCalledTimes(duringConsent ? 0 : 1);
       expect(result.status).toBe(status);
       if (state === 'removed during generation')
@@ -92,9 +116,30 @@ test.each([
         });
       if (state !== 'revoked during consent')
         expect(reprove).toHaveBeenCalled();
-      expect(
-        (await storage.lookup(calendar.context.identity)).status === 'saved',
-      ).toBe(status === 'completed');
+      const saved = await storage.lookup(calendar.context.identity);
+      expect(saved.status === 'saved').toBe(status === 'completed');
+      if (result.status === 'completed' && saved.status === 'saved') {
+        expect(saved.report).toEqual(result.report);
+        const body = dailyReportPresentation(saved)
+          .sections.map(item => item.content)
+          .join(' ');
+        expect(body).toContain('열량 300 kcal');
+        expect(body).not.toContain('08:00 아침: 합성 메뉴');
+        expect(
+          dailyReportSupplementDisplayRows(saved.context, saved.report),
+        ).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({
+              text: expect.stringContaining('08:00 아침: 합성 메뉴'),
+            }),
+          ]),
+        );
+        const sent = JSON.stringify(generate.mock.calls[0]?.[0]);
+        expect(sent).toContain('합성 메뉴');
+        expect(sent).not.toMatch(
+          /300 kcal|energyKcal|localNutrition|synthetic-nutrition-citation/,
+        );
+      }
     });
   },
 );

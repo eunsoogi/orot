@@ -30,7 +30,9 @@ export const modelSettingsKo = {
   'modelSettings.consentJointConversationMedicalTitle':
     '대화 모델 및 외부 검색 동의',
   'modelSettings.consentMedicalTitle': '의학 문헌 검색 동의',
+  'modelSettings.saveWithoutNewSearchConsent': '새 검색 동의 없이 저장',
   'modelSettings.consentRecipient': '전송받는 곳: {recipient}',
+  'modelSettings.consentMealRecordsTitle': '식단 기록 공유',
   'modelSettings.consentMealRecords':
     '하루 요약과 진료 질문에 필요한 식단 기록(식사 시각, 끼니, 메뉴 이름)을 글로만 보내요. 이 권한으로는 식단 사진이나 대화 사진을 보내지 않아요.',
   'modelSettings.consentAnalysisPhotos':
@@ -53,7 +55,6 @@ export const modelSettingsKo = {
   'modelSettings.saveToolModel': '저장',
   'modelSettings.liveResponsesCatalogEmpty':
     '이 계정에서 사용할 수 있는 도구 호출 모델이 없어요.',
-  'modelSettings.liveResponsesDisable': '음성 대화 도구 끄기',
   'modelSettings.liveToolsConsentRequiredLabel': '음성 대화 도구 동의 필요',
   'modelSettings.liveToolsConsentRequired':
     '음성 대화는 지금처럼 쓸 수 있어요.\n통화 중 기록을 찾으려면 보내는 정보를 확인하고 동의해 주세요.',
@@ -65,16 +66,6 @@ export const modelSettingsKo = {
     '모델을 새로고침한 뒤 보내는 정보를 확인할 수 있어요.',
   'modelSettings.liveToolsReviewHint':
     '두 번 탭하면 보내는 정보를 보고 동의할 수 있어요.',
-  'modelSettings.liveResponsesDisableHint':
-    '두 번 탭하면 끌지 확인하는 창이 열려요.',
-  'modelSettings.liveResponsesDisableConfirmTitle': '음성 대화 도구를 끌까요?',
-  'modelSettings.liveResponsesDisableConfirmBody':
-    '통화 중 기록을 찾지 않고 음성으로만 답해요. 이 도구 호출 모델에 대한 전송 동의가 철회되고, 기록은 삭제되지 않아요.',
-  'modelSettings.liveResponsesDisableConfirm': '끄기',
-  'modelSettings.liveResponsesDisabled':
-    '음성 대화 도구를 껐어요. 음성 대화는 지금처럼 쓸 수 있어요.',
-  'modelSettings.liveResponsesDisableFailed':
-    '음성 대화 도구를 끄지 못했어요. 다시 시도해 주세요.',
   'modelSettings.voicePairReviewDeclined':
     '동의하지 않아 저장하지 않았어요. 지금 쓰는 음성 설정은 그대로예요.',
   'modelSettings.liveResponsesSelectVoice':

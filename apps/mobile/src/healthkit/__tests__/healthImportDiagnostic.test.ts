@@ -51,7 +51,8 @@ test.each(['authorization', 'import', 'status'] as const)(
     let writes = 0;
     jest.spyOn(repository, 'transaction').mockImplementation(async work => {
       writes += 1;
-      if (failure === 'status' && writes === 3) throw new Error('private');
+      if (failure === 'status' && (writes === 3 || writes === 4))
+        throw new Error('private');
       return transaction(work);
     });
     try {
@@ -70,6 +71,7 @@ test.each(['authorization', 'import', 'status'] as const)(
         },
       });
       expect(result.status).toBe('retryable');
+      if (failure === 'status') expect(writes).toBe(4);
       expect(events.mock.calls.map(([value]) => value)).toContain(
         failure === 'authorization'
           ? 'authorization_failed'

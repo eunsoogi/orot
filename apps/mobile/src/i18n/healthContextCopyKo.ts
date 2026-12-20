@@ -61,6 +61,9 @@ export const healthContextCopyKo = {
   'healthContextCopy.countValue': '{count}건',
   'healthContextCopy.comparisonValue':
     '{difference} {unit} 기록 {previous}일 / {recent}일',
+  'healthContextCopy.aggregatedApproximation': '약 {value}',
+  'healthContextCopy.readableComparisonValue':
+    '{change} 기록 {previous}일 / {recent}일',
   'healthContextCopy.doseCounts':
     '복용 {taken}건 건너뜀 {skipped}건 기타 {other}건',
   'healthContextCopy.daysValue': '{days}일',

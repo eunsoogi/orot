@@ -1,9 +1,10 @@
 import { dateDisplayFormatter, formatLocaleDate } from '../i18n/dateDisplay';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
 import { useConversationSessions } from './ConversationSessionsContext';
 import type { ConversationSessions } from './conversationSessions';
 import { ConversationHistoryLayout } from './ConversationHistoryLayout';
 import { ConversationHistoryRecovery } from './ConversationHistoryRecovery';
+import { useHistoryReads } from './useHistoryReads';
 import { Alert } from 'react-native';
 import { t } from '../i18n';
 import { navigationText } from '../i18n/navigation';
@@ -63,18 +64,7 @@ export function ConversationHistoryContent({
   readonly canAct?: () => boolean;
   readonly onDeleteOwnedSession?: (id: number) => void;
 }) {
-  const [attempt, setAttempt] = useState(0);
-  const [loadFailed, setLoadFailed] = useState(false);
-  useEffect(() => {
-    let current = true;
-    setLoadFailed(false);
-    store.loadHistory().catch(() => {
-      if (current) setLoadFailed(true);
-    });
-    return () => {
-      current = false;
-    };
-  }, [store, attempt]);
+  const reads = useHistoryReads(store);
   const state = useSyncExternalStore(store.subscribe, store.getSnapshot);
   // Restored sessions can arrive newest first, so insertion order is not chronology.
   const rows = [...state.sessions]
@@ -114,9 +104,9 @@ export function ConversationHistoryContent({
       feedback={
         <ConversationHistoryRecovery
           deletionError={error}
-          restoreFailed={loadFailed}
+          restoreFailed={reads.restoreFailed}
           onRetryRestore={() => {
-            if (canAct?.() !== false) setAttempt(value => value + 1);
+            if (canAct?.() !== false) reads.retry();
           }}
         />
       }
@@ -185,7 +175,9 @@ export function ConversationHistoryContent({
           return false;
         store.select(id);
       }}
+      onEndReached={reads.loadNextPage}
       rows={rows}
+      conversationCount={rows.length + (store.historyUnlisted?.() ?? 0)}
       selectedSession={selectedSession ?? null}
     />
   );

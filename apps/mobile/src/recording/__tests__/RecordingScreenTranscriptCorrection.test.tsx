@@ -1,6 +1,15 @@
 import '../testSupport/mockRecordingBridge';
 import type { TranscriptEvidenceSegment } from '@orot/domain';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
+import { deferred } from '../../../test-support/deferred';
 import RecordingScreen from '../RecordingScreen';
 import type { TranscriptEvidenceService } from '../../transcription/transcriptEvidenceService';
 import {
@@ -44,7 +53,9 @@ test('keeps the review scroll keyboard-safe only during transcript correction', 
     reviewState: { status: 'unreviewed' },
   };
   let current = original;
+  const held = deferred();
   const correct = jest.fn(async (_id: string, text: string) => {
+    await held.promise;
     current = {
       ...original,
       id: 'synthetic-correction:0:r2',
@@ -90,6 +101,12 @@ test('keeps the review scroll keyboard-safe only during transcript correction', 
   expect(screen.queryByTestId('recording-duration')).toBeNull();
   expect(screen.getByTestId('recording-title')).toBeVisible();
   expect(screen.getByTestId('recording-back')).toBeEnabled();
+  const field = screen.getByTestId('transcript-edit-field-0');
+  expect(within(field).getByTestId('transcript-input-0')).toBe(input());
+  expect(field).toHaveStyle({ borderRadius: 9999 });
+  expect(StyleSheet.flatten(field.props.style).borderWidth).toBeUndefined();
+  expect(input()).toHaveStyle({ minHeight: 96, textAlignVertical: 'top' });
+  expect(input()).toHaveProp('multiline', true);
   expect(input()).toHaveProp('value', original.text);
   expect(review().props).toMatchObject({
     keyboardDismissMode: 'none',
@@ -105,9 +122,17 @@ test('keeps the review scroll keyboard-safe only during transcript correction', 
 
   await edit();
   expect(input()).toHaveProp('value', original.text);
-  const revised = 'Exact saved replacement';
+  const revised = 'Exact saved replacement.\nKeeps the newline.';
   await fireEvent.changeText(input(), revised);
-  await fireEvent.press(screen.getByTestId('transcript-save-0'));
+  const saving = fireEvent.press(screen.getByTestId('transcript-save-0'));
+  try {
+    await waitFor(() => expect(input()).toHaveProp('editable', false));
+    expect(input()).toHaveProp('value', revised);
+    expect(screen.getByTestId('transcript-cancel-0')).toBeDisabled();
+  } finally {
+    await act(async () => held.resolve());
+    await saving;
+  }
   expect(correct).toHaveBeenCalledTimes(1);
   expect(correct).toHaveBeenCalledWith(original.id, revised);
   expect(await screen.findByText(revised)).toBeVisible();

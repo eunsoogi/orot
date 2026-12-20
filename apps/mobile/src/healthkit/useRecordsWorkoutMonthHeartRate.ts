@@ -1,193 +1,248 @@
+import {
+  executeHealthMetricRead,
+  externalHealthMetricReadBudget,
+} from './executeHealthMetricRead';
+import {
+  createHealthMetricReadOwner,
+  singleHealthMetricRetry,
+  isRetryableHealthMetricRead,
+  retireHealthMetricRetry,
+  retireHealthMetricRead,
+  settleHealthMetricRefresh,
+  refreshHealthMetricRead,
+} from './healthMetricReadOwner';
 import type { HealthObservationMonthWindow } from '@orot/storage';
-import { createRecordRepository } from '@orot/storage';
+import { AppState } from 'react-native';
 import { useLayoutEffect, useState } from 'react';
 import { conversationExecutionNative } from '../ragConversation/conversationExecutionNative';
-import {
-  sourceDeletionDetailsInDispatch,
-  subscribeLocalDataClear,
-  subscribeLocalSourceDeletion,
-} from '../storage/localDataClearEvents';
-import {
-  awaitIndependentReadSettlement,
-  hasPendingWorkoutMetadata,
-} from '../storage/protectedReadEpoch';
-import {
-  subscribeOverviewHeartRateImportCommitted,
-  subscribeWorkoutImportCommitted,
-} from './workoutImportEvents';
+import { recordsWorkoutImports } from './observeRecordsWorkoutSources';
+import { acquireWorkoutReadEpoch } from '../storage/protectedReadEpoch';
 import * as workoutTrace from './workoutReadDiagnostics';
-import { loadWorkoutPeriodCohort } from './workoutPeriodCohort';
 import {
-  readWorkoutPeriodHeartRate,
-  type WorkoutPeriodResult,
-} from './workoutPeriodNativeRead';
-type State = WorkoutPeriodResult | { status: 'reading' };
-const startupWriterBudgetMs = 2_500;
+  bindRecordsWorkoutMonthCohort,
+  settleRecordsMetricWriter,
+  confirmRecordsWorkoutRetryCohort,
+  createRecordsWorkoutRetryOwner,
+  type RecordsWorkoutRetryOwner,
+  type RecordsWorkoutMonthState as State,
+  recordsWorkoutPeriodForWindow,
+  openRecordsWorkoutDatabase,
+  recordsWorkoutDatabaseOwner,
+} from './recordsWorkoutMonthScope';
+import { readWorkoutPeriodHeartRate } from './workoutPeriodNativeRead';
 const trace = workoutTrace.workoutReadDiagnostics('records');
-declare const require: (
-  path: '../storage/secureDatabase',
-) => typeof import('../storage/secureDatabase');
-/** Workout-category selection alone owns this protected, query-only scope. */
-export function useRecordsWorkoutMonthHeartRate({
-  fromInclusive,
-  toInclusive,
-}: HealthObservationMonthWindow): State {
+export function useRecordsWorkoutMonthHeartRate(
+  { fromInclusive, toInclusive }: HealthObservationMonthWindow,
+  refreshRevision = 0,
+): State {
   const [state, setState] = useState<State>({ status: 'unavailable' });
   useLayoutEffect(() => {
     const protection = conversationExecutionNative();
+    const commits = recordsWorkoutImports(fromInclusive, toInclusive);
+    const confirmNative = async () => protection?.protectedDataAvailable();
     let locked = false;
+    let visibleOwner: (() => boolean) | undefined;
     let settled = false;
     let cleared = false;
     let mounted = true;
     let active: AbortController | undefined;
-    function retire() {
-      settled = false;
-      active?.abort();
+    let retryActive = false;
+    const lane = createHealthMetricReadOwner();
+    function retire(consumedRetry = false, retainVisible = false) {
+      settled = consumedRetry || (retainVisible && visibleOwner !== undefined);
+      if (!retainVisible) visibleOwner = undefined;
+      retryActive = false;
+      lane.retire();
       active = undefined;
-      if (mounted) setState({ status: 'unavailable' });
+      if (mounted)
+        setState(value => retireHealthMetricRead(value, retainVisible));
     }
-    async function read(cause: workoutTrace.WorkoutReadCause) {
+    async function read(
+      cause: workoutTrace.WorkoutReadCause,
+      expected?: RecordsWorkoutRetryOwner,
+    ) {
       if (!mounted || active || locked || cleared) return;
-      trace.report('route', 'started');
-      const end = Date.parse(toInclusive);
-      const from = Date.parse(fromInclusive);
-      if (!Number.isFinite(end) || !Number.isFinite(from) || !(from < end))
-        return;
-      const period = {
-        fromInclusive,
-        toExclusive: new Date(end + 1).toISOString(),
-      };
+      const commitOwner = commits.take();
+      const period = recordsWorkoutPeriodForWindow(fromInclusive, toInclusive);
+      if (!period) return;
       const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-      if (!timeZone) return trace.report('route', 'failed');
-      const abort = new AbortController();
+      if (!timeZone || (expected && expected.timeZone !== timeZone)) {
+        setState({ status: 'unavailable' });
+        return trace.report('route', 'failed');
+      }
+      const { controller: abort, current: currentRequest } = lane.begin(
+        () => mounted && !locked && !cleared,
+      );
       active = abort;
+      retryActive = expected !== undefined;
       trace.started(cause);
       const owns = () => mounted && active === abort;
       const current = () =>
         owns() &&
-        !abort.signal.aborted &&
+        currentRequest() &&
+        commits.mayDispatch(commitOwner) &&
+        (!expected || AppState.currentState === 'active') &&
         Intl.DateTimeFormat().resolvedOptions().timeZone === timeZone;
-      setState({ status: 'reading' });
+      setState(refreshHealthMetricRead);
       let next: State = { status: 'unavailable' };
+      let retryEpoch: ReturnType<typeof acquireWorkoutReadEpoch>;
       try {
-        // A selection can mount after the lock event was delivered.
-        const available = await protection?.protectedDataAvailable();
-        if (!current()) return;
-        if (available !== true) {
-          locked = available === false;
-          return;
-        }
-        const storage = require('../storage/secureDatabase');
-        const database = await trace.observe(
-          'database',
-          storage.openLocalAgentMemoryDatabase,
-        );
-        if (!current()) return;
-        const awaitWriter = () =>
-          awaitIndependentReadSettlement(
-            database,
-            startupWriterBudgetMs,
-            abort.signal,
-          );
-        // Protection loss retires the owner below. Unrelated writes,
-        // such as Conversation tool events, neither delay nor discard it;
-        // workout imports, deletions and clears arrive as events below.
-        const admitted = () =>
-          current() && storage.isCurrentLocalAgentMemoryDatabase(database);
-        if (!admitted()) return trace.report('epoch', 'cancelled');
-        const cohort = await trace.observe(
-          'cohort',
-          () =>
-            loadWorkoutPeriodCohort(
-              createRecordRepository(database),
+        await executeHealthMetricRead(
+          abort,
+          async transportAdmitted => {
+            const available = await confirmNative();
+            if (!current()) return;
+            if (available !== true) {
+              if (!commitOwner) locked = available === false;
+              return;
+            }
+            const database = await openRecordsWorkoutDatabase();
+            if (!current()) return;
+            retryEpoch = expected && acquireWorkoutReadEpoch(database);
+            const sameDatabase = recordsWorkoutDatabaseOwner(database);
+            const admitted = () =>
+              current() &&
+              sameDatabase() &&
+              (!expected || retryEpoch?.current() === true);
+            if (!admitted() || (expected && expected.database !== database))
+              return trace.report('epoch', 'cancelled');
+            if (!commits.bind(database, sameDatabase, commitOwner)) return;
+            const readCohort = bindRecordsWorkoutMonthCohort(
+              database,
               period,
               admitted,
-            ),
-          admitted,
+            );
+            const cohort = await readCohort();
+            if (cohort?.length === 0) trace.report('cohort', 'empty');
+            if (!cohort || !admitted()) return;
+            if (
+              expected &&
+              !(await confirmRecordsWorkoutRetryCohort(
+                expected,
+                cohort,
+                admitted,
+                confirmNative,
+              ))
+            )
+              return;
+            if (!admitted()) return;
+            let retryable = false;
+            transportAdmitted();
+            const value = await readWorkoutPeriodHeartRate(
+              period,
+              cohort,
+              abort.signal,
+              { timeZone },
+              (reason?: unknown) => {
+                retryable = isRetryableHealthMetricRead(reason);
+              },
+            );
+            if (
+              !(await settleRecordsMetricWriter(
+                database,
+                admitted,
+                abort.signal,
+              ))
+            )
+              return;
+            if (
+              expected &&
+              !(await confirmRecordsWorkoutRetryCohort(
+                expected,
+                await readCohort(),
+                admitted,
+                confirmNative,
+              ))
+            )
+              return;
+            if (!admitted()) return;
+            if (
+              !expected &&
+              retryable &&
+              value.status === 'unavailable' &&
+              cohort.length
+            ) {
+              const offer = createRecordsWorkoutRetryOwner(
+                database,
+                timeZone,
+                cohort,
+              );
+              const retry = singleHealthMetricRetry(
+                currentRequest,
+                () => !active && AppState.currentState === 'active',
+                () => read('interruptedRetry', offer),
+              );
+              next = {
+                status: 'unavailable',
+                retry: () => {
+                  retry.run();
+                },
+              };
+            } else if (value.status === 'available') {
+              visibleOwner = sameDatabase;
+              next = { status: 'ready', value };
+            } else if (value.status === 'emptyVisible')
+              next = { status: 'empty' };
+          },
+          externalHealthMetricReadBudget,
         );
-        if (cohort?.length === 0) trace.report('cohort', 'empty');
-        if (!cohort || !admitted()) return;
-        const value = await readWorkoutPeriodHeartRate(
-          period,
-          cohort,
-          abort.signal,
-          { timeZone },
-        );
-        while (admitted() && hasPendingWorkoutMetadata(database)) {
-          if (!(await awaitWriter())) return;
-        }
-        if (admitted()) next = value;
       } catch {
-        // An unreadable sample set is unavailable, not zero.
       } finally {
         if (!current()) {
-          if (owns()) retire();
+          if (owns())
+            retire(
+              expected !== undefined || (!locked && abort.signal.aborted),
+              locked,
+            );
         } else {
-          settled = !locked;
-          setState(next);
+          settled = expected !== undefined || !locked;
+          if (expected && !retryEpoch?.current())
+            next = { status: 'unavailable' };
+          setState(value =>
+            settleHealthMetricRefresh(value, next, visibleOwner?.() === true),
+          );
           active = undefined;
-          abort.abort();
+          retryActive = false;
+          if (next.status !== 'unavailable' || !next.retry) lane.retire();
         }
+        retryEpoch?.dispose();
       }
     }
-    const clear = subscribeLocalDataClear(() => {
-      cleared = true;
-      retire();
-    });
     const unsubscribe = protection?.subscribe(event => {
       if (event.kind !== 'protectedData') return;
       if (!event.available) {
-        // OS lock gates new reads but does not revoke a settled month.
+        const discardReceipt = commits.discard();
         locked = true;
-        if (active) retire();
+        if (active) retire(retryActive || discardReceipt, true);
+        else {
+          lane.retire();
+          setState(retireHealthMetricRetry);
+        }
       } else if (locked) {
         locked = false;
         if (!settled) read('protectedRestored');
       }
     });
-    // Trust only facts supplied by this commit, including intermediate
-    // edits. An unscoped deletion or an unknown ID requires a fresh cohort.
-    const remove = subscribeLocalSourceDeletion((_origin, ids) => {
-      const records = sourceDeletionDetailsInDispatch()?.records;
-      if (
-        ids &&
-        records &&
-        [...ids].every(id => {
-          const row = records.get(id);
-          return (
-            row &&
-            [row, ...(row.later ?? [])].every(
-              version =>
-                version.kind === 'health_observation' &&
-                (version.concept === 'step_count' ||
-                  version.concept === 'body_mass'),
-            )
-          );
-        })
-      )
-        return;
-      retire();
-      read('sourceOwnerInvalid');
+    const stopSource = commits.observe({
+      clear: () => {
+        cleared = true;
+        retire();
+      },
+      reload: (cause, shouldRead = true) => {
+        if (cause === 'sourceCommit') cleared = false;
+        retire(false, cause === 'sourceCommit' && visibleOwner?.() === true);
+        if (shouldRead) read(cause);
+        else settled = true;
+      },
     });
-    const sourceCommitted = () => {
-      cleared = false;
-      retire();
-      read('sourceCommit');
-    };
-    const importCommitted = subscribeWorkoutImportCommitted(sourceCommitted);
-    const heartCommitted =
-      subscribeOverviewHeartRateImportCommitted(sourceCommitted);
-    trace.report('route', 'completed');
     read('initial');
     return () => {
       mounted = false;
       retire();
+      lane.dispose();
       unsubscribe?.();
-      clear();
-      remove();
-      importCommitted();
-      heartCommitted();
+      stopSource();
     };
-  }, [fromInclusive, toInclusive]);
+  }, [fromInclusive, toInclusive, refreshRevision]);
   return state;
 }

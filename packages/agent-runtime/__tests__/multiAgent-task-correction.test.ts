@@ -26,7 +26,10 @@ const response = (value: string) =>
   });
 
 /** Exercise correction through the real graph, consent, deadline and checkpoint boundaries with synthetic responses. */
-function fixture(generate: LanguageModelProvider['generate']): MultiAgentWorkflowOptions<string> {
+function fixture(
+  generate: LanguageModelProvider['generate'],
+  omit = false,
+): MultiAgentWorkflowOptions<string> {
   const provider: LanguageModelProvider = {
     kind: 'language-model',
     id: 'synthetic-correction',
@@ -61,6 +64,7 @@ function fixture(generate: LanguageModelProvider['generate']): MultiAgentWorkflo
         value === 'valid' ? { status: 'valid', value } : { status: 'invalid', reason: 'format' },
       correctionInstructionForInvalidResult: (reason) =>
         reason === 'format' ? 'Synthetic correction instruction' : undefined,
+      omitRejectedResponseForInvalidResult: (reason) => omit && reason === 'format',
     },
     initialEvidence: {
       items: [{ ...reference, content: 'Synthetic current evidence' }],
@@ -82,13 +86,14 @@ function fixture(generate: LanguageModelProvider['generate']): MultiAgentWorkflo
   };
 }
 
-test.each(['text', 'structured'] as const)(
+test.each(['text', 'structured', 'structured without example'] as const)(
   'corrects the rejected %s response once without persisting it in a checkpoint',
   async (format) => {
+    const omit = format === 'structured without example';
     const rejected = JSON.stringify({ type: 'result', value: 'invalid', citations: [reference] });
     const initial = providerSuccess({
       text: format === 'text' ? rejected : 'Non-authoritative display text',
-      ...(format === 'structured' ? { structuredOutput: JSON.parse(rejected) } : {}),
+      ...(format !== 'text' ? { structuredOutput: JSON.parse(rejected) } : {}),
       toolCalls: [],
       finishReason: 'complete',
     });
@@ -97,20 +102,24 @@ test.each(['text', 'structured'] as const)(
       .mockResolvedValueOnce(initial)
       .mockResolvedValueOnce(response('valid'));
     const saver = new MemorySaver();
-    const options = { ...fixture(generate), checkpointer: saver };
+    const options = { ...fixture(generate, omit), checkpointer: saver };
     const config = { configurable: { thread_id: 'completed-correction' } };
     const result = await runMultiAgentWorkflow(options, { config });
     expect(result.status).toBe('result');
     expect(result.checkpoint.modelCalls).toBe(2);
     expect(result.checkpoint.terminal).toBe(true);
     expect(generate).toHaveBeenCalledTimes(2);
-    // Repair the actual rejected answer, including its valid citations, rather than regenerating blindly.
     const correction = generate.mock.calls[1][0];
-    expect(correction.messages.slice(-2)).toEqual([
-      { role: 'assistant', content: expect.any(String) },
-      { role: 'user', content: 'Synthetic correction instruction' },
-    ]);
-    expect(JSON.parse(correction.messages.at(-2).content)).toEqual(JSON.parse(rejected));
+    const examples = correction.messages.filter(
+      (message: { role: string }) => message.role === 'assistant',
+    );
+    expect(examples.map((message: { content: string }) => JSON.parse(message.content))).toEqual(
+      omit ? [] : [JSON.parse(rejected)],
+    );
+    expect(correction.messages.at(-1)).toEqual({
+      role: 'user',
+      content: 'Synthetic correction instruction',
+    });
     expect(correction.tools).toBeUndefined();
     const tuple = await saver.getTuple(config);
     expect(JSON.stringify(tuple)).not.toContain('Synthetic correction instruction');
@@ -178,48 +187,32 @@ test.each(['deadline', 'caller'] as const)(
   },
 );
 
-test('rechecks evidence after consent for the correction before its provider dispatch', async () => {
-  const generate = jest.fn(async () => response('invalid'));
-  const options = fixture(generate);
-  let fresh = true;
-  let consentCalls = 0;
-  // Both responses cite the same synthetic evidence. Only the second consent changes its revision fence.
-  generate.mockImplementation(async () =>
-    providerSuccess({
-      text: JSON.stringify({ type: 'result', value: 'invalid', citations: [reference] }),
-      toolCalls: [],
-      finishReason: 'complete',
-    }),
-  );
-  const result = await runMultiAgentWorkflow({
-    ...options,
-    execution: { ...options.execution, remoteProcessing: true },
-    initialEvidence: {
-      items: [{ ...reference, content: 'Synthetic current evidence' }],
-      coverage: [
-        {
-          sourceKind: 'personal_record',
-          searchedSourceIds: ['synthetic-record'],
-          gaps: [],
-          truncated: false,
-          resultLimit: 1,
-          returnedCount: 1,
+test.each(['stale_evidence', 'consent_required'] as const)(
+  'stops the sole correction before dispatch when evidence or approval changed (%s)',
+  async (outcome) => {
+    const generate = jest.fn(async () => response('invalid'));
+    const options = fixture(generate, outcome === 'consent_required');
+    let fresh = true;
+    let consentCalls = 0;
+    const result = await runMultiAgentWorkflow({
+      ...options,
+      execution: { ...options.execution, remoteProcessing: true },
+      consent: {
+        authorize: async () => {
+          if (++consentCalls === 2) {
+            if (outcome === 'consent_required') return 'denied';
+            fresh = false;
+          }
+          return 'authorized';
         },
-      ],
-      conflicts: [],
-    },
-    consent: {
-      authorize: async () => {
-        if (++consentCalls === 2) fresh = false;
-        return 'authorized';
       },
-    },
-    revalidateEvidence: async () => fresh,
-  });
-  expect(result.status).toBe('stale_evidence');
-  expect(consentCalls).toBe(2);
-  expect(generate).toHaveBeenCalledTimes(1);
-});
+      revalidateEvidence: async () => fresh,
+    });
+    expect(result.status).toBe(outcome);
+    expect(consentCalls).toBe(2);
+    expect(generate).toHaveBeenCalledTimes(1);
+  },
+);
 
 test('a correction-guidance exception stays terminal rather than accepting or regenerating invalid output', async () => {
   const generate = jest.fn(async () => response('invalid'));

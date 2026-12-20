@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { createContext } from 'react';
+import { createContext, useContext } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { GlassIconButton } from '../layout/GlassIconButton';
 import { appSpacing } from '../layout/appSpacing';
@@ -8,11 +8,14 @@ import type { navigationDirectCommitPlan } from './navigationDirectCommitPlan';
 import { pageActionDescriptor } from './navigationActionDescriptor';
 import type { NavigationGlassAction } from './NavigationGlassSurface';
 import { settleNavigationRequest } from './nativeNavigationActions';
+import type { RegisteredHeaderActionRow } from './navigationRegisteredHeaderLane';
+import { NavigationWindowActionAttachment } from './NavigationWindowActionAttachment';
 import type { NavigationRouteAction } from './useNavigationPrimaryAction';
 
 export interface NavigationCompactChrome {
   readonly settings: boolean;
   readonly settingsPageKey?: string;
+  readonly headerOwner?: string;
   readonly pages: readonly NavigationRouteAction[];
   readonly hasBack: boolean;
   readonly width: number;
@@ -20,6 +23,7 @@ export interface NavigationCompactChrome {
     pages: readonly NavigationRouteAction[],
     columns: number,
     settingsPlacement: { offset: number; top: number },
+    hosted?: RegisteredHeaderActionRow,
   ) => ReactNode;
 }
 
@@ -58,6 +62,7 @@ export function NavigationTopChrome({
   settings,
   onSettings,
   settingsPlacement,
+  hosted,
   columns,
   disabled,
   isCurrent,
@@ -66,10 +71,14 @@ export function NavigationTopChrome({
   readonly settings?: NavigationGlassAction;
   readonly onSettings: () => void;
   readonly settingsPlacement: { offset: number; top: number };
+  readonly hosted?: RegisteredHeaderActionRow;
   readonly columns: number;
   readonly disabled: boolean;
   readonly isCurrent: () => boolean;
 }) {
+  const { epoch, isCurrent: windowCurrent } = useContext(
+    NavigationWindowActionAttachment,
+  );
   const items: ReactNode[] = actions.map(action => {
     const descriptor = pageActionDescriptor(action, disabled);
     return (
@@ -85,7 +94,14 @@ export function NavigationTopChrome({
         }}
         disabled={descriptor.disabled}
         onPress={() => {
-          if (isCurrent() && !descriptor.disabled && !descriptor.busy)
+          // A measured target from the previous UIWindow cannot dispatch
+          // into the replacement, even before its fallback has rendered.
+          if (
+            isCurrent() &&
+            (!hosted || windowCurrent(epoch)) &&
+            !descriptor.disabled &&
+            !descriptor.busy
+          )
             settleNavigationRequest(Promise.resolve(action.onPress()));
         }}
         style={styles.control}
@@ -94,7 +110,7 @@ export function NavigationTopChrome({
       />
     );
   });
-  if (settings && items.length) {
+  if (!hosted && settings && items.length) {
     // Gear alone never participates in the content-height allocation.
     items.splice(
       Math.min(columns - 1, items.length),
@@ -103,7 +119,7 @@ export function NavigationTopChrome({
     );
   }
   const rows = [];
-  for (let index = 0; index < items.length; index += columns) {
+  for (let index = 0; !hosted && index < items.length; index += columns) {
     rows.push(
       <View key={index} pointerEvents="box-none" style={styles.row}>
         {items.slice(index, index + columns)}
@@ -114,14 +130,30 @@ export function NavigationTopChrome({
     <View
       pointerEvents="box-none"
       style={[
-        styles.stack,
-        settings && {
-          minHeight: Math.max(target + 2 * gap, settingsPlacement.top + target),
+        !hosted && styles.stack,
+        (hosted || settings) && {
+          // UIKit must be able to hit every absolute child inside its parent bounds.
+          minHeight: Math.max(
+            hosted ? hosted.top + target : 0,
+            settings
+              ? Math.max(target + 2 * gap, settingsPlacement.top + target)
+              : 0,
+          ),
         },
       ]}
-      testID={rows.length ? 'navigation-top-chrome' : undefined}
+      testID={items.length ? 'navigation-top-chrome' : undefined}
     >
-      {rows}
+      {hosted ? (
+        <View
+          pointerEvents="box-none"
+          style={[styles.row, styles.floating, hosted]}
+          testID="navigation-hosted-route-actions"
+        >
+          {items}
+        </View>
+      ) : (
+        rows
+      )}
       {settings ? (
         <View
           pointerEvents="box-none"

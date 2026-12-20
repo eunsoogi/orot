@@ -46,22 +46,23 @@ extension MealPhotoFileStore {
     }
 
     /// The stamped copy only when its recorded key equals `key`; stale or unkeyed copies are nil.
-    func freshStampedFileURL(_ identifier: String, key: String) throws -> URL? {
+    func freshStampedFileURL(_ identifier: String, key: String, variant: Variant = .stamped) throws -> URL? {
         let id = try normalizedIdentifier(identifier)
         let keyBytes = try validatedKey(key)
-        guard let url = try? existingFileURL(id, .stamped) else { return nil }
+        guard let url = try? existingFileURL(id, variant) else { return nil }
         return Self.readStampKey(url) == keyBytes ? url : nil
     }
 
     /// Replaces the stamped copy atomically. The display copy must still exist, so a photo
     /// staged for deletion or already removed never gains a new stamped copy.
-    func writeStamped(_ data: Data, id identifier: String, key: String) throws -> URL {
+    func writeStamped(_ data: Data, id identifier: String, key: String, variant: Variant = .stamped) throws -> URL {
         let id = try normalizedIdentifier(identifier)
         let keyBytes = try validatedKey(key)
+        guard variant == .stamped || variant == .cardStamp else { throw MealPhotoFileStoreFailure.invalidIdentifier }
         guard !data.isEmpty else { throw MealPhotoStamper.Failure.renderFailed }
         _ = try existingFileURL(id, .display)
-        let target = try fileURL(id, .stamped)
-        let partial = try directory().appendingPathComponent(Self.recoveryPrefix + id + Variant.stamped.suffix)
+        let target = try fileURL(id, variant)
+        let partial = try directory().appendingPathComponent(Self.recoveryPrefix + id + variant.suffix)
         try removeIfPresent(partial)
         do {
             try data.write(to: partial, options: [.atomic, .completeFileProtection])

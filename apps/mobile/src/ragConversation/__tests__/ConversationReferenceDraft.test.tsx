@@ -104,7 +104,7 @@ it('opens both protected lists on one draft and blocks unsupported material send
     await fireEvent.press(
       await screen.findByRole('button', { name: /^진료 질문/ }),
     );
-    expect(await screen.findByText(/생성 자료는 아직 전송/)).toBeTruthy();
+    expect(screen.queryByText(/생성 자료는 아직 전송/)).toBeNull();
     expect(
       strip().getByTestId('conversation-material-selection'),
     ).toBeVisible();

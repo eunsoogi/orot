@@ -1,3 +1,4 @@
+import { apiKeyRecipientDisplayName } from '../../providers/apiKey/apiKeyProviderRegistry';
 import { AppText } from '../../layout/AppText';
 import { t } from '../../i18n';
 import type { SettingsConsentSlot } from '../../storage/settingsConsentStorage';
@@ -13,7 +14,9 @@ export function ModelSettingsConsentDisclosure({
 }) {
   return (
     <AppText testID="model-settings-transmission-disclosure">
-      {t('modelSettings.consentRecipient', { recipient })}
+      {t('modelSettings.consentRecipient', {
+        recipient: apiKeyRecipientDisplayName(recipient),
+      })}
       {'\n'}
       {t(
         slot === 'calendar'

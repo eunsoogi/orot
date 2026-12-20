@@ -6,6 +6,7 @@ import { rootTabItems } from './rootTabs';
 import { useResolvedAppColors } from '../layout/appColors';
 import { COMPACT_APP_SYMBOL_POINT_SIZE } from '../layout/iconSizing';
 import { settleNavigationRequest } from './nativeNavigationActions';
+import { NavigationWindowActionAttachment } from './NavigationWindowActionAttachment';
 import { NavigationMotionContext } from './NavigationMotionContext';
 import { ROOT_TAB_TOUCH_TARGET_HEIGHT } from './navigationLayout';
 import { appSpacing } from '../layout/appSpacing';
@@ -24,6 +25,9 @@ export function RootTabActions<Name extends string>({
   rootTabs,
   hideSettings = false,
 }: RootTabActionsProps<Name>) {
+  const { retainedRailActivation } = useContext(
+    NavigationWindowActionAttachment,
+  );
   return (
     <>
       {rootTabItems
@@ -35,7 +39,11 @@ export function RootTabActions<Name extends string>({
             disabled={disabled}
             item={item}
             onPress={() => {
-              if (rootTabs.activeTab === item.id) return;
+              if (
+                rootTabs.activeTab === item.id ||
+                retainedRailActivation?.current() === false
+              )
+                return;
               settleNavigationRequest(
                 controller.requestTabSwitch(() => rootTabs.onSelect(item.id)),
               );

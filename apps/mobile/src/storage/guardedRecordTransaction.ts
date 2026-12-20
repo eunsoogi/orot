@@ -28,11 +28,49 @@ import {
 } from './databaseContentionTrace';
 
 export type GuardedTransactionScope = { dirty: boolean; foreign?: true };
-const ownedReadEpochs = new WeakMap<SqlExecutor, () => number | undefined>();
+type OwnedTransaction = {
+  readEpoch: () => number | undefined;
+  commit: (requireCurrent: () => void) => SqlResult;
+};
+const ownedTransactions = new WeakMap<SqlExecutor, OwnedTransaction>();
 
 /** Only a live native-owned transaction can seal a final read proof. */
 export function ownedTransactionReadEpoch(tx: SqlExecutor) {
-  return ownedReadEpochs.get(tx)?.();
+  return ownedTransactions.get(tx)?.readEpoch();
+}
+
+/** A last-action fence must use this callback's exact native settlement port,
+ * not an arbitrary executor or the driver's implicit post-callback COMMIT. */
+export function ownedTransactionCommit(tx: SqlExecutor | undefined) {
+  return tx && ownedTransactions.get(tx)?.commit;
+}
+
+/** Lends the existing native owner only for the diagnostic callback. */
+export async function withObservedTransactionOwner<T>(
+  tx: SqlExecutor,
+  observed: SqlExecutor,
+  operation: () => Promise<T>,
+): Promise<T> {
+  const owner = ownedTransactions.get(tx);
+  if (!owner || ownedTransactions.has(observed)) return operation();
+  let active = true;
+  const expired = 'The observed transaction ended.';
+  ownedTransactions.set(observed, {
+    readEpoch: () => (active ? owner.readEpoch() : undefined),
+    commit(requireCurrent) {
+      if (!active) throw new Error(expired);
+      return owner.commit(() => {
+        if (!active) throw new Error(expired);
+        requireCurrent();
+      });
+    },
+  });
+  try {
+    return await operation();
+  } finally {
+    active = false;
+    ownedTransactions.delete(observed);
+  }
 }
 
 type Dependencies = {
@@ -124,12 +162,27 @@ export function createGuardedRecordTransaction({
         commit: () => control(() => aroundSynchronousCommit(() => tx.commit())),
         rollback: () => control(() => tx.rollback()),
       };
-      if (nativeSettlement)
-        ownedReadEpochs.set(executor, () =>
-          accepting && !scope.foreign && !epoch.detached && !epoch.pending
-            ? epoch.mutation
-            : undefined,
-        );
+      if (nativeSettlement) {
+        let commitStarted = false;
+        const live = () => accepting && !scope.foreign && !epoch.detached;
+        ownedTransactions.set(executor, {
+          readEpoch: () =>
+            live() && !epoch.pending ? epoch.mutation : undefined,
+          commit(requireCurrent) {
+            if (!live() || epoch.pending || commitStarted)
+              throw new Error('The database transaction cannot be sealed.');
+            return control(() => {
+              // Protected dispatch can retire readers synchronously. Recheck
+              // the user action inside the last native control, not before it.
+              if (!live() || pending.size || commitStarted)
+                throw new Error('The database transaction cannot be sealed.');
+              requireCurrent();
+              commitStarted = true;
+              return tx.commit();
+            });
+          },
+        });
+      }
       try {
         await withOwnedMemoryDelete(
           operation,
@@ -163,7 +216,7 @@ export function createGuardedRecordTransaction({
         callbackFailure = { error };
         throw error;
       } finally {
-        ownedReadEpochs.delete(executor);
+        ownedTransactions.delete(executor);
         accepting = false;
       }
     };

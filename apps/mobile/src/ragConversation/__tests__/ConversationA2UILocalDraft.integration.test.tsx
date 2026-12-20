@@ -1,3 +1,5 @@
+import { appRadii } from '../../layout/appRadii';
+import { appColors } from '../../layout/appColors';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import { ConversationTranscriptMessages } from '../ConversationTranscriptMessages';
@@ -131,6 +133,10 @@ test('a completed reply owns its local draft', async () => {
     expect(await screen.findByLabelText(fieldLabel)).toBeTruthy();
     expect(screen.getByText(answer)).toBeTruthy();
     const input = screen.getByLabelText(fieldLabel);
+    expect(screen.getByTestId('a2ui-local-draft-pill')).toHaveStyle({
+      borderRadius: appRadii.full,
+      backgroundColor: appColors.surface,
+    });
     const lateEdit = input.props.onChangeText as (text: string) => void;
     const text = '합성 사용자 입력';
     await fireEvent.changeText(input, text);

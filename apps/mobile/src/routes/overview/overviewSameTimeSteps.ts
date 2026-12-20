@@ -11,7 +11,10 @@ type Day = {
   readonly uncertain: boolean;
 };
 
-const DAY_MS = 86_400_000;
+import {
+  sameTimeStepClockMatches,
+  stepCivilDayMs as DAY_MS,
+} from './overviewStepCivilClock';
 
 /** Compare identical local clock intervals from the already-read packets.
  * A DST transition, crossing packet, uncertain group or changed source set
@@ -38,15 +41,9 @@ export function overviewSameTimeSteps(
   )
     return undefined;
 
-  const clock = new Intl.DateTimeFormat('en-GB', {
-    timeZone: report.window.timeZone,
-    hour12: false,
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-  });
   const yesterdayEnd = end - DAY_MS;
-  if (clock.format(end) !== clock.format(yesterdayEnd)) return undefined;
+  if (!sameTimeStepClockMatches(report.window.timeZone, end, yesterdayEnd))
+    return undefined;
 
   const totals = (day: Day | undefined, cutoff: string) => {
     if (!day || day.uncertain) return undefined;

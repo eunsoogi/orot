@@ -1,4 +1,5 @@
 import type { ExecutionConsentPort } from '@orot/agent-runtime';
+import { selectedAppleReportContext } from './selectedAppleReportContext';
 import type { EvidenceCoverage } from '@orot/agent-runtime';
 import { observeVisitPreflight } from './visitPreflightDiagnostics';
 import {
@@ -53,6 +54,13 @@ export type VisitQuestionRouteGeneration =
       readonly unreadCoverage?: readonly EvidenceCoverage[];
       /** Photo and meal omission lines, shown locally above the card. */
       readonly localNotices?: readonly string[];
+    })
+  | (Extract<
+      GenerationOutcome<VisitQuestionEvidenceItem>,
+      { readonly message: string }
+    > & {
+      readonly status: 'no_evidence';
+      readonly emptyScope: 'recent_local_health';
     })
   | Exclude<GenerationOutcome<VisitQuestionEvidenceItem>, { status: 'ready' }>;
 
@@ -207,6 +215,7 @@ async function generate(
         includesMeals: value.includesMeals,
         selection: input.selectedAi.selection as ProviderSelection,
         providerOptions: [input.selectedAi.option],
+        nativeReportContext: selectedAppleReportContext(input.selectedAi),
         recipient: input.selectedAi.recipient,
         // Selection does not imply permission to transmit the resulting health context.
         confirmConsent: input.confirmConsent,
