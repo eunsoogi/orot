@@ -33,6 +33,7 @@ jobs:
       selection_complete: ${{ steps.select.outputs.selection_complete }}
       typecheck: ${{ steps.select.outputs.typecheck }}
       unit_tests: ${{ steps.select.outputs.unit_tests }}
+      host_regressions: ${{ steps.select.outputs.host_regressions }}
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -45,6 +46,9 @@ jobs:
           node-version-file: .nvmrc
       - name: Select checks for changed paths
         id: select
+        env:
+          SELECT_SWIFT_HOST: 'true'
+          FORCE_SWIFT_HOST: ${{ vars.OROT_FORCE_SWIFT_HOST }}
         run: node scripts/ci/select-changed-paths.mjs
 
   # Keep typecheck and unit results separate; policy contracts run in Policy Check.
@@ -167,6 +171,8 @@ jobs:
 
   # Pure Swift unit regressions use a Mac runner, not a separate test level.
   host_regressions:
+    needs: selection
+    if: ${{ !cancelled() && (needs.selection.result != 'success' || needs.selection.outputs.selection_complete != 'true' || needs.selection.outputs.host_regressions != 'false') }}
     name: Swift host regressions
     runs-on: xcode-27
     timeout-minutes: 15

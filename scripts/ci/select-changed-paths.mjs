@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs';
+import { hostReason } from './swift-host-selection.mjs';
+import { appendFileSync, readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,12 +21,13 @@ function validSha(value) {
 
 export function parseNameStatusOutput(output) {
   if (typeof output !== 'string') throw new TypeError('git diff output must be text');
+  if (output && !output.endsWith('\0')) throw new Error('truncated git diff');
   const fields = output.split('\0');
   if (fields.at(-1) === '') fields.pop();
   const paths = [];
   for (let index = 0; index < fields.length;) {
     const status = fields[index++];
-    if (!/^[A-Z][0-9]*$/.test(status ?? '')) {
+    if (!/^(?:[AMDT]|[RC]\d{1,3})$/.test(status ?? '')) {
       throw new Error('git diff returned an invalid name-status record');
     }
     const count = status.startsWith('R') || status.startsWith('C') ? 2 : 1;
@@ -182,6 +184,12 @@ function main() {
       JSON.stringify(selection.ios_test_cohorts) +
       '\n',
   );
+  if (process.env.SELECT_SWIFT_HOST === 'true') {
+    const reason = hostReason(selection, process.env.FORCE_SWIFT_HOST === 'true');
+    const run = reason !== 'unchanged';
+    console.log('Swift host regressions: run=' + run + ' reason=' + reason);
+    appendFileSync(process.env.GITHUB_OUTPUT, 'host_regressions=' + run + '\n');
+  }
   writeSelectionReport(selection, eventName, payload, fullValidationDeferred);
   writeSelectionOutputs(selection, process.env.GITHUB_OUTPUT, fullValidationDeferred);
 }

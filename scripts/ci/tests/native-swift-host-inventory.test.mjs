@@ -44,8 +44,19 @@ test('host regressions retain every migrated test outside the iOS inventory', ()
   assert.equal(host['runs-on'], 'xcode-27');
   assert.equal(host.env.DEVELOPER_DIR, '/Applications/Xcode_27.2.app/Contents/Developer');
   assert.equal(host['timeout-minutes'], 15);
-  assert.equal(host.needs, undefined);
-  assert.equal(host.if, undefined);
+  assert.equal(host.needs, 'selection');
+  assert.equal(
+    host.if,
+    "${{ !cancelled() && (needs.selection.result != 'success' || needs.selection.outputs.selection_complete != 'true' || needs.selection.outputs.host_regressions != 'false') }}",
+  );
+  assert.equal(
+    unitWorkflow.jobs.selection.outputs.host_regressions,
+    '${{ steps.select.outputs.host_regressions }}',
+  );
+  const release = workflow('.github/workflows/release.yml').jobs;
+  assert.deepEqual(release.host_regressions.steps, host.steps);
+  assert.equal(release.host_regressions.if, undefined);
+  assert.deepEqual(release.publish.needs, ['verify', 'host_regressions']);
   assert.deepEqual(unitWorkflow.permissions, { contents: 'read' });
   const commands = host.steps.filter((step) => step.run).map((step) => step.run);
   assert.deepEqual(commands, [
