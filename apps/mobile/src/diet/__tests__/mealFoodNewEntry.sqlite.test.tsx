@@ -1,3 +1,4 @@
+import { appRadii } from '../../layout/appRadii';
 import '../../../test-support/mocks/memoryDatabase';
 import '../../../test-support/mocks/safeArea';
 import { eatenNutrientValue } from '@orot/domain';
@@ -51,6 +52,21 @@ test.each([
   async (index, value, unit, label, keep) => {
     const { connection, database, editor, form } = await openForm();
     try {
+      expect(within(form).getByTestId('diet-food-entry-name-pill')).toHaveStyle(
+        {
+          borderRadius: appRadii.full,
+        },
+      );
+      expect(within(form).getByTestId('diet-food-amount-pill')).toHaveStyle({
+        borderRadius: appRadii.full,
+      });
+      expect(within(form).getByLabelText('열량 (kcal)').parent).toHaveStyle({
+        borderRadius: appRadii.full,
+      });
+      expect(within(form).getByLabelText('열량 (kcal)')).toHaveProp(
+        'keyboardType',
+        'decimal-pad',
+      );
       expect(within(form).queryByLabelText('기준량 이름')).toBeNull();
       expect(within(form).queryByText(/더 보기|접기/u)).toBeNull();
       expect(within(form).getByLabelText('포화지방산 (g)')).toBeVisible();

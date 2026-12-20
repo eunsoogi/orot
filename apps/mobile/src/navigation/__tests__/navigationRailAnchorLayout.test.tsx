@@ -102,20 +102,20 @@ test('a lone bottom-anchored delete keeps the legacy rail-end slot', async () =>
   const dock = screen.getByTestId('navigation-page-action-surface');
   // Back is pinned at the safe top; the one task holds the rail end (678 - 38 - 48).
   expect(dock.props.railBottomInset).toBe(38);
-  expect(dock.props.railTopInset).toBe(580);
+  expect(dock.props.railTopInset).toBe(592);
   expect(dock.props.actions).toEqual([
     expect.objectContaining({ id: 'page:delete', destructive: true }),
   ]);
 });
 
-test('top and bottom anchors split one dock 24pt below Back and at the rail end', async () => {
+test('top and bottom anchors split one dock one shared pitch after Back and at the rail end', async () => {
   await renderDetail([
     action('delete', { destructive: true, railAnchor: 'bottom' }),
     action('export', { emphasis: 'secondary', railAnchor: 'top' }),
   ]);
   const dock = screen.getByTestId('navigation-page-action-surface');
-  // Back 192..240, then the 24pt separation.
-  expect(dock.props.railTopInset).toBe(264);
+  // Back and the first adjacent task use the same 60pt center pitch as root page actions.
+  expect(dock.props.railTopInset).toBe(252);
   expect(dock.props.railBottomInset).toBe(38);
   expect(screen.getByTestId('export')).toBeTruthy();
   expect(screen.getByTestId('delete')).toBeTruthy();
@@ -137,9 +137,9 @@ test('anchors fall back to the legacy allocation when the split cannot fit', () 
       actions,
       legacy,
     });
-  // 264 + 2 × 60 + 12 + 38 = 434.
-  expect(insets(434).split).toBe(true);
-  expect(insets(433)).toEqual(
+  // 252 + 2 × 60 + 12 + 38 = 422.
+  expect(insets(422).split).toBe(true);
+  expect(insets(421)).toEqual(
     expect.objectContaining({ split: false, railTopInset: 300 }),
   );
   expect(insets(678, 'left').split).toBe(false);

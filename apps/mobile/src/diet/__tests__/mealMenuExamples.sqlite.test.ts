@@ -1,5 +1,11 @@
 import '../testSupport/mockMealPhotoNative';
-import { markMealDeleted, readMeal, updateMeal } from '@orot/storage';
+import { emptyMealNutrients } from '@orot/domain';
+import {
+  createCustomFood,
+  markMealDeleted,
+  readMeal,
+  updateMeal,
+} from '@orot/storage';
 import type { ConversationPhotoReply } from '../../aiFeatures/integration/conversationModelPhotoInput';
 import { nutritionReferenceFoodFromRow } from '../../nutritionReference/nutritionReferenceSearch';
 import { mealFoodSnapshot } from '../mealFoodSnapshot';
@@ -108,6 +114,19 @@ test.each(['없음', '김밥류'])(
 test('a correction or deletion while matching removes stale history at the write boundary', async () => {
   const f = await fixture();
   try {
+    await createCustomFood(f.database, {
+      id: '00000000-0000-4000-9000-000000000900',
+      name: '김밥류',
+      servingLabel: '100g',
+      servingAmount: 100,
+      servingUnit: 'g',
+      nutrients: { ...emptyMealNutrients(), energyKcal: 250 },
+      source: 'user_custom',
+      estimatedBy: null,
+      createdAt: lookupNow,
+      updatedAt: lookupNow,
+      lastUsedAt: null,
+    });
     f.match.mockImplementationOnce(async () => {
       await updateMeal(f.database, { ...f.first.meal, menuItems: [] });
       await markMealDeleted(f.database, 'example-2', lookupNow);
@@ -117,8 +136,9 @@ test('a correction or deletion while matching removes stale history at the write
     expect(f.match).toHaveBeenCalledTimes(1);
     expect((await readMeal(f.database, 'target'))!.meal.menuItems).toEqual([
       expect.objectContaining({
-        name: f.ordinary.name,
-        foodRef: expect.objectContaining({ code: f.ordinary.code }),
+        name: '김밥류',
+        foodRef: null,
+        nutrientsPerServing: expect.objectContaining({ energyKcal: null }),
       }),
     ]);
     expect(
@@ -214,9 +234,10 @@ test.each([
       else expect(f.match).toHaveBeenCalledTimes(1);
       expect((await readMeal(f.database, 'target'))!.meal.menuItems).toEqual([
         expect.objectContaining({
-          name: far ? f.known.name : f.ordinary.name,
-          foodRef: expect.objectContaining({
-            code: far ? f.known.code : f.ordinary.code,
+          name: far ? f.known.name : '김밥류',
+          foodRef: far ? expect.objectContaining({ code: f.known.code }) : null,
+          ...(!far && {
+            nutrientsPerServing: expect.objectContaining({ energyKcal: null }),
           }),
         }),
       ]);

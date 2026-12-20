@@ -1,7 +1,5 @@
-import {
-  withRoutedPossibilityBudget,
-  type AnalysisBudgetOption,
-} from './routedPossibilityBudget';
+import { withRoutedPossibilityBudget } from './routedPossibilityBudget';
+import { selectedAppleReportContext } from './selectedAppleReportContext';
 import { ownsCanonicalDocumentPromptEvidence } from './canonicalDocumentPromptEvidence';
 import { ownsCanonicalMedicationSensorPromptEvidence } from './canonicalMedicationSensorPromptEvidence';
 import { ownsCanonicalHealthPromptEvidence } from './healthContextEvidence';
@@ -92,14 +90,13 @@ export function conversationRunInvocation(
     signal,
   };
 }
-/** Keep history and selected evidence lineage attached to the responder input. */
 export function conversationRunRequest(input: {
   readonly continuation?: Rag.RagConversationRunOptions['continuation'];
   readonly onInitialSearchStatus?: Rag.RagConversationRunOptions['onInitialSearchStatus'];
   readonly question: string;
   readonly photoEvidence?: Rag.RagConversationRunOptions['photoEvidence'];
   readonly entryContext?: ConversationEntryContext;
-  readonly analysisOption?: AnalysisBudgetOption;
+  readonly analysisSelection?: Parameters<typeof selectedAppleReportContext>[0];
   readonly authoredCurrentRequest?: boolean;
   readonly inputOrigin?: 'composer' | 'shortcut';
   readonly targetVisitEvidence?: Rag.RagConversationRunOptions['targetVisitEvidence'];
@@ -125,6 +122,8 @@ export function conversationRunRequest(input: {
         input.entryContext?.intent === 'possibilities' &&
         input.entryContext.entryKey !== 'restored',
       typedPossibilityReport: input.entryContext?.typedPossibilityReport,
+      fixedOverviewPossibility:
+        input.entryContext?.directOverviewPossibilityRequest,
       targetVisitEvidence: input.targetVisitEvidence,
       dailyReportEvidence: input.dailyReportEvidence,
       previousMessages: input.history.messages,
@@ -155,7 +154,9 @@ export function conversationRunRequest(input: {
         input.registry.readSource(reference, signal),
       workflow: input.workflow,
     },
-    input.analysisOption,
+    input.analysisSelection?.option,
+    input.analysisSelection &&
+      selectedAppleReportContext(input.analysisSelection),
   );
 }
 export const cancelled = { status: 'failure', kind: 'cancelled' } as const;

@@ -2,8 +2,9 @@ import type { HealthObservationMonthWindow } from '@orot/storage';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { AppText as Text } from '../layout/AppText';
+import { HealthMetricRetryButton } from './HealthMetricRetryButton';
 import { t } from '../i18n';
-import { formatHeartRateBpm } from '../i18n/heartRateDisplay';
+import { formatHealthHeartRateReading } from '../i18n/healthMeasurementDisplay';
 import { ChartPlot, type ChartData, type ChartPoint } from '../ui/charts';
 import type { RecordsWorkoutDay } from './recordsWorkoutDayWitness';
 import { useRecordsWorkoutMonthHeartRate } from './useRecordsWorkoutMonthHeartRate';
@@ -55,20 +56,28 @@ function dataFor(days: readonly RecordsWorkoutDay[]): ChartData {
 /** Separate from workout duration and individual workout readouts. */
 export function HealthRecordsWorkoutMonthHeartRate({
   window,
+  refreshRevision,
 }: {
   readonly window: HealthObservationMonthWindow;
+  readonly refreshRevision?: number;
 }) {
   const [width, setWidth] = useState(0);
-  const state = useRecordsWorkoutMonthHeartRate(window);
+  const state = useRecordsWorkoutMonthHeartRate(window, refreshRevision);
+  const available =
+    state.status === 'ready' ||
+    state.status === 'refreshing' ||
+    state.status === 'refresh-failed'
+      ? state.value
+      : undefined;
   const title = t('healthRecords.workoutHeartRate.overviewTitle');
   // Announce the verified source and aggregate only after acceptance; a title
   // must not imply HealthKit returned measurements when no read was proved.
   const accessibleTitle = [
     title,
-    state.status === 'available'
+    available
       ? t('healthRecords.workoutHeartRate.recordsSource')
       : t('healthRecords.period.month'),
-    state.status === 'available' ? formatHeartRateBpm(state.mean) : null,
+    available ? formatHealthHeartRateReading(available.mean) : null,
   ]
     .filter(Boolean)
     .join(', ');
@@ -80,11 +89,11 @@ export function HealthRecordsWorkoutMonthHeartRate({
       <Text accessibilityRole="header" accessibilityLabel={accessibleTitle}>
         {title}
       </Text>
-      {state.status === 'available' ? (
+      {available ? (
         <>
-          {state.days ? (
+          {available.days ? (
             <ChartPlot
-              data={dataFor(state.days)}
+              data={dataFor(available.days)}
               compact
               hideDetails
               barTooltip
@@ -105,11 +114,15 @@ export function HealthRecordsWorkoutMonthHeartRate({
         <Text accessibilityRole="status">{t('healthRecords.loading')}</Text>
       ) : (
         <Text accessibilityRole="status">
-          {state.status === 'emptyVisible'
+          {state.status === 'empty'
             ? t('healthRecords.workoutHeartRate.periodEmpty')
             : t('healthRecords.workoutHeartRate.periodUnavailable')}
         </Text>
       )}
+      <HealthMetricRetryButton
+        state={state}
+        testID="health-records-workout-heart-rate-retry"
+      />
     </View>
   );
 }

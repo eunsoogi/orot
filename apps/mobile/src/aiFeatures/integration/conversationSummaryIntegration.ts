@@ -32,6 +32,9 @@ export function createConversationSummaryIntegration(input: {
   loadData: () => Promise<AiFeatureLocalData>;
   selectedAi: () => Promise<ReturnType<typeof requireSelectedAi>>;
   selectText?: () => Promise<ReturnType<typeof requireSelectedAi>>;
+  selectRetainedSession?: (
+    signal: AbortSignal,
+  ) => Promise<ReturnType<typeof requireSelectedAi>>;
   registry: LocalEvidenceReferenceRegistry;
   diseaseRunner: typeof runDiseaseHypothesisAnalysis;
   sendRagMessage: ReturnType<typeof createRagConversationService>;
@@ -67,6 +70,7 @@ export function createConversationSummaryIntegration(input: {
         registry: input.registry,
         selectedAi: input.selectedAi,
         selectText: input.selectText,
+        selectRetainedSession: input.selectRetainedSession,
         captureSelectionWitness: () =>
           captureNativeConversationSelectionWitness(
             input.dependencies.selectedAi,
@@ -90,7 +94,8 @@ export function createConversationSummaryIntegration(input: {
       const operationSignal = signal ?? new AbortController().signal;
       if (
         originalObserver?.selectedRecordingTranscript ||
-        originalObserver?.selectedMaterial
+        originalObserver?.selectedMaterial ||
+        originalObserver?.selectedLocalFile
       ) {
         if (
           operationSignal.aborted ||
@@ -102,7 +107,6 @@ export function createConversationSummaryIntegration(input: {
           } as const;
         return input.sendRagMessage(...args);
       }
-      // Existing local-only commands must never reach a remote provider.
       const protectedLocalInput =
         originalObserver?.inputOrigin === 'composer' &&
         !originalObserver.photoInput &&
@@ -122,8 +126,6 @@ export function createConversationSummaryIntegration(input: {
             : 'protected_memory_not_saved',
           discardUnverifiedDraft: true,
         } as const;
-      // This newly recognized cue is about current authored text, never about
-      // the selected summary or a report left attached to a previous turn.
       const reminder = protectedLocalInput
         ? intent.currentStatementReminder(question)
         : undefined;
@@ -238,6 +240,7 @@ export function createConversationSummaryIntegration(input: {
               operationSignal,
               observer,
               context.directDailyReportRequest === true,
+              context.regenerateDailyReport,
             )
           : ({ status: 'failure', kind: 'unavailable' } as const);
       return context?.intent === 'health-summary' && !observer?.photoInput

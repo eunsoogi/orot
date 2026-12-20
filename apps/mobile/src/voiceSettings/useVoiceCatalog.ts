@@ -5,6 +5,7 @@ import { voiceModels } from './voiceModels';
 import { voiceSettingsStore as productionVoiceStore } from './voiceSettingsStore';
 import { supportedVoiceModelIds } from './voiceCatalogDisplayStore';
 import { isLiveResponsesBackend } from './liveResponsesSettingsIdentity';
+import { readOpenAiLiveCatalog } from './openAiLiveCatalog';
 
 const isSpeechModel = (id: string) =>
   voiceModels.some(model => model.mode === 'openai-api' && model.id === id);
@@ -56,11 +57,19 @@ export function useVoiceCatalog() {
               ? t('modelSettings.refreshAccountModels')
               : t('modelSettings.registerApiKey'),
           });
-          if (status.connected && voiceSettingsStore.loadDisplayModelCatalog) {
-            // The active account owner supplies display hints, never refresh authority.
-            const saved = await voiceSettingsStore
-              .loadDisplayModelCatalog(status.revision)
-              .catch(() => []);
+          if (status.connected) {
+            // Cold display uses only the same owner's last successful catalog.
+            const shared = voiceSettingsStore === productionVoiceStore;
+            const stock = shared
+              ? await readOpenAiLiveCatalog(status.revision).catch(
+                  () => undefined,
+                )
+              : undefined;
+            const saved = shared
+              ? stock?.ids.filter(stock.current)
+              : await voiceSettingsStore
+                  .loadDisplayModelCatalog?.(status.revision)
+                  ?.catch(() => []);
             if (
               alive &&
               request === generation.current &&
@@ -68,7 +77,7 @@ export function useVoiceCatalog() {
               voiceSettingsStore.accountRevisionMatches?.(status.revision) ===
                 true
             )
-              setIds(supportedVoiceModelIds(saved));
+              setIds(supportedVoiceModelIds(saved ?? []));
           }
         }
       } catch {
@@ -102,9 +111,31 @@ export function useVoiceCatalog() {
       generation.current += 1;
       controller.current?.abort();
     };
+    const stopSettlement =
+      voiceSettingsStore === productionVoiceStore
+        ? productionVoiceStore.subscribeOpenAiCatalogSettlement?.(
+            settlement => {
+              const current = revision.current;
+              if (
+                current === null ||
+                !productionVoiceStore.accountRevisionMatches(current)
+              )
+                return;
+              if (settlement.denied) {
+                // A shared denial retires discovery, not saved voice preferences.
+                invalidate();
+                setBusy(false);
+                setFresh(false);
+                setStatusCopy({ message: errors.access, actionRequired: true });
+              }
+              setIds(items => items.filter(settlement.retains));
+            },
+          )
+        : undefined;
     return () => {
       alive = false;
       invalidate();
+      stopSettlement?.();
       unsubscribe();
     };
   }, [voiceSettingsStore]);
@@ -132,15 +163,29 @@ export function useVoiceCatalog() {
       setStatusCopy({ message: errors.network, actionRequired: true });
     }, 15000);
     try {
-      const result = await (voiceSettingsStore === productionVoiceStore &&
-      typeof productionVoiceStore.refreshDisplayModels === 'function'
-        ? productionVoiceStore.refreshDisplayModels(abort.signal)
+      const current = () =>
+        !abort.signal.aborted &&
+        request === generation.current &&
+        owner.current === voiceSettingsStore;
+      const result = await (voiceSettingsStore === productionVoiceStore
+        ? productionVoiceStore.refreshMenuResponsesCatalog(
+            abort.signal,
+            current,
+          )
         : voiceSettingsStore.discoverModels(abort.signal));
       if (request !== generation.current) return;
       if (result.revision !== revision.current)
         throw new Error('account-changed');
       // Keep both approved subsets from the same explicit account refresh.
-      const supported = supportedVoiceModelIds(result.ids);
+      const shared = voiceSettingsStore === productionVoiceStore;
+      const stock = shared
+        ? await readOpenAiLiveCatalog(result.revision)
+        : undefined;
+      if (!current()) return;
+      const supported = shared
+        ? stock?.ids.filter(stock.current)
+        : supportedVoiceModelIds(result.ids);
+      if (!supported) throw new Error('account-changed');
       setIds(supported);
       setFresh(true);
       setStatusCopy(

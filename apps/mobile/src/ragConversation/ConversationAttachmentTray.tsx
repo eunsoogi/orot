@@ -19,7 +19,6 @@ export type ComposerDocumentAttachment = Readonly<{
   title: string;
   removeLabel: string;
   onRemove: () => void;
-  status?: string;
 }>;
 
 /** Photo previews and metadata-only document cards occupy one bounded, scrollable row. */
@@ -34,50 +33,37 @@ export function ConversationAttachmentTray({
 }) {
   if (!children && !documents?.length) return null;
   return (
-    <>
-      <ScrollView
-        horizontal
-        keyboardShouldPersistTaps="handled"
-        showsHorizontalScrollIndicator={false}
-        style={styles.strip}
-        contentContainerStyle={styles.row}
-        testID="conversation-photo-tray"
-      >
-        {children}
-        {documents?.map(document => (
-          <ConversationAttachmentTile
-            key={document.kind}
-            compact={compact}
-            testID={`conversation-${document.kind}-selection`}
-            removeTestID={`conversation-${document.kind}-remove`}
-            removeLabel={document.removeLabel}
-            onRemove={document.onRemove}
-          >
-            <View style={styles.metadata}>
-              <AppSymbol
-                name={document.kind === 'recording' ? 'waveform' : 'doc'}
-                color={appColors.secondary}
-                size={compact ? 15 : 20}
-              />
-              <AppText numberOfLines={1} style={styles.title}>
-                {document.title}
-              </AppText>
-            </View>
-          </ConversationAttachmentTile>
-        ))}
-      </ScrollView>
-      {documents?.map(document =>
-        document.status ? (
-          <AppText
-            key={document.kind}
-            accessibilityRole="alert"
-            style={styles.status}
-          >
-            {document.status}
-          </AppText>
-        ) : null,
-      )}
-    </>
+    <ScrollView
+      horizontal
+      keyboardShouldPersistTaps="handled"
+      showsHorizontalScrollIndicator={false}
+      style={styles.strip}
+      contentContainerStyle={styles.row}
+      testID="conversation-photo-tray"
+    >
+      {children}
+      {documents?.map(document => (
+        <ConversationAttachmentTile
+          key={document.kind}
+          compact={compact}
+          testID={`conversation-${document.kind}-selection`}
+          removeTestID={`conversation-${document.kind}-remove`}
+          removeLabel={document.removeLabel}
+          onRemove={document.onRemove}
+        >
+          <View style={styles.metadata}>
+            <AppSymbol
+              name={document.kind === 'recording' ? 'waveform' : 'doc'}
+              color={appColors.secondary}
+              size={compact ? 15 : 20}
+            />
+            <AppText numberOfLines={1} style={styles.title}>
+              {document.title}
+            </AppText>
+          </View>
+        </ConversationAttachmentTile>
+      ))}
+    </ScrollView>
   );
 }
 
@@ -149,7 +135,6 @@ const styles = StyleSheet.create({
     paddingBottom: appSpacing.xs,
   },
   title: { ...appTypography.caption, color: appColors.text },
-  status: { color: appColors.secondary, paddingHorizontal: appSpacing.md },
   removeTarget: {
     position: 'absolute',
     top: 0,

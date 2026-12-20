@@ -3,6 +3,9 @@ import { StyleSheet, View } from 'react-native';
 import { AppButton } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
 import { PageHeading } from '../layout/PageHeading';
+import { pageHeadingStyles } from '../layout/pageHeadingPresentation';
+import { useNavigationGeometry } from '../navigation/NavigationGeometryProvider';
+import { useNavigationRegisteredRouteHeading } from '../navigation/NavigationRegisteredRouteHeading';
 import { appColors } from '../layout/appColors';
 import { t } from '../i18n';
 import { navigationText } from '../i18n/navigation';
@@ -15,6 +18,7 @@ import { appLineHeights } from '../layout/appTypography';
 export type HealthRecordsLibraryLoadState = 'loading' | 'ready' | 'failed';
 
 interface HealthRecordsLibraryHeaderProps {
+  readonly allowHostedTitle?: boolean;
   readonly filterRailWidth?: number;
   readonly filterRightBleed?: number;
   readonly beforeFilters?: ReactNode;
@@ -32,6 +36,7 @@ interface HealthRecordsLibraryHeaderProps {
 /** Keeps the record-library title, filters, and top-level load feedback together. */
 export function HealthRecordsLibraryHeader({
   beforeFilters,
+  allowHostedTitle = false,
   filterRailWidth = 0,
   filterRightBleed = 0,
   hasSharedNavigation,
@@ -59,22 +64,37 @@ export function HealthRecordsLibraryHeader({
         ]
       : [],
   );
+  const geometry = useNavigationGeometry();
+  const divided = geometry?.reservedRegions.some(
+    region => region.isActive && region.kind === 'division',
+  );
+  const title = (
+    <PageHeading style={styles.title} testID="health-records-title">
+      {t('healthRecords.title')}
+    </PageHeading>
+  );
+  // Donate this list's existing title, top inset and following gap once.
+  // A physically divided list keeps its title within the original column.
+  const hosted = useNavigationRegisteredRouteHeading(title, {
+    enabled: allowHostedTitle && hasSharedNavigation && !divided,
+    gap: appSpacing.lg,
+  });
   return (
-    <View style={styles.header}>
-      <View style={styles.topBar}>
-        <PageHeading style={styles.title} testID="health-records-title">
-          {t('healthRecords.title')}
-        </PageHeading>
-        {hasSharedNavigation ? null : (
-          <AppButton
-            accessibilityLabel={navigationText.back.accessibilityLabel}
-            onPress={onBack}
-            testID="health-records-back"
-            title={navigationText.back.label}
-            variant="secondary"
-          />
-        )}
-      </View>
+    <View style={[styles.header, !hosted && styles.unhostedTitleInset]}>
+      {!hosted ? (
+        <View style={styles.topBar}>
+          {title}
+          {hasSharedNavigation ? null : (
+            <AppButton
+              accessibilityLabel={navigationText.back.accessibilityLabel}
+              onPress={onBack}
+              testID="health-records-back"
+              title={navigationText.back.label}
+              variant="secondary"
+            />
+          )}
+        </View>
+      ) : null}
       <Text style={styles.description}>{t('healthRecords.description')}</Text>
       {beforeFilters}
       <HealthRecordsCategoryFilter
@@ -119,6 +139,7 @@ export function HealthRecordsLibraryHeader({
 
 const styles = StyleSheet.create({
   header: { gap: appSpacing.lg },
+  unhostedTitleInset: { paddingTop: pageHeadingStyles.inset.paddingTop },
   topBar: {
     alignItems: 'center',
     flexDirection: 'row',

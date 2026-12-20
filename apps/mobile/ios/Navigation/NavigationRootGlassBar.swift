@@ -53,7 +53,7 @@ final class NavigationRootGlassBar: UIVisualEffectView {
         fatalError("init(coder:) has not been implemented")
     }
 
-    func render(_ actions: [NavigationActionDescriptor], animated: Bool, onAction: @escaping (String) -> Void) {
+    func render(_ actions: [NavigationActionDescriptor], animated: Bool, onAction: @escaping (String, UIButton) -> Void) {
         let compositionChanged = descriptors.map(\.id) != actions.map(\.id)
         descriptors = actions
         if compositionChanged {
@@ -61,7 +61,7 @@ final class NavigationRootGlassBar: UIVisualEffectView {
                 stack.removeArrangedSubview(arrangedSubview)
                 arrangedSubview.removeFromSuperview()
             }
-            buttons = actions.map { NavigationGlassButton.make(for: $0, onAction: onAction) }
+            buttons = actions.map { NavigationGlassButton.make(for: $0, onSelection: onAction) }
             buttons.forEach(stack.addArrangedSubview)
         }
         for (button, action) in zip(buttons, actions) {
@@ -205,7 +205,7 @@ final class NavigationRootGlassBar: UIVisualEffectView {
 
 /// Reconciles contextual controls beside the root material without replacing stable Back buttons.
 extension NavigationGlassSurfaceView {
-    func renderInnerActions(_ descriptors: [NavigationActionDescriptor], onAction: @escaping (String) -> Void) {
+    func renderInnerActions(_ descriptors: [NavigationActionDescriptor], onAction: @escaping (String, UIButton) -> Void) {
         let back = descriptors.first { $0.id == "back" }
         let actions = descriptors.filter { $0.id != "back" }
         let desiredIDs = Set(descriptors.map(\.id))
@@ -224,7 +224,7 @@ extension NavigationGlassSurfaceView {
                 button = existing
                 NavigationGlassButton.update(button, for: action)
             } else {
-                button = NavigationGlassButton.make(for: action, onAction: onAction)
+                button = NavigationGlassButton.make(for: action, onSelection: onAction)
                 contextualButtons[action.id] = button
             }
             NavigationGlassButton.updateMinimumWidth(for: action, button: button, usesRightRail: layoutMode != "bottom", constraints: &contextualButtonWidthConstraints)

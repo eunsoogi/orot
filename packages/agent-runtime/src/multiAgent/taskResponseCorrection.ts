@@ -1,7 +1,11 @@
 import type { TaskResponderInput } from './contracts';
+import { nativeReportContext } from './nativeReportContext';
 import type { ModelCallOutcome } from './modelCall';
 import { callModelWithEvidenceFreshness } from './modelCallFreshness';
+import { buildAdmittedStagedFinal, usesStructuredStagedAdmission } from './stagedFinalAdmission';
 import { buildTaskRequest } from './requests';
+import { adaptStagedConsultedRequest, hasStagedConsultedProof } from './stagedConsultedFinal';
+import { fitsSelectedTaskAnalysisContext } from './providerReportOutput';
 import { consumeResponderResponse } from './responses';
 import {
   canceled,
@@ -14,22 +18,48 @@ import {
 import type { RuntimeContext } from './runtimeContext';
 import type { WorkflowState } from './state';
 import { createTaskTextObserver } from './taskTextObserver';
+import { isSourceAllowed } from './evidence';
+import { reportNativeToolDenial } from './nativeToolAdmissionDiagnostic';
 
 export async function runTaskCorrection<TResult>(
   context: RuntimeContext<TResult>,
   state: WorkflowState,
   input: TaskResponderInput,
   instruction: string,
-  precedingResponse: Extract<ModelCallOutcome, { status: 'response' }>['response'],
+  precedingResponse: Extract<ModelCallOutcome, { status: 'response' }>['response'] | undefined,
+  mayRecover?: true,
 ): Promise<Partial<WorkflowState>> {
-  const correctionRequest = await buildTaskRequest(
-    context.options.provider,
-    context.options.task,
-    input,
-    state.budget,
-    instruction,
-    context.options.journalVerifiedModelDecisions ? undefined : precedingResponse,
-  );
+  const consulted = hasStagedConsultedProof(input);
+  const previous =
+    context.options.journalVerifiedModelDecisions || consulted ? undefined : precedingResponse;
+  const measured =
+    context.options.task.preferStructuredStagedFinal === 'final_and_correction' &&
+    input.research?.canRequestEvidence === false &&
+    !input.research.candidateTools.length &&
+    usesStructuredStagedAdmission(context);
+  const correctionRequest = measured
+    ? await buildAdmittedStagedFinal(context, state, input, {
+        instruction,
+        precedingResponse: previous,
+      })
+    : await buildTaskRequest(
+        context.options.provider,
+        context.options.task,
+        input,
+        state.budget,
+        instruction,
+        previous,
+      );
+  if (measured && context.signal.aborted) {
+    canceled(context);
+    return { ...completeState(), modelCalls: state.modelCalls };
+  }
+  if (correctionRequest.status === 'context_admission_unavailable')
+    return { ...finishUnavailableNativeCount(context), modelCalls: state.modelCalls };
+  if (correctionRequest.status === 'budget_exceeded') {
+    stop(context, 'The model request exceeded the payload limit.', 'budget_exceeded');
+    return { ...completeState(), modelCalls: state.modelCalls };
+  }
   if (correctionRequest.status === 'unsupported_input') {
     context.outcome = {
       status: 'unavailable',
@@ -43,6 +73,24 @@ export async function runTaskCorrection<TResult>(
     return { ...completeState(), modelCalls: state.modelCalls };
   }
 
+  const wire = adaptStagedConsultedRequest(correctionRequest.request, input, true);
+  if (!wire) {
+    stop(context, 'The task correction request was invalid.', 'invalid_output');
+    return { ...completeState(), modelCalls: state.modelCalls };
+  }
+  if (
+    consulted &&
+    !nativeReportContext(context.options.provider, context.options.execution) &&
+    !(await fitsSelectedTaskAnalysisContext(
+      context.options,
+      wire,
+      state.budget.contextWindowTokens,
+    ))
+  ) {
+    if (context.signal.aborted) canceled(context);
+    else stop(context, 'The model request exceeded the payload limit.', 'budget_exceeded');
+    return { ...completeState(), modelCalls: state.modelCalls };
+  }
   const correctionState: WorkflowState = {
     ...state,
     modelCalls: state.modelCalls + 1,
@@ -60,11 +108,7 @@ export async function runTaskCorrection<TResult>(
       phase: 'revised_response',
     });
   }
-  const correctionOutcome = await callModelWithEvidenceFreshness(
-    context,
-    correctionRequest.request,
-    onCorrectionText,
-  );
+  const correctionOutcome = await callModelWithEvidenceFreshness(context, wire, onCorrectionText);
   if (!correctionOutcome) {
     return { ...completeState(), modelCalls: correctionState.modelCalls };
   }
@@ -82,9 +126,23 @@ export async function runTaskCorrection<TResult>(
       input,
       true,
       true,
+      mayRecover,
     )),
     modelCalls: correctionState.modelCalls,
   };
+}
+
+/** A failed preflight does not authorize a model call or imply a measured overage. */
+export function finishUnavailableNativeCount<TResult>(context: RuntimeContext<TResult>) {
+  if (context.signal.aborted || context.timedOut()) canceled(context);
+  else {
+    context.outcome = {
+      status: 'unavailable',
+      reason: 'The native context count could not be verified.',
+      providerErrorCode: 'provider_unavailable',
+    };
+  }
+  return completeState();
 }
 
 /** Maps local budget and provider failures without exposing request or evidence content. */
@@ -103,6 +161,21 @@ export function finishModelFailure<TResult>(
     // Keep the local payload ceiling distinct from provider-side invalid requests and settings errors.
     stop(context, 'The model request exceeded the payload limit.', 'budget_exceeded');
   } else if (outcome.status === 'unavailable') {
+    const rejectedLookup =
+      outcome.errorCode === 'malformed_response' &&
+      outcome.rejectedToolSchema !== undefined &&
+      context.options.tools.some(
+        (tool) =>
+          tool.id === outcome.rejectedToolSchema &&
+          tool.execution === 'local_read_only' &&
+          tool.nativeArgumentCorrection !== undefined &&
+          isSourceAllowed(context.options.execution.allowedScope, tool.sourceKind),
+      );
+    if (rejectedLookup) {
+      reportNativeToolDenial(context, 'arguments_rejected');
+      stop(context, 'The model requested an invalid or unavailable tool.', 'invalid_output');
+      return completeState();
+    }
     context.outcome = {
       status: 'unavailable',
       reason: 'The selected model could not complete the request.',

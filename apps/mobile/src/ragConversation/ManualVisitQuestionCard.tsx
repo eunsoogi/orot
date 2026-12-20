@@ -1,4 +1,8 @@
-import { TextInput, View } from 'react-native';
+import { View } from 'react-native';
+import {
+  PillTextEditingInput,
+  PillTextInputShell,
+} from '../layout/PillTextInput';
 import type { VisitQuestionRecord } from '@orot/domain';
 import { AppButton as Button } from '../layout/AppButton';
 import { AppSymbol } from '../layout/AppSymbol';
@@ -152,14 +156,20 @@ export function ManualVisitQuestionCard({
             </Text>
           )}
           <Text>{t('visitQuestions.manual.answer.label')}</Text>
-          <TextInput
-            accessibilityLabel={t('visitQuestions.manual.answer.label')}
-            multiline
-            value={activeDraft.answer}
-            onChangeText={onAnswerChange}
-            editable={!busy}
-            style={styles.input}
-          />
+          <PillTextInputShell
+            tone="background"
+            containerTestID="manual-visit-answer-field"
+          >
+            <PillTextEditingInput
+              inheritNativeFontSize
+              accessibilityLabel={t('visitQuestions.manual.answer.label')}
+              multiline
+              value={activeDraft.answer}
+              onChangeText={onAnswerChange}
+              editable={!busy}
+              style={styles.input}
+            />
+          </PillTextInputShell>
           <Button
             title={
               busy

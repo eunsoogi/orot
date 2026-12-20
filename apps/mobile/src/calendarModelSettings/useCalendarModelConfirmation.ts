@@ -1,7 +1,10 @@
+import { calendarChoiceIsCurrent } from './useCatalogCalendarOption';
 import { useModelSettingsReview } from '../agent/execution/useModelSettingsReview';
 import { useModelConsentSave } from '../agent/execution/useModelConsentSave';
 import { t } from '../i18n';
 import { isCalendarDecisionsProvider } from '../providers/calendarDecisions/calendarDecisionsIdentity';
+import { readOpenAiDecisionsWitness } from '../providers/calendarDecisions/openAiDecisionsCatalog';
+import { voiceSettingsStore as accountStore } from '../voiceSettings/voiceSettingsStore';
 import type { useModelSettingsServices } from '../agent/execution/ModelSettingsServices';
 import type {
   ProviderSelection,
@@ -61,6 +64,8 @@ export function useCalendarModelConfirmation({
       loadError
     )
       return;
+    const exactOptionCurrent = () => calendarChoiceIsCurrent(pending, current);
+    if (!exactOptionCurrent()) return;
     const owner = generation.current;
     let checkingAccount = false;
     setSaving(true);
@@ -73,7 +78,8 @@ export function useCalendarModelConfirmation({
         current,
         undefined,
         async isCurrent => {
-          const owned = () => isCurrent() && owner === generation.current;
+          const owned = () =>
+            isCurrent() && owner === generation.current && exactOptionCurrent();
           if (isCalendarDecisionsProvider(current.provider.id)) {
             checkingAccount = true;
             const account = await voiceSettingsStore.accountStatus();
@@ -84,6 +90,17 @@ export function useCalendarModelConfirmation({
             )
               throw new Error('Account unavailable');
             checkingAccount = false;
+            if (voiceSettingsStore === accountStore) {
+              const catalog = await readOpenAiDecisionsWitness(
+                account.revision,
+                'adoption',
+              );
+              const currentCatalog = () => owned() && catalog?.() === true;
+              if (!currentCatalog())
+                throw new Error('Model unavailable in catalog');
+              await saveConsent(current, undefined, currentCatalog);
+              return;
+            }
           }
           await saveConsent(current, undefined, owned);
         },

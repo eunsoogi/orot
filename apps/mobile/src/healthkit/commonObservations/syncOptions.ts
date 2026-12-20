@@ -1,3 +1,4 @@
+import type { FeatureAnchorRecoverySelection } from '../featureAnchorRecovery';
 import { subscribeLocalDataClear } from '../../storage/localDataClearEvents';
 import { healthKitAutoSyncCheckpointKey } from '../autoSyncCheckpoint';
 import { notifyWorkoutImportCommitted } from '../workoutImportEvents';
@@ -58,6 +59,8 @@ interface SyncCommonObservationChangesSharedOptions {
   /** Observes phases without replacing the repository object used for its lock. */
   readonly instrumentation?: CommonObservationInstrumentation;
   readonly now: () => string;
+  /** Only the enrolled local auto-sync owner may restart an ordinary cursor. */
+  readonly anchorRecoverySelection?: FeatureAnchorRecoverySelection;
   /** Revisit currently visible workouts after an explicit authorization review. */
   readonly replayWorkoutHistoryAfterReview?: boolean;
   /** The existing explicit import or the opted-in one-time automatic upgrade. */

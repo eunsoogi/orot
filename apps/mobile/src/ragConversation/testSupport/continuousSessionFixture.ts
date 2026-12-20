@@ -4,21 +4,29 @@ import { createConversationSessionRetention } from '../conversationSessionRetent
 import { createConversationArtifactStorage } from '../../storage/conversationArtifactStorage';
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 
-export async function setup() {
+export async function setup(
+  initialSelection = { providerId: 'synthetic', modelId: 'a' },
+) {
   const f = await healthContextFixture();
   const storage = createConversationArtifactStorage(f.database);
-  let model = 'a';
+  let model = initialSelection.modelId;
   let counter = 0;
   const options = {
-    continuousSession: async (signal: AbortSignal) => ({
-      model: { providerId: 'synthetic', modelId: model },
-      ...(await storage.continuousSession(
-        { providerId: 'synthetic', modelId: model },
-        `session-${++counter}`,
-        '2026-11-16T00:00:00.000Z',
-        signal,
-      )),
-    }),
+    continuousSession: async (signal: AbortSignal) => {
+      const selection = {
+        providerId: initialSelection.providerId,
+        modelId: model,
+      };
+      return {
+        model: selection,
+        ...(await storage.continuousSession(
+          selection,
+          `session-${++counter}`,
+          '2026-11-16T00:00:00.000Z',
+          signal,
+        )),
+      };
+    },
     retention: createConversationSessionRetention({
       openStorage: async () => storage,
       createId: () => `extra-${++counter}`,

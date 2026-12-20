@@ -6,6 +6,7 @@ import {
 import { Platform } from 'react-native';
 import type { PeriodWorkout, WorkoutPeriod } from './workoutPeriodCohort';
 import {
+  boundedWorkoutMean,
   validatedRecordsWorkoutDays,
   type RecordsWorkoutDay,
 } from './recordsWorkoutDayWitness';
@@ -26,6 +27,9 @@ export type WorkoutPeriodResult =
       days?: readonly RecordsWorkoutDay[];
     };
 
+// Only exact native scheduling statuses and wrapper failures are transient.
+export type WorkoutBridgeRetryCause = 'busy' | 'timeout' | 'bridge_error';
+
 let nextCall = 0;
 const unavailable = { status: 'unavailable' } as const;
 const exactCohortPolicy = 'exact-visible-native-cohort';
@@ -43,7 +47,7 @@ export async function readWorkoutPeriodHeartRate(
   cohort: readonly PeriodWorkout[],
   signal: AbortSignal,
   contract?: WorkoutReadContract,
-  noteTransientBridgeFailure?: () => void,
+  noteTransientBridgeFailure?: (cause: WorkoutBridgeRetryCause) => void,
 ): Promise<WorkoutPeriodResult> {
   if (signal.aborted || Platform.OS !== 'ios') {
     trace.report('bridge', signal.aborted ? 'cancelled' : 'skipped');
@@ -87,8 +91,9 @@ export async function readWorkoutPeriodHeartRate(
     > & { status?: unknown };
     const status = (result as { status?: unknown }).status;
     if (status === 'unavailable') {
-      if ((result as { reason?: unknown }).reason === 'busy')
-        noteTransientBridgeFailure?.();
+      const reason = (result as { reason?: unknown }).reason;
+      if (reason === 'busy' || reason === 'timeout')
+        noteTransientBridgeFailure?.(reason);
       return reject('native_unavailable');
     }
     // Both available and emptyVisible strict replies prove complete visible cohort
@@ -145,17 +150,21 @@ export async function readWorkoutPeriodHeartRate(
       !/^v1:[0-9a-f]{64}$/u.test(membershipRevision)
     )
       return reject('membership_invalid');
-    // The native compensated aggregate divides its rounded sum by count.
-    // An exact in-range average may land just outside the measured boundary;
-    // correct only machine-scale error, never a materially different value.
-    const mean = Math.min(maximum, Math.max(minimum, nativeMean));
-    if (Math.abs(nativeMean - mean) > Math.abs(mean) * Number.EPSILON)
-      return reject('statistics_invalid');
+    const mean = boundedWorkoutMean(minimum, nativeMean, maximum);
+    if (mean === undefined) return reject('statistics_invalid');
     const days =
       recordsMonthChart &&
       validatedRecordsWorkoutDays(
         result as { days?: unknown; timeZone?: unknown },
-        { ...period, sampleCount, minimum, mean, maximum },
+        {
+          ...period,
+          sampleCount,
+          minimum,
+          mean,
+          maximum,
+          firstSampleAtMs,
+          lastSampleAtMs,
+        },
         recordsMonthChart.timeZone,
       );
     trace.report('decode', 'available');
@@ -172,7 +181,7 @@ export async function readWorkoutPeriodHeartRate(
       membershipRevision,
     };
   } catch {
-    if (!signal.aborted) noteTransientBridgeFailure?.();
+    if (!signal.aborted) noteTransientBridgeFailure?.('bridge_error');
     trace.report('bridge', signal.aborted ? 'cancelled' : 'failed');
     return unavailable;
   } finally {

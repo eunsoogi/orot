@@ -103,6 +103,10 @@ test('maintained native tests select each cohort that owns their assertions', ()
       'apps/mobile/ios/OrotIntegrationTests/NavigationLayoutIntegrationTests.swift',
       ['core-integration'],
     ],
+    [
+      'apps/mobile/ios/OrotIntegrationTests/NavigationSelectionGlassTests.swift',
+      ['core-integration'],
+    ],
   ];
 
   for (const [path, owners] of cases) {

@@ -1,3 +1,4 @@
+import { overviewConsultedConversationRunner as overviewRunner } from './overviewConsultedPossibility';
 import { historyHasDurableContext } from './freshConversationDialogue';
 import { startPreparedRagOpening as start } from './preparedOpeningConsent';
 import { conversationPublicSearchPlan as planSearch } from './conversationPublicSearchPlan';
@@ -16,23 +17,22 @@ import { createConversationRetentionBridge } from './conversationRetentionBridge
 import * as run from './conversationRunOptions';
 import type { ConversationEntryContext } from './conversationIntent';
 import { conversationEarlyResponse } from './conversationEarlyResponse';
-import { prepareConversationHistory } from './prepareConversationHistory';
+import { prepareOverviewPossibilityHistory as prepareConversationHistory } from './overviewConsultedPossibilityOwner';
 import * as voiceSelection from './conversationVoiceSelection';
 import { prepareConversationPhoto as preparePhoto } from './conversationPhotoService';
 import * as targets from './conversationEntryTargets';
 import { conversationExternalEvidence } from '../../conversationTools/conversationExternalEvidence';
 import { captureOverviewDailyReportProtection } from '../../ragConversation/conversationToolProtection';
-import { routedDiseaseConversationPhotos as routedPhotos } from './routedDiseaseConversationPhotos';
 export function createRagConversationService(
   deps: RagConversationServiceDependencies,
 ) {
-  const { loadLocalData, selectedAi, registry } = deps;
+  const { loadLocalData, registry } = deps;
   async function sendRagMessage(
     question: string,
     previousMessages: readonly RagConversationMessage[],
     parentSignal?: AbortSignal,
     observer?: import('../../ragConversation/service').RagConversationObserver,
-    entryContext?: ConversationEntryContext,
+    entry?: ConversationEntryContext,
   ): Promise<import('../../ragConversation/service').RagConversationOutcome> {
     const request = question.trim();
     const photo = background.photo(observer);
@@ -46,19 +46,18 @@ export function createRagConversationService(
     let stage: 'selection' | 'data' | 'workflow' = 'data';
     try {
       const target = await targets.resolveConversationTargets({
-        ...deps,
-        context: entryContext,
+        loadLocalData,
         resolveDailyReport: deps.resolveDailyReport,
+        registry,
+        context: entry,
         signal,
       });
       if (target.failure)
         return voiceSelection.conversationTargetFailure(signal, target.failure);
       const report = target.report;
       stage = 'selection';
-      const early =
-        !report &&
-        !photo &&
-        (await conversationEarlyResponse({
+      if (!report && !photo) {
+        const early = await conversationEarlyResponse({
           question: request,
           observer,
           loadLocalData,
@@ -68,15 +67,15 @@ export function createRagConversationService(
           onData: () => {
             stage = 'data';
           },
-        }));
-      if (early) return early;
+        });
+        if (early) return early;
+      }
       stage = 'selection';
-      const selected = await voiceSelection.resolveConversationSelection(
-        observer,
-        selectedAi,
-      );
+      const owner = { entry, observer, parentSignal, hasPhoto: !!photo };
+      const model = await voiceSelection.resolveRagModel(deps, signal, owner);
+      const { selected, selectedAi } = model;
       if (!selected) return { status: 'failure', kind: 'consent_required' };
-      const scope = { current: report?.isCurrent, entryContext };
+      const scope = { current: report?.isCurrent, entryContext: entry };
       opening = start(selected, request, observer, consent, signal, scope);
       stage = 'data';
       const data =
@@ -100,7 +99,7 @@ export function createRagConversationService(
           signal,
         },
         report,
-        { entry: entryContext, hasPhoto: !!photo, question: request },
+        { entry, hasPhoto: !!photo, question: request },
         selected,
       );
       const prepared =
@@ -113,14 +112,14 @@ export function createRagConversationService(
         queryConsent,
         observer,
         researchInputs,
-        owner: prepared.history.recoveredOwnerIsCurrent,
+        ...prepared.externalResearchScope,
       });
       const searchPlan = await planSearch({
         external,
         observer,
         runId: deps.createOperationRunId?.() ?? operationRunId(),
         question: request,
-        entryIntent: entryContext?.intent,
+        entryIntent: entry?.intent,
         signal,
         continuation: await continuationFor(
           observer,
@@ -129,7 +128,7 @@ export function createRagConversationService(
           { registry, tracker: researchInputs, external, signal },
           () => ({
             history,
-            entryContext,
+            entryContext: entry,
             reportReferences: report?.items ?? [],
             localRetrievalFailed: bundle.localRetrievalFailed(),
             ...bundle.generated.coldPaging(),
@@ -164,7 +163,7 @@ export function createRagConversationService(
         ...(photo ? { submittedInput: photo.submitted } : {}),
         providerId: selected.provider.id,
         modelId: selected.modelId,
-        entryContext,
+        entryContext: entry,
         ...run.conversationRetentionHistoryOptions(history),
         signal,
       });
@@ -182,24 +181,24 @@ export function createRagConversationService(
         observer,
         question: request,
         history,
-        remoteMemory: !searchPlan.literatureOnly && (entryContext ?? true),
+        remoteMemory: !searchPlan.literatureOnly && (entry ?? true),
       });
-      const main = routedPhotos(
-        run.observeConversationMain(deps.ragRunner),
-        selected,
-        signal,
-        undefined,
-        deps.selectedAiForImages,
-      );
+      const main = overviewRunner(deps, selected, signal, {
+        observer,
+        entryContext: entry,
+        parentSignal,
+        enteredWithHistory: previousMessages.length > 0,
+        hasHealthWindow: typeof data.resolveHealthContextWindow === 'function',
+      });
       const outcome = await main(
         run.conversationRunRequest({
           continuation: searchPlan.continuation,
           onInitialSearchStatus: searchPlan.onInitialSearchStatus,
           question: request,
           photoEvidence,
-          entryContext,
+          entryContext: entry,
           inputOrigin: observer?.inputOrigin,
-          analysisOption: selected.option,
+          analysisSelection: selected,
           targetVisitEvidence: target.evidence,
           dailyReportEvidence: report?.items,
           history,
@@ -222,7 +221,7 @@ export function createRagConversationService(
           Boolean(report || photo) || historyHasDurableContext(history),
           registry,
           { providerId: selected.provider.id, modelId: selected.modelId },
-          run.modelCheckpointScope(signal, deps.consent, entryContext, photo),
+          run.modelCheckpointScope(signal, deps.consent, entry, photo),
         ),
       ).finally(mutation.disposeAnswerMemory);
       return await finish.finishConversationWorkflow({

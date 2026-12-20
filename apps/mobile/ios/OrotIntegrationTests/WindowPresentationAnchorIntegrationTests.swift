@@ -5,13 +5,17 @@ import XCTest
 
 final class WindowPresentationAnchorIntegrationTests: XCTestCase {
     @MainActor
+    func testDateAnchorWaitsForAttachmentAndReplacesItsOwnRequestWithoutRetargeting() throws {
+        try assertDateAnchorOwnsTheCurrentRequest()
+    }
+
+    @MainActor
     func testBridgeFallbackUsesTheSingleForegroundKeyWindow() throws {
         let fixture = try WindowPresentationAnchorTestWindow()
         let window = fixture.window
         defer { fixture.restore() }
         let root = try XCTUnwrap(window.rootViewController)
         root.loadViewIfNeeded()
-        // A test-owned root-only window keeps bridge selection independent of the app's navigation hierarchy.
         XCTAssertTrue(root.children.isEmpty)
         XCTAssertNil(root.presentedViewController)
         let source = try XCTUnwrap(root.viewIfLoaded)

@@ -10,7 +10,65 @@ import {
 const step =
   NAVIGATION_CONTEXTUAL_RAIL_CONTROL_HEIGHT +
   NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING;
-const groupGap = 8;
+const groupGap = appSpacing.sm;
+
+type RailAnchor = 'default' | 'top' | 'bottom';
+type AnchoredRailAction = { readonly railAnchor?: RailAnchor };
+
+/** Only the separator between two genuine groups gets two intervals. An
+ * elastic spacer at the edge is not a control and owns no fixed clearance. */
+export function pageRailSpan(count: number, hasTwoGroups: boolean): number {
+  return count === 0
+    ? 0
+    : count * step -
+        (hasTwoGroups ? 0 : NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING);
+}
+
+function hasSplitPageRailGroups(
+  actions: readonly AnchoredRailAction[],
+  visibleCount: number,
+): boolean {
+  const { visible, overflow } = splitPageActions(actions, visibleCount);
+  return (
+    visible.some(action => action.railAnchor === 'top') &&
+    (overflow.length > 0 || visible.some(action => action.railAnchor !== 'top'))
+  );
+}
+
+/** Tighten a single page run after commit filtering or overflow chose the
+ * actual controls. An admitted split keeps its deliberate elastic region. */
+export function fittedPageRailRun(
+  actions: readonly AnchoredRailAction[],
+  rail: {
+    readonly railTopInset?: number;
+    readonly railBottomInset?: number;
+    readonly railAvailableHeight?: number;
+  },
+  alignment?: 'start' | 'end',
+) {
+  const {
+    railTopInset: top,
+    railBottomInset: bottom,
+    railAvailableHeight: height,
+  } = rail;
+  if (
+    !alignment ||
+    !actions.length ||
+    top === undefined ||
+    bottom === undefined ||
+    height === undefined ||
+    ![top, bottom, height].every(value => Number.isFinite(value) && value >= 0)
+  )
+    return { top, bottom };
+  const span = pageRailSpan(
+    actions.length,
+    hasSplitPageRailGroups(actions, actions.length),
+  );
+  const excess = Math.max(0, height - top - bottom - span);
+  return alignment === 'start'
+    ? { top, bottom: bottom + excess }
+    : { top: top + excess, bottom };
+}
 
 /** Check the whole bottom row before choosing how to handle insufficient width. */
 export function fitsBottomNavigationRow({
@@ -45,6 +103,7 @@ export function pageActionRailLayout({
   rootTabs,
   navigationCount,
   actionCount,
+  actions = [],
   hasContextualBack = false,
   pinContextualBack = false,
   compact = false,
@@ -55,6 +114,7 @@ export function pageActionRailLayout({
   rootTabs: boolean;
   navigationCount: number;
   actionCount: number;
+  actions?: readonly AnchoredRailAction[];
   hasContextualBack?: boolean;
   pinContextualBack?: boolean;
   compact?: boolean;
@@ -66,34 +126,57 @@ export function pageActionRailLayout({
       (compact ? 54 : 0) +
       (hasContextualBack ? NAVIGATION_ROOT_BACK_GROUP_HEIGHT : 0)
     : navigationCount * step;
-  const pageSpace = available - navHeight;
+  const pinnedPageStart =
+    rootTabs && pinContextualBack && hasContextualBack && actionCount > 0;
+  const pageSpace =
+    available -
+    navHeight -
+    (pinnedPageStart ? step - NAVIGATION_ROOT_BACK_GROUP_HEIGHT : 0);
   const railGapCount = rootTabs ? 1 : Math.min(navigationCount, 2);
-  // UIKit's flexible spacer occupies a stack gap before the first button, so
-  // every displayed action needs one control height and one spacing interval.
-  const capacity = Math.max(
+  const actionSpace = pageSpace - railGapCount * groupGap;
+  const maxSingleGroupCapacity = Math.max(
     0,
-    Math.floor((pageSpace - railGapCount * groupGap) / step),
+    Math.floor((actionSpace + NAVIGATION_CONTEXTUAL_RAIL_STACK_SPACING) / step),
   );
+  const maxDisplayed = Math.min(actionCount, maxSingleGroupCapacity);
+  const capacity =
+    pageRailSpan(maxDisplayed, hasSplitPageRailGroups(actions, maxDisplayed)) >
+    actionSpace
+      ? Math.max(0, maxSingleGroupCapacity - 1)
+      : maxSingleGroupCapacity;
   const displayed = Math.min(actionCount, capacity);
   const fits = available >= navHeight && (actionCount === 0 || displayed > 0);
-  const displayedActionHeight = displayed * step;
-  // Legacy standalone Back/Home keeps the whole group bottom-anchored;
-  // root-tab layouts instead split the page dock and navigation below.
+  const displayedActionHeight = pageRailSpan(
+    displayed,
+    hasSplitPageRailGroups(actions, displayed),
+  );
+  // A fully displayed contextual Back/top action run shares one button pitch.
+  const backGap =
+    !rootTabs &&
+    hasContextualBack &&
+    !pinContextualBack &&
+    navigationCount === 1 &&
+    displayed === actionCount &&
+    displayed === actions.length &&
+    actions.some(action => action.railAnchor === 'top')
+      ? 0
+      : groupGap;
   const actionGroupHeight =
-    displayed > 0 ? displayedActionHeight + railGapCount * groupGap : 0;
+    displayed > 0 ? displayedActionHeight + railGapCount * backGap : 0;
   const groupTop = Math.max(
     top,
     height - bottom - navHeight - actionGroupHeight,
   );
-  // Moving right-rail Back above the root dock spends its existing height at
-  // the safe top rather than beside the bottom-anchored tabs.
+  // A pinned root Back spends its existing height at the safe top.
   const pageTopInset = rootTabs
     ? top +
-      (pinContextualBack && hasContextualBack
-        ? NAVIGATION_ROOT_BACK_GROUP_HEIGHT
-        : 0)
+      (pinnedPageStart
+        ? step
+        : pinContextualBack && hasContextualBack
+          ? NAVIGATION_ROOT_BACK_GROUP_HEIGHT
+          : 0)
     : navigationCount > 0
-      ? groupTop + step + groupGap
+      ? groupTop + step + backGap
       : groupTop;
   const pageBottom = pageTopInset + displayedActionHeight;
   return {

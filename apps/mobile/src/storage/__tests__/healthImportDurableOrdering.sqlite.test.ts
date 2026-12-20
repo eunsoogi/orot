@@ -4,6 +4,10 @@ import { openOpSqliteFileQueue } from '../../../test-support/opSqliteFileQueueFi
 import { requestAndRefreshHealthKitAutoSync } from '../../healthkit/autoSyncSettings';
 import { runHealthKitAutoSync } from '../../healthkit/autoSync';
 import {
+  currentHealthKitSyncResultProgress,
+  getHealthKitSyncProgress,
+} from '../../healthkit/syncProgress';
+import {
   saveHealthKitAutoSyncSelection,
   loadHealthKitAutoSyncStatus,
 } from '../../healthkit/autoSyncCheckpoint';
@@ -121,7 +125,17 @@ test.each([
         );
       }
       held.resolve(undefined);
-      expect((await runA).status).toBe('complete');
+      // A cannot claim a receipt when B confirmed before A's status admission.
+      const aRetired =
+        placement === 'query-held' ||
+        placement === 'route-retired-after-commit';
+      const resultA = await runA;
+      expect(resultA.status).toBe(aRetired ? 'skipped' : 'complete');
+      if (aRetired) {
+        expect(currentHealthKitSyncResultProgress(resultA)).toBe(false);
+        expect(getHealthKitSyncProgress().phase).toBe('idle');
+        expect(getHealthKitSyncProgress().runSettlement).toBeUndefined();
+      }
       expect((await runB).status).toBe('retryable');
       const remount = createRecordRepository(owner);
       const expected =

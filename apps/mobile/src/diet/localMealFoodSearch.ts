@@ -4,7 +4,11 @@ import { openLocalAgentMemoryDatabase } from '../storage/secureDatabase';
 import { searchMealFoods, type MealFoodFilter } from './mealFoodSearch';
 
 /** Private foods stay in the record store while public queries use the read-only app bundle. */
-export function searchLocalMealFoods(query: string, filter: MealFoodFilter) {
+export function searchLocalMealFoods(
+  query: string,
+  filter: MealFoodFilter,
+  signal?: AbortSignal,
+) {
   return searchMealFoods(
     {
       listCustomFoods: async () =>
@@ -13,5 +17,6 @@ export function searchLocalMealFoods(query: string, filter: MealFoodFilter) {
     },
     query,
     filter,
+    signal,
   );
 }

@@ -69,7 +69,15 @@ export function useFixedVoiceCallFrame(
     groupGap: compact ? gap : 24,
   }));
   const onTranscriptLayout = (viewport: ViewportMeasurement) => {
-    if (!Number.isFinite(viewport.height) || viewport.height <= 0) return;
+    // A laid-out scroller can legitimately collapse under layout pressure.
+    // Yield chrome spacing even then; ignore only invalid or unlaid-out frames.
+    if (
+      !Number.isFinite(viewport.width) ||
+      viewport.width <= 0 ||
+      !Number.isFinite(viewport.height) ||
+      viewport.height < 0
+    )
+      return;
     if (observation)
       measuredViewport.current = { layout: layoutKey, frame: viewport };
     if (!compact) return;

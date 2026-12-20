@@ -1,6 +1,7 @@
-import { TextInput, View } from 'react-native';
+import { View } from 'react-native';
 import { AppButton } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
+import { PillTextInput } from '../layout/PillTextInput';
 import { t } from '../i18n';
 import { transcriptEvidenceStyles as styles } from './TranscriptEvidencePanel.styles';
 
@@ -28,12 +29,13 @@ export default function TranscriptCorrectionEditor({
         {t('recording.transcript.edit')}
       </Text>
       <Text style={styles.copy}>{t('recording.transcript.input.label')}</Text>
-      <TextInput
+      <PillTextInput
         accessibilityLabel={t('recording.transcript.input.label')}
         editable={!busy}
         multiline
         onChangeText={onChange}
-        style={styles.input}
+        multilineMinHeight={96}
+        containerTestID={`transcript-edit-field-${ordinal}`}
         testID={`transcript-input-${ordinal}`}
         value={draft}
       />

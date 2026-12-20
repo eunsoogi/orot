@@ -11,6 +11,12 @@ export const mealFoodSearchStyles = StyleSheet.create({
     minHeight: 44,
     paddingVertical: appSpacing.sm,
   },
+  resultValues: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    columnGap: appSpacing.lg,
+    rowGap: appSpacing.xs,
+  },
   pressed: { opacity: 0.72 },
   alternatives: {
     borderTopWidth: StyleSheet.hairlineWidth,

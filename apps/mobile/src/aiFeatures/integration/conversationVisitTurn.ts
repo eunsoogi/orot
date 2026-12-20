@@ -4,7 +4,10 @@ import type {
   RagConversationObserver,
   RagConversationOutcome,
 } from '../../ragConversation/service';
-import type { ConversationEntryContext } from './conversationIntent';
+import {
+  directOverviewVisitRequestText,
+  type ConversationEntryContext,
+} from './conversationIntent';
 import type { AiFeatureServices } from './featureServices';
 import type { SelectedAiResolution } from './provider';
 import type { AiFeatureLocalData } from './localData';
@@ -19,6 +22,7 @@ import { t } from '../../i18n';
 import { providerFailureKind } from '../../ragConversation/outcome';
 import { stableEvidenceReference } from './stableEvidenceReference';
 import { withUnreadSourceNotice } from '../../ragConversation/unreadSourceNotice';
+import { NO_SUPPORTED_OVERVIEW_VISIT_TOPIC } from '../../agent/visitQuestions/completeOverviewVisitContract';
 
 /** Retain visit references while exposing reason-coded saved-question recovery to conversation surfaces. */
 export function createConversationVisitTurn(deps: {
@@ -49,8 +53,7 @@ export function createConversationVisitTurn(deps: {
       directOverview,
       appointmentId: input.context?.appointmentId,
       request: directOverview
-        ? input.question +
-          '\nPrepare questions directly from relevant available records for this appointment. Do not require a user-stated concern. When useful supported topics exist, return cited suggestions instead of asking for a goal.'
+        ? directOverviewVisitRequestText(input.question)
         : input.question,
       operations: defaultVisitQuestionRouteOperations,
       loadSaved: deps.loadSaved,
@@ -98,14 +101,24 @@ export function createConversationVisitTurn(deps: {
       },
     });
     if (result.status !== 'ready') {
-      if (result.status === 'no_evidence') return { status: 'no_evidence' };
+      if (result.status === 'no_evidence')
+        return {
+          status: 'no_evidence',
+          ...(directOverview &&
+          'emptyScope' in result &&
+          result.emptyScope === 'recent_local_health'
+            ? { visitEmptyScope: result.emptyScope }
+            : {}),
+        };
       // Clarification can be about the purpose of the visit even with valid records.
       // Retain only an app-owned guidance key, never the provider's prose.
       if (result.status === 'needs_clarification') {
         if (input.signal.aborted)
           return { status: 'failure', kind: 'cancelled' };
         if (directOverview)
-          return { status: 'failure', kind: 'validation_failed' };
+          return result.message === NO_SUPPORTED_OVERVIEW_VISIT_TOPIC
+            ? { status: 'insufficient', visitNoSupportedTopic: true }
+            : { status: 'failure', kind: 'validation_failed' };
         try {
           await input.observer?.onLocalVisitClarification?.(input.signal);
         } catch {

@@ -1,4 +1,5 @@
 import { invokeProductionRequest } from '@orot/agent-runtime';
+import { selectedAppleReportContext } from './selectedAppleReportContext';
 import { dailyNativeContextWindow } from './dailyReportContextBudget';
 import { openDailyDocumentHandoff } from './dailyReportProviderSelection';
 import type { DailyReportOpenNativeDocumentOwner } from './dailyReportTypes';
@@ -38,7 +39,9 @@ export function dailyDocumentOwner(
             handoff.forRequest(
               current,
               reprove,
-              dailyNativeContextWindow(selected),
+              selectedAppleReportContext(selected)
+                ? undefined
+                : dailyNativeContextWindow(selected),
             ),
             request,
             controller.signal,

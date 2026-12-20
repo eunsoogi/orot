@@ -2,18 +2,13 @@ import type { LanguageModelDeclarations } from './languageModelGuidance';
 import type { LanguageModelExecutionOptions } from './execution-options';
 export type { LanguageModelExecutionOptions, NativeRequestHandoffFence } from './execution-options';
 import type { PublicWebSearch } from './publicWebSearch';
-
 export type ProviderId = string;
-
 // Binary parts carry their original bytes. Transfer still requires recipient-specific consent.
 type BinaryInputType = 'audio' | 'document' | 'image';
 export type ProviderInputType = BinaryInputType | 'text';
-
 export type JsonValue =
   boolean | null | number | string | readonly JsonValue[] | { readonly [key: string]: JsonValue };
-
 export type JsonObject = Readonly<Record<string, JsonValue>>;
-
 export type ProviderErrorCode =
   | 'authentication_required'
   | 'credential_unavailable'
@@ -21,39 +16,37 @@ export type ProviderErrorCode =
   | 'duplicate_provider'
   | 'internal_error'
   | 'malformed_response'
+  | 'output_length_limit'
+  | 'report_context_limit'
   | 'required_tool_missing'
   | 'response_stalled'
   | 'invalid_provider'
   | 'invalid_request'
   | 'provider_unavailable'
+  | 'provider_catalog_refresh_required'
   | 'rate_limited'
   | 'safety_refusal'
   | 'unsupported_capability'
   | 'unsupported_input';
-
 export interface ProviderError {
   readonly code: ProviderErrorCode;
   readonly message: string;
   readonly retryable: boolean;
+  readonly rejectedToolSchema?: string;
   /** Present only when a provider preserves an explicit OS no-internet error. */
   readonly connectivity?: 'offline';
 }
-
 export type ProviderResult<T> =
   { readonly ok: true; readonly value: T } | { readonly ok: false; readonly error: ProviderError };
-
 export function providerSuccess<T>(value: T): ProviderResult<T> {
   return { ok: true, value };
 }
-
 export function providerFailure<T = never>(error: ProviderError): ProviderResult<T> {
   return { ok: false, error };
 }
-
 export interface ProviderCapabilities {
   readonly inputTypes: readonly ProviderInputType[];
 }
-
 export interface LanguageModelCapabilities extends ProviderCapabilities, LanguageModelDeclarations {
   /** Optional trusted capacity of this exact selected model, including input and output. */
   readonly contextWindowTokens?: number;
@@ -67,16 +60,18 @@ export interface LanguageModelCapabilities extends ProviderCapabilities, Languag
   /** False means guided/tool requests must use generate even when text can stream. */
   readonly structuredOutputStreaming?: boolean;
 }
-
 export interface TranscriptionCapabilities extends ProviderCapabilities {
   readonly streaming: boolean;
 }
-
 export type EmbeddingCapabilities = ProviderCapabilities;
 
 export type LanguageModelInputPart =
   | { readonly type: 'text'; readonly text: string }
-  | { readonly type: BinaryInputType; readonly data: Uint8Array; readonly mediaType: string };
+  | {
+      readonly type: BinaryInputType;
+      readonly data: Uint8Array;
+      readonly mediaType: string;
+    };
 
 export interface ToolDefinition {
   readonly name: string;
@@ -106,27 +101,27 @@ export type LanguageModelMessage =
       readonly toolCalls?: readonly ToolCall[];
     }
   | ({ readonly role: 'tool' } & ToolCallResult);
-
 export interface StructuredOutputFormat {
   readonly name: string;
   readonly schema: JsonObject;
+  /** Closed writers can bind source attribution entirely outside generated JSON. */
+  readonly sourceAttribution?: 'application';
 }
-
 export interface LanguageModelRequest {
   readonly messages: readonly LanguageModelMessage[];
   readonly tools?: readonly ToolDefinition[];
   /** A disabled declaration is not permission to call it. Omission keeps the normal selection. */
   readonly toolChoice?: 'required' | 'none';
-  /** Only the versioned Conversation writer marks its leading user blocks as history or new input.
-   * `historyBlocks` counts the user messages after the system messages that carry history, one
-   * per earlier exchange, so a cache boundary of one turn stays a block boundary in the next turn.
-   * Omitted with history means one block. */
-  readonly conversationPrefix?: { readonly hasHistory: boolean; readonly historyBlocks?: number };
+  /** Versioned Conversation writer only. The history blocks are earlier user
+   * turns after the system messages; keep each cache boundary. Omitted means one block. */
+  readonly conversationPrefix?: {
+    readonly hasHistory: boolean;
+    readonly historyBlocks?: number;
+  };
   readonly responseFormat?: StructuredOutputFormat;
   readonly maxOutputTokens?: number;
   readonly temperature?: number;
 }
-
 export type LanguageModelFinishReason =
   'complete' | 'content_filtered' | 'length_limit' | 'tool_calls';
 
@@ -145,14 +140,18 @@ export type LanguageModelStreamEvent =
   | { readonly type: 'text_snapshot'; readonly text: string }
   | { readonly type: 'tool_call'; readonly toolCall: ToolCall }
   | { readonly type: 'completed'; readonly response: LanguageModelResponse };
-
 export interface LanguageModelProvider {
   readonly kind: 'language-model';
   readonly id: ProviderId;
   readonly displayName: string;
   readonly capabilities: LanguageModelCapabilities;
+  readonly reportOutputMaximum?: (modelId: string) => number | null | undefined;
   /** Optional isolated public-query transport; model/account policy can still reject a request. */
   readonly searchPublicWeb?: PublicWebSearch;
+  retireToolCallback?(
+    response: LanguageModelResponse,
+    callId: string,
+  ): Promise<ToolCallbackRetirement>;
   generate(
     request: LanguageModelRequest,
     options?: LanguageModelExecutionOptions,
@@ -162,12 +161,11 @@ export interface LanguageModelProvider {
     options?: LanguageModelExecutionOptions,
   ): AsyncIterable<ProviderResult<LanguageModelStreamEvent>>;
 }
-
+export type ToolCallbackRetirement = 'drained' | 'deadline' | 'unverified';
 export interface AudioInput {
   readonly data: Uint8Array;
   readonly mediaType: string;
 }
-
 export interface TranscriptionRequest {
   readonly audio: AudioInput;
   readonly language?: string;
@@ -189,7 +187,10 @@ export interface TranscriptionResponse {
 
 export type TranscriptionStreamEvent =
   | { readonly type: 'text_delta'; readonly text: string }
-  | { readonly type: 'completed'; readonly transcription: TranscriptionResponse };
+  | {
+      readonly type: 'completed';
+      readonly transcription: TranscriptionResponse;
+    };
 
 export interface TranscriptionProvider {
   readonly kind: 'transcription';

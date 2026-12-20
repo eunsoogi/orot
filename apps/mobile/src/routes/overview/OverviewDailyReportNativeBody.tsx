@@ -137,6 +137,7 @@ export function OverviewDailyReportNativeBody({
       undefined,
       'direct-user-tap',
       overviewChoiceOptions,
+      update.previous.value,
     );
     if (!operation) {
       update.finish();
@@ -181,6 +182,7 @@ export function OverviewDailyReportNativeBody({
       kind="daily-summary"
       subtitle={saved ? subtitle : undefined}
       interactive={currentAction()}
+      registeredRouteHeading={Boolean(saved && report)}
     >
       {saved && report ? (
         <>

@@ -10,6 +10,7 @@ import {
   dailyReportSimilarClaim,
   dailyReportTomorrowActions,
   mergeSources,
+  prioritizeDailyReportComparisonFamilies,
 } from './dailyReportDayAssessment';
 
 type Claim = DailyReportOutput['supportedContext'][number];
@@ -103,14 +104,14 @@ export function applyDailyReportFocus(
 
 /** Primary report answers three questions from cited records: does today look
  * like the person's own recent pattern, which signals deserve attention first,
- * and what to try tomorrow. It is bounded (a takeaway and three further signals, two similar metrics,
- * two unjudgeable metrics, three actions); retained detail remains available on
- * demand and is never retrospectively classified. */
+ * and what to try tomorrow. The primary view has a takeaway, up to three more
+ * signals, two similar metrics, two unjudgeable metrics, and two actions.
+ * Retained detail stays available and is never retrospectively classified. */
 export function composeDailyReportFocus(input: {
   priority: readonly Claim[];
   candidates: ReturnType<typeof dailyReportActionCandidates>;
   comparisons: readonly AssessedClaim[];
-  similar?: () => readonly (MetricClaim & { baselineDetail?: string })[];
+  similar?: () => readonly MetricClaim[];
   gaps?: () => readonly MetricClaim[];
   uncompared?: () => readonly MetricClaim[];
   routineObservations?: () => readonly Claim[];
@@ -137,12 +138,10 @@ export function composeDailyReportFocus(input: {
   // Source membership alone does not establish that model prose is supported.
   // The primary card uses reviewed and deterministically composed observations.
   // Urgent reviewed guidance stays first, then exceptions, then changes.
-  const signals = uniqueClaims([...priority, ...grouped, ...comparisons]).slice(
-    0,
-    4,
-  );
-  const rawSimilar = input.similar?.() ?? [];
-  const similar = uniqueClaims(rawSimilar).slice(0, 2);
+  const signals = prioritizeDailyReportComparisonFamilies(
+    uniqueClaims([...priority, ...grouped, ...comparisons]),
+  ).slice(0, 4);
+  const similar = uniqueClaims(input.similar?.() ?? []).slice(0, 2);
   const gaps = uniqueClaims(input.gaps?.() ?? []).slice(0, 2);
   // A generic visit reminder is not tied to what was observed today; it stays
   // in the reviewed detail section rather than becoming tomorrow's action.
@@ -161,7 +160,7 @@ export function composeDailyReportFocus(input: {
   // day leads with its personal-pattern assessment instead of a value range.
   // Metrics the app never compares with personal history are shown as plain
   // context; they are not described as lacking records.
-  const uncompared = uniqueClaims(input.uncompared?.() ?? []).slice(0, 2);
+  const uncompared = uniqueClaims(input.uncompared?.() ?? []);
   const plainDay = !signals.length && !similar.length && !gaps.length;
 
   // A measured sleep duration has no personal comparison here; keep one as
@@ -170,9 +169,18 @@ export function composeDailyReportFocus(input: {
   // A quiet day without a comparable metric leads with its first observed
   // fact, not a statement about which comparisons the app did not make.
   const workout = input.recordedWorkout;
+  // Keep a precise, independently cited point as context even on a busy day.
+  // A bare multi-sample range stays in the stored evidence when a stronger
+  // signal or comparison leads. A sparse day can still summarize its range.
+  const unanchored =
+    signals.length || similar.length
+      ? uncompared
+          .filter(item => item.sourceReferences.length === 1)
+          .slice(0, 1)
+      : uncompared.slice(0, 2);
   const observations = workout
-    ? [...uncompared.slice(0, 1), ...routine, workout]
-    : [...uncompared, ...routine];
+    ? [...unanchored.slice(0, 1), ...routine, workout]
+    : [...unanchored, ...routine];
   if (input.measuredSteps) observations.push(input.measuredSteps);
   if (input.resolvedSymptom) observations.push(input.resolvedSymptom);
   const takeaway = plainDay
@@ -180,31 +188,12 @@ export function composeDailyReportFocus(input: {
     : (signals[0] ??
       dailyReportDayLead({ similar, gaps, uncompared, routine }));
   if (!takeaway) return [];
-  const context = [...gaps, ...observations].filter(item => item !== takeaway);
-  // A quiet day's lead already says which metrics stayed in their recent
-  // range and cites them; otherwise they are named once, without values.
-  // A single quiet, already-proven comparison supplies actual figures missing
-  // from the qualitative lead. Reuse the whole canonical history sentence and
-  // its exact citations, never a merged or borrowed set from matching labels.
-  const onlyBaseline = rawSimilar.length === 1 ? rawSimilar[0] : undefined;
-  const sameDomainDetail =
-    !signals.length &&
-    !gaps.length &&
-    !uncompared.length &&
-    !routine.length &&
-    !workout &&
-    !input.measuredSteps &&
-    onlyBaseline?.baselineDetail
-      ? [
-          {
-            text: onlyBaseline.baselineDetail,
-            sourceReferences: onlyBaseline.sourceReferences,
-          },
-        ]
-      : [];
-  const similarShown = signals.length
-    ? dailyReportSimilarClaim(similar)
-    : sameDomainDetail;
+  const context = [...gaps, ...observations]
+    .filter(item => item !== takeaway)
+    .slice(0, 3);
+  // Quiet-day comparisons already make up the lead. A significant signal
+  // uses its own lead; any useful comparison is shown once with its value.
+  const similarShown = signals.length ? dailyReportSimilarClaim(similar) : [];
   const shown = [...signals, ...similarShown, ...context];
   if (plainDay) shown.push(takeaway);
   return [
@@ -215,7 +204,6 @@ export function composeDailyReportFocus(input: {
     ...dailyReportTomorrowActions({
       reviewed,
       signals,
-      similar,
       shown: new Set(shown.map(item => item.text)),
     }).map(item => project(item, 'follow_up')),
   ];

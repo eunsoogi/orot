@@ -1,17 +1,51 @@
-// The exact listed model pages document both Image input and Structured outputs.
-// Catalog membership and generateContent support are independently required.
-const imageModels = new Set([
-  'gemini-4-carbon',
-  'gemini-4-neon',
-  'gemini-4-hydrogen',
-  'gemini-3.8-flash',
-  'gemini-3.6-flash',
-  'gemini-3.1-flash-lite',
-]);
+import {
+  providerModelLifecycleAllows,
+  type ModelCatalogLifecycle,
+  type ModelCatalogPurpose,
+} from '../modelCatalogLifecycle';
+import evidence from './geminiCatalogEvidence.generated.json';
 
-/** Catalog membership and generateContent are still required by the wire parser. */
+const models = new Map(evidence.models.map(model => [model.id, model]));
+const decisions = new Map(evidence.decisions.map(model => [model.id, model]));
+
+function declaredLifecycle(value: string): ModelCatalogLifecycle | undefined {
+  if (value === 'active' || value === 'deprecated' || value === 'retired')
+    return value;
+}
+
+/** Wire discovery keeps operating deprecated rows so an exact saved choice
+ * can keep working. Selection/adoption is governed separately below. */
+export function geminiWireHasConversationEvidence(id: string) {
+  return models.get(id)?.conversation === true;
+}
+
+export function geminiConversationModelSupported(
+  id: string,
+  purpose: ModelCatalogPurpose,
+) {
+  const model = models.get(id);
+  return (
+    model?.conversation === true &&
+    providerModelLifecycleAllows(declaredLifecycle(model.lifecycle), purpose)
+  );
+}
+
+/** Account membership and generateContent must still be proven by the wire. */
 export function geminiPhotoModelCapabilities(id: string) {
-  return imageModels.has(id)
+  return models.get(id)?.structuredImage === true
     ? { directPhoto: true as const, structuredPhoto: true as const }
     : {};
+}
+
+/** The dedicated Decisions endpoint is not a text generation capability. */
+export function geminiDecisionModelSupported(
+  id: string,
+  input: 'text' | 'image',
+  purpose: ModelCatalogPurpose,
+) {
+  const model = decisions.get(id);
+  return (
+    model?.[input] === true &&
+    providerModelLifecycleAllows(declaredLifecycle(model.lifecycle), purpose)
+  );
 }

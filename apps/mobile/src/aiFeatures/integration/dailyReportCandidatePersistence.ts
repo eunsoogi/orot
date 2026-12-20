@@ -1,4 +1,5 @@
 import type { SqlExecutor } from '@orot/storage';
+import { withDailyReportHistoricalDisplay } from './dailyReportHistoricalDispatch';
 import type { DailyReportDispatchAuthority } from './dailyReportDispatchAuthority';
 import type { DailyReportContext } from '@orot/domain';
 import { createDailyReportContext } from '../../healthEvidence/healthContext/dailyReportContext';
@@ -11,7 +12,7 @@ import type {
   DailyReportRunInput,
   DailyReportFailureCode,
 } from './dailyReportTypes';
-import { providerDiagnostic } from '../../providers/diagnostics';
+import { reportDailyModelDiagnostic } from './dailyReportFailureDiagnostics';
 import { observeDailyReportData } from './dailyReportDataDiagnostics';
 
 type ContextCandidate = DailyReportSave & { context: DailyReportContext };
@@ -43,7 +44,13 @@ async function refreshedCandidate(
     const latest = await observeDailyReportData(
       'daily_report_data_save_reproof',
       signal,
-      () => proof.refresh!(signal, transaction),
+      async () => {
+        const status = await proof.refresh!.inspectAfterDispatch(
+          signal,
+          transaction,
+        );
+        return status.status === 'equivalent' ? status.snapshot : null;
+      },
     );
     if (!latest || signal.aborted || !proof.current()) return null;
     if (calendarCurrent && !(await calendarCurrent(signal))) return null;
@@ -99,7 +106,11 @@ export async function persistDailyReportCandidate(
     options?: Parameters<typeof input.storage.save>[2],
   ): ReturnType<typeof input.storage.save> => {
     try {
-      return await input.storage.save(value, saveSignal, options);
+      return await input.storage.save(
+        withDailyReportHistoricalDisplay(input, value),
+        saveSignal,
+        options,
+      );
     } catch {
       return saveSignal.aborted ? { status: 'cancelled' } : { status: 'error' };
     }
@@ -177,8 +188,7 @@ export async function persistDailyReportCandidate(
       publicationCurrent: () => !signal.aborted && current(),
     };
   if (!input.deadlineContext.timedOut)
-    providerDiagnostic(
-      'daily_report',
+    reportDailyModelDiagnostic(
       'persistence',
       signal.aborted || saved.status === 'cancelled' ? 'cancelled' : 'failed',
     );

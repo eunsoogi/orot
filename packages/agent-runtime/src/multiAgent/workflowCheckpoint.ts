@@ -135,10 +135,12 @@ export async function loadPersistedGraphResume<TResult>(
       Array.isArray(values) ||
       Object.keys(values).length > 0);
   if (!hasSavedState) return { status: 'fresh' };
-  if (hasManualResume) {
+  if (hasManualResume || options.task.retireStagedNativeCallback) {
     return {
       status: 'stale',
-      reason: 'A checkpoint already exists for this thread; use a fresh thread identifier.',
+      reason: options.task.retireStagedNativeCallback
+        ? 'Native tool producer settlement cannot be verified; start a fresh analysis.'
+        : 'A checkpoint already exists for this thread; use a fresh thread identifier.',
       state,
     };
   }

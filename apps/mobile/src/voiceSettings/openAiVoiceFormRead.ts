@@ -5,6 +5,7 @@ import { voiceSettingsStore } from './voiceSettingsStore';
 
 export function openAiVoicePreferencesDraftReader(
   revision: number,
+  committedEpoch?: string,
 ): Pick<LiveVoicePreferenceStore, 'load'> {
   const owns = () => voiceSettingsStore.accountRevisionMatches(revision);
   return {
@@ -18,6 +19,8 @@ export function openAiVoicePreferencesDraftReader(
         .loadCommittedVoicePair()
         .catch(() => null);
       if (!owns()) return { kind: 'unavailable' } as const;
+      if (committedEpoch && pair?.pair.credentialEpoch !== committedEpoch)
+        return { kind: 'unavailable' } as const;
       if (pair)
         return {
           kind: 'ready',

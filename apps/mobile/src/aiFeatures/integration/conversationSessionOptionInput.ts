@@ -12,6 +12,9 @@ export interface ConversationSessionOptionInput {
   readonly registry: LocalEvidenceReferenceRegistry;
   /** Claim the conversation lease without a catalog fetch. Photos keep their own capability check. */
   readonly selectText?: () => Promise<ReturnType<typeof requireSelectedAi>>;
+  readonly selectRetainedSession?: (
+    signal: AbortSignal,
+  ) => Promise<ReturnType<typeof requireSelectedAi>>;
   readonly selectedAi?: () => Promise<ReturnType<typeof requireSelectedAi>>;
   readonly captureSelectionWitness?: () =>
     | ((providerId: string, purpose?: 'template') => (() => boolean) | null)

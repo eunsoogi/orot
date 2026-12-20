@@ -44,6 +44,23 @@ export function createLiveConversationToolsSettingsFixture() {
     throw new Error('Unexpected authority');
   });
   let revision = 1;
+  const catalog = [liveVoiceModelId, 'gpt-6-sol', 'gpt-6-luna'];
+  jest
+    .mocked(voiceSettingsStore.accountStatus)
+    .mockImplementation(async () => ({
+      connected: true,
+      revision,
+    }));
+  jest
+    .mocked(voiceSettingsStore.loadMenuResponsesCatalogProof)
+    .mockImplementation(async expected => {
+      if (expected !== revision) return;
+      return {
+        ids: catalog,
+        isCurrent: id => expected === revision && catalog.includes(id),
+        shutdownDate: () => undefined,
+      };
+    });
   jest
     .mocked(voiceSettingsStore.accountRevisionMatches)
     .mockImplementation(value => revision === value);

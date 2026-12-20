@@ -2,6 +2,7 @@ import { StyleSheet } from 'react-native';
 import { appColors } from '../layout/appColors';
 import { appRadii } from '../layout/appRadii';
 import { appSpacing } from '../layout/appSpacing';
+import { pillTextEditingStyle } from '../layout/PillTextInput';
 import { appFontSizes, appLineHeights } from '../layout/appTypography';
 
 export const CONVERSATION_SECTION_GAP = 20;
@@ -189,7 +190,6 @@ export const styles = StyleSheet.create({
   },
   compactComposerArea: { paddingTop: 0, gap: 0 },
   composerStatus: { color: appColors.secondary },
-  composerRecovery: { backgroundColor: appColors.background },
   composerRow: {
     flexDirection: 'row',
     alignItems: 'flex-end',
@@ -206,9 +206,7 @@ export const styles = StyleSheet.create({
   input: {
     backgroundColor: 'transparent',
     borderRadius: appRadii.xxl,
-    color: appColors.text,
-    minHeight: 44,
-    fontSize: appFontSizes.body,
+    ...pillTextEditingStyle,
     lineHeight: appLineHeights.callout,
     // Actions have their own layout slots; the editable area has no overlay.
     paddingHorizontal: appSpacing.compact,

@@ -31,6 +31,7 @@ const packages = resolve(mobileSrc, '../../../packages');
 
 const DISPLAY_ONLY = [
   'aiFeatures/integration/medicalDocumentSourcePresentation.ts',
+  'aiFeatures/integration/healthEvidenceDisplay.ts',
   'nextVisitQuestions/documentCitation.ts',
   'nextVisitQuestions/documentCaveat.ts',
 ].map(path => join(mobileSrc, path));

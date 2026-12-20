@@ -1,12 +1,14 @@
-import { useSyncExternalStore } from 'react';
+import { useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import type { ConversationSessions } from './conversationSessionTypes';
 
 const noSubscription = () => () => {};
+const noRecoveryOwner = () => undefined;
 
 /** The session owner keeps selection alive when this particular screen unmounts. */
 export function useConversationPhotoControls(
   store: ConversationSessions,
   id: number,
+  isEntryCurrent?: () => boolean,
 ) {
   const drafts = store.photoDrafts;
   const photo = useSyncExternalStore(drafts.subscribe, () => drafts.get(id));
@@ -14,15 +16,39 @@ export function useConversationPhotoControls(
     drafts.subscribe,
     drafts.isPicking,
   );
-  const cleanupPending = useSyncExternalStore(
+  const draftRecovery = useSyncExternalStore(
     drafts.subscribe,
-    () => drafts.failedCleanupSessionIds().length > 0,
+    drafts.cleanupOwner,
   );
   const retirement = store.photoRetirement;
-  const retirementPending = useSyncExternalStore(
+  const retirementRecovery = useSyncExternalStore(
     retirement?.subscribe ?? noSubscription,
-    () => Boolean(retirement?.pending().length),
+    retirement?.recoveryOwner ?? noRecoveryOwner,
   );
+  const cleanupOwner = useMemo(
+    () =>
+      draftRecovery || retirementRecovery
+        ? { draftRecovery, retirementRecovery }
+        : undefined,
+    [draftRecovery, retirementRecovery],
+  );
+  const mounted = useRef(false);
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  // The same session ID may become active again; an old press belongs to its
+  // originally selected epoch, not to a later visit with the same pending set.
+  const selection = cleanupOwner && store.selectionEpoch(id);
+  const isCleanupCurrent = () =>
+    mounted.current &&
+    isEntryCurrent?.() !== false &&
+    selection !== undefined &&
+    store.selectionEpoch(id) === selection &&
+    drafts.cleanupOwner() === draftRecovery &&
+    retirement?.recoveryOwner() === retirementRecovery;
   return {
     status: photo.status,
     deliveryReady:
@@ -36,8 +62,11 @@ export function useConversationPhotoControls(
     hasPhoto: 'photo' in photo && Boolean(photo.photo),
     ...('reason' in photo && photo.reason ? { errorReason: photo.reason } : {}),
     pickerDisabled,
-    cleanupPending: cleanupPending || retirementPending,
+    cleanupPending: cleanupOwner !== undefined,
+    cleanupOwner,
+    isCleanupCurrent,
     onRetryCleanup: () => {
+      if (!isCleanupCurrent()) return;
       Promise.allSettled([
         ...drafts.failedCleanupSessionIds().map(drafts.retryCleanup),
         ...(retirement?.pending().map(retirement.retire) ?? []),

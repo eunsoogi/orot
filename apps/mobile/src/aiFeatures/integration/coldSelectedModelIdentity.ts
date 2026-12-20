@@ -1,3 +1,4 @@
+import { routedExternalReportOutputVersion } from '../../ragConversation/routedPossibilityVersions';
 import type { MultiAgentBudget } from '@orot/agent-runtime';
 import { stableJson } from './evidenceUtils';
 import type { SelectedAiResolution } from './provider';
@@ -20,4 +21,25 @@ export function coldSelectedModelIdentity(
         }
       : {}),
   });
+}
+
+/** Rebind only the app-owned recipe; never send or repeat initial retrieval. */
+export async function coldReportSelection(
+  {
+    dependencies: deps,
+    signal,
+  }: Pick<
+    import('./restoreColdRagInvocation').ColdRagInput,
+    'dependencies' | 'signal'
+  >,
+  routedAnalysis:
+    | import('../../ragConversation/routedPossibilityVersions').RoutedPossibilityTaskVersion
+    | undefined,
+) {
+  const select =
+    routedAnalysis === routedExternalReportOutputVersion &&
+    deps.selectedAiForReport
+      ? deps.selectedAiForReport
+      : deps.selectedAi;
+  return { select, selected: await select(signal) };
 }

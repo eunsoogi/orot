@@ -1,3 +1,4 @@
+import { possibilityConversationOnlyField } from './conversationReportPresentation';
 import { useEffect, useState } from 'react';
 import { subscribeConversationVisibility } from '../storage/conversationVisibilityEvents';
 import {
@@ -19,6 +20,7 @@ type Row = Readonly<{
   question: string;
   answer: string;
   initialResponse?: DisplayMessage['initialResponse'];
+  possibilityConversationOnly?: true;
 }>;
 export type ReadPreviousConversationDisplay = (
   lease: Lease,
@@ -118,6 +120,9 @@ export function usePreviousConversationDisplay(
               ...shared,
               role: 'assistant',
               content: row.answer,
+              ...possibilityConversationOnlyField(
+                row.possibilityConversationOnly,
+              ),
               initialResponse: row.initialResponse,
               id: base + 1,
             },

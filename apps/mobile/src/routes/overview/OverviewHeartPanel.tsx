@@ -1,3 +1,5 @@
+import { OverviewWidgetReorderHeader } from './OverviewWidgetReorderGrip';
+import type { HealthMetricReadState } from '../../healthkit/healthMetricReadOwner';
 import { useStartupOverviewGroupReceipt } from '../../appEntry/StartupOverviewViewReceipts';
 import { useIsFocused } from '@react-navigation/native';
 import { StyleSheet, View } from 'react-native';
@@ -18,6 +20,8 @@ import type { WorkoutPeriodResult } from '../../healthkit/workoutPeriodNativeRea
 import {
   projectHeartReading,
   projectWorkoutReading,
+  resolveMetricReading,
+  workoutMetricReadState,
   resolveHeartReading,
   type HeartReading,
   type OrdinaryHeartReading,
@@ -45,6 +49,7 @@ export function OverviewHeartPanel({
   workout,
   workoutTransient = false,
   workoutPending = false,
+  workoutRead,
   sectionError = false,
 }: {
   readonly width: number | '100%';
@@ -58,6 +63,10 @@ export function OverviewHeartPanel({
   readonly workout?: WorkoutPeriodResult;
   readonly workoutTransient?: boolean;
   readonly workoutPending?: boolean;
+  readonly workoutRead?: HealthMetricReadState<
+    Extract<WorkoutPeriodResult, { status: 'available' }>,
+    () => boolean
+  >;
   readonly sectionError?: boolean;
 }) {
   const focused = useIsFocused();
@@ -74,13 +83,24 @@ export function OverviewHeartPanel({
   const ordinary = (metric: OrdinaryHeartReading) =>
     resolveHeartReading(
       shown,
-      projectHeartReading(metric, metrics[metric], hasSettled),
+      resolveMetricReading(
+        metrics[metric]
+          ? { status: 'ready', value: metrics[metric] }
+          : { status: hasSettled ? 'empty' : 'reading' },
+        value => projectHeartReading(metric, value, hasSettled),
+      ),
     );
   const workoutReading = resolveHeartReading(
     shown,
-    workoutPending
-      ? { status: 'loading' }
-      : projectWorkoutReading(workout, workoutTransient),
+    resolveMetricReading(
+      workoutRead ??
+        workoutMetricReadState(
+          workout,
+          workoutPending,
+          workoutTransient ? () => false : undefined,
+        ),
+      value => projectWorkoutReading(value),
+    ),
   );
   const readings = {
     heartRate: ordinary('heartRate'),
@@ -129,11 +149,13 @@ export function OverviewHeartPanel({
       ]}
       testID="overview-heart-panel"
     >
-      <View style={styles.heading}>
-        <Text accessibilityRole="header" style={overview.widgetTitle}>
-          {t('overview.heartPanel')}
-        </Text>
-      </View>
+      <OverviewWidgetReorderHeader>
+        <View style={styles.heading}>
+          <Text accessibilityRole="header" style={overview.widgetTitle}>
+            {t('overview.heartPanel')}
+          </Text>
+        </View>
+      </OverviewWidgetReorderHeader>
       {allFailed ? (
         <OverviewMetricStatus
           metric="heartRate"

@@ -132,3 +132,117 @@ test('shared account discovery does not publish the Voice tab’s display cache'
   expect(await current.loadDisplayModelCatalog(0)).toEqual([]);
   expect(items.size).toBe(1);
 });
+
+test('Menu refresh preserves the larger provider list in exact order, cached only for the same account', async () => {
+  const optionsA = [
+    'z-future-provider-model',
+    'ft:menu-workspace:model:snapshot',
+    ...Array.from({ length: 96 }, (_, index) => `f-${index}-${'x'.repeat(50)}`),
+    'a-final-provider-model',
+  ];
+  const listed = (ids: readonly unknown[]) =>
+    ({
+      ...success(),
+      json: async () => ({
+        data: ids.map(id => ({
+          id,
+          shutdown_date: id === optionsA[0] ? '2099-01-14' : null,
+        })),
+      }),
+    }) as Response;
+  const request = jest.spyOn(globalThis, 'fetch');
+  const refresh = (store = reopen()) =>
+    store.refreshMenuResponsesCatalog(new AbortController().signal, () => true);
+  await expect(refresh()).rejects.toThrow();
+  expect(request).not.toHaveBeenCalled();
+  expect(await reopen().loadMenuResponsesCatalog(0)).toEqual([]);
+
+  auth('a'.repeat(64), 'synthetic-account-a');
+  request.mockResolvedValueOnce(listed([...optionsA, optionsA[0]]));
+  await refresh();
+  const reopened = reopen();
+  const proof = await reopened.loadMenuResponsesCatalogProof(0);
+  expect(proof?.ids).toEqual(optionsA);
+  expect(proof?.shutdownDate?.(optionsA[0]!)).toBe('2099-01-14');
+  expect(await reopened.loadDisplayModelCatalog(0)).toEqual([]);
+  const persisted = items.get(
+    service + '.meal-menu-model-catalog.v1',
+  )!.password;
+  expect(persisted.length).toBeGreaterThan(4096);
+  expect(persisted).not.toContain('synthetic-account-a');
+
+  request.mockRejectedValueOnce(new Error('temporary unavailable'));
+  await expect(refresh(reopened)).rejects.toThrow('network');
+  expect(await reopen().loadMenuResponsesCatalog(0)).toEqual(optionsA);
+
+  auth('b'.repeat(64), 'synthetic-account-b');
+  expect(await reopen().loadMenuResponsesCatalog(0)).toEqual([]);
+  request.mockResolvedValueOnce(listed(['future-account-b', 'a-second']));
+  await refresh();
+  expect(await reopen().loadMenuResponsesCatalog(0)).toEqual([
+    'future-account-b',
+    'a-second',
+  ]);
+  expect(request.mock.calls.map(([, init]) => init?.headers)).toEqual([
+    { Authorization: 'Bearer synthetic-account-a' },
+    { Authorization: 'Bearer synthetic-account-a' },
+    { Authorization: 'Bearer synthetic-account-b' },
+  ]);
+});
+
+test('Menu keeps a fresh list in process if secure cache storage fails, not after reopen or account change', async () => {
+  auth('a'.repeat(64), 'synthetic-account-a');
+  const lookup = jest.spyOn(globalThis, 'fetch');
+  const listed = (...ids: string[]) =>
+    ({
+      ...success(),
+      json: async () => ({ data: ids.map(id => ({ id })) }),
+    }) as Response;
+  const signal = new AbortController().signal;
+  const current = () => true;
+  const store = reopen();
+  lookup.mockResolvedValueOnce(listed('previous-model'));
+  await store.refreshMenuResponsesCatalog(signal, current);
+  jest
+    .mocked(setGenericPassword)
+    .mockRejectedValueOnce(new Error('cache unavailable'));
+  lookup.mockResolvedValueOnce(listed('new-model', 'other-new-model'));
+  await store.refreshMenuResponsesCatalog(signal, current);
+  expect(await store.loadMenuResponsesCatalog(0)).toEqual([
+    'new-model',
+    'other-new-model',
+  ]);
+  expect(await reopen().loadMenuResponsesCatalog(0)).toEqual([
+    'previous-model',
+  ]);
+  expect(await store.loadDisplayModelCatalog(0)).toEqual([]);
+
+  lookup.mockRejectedValueOnce(new Error('failed refresh'));
+  await expect(
+    store.refreshMenuResponsesCatalog(signal, current),
+  ).rejects.toThrow('network');
+  expect(await store.loadMenuResponsesCatalog(0)).toEqual([
+    'new-model',
+    'other-new-model',
+  ]);
+
+  auth('b'.repeat(64), 'synthetic-account-b');
+  expect(await store.loadMenuResponsesCatalog(0)).toEqual([]);
+  lookup.mockResolvedValueOnce(listed('account-b-model'));
+  await store.refreshMenuResponsesCatalog(signal, current);
+  expect(await reopen().loadMenuResponsesCatalog(0)).toEqual([
+    'account-b-model',
+  ]);
+  lookup.mockResolvedValueOnce(listed());
+  await store.refreshMenuResponsesCatalog(signal, current);
+  expect(await store.loadMenuResponsesCatalog(0)).toEqual([]);
+  expect(await reopen().loadMenuResponsesCatalog(0)).toEqual([]);
+  const large = Array.from(
+    { length: 350 },
+    (_, i) => `${i}-${'x'.repeat(190)}`,
+  );
+  lookup.mockResolvedValueOnce(listed(...large));
+  await store.refreshMenuResponsesCatalog(signal, current);
+  expect(await store.loadMenuResponsesCatalog(0)).toEqual(large);
+  expect(await reopen().loadMenuResponsesCatalog(0)).toEqual([]);
+});

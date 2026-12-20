@@ -35,6 +35,7 @@ export interface ConversationSessionOptions extends DirectPhotoSessionOptions {
     model: { providerId: string; modelId: string };
     selectionCurrent?: () => boolean;
   }>;
+  readonly continuousReportSession?: ConversationSessionOptions['continuousSession'];
   readonly prepareSavedHistoryRetry?: import('./canonicalHistoryRetry').PrepareSavedHistoryRetry;
   /** A synchronous local owner witness, never permission to dispatch inference. */
   readonly captureWarmExecution?: (lease: {
@@ -70,20 +71,16 @@ export interface ConversationSessionOptions extends DirectPhotoSessionOptions {
     typeof import('../aiFeatures/integration/conversationPhotoPreparation').createConversationPhotoPreparation
   >;
   readonly execution?: import('./conversationExecutionLease').ConversationExecutionAdapter;
-  readonly listSessions?: (cursor?: {
-    readonly updatedAt: string;
-    readonly id: string;
-  }) => Promise<{
-    readonly items: readonly {
-      readonly id: string;
-      readonly updatedAt: string;
-      readonly version: number;
-    }[];
-    readonly nextCursor: {
-      readonly updatedAt: string;
-      readonly id: string;
-    } | null;
-  }>;
+  readonly listSessions?: import('./conversationHistoryLoader').ListConversationSessions;
+  /** Saved titles of at most 50 conversations, keyed by durable id. */
+  readonly readSessionTitles?: (
+    sessions: readonly { readonly id: string; readonly version: number }[],
+  ) => Promise<
+    ReadonlyMap<
+      string,
+      import('../storage/conversationSessionTitles').SavedSessionTitle
+    >
+  >;
   readonly restoreTasks?: (
     id: string,
     signal: AbortSignal,
@@ -103,6 +100,7 @@ export interface ConversationSessionOptions extends DirectPhotoSessionOptions {
     | 'releaseAdoptedTurn'
     | 'prepareInitialPossibilityHide'
     | 'readmitExactPossibilityRollback'
+    | 'attachListed'
   > &
     Partial<
       Pick<
@@ -117,6 +115,7 @@ export interface ConversationSessionOptions extends DirectPhotoSessionOptions {
         | 'releaseAdoptedTurn'
         | 'prepareInitialPossibilityHide'
         | 'readmitExactPossibilityRollback'
+        | 'attachListed'
       >
     >;
   readonly restoreSession?: (
@@ -152,7 +151,6 @@ export type DeletedConversation = {
   previous?: DeletedConversation | null;
   handle?: { id: string; version: number | null } | null;
 };
-
 export interface ConversationSnapshot {
   readonly activeId: number;
   readonly sessions: readonly ConversationSession[];
@@ -161,6 +159,7 @@ export interface ConversationSnapshot {
 
 /** An in-flight write must settle before cancellation determines the visible result. */
 export type PendingTurn = {
+  readonly localFileDraft?: Readonly<{ text: string; editRevision: number }>;
   readonly question: string;
   readonly userMessageId: number;
   readonly inputOrigin?: RagConversationObserver['inputOrigin'];
@@ -174,7 +173,6 @@ export type PendingTurn = {
   coldStopping?: boolean;
   readonly stopCold?: () => void;
 };
-
 export type ConversationSender = (
   question: string,
   history: readonly RagConversationMessage[],
@@ -219,6 +217,8 @@ export interface ConversationSession {
   readonly restoreFailed?: boolean;
   readonly historyRetryPending?: boolean;
   readonly restoring?: boolean;
+  /** A saved conversation listed in History; it restores only once active. */
+  readonly listed?: { readonly id: string; readonly version: number };
   readonly savedHistoryDisplay?: readonly import('./conversationSavedHistoryDisplay').SavedHistoryDisplayItem[];
   readonly historyHasMore?: boolean;
   readonly historyLoading?: boolean;

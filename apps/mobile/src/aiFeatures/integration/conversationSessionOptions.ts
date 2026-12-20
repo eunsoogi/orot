@@ -56,11 +56,14 @@ export function createConversationSessionOptions(
       input.selectText ?? input.selectedAi,
       openStorage,
       input.captureSelectionWitness,
+      input.selectRetainedSession,
     ),
     restoreSteering: restoreConversationSteering(openStorage),
     coldResume: input.coldResume,
     execution: conversationExecutionNative() ?? undefined,
     listSessions: async cursor => (await openStorage()).listSessions(cursor),
+    readSessionTitles: async sessions =>
+      (await openStorage()).readSessionTitles(sessions),
     restoreTasks: async (sessionId, signal) => {
       const storage = await openStorage();
       return restoreConversationTaskCards(storage, sessionId, signal);

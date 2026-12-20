@@ -3,6 +3,7 @@ import { AppText as Text } from '../../layout/AppText';
 import { appColors } from '../../layout/appColors';
 import { formatDate, formatTime, t } from '../../i18n';
 import type { OverviewBloodPressureDetail } from './overviewBloodPressure';
+import { formatHealthMeasurementAmount } from '../../i18n/healthMeasurementDisplay';
 import { overviewMetricStyles } from './overviewMetricStyles';
 import { appSpacing } from '../../layout/appSpacing';
 import { appFontSizes } from '../../layout/appTypography';
@@ -12,8 +13,8 @@ export function overviewBloodPressureReadingLabel(
   reading: Pick<OverviewBloodPressureDetail, 'systolic' | 'diastolic'>,
 ) {
   return t('overview.bloodPressure.readingLabel', {
-    systolic: Math.round(reading.systolic),
-    diastolic: Math.round(reading.diastolic),
+    systolic: formatHealthMeasurementAmount(reading.systolic, 0),
+    diastolic: formatHealthMeasurementAmount(reading.diastolic, 0),
   });
 }
 
@@ -51,9 +52,9 @@ export function OverviewBloodPressureReading({
           // eslint-disable-next-line orot-design/no-dynamic-type-clamping -- 38pt reading; 1.5x (57pt) exceeds body text at 200% and still fits the widget with adjustsFontSizeToFit.
           maxFontSizeMultiplier={1.5}
         >
-          {Math.round(reading.systolic)}
+          {formatHealthMeasurementAmount(reading.systolic, 0)}
           <Text style={styles.slash}>{'⁠/⁠'}</Text>
-          {Math.round(reading.diastolic)}
+          {formatHealthMeasurementAmount(reading.diastolic, 0)}
         </Text>
         <Text style={styles.unit}>mmHg</Text>
       </View>

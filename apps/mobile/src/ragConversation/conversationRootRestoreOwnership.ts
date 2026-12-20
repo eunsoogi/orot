@@ -178,6 +178,7 @@ export function ownedArchiveRestore(input: {
   signal: AbortSignal;
   current: () => boolean;
   retention: ConversationSessionOptions['retention'];
+  beforeActivation?: (id: number) => void;
 }) {
   const { root, store, holdArchive, target, signal, current, retention } =
     input;
@@ -194,6 +195,7 @@ export function ownedArchiveRestore(input: {
           valid,
           signal,
           admission,
+          input.beforeActivation,
         ),
       ),
     restart: (id: number) =>

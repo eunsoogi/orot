@@ -6,8 +6,8 @@ const quiet = '확인한 기록에서 눈여겨볼 변화나 예외는 찾지 �
 
 /** Shared assertions for the primary Daily Summary on synthetic exception,
  * routine, unjudged and sparse days. Each primary claim must stay cited, the
- * card must not assert normality or a medication change, and tomorrow's
- * actions stay between one and three. */
+ * card must not assert normality or a medication change, and only grounded
+ * next-day actions are shown. */
 export function expectDailyReportDayGuidance(input: {
   focus: readonly Claim[];
   text: string;
@@ -25,20 +25,14 @@ export function expectDailyReportDayGuidance(input: {
   expect(focus.map(item => item.text).join(' ')).not.toMatch(
     /정상이에요|건강해요|건강합니다|용량을 늘|용량을 줄|더 복용/,
   );
-  if (input.case === 'exception' || input.case === 'routine')
+  if (input.case === 'exception')
     expect(of('follow_up').length).toBeGreaterThanOrEqual(1);
-  expect(of('follow_up').length).toBeLessThanOrEqual(3);
+  expect(of('follow_up').length).toBeLessThanOrEqual(2);
   if (input.case === 'exception') {
     // Exception day: the grouped medication exception leads, the material
-    // weight change follows, the never-compared pulse stays plain context,
-    // and tomorrow's actions follow the same priority.
-    expect(roles).toEqual([
-      'takeaway',
-      'change',
-      'observation',
-      'follow_up',
-      'follow_up',
-    ]);
+    // weight change follows; an unrelated range is not repeated in the main
+    // body, and tomorrow's actions follow the same priority.
+    expect(roles).toEqual(['takeaway', 'change', 'follow_up', 'follow_up']);
     expect(focus[0]?.text).toContain('누락 또는 건너뜀');
     expect(text).toContain('복용 여부가 확인되지 않은');
     expect(text).not.toMatch(
@@ -63,25 +57,21 @@ export function expectDailyReportDayGuidance(input: {
     expect(of('follow_up')[0]).toContain('복용 여부를 기록');
     expect(of('follow_up')[1]).toContain('체중 측정을 한 번 더');
     expect(of('follow_up')[1]).toContain('높은 기록');
-    expect(of('observation')[0]).toContain('심박수');
+    expect(text).not.toContain('101~102 회/분');
     expect(text).not.toMatch(/측정 상황이 함께|쉬는 중인지/);
-    expect(text).toMatch(
-      /## 먼저 살펴볼 신호[\s\S]+## 함께 볼 기록[\s\S]+## 내일 해 볼 일/,
-    );
+    expect(text).toMatch(/## 먼저 살펴볼 신호[\s\S]+## 내일 해 볼 일/);
   } else if (input.case === 'routine') {
-    // Routine day: a cited personal-pattern judgement, not a value range. The
-    // in-range weight is judged once in the lead and not restated as a value.
-    expect(roles).toEqual(['takeaway', 'observation', 'follow_up']);
-    expect(focus[0]?.text).toContain(
-      '체중 기록은 최근 같은 출처의 관측 범위 안',
-    );
-    expect(focus[0]?.text).not.toMatch(/\d/);
+    // A measured, cited personal comparison belongs in the lead once.
+    // Being in the observed range does not call for another measurement.
+    expect(roles).toEqual(['takeaway']);
+    expect(focus[0]?.text).toContain('체중 중앙값(61 kg)');
+    expect(focus[0]?.text).toContain('같은 출처의 과거 관측 3일 범위');
     expect(modelInput).toContain('61 kg');
     expect(modelInput).toContain('관측된 3일');
     expect(text).not.toContain(quiet);
-    expect(text).not.toContain('61 kg');
+    expect(text.split('61 kg')).toHaveLength(2);
     expect(text).not.toContain('## 평소와 비슷한 점');
-    expect(of('observation')[0]).toContain('심박수');
+    expect(text).not.toContain('101~102 회/분');
     expect(text).not.toMatch(
       /평소와 비교하는 지표가 아니어서|측정 상황이 함께/,
     );
@@ -94,7 +84,7 @@ export function expectDailyReportDayGuidance(input: {
       ),
     );
     expect(text).not.toContain('기록이 부족');
-    expect(of('follow_up')[0]).toContain('체중 측정을 기록');
+    expect(text).not.toContain('## 내일 해 볼 일');
     expect(
       input.report.supportedContext.some(
         item => item.section === 'history' && item.text.includes('관측된 3일'),

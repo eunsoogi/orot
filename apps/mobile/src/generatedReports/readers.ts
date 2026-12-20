@@ -9,9 +9,11 @@ import { readSelected } from './readSelectedGeneratedReport';
 import {
   bindCatalogRowOwner,
   catalogRowOwner,
+  fullRecordsDailyTap,
   bindSelectedRecentSummary,
   selectedRecentSummary,
 } from './catalogRowOwner';
+import { createSavedVisitRecordsSource } from './savedVisitRecordsSource';
 import { createStandaloneSummarySources } from './standaloneSummarySources';
 import { readSavedPossibilityDisplay } from './savedPossibilityDisplay';
 import { projectGeneratedSummaryDetail } from './summaryDetail';
@@ -40,6 +42,13 @@ export function createGeneratedReportReader(
       throw new Error('Report catalog owner retired.');
   };
   const reader: BookmarkedGeneratedReportReader = {
+    ...(owns && {
+      savedVisitSource: createSavedVisitRecordsSource(
+        database,
+        dependencies,
+        owns,
+      ),
+    }),
     standaloneSummarySources: createStandaloneSummarySources(database, owns),
     archivedSources: createArchivedCitationService(async () => ({
       ...(await dependencies.data()),
@@ -115,6 +124,8 @@ export function createGeneratedReportReader(
       retainedDisplay,
     ) {
       // Direct selections can outlive both the listing and the original reader.
+      const dailyTap = fullRecordsDailyTap(row);
+      if (dailyTap && dailyTap !== database) return null;
       const listedBy = catalogRowOwner(row);
       const admitted = () =>
         !signal.aborted &&
@@ -178,6 +189,10 @@ export function createGeneratedReportReader(
             : undefined,
           prepareHistorical,
           admitted,
+          owns && (() => owns(database)),
+          Boolean(
+            retainedDisplay && verify && dailyTap === database && current(),
+          ),
         );
         displayed =
           result !== null &&

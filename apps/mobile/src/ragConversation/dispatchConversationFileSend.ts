@@ -1,3 +1,6 @@
+import { isOnDeviceAnalysisSelection } from '../agent/execution/appDataModelAllowlist';
+import { dispatchLocalConversationFileSend } from './dispatchLocalConversationFileSend';
+import type { ConversationScreenProps } from './ConversationScreenProps';
 import { canDiscloseSelectedFile } from '../agent/execution/selectedFileConsentScope';
 import {
   createConversationSelectedFileSend,
@@ -14,7 +17,14 @@ import type { ConversationSessions } from './conversationSessionTypes';
 
 export type DispatchConversationFileResult =
   | ConversationSelectedFileOutcome
-  | { readonly status: 'missing_settings_consent' };
+  | {
+      readonly status:
+        | 'busy'
+        | 'missing_settings_consent'
+        | 'unreadable'
+        | 'no_evidence'
+        | 'insufficient';
+    };
 
 /**
  * Runs the production selected-file transfer pipeline for one staged draft:
@@ -31,6 +41,7 @@ export async function dispatchConversationFileSend(input: {
   readonly signal: AbortSignal;
   readonly isCurrent: () => boolean;
   readonly onConsumed: () => void;
+  readonly send?: ConversationScreenProps['onSend'];
   readonly ports?: typeof conversationSelectedFilePorts;
 }): Promise<DispatchConversationFileResult> {
   const {
@@ -49,12 +60,29 @@ export async function dispatchConversationFileSend(input: {
 
   const session = () =>
     store.getSnapshot().sessions.find(item => item.id === id);
-  const rawDraft = session()?.draft ?? '';
+  const tappedSession = session();
+  if (!tappedSession) return { status: 'cancelled' };
+  const rawDraft = tappedSession.draft;
+  const tappedDraft = Object.freeze({
+    text: rawDraft,
+    editRevision: tappedSession.draftEditRevision ?? 0,
+  });
   const prompt = rawDraft.trim();
   const question = prompt || selectedLabel;
 
   const authorization = await ports.authorization();
   if (!current()) return { status: 'cancelled' };
+  if (authorization && isOnDeviceAnalysisSelection(authorization.selected)) {
+    const witness = authorization.selected.onDeviceSelectionWitness;
+    if (!witness?.isCurrent() || !input.send) return { status: 'unavailable' };
+    return dispatchLocalConversationFileSend({
+      ...input,
+      draft: tappedDraft,
+      send: input.send,
+      currentRoute: () => authorization.current() && witness.isCurrent(),
+      subscribeRoute: authorization.subscribe,
+    });
+  }
   if (
     !authorization ||
     !directFilePort(authorization.selected.provider) ||

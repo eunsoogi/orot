@@ -1,3 +1,4 @@
+import { prepareObservedPageRead } from './observedPageRead';
 import { tryWorkoutReadMetadataAnchor } from './tryStepAnchor';
 import { commitObservedCommonPage } from './commitObservedCommonPage';
 import { reportDerivedHeartRateShape as reportShape } from './derivedHeartRateShapeDiagnostic';
@@ -28,8 +29,6 @@ export type {
   CommonObservationSyncStatus,
   SyncCommonObservationChangesOptions,
 } from './syncOptions';
-
-const PAGE_SIZE = 200;
 
 /** Serializes same-feature runs because screen navigation can remount an importer. */
 export function syncCommonObservationChanges(
@@ -82,6 +81,10 @@ async function syncCommonObservationChangesExclusive(
   const checkpointKey = healthKitSampleChangesCheckpointKey(feature, feature);
   const savedCheckpoint = await repository.getSyncCheckpoint(checkpointKey);
   const previous = savedCheckpoint?.value ?? null;
+  const { recovery: anchorRecovery, query } = prepareObservedPageRead(
+    options,
+    savedCheckpoint,
+  );
   let replay =
     feature === 'workouts' &&
     options.replayWorkoutHistoryAfterReview &&
@@ -101,17 +104,9 @@ async function syncCommonObservationChangesExclusive(
     assertCurrent();
     let page: HealthKitSampleChangesResult;
     try {
-      page = await measureCommonObservationOperation(
-        options.instrumentation,
-        'query',
-        () =>
-          healthKit.querySampleChanges({
-            feature,
-            sampleKind: feature,
-            limit: PAGE_SIZE,
-            cursor,
-          }),
-      );
+      const receipt = await query(cursor, pageCount);
+      page = receipt.result;
+      cursor = receipt.cursor;
     } catch (error) {
       if (
         replay ||
@@ -196,15 +191,18 @@ async function syncCommonObservationChangesExclusive(
     }
     // Keep the old incremental anchor usable if a historical replay
     // fails mid-page; only a complete replay may replace it.
-    const cursorToCommit = replay
-      ? !page.hasMore && nextCursor !== previous
-        ? nextCursor
-        : null
-      : nextCursor !== cursor
-        ? nextCursor
-        : null;
+    const cursorToCommit = anchorRecovery?.active
+      ? anchorRecovery.cursorForCommit(nextCursor, page.hasMore)
+      : replay
+        ? !page.hasMore && nextCursor !== previous
+          ? nextCursor
+          : null
+        : nextCursor !== cursor
+          ? nextCursor
+          : null;
     const anchor =
       !replay &&
+      !anchorRecovery?.active &&
       tryWorkoutReadMetadataAnchor(options, pageHasChanges, cursor, nextCursor);
     if ((pageHasChanges || cursorToCommit) && !(anchor && (await anchor))) {
       const committed = await measureCommonObservationOperation(
@@ -221,7 +219,9 @@ async function syncCommonObservationChangesExclusive(
             now,
             assertCurrent,
             current: options.operationCurrent,
+            committedCurrent: options.committedWorkoutOwnerCurrent,
             recoveryRejection,
+            anchorRecovery,
           }),
       );
       if (committed.upserted > 0) markWorkout?.();

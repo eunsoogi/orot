@@ -10,6 +10,7 @@ import {
   within,
 } from '@testing-library/react-native';
 import { Dimensions, StyleSheet, View } from 'react-native';
+import { t } from '../../i18n';
 import { MealMenuEditor } from '../MealMenuEditor';
 
 const item: MealMenuItem = {
@@ -71,13 +72,18 @@ test.each([
     );
     const row = screen.getByTestId('diet-meal-menu-row-0');
     expect(StyleSheet.flatten(row.props.style).backgroundColor).toBeUndefined();
-    const name = screen.getByTestId('diet-meal-menu-item-0');
+    const copy = within(row).getByTestId('diet-meal-menu-copy-0');
+    expect(copy).toHaveStyle({ flexWrap: 'wrap' });
+    const pill = within(copy).getByTestId('diet-meal-menu-name-pill-0');
+    const name = within(pill).getByTestId('diet-meal-menu-item-0');
+    const label = t('diet.detail.menuEditName');
+    expect(within(pill).getByLabelText(label)).toBe(name);
+    expect(name.props.editable).not.toBe(false);
     expect(name.props.allowFontScaling).not.toBe(false);
-    expect(StyleSheet.flatten(name.parent?.props.style)?.flexWrap).toBe('wrap');
     expect(within(row).getAllByText('147 kcal')).toHaveLength(1);
     expect(within(row).getByText('0 mg')).toBeVisible();
     expect(within(row).queryByText(/직접 입력|출처|provider/u)).toBeNull();
-    const edit = screen.getByTestId('diet-meal-menu-serving-0');
+    const edit = within(copy).getByTestId('diet-meal-menu-serving-0');
     expect(edit).toHaveStyle({ minHeight: 44 });
     await fireEvent.press(edit);
     expect(onEditFood).toHaveBeenCalledWith(item, 0);

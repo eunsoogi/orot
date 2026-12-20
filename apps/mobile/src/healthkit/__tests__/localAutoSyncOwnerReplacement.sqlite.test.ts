@@ -102,7 +102,7 @@ test.each(['automatic', 'manual'] as const)(
       await Promise.allSettled([pending, duplicate]);
       expect(getHealthKitSyncProgress()).toMatchObject({
         settledStatus: 'complete',
-        features: [{ feature: 'steps', state: 'complete' }],
+        features: [{ feature: 'steps', state: 'noChange' }],
       });
       expect(await loadHealthKitAutoSyncStatus(owner)).toMatchObject({
         status: 'complete',

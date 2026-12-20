@@ -3,16 +3,18 @@ import { loadPrivateCloudComputeOption } from './privateCloudCompute';
 import { ProviderSelectionFlowShell } from './ProviderSelectionFlowShell';
 import ProviderSelectionScreen from './ProviderSelectionScreen';
 import type { ProviderSelectionScreenNavigationState } from './providerSelectionNavigationState';
-import { nativeChatGPTSelectionServices } from './chatGPTServices';
-import type { ChatGPTSelectionServices } from './chatGPTServices';
+import {
+  nativeChatGPTSelectionServices,
+  type ChatGPTSelectionServices,
+} from './chatGPTServices';
 import { useChatGPTSelectionActions } from './useChatGPTSelectionActions';
 import {
   loadAppleSelectionOption,
   visitRecommendationRequirements,
 } from './options';
 import { providerSelectionText } from './text';
-import { refreshSavedTextModel } from './savedTextModel';
 import { providerSelectionStore } from './keychainSelectionStore';
+import { useConversationResponsesSettings } from './useConversationResponsesSettings';
 import { useCancelSignInOnUnmount } from './flowHelpers';
 import { useProviderSelectionAccounts } from './useProviderSelectionAccounts';
 import { useConversationCatalogState } from './useChatGPTDisplayCatalog';
@@ -26,7 +28,6 @@ import type {
 } from './types';
 interface ProviderSelectionFlowProps {
   readonly presentation?: ProviderSelectionPresentation;
-  // Settings uses route-specific screens; AI keeps the combined feature flow.
   readonly featureSections?: boolean;
   readonly screenTitle?: string;
   readonly screenIntroduction?: string;
@@ -101,18 +102,6 @@ export default function ProviderSelectionFlow({
   });
   useCancelSignInOnUnmount(chatGPTServices.cancelSignIn);
   const apiKeyCatalog = useApiKeySelectionOptions(accountRefreshKey);
-  const apiKeyOptions = apiKeyCatalog.options;
-  useEffect(() => {
-    let active = true;
-    if (presentation === 'settings-accounts') return;
-    refreshSavedTextModel(selectionStore, apiKeyOptions, () => active).catch(
-      () => undefined,
-    );
-    return () => {
-      active = false;
-    };
-  }, [selectionStore, apiKeyOptions, presentation]);
-
   const { selectedAccount, displayAccountID, cachedOptions, captureRefresh } =
     useConversationCatalogState({
       selectionStore,
@@ -131,7 +120,6 @@ export default function ProviderSelectionFlow({
       ? providerSelectionText.chatGPTReauthorize
       : providerSelectionText.chatGPTLoadModels;
   }, [accountListError, accountListReady, accounts.length, selectedAccount]);
-
   const actions = useChatGPTSelectionActions({
     accountListError,
     accountListReady,
@@ -220,11 +208,17 @@ export default function ProviderSelectionFlow({
     onCancelSignIn: chatGPTServices.cancelSignIn,
     onOpenAccounts,
   };
-
-  const screenOptions = useMemo(
-    () => [...options, ...(pccOption ? [pccOption] : []), ...apiKeyOptions],
-    [options, pccOption, apiKeyOptions],
-  );
+  const { options: screenOptions, responsesPicker } =
+    useConversationResponsesSettings(
+      featureSections,
+      options,
+      pccOption,
+      apiKeyCatalog.options,
+      {
+        store: selectionStore,
+        refreshSaved: presentation !== 'settings-accounts',
+      },
+    );
   return (
     <ProviderSelectionFlowShell
       safeAreaHandledByParent={safeAreaHandledByParent}
@@ -236,6 +230,7 @@ export default function ProviderSelectionFlow({
         screenTitle={screenTitle}
         screenIntroduction={screenIntroduction}
         chatGPTSetup={chatGPTSetup}
+        responsesPicker={responsesPicker}
         apiKeyCatalog={apiKeyCatalog}
         onBack={onBack}
         onNavigationStateChange={reportSelectionState}

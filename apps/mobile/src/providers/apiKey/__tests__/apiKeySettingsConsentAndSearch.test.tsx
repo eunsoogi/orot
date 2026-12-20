@@ -20,6 +20,7 @@ import { apiKeyProviderDescriptor } from '../apiKeyProviderRegistry';
 import type { ApiKeyProviderId } from '../apiKeyProviderTypes';
 import {
   syntheticApiHttp,
+  syntheticAnthropicModel,
   syntheticKeychain,
 } from '../testSupport/syntheticApiHttp';
 
@@ -47,13 +48,12 @@ function buildOption(
     id === 'anthropic-api'
       ? {
           data: [
-            {
-              id: 'claude-synthetic-vision-search',
+            syntheticAnthropicModel('claude-synthetic-vision-search', {
               capabilities: {
                 image_input: { supported: true },
                 server_tools: { web_search: { supported: true } },
               },
-            },
+            }),
           ],
         }
       : {
@@ -134,9 +134,10 @@ test('discloses photo, Claude search, and Gemini joint calendar caution and enfo
     },
     true,
   )!;
-  expect(claudeDisclosure.information).toContain('Anthropic Claude API');
+  expect(claudeDisclosure.recipient).toBe('Anthropic Claude API');
+  expect(claudeDisclosure.information).toContain('Anthropic API');
   expect(claudeDisclosure.information).toContain('공개 웹검색');
-  expect(claudeDisclosure.information).toContain(gemini.descriptor.recipient);
+  expect(claudeDisclosure.information).toContain('Google Cloud API');
   expect(claudeDisclosure.vendorNotices).toEqual([
     t('apiKeyProvider.selectionFreeTier'),
   ]);

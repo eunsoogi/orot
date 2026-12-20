@@ -1,5 +1,9 @@
 import { providerFailure } from '@orot/model-runtime';
-import type { LanguageModelProvider } from '@orot/model-runtime';
+import type {
+  LanguageModelProvider,
+  ProviderError,
+  ProviderResult,
+} from '@orot/model-runtime';
 
 const staleHistory = () =>
   providerFailure({
@@ -12,6 +16,7 @@ const staleHistory = () =>
 export function guardConversationHistoryProvider(
   provider: LanguageModelProvider,
   isCurrent: () => Promise<boolean> | boolean,
+  observeFailure?: (error: ProviderError) => void,
 ): LanguageModelProvider {
   const allowed = async (signal?: AbortSignal) => {
     if (signal?.aborted) return false;
@@ -21,11 +26,16 @@ export function guardConversationHistoryProvider(
       return false;
     }
   };
+  const observe = <T>(result: ProviderResult<T>) => {
+    if (!result.ok) observeFailure?.(result.error);
+    return result;
+  };
   return {
     ...provider,
     async generate(request, options) {
       if (!(await allowed(options?.signal))) return staleHistory();
-      return provider.generate(request, options);
+      const result = provider.generate(request, options);
+      return observeFailure ? observe(await result) : result;
     },
     ...(provider.stream
       ? {
@@ -34,7 +44,10 @@ export function guardConversationHistoryProvider(
               yield staleHistory();
               return;
             }
-            yield* provider.stream!(request, options);
+            const results = provider.stream!(request, options);
+            if (observeFailure) {
+              for await (const result of results) yield observe(result);
+            } else yield* results;
           },
         }
       : {}),

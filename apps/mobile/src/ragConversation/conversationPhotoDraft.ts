@@ -92,6 +92,7 @@ export function createConversationPhotoDrafts<T>(operations: {
     subscribe,
     cleanupPending: cleanup.hasFailure,
     failedCleanupSessionIds: cleanup.failedIds,
+    cleanupOwner: cleanup.recoveryOwner,
     retryCleanup,
     remove,
     retireSession(id: number) {

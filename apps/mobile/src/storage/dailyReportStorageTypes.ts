@@ -1,4 +1,5 @@
 import type { DailyReportContext } from '@orot/domain';
+import type { DailyReportHistoricalDisplayProof } from './dailyReportHistoricalDisplayProof';
 import type { DailyReportSaveStatus } from './dailyReportSaveCancellation';
 import type { RecordKind, SqlExecutor } from '@orot/storage';
 import type { validateDailyReportCompletion } from './dailyReportValidation';
@@ -17,6 +18,7 @@ export interface DailyReportSave {
   readonly context: unknown;
   readonly result: unknown;
   readonly lineage: readonly DailyReportLineage[];
+  readonly historicalDisplayProof?: DailyReportHistoricalDisplayProof;
   readonly mode:
     | { readonly kind: 'initial' }
     | { readonly kind: 'revise'; readonly expectedRunId: string | null };

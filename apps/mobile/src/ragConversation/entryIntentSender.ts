@@ -1,6 +1,7 @@
 import { bindDailyReportMemoryTap } from './conversationDailyReportMemoryJobs';
 import type { DailyReportMemoryTap } from '../storage/dailyReportMemoryTap';
 import { allowWarmConversationSender } from './warmConversationSender';
+import { allowReportConversationLease } from './reportConversationSender';
 import type { ConversationSessions } from './conversationSessions';
 import type { ConversationScreenProps } from './ConversationScreenProps';
 import type { ConversationSender } from './conversationSessionTypes';
@@ -167,6 +168,7 @@ function buildEntryIntentSender(
       retryComposer =
         outcome.status === 'failure' &&
         (outcome.kind === 'provider_configuration' ||
+          outcome.kind === 'provider_catalog_refresh_required' ||
           outcome.kind === 'consent_required' ||
           outcome.kind === 'retrieval_failed');
       return outcome;
@@ -207,6 +209,17 @@ function buildEntryIntentSender(
       }
     }
   };
+  if (
+    inputOrigin === 'shortcut' &&
+    !released &&
+    !restored?.dailyReport &&
+    ((selected?.intent === 'daily-report' &&
+      reportOrigin === 'direct-user-tap') ||
+      (selected?.intent === 'possibilities' &&
+        selected.directOverviewPossibilityRequest) ||
+      (selected?.intent === 'health-summary' && healthSummaryShortcutCurrent))
+  )
+    allowReportConversationLease(dispatch);
   return (released || !restored?.dailyReport) &&
     !selected?.dailyReport &&
     (!selected?.reportRequest || selected.intent === 'conversation') &&

@@ -25,8 +25,6 @@ test.each([false, true])(
           title: `Synthetic ${kind}`,
           removeLabel: `Remove ${kind}`,
           onRemove: () => remove(kind),
-          status:
-            kind === 'material' ? 'Verify authorized delivery' : undefined,
         }))}
       >
         <ConversationAttachmentTile
@@ -56,9 +54,7 @@ test.each([false, true])(
       expect(action).toHaveStyle({ width: 44, height: 44, top: 0, right: 0 });
       await fireEvent.press(action);
     }
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      'Verify authorized delivery',
-    );
+    expect(screen.queryByRole('alert')).toBeNull();
     expect(remove.mock.calls).toEqual(kinds.map(kind => [kind]));
   },
 );

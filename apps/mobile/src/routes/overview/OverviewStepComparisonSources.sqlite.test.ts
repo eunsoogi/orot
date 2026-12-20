@@ -6,6 +6,8 @@ import { createRecordRepository } from '@orot/storage';
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { ensureHealthContextGeneration } from '../../healthEvidence/healthContext/generation';
 import { projectOverviewDisplaySteps } from './overviewDisplaySteps';
+import { readOverviewScopedQuantityChartHealthContext } from './readOverviewScopedQuantityChartHealthContext';
+import { makeOverviewStepReadPlan } from './overviewStepReadPlan';
 import { projectOverviewMetricSnapshot } from './metricLoader';
 
 // The mobile project has no Node type definitions; type only what is used.
@@ -81,6 +83,18 @@ async function projectSteps(packets: (day: number) => Packet[]) {
       database,
       deferredSteps!,
     );
+    const isolated = await readOverviewScopedQuantityChartHealthContext(
+      database,
+      deferredSteps!.window,
+      'overview-steps',
+    );
+    expect(makeOverviewStepReadPlan(isolated)).toEqual(deferredSteps);
+    expect(
+      await projectOverviewDisplaySteps(
+        database,
+        makeOverviewStepReadPlan(isolated),
+      ),
+    ).toEqual(selected);
     if (!selected || selected === 'partial-empty')
       throw new Error('Expected a step projection');
     return selected;

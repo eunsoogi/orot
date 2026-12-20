@@ -111,7 +111,7 @@ test('offers accessible moves only for selected metrics, bounded to the current 
   );
   const [label, mark] = checkbox.children;
   expect(label).toContainElement(screen.getByText('심박수'));
-  expect(mark).toHaveStyle({ backgroundColor: appColors.primary });
+  expect(mark).toHaveStyle({ width: 18, height: 18 });
   expect(StyleSheet.flatten(checkbox.props.style).flexDirection).toBe('row');
   expect(first.props.accessibilityValue.text).toBe('1 / 2');
   expect(first.props.accessibilityActions).toEqual([
