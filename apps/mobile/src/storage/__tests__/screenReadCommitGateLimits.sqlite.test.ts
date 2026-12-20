@@ -12,8 +12,6 @@ import {
 } from '../testSupport/screenReadLockWorkers';
 
 jest.mock('@op-engineering/op-sqlite', () => ({}));
-declare const require: (name: string) => any;
-const { setImmediate } = require('node:timers');
 
 /** The commit gate's edge cases (#4065): a long reader statement that was
  * already waiting when the gate closed, and a write transaction larger than
@@ -114,7 +112,11 @@ describe.each(commits)('%s', commit => {
 test('a synchronous COMMIT stops a long read that the reader thread starts just after the interrupt', async () => {
   // The reader thread starts each statement 1 ms after it is handed over;
   // the COMMIT asks for its lock 20 ms after the call.
+  const { holding: dispatched, signal } = holdingSignal();
   const fixture = screenReadLockFixture({
+    onDispatch(sql) {
+      if (sql === slowRead) signal();
+    },
     lockRequestDelayMs: 20,
     readerStartDelayMs: 1,
   });
@@ -130,10 +132,8 @@ test('a synchronous COMMIT stops a long read that the reader thread starts just 
         'one',
       );
       // Commit right after the read reaches the reader thread.
-      const handedOver = () => fixture.dispatched().includes(slowRead);
-      for (let turn = 0; !handedOver() && turn < 1_000; turn++)
-        await new Promise(resolve => setImmediate(resolve));
-      expect(handedOver()).toBe(true);
+      await dispatched;
+      expect(fixture.dispatched()).toContain(slowRead);
       tx.commit();
     });
     expect(fixture.committed(changed)).toEqual([{ v: 1001 }]);

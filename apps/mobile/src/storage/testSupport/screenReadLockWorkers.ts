@@ -39,6 +39,7 @@ const slowReaderFile = path.join(
 export function screenReadLockFixture(
   options: {
     writerSetup?: string[];
+    onDispatch?(sql: string): void;
     /** Time from a COMMIT call to its lock request (journal work on device). */
     lockRequestDelayMs?: number;
     /** Time the reader thread takes to start a statement handed to it. */
@@ -139,6 +140,7 @@ export function screenReadLockFixture(
         dispatched.push(sql);
         const handedOver = Atomics.load(new Int32Array(flag), 0);
         reader.postMessage({ id, sql, handedOver });
+        options.onDispatch?.(sql);
       }),
     // Stops every statement handed over before now, at once.
     interrupt: () => {

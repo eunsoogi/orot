@@ -88,9 +88,12 @@ function triggerDefinitions() {
  * Every write that can change a session's eligibility or time marks it pending
  * in the same statement. History reads settled records from the time index and
  * computes pending sessions from their rows, so the list equals the aggregate
- * at every commit. Each listing settles one bounded batch in its own short
- * transaction; an interrupted batch leaves its sessions pending and repeats. */
-export async function setupConversationSessionList(tx: SqlExecutor) {
+ * at every commit. Installation can settle one bounded batch. Pending sessions
+ * remain visible through the live query, without writes during listing. */
+export async function setupConversationSessionList(
+  tx: SqlExecutor,
+  options?: { settleOnInstall: boolean },
+) {
   const existing = await tx.execute(
     "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'conversation_session_list'",
   );
@@ -111,6 +114,8 @@ export async function setupConversationSessionList(tx: SqlExecutor) {
   for (const sql of triggerDefinitions())
     await replaceTriggerDefinition(tx, sql);
   await setupConversationArtifactTitles(tx);
+  if (!existing.rows.length && options?.settleOnInstall)
+    await settlePendingSessions(tx, settleBatch);
 }
 
 // Large enough that a typical history settles in one setup after an upgrade,
@@ -129,10 +134,7 @@ export async function settleConversationSessionList(
   return remaining;
 }
 
-export async function settlePendingSessions(
-  tx: SqlExecutor,
-  limit = settleBatch,
-) {
+async function settlePendingSessions(tx: SqlExecutor, limit: number) {
   const pending = await tx.execute(
     'SELECT session_id FROM conversation_session_list_pending ORDER BY session_id LIMIT ?',
     [limit + 1],
