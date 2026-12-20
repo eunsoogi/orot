@@ -4,12 +4,15 @@ import {
   mealCatalogLabelQueries,
   mealProductKey,
 } from './mealMenuCatalogLabel';
+import { mealLexicalSpelling } from './mealProductLexicalSpelling';
 const MAX_QUERY_VARIANTS = 5;
 const MIN_SCORE = 65;
 const words = (name: string) =>
   name.normalize('NFKC').match(/[\p{L}\p{N}]+/gu) ?? [];
 const foodKey = (name: string) =>
-  foodSearchName(words(name).join(' ')).replace(/오징어젓갈/gu, '오징어젓');
+  foodSearchName(words(name).join(' ')).replaceAll(
+    ...mealLexicalSpelling.replacement,
+  );
 const formModifiers = /(?:소스|드레싱)\s*별도/gu;
 const weakWord =
   /^(?:아이스|차가운|핫|따뜻한|오트|바닐라|초코|스페셜|카페|iced|ice|hot)$/u;

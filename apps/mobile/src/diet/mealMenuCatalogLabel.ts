@@ -1,7 +1,7 @@
 import { foodSearchName } from '../nutritionReference/foodSearchName';
 import type { NutritionReferenceFood } from '../nutritionReference/nutritionReferenceSearch';
 import { conflictsPrintedProductSigns } from './mealMenuCatalogPrintedNutrition';
-
+import { mealLexicalSpelling } from './mealProductLexicalSpelling';
 import {
   literalRetailForm,
   retailTitleParts,
@@ -34,7 +34,7 @@ export const mealProductKey = (name: string) =>
     .replace(/lime|라임향/gu, '라임')
     .replace(/(?:무카페인|카페인프리|제로카페인|decaf)/gu, '디카페인')
     .replace(/(?:무설탕|제로슈거|제로슈가|제로sugar|sugarfree)/gu, '제로')
-    .replace(/오징어젓갈/gu, '오징어젓');
+    .replaceAll(...mealLexicalSpelling.replacement);
 
 const productVariants =
   /엑스트라피즈|디카페인|제로|라임|레몬|망고|체리|복숭아|피치|파인애플|모히토|바닐라|현미|흑미|잡곡|귀리|보리|곤약|찰밥/gu;
@@ -116,9 +116,9 @@ export function matchesMealProductLabel(
 }
 
 export function mealCatalogLabelQueries(name: string): readonly string[] {
-  const key = mealProductKey(name);
-  if (/오징어젓갈/u.test(foodSearchName(name))) return ['오징어젓'];
-  return key !== foodSearchName(name) ? [key] : [];
+  const query = foodSearchName(name);
+  const key = mealLexicalSpelling.hint(query) ?? mealProductKey(name);
+  return key !== query ? [key] : [];
 }
 
 /** Standard and factual reduced-sugar/caffeine variants cannot share nutrition. */

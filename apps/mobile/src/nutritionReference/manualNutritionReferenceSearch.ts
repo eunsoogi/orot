@@ -29,6 +29,7 @@ import {
   type NutritionReferenceKind,
 } from './nutritionReferenceQuery';
 import { manualSearchTerms } from './manualNutritionReferenceKeys';
+import { readManualNutritionLexicalAlias } from './manualNutritionLexicalAlias';
 import {
   manualNutritionScorer,
   type ManualNutritionScorer,
@@ -145,7 +146,18 @@ export function withManualNutritionSimilarity(
             )
           : [];
         if (signal?.aborted) return [];
-        return [...corrected, ...candidates, ...complete].map(food => ({
+        const lexical =
+          kind === undefined
+            ? await readManualNutritionLexicalAlias(
+                executor,
+                reference.dataVersion,
+                input,
+                signal,
+              )
+            : [];
+        if (signal?.aborted) return [];
+        const recalled = [...corrected, ...candidates, ...complete, ...lexical];
+        return recalled.map(food => ({
           ...food,
           match: 'similarity',
         }));

@@ -108,16 +108,17 @@ export function localPackagedFoodReference(
   db.exec(
     'INSERT INTO food_trigram(rowid,search_name) SELECT id,search_name FROM food',
   );
+  const executor = {
+    execute: async (
+      sql: string,
+      parameters: NutritionReferenceSqlValue[] = [],
+    ) => ({
+      rows: db.prepare(sql).all(...parameters),
+    }),
+  };
   return {
+    execute: executor.execute,
     open: async () => {
-      const executor = {
-        execute: async (
-          sql: string,
-          parameters: NutritionReferenceSqlValue[] = [],
-        ) => ({
-          rows: db.prepare(sql).all(...parameters),
-        }),
-      };
       return withManualNutritionSimilarity(
         executor,
         await createNutritionReferenceSearch(executor),
