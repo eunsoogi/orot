@@ -65,7 +65,7 @@ export function selectIosCompile(eventName, payload, { runDiff, inputs } = {}) {
     : { compile: false, reason: paths.length ? 'no-native-inputs' : 'no-changes', paths: [] };
 }
 
-function main() {
+async function main() {
   const eventName = process.env.GITHUB_EVENT_NAME ?? '';
   let payload = null;
   try {
@@ -74,6 +74,18 @@ function main() {
     // Missing event details take the full compile path through an incomplete comparison.
   }
   const selection = selectIosCompile(eventName, payload);
+  if (eventName === 'push') {
+    try {
+      const { findCompile } = await import('./ios-compile-proof.mjs');
+      if (await findCompile(process.env, payload)) {
+        selection.compile = false;
+        selection.reason = 'verified-real-compile';
+      }
+    } catch {
+      selection.reason = 'unavailable-compile-proof';
+    }
+    if (selection.compile) console.log('iOS compile miss: real build required');
+  }
   process.stdout.write(
     'iOS compile selection: event=' +
       (eventName || 'unknown') +
@@ -92,7 +104,7 @@ function main() {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    main();
+    await main();
   } catch {
     process.stderr.write('iOS compile selection failed; the required check must fail safe.\n');
     process.exitCode = 1;
