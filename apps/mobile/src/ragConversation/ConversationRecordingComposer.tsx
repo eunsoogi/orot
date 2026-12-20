@@ -1,9 +1,7 @@
 import { ConversationReferenceActions } from './ConversationReferenceActions';
 import { useGeneratedMaterialPicker } from './useGeneratedMaterialPicker';
 import { useLayoutEffect, useRef, useSyncExternalStore } from 'react';
-import { StyleSheet, View } from 'react-native';
-import { AppText } from '../layout/AppText';
-import { appColors } from '../layout/appColors';
+import { StyleSheet } from 'react-native';
 import { t } from '../i18n';
 import { ComposerInlineAction } from './ComposerInlineAction';
 import { ConversationSteeringComposer } from './ConversationSteeringComposer';
@@ -12,8 +10,7 @@ import { composerSendWithReportBookmark } from './explicitDailyReportBookmark';
 import { useConversationFileAttachment } from './useConversationFileAttachment';
 import { useConversationRecordingAttachment } from './useConversationRecordingAttachment';
 import type { ConversationScreenProps } from './ConversationScreenProps';
-import { appSpacing } from '../layout/appSpacing';
-import { appRadii } from '../layout/appRadii';
+import type { ComposerDocumentAttachment } from './ConversationAttachmentTray';
 
 type Props = Omit<
   React.ComponentProps<typeof ConversationSteeringComposer>,
@@ -60,6 +57,7 @@ export function ConversationRecordingComposer({
     store,
     id,
     enabled: unified,
+    send,
     routeKey,
     modelRevision,
     isEntryCurrent,
@@ -110,6 +108,24 @@ export function ConversationRecordingComposer({
     send,
     prepare,
   );
+  const documents: ComposerDocumentAttachment[] = [];
+  if (fileAttachment.selected) {
+    documents.push({
+      kind: 'file',
+      title: fileAttachment.selectedLabel,
+      removeLabel: t('ragConversation.file.remove'),
+      onRemove: fileAttachment.remove,
+    });
+  }
+  if (attachment.selected) {
+    documents.push({
+      kind: 'recording',
+      title: attachment.selectedName || t('ragConversation.recording.unnamed'),
+      removeLabel: t('ragConversation.recording.remove'),
+      onRemove: attachment.clear,
+    });
+  }
+  if (materials.card) documents.push(materials.card);
   return (
     <ConversationReferenceActions.Provider
       value={
@@ -128,41 +144,12 @@ export function ConversationRecordingComposer({
       }
     >
       {materials.surface}
-      {fileAttachment.selected ? (
-        <View style={styles.selected} testID="conversation-file-selection">
-          <AppText
-            accessibilityLabel={fileAttachment.selectedLabel}
-            style={styles.title}
-          >
-            {fileAttachment.selectedLabel}
-          </AppText>
-          <ComposerInlineAction
-            symbolName="xmark"
-            accessibilityLabel={t('ragConversation.file.remove')}
-            onPress={fileAttachment.remove}
-            style={styles.action}
-            testID="conversation-file-remove"
-          />
-        </View>
-      ) : null}
-      {attachment.selected ? (
-        <View style={styles.selected} testID="conversation-recording-selection">
-          <AppText
-            accessibilityLabel={attachment.selectedName}
-            style={styles.title}
-          >
-            {attachment.selectedName}
-          </AppText>
-          <ComposerInlineAction
-            symbolName="xmark"
-            accessibilityLabel={t('ragConversation.recording.remove')}
-            onPress={attachment.clear}
-            style={styles.action}
-          />
-        </View>
-      ) : null}
       <ConversationSteeringComposer
         {...composer}
+        documents={documents}
+        attachmentOwner={
+          fileAttachment.selected ?? attachment.selected ?? materials.selected
+        }
         attachmentBusy={blocked}
         preflightError={fileAttachment.error ?? composer.preflightError}
         photo={
@@ -230,16 +217,6 @@ export function ConversationRecordingComposer({
 }
 
 const styles = StyleSheet.create({
-  selected: {
-    minHeight: 44,
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginHorizontal: appSpacing.md,
-    paddingLeft: appSpacing.md,
-    borderRadius: appRadii.control,
-    backgroundColor: appColors.surface,
-  },
-  title: { flex: 1, color: appColors.text },
   action: {
     width: 44,
     height: 44,

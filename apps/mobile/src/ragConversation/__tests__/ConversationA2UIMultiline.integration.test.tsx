@@ -1,3 +1,5 @@
+import { appRadii } from '../../layout/appRadii';
+import { appColors } from '../../layout/appColors';
 import { textFieldFixture } from '../testSupport/a2uiTextFieldFixture';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { ConversationA2UISurface } from '../ConversationA2UISurface';
@@ -49,6 +51,11 @@ test('the current reply mounts native multiline input only for its exact owner',
     });
   try {
     expect(field()).toHaveProp('multiline', true);
+    expect(screen.getByTestId('a2ui-composed-text-pill')).toHaveStyle({
+      borderRadius: appRadii.full,
+      backgroundColor: appColors.surface,
+    });
+    expect(field()).toHaveStyle({ minHeight: 88, maxHeight: 180 });
     expect(field()).toHaveProp('submitBehavior', 'newline');
     expect(field()).toHaveProp('maxLength', 256);
     expect(field()).toHaveProp('value', '');

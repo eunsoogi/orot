@@ -1,7 +1,11 @@
+import { screen, within } from '@testing-library/react-native';
 import { createRecordRepository } from '@orot/storage';
+import { readAvailableHealthContextWindow } from '../../../healthEvidence/healthContext/availableWindow';
+import { mapSleepObservationToHealthRecord } from '../../../healthkit/sleep/recordMapper';
 import { createHealthContextReader } from '../../../healthEvidence/healthContext/reader';
 import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
 import { conversationExecutionNative } from '../../../ragConversation/conversationExecutionNative';
+import { protectedExecutionMock } from '../../../../test-support/conversationExecutionNativeMock';
 import type { runRagConversationTurn } from '../../../ragConversation/service';
 import { createAiFeatureServices } from '../featureServices';
 import { localData } from './featureServiceFixtures';
@@ -10,6 +14,7 @@ import {
   isCurrentLocalAgentMemoryDatabase,
   openLocalAgentMemoryDatabase,
 } from '../../../storage/secureDatabase';
+import { guardedNativeDatabase } from '../../../storage/protectedReadEpoch';
 import { reportObservation } from './dailyReportFailureStageFixtures';
 import { createMountedShortcutRoundTrip } from './mountedShortcutRoundTrip';
 
@@ -17,31 +22,85 @@ import { createMountedShortcutRoundTrip } from './mountedShortcutRoundTrip';
 // first-send tests. The follow-up suite's separate archive owner stays intact.
 export { syntheticPossibilityReportWorkflow as syntheticPossibilityFollowUpModel } from './possibilityReportWorkflow';
 
-/** Mount the conversation and the At a Glance possibility widget over one
- * synthetic archive with one health record. The caller's runner owns runs.
- * The test file mocks `secureDatabase` and `conversationExecutionNative`. */
-export async function mountPossibilityFollowUpFeature(
+interface PossibilityReportFixtureOptions {
+  readonly mixedDefault?: boolean | 'opaque-source';
+  readonly mount?: Parameters<typeof createMountedShortcutRoundTrip>[1];
+  readonly protectedMemoryOwner?: true;
+}
+
+/** Mount the caller's real run over one synthetic archive. Dedicated analysis
+ * can guard its memory owner without changing the SQLite reader or archive. */
+export async function mountPossibilityReportFeature(
   ragRunner: typeof runRagConversationTurn,
+  options: PossibilityReportFixtureOptions = {},
 ) {
+  const { mixedDefault = false } = options;
   const consent = { authorize: jest.fn(async () => 'authorized' as const) };
   const feature = await createMountedShortcutRoundTrip(
     async database => {
       const repository = createRecordRepository(database);
       const at = '2026-10-02T10:00:00Z';
-      if (!(await repository.get('health_observation', reportObservation.id)))
+      if (
+        !mixedDefault &&
+        !(await repository.get('health_observation', reportObservation.id))
+      )
         await repository.put('health_observation', {
           ...reportObservation,
           effectiveAt: at,
           recordedAt: at,
           ingestedAt: at,
         });
-      jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue(database);
+      if (mixedDefault) {
+        await repository.put('symptom_entry', {
+          id: 'synthetic-mixed-symptom',
+          effectiveAt: at,
+          recordedAt: at,
+          ingestedAt: at,
+          provenance: { origin: 'user_reported', sourceRecordIds: [] },
+          reviewState: { status: 'unreviewed' },
+          description:
+            mixedDefault === 'opaque-source' ? '합성 증상 e5' : '합성 증상',
+          status: 'active',
+        });
+        await repository.put(
+          'health_observation',
+          mapSleepObservationToHealthRecord(
+            {
+              id: 'synthetic-mixed-sleep',
+              stage: 'asleepCore',
+              startDate: '2026-10-02T01:00:00Z',
+              endDate: '2026-10-02T07:00:00Z',
+              categoryValue: 3,
+              source: {
+                identifier: 'synthetic-local-sleep',
+                name: 'synthetic',
+              },
+            },
+            at,
+          ),
+        );
+      }
+      let availability = 0;
+      const owner = options.protectedMemoryOwner
+        ? guardedNativeDatabase(database)
+        : database;
+      jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue(owner);
       jest
         .mocked(isCurrentLocalAgentMemoryDatabase)
-        .mockImplementation(candidate => candidate === database);
+        .mockImplementation(candidate => candidate === owner);
       const data: AiFeatureLocalData = {
         ...localData([]).data,
         readHealthContext: createHealthContextReader(database),
+        ...(mixedDefault && {
+          resolveHealthContextWindow: (signal?: AbortSignal) =>
+            readAvailableHealthContextWindow(
+              database,
+              signal,
+              `2026-10-03T10:00:0${1 + availability++}.000Z`,
+              'UTC',
+            ),
+        }),
+
         repository: {
           ...localData([]).data.repository,
           readRecord: repository.get.bind(repository),
@@ -60,16 +119,42 @@ export async function mountPossibilityFollowUpFeature(
         consent,
       };
     },
-    { archiveOwner: true, overview: true },
+    options.mount ?? { archiveOwner: true, overview: true },
   );
+  const protectedDataAvailable = async () => true;
+  const activeDevice = protectedExecutionMock(
+    () => protectedDataAvailable,
+  ).conversationExecutionNative();
   jest.mocked(conversationExecutionNative).mockReturnValue({
-    bridgeAvailable: true,
-    currentPhase: () => 'active',
-    protectedDataAvailable: async () => true,
+    ...activeDevice,
+    protectedDataAvailable,
     subscribe: () => () => {},
+    currentPhase: () => 'active',
     begin: async () => true,
     isActive: async () => true,
     end: () => {},
   });
   return feature;
+}
+
+/** Preserve the follow-up suite's seeded mixed-source variants. */
+export function mountPossibilityFollowUpFeature(
+  ragRunner: typeof runRagConversationTurn,
+  mixedDefault: boolean | 'opaque-source' = false,
+) {
+  return mountPossibilityReportFeature(ragRunner, { mixedDefault });
+}
+
+export async function expectOrdinaryHistory(phrase: string) {
+  const transcript = await screen.findByTestId(
+    'conversation-read-only-transcript',
+  );
+  expect(
+    await within(transcript).findByText(phrase, {}, { timeout: 10000 }),
+  ).toBeVisible();
+  expect(
+    screen
+      .queryAllByTestId('report-a2ui-surface')
+      .some(row => Boolean(within(row).queryByText(phrase))),
+  ).toBe(false);
 }

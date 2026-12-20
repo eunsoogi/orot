@@ -2,11 +2,10 @@ import { ownGeneratedMaterialPickerScope } from './generatedMaterialPickerScope'
 import { sendSelectedMaterial } from './sendSelectedMaterial';
 import type { ConversationScreenProps } from './ConversationScreenProps';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { Alert } from 'react-native';
 import { GeneratedMaterialPickerBody } from './GeneratedMaterialPickerBody';
 import { generatedMaterialTitle } from './savedAttachmentLabel';
 import { t } from '../i18n';
-import { AppButton } from '../layout/AppButton';
-import { AppText } from '../layout/AppText';
 import { loadRecentSourceStorage } from '../routes/recentSourceStorage';
 import {
   subscribeLocalDataClear,
@@ -177,7 +176,11 @@ export function useGeneratedMaterialPicker(
       const ticket = active.current;
       if (!ticket) return false;
       const choice = ticket.selection;
-      if (!choice || !selected || ticket.sending || !current()) return true;
+      if (!selected || ticket.sending) return true;
+      // Report a retired selection only on Send; the draft stays thumbnail-only.
+      if (!choice?.read && current(undefined, true))
+        Alert.alert(t('ragConversation.material.blocked'));
+      if (!choice || !current()) return true;
       sendSelectedMaterial(
         store,
         id,
@@ -199,26 +202,19 @@ export function useGeneratedMaterialPicker(
           pick(item, summary).catch(clear);
         }}
       />
-    ) : selected ? (
-      <>
-        <AppButton
-          title={t('ragConversation.material.remove')}
-          summary={
+    ) : null,
+    card: selected
+      ? {
+          kind: 'material' as const,
+          title: generatedMaterialTitle(selected.preview.kind),
+          removeLabel:
+            t('ragConversation.material.remove') +
+            ', ' +
             generatedMaterialTitle(selected.preview.kind) +
             ' ' +
-            selected.summary
-          }
-          variant="list"
-          onPress={clear}
-        />
-        <AppText accessibilityRole="alert">
-          {t(
-            active.current?.selection?.read
-              ? 'ragConversation.material.review'
-              : 'ragConversation.material.blocked',
-          )}
-        </AppText>
-      </>
-    ) : null,
+            selected.summary,
+          onRemove: clear,
+        }
+      : undefined,
   };
 }

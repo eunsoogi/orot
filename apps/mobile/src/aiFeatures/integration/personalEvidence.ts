@@ -12,13 +12,13 @@ import type {
 } from '../../healthEvidence/localEvidenceRepository';
 import type { ReadValidationChunks } from './evidenceValidationContext';
 import { personalChunkReproof } from './personalChunkReproof';
+import { currentPersonalEvidenceRecord } from './currentPersonalEvidenceRecord';
 import { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import { createPersonalSourceReader } from './personalSourceReader';
 import { fingerprint, stableJson } from './evidenceUtils';
 import type { StaleEvidenceArtifact } from './localData';
 import { healthSourceSemantics } from './healthSourceSemantics';
 import { guardDoseMedicationSource } from './doseSourceGuard';
-
 interface RecordShape {
   readonly id: string;
   readonly effectiveAt?: unknown;
@@ -164,10 +164,11 @@ export function buildPersonalEvidence(input: {
           async (signal, currentChunk, context) => {
             if (signal.aborted) return false;
             if (!(await doseSource.validate(signal))) return false;
-            const current = await input.repository.readRecord(
-              entry.kind,
-              record.id,
+            const current = await currentPersonalEvidenceRecord(
+              input,
+              entry,
               signal,
+              context,
             );
             if (!current || fingerprint(current) !== recordFingerprint)
               return false;

@@ -1,8 +1,8 @@
+import { PillTextInput } from '../layout/PillTextInput';
 import { ConversationA2UILocalChoice } from './ConversationA2UILocalChoice';
 import { useLayoutEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Switch, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Switch, View } from 'react-native';
 import { AppText } from '../layout/AppText';
-import { appColors } from '../layout/appColors';
 import {
   localA2UICheckLabel,
   localA2UIDraftFieldLabel,
@@ -12,7 +12,6 @@ import {
   type ConversationA2UILocalDraft,
 } from './conversationA2UILocalDraft';
 import { appSpacing } from '../layout/appSpacing';
-import { appRadii } from '../layout/appRadii';
 
 interface Props {
   readonly approved: ConversationA2UILocalDraft;
@@ -122,7 +121,8 @@ export function ConversationA2UILocalDraftControls({
   return (
     <View style={styles.controls}>
       <AppText>{localA2UIDraftFieldLabel}</AppText>
-      <TextInput
+      <PillTextInput
+        containerTestID="a2ui-local-draft-pill"
         accessibilityLabel={localA2UIDraftFieldLabel}
         autoComplete="off"
         autoCorrect={false}
@@ -130,7 +130,6 @@ export function ConversationA2UILocalDraftControls({
         spellCheck={false}
         textContentType="none"
         value={value}
-        style={styles.field}
         onChangeText={next => {
           if (draft.change(approved.fieldId, next)) publish();
         }}
@@ -192,10 +191,4 @@ function LocalConfirmation({
 const styles = StyleSheet.create({
   controls: { gap: appSpacing.sm, marginTop: appSpacing.sm },
   reset: { minHeight: 44, justifyContent: 'center' },
-  field: {
-    minHeight: 44,
-    borderRadius: appRadii.sm,
-    paddingHorizontal: appSpacing.md,
-    backgroundColor: appColors.primarySoft,
-  },
 });

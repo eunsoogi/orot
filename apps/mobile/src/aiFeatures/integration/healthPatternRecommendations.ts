@@ -17,6 +17,7 @@ import type { requireSelectedAi } from './provider';
 import { patternRecommendationTask } from './healthPatternRecommendationTask';
 import { createPreparedHealthPatternSummaries } from './preparedHealthPatternSummary';
 import { warmConversationProviderGuard } from './warmConversationProviderGuard';
+import { apiOptionOwner } from '../../providers/apiKey/apiKeySelectionOptions';
 
 export interface HealthPatternRecommendationRequest {
   readonly summary: HealthPatternRecommendationSummary;
@@ -30,7 +31,11 @@ export interface HealthPatternRecommendationRequest {
  * no newly displayed data or fallback provider ever follows a denial. */
 export function createPatternRecommendations(
   consent: ExecutionConsentPort,
-  selectedAi: () => Promise<ReturnType<typeof requireSelectedAi>>,
+  selectedAi: (
+    signal?: AbortSignal,
+    isCurrent?: () => boolean,
+    kind?: 'report' | 'report-membership',
+  ) => Promise<ReturnType<typeof requireSelectedAi>>,
   captureSelection = () => providerSelectionStore.liveWitness(),
   prepared = createPreparedHealthPatternSummaries(),
 ) {
@@ -55,12 +60,17 @@ export function createPatternRecommendations(
       const task = patternRecommendationTask(summary);
       const selection = captureSelection();
       if (!task || !selection?.()) return await fallback();
-      const selected = await selectedAi();
+      const selected = await selectedAi(
+        signal,
+        () => ownerCurrent() && selection(),
+      );
+      const account = apiOptionOwner(selected.option);
       const selectedCurrent = () =>
         ownerCurrent() &&
         selection() &&
         (selected.remoteProcessing
-          ? isSettingsOnlyExecutionConsent(consent)
+          ? isSettingsOnlyExecutionConsent(consent) &&
+            account?.isCurrent() !== false
           : selected.onDeviceSelectionWitness?.isCurrent() === true);
       if (!selectedCurrent()) return await fallback();
       const { contextProfile, contextWindowTokens, nativeContextAdmission } =

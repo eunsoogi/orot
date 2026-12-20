@@ -1,4 +1,7 @@
-import { createExternalMedicalAuthorization } from './externalMedicalAuthorization';
+import {
+  createExternalMedicalAuthorization,
+  unreadLiteratureBatch,
+} from './externalMedicalAuthorization';
 import type { JsonObject } from '@orot/model-runtime';
 import { isSourceAllowed } from './evidence';
 import {
@@ -162,6 +165,7 @@ function unavailableScope(request: EvidenceSearchRequest): boolean {
 function toEvidenceBatch(
   publications: readonly EuropePmcAdapterPublication[],
   resultLimit: number,
+  optionalLiterature: boolean,
 ): EvidenceBatch {
   const candidates = publications.slice(0, resultLimit);
   // Track missingness from the provider field; abstract wording may contain the display label.
@@ -172,6 +176,15 @@ function toEvidenceBatch(
   const items = normalized
     .map(({ item }) => item)
     .filter((item): item is EvidenceItem => item !== undefined);
+  // Bibliography is not readable clinical evidence. Only the opted-in report can
+  // use its current local sources when every returned hit is bibliographic-only.
+  if (
+    optionalLiterature &&
+    normalized.length > 0 &&
+    publications.length === normalized.length &&
+    normalized.every(({ item, hasAbstract }) => item !== undefined && !hasAbstract)
+  )
+    return unreadLiteratureBatch(resultLimit, 'bibliography-only');
   const gaps: string[] = [];
   if (items.length < candidates.length) {
     gaps.push('Some Europe PMC results were omitted because their citation metadata was invalid.');
@@ -200,12 +213,14 @@ function toEvidenceBatch(
 export function createEuropePmcEvidenceSearchTool(options: {
   readonly service: EuropePmcEvidenceServicePort;
   readonly consent: ExternalMedicalQueryConsentPort;
+  readonly retainUnavailableCoverage?: true;
 }): EvidenceSearchTool {
   const prepareAuthorizedSearch = createExternalMedicalAuthorization({
     ...options,
     parse: parseQuery,
     unavailable: unavailableScope,
-    toBatch: toEvidenceBatch,
+    toBatch: (publications, limit) =>
+      toEvidenceBatch(publications, limit, options.retainUnavailableCoverage === true),
   });
   return {
     id: EUROPE_PMC_TOOL_ID,

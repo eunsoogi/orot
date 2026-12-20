@@ -92,16 +92,6 @@ const styles = StyleSheet.create({
     padding: appSpacing.lg,
     width: '100%',
   },
-  input: {
-    minHeight: 48,
-    backgroundColor: appColors.surface,
-    borderColor: appColors.border,
-    borderRadius: appRadii.md,
-    borderWidth: 1,
-    color: appColors.text,
-    padding: appSpacing.md,
-  },
-  note: { minHeight: 48 },
   hint: { color: appColors.secondary, fontSize: appFontSizes.footnote },
 });
 

@@ -13,12 +13,14 @@ export type RecordsWorkoutDay = Readonly<{
 type WorkoutPeriodWitness = WorkoutDayStatistics & {
   readonly fromInclusive: string;
   readonly toExclusive: string;
+  readonly firstSampleAtMs: number;
+  readonly lastSampleAtMs: number;
 };
 
 /** Read the dates in the frozen request zone, then advance civil date keys in UTC
  * to avoid imposing 24-hour durations on the actual DST-sensitive local days.
  */
-function requestDays(period: WorkoutPeriodWitness, timeZone: string) {
+function formatLocalDay(timeZone: string) {
   const format = new Intl.DateTimeFormat('en-US', {
     timeZone,
     calendar: 'gregory',
@@ -27,12 +29,18 @@ function requestDays(period: WorkoutPeriodWitness, timeZone: string) {
     month: '2-digit',
     day: '2-digit',
   });
-  const key = (value: string | number) => {
+  return (value: string | number) => {
     const parts = format.formatToParts(new Date(value));
     const part = (type: Intl.DateTimeFormatPartTypes) =>
       parts.find(item => item.type === type)?.value;
     return `${part('year')}-${part('month')}-${part('day')}`;
   };
+}
+
+function requestDays(
+  period: WorkoutPeriodWitness,
+  key: ReturnType<typeof formatLocalDay>,
+) {
   const first = Date.parse(key(period.fromInclusive));
   const last = Date.parse(key(Date.parse(period.toExclusive) - 1));
   const days: string[] = [];
@@ -41,23 +49,38 @@ function requestDays(period: WorkoutPeriodWitness, timeZone: string) {
   return days.length <= 33 ? days : [];
 }
 
+/** Native compensated sums can yield a mean just outside the measured range
+ * after division. Correct only machine-scale roundoff. */
+export function boundedWorkoutMean(
+  minimum: number,
+  nativeMean: number,
+  maximum: number,
+) {
+  const mean = Math.min(maximum, Math.max(minimum, nativeMean));
+  return Math.abs(nativeMean - mean) <= Math.abs(mean) * Number.EPSILON
+    ? mean
+    : undefined;
+}
+
 function statistics(
   value: Partial<WorkoutDayStatistics>,
 ): WorkoutDayStatistics | null {
-  const { minimum, mean, maximum, sampleCount } = value;
-  return typeof minimum === 'number' &&
-    typeof mean === 'number' &&
-    typeof maximum === 'number' &&
-    [minimum, mean, maximum].every(Number.isFinite) &&
-    minimum > 0 &&
-    minimum <= mean &&
-    mean <= maximum &&
-    typeof sampleCount === 'number' &&
-    Number.isSafeInteger(sampleCount) &&
-    sampleCount > 0 &&
-    (sampleCount !== 1 || (minimum === mean && mean === maximum))
-    ? { minimum, mean, maximum, sampleCount }
-    : null;
+  const { minimum, mean: nativeMean, maximum, sampleCount } = value;
+  if (
+    typeof minimum !== 'number' ||
+    typeof nativeMean !== 'number' ||
+    typeof maximum !== 'number' ||
+    ![minimum, nativeMean, maximum].every(Number.isFinite) ||
+    minimum <= 0 ||
+    minimum > maximum ||
+    typeof sampleCount !== 'number' ||
+    !Number.isSafeInteger(sampleCount) ||
+    sampleCount < 1 ||
+    (sampleCount === 1 && (minimum !== nativeMean || nativeMean !== maximum))
+  )
+    return null;
+  const mean = boundedWorkoutMean(minimum, nativeMean, maximum);
+  return mean === undefined ? null : { minimum, mean, maximum, sampleCount };
 }
 
 /** Chart only a proved partition of the very same admitted quantities as the headline.
@@ -77,8 +100,13 @@ export function validatedRecordsWorkoutDays(
   )
     return;
   let expected;
+  let firstDay: string;
+  let lastDay: string;
   try {
-    expected = requestDays(period, timeZone);
+    const key = formatLocalDay(timeZone);
+    expected = requestDays(period, key);
+    firstDay = key(period.firstSampleAtMs);
+    lastDay = key(period.lastSampleAtMs);
   } catch {
     return;
   }
@@ -97,6 +125,9 @@ export function validatedRecordsWorkoutDays(
       return;
     byDay.set(date, stat);
   }
+  // Native derives these endpoint instants from the same admitted samples.
+  const observed = expected.filter(day => byDay.has(day));
+  if (observed[0] !== firstDay || observed.at(-1) !== lastDay) return;
   const values = [...byDay.values()];
   const count = values.reduce((n, stat) => n + stat.sampleCount, 0);
   const mean = values.reduce(

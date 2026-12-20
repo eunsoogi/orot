@@ -64,6 +64,7 @@ Current shared component dimensions:
 - `AppButton`: regular minimum height 48pt and minimum width 44pt; compact minimum height 44pt and minimum width 44pt; radius 14pt (12pt compact), horizontal padding 16pt (12pt compact).
 - `NavigationActionButton`: minimum height 50pt, minimum width 72pt, radius 24pt.
 - `NavigationGlassSurface`: default navigation surface 48pt; non-native fallback radius 28pt.
+- Adjacent contextual sidebar controls use the shared 48pt action height and 12pt gap (60pt center pitch), including Back and the first top-anchored page action across separate hosts. Root tab buttons and intentionally opposite-end action groups keep their separate layout.
 - `CheckboxIndicator`: 18pt symbol within a 44pt touch target.
 
 Prefer the SF Symbols bridge in [`AppSymbol`](apps/mobile/src/layout/AppSymbol.tsx). Compact body and navigation symbols use an 18pt design target; intentionally large illustrations may opt into an explicit size. The current oversized callers are the 34pt [blood-pressure outcome mark](apps/mobile/src/healthkit/bloodPressure/BloodPressureImportCompletion.tsx) and the 52pt [recording microphone control](apps/mobile/src/recording/RecordingSessionPanel.tsx). Bare body symbols use the restrained primary tint, while semantic colors remain caller-owned. Decorative symbols are hidden from the accessibility tree, so their enclosing button or row must provide a meaningful accessible name.

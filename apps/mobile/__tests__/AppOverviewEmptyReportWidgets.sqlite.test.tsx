@@ -106,6 +106,7 @@ test.each(['ready', 'late'] as const)(
       ...(snapshot.widgets ? { widgets: snapshot.widgets } : {}),
       metrics: snapshot.chart.metrics,
       quantityTruncated: snapshot.chart.quantityTruncated,
+      workoutRead: { status: 'reading' as const },
       state: 'ready' as const,
       retry: jest.fn(),
       save: jest.fn(),

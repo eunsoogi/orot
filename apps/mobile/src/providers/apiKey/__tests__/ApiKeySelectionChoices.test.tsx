@@ -51,11 +51,11 @@ it('shows each connected API vendor in its own panel, separate from ChatGPT', as
     ),
     option('anthropic-api', 'claude-synthetic', 'Claude Synthetic', {
       recipient: 'Anthropic Claude API',
-      catalogGroup: { id: 'anthropic-api', title: 'Claude API' },
+      catalogGroup: { id: 'anthropic-api', title: 'Anthropic API' },
     }),
     option('gemini-api', 'gemini-synthetic', 'Gemini Synthetic', {
       recipient: 'Google Gemini API',
-      catalogGroup: { id: 'gemini-api', title: 'Gemini API' },
+      catalogGroup: { id: 'gemini-api', title: 'Google Cloud API' },
     }),
   ];
   const view = await render(
@@ -77,7 +77,7 @@ it('shows each connected API vendor in its own panel, separate from ChatGPT', as
   const claude = within(
     view.getByTestId('provider-selection-api-panel-anthropic-api'),
   );
-  expect(claude.getByText('Claude API')).toBeTruthy();
+  expect(claude.getByText('Anthropic API')).toBeTruthy();
   expect(claude.getByText('Claude Synthetic')).toBeTruthy();
   const google = within(
     view.getByTestId('provider-selection-api-panel-gemini-api'),

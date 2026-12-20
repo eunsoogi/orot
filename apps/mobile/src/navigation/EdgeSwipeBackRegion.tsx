@@ -1,8 +1,15 @@
 import type { ReactNode } from 'react';
-import { useMemo, useRef } from 'react';
+import {
+  useCallback,
+  useContext,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+} from 'react';
 import { PanResponder, StyleSheet, View } from 'react-native';
 import type { PanResponderGestureState } from 'react-native';
 import type { NavigationController } from './navigationController';
+import { NavigationWindowActionAttachment } from './NavigationWindowActionAttachment';
 
 const edgeWidth = 32;
 const activationDistance = 12;
@@ -19,6 +26,8 @@ export type EdgeSwipeRouteBack = Readonly<{
   owner: object;
   available: () => boolean;
   request: () => Promise<boolean>;
+  /** Only stack fallbacks capture the published route generation. */
+  readRouteEpoch?: () => object;
 }>;
 
 interface BackAvailability {
@@ -73,33 +82,65 @@ export function EdgeSwipeBackRegion<Name extends string>({
 }: EdgeSwipeBackRegionProps<Name>) {
   const latest = useRef(routeBack);
   latest.current = routeBack;
-  const gestureOwner = useRef<object | null>(null);
+  const capture = useRef<{ owner: object; routeEpoch?: object } | null>(null);
   const touchStartX = useRef<number | null>(null);
   const preGrantMovement = useRef<{ dx: number; dy: number } | null>(null);
+  const attachment = useContext(NavigationWindowActionAttachment);
+  const stackOwner = routeBack?.readRouteEpoch ? routeBack.owner : undefined;
+  const installation = useMemo(
+    () => (stackOwner ? { attachment } : undefined),
+    [attachment, stackOwner],
+  );
+  const installed = useRef<typeof installation>(undefined);
+  const reset = useCallback(() => {
+    capture.current = null;
+    touchStartX.current = null;
+    preGrantMovement.current = null;
+  }, []);
+  useLayoutEffect(() => {
+    if (!installation) return;
+    installed.current = installation;
+    return () => {
+      installed.current = undefined;
+      reset();
+    };
+  }, [installation, reset]);
+
   const responder = useMemo(() => {
-    // Keep the wrapper mounted as a retained root gains or loses its in-place
-    // Back owner. A gesture cannot transfer to a new owner mid-swipe.
-    const readBack = () => {
+    // Old handlers cannot consume a fresh capture after this scene has
+    // dropped compact Back or moved to another UIWindow and reinstalled it.
+    const isInstalled = () =>
+      installed.current === installation &&
+      (!installation ||
+        installation.attachment.isCurrent(installation.attachment.epoch));
+    type Back = Pick<
+      EdgeSwipeRouteBack,
+      'owner' | 'request' | 'readRouteEpoch'
+    >;
+    const readBack = (): Back | undefined => {
       const custom = latest.current;
-      if (custom)
-        return custom.available()
-          ? { owner: custom.owner, request: custom.request }
-          : undefined;
+      if (custom) return custom.available() ? custom : undefined;
       const current = controller?.getSnapshot();
       return current?.canGoBack && !current.isTransitioning && controller
         ? { owner: current.currentRoute, request: controller.requestBack }
         : undefined;
     };
-    const reset = () => {
-      gestureOwner.current = null;
-      touchStartX.current = null;
-      preGrantMovement.current = null;
-    };
+    const ownsCapture = (back: Back | undefined) =>
+      !!back &&
+      capture.current?.owner === back.owner &&
+      capture.current.routeEpoch === back.readRouteEpoch?.();
+
     return PanResponder.create({
       onStartShouldSetPanResponder: () => false,
       onStartShouldSetPanResponderCapture: event => {
+        if (!isInstalled()) return false;
         reset();
-        gestureOwner.current = readBack()?.owner ?? null;
+        const back = readBack();
+        if (back)
+          capture.current = {
+            owner: back.owner,
+            routeEpoch: back.readRouteEpoch?.(),
+          };
         const startX = event.nativeEvent.pageX;
         touchStartX.current =
           event.nativeEvent.touches.length === 1 && Number.isFinite(startX)
@@ -110,9 +151,9 @@ export function EdgeSwipeBackRegion<Name extends string>({
       onMoveShouldSetPanResponderCapture: (_event, gesture) => {
         const x0 = touchStartX.current;
         const shouldClaim =
+          isInstalled() &&
           x0 !== null &&
-          gestureOwner.current !== null &&
-          readBack()?.owner === gestureOwner.current &&
+          ownsCapture(readBack()) &&
           gesture.numberActiveTouches === 1 &&
           shouldClaimEdgeBackGesture(
             { x0, dx: gesture.dx, dy: gesture.dy },
@@ -125,16 +166,17 @@ export function EdgeSwipeBackRegion<Name extends string>({
       },
       onPanResponderTerminationRequest: () => true,
       onPanResponderMove: (_event, gesture) => {
-        if (gesture.numberActiveTouches !== 1) reset();
+        if (isInstalled() && gesture.numberActiveTouches !== 1) reset();
       },
       onPanResponderRelease: (_event, gesture) => {
-        const owner = gestureOwner.current;
+        if (!isInstalled()) return;
         const back = readBack();
+        const owned = ownsCapture(back);
         const claimed = preGrantMovement.current;
         reset();
         if (
-          owner &&
-          back?.owner === owner &&
+          back &&
+          owned &&
           claimed &&
           shouldCompleteEdgeBackGesture({
             dx: claimed.dx + gesture.dx,
@@ -147,9 +189,11 @@ export function EdgeSwipeBackRegion<Name extends string>({
           );
       },
       // A system or scroll-view cancellation is not a completed back gesture.
-      onPanResponderTerminate: reset,
+      onPanResponderTerminate: () => {
+        if (isInstalled()) reset();
+      },
     });
-  }, [controller]);
+  }, [controller, installation, reset]);
 
   return (
     <View

@@ -1,9 +1,6 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { t } from '../../i18n';
-import { AppText } from '../../layout/AppText';
-import { appSpacing } from '../../layout/appSpacing';
-import { appTypography } from '../../layout/appTypography';
 import { settingsListSurface } from '../../routes/settingsListColors';
 import type { SystemSelectionChoice } from '../../layout/GlassIconButton';
 import { FeatureModelSelectorRow } from './FeatureModelSelectorRow';
@@ -96,23 +93,4 @@ export function FeatureModelSelectors({
   );
 }
 
-export function FeatureModelGroup({
-  title,
-  children,
-  testID,
-}: {
-  readonly title: string;
-  readonly children: ReactNode;
-  readonly testID: string;
-}) {
-  return (
-    <View style={styles.group} testID={testID}>
-      <AppText accessibilityRole="header" style={appTypography.title3}>
-        {title}
-      </AppText>
-      {children}
-    </View>
-  );
-}
-
-const styles = StyleSheet.create({ group: { gap: appSpacing.xs } });
+export { SettingsSubsection as FeatureModelGroup } from '../../routes/SettingsSubsection';

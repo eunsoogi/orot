@@ -51,7 +51,11 @@ export function ProcessDiagnosticWitnessSection() {
             )}
           </Text>
           {snapshot.receipts.map((receipt, index) => (
-            <Text key={index} style={{ color: appColors.secondary }}>
+            <Text
+              key={index}
+              testID={`settings-process-diagnostic-receipt-${index}`}
+              style={{ color: appColors.secondary }}
+            >
               {receipt}
             </Text>
           ))}

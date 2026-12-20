@@ -188,14 +188,6 @@ export const overviewMetricStyles = StyleSheet.create({
     fontSize: appFontSizes.caption,
     lineHeight: appLineHeights.footnote,
   },
-  selectionMark: {
-    alignItems: 'center',
-    borderRadius: appRadii.full,
-    height: 24,
-    justifyContent: 'center',
-    width: 24,
-  },
-  selectionMarkSelected: { backgroundColor: appColors.primary },
   // Equal button slots stay paired when they fit and wrap into a stack when narrow.
   selectionActions: {
     flexDirection: 'row',

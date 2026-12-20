@@ -41,7 +41,9 @@ export function ConversationHistoryLayout({
   onOpenSavedAnalysis,
   onOpenSavedVisitQuestions,
   onSelectSession,
+  onEndReached,
   rows,
+  conversationCount,
   returnOnCreate = false,
   selectedSession,
 }: {
@@ -54,7 +56,11 @@ export function ConversationHistoryLayout({
   readonly onOpenSavedAnalysis?: () => void;
   readonly onOpenSavedVisitQuestions?: () => void;
   readonly onSelectSession: (id: number) => false | void;
+  /** Reached near the end of the listed rows; History reads its next page. */
+  readonly onEndReached?: () => void;
   readonly rows: readonly ConversationHistoryRow[];
+  /** Listed rows plus saved conversations on pages not read yet. */
+  readonly conversationCount?: number;
   readonly returnOnCreate?: boolean;
   readonly selectedSession: ConversationSession | null;
 }) {
@@ -66,6 +72,17 @@ export function ConversationHistoryLayout({
   const hostRef = useRef<HostInstance | null>(null);
   const pageRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const pageOffset = useRef(0);
+  const pageExtent = useRef({ viewport: 0, content: 0 });
+  const reachEnd = () => {
+    const { viewport, content } = pageExtent.current;
+    // Read ahead by one screen so rows already shown never move.
+    if (
+      viewport > 0 &&
+      content > 0 &&
+      pageOffset.current + viewport * 2 >= content
+    )
+      onEndReached?.();
+  };
   const savedWideOffset = useRef(0);
   const restoreWideOffset = useRef(false);
   const [measuredBounds, setMeasuredBounds] = useState<{
@@ -163,8 +180,22 @@ export function ConversationHistoryLayout({
         scrollEventThrottle={16}
         onScroll={event => {
           pageOffset.current = event.nativeEvent.contentOffset.y;
+          pageExtent.current = {
+            viewport: event.nativeEvent.layoutMeasurement.height,
+            content: event.nativeEvent.contentSize.height,
+          };
+          reachEnd();
         }}
-        onContentSizeChange={() => {
+        onLayout={event => {
+          pageExtent.current = {
+            ...pageExtent.current,
+            viewport: event.nativeEvent.layout.height,
+          };
+          reachEnd();
+        }}
+        onContentSizeChange={(_width, height) => {
+          pageExtent.current = { ...pageExtent.current, content: height };
+          reachEnd();
           if (!restoreWideOffset.current) return;
           // Restore only after the wider preview has contributed its actual height.
           restoreWideOffset.current = false;
@@ -197,6 +228,7 @@ export function ConversationHistoryLayout({
                 onOpenSavedVisitQuestions={onOpenSavedVisitQuestions}
                 onSelectSession={select}
                 rows={rows}
+                conversationCount={conversationCount}
               />
             </View>
             {plan.columns === 2 ? (

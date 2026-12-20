@@ -10,6 +10,7 @@ import {
 import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import { deferred } from '../../../test-support/deferred';
 import { t } from '../../i18n';
+import { appColors } from '../../layout/appColors';
 
 let mockWidth = 466;
 
@@ -64,19 +65,35 @@ test('a modal editor keeps the horizontal lane even without a saved appearance',
   expect(column.maxWidth).toBeUndefined();
 });
 
-test('a screen editor keeps the first-run column even with a saved appearance', async () => {
-  const view = await render(
-    <AppearanceEditor
-      initial={saved}
-      onSave={jest.fn()}
-      presentation="screen"
-    />,
-  );
-  const { edges, column } = layoutOf(view);
-  // The outer-edge indicator keeps top and left; the right inset is padding.
-  expect(edges).toBe('top,left');
-  expect(column).toMatchObject({ maxWidth: 520, alignSelf: 'center' });
-});
+test.each([320, 466])(
+  'the onboarding screen keeps its own column and the same pill at %dpt',
+  async width => {
+    mockWidth = width;
+    const view = await render(
+      <AppearanceEditor
+        initial={saved}
+        onSave={jest.fn()}
+        presentation="screen"
+      />,
+    );
+    const { edges, column } = layoutOf(view);
+    // The outer-edge indicator keeps top and left; the right inset is padding.
+    expect(edges).toBe('top,left');
+    expect(column).toMatchObject({ maxWidth: 520, alignSelf: 'center' });
+    expect(view.queryByTestId('assistant-appearance-sheet')).toBeNull();
+    const [shell] = view.getAllByTestId('assistant-appearance-name-field');
+    expect(view.getAllByTestId('assistant-appearance-name-field')).toHaveLength(
+      1,
+    );
+    expect(shell).toHaveStyle({ borderRadius: 9999, minHeight: 44 });
+    expect(StyleSheet.flatten(shell.props.style).borderWidth).toBeUndefined();
+    const name = view.getByLabelText(t('assistantAppearance.nameOptional'));
+    expect(name).toHaveProp('returnKeyType', 'done');
+    await fireEvent.changeText(name, '화면 비서');
+    expect(name).toHaveDisplayValue('화면 비서');
+    expect(appearanceStore.save).not.toHaveBeenCalled();
+  },
+);
 
 test.each([320, 466])(
   'Settings uses the keyboard-safe pill and UIKit page-sheet dismissal at %dpt',
@@ -96,6 +113,13 @@ test.each([320, 466])(
       animationType: 'slide',
     });
     expect(grip.props.pointerEvents).toBe('none');
+    const scroll = view.getByTestId('assistant-appearance-scroll');
+    expect(scroll).toHaveStyle({ backgroundColor: appColors.background });
+    expect(grip.parent).toHaveStyle({
+      flex: 1,
+      backgroundColor: appColors.background,
+    });
+    expect(grip.parent).toContainElement(scroll);
     expect(
       view.getByRole('header', { name: t('assistantAppearance.title') }),
     ).toHaveStyle({ textAlign: 'left' });

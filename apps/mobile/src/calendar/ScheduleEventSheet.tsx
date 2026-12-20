@@ -1,9 +1,14 @@
+import { ModalShortRailCloseEscape } from '../layout/ModalShortRailCloseEscape';
+import { useMeasuredModalShortCloseContent } from '../layout/useMeasuredModalShortCloseContent';
+import { useMemo } from 'react';
+import { FloatingModalActionHeader } from '../layout/FloatingModalActionHeader';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppSymbol } from '../layout/AppSymbol';
 import {
+  MeasuredModalCloseButton,
   MeasuredModalGeometry,
-  useMeasuredModalCloseRail,
+  useMeasuredModalClosePlacement,
   useMeasuredModalPresentation,
 } from '../layout/MeasuredModalRail';
 import { t } from '../i18n';
@@ -66,13 +71,27 @@ function ScheduleEventSheetBody({
   fullWindow,
 }: ScheduleEventSheetProps & { readonly fullWindow: boolean }) {
   const insets = useSafeAreaInsets();
-  const rail = useMeasuredModalCloseRail(0, fullWindow);
+  const { rail, showCompactClose, occupiedShort, activateCompactClose } =
+    useMeasuredModalClosePlacement(0, close, fullWindow);
+  const floatingClose = showCompactClose && fullWindow;
+  const recoverClose = fullWindow && !rail && occupiedShort;
+  const picked = event ? isSelected(event) : false;
+  const preview = useMemo(
+    () => [date, event ?? items, picked, draftActive, selectionDisabled],
+    [date, event, items, picked, draftActive, selectionDisabled],
+  );
+  const body = useMeasuredModalShortCloseContent(recoverClose, preview);
+  const heading = (
+    <Text accessibilityRole="header" style={styles.title}>
+      {event ? titleFor(event) : formatCalendarDate(date)}
+    </Text>
+  );
   const closeControl = (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={navigationText.close.accessibilityLabel}
-      style={[styles.close, rail?.control]}
-      onPress={close}
+      style={styles.close}
+      onPress={activateCompactClose}
       testID="schedule-event-sheet-close"
     >
       {fullWindow ? (
@@ -86,6 +105,8 @@ function ScheduleEventSheetBody({
     <View
       style={styles.shell}
       accessibilityViewIsModal
+      ref={body.root}
+      onLayout={recoverClose ? body.invalidate : undefined}
       onAccessibilityEscape={close}
     >
       <View
@@ -98,11 +119,33 @@ function ScheduleEventSheetBody({
           rail?.content,
         ]}
       >
-        {!rail && closeControl}
-        <ScrollView contentContainerStyle={styles.content}>
-          <Text accessibilityRole="header" style={styles.title}>
-            {event ? titleFor(event) : formatCalendarDate(date)}
-          </Text>
+        {showCompactClose &&
+          (floatingClose ? (
+            <FloatingModalActionHeader
+              includeSideInsets
+              label={navigationText.close.accessibilityLabel}
+              onPress={activateCompactClose}
+              gutter={appSpacing.xxl}
+              leadingGutter={appSpacing.xxl}
+              testID="schedule-event-sheet-close"
+            >
+              {heading}
+            </FloatingModalActionHeader>
+          ) : (
+            closeControl
+          ))}
+        <ScrollView
+          ref={body.scroll}
+          onLayout={recoverClose ? body.invalidate : undefined}
+          onContentSizeChange={recoverClose ? body.invalidate : undefined}
+          onScroll={recoverClose ? body.onScroll : undefined}
+          bounces={recoverClose ? false : undefined}
+          contentContainerStyle={[
+            styles.content,
+            floatingClose && { paddingTop: appSpacing.md },
+          ]}
+        >
+          {!floatingClose && heading}
           {event ? (
             <>
               <Text testID="schedule-event-detail-time">
@@ -115,7 +158,7 @@ function ScheduleEventSheetBody({
                 <ScheduleAgendaSelectAction
                   title={titleFor(event)}
                   time={formatCalendarEventRange(event.event)}
-                  draftSelected={draftActive && isSelected(event)}
+                  draftSelected={draftActive && picked}
                   draftActive={draftActive}
                   savedVisit={event.isNextVisit}
                   disabled={selectionDisabled}
@@ -147,7 +190,27 @@ function ScheduleEventSheetBody({
           )}
         </ScrollView>
       </View>
-      {rail && closeControl}
+      {recoverClose && body.clearance && (
+        <ModalShortRailCloseEscape
+          action={{
+            id: 'page:schedule-close',
+            label: navigationText.close.label,
+            accessibilityLabel: navigationText.close.accessibilityLabel,
+            testID: 'schedule-event-sheet-close',
+          }}
+          onClose={close}
+          testID="schedule-event-sheet-close-escape"
+          contentClearance={body.clearance}
+        />
+      )}
+      {rail && (
+        <MeasuredModalCloseButton
+          measurement={rail}
+          close={close}
+          label={navigationText.close.accessibilityLabel}
+          testID="schedule-event-sheet-close"
+        />
+      )}
     </View>
   );
 }

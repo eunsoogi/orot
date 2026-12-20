@@ -20,6 +20,7 @@ import {
   apple,
   localData,
 } from '../src/aiFeatures/integration/testSupport/featureServiceFixtures';
+import { readSavedChatGPTCatalogModel } from '../src/providers/selection/chatGPTCatalogReceipt';
 import { createConversationArtifactStorage } from '../src/storage/conversationArtifactStorage';
 import { settingsConsentRepository } from '../src/storage/settingsConsentRepository';
 import { createSettingsConsentStorage } from '../src/storage/settingsConsentStorage';
@@ -39,26 +40,12 @@ jest.mock('../src/storage/settingsConsentAuthority', () =>
     '../src/agent/execution/testSupport/syntheticConsentAuthority',
   ),
 );
-jest.mock('react-native-keychain', () => ({
-  ACCESSIBLE: { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'synthetic' },
-  STORAGE_TYPE: { RSA: 'KeystoreRSAECB' },
-  getGenericPassword: jest.fn(),
-  setGenericPassword: jest.fn(),
-  resetGenericPassword: jest.fn(),
-}));
+jest.mock(
+  'react-native-keychain',
+  () => require('../test-support/keychainMock').syntheticKeychain().module,
+);
 jest.mock('../src/storage/settingsConsentRepository', () => ({
   settingsConsentRepository: jest.fn(),
-}));
-jest.mock('../src/agent/execution/settingsConsentCredential', () => ({
-  // This replaces only the native account witness, not Settings review, grants, or authorization.
-  settingsConsentCredential: async (selectedProviderId: string) =>
-    selectedProviderId === 'chatgpt-plan:synthetic-account:gpt-synthetic'
-      ? {
-          epoch: 'synthetic-device-epoch',
-          isCurrent: () => true,
-          subscribe: () => () => {},
-        }
-      : null,
 }));
 test.each([false, true])('Public web (invalid: %s)', async invalidCitation => {
   const phase = Object.getOwnPropertyDescriptor(AppState, 'currentState');
@@ -80,7 +67,7 @@ test.each([false, true])('Public web (invalid: %s)', async invalidCitation => {
       'The synthetic public-web turn must not dispatch Europe PMC',
     );
   });
-  const loadAccountSummary = installSyntheticWebAccount();
+  const loadAccountSummary = await installSyntheticWebAccount();
   const data = {
     ...localData([]).data,
     openConversationArtifactStorage: async () => artifactStorage,
@@ -105,6 +92,9 @@ test.each([false, true])('Public web (invalid: %s)', async invalidCitation => {
     expect(await settingsStorage.read('conversation', 'public-web')).toBeNull();
     expect(publicWeb).not.toHaveBeenCalled();
     await openFeatureModelChoices('conversation', 'ChatGPT');
+    expect(
+      await readSavedChatGPTCatalogModel(account, model.slug),
+    ).toBeUndefined();
     await press('settings-provider-load-models');
     await chooseSystemOption(
       'conversation-feature-model-model',
@@ -118,6 +108,9 @@ test.each([false, true])('Public web (invalid: %s)', async invalidCitation => {
     expect(await settingsStorage.read('conversation', 'public-web')).toBeNull();
     await press('inference-disclosure-allow');
     await screen.findByTestId('settings-title');
+    expect(
+      await readSavedChatGPTCatalogModel(account, model.slug),
+    ).toMatchObject({ model: { slug: model.slug } });
     expect(
       await settingsStorage.read('conversation', 'public-web'),
     ).toMatchObject({

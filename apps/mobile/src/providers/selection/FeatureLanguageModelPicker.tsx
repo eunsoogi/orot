@@ -1,22 +1,24 @@
-import { OPENAI_RESPONSES_PROVIDER_ID } from '../openAiResponses/openAiResponsesIdentity';
 import {
-  connectedFeatureCatalogs,
-  FeatureCatalogRefreshButton,
-  SettingsFeatureCatalogAction,
-} from './SettingsFeatureCatalogAction';
+  decisionsFamily,
+  featureModelFamily as family,
+  responsesFamily,
+  vendorFamilies,
+  type FeatureModelRoute,
+} from './featureModelPickerFamilies';
+import { FeatureCatalogRefreshButton } from './SettingsFeatureCatalogAction';
 import type { ApiKeyCatalogControls } from '../apiKey/useApiKeySelectionOptions';
 import { useState, type ReactNode } from 'react';
 import { FeatureModelCatalogIssue } from './FeatureModelCatalogIssue';
+import { isCatalogDecisionsModel } from '../apiKey/closedDecisions/identity';
+import { classifiedCatalogProvider } from '../apiKey/apiKeyPickerRoutes';
+import { catalogDietDecisionsFamily } from '../apiKey/closedDecisions/dietPhotoAdapter';
 import { t } from '../../i18n';
 import {
-  apiKeyProviderDescriptor,
-  apiKeyProviders,
-} from '../apiKey/apiKeyProviderRegistry';
-import { isCalendarDecisionsProvider } from '../calendarDecisions/calendarDecisionsIdentity';
-import {
-  calendarDecisionsModelLabel,
-  calendarDecisionsProviderLabel,
-} from '../../calendarModelSettings/calendarDecisionsPresentation';
+  isCalendarDecisionsProvider,
+  isCalendarDecisionsSelection,
+} from '../calendarDecisions/calendarDecisionsIdentity';
+import { OPENAI_RESPONSES_PROVIDER_ID } from '../openAiResponses/openAiResponsesIdentity';
+import { calendarDecisionsModelLabel } from '../../calendarModelSettings/calendarDecisionsPresentation';
 import { APPLE_PCC_PROVIDER_ID } from './privateCloudCompute';
 import { FeatureModelSelectors } from './FeatureModelSelectors';
 import type {
@@ -25,27 +27,8 @@ import type {
   ProviderSelectionOption,
 } from './types';
 
-function family(providerId: string, item?: ProviderSelectionOption) {
-  if (providerId === OPENAI_RESPONSES_PROVIDER_ID)
-    return { id: providerId, label: 'OpenAI API - Responses' };
-  if (isCalendarDecisionsProvider(providerId))
-    return { id: 'calendar-decisions', label: calendarDecisionsProviderLabel };
-  if (providerId.startsWith('apple-')) return { id: 'apple', label: 'Apple' };
-  if (providerId.startsWith('chatgpt-plan:'))
-    return { id: 'chatgpt', label: 'ChatGPT' };
-  const descriptor = apiKeyProviderDescriptor(providerId);
-  return item?.catalogGroup
-    ? { id: item.catalogGroup.id, label: item.catalogGroup.title }
-    : descriptor
-      ? { id: descriptor.id, label: descriptor.displayName }
-      : item
-        ? { id: providerId, label: item.provider.displayName }
-        : undefined;
-}
-
-function selectionKey(value: ProviderSelection) {
-  return JSON.stringify([value.providerId, value.modelId]);
-}
+const selectionKey = (value: ProviderSelection) =>
+  JSON.stringify([value.providerId, value.modelId]);
 const keyOf = (option: ProviderSelectionOption) =>
   selectionKey({ providerId: option.provider.id, modelId: option.modelId });
 
@@ -56,7 +39,6 @@ function modelLabel(option: ProviderSelectionOption) {
       ? t('modelSettings.applePccChoice')
       : option.displayName;
 }
-
 const planFamily = { id: 'chatgpt', label: 'ChatGPT' };
 
 /** Read-only catalog options can name a saved model, never confirm a new pair. */
@@ -75,7 +57,7 @@ export function FeatureLanguageModelPicker({
   extraCatalogAction,
   extraCatalogIssue,
   extraFamily,
-  photoKind,
+  feature,
   apiKeyCatalog,
 }: {
   readonly testID: string;
@@ -93,35 +75,46 @@ export function FeatureLanguageModelPicker({
   readonly extraCatalogIssue?: string;
   readonly apiKeyCatalog?: ApiKeyCatalogControls;
   readonly extraFamily?: { id: string; label: string };
-  readonly photoKind?: 'diet' | 'menu';
+  readonly feature: FeatureModelRoute;
 }) {
   const [chosenFamily, setChosenFamily] = useState<string>();
-  const otherPhotoFamily =
-    photoKind === 'diet'
-      ? OPENAI_RESPONSES_PROVIDER_ID
-      : photoKind === 'menu'
-        ? 'calendar-decisions'
-        : undefined;
+  const classification = feature === 'diet' || feature === 'calendar';
+  const includesFamily = (id?: string) =>
+    classification
+      ? id !== responsesFamily.id && id !== classifiedCatalogProvider
+      : id !== decisionsFamily.id && id !== catalogDietDecisionsFamily.id;
   const choices = new Map(
     [...cached, ...options]
-      .filter(
-        option =>
-          !otherPhotoFamily ||
-          family(option.provider.id, option)?.id !== otherPhotoFamily,
-      )
+      .filter(option => includesFamily(family(option.provider.id, option)?.id))
       .map(option => [keyOf(option), option]),
   );
   const selectedKey = pending ? keyOf(pending) : saved && selectionKey(saved);
   const selected = (selectedKey && choices.get(selectedKey)) || undefined;
   const selectedFamily = selected
     ? family(selected.provider.id, selected)
-    : saved && family(saved.providerId);
+    : saved &&
+        classification &&
+        isCatalogDecisionsModel(saved.providerId, saved.modelId)
+      ? catalogDietDecisionsFamily
+      : saved && family(saved.providerId);
   const refreshChatGPT = Boolean(
     chatGPTSetup?.accounts.some(
       item => item.hasDirectPlanAccess && !item.requiresSignIn,
     ) && chatGPTSetup.onRefreshCatalog,
   );
-  const apiCatalogs = connectedFeatureCatalogs(apiKeyCatalog);
+  const apiCatalogs = vendorFamilies.flatMap(choice => {
+    const state = apiKeyCatalog?.states?.[choice.id];
+    return state && state.status !== 'disconnected'
+      ? [
+          {
+            ...(classification && choice.id === classifiedCatalogProvider
+              ? catalogDietDecisionsFamily
+              : choice),
+            credential: choice.id,
+          },
+        ]
+      : [];
+  });
   const groups = new Map<
     string,
     { id: string; label: string; disabled?: boolean }
@@ -136,46 +129,41 @@ export function FeatureLanguageModelPicker({
     extraFamily,
     ...apiCatalogs,
   ])
-    if (group && group.id !== otherPhotoFamily) groups.set(group.id, group);
-
-  if (photoKind) {
-    const openAiFamily =
-      photoKind === 'diet'
-        ? { id: 'calendar-decisions', label: calendarDecisionsProviderLabel }
-        : { id: OPENAI_RESPONSES_PROVIDER_ID, label: 'OpenAI API - Responses' };
-    const refreshable = new Set([
-      ...(refreshChatGPT ? [planFamily.id] : []),
-      ...(extraFamily && extraCatalogAction ? [extraFamily.id] : []),
-      ...apiCatalogs.map(item => item.id),
-    ]);
-    const eligible = new Set(
-      options
-        .filter(allows)
-        .map(option => family(option.provider.id, option)?.id),
-    );
-    for (const group of [
-      planFamily,
-      openAiFamily,
-      ...apiKeyProviders.map(item => ({
-        id: item.id,
-        label: item.displayName,
-      })),
-      ...groups.values(),
-    ]) {
+    if (group && includesFamily(group.id)) groups.set(group.id, group);
+  const refreshable = new Set([
+    ...(refreshChatGPT ? [planFamily.id] : []),
+    ...(extraFamily && extraCatalogAction ? [extraFamily.id] : []),
+    ...apiCatalogs.map(item => item.id),
+  ]);
+  const eligible = new Set(
+    options.filter(allows).map(item => family(item.provider.id, item)?.id),
+  );
+  for (const group of [
+    ...(feature === 'conversation' ? [] : [planFamily]),
+    classification ? decisionsFamily : responsesFamily,
+    ...(classification ? [catalogDietDecisionsFamily] : []),
+    ...vendorFamilies,
+    ...groups.values(),
+  ]) {
+    if (includesFamily(group.id))
       groups.set(group.id, {
-        id: group.id,
-        label: group.label,
+        ...group,
         disabled: !refreshable.has(group.id) && !eligible.has(group.id),
       });
-    }
   }
-
   const provider =
-    (chosenFamily && groups.get(chosenFamily)) ||
-    (selectedFamily && groups.get(selectedFamily.id)) ||
-    undefined;
+    groups.get(chosenFamily ?? '') ?? groups.get(selectedFamily?.id ?? '');
   const models = [...choices.values()]
-    .filter(option => family(option.provider.id, option)?.id === provider?.id)
+    .filter(option => {
+      const id = option.provider.id;
+      const sharedOpenAi =
+        id === OPENAI_RESPONSES_PROVIDER_ID || isCalendarDecisionsProvider(id);
+      // A cached OpenAI choice can supply the saved label, not a chooser row.
+      return (
+        family(id, option)?.id === provider?.id &&
+        (!sharedOpenAi || options.includes(option))
+      );
+    })
     .map(option => ({
       id: keyOf(option),
       label: modelLabel(option),
@@ -185,11 +173,16 @@ export function FeatureLanguageModelPicker({
     selectedKey && provider?.id === selectedFamily?.id
       ? {
           id: selectedKey,
-          label: selected ? modelLabel(selected) : (saved?.modelId ?? ''),
+          label: selected
+            ? modelLabel(selected)
+            : saved && isCalendarDecisionsSelection(saved)
+              ? calendarDecisionsModelLabel
+              : (saved?.modelId ?? ''),
         }
       : undefined;
   const plan =
     provider?.id === 'chatgpt' && refreshChatGPT ? chatGPTSetup : undefined;
+  const apiCatalog = apiCatalogs.find(item => item.id === provider?.id);
   const catalogAction =
     plan && plan.onRefreshCatalog ? (
       <FeatureCatalogRefreshButton
@@ -202,10 +195,11 @@ export function FeatureLanguageModelPicker({
     ) : (
       provider &&
       ((provider.id === extraFamily?.id ? extraCatalogAction : undefined) ??
-        (apiCatalogs.some(item => item.id === provider.id) ? (
-          <SettingsFeatureCatalogAction
-            catalog={apiKeyCatalog}
-            family={provider.id}
+        (apiCatalog && apiKeyCatalog ? (
+          <FeatureCatalogRefreshButton
+            provider={apiCatalog.label}
+            busy={apiKeyCatalog.refreshing}
+            onRefresh={() => apiKeyCatalog.refresh(apiCatalog.credential)}
           />
         ) : null))
     );
@@ -221,16 +215,13 @@ export function FeatureLanguageModelPicker({
       onEngage={onEngage}
       onProvider={id => {
         const group = groups.get(id);
-        if (!photoKind || (group && !group.disabled)) setChosenFamily(id);
+        if (group && !group.disabled) setChosenFamily(id);
       }}
       onModel={key => {
         const option = choices.get(key);
         if (
           option &&
-          (!photoKind ||
-            models.some(
-              candidate => candidate.id === key && !candidate.disabled,
-            )) &&
+          family(option.provider.id, option)?.id === provider?.id &&
           options.includes(option) &&
           allows(option)
         )

@@ -1,6 +1,7 @@
 import '../../../test-support/mocks/safeArea';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { Platform, StyleSheet, View } from 'react-native';
+import { FloatingSettingsInsetContext } from '../../layout/floatingSettingsInset';
 import { expectSharedPageHeading } from '../../layout/testSupport/pageHeadingTestSupport';
 import { RecordsHeading } from '../../routes/RecordsRouteEntries';
 import { recordsRouteStyles } from '../../routes/recordsRouteStyles';
@@ -186,6 +187,61 @@ test.each([
     } finally {
       dimensions.mockRestore();
       os.restore();
+    }
+  },
+);
+
+test.each([
+  [320, 2.143, 72, true],
+  [320, 2.143, 168, true],
+  [390, 2.143, 72, true],
+  [402, 2.643, 72, true],
+  [440, 2.143, 72, false],
+] as const)(
+  'keeps the same Diet action band at width %i, font scale %f, Gear inset %i',
+  async (width, fontScale, inset, stacked) => {
+    const dimensions = jest.spyOn(
+      require('react-native'),
+      'useWindowDimensions',
+    );
+    dimensions.mockReturnValue({ width, height: 852, scale: 3, fontScale });
+    const route = (mode: 'normal' | 'selection') => (
+      <FloatingSettingsInsetContext.Provider value={{ inset, clearBelow: 60 }}>
+        {headings(mode)}
+      </FloatingSettingsInsetContext.Provider>
+    );
+    const style = (id: string) =>
+      StyleSheet.flatten(screen.getByTestId(id).props.style);
+    try {
+      const mounted = await render(route('normal'));
+      await fireEvent(screen.getByTestId('diet-home-title-row'), 'layout', {
+        nativeEvent: {
+          layout: { x: 0, y: 0, width: width - 40, height: 44 },
+        },
+      });
+      const row = style('diet-home-title-row');
+      for (const mode of ['normal', 'selection', 'normal'] as const) {
+        await mounted.rerender(route(mode));
+        expectSharedPageHeading(screen.getByTestId('diet-title'), '식단');
+        expect(style('diet-home-title-row')).toEqual(row);
+        const actionBand = style('diet-home-title-actions');
+        expect(actionBand.position).toBe(stacked ? undefined : 'absolute');
+        if (inset === 168) {
+          expect(row.paddingEnd).toBeUndefined();
+          expect(actionBand.minHeight).toBe(44);
+        }
+        const ids =
+          mode === 'normal'
+            ? ['diet-add', 'diet-export-select']
+            : ['selection-cancel', 'selection-delete', 'selection-export'];
+        for (const id of ids)
+          expect(style(id)).toMatchObject({ height: 44, width: 44 });
+        expect(screen.queryByTestId('selection-cancel') !== null).toBe(
+          mode === 'selection',
+        );
+      }
+    } finally {
+      dimensions.mockRestore();
     }
   },
 );

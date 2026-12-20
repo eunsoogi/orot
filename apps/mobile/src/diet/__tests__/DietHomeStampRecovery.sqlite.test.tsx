@@ -38,11 +38,7 @@ test('saved stamped photos do not wait for unrelated recognition recovery', asyn
   );
   const stored = (await fixture.repository.readMeal(id))!;
   const photo = stored.photos[0]!;
-  const stamped = `file:///s/${photo.id}.capture-v2.jpg`;
   const measure = mockMeasureInWindow(callback => callback(20, 100, 300, 225));
-  jest.mocked(fixture.native.ensureStampedPhotos).mockResolvedValueOnce({
-    [photo.id]: { status: 'ready', stamped },
-  });
   let complete!: () => void;
   const recognition = new Promise<void>(resolve => {
     complete = resolve;
@@ -78,12 +74,20 @@ test('saved stamped photos do not wait for unrelated recognition recovery', asyn
       'layout',
       layout,
     );
-    await waitFor(() =>
-      expect(JSON.stringify(view.toJSON())).toContain(stamped),
+    const asset = await screen.findByTestId('diet-meal-photo-card-asset', {
+      includeHiddenElements: true,
+    });
+    expect(asset.props.request).toEqual({
+      id: photo.id,
+      stamp: mealPhotoStampRequest(photo, stored.meal)?.key,
+      scope: expect.any(String),
+      decodePolicy: 'measured',
+    });
+    expect(fixture.native.prepareCardStamps).toHaveBeenCalledWith(
+      [mealPhotoStampRequest(photo, stored.meal)],
+      expect.any(String),
     );
-    expect(fixture.native.ensureStampedPhotos).toHaveBeenCalledWith([
-      mealPhotoStampRequest(photo, stored.meal),
-    ]);
+    expect(fixture.native.ensureStampedPhotos).not.toHaveBeenCalled();
     expect(JSON.stringify(view.toJSON())).not.toMatch(/file:\/\/\/[td]\//u);
     expect(card).toBeDisabled();
     expect(screen.getByTestId('diet-export-select')).toBeDisabled();

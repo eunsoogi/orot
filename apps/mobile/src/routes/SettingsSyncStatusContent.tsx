@@ -205,6 +205,7 @@ export function SettingsSyncStatusContent({
         calendarBusy={manual.calendarBusy}
         message={message}
         selected={selected}
+        selectionKnown={loaded && !loadFailed}
         snapshot={sync.readbackFailed ? null : snapshot}
         progress={sync.progress}
         readbackFailed={sync.readbackFailed}

@@ -21,6 +21,7 @@ import { saveMealNameOnly } from './saveMealNameOnly';
 import {
   MealFoodEditorSheet,
   mealFoodNutritionPanel,
+  editorSurfaceActions,
   type MealFoodEditorPanel as Panel,
 } from './MealFoodEditorSheet';
 import { MealMenuEditor } from './MealMenuEditor';
@@ -64,7 +65,10 @@ export function MealFoodEditor({
 
   function dismissSheet() {
     if (pending.current) return;
-    if (panel && searchOpen) show(null);
+    if (panel?.kind === 'nutrition') {
+      Keyboard.dismiss();
+      show({ ...panel.portion, returningFromNutrition: true });
+    } else if (panel && searchOpen) show(null);
     else finish();
   }
   function show(next: Panel | null) {
@@ -99,9 +103,7 @@ export function MealFoodEditor({
       saving={saving}
       manage={manage}
       persist={persist}
-      editNutrition={(item, target) =>
-        show(mealFoodNutritionPanel(item, target, meal))
-      }
+      editNutrition={portion => show(mealFoodNutritionPanel(portion, meal))}
     />
   ) : null;
   const searchAction = (
@@ -160,24 +162,19 @@ export function MealFoodEditor({
           visible
           onRequestClose={dismissSheet}
           onShow={() => {
-            if (searchOpen && !disabled) queryInput.current?.focus();
+            if (searchOpen && !panel && !disabled) queryInput.current?.focus();
           }}
           presentationStyle={presentation.style}
           testID={searchOpen ? 'diet-food-search-sheet' : undefined}
         >
           <DietEditorSheetSurface
             edgeScrollIndicators
-            editRail={
-              panel?.kind === 'direct'
-                ? panel.destination
-                  ? 'snapshot'
-                  : 'custom'
-                : panel?.kind === 'amount' && panel.destination
-                  ? 'portion'
-                  : undefined
-            }
+            preservingRail={presentation.style === 'overFullScreen'}
+            {...editorSurfaceActions(panel)}
             glassClose
-            glassBack={panel !== null && searchOpen}
+            glassBack={
+              panel?.kind === 'nutrition' || (panel !== null && searchOpen)
+            }
             onCancel={dismissSheet}
             cancelTestID={
               panel ? 'diet-food-editor-back' : 'diet-food-search-close'
@@ -187,14 +184,17 @@ export function MealFoodEditor({
           >
             {searchOpen ? (
               <DietEditorEdgeScrollView
+                automaticallyAdjustContentInsets={false}
                 automaticallyAdjustKeyboardInsets
+                contentInsetAdjustmentBehavior="never"
+                keyboardDismissMode="on-drag"
                 keyboardShouldPersistTaps="handled"
                 style={[
                   styles.screen,
                   styles.searchScreen,
                   panel && styles.hidden,
                 ]}
-                contentContainerStyle={styles.sheet}
+                contentContainerStyle={[styles.sheet, styles.searchContent]}
                 testID="diet-food-search-screen"
               >
                 {error && !panel ? (

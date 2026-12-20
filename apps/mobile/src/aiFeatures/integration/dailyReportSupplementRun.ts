@@ -2,6 +2,7 @@ import type { PhotoSelection } from '../../agent/execution/analysisPhotoAuthoriz
 import { runWithConversationPhotos } from '../../healthEvidence/conversationPhotoAnalysis';
 import type { PhotoPresentation } from '../../healthEvidence/conversationImageObservations';
 import { prepareMealRecordReader } from '../../healthEvidence/mealRecordEvidence';
+import { stableJson } from './evidenceUtils';
 import { dailyReportBaseScope } from './dailyReportConsentRequest';
 import {
   dailyReportSupplement,
@@ -24,7 +25,7 @@ type Day = Readonly<{
 async function readDailyMeals(
   selected: PhotoSelection,
   calendar: boolean,
-  period: { fromInclusive: string; toExclusive: string },
+  period: { fromInclusive: string; toExclusive: string; knownAt: string },
   signal: AbortSignal,
 ) {
   try {
@@ -36,6 +37,7 @@ async function readDailyMeals(
       selected,
       scope: dailyReportBaseScope(calendar),
       services: productionSettingsConsentReadServices,
+      projectLocalNutrition: true,
       signal,
     });
     if (!reader || signal.aborted) return undefined;
@@ -43,7 +45,30 @@ async function readDailyMeals(
       require('../../storage/secureDatabase') as typeof import('../../storage/secureDatabase');
     const database = await openLocalAgentMemoryDatabase();
     if (signal.aborted) return undefined;
-    return await reader(database, { ...period, limit: dailyReportMealLimit });
+    const selection = { ...period, limit: dailyReportMealLimit };
+    const meals = await reader(database, selection);
+    if (!meals) return undefined;
+    const snapshot = (value: typeof meals) =>
+      stableJson([
+        value.sources,
+        value.modelFacts,
+        value.omittedCount,
+        value.exclusion,
+      ]);
+    const fingerprint = snapshot(meals);
+    return {
+      meals,
+      reprove: async () => {
+        if (!meals.isCurrent) return true; // No approved meal content was read.
+        if (!meals.isCurrent() || signal.aborted) return false;
+        const current = await reader(database, selection).catch(
+          () => undefined,
+        );
+        return (
+          current?.isCurrent?.() === true && snapshot(current) === fingerprint
+        );
+      },
+    };
   } catch {
     // Optional meal text never blocks the report. Nothing is guessed.
     return undefined;
@@ -70,10 +95,10 @@ export async function runDailyReportWithSupplement<T>(input: {
   };
   if (Date.parse(period.fromInclusive) >= Date.parse(period.toExclusive))
     return run(undefined);
-  const meals = await readDailyMeals(
+  const mealRead = await readDailyMeals(
     selected,
     input.includesSystemCalendar,
-    period,
+    { ...period, knownAt: day.generationCutoff },
     signal,
   );
   const build = (
@@ -81,16 +106,29 @@ export async function runDailyReportWithSupplement<T>(input: {
     observations: Parameters<typeof dailyReportSupplement>[0]['observations'],
     live: () => boolean,
     reprove: () => Promise<boolean>,
-  ) =>
-    dailyReportSupplement({
+  ) => {
+    // An empty photo step supplied neither a fact nor an omission. Its
+    // optional archive lease cannot retire an independently owned meal read.
+    const usesPhotos =
+      observations.length > 0 ||
+      presentation.sources.length > 0 ||
+      presentation.omission !== undefined;
+    return dailyReportSupplement({
       observations,
       presentation,
-      meals,
+      meals: mealRead?.meals,
       day,
-      current: () => live() && (meals?.isCurrent?.() ?? true),
+      current: () =>
+        !signal.aborted &&
+        (!usesPhotos || live()) &&
+        (mealRead?.meals.isCurrent?.() ?? true),
       reprove: async () =>
-        (await reprove()) && live() && (meals?.isCurrent?.() ?? true),
+        !signal.aborted &&
+        (!usesPhotos || ((await reprove()) && live())) &&
+        (await mealRead?.reprove()) !== false &&
+        !signal.aborted,
     });
+  };
   let outcome: { value: T } | undefined;
   await runWithConversationPhotos<T>({
     target: { kind: 'daily_report', mode: 'new' },

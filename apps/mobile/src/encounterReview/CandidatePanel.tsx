@@ -1,7 +1,8 @@
 import { t } from '../i18n';
-import { StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import type { EncounterCandidate, EncounterPending } from '@orot/agent-runtime';
 import { AppText } from '../layout/AppText';
+import { PillTextInput } from '../layout/PillTextInput';
 import { AppButton } from '../layout/AppButton';
 import { reviewCopy as copy } from './strings';
 import { materialLibraryStyles } from '../layout/MaterialLibraryRows';
@@ -56,9 +57,9 @@ export function CandidatePanel({
         variant="secondary"
       />
       <View style={styles.fields}>
-        <TextInput
+        <PillTextInput
           multiline
-          style={styles.input}
+          multilineMinHeight={72}
           value={candidate.text}
           accessibilityLabel={copy.text}
           maxLength={2000}
@@ -66,9 +67,9 @@ export function CandidatePanel({
           testID={`encounter-text-${candidate.id}`}
         />
         {candidate.kind === 'medication' ? (
-          <TextInput
+          <PillTextInput
             multiline
-            style={styles.input}
+            multilineMinHeight={72}
             value={candidate.dosageInstruction ?? ''}
             maxLength={1000}
             accessibilityLabel={copy.dosage}
@@ -148,16 +149,5 @@ const styles = StyleSheet.create({
   conflictText: {
     color: appColors.warning,
     lineHeight: appLineHeights.callout,
-  },
-  input: {
-    color: appColors.text,
-    backgroundColor: appColors.surface,
-    borderColor: appColors.border,
-    borderWidth: 1,
-    borderRadius: appRadii.sm,
-    minHeight: 72,
-    padding: appSpacing.md,
-    lineHeight: appLineHeights.callout,
-    textAlignVertical: 'top',
   },
 });

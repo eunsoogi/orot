@@ -221,4 +221,27 @@ extension AppleNativeToolLifecycleTests {
             XCTAssertTrue(error.localizedDescription.contains("No pending native callback"))
         }
     }
+
+    func testExactRetirementWaitsForTheOriginalRequiredLocalProducer() async throws {
+        let registry = AppleNativeToolRegistry()
+        defer { registry.cancelAll() }
+        let ended = expectation(description: "Original native producer exited")
+        let reply = try await registry.run(["nativeToolChoice": "required"], requestId: "owned") { generation in
+            defer { ended.fulfill() }
+            _ = try await generation.invoke(name: "search", arguments: [:])
+            XCTFail("Retirement must not deliver tool output or start an answer")
+            return [:]
+        }
+        let calls = try XCTUnwrap(reply["toolCalls"] as? [[String: Any]])
+        let call = try XCTUnwrap(calls.first?["id"] as? String)
+        let foreign = await registry.retireAndWait("foreign", callId: call)
+        XCTAssertEqual(foreign, "unverified")
+        let wrongCall = await registry.retireAndWait("owned", callId: "wrong")
+        XCTAssertEqual(wrongCall, "unverified")
+        let exact = await registry.retireAndWait("owned", callId: call)
+        XCTAssertEqual(exact, "drained")
+        await fulfillment(of: [ended], timeout: 2)
+        let duplicate = await registry.retireAndWait("owned", callId: call)
+        XCTAssertEqual(duplicate, "unverified")
+    }
 }

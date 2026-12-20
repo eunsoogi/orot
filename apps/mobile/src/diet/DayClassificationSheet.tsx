@@ -1,3 +1,4 @@
+import { apiKeyRecipientDisplayName } from '../providers/apiKey/apiKeyProviderRegistry';
 import { type ComponentRef } from 'react';
 import { Modal, ScrollView, StyleSheet, View } from 'react-native';
 import { t } from '../i18n';
@@ -55,7 +56,7 @@ export function DayClassificationSheet({
           <SelectedModelControl
             local={onDevice}
             name={t('diet.day.model', {
-              recipient: target.recipient,
+              recipient: apiKeyRecipientDisplayName(target.recipient),
               model: target.modelName,
             })}
             onPress={

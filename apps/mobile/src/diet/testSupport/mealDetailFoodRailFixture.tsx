@@ -1,10 +1,14 @@
-import { emptyMealNutrients, newMealFromPhotos } from '@orot/domain';
+import {
+  emptyMealNutrients,
+  newMealFromPhotos,
+  type MealMenuItem,
+} from '@orot/domain';
 import {
   createCustomFood,
   insertMeal,
   readCustomFood,
   readMeal,
-  runMigrations,
+  type SqlDatabase,
 } from '@orot/storage';
 import {
   fireEvent,
@@ -12,7 +16,8 @@ import {
   screen,
   within,
 } from '@testing-library/react-native';
-import { openSqliteTestDatabase } from '../../../../../packages/storage/__tests__/sqliteTestDatabase';
+import { t } from '../../i18n';
+import { openMigratedMemoryDatabase } from '../../../test-support/withMigratedDatabase';
 import { openLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
 import { NavigationGeometryProvider } from '../../navigation/NavigationGeometryProvider';
 import type { NavigationGeometryPayload } from '../../navigation/navigationGeometry';
@@ -53,27 +58,29 @@ export const cases = [
 
 export async function mountMeal(
   custom?: Parameters<typeof createCustomFood>[1],
+  file?: {
+    readonly database: SqlDatabase;
+    readonly reopen?: boolean;
+    readonly item?: MealMenuItem;
+  },
 ) {
-  const connection = openSqliteTestDatabase(':memory:');
-  await runMigrations(connection.database);
-  jest
-    .mocked(openLocalAgentMemoryDatabase)
-    .mockResolvedValue(connection.database);
-  if (custom) await createCustomFood(connection.database, custom);
-  const photo = preparedPhoto('a');
-  const meal = {
-    ...newMealFromPhotos(mealId, [photo], photo.capturedAt),
-    menuItems: [item],
-  };
-  await insertMeal(connection.database, meal, [{ ...photo, mealId, order: 0 }]);
+  const connection = file ?? (await openMigratedMemoryDatabase());
+  const database = connection.database;
+  jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue(database);
+  if (!file?.reopen) {
+    if (custom) await createCustomFood(database, custom);
+    const photo = preparedPhoto('a');
+    const meal = {
+      ...newMealFromPhotos(mealId, [photo], photo.capturedAt),
+      menuItems: [file?.item ?? item],
+    };
+    await insertMeal(database, meal, [{ ...photo, mealId, order: 0 }]);
+  }
   const { native } = fakeNative();
   jest.mocked(mealPhotoNative).mockReturnValue(native);
   const session = createDietSession();
   session.update({ openMealId: mealId });
-  const repository = createDietRepository(
-    async () => connection.database,
-    native,
-  );
+  const repository = createDietRepository(async () => database, native);
   const view = await render(
     <NavigationGeometryProvider>
       <DietProviders repository={repository} session={session}>
@@ -89,12 +96,11 @@ export async function mountMeal(
     </NavigationGeometryProvider>,
   );
   return {
-    custom: (id: string) => readCustomFood(connection.database, id),
-    item: async () =>
-      (await readMeal(connection.database, mealId))?.meal.menuItems[0],
+    custom: (id: string) => readCustomFood(database, id),
+    item: async () => (await readMeal(database, mealId))?.meal.menuItems[0],
     close: async () => {
       await view.unmount();
-      connection.close();
+      if ('close' in connection) connection.close();
     },
   };
 }
@@ -116,7 +122,9 @@ export async function measurePortion(
   const surface = screen.getByTestId('diet-food-search-surface');
   if (!surface.parent) throw new Error('Missing modal-local geometry owner.');
   await fireEvent(
-    within(surface.parent).getByTestId('navigation-window-geometry-sensor'),
+    within(surface.parent).getByTestId('navigation-window-geometry-sensor', {
+      includeHiddenElements: true,
+    }),
     'geometryChange',
     {
       nativeEvent: geometry,
@@ -130,4 +138,27 @@ export async function measurePortion(
   await fireEvent(frame, 'layout', {
     nativeEvent: { layout: measured },
   });
+}
+
+const phone = {
+  windowBounds: { x: 0, y: 0, width: 390, height: 760 },
+  safeAreaInsets: { top: 59, left: 0, right: 0, bottom: 34 },
+  reservedRegionsSupported: true,
+  reservedRegions: [],
+  hasHinge: false,
+} as const;
+export async function openCompactMealNutritionSnapshot() {
+  await fireEvent(
+    screen.getByTestId('navigation-window-geometry-sensor', {
+      includeHiddenElements: true,
+    }),
+    'geometryChange',
+    { nativeEvent: phone },
+  );
+  await openPortion();
+  await measurePortion(phone);
+  await fireEvent.press(
+    screen.getByRole('button', { name: t('diet.food.editNutrition') }),
+  );
+  await screen.findByTestId('diet-food-nutrition-form');
 }

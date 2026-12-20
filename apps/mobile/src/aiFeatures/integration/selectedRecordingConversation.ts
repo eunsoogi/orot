@@ -1,10 +1,10 @@
+import { attachLocalFileCitation } from '../../ragConversation/ephemeralLocalFileCitations';
 import { unsupportedSelectedSource } from '../../ragConversation/confirmSelectedSource';
 import { selectedSourceRetention } from './selectedSourceRetention';
 import {
   selectedMaterialTool,
   selectedMaterialCurrent,
 } from './selectedMaterialTool';
-import { isOnDeviceAppDataProvider } from '../../agent/execution/appDataModelAllowlist';
 import {
   recordingSelectionRecipient,
   sameRecordingRecipient,
@@ -17,14 +17,17 @@ import { currentRecordingProtection } from '../../ragConversation/conversationRe
 import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
 import { emptyConversationSnapshot } from './conversationEntryTargets';
 import type { RagConversationServiceDependencies } from './ragConversationServiceDependencies';
-import { resolveConversationSelection } from './conversationVoiceSelection';
-import { guardSelectedRecordingProvider } from './selectedRecordingProvider';
+import { resolveSelectedAttachmentProvider } from './selectedAttachmentProvider';
 import { createSelectedRecordingTranscriptTool } from '../../conversationTools/selectedRecordingTranscriptTool';
 import {
   conversationRunInvocation,
   observeConversationMain,
 } from './conversationRunOptions';
-import { finishRagConversation } from './finishRagConversation';
+import { finishSelectedSource } from './finishSelectedSource';
+import {
+  selectedLocalFileEvidence,
+  selectedLocalFileTool,
+} from './selectedLocalFileTool';
 import { executionOptions } from './featureServiceExecution';
 import { operationRunId } from './featureRunIdentity';
 
@@ -41,7 +44,9 @@ async function runSelectedRecordingConversation(
     observer: RagConversationObserver;
     attachment: NonNullable<
       RagConversationObserver[
-        'selectedRecordingTranscript' | 'selectedMaterial']
+        | 'selectedRecordingTranscript'
+        | 'selectedMaterial'
+        | 'selectedLocalFile']
     >;
     consent: RagConversationServiceDependencies['consent'];
     signal: AbortSignal;
@@ -50,6 +55,7 @@ async function runSelectedRecordingConversation(
   },
 ): ReturnType<RagConversationServiceDependencies['ragRunner']> {
   const { signal, observer, attachment, question } = input;
+  const file = 'sections' in attachment ? attachment : undefined;
   // A remote timestamp reply needs revocation through the final database await.
   if (
     input.recipient?.remoteProcessing &&
@@ -67,7 +73,7 @@ async function runSelectedRecordingConversation(
     try {
       return (
         current() &&
-        (await currentRecordingProtection()) &&
+        (await (file?.protectedCurrent ?? currentRecordingProtection)()) &&
         current() &&
         (!input.holdTimestamp || witness?.current() === true)
       );
@@ -81,34 +87,14 @@ async function runSelectedRecordingConversation(
   });
   if (!(await protectedCurrent())) return failure();
   let verifyParent: (() => Promise<boolean>) | undefined;
-  const selected = await resolveConversationSelection(observer, async () => {
-    const resolved = await input.selectedAi();
-    const provider = guardSelectedRecordingProvider(
-      resolved.provider,
-      currentRecordingProtection,
-      () =>
-        current() &&
-        (!input.holdTimestamp ||
-          !isOnDeviceAppDataProvider(resolved.provider.id) ||
-          resolved.onDeviceSelectionWitness?.isCurrent() === true),
-      attachment.confirm && input.holdTimestamp
-        ? async () => {
-            if (verifyParent && !(await verifyParent())) return;
-            const latest = await input.selectedAi();
-            if (
-              !latest.provider.capabilities.toolCalling ||
-              !sameRecordingRecipient(
-                recordingSelectionRecipient(resolved),
-                recordingSelectionRecipient(latest),
-              ) ||
-              !current()
-            )
-              return;
-            return input.holdTimestamp?.();
-          }
-        : input.holdTimestamp,
-    );
-    return { ...resolved, provider, option: { ...resolved.option, provider } };
+  const selected = await resolveSelectedAttachmentProvider({
+    observer,
+    file,
+    current,
+    selectedAi: input.selectedAi,
+    holdTimestamp: input.holdTimestamp,
+    needsConfirmation: Boolean(attachment.confirm),
+    verifyParent: async () => !verifyParent || (await verifyParent()),
   });
   if (!(await protectedCurrent())) return failure();
   if (
@@ -157,12 +143,14 @@ async function runSelectedRecordingConversation(
   const tools = [
     'read' in attachment
       ? selectedMaterialTool(data, registry, attachment, protectedCurrent)
-      : createSelectedRecordingTranscriptTool(
-          data,
-          registry,
-          attachment,
-          protectedCurrent,
-        ),
+      : 'sections' in attachment
+        ? selectedLocalFileTool(registry, attachment, protectedCurrent)
+        : createSelectedRecordingTranscriptTool(
+            data,
+            registry,
+            attachment,
+            protectedCurrent,
+          ),
   ];
   const options = executionOptions({
     consentPurpose: 'record_conversation',
@@ -186,6 +174,16 @@ async function runSelectedRecordingConversation(
       previousMessages: [],
       suppressA2UIPresentation: true,
       loadCurrentEvidence: emptyConversationSnapshot,
+      ...(file
+        ? {
+            selectedFileEvidence: await selectedLocalFileEvidence(
+              registry,
+              file,
+              protectedCurrent,
+              signal,
+            ),
+          }
+        : {}),
       rag: data.rag,
       resolveLocalEvidenceIdentity: reference => registry.resolve(reference),
       ...('read' in attachment
@@ -218,23 +216,27 @@ async function runSelectedRecordingConversation(
     ),
   );
   if (!(await protectedCurrent())) return failure();
-  const finished = await finishRagConversation({
+  const finished = await finishSelectedSource(
     outcome,
-    retention,
     signal,
-    publicSearch: { status: 'unavailable' },
-    continuation: false,
-    skipPublicSearchNotice: true,
-    reportIsCurrent: protectedCurrent,
-  });
-  const archived = getArchived();
-  return finished.status === 'answer'
-    ? {
-        ...finished,
-        citations: [],
-        ...(archived ? { committedRecordingCitations: archived } : {}),
-      }
-    : finished;
+    retention,
+    protectedCurrent,
+    getArchived,
+  );
+  if (
+    file &&
+    finished.status === 'answer' &&
+    outcome.status === 'answer' &&
+    (await protectedCurrent())
+  )
+    attachLocalFileCitation({
+      outcome: finished,
+      references: outcome.citations,
+      registry,
+      file,
+      model: selected.onDeviceSelectionWitness,
+    });
+  return finished;
 }
 
 export type SelectedRecordingRunner = typeof runSelectedRecordingConversation;

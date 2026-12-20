@@ -110,7 +110,7 @@ test('a full automatic run settling in one render batch replaces the prior durab
     expect(screen.getByLabelText('캘린더, 완료')).toBeTruthy();
     expect(
       screen.getByTestId('settings-sync-category-bodyMass-status'),
-    ).toHaveProp('accessibilityLabel', expect.stringContaining('완료'));
+    ).toHaveProp('accessibilityLabel', expect.stringContaining('변경 없음'));
     expect(
       querySampleChanges.mock.calls.map(([query]) => [
         query.feature,

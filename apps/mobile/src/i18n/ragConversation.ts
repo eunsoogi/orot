@@ -51,6 +51,8 @@ export const ragConversationKo = {
   'ragConversation.possibilityUnverifiedIntake':
     '인용한 기록에서 실제 복용 여부나 시각을 확인할 수 없어 분석을 표시하지 않았어요. 복용 기록을 확인한 뒤 다시 요청해 주세요.',
   'ragConversation.possibilityBoundSymptom': '사용자가 기록한 증상: “{quote}”',
+  'ragConversation.possibilityBoundSymptomRecorded':
+    '사용자가 남긴 증상 기록 1건을 확인했어요.',
   'ragConversation.possibilityBoundMeasurement':
     '기록된 측정값: {label} {amount} {unit}',
   'ragConversation.possibilityBoundVisitNote':
@@ -65,6 +67,10 @@ export const ragConversationKo = {
     '증상의 원인이나 기록 사이의 관련성은 이 자료만으로 확인할 수 없어요.',
   'ragConversation.possibilityBoundVisit':
     '진료에서 증상이나 측정값이 달라진 때를 기록과 함께 설명해 주세요.',
+  'ragConversation.possibilitySparseSymptomQuestion':
+    '진료에서 이 증상이 언제, 어떤 상황에서 나타났는지 기록과 함께 이야기해 보세요.',
+  'ragConversation.possibilitySparseMeasurementQuestion':
+    '진료에서 이 측정값을 당시 상황과 함께 어떻게 해석하면 좋을지 물어보세요.',
   'ragConversation.possibilityAdministrativeCitation':
     '약 등록이나 예정된 복용 일정이 질병의 근거로 쓰여 분석을 표시하지 않았어요. 증상과 변화, 검사 결과나 실제 복용 기록을 기준으로 다시 요청할 수 있어요.',
   'ragConversation.possibilityClinicalClarification':
@@ -128,6 +134,7 @@ export const ragConversationKo = {
   'ragConversation.tool.sourceKind.externalMedical': '공개 의학 문헌',
   'ragConversation.archivedCitation.publicWeb': '공개 웹 출처',
   'ragConversation.sourceKind.healthRecord': '건강 기록',
+  'ragConversation.possibility.consultedSources': '분석에 참고한 출처',
   'ragConversation.sourceKind.previousAiOutput': '이전 AI 결과',
   'ragConversation.history.previousConversation': '이전 대화',
   'ragConversation.history.today': '오늘',

@@ -1,3 +1,4 @@
+import { selectReportSession } from './selectReportSession';
 import { createBoundToolSourceRoutes } from './verifiedBoundToolRead';
 import { createArchivedCitationRouting } from './archivedCitationService';
 import { inheritConversationReadOperation } from './conversationReadOperation';
@@ -73,20 +74,25 @@ export function createAiFeatureServices(
     storage: dependencies.summaryStorage,
   });
   const options = dependencies.selectedAi;
-  async function selectedAi(purpose?: 'conversation-text') {
+  async function selectedAi(
+    purpose?: Parameters<typeof resolveSelectedAiProvider>[2],
+  ) {
     return requireSelectedAi(
       await resolveSelectedAiProvider(options, undefined, purpose),
     );
   }
+  const selectedAiForReport = (
+    signal?: AbortSignal,
+    isCurrent?: () => boolean,
+    kind: 'report' | 'report-membership' = 'report',
+  ) => selectedAi({ kind, signal, isCurrent });
   async function analyze(
     summary: boolean,
     signal?: AbortSignal,
     observer?: AiWorkflowObserver,
   ) {
-    const selected = await withProviderStage(
-      'disease',
-      'selection',
-      selectedAi,
+    const selected = await withProviderStage('disease', 'selection', () =>
+      selectedAiForReport(signal),
     );
     const data = await withProviderStage('disease', 'data', privateLocalData);
     const operationSignal = signal ?? new AbortController().signal;
@@ -155,17 +161,15 @@ export function createAiFeatureServices(
     const invocation = { ...observer, signal: operationSignal };
     const resolver = (reference: Agent.EvidenceReference) =>
       registry.resolve(reference);
-    const budget = workflow.execution.budget;
     const task = summary
       ? publicSummaryTaskForProvider(selected.option, registry, {
-          budget,
+          budget: workflow.execution.budget,
           providerWindowTokens:
             selected.provider.capabilities.contextWindowTokens,
           remoteProcessing: selected.remoteProcessing,
           authorizedPublicContext: publicSearch.status === 'success',
         })
-      : diseasePublicContextTaskForBudget(budget);
-    // A new possibility run reads the period's Conversation photos as context.
+      : diseasePublicContextTaskForBudget(workflow.execution.budget);
     const run = summary
       ? diseaseRunner
       : diseaseRunnerWithConversation(diseaseRunner, selected, operationSignal);
@@ -190,6 +194,8 @@ export function createAiFeatureServices(
     loadLocalData: privateLocalData,
     selectedAi: () => selectedAi('conversation-text'),
     selectedAiForImages: selectedAi,
+    selectedAiForReport: (signal: AbortSignal) =>
+      selectedAi({ kind: 'report', signal, basePurpose: 'conversation-text' }),
     registry,
     ragRunner: dependencies.ragRunner ?? defaultRagRunner,
     createOperationRunId: dependencies.createOperationRunId,
@@ -207,7 +213,7 @@ export function createAiFeatureServices(
     overviewDailyEligibility: readCurrentDailyOverviewEligibility,
     dailyReport,
     dailyReportSources,
-    ...createHealthPatternFeatures(consent, selectedAi),
+    ...createHealthPatternFeatures(consent, selectedAiForReport),
     ...createArchivedCitationRouting(privateLocalData, coldResume),
     ...createConversationSummaryIntegration({
       consent,
@@ -216,6 +222,7 @@ export function createAiFeatureServices(
       ordinaryMemory: !dependencies.loadLocalData,
       selectedAi,
       selectText: conversationDependencies.selectedAi,
+      selectRetainedSession: selectReportSession(selectedAi),
       registry,
       sendRagMessage,
       dailyReport,

@@ -19,14 +19,14 @@ import {
   syntheticCheckupDocument,
 } from '../testSupport/syntheticCheckupDocument';
 
-const deliver = (nativeEvent: { date?: string; error?: string }) =>
-  fireEvent(
-    screen.getByTestId('date-selection-sheet-anchor', {
-      includeHiddenElements: true,
-    }),
-    'result',
-    { nativeEvent },
-  );
+const deliver = (nativeEvent: { date?: string; error?: string }) => {
+  const anchor = screen.getByTestId('date-selection-sheet-anchor', {
+    includeHiddenElements: true,
+  });
+  return fireEvent(anchor, 'result', {
+    nativeEvent: { ...nativeEvent, id: anchor.props.request.id },
+  });
+};
 
 test('unknown until the user picks a date, then saved to the document, then cleared', async () => {
   const { database, close } = createHealthEvidenceTestDatabase();

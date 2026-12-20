@@ -1,3 +1,5 @@
+import { possibilityConversationOnlyField } from './conversationReportPresentation';
+import { currentFileConversationAnswer } from './currentFileConversationTurn';
 import type { RagConversationOutcome } from './outcome';
 import { dailyReportFields } from './dailyReportSectionLayout';
 import type { ConversationSession } from './conversationSessionTypes';
@@ -5,7 +7,7 @@ import type { createConversationTurnActivity } from './conversationTurnActivity'
 import { bindLiveConversationA2UILocalDraft } from './conversationA2UILocalDraftFrames';
 import { answerUsesDeletedHealthEvidence } from './conversationHealthDeletion';
 import { restoreFailedPrompt } from './conversationFailedPrompt';
-import { getRagConversationFailureCopy } from './copy';
+import { completionNotice, getRagConversationFailureCopy } from './copy';
 import { t } from '../i18n';
 
 /** Attach a validated answer and keep each summary retry bound to its own message. */
@@ -21,6 +23,7 @@ export function conversationCompletedAnswer(input: {
     answerCreatedAt?: () => string | undefined;
   }>;
   retentionUnavailable?: boolean;
+  currentFile?: boolean;
   dailyReport?: ConversationSession['dailyReport'];
   copy: { noEvidence: string; insufficient: string };
   outcome: Exclude<
@@ -33,6 +36,16 @@ export function conversationCompletedAnswer(input: {
 }) {
   const { id, messageId, outcome, activity, find, update } = input;
   const session = find(id);
+  if (input.currentFile)
+    return update(
+      id,
+      currentFileConversationAnswer(
+        session,
+        input.userMessageId,
+        messageId,
+        outcome,
+      ),
+    );
   if (
     session.pendingMessage?.withholdHealthBody &&
     outcome.status === 'answer' &&
@@ -113,12 +126,8 @@ export function conversationCompletedAnswer(input: {
   update(id, {
     pendingMessage: null,
     // A generated report is retained on its own message, not selected for every later prompt.
-    ...(outcome.status === 'answer' &&
-    !outcome.committedAnswerMemory &&
-    !outcome.alreadySavedAnswerMemory &&
-    input.retentionUnavailable &&
-    !session.error
-      ? { error: t('ragConversation.conversation.answerSaveSourceUnavailable') }
+    ...(outcome.status === 'answer' && !session.error
+      ? completionNotice(outcome, input.retentionUnavailable)
       : {}),
     messages: [
       ...find(id).messages.map(message => {
@@ -156,6 +165,9 @@ export function conversationCompletedAnswer(input: {
         ...(outcome.status === 'answer'
           ? {
               ...dailyReportFields(outcome),
+              ...possibilityConversationOnlyField(
+                outcome.possibilityConversationOnly,
+              ),
               ...(outcome.savedCitationSourceCount
                 ? { savedCitationSourceCount: outcome.savedCitationSourceCount }
                 : {}),

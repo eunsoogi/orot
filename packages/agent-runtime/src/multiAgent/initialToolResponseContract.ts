@@ -15,6 +15,12 @@ export interface StreamedEvidenceLookup {
     /** Only the reads actually offered after scope and budget checks. */
     readonly toolNames?: readonly string[];
   }): readonly LanguageModelMessage[];
+  /** Only versioned tasks may separate their already validated history from the current turn.
+   * History is a list of blocks in append order: a new turn only adds blocks at its end. */
+  splitConversationTurn?(content: string): {
+    readonly history?: readonly string[];
+    readonly turn: string;
+  };
 }
 
 /** Optional provisional reply policy, separate from grounded final-result validation. */

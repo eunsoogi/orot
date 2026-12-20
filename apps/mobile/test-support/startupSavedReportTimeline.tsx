@@ -70,6 +70,7 @@ export async function recordStartupTimeline(scenario: StartupTimelineScenario) {
     ...(snapshot.widgets ? { widgets: snapshot.widgets } : {}),
     metrics: snapshot.chart.metrics,
     quantityTruncated: snapshot.chart.quantityTruncated,
+    workoutRead: { status: 'reading' as const },
     state: 'ready',
     retry: jest.fn(),
     save: jest.fn(),

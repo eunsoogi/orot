@@ -1,3 +1,4 @@
+import { reportOrdinaryPhoneGeometry } from '../../../test-support/reportOrdinaryPhoneGeometry';
 import {
   act,
   fireEvent,
@@ -81,6 +82,7 @@ test('compact saved medical detail retains the actual pushed screen native Back'
     const title = await screen.findByTestId('medical-document-source-title');
     expect(title).toHaveTextContent(source.title);
     expect(controller.getSnapshot().routes).toHaveLength(2);
+    await reportOrdinaryPhoneGeometry();
     expect(screen.queryByTestId('navigation-back')).toBeNull();
     expect(screen.queryByTestId('medical-document-source-back')).toBeNull();
     let native = title;

@@ -1,15 +1,9 @@
 import {
-  HEALTH_PATTERN_CATALOG,
   healthPatternPlanById,
   type HealthPatternMetric,
   type HealthPatternPlan,
 } from '../../healthEvidence/healthContext/healthPatternCatalog';
-import {
-  healthPatternQuestionCategory,
-  minimumQuestionCategories,
-  selectHealthPatternQuestions,
-} from '../../healthEvidence/healthContext/healthPatternQuestionSelection';
-import { weekdayWeekendGroup } from '../../healthEvidence/healthContext/healthPatternWeekdayWeekend';
+import { selectHealthPatternQuestions } from '../../healthEvidence/healthContext/healthPatternQuestionSelection';
 import type { PreparedHealthPatternQuestion } from './healthPatternScreenTypes';
 import { supportsSelectedHealthPatternPlan } from '../../aiFeatures/integration/selectedPatternQuantityReader';
 import {
@@ -79,38 +73,14 @@ export function prepareHealthPatternQuestion(
   return [Object.freeze({ plan, question })];
 }
 
-/** Only a successfully admitted period may offer these display-only questions.
- * They never join the evidence summary, model input or selected comparison. */
+/** A selectable question must come from the sealed evidence-ranked menu. */
 export function prepareOverviewHealthPatternQuestions(
   eligible: readonly SuggestedHealthPatternPlan[],
-) {
-  const preferred = selectHealthPatternQuestions(
+): readonly PreparedHealthPatternQuestion[] {
+  return selectHealthPatternQuestions(
     eligible.filter(plan => {
       const canonical = healthPatternPlanById(plan.id);
       return !!canonical && supportsSelectedHealthPatternPlan(canonical);
     }),
-  );
-  const questions: PreparedHealthPatternQuestion[] = preferred.flatMap(
-    prepareHealthPatternQuestion,
-  );
-  const seen = new Set(preferred.map(healthPatternQuestionCategory));
-  for (const plan of HEALTH_PATTERN_CATALOG) {
-    if (questions.length >= minimumQuestionCategories) break;
-    if (
-      plan.group !== weekdayWeekendGroup ||
-      !supportsSelectedHealthPatternPlan(plan)
-    )
-      continue;
-    const category = healthPatternQuestionCategory(plan);
-    if (seen.has(category)) continue;
-    seen.add(category);
-    questions.push(
-      Object.freeze({
-        plan,
-        question: healthPatternQuestion(plan),
-        insufficientData: true,
-      }),
-    );
-  }
-  return questions;
+  ).flatMap(prepareHealthPatternQuestion);
 }

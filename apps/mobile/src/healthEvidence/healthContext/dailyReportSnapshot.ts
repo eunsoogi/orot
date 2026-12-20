@@ -2,6 +2,10 @@ import { emptyDailyActivityCoverage } from './dailyReportActivityCoverage';
 import { readDailyReportHistory } from './dailyReportHistory';
 import { readDailyReportMedicationContext } from './dailyReportMedicationContext';
 import { readDailyReportImports } from './dailyReportImports';
+import {
+  recordDailyDocumentOmission,
+  type OmittedDailyDocumentRead,
+} from './dailyReportDocumentInventory';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import {
   finishDailyReportSnapshot,
@@ -15,6 +19,7 @@ import {
 import { readHealthContextGeneration } from './generation';
 import { dailyReportGenerationPreparation } from './dailyReportGenerationPreparation';
 import { readDailyReportPrimarySources } from './dailyReportPrimarySources';
+import { classifyDailyParentSources } from './dailyReportParentSources';
 import { ownedTransactionReadEpoch } from '../../storage/guardedRecordTransaction';
 import { independentReadMutation } from '../../storage/protectedReadEpoch';
 import {
@@ -29,6 +34,7 @@ export async function readDailyReportSnapshot(
   scope: EvidenceCandidateScope,
   signal?: AbortSignal,
   withinSave?: SqlExecutor,
+  reproveOmission?: OmittedDailyDocumentRead,
 ) {
   validateDailyReportCalendarWindow(calendar);
   if (scope.timeRange)
@@ -47,6 +53,9 @@ export async function readDailyReportSnapshot(
       signal,
     );
     const { values, coverage } = primary;
+    const independentEvidence = values.some(
+      ({ record }) => record.provenance.sourceRecordIds.length === 0,
+    );
     revisions.push(...primary.revisions);
     // Supporting identity records retain their original times and own deletion lineage.
     const medications = await readDailyReportMedicationContext(
@@ -77,7 +86,11 @@ export async function readDailyReportSnapshot(
       values.push(item.value);
       item.doses.forEach(id => linkedDoses.add(id));
     }
-    const imports = await readDailyReportImports(tx, calendar, scope);
+    const imports = await readDailyReportImports(tx, calendar, scope, {
+      independentEvidence,
+      signal,
+      reproveOmission,
+    });
     revisions.push(...imports.revisions);
     values.push(...imports.values);
     coverage.push(...imports.coverage);
@@ -116,9 +129,45 @@ export async function readDailyReportSnapshot(
       signal,
     );
     coverage.push(...history.coverage);
+    // Resolve only identities already present in the admitted evidence. No
+    // document payload is fetched to attribute an out-of-window parent.
+    const rows = [
+      ...values,
+      ...history.baselineValues,
+      ...history.behaviorValues,
+    ];
+    const present = new Set(rows.map(row => row.record.id));
+    const missingParents = rows.flatMap(row => [
+      ...row.record.provenance.sourceRecordIds.filter(id => !present.has(id)),
+      ...(row.kind === 'transcript_segment'
+        ? [row.record.recordingSourceId]
+        : []),
+    ]);
+    const parents = await classifyDailyParentSources(
+      tx,
+      missingParents,
+      signal,
+    ).catch(error => {
+      if (signal?.aborted) throw error;
+      // Unknown parents are not eligible for external use. Local evidence
+      // and independently rooted rows do not require this optional proof.
+      return [];
+    });
     output = {
       baselineValues: history.baselineValues,
       behaviorValues: history.behaviorValues,
+      ...(parents.length
+        ? {
+            recipientProvenance: {
+              opaqueParentIds: parents.flatMap(([id, kind]) =>
+                kind === 'opaque' ? [id] : [],
+              ),
+              audioParentIds: parents.flatMap(([id, kind]) =>
+                kind === 'audio' ? [id] : [],
+              ),
+            },
+          }
+        : {}),
       values,
       lineage: history.lineage,
       sourceSnapshot: {
@@ -174,5 +223,7 @@ export async function readDailyReportSnapshot(
   }
   if (!output || signal?.aborted)
     throw new Error('Daily report snapshot cancelled.');
-  return finishDailyReportSnapshot(output, revisions, signal);
+  return recordDailyDocumentOmission(
+    await finishDailyReportSnapshot(output, revisions, signal),
+  );
 }

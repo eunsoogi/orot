@@ -3,6 +3,7 @@ import type { AppointmentRepository } from '@orot/storage';
 import { AppButton } from '../layout/AppButton';
 import { AppText as Text } from '../layout/AppText';
 import { PageHeading } from '../layout/PageHeading';
+import { NavigationPinnedRouteHeading } from '../navigation/NavigationRegisteredRouteHeading';
 import { pageHeadingStyles } from '../layout/pageHeadingPresentation';
 import { t } from '../i18n';
 import { appColors } from '../layout/appColors';
@@ -76,9 +77,13 @@ export function ScheduleRoute({
   return (
     <View style={styles.container}>
       <ScheduleUnavailableGuard />
-      <PageHeading testID="schedule-fallback-title">
-        {t('schedule.title')}
-      </PageHeading>
+      <NavigationPinnedRouteHeading
+        topGutter={pageHeadingStyles.inset.paddingTop}
+      >
+        <PageHeading testID="schedule-fallback-title">
+          {t('schedule.title')}
+        </PageHeading>
+      </NavigationPinnedRouteHeading>
       <Text style={styles.message}>
         {appointmentState === 'loading'
           ? t('appointments.opening')

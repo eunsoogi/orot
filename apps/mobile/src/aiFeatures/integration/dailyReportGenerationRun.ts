@@ -9,7 +9,6 @@ import * as reportData from './dailyReportDataDiagnostics';
 import type { prepareReportCalendar } from './dailyReportSystemCalendar';
 import { createDailyReportContext } from '../../healthEvidence/healthContext/dailyReportContext';
 import type { DailyReportCalendarResult } from '../../healthEvidence/healthContext/dailyReportWindow';
-import { providerDiagnostic } from '../../providers/diagnostics';
 import { validateDailyReportCompletion } from '../../storage/dailyReportValidation';
 import {
   dailyReportPublicationContext,
@@ -18,7 +17,10 @@ import {
 } from './dailyReportResult';
 import { settleCalendarAfterSave } from './dailyReportCalendarSettle';
 import { afterSave } from './dailyReportSupplement';
-import { reportFailureOutcome as failureOutcome } from './dailyReportFailureDiagnostics';
+import {
+  reportDailyModelDiagnostic,
+  reportDailyWorkflowFailure,
+} from './dailyReportFailureDiagnostics';
 import type {
   DailyReportFailureCode,
   DailyReportRunInput,
@@ -40,41 +42,39 @@ export async function generateDailyReportWithCalendar(
     ),
 ) {
   const fail = (code: DailyReportFailureCode) => {
-    if (!input.deadlineContext.timedOut)
-      providerDiagnostic('daily_report', 'workflow', failureOutcome(code));
+    if (!input.deadlineContext.timedOut) reportDailyWorkflowFailure(code);
     return { status: 'failed' as const, code };
   };
-
-  // Calendar preparation and any overlapping selection are still owned by
-  // generateDailyReport. Consume its promises once, including warm resumption.
+  // Reuse owned Calendar and selection promises, including after warm resume.
+  const factsScope = { input, request, calendar, external };
   const prepare = async () => {
     let selected = await providerSelection();
     if (request.signal.aborted || selected.status === 'cancelled')
       return fail('cancelled');
-    if (selected.status !== 'ready') return fail('provider_unavailable');
+    if (selected.status !== 'ready') return fail(selected.code);
+    const preparedSelection = selected;
     let snapshot: Awaited<ReturnType<typeof readInitial>>;
     let prepared: Awaited<ReturnType<typeof prepareDailyReportFacts>>;
     input.deadlineContext.stage = 'source_read';
-    providerDiagnostic('daily_report', 'data', 'started');
+    reportDailyModelDiagnostic('data', 'started');
     try {
       snapshot = await readInitial(selected);
       const facts = input.conversationSupplement?.facts;
       if (!snapshot.values.length && !facts?.length) {
-        providerDiagnostic('daily_report', 'data', 'unavailable');
+        reportDailyModelDiagnostic('data', 'unavailable');
         return fail('source_unavailable');
       }
       prepared = await reportData.observeDailyReportData(
         'daily_report_data_projection',
         request.signal,
-        () =>
-          prepareDailyReportFacts(input, request, calendar, snapshot, external),
+        () => prepareDailyReportFacts(factsScope, snapshot, preparedSelection),
       );
     } catch {
       if (request.signal.aborted) return fail('cancelled');
-      providerDiagnostic('daily_report', 'data', 'failed');
+      reportDailyModelDiagnostic('data', 'failed');
       return fail('source_read_failed');
     }
-    providerDiagnostic('daily_report', 'data', 'completed');
+    reportDailyModelDiagnostic('data', 'completed');
     input.deadlineContext.stage = 'workflow';
     const original = createDailyReportContext(
       calendar.context,
@@ -146,7 +146,7 @@ export async function generateDailyReportWithCalendar(
       // Keep the dispatched proof; the atomic save still checks retained
       // records, epochs, Calendar, cancellation and the current owner.
       const latest = await reportData
-        .postProviderProof(request.signal, refresh.inspect)
+        .postProviderProof(request.signal, refresh.inspectAfterDispatch)
         .catch(() => ({
           status: request.signal.aborted
             ? ('retired' as const)
@@ -189,20 +189,20 @@ export async function generateDailyReportWithCalendar(
     );
     const result = { status: 'completed' as const, report };
     input.deadlineContext.stage = 'validation';
-    providerDiagnostic('daily_report', 'validation', 'started');
+    reportDailyModelDiagnostic('validation', 'started');
     const checked = validateDailyReportCompletion(
       context,
       result,
       'publication',
     );
     if (!checked) {
-      providerDiagnostic('daily_report', 'validation', 'invalid_output');
+      reportDailyModelDiagnostic('validation', 'invalid_output');
       return fail('malformed_output');
     }
-    providerDiagnostic('daily_report', 'validation', 'completed');
+    reportDailyModelDiagnostic('validation', 'completed');
     if (request.signal.aborted) return fail('cancelled');
     input.deadlineContext.stage = 'save';
-    providerDiagnostic('daily_report', 'persistence', 'started');
+    reportDailyModelDiagnostic('persistence', 'started');
     const { mode, signal } = request;
     const candidate = {
       runId,
@@ -237,8 +237,8 @@ export async function generateDailyReportWithCalendar(
     );
     if (settled) return fail(settled);
     if (!saved.publicationCurrent()) return fail('cancelled');
-    providerDiagnostic('daily_report', 'persistence', 'completed');
-    providerDiagnostic('daily_report', 'workflow', 'result');
+    reportDailyModelDiagnostic('persistence', 'completed');
+    reportDailyModelDiagnostic('workflow', 'result');
     return dailyReportLiveCommit(candidate.result, runId, saved);
   };
   return runDailyReportWorkflow<

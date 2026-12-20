@@ -22,7 +22,10 @@ import type { AiFeatureLocalData } from '../localData';
 import { createSummaryArtifactDiscovery } from '../summaryArtifactDiscovery';
 import { createSymptomSummaryStorage } from '../../../storage/symptomSummaryStorage';
 import { savedDaily } from '../testSupport/dailyPhotoSaveFixture';
-import { dailyReportPresentation } from '../conversationDailyReportText';
+import {
+  conversationDailyReportText,
+  dailyReportPresentation,
+} from '../conversationDailyReportText';
 import { DailyReportSavedSection } from '../DailyReportSavedSection';
 import { calendarTestObservation } from '../testSupport/dailyReportCalendarTestFixture';
 
@@ -125,10 +128,9 @@ test('a legacy Daily photo line stays as written and does not become a source li
   }
 });
 
-/** QA 67a1a6cd: a focused saved report kept only lines with a focus, so the
- * photo, meal and omission lines vanished from the saved screen and the
- * Overview. They stay visible as saved, with no source button of their own. */
-test('the saved screen and the Overview keep the photo, meal and omission lines', async () => {
+/** A focused report keeps the photo and omission notice. Meal sources stay
+ * available, but the body displays the app-owned nutrition finding, not a menu log. */
+test('the saved screen and Overview show the photo, local nutrition and omission notice', async () => {
   const run = await savedDaily('손등의 붉은 반점', undefined, {
     meal: true,
     missingPhoto: true,
@@ -146,10 +148,19 @@ test('the saved screen and the Overview keep the photo, meal and omission lines'
       )
       .map(claim => claim.text);
     expect(lines).toEqual([
+      expect.stringMatching(/오늘 기록한 식단.*열량 300 kcal/),
       expect.stringMatching(/^대화 사진 · 첨부일 2035-01-01.*손등의 붉은 반점/),
-      expect.stringMatching(/김치찌개/),
       expect.stringMatching(/^사진 1장/),
     ]);
+    const meal = saved.report.observations.find(claim =>
+      claim.sourceReferences.some(ref => ref.source === 'meal'),
+    );
+    expect(meal?.text).toContain('김치찌개');
+    expect(
+      saved.report.supportedContext.find(claim => claim.text === lines[0])
+        ?.sourceReferences,
+    ).toEqual(meal?.sourceReferences);
+    expect(conversationDailyReportText(saved)).not.toMatch(/김치찌개|300 kcal/);
     const view = await render(
       <DailyReportSavedSection
         saved={saved}
@@ -164,6 +175,8 @@ test('the saved screen and the Overview keep the photo, meal and omission lines'
       expect(savedScreen).toContain(JSON.stringify(line).slice(1, -1));
       expect(overview).toContain(JSON.stringify(line).slice(1, -1));
     }
+    for (const body of [savedScreen, overview])
+      expect(body).not.toContain('김치찌개');
     await view.unmount();
   } finally {
     run.f.close();

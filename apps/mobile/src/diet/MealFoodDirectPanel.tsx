@@ -16,6 +16,7 @@ import {
   MealEntryNameField,
   MealEntryNutrientFields,
 } from './MealEntryNutritionFields';
+import { MealFoodSnapshotNutritionFields } from './MealFoodSnapshotNutritionFields';
 import { mealFoodStyles } from './mealFoodStyles';
 import {
   initialSavedFoodBasis,
@@ -31,6 +32,7 @@ const grams = MEAL_NUTRIENT_KEYS.filter(
 export function MealFoodDirectPanel({
   name,
   original,
+  nestedNutrition,
   id,
   saving,
   onSave,
@@ -38,14 +40,19 @@ export function MealFoodDirectPanel({
 }: {
   name: string;
   original?: CustomFood;
+  nestedNutrition?: boolean;
   id: string;
   saving: boolean;
-  onSave(food: CustomFood): void | Promise<unknown>;
+  onSave(
+    food: CustomFood,
+    enteredBasisAmount: boolean,
+  ): false | void | Promise<unknown>;
   onRemove?(): void | Promise<unknown>;
 }) {
   const [fields, setFields] = useState(() => ({
     name,
     ...initialSavedFoodBasis(original),
+    enteredBasisAmount: false,
     nutrients: Object.fromEntries(
       MEAL_NUTRIENT_KEYS.map(key => [
         key,
@@ -54,6 +61,7 @@ export function MealFoodDirectPanel({
     ),
   }));
   const [attempted, setAttempted] = useState(false);
+  const [declined, setDeclined] = useState<typeof fields>();
   const basis = resolveSavedFoodBasis(fields, original);
   const value = savedFoodEntry(
     fields,
@@ -66,7 +74,13 @@ export function MealFoodDirectPanel({
   const removeLabel = t('diet.food.removeCustom');
   const save = () => {
     setAttempted(true);
-    if (value) return onSave(value.food);
+    if (!value) return;
+    const result = onSave(value.food, fields.enteredBasisAmount);
+    if (result === false) {
+      setDeclined(fields);
+      return;
+    }
+    return result;
   };
   const hosted = useNavigationRouteActions([
     {
@@ -100,6 +114,20 @@ export function MealFoodDirectPanel({
       nutrients: { ...previous.nutrients, [key]: text },
     }));
   }
+  const warnings = (
+    <>
+      {value?.inconsistent ? (
+        <AppText style={mealFoodStyles.secondary}>
+          {t('diet.food.verifyValues')}
+        </AppText>
+      ) : null}
+      {(!value || declined === fields) && attempted ? (
+        <AppText accessibilityRole="alert" style={mealFoodStyles.error}>
+          {t('diet.food.invalid')}
+        </AppText>
+      ) : null}
+    </>
+  );
   return (
     <View style={styles.form} testID="diet-food-nutrition-form">
       <MealEntryNameField
@@ -107,56 +135,79 @@ export function MealFoodDirectPanel({
         disabled={saving}
         onChange={next => setFields(previous => ({ ...previous, name: next }))}
       />
-      <View style={styles.group}>
-        <MealEntryBasisField
+      {nestedNutrition ? (
+        <MealFoodSnapshotNutritionFields
           quantity={fields.quantity}
           unit={fields.unit}
+          nutrients={fields.nutrients}
           disabled={saving}
           changeQuantity={quantity =>
-            setFields(previous => ({ ...previous, quantity }))
+            setFields(previous => ({
+              ...previous,
+              quantity,
+              enteredBasisAmount: true,
+            }))
           }
-          changeUnit={unit => setFields(previous => ({ ...previous, unit }))}
-          testID="diet-food-nutrition-basis"
-        />
-        {basis ? (
-          <AppText
-            style={mealFoodStyles.secondary}
-            testID="diet-food-nutrition-basis-label"
-          >
-            {basis.label}
-          </AppText>
-        ) : null}
-      </View>
-      <View style={styles.group}>
-        <AppText accessibilityRole="header" style={appTypography.headline}>
-          {t('diet.food.optionalNutrition')}
-        </AppText>
-        <AppText style={mealFoodStyles.secondary}>
-          {t('diet.food.nutritionBasisHint')}
-        </AppText>
-        <MealEntryNutrientFields
-          keys={measuredSummaries}
-          values={fields.nutrients}
-          disabled={saving}
-          onChange={changeNutrient}
-        />
-        <MealEntryNutrientFields
-          keys={grams}
-          values={fields.nutrients}
-          disabled={saving}
-          onChange={changeNutrient}
-        />
-        {value?.inconsistent ? (
-          <AppText style={mealFoodStyles.secondary}>
-            {t('diet.food.verifyValues')}
-          </AppText>
-        ) : null}
-        {!value && attempted ? (
-          <AppText accessibilityRole="alert" style={mealFoodStyles.error}>
-            {t('diet.food.invalid')}
-          </AppText>
-        ) : null}
-      </View>
+          // The prefilled number still belonged to its former dimension.
+          changeUnit={unit =>
+            setFields(previous => ({
+              ...previous,
+              unit,
+              enteredBasisAmount:
+                previous.unit === unit && previous.enteredBasisAmount,
+            }))
+          }
+          changeNutrient={changeNutrient}
+        >
+          {warnings}
+        </MealFoodSnapshotNutritionFields>
+      ) : (
+        <>
+          <View style={styles.group}>
+            <MealEntryBasisField
+              quantity={fields.quantity}
+              unit={fields.unit}
+              disabled={saving}
+              changeQuantity={quantity =>
+                setFields(previous => ({ ...previous, quantity }))
+              }
+              changeUnit={unit =>
+                setFields(previous => ({ ...previous, unit }))
+              }
+              testID="diet-food-nutrition-basis"
+            />
+            {basis ? (
+              <AppText
+                style={mealFoodStyles.secondary}
+                testID="diet-food-nutrition-basis-label"
+              >
+                {basis.label}
+              </AppText>
+            ) : null}
+          </View>
+          <View style={styles.group}>
+            <AppText accessibilityRole="header" style={appTypography.headline}>
+              {t('diet.food.optionalNutrition')}
+            </AppText>
+            <AppText style={mealFoodStyles.secondary}>
+              {t('diet.food.nutritionBasisHint')}
+            </AppText>
+            <MealEntryNutrientFields
+              keys={measuredSummaries}
+              values={fields.nutrients}
+              disabled={saving}
+              onChange={changeNutrient}
+            />
+            <MealEntryNutrientFields
+              keys={grams}
+              values={fields.nutrients}
+              disabled={saving}
+              onChange={changeNutrient}
+            />
+            {warnings}
+          </View>
+        </>
+      )}
       {!hosted ? (
         <View style={styles.actions}>
           {onRemove ? (

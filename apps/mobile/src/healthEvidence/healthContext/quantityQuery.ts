@@ -30,6 +30,10 @@ import type {
  * whose stored totals are proven equal for this request replace only their own
  * raw daily rows; every other day is still calculated from raw rows here.
  */
+// A complete raw quantity read does not cap sensor series. Consumers that
+// compare other local reports can share this exact no-limit invariant.
+export const rawHealthQuantityTruncated = false as const;
+
 export async function readHealthQuantityContext(
   executor: SqlExecutor,
   days: readonly HealthContextDay[],
@@ -184,6 +188,6 @@ export async function readHealthQuantityContext(
   }
   return {
     series: [...series.values()],
-    truncated: false,
+    truncated: rawHealthQuantityTruncated,
   };
 }

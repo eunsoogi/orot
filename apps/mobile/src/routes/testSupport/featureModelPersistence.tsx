@@ -94,6 +94,7 @@ export function mockFeatureVoiceCatalog() {
       ({
         url: 'https://api.openai.com/v1/models',
         ok: true,
+        status: 200,
         json: async () => ({ data: ids.map(id => ({ id })) }),
       }) as Response,
   );

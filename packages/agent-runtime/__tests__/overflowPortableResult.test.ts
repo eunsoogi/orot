@@ -26,13 +26,13 @@ const budget = { contextProfile: 'analysis_8k' };
 const state = { budget, phase: 'revised_response', toolCalls: 2 } as WorkflowState;
 const input = {} as TaskResponderInput;
 
-function fixture() {
+function fixture(contextWindowTokens: number | null = 8192) {
   const validateResult = jest.fn();
   const instructions = jest.fn(() => 'Same original result contract, shorter guidance.');
   const context = {
     options: {
       task: { overflowPortableResultInstructions: instructions, validateResult },
-      provider: { capabilities: {} },
+      provider: { capabilities: contextWindowTokens === null ? {} : { contextWindowTokens } },
       execution: { budget, remoteProcessing: true },
     },
     signal: new AbortController().signal,
@@ -84,3 +84,16 @@ test('keeps oversized and nonmatching states on the original path', async () => 
   ).toBeUndefined();
   expect(buildTaskRequest).toHaveBeenCalledTimes(1);
 });
+
+test.each([null, 32000])(
+  'does not compact an exact remote request only because it exceeds the local window (%s)',
+  async (window) => {
+    const run = fixture(window);
+    expect(fitsAnalysisContext(run.offered)).toBe(false);
+    expect(
+      await buildOverflowPortableResult(run.context, state, run.offered, input),
+    ).toBeUndefined();
+    expect(run.instructions).not.toHaveBeenCalled();
+    expect(buildTaskRequest).not.toHaveBeenCalled();
+  },
+);

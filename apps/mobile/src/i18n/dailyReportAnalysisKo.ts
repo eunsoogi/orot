@@ -14,6 +14,10 @@ export const dailyReportAnalysisKo = {
   'dailyReport.link.memorySource': '이전 결과에 연결된 기억',
   'dailyReport.interpretation.heartDuringWorkout':
     '심박을 측정한 시각({point})은 기록된 운동 구간({start}–{end})에 들어 있어요.',
+  'dailyReport.meal.loggedNutrition':
+    '오늘 기록한 식단에서 확인된 합계는 {listed}이에요.',
+  'dailyReport.meal.majorContribution':
+    '이 중 {nutrient} {amount}은 {slot} 기록에서 왔어요.',
   'dailyReport.focus.takeaway': '오늘의 핵심',
   'dailyReport.focus.change': '먼저 살펴볼 신호',
   'dailyReport.focus.similar': '평소와 비슷한 점',

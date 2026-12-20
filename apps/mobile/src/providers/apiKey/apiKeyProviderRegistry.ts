@@ -18,12 +18,17 @@ const sharedCapabilities: LanguageModelCapabilities = {
   structuredOutputStreaming: false,
   orderedStructuredStream: true,
   toolCalling: true,
+  orderedConversationPrefix: true,
+  toolChoiceNone: true,
   requestControls: ['maxOutputTokens', 'temperature'],
+  providerDefaultReportOutput: true,
 };
 
 /** Anthropic API version 2026-10-21 rejects `temperature` on every model. */
 const anthropicCapabilities: LanguageModelCapabilities = {
   ...sharedCapabilities,
+  providerDefaultReportOutput: 'declared-maximum',
+  providerReportInputWindow: 'catalog-input',
   requestControls: ['maxOutputTokens'],
 };
 
@@ -33,7 +38,7 @@ const anthropicCapabilities: LanguageModelCapabilities = {
 export const apiKeyProviders: readonly ApiKeyProviderDescriptor[] = [
   {
     id: 'anthropic-api',
-    displayName: 'Claude API',
+    displayName: 'Anthropic API',
     recipient: 'Anthropic Claude API',
     keychainService: 'com.orot.mobile.api-key.anthropic.v1',
     subscriptionProduct: 'Claude',
@@ -60,7 +65,7 @@ export const apiKeyProviders: readonly ApiKeyProviderDescriptor[] = [
   },
   {
     id: 'gemini-api',
-    displayName: 'Gemini API',
+    displayName: 'Google Cloud API',
     recipient: 'Google Gemini API',
     keychainService: 'com.orot.mobile.api-key.gemini.v1',
     subscriptionProduct: 'Gemini',
@@ -93,6 +98,14 @@ export function apiKeyProviderDescriptor(
   providerId: string,
 ): ApiKeyProviderDescriptor | undefined {
   return apiKeyProviders.find(descriptor => descriptor.id === providerId);
+}
+
+/** Present the registry name without changing the recipient bound to a grant. */
+export function apiKeyRecipientDisplayName(recipient: string): string {
+  return (
+    apiKeyProviders.find(provider => provider.recipient === recipient)
+      ?.displayName ?? recipient
+  );
 }
 
 /** Whether a selected provider may serve an app feature. Providers outside this

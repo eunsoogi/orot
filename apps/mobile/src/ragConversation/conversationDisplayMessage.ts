@@ -15,6 +15,8 @@ export interface DisplayMessage extends RagConversationMessage {
   readonly committedPossibilityCreatedAt?: string;
   readonly committedOverviewPossibilityCreatedAt?: string;
   readonly savedPossibilityNarrative?: true;
+  /** The owned completed typed request retained dialogue, not a generated report. */
+  readonly possibilityConversationOnly?: true;
   /** App-owned terminal clarification and its question are for display only. */
   readonly localClarification?: true;
   /** A retained photo reply is prose, never an actionable report or image. */
@@ -40,6 +42,7 @@ export interface DisplayMessage extends RagConversationMessage {
   readonly historyUnavailable?: true;
   readonly delivery?: import('./conversationMessageDelivery').ConversationMessageDelivery;
   readonly deliveryPending?: boolean;
+  readonly localFilePrompt?: true;
   /** Render-only quick-choice queue state; never a receipt or stored turn. */
   readonly localChoicePending?: true;
   readonly steeringInstructions?: readonly import('../storage/conversationSteeringStorage').StoredSteeringInstruction[];

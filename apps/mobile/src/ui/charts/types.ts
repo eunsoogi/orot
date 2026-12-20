@@ -19,6 +19,8 @@ export type ChartPoint = {
   /** ISO instant for lines, or a local calendar-day identity for bars. */
   x: string;
   value: number | null;
+  /** A measured fraction only for readouts when established plot resolution rounds it to zero. */
+  readingValue?: number;
   source: string;
   /** If present, value is the mean of these same sampled extrema. */
   range?: ChartRange;

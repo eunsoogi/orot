@@ -1,3 +1,4 @@
+import type { MealNutritionTotals } from '@orot/domain';
 import type { OutboundProcessingRequest } from '@orot/agent-runtime';
 import {
   countMealsInPeriod,
@@ -28,6 +29,9 @@ type MealEvidence = {
     readonly id: string;
     readonly label: string;
     readonly occurredAt: string;
+    readonly slot?: string;
+    readonly localNutrition?: MealNutritionTotals;
+    readonly localDates?: PeriodMeal['localDates'];
   }[];
   readonly omittedCount: number;
   readonly exclusion?: string;
@@ -46,6 +50,8 @@ export async function prepareMealRecordReader(input: {
   readonly scope: MealScope;
   readonly services: SettingsConsentReadServices;
   readonly signal: AbortSignal;
+  /** Daily-only; local totals never enter `modelFacts` or the external grant. */
+  readonly projectLocalNutrition?: true;
 }) {
   const { scope, services, signal } = input;
   const owner = analysisInputOwner(input.selected);
@@ -98,11 +104,14 @@ export async function prepareMealRecordReader(input: {
     !remoteProcessing || grant?.permissions.includes(permission) === true;
   const read = async (
     tx: SqlExecutor,
-    period: LocalQueryWindow,
+    period: LocalQueryWindow & { readonly knownAt?: string },
   ): Promise<MealEvidence | undefined> => {
     if (!matches()) return undefined;
+    const includeNutrition =
+      input.projectLocalNutrition === true && scope.purpose === 'daily_report';
+    const query = includeNutrition ? period : { ...period, knownAt: undefined };
     if (!permitted) {
-      const count = await countMealsInPeriod(tx, period);
+      const count = await countMealsInPeriod(tx, query);
       if (!matches()) return undefined;
       return {
         modelFacts: [],
@@ -114,10 +123,14 @@ export async function prepareMealRecordReader(input: {
       };
     }
     if (!isCurrent()) return undefined;
-    const { records, omittedCount } = await readMealPeriod(tx, period);
+    const { records, omittedCount } = await readMealPeriod(
+      tx,
+      query,
+      includeNutrition,
+    );
     if (!isCurrent()) return undefined;
     const modelFacts: MealFact[] = [];
-    const sources: { id: string; label: string; occurredAt: string }[] = [];
+    const sources: MealEvidence['sources'][number][] = [];
     for (const meal of records) {
       // A manual correction survives a failed or interrupted recognition retry.
       if (!meal.menuNames.length) continue;
@@ -127,6 +140,11 @@ export async function prepareMealRecordReader(input: {
         id: meal.id,
         label: t('evidenceSource.meal', fact),
         occurredAt: meal.occurredAt,
+        ...(meal.localDates && { localDates: meal.localDates }),
+        ...(meal.nutrition && {
+          slot: fact.slot,
+          localNutrition: meal.nutrition,
+        }),
       });
     }
     return {
@@ -150,7 +168,12 @@ export async function prepareMealRecordReader(input: {
 }
 
 /** Time, slot and recorded menu names of one meal, in its own offset. */
-export function mealModelFact(meal: PeriodMeal): MealFact {
+export function mealModelFact(
+  meal: Pick<
+    PeriodMeal,
+    'occurredAt' | 'utcOffsetMinutes' | 'slot' | 'menuNames'
+  >,
+): MealFact {
   return {
     time: formatMealTimestamp(meal.occurredAt, meal.utcOffsetMinutes),
     slot: slotLabel(meal.slot),

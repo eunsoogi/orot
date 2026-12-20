@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 
 /// Presents the user-selected file picker and returns only locally extracted text and provenance.
 @objc(MedicalDocumentImportModule)
-public final class MedicalDocumentImportModule: NSObject, UIDocumentPickerDelegate {
+public final class MedicalDocumentImportModule: NSObject, UIDocumentPickerDelegate, UIAdaptivePresentationControllerDelegate {
     private let fileStore = MedicalDocumentFileStore()
     private let photoPicker = MedicalDocumentPhotoPicker()
     private var pendingPicker: UIDocumentPickerViewController?
@@ -26,7 +26,7 @@ public final class MedicalDocumentImportModule: NSObject, UIDocumentPickerDelega
                 reject("IMPORT_FAILED", "A document selection is already active.", nil)
                 return
             }
-            guard let presenter = Self.activePresenter() else {
+            guard let anchor = WindowPresentationAnchor.resolve() else {
                 reject("IMPORT_FAILED", "The document picker is unavailable.", nil)
                 return
             }
@@ -46,14 +46,12 @@ public final class MedicalDocumentImportModule: NSObject, UIDocumentPickerDelega
             picker.delegate = self
             pendingPicker = picker
             pendingPromise = (resolve, reject)
-            presenter.present(picker, animated: true) {
-                guard picker.presentingViewController === presenter else {
-                    // The request rejects below; finishPicker only clears the active picker state here.
-                    _ = self.finishPicker()
-                    reject("IMPORT_FAILED", "The document picker could not be presented.", nil)
-                    return
-                }
+            anchor.present(picker) { [weak self] presented in
+                guard !presented, let promise = self?.finishPicker(picker) else { return }
+                anchor.dismissRejectedMedicalDocumentPicker(picker)
+                promise.reject("IMPORT_FAILED", "The document picker could not be presented.", nil)
             }
+            picker.presentationController?.delegate = self
         }
     }
 
@@ -65,12 +63,12 @@ public final class MedicalDocumentImportModule: NSObject, UIDocumentPickerDelega
     func pickPhoto(_ mode: MedicalDocumentPhotoPicker.Mode, resolve: @escaping RCTPromiseResolveBlock, reject: @escaping RCTPromiseRejectBlock) {
         DispatchQueue.main.async {
             guard self.pendingPromise == nil, !self.photoPicker.isActive,
-                  let presenter = Self.activePresenter()
+                  let anchor = WindowPresentationAnchor.resolve()
             else {
                 reject("IMPORT_FAILED", "The photo picker is unavailable.", nil)
                 return
             }
-            self.photoPicker.present(from: presenter, mode: mode) { result in
+            self.photoPicker.present(from: anchor, mode: mode) { result in
                 switch result {
                 case let .success(document): resolve(document as Any? ?? NSNull())
                 case let .failure(error): MedicalDocumentImportErrorMapper.reject(reject, error: error)
@@ -175,10 +173,10 @@ public final class MedicalDocumentImportModule: NSObject, UIDocumentPickerDelega
     }
 
     public func documentPicker(
-        _: UIDocumentPickerViewController,
+        _ picker: UIDocumentPickerViewController,
         didPickDocumentsAt urls: [URL],
     ) {
-        guard let promise = finishPicker() else { return }
+        guard let promise = finishPicker(picker) else { return }
         guard let url = urls.first else {
             promise.reject("IMPORT_FAILED", "No document was selected.", nil)
             return
@@ -194,8 +192,13 @@ public final class MedicalDocumentImportModule: NSObject, UIDocumentPickerDelega
         }
     }
 
-    public func documentPickerWasCancelled(_: UIDocumentPickerViewController) {
-        finishPicker()?.resolve(NSNull())
+    public func documentPickerWasCancelled(_ picker: UIDocumentPickerViewController) {
+        finishPicker(picker)?.resolve(NSNull())
+    }
+
+    public func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
+        guard let picker = presentationController.presentedViewController as? UIDocumentPickerViewController else { return }
+        documentPickerWasCancelled(picker)
     }
 
     private func importDocument(at url: URL) throws -> [String: Any] {
@@ -229,20 +232,10 @@ public final class MedicalDocumentImportModule: NSObject, UIDocumentPickerDelega
         }
     }
 
-    private func finishPicker() -> (resolve: RCTPromiseResolveBlock, reject: RCTPromiseRejectBlock)? {
+    private func finishPicker(_ picker: UIDocumentPickerViewController) -> (resolve: RCTPromiseResolveBlock, reject: RCTPromiseRejectBlock)? {
+        guard pendingPicker === picker else { return nil }
         pendingPicker = nil
         defer { pendingPromise = nil }
         return pendingPromise
-    }
-
-    private static func activePresenter() -> UIViewController? {
-        let scene = UIApplication.shared.connectedScenes
-            .compactMap { $0 as? UIWindowScene }
-            .first { $0.activationState == .foregroundActive }
-        var presenter = scene?.windows.first(where: \.isKeyWindow)?.rootViewController
-        while let presented = presenter?.presentedViewController {
-            presenter = presented
-        }
-        return presenter
     }
 }

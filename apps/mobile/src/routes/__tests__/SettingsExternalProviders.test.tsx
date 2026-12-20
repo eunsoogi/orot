@@ -47,10 +47,12 @@ test('external settings only expose readable states and each row opens its provi
     await screen.findByRole('button', { name: 'OpenAI API, 연결 안 됨' }),
   ).toBeTruthy();
   expect(
-    await screen.findByRole('button', { name: 'Claude API, 확인할 수 없음' }),
+    await screen.findByRole('button', {
+      name: 'Anthropic API, 확인할 수 없음',
+    }),
   ).toBeTruthy();
   expect(
-    await screen.findByRole('button', { name: 'Gemini API, 연결 안 됨' }),
+    await screen.findByRole('button', { name: 'Google Cloud API, 연결 안 됨' }),
   ).toBeTruthy();
   expect(screen.queryByText('synthetic-private-identifier')).toBeNull();
   expect(screen.queryByText('synthetic-only')).toBeNull();
@@ -99,7 +101,7 @@ test('one API detail reuses its secure key form and notices without other provid
     .spyOn(apiKeyCredentialStore(registry[1]), 'status')
     .mockResolvedValue({ connected: false });
   await render(<SettingsApiAccountRoute route="settings-account-gemini-api" />);
-  expect(screen.getByRole('header', { name: 'Gemini API' })).toBeTruthy();
+  expect(screen.getByRole('header', { name: 'Google Cloud API' })).toBeTruthy();
   expect(await screen.findByTestId('gemini-api-connect')).toBeTruthy();
   expect(await screen.findByRole('link')).toBeTruthy();
   expect(screen.queryByTestId('openai-api-account')).toBeNull();

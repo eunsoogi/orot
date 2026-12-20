@@ -182,11 +182,18 @@ test.each([
           ),
         ).toEqual([]);
       }
-      if (quiet && claim) {
-        expect(claim.focus).toBe('similar');
-        expect(claim.text).toContain('122 mmHg');
+      if (quiet) {
+        if (!claim) throw new Error('Missing canonical baseline record');
+        const promoted = saved.report.supportedContext.find(
+          item => item.focus === 'takeaway',
+        );
+        expect(claim.focus).toBeUndefined();
         expect(claim.text).toContain('122.5 mmHg');
-        expect(claim.text).toContain('최근 28일 중 관측된 4일');
+        expect(promoted?.text).toContain('122 mmHg');
+        expect(promoted?.text).toContain('118~128 mmHg');
+        expect(promoted?.text).toContain('같은 출처의 과거 관측 4일');
+        expect(promoted?.text).not.toMatch(/정상|건강해요/);
+        expect(promoted?.sourceReferences).toEqual(claim.sourceReferences);
         expect(claim.sourceReferences).toEqual(
           [0, 4, 3, 2, 1].map(i => ({
             source: 'health_observation',
@@ -199,10 +206,14 @@ test.each([
             .map(ref => ref.recordId)
             .sort(),
         ).toEqual([1, 2, 3, 4].map(i => 'baseline-sys-' + i));
-        expect(text.split(claim.text)).toHaveLength(2);
-        expect(dailyReportOverviewTakeaway(saved, display)).not.toContain(
-          claim.text,
+        expect(text.split(promoted!.text)).toHaveLength(2);
+        expect(text).not.toContain(claim.text);
+        expect(dailyReportOverviewTakeaway(saved, display)).toContain(
+          promoted!.text,
         );
+        expect(
+          saved.report.supportedContext.some(item => item.focus === 'similar'),
+        ).toBe(false);
       } else if (claim) {
         expect(claim.focus).toBeUndefined();
         expect(text).not.toContain(claim.text);

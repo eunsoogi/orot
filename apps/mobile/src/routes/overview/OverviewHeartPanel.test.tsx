@@ -42,6 +42,7 @@ const state = () => ({
     },
   },
   quantityTruncated: false,
+  workoutRead: { status: 'reading' as const },
   state: 'ready' as const,
   retry: jest.fn(),
   save: jest.fn(),
@@ -69,6 +70,7 @@ test('renders one chartless card with independently labeled real values at narro
   mocked.mockReturnValue({
     ...data,
     heart: { workout: reading, retire: jest.fn() },
+    workoutRead: { status: 'ready', value: reading },
   });
   await render(<OverviewMetrics />);
   for (const width of [338, 760]) {

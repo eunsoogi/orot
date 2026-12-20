@@ -19,6 +19,7 @@ export function SettingsMemoryControl({
   status,
   error,
   unverified = false,
+  unavailablePresentation,
 }: {
   readonly title: string;
   readonly description: readonly string[];
@@ -30,6 +31,7 @@ export function SettingsMemoryControl({
   readonly status?: string;
   readonly error: boolean;
   readonly unverified?: boolean;
+  readonly unavailablePresentation?: 'inactive-switch';
 }) {
   return (
     <View style={styles.section} testID={testID}>
@@ -59,6 +61,19 @@ export function SettingsMemoryControl({
               if (!disabled && next !== value) onValueChange(next);
             }}
           />
+        ) : unavailablePresentation === 'inactive-switch' && !onRecover ? (
+          // The centered thumb represents an indeterminate status, not Off.
+          <View
+            accessible
+            accessibilityLabel={[title, status].filter(Boolean).join(', ')}
+            accessibilityState={{ disabled: true }}
+            style={styles.recoveryTarget}
+            testID={`${testID}-unavailable-toggle`}
+          >
+            <View style={[styles.recoveryTrack, styles.recoveryTrackDisabled]}>
+              <View style={styles.indeterminateThumb} />
+            </View>
+          </View>
         ) : (
           // The switch position stays occupied while the value is unknown. It is only
           // interactive when the owner offers a scoped recovery; otherwise it is a
@@ -129,6 +144,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   recoveryTrackDisabled: { opacity: 0.5 },
+  indeterminateThumb: {
+    width: 21,
+    height: 21,
+    borderRadius: appRadii.full,
+    backgroundColor: appColors.secondary,
+  },
   status: {
     color: appColors.secondary,
     fontSize: appFontSizes.subhead,

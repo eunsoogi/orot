@@ -1,6 +1,7 @@
 import { bindDailyReportMemoryTap } from './conversationDailyReportMemoryJobs';
 import type { DailyReportMemoryTap } from '../storage/dailyReportMemoryTap';
 import { allowWarmConversationSender } from './warmConversationSender';
+import { allowReportConversationLease } from './reportConversationSender';
 import type { ConversationSessions } from './conversationSessions';
 import type { ConversationScreenProps } from './ConversationScreenProps';
 import type { ConversationSender } from './conversationSessionTypes';
@@ -89,6 +90,16 @@ export function entryIntentSender(
         markReportEntryFailed(selected, restored);
     }
   };
+  if (
+    inputOrigin === 'shortcut' &&
+    !released &&
+    !restored?.dailyReport &&
+    ((selected?.intent === 'daily-report' &&
+      reportOrigin === 'direct-user-tap') ||
+      (selected?.intent === 'possibilities' &&
+        selected.directOverviewPossibilityRequest))
+  )
+    allowReportConversationLease(dispatch);
   return (released || !restored?.dailyReport) &&
     !selected?.dailyReport &&
     (!selected?.reportRequest || selected.intent === 'conversation') &&

@@ -10,6 +10,8 @@ import type {
 import type { NavigationRouteAction } from './useNavigationPrimaryAction';
 
 export interface NavigationActionBarPresentationProps {
+  /** Stable content owner; moving its controls to a rail is not a route change. */
+  readonly actionTabKey?: string;
   readonly actions: readonly NavigationGlassAction[];
   readonly bottomActions: ReactNode;
   readonly fallbackRailBack?: ReactNode;

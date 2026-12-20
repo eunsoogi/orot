@@ -13,6 +13,7 @@ test('keeps compact section and grid spacing around cardless sleep and heart wid
     selection: ['sleep', 'heartRate'],
     metrics: {},
     quantityTruncated: false,
+    workoutRead: { status: 'reading' as const },
     state: 'ready',
     retry: jest.fn(),
     save: jest.fn(),
@@ -81,6 +82,7 @@ test('reserves the shared status line only during first load, leaving later comp
     selection: ['sleep', 'heartRate'] as const,
     metrics: {},
     quantityTruncated: false,
+    workoutRead: { status: 'reading' as const },
     retry: jest.fn(),
     save: jest.fn(),
   };
