@@ -64,11 +64,12 @@ const daily = 'overview-artifact-daily-report-create';
 const possibility = 'overview-create-possibility';
 
 function Widgets() {
-  const { daily, possibility } = useOverviewOwnedTemplates();
+  const { daily: dailyWidget, possibility: possibilityWidget } =
+    useOverviewOwnedTemplates();
   return (
     <>
-      {daily}
-      {possibility}
+      {dailyWidget}
+      {possibilityWidget}
     </>
   );
 }
