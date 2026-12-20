@@ -42,7 +42,7 @@ it.each(['invalid_output', 'cancelled', 'stale_source'] as const)(
   },
 );
 
-it('uses the scoped plain transformation only for the selected Apple identity', async () => {
+it('uses the scoped tool transformation only for the selected Apple identity', async () => {
   const input = recapInput();
   const option = createAppleSelectionOption('available');
   jest
@@ -70,7 +70,7 @@ it('uses the scoped plain transformation only for the selected Apple identity', 
   expect(options.provider.capabilities).toMatchObject({
     streaming: false,
     structuredOutput: false,
-    toolCalling: false,
+    toolCalling: true,
   });
   expect(options.execution.modelId).toBe(option.modelId);
 });

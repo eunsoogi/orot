@@ -22,9 +22,6 @@ export type EncounterModelOptions = Pick<
 > & {
   /** The local data the shared tools read. Defaults to the app's own. */
   readonly localData?: () => Promise<AiFeatureLocalData>;
-  /** A native page owner that accepts only its closed stock page request.
-   * It carries no tools until its native route can (#3968). */
-  readonly closedNativePage?: true;
 };
 
 const resultSchema = {
@@ -140,12 +137,7 @@ export async function extractEncounterCandidates(input: {
   // The shared builder decides the tools, as for every AI feature (#3937).
   // Only the selected recording's transcript can be read; every other read
   // returns its declined result. Candidates still quote this transcript.
-  // A closed native page route accepts no tool exchange yet (#3968).
-  const {
-    localData = openRecordingReviewData,
-    closedNativePage,
-    ...workflowModel
-  } = model;
+  const { localData = openRecordingReviewData, ...workflowModel } = model;
   const { tools } = prepareRecordingReviewTools({
     feature: 'recording-candidates',
     toolCalling: model.provider.capabilities.toolCalling === true,
@@ -196,7 +188,7 @@ export async function extractEncounterCandidates(input: {
           },
         ],
       },
-      tools: closedNativePage ? [] : tools,
+      tools,
       revalidateEvidence: async (_references, currentSignal) =>
         !currentSignal.aborted && input.isCurrent(),
     },

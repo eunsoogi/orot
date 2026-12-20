@@ -8,7 +8,7 @@ final class AppleNativeToolRegistry: @unchecked Sendable {
     private var generations: [String: AppleNativeToolGeneration] = [:]
 
     func run(_ request: [String: Any], requestId: String,
-             protectionEpoch: @escaping () -> String = { "" },
+             pageOwner: Data? = nil, protectionEpoch: @escaping () -> String = { "" },
              operation: @escaping (AppleNativeToolGeneration) async throws -> [String: Any]) async throws -> [String: Any]
     {
         let owner = request["dailyOwner"] as? String
@@ -24,7 +24,7 @@ final class AppleNativeToolRegistry: @unchecked Sendable {
         }
         try Task.checkCancellation()
         guard admitted() else { throw CancellationError() }
-        let previous = try await resumePrevious(request)
+        let previous = try await resumePrevious(request, pageOwner: pageOwner)
         let automatic = request["nativeToolChoice"] as? String != "required" &&
             (request["modelRoute"] as? String ?? "on-device") == "on-device"
         try Task.checkCancellation()
@@ -33,7 +33,7 @@ final class AppleNativeToolRegistry: @unchecked Sendable {
         let reuse = automatic && request["freshLookupSession"] as? Bool != true
         let generation = AppleNativeToolGeneration(
             requestId: requestId, modelRoute: request["modelRoute"] as? String ?? "on-device",
-            dailyOwner: owner, stopAfterResult: automatic, handoff: reuse ? previous : nil, admitted: admitted,
+            dailyOwner: owner, pageOwner: pageOwner, stopAfterResult: automatic, handoff: reuse ? previous : nil, admitted: admitted,
         ) { [weak self] in self?.remove(requestId) }
         try register(generation)
         let result = try await generation.start {
@@ -47,12 +47,12 @@ final class AppleNativeToolRegistry: @unchecked Sendable {
         return result
     }
 
-    private func resumePrevious(_ request: [String: Any]) async throws -> AppleNativeToolHandoff? {
+    private func resumePrevious(_ request: [String: Any], pageOwner: Data?) async throws -> AppleNativeToolHandoff? {
         guard let results = request["nativeToolResults"] as? [[String: Any]], let result = results.last else { return nil }
         guard let id = result["toolCallId"] as? String else { throw AppleNativeToolGeneration.failure("Tool result identity was missing.") }
         guard let generation = find(id) else { throw AppleNativeToolGeneration.failure("No pending native callback matches this result.") }
         // Never feed a result admitted for one model into a producer owned by another.
-        guard generation.dailyOwner == (request["dailyOwner"] as? String),
+        guard generation.pageOwner == pageOwner, generation.dailyOwner == (request["dailyOwner"] as? String),
               generation.modelRoute == (request["modelRoute"] as? String ?? "on-device")
         else {
             generation.cancel()

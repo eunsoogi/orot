@@ -57,27 +57,29 @@ export function chatGPTPlanEncounterPage(input: {
       selected,
       page.consent,
     );
-    return extractEncounterCandidates({
-      transcript,
-      model: {
-        ...model,
-        // The native Plan owner rebuilds only its closed stock page task.
-        closedNativePage: true,
-        provider: {
-          id: model.provider.id,
-          kind: model.provider.kind,
-          displayName: model.provider.displayName,
-          capabilities: {
-            ...model.provider.capabilities,
-            streaming: false,
-            structuredOutput: false,
-            toolCalling: false,
+    try {
+      return await extractEncounterCandidates({
+        transcript,
+        model: {
+          ...model,
+          provider: {
+            id: model.provider.id,
+            kind: model.provider.kind,
+            displayName: model.provider.displayName,
+            capabilities: {
+              ...model.provider.capabilities,
+              streaming: false,
+              structuredOutput: false,
+              toolCalling: true,
+            },
+            generate: page.generate,
           },
-          generate: page.generate,
         },
-      },
-      isCurrent,
-      signal,
-    });
+        isCurrent,
+        signal,
+      });
+    } finally {
+      page.dispose();
+    }
   };
 }

@@ -17,7 +17,8 @@ import { takeAppleEncounterPage } from './encounterPageBinding';
 import type { AppleTranscriptReceipt } from '../../encounterReview/appleTranscriptRevisionLease';
 import {
   serializeAppleRequest,
-  serializeAppleRecapRequest,
+  serializeApplePage,
+  serializeAppleRecapTurn,
 } from './serializeRequest';
 
 interface NativeAppleModule {
@@ -83,7 +84,7 @@ export const appleFoundationModelsNativeBridge: AppleFoundationModelsNativeBridg
         )
           throw bridgeUnavailable();
         return nativeModule.generateEncounterPage(
-          serializeAppleRequest(request),
+          serializeApplePage(request),
           requestId,
           page.receipt,
           page.index,
@@ -147,16 +148,13 @@ export const applePrivateCloudComputeNativeBridge: AppleFoundationModelsNativeBr
     cancel: requestId => nativeModule?.cancel(requestId),
   };
 
-/** This bridge is scoped to Recap and never exposes a streaming or tool path. */
+/** This bridge is scoped to Recap and never exposes streaming. */
 export const appleRecapNativeBridge: AppleFoundationModelsNativeBridge = {
   getAvailability: () => appleFoundationModelsNativeBridge.getAvailability(),
   async generate(request, requestId) {
     if (!nativeModule || isDailyAppleRequest(request))
       throw bridgeUnavailable();
-    return nativeModule.generate(
-      serializeAppleRecapRequest(request),
-      requestId,
-    );
+    return nativeModule.generate(serializeAppleRecapTurn(request), requestId);
   },
   stream() {
     throw new Error('Recap transformation does not stream.');

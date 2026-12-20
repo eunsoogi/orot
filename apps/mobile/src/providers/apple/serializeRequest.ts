@@ -1,3 +1,4 @@
+import { isRecapTransformation } from './recapRequest';
 import type {
   LanguageModelInputPart,
   LanguageModelRequest,
@@ -189,4 +190,25 @@ function textContent(
 
 function codedError(code: string, message: string): Error {
   return Object.assign(new Error(message), { code });
+}
+
+/** Keep the verified page projection separate from the SDK callback. */
+export function serializeApplePage(request: LanguageModelRequest) {
+  const wire = serializeAppleRequest(request);
+  if (!wire.nativeToolResults?.length) return wire;
+  const messages = request.messages.filter(
+    m => m.role === 'system' || m.role === 'user',
+  );
+  return {
+    ...wire,
+    prompt: serializeAppleRequest({ ...request, messages }).prompt,
+  };
+}
+
+export function serializeAppleRecapTurn(request: LanguageModelRequest) {
+  return isRecapTransformation(request) &&
+    !request.responseFormat &&
+    (request.tools?.length || request.messages.some(m => m.role === 'tool'))
+    ? serializeAppleRequest(request)
+    : serializeAppleRecapRequest(request);
 }

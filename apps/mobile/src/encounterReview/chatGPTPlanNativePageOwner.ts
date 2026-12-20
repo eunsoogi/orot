@@ -16,7 +16,9 @@ export interface SelectedPlanPageBridge {
   ): Promise<string | null>;
   armSelectedEncounterPage(token: string): Promise<boolean>;
   retireSelectedEncounterPage(token: string): Promise<unknown>;
-  completeSelectedEncounterPage(token: string): Promise<string | null>;
+  completeSelectedEncounterPage(
+    token: string,
+  ): Promise<string | import('@orot/model-runtime').ToolCall | null>;
 }
 
 /** Discover only the dedicated transport. Native preparation remains
@@ -87,9 +89,11 @@ export function selectedPlanPageNativeOwner(
             terminal: module
               .completeSelectedEncounterPage(token)
               .then(text =>
-                !retired && !signal.aborted && typeof text === 'string'
-                  ? { text }
-                  : null,
+                retired || signal.aborted || !text
+                  ? null
+                  : typeof text === 'string'
+                    ? { text }
+                    : { text: '', call: text },
               ),
           };
         },

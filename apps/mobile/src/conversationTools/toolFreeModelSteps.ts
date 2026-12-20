@@ -113,12 +113,6 @@ export const modelStepsAwaitingTools: readonly (ToolFreeStep & {
     issue: 3960,
   },
   {
-    // Its closed native page routes still run without tools.
-    step: 'recording medication and plan candidates',
-    module: mobile + 'agent/encounter/extraction.ts',
-    issue: 3968,
-  },
-  {
     step: 'conversation photo answer',
     module: integration + 'sendConversationPhotoImage.ts',
     issue: 3970,

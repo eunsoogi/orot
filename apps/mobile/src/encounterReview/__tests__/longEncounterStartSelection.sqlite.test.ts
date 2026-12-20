@@ -156,7 +156,7 @@ test.each([
   },
 );
 
-test('a page runs its own tool continuation but never a replay; a bound native page carries no tools', async () => {
+test('a page rejects invented continuations on both ordinary and protected routes', async () => {
   const f = await harness(17);
   const selected = await resolveSelectedAiProvider();
   if (selected.status !== 'ready') throw new Error('Synthetic model missing.');
@@ -197,7 +197,7 @@ test('a page runs its own tool continuation but never a replay; a bound native p
     await expect(
       page(transcript, 0, () => Promise.resolve(true), signal),
     ).rejects.toThrow('The selected transcript page is unavailable.');
-    expect(f.ordinaryGenerate).toHaveBeenCalledTimes(2);
+    expect(f.ordinaryGenerate).toHaveBeenCalledTimes(1);
     expect(models[0]).not.toHaveProperty('closedNativePage');
 
     const bound = encounterPageModel({
@@ -211,8 +211,8 @@ test('a page runs its own tool continuation but never a replay; a bound native p
     await expect(
       bound(transcript, 1, () => Promise.resolve(true), signal),
     ).rejects.toThrow('The selected transcript page is unavailable.');
-    expect(f.ordinaryGenerate).toHaveBeenCalledTimes(3);
-    expect(models[1]).toMatchObject({ closedNativePage: true });
+    expect(f.ordinaryGenerate).toHaveBeenCalledTimes(2);
+    expect(models[1]).not.toHaveProperty('closedNativePage');
   } finally {
     invoke.mockRestore();
     f.controller.dispose();

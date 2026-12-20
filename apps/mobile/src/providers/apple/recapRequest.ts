@@ -11,7 +11,7 @@ export function isRecapTransformation(request: LanguageModelRequest) {
   return transformations.has(request);
 }
 
-/** Narrow the selected adapter to plain generation. Do not instantiate or
+/** Keep tool support on the selected adapter. Do not instantiate or
  * reselect a second provider, and never expose its normal streaming method. */
 export function recapTransformation(
   provider: LanguageModelProvider,
@@ -25,7 +25,6 @@ export function recapTransformation(
       streaming: false,
       structuredOutputStreaming: false,
       structuredOutput: false,
-      toolCalling: false,
     },
     async generate(request, options) {
       const wire = { ...request };

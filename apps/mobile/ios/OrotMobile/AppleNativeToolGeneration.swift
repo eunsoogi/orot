@@ -34,6 +34,7 @@ final class AppleNativeToolGeneration: @unchecked Sendable {
     private let watchdogScheduler: WatchdogScheduler
     let requestId: String
     let modelRoute: String
+    let pageOwner: Data?
     let dailyOwner: String?
     private let admitted: () -> Bool
     // This is application correlation identity, never an SDK-generated transcript ID.
@@ -42,7 +43,7 @@ final class AppleNativeToolGeneration: @unchecked Sendable {
 
     /// Interactive work ends through caller cancellation; finite watchdogs are explicit opt-ins.
     /// The scheduler seam lets tests exercise deadline behavior without a wall-clock wait.
-    init(requestId: String, modelRoute: String = "on-device", dailyOwner: String? = nil,
+    init(requestId: String, modelRoute: String = "on-device", dailyOwner: String? = nil, pageOwner: Data? = nil,
          stopAfterResult: Bool = false, handoff: AppleNativeToolHandoff? = nil,
          admitted: @escaping () -> Bool = { true }, timeoutSeconds: TimeInterval? = nil,
          watchdogScheduler: @escaping WatchdogScheduler = { item, interval in
@@ -52,6 +53,7 @@ final class AppleNativeToolGeneration: @unchecked Sendable {
     {
         self.stopAfterResult = stopAfterResult
         self.handoff = handoff
+        self.pageOwner = pageOwner
         self.dailyOwner = dailyOwner
         self.admitted = admitted
         self.requestId = requestId

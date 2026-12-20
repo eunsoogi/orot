@@ -5,26 +5,7 @@ import { composeEncounterModel } from '../agent/encounter/modelComposition';
 import { extractEncounterCandidates } from '../agent/encounter/extraction';
 import type { extractLocalTranscriptPages } from './extractLocalTranscriptPages';
 
-/** A later request of the same page that adds only tool calls and their
- * results to the page request. Anything else would be a replay. */
-function continuesWithToolResults(
-  first: LanguageModelRequest,
-  next: LanguageModelRequest,
-) {
-  const added = next.messages.slice(first.messages.length);
-  return (
-    added.length > 0 &&
-    added.length % 2 === 0 &&
-    JSON.stringify(next.messages.slice(0, first.messages.length)) ===
-      JSON.stringify(first.messages) &&
-    added.every((message, position) =>
-      position % 2 === 0
-        ? message.role === 'assistant' && Boolean(message.toolCalls?.length)
-        : message.role === 'tool',
-    )
-  );
-}
-
+import { pageToolExchange } from './pageToolExchange';
 /** Existing exact model execution, with one non-replayable invocation per
  * page and only that page's tool continuations after it. */
 export function encounterPageModel(input: {
@@ -42,8 +23,7 @@ export function encounterPageModel(input: {
       input.selected,
       input.consent,
     );
-    let started = false;
-    let first: LanguageModelRequest | undefined;
+    const exchange = pageToolExchange();
     const provider = {
       id: model.provider.id,
       kind: model.provider.kind,
@@ -57,31 +37,19 @@ export function encounterPageModel(input: {
         // change. Recheck the original selection in the dispatch turn.
         // After the page request, only its own tool continuation may follow;
         // a replay of the page is refused.
-        const continuation = Boolean(
-          first && !input.bindPage && continuesWithToolResults(first, args[0]),
-        );
-        if (
-          !(await isCurrent()) ||
-          signal.aborted ||
-          (started && !continuation) ||
-          !input.selectionCurrent() ||
-          (!started && input.bindPage && !input.bindPage(args[0], index))
-        )
+        if (!(await isCurrent()) || signal.aborted || !input.selectionCurrent())
           throw new Error('The selected transcript page is unavailable.');
-        if (!started) first = args[0];
-        started = true;
-        return model.provider.generate(...args);
+        const wire = exchange.project(args[0]);
+        if (!wire || (input.bindPage && !input.bindPage(wire, index)))
+          throw new Error('The selected transcript page is unavailable.');
+        const response = await model.provider.generate(wire, args[1]);
+        if (response.ok) exchange.received(response.value);
+        return response;
       },
     };
     return extractEncounterCandidates({
       transcript,
-      // A bound local page is a closed native route: it accepts one stock
-      // page request and no tool exchange.
-      model: {
-        ...model,
-        provider,
-        ...(input.bindPage ? { closedNativePage: true as const } : {}),
-      },
+      model: { ...model, provider },
       isCurrent,
       signal,
     });
