@@ -32,6 +32,7 @@ export function mediaToolDefinitions(
 export type ConversationMediaToolOutcome =
   | {
       readonly status: 'answer';
+      readonly mediaConsentCurrent?: () => boolean;
       readonly text: string;
       readonly citations: readonly EvidenceReference[];
     }
@@ -90,9 +91,18 @@ export async function runConversationMediaToolTurn(input: {
   readonly isCurrent: () => boolean;
 }): Promise<ConversationMediaToolOutcome> {
   const { media, signal } = input;
+  // Keep the exact authorized request objects across batches and through save.
+  const witnesses: (() => boolean)[] = [];
+  const mediaConsentCurrent = () => {
+    try {
+      return witnesses.every(check => check());
+    } catch {
+      return false;
+    }
+  };
   const current = () => {
     try {
-      return !signal.aborted && input.isCurrent();
+      return !signal.aborted && input.isCurrent() && mediaConsentCurrent();
     } catch {
       return false;
     }
@@ -121,11 +131,15 @@ export async function runConversationMediaToolTurn(input: {
     };
     try {
       const decision = await media.consent.authorize(request);
-      return (
-        decision === 'authorized' &&
-        current() &&
-        media.consent.isAuthorizationCurrent?.(request) !== false
+      if (decision !== 'authorized') return false;
+      if (execution.remoteProcessing && !media.consent.isAuthorizationCurrent)
+        return false;
+      witnesses.push(
+        () =>
+          media.consent.isAuthorizationCurrent?.(request) ??
+          !execution.remoteProcessing,
       );
+      return current();
     } catch {
       return false;
     }
@@ -189,7 +203,12 @@ export async function runConversationMediaToolTurn(input: {
             ? { status: 'unavailable' }
             : { status: 'cancelled' };
         if (!current()) return { status: 'cancelled' };
-        return { status: 'answer', text, citations };
+        return {
+          status: 'answer',
+          text,
+          citations,
+          ...(witnesses.length && { mediaConsentCurrent }),
+        };
       }
       if (round >= MAX_TOOL_ROUNDS || !step.calls.length)
         return { status: 'unavailable' };

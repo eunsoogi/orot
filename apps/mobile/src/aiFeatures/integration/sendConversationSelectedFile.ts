@@ -232,9 +232,7 @@ export function createConversationSelectedFileSend(input: {
         isCurrent: () => current() && routeOwned(),
       });
       if (!current()) return stopped();
-      return reply.status === 'answer'
-        ? mediaToolAnswer(reply)
-        : { status: 'unavailable' };
+      return reply.status === 'answer' ? mediaToolAnswer(reply) : reply;
     } catch {
       return current() ? { status: 'unavailable' } : stopped();
     } finally {

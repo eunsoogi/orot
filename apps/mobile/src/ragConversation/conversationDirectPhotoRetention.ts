@@ -118,13 +118,18 @@ export function createConversationDirectPhotoRetention(
         reply: {
           readonly text: string;
           readonly citations?: readonly EvidenceReference[];
+          readonly mediaConsentCurrent?: () => boolean;
         },
         admitted: () => boolean,
         keepCaption = false,
         photoCount?: number,
       ) {
         const { text, citations } = reply;
-        const ownsReply = () => current() && ownsPending() && admitted();
+        const ownsReply = () =>
+          current() &&
+          ownsPending() &&
+          admitted() &&
+          reply.mediaConsentCurrent?.() !== false;
         if (consumed || !ownsReply()) return false;
         consumed = true;
         const answerCreatedAt = new Date().toISOString();

@@ -55,7 +55,10 @@ export function mediaToolTurnFixture(
     ReturnType<ExecutionConsentPort['authorize']>,
     Parameters<ExecutionConsentPort['authorize']>
   >(async request => decide(request));
-  const consent: ExecutionConsentPort = { authorize };
+  const consent: ExecutionConsentPort = {
+    authorize,
+    isAuthorizationCurrent: () => true,
+  };
   const loadLocalData = jest.fn(async () => source.data);
   const tools = createConversationMediaToolSource({
     loadLocalData,
@@ -99,6 +102,7 @@ export function scriptedMediaTurn(
   calls: readonly ToolCall[],
   answer = 'Synthetic comparison with the earlier record.',
   onToolCall?: () => void,
+  onContinue?: () => void,
 ) {
   const starts: { tools: readonly ToolDefinition[]; request: unknown }[] = [];
   const continuations: (readonly ToolCallResult[])[] = [];
@@ -114,6 +118,7 @@ export function scriptedMediaTurn(
         calls,
         continue: async results => {
           continuations.push(results);
+          onContinue?.();
           return answerStep;
         },
       };

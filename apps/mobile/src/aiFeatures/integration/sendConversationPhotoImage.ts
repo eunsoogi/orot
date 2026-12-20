@@ -26,6 +26,7 @@ type Outcome =
       text: string;
       /** Sources a tool returned; absent for a turn without tool results. */
       citations?: readonly EvidenceReference[];
+      readonly mediaConsentCurrent?: () => boolean;
     }
   | { status: 'refused'; reason?: 'provider' }
   | { status: 'unsupported' | 'invalid' | 'cancelled' | 'unavailable' };

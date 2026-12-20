@@ -7,8 +7,8 @@ import { createConversationSteeringOwner } from './conversationSteeringOwner';
 import { createConversationColdRequest } from './conversationColdRequest';
 import { getRagConversationFailureCopy } from './copy';
 import * as turnActivity from './conversationTurnActivity';
-import type { ConversationActivityTracker } from './conversationActivity';
 import {
+  type ConversationActivityTracker,
   activityNotifier,
   createConversationActivity as createActivity,
 } from './conversationActivity';
@@ -17,7 +17,7 @@ import { conversationHistoryPayload } from './conversationHistoryPayload';
 import { publishConversationAnswer } from './conversationDailyReportMemoryJobs';
 import { prepareConversationRequest } from './conversationRequestStart';
 import { bindRequestCancel } from './conversationRequestIdentity';
-import { ownsOutcome } from './conversationOutcomeOwnership';
+import { ownsOutcome, acceptMedia } from './conversationOutcomeOwnership';
 import { createConversationRequestSaveRecovery } from './conversationRequestSaveRecovery';
 import { createConversationRequestLifetime } from './conversationRequestLifetime';
 import { startConversationRetainedRequest as startRetainedRequest } from './conversationPhotoRequestStart';
@@ -190,6 +190,7 @@ export function createConversationSessionRequests(
           !ownsOutcome(current(), controllers.get(id) === controller, request)
         )
           return;
+        if (!acceptMedia(outcome, id, cancel)) return;
         lifetime.outcome(controller, outcome);
         if (outcome.status === 'failure' || outcome.status === 'unavailable') {
           const failure =

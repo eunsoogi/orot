@@ -145,12 +145,20 @@ export async function dispatchConversationFileSend(input: {
         : {}),
     });
     outcome = await run();
+    if (
+      outcome.status === 'answer' &&
+      outcome.mediaConsentCurrent?.() === false
+    )
+      outcome = { status: 'cancelled' };
     if (outcome.status === 'answer') {
       answered = true;
       onConsumed();
       return {
         status: 'answer' as const,
         answer: outcome.text,
+        ...(outcome.mediaConsentCurrent && {
+          mediaConsentCurrent: outcome.mediaConsentCurrent,
+        }),
         // Sources of facts a tool returned, shown as in a typed turn.
         citations: outcome.citations ?? [],
       };

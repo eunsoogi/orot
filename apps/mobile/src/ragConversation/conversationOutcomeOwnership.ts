@@ -12,3 +12,15 @@ export function ownsOutcome(
     (ownsController && Boolean(request.committed || request.summaryCommitted))
   );
 }
+
+/** The composer may lose a record grant after its sender resolves. */
+export function acceptMedia(
+  outcome: import('./outcome').RagConversationOutcome,
+  id: number,
+  cancel: (id: number) => void,
+) {
+  if (outcome.status !== 'answer' || outcome.mediaConsentCurrent?.() !== false)
+    return true;
+  cancel(id);
+  return false;
+}

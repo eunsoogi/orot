@@ -1,8 +1,9 @@
-import type { ImageInputPort } from '@orot/model-runtime';
-import * as filePorts from '../../../providers/directFilePort';
+import {
+  withPhotoToolTurns,
+  withFileToolTurns,
+} from '../testSupport/mediaToolPorts';
 import { createApiKeyLanguageModelProvider } from '../../../providers/apiKey/apiKeyLanguageModelProvider';
 import { apiKeyProviderDescriptor } from '../../../providers/apiKey/apiKeyProviderRegistry';
-import * as photoInput from '../conversationModelPhotoInput';
 import type { SelectedAiResolution } from '../provider';
 import { createConversationPhotoImageSend } from '../sendConversationPhotoImage';
 import { createConversationSelectedFileSend } from '../sendConversationSelectedFile';
@@ -29,27 +30,11 @@ function toolsOf(f: ReturnType<typeof mediaToolTurnFixture>) {
 }
 
 describe('photo turn', () => {
-  function withToolTurns(turn: ReturnType<typeof scriptedMediaTurn>) {
-    const delivery = photoInput.conversationPhotoDelivery;
-    jest
-      .spyOn(photoInput, 'conversationPhotoDelivery')
-      .mockImplementation(selected => {
-        const route = delivery(selected);
-        if (route.status !== 'supported') return route;
-        // A synthetic photo port that can continue without the photos.
-        const port: ImageInputPort = {
-          ...route.port,
-          toolTurns: { start: turn.start },
-        };
-        return { ...route, port };
-      });
-  }
-
   test('sends the photos once with the typed turn tools and cites the earlier record', async () => {
     const f = mediaToolTurnFixture();
     const photo = setupPhotoSend();
     const turn = scriptedMediaTurn([readEarlier]);
-    withToolTurns(turn);
+    withPhotoToolTurns(turn);
     const tools = toolsOf(f);
     const send = createConversationPhotoImageSend({
       ...photo.input,
@@ -103,7 +88,7 @@ describe('photo turn', () => {
     const turn = scriptedMediaTurn([readEarlier], undefined, () =>
       photo.retire(),
     );
-    withToolTurns(turn);
+    withPhotoToolTurns(turn);
     const send = createConversationPhotoImageSend({
       ...photo.input,
       tools: toolsOf(f),
@@ -181,26 +166,10 @@ describe('file turn', () => {
     return { run, readVerifiedOriginal, tools };
   }
 
-  function withToolTurns(turn: ReturnType<typeof scriptedMediaTurn>) {
-    const lookup = filePorts.directFilePort;
-    const ports = new WeakMap<object, filePorts.DirectFilePort>();
-    jest.spyOn(filePorts, 'directFilePort').mockImplementation(provider => {
-      const port = lookup(provider);
-      if (!port) return port;
-      // One synthetic file port per provider, which can continue without the file.
-      let bound = ports.get(port);
-      if (!bound) {
-        bound = { ...port, toolTurns: { start: turn.start } };
-        ports.set(port, bound);
-      }
-      return bound;
-    });
-  }
-
   test('sends the file once with the typed turn tools and cites the earlier record', async () => {
     const f = mediaToolTurnFixture();
     const turn = scriptedMediaTurn([readEarlier]);
-    withToolTurns(turn);
+    withFileToolTurns(turn);
     const { run, readVerifiedOriginal, tools } = fileSend(f);
     const outcome = await run();
     expect(outcome).toMatchObject({
@@ -237,7 +206,7 @@ describe('file turn', () => {
     const turn = scriptedMediaTurn([readEarlier], undefined, () => {
       current = false;
     });
-    withToolTurns(turn);
+    withFileToolTurns(turn);
     const { run } = fileSend(f, { isCurrent: () => current });
     await expect(run()).resolves.toEqual({ status: 'cancelled' });
     expect(turn.continuations).toEqual([]);

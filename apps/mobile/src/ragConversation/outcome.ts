@@ -52,6 +52,7 @@ export type RagConversationOutcome =
     }
   | {
       readonly status: 'answer';
+      readonly mediaConsentCurrent?: () => boolean;
       readonly answer: string;
       /** Issued by protected storage only after the exact generated original commits. */
       readonly committedPossibilityOriginal?: true;
