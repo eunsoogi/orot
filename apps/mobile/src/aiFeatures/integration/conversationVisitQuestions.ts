@@ -72,7 +72,13 @@ export async function generateConversationVisitQuestions(input: {
   );
   if (!current()) return { status: 'cancelled' as const };
   if (selectedAi.status !== 'ready')
-    return { status: 'provider_unavailable' as const };
+    return {
+      status: 'provider_unavailable' as const,
+      ...(selectedAi.status === 'unavailable' &&
+        selectedAi.providerErrorCode && {
+          providerErrorCode: selectedAi.providerErrorCode,
+        }),
+    };
   let opening:
     ReturnType<typeof startContextualConversationOpening> | undefined;
   const gate = createPreparedOpeningConsent(consent, 'visit');
@@ -87,6 +93,7 @@ export async function generateConversationVisitQuestions(input: {
       generate: async () => {
         opening = startContextualConversationOpening({
           diagnosticFeature: 'visit',
+          reportOutput: true,
           selected: selectedAi,
           request: input.request,
           observer: input.observer,

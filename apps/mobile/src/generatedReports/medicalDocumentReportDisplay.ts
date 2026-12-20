@@ -151,10 +151,12 @@ export function savedMedicalDocumentLabel(
 /** One display line per saved notice. */
 export function savedMedicalDocumentNotices(
   context: SavedMedicalDocumentContext | undefined,
+  include: 'all' | 'partial_pages' = 'all',
 ): readonly string[] {
   // Judged from the saved copy alone: a report saved without document
   // information (before this field, or when its save-time read failed).
-  if (!context) return [t('medicalDocument.notice.notSaved')];
+  if (!context)
+    return include === 'all' ? [t('medicalDocument.notice.notSaved')] : [];
   return context.notices.flatMap(notice => {
     if (notice.reason === 'partially_read')
       return notice.documents.map(item =>
@@ -165,6 +167,8 @@ export function savedMedicalDocumentNotices(
           indexed: item.indexedPages,
         }),
       );
+    // The archived detail only adds measured partial coverage, not the Overview's other notices.
+    if (include === 'partial_pages') return [];
     const { reason, documents } = notice;
     const named = documents
       .slice(0, MAX_NAMED)
@@ -184,4 +188,22 @@ export function savedMedicalDocumentNotices(
       ? t('medicalDocument.notice.notRead', { documents: listed })
       : t('medicalDocument.notice.outsidePeriod', { documents: listed });
   });
+}
+
+/** Publish only typed partial-page notices to general saved report details.
+ * Full notices remain available to the dedicated Overview presentation. */
+export function savedMedicalDocumentNoticeFields(
+  context: SavedMedicalDocumentContext | undefined,
+) {
+  const documentNotices = savedMedicalDocumentNotices(context);
+  const documentPartialPageNotices = savedMedicalDocumentNotices(
+    context,
+    'partial_pages',
+  );
+  return {
+    ...(documentNotices.length ? { documentNotices } : {}),
+    ...(documentPartialPageNotices.length
+      ? { documentPartialPageNotices }
+      : {}),
+  };
 }

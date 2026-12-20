@@ -1,3 +1,4 @@
+import { reportOrdinaryPhoneGeometry } from '../../../test-support/reportOrdinaryPhoneGeometry';
 import { savedDocumentDetail } from '../testSupport/savedDocumentDetail';
 import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
 import { deleteMedicalDocument } from '../../medicalDocuments/medicalDocumentDeletion';
@@ -116,6 +117,7 @@ test.each([false, true])(
 
     if (!compact) await fireEvent.press(screen.getByTestId('navigation-back'));
     else {
+      await reportOrdinaryPhoneGeometry();
       expect(screen.queryByTestId('navigation-back')).toBeNull();
       expect(controller.getSnapshot().canGoBack).toBe(false);
       expect(controller.getSnapshot().routes).toHaveLength(1);

@@ -1,3 +1,5 @@
+import { carryTerminalGenerationLimit } from '../trustedTerminalGenerationLimit';
+import { withoutNullDailyReportAnalysis } from '../dailyReportTerminalSelection';
 import type {
   JsonObject,
   JsonValue,
@@ -7,11 +9,36 @@ import type {
   LanguageModelResponse,
   ProviderResult,
 } from '@orot/model-runtime';
-import { providerFailure, providerSuccess } from '@orot/model-runtime';
+import {
+  providerFailure,
+  providerSuccess,
+  reportedCacheTokens,
+  tokenCount,
+} from '@orot/model-runtime';
 
 /** Shared, vendor-neutral helpers for parsing untrusted JSON from remote model APIs. */
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** List identity syntax is distinct from the app's supported-model filter. */
+export function isCatalogIdentity(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    value.length > 0 &&
+    !/\s/.test(value) &&
+    [...value].every(
+      part => part.charCodeAt(0) >= 0x20 && part.charCodeAt(0) !== 0x7f,
+    )
+  );
+}
+
+export function hasCatalogFailureSignal(page: Record<string, unknown>) {
+  return (
+    (page.error !== undefined && page.error !== null) ||
+    (page.partial !== undefined && page.partial !== false) ||
+    (page.truncated !== undefined && page.truncated !== false)
+  );
 }
 
 export function isJsonObject(value: unknown): value is JsonObject {
@@ -77,7 +104,10 @@ export function systemText(
 export function completeResponse(
   response: Omit<LanguageModelResponse, 'structuredOutput'>,
   request: LanguageModelRequest,
+  limit?: Parameters<typeof carryTerminalGenerationLimit>[1],
 ): ProviderResult<LanguageModelResponse> {
+  if (request.toolChoice === 'none' && response.toolCalls.length)
+    return malformed('The model called a disabled tool.');
   // The required call is a shared request contract, even when the vendor
   // only supports auto selection on its wire. Never expose the ungrounded text.
   if (request.toolChoice === 'required' && response.toolCalls.length === 0)
@@ -87,42 +117,71 @@ export function completeResponse(
           message: 'The model did not call a required tool.',
           retryable: false,
         })
-      : malformed('The model did not complete the required tool call.');
+      : malformed('The model did not complete the required tool call.', limit);
   if (!request.responseFormat || response.finishReason !== 'complete')
-    return providerSuccess(response);
+    return providerSuccess(carryTerminalGenerationLimit(response, limit));
   try {
-    const structuredOutput = JSON.parse(response.text) as JsonValue;
+    const parsed = JSON.parse(response.text) as JsonValue;
+    const structuredOutput = !response.toolCalls.length
+      ? withoutNullDailyReportAnalysis(request, parsed)
+      : parsed;
     return providerSuccess({ ...response, structuredOutput });
   } catch {
     return malformed('The model returned invalid structured output.');
   }
 }
 
-export function malformed<T = never>(message: string): ProviderResult<T> {
-  return providerFailure({
-    code: 'malformed_response',
-    message,
-    retryable: false,
-  });
+export function malformed<T = never>(
+  message: string,
+  limit?: Parameters<typeof carryTerminalGenerationLimit>[1],
+): ProviderResult<T> {
+  return providerFailure(
+    carryTerminalGenerationLimit(
+      { code: 'malformed_response' as const, message, retryable: false },
+      limit,
+    ),
+  );
 }
 
+/** For inclusive prompt totals a cache read is already part of the input. */
 export function usageFrom(
-  input: unknown,
-  output: unknown,
+  rawInput: unknown,
+  rawOutput: unknown,
   total?: unknown,
+  read?: unknown,
 ): LanguageModelResponse['usage'] {
-  if (
-    typeof input !== 'number' ||
-    typeof output !== 'number' ||
-    !Number.isFinite(input) ||
-    !Number.isFinite(output)
-  )
-    return undefined;
-  const reported =
-    typeof total === 'number' && Number.isFinite(total)
-      ? total
-      : input + output;
-  return { inputTokens: input, outputTokens: output, totalTokens: reported };
+  const inputTokens = tokenCount(rawInput);
+  const outputTokens = tokenCount(rawOutput);
+  if (inputTokens === undefined || outputTokens === undefined) return;
+  const totalTokens =
+    tokenCount(total) ?? tokenCount(inputTokens + outputTokens);
+  if (totalTokens === undefined) return;
+  return {
+    inputTokens,
+    outputTokens,
+    totalTokens,
+    ...reportedCacheTokens(inputTokens, read),
+  };
+}
+
+/** Messages reports uncached input separately. Add reads and writes once,
+ * ignoring optional counters that would overflow either inclusive total. */
+export function splitInputUsageFrom(usage: Record<string, unknown>) {
+  const base = usageFrom(usage.input_tokens, usage.output_tokens);
+  if (!base) return;
+  const cache = reportedCacheTokens(
+    Number.MAX_SAFE_INTEGER - base.totalTokens,
+    usage.cache_read_input_tokens,
+    usage.cache_creation_input_tokens,
+  );
+  const added =
+    (cache.cachedInputTokens ?? 0) + (cache.cacheCreationInputTokens ?? 0);
+  return {
+    ...cache,
+    inputTokens: base.inputTokens + added,
+    outputTokens: base.outputTokens,
+    totalTokens: base.totalTokens + added,
+  };
 }
 
 /** Error categories shared by vendor HTTP status codes; vendors refine them only

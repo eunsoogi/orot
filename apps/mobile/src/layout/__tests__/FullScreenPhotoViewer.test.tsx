@@ -1,131 +1,25 @@
-import '../../../test-support/mocks/safeArea';
-import {
-  fireEvent,
-  render,
-  screen,
-  within,
-} from '@testing-library/react-native';
-import { StyleSheet } from 'react-native';
+import { ActionSheetIOS } from 'react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
 import { NavigationGeometryProvider } from '../../navigation/NavigationGeometryProvider';
-import {
-  BOTTOM_NAVIGATION_ROOT_LAYOUT,
-  NavigationRootLayoutContext,
-  type NavigationRootLayout,
-} from '../../navigation/navigationRootLayout';
-import { FullScreenPhotoViewer } from '../FullScreenPhotoViewer';
 import { photoZoomCanvas } from '../PhotoZoomViewport';
-
-let mockViewport = { width: 320, height: 640, fontScale: 1, scale: 2 };
-
-jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
-  __esModule: true,
-  default: () => mockViewport,
-}));
-
-const key = 'synthetic-photo-viewer';
-const photoURI = 'file:///synthetic-admitted-photo.jpg';
-const close = jest.fn();
-const onError = jest.fn();
-
-function present(
-  layout: NavigationRootLayout = BOTTOM_NAVIGATION_ROOT_LAYOUT,
-  remove?: () => void,
-) {
-  return (
-    <NavigationRootLayoutContext.Provider value={layout}>
-      <FullScreenPhotoViewer
-        photoURI={photoURI}
-        onClose={close}
-        onError={onError}
-        deletePhoto={
-          remove ? { label: '이 사진 빼기', onPress: remove } : undefined
-        }
-        closeLabel="사진 닫기"
-        imageLabel="합성 사진"
-        testID={key}
-      />
-    </NavigationRootLayoutContext.Provider>
-  );
-}
-
-const rail = (side: 'left' | 'right'): NavigationRootLayout => ({
-  placement: 'right',
-  reservedRightWidth: side === 'right' ? 72 : 0,
-  reservedLeftWidth: side === 'left' ? 84 : 0,
-  contentWidth: 700,
-  railSide: side,
-  railWidth: 48,
-  railRightInset: 16,
-  railTopInset: 40,
-  railBottomInset: 20,
-  windowHeight: 760,
-  systemBottomInset: 20,
-});
-
-const geometryID = 'navigation-window-geometry-sensor';
-
-function modalSensor() {
-  return within(screen.getByTestId(key)).getByTestId(geometryID, {
-    includeHiddenElements: true,
-  });
-}
-
-function modalGeometry(side: 'left' | 'right' | 'compact') {
-  return {
-    windowBounds: {
-      x: 0,
-      y: 0,
-      width: side === 'compact' ? 360 : 880,
-      height: 760,
-    },
-    safeAreaInsets: {
-      top: 34,
-      right: 0,
-      bottom: 16,
-      left: side === 'left' ? 84 : 0,
-    },
-    reservedRegionsSupported: true,
-    reservedRegions: [],
-    hasHinge: side !== 'compact',
-  };
-}
-
-async function observeModal(side: 'left' | 'right' | 'compact') {
-  await fireEvent(modalSensor(), 'geometryChange', {
-    nativeEvent: modalGeometry(side),
-  });
-}
-
-function expectCloseOutsideZoom(mode: 'left' | 'right' | 'bottom') {
-  const stage = screen.getByTestId(key + '-stage');
-  const dock = screen.getByTestId(key + '-controls');
-  expect(within(stage).queryByRole('button')).toBeNull();
-  expect(StyleSheet.flatten(dock.props.style).position).toBe('absolute');
-  expect(StyleSheet.flatten(stage.props.style).flex).toBe(1);
-  const button = within(dock).getByRole('button', { name: '사진 닫기' });
-  expect(screen.getAllByRole('button')).toHaveLength(1);
-  expect(screen.getByTestId(key + '-close-surface')).toHaveProp(
-    'layoutMode',
-    mode,
-  );
-  expect(screen.getByTestId(key + '-zoom')).toHaveProp('maximumZoomScale', 4);
-  expect(screen.getByTestId(key + '-image')).toHaveProp('resizeMode', 'cover');
-  expect(screen.getByTestId(key + '-image')).toHaveProp('source', {
-    uri: photoURI,
-  });
-  return button;
-}
-
-beforeEach(() => {
-  mockViewport = { width: 320, height: 640, fontScale: 1, scale: 2 };
-  close.mockClear();
-  onError.mockClear();
-});
+import {
+  close,
+  expectCloseOutsideZoom,
+  key,
+  modalGeometry,
+  geometryID,
+  modalSensor,
+  observeModal,
+  onError,
+  present,
+  rail,
+  setPhotoRailViewport,
+} from '../testSupport/fullScreenPhotoRailFixture';
 
 test('compact Close is accessible in a separate dock; image and system events keep their owners', async () => {
   await render(present());
-  const button = expectCloseOutsideZoom('bottom');
-  expect(screen.getByTestId(key + '-controls')).toHaveStyle({ bottom: 0 });
+  const button = expectCloseOutsideZoom('top');
+  expect(screen.getByTestId(key + '-controls')).not.toHaveStyle({ bottom: 0 });
   await fireEvent.press(button);
   expect(close).toHaveBeenCalledTimes(1);
   await fireEvent(screen.getByTestId(key), 'requestClose');
@@ -137,9 +31,9 @@ test('compact Close is accessible in a separate dock; image and system events ke
 test.each(['left', 'right'] as const)(
   'wide uses the observed %s rail; shrinking keeps a reachable compact control',
   async side => {
-    mockViewport = { width: 880, height: 760, fontScale: 2.8, scale: 2 };
+    setPhotoRailViewport({ width: 880, height: 760, fontScale: 2.8, scale: 2 });
     const view = await render(present(rail(side)));
-    expectCloseOutsideZoom('bottom');
+    expectCloseOutsideZoom('top');
     await observeModal(side);
     expectCloseOutsideZoom(side);
     expect(screen.getByTestId(key + '-controls')).toHaveStyle({
@@ -149,10 +43,10 @@ test.each(['left', 'right'] as const)(
       'railTopInset',
       38,
     );
-    mockViewport = { width: 360, height: 640, fontScale: 2.8, scale: 2 };
+    setPhotoRailViewport({ width: 360, height: 640, fontScale: 2.8, scale: 2 });
     await view.rerender(present(rail(side)));
     await observeModal('compact');
-    await fireEvent.press(expectCloseOutsideZoom('bottom'));
+    await fireEvent.press(expectCloseOutsideZoom('top'));
     expect(close).toHaveBeenCalledTimes(1);
   },
 );
@@ -183,9 +77,9 @@ test('shows cover without baking away the original edges', async () => {
   expect(wideCanvas?.contentOffset.y).toBeCloseTo(500);
 });
 
-test('only an admitted side rail registers destructive photo removal', async () => {
+test('edit-authorized removal follows the side rail or compact top lane', async () => {
   const remove = jest.fn();
-  mockViewport = { width: 880, height: 760, fontScale: 1, scale: 2 };
+  setPhotoRailViewport({ width: 880, height: 760, fontScale: 1, scale: 2 });
   const view = await render(present(rail('right'), remove));
   await observeModal('right');
   const dock = screen.getByTestId(key + '-close-surface');
@@ -197,24 +91,33 @@ test('only an admitted side rail registers destructive photo removal', async () 
       accessibilityLabel: '이 사진 빼기',
     }),
   ]);
-  await fireEvent(dock, 'action', { nativeEvent: { id: 'page:delete-photo' } });
+  await fireEvent(dock, 'action', {
+    nativeEvent: {
+      id: 'page:delete-photo',
+      railActionOwner: dock.props.railActionOwner,
+    },
+  });
   expect(remove).toHaveBeenCalledTimes(1);
   expect(close).not.toHaveBeenCalled();
   await view.rerender(present(rail('right')));
   const readOnly = screen.getByTestId(key + '-close-surface');
   expect(readOnly.props.actions).toHaveLength(1);
   await fireEvent(readOnly, 'action', {
-    nativeEvent: { id: 'page:delete-photo' },
+    nativeEvent: {
+      id: 'page:delete-photo',
+      railActionOwner: readOnly.props.railActionOwner,
+    },
   });
   expect(remove).toHaveBeenCalledTimes(1);
-  mockViewport = { width: 320, height: 640, fontScale: 1, scale: 2 };
+  setPhotoRailViewport({ width: 320, height: 640, fontScale: 1, scale: 2 });
   await view.rerender(present(rail('right'), remove));
   await observeModal('compact');
-  expectCloseOutsideZoom('bottom');
+  expectCloseOutsideZoom('top', 2);
+  await fireEvent.press(screen.getByTestId(key + '-delete'));
+  expect(remove).toHaveBeenCalledTimes(2);
 });
-
 test('ignores geometry from beneath the modal and bootstraps before rail controls report a side', async () => {
-  mockViewport = { width: 880, height: 760, fontScale: 1, scale: 2 };
+  setPhotoRailViewport({ width: 880, height: 760, fontScale: 1, scale: 2 });
   await render(
     <NavigationGeometryProvider>
       {present(rail('left'))}
@@ -228,8 +131,9 @@ test('ignores geometry from beneath the modal and bootstraps before rail control
   await fireEvent(parentSensor, 'geometryChange', {
     nativeEvent: { ...modalGeometry('left'), navigationSide: 'left' },
   });
-  expectCloseOutsideZoom('bottom');
+  expectCloseOutsideZoom('top');
   const zoom = screen.getByTestId(key + '-zoom');
+  const stageStyle = screen.getByTestId(key + '-stage').props.style;
   await observeModal('right');
   expectCloseOutsideZoom('right');
   expect(screen.getByTestId(key + '-zoom')).toBe(zoom);
@@ -239,6 +143,66 @@ test('ignores geometry from beneath the modal and bootstraps before rail control
       viewportBounds: { x: 0, y: 0, width: 440, height: 760 },
     },
   });
-  expectCloseOutsideZoom('bottom');
+  expect(screen.queryByTestId(key + '-controls')).toBeNull();
+  await observeModal('compact');
+  expectCloseOutsideZoom('top');
   expect(screen.getByTestId(key + '-zoom')).toBe(zoom);
+  expect(screen.getByTestId(key + '-stage').props.style).toEqual(stageStyle);
+});
+
+test('a short owned side rail keeps photo actions in the native menu without changing its canvas', async () => {
+  const remove = jest.fn();
+  const presentMenu = jest
+    .spyOn(ActionSheetIOS, 'showActionSheetWithOptions')
+    .mockImplementation(() => {});
+  const dismissMenu = jest
+    .spyOn(ActionSheetIOS, 'dismissActionSheet')
+    .mockImplementation(() => {});
+  setPhotoRailViewport({ width: 880, height: 760, fontScale: 1, scale: 2 });
+  const view = await render(present(rail('right'), remove));
+  try {
+    await observeModal('right');
+    const zoom = screen.getByTestId(key + '-zoom');
+    const keyboard = (y: number) =>
+      fireEvent(modalSensor(), 'geometryChange', {
+        nativeEvent: {
+          ...modalGeometry('right'),
+          dockedKeyboardFrame: { x: 0, y, width: 880, height: 760 - y },
+        },
+      });
+    await keyboard(132);
+    expect(screen.getByTestId(key + '-close-surface')).toHaveProp(
+      'layoutMode',
+      'right',
+    );
+    expect(screen.queryByTestId(key + '-close')).toBeNull();
+    await fireEvent.press(
+      screen.getByTestId('navigation-page-action-overflow'),
+    );
+    const [options, select] = presentMenu.mock.calls[0]!;
+    expect(options.options).toContain('이 사진 빼기');
+    expect(options.destructiveButtonIndex).toEqual([1]);
+    select(1);
+    expect(remove).toHaveBeenCalledTimes(1);
+    await fireEvent.press(
+      screen.getByTestId('navigation-page-action-overflow'),
+    );
+    const [, staleSelect] = presentMenu.mock.calls[1]!;
+    await keyboard(65);
+    expect(screen.getByTestId(key + '-close-surface')).toHaveProp(
+      'layoutMode',
+      'right',
+    );
+    expect(screen.queryByTestId('navigation-page-action-overflow')).toBeNull();
+    expect(screen.queryByTestId(key + '-close')).toBeNull();
+    staleSelect(1);
+    expect(remove).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId(key + '-zoom')).toBe(zoom);
+    await observeModal('right');
+    expect(screen.getByTestId(key + '-close')).toBeEnabled();
+  } finally {
+    await view.unmount();
+    presentMenu.mockRestore();
+    dismissMenu.mockRestore();
+  }
 });

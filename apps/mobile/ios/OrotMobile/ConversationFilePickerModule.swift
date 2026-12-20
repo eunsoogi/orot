@@ -9,6 +9,7 @@ import UIKit
 public final class ConversationFilePickerModule: NSObject {
     private var drafts = [String: ConversationFileDraft]()
     private var activePickers = [String: ConversationFilePicker]()
+    @MainActor private lazy var localRead = ConversationLocalFileRead()
 
     @objc public static func requiresMainQueueSetup() -> Bool {
         false
@@ -85,6 +86,7 @@ public final class ConversationFilePickerModule: NSObject {
     ) {
         Task { @MainActor [weak self] in
             if let uuid = UUID(uuidString: receiptId) {
+                self?.localRead.cancel(draftKey: draftKey, receipt: uuid)
                 self?.drafts[draftKey]?.remove(uuid)
             }
             resolve(NSNull())
@@ -150,8 +152,77 @@ public final class ConversationFilePickerModule: NSObject {
         }
     }
 
+    @objc(consumeVerifiedLocalText:receiptId:mediaType:byteCount:resolver:rejecter:)
+    public func consumeVerifiedLocalText(
+        _ draftKey: String,
+        receiptId: String,
+        mediaType: String,
+        byteCount: NSNumber,
+        resolver resolve: @escaping RCTPromiseResolveBlock,
+        rejecter reject: @escaping RCTPromiseRejectBlock,
+    ) {
+        let expectedBytes = byteCount.intValue
+        guard expectedBytes > 0, expectedBytes <= 10 * 1024 * 1024 else {
+            reject("INVALID_SIZE", "The local file is too large.", nil)
+            return
+        }
+        Task { @MainActor [weak self] in
+            guard let self, !localRead.isBusy,
+                  let generation = Self.protectionGeneration(),
+                  let uuid = UUID(uuidString: receiptId),
+                  let draft = drafts[draftKey],
+                  let ext = ["application/pdf": "pdf", "text/plain": "txt"][mediaType],
+                  let bytes = draft.consumeVerifiedOriginal(.init(
+                      id: uuid, mediaType: mediaType, byteCount: expectedBytes,
+                  )),
+                  bytes.count == expectedBytes
+            else {
+                let code = self?.localRead.isBusy == true ? "BUSY" : "UNAVAILABLE"
+                reject(code, "No protected file draft matches this request.", nil)
+                return
+            }
+            let extraction: MedicalDocumentExtraction
+            do {
+                extraction = try await localRead.extract(bytes, extension: ext, draftKey: draftKey, receipt: uuid)
+            } catch {
+                if drafts[draftKey] === draft {
+                    invalidateOnMain(draftKey)
+                }
+                let code = error is CancellationError ? "CANCELLED"
+                    : ((error as? MedicalDocumentExtractionFailure)?.code == "INVALID_SIZE" ? "INVALID_SIZE" : "INVALID_CONTENT")
+                reject(code, "The selected file read did not complete.", nil)
+                return
+            }
+            guard drafts[draftKey] === draft else {
+                reject("CANCELLED", "File read ownership changed.", nil)
+                return
+            }
+            invalidateOnMain(draftKey)
+            guard Self.protectionGeneration() == generation else {
+                reject("CANCELLED", "The protected file is no longer available.", nil)
+                return
+            }
+            resolve([
+                "receiptId": receiptId,
+                "mediaType": mediaType,
+                "byteCount": expectedBytes,
+                "contentHash": extraction.contentHash,
+                "sections": extraction.sections.map { section in
+                    section.pageNumber.map { ["text": section.text, "pageNumber": $0] as [String: Any] } ?? ["text": section.text]
+                },
+            ])
+        }
+    }
+
+    @MainActor
+    private static func protectionGeneration() -> String? {
+        let app = UIApplication.shared
+        return (app.delegate as? AppDelegate)?.currentEncounterProtectionGeneration(in: app)
+    }
+
     @MainActor
     private func invalidateOnMain(_ draftKey: String) {
+        localRead.cancel(draftKey: draftKey)
         activePickers.removeValue(forKey: draftKey)?.cancel()
         drafts.removeValue(forKey: draftKey)?.invalidate()
     }

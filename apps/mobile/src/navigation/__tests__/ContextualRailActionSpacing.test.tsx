@@ -161,8 +161,8 @@ describe.each(routes)(
         expect(group[side]).toBe(host!.railRightInset);
         const end = railAvailableHeight! - group.bottom;
         const centers = [end - 84, end - 24];
-        // The preceding elastic space is not an inter-button gap.
-        expect(centers).toEqual([railTopInset! + 36, railTopInset! + 96]);
+        // Neither side reserves an interval for the non-action at the edge.
+        expect(centers).toEqual([railTopInset! + 24, railTopInset! + 84]);
         expect(centers[1]! - centers[0]!).toBe(60);
         expect(second).toBeDisabled();
         await fireEvent.press(first!);
@@ -205,7 +205,6 @@ describe.each(routes)(
           cancel={{ id: 'page:close', label: '닫기', testID: 'close-action' }}
           confirm={{ id: 'page:save', label: '저장', testID: 'save-action' }}
           confirmDisabled
-          railWithinSheet
           onCancel={close}
           onConfirm={save}
           dockTestID="spacing-sheet-dock"

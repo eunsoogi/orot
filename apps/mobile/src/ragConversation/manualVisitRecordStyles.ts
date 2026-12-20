@@ -77,11 +77,10 @@ export const styles = StyleSheet.create({
   confirmationStatus: { color: appColors.secondary },
   editor: { gap: appSpacing.sm },
   input: {
+    flex: 1,
+    minWidth: 0,
     minHeight: 80,
-    borderWidth: 1,
-    borderColor: appColors.border,
-    borderRadius: appRadii.sm,
-    padding: appSpacing.compact,
+    paddingVertical: appSpacing.compact,
     color: appColors.text,
   },
 });

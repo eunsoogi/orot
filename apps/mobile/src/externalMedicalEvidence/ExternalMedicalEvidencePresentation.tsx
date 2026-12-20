@@ -1,11 +1,6 @@
+import { PillTextInput } from '../layout/PillTextInput';
 import type { ReactNode } from 'react';
-import {
-  ActivityIndicator,
-  Pressable,
-  StyleSheet,
-  TextInput,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import type { ExternalMedicalPublication } from './europePmc';
 import { AdaptiveColumns } from '../layout/AdaptiveColumns';
 import { AppButton as Button } from '../layout/AppButton';
@@ -95,7 +90,7 @@ export function ExternalMedicalEvidencePresentation({
           </Text>
           {providerSelection}
           <Text>{copy.description}</Text>
-          <TextInput
+          <PillTextInput
             accessibilityLabel={copy.placeholder}
             editable={state.status !== 'loading'}
             maxLength={240}
@@ -104,7 +99,8 @@ export function ExternalMedicalEvidencePresentation({
             onFocus={onInputFocus}
             placeholder={copy.placeholder}
             placeholderTextColor={appColors.secondary}
-            style={[styles.input, inputFocused && styles.inputFocused]}
+            focused={inputFocused}
+            containerTestID="external-evidence-query-field"
             testID="external-evidence-query"
             value={query}
           />
@@ -200,17 +196,6 @@ export function ExternalMedicalEvidencePresentation({
 const styles = StyleSheet.create({
   queryPanel: { gap: appSpacing.md },
   heading: { fontSize: appFontSizes.title1, fontWeight: '700' },
-  input: {
-    backgroundColor: appColors.surface,
-    borderColor: 'transparent',
-    borderRadius: appRadii.md,
-    borderWidth: 2,
-    color: appColors.text,
-    minHeight: 48,
-    paddingHorizontal: appSpacing.md,
-  },
-  // Focus remains visible for keyboard users in both system appearances.
-  inputFocused: { borderColor: appColors.primaryText, borderWidth: 2 },
   resultList: { marginTop: appSpacing.sm },
   resultRow: {
     borderBottomColor: appColors.border,

@@ -43,13 +43,15 @@ export function FeatureVoiceModelPicker({
 }) {
   const [filter, setFilter] = useState<string>();
   const selected = providers.find(item => item.id === (filter ?? mode));
-  const allowed = (id: string) =>
-    catalog.ids.includes(id) || (mode === 'openai-api' && model === id);
+  // The last selected voice label is independent of the supported menu rows.
+  const selectedModel = voiceModels.find(
+    item => item.mode === selected?.id && item.id === model,
+  );
   const models: Picker['models'] = voiceModels
     .filter(
       item =>
         item.mode === selected?.id &&
-        (item.mode === 'local' || allowed(item.id)),
+        (item.mode === 'local' || catalog.ids.includes(item.id)),
     )
     .map(item => ({
       id: item.id,
@@ -63,8 +65,8 @@ export function FeatureVoiceModelPicker({
       testID="voice-feature-model"
       provider={selected}
       model={
-        selected?.id === mode
-          ? models.find(item => item.id === model)
+        selected?.id === mode && selectedModel
+          ? { id: selectedModel.id, label: selectedModel.title }
           : undefined
       }
       providers={providers.filter(
@@ -77,7 +79,11 @@ export function FeatureVoiceModelPicker({
         const choice = voiceModels.find(
           item => item.id === id && item.mode === selected?.id,
         );
-        if (choice && (choice.mode === 'local' || apiSelectable))
+        if (
+          choice &&
+          (choice.mode === 'local' ||
+            (apiSelectable && catalog.ids.includes(id)))
+        )
           onChoose(choice.mode, id);
       }}
       active={section.active}

@@ -76,6 +76,16 @@ test('opens existing originals through Memory, corrects, leaves and reloads with
       'Synthetic corrected details.',
     );
     const input = view.getByTestId('manual-history-details-input');
+    expect(input).toHaveProp('multiline', true);
+    expect(input).toHaveProp('scrollEnabled', false);
+    expect(input).toHaveProp('returnKeyType', 'done');
+    expect(input).toHaveProp('submitBehavior', 'blurAndSubmit');
+    expect(input).toHaveStyle({ minHeight: 96, textAlignVertical: 'top' });
+    await fireEvent(input, 'contentSizeChange', {
+      nativeEvent: { contentSize: { width: 220, height: 144 } },
+    });
+    expect(view.getByTestId('manual-history-details-input')).toBe(input);
+    expect(input).toHaveStyle({ minHeight: 144, textAlignVertical: 'top' });
     const save = view.getByTestId('manual-history-save');
     await transitions(() => {
       expect(view.getByTestId('manual-history-details-input')).toBe(input);

@@ -9,6 +9,21 @@ import type { WorkflowState } from './state';
 import { isSourceAllowed } from './evidence';
 import { EUROPE_PMC_SOURCE_ID, EUROPE_PMC_TOOL_ID } from './literatureQueryGuidance';
 
+/** Scope is independent of remaining model and tool slots. Apply it before
+ * deciding whether an exhausted request can retain disabled declarations. */
+export function evidenceToolInScope(
+  allowedScope: MultiAgentExecutionIdentity['allowedScope'],
+  tool: EvidenceSearchTool,
+) {
+  return (
+    isSourceAllowed(allowedScope, tool.sourceKind) &&
+    allowedScope.sourceIds?.length !== 0 &&
+    (tool.id !== EUROPE_PMC_TOOL_ID ||
+      (allowedScope.timeRange === undefined &&
+        isSourceAllowed(allowedScope, 'external_medical', EUROPE_PMC_SOURCE_ID)))
+  );
+}
+
 /** Native tools need one remaining answer; legacy research also reserves a planner. */
 export function responderResearchAvailability(
   execution: MultiAgentExecutionIdentity,
@@ -21,14 +36,10 @@ export function responderResearchAvailability(
   const candidateTools = tools
     .filter(
       (tool) =>
-        isSourceAllowed(allowedScope, tool.sourceKind) &&
+        evidenceToolInScope(allowedScope, tool) &&
         (tool.additionalModelCalls === undefined ||
           state.modelCalls + tool.additionalModelCalls + (nativeTools ? 1 : 2) <=
-            executionLimit(state.budget, 'maxModelCalls')) &&
-        allowedScope.sourceIds?.length !== 0 &&
-        (tool.id !== EUROPE_PMC_TOOL_ID ||
-          (allowedScope.timeRange === undefined &&
-            isSourceAllowed(allowedScope, 'external_medical', EUROPE_PMC_SOURCE_ID))),
+            executionLimit(state.budget, 'maxModelCalls')),
     )
     .map(({ id, sourceKind, execution: toolExecution, additionalModelCalls }) => ({
       id,

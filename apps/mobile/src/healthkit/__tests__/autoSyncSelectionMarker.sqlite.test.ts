@@ -5,6 +5,7 @@ import { runHealthKitAutoSync } from '../autoSync';
 import {
   healthKitAutoSyncCheckpointKey,
   loadHealthKitAutoSyncStatus,
+  loadHealthKitAutoSyncSelection,
   saveHealthKitAutoSyncSelection,
 } from '../autoSyncCheckpoint';
 import { makeMarkerUnknown } from '../testSupport/autoSyncSelectionMarkerFixture';
@@ -71,6 +72,12 @@ test.each(['disabled', 'missing', 'malformed'] as const)(
         release.resolve();
       }
       const result = await run;
+      const settingsSelection = loadHealthKitAutoSyncSelection(repository, {
+        requireKnown: true,
+      });
+      if (marker === 'malformed')
+        await expect(settingsSelection).rejects.toThrow('selection checkpoint');
+      else await expect(settingsSelection).resolves.toEqual(['heartRate']);
       expect(result).toEqual({
         status: marker === 'disabled' ? 'complete' : 'retryable',
         attemptedFeatures: ['heartRate'],
@@ -84,10 +91,10 @@ test.each(['disabled', 'missing', 'malformed'] as const)(
         querySampleChanges.mock.calls.map(([query]) => query.feature),
       ).toEqual(['heartRate']);
       expect(getHealthKitSyncProgress().features).toEqual([
-        { feature: 'heartRate', state: 'complete' },
+        { feature: 'heartRate', state: 'noChange' },
         ...(marker === 'disabled'
           ? []
-          : [{ feature: 'steps', state: 'retryable' }]),
+          : [{ feature: 'steps', state: 'indeterminate' }]),
       ]);
       await expect(
         repository.getSyncCheckpoint(cursorKey),

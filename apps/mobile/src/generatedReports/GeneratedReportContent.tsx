@@ -13,6 +13,7 @@ import { OMITTED_SUMMARY_CONTENT_NOTE } from '../diseaseHypotheses/summaryPartia
 import type {
   GeneratedReportCitationSelection,
   GeneratedReportDetail,
+  SavedVisitSourceTarget,
 } from './types';
 import { SavedSummaryReviewWarnings } from '../diseaseHypotheses/SavedSummaryReviewWarnings';
 import { ConversationPhotosUsed } from '../diseaseHypotheses/ConversationPhotosUsed';
@@ -29,6 +30,7 @@ const doNotOpenLiveSource = () => {};
 export function GeneratedReportContent({
   detail,
   onOpenCitation,
+  onOpenVisitSource,
   controlsDisabled,
   retainedPresentationCurrent,
   savedReader = false,
@@ -42,6 +44,7 @@ export function GeneratedReportContent({
   /** A reading appearance only; links and access still belong to the route. */
   readonly savedReader?: boolean;
   readonly showPossibilityDocumentNotice?: boolean;
+  readonly onOpenVisitSource?: (target: SavedVisitSourceTarget) => void;
   readonly onOpenCitation?: (
     selection: GeneratedReportCitationSelection,
     citation: SavedArchivedCitation,
@@ -115,7 +118,11 @@ export function GeneratedReportContent({
     ) : detail.healthPattern ? (
       <SavedHealthPatternMessage result={detail.healthPattern} />
     ) : detail.visitQuestions ? (
-      <GeneratedVisitQuestions questions={detail.visitQuestions} />
+      <GeneratedVisitQuestions
+        questions={detail.visitQuestions}
+        disabled={controlsDisabled}
+        onOpenSource={onOpenVisitSource}
+      />
     ) : (
       detail.paragraphs.map((text, index) => {
         const id = `generated-report-paragraph-${index}`;
@@ -150,6 +157,16 @@ export function GeneratedReportContent({
       ) : (
         body
       )}
+      {showPossibilityDocumentNotice && detail.conversationPossibility
+        ? detail.documentPartialPageNotices?.map((line, index) => (
+            <AppText
+              key={index}
+              testID={`saved-possibility-partial-page-notice-${index}`}
+            >
+              {line}
+            </AppText>
+          ))
+        : null}
       <ConversationPhotosUsed
         analysis={detail.analysis}
         archived={detail.archivedPossibilityPhotos}
@@ -158,6 +175,11 @@ export function GeneratedReportContent({
       />
       {(detail.analysis || detail.dailyReport) && !sources ? (
         <AppText>{copy.sourceNavigationUnavailable}</AppText>
+      ) : null}
+      {sources?.consulted && onOpenCitation ? (
+        <AppText accessibilityRole="header">
+          {t('ragConversation.possibility.consultedSources')}
+        </AppText>
       ) : null}
       {sources && onOpenCitation ? (
         <ConversationSources

@@ -1,6 +1,11 @@
+import { DailyReportSourceSheetScopeProvider } from '../../aiFeatures/integration/DailyReportSourceSheetScope';
+import {
+  attachLocalFileCitation,
+  moveLocalFileCitation,
+} from '../../ragConversation/ephemeralLocalFileCitations';
 import './testSupport/OverviewConversationSurface.testHarness';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
-import { Pressable, View as MockView } from 'react-native';
+import { AppState, Pressable, View as MockView } from 'react-native';
 import { useSyncExternalStore } from 'react';
 import { createConversationSessions } from '../../ragConversation/conversationSessions';
 import { OverviewConversationSurface } from './OverviewConversationSurface';
@@ -82,5 +87,75 @@ test('keeps live plain replies until their own tap without pressing the underlyi
   } finally {
     ui.unmount();
     store.dispose();
+  }
+});
+
+test('shows the same live file citation in a floating reply without dismissing the answer', async () => {
+  const phase = AppState.currentState;
+  AppState.currentState = 'active';
+  const store = createConversationSessions();
+  const row = {
+    id: 3,
+    role: 'assistant' as const,
+    content: 'Synthetic file reply',
+    overviewPlainFinal: true as const,
+  };
+  const contentHash = 'sha256:' + 'a'.repeat(64);
+  const reference = {
+    sourceKind: 'personal_record' as const,
+    sourceId: 'ephemeral',
+    evidenceId: 'ephemeral',
+    sourceRevision: contentHash,
+    evidenceRevision: contentHash,
+    locator: { kind: 'attached-local-document' },
+    reviewState: 'unreviewed' as const,
+    effectiveTime: null,
+  };
+  const result = {};
+  attachLocalFileCitation({
+    outcome: result,
+    references: [reference],
+    registry: { resolve: () => reference },
+    file: {
+      sourceId: reference.sourceId,
+      contentHash,
+      isCurrent: () => false,
+      protectedCurrent: async () => false,
+      signal: new AbortController().signal,
+      sections: [{ text: 'Synthetic file evidence' }],
+      citationProtection: async current => current(),
+    },
+    model: { isCurrent: () => true, subscribe: () => () => {} },
+  });
+  moveLocalFileCitation(result, row);
+  const current = () => true;
+  const owner = Object.assign(current, {
+    route: { isCurrent: current, subscribe: () => () => {} },
+  });
+  const dismiss = jest.fn();
+  let view: Awaited<ReturnType<typeof render>> | undefined;
+  try {
+    view = await render(
+      <DailyReportSourceSheetScopeProvider owner={owner}>
+        <OverviewConversationSurface
+          session={{
+            ...store.getSnapshot().sessions[0]!,
+            currentDisplayMessages: [row],
+          }}
+          composer={<MockView testID="composer" />}
+          mayShowReply
+          onDismissFinal={dismiss}
+        >
+          <MockView />
+        </OverviewConversationSurface>
+      </DailyReportSourceSheetScopeProvider>,
+    );
+    await fireEvent.press(screen.getByTestId('conversation-local-file-source'));
+    expect(await screen.findByText('Synthetic file evidence')).toBeVisible();
+    expect(dismiss).not.toHaveBeenCalled();
+  } finally {
+    view?.unmount();
+    store.dispose();
+    AppState.currentState = phase;
   }
 });

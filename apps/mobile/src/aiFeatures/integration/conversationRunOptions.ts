@@ -1,7 +1,5 @@
-import {
-  withRoutedPossibilityBudget,
-  type AnalysisBudgetOption,
-} from './routedPossibilityBudget';
+import { withRoutedPossibilityBudget } from './routedPossibilityBudget';
+import { selectedAppleReportContext } from './selectedAppleReportContext';
 import { ownsCanonicalDocumentPromptEvidence } from './canonicalDocumentPromptEvidence';
 import { ownsCanonicalMedicationSensorPromptEvidence } from './canonicalMedicationSensorPromptEvidence';
 import { ownsCanonicalHealthPromptEvidence } from './healthContextEvidence';
@@ -11,6 +9,7 @@ import {
   providerDiagnostic,
 } from '../../providers/diagnostics';
 import type { Stage } from '../../providers/diagnosticTypes';
+import { conversationModelDiagnostics } from '../../providers/conversationModelDiagnostics';
 import type { ConversationEntryContext } from './conversationIntent';
 import type { RagConversationMessage } from '../../ragConversation/task';
 import type { LanguageModelProvider } from '@orot/model-runtime';
@@ -91,14 +90,13 @@ export function conversationRunInvocation(
     signal,
   };
 }
-/** Keep history and selected evidence lineage attached to the responder input. */
 export function conversationRunRequest(input: {
   readonly continuation?: Rag.RagConversationRunOptions['continuation'];
   readonly onInitialSearchStatus?: Rag.RagConversationRunOptions['onInitialSearchStatus'];
   readonly question: string;
   readonly photoEvidence?: Rag.RagConversationRunOptions['photoEvidence'];
   readonly entryContext?: ConversationEntryContext;
-  readonly analysisOption?: AnalysisBudgetOption;
+  readonly analysisSelection?: Parameters<typeof selectedAppleReportContext>[0];
   readonly authoredCurrentRequest?: boolean;
   readonly inputOrigin?: 'composer' | 'shortcut';
   readonly targetVisitEvidence?: Rag.RagConversationRunOptions['targetVisitEvidence'];
@@ -124,6 +122,8 @@ export function conversationRunRequest(input: {
         input.entryContext?.intent === 'possibilities' &&
         input.entryContext.entryKey !== 'restored',
       typedPossibilityReport: input.entryContext?.typedPossibilityReport,
+      fixedOverviewPossibility:
+        input.entryContext?.directOverviewPossibilityRequest,
       targetVisitEvidence: input.targetVisitEvidence,
       dailyReportEvidence: input.dailyReportEvidence,
       previousMessages: input.history.messages,
@@ -154,7 +154,9 @@ export function conversationRunRequest(input: {
         input.registry.readSource(reference, signal),
       workflow: input.workflow,
     },
-    input.analysisOption,
+    input.analysisSelection?.option,
+    input.analysisSelection &&
+      selectedAppleReportContext(input.analysisSelection),
   );
 }
 export const cancelled = { status: 'failure', kind: 'cancelled' } as const;
@@ -228,14 +230,9 @@ export function observeConversationMain(
           ...options,
           workflow: {
             ...options.workflow,
-            onModelStage(stage, event) {
-              try {
-                providerDiagnostic('rag', stage, event);
-              } catch {
-                // An optional diagnostic cannot suppress the caller's observer.
-              }
-              return options.workflow.onModelStage?.(stage, event);
-            },
+            onModelStage: conversationModelDiagnostics(
+              options.workflow.onModelStage,
+            ),
           },
         },
         invocation,

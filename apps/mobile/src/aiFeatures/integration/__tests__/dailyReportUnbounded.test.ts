@@ -58,14 +58,17 @@ test.each(['finish', 'cancel'] as const)(
   },
 );
 
-test('rejects a request above the shared context budget without asking consent or dispatching', async () => {
+test('rejects a request above the selected context budget without asking consent or dispatching', async () => {
   const provider = reportProvider();
   const selected = selectedReportProvider(provider, true);
   if (selected.status !== 'ready') throw new Error('fixture');
   const authorize = jest.fn(async () => 'authorized' as const);
   const revalidate = jest.fn(async () => true);
   const input = {
-    selected,
+    selected: {
+      ...selected,
+      option: { ...selected.option, contextWindowTokens: 8192 },
+    },
     consent: { authorize },
     runId: 'large-report',
     facts: [{ text: 'x'.repeat(80_000), role: 'evidence' as const }],

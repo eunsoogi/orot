@@ -4,10 +4,17 @@ import type {
   LanguageModelMessage,
 } from '@orot/model-runtime';
 
+const citedQuestionFields = [
+  'questionText',
+  'rationale',
+  'priority',
+  'evidenceIds',
+];
+
 const QUESTION_SCHEMA: JsonObject = {
   type: 'object',
   additionalProperties: false,
-  required: ['kind', 'questionText', 'rationale', 'priority', 'evidenceIds'],
+  required: ['kind', ...citedQuestionFields],
   properties: {
     kind: { enum: ['confirmed_fact', 'clarification'] },
     questionText: {
@@ -70,6 +77,13 @@ export function visitQuestionSchemaForSelection(
 
 export const visitQuestionResultSchema =
   visitQuestionSchemaForSelection(QUESTION_SCHEMA);
+
+/** External Visit can omit the already-defaulted fact kind without supplying an uncited clarification. */
+export const externalVisitQuestionResultSchema =
+  visitQuestionSchemaForSelection({
+    ...QUESTION_SCHEMA,
+    required: citedQuestionFields,
+  });
 
 export const visitQuestionSystemPrompt = [
   'Draft only one to five genuinely useful questions a patient can ask their clinician at the next outpatient visit; never pad the list to reach a minimum of three.',

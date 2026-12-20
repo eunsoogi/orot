@@ -16,8 +16,13 @@ import {
   rowFacts,
 } from './healthKitRowCapture';
 import { removedDerivedResults } from './removedDerivedResults';
+import { captureRecordsHealthKitRemoval } from './recordsObservationCommits';
 
-type Versions = { kind: string; facts: RemovedRowFacts[]; deleted: boolean };
+type Versions = {
+  kind: string;
+  facts: RemovedRowFacts[];
+  deleted: boolean;
+};
 const same = (a: RemovedRowFacts, b: RemovedRowFacts) =>
   JSON.stringify(a) === JSON.stringify(b);
 
@@ -38,7 +43,15 @@ export async function commitHealthKitChanges(
     beforeBatchInsert?: () => Promise<unknown>,
   ) => Promise<number>,
   onDeletionAnnounced?: () => void,
+  requireCurrent?: () => void,
+  mayRefreshCommitted?: () => boolean,
+  observationIdentity?: object,
 ): Promise<number> {
+  const healthKitRemovalOwner = captureRecordsHealthKitRemoval(
+    repository,
+    mayRefreshCommitted,
+    observationIdentity,
+  );
   const ids = new Map<string, string>();
   const versions = new Map<string, Versions>();
   let captured = new Map<string, RemovedRowFacts>();
@@ -56,7 +69,9 @@ export async function commitHealthKitChanges(
       const beforeWrite = async () => {
         recentBefore ??= readRecentCatalogMutationReceipt(sql);
         await recentBefore;
-        return derived.beforeWrite();
+        const available = await derived.beforeWrite();
+        requireCurrent?.();
+        return available;
       };
       // Track the whole wrapped mutation: it may still be taking its
       // pre-write snapshot when the caller returns.
@@ -73,6 +88,7 @@ export async function commitHealthKitChanges(
       };
       const checkWriting = () => {
         if (!writing) throw new Error('The database transaction ended.');
+        requireCurrent?.();
       };
       const count = await (async () => {
         try {
@@ -100,6 +116,13 @@ export async function commitHealthKitChanges(
                   if (!same(known.facts[known.facts.length - 1]!, next))
                     known.facts.push(next);
                 }),
+              ...(requireCurrent && {
+                putSyncCheckpoint: checkpoint =>
+                  trackWrite(async () => {
+                    checkWriting();
+                    return writer.putSyncCheckpoint(checkpoint);
+                  }),
+              }),
               delete: (kind, id) =>
                 trackWrite(async () => {
                   const known = versions.get(id);
@@ -140,6 +163,9 @@ export async function commitHealthKitChanges(
         recentCatalogUnchanged =
           after?.schema === before.schema && after.revision === before.revision;
       }
+      // An owner can retire after a data write while the transaction awaits
+      // its protected completion receipts. Throw here so it still rolls back.
+      requireCurrent?.();
       return count;
     }),
   );
@@ -164,6 +190,7 @@ export async function commitHealthKitChanges(
   if (removed.size > 0 || artifactIds?.size || summaryIds?.size) {
     notifyLocalSourceDeleted('healthkit', removed, {
       records,
+      ...(healthKitRemovalOwner && { healthKitRemovalOwner }),
       summaryIds,
       artifactIds,
       ...(recentCatalogUnchanged ? { recentCatalogUnchanged: true } : {}),

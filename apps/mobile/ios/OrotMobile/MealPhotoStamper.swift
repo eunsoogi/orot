@@ -20,17 +20,19 @@ enum MealPhotoStamper {
         case renderFailed
     }
 
-    static func stamp(_ display: Data, text: String) throws -> Data {
+    /// Two native pixels targets are the measured largest card (440×330pt) at 3x.
+    static let cardBounds = CGSize(width: 1320, height: 990)
+
+    static func stamp(_ display: Data, text: String, card: Bool = false) throws -> Data {
         let lines = text.components(separatedBy: "\n")
         guard lines.count == 2, !lines[1].isEmpty, text.count <= maxTextLength,
               !lines.contains(where: { $0.contains(where: \.isNewline) }),
               validClock(lines[0])
         else { throw Failure.invalidText }
         guard let source = CGImageSourceCreateWithData(display as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
-              CGImageSourceGetCount(source) == 1,
-              let image = CGImageSourceCreateImageAtIndex(source, 0, nil),
-              image.width > 0, image.height > 0
+              CGImageSourceGetCount(source) == 1
         else { throw Failure.unreadableImage }
+        let (image, scale) = try decode(source, card: card)
         let width = image.width
         let height = image.height
         guard let space = CGColorSpace(name: CGColorSpace.sRGB),
@@ -40,8 +42,40 @@ enum MealPhotoStamper {
               )
         else { throw Failure.renderFailed }
         context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
-        try draw(clock: lines[0], date: lines[1], in: context)
+        try draw(clock: lines[0], date: lines[1], in: context, scale: scale)
         return try jpeg(context, quality: quality)
+    }
+
+    /// Preserve source aspect ratio and the center-stamp's proportions. Cover-sized
+    /// bounds use both dimensions; do not upscale smaller stored files.
+    static func cardLongestEdge(width: Int, height: Int) -> Int {
+        let longer = max(width, height)
+        let ratio = min(1, max(cardBounds.width / CGFloat(width), cardBounds.height / CGFloat(height)))
+        return min(longer, Int(ceil(CGFloat(longer) * ratio)) + 1)
+    }
+
+    private static func decode(_ source: CGImageSource, card: Bool) throws -> (CGImage, CGFloat) {
+        if card {
+            guard let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+                  let width = properties[kCGImagePropertyPixelWidth] as? Int, width > 0,
+                  let height = properties[kCGImagePropertyPixelHeight] as? Int, height > 0,
+                  max(width, height) <= MealPhotoProcessor.displayLongestEdge
+            else { throw Failure.unreadableImage }
+            let longest = cardLongestEdge(width: width, height: height)
+            if longest < max(width, height) {
+                let options: [CFString: Any] = [
+                    kCGImageSourceCreateThumbnailFromImageAlways: true,
+                    kCGImageSourceThumbnailMaxPixelSize: longest,
+                    kCGImageSourceShouldCacheImmediately: true,
+                ]
+                guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+                else { throw Failure.unreadableImage }
+                return (image, CGFloat(min(image.width, image.height)) / CGFloat(min(width, height)))
+            }
+        }
+        guard let image = CGImageSourceCreateImageAtIndex(source, 0, nil), image.width > 0, image.height > 0
+        else { throw Failure.unreadableImage }
+        return (image, 1)
     }
 
     static func jpeg(_ context: CGContext, quality: Double) throws -> Data {
@@ -108,11 +142,11 @@ enum MealPhotoStamper {
     }
 
     /// Scale for the shorter edge, fit both lines, and center their combined height.
-    private static func draw(clock: String, date: String, in context: CGContext) throws {
+    private static func draw(clock: String, date: String, in context: CGContext, scale: CGFloat) throws {
         let width = CGFloat(context.width)
         let height = CGFloat(context.height)
-        var size = min(192, min(width, height) * 0.115)
-        while size >= 5 {
+        var size = min(192 * scale, min(width, height) * 0.115)
+        while size >= 5 * scale {
             let top = measure(clock, size: size)
             let bottom = measure(date, size: size * 0.46)
             let gap = size * 0.12

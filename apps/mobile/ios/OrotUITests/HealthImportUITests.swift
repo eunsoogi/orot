@@ -152,24 +152,24 @@ final class HealthImportUITests: OrotFailFastTestCase {
     }
 
     @MainActor
-    private func saveAutoSyncSelection(
+    func saveAutoSyncSelection(
         _ app: XCUIApplication,
-        features: [String],
+        features: [String], declineCalendar: Bool = false,
     ) throws {
         try openHealthDataSettings(app)
         for feature in features {
             HealthImportSelectionUITestConditions.set(feature, enabled: true, in: app)
         }
-        tap(app, "settings-sync-retry")
+        tapHealthFixtureSync(app, declineCalendar: declineCalendar)
         let status = node(app, "settings-sync-status-message")
         var message = ""
         let completed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
             message = status.exists ? UITestConditions.text(status) : ""
-            return message == "건강 기록 동기화 완료"
+            return message == "동기화 완료" && UITestConditions.element(app, "settings-sync-status-updated-at").exists
         }, object: nil)
         let result = UITestConditions.wait(for: [completed])
         recordHealthImportSaveOutcome(app, completed: result == .completed, message: message)
-        XCTAssertEqual(result == .completed ? message : nil, "건강 기록 동기화 완료")
+        XCTAssertEqual(result == .completed ? message : nil, "동기화 완료")
     }
 
     @MainActor
@@ -229,15 +229,15 @@ final class HealthImportUITests: OrotFailFastTestCase {
     }
 
     @MainActor
-    private func openHealthLibrary(_ app: XCUIApplication) throws {
+    func openHealthLibrary(_ app: XCUIApplication) throws {
         try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
         tap(app, "records-open-health-library")
         NavigationUITestConditions.route(app, markers: ["health-records-title"])
     }
 
     @MainActor
-    private func node(_ app: XCUIApplication, _ id: String) -> XCUIElement {
-        UITestConditions.element(app, id)
+    func testRecordsWorkoutNativeDeadlineRequiresExplicitRetry() throws {
+        try assertRecordsWorkoutNativeDeadlineRequiresExplicitRetry()
     }
 
     @MainActor

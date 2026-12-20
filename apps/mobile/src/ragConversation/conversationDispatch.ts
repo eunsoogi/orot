@@ -1,3 +1,4 @@
+import { currentFileConversationDraft } from './currentFileConversationTurn';
 import type { ExplicitQuestion } from './conversationRequestStart';
 import type { WarmConversationPreparation } from './conversationWarmAdmission';
 import {
@@ -6,9 +7,11 @@ import {
 } from './conversationWarmDispatchReservation';
 import { isWarmConversationSender } from './warmConversationSender';
 import {
-  appendPlainHistoryToSender,
-  type PlainHistoryPlan,
-} from './plainConversationSendContext';
+  carryReportConversationLease,
+  needsReportConversationLease,
+} from './reportConversationSender';
+import { appendPlainHistoryToSender } from './plainConversationSendContext';
+import type { ConversationDispatchPreflight } from './conversationSendPreflight';
 import { markConversationInput } from '../providers/conversationInputDiagnostic';
 import { reserveQuickChoice } from './conversationQuickChoicePreview';
 import { t } from '../i18n';
@@ -20,7 +23,6 @@ import type {
   ConversationSender,
   ConversationSessionOptions,
 } from './conversationSessionTypes';
-/** Preflight belongs to the same cancellable request as model dispatch, including voice-owned turns. */
 export function conversationDispatch(input: {
   requests: ReturnType<typeof createConversationSessionRequests>;
   photoDrafts: ReturnType<typeof createConversationPhotoImport>;
@@ -41,11 +43,7 @@ export function conversationDispatch(input: {
     sender: ConversationSender,
     warm?: WarmConversationPreparation,
   ) => ConversationSender;
-  beforeSend?: (
-    id: number,
-    signal: AbortSignal,
-    allowWarm: boolean,
-  ) => Promise<boolean | PlainHistoryPlan | WarmConversationPreparation>;
+  beforeSend?: ConversationDispatchPreflight;
 }) {
   const execution = input.options?.execution;
   const preparing = new Map<number, AbortController>();
@@ -82,7 +80,6 @@ export function conversationDispatch(input: {
       preparing.has(id)
     )
       return;
-    // Noncontinuous callers have no protected preflight and keep their synchronous start contract.
     if (!input.beforeSend) {
       await input.requests.send(
         id,
@@ -91,6 +88,7 @@ export function conversationDispatch(input: {
         prompt === undefined && input.photoDrafts.get(id).status !== 'empty',
         registerOwner,
         visitRetryOf,
+        currentFileConversationDraft(sender),
       );
       return;
     }
@@ -107,7 +105,6 @@ export function conversationDispatch(input: {
       cancelPreparation(id);
       return true;
     });
-    // Publish preparation before protected reads, without inventing a model message.
     let release!: () => void;
     const cancelled = new Promise<false>(resolve => {
       release = () => resolve(false);
@@ -121,7 +118,6 @@ export function conversationDispatch(input: {
       once: true,
     });
     try {
-      // The preview is the user's own accepted prompt, with no delivery claim.
       input.update(id, {
         preparingSend: true,
         error: '',
@@ -132,9 +128,10 @@ export function conversationDispatch(input: {
       });
       markConversationInput('conversation_send_preparing');
       if (!current()) return;
+      const report = needsReportConversationLease(sender);
       const prepare = (allowWarm: boolean) =>
         Promise.race([
-          input.beforeSend?.(id, controller.signal, allowWarm) ??
+          input.beforeSend?.(id, controller.signal, allowWarm, report) ??
             Promise.resolve(true),
           cancelled,
         ]);
@@ -158,15 +155,12 @@ export function conversationDispatch(input: {
       if (planned?.stopWatching) stopWatchingSelection = planned.stopWatching;
       let ready = await prepare(allowWarm);
       if (!ready || !current()) return;
-      // Only a certified short-lease failure may fall back to the original foreground path.
       if (early && (await early.started) !== 'short-lease-admitted') {
         if (execution?.currentPhase?.() !== 'active' || !current()) return;
         early = undefined;
       }
       let warm =
         typeof ready === 'object' && 'kind' in ready ? ready : undefined;
-      // A queued picker can change the scope while text-only local proof waits.
-      // Discard that proof and re-enter the original strict model path first.
       if (warm && hasPhoto() && current()) {
         warm = undefined;
         closeReservation();
@@ -174,7 +168,6 @@ export function conversationDispatch(input: {
         if (typeof ready === 'object' && 'kind' in ready) return;
       }
       if (!ready || !current()) return;
-      // The same owner transitions synchronously into requests.send before another tap can enter.
       dispatched = true;
       const plan =
         typeof ready === 'object' && !('kind' in ready) ? ready : undefined;
@@ -201,12 +194,12 @@ export function conversationDispatch(input: {
         hasPhoto(),
         registerOwner,
         visitRetryOf,
+        currentFileConversationDraft(sender),
       );
       clearPreparation(id, controller);
       await sending;
     } catch (error) {
       if (dispatched) throw error;
-      // A rejected draft must not put its retry notice on newer text.
       if (
         current() &&
         (prompt !== undefined || input.find(id)?.draft === session.draft)
@@ -244,7 +237,12 @@ export function conversationDispatch(input: {
           : (input.options?.retention ?? input.retention),
         sender,
         start: (ownedSender, registerOwner) =>
-          send(id, ownedSender, prompt, registerOwner),
+          send(
+            id,
+            carryReportConversationLease(sender, ownedSender),
+            prompt,
+            registerOwner,
+          ),
       }),
   };
 }

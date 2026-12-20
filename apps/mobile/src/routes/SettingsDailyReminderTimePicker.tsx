@@ -1,3 +1,4 @@
+import { measuredModalStyle } from '../layout/useRailPreservingModal';
 import { NavigationModal } from '../navigation/NavigationModal';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { Platform, StyleSheet, View } from 'react-native';
@@ -53,13 +54,14 @@ export function SettingsDailyReminderTimePicker({
     <NavigationModal
       onDismiss={onCancel}
       onRequestClose={onCancel}
-      presentationStyle={
-        Platform.OS === 'ios' && fullWindow ? 'fullScreen' : 'pageSheet'
-      }
+      presentationStyle={measuredModalStyle(
+        Platform.OS === 'ios' && fullWindow,
+      )}
       visible={visible}
     >
       {Platform.OS === 'ios' ? (
         <ConfirmActionSheetSurface
+          centeredContent
           cancel={{
             id: 'page:cancel-daily-reminder-time',
             label: t('settings.dailyReminder.cancel'),
@@ -76,7 +78,7 @@ export function SettingsDailyReminderTimePicker({
           dockTestID="settings-daily-reminder-actions"
           windowTestID="settings-daily-reminder-picker-sheet"
         >
-          <View style={styles.sheet}>{picker}</View>
+          <View style={[styles.sheet, styles.centeredPicker]}>{picker}</View>
         </ConfirmActionSheetSurface>
       ) : (
         <View
@@ -116,6 +118,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: appSpacing.xxl,
   },
+  centeredPicker: { flexGrow: 0 },
   title: {
     color: appColors.text,
     fontSize: appFontSizes.sectionLarge,

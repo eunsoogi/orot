@@ -65,15 +65,14 @@ test('only systolic outside its range: a systolic signal, a diastolic similar li
   expect(claims[0]?.text).toContain('수축기 혈압 중앙값(132 mmHg)');
   expect(ids(claims[0]!)).toContain('sys-0');
   expect(similar.map(item => item.text)).toEqual([
-    '이완기 혈압 기록은 최근 같은 출처의 관측 범위 안이라 평소 흐름과 비슷해 보여요.',
+    expect.stringContaining('이완기 혈압 중앙값(78 mmHg)'),
   ]);
   expect(ids(similar[0]!)).not.toContain('sys-0');
   noMergedPressure(claims);
   const follow = of(claims, 'follow_up');
   expect(follow[0]?.text).toContain('수축기 혈압 측정을 한 번 더');
   expect(ids(follow[0]!)).toContain('sys-0');
-  expect(follow.at(-1)?.text).toContain('같은 기기로 이완기 혈압 측정을 기록');
-  expect(ids(follow.at(-1)!)).not.toContain('sys-0');
+  expect(follow).toHaveLength(1);
 });
 
 test('only diastolic outside its range: the diastolic record is the cited signal', async () => {
@@ -84,7 +83,7 @@ test('only diastolic outside its range: the diastolic record is the cited signal
   expect(ids(claims[0]!)).toContain('dia-0');
   expect(ids(claims[0]!)).not.toContain('sys-0');
   expect(of(claims, 'similar').map(item => item.text)).toEqual([
-    '수축기 혈압 기록은 최근 같은 출처의 관측 범위 안이라 평소 흐름과 비슷해 보여요.',
+    expect.stringContaining('수축기 혈압 중앙값(122 mmHg)'),
   ]);
   expect(ids(of(claims, 'similar')[0]!)).not.toContain('dia-0');
   noMergedPressure(claims);
@@ -92,29 +91,25 @@ test('only diastolic outside its range: the diastolic record is the cited signal
 
 test('systolic in range and diastolic without history are judged separately', async () => {
   const claims = await reopenedDailySummary(pressure(usualSystolic, [78, 75]));
-  expect(claims[0]?.text).toContain(
-    '오늘 수축기 혈압 기록은 최근 같은 출처의 관측 범위 안',
-  );
+  expect(claims[0]?.text).toContain('수축기 혈압 중앙값(122 mmHg)');
   expect(claims.map(item => item.text).join(' ')).not.toContain('기록이 부족');
   const observation = of(claims, 'observation')[0]!;
   expect(ids(observation)).toContain('dia-0');
   expect(ids(observation)).not.toContain('sys-0');
   noMergedPressure(claims);
   const follow = of(claims, 'follow_up');
-  expect(follow.at(-1)?.text).toContain('같은 기기로 수축기 혈압 측정을 기록');
-  expect(ids(follow.at(-1)!)).not.toContain('dia-0');
+  expect(follow).toEqual([]);
 });
 
-test('systolic and diastolic judged alike are named once as blood pressure', async () => {
+test('systolic and diastolic use one lead but keep independent measurements', async () => {
   const claims = await reopenedDailySummary(
     pressure(usualSystolic, usualDiastolic),
   );
-  expect(claims[0]?.text).toContain('오늘 혈압 기록은');
-  expect(claims.at(-1)?.text).toContain('같은 기기로 혈압 측정을 기록');
-  expect(ids(claims.at(-1)!)).toEqual(
-    expect.arrayContaining(['sys-0', 'dia-0']),
-  );
+  expect(claims[0]?.text).toContain('수축기 혈압 중앙값(122 mmHg)');
+  expect(claims[0]?.text).toContain('이완기 혈압 중앙값(78 mmHg)');
+  expect(ids(claims[0]!)).toEqual(expect.arrayContaining(['sys-0', 'dia-0']));
   expect(of(claims, 'similar')).toEqual([]);
+  expect(of(claims, 'follow_up')).toEqual([]);
 });
 
 test('a sleep-overlap-only summary still offers a next-day check', async () => {

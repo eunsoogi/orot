@@ -1,4 +1,8 @@
-import { fitsAnalysisContext, nativeAnalysisWindow } from './analysisContextBudget';
+import {
+  fitsProviderReportInput,
+  fitsRoutedAnalysisContext,
+  nativeAnalysisWindow,
+} from './analysisContextBudget';
 import { isExecutionConsentCurrent } from './consentCurrentness';
 import { executionLimit } from './executionLimits';
 import type { LanguageModelProvider, LanguageModelRequest } from '@orot/model-runtime';
@@ -8,6 +12,7 @@ import type {
   OutboundProcessingRequest,
 } from './contracts';
 import { nativeAnalysisFit } from './nativeContextTokens';
+import { nativeReportContext } from './nativeReportContext';
 import { observeUntilAbort } from './operationObservation';
 import { utf8ByteLength } from './protocol';
 
@@ -49,10 +54,17 @@ export async function authorizeModelCall(
   consent: ExecutionConsentPort,
   signal: AbortSignal,
   selected?: number | LanguageModelProvider,
+  providerOwnedReport = false,
 ): Promise<ModelAuthorizationResult> {
   if (signal.aborted) return { status: 'cancelled', providerStop: 'not_started' };
   const contextWindowTokens =
     typeof selected === 'object' ? selected.capabilities.contextWindowTokens : selected;
+  // Send-time admission belongs to the selected SDK on an owned report.
+  // Planning counts can choose a representation; they don't substitute for it.
+  const sdkReport = nativeReportContext(
+    typeof selected === 'object' ? selected : undefined,
+    execution,
+  );
   const payload = snapshot(request);
   const identity = snapshot(execution);
   if (!payload || !identity) {
@@ -60,12 +72,33 @@ export async function authorizeModelCall(
   }
   // Analysis capacity applies even when timing and tool-call limits are unbounded.
   if (
+    !sdkReport &&
     execution.budget.contextProfile === 'analysis_8k' &&
     nativeAnalysisWindow(execution, contextWindowTokens) === undefined &&
-    !fitsAnalysisContext(request, contextWindowTokens, execution.budget.contextWindowTokens)
+    !(
+      (providerOwnedReport &&
+      execution.remoteProcessing &&
+      typeof selected === 'object' &&
+      selected.id === execution.providerId
+        ? fitsProviderReportInput(
+            request,
+            selected,
+            execution.modelId,
+            execution.budget.contextWindowTokens,
+            true,
+          )
+        : undefined) ??
+      fitsRoutedAnalysisContext(
+        request,
+        execution.remoteProcessing,
+        contextWindowTokens,
+        execution.budget.contextWindowTokens,
+      )
+    )
   )
     return { status: 'budget_exceeded' };
   if (
+    !sdkReport &&
     execution.budget.contextProfile === 'analysis_8k' &&
     typeof selected === 'object' &&
     (await nativeAnalysisFit(selected, execution, request)) === false

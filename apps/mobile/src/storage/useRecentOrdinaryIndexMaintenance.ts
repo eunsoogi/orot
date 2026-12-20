@@ -2,6 +2,8 @@ import { useEffect } from 'react';
 import type { RecentMaterialReadyLease } from '../generatedReports/certifiedRecentMaterialPage';
 import { currentRecordingProtection } from '../ragConversation/conversationRecordingPickerPage';
 
+const protectionRetryDelays = [125, 250] as const;
+
 /** After owner publication, rebuild compact metadata one bounded transaction
  * at a time. A transient scene/lock retires work, never the displayed page. */
 export function useRecentOrdinaryIndexMaintenance(
@@ -11,20 +13,34 @@ export function useRecentOrdinaryIndexMaintenance(
     if (!lease) return;
     let active = true;
     let phase = 0;
+    let protectionRetry = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const current = () => active && lease.isCurrent();
-    const schedule = () => {
+    const schedule = (delay = 50) => {
       if (!current()) return;
       timer = setTimeout(() => {
+        timer = undefined;
         step().catch(() => {
           // After owner/lock replacement the next lease resumes the
           // persisted frontier; no tight retry competes with visible reads.
         });
-      }, 50);
+      }, delay);
     };
     const step = async () => {
-      if (!current() || !(await currentRecordingProtection()) || !current())
+      if (!current()) return;
+      const available = await currentRecordingProtection();
+      if (!current()) return;
+      if (!available) {
+        // A temporary bridge failure can leave the adopted lease intact.
+        // Retry only its protection check, never SQLite without fresh proof.
+        const delay = protectionRetryDelays[protectionRetry];
+        if (delay !== undefined) {
+          protectionRetry += 1;
+          schedule(delay);
+        }
         return;
+      }
+      protectionRetry = 0;
       const [summary, conversation, visits, notes] = await Promise.all([
         import('./recentSummaryCatalogIndex'),
         import('./recentConversationCatalogIndex'),

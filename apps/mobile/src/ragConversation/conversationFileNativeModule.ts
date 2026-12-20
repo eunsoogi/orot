@@ -1,3 +1,4 @@
+import { DEFAULT_MULTI_AGENT_BUDGET } from '@orot/agent-runtime';
 import { optionalNativeModule } from '../native/requireNativeModule';
 
 export interface ConversationFileReceipt {
@@ -23,6 +24,12 @@ interface NativeConversationFilePickerModule {
   ): Promise<ConversationFileReceipt | null>;
   removeFile(draftKey: string, receiptId: string): Promise<null>;
   invalidateDraft(draftKey: string): Promise<null>;
+  consumeVerifiedLocalText?(
+    draftKey: string,
+    receiptId: string,
+    mediaType: string,
+    byteCount: number,
+  ): Promise<unknown>;
   consumeVerifiedOriginal(
     draftKey: string,
     receiptId: string,
@@ -114,6 +121,102 @@ export async function consumeVerifiedConversationFile(
     });
   } catch {
     return null;
+  }
+}
+
+export type ConversationLocalFileText = Readonly<{
+  contentHash: string;
+  sections: readonly Readonly<{ text: string; pageNumber?: number }>[];
+}>;
+
+// The selected-file-only bridge mirrors the common bounded evidence contract used by its native reader.
+const localFileLimit = DEFAULT_MULTI_AGENT_BUDGET;
+
+export async function consumeVerifiedLocalFileText(
+  draftKey: string,
+  receipt: ConversationFileReceipt,
+  signal?: AbortSignal,
+): Promise<
+  | ({ readonly status: 'available' } & ConversationLocalFileText)
+  | {
+      readonly status:
+        'busy' | 'cancelled' | 'unavailable' | 'unreadable' | 'size_exceeded';
+    }
+> {
+  const unavailable = { status: 'unavailable' } as const;
+  const cancelled = { status: 'cancelled' } as const;
+  const tooLarge = { status: 'size_exceeded' } as const;
+  if (signal?.aborted) return cancelled;
+  const mod = nativeModule();
+  const cancel = () => {
+    mod?.removeFile?.(draftKey, receipt.id).catch(() => {});
+  };
+  signal?.addEventListener('abort', cancel, { once: true });
+  try {
+    const extracted = await mod?.consumeVerifiedLocalText?.(
+      draftKey,
+      receipt.id,
+      receipt.mediaType,
+      receipt.byteCount,
+    );
+    if (signal?.aborted) return cancelled;
+    if (typeof extracted !== 'object' || !extracted || Array.isArray(extracted))
+      return unavailable;
+    const raw = extracted as Record<string, unknown>;
+    if (
+      Object.keys(raw).length !== 5 ||
+      raw.receiptId !== receipt.id ||
+      raw.mediaType !== receipt.mediaType ||
+      raw.byteCount !== receipt.byteCount ||
+      typeof raw.contentHash !== 'string' ||
+      !/^sha256:[0-9a-f]{64}$/u.test(raw.contentHash) ||
+      !Array.isArray(raw.sections) ||
+      raw.sections.length === 0 ||
+      (receipt.mediaType === 'text/plain' && raw.sections.length !== 1)
+    )
+      return unavailable;
+    if (raw.sections.length > localFileLimit.maxEvidenceItems) return tooLarge;
+    let remaining = localFileLimit.maxPayloadBytes;
+    const sections: ConversationLocalFileText['sections'][number][] = [];
+    for (const value of raw.sections) {
+      if (typeof value !== 'object' || !value || Array.isArray(value))
+        return unavailable;
+      const { text, pageNumber } = value as Record<string, unknown>;
+      const pdf = receipt.mediaType === 'application/pdf';
+      if (
+        typeof text !== 'string' ||
+        Object.keys(value).length !== (pdf ? 2 : 1) ||
+        (pdf ? pageNumber !== sections.length + 1 : pageNumber !== undefined)
+      )
+        return unavailable;
+      if (signal?.aborted) return cancelled;
+      if (text.length > remaining) return tooLarge;
+      const bytes = new TextEncoder().encode(text).length;
+      if (bytes > remaining) return tooLarge;
+      if (!text.trim()) return unavailable;
+      remaining -= bytes;
+      sections.push(
+        Object.freeze(
+          pdf ? { text, pageNumber: sections.length + 1 } : { text },
+        ),
+      );
+    }
+    return Object.freeze({
+      status: 'available',
+      contentHash: raw.contentHash,
+      sections: Object.freeze(sections),
+    });
+  } catch (error) {
+    const code =
+      typeof error === 'object' && error && 'code' in error
+        ? error.code
+        : undefined;
+    if (signal?.aborted || code === 'CANCELLED') return cancelled;
+    if (code === 'INVALID_SIZE') return tooLarge;
+    if (code === 'BUSY') return { status: 'busy' };
+    return code === 'INVALID_CONTENT' ? { status: 'unreadable' } : unavailable;
+  } finally {
+    signal?.removeEventListener('abort', cancel);
   }
 }
 

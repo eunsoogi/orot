@@ -4,7 +4,9 @@ import { protectedDatabaseOwnerIdentity } from '../storage/protectedReadLease';
 import { bindLocalProtectedDataGeneration } from '../encounterReview/localEncounterProtection';
 import {
   bindCatalogRowOwner,
-  bindSelectedRecentSummary,
+  bindFullRecordsDailyTap,
+  bindRenewedRecordsRead,
+  catalogRowOwner,
   selectedRecentSummary,
 } from './catalogRowOwner';
 import { matchesCatalogRevision } from './otherCatalogExclusions';
@@ -86,15 +88,25 @@ export async function verifyListedReport(
   );
 }
 
-export async function reopenCatalogRow(
+export async function tapCatalogRow(
   row: GeneratedReportRow,
   open: () => Promise<GeneratedReportReader>,
   current: () => boolean,
   push: (row: GeneratedReportRow) => boolean | void,
   abort: () => void,
+  canAccess: () => boolean,
 ) {
-  const active = () => current() && AppState.currentState === 'active';
+  if (!current()) return;
   const database = databases.get(row);
+  // A continuously licensed destination keeps the same listed owner; a
+  // retained tap below must renew that exact owner before it may navigate.
+  if (canAccess()) {
+    if (database && catalogRowOwner(row)?.() === true)
+      bindFullRecordsDailyTap(row, database);
+    if (push(row) !== false) abort();
+    return;
+  }
+  const active = () => current() && AppState.currentState === 'active';
   const confirm = bindLocalProtectedDataGeneration();
   const revision = recentConversationTapRevision(row);
   if (!active()) return;
@@ -119,6 +131,7 @@ export async function reopenCatalogRow(
   if (!valid || !lease.isCurrent()) return reportOpenExpired();
   const selected = { ...row };
   bindCatalogRowOwner(selected, lease.isCurrent);
-  bindSelectedRecentSummary(selected, { database, verify });
+  bindRenewedRecordsRead(selected, { database, verify });
+  bindFullRecordsDailyTap(selected, database);
   if (push(selected) !== false) abort();
 }

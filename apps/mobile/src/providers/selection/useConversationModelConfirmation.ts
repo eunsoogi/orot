@@ -1,11 +1,15 @@
+import { appleFoundationModelsProvider } from '../apple';
+import { providerSelectionStore } from './keychainSelectionStore';
+import { APPLE_FOUNDATION_MODEL_SELECTION_ID } from './options';
+import { sameSelection } from './savedSelectionRecord';
 import { rememberTextModel } from './savedTextModel';
+import { rememberReviewedChatGPTCatalog } from './chatGPTCatalogReceipt';
 import {
   chatGPTCredentialMutation,
   readChatGPTConsentCredential,
 } from '../chatGPTConsentIdentity';
 import { useModelSettingsReview } from '../../agent/execution/useModelSettingsReview';
 import { useModelConsentSave } from '../../agent/execution/useModelConsentSave';
-import { useSavedSelectedFileConsent } from './useSavedSelectedFileConsent';
 import type { SettingsSearchChoices } from '../../agent/execution/settingsSearchGrants';
 import type { ProviderSelectionScreenProps } from './ProviderSelectionScreenProps';
 import type { useProviderSelectionNavigationState } from './providerSelectionNavigationState';
@@ -26,7 +30,7 @@ export function useConversationModelConfirmation({
   currentPendingOption,
   confirmationOption,
   searchChoices,
-  mealRecords,
+  mealGeneration,
   saving,
   setSaving,
   setSaveError,
@@ -45,7 +49,7 @@ export function useConversationModelConfirmation({
   currentPendingOption: ProviderSelectionOption | undefined;
   confirmationOption: ProviderSelectionOption | null;
   searchChoices: SettingsSearchChoices;
-  mealRecords: boolean;
+  mealGeneration?: string;
   saving: boolean;
   setSaving: (value: boolean) => void;
   setSaveError: (value: boolean) => void;
@@ -56,7 +60,6 @@ export function useConversationModelConfirmation({
   >;
 }) {
   const saveConsent = useModelConsentSave('conversation', selectionStore);
-  const selectedFile = useSavedSelectedFileConsent(selectionStore);
   const unifiedReview = presentation === 'settings-provider';
   const consent = useModelSettingsReview(
     'conversation',
@@ -70,8 +73,7 @@ export function useConversationModelConfirmation({
       confirmationOption?.privacyBoundary,
       Boolean(confirmationOption?.provider.searchPublicWeb),
       searchChoices,
-      mealRecords,
-      selectedFile.enabled,
+      mealGeneration,
     ]),
     selectionStore,
     unifiedReview, // Only the canonical Settings disclosure may approve a photo.
@@ -108,17 +110,59 @@ export function useConversationModelConfirmation({
           remote &&
           Boolean(currentPendingOption.provider.searchPublicWeb),
       };
+      const candidate = currentPendingOption;
+      // Optional literature is not the admission for this one on-device model.
+      // Capture the exact stock selection owner before the sheet awaits a tap.
+      const localWitness =
+        unifiedReview &&
+        selectionStore === providerSelectionStore &&
+        candidate.provider === appleFoundationModelsProvider &&
+        candidate.privacyBoundary === 'on-device' &&
+        candidate.availability.status === 'available' &&
+        pendingResolution.provider === candidate.provider &&
+        candidate.modelId === APPLE_FOUNDATION_MODEL_SELECTION_ID
+          ? providerSelectionStore.liveWitness()
+          : undefined;
+      const previous = localWitness
+        ? await providerSelectionStore.loadStrict().catch(() => undefined)
+        : undefined;
+      const saveLocal =
+        previous !== undefined && localWitness?.()
+          ? async (isCurrent: () => boolean) => {
+              if (!isCurrent() || !localWitness())
+                throw new Error('Settings save cancelled');
+              // In particular, do not suspend an already saved matching
+              // grant when its approval probe could not re-confirm it.
+              if (sameSelection(previous, selection)) return;
+              await saveConsent(
+                candidate,
+                undefined,
+                isCurrent,
+                {},
+                {
+                  previous,
+                  witness: localWitness,
+                },
+              );
+            }
+          : undefined;
       const saved = await consent.review(
         currentPendingOption,
         search,
         (isCurrent, reviewed) =>
           saveConsent(currentPendingOption, search, isCurrent, reviewed),
         {
-          mealRecords: unifiedReview && remote && mealRecords,
-          selectedFile: unifiedReview ? selectedFile.enabled : undefined,
+          mealGeneration: unifiedReview && remote ? mealGeneration : undefined,
+          reviewSelectedFile: unifiedReview,
+          saveLocal,
         },
       );
       if (!saved) return;
+      // A legacy account may only persist its prior explicit list after the
+      // existing review has established the credential epoch.
+      await rememberReviewedChatGPTCatalog(currentPendingOption).catch(
+        () => undefined,
+      );
       // Both the regular and joint review paths have now committed the pair.
       // Optional catalog metadata cannot grant consent or undo that choice.
       await rememberTextModel(
@@ -169,7 +213,6 @@ export function useConversationModelConfirmation({
 
   return {
     unifiedReview,
-    selectedFile,
     confirmSelection: () => {
       confirmSelection();
     },

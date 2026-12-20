@@ -41,13 +41,24 @@ test.each([
         includeHiddenElements: true,
       }),
     ).toHaveProp('pointerEvents', 'none');
-    expect(pick.getByTestId('fixture-picker-dock')).toHaveProp(
-      'layoutMode',
-      'bottom',
-    );
+    expect(pick.getByTestId('fixture-picker-dock-top-lane')).toBeVisible();
+    expect(pick.getByTestId('fixture-close')).toBeVisible();
+    expect(pick.queryByTestId('fixture-picker-dock')).toBeNull();
     if (geometry) {
       const { width, height } = geometry.windowBounds;
       const inset = side === 'right' ? 18 : 0;
+      const viewportBounds =
+        viewport === 'full'
+          ? geometry.windowBounds
+          : viewport === 'page'
+            ? { x: 0, y: 110, width, height: height - 110 }
+            : { x: 65, y: 110, width: width - 130, height: height - 110 };
+      const navigationFrame = {
+        x: side === 'left' ? inset : width - inset - 48,
+        y: 64,
+        width: 48,
+        height: height - 128,
+      };
       await fireEvent(
         pick.getByTestId('navigation-window-geometry-sensor', {
           includeHiddenElements: true,
@@ -56,26 +67,31 @@ test.each([
         {
           nativeEvent: {
             ...geometry,
-            viewportBounds:
-              viewport === 'full'
-                ? geometry.windowBounds
-                : viewport === 'page'
-                  ? { x: 0, y: 110, width, height: height - 110 }
-                  : { x: 65, y: 110, width: width - 130, height: height - 110 },
+            viewportBounds,
             navigationSide: side,
-            navigationFrame: {
-              x: side === 'left' ? inset : width - inset - 48,
-              y: 64,
-              width: 48,
-              height: height - 128,
-            },
+            navigationFrame,
           },
         },
       );
-      expect(pick.getByTestId('fixture-picker-dock')).toHaveProp(
-        'layoutMode',
-        viewport === 'clipped' ? 'bottom' : side,
-      );
+      if (viewport === 'clipped') {
+        // No complete physical target fits inside the centered sheet on either edge.
+        const overlap =
+          Math.min(
+            viewportBounds.x + viewportBounds.width,
+            navigationFrame.x + navigationFrame.width,
+          ) - Math.max(viewportBounds.x, navigationFrame.x);
+        expect(Math.max(0, overlap)).toBe(side === 'right' ? 1 : 0);
+        const top = pick.getByTestId('fixture-picker-dock-top-lane');
+        expect(within(top).getByTestId('fixture-close')).toBeVisible();
+        expect(pick.getAllByTestId('fixture-close')).toHaveLength(1);
+        expect(pick.queryByTestId('fixture-picker-dock')).toBeNull();
+      } else {
+        expect(pick.getByTestId('fixture-picker-dock')).toHaveProp(
+          'layoutMode',
+          side,
+        );
+        expect(pick.queryByTestId('fixture-picker-dock-top-lane')).toBeNull();
+      }
       if (viewport === 'page') {
         expect(pick.getByTestId('fixture-picker-dock')).toHaveProp(
           'railRightInset',

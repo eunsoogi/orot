@@ -5,6 +5,22 @@
 export type ReviewedModelInputs = {
   readonly directPhoto?: boolean;
   readonly mealRecords?: boolean;
+  readonly mealGeneration?: string;
   readonly analysisPhotos?: boolean;
   readonly selectedFile?: boolean;
+  readonly selectedFileGeneration?: string;
 };
+
+/** Retaining meal access and reviewing a prior file grant must name the same owner. */
+export function reviewedGrantGeneration({
+  mealGeneration,
+  selectedFileGeneration,
+}: Pick<ReviewedModelInputs, 'mealGeneration' | 'selectedFileGeneration'>) {
+  if (
+    mealGeneration &&
+    selectedFileGeneration &&
+    mealGeneration !== selectedFileGeneration
+  )
+    throw new Error('Saved permissions have different owners');
+  return mealGeneration ?? selectedFileGeneration;
+}

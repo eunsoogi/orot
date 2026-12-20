@@ -27,6 +27,7 @@ export function createConversationSessionAttachment(input: {
     isCurrent: () => boolean = () => true,
     signal?: AbortSignal,
     initialAdmission?: ConversationInitialPageAdmission,
+    beforeActivation?: (id: number) => void,
   ) => {
     const valid = () => input.valid() && isCurrent() && !signal?.aborted;
     if (
@@ -55,6 +56,7 @@ export function createConversationSessionAttachment(input: {
       createdAt: updatedAt,
       restoring: true,
     });
+    if (select) beforeActivation?.(session.id);
     input.apply(select ? next : { ...next, activeId: previous.activeId });
     // Listeners may clear or delete the session synchronously during publication.
     const stillAttached = () =>

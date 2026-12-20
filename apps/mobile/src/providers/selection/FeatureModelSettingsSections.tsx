@@ -1,6 +1,6 @@
 import { FeatureMenuModelPanel } from './FeatureMenuModelPanel';
-import { StyleSheet, View } from 'react-native';
-import { appSpacing } from '../../layout/appSpacing';
+import { View } from 'react-native';
+import { settingsSubsectionStyles } from '../../routes/SettingsSubsection';
 import {
   useCallback,
   useState,
@@ -89,7 +89,7 @@ export function FeatureModelSettingsSections({
     [active, onState],
   );
   return (
-    <View style={styles.sections}>
+    <View style={settingsSubsectionStyles.stack}>
       <FeatureModelGroup
         title={t('modelSettings.featureConversation')}
         testID="feature-model-section-conversation"
@@ -140,5 +140,3 @@ export function FeatureModelSettingsSections({
     </View>
   );
 }
-
-const styles = StyleSheet.create({ sections: { gap: appSpacing.sm } });

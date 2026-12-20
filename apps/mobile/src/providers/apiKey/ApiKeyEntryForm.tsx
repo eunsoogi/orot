@@ -1,9 +1,8 @@
 import { useState } from 'react';
-import { TextInput, View } from 'react-native';
 import { t } from '../../i18n';
 import { AppButton as Button } from '../../layout/AppButton';
 import { appColors } from '../../layout/appColors';
-import { apiKeyPanelStyles as styles } from '../../voiceSettings/apiKeyPanelStyles';
+import { PillTextInput } from '../../layout/PillTextInput';
 
 /** Masked key field with one primary action. The draft lives only here until it is
  * submitted, then it is cleared whatever the result, so a key is never kept in view
@@ -34,26 +33,25 @@ export function ApiKeyEntryForm({
   };
   return (
     <>
-      <View style={styles.field}>
-        <TextInput
-          // The section heading names the provider on screen; this label names it
-          // for screen readers, which reach the field without the heading.
-          accessibilityLabel={t('apiKeyProvider.apiKey', { provider })}
-          testID={`${testID}-key`}
-          value={draft}
-          onChangeText={setDraft}
-          editable={!disabled}
-          secureTextEntry
-          autoCapitalize="none"
-          autoCorrect={false}
-          autoComplete="off"
-          textContentType="none"
-          maxLength={4096}
-          placeholder={t('apiKeyCard.placeholder')}
-          placeholderTextColor={appColors.secondary}
-          style={styles.input}
-        />
-      </View>
+      <PillTextInput
+        tone="background"
+        containerTestID={`${testID}-key-pill`}
+        // The section heading names the provider on screen; this label names it
+        // for screen readers, which reach the field without the heading.
+        accessibilityLabel={t('apiKeyProvider.apiKey', { provider })}
+        testID={`${testID}-key`}
+        value={draft}
+        onChangeText={setDraft}
+        editable={!disabled}
+        secureTextEntry
+        autoCapitalize="none"
+        autoCorrect={false}
+        autoComplete="off"
+        textContentType="none"
+        maxLength={4096}
+        placeholder={t('apiKeyCard.placeholder')}
+        placeholderTextColor={appColors.secondary}
+      />
       <Button
         title={t('apiKeyCard.connect')}
         busy={busy}

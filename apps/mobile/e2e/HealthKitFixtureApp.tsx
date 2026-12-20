@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { NativeModules, StyleSheet, Text, View } from 'react-native';
 import type { HealthKitAutoSyncFeature } from '../src/healthkit/autoSyncCheckpoint';
 import App from '../App';
@@ -8,6 +8,8 @@ import {
 } from '../src/healthkit/healthImportDiagnostic';
 import { appearanceStore } from '../src/assistantAppearance/appearanceStore';
 import { prepareHealthImportAppearance } from './healthImportAppearanceFixture';
+import { listLocalHealthObservationPage } from '../src/healthkit/healthObservationLibrary';
+import { recordsMonthChartTimeoutFixture } from './recordsMonthChartTimeoutFixture';
 
 interface SimulatorHealthKitFixtureModule {
   prepareSyntheticFixtures(
@@ -22,8 +24,10 @@ const healthKitFixture =
 /** Primes only the in-memory Simulator fixture before App's startup auto-sync begins. */
 export function HealthKitFixtureApp({
   features,
+  stepsTimeout = false,
 }: {
   readonly features: readonly HealthKitAutoSyncFeature[];
+  readonly stepsTimeout?: boolean;
 }) {
   const [status, setStatus] = useState<
     | 'preparing'
@@ -36,6 +40,17 @@ export function HealthKitFixtureApp({
     status === 'appearance-preparation-failed';
 
   const [diagnostics, setDiagnostics] = useState<HealthImportDiagnostic[]>([]);
+  const [stepsWitness, setStepsWitness] = useState('waiting');
+  const loadHealthObservationPage = useMemo(
+    () =>
+      stepsTimeout
+        ? recordsMonthChartTimeoutFixture(
+            listLocalHealthObservationPage,
+            setStepsWitness,
+          )
+        : undefined,
+    [stepsTimeout],
+  );
   const settings =
     NativeModules.SettingsManager?.settings ??
     NativeModules.SettingsManager?.getConstants?.().settings;
@@ -110,8 +125,15 @@ export function HealthKitFixtureApp({
           style={styles.diagnostic}
         />
       ) : null}
+      {stepsTimeout ? (
+        <Text
+          testID="health-records-steps-read-witness"
+          accessibilityLabel={stepsWitness}
+          style={styles.diagnostic}
+        />
+      ) : null}
       {status === 'ready' ? (
-        <App />
+        <App loadHealthObservationPage={loadHealthObservationPage} />
       ) : (
         <Text
           accessibilityRole="alert"

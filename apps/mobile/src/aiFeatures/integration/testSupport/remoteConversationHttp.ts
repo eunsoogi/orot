@@ -12,7 +12,10 @@ import {
   loadApiKeyCatalogOptions,
   loadSavedApiKeyOption,
 } from '../../../providers/apiKey/apiKeySelectionOptions';
-import { syntheticApiHttp } from '../../../providers/apiKey/testSupport/syntheticApiHttp';
+import {
+  syntheticAnthropicModel,
+  syntheticApiHttp,
+} from '../../../providers/apiKey/testSupport/syntheticApiHttp';
 import { KeychainProviderSelectionStore } from '../../../providers/selection/keychainSelectionStore';
 import { rememberTextModel } from '../../../providers/selection/savedTextModel';
 import type { PromptSession } from '../../../storage/testSupport/promptCheckpointSessions';
@@ -28,11 +31,24 @@ const answer = JSON.stringify({
   citations: [],
 });
 
+/** Fixture-only identities that are valid in each vendor's stock capability policy. */
+export function remoteConversationFixtureModel(
+  vendor: Vendor,
+  alternate = false,
+) {
+  if (vendor.id === 'anthropic-api')
+    return alternate ? 'synthetic-b' : 'synthetic-a';
+  return alternate ? 'gemini-3.8-flash' : 'gemini-3.6-flash';
+}
+
 export function catalogEntry(vendor: Vendor, id: string, limit: unknown) {
   return vendor.id === 'anthropic-api'
     ? {
         data: [
-          { id, ...(limit === undefined ? {} : { max_input_tokens: limit }) },
+          syntheticAnthropicModel(
+            id,
+            limit === undefined ? {} : { max_input_tokens: limit },
+          ),
         ],
       }
     : {
@@ -50,7 +66,7 @@ export function catalogEntry(vendor: Vendor, id: string, limit: unknown) {
 export async function chooseApiModel(
   vendor: Vendor,
   limit: unknown,
-  id = 'synthetic-a',
+  id = remoteConversationFixtureModel(vendor),
 ) {
   const selectionStore = new KeychainProviderSelectionStore();
   const selection = { providerId: vendor.id, modelId: id };
@@ -60,9 +76,11 @@ export async function chooseApiModel(
   });
   const loaded = await loadApiKeyCatalogOptions(vendor, {
     transport: list.transport,
+    explicitRefreshProvider: vendor.id,
   });
   expect(list.requests.map(request => request.method)).toEqual(['GET']);
-  expect(loaded.options).toHaveLength(1);
+  expect(loaded.state).toEqual({ status: 'ready' });
+  expect(loaded.options.map(option => option.modelId)).toEqual([id]);
   await selectionStore.save(selection);
   await rememberTextModel(selectionStore, loaded.options[0]!, () => true);
   return selectionStore;
@@ -91,11 +109,44 @@ export function reply(vendor: Vendor, text: string = answer): ApiHttpResponse {
   };
 }
 
+/** The first data the request sends: the whole envelope, or on an ordered
+ * Conversation request its history, reassembled from the append-only blocks
+ * (one header, then one per exchange) into the full lists. */
 export function postText(request: ApiHttpRequest) {
   const body = JSON.parse(request.body!);
   const segments = body.messages?.[0]?.content ?? body.contents?.[0]?.parts;
-  const text = typeof segments === 'string' ? segments : segments?.[0]?.text;
-  return JSON.parse(text);
+  if (typeof segments === 'string') return JSON.parse(segments);
+  const texts: string[] = (
+    body.messages?.[0]?.content ??
+    (body.contents ?? []).flatMap(
+      (content: { parts: unknown[] }) => content.parts,
+    )
+  ).map((segment: { text?: string }) => segment.text ?? '');
+  const first = JSON.parse(texts[0]!);
+  if (typeof first.historyLayout !== 'string') return first;
+  const header = { ...first };
+  delete header.historyLayout;
+  const previousConversation: unknown[] = [];
+  const priorDialogue: unknown[] = [];
+  for (const text of texts.slice(1)) {
+    let block: Record<string, { messages?: unknown[]; entries?: unknown[] }>;
+    try {
+      block = JSON.parse(text);
+    } catch {
+      break;
+    }
+    const keys = Object.keys(block);
+    if (
+      !keys.length ||
+      keys.some(
+        key => key !== 'previousConversation' && key !== 'priorDialogue',
+      )
+    )
+      break;
+    previousConversation.push(...(block.previousConversation?.messages ?? []));
+    priorDialogue.push(...(block.priorDialogue?.entries ?? []));
+  }
+  return { ...header, previousConversation, priorDialogue };
 }
 
 export function syntheticConversation(

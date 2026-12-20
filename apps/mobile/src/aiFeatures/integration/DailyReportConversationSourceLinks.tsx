@@ -20,6 +20,7 @@ import {
 } from './PersonalSourceSheet';
 import { useDailyReportConversationSourcePanel } from './useDailyReportConversationSourcePanel';
 import { appSpacing } from '../../layout/appSpacing';
+import { usePersonalSourceMeasuredScroll } from './PersonalSourceModalMeasurement';
 
 type Props = Omit<ComponentProps<typeof DailyReportSourceLinks>, 'transcript'>;
 
@@ -38,9 +39,17 @@ function VerifiedSourceGroups({
   testIDPrefix?: string;
 }) {
   const [expanded, setExpanded] = useState<number>();
+  const measure = usePersonalSourceMeasuredScroll(true);
   const [otherExpanded, setOtherExpanded] = useState(false);
   return (
-    <ScrollView contentContainerStyle={styles.sourceList}>
+    <ScrollView
+      ref={measure?.ref}
+      onLayout={measure?.layout}
+      onContentSizeChange={measure?.layout}
+      onScroll={measure?.scroll}
+      bounces={measure ? false : undefined}
+      contentContainerStyle={styles.sourceList}
+    >
       <DailyReportSourceGroups
         sources={panel.groups}
         expanded={expanded}
@@ -109,6 +118,7 @@ export function DailyReportConversationSourceLinks({
               />
             ) : (
               <PersonalSourceSheetStatus
+                ownsModalStatus
                 unavailable={panel.state === 'unavailable'}
                 onLayout={panel.slot.presented}
               />

@@ -122,7 +122,9 @@ test('the same selected-provider request bounds prose and leaves urgent override
   });
   expect(routine.messages[0]).toMatchObject({
     role: 'system',
-    content: expect.stringContaining('Match metric/unit/source/conditions'),
+    content: expect.stringContaining(
+      'Match metric, unit, source and conditions',
+    ),
   });
   expect(urgent.messages[0]).toMatchObject({
     role: 'system',
@@ -157,7 +159,11 @@ test('explicit attention outranks routine, changes and follow-ups stay bounded',
     'change',
     'follow_up',
     'follow_up',
-    'follow_up',
+  ]);
+  // Keep the first two eligible actions and their citations; later candidates stay out of the primary summary.
+  expect(summary.filter(item => item.focus === 'follow_up')).toEqual([
+    { ...claim('follow-up-0'), focus: 'follow_up' },
+    { ...claim('follow-up-1'), focus: 'follow_up' },
   ]);
   expect(summary[0]).toMatchObject({ ...claim('urgent'), focus: 'takeaway' });
   expect(summary[1]?.text).toBe('exception A exception B');

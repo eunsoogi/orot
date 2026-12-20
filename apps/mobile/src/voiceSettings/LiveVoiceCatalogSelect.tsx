@@ -14,6 +14,7 @@ export function LiveVoiceCatalogSelect<Key extends string>({
   label,
   options,
   value,
+  fallbackValueLabel,
   busy,
   onSelect,
   testID,
@@ -23,6 +24,7 @@ export function LiveVoiceCatalogSelect<Key extends string>({
   readonly label: string;
   readonly options: readonly (readonly [Key, string])[];
   readonly value?: Key;
+  readonly fallbackValueLabel?: string;
   readonly busy: boolean;
   readonly onSelect: (value: Key) => void;
   readonly testID: string;
@@ -31,6 +33,7 @@ export function LiveVoiceCatalogSelect<Key extends string>({
 }) {
   const selected =
     options.find(([id]) => id === value)?.[1] ??
+    fallbackValueLabel ??
     t(
       featureRows && !options.length
         ? 'modelSettings.featureNotSelected'

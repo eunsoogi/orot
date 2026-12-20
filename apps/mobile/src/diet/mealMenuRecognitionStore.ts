@@ -1,4 +1,8 @@
-import type { MealMenuItem, MealMenuRecognition } from '@orot/domain';
+import type {
+  MealMenuItem,
+  MealMenuRecognition,
+  MealPhoto,
+} from '@orot/domain';
 import {
   clearInterruptedMealMenuRecognitions,
   MealNotFoundError,
@@ -15,8 +19,16 @@ import {
   readMealMenuExamples,
   type MealMenuExample,
 } from './mealMenuExamples';
+import { includeExactPersonalMealFoods } from './mealMenuPersonalCatalog';
 import { fillRecognizedMenu, type MealMenuAutoFill } from './mealMenuAutoFill';
 import type { ResolveMealMenuCatalog } from './mealMenuCatalog';
+
+type MealMenuPhotoScope = {
+  readonly startedAt: string;
+  readonly photos: readonly Pick<MealPhoto, 'id' | 'contentHash'>[];
+};
+
+type MealMenuRecognitionCompletion = MealMenuAutoFill | 'source_retired' | null;
 
 export type MealMenuRecognitionFailure = Extract<
   MealMenuRecognition,
@@ -54,12 +66,14 @@ export interface MealMenuRecognitionStore {
       readonly catalog?: ReadonlyMap<string, MealMenuItem>;
       readonly current: () => boolean;
       readonly evidence?: MealMenuExample;
+      readonly source?: MealMenuPhotoScope;
+      readonly personalNames?: ReadonlySet<string>;
       readonly fallback?: {
         readonly names: readonly string[];
         readonly catalog?: ReadonlyMap<string, MealMenuItem>;
       };
     },
-  ): Promise<MealMenuAutoFill | null>;
+  ): Promise<MealMenuRecognitionCompletion>;
   recoverInterrupted(): Promise<void>;
 }
 
@@ -108,12 +122,44 @@ export function createMealMenuRecognitionStore(
     },
     async complete(mealId, names, now, input) {
       const database = await openDatabase();
-      let result: MealMenuAutoFill | null = null;
+      let result: MealMenuRecognitionCompletion = null;
       await database
         .transaction(async tx => {
           // Read inside the write so edits saved during the lookup are kept as they are.
           const stored = await readMeal(tx, mealId);
-          if (!stored || input?.current() === false) return;
+          if (input?.current() === false) return;
+          const source = input?.source;
+          if (!stored) {
+            if (source) result = 'source_retired';
+            return;
+          }
+          if (source) {
+            const active = stored.menuRecognition;
+            if (
+              active?.status !== 'running' ||
+              active.startedAt !== source.startedAt
+            ) {
+              result = 'source_retired';
+              return;
+            }
+            // Only the images actually used by this run must remain owned.
+            // Reordering them or changing unrelated photo rows is harmless.
+            if (
+              source.photos.some(
+                sent =>
+                  !stored.photos.some(
+                    photo =>
+                      photo.id === sent.id &&
+                      photo.contentHash === sent.contentHash,
+                  ),
+              )
+            ) {
+              await setMealMenuRecognition(tx, mealId, null);
+              if (input?.current() === false) throw retired;
+              result = 'source_retired';
+              return;
+            }
+          }
           let recognized = { names, catalog: input?.catalog };
           if (
             input?.evidence &&
@@ -126,11 +172,23 @@ export function createMealMenuRecognitionStore(
             };
           }
           if (input?.current() === false) return;
+          const personal =
+            source && input?.personalNames?.size
+              ? await includeExactPersonalMealFoods(
+                  tx,
+                  recognized.names,
+                  stored.meal.menuItems,
+                  recognized.catalog,
+                  input.personalNames,
+                  input.current,
+                )
+              : recognized.catalog;
+          if (input?.current() === false) return;
           const fill = fillRecognizedMenu(
             stored.meal,
             recognized.names,
             now,
-            recognized.catalog,
+            personal,
           );
           if (fill.added.length) await updateMeal(tx, fill.meal);
           // The local read can outlast consent or the selected model. Roll back

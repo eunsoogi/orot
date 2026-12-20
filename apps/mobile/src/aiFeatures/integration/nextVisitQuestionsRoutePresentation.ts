@@ -5,6 +5,7 @@ import type {
 import { nextVisitQuestionsCopy as copy } from '../../nextVisitQuestions/copy';
 import { resolveAppColors } from '../../layout/appColors';
 import type { SelectedAiResolution } from './provider';
+import { reportModelSelectionFailure } from './reportModelSelectionFailure';
 
 const nextVisitQuestionsTokens: NextVisitQuestionsTheme['tokens'] = {
   spacing: { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 24 },
@@ -59,7 +60,13 @@ export function visitQuestionsProviderState(
   }
   return result.status === 'selection-required'
     ? { status: 'unselected', selection: null }
-    : { status: 'error', selection: null, message: copy.provider.error };
+    : {
+        status: 'error',
+        selection: null,
+        message:
+          reportModelSelectionFailure(result.providerErrorCode) ??
+          copy.provider.error,
+      };
 }
 
 export function sameVisitQuestionSelection(

@@ -5,6 +5,7 @@ export function createConversationPhotoCleanup<T>(
 ) {
   const active = new Map<T, Promise<void>>();
   const retired = new Map<number, Map<T, boolean>>();
+  let recoveryOwner = {};
   // Replacement and session removal may refer to the same original concurrently.
   const discard = (photo: T) => {
     const pending = active.get(photo);
@@ -19,15 +20,19 @@ export function createConversationPhotoCleanup<T>(
       pending = new Map<T, boolean>();
       retired.set(id, pending);
     }
-    if (!pending.has(photo)) pending.set(photo, false);
+    if (!pending.has(photo)) {
+      pending.set(photo, false);
+      recoveryOwner = {};
+    }
     try {
       await discard(photo);
     } catch (error) {
+      if (pending.get(photo) !== true) recoveryOwner = {};
       pending.set(photo, true);
       notify();
       throw error;
     }
-    pending.delete(photo);
+    if (pending.delete(photo)) recoveryOwner = {};
     if (!pending.size) retired.delete(id);
     notify();
   };
@@ -48,5 +53,9 @@ export function createConversationPhotoCleanup<T>(
     pendingIds: () => [...retired.keys()],
     hasFailure,
     failedIds: () => [...retired.keys()].filter(hasFailure),
+    // A previous Retry must not act on a different pending set.
+    recoveryOwner() {
+      for (const id of retired.keys()) if (hasFailure(id)) return recoveryOwner;
+    },
   };
 }

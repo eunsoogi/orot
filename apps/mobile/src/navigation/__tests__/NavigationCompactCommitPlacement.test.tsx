@@ -94,17 +94,16 @@ test('compact moves one protected commit from fallback to top and back when clip
   save.mockClear();
   cancel.mockClear();
   await enter(true);
-  expect(
-    within(screen.getByTestId('feature-model-commit')).getByTestId(
-      'verify-save',
-    ),
-  ).toBeDisabled();
+  // Before geometry arrives the existing measured bottom dock owns this draft.
+  const initial = within(
+    await screen.findByTestId('navigation-bottom-single-row'),
+  );
+  expect(initial.getByTestId('verify-save')).toBeDisabled();
+  expect(initial.getByTestId('verify-cancel')).toBeVisible();
   expect(screen.getAllByTestId('verify-save')).toHaveLength(1);
-  expect(
-    screen.queryByTestId('navigation-bar-native-surface', {
-      includeHiddenElements: true,
-    }),
-  ).toBeNull();
+  expect(screen.getAllByTestId('verify-cancel')).toHaveLength(1);
+  expect(screen.queryByTestId('navigation-top-chrome')).toBeNull();
+  expect(screen.queryByTestId('feature-model-commit')).toBeNull();
   await geometry(roomy);
   const top = screen.getByTestId('navigation-top-chrome');
   expect(within(top).getByTestId('verify-save')).toBeDisabled();

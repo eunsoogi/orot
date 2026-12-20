@@ -10,7 +10,10 @@ import { createDailyReportSourceResolver } from '../../../aiFeatures/integration
 import { createSummaryArtifactDiscovery } from '../../../aiFeatures/integration/summaryArtifactDiscovery';
 import { LocalEvidenceReferenceRegistry } from '../../../aiFeatures/integration/evidenceRegistry';
 import type { AiFeatureLocalData } from '../../../aiFeatures/integration/localData';
-import type { AiFeatureServices } from '../../../aiFeatures/integration/featureServices';
+import type {
+  AiFeatureServiceDependencies,
+  AiFeatureServices,
+} from '../../../aiFeatures/integration/featureServices';
 import {
   prepareReportDatabase,
   reportObservation,
@@ -21,6 +24,7 @@ import { createDailyReportStorage } from '../../../storage/dailyReportStorage';
 import { createSymptomSummaryStorage } from '../../../storage/symptomSummaryStorage';
 import { setup } from '../../../ragConversation/testSupport/continuousSessionFixture';
 import { createConversationSessions } from '../../../ragConversation/conversationSessions';
+import { selectedTextProvider } from '../../../providers/testSupport/selectedTextProvider';
 
 export const identity = createDailyReportIdentity('2035-01-01', 'UTC');
 
@@ -31,8 +35,13 @@ export async function dailyArtifactFixture(path = ':memory:', day = identity) {
   const reportStorage = createDailyReportStorage(database);
   let selectedDatabase = database;
   const model = reportProvider();
+  const selected = selectedTextProvider(model);
   const generate = jest.spyOn(model, 'generate');
-  const run = reportService(database, model);
+  let runSequence = 0;
+  const run = reportService(database, model, {
+    createRunId: () =>
+      ++runSequence === 1 ? 'synthetic-run' : `synthetic-run-${runSequence}`,
+  });
   const requestOwner = createDailyReportRequests({
     currentIdentity: () => day,
     lookup: async (reportIdentity, signal, mode) => {
@@ -98,15 +107,37 @@ export async function dailyArtifactFixture(path = ':memory:', day = identity) {
       signal,
       observer,
       entry.directDailyReportRequest,
+      entry.regenerateDailyReport,
     );
   };
   const sendRagMessage = jest.fn(send);
-  const retention = await setup();
+  const retention = await setup(selected.selection);
   const store = createConversationSessions({
     retention: retention.options.retention,
   });
+  const services = {
+    dailyReport: feature,
+    dailyReportSources: sources,
+    sendRagMessage,
+  };
+  const selectedAi: AiFeatureServiceDependencies['selectedAi'] = {
+    selectionStore: {
+      load: async () => selected.selection,
+      save: async () => {},
+      clear: async () => {},
+    },
+    loadAppleOption: async () => selected.option,
+  };
   return {
     store,
+    selection: selected.selection,
+    // App and Daily resolve the same synthetic pair through their real guards.
+    appDependencies(withSelectedModel: boolean): AiFeatureServiceDependencies {
+      return {
+        ...(withSelectedModel ? { selectedAi } : {}),
+        conversationFixture: live => ({ ...live, ...services }),
+      };
+    },
     data,
     registry,
     generate,
@@ -118,11 +149,7 @@ export async function dailyArtifactFixture(path = ':memory:', day = identity) {
     selectDatabase: (next: typeof database) => {
       selectedDatabase = next;
     },
-    services: {
-      dailyReport: feature,
-      dailyReportSources: sources,
-      sendRagMessage,
-    },
+    services,
     close() {
       store.dispose();
       retention.store.dispose();

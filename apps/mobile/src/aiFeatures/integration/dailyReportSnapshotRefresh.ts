@@ -3,6 +3,7 @@ import type { EvidenceCandidateScope } from '../../healthEvidence/evidenceCandid
 import type { DailyReportCalendarWindow } from '../../healthEvidence/healthContext/dailyReportWindow';
 import type { DailyReportSnapshotResult } from '../../healthEvidence/healthContext/dailyReportSnapshotResult';
 import { readDailyReportSnapshot } from '../../healthEvidence/healthContext/dailyReportSnapshot';
+import { dailyDocumentOmissionFor } from '../../healthEvidence/healthContext/dailyReportDocumentInventory';
 import { readHealthContextGeneration } from '../../healthEvidence/healthContext/generation';
 import { stableJson } from './evidenceUtils';
 
@@ -29,7 +30,12 @@ export function createDailyReportSnapshotRefresh(
 ) {
   const expected = admitted(original);
   const scopeIdentity = stableJson([calendar, scope]);
-  const inspect = async (signal: AbortSignal, transaction?: SqlExecutor) => {
+  const omission = dailyDocumentOmissionFor(original);
+  const inspect = async (
+    signal: AbortSignal,
+    transaction?: SqlExecutor,
+    publication = false,
+  ) => {
     if (signal.aborted || stableJson([calendar, scope]) !== scopeIdentity)
       return { status: 'retired' as const };
     const current = await readDailyReportSnapshot(
@@ -38,6 +44,7 @@ export function createDailyReportSnapshotRefresh(
       scope,
       signal,
       transaction,
+      publication ? omission : undefined,
     );
     // Native direct writes can interleave with a read transaction. Check after its
     // commit, without throwing inside it and rolling back somebody else's write.
@@ -66,6 +73,14 @@ export function createDailyReportSnapshotRefresh(
       const result = await inspect(signal, transaction);
       return result.status === 'equivalent' ? result.snapshot : null;
     },
-    { read, inspect },
+    {
+      read,
+      inspect,
+      // A report can only cite what was dispatched. Re-read every required and
+      // previously admitted source, but do not introduce a previously omitted
+      // optional inventory into an already completed report.
+      inspectAfterDispatch: (signal: AbortSignal, transaction?: SqlExecutor) =>
+        inspect(signal, transaction, true),
+    },
   );
 }

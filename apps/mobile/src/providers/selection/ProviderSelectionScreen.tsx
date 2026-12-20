@@ -34,6 +34,7 @@ export default function ProviderSelectionScreen({
   selectionStore,
   chatGPTSetup,
   apiKeyCatalog,
+  responsesPicker,
   onBack,
   onSelectionCommitted,
   onNavigationStateChange,
@@ -93,7 +94,7 @@ export default function ProviderSelectionScreen({
     : null;
   const currentPendingOption = findSelectedOption(options, pendingSelection);
   const confirmationOption = currentPendingOption ?? pendingOption;
-  const { unifiedReview, selectedFile, confirmSelection, disclosureSheet } =
+  const { unifiedReview, confirmSelection, disclosureSheet } =
     useConversationModelConfirmation({
       presentation,
       navigationRouteKey,
@@ -104,7 +105,7 @@ export default function ProviderSelectionScreen({
       currentPendingOption,
       confirmationOption,
       searchChoices: search.choices,
-      mealRecords: search.mealChoice.value,
+      mealGeneration: search.mealGeneration,
       saving,
       setSaving,
       setSaveError,
@@ -130,7 +131,6 @@ export default function ProviderSelectionScreen({
       option.provider.id === savedSelection?.providerId &&
       option.modelId === savedSelection.modelId;
     search.choose(option, sameTarget, unifiedReview);
-    selectedFile.choose(option, sameTarget);
     setPendingOption(option);
     setSaveError(false);
   };
@@ -142,10 +142,8 @@ export default function ProviderSelectionScreen({
         featureLayout={featureSections}
         inlineConsent={!unifiedReview}
         searchChoices={unifiedReview ? undefined : search.choices}
-        mealChoice={unifiedReview ? search.mealChoice : undefined}
         searchReviewStatus={search.status}
         onSearchChoices={search.change}
-        selectedFile={unifiedReview ? selectedFile : undefined}
         message={selectionMessage}
         saveError={saveError}
         remoteAvailable={canShowRemoteSelectionSummary(options)}
@@ -156,7 +154,6 @@ export default function ProviderSelectionScreen({
             true,
           );
           search.choose();
-          selectedFile.choose();
           setPendingOption(null);
         }}
         onConfirm={() => {
@@ -191,6 +188,8 @@ export default function ProviderSelectionScreen({
             <>
               <FeatureLanguageModelPicker
                 testID="conversation-feature-model"
+                feature="conversation"
+                {...responsesPicker}
                 options={options}
                 cached={displayedCache}
                 saved={savedSelection}

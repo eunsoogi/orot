@@ -1,4 +1,5 @@
 import {
+  declaredPositiveReportMaximum,
   providerFailure,
   type LanguageModelProvider,
   type LanguageModelRequest,
@@ -47,6 +48,9 @@ export function createApiKeyLanguageModelProvider(
 
   const model =
     options.catalogModel?.id === modelId ? options.catalogModel : undefined;
+  const { reportOutputMaximum } = declaredPositiveReportMaximum(
+    model?.reportOutputMaximum,
+  );
   const provider: LanguageModelProvider = {
     kind: 'language-model',
     ...(model?.publicSearch && descriptor.wire.search
@@ -55,6 +59,16 @@ export function createApiKeyLanguageModelProvider(
     id: descriptor.id,
     displayName: `${options.modelDisplayName} (${descriptor.displayName})`,
     capabilities: descriptor.capabilities,
+    ...(descriptor.capabilities.providerDefaultReportOutput ===
+    'declared-maximum'
+      ? {
+          reportOutputMaximum: (selectedModelId: string) =>
+            selectedModelId === modelId &&
+            options.credentialCurrent?.() === true
+              ? reportOutputMaximum
+              : null,
+        }
+      : {}),
     // The registry controls rollout independently of wire support. A disabled
     // descriptor must not expose a stream to callers probing by method presence.
     ...(descriptor.capabilities.streaming && descriptor.wire.stream
@@ -68,7 +82,7 @@ export function createApiKeyLanguageModelProvider(
         );
       if (execution?.signal?.aborted) return fail('cancelled');
       const apiKey = await options.requestKey();
-      if (!apiKey)
+      if (!apiKey || options.credentialCurrent?.() === false)
         return providerFailure({
           code: 'credential_unavailable',
           message: `${descriptor.displayName} is not connected.`,
@@ -84,7 +98,8 @@ export function createApiKeyLanguageModelProvider(
       } catch (error) {
         return fail(connectionErrorKind(error));
       }
-      if (execution?.signal?.aborted) return fail('cancelled');
+      if (execution?.signal?.aborted || options.credentialCurrent?.() === false)
+        return fail('cancelled');
       if (response.status < 200 || response.status >= 300)
         return fail(
           descriptor.wire.classifyFailure(response.status, response.json),

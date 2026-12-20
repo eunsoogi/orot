@@ -11,7 +11,9 @@ export function usePatternAwareConversationSender(
     if (!capture) return send;
     return (question, history, signal, observer, entry) => {
       const turn =
-        observer?.inputOrigin === 'composer' && !observer.photoInput
+        observer?.inputOrigin === 'composer' &&
+        !observer.photoInput &&
+        !observer.selectedLocalFile
           ? capture.current?.()
           : undefined;
       return send(

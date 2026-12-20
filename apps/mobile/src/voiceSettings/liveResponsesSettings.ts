@@ -17,6 +17,7 @@ import {
   type DeviceBinding,
 } from './liveResponsesSettingsBinding';
 import { voiceSettingsStore } from './voiceSettingsStore';
+import { readOpenAiLiveDelegateWitness } from './openAiLiveCatalog';
 import {
   liveAggregateDevicePolicy,
   stageLiveAggregateSettingsBinding,
@@ -41,8 +42,8 @@ export type { LiveResponsesSettings } from './liveResponsesSettingsState';
 /** Positive SQL permission, exact nonmigrating binding and device credential must
  * agree. Missing versus unreadable is distinct, so an opted-in call cannot
  * silently change processing path after an authority or account failure.
- * Settings presentation shows an older grant, or a pair whose tools were
- * turned off, as 'consent-required'; only common-tools-v5 is 'active' there. */
+ * Settings presentation requires fresh review for older or revoked grants;
+ * only common-tools-v5 is 'active' there. */
 export async function loadLiveResponsesSettings(
   expectedCredentialEpoch?: string,
   purpose?: 'tool-reproof' | 'settings-presentation',
@@ -63,11 +64,10 @@ export async function loadLiveResponsesSettings(
     if (state.kind === 'revoked') {
       if (!state.current()) return { kind: 'unavailable' };
       if (!pair) return { kind: 'off' };
-      // Turned off, or every transfer consent cleared: voice keeps its pair.
+      // Retain the negative authority for previously revoked grants, not the tool grant.
       const current = () => owned() && state.current();
       return {
         kind: 'consent-required',
-        hasGrant: false,
         backendModel: pair.pair.backendModel,
         credentialEpoch: pair.pair.credentialEpoch,
         ...(presentation ? { savedPreferences: pair.preferences } : {}),
@@ -115,9 +115,14 @@ export async function loadLiveResponsesSettings(
       credential,
       metadata.backendModel,
     );
+    const catalog =
+      purpose === 'tool-reproof'
+        ? await readOpenAiLiveDelegateWitness(expected.backendModel)
+        : () => true;
     const store = await settingsConsentRepository();
     const grant = await store.read(liveResponsesSlot);
-    const current = () => owned() && state.current() && audioCurrent();
+    const current = () =>
+      owned() && state.current() && audioCurrent() && catalog?.() === true;
     if (!current() || !sameBinding(expected, metadata))
       return { kind: 'unavailable' };
     const permission = await liveResponsesActivePolicy(
@@ -140,7 +145,7 @@ export async function loadLiveResponsesSettings(
     if (presentation && permission !== 'common-tools-v5')
       return {
         kind: 'consent-required',
-        hasGrant: true,
+        preferenceGrantGeneration: expected.generation,
         searchUpgrade: permission === 'common-tools-v4',
         backendModel: expected.backendModel,
         credentialEpoch: credential,
@@ -240,9 +245,4 @@ export async function saveLiveResponsesSettings(input: {
     isRequestCurrent: current,
     signal: input.signal,
   });
-}
-/** Revoke synchronously in-process, then persist the device tombstone. A
- * failed durable write remains an error; it is never shown as successfully off. */
-export async function revokeLiveResponsesSettings(): Promise<void> {
-  await authority().revoke();
 }

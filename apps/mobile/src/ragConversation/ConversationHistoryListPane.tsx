@@ -49,6 +49,7 @@ export function ConversationHistoryListPane({
   onOpenSavedVisitQuestions,
   onSelectSession,
   rows,
+  conversationCount = rows.length,
 }: {
   readonly deletion: HistoryDeletionActions | null;
   readonly feedback?: ReactNode;
@@ -58,6 +59,7 @@ export function ConversationHistoryListPane({
   readonly onOpenSavedVisitQuestions?: () => void;
   readonly onSelectSession: (id: number) => void;
   readonly rows: readonly ConversationHistoryRow[];
+  readonly conversationCount?: number;
 }) {
   const [nativeHeight, setNativeHeight] = useState(1);
   const hasDock = useNavigationRouteActions([
@@ -73,7 +75,7 @@ export function ConversationHistoryListPane({
   return (
     <View style={styles.pane} testID="conversation-history-pane">
       <ConversationHistoryHeader
-        conversationCount={rows.length}
+        conversationCount={conversationCount}
         onCreateSession={onCreateSession}
         onOpenSavedAnalysis={onOpenSavedAnalysis}
         onOpenSavedVisitQuestions={onOpenSavedVisitQuestions}

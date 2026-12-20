@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { HealthKitAutoSyncFeature } from '../healthkit/autoSyncCheckpoint';
 import { t } from '../i18n';
-import { AppSymbol } from '../layout/AppSymbol';
+import { AccentCheckboxIndicator } from '../layout/CheckboxIndicator';
 import { AppText } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { appRadii } from '../layout/appRadii';
@@ -51,10 +51,10 @@ export function RecordSyncFeatureList({
                 accessibilityElementsHidden
                 importantForAccessibility="no-hide-descendants"
               >
-                <AppSymbol
-                  size={20}
-                  color={checked ? appColors.primary : appColors.secondary}
-                  name={checked ? 'checkmark.circle.fill' : 'circle'}
+                <AccentCheckboxIndicator
+                  checked={checked}
+                  compact
+                  disabled={disabled}
                 />
               </View>
             </Pressable>

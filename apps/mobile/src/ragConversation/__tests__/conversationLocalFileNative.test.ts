@@ -1,0 +1,127 @@
+import { NativeModules } from 'react-native';
+import { consumeVerifiedLocalFileText } from '../conversationFileNativeModule';
+
+const receipt = {
+  id: 'receipt',
+  mediaType: 'application/pdf',
+  byteCount: 100,
+} as const;
+const payload = {
+  receiptId: receipt.id,
+  mediaType: receipt.mediaType,
+  byteCount: receipt.byteCount,
+  contentHash: 'sha256:' + 'a'.repeat(64),
+  sections: [{ text: 'Local document text', pageNumber: 1 }],
+};
+
+const consume = jest.fn();
+const remove = jest.fn(async () => null);
+beforeEach(() => {
+  NativeModules.ConversationFilePickerModule = {
+    consumeVerifiedLocalText: consume,
+    removeFile: remove,
+  };
+  consume.mockReset();
+  remove.mockClear();
+});
+
+test('consumes an exact native PDF receipt and projects only validated text', async () => {
+  consume.mockResolvedValue(payload);
+  await expect(consumeVerifiedLocalFileText('draft', receipt)).resolves.toEqual(
+    {
+      status: 'available',
+      contentHash: payload.contentHash,
+      sections: payload.sections,
+    },
+  );
+  expect(consume).toHaveBeenCalledWith(
+    'draft',
+    receipt.id,
+    receipt.mediaType,
+    receipt.byteCount,
+  );
+});
+
+test.each([
+  { ...payload, receiptId: 'different' },
+  { ...payload, byteCount: 99 },
+  { ...payload, mediaType: 'text/plain' },
+  { ...payload, contentHash: 'arbitrary' },
+  { ...payload, sections: [{ text: ' ', pageNumber: 1 }] },
+  {
+    ...payload,
+    sections: [{ text: 'No missing page accepted', pageNumber: 2 }],
+  },
+  { ...payload, base64: 'binary-must-not-cross' },
+])('rejects an invalid local extraction: %#', async altered => {
+  consume.mockResolvedValue(altered);
+  await expect(consumeVerifiedLocalFileText('draft', receipt)).resolves.toEqual(
+    { status: 'unavailable' },
+  );
+});
+
+test('reports an unreadable scan distinctly from a stale or retired receipt', async () => {
+  consume.mockRejectedValue({ code: 'INVALID_CONTENT' });
+  await expect(consumeVerifiedLocalFileText('draft', receipt)).resolves.toEqual(
+    { status: 'unreadable' },
+  );
+  consume.mockRejectedValue({ code: 'UNAVAILABLE' });
+  await expect(consumeVerifiedLocalFileText('draft', receipt)).resolves.toEqual(
+    { status: 'unavailable' },
+  );
+});
+
+test.each([
+  {
+    sections: Array.from({ length: 9 }, (_, index) => ({
+      text: 'small',
+      pageNumber: index + 1,
+    })),
+  },
+  { sections: [{ text: '한'.repeat(22000), pageNumber: 1 }] },
+  {
+    sections: [
+      { text: 'x'.repeat(40000), pageNumber: 1 },
+      { text: 'x'.repeat(40000), pageNumber: 2 },
+    ],
+  },
+])(
+  'rejects local extraction outside its page or aggregate UTF-8 admission',
+  async excess => {
+    consume.mockResolvedValue({ ...payload, ...excess });
+    await expect(
+      consumeVerifiedLocalFileText('draft', receipt),
+    ).resolves.toEqual({ status: 'size_exceeded' });
+  },
+);
+
+test('aborts only the exact native receipt and cannot take an after-abort result', async () => {
+  const controller = new AbortController();
+  let complete!: () => void;
+  consume.mockImplementation(
+    () =>
+      new Promise(resolve => {
+        complete = () => resolve(payload);
+      }),
+  );
+  const reading = consumeVerifiedLocalFileText(
+    'draft',
+    receipt,
+    controller.signal,
+  );
+  controller.abort();
+  complete();
+  expect(remove).toHaveBeenCalledWith('draft', receipt.id);
+  await expect(reading).resolves.toEqual({ status: 'cancelled' });
+});
+
+test.each([
+  ['BUSY', 'busy'],
+  ['CANCELLED', 'cancelled'],
+  ['INVALID_SIZE', 'size_exceeded'],
+] as const)('uses the closed native status %s', async (code, status) => {
+  consume.mockRejectedValue({ code });
+  await expect(consumeVerifiedLocalFileText('draft', receipt)).resolves.toEqual(
+    { status },
+  );
+});

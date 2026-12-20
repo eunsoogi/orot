@@ -1,4 +1,7 @@
 import type { SettingsDisclosureSummary } from './settingsDisclosureSummary';
+import type { ReactNode } from 'react';
+import { AppButton } from '../../layout/AppButton';
+import { t } from '../../i18n';
 import { NavigationModal } from '../../navigation/NavigationModal';
 import type { OutboundProcessingRequest } from '@orot/agent-runtime';
 import { KeyboardAvoidingView, Platform } from 'react-native';
@@ -13,8 +16,15 @@ type InferenceDisclosureSheetProps = {
   | {
       readonly request: OutboundProcessingRequest | null;
       readonly summary?: never;
+      readonly onSaveLocal?: never;
+      readonly settingsChoices?: never;
     }
-  | { readonly summary: SettingsDisclosureSummary; readonly request?: never }
+  | {
+      readonly summary: SettingsDisclosureSummary;
+      readonly request?: never;
+      readonly onSaveLocal?: () => void;
+      readonly settingsChoices?: ReactNode;
+    }
 );
 
 /** Recognize only the actual calendar request shape; other payloads retain an honest generic label. */
@@ -59,6 +69,8 @@ export default function InferenceDisclosureSheet({
   onDecision,
   canRemember = true,
   summary,
+  onSaveLocal,
+  settingsChoices,
 }: InferenceDisclosureSheetProps) {
   if (!request && !summary) return null;
   const calendar =
@@ -91,6 +103,17 @@ export default function InferenceDisclosureSheet({
             canRemember={canRemember}
             calendar={calendar}
             summary={summary}
+            settingsChoices={settingsChoices}
+            localSaveAction={
+              summary && onSaveLocal ? (
+                <AppButton
+                  variant="neutral"
+                  title={t('modelSettings.saveWithoutNewSearchConsent')}
+                  onPress={onSaveLocal}
+                  testID="inference-disclosure-save-local"
+                />
+              ) : undefined
+            }
           />
         </KeyboardAvoidingView>
       </SafeAreaProvider>

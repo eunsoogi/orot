@@ -1,7 +1,13 @@
+import { executeHealthMetricRead } from '../../healthkit/executeHealthMetricRead';
+import { createHealthMetricReadOwner } from '../../healthkit/healthMetricReadOwner';
+import { createOverviewTabClockRefresh } from './overviewTabClockRefresh';
+import {
+  overviewDisplayFacet,
+  overviewMetricReaders,
+} from './overviewTabReadFacets';
 import { createCompatibilityWorkoutGate } from './overviewHeartGeneration';
 import {
   createScopedOverviewReadRetry,
-  loadOverviewCompatibilityProjection,
   settleOverviewRead,
   useOverviewPresentationInvalidators,
   overviewTabPublicationGate,
@@ -9,10 +15,8 @@ import {
   useOverviewReadRefs,
 } from './useOverviewPendingTabRead';
 import { useCallback, useEffect, useRef } from 'react';
-import {
-  createOverviewInterruptedWorkout,
-  type OverviewInterruptedWorkout,
-} from './overviewInterruptedWorkout';
+import { createOverviewHeartGeneration } from './overviewHeartGeneration';
+import { bindWorkoutChartDiscard } from './overviewWorkoutChartDiscard';
 import type { OverviewReadContinuity } from '../../storage/overviewReadContinuity';
 import { useOverviewHeartImports } from './overviewHeartSourceLifecycle';
 import { useOverviewProtectedParentActivity } from './useOverviewProtectedParentActivity';
@@ -34,6 +38,7 @@ export function useOverviewMetrics() {
     selectionGeneration,
     hasSnapshot,
     publishChart,
+    publishLocalMetric,
     clearSnapshot,
     discardOrdinaryChart,
     retireWorkout,
@@ -42,8 +47,7 @@ export function useOverviewMetrics() {
   const readRefs = useOverviewReadRefs(activeRead);
   const { loadGeneration, deferredRead } = readRefs;
   const startupProtection = useRef(createStartupOverviewProtection());
-  const interruptedWorkout = useRef<OverviewInterruptedWorkout>(undefined);
-  const { attempt, retry, intent, accept } = useOverviewReadIntent(
+  const { attempt, retry, intent, accept, canRetain } = useOverviewReadIntent(
     loadGeneration,
     tabRead,
   );
@@ -62,7 +66,6 @@ export function useOverviewMetrics() {
     focused,
     loadGeneration,
     activeRead,
-    interruptedWorkout,
     hasSnapshot,
     deferredRead,
     retry,
@@ -77,15 +80,15 @@ export function useOverviewMetrics() {
     let active = true;
     tabRead.current = 'pending';
     const status = { withheld: false, terminalFailure: false };
-    const controller = (activeRead.current = new AbortController());
     const selectionStart = selectionGeneration.current;
     const currentLoadGeneration = loadGeneration.current;
+    const owner = createHealthMetricReadOwner();
+    const { controller, current } = owner.begin(
+      () => currentLoadGeneration === loadGeneration.current,
+    );
+    activeRead.current = controller;
     const quiet = hasSnapshot.current && intent.current.committed;
     if (!quiet) setState(hasSnapshot.current ? 'refreshing' : 'loading');
-    const current = () =>
-      active &&
-      !controller.signal.aborted &&
-      currentLoadGeneration === loadGeneration.current;
     const selectionCurrent = () =>
       current() && selectionGeneration.current === selectionStart;
     const { warm, reborrowScope } = claimStartup(controller, current, retry);
@@ -99,21 +102,29 @@ export function useOverviewMetrics() {
       },
       invalidateSnapshot,
     );
+    const clock = createOverviewTabClockRefresh(
+      controller.signal,
+      () => visible.current && selectionCurrent(),
+      (snapshot, proof, trace) =>
+        publishChart(snapshot, selectionStart, proof, trace),
+      publishLocalMetric,
+    );
+    const settled = () => clock.onReturn(mayPublish, invalidateSnapshot);
     const gate = createCompatibilityWorkoutGate(controller.signal);
-    const { interruption, heartRead, workoutChart, finish } =
-      createOverviewInterruptedWorkout({
-        signal: controller.signal,
-        now,
-        compatibilityReady: gate.ready,
-        current,
-        publish: snapshot => {
-          if (mayPublish()) publishWorkout(snapshot);
-        },
-        selectionCurrent,
-        invalidate: invalidateSnapshot,
-        decline: retireWorkout,
-      });
-    interruptedWorkout.current = interruption;
+    const heartRead = createOverviewHeartGeneration(
+      controller.signal,
+      current,
+      now,
+      gate.ready,
+    );
+    const workoutChart = bindWorkoutChartDiscard({
+      current: selectionCurrent,
+      publish: snapshot => {
+        if (mayPublish()) publishWorkout(snapshot);
+      },
+      decline: retireWorkout,
+    });
+    const finish = workoutChart.follow(heartRead.settled);
     const publish = (
       snapshot: Parameters<typeof publishChart>[0],
       proof?: OverviewReadContinuity,
@@ -121,57 +132,60 @@ export function useOverviewMetrics() {
     ) => {
       if (!mayPublish()) return gate.accept(false);
       const canKeep = quiet && selectionCurrent();
-      const retain = accept(snapshot, proof, selectionStart, canKeep);
+      const retain = accept(snapshot, proof, selectionStart, canKeep, now);
       startupProtection.current.clear();
-      tabRead.current = mayPublish;
+      clock.accept(snapshot, proof);
+      tabRead.current = settled;
       publishChart(snapshot, selectionStart, proof, trace, retain);
       const selected = snapshot.selection.includes('heartRate');
-      interruption.accept(selected, proof);
       gate.accept(selected);
       workoutChart.ordinaryPublished(selected);
       if (!selected) settleNoWorkout(activeRead, controller, setHeart);
       return true;
     };
+    const canKeepPaint = () => quiet && canRetain(selectionStart, new Date());
     const fail = () => {
       Object.assign(intent.current, { first: false, steps: undefined });
       status.terminalFailure = true;
       controller.abort();
-      clearSnapshot(false);
-      setState('failed');
+      if (hasSnapshot.current && canKeepPaint()) setState('stale');
+      else {
+        clearSnapshot(false);
+        setState('failed');
+      }
     };
     const load = async (discardRetries: number) => {
       if (!current()) return;
       if (!visible.current) return retry();
       readRefs.reads.current++;
       try {
-        const { readIsolatedOverview: read, openLocalAgentMemoryDatabase } =
-          require('../../storage/secureDatabase') as typeof import('../../storage/secureDatabase');
-        const result = await readStartupOrCanonicalOverview(
-          warm,
-          (intent.current.first
-            ? read?.readInitial
-            : quiet && read?.readCommitted) || read,
-          heartRead.now,
-          controller.signal,
-          publish,
-          startupProtection.current.observe(
-            currentLoadGeneration,
-            () => current() && visible.current && !hasSnapshot.current,
-          ),
-          () => reborrowScope(selectionCurrent),
+        const { read, compatibility } = overviewMetricReaders(
+          intent.current.first,
+          quiet,
         );
-        if (result === 'published' || controller.signal.aborted)
-          return await finish();
+        const result = await executeHealthMetricRead(controller, () =>
+          readStartupOrCanonicalOverview(
+            warm,
+            read,
+            heartRead.now,
+            controller.signal,
+            publish,
+            startupProtection.current.observe(
+              currentLoadGeneration,
+              () => current() && visible.current && !hasSnapshot.current,
+            ),
+            () => reborrowScope(selectionCurrent),
+          ),
+        );
+        // A current read with no isolated reader continues through the existing
+        // compatibility projection. An abandoned executor must not start that read.
+        if (!current()) return;
+        if (result === 'published') return await finish();
+        if (result === 'discarded' && canKeepPaint()) return fail();
         if (result === 'discarded' || discardRetries > 0)
           return retries.discard(discardRetries);
         if (!mayPublish()) return;
-        publish(
-          await loadOverviewCompatibilityProjection(
-            openLocalAgentMemoryDatabase,
-            heartRead.now,
-            controller.signal,
-          ),
-        );
+        publish(await compatibility(heartRead.now, controller.signal));
         await finish();
       } catch {
         if (current()) fail();
@@ -180,7 +194,7 @@ export function useOverviewMetrics() {
           if (status.terminalFailure) {
             tabRead.current = () => true;
           } else if (
-            tabRead.current !== mayPublish ||
+            tabRead.current !== settled ||
             !current() ||
             status.withheld
           )
@@ -203,13 +217,12 @@ export function useOverviewMetrics() {
       active = false;
       tabRead.current = null;
       retries.cancel();
-      if (interruptedWorkout.current === interruption)
-        interruptedWorkout.current = undefined;
-      controller.abort();
+      owner.dispose();
       if (activeRead.current === controller) activeRead.current = undefined;
     };
   }, [
     accept,
+    canRetain,
     claimStartup,
     intent,
     readOwner,
@@ -221,6 +234,7 @@ export function useOverviewMetrics() {
     visible,
     retry,
     publishChart,
+    publishLocalMetric,
     clearSnapshot,
     setHeart,
     setState,
@@ -231,20 +245,5 @@ export function useOverviewMetrics() {
     discardOrdinaryChart,
     invalidateSnapshot,
   ]);
-  return {
-    selection: display.selection,
-    ...(display.widgets ? { widgets: display.widgets } : {}),
-    metrics: display.metrics,
-    ...(display.traceAttempt ? { traceAttempt: display.traceAttempt } : {}),
-    ...(display.stepsStatus ? { stepsStatus: display.stepsStatus } : {}),
-    quantityTruncated: display.quantityTruncated,
-    ...(display.bloodPressureEmpty
-      ? { bloodPressureEmpty: display.bloodPressureEmpty }
-      : {}),
-    state: display.state,
-    ...(display.heart ? { heart: display.heart } : {}),
-    retry,
-    save: display.save,
-    ...display.workoutRecovery,
-  };
+  return { ...overviewDisplayFacet(display), retry };
 }

@@ -23,18 +23,14 @@ import {
 } from '../testSupport/mealFoodPortionEditorFixture';
 
 const mockBackSymbols = new Map<string, string>();
-jest.mock('../../navigation/NavigationGlassSurface', () => {
-  const actual = jest.requireActual('../../navigation/NavigationGlassSurface');
+jest.mock('../../layout/GlassIconButton', () => {
+  const actual = jest.requireActual('../../layout/GlassIconButton');
   const { createElement } = jest.requireActual('react');
   return {
     ...actual,
-    NavigationGlassSurface: (props: {
-      actions: { testID?: string; systemImageName: string }[];
-    }) => {
-      for (const action of props.actions)
-        if (action.testID)
-          mockBackSymbols.set(action.testID, action.systemImageName);
-      return createElement(actual.NavigationGlassSurface, props);
+    GlassIconButton: (props: { testID?: string; symbolName: string }) => {
+      if (props.testID) mockBackSymbols.set(props.testID, props.symbolName);
+      return createElement(actual.GlassIconButton, props);
     },
   };
 });

@@ -1,3 +1,4 @@
+import type { ComponentProps } from 'react';
 import { StyleSheet, View } from 'react-native';
 import type { ColorValue } from 'react-native';
 import { AppSymbol } from './AppSymbol';
@@ -42,6 +43,13 @@ export function CheckboxIndicator({
       </View>
     </View>
   );
+}
+
+/** The compact Health Sync selection style, shared by equivalent checkboxes. */
+export function AccentCheckboxIndicator(
+  props: Omit<ComponentProps<typeof CheckboxIndicator>, 'color'>,
+) {
+  return <CheckboxIndicator {...props} color={appColors.primary} />;
 }
 
 const styles = StyleSheet.create({

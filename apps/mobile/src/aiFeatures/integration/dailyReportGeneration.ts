@@ -1,4 +1,5 @@
 import { createDailyReportDispatchAuthority } from './dailyReportDispatchAuthority';
+import { trackDailyReportHistoricalDispatch } from './dailyReportHistoricalDispatch';
 import { prepareReportCalendar } from './dailyReportSystemCalendar';
 import { observeInitialDailyReportSnapshot } from './dailyReportDataDiagnostics';
 import { stableJson } from './evidenceUtils';
@@ -96,11 +97,14 @@ export async function generateDailyReport(
     const selectOnce = () => (chosen ??= selection());
     const run = (conversationSupplement?: DailyReportSupplement) =>
       generateDailyReportWithCalendar(
-        {
-          ...input,
-          dispatchAuthority,
-          ...(conversationSupplement ? { conversationSupplement } : {}),
-        },
+        trackDailyReportHistoricalDispatch(
+          {
+            ...input,
+            dispatchAuthority,
+            ...(conversationSupplement ? { conversationSupplement } : {}),
+          },
+          !!external,
+        ),
         request,
         calendar,
         external,

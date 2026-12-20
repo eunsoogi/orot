@@ -26,6 +26,7 @@ import { settingsConsentAuthority } from '../../storage/settingsConsentAuthority
 import { settingsConsentRepository } from '../../storage/settingsConsentRepository';
 import { settingsConsentCredential } from './settingsConsentCredential';
 import { commitSettingsConsent } from './commitSettingsConsent';
+import { reviewedGrantGeneration } from './reviewedModelInputs';
 import {
   SETTINGS_CONSENT_CATALOG_VERSION,
   settingsPermissionsForFeature,
@@ -43,6 +44,8 @@ export async function saveModelSettingsConsent(input: {
   reviewedAnalysisPhotoOption?: DirectPhotoOption;
   reviewedSelectedFileOption?: SelectedFileOption;
   reviewedMealRecords?: true;
+  mealGeneration?: string;
+  selectedFileGeneration?: string;
   selection: ProviderSelection;
   recipient: string;
   remote: boolean;
@@ -88,33 +91,60 @@ export async function saveModelSettingsConsent(input: {
     canDiscloseSelectedFile(selectedFile);
   const authority = settingsConsentAuthority(input.slot);
   const prior = await input.store.load();
-  if (input.signal.aborted || !input.isCurrent())
-    throw new Error('Settings decision cancelled');
+  const expectedGeneration = reviewedGrantGeneration(input);
+  if (
+    expectedGeneration &&
+    (!recipientMatches || !same(prior, input.selection))
+  )
+    throw new Error(
+      input.mealGeneration
+        ? 'Saved meal permission owner changed'
+        : 'Saved file permission owner changed',
+    );
+  const requestCurrent = () => !input.signal.aborted && input.isCurrent();
+  if (!requestCurrent()) throw new Error('Settings decision cancelled');
   if (
     !input.remote &&
     !(input.slot === 'conversation' && input.search?.medical)
   ) {
-    const previousAuthority = await authority.current();
-    const previousCredential = prior
-      ? await settingsConsentCredential(prior.providerId)
-      : null;
-    // A local choice leaves the external authority suspended, including across restart.
-    const suspension = await authority.suspend();
+    const observed = await authority.reviewPresentationState();
+    if (!requestCurrent() || !observed?.current())
+      throw new Error('Settings decision cancelled');
+    const previousCredential =
+      prior && observed.kind === 'active'
+        ? await settingsConsentCredential(prior.providerId)
+        : null;
+    if (!requestCurrent() || !observed.current())
+      throw new Error('Settings decision cancelled');
+    const selected = await input.store.load();
+    if (!requestCurrent() || !observed.current() || !same(selected, prior))
+      throw new Error('Settings decision cancelled');
+    // The captured revision must still own the queue before entry. The
+    // queued suspension rechecks this draft before touching durable authority.
+    const { prior: previousAuthority, next: suspension } =
+      await authority.suspendForJointReplacement(
+        requestCurrent,
+        observed.kind === 'active' ? observed.generation : undefined,
+      );
     try {
-      if (input.signal.aborted || !input.isCurrent())
-        throw new Error('Settings decision cancelled');
+      if (!requestCurrent()) throw new Error('Settings decision cancelled');
       await input.store.save(input.selection);
     } catch (error) {
       if (previousAuthority && previousCredential) {
-        await authority
-          .restore(
-            suspension,
-            previousAuthority,
-            async () =>
-              previousCredential.isCurrent() &&
-              same(await input.store.load(), prior),
+        const unchanged = async () =>
+          previousCredential.isCurrent() &&
+          same(await input.store.load(), prior) &&
+          previousCredential.isCurrent();
+        await (async () => {
+          const held = await authority.reviewPresentationState();
+          if (
+            held?.kind === 'suspended' &&
+            held.generation === suspension.generation &&
+            (await unchanged()) &&
+            held.current()
           )
-          .catch(() => false);
+            await authority.restore(suspension, previousAuthority, unchanged);
+        })().catch(() => undefined);
       }
       throw error;
     }
@@ -129,6 +159,7 @@ export async function saveModelSettingsConsent(input: {
   const grants = await settingsConsentRepository();
   await commitSettingsConsent({
     slot: input.slot,
+    expectedGeneration,
     authority,
     grants,
     makeGrant: generation => ({

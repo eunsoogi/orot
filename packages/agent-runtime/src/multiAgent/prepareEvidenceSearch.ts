@@ -1,4 +1,5 @@
 import { executionLimit } from './executionLimits';
+import { revalidateOwnedInitialConsultedRead } from './ownedInitialConsultedRead';
 import { evidenceSearchCapacity } from './evidenceCapacity';
 import { availableEvidenceTools } from './initialEvidenceSearch';
 import { journaledEvidenceSearch } from './journaledEvidenceSearch';
@@ -137,18 +138,24 @@ export async function invokePreparedEvidenceSearch<TResult>(
       return searchedBatch;
     },
   };
+  const reservation = () => ({
+    operationRunId: context.options.execution.operationRunId,
+    operationKey: pending.operationKey,
+    allowedScope: context.options.execution.allowedScope,
+    // Each search remains paged; only legacy callers consume a shared item quota.
+    resultLimit: evidenceSearchCapacity(state.budget, state.evidenceReferences.length),
+    maxPayloadBytes: state.budget.maxPayloadBytes,
+    executionLimits: state.budget.executionLimits,
+  });
   const standardTool = createLangChainEvidenceTool(invocationTool, {
     signal: context.signal,
     timedOut: context.timedOut,
-    reserveSearch: () => ({
-      operationRunId: context.options.execution.operationRunId,
-      operationKey: pending.operationKey,
-      allowedScope: context.options.execution.allowedScope,
-      // Each search remains paged; only legacy callers consume a shared item quota.
-      resultLimit: evidenceSearchCapacity(state.budget, state.evidenceReferences.length),
-      maxPayloadBytes: state.budget.maxPayloadBytes,
-      executionLimits: state.budget.executionLimits,
-    }),
+    reserveSearch: () =>
+      context.options.task.stagedConsultedResult?.initialLocalRead
+        ? revalidateOwnedInitialConsultedRead(context, state, tool).then((current) =>
+            current ? reservation() : { status: 'stale_evidence' as const },
+          )
+        : reservation(),
     revalidateEvidence: (references, signal) =>
       context.options.revalidateEvidence(references, signal),
     store,
