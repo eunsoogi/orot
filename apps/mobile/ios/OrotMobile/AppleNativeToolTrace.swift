@@ -216,3 +216,17 @@ enum AppleNativeToolTrace {
         }
     }
 #endif
+
+extension AppleNativeToolGeneration {
+    enum FailureCategory: String {
+        case requiredToolMissing = "required_tool_missing"
+        case callbackConflict = "callback_conflict"
+        case toolArguments = "tool_arguments"
+        case bridgeState = "bridge_state"
+    }
+
+    static func failure(_ message: String, category: FailureCategory = .bridgeState) -> NSError {
+        NSError(domain: "AppleFoundationModels", code: 1,
+                userInfo: [NSLocalizedDescriptionKey: message, "code": "GENERATION_FAILED", "diagnosticCategory": category.rawValue])
+    }
+}

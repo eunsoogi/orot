@@ -3,13 +3,6 @@ import Foundation
 /// One SDK generation owns one accepted Tool callback; additional proposals are declined. Bridge replies and SDK
 /// termination are separate: publishing the accepted call must not release its suspended native producer.
 final class AppleNativeToolGeneration: @unchecked Sendable {
-    enum FailureCategory: String {
-        case requiredToolMissing = "required_tool_missing"
-        case callbackConflict = "callback_conflict"
-        case toolArguments = "tool_arguments"
-        case bridgeState = "bridge_state"
-    }
-
     /// The SDK output hook throws only this marker, after the admitted callback returned. Ordinary producer failures and caller cancellation must still fail the waiting request.
     struct ResultDelivered: Error {}
     enum Phase { case generating, waiting, draining, terminated }
@@ -244,10 +237,5 @@ final class AppleNativeToolGeneration: @unchecked Sendable {
 
     private func failure(_ message: String) -> NSError {
         Self.failure(message)
-    }
-
-    static func failure(_ message: String, category: FailureCategory = .bridgeState) -> NSError {
-        NSError(domain: "AppleFoundationModels", code: 1,
-                userInfo: [NSLocalizedDescriptionKey: message, "code": "GENERATION_FAILED", "diagnosticCategory": category.rawValue])
     }
 }
