@@ -13,6 +13,7 @@ import { syncHealthKitBloodPressure } from './bloodPressure/sync';
 import { syncHealthKitMedications } from './medications/importer';
 import { notifyMedicationImportCommitted } from './medications/importCommitEvents';
 import { syncHealthKitSleep } from './sleep/importer';
+import { captureMedicationDoseRecoveryOwner } from './medications/doseAnchorRecovery';
 
 export interface RunHealthKitAutoSyncOptions {
   readonly repository: CommonObservationRepository;
@@ -44,13 +45,39 @@ export interface HealthKitAutoSyncDemand {
   replayWorkoutsIfDue?: boolean;
 }
 
-/** Reads one requested category and reports whether it should be retried. */
+type SettledFeature = 'complete' | 'noChange' | 'retryable';
+
+function committedResult(count: {
+  upserted: number;
+  deleted: number;
+}): SettledFeature {
+  return count.upserted > 0 || count.deleted > 0 ? 'complete' : 'noChange';
+}
+
+/** Compatibility for the existing direct medication tests/consumers. */
 export async function syncHealthKitAutoSyncFeature(
   feature: HealthKitAutoSyncFeature,
   requestedAt: string,
   options: RunHealthKitAutoSyncOptions,
   demand: Readonly<HealthKitAutoSyncDemand>,
 ): Promise<boolean> {
+  return (
+    (await runHealthKitAutoSyncFeature(
+      feature,
+      requestedAt,
+      options,
+      demand,
+    )) === 'retryable'
+  );
+}
+
+/** Classifies only the results of the already-authorized read and commit. */
+export async function runHealthKitAutoSyncFeature(
+  feature: HealthKitAutoSyncFeature,
+  requestedAt: string,
+  options: RunHealthKitAutoSyncOptions,
+  demand: Readonly<HealthKitAutoSyncDemand>,
+): Promise<SettledFeature> {
   const timing = beginHealthSyncPhaseTiming();
   if (!timing)
     return syncFeature(
@@ -95,7 +122,11 @@ async function syncFeature(
   counted: RunHealthKitAutoSyncOptions['healthKit'],
   demand: Readonly<HealthKitAutoSyncDemand>,
   timing: ReturnType<typeof beginHealthSyncPhaseTiming>,
-): Promise<boolean> {
+): Promise<SettledFeature> {
+  const anchorRecoverySelection = {
+    requestedAt,
+    current: () => options.progressOwnerCurrent?.() !== false,
+  };
   if (feature === 'bloodPressure') {
     const result = await syncHealthKitBloodPressure({
       healthKit: counted,
@@ -103,8 +134,11 @@ async function syncFeature(
       repository: options.repository,
       now: options.now,
       measureCommit: timing?.persist,
+      anchorRecoverySelection,
     });
-    return result.status !== 'completed';
+    return result.status === 'completed'
+      ? committedResult(result)
+      : 'retryable';
   }
   if (feature === 'sleep') {
     const result = await syncHealthKitSleep({
@@ -113,13 +147,23 @@ async function syncFeature(
       repository: options.repository,
       now: options.now,
       measureCommit: timing?.persist,
+      anchorRecoverySelection,
     });
-    return result.status !== 'completed';
+    return result.status === 'completed'
+      ? committedResult(result)
+      : 'retryable';
   }
   if (feature === 'medications') {
     const queryMedicationDefinitions =
       options.healthKit.queryMedicationDefinitions;
-    if (!queryMedicationDefinitions) return true;
+    if (!queryMedicationDefinitions) return 'retryable';
+    const doseRecoveryOwner = demand.refreshDoseHistory
+      ? undefined
+      : captureMedicationDoseRecoveryOwner(
+          options.repository,
+          requestedAt,
+          options.progressOwnerCurrent,
+        );
     // A persisted user request permits a query-only refresh without asking again.
     const result = await syncHealthKitMedications({
       healthKit: {
@@ -136,6 +180,7 @@ async function syncFeature(
       now: options.now,
       measureCommit: timing?.persist,
       refreshDoseHistory: demand.refreshDoseHistory,
+      ...(doseRecoveryOwner && { doseRecoveryOwner }),
       ...(!demand.refreshDoseHistory && options.medicationImportOwner
         ? {
             onAutomaticUpsertsCommitted: () => {
@@ -145,16 +190,22 @@ async function syncFeature(
           }
         : {}),
     });
-    return (
+    if (
       result.definitions.status !== 'completed' ||
       result.doseEvents.status !== 'completed'
-    );
+    )
+      return 'retryable';
+    return committedResult({
+      upserted: result.definitions.upserted + result.doseEvents.upserted,
+      deleted: result.definitions.deleted + result.doseEvents.deleted,
+    });
   }
   const querySamples = options.healthKit.querySamples;
   const result = await syncCommonObservationChanges({
     feature,
     healthKit: counted,
     permissionPreviouslyRequested: true,
+    anchorRecoverySelection,
     repository: options.repository,
     now: options.now,
     ...(timing
@@ -180,7 +231,7 @@ async function syncFeature(
   });
   if (result.status !== 'complete' && result.status !== 'empty') {
     reportHealthImportDiagnostic('import_failed');
-    return true;
+    return 'retryable';
   }
-  return false;
+  return committedResult(result);
 }

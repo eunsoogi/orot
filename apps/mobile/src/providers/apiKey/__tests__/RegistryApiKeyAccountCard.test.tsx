@@ -6,12 +6,15 @@ import { RegistryApiKeyAccountCard } from '../RegistryApiKeyAccountCard';
 import { apiKeyProviders } from '../apiKeyProviderRegistry';
 import { createApiKeyCredentialStore } from '../apiKeyCredentialStore';
 import type { ApiHttpTransport } from '../apiKeyProviderTypes';
-import { syntheticApiHttp } from '../testSupport/syntheticApiHttp';
+import {
+  syntheticAnthropicModel,
+  syntheticApiHttp,
+} from '../testSupport/syntheticApiHttp';
 
 const [anthropic, gemini] = apiKeyProviders;
 const claudeCatalog = {
   status: 200,
-  json: { data: [{ id: 'claude-synthetic' }] },
+  json: { data: [syntheticAnthropicModel('claude-synthetic')] },
 };
 beforeEach(() => mockKeychain.items.clear());
 
@@ -24,7 +27,7 @@ it('connects only a verified key, clears the field and never shows the stored ke
   await waitFor(() =>
     expect(view.getByTestId('anthropic-api-key')).toBeEnabled(),
   );
-  expect(view.getByRole('header', { name: 'Claude API' })).toBeTruthy();
+  expect(view.getByRole('header', { name: 'Anthropic API' })).toBeTruthy();
   expect(view.getByTestId('anthropic-api-key').props.secureTextEntry).toBe(
     true,
   );

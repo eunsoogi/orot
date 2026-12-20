@@ -1,12 +1,13 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { I18nManager, StyleSheet, View } from 'react-native';
+import { SafeAreaView, type EdgeInsets } from 'react-native-safe-area-context';
 import type { NavigationGlassAction } from '../navigation/NavigationGlassSurface';
 import { GlassIconButton } from './GlassIconButton';
 import { appSpacing } from './appSpacing';
 import { pageHeadingHorizontalInset } from './pageHeadingPresentation';
 
-const target = 44;
+export const floatingModalActionTarget = 44;
+const target = floatingModalActionTarget;
 
 /** An existing modal header owns the action, not its scrolling content.
  * Mount inside the modal's safe area, as a sibling of its clipped body. */
@@ -17,6 +18,7 @@ export function FloatingModalActionHeader({
   disabled,
   symbol = 'xmark',
   gutter = pageHeadingHorizontalInset,
+  leadingGutter,
   children,
   includeSideInsets = false,
   companion,
@@ -27,6 +29,7 @@ export function FloatingModalActionHeader({
   readonly disabled?: boolean;
   readonly symbol?: string;
   readonly gutter?: number;
+  readonly leadingGutter?: number;
   readonly children?: ReactNode;
   readonly includeSideInsets?: boolean;
   /** Optional peer stays in the same reserved floating header, never over the body. */
@@ -44,14 +47,14 @@ export function FloatingModalActionHeader({
         styles.header,
         children != null && {
           paddingEnd: gutter + (companion ? 2 : 1) * (target + appSpacing.sm),
+          paddingStart: leadingGutter,
         },
       ]}
       testID="floating-modal-action-header"
     >
       {children}
-      <View
-        pointerEvents="box-none"
-        style={[styles.floating, { end: gutter }]}
+      <FloatingModalActionOverlay
+        gutter={gutter}
         testID="floating-modal-action-overlay"
       >
         <GlassIconButton
@@ -80,7 +83,7 @@ export function FloatingModalActionHeader({
             testID={companion.action.testID}
           />
         )}
-      </View>
+      </FloatingModalActionOverlay>
     </View>
   );
   return includeSideInsets ? (
@@ -90,11 +93,72 @@ export function FloatingModalActionHeader({
   );
 }
 
+/** Absolute shared action hit targets; the overlay itself never intercepts a gesture. */
+function FloatingModalActionOverlay({
+  children,
+  gutter,
+  top = 0,
+  testID,
+}: {
+  readonly children: ReactNode;
+  readonly gutter: number;
+  readonly top?: number;
+  readonly testID: string;
+}) {
+  return (
+    <View
+      pointerEvents="box-none"
+      style={[styles.floating, { top, end: gutter }]}
+      testID={testID}
+    >
+      {children}
+    </View>
+  );
+}
+
+export function FloatingModalPageActions({
+  actions,
+  onAction,
+  gutter = pageHeadingHorizontalInset,
+  insets,
+  testID,
+}: {
+  readonly actions: readonly NavigationGlassAction[];
+  readonly onAction: (id: string) => void;
+  readonly gutter?: number;
+  readonly insets: Pick<EdgeInsets, 'top' | 'left' | 'right'>;
+  readonly testID: string;
+}) {
+  return (
+    <FloatingModalActionOverlay
+      gutter={gutter + (I18nManager.isRTL ? insets.left : insets.right)}
+      top={insets.top}
+      testID={testID}
+    >
+      {actions.map(action => (
+        <GlassIconButton
+          key={action.id}
+          navigationAction={action}
+          accessibilityLabel={action.accessibilityLabel ?? action.label}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: action.disabled, busy: action.busy }}
+          disabled={action.disabled}
+          symbolName={action.systemImageName ?? 'xmark'}
+          onPress={() => {
+            if (!action.disabled) onAction(action.id);
+          }}
+          style={styles.target}
+          testID={action.testID}
+        />
+      ))}
+    </FloatingModalActionOverlay>
+  );
+}
+
 const styles = StyleSheet.create({
   header: { minHeight: target, justifyContent: 'center' },
   floating: {
     position: 'absolute',
-    top: 0,
     zIndex: 2,
     flexDirection: 'row',
     gap: appSpacing.sm,

@@ -176,6 +176,8 @@ enum MedicalDocumentPDFTextControl {
             throw ControlFailure.failed("recognizer error must propagate")
         } catch ControlFailure.failed("unexpected OCR call") {}
 
+        try boundedSelectedFileControls()
+
         // Rotated pages are rendered upright with swapped dimensions.
         let rotatedDocument = PDFDocument(data: syntheticPDF([.blank]))!
         let rotatedPage = rotatedDocument.page(at: 0)!
@@ -197,5 +199,43 @@ enum MedicalDocumentPDFTextControl {
                 fileExtension: "pdf",
             )
         }
+    }
+
+    static func boundedSelectedFileControls() throws {
+        let cancellation = MedicalDocumentReadCancellation()
+        let limited = MedicalDocumentExtractionLimits(maximumPages: 2, maximumUTF8Bytes: 40, cancellation: cancellation)
+        let pages = ScriptedRecognizer([])
+        try expectFailure(.extractionLimit, "page cap before any recognition") {
+            _ = try MedicalDocumentTextExtractor.extract(
+                data: syntheticPDF(Array(repeating: .scanned("bounded"), count: 3)),
+                fileExtension: "pdf", limits: limited, recognizePageText: pages.recognize,
+            )
+        }
+        try expect(pages.renderedSizes.isEmpty, "oversized PDF did not run OCR")
+        let oversized = ScriptedRecognizer([String(repeating: "a", count: 25), String(repeating: "é", count: 12)])
+        try expectFailure(.extractionLimit, "aggregate UTF-8 cap counts bytes, not characters") {
+            _ = try MedicalDocumentTextExtractor.extract(
+                data: syntheticPDF([.scanned("one"), .scanned("two")]), fileExtension: "pdf",
+                limits: limited, recognizePageText: oversized.recognize,
+            )
+        }
+        try expectFailure(.extractionLimit, "TXT cap before decoding") {
+            _ = try MedicalDocumentTextExtractor.extract(
+                data: Data(String(repeating: "é", count: 21).utf8), fileExtension: "txt", limits: limited,
+            )
+        }
+        var visionCancelled = false
+        try cancellation.beginVision { visionCancelled = true }
+        cancellation.cancel()
+        try expect(visionCancelled, "active Vision request cancelled")
+        var lateRecognition = false
+        do {
+            _ = try MedicalDocumentTextExtractor.extract(
+                data: syntheticPDF([.scanned("old")]), fileExtension: "pdf", limits: limited,
+                recognizePageText: { _ in lateRecognition = true; return "not allowed" },
+            )
+            throw ControlFailure.failed("cancelled extraction must not publish")
+        } catch is CancellationError {}
+        try expect(!lateRecognition, "no work can start after cancellation")
     }
 }

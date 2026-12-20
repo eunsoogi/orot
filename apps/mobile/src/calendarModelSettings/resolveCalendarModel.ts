@@ -1,13 +1,11 @@
+import { requiresClassificationReselection } from '../providers/selection/classificationRoutePolicy';
 import { resolveSelectedAiProvider } from '../aiFeatures/integration/provider';
 import type {
   SelectedAiResolution,
   SelectedAiResolverOptions,
 } from '../aiFeatures/integration/provider';
 import { loadCatalogCalendarOption } from '../providers/apiKey/closedDecisions/calendarOption';
-import {
-  catalogDecisionsModel,
-  isCatalogDecisionsModel,
-} from '../providers/apiKey/closedDecisions/identity';
+import { isCatalogDecisionsModel } from '../providers/apiKey/closedDecisions/identity';
 import { calendarModelStore } from './calendarModelStore';
 import { isCalendarDecisionsProvider } from '../providers/calendarDecisions/calendarDecisionsIdentity';
 import { resolveCalendarDecisions } from '../providers/calendarDecisions/resolveCalendarDecisions';
@@ -20,11 +18,16 @@ export async function resolveCalendarModel(
   const store = options.selectionStore ?? calendarModelStore;
   try {
     const selection = await store.load();
-    if (!selection) return { status: 'selection-required' };
+    if (
+      !selection ||
+      requiresClassificationReselection(selection.providerId, selection.modelId)
+    )
+      return { status: 'selection-required' };
     if (isCatalogDecisionsModel(selection.providerId, selection.modelId)) {
-      if (selection.modelId !== catalogDecisionsModel)
-        return { status: 'unavailable' };
-      const option = await loadCatalogCalendarOption(() => store.load());
+      const option = await loadCatalogCalendarOption(
+        () => store.load(),
+        selection.modelId,
+      );
       return option?.recipient
         ? {
             status: 'ready',

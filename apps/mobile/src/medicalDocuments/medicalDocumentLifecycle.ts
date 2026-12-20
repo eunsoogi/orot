@@ -40,6 +40,17 @@ export function endMedicalDocumentDeletion(): void {
   localDeletionInProgress = false;
 }
 
+/** A post-pick cleanup cannot remove a persisted file or take over a clear. */
+export function isPendingMedicalDocumentGeneration(
+  sourceId: string,
+  generation: number,
+) {
+  return (
+    canUseMedicalDocumentGeneration(generation) &&
+    stagedDocumentGenerations.get(sourceId) === generation
+  );
+}
+
 /** Keeps an unsaved picker result protected until it is saved, discarded, or locally deleted. */
 export function trackStagedMedicalDocument(sourceId: string): void {
   stagedDocumentGenerations.set(sourceId, lifecycleGeneration);

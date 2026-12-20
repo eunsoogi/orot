@@ -24,6 +24,7 @@ export function conversationExternalEvidence(input: {
   researchInputs: ReturnType<typeof createResearchInputTracker>;
   restored?: SelectedExternalEvidenceSnapshot;
   owner?: () => Promise<boolean>;
+  optionalReportLiterature?: boolean;
 }) {
   const {
     selected,
@@ -74,6 +75,10 @@ export function conversationExternalEvidence(input: {
         : selected,
     consent,
     recoverUnavailable: true,
+    ...(input.optionalReportLiterature &&
+    (observer?.inputOrigin === 'shortcut' || input.restored)
+      ? { retainLiteratureUnavailable: true as const }
+      : {}),
     restored: input.restored,
     literature: retainLiteratureResults(
       recoveredOwnerIsCurrent

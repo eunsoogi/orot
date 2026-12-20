@@ -94,7 +94,15 @@ test('registered History + stays outside its own actual scroll clip while creati
 
 test.each([
   ['compact', ordinaryGeometry],
-  ['duo bottom', openGeometry],
+  ['duo wide without a sidebar', openGeometry],
+  [
+    'duo portrait',
+    {
+      ...ordinaryGeometry,
+      hasHinge: true,
+      windowBounds: { x: 0, y: 0, width: 765, height: 936 },
+    },
+  ],
   ['left', leftSplitGeometry],
   ['right', openGeometry],
 ] as const)(
@@ -133,15 +141,20 @@ test.each([
           nativeEvent: {
             ...geometry,
             navigationSide:
-              mode === 'duo bottom' || mode === 'compact' ? 'bottom' : mode,
-            ...(mode === 'duo bottom' && {
+              mode === 'duo wide without a sidebar' ||
+              mode === 'duo portrait' ||
+              mode === 'compact'
+                ? 'bottom'
+                : mode,
+            ...(mode === 'duo wide without a sidebar' && {
               systemTopBarFrame: { x: 0, y: 0, width: 951, height: 42 },
             }),
           },
         },
       );
     await screen.findByTestId('route-load-error-content');
-    if (mode === 'compact') {
+    if (mode !== 'left' && mode !== 'right') {
+      // An explicit native top system bar on wide Duo also confirms no sidebar.
       expect(upper()).toMatchObject({ overflow: 'hidden' });
       expect(within(region()).queryByTestId('route-load-retry')).toBeNull();
       expect(within(top()).getByTestId('route-load-retry')).toBeVisible();

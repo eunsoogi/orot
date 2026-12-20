@@ -16,11 +16,11 @@ test.each([false, true])(
       reopen: true,
       cancelBeforeSave,
     });
-    expect(run.modelCalls).toBe(4);
+    expect(run.modelCalls).toBe(3);
     route.expectRoute(
       ['prepareResponder', 'invokeResponder'],
       'orot-native',
-      4,
+      3,
     );
     if (cancelBeforeSave) {
       // Cancellation of a regular save retires the source. Expanded coverage

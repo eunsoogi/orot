@@ -225,6 +225,7 @@ test.each(cases)(
         expect.any(AbortSignal),
         expect.objectContaining({ suppressContextualOpening: true }),
         false,
+        undefined,
       );
     if (intent === 'possibilities')
       expect(rag).toHaveBeenCalledWith(

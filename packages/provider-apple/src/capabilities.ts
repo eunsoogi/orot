@@ -30,4 +30,5 @@ export const APPLE_PCC_PROVIDER_CAPABILITIES: LanguageModelCapabilities = {
   ...sharedCapabilities,
   processing: 'remote',
   lookupAnswerWatchdog: REMOTE_LOOKUP_ANSWER_WATCHDOG,
+  analysisContinuationContext: 'compact',
 };

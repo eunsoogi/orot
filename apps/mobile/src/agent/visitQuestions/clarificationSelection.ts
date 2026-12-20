@@ -22,6 +22,7 @@ export function visitClarificationIds(input: VisitQuestionResponderInput) {
 
 export function visitClarificationSchema(
   input: VisitQuestionResponderInput,
+  implicitFactKind = false,
 ): JsonObject {
   const choices = visitClarificationIds(input);
   const priority = { enum: ['routine', 'important'] };
@@ -31,7 +32,7 @@ export function visitClarificationSchema(
         type: 'object',
         additionalProperties: false,
         required: [
-          'kind',
+          ...(implicitFactKind ? [] : ['kind']),
           'questionText',
           'rationale',
           'priority',
@@ -109,6 +110,14 @@ export function createVisitSelectionResultSchema(
   input: VisitQuestionResponderInput,
 ) {
   return visitQuestionSchemaForSelection(visitClarificationSchema(input));
+}
+
+/** Remote output omits only the redundant confirmed-fact discriminator.
+ * Clarifications still name an offered app choice and keep their literal kind. */
+export function externalVisitSelectionResultSchema(
+  input: VisitQuestionResponderInput,
+) {
+  return visitQuestionSchemaForSelection(visitClarificationSchema(input, true));
 }
 
 export function validateVisitClarificationResult(

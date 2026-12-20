@@ -1,5 +1,5 @@
 import '../../../../test-support/mocks/safeArea';
-import { fireEvent, render, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, render, waitFor } from '@testing-library/react-native';
 import {
   ACCESSIBLE,
   getGenericPassword,
@@ -15,6 +15,7 @@ import {
   type ConsentAuthorityState,
 } from '../../../agent/execution/consentAuthority';
 import { settingsConsentCredential } from '../../../agent/execution/settingsConsentCredential';
+import { saveModelSettingsConsent } from '../../../agent/execution/saveModelSettingsConsent';
 import { settingsConsentRecipient } from '../../../agent/execution/settingsConsentRecipient';
 import { settingsConsentAuthority } from '../../../storage/settingsConsentAuthority';
 import { settingsConsentRepository } from '../../../storage/settingsConsentRepository';
@@ -48,7 +49,7 @@ test('an explicitly suspended local-model search stays off until a fresh mounted
   const slot = 'conversation';
   const domain = 'medical-search';
   const grants = createSettingsConsentStorage(sqlite.database);
-  let saved: ConsentAuthorityState | undefined;
+  let saved: ConsentAuthorityState | null = null;
   let generation = 0;
   const authority = createConsentAuthority(
     {
@@ -61,11 +62,12 @@ test('an explicitly suspended local-model search stays off until a fresh mounted
   );
   jest.mocked(settingsConsentAuthority).mockReturnValue(authority);
   jest.mocked(settingsConsentRepository).mockResolvedValue(grants);
-  jest.mocked(settingsConsentCredential).mockResolvedValue({
+  const credential = {
     epoch: 'synthetic-local-credential',
     isCurrent: () => true,
     subscribe: () => () => {},
-  });
+  };
+  jest.mocked(settingsConsentCredential).mockResolvedValue(credential);
   let password = '';
   const keychain = {
     service: 'synthetic-local-choice',
@@ -102,20 +104,27 @@ test('an explicitly suspended local-model search stays off until a fresh mounted
       : { status: 'selection-required' };
   });
   const close = jest.fn();
-  const view = await render(
+  const screen = () => (
     <ProviderSelectionScreen
       presentation="settings-provider"
       options={[apple]}
       requirements={{ inputTypes: ['text'] }}
       selectionStore={providerSelectionStore}
       onSelectionCommitted={close}
-    />,
+    />
   );
+  let view = await render(screen());
   const choose = () => fireEvent.press(view.getByTestId('provider-option-0'));
   const confirm = () =>
     fireEvent.press(view.getByTestId('provider-selection-confirm'));
   const allow = () =>
     fireEvent.press(view.getByTestId('inference-disclosure-allow'));
+  const localSave = () =>
+    fireEvent.press(view.getByTestId('inference-disclosure-save-local'));
+  const expectLocalSelection = async (commits: number) => {
+    await waitFor(() => expect(close).toHaveBeenCalledTimes(commits));
+    expect(await providerSelectionStore.load()).toMatchObject(selection);
+  };
   try {
     await choose();
     expect(view.queryByTestId('settings-consent-medical')).toBeNull();
@@ -124,8 +133,21 @@ test('an explicitly suspended local-model search stays off until a fresh mounted
       view.getByTestId('inference-disclosure-recipient'),
     ).toHaveTextContent('Europe PMC');
     expect(await grants.read(slot, domain)).toBeNull();
+    await fireEvent.press(view.getByTestId('inference-disclosure-cancel'));
+    expect(await providerSelectionStore.load()).toBeNull();
+    expect(close).not.toHaveBeenCalled();
+    await confirm();
+    await localSave();
+    await expectLocalSelection(1);
+    expect(await authority.current()).toBeNull();
+    expect(await grants.read(slot, domain)).toBeNull();
+    expect(await grants.read(slot, 'public-web')).toBeNull();
+
+    // The same canonical Settings review still allows a separate explicit grant.
+    await choose();
+    await confirm();
     await allow();
-    await waitFor(() => expect(close).toHaveBeenCalledTimes(1));
+    await expectLocalSelection(2);
     const initial = await grants.read(slot, domain);
     expect(initial?.identity.authorityGeneration).toBe(
       (await authority.current())?.generation,
@@ -147,14 +169,71 @@ test('an explicitly suspended local-model search stays off until a fresh mounted
     ).toHaveTextContent('Europe PMC');
     expect(await authority.current()).toBeNull();
     expect(await grants.read(slot, domain)).toEqual(initial);
+    const savedCount = jest.mocked(setGenericPassword).mock.calls.length;
+    await localSave();
+    await expectLocalSelection(3);
+    expect(jest.mocked(setGenericPassword)).toHaveBeenCalledTimes(savedCount);
+    expect(await authority.current()).toBeNull();
+    expect(await grants.read(slot, domain)).toEqual(initial);
+
+    await choose();
+    await confirm();
     await allow();
-    await waitFor(() => expect(close).toHaveBeenCalledTimes(2));
+    await expectLocalSelection(4);
     const active = await authority.current();
     expect(active?.generation).not.toBe(initial?.identity.authorityGeneration);
     expect(
       (await grants.read(slot, domain))?.identity.authorityGeneration,
     ).toBe(active?.generation);
     expect(await grants.read(slot, 'public-web')).toBeNull();
+
+    // A second approved Settings save must not lose external authority when
+    // the first dialog's local-only writer resumes a held credential read.
+    const commitRemote = (modelId: string) => {
+      const providerId = 'openai-api-responses';
+      return saveModelSettingsConsent({
+        slot,
+        selection: { providerId, modelId },
+        recipient: settingsConsentRecipient(providerId)!,
+        remote: true,
+        search: { medical: true, web: false },
+        store: providerSelectionStore,
+        signal: new AbortController().signal,
+        isCurrent: () => true,
+      });
+    };
+    await act(async () => commitRemote('synthetic-before'));
+    await view.unmount();
+    view = await render(screen());
+    await choose();
+    await confirm();
+    await view.findByTestId('inference-disclosure-save-local');
+    const entered = Promise.withResolvers<void>();
+    const held = Promise.withResolvers<void>();
+    jest.mocked(settingsConsentCredential).mockImplementationOnce(async () => {
+      entered.resolve();
+      await held.promise;
+      return credential;
+    });
+    try {
+      await localSave();
+      await entered.promise;
+      await act(async () => commitRemote('synthetic-newer'));
+      const newer = await authority.current();
+      expect(newer).not.toBeNull();
+      await act(async () => held.resolve());
+      await view.findByRole('alert');
+      expect(close).toHaveBeenCalledTimes(4);
+      expect(await providerSelectionStore.load()).toMatchObject({
+        modelId: 'synthetic-newer',
+      });
+      expect(await authority.current()).toEqual(newer);
+      expect(
+        (await grants.read(slot, domain))?.identity.authorityGeneration,
+      ).toBe(newer?.generation);
+    } finally {
+      held.resolve();
+    }
   } finally {
     await view.unmount();
     sqlite.close();

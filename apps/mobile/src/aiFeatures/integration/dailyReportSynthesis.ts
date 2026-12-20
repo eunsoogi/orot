@@ -9,7 +9,10 @@ import {
 
 import { stableJson } from './evidenceUtils';
 import { dailyReportSymptomClaim } from './dailyReportSymptomClaim';
-import { routineMeasurement } from './dailyReportRoutineMeasurement';
+import {
+  formatDailyReportMeasurement,
+  routineMeasurement,
+} from './dailyReportRoutineMeasurement';
 import { visibleValue } from './evidenceSourceValues';
 
 type Claim = DailyReportOutput['supportedContext'][number] & {
@@ -176,16 +179,31 @@ export function dailyReportSynthesis(
       first.at !== last.at &&
       compareTimestamps(first.at, last.at) !== 0
     ) {
+      const displayFirst = formatDailyReportMeasurement(first.amount);
+      const displayLast = formatDailyReportMeasurement(last.amount);
+      if (first.amount !== last.amount && displayFirst === displayLast) {
+        result.push(
+          claim(
+            t('dailyReport.analysis.point', {
+              metric: first.concept,
+              min: displayFirst,
+              unit: first.unit,
+            }),
+            [first.index, last.index],
+          ),
+        );
+        continue;
+      }
       const valuesText =
         first.amount === last.amount
           ? t('dailySynthesis.same', {
-              value0: first.amount,
+              value0: displayFirst,
               value1: first.unit,
             })
           : t('dailySynthesis.changed', {
-              value0: first.amount,
+              value0: displayFirst,
               value1: first.unit,
-              value2: last.amount,
+              value2: displayLast,
               value3: last.unit,
               value4:
                 last.amount > first.amount
@@ -206,7 +224,7 @@ export function dailyReportSynthesis(
         claim(
           t('dailySynthesis.single', {
             value0: first.concept,
-            value1: first.amount,
+            value1: formatDailyReportMeasurement(first.amount),
             value2: first.unit,
           }),
           [first.index],

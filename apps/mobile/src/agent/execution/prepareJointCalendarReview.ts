@@ -24,6 +24,7 @@ import {
   settingsSearchGrants,
   type SettingsSearchChoices,
 } from './settingsSearchGrants';
+import { reviewedGrantGeneration } from './reviewedModelInputs';
 import { commitJointExistingModelConsent } from './jointExistingModelConsent';
 import { canReuseConsent, consentRevision } from './consentRevision';
 
@@ -112,7 +113,8 @@ export async function prepareJointCalendarReview(
         isCurrent: initial,
       }),
     async commit(reviewed = {}) {
-      if (!initial() || (changesSelection && reviewed.mealGeneration))
+      const expectedGeneration = reviewedGrantGeneration(reviewed);
+      if (!initial() || (changesSelection && expectedGeneration))
         throw new Error('Joint permission owner changed');
       // First-time legacy epochs may be created only after the explicit joint review.
       const calendarCredential = await settingsConsentCredential(
@@ -131,7 +133,7 @@ export async function prepareJointCalendarReview(
           {
             slot: 'conversation',
             authority: settingsConsentAuthority('conversation'),
-            expectedGeneration: reviewed.mealGeneration,
+            expectedGeneration,
             ownerCurrent: () =>
               conversationOwner() &&
               conversationSelection() &&

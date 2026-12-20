@@ -1,70 +1,45 @@
+import { HealthMetricRetryButton } from './HealthMetricRetryButton';
+import { useHealthRecordsMonthRead } from './useHealthRecordsMonthRead';
+import type { HealthMonthChartLoader } from './ownedHealthMonthChart';
 import {
   isAppleDerivedHeartRateCategory,
-  type HealthObservationMonthChart,
   type HealthObservationMonthChartLoader,
   type HealthObservationMonthWindow,
 } from '@orot/storage';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { View } from 'react-native';
 import { ChartPlot } from '../ui/charts';
-import {
-  subscribeLocalDataClear,
-  subscribeLocalSourceDeletion,
-} from '../storage/localDataClearEvents';
 import { healthRecordCategoryTitle } from './healthRecordsLibraryModel';
 import { buildHealthRecordsMonthChart } from './healthRecordsMonthChart';
 
 export type HealthRecordsMonthChartInput = {
-  readonly load: HealthObservationMonthChartLoader;
+  readonly load: HealthMonthChartLoader;
   readonly window: HealthObservationMonthWindow;
+  readonly refreshRevision?: number;
 };
 type Category = Parameters<HealthObservationMonthChartLoader>[0];
-type Result = {
-  key: string;
-  projection?: HealthObservationMonthChart;
-  failed?: boolean;
-};
-
 export function HealthRecordsMonthChartPanel({
   category,
   load,
   window,
+  refreshRevision = 0,
 }: HealthRecordsMonthChartInput & { category: Category }) {
   const [measuredWidth, setMeasuredWidth] = useState(0);
-  const [result, setResult] = useState<Result>();
-  const { fromInclusive, toInclusive } = window;
-  const key = JSON.stringify([category, fromInclusive, toInclusive]);
-  useEffect(() => {
-    let owner = 0;
-    const reload = () => {
-      const request = ++owner;
-      load(category, { fromInclusive, toInclusive })
-        .then(projection => {
-          if (request === owner) setResult({ key, projection });
-        })
-        .catch(() => {
-          if (request === owner) setResult({ key, failed: true });
-        });
-    };
-    const invalidate = () => {
-      setResult(undefined);
-      reload();
-    };
-    reload();
-    const stopClear = subscribeLocalDataClear(invalidate);
-    const stopDeletion = subscribeLocalSourceDeletion(invalidate);
-    return () => {
-      owner += 1;
-      stopClear();
-      stopDeletion();
-    };
-  }, [category, load, key, fromInclusive, toInclusive]);
-  const active = result?.key === key ? result : undefined;
+  const active = useHealthRecordsMonthRead(
+    category,
+    load,
+    window,
+    refreshRevision,
+  );
   const { data, kind } = buildHealthRecordsMonthChart(
     category,
     window,
-    active?.projection,
-    active?.failed,
+    active?.status === 'ready' ||
+      active?.status === 'refreshing' ||
+      active?.status === 'refresh-failed'
+      ? active.value
+      : undefined,
+    active?.status === 'unavailable',
   );
   const dailyLine =
     category === 'steps' || isAppleDerivedHeartRateCategory(category);
@@ -89,6 +64,10 @@ export function HealthRecordsMonthChartPanel({
         legendLabelsOnly={data.metric === 'heartRate'}
         testID={'health-record-chart-values-' + category}
         selectedPointTestID={'health-record-chart-' + category}
+      />
+      <HealthMetricRetryButton
+        state={active}
+        testID={'health-record-chart-retry-' + category}
       />
     </View>
   );

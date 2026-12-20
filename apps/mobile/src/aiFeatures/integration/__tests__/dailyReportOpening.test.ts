@@ -1,3 +1,4 @@
+import { selectedTextProvider } from '../../../providers/testSupport/selectedTextProvider';
 import { providerSuccess } from '@orot/model-runtime';
 import { standardSearchFixture } from '../../../../../../packages/agent-runtime/__tests__/multiAgent-standard-search-fixtures';
 import {
@@ -33,13 +34,12 @@ test.each(['ALLOW', 'DENY'])(
       );
     const authorize = jest.fn(async () => 'authorized' as const);
     const onTaskStreamEvent = jest.fn();
-    const selected = {
-      status: 'ready',
-      provider: f.provider,
-      modelId: f.options.execution.modelId,
-      recipient: f.options.execution.recipient,
-      remoteProcessing: true,
-    } as unknown as Extract<SelectedAiResolution, { status: 'ready' }>;
+    const selected = selectedTextProvider(
+      f.provider,
+      true,
+      f.options.execution.modelId,
+      f.options.execution.recipient,
+    );
     const request = {
       signal: new AbortController().signal,
       observer: { onTaskStreamEvent },

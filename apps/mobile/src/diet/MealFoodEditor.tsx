@@ -162,13 +162,14 @@ export function MealFoodEditor({
           visible
           onRequestClose={dismissSheet}
           onShow={() => {
-            if (searchOpen && !disabled) queryInput.current?.focus();
+            if (searchOpen && !panel && !disabled) queryInput.current?.focus();
           }}
           presentationStyle={presentation.style}
           testID={searchOpen ? 'diet-food-search-sheet' : undefined}
         >
           <DietEditorSheetSurface
             edgeScrollIndicators
+            preservingRail={presentation.style === 'overFullScreen'}
             {...editorSurfaceActions(panel)}
             glassClose
             glassBack={
@@ -183,14 +184,17 @@ export function MealFoodEditor({
           >
             {searchOpen ? (
               <DietEditorEdgeScrollView
+                automaticallyAdjustContentInsets={false}
                 automaticallyAdjustKeyboardInsets
+                contentInsetAdjustmentBehavior="never"
+                keyboardDismissMode="on-drag"
                 keyboardShouldPersistTaps="handled"
                 style={[
                   styles.screen,
                   styles.searchScreen,
                   panel && styles.hidden,
                 ]}
-                contentContainerStyle={styles.sheet}
+                contentContainerStyle={[styles.sheet, styles.searchContent]}
                 testID="diet-food-search-screen"
               >
                 {error && !panel ? (

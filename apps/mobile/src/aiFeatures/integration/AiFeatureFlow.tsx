@@ -101,11 +101,11 @@ export function AiFeatureFlow({
     isVisible: isConversationVisible,
     services,
   });
-  const resolveSelectedAiForRoute =
-    useCallback<ResolveConversationModelDisplay>(
-      display => resolveSelectedAi(serviceDependencies?.selectedAi, display),
-      [serviceDependencies?.selectedAi],
-    );
+  const resolveForRoute = useCallback<ResolveConversationModelDisplay>(
+    (display, report) =>
+      resolveSelectedAi(serviceDependencies?.selectedAi, display, report),
+    [serviceDependencies?.selectedAi],
+  );
   const openHistory = () => pushFeatureRoute('conversation-history');
   const requestBack = useCallback(() => {
     navigation.onBack().catch(() => undefined);
@@ -197,7 +197,7 @@ export function AiFeatureFlow({
                     : openProviderSelection
                 }
                 onOpenSource={openSource}
-                resolveSelectedAi={resolveSelectedAiForRoute}
+                resolveSelectedAi={resolveForRoute}
                 consent={consent}
                 confirmConsent={async request =>
                   (await consent.authorize(request)) === 'authorized'

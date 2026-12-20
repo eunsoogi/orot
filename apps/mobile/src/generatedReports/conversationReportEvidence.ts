@@ -16,7 +16,7 @@ import { projectSavedArchivedCitations } from '../ragConversation/savedArchivedC
 import {
   parseSavedMedicalDocumentContext,
   savedMedicalDocumentLabel,
-  savedMedicalDocumentNotices,
+  savedMedicalDocumentNoticeFields,
 } from './medicalDocumentReportDisplay';
 import type { ConversationArtifact } from '../storage/conversationArtifactTypes';
 import { createConversationArtifactStorage } from '../storage/conversationArtifactStorage';
@@ -40,6 +40,7 @@ import {
 import { savedConversationPossibilityPhotos } from './savedConversationPossibilityPhotos';
 import { retainedDisplayOwner } from './retainedConversationReportOwner';
 import { savedReportPublicCitationUrl } from './savedReportPublicCitation';
+import { hasPossibilitySourceReceipt } from '../conversationTools/possibilityConsultedSources';
 
 /** Bind the already selected answer to its exact durable lease. No source
  * lookup starts by projecting compact pill metadata. */
@@ -201,16 +202,14 @@ export function projectConversationPossibility(
   };
 }
 
-/** Project saved document notices and exact provider-neutral possibility citations. */
 export function projectSavedPossibilitySources(
   saved: ConversationArtifact,
   sessionVersion: number,
 ): Pick<
   ConversationGeneratedReportDetail,
-  'documentNotices' | 'conversationSources'
+  'documentNotices' | 'documentPartialPageNotices' | 'conversationSources'
 > {
   const documents = parseSavedMedicalDocumentContext(saved.medicalDocuments);
-  const documentNotices = savedMedicalDocumentNotices(documents);
   const matches = new Map<string, number>();
   for (const source of saved.sources) {
     if (isConversationPhotoSource(source)) continue;
@@ -231,7 +230,7 @@ export function projectSavedPossibilitySources(
     );
   });
   return {
-    ...(documentNotices.length ? { documentNotices } : {}),
+    ...savedMedicalDocumentNoticeFields(documents),
     ...(citations.length
       ? {
           conversationSources: {
@@ -242,6 +241,7 @@ export function projectSavedPossibilitySources(
               createdAt: saved.createdAt,
             },
             citations,
+            consulted: hasPossibilitySourceReceipt(saved, sessionVersion),
           },
         }
       : {}),

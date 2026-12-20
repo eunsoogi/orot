@@ -2,41 +2,11 @@ import type { VisitQuestionEvidenceItem } from './taskContract';
 import { periodQuestionQuantityFacts } from './periodQuestionFacts';
 import { rejectedQuantityTransformation } from './questionFactPrecision';
 
-interface DateFact {
-  readonly year?: number;
-  readonly month: number;
-  readonly day?: number;
-}
-
-// A month/day is a date, not a dose or measurement; a bare day still remains a numeric claim.
-const KOREAN_PARTIAL_DATE =
-  /(?<!\d)(0?[1-9]|1[0-2])\s*월(?:\s*(0?[1-9]|[12]\d|3[01])\s*일)?/gu;
-
-function dateFacts(text: string): DateFact[] {
-  const facts: DateFact[] = [];
-  const patterns = [
-    /(?<!\d)((?:19|20)\d{2})[-/.](0?[1-9]|1[0-2])(?:[-/.](0?[1-9]|[12]\d|3[01]))?(?!\d)/gu,
-    /(?<!\d)((?:19|20)\d{2})\s*년\s*(0?[1-9]|1[0-2])\s*월(?:\s*(0?[1-9]|[12]\d|3[01])\s*일)?/gu,
-  ];
-  for (const pattern of patterns) {
-    for (const match of text.matchAll(pattern)) {
-      const [, year, month, day] = match;
-      facts.push({
-        year: Number(year),
-        month: Number(month),
-        ...(day ? { day: Number(day) } : {}),
-      });
-    }
-  }
-  const remaining = patterns.reduce(
-    (value, pattern) => value.replace(pattern, ' '),
-    text,
-  );
-  for (const [, month, day] of remaining.matchAll(KOREAN_PARTIAL_DATE)) {
-    facts.push({ month: Number(month), ...(day ? { day: Number(day) } : {}) });
-  }
-  return facts;
-}
+import { dateFacts, KOREAN_PARTIAL_DATE } from './questionFactDates';
+import {
+  hasUnboundDatedQuestionFacts,
+  type DatedEvidenceOwner,
+} from './questionDatedEvidence';
 
 function normalizeNumericValue(value: string): string {
   const normalized = value.includes(',')
@@ -118,7 +88,10 @@ function numericFacts(text: string): Set<string> {
       /(?<!\d)((?:19|20)\d{2})\s*년\s*(0?[1-9]|1[0-2])\s*월(?:\s*(0?[1-9]|[12]\d|3[01])\s*일)?/gu,
       ' ',
     )
-    .replace(KOREAN_PARTIAL_DATE, ' ');
+    .replace(KOREAN_PARTIAL_DATE, ' ')
+    // A list/sentence delimiter cannot erase the preceding unit. Keep decimal
+    // and grouping marks between digits; never turn a formatted number into two facts.
+    .replace(/(?<!\d)[,.]|[,.](?!\d)/gu, ' ');
   const facts = new Set(
     [...withoutDates.matchAll(NUMERIC_FACT_PATTERN)].map(
       ([, expression, unit]) => {
@@ -140,9 +113,10 @@ export function hasUnsupportedDateOrValue(
   text: string,
   citedEvidence: readonly VisitQuestionEvidenceItem[],
   appointmentDate?: string,
+  owner?: DatedEvidenceOwner,
 ): boolean {
   return (
-    unsupportedDateOrValueKind(text, citedEvidence, appointmentDate) !==
+    unsupportedDateOrValueKind(text, citedEvidence, appointmentDate, owner) !==
     undefined
   );
 }
@@ -152,6 +126,7 @@ export function unsupportedDateOrValueKind(
   text: string,
   citedEvidence: readonly VisitQuestionEvidenceItem[],
   appointmentDate?: string,
+  owner?: DatedEvidenceOwner,
 ):
   | 'date'
   | 'quantity_ratio'
@@ -200,6 +175,16 @@ export function unsupportedDateOrValueKind(
   }
 
   const supportedDates = dateFacts(sourceText);
+  if (
+    hasUnboundDatedQuestionFacts(
+      text,
+      citedEvidence,
+      numericFacts,
+      appointmentDate,
+      owner,
+    )
+  )
+    return 'date';
   return dateFacts(text).some(
     date =>
       !supportedDates.some(

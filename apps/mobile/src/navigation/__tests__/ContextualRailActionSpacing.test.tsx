@@ -205,7 +205,6 @@ describe.each(routes)(
           cancel={{ id: 'page:close', label: '닫기', testID: 'close-action' }}
           confirm={{ id: 'page:save', label: '저장', testID: 'save-action' }}
           confirmDisabled
-          railWithinSheet
           onCancel={close}
           onConfirm={save}
           dockTestID="spacing-sheet-dock"

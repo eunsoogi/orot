@@ -93,7 +93,7 @@ test.each(['same', 'lock'] as const)(
       await act(async () => chartRelease.release());
       await act(async () => chartReplaced.reached);
       expect(outcomes).toEqual(['discarded', 'published']);
-      expect(screen.getByText('66 BPM')).toBeVisible();
+      expect(await screen.findByText('66 BPM')).toBeVisible();
       expect(
         screen.getByTestId('overview-workout-heart-rate-result'),
       ).toHaveTextContent('운동 기록에 접근할 수 없어요.');

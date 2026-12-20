@@ -68,6 +68,7 @@ test.each(['settled', 'recovered', 'appearance-retry'] as const)(
         ...(snapshot.widgets ? { widgets: snapshot.widgets } : {}),
         metrics: snapshot.chart.metrics,
         quantityTruncated: snapshot.chart.quantityTruncated,
+        workoutRead: { status: 'reading' as const },
         state: 'ready',
         retry: jest.fn(),
         save: jest.fn(),

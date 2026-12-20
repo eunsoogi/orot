@@ -31,6 +31,14 @@ export function armPossibilityAttempt(
   return attempt;
 }
 
+export function isLivePossibilityAttempt(context: unknown, request: string) {
+  return (
+    Boolean(context) &&
+    typeof context === 'object' &&
+    (context as { [fresh]?: PossibilityAttempt })[fresh]?.question === request
+  );
+}
+
 /** JSON normalizes durable input and deliberately excludes this admission.
  * Only a live, already armed owner may attach it to its normalized in-memory context. */
 export function inheritLivePossibilityAttempt(

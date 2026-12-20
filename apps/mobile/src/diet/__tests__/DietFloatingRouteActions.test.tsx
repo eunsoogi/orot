@@ -26,6 +26,8 @@ import {
 } from '../testSupport/dietScreenSupport';
 import { storedResult } from '../testSupport/dietTestSupport';
 
+const unsafeCompactBlocker = { x: 113, y: 40, width: 278, height: 125 };
+
 let fixture: Awaited<ReturnType<typeof dietScreenFixture>>;
 
 beforeEach(async () => {
@@ -38,7 +40,7 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-test.each([390, 320, 951, 391])(
+test.each([390, 320, 951, 765, 391])(
   'Diet + and Share are outside the real scroll clip at %s points',
   async width => {
     jest
@@ -83,8 +85,8 @@ test.each([390, 320, 951, 391])(
         expect(screen.queryByTestId('navigation-top-chrome')).toBeNull();
         expect(screen.getAllByTestId('diet-add')).toHaveLength(1);
       }
-      if (width === 951 || width === 391) {
-        // The 951pt fixture is genuinely Duo even while no side rail is measured.
+      if (width === 951 || width === 765 || width === 391) {
+        // Both measured Duo fixtures have no admitted side rail.
         await fireEvent(
           screen.getByTestId('navigation-window-geometry-sensor', {
             includeHiddenElements: true,
@@ -93,7 +95,7 @@ test.each([390, 320, 951, 391])(
           {
             nativeEvent: {
               ...openGeometry,
-              hasHinge: width === 951,
+              hasHinge: width !== 391,
               navigationSide: 'bottom',
               navigationFrame: { x: 0, y: 603, width, height: 52 },
               ...(width === 391
@@ -103,11 +105,23 @@ test.each([390, 320, 951, 391])(
                     reservedRegions: [
                       {
                         ...openGeometry.reservedRegions[2],
-                        frame: { x: 113, y: 40, width: 278, height: 125 },
+                        frame: unsafeCompactBlocker,
                       },
                     ],
                   }
-                : { systemTopBarFrame: { x: 0, y: 0, width, height: 42 } }),
+                : width === 765
+                  ? {
+                      windowBounds: { x: 0, y: 0, width, height: 936 },
+                      navigationFrame: { x: 0, y: 870, width, height: 52 },
+                      safeAreaInsets: {
+                        top: 59,
+                        right: 0,
+                        bottom: 34,
+                        left: 0,
+                      },
+                      reservedRegions: [],
+                    }
+                  : { systemTopBarFrame: { x: 0, y: 0, width, height: 42 } }),
             },
           },
         );
@@ -131,39 +145,58 @@ test.each([390, 320, 951, 391])(
       }
       await screen.findByTestId('diet-meal-card-' + meal.mealId);
       const scroll = () => screen.getByTestId('active-diet-scroll');
-      if (width === 951) {
-        expect(
-          screen.queryByTestId('navigation-route-floating-header'),
-        ).toBeNull();
-        expect(screen.queryByTestId('navigation-top-chrome')).toBeNull();
+      if (width === 951 || width === 765)
         expect(screen.queryByTestId('navigation-right-rail')).toBeNull();
-        for (const id of ['diet-add', 'diet-export-select']) {
-          expect(within(scroll()).queryByTestId(id)).toBeNull();
-          expect(screen.getAllByTestId(id)).toHaveLength(1);
-        }
-        fixture.enqueue([storedResult('b', '2026-12-07T08:10:00')]);
-        await fireEvent.press(screen.getByTestId('diet-add'));
-        await waitFor(() =>
-          expect(fixture.actions.push).toHaveBeenCalledWith('diet-meal'),
-        );
-        return;
-      }
       const chrome = () =>
         screen.getByTestId('navigation-route-floating-header');
       const gearPosition = StyleSheet.flatten(
         screen.getByTestId('navigation-floating-settings').props.style,
       );
+      let assertCompactBand: (() => void) | undefined;
       if (width === 391) {
-        expect(
-          within(chrome()).getByTestId('diet-home-title-row'),
-        ).not.toHaveStyle({ paddingEnd: expect.any(Number) });
-        const actionBand = StyleSheet.flatten(
-          within(chrome()).getByTestId('diet-home-title-actions').props.style,
+        const checkBand = (measuredTitleHeight: number) => {
+          const title = within(chrome()).getByTestId('diet-home-title-row');
+          const { gap, paddingEnd } = StyleSheet.flatten(title.props.style);
+          const page = StyleSheet.flatten(title.parent?.props.style);
+          const content = StyleSheet.flatten(
+            screen.getByTestId('navigation-content-region').props.style,
+          );
+          const band = StyleSheet.flatten(
+            within(chrome()).getByTestId('diet-home-title-actions').props.style,
+          );
+          expect(content.top).toBe(59);
+          expect(content.left).toBe(0);
+          expect([paddingEnd, band.position, band.end]).toEqual(
+            Array(3).fill(undefined),
+          );
+          expect(band).toMatchObject({ alignSelf: 'flex-end', minHeight: 44 });
+          // marginTop is a flow offset, after the existing heading inset and title.
+          const top =
+            content.top +
+            page.paddingTop +
+            measuredTitleHeight +
+            gap +
+            band.marginTop;
+          const right = content.left + width - page.paddingHorizontal;
+          const left = right - band.width;
+          expect(left).toBeLessThan(
+            unsafeCompactBlocker.x + unsafeCompactBlocker.width,
+          );
+          expect(right).toBeGreaterThan(unsafeCompactBlocker.x);
+          expect(top).toBe(
+            unsafeCompactBlocker.y + unsafeCompactBlocker.height + 8,
+          );
+          expect(top + band.minHeight).toBeLessThanOrEqual(669);
+        };
+        checkBand(0);
+        const titleLayout = { x: 0, y: 0, width: 351, height: 42 };
+        await fireEvent(
+          within(chrome()).getByTestId('diet-home-title-content'),
+          'layout',
+          { nativeEvent: { layout: titleLayout } },
         );
-        expect(actionBand.minHeight).toBe(44);
-        // Physical blocker ends at 165 in window points; admitted lane begins at 59.
-        expect(actionBand.marginTop).toBeGreaterThanOrEqual(165 - 59);
-        expect(actionBand.end).toBeUndefined();
+        assertCompactBand = () => checkBand(titleLayout.height);
+        assertCompactBand();
       }
       for (const id of ['diet-add', 'diet-export-select']) {
         expect(within(scroll()).queryByTestId(id)).toBeNull();
@@ -201,7 +234,9 @@ test.each([390, 320, 951, 391])(
         ).toBeEnabled(),
       );
       await fireEvent.press(within(chrome()).getByTestId('diet-export-select'));
+      assertCompactBand?.();
       await fireEvent.press(within(chrome()).getByTestId('diet-export-cancel'));
+      assertCompactBand?.();
       fixture.enqueue([storedResult('b', '2026-12-07T08:10:00')]);
       await fireEvent.press(within(chrome()).getByTestId('diet-add'));
       await waitFor(() =>

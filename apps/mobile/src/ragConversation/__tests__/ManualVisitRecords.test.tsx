@@ -1,25 +1,28 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
+import * as pill from '../../layout/PillTextInput';
 import { ManualVisitRecords } from '../ManualVisitRecords';
+import { styles } from '../manualVisitRecordStyles';
 import type {
   ManualVisitQuestion,
   ManualVisitRecords as Service,
 } from '../manualVisitRecordService';
 import { notifyLocalSourceDeleted } from '../../storage/localDataClearEvents';
-import { act } from '@testing-library/react-native';
 import { manualVisitAiRecord } from '../testSupport/manualVisitAiFixture';
 import { publishRecapUpdate } from '../../transcription/recapUpdates';
-
 const item = {
   question: { id: 'question-1', questionText: '언제 복용하나요?' },
   revision: 'v1:1',
   records: [],
 } as unknown as ManualVisitQuestion;
-
+afterEach(() => jest.restoreAllMocks());
 test.each([
   ['recap update', async () => publishRecapUpdate()],
   [
@@ -29,6 +32,7 @@ test.each([
 ] as const)(
   'keeps an unfinished answer during an unrelated %s',
   async (_label, update) => {
+    const editing = jest.spyOn(pill, 'PillTextEditingInput');
     const service = {
       load: jest.fn().mockResolvedValue([item]),
       saveManual: jest.fn(),
@@ -38,17 +42,22 @@ test.each([
     await render(<ManualVisitRecords appointmentId="visit-1" open={open} />);
     await screen.findByText('언제 복용하나요?');
     await fireEvent.press(screen.getByText('실제로 물어봤어요'));
-    await fireEvent.changeText(screen.getByLabelText('의료진 답변'), '작성 중');
-    await act(async () => {
-      await update();
-    });
+    const label = '의료진 답변';
+    const input = within(
+      screen.getByTestId('manual-visit-answer-field'),
+    ).getByLabelText(label);
+    expect(StyleSheet.flatten(input.props.style)).toStrictEqual(styles.input);
+    expect(input).toHaveProp('multiline', true);
+    expect(editing.mock.lastCall?.[0].accessibilityLabel).toBe(label);
+    await fireEvent.changeText(input, '작성 중');
+    expect(screen.getByLabelText(label)).toBe(input);
+    await act(update);
     await waitFor(() =>
-      expect(screen.getByLabelText('의료진 답변').props.value).toBe('작성 중'),
+      expect(screen.getByLabelText(label)).toHaveDisplayValue('작성 중'),
     );
     expect(service.saveManual).not.toHaveBeenCalled();
   },
 );
-
 test('does not save a prepared question until the user confirms and saves; cancel leaves it unchanged', async () => {
   const service = {
     load: jest.fn().mockResolvedValue([item]),

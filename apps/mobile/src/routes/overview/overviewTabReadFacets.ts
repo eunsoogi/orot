@@ -1,3 +1,4 @@
+import { workoutMetricReadState } from './overviewHeartReading';
 import type { useOverviewDisplayState } from './useOverviewDisplayState';
 import { loadOverviewCompatibilityProjection } from './useOverviewPendingTabRead';
 
@@ -15,9 +16,24 @@ export function overviewMetricReaders(first: boolean, quiet: boolean) {
   };
 }
 
+/** Withdraw a retired owner's paint in the reveal commit. The normal return
+ * effect still owns cancellation and replacement; this check performs no I/O. */
 export function overviewDisplayFacet(
-  display: ReturnType<typeof useOverviewDisplayState>,
+  snapshot: ReturnType<typeof useOverviewDisplayState>,
 ) {
+  const display: typeof snapshot = snapshot.ownerRetired
+    ? {
+        ...snapshot,
+        metrics: {},
+        traceAttempt: undefined,
+        bloodPressureEmpty: undefined,
+        stepsStatus: undefined,
+        quantityTruncated: false,
+        state: 'loading',
+        heart: undefined,
+        workoutRecovery: {},
+      }
+    : snapshot;
   return {
     selection: display.selection,
     ...(display.widgets ? { widgets: display.widgets } : {}),
@@ -32,5 +48,13 @@ export function overviewDisplayFacet(
     ...(display.heart ? { heart: display.heart } : {}),
     save: display.save,
     ...display.workoutRecovery,
+    workoutRead: workoutMetricReadState(
+      display.heart?.workout,
+      display.workoutRecovery.workoutRetryPending,
+      display.heart?.retryWorkout &&
+        display.heart.recoveryOwnerCurrent?.() !== false
+        ? display.workoutRecovery.workoutRetry
+        : undefined,
+    ),
   };
 }

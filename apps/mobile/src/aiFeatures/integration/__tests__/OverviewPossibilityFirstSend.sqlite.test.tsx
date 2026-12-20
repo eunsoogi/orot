@@ -4,29 +4,12 @@ import '../../../../test-support/mocks/safeArea';
 import { prepareConversationCatalogRemoval } from '../../../generatedReports/conversationCatalogExclusions';
 import { listGeneratedReports } from '../../../generatedReports/catalog';
 import { registerOverviewNativeSceneFixture } from '../../../routes/overview/testSupport/overviewNativeSceneFixture';
-import {
-  act,
-  fireEvent,
-  screen,
-  waitFor,
-  within,
-} from '@testing-library/react-native';
-import { createRecordRepository } from '@orot/storage';
-import { createHealthContextReader } from '../../../healthEvidence/healthContext/reader';
-import { createConversationArtifactStorage } from '../../../storage/conversationArtifactStorage';
+import { screen, waitFor, within } from '@testing-library/react-native';
 import { runRagConversationTurn } from '../../../ragConversation/service';
-import { conversationExecutionNative } from '../../../ragConversation/conversationExecutionNative';
 import { answer } from '../../../ragConversation/testSupport/structuredPossibilityReportFixture';
-import { createAiFeatureServices } from '../featureServices';
-import { localData } from '../testSupport/featureServiceFixtures';
-import type { AiFeatureLocalData } from '../localData';
-import {
-  isCurrentLocalAgentMemoryDatabase,
-  openLocalAgentMemoryDatabase,
-} from '../../../storage/secureDatabase';
-import { reportObservation } from '../testSupport/dailyReportFailureStageFixtures';
 import { syntheticPossibilityReportWorkflow } from '../testSupport/possibilityReportWorkflow';
-import { createMountedShortcutRoundTrip } from '../testSupport/mountedShortcutRoundTrip';
+import { mountPossibilityReportFeature } from '../testSupport/possibilityFollowUpRoutingFixture';
+import { submitOverviewPrompt } from '../testSupport/submitOverviewPrompt';
 import {
   conversationTemplateAdapters,
   stockConversationTemplateTransport,
@@ -81,71 +64,13 @@ test.each(conversationTemplateAdapters)(
       );
       return outcome;
     };
-    const consent = { authorize: jest.fn(async () => 'authorized' as const) };
-    const feature = await createMountedShortcutRoundTrip(
-      async database => {
-        const repository = createRecordRepository(database);
-        const at = '2026-10-02T10:00:00Z';
-        if (!(await repository.get('health_observation', reportObservation.id)))
-          await repository.put('health_observation', {
-            ...reportObservation,
-            effectiveAt: at,
-            recordedAt: at,
-            ingestedAt: at,
-          });
-        jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue(database);
-        jest
-          .mocked(isCurrentLocalAgentMemoryDatabase)
-          .mockImplementation(candidate => candidate === database);
-        const data: AiFeatureLocalData = {
-          ...localData([]).data,
-          readHealthContext: createHealthContextReader(database),
-          repository: {
-            ...localData([]).data.repository,
-            readRecord: repository.get.bind(repository),
-          },
-          openConversationArtifactStorage: async () =>
-            createConversationArtifactStorage(database),
-        };
-        const dependencies = {
-          ragRunner,
-          loadLocalData: async () => data,
-          externalQueryConsent: { authorize: async () => 'denied' as const },
-        };
-        return {
-          services: createAiFeatureServices(consent, dependencies),
-          dependencies,
-          consent,
-        };
-      },
-      { archiveOwner: true, overview: true },
-    );
-    jest.mocked(conversationExecutionNative).mockReturnValue({
-      bridgeAvailable: true,
-      currentPhase: () => 'active',
-      protectedDataAvailable: async () => true,
-      subscribe: () => () => {},
-      begin: async () => true,
-      isActive: async () => true,
-      end: () => {},
-    });
+    const feature = await mountPossibilityReportFeature(ragRunner);
     try {
       await feature.mount();
       await screen.findByText(
         '아직 저장된 질병 가능성 보고서가 없어요. 건강 기록을 바탕으로 만들 수 있어요.',
       );
-      await fireEvent.changeText(
-        screen.getByTestId('rag-conversation-input'),
-        prompt,
-      );
-      await waitFor(() =>
-        expect(screen.getByTestId('rag-conversation-send').props.disabled).toBe(
-          false,
-        ),
-      );
-      await act(async () => {
-        screen.getByTestId('rag-conversation-send').props.onComposerPress();
-      });
+      await submitOverviewPrompt(prompt, { waitForEnabled: true });
       await waitFor(() => {
         expect({ trace, toolRequestCount, finals: model.finals() }).toEqual({
           trace: expect.arrayContaining(['runner', 'answer']),

@@ -58,6 +58,7 @@ export function ConversationRecordingComposer({
     store,
     id,
     enabled: unified,
+    send,
     routeKey,
     modelRevision,
     isEntryCurrent,
@@ -147,6 +148,9 @@ export function ConversationRecordingComposer({
       <ConversationSteeringComposer
         {...composer}
         documents={documents}
+        attachmentOwner={
+          fileAttachment.selected ?? attachment.selected ?? materials.selected
+        }
         attachmentBusy={blocked}
         preflightError={fileAttachment.error ?? composer.preflightError}
         photo={

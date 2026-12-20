@@ -1,4 +1,8 @@
 import {
+  possibilityArchivePresentation,
+  type PossibilityReportPresentation,
+} from '../ragConversation/conversationReportPresentation';
+import {
   decodeSavedHealthPattern,
   validSavedHealthPatternArtifact,
 } from './savedHealthPattern';
@@ -36,22 +40,22 @@ export type ConversationHistoryPresentation = {
   readonly question: string;
   readonly interruptionReason?: ConversationRecoveryReason;
 } & (
-  | (ArchivedConversationPresentationMetadata & {
-      readonly status: 'complete' | 'partial';
-      readonly answer: string;
-      readonly directPhoto?: true;
-      readonly savedPossibilityNarrative?: true;
-      readonly archivedA2UIPresentation?: import('../ragConversation/conversationA2UI').ConversationA2UINode;
-      readonly healthPattern?: ConversationArtifact['healthPattern'];
-      readonly healthSummary?: HealthSummaryResult;
-      readonly dailyReport?: NonNullable<ConversationArtifact['dailyReport']>;
-      readonly dailyReportSections?: ConversationArtifact['dailyReportSections'];
-      readonly archivedVisitBookmark?: ArchivedVisitBookmarkIdentity;
-      readonly savedCitations?: readonly SavedArchivedCitation[];
-      /** Display-only distinct stored sources behind savedCitations. */
-      readonly savedCitationSourceCount?: number;
-      readonly steeringInstructions?: readonly StoredSteeringInstruction[];
-    })
+  | (ArchivedConversationPresentationMetadata &
+      PossibilityReportPresentation & {
+        readonly status: 'complete' | 'partial';
+        readonly answer: string;
+        readonly directPhoto?: true;
+        readonly archivedA2UIPresentation?: import('../ragConversation/conversationA2UI').ConversationA2UINode;
+        readonly healthPattern?: ConversationArtifact['healthPattern'];
+        readonly healthSummary?: HealthSummaryResult;
+        readonly dailyReport?: NonNullable<ConversationArtifact['dailyReport']>;
+        readonly dailyReportSections?: ConversationArtifact['dailyReportSections'];
+        readonly archivedVisitBookmark?: ArchivedVisitBookmarkIdentity;
+        readonly savedCitations?: readonly SavedArchivedCitation[];
+        /** Display-only distinct stored sources behind savedCitations. */
+        readonly savedCitationSourceCount?: number;
+        readonly steeringInstructions?: readonly StoredSteeringInstruction[];
+      })
   | { readonly status: 'authored'; readonly answer?: never }
   | { readonly status: 'interrupted'; readonly answer?: never }
   | {
@@ -226,13 +230,10 @@ export function decodeOwnedArchiveRow(
       question: value.question,
       answer: value.answer,
       status: value.status,
-      ...(value.status === 'complete' &&
-      value.entryIntent === 'possibilities' &&
-      !value.healthSummary &&
-      !value.dailyReport &&
-      !value.visitQuestions
-        ? { savedPossibilityNarrative: true as const }
-        : {}),
+      ...possibilityArchivePresentation(
+        value,
+        row.request_id === row.id && row.completion_id === row.id,
+      ),
       ...archivedConversationPresentationMetadata(value),
       ...(row.has_reviewed_opening === 1 ? { initialResponse: reviewed } : {}),
       ...dailyReportFields({

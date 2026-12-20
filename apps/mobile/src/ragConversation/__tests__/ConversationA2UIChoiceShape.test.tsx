@@ -35,6 +35,51 @@ test('rounds just the selected filled chip, not a checked list row', async () =>
   expect(option).toHaveStyle({ borderRadius: appRadii.sm, minHeight: 44 });
 });
 
+test('uses the shared square only for non-chip multiple-choice rows', async () => {
+  const control = {
+    kind: 'choice',
+    label: 'Options',
+    multiple: true,
+    options: [{ label: 'Example', value: 'example' }],
+  } as const;
+  const component = (multiple: boolean, chips = false) => (
+    <ConversationA2UIComposedChoice
+      control={{
+        ...control,
+        multiple,
+        ...(chips ? { chips: true as const } : {}),
+      }}
+      owns={() => true}
+    />
+  );
+  const view = await render(component(true));
+  const option = () => view.getByRole('checkbox', { name: 'Example' });
+  const symbols = (row = option()) =>
+    row
+      .queryAll(node => typeof node.props.symbolName === 'string')
+      .map(node => node.props);
+  const accent = {
+    tintColor: appColors.primary,
+    pointSize: 18,
+    accessibilityElementsHidden: true,
+  };
+
+  expect(symbols()).toMatchObject([{ ...accent, symbolName: 'square' }]);
+  expect(option()).toHaveStyle({ flexDirection: 'row', minHeight: 44 });
+  expect(view.getByText('Example')).toHaveProp('allowFontScaling', true);
+  await fireEvent.press(option());
+  expect(option()).toBeChecked();
+  expect(symbols()).toMatchObject([
+    { ...accent, symbolName: 'checkmark.square.fill' },
+  ]);
+
+  await view.rerender(component(true, true));
+  expect(symbols()).toMatchObject([{ symbolName: 'checkmark' }]);
+  await view.rerender(component(false));
+  const radio = view.getByRole('radio', { name: 'Example' });
+  expect(symbols(radio)).toEqual([]);
+});
+
 test('rounds the painted Reset action without reviving a retired form owner', async () => {
   const reset = jest.fn();
   let current = true;

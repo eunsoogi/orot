@@ -12,7 +12,10 @@ import {
 import { makeMarkerUnknown } from '../testSupport/autoSyncSelectionMarkerFixture';
 import { observedAt, page } from '../commonObservations/testSupport/sync';
 import { healthKitSampleChangesCheckpointKey } from '../sampleChangesCheckpoint';
-import { getHealthKitSyncProgress } from '../syncProgress';
+import {
+  getHealthKitSyncProgress,
+  subscribeHealthKitSyncProgress,
+} from '../syncProgress';
 import type { HealthKitSampleChangesQuery } from '../types';
 
 test.each(['missing', 'malformed', 'disabled'] as const)(
@@ -36,6 +39,13 @@ test.each(['missing', 'malformed', 'disabled'] as const)(
     );
     const options = { repository, now, healthKit: { querySampleChanges } };
     let joined: ReturnType<typeof runHealthKitAutoSync> | undefined;
+    const followUpStates: (string | undefined)[] = [];
+    const stop = subscribeHealthKitSyncProgress((progress, event) => {
+      if (event.type === 'passStarted' && event.followUp)
+        followUpStates.push(
+          progress.features.find(row => row.feature === 'steps')?.state,
+        );
+    });
     try {
       await runMigrations(database);
       await saveHealthKitAutoSyncSelection(repository, ['steps'], now);
@@ -55,17 +65,21 @@ test.each(['missing', 'malformed', 'disabled'] as const)(
       expect(getHealthKitSyncProgress().features).toEqual(
         marker === 'disabled' ? [] : [{ feature: 'steps', state: 'retryable' }],
       );
+      expect(followUpStates).toEqual([
+        marker === 'disabled' ? undefined : 'retryable',
+      ]);
       await expect(
         repository.getSyncCheckpoint(cursorKey),
       ).resolves.toMatchObject({ value: 'retained-anchor' });
     } finally {
+      stop();
       sqlite.close();
     }
   },
 );
 
 test.each(['fresh absent', 'malformed'] as const)(
-  'an initial %s marker grants no dispatch and only a malformed record produces Retry',
+  'an initial %s marker grants no dispatch or fabricated HealthKit outcome',
   async marker => {
     const sqlite = openSqliteTestDatabase(':memory:');
     const database = guardedNativeDatabase(sqlite.database);
@@ -96,8 +110,9 @@ test.each(['fresh absent', 'malformed'] as const)(
       expect(getHealthKitSyncProgress().features).toEqual(
         marker === 'fresh absent'
           ? []
-          : [{ feature: 'steps', state: 'retryable' }],
+          : [{ feature: 'steps', state: 'indeterminate' }],
       );
+      expect(getHealthKitSyncProgress().failedCount).toBe(0);
     } finally {
       sqlite.close();
     }

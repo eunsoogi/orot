@@ -10,10 +10,11 @@ export const healthRecordsDetailStyles = StyleSheet.create({
   // The detail title starts at the shared Settings page gutter.
   container: {
     gap: appSpacing.md,
-    ...pageHeadingStyles.inset,
+    paddingHorizontal: pageHeadingStyles.inset.paddingHorizontal,
     paddingBottom: appSpacing.bottom,
   },
   header: { gap: appSpacing.cozy, marginBottom: appSpacing.sm },
+  unhostedTitleInset: { paddingTop: pageHeadingStyles.inset.paddingTop },
   topBar: {
     alignItems: 'center',
     flexDirection: 'row',

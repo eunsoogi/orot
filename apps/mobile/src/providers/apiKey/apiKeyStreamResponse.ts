@@ -1,3 +1,4 @@
+import { readTerminalGenerationLimit } from '../trustedTerminalGenerationLimit';
 import {
   eitherAbortSignal,
   providerFailure,
@@ -9,8 +10,8 @@ import {
   connectionErrorKind,
   providerErrorFor,
 } from './apiKeyHttp';
-import type { ApiKeyProviderOptions } from './apiKeyLanguageModelProvider';
 import type {
+  ApiConnectionErrorKind,
   ApiHttpStreamTransport,
   ApiKeyStreamWire,
 } from './apiKeyProviderTypes';
@@ -19,10 +20,19 @@ import { nativeApiHttpStreamTransport } from './nativeApiHttpStream';
 import { checkResponseSchemas } from './responseSchemaCheck';
 import { hasNonTextInput, isRecord, malformed } from './wireJson';
 
-type ApiKeyStreamOptions = Pick<
-  ApiKeyProviderOptions,
-  'descriptor' | 'modelId' | 'requestKey'
-> & {
+type ApiKeyStreamOptions = {
+  readonly descriptor: {
+    readonly displayName: string;
+    readonly wire: {
+      readonly classifyFailure: (
+        status: number,
+        json: unknown,
+      ) => ApiConnectionErrorKind;
+    };
+  };
+  readonly modelId: string;
+  readonly requestKey: () => Promise<string | null>;
+  readonly credentialCurrent?: () => boolean;
   readonly streamTransport?: ApiHttpStreamTransport;
 };
 
@@ -45,6 +55,7 @@ export function streamApiKeyResponse(
     descriptor,
     modelId,
     requestKey,
+    credentialCurrent,
     streamTransport = nativeApiHttpStreamTransport,
   }: ApiKeyStreamOptions,
   wire: ApiKeyStreamWire,
@@ -53,13 +64,6 @@ export function streamApiKeyResponse(
     providerFailure(providerErrorFor(kind, descriptor.displayName));
 
   return async function* (request, execution) {
-    // The lookup-answer limit ends only this request through its call signal.
-    const linked = eitherAbortSignal(execution?.signal, execution?.callSignal);
-    const signal = linked.signal;
-    // Only a watched reply has a call signal; its transport limits defer to the watchdog.
-    const transportOptions = execution?.callSignal
-      ? { watchedAnswer: true as const }
-      : undefined;
     if (hasNonTextInput(request.messages)) {
       yield providerFailure({
         code: 'unsupported_input',
@@ -69,10 +73,18 @@ export function streamApiKeyResponse(
       return;
     }
 
+    // The lookup-answer limit ends only this request through its call signal.
+    const linked = eitherAbortSignal(execution?.signal, execution?.callSignal);
+    const signal = linked.signal;
+    // Only a watched reply has a call signal; its transport limits defer to the watchdog.
+    const transportOptions = execution?.callSignal
+      ? { watchedAnswer: true as const }
+      : undefined;
+    const current = () => !signal?.aborted && credentialCurrent?.() !== false;
     try {
-      if (signal?.aborted) throw new ApiConnectionError('cancelled');
+      if (!current()) throw new ApiConnectionError('cancelled');
       const key = await requestKey();
-      if (signal?.aborted) throw new ApiConnectionError('cancelled');
+      if (!current()) throw new ApiConnectionError('cancelled');
       if (!key) {
         yield providerFailure({
           code: 'credential_unavailable',
@@ -100,7 +112,7 @@ export function streamApiKeyResponse(
         signal,
         transportOptions,
       )) {
-        if (signal?.aborted) throw new ApiConnectionError('cancelled');
+        if (!current()) throw new ApiConnectionError('cancelled');
         if (packet.type === 'failure') throw new ApiConnectionError('network');
         if (packet.type === 'stalled') {
           // Same closed result as the watchdog, so the runtime retries once.
@@ -132,7 +144,7 @@ export function streamApiKeyResponse(
                 descriptor.wire.classifyFailure(500, json),
               );
             for (const delta of decoder.push(json)) {
-              if (signal?.aborted) throw new ApiConnectionError('cancelled');
+              if (!current()) throw new ApiConnectionError('cancelled');
               if (!delta) continue;
               // The buffered runtime can stop a request while the discriminator
               // is arriving. Other consumers still see only validated JSON.
@@ -164,17 +176,20 @@ export function streamApiKeyResponse(
             (result.value.finishReason === 'length_limit' ||
               (result.value.structuredOutput === undefined && !calls.length))
           ) {
-            yield malformed('The structured stream was incomplete.');
+            yield malformed(
+              'The structured stream was incomplete.',
+              readTerminalGenerationLimit(result.value),
+            );
             return;
           }
           if (new Set(calls.map(call => call.id)).size !== calls.length)
             throw new ApiConnectionError('malformed');
           for (const toolCall of calls) {
-            if (signal?.aborted) throw new ApiConnectionError('cancelled');
+            if (!current()) throw new ApiConnectionError('cancelled');
             markStarted();
             yield providerSuccess({ type: 'tool_call', toolCall });
           }
-          if (signal?.aborted) throw new ApiConnectionError('cancelled');
+          if (!current()) throw new ApiConnectionError('cancelled');
           markStarted();
           yield providerSuccess({ type: 'completed', response: result.value });
           return;
@@ -182,7 +197,7 @@ export function streamApiKeyResponse(
       }
       throw new ApiConnectionError('network');
     } catch (error) {
-      yield fail(signal?.aborted ? 'cancelled' : connectionErrorKind(error));
+      yield fail(!current() ? 'cancelled' : connectionErrorKind(error));
     } finally {
       linked.release();
     }

@@ -11,7 +11,40 @@ enum ConversationFilePickerHostRegression {
         try checkUnsupportedTypeAndMultipleSelection()
         try checkSyntheticFileSelectionAndRemoval()
         try checkInvalidContentRejected()
+        try checkProtectionNotificationCancelsOnlyRegisteredRead()
         print("Conversation file picker host regression passed")
+    }
+
+    private static func checkProtectionNotificationCancelsOnlyRegisteredRead() throws {
+        let center = NotificationCenter()
+        let notice = UIApplication.protectedDataWillBecomeUnavailableNotification
+        let finished = MedicalDocumentReadCancellation()
+        let retired = ConversationLocalFileRead.observeProtectionLoss(in: center, for: finished)
+        center.removeObserver(retired)
+
+        let pending = MedicalDocumentReadCancellation()
+        let live = ConversationLocalFileRead.observeProtectionLoss(in: center, for: pending)
+        let posted = DispatchSemaphore(value: 0)
+        DispatchQueue.global().async {
+            precondition(!Thread.isMainThread)
+            center.post(name: notice, object: nil)
+            posted.signal()
+        }
+        precondition(posted.wait(timeout: .now() + 5) == .success)
+        center.removeObserver(live)
+
+        do {
+            try pending.check()
+            preconditionFailure("Expected the in-flight read to be cancelled from the posting thread")
+        } catch is CancellationError {
+            // Expected: cancellation is scoped to the observer's receipt.
+        }
+        try finished.check()
+
+        let next = MedicalDocumentReadCancellation()
+        let newObserver = ConversationLocalFileRead.observeProtectionLoss(in: center, for: next)
+        defer { center.removeObserver(newObserver) }
+        try next.check()
     }
 
     private static func checkCancelLifecycle() throws {

@@ -94,9 +94,10 @@ export function HealthRecordsMedicationDetailScreen({
     <AdaptiveColumns
       primary={
         <HealthRecordsDetailScrollLane>
-          {({ edge, navigationInset }) => (
+          {({ edge, navigationInset, scroll }) => (
             <SectionList
               {...edge.indicatorProps}
+              {...scroll}
               sections={sections}
               stickySectionHeadersEnabled={false}
               keyExtractor={item =>

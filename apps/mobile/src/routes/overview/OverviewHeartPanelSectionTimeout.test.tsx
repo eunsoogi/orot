@@ -28,6 +28,7 @@ function read(state: 'loading' | 'ready' | 'failed') {
         }
       : {}),
     quantityTruncated: false,
+    workoutRead: { status: state === 'ready' ? 'empty' : 'reading' } as const,
     state,
     retry: jest.fn(),
     save: jest.fn(),

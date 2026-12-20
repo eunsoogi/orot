@@ -47,7 +47,8 @@ export function conversationMaterialKind(tables?: ReadonlySet<SqlValue>) {
     AND json_type(a.result_json,'$.visitQuestions') IS NULL
     THEN CASE
       WHEN json_extract(a.result_json,'$.entryIntent')='possibilities'
-        AND json_type(a.result_json,'$.healthPattern') IS NULL THEN 'possibilities'
+        AND json_type(a.result_json,'$.healthPattern') IS NULL
+         AND json_type(a.result_json,'$.possibilityConversationOnly') IS NULL THEN 'possibilities'
       ${patterns ? completedPattern : ''}
     END END END`;
 }

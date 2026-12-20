@@ -67,8 +67,8 @@ test('a disabled queued feature never starts while healthy and empty reads settl
     querySampleChanges.mock.calls.map(([request]) => request.feature),
   ).toEqual(['heartRate', 'bodyMass']);
   expect(getHealthKitSyncProgress().features).toEqual([
-    { feature: 'heartRate', state: 'complete' },
-    { feature: 'bodyMass', state: 'complete' },
+    { feature: 'heartRate', state: 'noChange' },
+    { feature: 'bodyMass', state: 'noChange' },
   ]);
   await expect(repository.getSyncCheckpoint(stepCursor)).resolves.toMatchObject(
     { value: 'retained-step-anchor' },

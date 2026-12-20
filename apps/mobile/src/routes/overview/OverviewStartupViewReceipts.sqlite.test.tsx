@@ -35,6 +35,7 @@ test('committed stock presenters report only exact sampled selection and visible
       widgets: persisted.widgets,
       metrics: persisted.chart.metrics,
       quantityTruncated: persisted.chart.quantityTruncated,
+      workoutRead: { status: 'reading' as const },
       retry: jest.fn(),
       save: jest.fn(),
     };

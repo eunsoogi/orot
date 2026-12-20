@@ -3,6 +3,7 @@ import { observeModelStage } from './modelStageDiagnostics';
 import type { LanguageModelRequest } from '@orot/model-runtime';
 import type { LanguageModelStreamEvent } from '@orot/model-runtime';
 import { referencesFromBatch } from './evidence';
+import { ownedConsultedResearchReferences } from './ownedInitialConsultedRead';
 import { observeUntilAbort } from './modelCall';
 import { journaledModelCall } from './journaledModelCall';
 import type { ModelCallOutcome } from './modelCall';
@@ -28,8 +29,11 @@ export async function revalidateCurrentEvidence<TResult>(
   providerStop: 'not_started' | 'underlying_call_unconfirmed',
 ): Promise<boolean> {
   const { options, signal } = context;
-  const references = referencesFromBatch(context.currentEvidence);
-  if (references.length === 0) return true;
+  const retained = ownedConsultedResearchReferences(context);
+  const current = referencesFromBatch(context.currentEvidence);
+  // A checked-empty owned read has no IDs but still needs its live owner witness.
+  if (!retained && !current.length) return true;
+  const references = retained?.length ? [...retained, ...current] : current;
   if (signal.aborted) {
     canceled(context, providerStop);
     return false;

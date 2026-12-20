@@ -35,7 +35,7 @@ test.each([320, 760])(
     await render(<View style={{ width }}>{route()}</View>);
     for (const [feature, family, refreshID] of [
       ['conversation', 'ChatGPT', 'settings-provider-load-models'],
-      ['calendar', 'OpenAI API - Decisions', 'calendar-model-refresh'],
+      ['calendar', 'OpenAI API (Decisions)', 'calendar-model-refresh'],
       ['diet', 'ChatGPT', 'settings-provider-load-models'],
       ['voice', 'OpenAI API', 'voice-model-refresh'],
     ] as const) {
@@ -113,7 +113,7 @@ test.each([320, 760])(
       );
       const reload =
         feature === 'calendar' || feature === 'voice'
-          ? jest.mocked(voiceSettingsStore.discoverModels)
+          ? jest.mocked(voiceSettingsStore.refreshMenuResponsesCatalog)
           : listModels;
       const before = reload.mock.calls.length;
       await fireEvent.press(refresh);
@@ -125,7 +125,7 @@ test.each([320, 760])(
         panel.queryByText(t('modelSettings.refreshAccountModels')),
       ).toBeNull();
     }
-    await openFeatureModelChoices('calendar', 'OpenAI API - Decisions');
+    await openFeatureModelChoices('calendar', 'OpenAI API (Decisions)');
     await chooseSystemOption('calendar-feature-model-model', 'GPT-6 Luna');
     const calendar = within(
       screen.getByTestId('feature-model-section-calendar'),
@@ -141,6 +141,7 @@ test.each([320, 760])(
 
 test('passive model and account-read failures fail closed without a footer or unrequested alert', async () => {
   const { route, selectionStore, listModels } = settingsCatalogFixture();
+  jest.mocked(voiceSettingsStore.refreshMenuResponsesCatalog).mockClear();
   const failed = new Error('Synthetic account read failure.');
   jest.mocked(calendarModelStore.load).mockRejectedValueOnce(failed);
   jest.mocked(loadDietClassificationSelection).mockRejectedValueOnce(failed);
@@ -172,6 +173,9 @@ test('passive model and account-read failures fail closed without a footer or un
     expect(screen.queryByTestId('provider-selection-confirm')).toBeNull();
     expect(alert).not.toHaveBeenCalled();
     expect(listModels).not.toHaveBeenCalled();
+    expect(
+      voiceSettingsStore.refreshMenuResponsesCatalog,
+    ).not.toHaveBeenCalled();
     expect(selectionStore.save).not.toHaveBeenCalled();
     await mounted.unmount();
   } finally {
@@ -183,7 +187,7 @@ test.each([false, true])(
   'Apple Voice always has disabled neutral preference rows (connected=%p)',
   async connected => {
     const { route } = settingsCatalogFixture();
-    jest.mocked(voiceSettingsStore.discoverModels).mockClear();
+    jest.mocked(voiceSettingsStore.refreshMenuResponsesCatalog).mockClear();
     jest.mocked(voiceSettingsStore.load).mockResolvedValue({
       mode: 'local',
       model: 'apple-system-speech',
@@ -209,7 +213,9 @@ test.each([false, true])(
       expect(systemChoices(id)).toEqual([]);
     }
     expect(voice.queryByTestId('voice-model-refresh')).toBeNull();
-    expect(voiceSettingsStore.discoverModels).not.toHaveBeenCalled();
+    expect(
+      voiceSettingsStore.refreshMenuResponsesCatalog,
+    ).not.toHaveBeenCalled();
     expect(voiceSettingsStore.save).not.toHaveBeenCalled();
     await view.unmount();
   },

@@ -18,6 +18,7 @@ import {
 } from './nextVisitQuestionsRoutePresentation';
 import { useVisitQuestionSourceOpener } from './useVisitQuestionSourceOpener';
 import { boundedVisitGeneration } from './boundedVisitGeneration';
+import { reportModelSelectionFailure } from './reportModelSelectionFailure';
 import { useProviderSelection } from '../../nextVisitQuestions/loadProviderState';
 import { useSavedVisitQuestionsRead } from './useSavedVisitQuestionsRead';
 
@@ -48,13 +49,20 @@ export function useNextVisitQuestionsRoute(
   const [saveNotice, setSaveNotice] = useState('');
   const appointmentRequest = useRef(0);
   const generationRequest = useRef(0);
+  const resolveVisitProvider = useCallback(
+    () =>
+      props.readOnly
+        ? resolveSelectedAi()
+        : resolveSelectedAi(undefined, { kind: 'report' }),
+    [props.readOnly, resolveSelectedAi],
+  );
   const {
     provider,
     setProvider,
     openProviderSelection,
     invalidateProviderLookup,
   } = useProviderSelection(
-    resolveSelectedAi,
+    resolveVisitProvider,
     visitQuestionsProviderState,
     selectedAiRevision,
     generationRequest,
@@ -105,7 +113,11 @@ export function useNextVisitQuestionsRoute(
       return boundedVisitGeneration(signal, async activeSignal => {
         try {
           // Re-resolve before inference; a stale screen selection cannot authorize a changed provider.
-          const resolved = await resolveSelectedAi();
+          const resolved = await resolveSelectedAi(undefined, {
+            kind: 'report',
+            signal: activeSignal,
+            isCurrent: () => request === generationRequest.current,
+          });
           if (activeSignal.aborted || request !== generationRequest.current)
             return { status: 'cancelled' as const };
           setProvider(visitQuestionsProviderState(resolved));
@@ -115,7 +127,8 @@ export function useNextVisitQuestionsRoute(
               message:
                 resolved.status === 'selection-required'
                   ? copy.provider.unselected
-                  : copy.generation.providerUnavailable,
+                  : (reportModelSelectionFailure(resolved.providerErrorCode) ??
+                    copy.generation.providerUnavailable),
             };
           }
           if (!sameVisitQuestionSelection(selection, resolved.selection)) {

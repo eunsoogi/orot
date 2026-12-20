@@ -131,4 +131,7 @@ export async function createColdPromptDialogueGuard(
   return current;
 }
 
-export { coldSelectedModelIdentity } from './coldSelectedModelIdentity';
+export {
+  coldSelectedModelIdentity,
+  coldReportSelection,
+} from './coldSelectedModelIdentity';

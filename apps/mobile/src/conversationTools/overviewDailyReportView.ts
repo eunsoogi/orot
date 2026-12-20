@@ -9,7 +9,7 @@ import type { AiFeatureLocalData } from '../aiFeatures/integration/localData';
 import type { AiFeatureServices } from '../aiFeatures/integration/featureServiceTypes';
 import type { LocalEvidenceReferenceRegistry } from '../aiFeatures/integration/evidenceRegistry';
 import { artifactExcerpt } from '../aiFeatures/integration/artifactExcerpt';
-import { dailyReportPresentation } from '../aiFeatures/integration/conversationDailyReportText';
+import { dailyReportConversationPresentation } from '../aiFeatures/integration/conversationDailyReportText';
 import {
   jsonByteLength,
   stableJson,
@@ -158,16 +158,18 @@ export function withOverviewDailyReportView(input: {
       const { metadata, saved } = detail;
       const excerpt = artifactExcerpt(
         metadata,
-        // Send only the displayed report sections. The original records stay behind local citations.
+        // Use the same prompt-safe Daily sections as the retained answer.
         {
-          hypotheses: dailyReportPresentation(saved).sections.map(section => ({
-            title: section.title,
-            summary: section.content,
-            uncertainty: '',
-            missingData: [],
-            supportingEvidence: [],
-            contraryEvidence: [],
-          })),
+          hypotheses: dailyReportConversationPresentation(saved).sections.map(
+            section => ({
+              title: section.title,
+              summary: section.content,
+              uncertainty: '',
+              missingData: [],
+              supportingEvidence: [],
+              contraryEvidence: [],
+            }),
+          ),
         },
         'current',
         [],

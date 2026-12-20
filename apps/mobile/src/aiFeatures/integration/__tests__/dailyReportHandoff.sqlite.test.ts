@@ -1,3 +1,5 @@
+import { createRecordRepository } from '@orot/storage';
+import { appDataReads } from '../../../conversationTools/appDataReads';
 import { openSqliteTestDatabase } from '../../../../../../packages/storage/__tests__/sqliteTestDatabase';
 import * as evidence from '../../../healthEvidence/healthContext/dailyReportSnapshot';
 import { takeDailyAppleRequest } from '../../../providers/apple/dailyRequestBinding';
@@ -6,10 +8,18 @@ import { createAppleSelectionOption } from '../../../providers/selection/options
 import { observeConversationGraph } from '../../../ragConversation/testSupport/observeConversationGraph';
 import { dailyDocumentOwner } from '../dailyDocumentOwner';
 import { createDailyReportService } from '../dailyReportService';
+import {
+  dailySymptomReadFixture,
+  expectDailySymptomWire,
+} from '../testSupport/dailySymptomReadFixture';
 import * as persistence from '../dailyReportCandidatePersistence';
-import { singleObservationCall } from '../testSupport/dailyReadAppleProvider';
+import {
+  expectDailySdkDefault,
+  singleObservationCall,
+} from '../testSupport/dailyReadAppleProvider';
 import {
   prepareReportDatabase,
+  reportObservation,
   reportRequest,
 } from '../testSupport/dailyReportFailureStageFixtures';
 
@@ -17,10 +27,17 @@ afterEach(() => jest.restoreAllMocks());
 
 test.each([
   'accepted',
+  'accepted-native',
+  'refused-native',
+  'mutated-native',
   'changed-owner',
   'changed-epoch',
   'context-limit',
   'cancelled',
+  'verbatim-symptom-native',
+  'redacted-symptom-native',
+  'mutated-symptom-native',
+  'verbatim-symptom-narrow',
 ] as const)(
   'the local Daily handoff reproves the exact owner after availability (%s)',
   async mode => {
@@ -28,7 +45,26 @@ test.each([
     try {
       const { database } = connection;
       await prepareReportDatabase(database);
-      const option = createAppleSelectionOption('available', 4096, true);
+      const symptom = mode.includes('-symptom-')
+        ? dailySymptomReadFixture
+        : undefined;
+      const records = createRecordRepository(database);
+      const redacted = mode === 'redacted-symptom-native';
+      const replacesSymptom = mode === 'mutated-symptom-native';
+      const readsSymptom = redacted || mode === 'verbatim-symptom-narrow';
+      if (symptom)
+        await records.put('symptom_entry', {
+          ...symptom,
+          description: redacted
+            ? symptom.description + ' ' + symptom.id
+            : symptom.description,
+        });
+      const nativeWindow = mode.endsWith('-native') ? 8192 : 4096;
+      const option = createAppleSelectionOption(
+        'available',
+        nativeWindow,
+        true,
+      );
       const { provider, modelId } = option;
       const runId = 'synthetic-owned-daily';
       const controller = new AbortController();
@@ -48,7 +84,7 @@ test.each([
           return {
             status: 'available',
             nativeContextAdmission: true,
-            contextWindowTokens: 4096,
+            contextWindowTokens: nativeWindow,
           };
         });
       const generate = jest
@@ -58,13 +94,38 @@ test.each([
             throw Object.assign(new Error('Synthetic overflow'), {
               code: 'CONTEXT_LIMIT_EXCEEDED',
             });
-          return wire.messages.some(m => m.role === 'tool')
-            ? {
-                text: '{"indexes":[0]}',
-                finishReason: 'complete',
-                toolCalls: [],
-              }
-            : singleObservationCall();
+          if (mode === 'refused-native')
+            throw Object.assign(new Error('Synthetic refusal'), {
+              code: 'SAFETY_REFUSAL',
+            });
+          if (mode === 'mutated-native')
+            await records.put('health_observation', {
+              ...reportObservation,
+              value: { kind: 'quantity', amount: 80, unit: 'count/min' },
+            });
+          if (replacesSymptom && symptom)
+            await records.put('symptom_entry', { ...symptom, severity: 4 });
+          const readName = symptom
+            ? appDataReads.personal
+            : appDataReads.health;
+          if (
+            wire.tools?.some(tool => tool.name === readName) &&
+            !wire.messages.some(m => m.role === 'tool')
+          ) {
+            const reply = singleObservationCall();
+            return {
+              ...reply,
+              toolCalls: reply.toolCalls.map(call => ({
+                ...call,
+                name: readName,
+              })),
+            };
+          }
+          return {
+            text: '{"indexes":[0]}',
+            finishReason: 'complete',
+            toolCalls: [],
+          };
         });
       const stream = jest.spyOn(bridge, 'stream');
       const route = observeConversationGraph();
@@ -89,9 +150,21 @@ test.each([
         }),
         consent: { authorize },
       });
-      const result = await service(reportRequest(controller.signal));
-      const completed = mode === 'accepted';
-      const calls = completed ? 2 : mode === 'context-limit' ? 1 : 0;
+      const request = {
+        ...reportRequest(controller.signal),
+        ...(symptom ? { scope: { sourceIds: [symptom.id] } } : {}),
+      };
+      const result = await service(request);
+      const completed =
+        mode === 'accepted' ||
+        mode === 'accepted-native' ||
+        (!!symptom && !replacesSymptom);
+      const calls =
+        mode === 'accepted' || readsSymptom
+          ? 2
+          : mode === 'context-limit' || nativeWindow === 8192
+            ? 1
+            : 0;
       expect(result).toMatchObject(
         completed
           ? { status: 'completed' }
@@ -102,16 +175,32 @@ test.each([
                   ? 'budget_exceeded'
                   : mode === 'cancelled'
                     ? 'cancelled'
-                    : 'provider_unavailable',
+                    : mode === 'mutated-native' || replacesSymptom
+                      ? 'source_unconfirmed_after_dispatch'
+                      : mode === 'refused-native'
+                        ? 'provider_refused'
+                        : 'provider_unavailable',
             },
       );
       expect(generate).toHaveBeenCalledTimes(calls);
-      expect(read).toHaveBeenCalledTimes(completed ? 7 : calls ? 3 : 2);
+      expect(read).toHaveBeenCalledTimes(
+        mode === 'accepted' || readsSymptom
+          ? 7
+          : mode === 'accepted-native' || mode === 'mutated-native' || symptom
+            ? 4
+            : calls
+              ? 3
+              : 2,
+      );
       expect(save).toHaveBeenCalledTimes(completed ? 1 : 0);
       expect(authorize).not.toHaveBeenCalled();
       expect(stream).not.toHaveBeenCalled();
       for (const [index, [wire, , capacity]] of generate.mock.calls.entries()) {
-        expect(capacity).toBe(4096);
+        expectDailySdkDefault(wire, capacity);
+        if (nativeWindow === 8192)
+          expect(wire.tools?.map(tool => tool.name) ?? []).not.toContain(
+            'local-health-context',
+          );
         expect(takeDailyAppleRequest(wire)).toEqual({
           dailyOwner: runId,
           dailyProtection: '7',
@@ -125,8 +214,31 @@ test.each([
       expect(route.model).toHaveBeenCalledTimes(available.mock.calls.length);
       expect(route.graph).toHaveBeenCalledTimes(1);
       expect(route.steps.get('publish_daily')).toHaveBeenCalledTimes(
-        completed ? 1 : 0,
+        completed || mode === 'mutated-native' || replacesSymptom ? 1 : 0,
       );
+      if (symptom) {
+        expectDailySymptomWire(
+          generate.mock.calls.map(([offer]) => offer),
+          redacted ? 'redacted' : readsSymptom ? 'retained' : 'omitted',
+        );
+        if (completed) {
+          const saved = await service(request);
+          expect(saved).toMatchObject({
+            status: 'reused',
+            context: {
+              sourceSnapshot: {
+                records: [
+                  expect.objectContaining({
+                    source: 'symptom_entry',
+                    recordId: symptom.id,
+                  }),
+                ],
+              },
+            },
+          });
+          expect(generate).toHaveBeenCalledTimes(calls);
+        }
+      }
     } finally {
       connection.close();
     }

@@ -19,6 +19,7 @@ export type Stage =
   | 'report_query_other'
   | ConversationHistoryStage
   | 'conversation_model_preflight'
+  | 'overview_apple_context_readiness'
   | 'conversation_history_preflight'
   | 'conversation_dispatch'
   | 'conversation_request_write_wait'
@@ -160,6 +161,9 @@ export type Stage =
   | 'meal_photo_stamp'
   | 'consent_wait'
   | 'provider_wait'
+  | 'staged_consulted_scout_wait'
+  | 'staged_consulted_read_wait'
+  | 'staged_consulted_writer_wait'
   | 'chatgpt_prompt_cache_unknown'
   | 'chatgpt_prompt_cache_reported_zero'
   | 'chatgpt_prompt_cache_reported_positive'

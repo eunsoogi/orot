@@ -1,6 +1,8 @@
 import {
+  canResolveNavigationDuoRail,
   hasNavigationDuoGeometry,
   navigationActionPlacement,
+  navigationPageActionPlacement,
 } from '../navigationDuoGeometry';
 import {
   createNavigationGeometrySnapshot,
@@ -169,6 +171,66 @@ test('waits for actual hinge evidence and keeps compact Duo contextual', () => {
             margins: noInsets,
           },
         ],
+      }),
+    ),
+  ).toBe(true);
+});
+
+test('routes page controls to an admitted side without changing ordinary or Duo Back ownership', () => {
+  const sample = (input: Partial<NavigationGeometryPayload>) =>
+    createNavigationGeometrySnapshot({
+      windowBounds: { ...bounds, width: 765, height: 936 },
+      safeAreaInsets: noInsets,
+      reservedRegionsSupported: true,
+      reservedRegions: [],
+      ...input,
+    });
+  const duo = sample({ hasHinge: true });
+  const ordinary = sample({ hasHinge: false });
+  const pending = sample({ hingeObservationPending: true });
+  expect(navigationPageActionPlacement(duo, 'bottom')).toBe('header');
+  expect(navigationPageActionPlacement(duo, 'right')).toBe('contextual');
+  const landscape = sample({
+    hasHinge: true,
+    windowBounds: { ...bounds, width: 951, height: 669 },
+  });
+  expect(navigationPageActionPlacement(landscape, 'bottom')).toBe('contextual');
+  expect(navigationPageActionPlacement(landscape, 'bottom', 'all')).toBe(
+    'header',
+  );
+  expect(navigationActionPlacement(duo)).toBe('contextual');
+  expect(navigationPageActionPlacement(ordinary, 'bottom')).toBe('header');
+  expect(navigationActionPlacement(ordinary)).toBe('header');
+  expect(navigationPageActionPlacement(pending, 'bottom')).toBe('contextual');
+  expect(navigationPageActionPlacement(null, 'bottom')).toBe('contextual');
+});
+
+test('a portrait hinge does not invent a side rail without native side or seam evidence', () => {
+  const input = {
+    windowBounds: { ...bounds, width: 765, height: 936 },
+    safeAreaInsets: noInsets,
+    reservedRegionsSupported: true,
+    reservedRegions: [],
+    hasHinge: true,
+  };
+  const observed = (extra: Partial<NavigationGeometryPayload> = {}) =>
+    createNavigationGeometrySnapshot({ ...input, ...extra })!;
+  expect(
+    canResolveNavigationDuoRail(observed({ navigationSide: 'bottom' })),
+  ).toBe(false);
+  expect(
+    canResolveNavigationDuoRail(
+      observed({
+        navigationSide: 'right',
+        navigationFrame: { x: 325, y: 2, width: 48, height: 900 },
+      }),
+    ),
+  ).toBe(false);
+  expect(
+    canResolveNavigationDuoRail(
+      observed({
+        navigationSide: 'right',
+        navigationFrame: { x: 701, y: 2, width: 48, height: 900 },
       }),
     ),
   ).toBe(true);

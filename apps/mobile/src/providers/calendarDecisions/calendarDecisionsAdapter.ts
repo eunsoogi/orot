@@ -14,6 +14,10 @@ import type { ProviderSelectionOption } from '../selection/types';
 import { voiceSettingsStore } from '../../voiceSettings/voiceSettingsStore';
 import { calendarCandidatesFromRequest } from './calendarDecisionsRequest';
 import { CALENDAR_DECISIONS_PROVIDER_ID } from './calendarDecisionsIdentity';
+import {
+  openAiDecisionsWitnessIsCurrent,
+  readOpenAiDecisionsWitness,
+} from './openAiDecisionsCatalog';
 
 interface NativeDecisionsTransport extends CatalogDecisionsNativeMethods {
   post(body: string, apiKey: string, requestId: string): Promise<string>;
@@ -37,6 +41,7 @@ export function calendarDecisionsNativeTransport() {
 export function createCalendarDecisionsOption(
   modelId: string,
   expectedAccountRevision: number,
+  inspectedCatalog?: () => boolean,
 ): ProviderSelectionOption {
   const transport = calendarDecisionsNativeTransport();
   const available =
@@ -47,7 +52,7 @@ export function createCalendarDecisionsOption(
   return {
     modelId,
     // Decisions is the service; preserve its documented model and stored identity.
-    displayName: `${calendarDecisionsProviderLabel} - ${calendarDecisionsModelLabel}`,
+    displayName: `${calendarDecisionsProviderLabel} ${calendarDecisionsModelLabel}`,
     privacyBoundary: 'selected-context-remote',
     availability: available
       ? { status: 'available' }
@@ -66,7 +71,14 @@ export function createCalendarDecisionsOption(
         toolCalling: false,
       },
       async generate(request, options) {
-        if (!available || !transport) return failure();
+        if (!available || !transport || options?.signal?.aborted)
+          return failure();
+        const catalog =
+          inspectedCatalog ??
+          (await readOpenAiDecisionsWitness(expectedAccountRevision));
+        const catalogCurrent = () =>
+          openAiDecisionsWitnessIsCurrent(catalog, expectedAccountRevision);
+        if (!catalogCurrent() || options?.signal?.aborted) return failure();
         const controller = new AbortController();
         const requestId = `calendar-decisions-${Date.now()}-${++sequence}`;
         let started = false;
@@ -83,7 +95,9 @@ export function createCalendarDecisionsOption(
         options?.signal?.addEventListener('abort', cancel, { once: true });
         try {
           if (options?.signal?.aborted) cancel();
+          const current = () => !controller.signal.aborted && catalogCurrent();
           const candidates = calendarCandidatesFromRequest(request);
+          if (!current()) return failure();
           const apiKey = await voiceSettingsStore.classificationCredentials(
             expectedAccountRevision,
             controller.signal,
@@ -91,10 +105,10 @@ export function createCalendarDecisionsOption(
           const value = await classifyCalendarDecisions(
             candidates,
             async body => {
-              if (controller.signal.aborted) throw new Error('Cancelled');
+              if (!current()) throw new Error('Cancelled');
               started = true;
               const response = await transport.post(body, apiKey, requestId);
-              if (controller.signal.aborted || response.length > 262144)
+              if (!current() || response.length > 262144)
                 throw new Error('Unavailable');
               return JSON.parse(response) as unknown;
             },
@@ -103,7 +117,7 @@ export function createCalendarDecisionsOption(
           // Pending writes settle before results can be published under a stale account.
           const account = await voiceSettingsStore.accountStatus();
           if (
-            controller.signal.aborted ||
+            !current() ||
             account.revision !== expectedAccountRevision ||
             !account.connected
           )

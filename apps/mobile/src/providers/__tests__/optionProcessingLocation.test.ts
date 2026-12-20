@@ -1,4 +1,5 @@
-import { featurePhotoProcessingOptions } from '../testSupport/featurePhotoProcessingOptions';
+import { mockKeychain } from '../apiKey/testSupport/mockApiKeychain';
+import { featureResponsesProcessingOptions } from '../testSupport/featurePhotoProcessingOptions';
 import { providerProcessingLocation } from '@orot/model-runtime';
 import type { AppleAvailabilityStatus } from '@orot/provider-apple';
 import { calendarDecisionsModel } from '@orot/provider-openai';
@@ -10,9 +11,15 @@ import {
   appleFoundationModelsProvider,
   applePrivateCloudComputeProvider,
 } from '../apple';
-import * as modelCatalog from '../apiKey/apiKeyModelCatalog';
+import { apiKeyCredentialStore } from '../apiKey/apiKeyCredentialStore';
+import {
+  syntheticAnthropicModel,
+  syntheticApiHttp,
+  syntheticGeminiCatalogModel,
+} from '../apiKey/testSupport/syntheticApiHttp';
 import { apiKeyProviders } from '../apiKey/apiKeyProviderRegistry';
 import {
+  loadApiKeyCatalogOptions,
   loadApiKeySelectionOptions,
   savedApiKeySelectionOption,
 } from '../apiKey/apiKeySelectionOptions';
@@ -37,7 +44,6 @@ const { join, relative } = require('node:path') as {
   join(...parts: string[]): string;
   relative(from: string, to: string): string;
 };
-
 /**
  * Selection derives `remoteProcessing` from an option's `privacyBoundary`, and
  * on-device consent trusts that value. Every option the selection layer can build
@@ -48,10 +54,12 @@ const { join, relative } = require('node:path') as {
 const enumeratedSites: Readonly<Record<string, number>> = {
   'providers/selection/options.ts': 3,
   'providers/selection/privateCloudCompute.ts': 1,
-  'providers/apiKey/apiKeySelectionOptions.ts': 2,
+  'providers/apiKey/apiKeySelectionOptions.ts': 1,
+  'providers/apiKey/savedApiKeySelectionOption.ts': 1,
   'providers/calendarDecisions/calendarDecisionsAdapter.ts': 1,
   'providers/calendarDecisions/mealPhotoDecisionsAdapter.ts': 1,
   'providers/openAiResponses/openAiResponsesMenuAdapter.ts': 1,
+  'providers/openAiResponses/openAiResponsesConversationOptions.ts': 1,
   'providers/apiKey/closedDecisions/calendarOption.ts': 1,
   'providers/apiKey/closedDecisions/dietPhotoAdapter.ts': 1,
   'providers/selection/unavailablePrivateCloudComputeVoiceOption.ts': 1,
@@ -149,20 +157,28 @@ async function everySelectableOption(): Promise<ProviderSelectionOption[]> {
   const models = ['alpha', 'beta'].map(slug => ({ slug, displayName: slug }));
   for (const account of ['client-a', 'client-b'])
     options.push(...createChatGPTSelectionOptions(account, models));
-  jest.spyOn(modelCatalog, 'loadApiKeyModelCatalog').mockResolvedValue({
-    ok: true,
-    models: models.map(model => ({
-      id: model.slug,
-      displayName: model.displayName,
-    })),
-  } as never);
+  const catalogs = {
+    'anthropic-api': { data: [syntheticAnthropicModel('claude-synthetic')] },
+    'gemini-api': { models: [syntheticGeminiCatalogModel()] },
+  };
+  for (const descriptor of apiKeyProviders) {
+    await apiKeyCredentialStore(descriptor).saveKey('synthetic-key');
+    const http = syntheticApiHttp({
+      status: 200,
+      json: catalogs[descriptor.id],
+    });
+    const fresh = await loadApiKeyCatalogOptions(descriptor, {
+      explicitRefreshProvider: descriptor.id,
+      transport: http.transport,
+    });
+    expect(fresh.state).toEqual({ status: 'ready' });
+    expect(http.requests.map(request => request.method)).toEqual(['GET']);
+  }
+  const reopen = syntheticApiHttp();
   const loaded = await loadApiKeySelectionOptions({
-    storeFor: () =>
-      ({
-        consentCredential: async () => ({ epoch: 'synthetic' }),
-        requestKey: async () => 'synthetic',
-      }) as never,
+    transport: reopen.transport,
   });
+  expect(reopen.requests).toHaveLength(0);
   expect(new Set(loaded.options.map(option => option.provider.id))).toEqual(
     new Set(apiKeyProviders.map(descriptor => descriptor.id)),
   );
@@ -184,11 +200,14 @@ async function everySelectableOption(): Promise<ProviderSelectionOption[]> {
     VoiceSettingsUnavailablePccOption().props.option as ProviderSelectionOption,
     unavailablePrivateCloudComputeVoiceOption(),
   );
-  options.push(...(await featurePhotoProcessingOptions()));
+  options.push(...(await featureResponsesProcessingOptions()));
   return options;
 }
 
-afterEach(() => jest.restoreAllMocks());
+afterEach(() => {
+  mockKeychain.items.clear();
+  jest.restoreAllMocks();
+});
 
 it('counts every object literal form that writes a privacy boundary', () => {
   const count = (source: string) => objectLiteralBoundaries('x.ts', source);

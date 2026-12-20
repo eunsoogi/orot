@@ -92,7 +92,7 @@ test.each(['same', 'foreign', 'retired'] as const)(
       }
       held.resolve(undefined);
       const stale = await first;
-      expect(stale.status).toBe('retryable');
+      expect(stale.status).toBe('skipped');
       expect(currentHealthKitSyncResultProgress(stale)).toBe(false);
       expect(terminals).toEqual(owner === 'retired' ? [] : ['complete']);
     } finally {

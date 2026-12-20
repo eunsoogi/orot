@@ -1,3 +1,4 @@
+import { localFileCitationFor } from '../../ragConversation/ephemeralLocalFileCitations';
 import { t } from '../../i18n';
 import { overviewArtifactCopy } from './overviewArtifactCopy';
 import type { OverviewReportKind } from './OverviewReportNavigation';
@@ -66,12 +67,15 @@ export function overviewProfileReply(
       !latest.historyUnavailable &&
       latest.id !== session.dismissedOverviewPlainFinalId &&
       latest.content.trim()
-    )
+    ) {
+      const fileSource = localFileCitationFor(latest);
       return {
         type: 'final' as const,
         messageId: latest.id,
         text: latest.content,
+        ...(fileSource ? { fileSource } : {}),
       };
+    }
     return undefined;
   }
   const pending = session.pendingMessage;

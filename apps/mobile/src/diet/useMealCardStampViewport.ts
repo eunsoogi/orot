@@ -75,5 +75,11 @@ export function useMealCardStampViewport(current: () => boolean) {
     () => visibleRef.current && owner.current(),
     [],
   );
-  return { ref, onLayout, visible, isCurrent };
+  return {
+    ref,
+    onLayout,
+    visible,
+    isCurrent,
+    measured: measurement?.geometry === geometry,
+  };
 }

@@ -1,8 +1,11 @@
 import { useState, type ComponentProps } from 'react';
 // eslint-disable-next-line orot-design/no-raw-rn-text -- Hidden opacity-0 measuring mirror outside the accessibility tree; it inherits the input typography only.
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import type { TextInputProps } from 'react-native';
-import { PillTextInputShell } from '../layout/PillTextInput';
+import {
+  PillTextEditingInput,
+  PillTextInputShell,
+} from '../layout/PillTextInput';
 
 /** Measures full text independently of UITextView's sometimes clipped content-size report. */
 export function AutoGrowingQuestionInput({
@@ -48,7 +51,7 @@ export function AutoGrowingQuestionInput({
           >
             {props.value || props.placeholder || ' '}
           </Text>
-          <TextInput
+          <PillTextEditingInput
             {...props}
             multiline
             scrollEnabled={false}

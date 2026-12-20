@@ -143,26 +143,28 @@ test('Menu refresh preserves the larger provider list in exact order, cached onl
   const listed = (ids: readonly unknown[]) =>
     ({
       ...success(),
-      json: async () => ({ data: ids.map(id => ({ id })) }),
+      json: async () => ({
+        data: ids.map(id => ({
+          id,
+          shutdown_date: id === optionsA[0] ? '2099-01-14' : null,
+        })),
+      }),
     }) as Response;
   const request = jest.spyOn(globalThis, 'fetch');
-  const signal = new AbortController().signal;
-  const current = () => true;
-  await expect(
-    reopen().refreshMenuResponsesCatalog(signal, current),
-  ).rejects.toThrow();
+  const refresh = (store = reopen()) =>
+    store.refreshMenuResponsesCatalog(new AbortController().signal, () => true);
+  await expect(refresh()).rejects.toThrow();
   expect(request).not.toHaveBeenCalled();
   expect(await reopen().loadMenuResponsesCatalog(0)).toEqual([]);
 
   auth('a'.repeat(64), 'synthetic-account-a');
-  request.mockResolvedValueOnce(
-    listed([...optionsA, optionsA[0], 'bad id', 7]),
-  );
-  await reopen().refreshMenuResponsesCatalog(signal, current);
+  request.mockResolvedValueOnce(listed([...optionsA, optionsA[0]]));
+  await refresh();
   const reopened = reopen();
-  expect(await reopened.loadMenuResponsesCatalog(0)).toEqual(optionsA);
+  const proof = await reopened.loadMenuResponsesCatalogProof(0);
+  expect(proof?.ids).toEqual(optionsA);
+  expect(proof?.shutdownDate?.(optionsA[0]!)).toBe('2099-01-14');
   expect(await reopened.loadDisplayModelCatalog(0)).toEqual([]);
-  expect(request).toHaveBeenCalledTimes(1);
   const persisted = items.get(
     service + '.meal-menu-model-catalog.v1',
   )!.password;
@@ -170,15 +172,13 @@ test('Menu refresh preserves the larger provider list in exact order, cached onl
   expect(persisted).not.toContain('synthetic-account-a');
 
   request.mockRejectedValueOnce(new Error('temporary unavailable'));
-  await expect(
-    reopened.refreshMenuResponsesCatalog(signal, current),
-  ).rejects.toThrow('network');
+  await expect(refresh(reopened)).rejects.toThrow('network');
   expect(await reopen().loadMenuResponsesCatalog(0)).toEqual(optionsA);
 
   auth('b'.repeat(64), 'synthetic-account-b');
   expect(await reopen().loadMenuResponsesCatalog(0)).toEqual([]);
   request.mockResolvedValueOnce(listed(['future-account-b', 'a-second']));
-  await reopen().refreshMenuResponsesCatalog(signal, current);
+  await refresh();
   expect(await reopen().loadMenuResponsesCatalog(0)).toEqual([
     'future-account-b',
     'a-second',

@@ -1,5 +1,6 @@
 import { conversationIntentRequests } from '../aiFeatures/integration/conversationIntent';
 import { parsePossibilityConversationReport } from './conversationReportTemplate';
+import { requestsRoutedPossibilityReport } from './structuredPossibilityReport';
 import type { JsonValue } from '@orot/model-runtime';
 import type { RagConversationRunOptions } from './service';
 import { boundedProviderHistory } from './conversationHistoryPayload';
@@ -96,8 +97,12 @@ export function liveTurnContext(options: RagConversationRunOptions) {
   const chat =
     (options.entryIntent ?? 'conversation') === 'conversation' &&
     !workflow.photoInput;
+  const context = conversationWorkflowContext(options);
   return {
-    context: conversationWorkflowContext(options),
+    context,
+    scope: requestsRoutedPossibilityReport({ context })
+      ? ('owned-possibility' as const)
+      : ('routed' as const),
     watchLookupAnswer:
       chat && workflow.provider?.capabilities.lookupAnswerWatchdog
         ? (true as const)

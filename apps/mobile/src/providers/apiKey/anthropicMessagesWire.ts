@@ -1,5 +1,4 @@
-import { anthropicModelCapabilities } from './anthropicModelCapabilities';
-import { declaredContextWindow } from '../selection/contextWindow';
+import { parseAnthropicCatalogPage } from './anthropicCatalogPage';
 import type { ToolCall } from '@orot/model-runtime';
 import { providerFailure } from '@orot/model-runtime';
 import type { ApiKeyWireFormat } from './apiKeyProviderTypes';
@@ -15,7 +14,6 @@ import {
   completeResponse,
   isJsonObject,
   isRecord,
-  isSafeModelId,
   malformed,
   splitInputUsageFrom,
 } from './wireJson';
@@ -58,30 +56,14 @@ export const anthropicMessagesWire: ApiKeyWireFormat = {
       headers: headers(apiKey),
     };
   },
-  parseModels(json) {
-    if (!isRecord(json) || !Array.isArray(json.data)) return null;
-    const models = json.data.flatMap(entry =>
-      isRecord(entry) && isSafeModelId(entry.id)
-        ? [
-            {
-              id: entry.id,
-              ...anthropicModelCapabilities(entry.capabilities),
-              ...declaredContextWindow(entry.max_input_tokens),
-              displayName:
-                typeof entry.display_name === 'string' &&
-                entry.display_name.trim()
-                  ? entry.display_name.trim().slice(0, 200)
-                  : entry.id,
-            },
-          ]
-        : [],
-    );
-    const next =
-      json.has_more === true && typeof json.last_id === 'string'
-        ? json.last_id
-        : undefined;
-    return next ? { models, nextPageToken: next } : { models };
+  reportModelRequest(apiKey, modelId) {
+    return {
+      url: `${baseUrl}/models/${encodeURIComponent(modelId)}`,
+      method: 'GET',
+      headers: headers(apiKey),
+    };
   },
+  parseModels: parseAnthropicCatalogPage,
   generateRequest(apiKey, modelId, request) {
     return {
       url: `${baseUrl}/messages`,
@@ -202,6 +184,11 @@ export const anthropicMessagesWire: ApiKeyWireFormat = {
     return completeResponse(
       { text, toolCalls, finishReason, ...(usage ? { usage } : {}) },
       request,
+      json.stop_reason === 'max_tokens'
+        ? 'generation_length'
+        : json.stop_reason === 'model_context_window_exceeded'
+          ? 'context_window'
+          : undefined,
     );
   },
   classifyFailure(status, json) {

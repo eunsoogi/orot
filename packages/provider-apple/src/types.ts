@@ -71,4 +71,5 @@ export interface AppleFoundationModelsNativeBridge {
     cancelGeneration?: () => void,
   ): AsyncIterable<AppleNativeStreamPacket>;
   cancel(requestId: string): void;
+  retireToolCallback?(requestId: string, callId: string): Promise<unknown>;
 }

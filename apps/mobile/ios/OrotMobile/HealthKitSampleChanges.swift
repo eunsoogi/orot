@@ -11,6 +11,7 @@ struct HealthKitSampleChangesRequest {
     let limit: Int
     let cursor: String?
     let resetAnchor: Bool
+    let freezeMedicationDoseScope: Bool
     let medicationConceptIdentifiers: Set<String>
 }
 
@@ -31,6 +32,8 @@ extension HealthKitBoundary {
         else { return nil }
         guard value["resetAnchor"] == nil ||
             (feature == "medications" && value["resetAnchor"] is Bool) else { return nil }
+        guard let freezeScope = frozenMedicationScopeFlag(value["freezeMedicationDoseScope"], feature: feature, cursor: cursor)
+        else { return nil }
         let concepts = value["medicationConceptIdentifiers"] as? [String] ?? []
         guard value["medicationConceptIdentifiers"] == nil ||
             (feature == "medications" && value["medicationConceptIdentifiers"] is [String] &&
@@ -38,6 +41,7 @@ extension HealthKitBoundary {
                 concepts.reduce(0) { $0 + $1.count } <= maximumHealthKitCursorLength) else { return nil }
         return HealthKitSampleChangesRequest(feature: feature, sampleKind: sampleKind, limit: limit, cursor: cursor,
                                              resetAnchor: value["resetAnchor"] as? Bool ?? false,
+                                             freezeMedicationDoseScope: freezeScope,
                                              medicationConceptIdentifiers: Set(concepts))
     }
 
@@ -88,6 +92,7 @@ public extension HealthKitModule {
         }
         withMedicationDoseScope(feature: request.feature, predicate: nil,
                                 cursor: request.cursor, replay: request.resetAnchor,
+                                freezeScope: request.freezeMedicationDoseScope,
                                 retainedConcepts: request.medicationConceptIdentifiers)
         { scoped in
             guard case let .success(scope) = scoped else {
@@ -102,7 +107,7 @@ public extension HealthKitModule {
                 anchor = try HealthKitBoundary.decodeAnchor(scope.cursor?.anchor ??
                     (request.feature == "medications" ? nil : request.cursor))
             } catch {
-                reject("INVALID_CURSOR", "Health record cursor is invalid.", nil)
+                reject(scope.anchorRejectionCode(feature: request.feature), "Health record cursor is invalid.", nil)
                 return
             }
             let query = HKAnchoredObjectQuery(
@@ -126,12 +131,13 @@ public extension HealthKitModule {
                         phase: .anchoredPage,
                     )
                     let rawAnchor = try newAnchor.map(HealthKitBoundary.encodeAnchor)
-                    let cursor = try scope.cursor.map { try $0.encoded(anchor: rawAnchor ?? $0.anchor) } ??
-                        rawAnchor ?? request.cursor
                     guard rawAnchor != nil || anchor != nil || (snapshots.isEmpty && deletedObjects.isEmpty) else {
                         reject("HEALTHKIT_SERIALIZATION_FAILED", "Health record changes could not be processed.", nil)
                         return
                     }
+                    let cursor = try scope.checkpoint(rawAnchor: rawAnchor, previous: request.cursor,
+                                                      frozen: request.freezeMedicationDoseScope,
+                                                      empty: snapshots.isEmpty && deletedObjects.isEmpty)
                     // A full bounded page may have more rows; an extra empty page proves the anchor is current.
                     let hasMore = snapshots.count + deletedObjects.count >= request.limit
                     resolve(HealthKitBoundary.sampleChangesResult(

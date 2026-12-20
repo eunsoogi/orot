@@ -192,7 +192,8 @@ test.each(
         generatedTools: [tool],
         includesMeals: true,
         selection: selected.selection,
-        providerOptions: [{ ...selected.option, contextWindowTokens: 5000 }],
+        // Include the Meal tool schema without testing budget refusal here.
+        providerOptions: [{ ...selected.option, contextWindowTokens: 7000 }],
       });
       expect(result).not.toMatchObject({
         providerErrorCode: 'unsupported_capability',

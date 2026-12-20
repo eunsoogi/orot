@@ -109,15 +109,17 @@ test('menu starts with the previous effective model, then Save affects only the 
   await mealMenuClassificationModelStore.save(pair(prior));
   expect(inFlight.current()).toBe(false);
 });
-
 test('OpenAI Responses shows the provider order and restores the exact Menu choice after Save', async () => {
   const { start } = observeBridge();
-  const ids = ['z-future-vision', 'ft:menu-workspace:custom', 'gpt-6.2-sol'];
+  // The Pro snapshot supports the Menu SSE photo port without structured output.
+  const ids = ['gpt-6-luna', 'gpt-5.2-pro-2025-12-11'];
+  const otherIds = ['gpt-oss-120b', 'gpt-image-2', 'ft:menu:unknown'];
   const refresh = jest.spyOn(globalThis, 'fetch').mockResolvedValue({
     ok: true,
+    status: 200,
     url: 'https://api.openai.com/v1/models',
     json: async () => ({
-      data: [...ids, ids[0], 'invalid ID', 8].map(id => ({ id })),
+      data: [...otherIds, ...ids, ids[0]].map(id => ({ id })),
     }),
   } as Response);
   const menuModel = () => screen.getByTestId('menu-feature-model-model');
@@ -138,7 +140,7 @@ test('OpenAI Responses shows the provider order and restores the exact Menu choi
     const view = await renderSettings();
     await chooseSystemOption(
       'menu-feature-model-provider',
-      'OpenAI API - Responses',
+      'OpenAI API (Responses)',
     );
     expect(refresh).not.toHaveBeenCalled();
     expect(await voiceSettingsStore.consentAccountEpoch(false)).toBeNull();
@@ -177,7 +179,7 @@ test('OpenAI Responses shows the provider order and restores the exact Menu choi
       });
       expect(screen.getByTestId('menu-feature-model-provider')).toHaveProp(
         'accessibilityValue',
-        { text: 'OpenAI API - Responses' },
+        { text: 'OpenAI API (Responses)' },
       );
     };
     await waitFor(savedPairVisible);
@@ -203,7 +205,7 @@ test('OpenAI Responses shows the provider order and restores the exact Menu choi
       status: 'unavailable',
     });
     expect(systemChoices('diet-feature-model-provider')).not.toContainEqual(
-      expect.objectContaining({ label: 'OpenAI API - Responses' }),
+      expect.objectContaining({ label: 'OpenAI API (Responses)' }),
     );
     expect(await providerSelectionStore.loadStrict()).toEqual(pair(prior));
     expect(await dietClassificationModelStore.loadStrict()).toEqual(pair(day));
@@ -230,15 +232,17 @@ test('photo provider menus name disconnected families without offering a new mod
     const choices = systemChoices(provider);
     for (const label of [
       'ChatGPT',
-      'Claude API',
-      'Gemini API',
-      'OpenAI API - ' + route,
+      'Anthropic API (Messages)',
+      kind === 'diet'
+        ? 'Google Cloud API (Decisions)'
+        : 'Google Cloud API (Generate Content)',
+      'OpenAI API (' + route + ')',
     ])
       expect(choices).toContainEqual(
         expect.objectContaining({ label, disabled: true }),
       );
     expect(choices).not.toContainEqual(
-      expect.objectContaining({ label: 'OpenAI API - ' + excluded }),
+      expect.objectContaining({ label: 'OpenAI API (' + excluded + ')' }),
     );
     expect(systemChoices(kind + '-feature-model-model')).toEqual([]);
   }

@@ -60,6 +60,20 @@ export async function legacyVisitPeriodAvailable(
   return available;
 }
 
+/** Observe the exact stored status without setup, settlement or aggregate reads. */
+export async function readStoredVisitPeriodStatus(
+  tx: SqlExecutor,
+  questionId: string,
+  revision: string,
+) {
+  const policy = await tx.execute(
+    'SELECT status FROM visit_period_policy WHERE question_id=? AND revision=?',
+    [questionId, revision],
+  );
+  if (!policy.rows.length) return 'unsettled';
+  return policy.rows[0]?.status === 'current' ? 'current' : 'closed';
+}
+
 /** The same evaluator is used by normal settlement and by the selected
  * recent detail, whose policy proof must never be changed by its own read. */
 async function evaluateVisitPeriod(
@@ -74,12 +88,9 @@ async function evaluateVisitPeriod(
     ))
   )
     return { available: false, settled: true };
-  const policy = await tx.execute(
-    'SELECT status FROM visit_period_policy WHERE question_id=? AND revision=?',
-    [question.id, revision],
-  );
-  if (policy.rows.length)
-    return { available: policy.rows[0]?.status === 'current', settled: true };
+  const status = await readStoredVisitPeriodStatus(tx, question.id, revision);
+  if (status !== 'unsettled')
+    return { available: status === 'current', settled: true };
   let available = true;
   for (const source of question.healthContextSources ?? []) {
     if (!['measurements', 'activity'].includes(source.scope.topic)) continue;

@@ -4,10 +4,10 @@ import Foundation
 ///
 /// Each photo identifier (a lowercase UUID that is also the database row id) owns the
 /// clean display copy `<id>.jpg`, the thumbnail `<id>.thumb.jpg`, and, once stamped, the
-/// derived copy `<id>.capture-v2.jpg` with the photo time drawn on it (`MealPhotoStampStore`).
+/// full and card derived JPEGs with the photo time drawn on them (`MealPhotoStampStore`).
 /// Unlike medical documents, the display copy and thumbnail are deliberately eligible for
 /// device backup, like recordings, so a restored device keeps the user's meal history; the
-/// stamped copy is excluded because it is always rebuilt from the display copy. Every file
+/// stamped copies are excluded because it is always rebuilt from the display copy. Every file
 /// still requires `FileProtectionType.complete`, verified by reading the attribute back.
 /// Directory, protection and the two-phase deletion (stage, then commit or restore, plus
 /// `reconcile` after an interrupted save) come from the shared `ProtectedFileDirectory` and
@@ -19,6 +19,7 @@ struct MealPhotoFileStore {
         case thumbnail
         /// Derived copies are excluded from backup and may be absent at any time.
         case stamped
+        case cardStamp
         case legacyStamp
 
         var suffix: String {
@@ -26,13 +27,14 @@ struct MealPhotoFileStore {
             case .display: ".jpg"
             case .thumbnail: ".thumb.jpg"
             case .stamped: ".capture-v2.jpg"
+            case .cardStamp: ".card-stamp.jpg"
             case .legacyStamp: ".stamped.jpg"
             }
         }
 
-        /// Only the rebuildable stamped copy stays out of device backup.
+        /// Only the rebuildable stamped variants stay out of device backup.
         var isExcludedFromBackup: Bool {
-            self == .stamped || self == .legacyStamp
+            self == .stamped || self == .cardStamp || self == .legacyStamp
         }
 
         var file: ProtectedFileVariant {
