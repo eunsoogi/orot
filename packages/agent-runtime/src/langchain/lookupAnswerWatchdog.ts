@@ -23,17 +23,19 @@ function runningTimeLimit(expire: () => void) {
   let limit = 0;
   let counted = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const step = (resumed: boolean) => {
-    const planned = resumed
-      ? LOOKUP_ANSWER_STEP_MS
-      : Math.min(LOOKUP_ANSWER_STEP_MS, limit - counted);
+  const step = () => {
+    const planned = Math.min(LOOKUP_ANSWER_STEP_MS, limit - counted);
     const startedAt = Date.now();
     timer = setTimeout(() => {
       const passed = Date.now() - startedAt;
       const late = passed > planned + LATE_STEP_MS;
       counted += late ? planned : passed;
-      if (!late && counted >= limit) expire();
-      else step(late);
+      if (counted < limit) step();
+      else if (passed <= planned) expire();
+      // Even a slightly overdue deadline can run before buffered stream events.
+      // Yield one turn, without adding a grace interval. Progress or disposal
+      // cancels this pending expiry through the same timer handle.
+      else timer = setTimeout(expire, 0);
     }, planned);
   };
   return {
@@ -41,7 +43,7 @@ function runningTimeLimit(expire: () => void) {
       if (timer !== undefined) clearTimeout(timer);
       limit = ms;
       counted = 0;
-      step(false);
+      step();
     },
     dispose() {
       if (timer !== undefined) clearTimeout(timer);

@@ -33,18 +33,60 @@ function reply() {
     if (next) next(text);
     else queued.push(text);
   };
+  let draft = '';
   const seen: { ok: boolean; type?: string }[] = [];
   const done = (async () => {
-    for await (const result of watchLookupAnswerStream(open, limits))
+    for await (const result of watchLookupAnswerStream(open, limits)) {
+      if (result.ok && result.value.type === 'text_delta') draft += result.value.text;
+      if (!result.ok) draft = '';
       seen.push(result.ok ? { ok: true, type: result.value.type } : { ok: false });
+    }
   })();
-  return { send, seen, done, aborted: () => signal?.aborted === true };
+  return { send, seen, done, draft: () => draft, aborted: () => signal?.aborted === true };
 }
 
 beforeEach(() => jest.useFakeTimers({ doNotFake: ['queueMicrotask', 'nextTick'] }));
 afterEach(() => jest.useRealTimers());
 
 describe('time the app could not run is not silence', () => {
+  test.each([101, 900, 1_099, 1_100, 1_101, 300_000])(
+    'timer first after a %i ms pause keeps the draft and queued text',
+    async (pause) => {
+      const r = reply();
+      r.send('shown');
+      await advance(29_900);
+      expect(r.draft()).toBe('shown');
+      // Fake timers shift deadlines with system time. Consume the last 100 ms
+      // of the pause by firing the due timer at exactly 29,900 + pause.
+      suspend(pause - 100);
+      await advance(100);
+      expect(r.aborted()).toBe(false);
+      expect(r.draft()).toBe('shown');
+      r.send(' queued');
+      await advance(0);
+      expect(r.draft()).toBe('shown queued');
+      await advance(29_999);
+      expect(r.aborted()).toBe(false);
+      await advance(1);
+      await r.done;
+      expect(r.aborted()).toBe(true);
+      expect(r.seen.filter((event) => !event.ok)).toHaveLength(1);
+    },
+  );
+
+  test('an overdue final timer without queued progress still ends the reply', async () => {
+    const r = reply();
+    r.send('shown');
+    await advance(29_900);
+    suspend(800);
+    await advance(100);
+    expect(r.aborted()).toBe(false);
+    await jest.advanceTimersToNextTimerAsync();
+    await r.done;
+    expect(r.aborted()).toBe(true);
+    expect(r.seen.filter((event) => !event.ok)).toHaveLength(1);
+  });
+
   test('stopped past the limit, a queued delta after the return keeps the reply', async () => {
     const r = reply();
     r.send('shown');
