@@ -2,10 +2,10 @@
  * A screen reader statement holds SQLite's shared lock while it runs, and the
  * writer's COMMIT waits at most 120 ms for it (`localDatabaseCommitWaitSql`)
  * before it fails. Just before a commit the gate stops new reader statements
- * and lets the ones already handed to the reader finish (or, for a
- * synchronous COMMIT that cannot wait, interrupts them so the writer answers
- * those reads). The pinned driver's interrupt also stops a statement that was
- * handed over but has not started yet (`OrotStatementInterrupt.hpp`), which
+ * and interrupts the ones already handed to the reader, so the writer answers
+ * those reads; an awaited COMMIT also waits until they released their lock.
+ * The pinned driver's interrupt also stops a statement that was handed over
+ * but has not started yet (`OrotStatementInterrupt.hpp`), which
  * sqlite3_interrupt alone does not. Writes that do not commit never wait for
  * a reader.
  */
@@ -45,15 +45,28 @@ export async function screenReadStatement<T>(
   }
 }
 
-/** Before an awaited COMMIT: stops new reader statements at once and reports
- * the running ones to wait for (none: no wait, no extra turn). Call `reopen`
- * after the COMMIT settled. */
+function interruptRunning() {
+  for (const entry of running) {
+    try {
+      entry.interrupt();
+    } catch {
+      // A closing reader has no statement left to stop.
+    }
+  }
+}
+
+/** Before an awaited COMMIT: stops new reader statements, interrupts the ones
+ * already handed to the reader (the writer answers those reads, as on
+ * `main`) and reports them to wait for until they released their lock (none:
+ * no wait, no extra turn). Interrupting keeps a long reader statement out of
+ * the save's time. Call `reopen` after the COMMIT settled. */
 export function pauseScreenReadsForCommit(): {
   reopen(): void;
   running?: Promise<unknown>;
 } {
   const release = close();
   if (running.size === 0) return { reopen: release };
+  interruptRunning();
   return {
     reopen: release,
     running: Promise.allSettled([...running].map(entry => entry.done)),
@@ -74,13 +87,7 @@ export function aroundSynchronousCommit<T>(commit: () => T): T {
   const release = close();
   let result: T;
   try {
-    for (const entry of running) {
-      try {
-        entry.interrupt();
-      } catch {
-        // A closing reader has no statement left to stop.
-      }
-    }
+    interruptRunning();
     result = commit();
   } catch (error) {
     release();

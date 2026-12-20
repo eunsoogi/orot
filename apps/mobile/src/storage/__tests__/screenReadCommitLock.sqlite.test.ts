@@ -41,7 +41,7 @@ test('without the commit gate, a reader holding its lock past 120 ms fails the w
   }
 });
 
-test('a COMMIT after the callback waits for the running reader statement past 120 ms, then saves', async () => {
+test('a COMMIT after the callback interrupts the running reader statement instead of waiting for it, then saves', async () => {
   const fixture = screenReadLockFixture();
   const owner = guardedNativeDatabase(fixture.native);
   const { holding, signal } = holdingSignal();
@@ -57,7 +57,7 @@ test('a COMMIT after the callback waits for the running reader statement past 12
     const saved = owner.transaction(async tx => {
       await tx.execute('UPDATE t SET v = v + 1000 WHERE v = 1');
     });
-    // Asked while the commit waits: its statement runs only after the commit.
+    // Asked after the save started: answered by the reader after the commit.
     await new Promise(resolve => setTimeout(resolve, 20));
     const laterRead = readCommittedScreen(
       owner,
@@ -65,11 +65,13 @@ test('a COMMIT after the callback waits for the running reader statement past 12
       'one',
     );
     await expect(saved).resolves.toBeUndefined();
-    // The reader statement steps 100 rows at 5 ms: well past 120 ms.
-    expect(Date.now() - started).toBeGreaterThan(120);
+    // The reader statement would step 100 rows at 5 ms (about 500 ms); the
+    // save does not wait for it.
+    expect(Date.now() - started).toBeLessThan(120);
+    // The writer answers the interrupted read, as on `main`.
     await expect(firstRead).resolves.toBe(100);
     await expect(laterRead).resolves.toBe(1001);
-    expect(served).toEqual(['reader', 'reader']);
+    expect([...served].sort()).toEqual(['reader', 'writer']);
     expect(fixture.committed(changed)).toEqual([{ v: 1001 }]);
     expect(
       fixture.writerLog.filter(entry => entry.sql === 'COMMIT'),
@@ -105,7 +107,7 @@ test('a synchronous COMMIT interrupts the running reader statement, saves, and t
   }
 });
 
-test('an autocommit write waits for the running reader statement past 120 ms, then saves', async () => {
+test('an autocommit write interrupts the running reader statement, then saves', async () => {
   const fixture = screenReadLockFixture();
   const owner = guardedNativeDatabase(fixture.native);
   const { holding, signal } = holdingSignal();
@@ -120,7 +122,7 @@ test('an autocommit write waits for the running reader statement past 120 ms, th
     await owner.execute('UPDATE t SET v = v + 1000 WHERE v = 1');
     expect(fixture.committed(changed)).toEqual([{ v: 1001 }]);
     await expect(read).resolves.toBe(100);
-    expect(served).toEqual(['reader']);
+    expect(served).toEqual(['writer']);
   } finally {
     await fixture.close();
   }
