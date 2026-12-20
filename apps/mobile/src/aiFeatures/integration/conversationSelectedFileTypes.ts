@@ -17,6 +17,7 @@ export type ConversationSelectedFileOutcome =
       readonly text: string;
       /** Sources a tool returned; absent for a turn without tool results. */
       readonly citations?: readonly EvidenceReference[];
+      readonly mediaSources?: import('./conversationMediaToolSource').MediaSources;
       readonly mediaConsentCurrent?: () => boolean;
     }
   | {

@@ -22,6 +22,8 @@ export const onSendText = jest.fn();
 export const onPickOCR = jest.fn();
 const date = '2026-10-05T00:00:00.000Z';
 export async function directPhotoComposerFixture({
+  database,
+  mediaTools,
   supported = true,
   hold = false,
   granted = true,
@@ -36,6 +38,8 @@ export async function directPhotoComposerFixture({
   entryChoices,
   photoAnswer = '합성 이미지 설명',
 }: {
+  database?: import('@orot/storage').SqlDatabase;
+  mediaTools?: import('../../aiFeatures/integration/conversationMediaToolSource').ConversationMediaToolSource;
   supported?: boolean;
   hold?: boolean;
   granted?: boolean;
@@ -52,17 +56,17 @@ export async function directPhotoComposerFixture({
   entryChoices?: ReactNode;
   photoAnswer?: string;
 } = {}) {
-  const f = await openMigratedConnection(openSqliteTestDatabase(':memory:'));
+  const f = database
+    ? { database, close: () => {} }
+    : await openMigratedConnection(openSqliteTestDatabase(':memory:'));
 
   const storage = createConversationArtifactStorage(f.database);
   await storage.createSession('selected', await storage.currentGeneration());
   await seed?.(storage);
-  const enrollment = createOrdinaryConversationMemoryEnrollmentStore(
-    f.database,
-  );
+  const enroll = createOrdinaryConversationMemoryEnrollmentStore(f.database);
   const deviceEpoch = 'a'.repeat(64);
   const permission = enableOrdinaryMemory
-    ? await enrollment.replace(await enrollment.read(), deviceEpoch, () => true)
+    ? await enroll.replace(await enroll.read(), deviceEpoch, () => true)
     : undefined;
   const memoryCapture = jest.fn(async () =>
     permission?.enabled
@@ -76,33 +80,32 @@ export async function directPhotoComposerFixture({
   );
   const memorySave = jest.fn(saveOrdinaryConversationMemoryNote);
   const strict = jest.fn();
-  // Each store has its own local IDs; never share a retention registry between owners.
-  const createOptions = (): NonNullable<
-    Parameters<typeof createConversationSessions>[0]
-  > => ({
-    ordinaryMemory: permission?.enabled
-      ? {
-          capture: memoryCapture,
-          save: (receipt, source, current) =>
-            memorySave(receipt, source, true, current),
-        }
-      : undefined,
-    readSavedHistoryDisplay: conversationSavedHistoryDisplayOption(
-      async () => storage,
-    ),
-    restoreSession: strict,
-    restoreSessionPage: strict,
-    storeDirectPhoto,
-    async writeDirectPhotoReply(...args) {
-      await beforeWrite?.();
-      await storage.writeDirectPhotoReply(...args);
-    },
-    retention: createConversationSessionRetention({
-      openStorage: async () => storage,
-      createId: () => 'unexpected',
-      now: () => date,
-    }),
-  });
+  const createOptions = () =>
+    ({
+      mediaTools,
+      ordinaryMemory: permission?.enabled
+        ? {
+            capture: memoryCapture,
+            save: (receipt, source, current) =>
+              memorySave(receipt, source, true, current),
+          }
+        : undefined,
+      readSavedHistoryDisplay: conversationSavedHistoryDisplayOption(
+        async () => storage,
+      ),
+      restoreSession: strict,
+      restoreSessionPage: strict,
+      storeDirectPhoto,
+      async writeDirectPhotoReply(...args) {
+        await beforeWrite?.();
+        await storage.writeDirectPhotoReply(...args);
+      },
+      retention: createConversationSessionRetention({
+        openStorage: async () => storage,
+        createId: () => 'unexpected',
+        now: () => date,
+      }),
+    }) satisfies NonNullable<Parameters<typeof createConversationSessions>[0]>;
   const store = createConversationSessions(createOptions());
   await store.attachExisting('selected', 0, date);
   let listener: ((event: ChatGPTPlanNativeEvent) => void) | undefined;

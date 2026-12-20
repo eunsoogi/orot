@@ -118,6 +118,7 @@ export function createConversationDirectPhotoRetention(
         reply: {
           readonly text: string;
           readonly citations?: readonly EvidenceReference[];
+          readonly mediaSources?: import('../aiFeatures/integration/conversationMediaToolSource').MediaSources;
           readonly mediaConsentCurrent?: () => boolean;
         },
         admitted: () => boolean,
@@ -141,6 +142,7 @@ export function createConversationDirectPhotoRetention(
             createdAt: answerCreatedAt,
             submittedAt,
             photoCount,
+            sources: reply.mediaSources,
             text,
             ...(keepCaption && authoredCaption !== undefined
               ? { authoredCaption }

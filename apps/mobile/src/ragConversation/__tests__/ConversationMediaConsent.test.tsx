@@ -1,6 +1,7 @@
 import '../testSupport/mockSelectedFileAuthorization';
 import '../testSupport/mockConversationFilePicker';
 import { fireEvent, render } from '@testing-library/react-native';
+import { approveSyntheticFile } from '../testSupport/approveSyntheticFile';
 import {
   withFileToolTurns,
   withPhotoToolTurns,
@@ -10,11 +11,8 @@ import {
   scriptedMediaTurn,
   earlierRecordId,
 } from '../../aiFeatures/integration/testSupport/mediaToolTurnFixture';
-import { syntheticFileSelection } from '../../aiFeatures/integration/testSupport/selectedFileRouteFixture';
 import { setupPhotoSend } from '../../aiFeatures/integration/testSupport/directPhotoSendFixture';
 import { createConversationPhotoImageSend } from '../../aiFeatures/integration/sendConversationPhotoImage';
-import { conversationSelectedFilePorts as ports } from '../conversationSelectedFileAuthorization';
-import { consumeVerifiedConversationFile } from '../conversationFileNativeModule';
 import { renderStagedFileComposer } from '../testSupport/stagedFileComposer';
 import {
   createConversationSessions,
@@ -138,18 +136,7 @@ test.each(modes)(
   async mode => {
     const { f, turn, check, revoke } = scenario(mode);
     withFileToolTurns(turn);
-    const witness = { current: () => true, subscribe: () => () => {} };
-    jest
-      .mocked(ports.authorization)
-      .mockResolvedValue({ ...witness, selected: syntheticFileSelection() });
-    jest.mocked(ports.grant).mockResolvedValue(witness);
-    jest.mocked(ports.confirm).mockResolvedValue(true);
-    jest.mocked(consumeVerifiedConversationFile).mockResolvedValueOnce({
-      mediaType: 'text/plain',
-      base64: 'SGVsbG8gd29ybGQ=',
-      byteCount: 11,
-      utf8Text: 'Hello world',
-    });
+    approveSyntheticFile();
     const { store, view, id } = await renderStagedFileComposer(prompt, {
       mediaTools: f.tools,
     });

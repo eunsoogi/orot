@@ -38,7 +38,13 @@ export function mediaToolAnswer(
   const { text, citations, mediaConsentCurrent } = reply;
   const guard = mediaConsentCurrent ? { mediaConsentCurrent } : {};
   return citations.length
-    ? { status: 'answer' as const, text, ...guard, citations }
+    ? {
+        status: 'answer' as const,
+        text,
+        ...guard,
+        citations,
+        mediaSources: reply.mediaSources,
+      }
     : { status: 'answer' as const, text, ...guard };
 }
 

@@ -103,6 +103,7 @@ export async function dispatchConversationFileSend(input: {
     submitted: string,
     _history: readonly unknown[],
     storeSignal?: AbortSignal,
+    observer?: import('./service').RagConversationObserver,
   ) => {
     // Session preparation may have yielded after the user changed the question.
     if (submitted !== question) return { status: 'unavailable' as const };
@@ -151,6 +152,30 @@ export async function dispatchConversationFileSend(input: {
     )
       outcome = { status: 'cancelled' };
     if (outcome.status === 'answer') {
+      const reply = outcome;
+      if (reply.mediaSources?.length && observer?.onRetentionCandidate) {
+        const mediaCurrent = () =>
+          stillCurrent() &&
+          authorization.current() &&
+          grant.current() &&
+          reply.mediaConsentCurrent?.() === true;
+        outcome = { status: 'cancelled' };
+        if (!mediaCurrent()) return { status: 'unavailable' as const };
+        await observer.onRetentionCandidate(
+          {
+            question,
+            answer: reply.text,
+            providerId: authorization.selected.provider.id,
+            modelId: authorization.selected.modelId,
+            sources: reply.mediaSources,
+            citations: reply.mediaSources.map(source => source.reference),
+            mediaCurrent,
+          },
+          storeSignal ?? signal,
+        );
+        if (!mediaCurrent()) return { status: 'unavailable' as const };
+        outcome = reply;
+      }
       answered = true;
       onConsumed();
       return {

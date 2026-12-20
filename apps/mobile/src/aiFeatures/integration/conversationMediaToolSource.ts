@@ -1,4 +1,7 @@
+import { captureConversationSources } from './captureConversationSources';
+import { requireNonPhotoSources } from '../../conversationTools/conversationArtifactSources';
 import type {
+  EvidenceReference,
   EvidenceSearchTool,
   MultiAgentWorkflowOptions,
 } from '@orot/agent-runtime';
@@ -23,6 +26,10 @@ type Execution = ReturnType<
 /** The tools of one photo or file turn and the typed turn's execution
  * identity that authorizes their results for the selected recipient. */
 export interface ConversationMediaTools {
+  readonly capture: (
+    refs: readonly EvidenceReference[],
+    signal: AbortSignal,
+  ) => Promise<MediaSources>;
   readonly offer: ConversationToolOffer;
   readonly tools: readonly EvidenceSearchTool[];
   readonly execution: Execution['execution'];
@@ -30,6 +37,7 @@ export interface ConversationMediaTools {
   readonly revalidateEvidence: Execution['revalidateEvidence'];
 }
 
+export type MediaSources = ReturnType<typeof requireNonPhotoSources>;
 export type ConversationMediaToolSource = (input: {
   readonly selected: Selected;
   readonly signal: AbortSignal;
@@ -86,6 +94,22 @@ export function createConversationMediaToolSource(deps: {
       consent: deps.consent,
     });
     return {
+      async capture(refs, owner) {
+        const { sources } = await captureConversationSources(
+          refs,
+          deps.registry,
+          owner,
+        );
+        const local = requireNonPhotoSources(sources);
+        if (
+          local.some(
+            source => source.reference.sourceKind === 'external_medical',
+          ) ||
+          local.length !== refs.length
+        )
+          throw new Error('Media citation cannot be retained.');
+        return local;
+      },
       offer,
       tools: offer.select(prepared.tools),
       execution: prepared.execution,

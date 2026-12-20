@@ -1,3 +1,4 @@
+import { referenceOnly } from '../../diseaseHypotheses/resultValidation';
 import type {
   EvidenceItem,
   EvidenceReference,
@@ -32,6 +33,7 @@ export function mediaToolDefinitions(
 export type ConversationMediaToolOutcome =
   | {
       readonly status: 'answer';
+      readonly mediaSources?: import('./conversationMediaToolSource').MediaSources;
       readonly mediaConsentCurrent?: () => boolean;
       readonly text: string;
       readonly citations: readonly EvidenceReference[];
@@ -56,21 +58,6 @@ function modelResult(items: readonly EvidenceItem[], truncated: boolean) {
     })),
     truncated,
   } as JsonValue;
-}
-
-/** The citation keeps the reference fields only, never the excerpt. */
-function reference(item: EvidenceItem): EvidenceReference {
-  return {
-    sourceKind: item.sourceKind,
-    sourceId: item.sourceId,
-    sourceRevision: item.sourceRevision,
-    evidenceId: item.evidenceId,
-    evidenceRevision: item.evidenceRevision,
-    locator: item.locator,
-    effectiveTime: item.effectiveTime,
-    ...(item.unit !== undefined ? { unit: item.unit } : {}),
-    reviewState: item.reviewState,
-  };
 }
 
 /**
@@ -184,7 +171,7 @@ export async function runConversationMediaToolTurn(input: {
       return { toolCallId: call.id, result: declined };
     for (const item of outcome.items)
       if (!cited.has(item.evidenceId))
-        cited.set(item.evidenceId, reference(item));
+        cited.set(item.evidenceId, referenceOnly(item));
     return { toolCallId: call.id, result };
   };
 
@@ -202,8 +189,12 @@ export async function runConversationMediaToolTurn(input: {
           return current()
             ? { status: 'unavailable' }
             : { status: 'cancelled' };
+        const mediaSources = citations.length
+          ? await media.capture(citations, signal)
+          : undefined;
         if (!current()) return { status: 'cancelled' };
         return {
+          ...(mediaSources && { mediaSources }),
           status: 'answer',
           text,
           citations,
