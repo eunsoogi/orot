@@ -103,16 +103,6 @@ export const modelStepsAwaitingTools: readonly (ToolFreeStep & {
   readonly issue: number;
 })[] = Object.freeze([
   {
-    step: 'health pattern answer',
-    module: integration + 'healthPatternAnswerTask.ts',
-    issue: 3960,
-  },
-  {
-    step: 'health pattern question suggestions',
-    module: integration + 'healthPatternRecommendations.ts',
-    issue: 3960,
-  },
-  {
     step: 'recording medication and plan candidates',
     module: mobile + 'agent/encounter/extraction.ts',
     issue: 3968,

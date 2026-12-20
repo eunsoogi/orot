@@ -1,4 +1,7 @@
-import { selectReportSession } from './selectReportSession';
+import {
+  createFeatureSelectors,
+  selectReportSession,
+} from './selectReportSession';
 import { createBoundToolSourceRoutes } from './verifiedBoundToolRead';
 import { createArchivedCitationRouting } from './archivedCitationService';
 import { inheritConversationReadOperation } from './conversationReadOperation';
@@ -15,7 +18,6 @@ import { runDiseaseHypothesisAnalysis } from '../../diseaseHypotheses/task';
 import { createEuropePmcMedicalEvidenceService } from '../../externalMedicalEvidence/europePmc';
 import type { AiFeatureLocalData } from './localData';
 import { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
-import { requireSelectedAi, resolveSelectedAiProvider } from './provider';
 import { executionOptions } from './featureServiceExecution';
 import { createSymptomSummaryPersistence } from './symptomSummaryPersistence';
 import { createRagConversationService } from './ragConversationService';
@@ -36,6 +38,7 @@ import { readCurrentDailyOverviewEligibility } from './dailyReportOverviewEligib
 import { createDailyReportFeature } from './dailyReportFeature';
 import { createDailyReportSourceRouting } from './dailyReportSources';
 import { createHealthPatternFeatures } from './healthPatternFeatures';
+import { createHealthPatternToolSource } from './healthPatternSharedTools';
 import type { AiFeatureServices } from './featureServiceTypes';
 export type { AiFeatureServiceDependencies, AiFeatureServices };
 /** Connects selected AI, durable conversation sessions and revalidated local citations to feature screens. */
@@ -73,19 +76,9 @@ export function createAiFeatureServices(
     data: privateLocalData,
     storage: dependencies.summaryStorage,
   });
-  const options = dependencies.selectedAi;
-  async function selectedAi(
-    purpose?: Parameters<typeof resolveSelectedAiProvider>[2],
-  ) {
-    return requireSelectedAi(
-      await resolveSelectedAiProvider(options, undefined, purpose),
-    );
-  }
-  const selectedAiForReport = (
-    signal?: AbortSignal,
-    isCurrent?: () => boolean,
-    kind: 'report' | 'report-membership' = 'report',
-  ) => selectedAi({ kind, signal, isCurrent });
+  const { selectedAi, selectedAiForReport } = createFeatureSelectors(
+    dependencies.selectedAi,
+  );
   async function analyze(
     summary: boolean,
     signal?: AbortSignal,
@@ -213,7 +206,11 @@ export function createAiFeatureServices(
     overviewDailyEligibility: readCurrentDailyOverviewEligibility,
     dailyReport,
     dailyReportSources,
-    ...createHealthPatternFeatures(consent, selectedAiForReport),
+    ...createHealthPatternFeatures(
+      consent,
+      selectedAiForReport,
+      createHealthPatternToolSource(privateLocalData),
+    ),
     ...createArchivedCitationRouting(privateLocalData, coldResume),
     ...createConversationSummaryIntegration({
       consent,
