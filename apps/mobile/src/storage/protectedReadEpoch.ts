@@ -1,3 +1,4 @@
+import { createGuardedSqlQuery } from './guardedSqlQuery';
 import type { NativeSettledTransaction } from './nativeTransactionSettlement';
 import { createProtectedDatabaseMetadataWrite } from './protectedDatabaseMetadataWrite';
 import {
@@ -8,7 +9,6 @@ import {
 import { commitAfterScreenReads } from './screenReadCommitGate';
 import {
   createGuardedRecordTransaction,
-  createGuardedSqlQuery,
   type GuardedTransactionScope,
 } from './guardedRecordTransaction';
 import {

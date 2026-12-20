@@ -1,3 +1,4 @@
+import type { GuardedQueryDependencies } from './guardedSqlQuery';
 import type { SqlDatabase, SqlExecutor, SqlResult } from '@orot/storage';
 import {
   withOwnedMemoryDelete,
@@ -19,7 +20,6 @@ import {
 } from './settlementFailureDiagnostics';
 import {
   aroundSynchronousCommit,
-  commitAfterScreenReads,
   pauseScreenReadsForCommit,
 } from './screenReadCommitGate';
 import {
@@ -73,24 +73,13 @@ export async function withObservedTransactionOwner<T>(
   }
 }
 
-type Dependencies = {
+type Dependencies = GuardedQueryDependencies & {
   native: SqlDatabase;
   nativeSettlement?: NativeSettledTransaction;
   epoch: ProtectedReadEpoch;
   open: Set<GuardedTransactionScope>;
   markDirty(scope: GuardedTransactionScope): void;
   notify(): void;
-  track<R>(
-    call: () => R,
-    trace?: GuardedMutationBoundary,
-    metadataOnly?: boolean,
-    owner?: GuardedTransactionScope,
-  ): R;
-  query(
-    sql: string,
-    call: () => Promise<SqlResult>,
-    owner?: GuardedTransactionScope,
-  ): Promise<SqlResult>;
   deleteTrace?: GuardedMutationBoundary | undefined;
 };
 
@@ -176,9 +165,11 @@ export function createGuardedRecordTransaction({
               // the user action inside the last native control, not before it.
               if (!live() || pending.size || commitStarted)
                 throw new Error('The database transaction cannot be sealed.');
-              requireCurrent();
-              commitStarted = true;
-              return tx.commit();
+              return aroundSynchronousCommit(() => {
+                requireCurrent();
+                commitStarted = true;
+                return tx.commit();
+              });
             });
           },
         });
@@ -248,24 +239,5 @@ export function createGuardedRecordTransaction({
       if (committedExactly && open.size === 0) clearSettlementFailure(epoch);
       notify();
     }
-  };
-}
-
-export function createGuardedSqlQuery(
-  track: Dependencies['track'],
-  epoch: ProtectedReadEpoch,
-): Dependencies['query'] {
-  return (sql, call, owner) => {
-    if (protectedSqlRead(sql)) return call();
-    return track(
-      () =>
-        afterPhysicalReadersClose(epoch, () =>
-          // Outside a transaction a write commits when it ends.
-          owner ? call() : commitAfterScreenReads(call),
-        ),
-      undefined,
-      false,
-      owner,
-    );
   };
 }

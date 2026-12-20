@@ -64,7 +64,7 @@ function statementDatabase(
         },
       );
     } catch (error) {
-      // A commit's interrupt is not a reader fault: the writer answers.
+      // A commit interrupt does not retire the reader.
       if (
         state.interrupted ||
         /interrupt/i.test(String((error as Error)?.message))
@@ -117,6 +117,9 @@ export async function attempt<T>(
     interrupted: false,
     statements: 0,
   };
+  // Restart a versioned projection after a commit instead of queueing its
+  // full workload on the writer. The caller bounds retries across versions.
+  const interrupted = single ? 'writer' : 'retry';
   let before: SqlValue | undefined;
   let value: T;
   try {
@@ -124,18 +127,18 @@ export async function attempt<T>(
     // one-statement read needs no version check (two fewer lock round trips).
     if (!single) before = await dataVersion(handle, state);
   } catch {
-    return state.interrupted ? 'writer' : 'failed';
+    return state.interrupted ? interrupted : 'failed';
   }
   try {
     value = await read(statementDatabase(handle, state, single));
   } catch {
     if (state.multi) return 'multi';
-    if (state.interrupted) return 'writer';
+    if (state.interrupted) return interrupted;
     // A projection error gets the writer's own answer, as before; only a
     // failed reader statement, open or close retires the reader.
     return state.failed ? 'failed' : 'writer';
   }
-  if (state.interrupted) return 'writer';
+  if (state.interrupted) return interrupted;
   if (state.failed) return 'failed';
   if (state.multi) return 'multi';
   if (single) return { value };
@@ -145,6 +148,6 @@ export async function attempt<T>(
     // commit (a save or a deletion) landed, the result is discarded.
     return (await dataVersion(handle, state)) === before ? { value } : 'retry';
   } catch {
-    return state.interrupted ? 'writer' : 'failed';
+    return state.interrupted ? interrupted : 'failed';
   }
 }

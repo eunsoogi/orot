@@ -1,3 +1,4 @@
+import { ownedTransactionCommit } from '../guardedRecordTransaction';
 import {
   configureScreenReads,
   observeScreenReads,
@@ -82,30 +83,43 @@ test('a COMMIT after the callback interrupts the running reader statement instea
   }
 });
 
-test('a synchronous COMMIT interrupts the running reader statement, saves, and the writer answers that read', async () => {
-  const fixture = screenReadLockFixture();
-  const owner = guardedNativeDatabase(fixture.native);
-  const { holding, signal } = holdingSignal();
-  const served = install(fixture, owner, signal);
-  try {
-    const read = readCommittedScreen(
-      owner,
-      async db => (await db.execute(slowRead)).rows.length,
-      'one',
+test.each(['direct', 'owned'] as const)(
+  'a synchronous %s COMMIT interrupts the running reader statement, saves, and the writer answers that read',
+  async kind => {
+    const fixture = screenReadLockFixture();
+    const owner = guardedNativeDatabase(
+      fixture.native,
+      undefined,
+      kind === 'owned'
+        ? async (work, observe) => {
+            await fixture.native.transaction(work);
+            observe('committed');
+          }
+        : undefined,
     );
-    await holding;
-    await owner.transaction(async tx => {
-      await tx.execute('UPDATE t SET v = v + 1000 WHERE v = 1');
-      tx.commit();
-    });
-    expect(fixture.committed(changed)).toEqual([{ v: 1001 }]);
-    // The writer answers the interrupted read with the committed state.
-    await expect(read).resolves.toBe(100);
-    expect(served).toEqual(['writer']);
-  } finally {
-    await fixture.close();
-  }
-});
+    const { holding, signal } = holdingSignal();
+    const served = install(fixture, owner, signal);
+    try {
+      const read = readCommittedScreen(
+        owner,
+        async db => (await db.execute(slowRead)).rows.length,
+        'one',
+      );
+      await holding;
+      await owner.transaction(async tx => {
+        await tx.execute('UPDATE t SET v = v + 1000 WHERE v = 1');
+        if (kind === 'owned') ownedTransactionCommit(tx)!(() => undefined);
+        else tx.commit();
+      });
+      expect(fixture.committed(changed)).toEqual([{ v: 1001 }]);
+      // The writer answers the interrupted read with the committed state.
+      await expect(read).resolves.toBe(100);
+      expect(served).toEqual(['writer']);
+    } finally {
+      await fixture.close();
+    }
+  },
+);
 
 test('an autocommit write interrupts the running reader statement, then saves', async () => {
   const fixture = screenReadLockFixture();
@@ -123,6 +137,28 @@ test('an autocommit write interrupts the running reader statement, then saves', 
     expect(fixture.committed(changed)).toEqual([{ v: 1001 }]);
     await expect(read).resolves.toBe(100);
     expect(served).toEqual(['writer']);
+  } finally {
+    await fixture.close();
+  }
+});
+
+test('an interrupted multi-statement read restarts on the reader with a fresh version', async () => {
+  const fixture = screenReadLockFixture();
+  const owner = guardedNativeDatabase(fixture.native);
+  const { holding, signal } = holdingSignal();
+  const served = install(fixture, owner, () => {
+    if (fixture.dispatched().includes(slowRead)) signal();
+  });
+  try {
+    const read = readCommittedScreen(owner, async db => {
+      const before = await db.execute(changed);
+      await db.execute(slowRead);
+      return [before.rows, (await db.execute(changed)).rows];
+    });
+    await holding;
+    await owner.execute('UPDATE t SET v = v + 1000 WHERE v = 1');
+    await expect(read).resolves.toEqual([[{ v: 1001 }], [{ v: 1001 }]]);
+    expect(served).toEqual(['reader']);
   } finally {
     await fixture.close();
   }
