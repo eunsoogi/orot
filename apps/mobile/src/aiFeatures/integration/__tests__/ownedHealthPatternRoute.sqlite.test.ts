@@ -1,3 +1,4 @@
+import { syntheticHealthPatternTools } from '../testSupport/healthPatternToolsFixture';
 import { installNativeModule } from '../../../../test-support/installNativeModule';
 import { AppState } from 'react-native';
 import {
@@ -111,10 +112,8 @@ for (const failure of [
         sessions.setRootConversationVisible(true);
         await sessions.synchronizeModel();
         const id = sessions.getSnapshot().activeId;
-        expect(sessions.savedReportLease(id)).toEqual({
-          id: sessionId,
-          version: 0,
-        });
+        const lease = { id: sessionId, version: 0 };
+        expect(sessions.savedReportLease(id)).toEqual(lease);
         sessions.setDraft(id, 'Preserve this unsent draft.');
         const operation = createOwnedHealthPatternRoute({
           selectedAi: async () => ({
@@ -139,6 +138,7 @@ for (const failure of [
             },
           }),
           consent: { authorize: async () => 'authorized' },
+          tools: syntheticHealthPatternTools(),
         });
         const missingSteps = failure === 'unoffered-data-empty';
         const plan = healthPatternPlanFor(
