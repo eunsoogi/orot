@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {
   buildI18nProxyFooter,
-  computeSupportVersion,
+  computeTransformerVersion,
   getTestMapDir,
   isKoCatalogFile,
   writeLineMapForFile,
@@ -19,13 +19,7 @@ const presetEnvPath = require.resolve('@babel/preset-env', { paths: [mobileRoot]
 const resolveBabelPlugin = (name) =>
   require.resolve(name, { paths: [mobileRoot, path.dirname(presetEnvPath)] });
 
-const TRANSFORMER_VERSION = crypto
-  .createHash('sha256')
-  .update(fs.readFileSync(__filename, 'utf8'))
-  .update('\0')
-  .update(computeSupportVersion())
-  .digest('hex')
-  .slice(0, 16);
+const TRANSFORMER_VERSION = computeTransformerVersion(repoRoot);
 
 let cachedBabelJest = null;
 let cachedLightBabel = null;

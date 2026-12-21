@@ -200,6 +200,21 @@ function computeSupportVersion() {
     .slice(0, 16);
 }
 
+/**
+ * Compute the transformer version hash from pure file contents so CI pilot jobs
+ * without installed node_modules produce the exact same fingerprint as Jest runs.
+ */
+function computeTransformerVersion(repoRoot = REPO_ROOT) {
+  const transformerPath = path.join(repoRoot, 'scripts/jest/fast-transformer.cjs');
+  return crypto
+    .createHash('sha256')
+    .update(fs.readFileSync(transformerPath, 'utf8'))
+    .update('\0')
+    .update(computeSupportVersion())
+    .digest('hex')
+    .slice(0, 16);
+}
+
 module.exports = {
   COLLECTOR_VERSION,
   REPO_ROOT,
@@ -207,6 +222,7 @@ module.exports = {
   buildI18nProxyFooter,
   computeLineStarts,
   computeSupportVersion,
+  computeTransformerVersion,
   getTestMapDir,
   isCollectionEnabled,
   isKoCatalogFile,

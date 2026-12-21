@@ -13,13 +13,12 @@ export const MOBILE_TEST_MAP_SCHEMA_VERSION = 1;
  * Any mismatch invalidates a cached map so shadow selection fails closed to the full suite.
  */
 export function resolveCurrentToolchainVersions(repoRoot = REPO_ROOT) {
-  const transformer = require(resolve(repoRoot, 'scripts/jest/fast-transformer.cjs'));
   const support = require(resolve(repoRoot, 'scripts/jest/test-map-support.cjs'));
   const mobilePkg = JSON.parse(readFileSync(resolve(repoRoot, 'apps/mobile/package.json'), 'utf8'));
   return {
     node: process.versions.node,
     jest: String(mobilePkg.devDependencies?.jest ?? 'unknown'),
-    transform: String(transformer.TRANSFORMER_VERSION ?? 'unknown'),
+    transform: String(support.computeTransformerVersion(repoRoot)),
     collector: String(support.COLLECTOR_VERSION ?? '1'),
   };
 }
