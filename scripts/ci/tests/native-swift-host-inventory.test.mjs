@@ -55,8 +55,20 @@ test('host regressions retain every migrated test outside the iOS inventory', ()
   );
   const release = workflow('.github/workflows/release.yml').jobs;
   assert.deepEqual(release.host_regressions.steps, host.steps);
+  assert.equal(release.host_regressions['runs-on'], host['runs-on']);
+  assert.equal(release.host_regressions.env.DEVELOPER_DIR, host.env.DEVELOPER_DIR);
+  assert.deepEqual(release.host_regressions.permissions, { contents: 'read' });
   assert.equal(release.host_regressions.if, undefined);
   assert.deepEqual(release.publish.needs, ['verify', 'host_regressions']);
+  // Required Unit Test checks must never wait on the optional host job.
+  for (const requiredJob of ['typecheck', 'unit_tests']) {
+    const needs = unitWorkflow.jobs[requiredJob].needs;
+    const list = Array.isArray(needs) ? needs : needs ? [needs] : [];
+    assert.ok(
+      !list.includes('host_regressions'),
+      `${requiredJob} must not depend on host_regressions`,
+    );
+  }
   assert.deepEqual(unitWorkflow.permissions, { contents: 'read' });
   const commands = host.steps.filter((step) => step.run).map((step) => step.run);
   assert.deepEqual(commands, [

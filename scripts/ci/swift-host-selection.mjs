@@ -1,5 +1,9 @@
 import { execFileSync } from 'node:child_process';
 import { statSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 
 // Include whole trees: the runner builds a temporary Package.swift, reads
 // source fragments through Node helpers and resolves transitive ObjC headers.
@@ -21,6 +25,7 @@ const anchors = [
   '.nvmrc',
 ];
 
+/** Match whole native, test, CI, action and workflow trees plus Swift, manifest and toolchain files anywhere. */
 export function isHostInput(path) {
   return (
     roots.some((root) => path.startsWith(root)) ||
@@ -30,9 +35,14 @@ export function isHostInput(path) {
   );
 }
 
-function checkoutComplete() {
+/** Verify anchor files are tracked in HEAD and every tracked host input exists on disk under root.
+ * Runs against root rather than process.cwd() so external working directories cannot hide a complete checkout.
+ * Partial checkouts or missing files return false or throw so the caller fails closed to running the host.
+ */
+export function checkoutComplete(root = ROOT) {
   const files = new Set(
     execFileSync('git', ['ls-tree', '-rz', '--name-only', 'HEAD'], {
+      cwd: root,
       encoding: 'utf8',
       maxBuffer: 32 * 1024 * 1024,
     })
@@ -40,10 +50,15 @@ function checkoutComplete() {
       .filter(isHostInput),
   );
   return (
-    anchors.every((file) => files.has(file)) && [...files].every((file) => statSync(file).isFile())
+    anchors.every((file) => files.has(file)) &&
+    [...files].every((file) => statSync(join(root, file)).isFile())
   );
 }
 
+/** Decide whether Swift host regressions may be skipped.
+ * Honors OROT_FORCE_SWIFT_HOST as an immediate rollback switch, fails closed on selection.all or empty diffs,
+ * and returns 'unchanged' only when every changed path falls outside host inputs and complete() passes.
+ */
 export function hostReason(selection, force, complete = checkoutComplete) {
   if (force) return 'forced';
   if (selection.all || !selection.paths.length) return selection.reason;

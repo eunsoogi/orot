@@ -185,10 +185,18 @@ function main() {
       '\n',
   );
   if (process.env.SELECT_SWIFT_HOST === 'true') {
-    const reason = hostReason(selection, process.env.FORCE_SWIFT_HOST === 'true');
+    // Normalize the rollback switch so surrounding whitespace or casing still forces a full run.
+    const force =
+      String(process.env.FORCE_SWIFT_HOST ?? '')
+        .trim()
+        .toLowerCase() === 'true';
+    const reason = hostReason(selection, force);
     const run = reason !== 'unchanged';
     console.log('Swift host regressions: run=' + run + ' reason=' + reason);
-    appendFileSync(process.env.GITHUB_OUTPUT, 'host_regressions=' + run + '\n');
+    // Leave local runs without GITHUB_OUTPUT readable; writeSelectionOutputs still fails closed in Actions.
+    if (process.env.GITHUB_OUTPUT) {
+      appendFileSync(process.env.GITHUB_OUTPUT, 'host_regressions=' + run + '\n');
+    }
   }
   writeSelectionReport(selection, eventName, payload, fullValidationDeferred);
   writeSelectionOutputs(selection, process.env.GITHUB_OUTPUT, fullValidationDeferred);
