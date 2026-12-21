@@ -88,8 +88,8 @@ final class ForegroundResponsivenessUITests: OrotFailFastTestCase {
             _ = try XCTUnwrap(FormUITestConditions.reveal(element, in: app, scrollID: "navigation-route-scroll"))
             try measure(expected) { element.tap() }
         }
-        // Compact pages return by an edge swipe, wider pages by a Back button.
         func back(_ expected: String) throws {
+            // Compact pages return by an edge swipe, wider pages by a Back button.
             try measure(expected, kinds: ["press", "swipe"]) {
                 try NavigationUITestConditions.tapNavigation(app, "navigation-back")
             }
