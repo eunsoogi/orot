@@ -47,7 +47,7 @@ SKIP_BUNDLING=1 xcodebuild build \
   GCC_OPTIMIZATION_LEVEL=0 \
   DEBUG_INFORMATION_FORMAT=dwarf \
   COMPILER_INDEX_STORE_ENABLE=NO \
-  "${extra_xcodebuild_args[@]}"
+  ${extra_xcodebuild_args[@]+"${extra_xcodebuild_args[@]}"}
 
 node scripts/ci/local-model-artifact-policy.mjs --app-bundle \
   "$derived_data/Build/Products/Release-iphoneos/Orot.app"
