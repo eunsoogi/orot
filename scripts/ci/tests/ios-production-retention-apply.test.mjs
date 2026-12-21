@@ -98,7 +98,10 @@ async function withMockServer(deleteStatus, fn) {
 
 function runCli(args, env) {
   return new Promise((resolveRun, reject) => {
-    const child = spawn(process.execPath, [CLI_PATH, ...args], { env: { ...process.env, ...env } });
+    const clean = { GITHUB_ACTIONS: 'false', GITHUB_EVENT_NAME: '', GITHUB_REF: '', ...env };
+    const child = spawn(process.execPath, [CLI_PATH, ...args], {
+      env: { ...process.env, OROT_PRODUCTION_REPOSITORY_FORK: '', ...clean },
+    });
     let stdout = '';
     let stderr = '';
     child.stdout.on('data', (c) => (stdout += c));
