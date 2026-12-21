@@ -16,7 +16,11 @@ import {
 } from './dailyReportReadPolicy';
 
 function recordTopic(value: LocalHealthEvidenceRecord): HealthContextTopic {
-  if (value.kind === 'dose_event' || value.kind === 'medication_record')
+  if (
+    value.kind === 'dose_event' ||
+    value.kind === 'medication_definition' ||
+    value.kind === 'medication_assertion'
+  )
     return 'medications';
   if (value.kind === 'symptom_entry') return 'symptoms';
   if (value.kind === 'health_observation') {

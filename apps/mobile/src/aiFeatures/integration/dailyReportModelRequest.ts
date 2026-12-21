@@ -1,7 +1,7 @@
 import type {
   LanguageModelRequest,
-  LanguageModelToolDefinition,
   StructuredOutputFormat,
+  ToolDefinition,
 } from '@orot/model-runtime';
 import {
   dailyReportModelPrompt,
@@ -72,7 +72,7 @@ export function buildDailyReportModelRequest(input: {
   };
   readonly reportContext?: ReportModelContext;
   readonly facts: readonly ReportModelFact[];
-  readonly tools?: readonly LanguageModelToolDefinition[];
+  readonly tools?: readonly ToolDefinition[];
 }): LanguageModelRequest {
   // Native adapters translate this one service format. Prompt-only adapters
   // already receive the same fields and constraints from dailyReportModelPrompt.
@@ -83,7 +83,9 @@ export function buildDailyReportModelRequest(input: {
         [{ role: 'system', content: basePrompt }],
         input.tools!.length,
       )
-        .map(m => (typeof m.content === 'string' ? m.content : ''))
+        .map(m =>
+          m.role !== 'tool' && typeof m.content === 'string' ? m.content : '',
+        )
         .join('\n')
     : basePrompt;
   const messages: LanguageModelRequest['messages'] = [

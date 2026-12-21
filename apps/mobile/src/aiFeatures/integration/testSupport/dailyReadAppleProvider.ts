@@ -1,4 +1,5 @@
 import type {
+  JsonObject,
   LanguageModelRequest,
   LanguageModelResponse,
 } from '@orot/model-runtime';
@@ -54,10 +55,10 @@ export function dailyReadAppleProvider(
             toolCalls: [],
             finishReason: 'complete',
           };
-        const next = [
+        const next: readonly (readonly [string, string, JsonObject])[] = [
           ['local-health-context', 'lookup-1', { topics: ['measurements'] }],
           ['local-personal-records', 'lookup-2', { query: 'appointment' }],
-        ] as const;
+        ];
         const offered = next.find(([name]) =>
           serialized.toolNames.includes(name),
         );
@@ -76,6 +77,8 @@ export function dailyReadAppleProvider(
         };
       }
       if (mode === 'read' && (count === 1 || count === 2)) {
+        const args: JsonObject =
+          count === 1 ? { topics: ['measurements'] } : { query: 'appointment' };
         return {
           text: '',
           finishReason: 'tool_calls',
@@ -84,10 +87,7 @@ export function dailyReadAppleProvider(
               id: 'lookup-' + count,
               name:
                 count === 1 ? 'local-health-context' : 'local-personal-records',
-              arguments:
-                count === 1
-                  ? { topics: ['measurements'] }
-                  : { query: 'appointment' },
+              arguments: args,
             },
           ],
         };
@@ -123,6 +123,10 @@ export function dailyReadAppleProvider(
         : mode === 'write'
           ? 'remember-daily-report'
           : 'local-medical-documents';
+      const toolArgs: JsonObject =
+        toolName === 'local-health-context'
+          ? { days: 7 }
+          : { query: 'Synthetic checkup' };
       return {
         text: '',
         finishReason: 'tool_calls',
@@ -130,10 +134,7 @@ export function dailyReadAppleProvider(
           {
             id: 'synthetic-call',
             name: toolName,
-            arguments:
-              toolName === 'local-health-context'
-                ? { days: 7 }
-                : { query: 'Synthetic checkup' },
+            arguments: toolArgs,
           },
         ],
       };

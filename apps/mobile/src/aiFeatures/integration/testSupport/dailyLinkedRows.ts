@@ -1,3 +1,4 @@
+import type { JsonObject } from '@orot/model-runtime';
 import type { serializeAppleRequest } from '../../../providers/apple/serializeRequest';
 import { createRecordRepository, type SqlDatabase } from '@orot/storage';
 import { createResearchArtifactStorage } from '../../../storage/researchArtifactStorage';
@@ -145,7 +146,9 @@ export function dailyFixtureLinkId(index: number) {
   return `apple-foundation-models-${index}-bridge-tool-00000000-0000-4000-a000-000000000000`;
 }
 
-export function dailyFixtureLinkArgs(name: (typeof linkCalls)[number]) {
+export function dailyFixtureLinkArgs(
+  name: (typeof linkCalls)[number],
+): JsonObject {
   return name === r.memorySource
     ? { evidenceId: 'e1' }
     : name === r.personalSource

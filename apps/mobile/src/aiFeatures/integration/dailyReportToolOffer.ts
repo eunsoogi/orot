@@ -1,8 +1,5 @@
 import { nativeToolParameterSchema } from '@orot/agent-runtime';
-import type {
-  JsonObject,
-  LanguageModelToolDefinition,
-} from '@orot/model-runtime';
+import type { JsonObject, ToolDefinition } from '@orot/model-runtime';
 import { appDataReads } from '../../conversationTools/appDataReads';
 import {
   offerConversationTools,
@@ -134,7 +131,7 @@ export function parseDailyReportToolCall(
   }
 }
 
-type NamedDefinition = LanguageModelToolDefinition & { readonly id: string };
+type NamedDefinition = ToolDefinition & { readonly id: string };
 
 /** Build the Daily Summary tool list exclusively through `offerConversationTools`
  * using the shared IDs and shared input schemas (zero Daily-only `{ index }` tools). */
@@ -143,7 +140,7 @@ export function offerDailyReportTools(input: DailyReportToolOfferInput) {
   if (!input.toolCalling)
     return {
       offer,
-      definitions: [] as readonly LanguageModelToolDefinition[],
+      definitions: [] as readonly ToolDefinition[],
     };
   const healthBase = healthContextToolDefinition('disease', false);
   const health = input.nativeToolIntegerMinimum
@@ -217,7 +214,7 @@ export function offerDailyReportTools(input: DailyReportToolOfferInput) {
       inputSchema: artifactSourceSchema(),
     },
   ];
-  const definitions: LanguageModelToolDefinition[] = offer
+  const definitions: ToolDefinition[] = offer
     .select(candidates)
     .map(({ id, name, description, inputSchema }) => ({
       name,

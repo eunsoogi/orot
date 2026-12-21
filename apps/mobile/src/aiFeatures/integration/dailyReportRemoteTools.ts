@@ -7,7 +7,7 @@ import type {
   LanguageModelProvider,
   LanguageModelRequest,
   LanguageModelResponse,
-  LanguageModelToolDefinition,
+  ToolDefinition,
 } from '@orot/model-runtime';
 import type { DailyReportSnapshotResult } from '../../healthEvidence/healthContext/dailyReportSnapshotResult';
 import type { DailyReportCalendarWindow } from '../../healthEvidence/healthContext/dailyReportWindow';
@@ -73,7 +73,7 @@ export function bindDailyReportRemoteTools(input: {
   );
 
   return {
-    initialTools: definitions as readonly LanguageModelToolDefinition[],
+    initialTools: definitions as readonly ToolDefinition[],
     async run(
       initialRequest: LanguageModelRequest,
       facts: readonly ReportModelFact[],
