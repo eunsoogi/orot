@@ -7,11 +7,7 @@ const tool = createEuropePmcEvidenceSearchTool({
   consent: { authorize: async () => 'authorized' },
 });
 
-async function runRouter(
-  request: string,
-  args: Record<string, string>,
-  deterministicUrgent = false,
-) {
+async function runRouter(request: string, args: Record<string, string>) {
   const { provider: base, generate } = makeProvider([]);
   const provider = { ...base, capabilities: { ...base.capabilities, toolCalling: true } };
   const seen: LanguageModelRequest[] = [];
@@ -34,39 +30,33 @@ async function runRouter(
     execution: workflowOptions(provider, tool).execution,
     consent: { authorize: async () => 'authorized' },
     request,
-    deterministicUrgent,
     signal: new AbortController().signal,
   });
   return { intent, sent: seen[0] };
 }
 
-test('requires urgency when deterministic floor flagged wording and fails closed if omitted', async () => {
-  const { intent, sent } = await runRouter(
-    '지금 가슴 통증이 심해요. 진료 질문 만들어 줘',
-    { intent: 'visit-questions' },
-    true,
-  );
+test('exposes urgency enum and context classification guidance on the shared router tool', async () => {
+  const { intent, sent } = await runRouter('흉통이 뭐야? 진료 질문 만들어 줘', {
+    intent: 'visit-questions',
+    urgency: 'not-urgent',
+  });
   const schema = sent?.tools?.[0]?.inputSchema as {
     required?: string[];
     properties: { urgency: { enum: string[] } };
   };
-  expect(schema.required).toEqual(['intent', 'urgency']);
+  expect(schema.required).toEqual(['intent']);
   expect(schema.properties.urgency.enum).toEqual(['urgent', 'not-urgent']);
-  expect(String(sent?.messages[0]?.content)).toContain(
-    'The local safety screen flagged potential urgent wording',
-  );
-  expect(intent).toBeUndefined();
+  expect(String(sent?.messages[0]?.content)).toContain('Classify urgency as urgent');
+  expect(String(sent?.messages[0]?.content)).toContain('Classify urgency as not-urgent');
+  expect(intent).toBe('visit-questions');
 });
 
-test('urgency=urgent always overrides a template intent to ordinary', async () => {
-  for (const deterministicUrgent of [true, false]) {
-    const { intent } = await runRouter(
-      '흉통이 있는데 이게 뭐야? 진료 질문 만들어 줘',
-      { intent: 'visit-questions', urgency: 'urgent' },
-      deterministicUrgent,
-    );
-    expect(intent).toBe('ordinary');
-  }
+test('Layer 2 is monotone add-only: urgency=urgent overrides any template intent to ordinary', async () => {
+  const { intent } = await runRouter('흉통이 있는데 이게 뭐야? 진료 질문 만들어 줘', {
+    intent: 'visit-questions',
+    urgency: 'urgent',
+  });
+  expect(intent).toBe('ordinary');
 });
 
 test.each([
@@ -76,22 +66,22 @@ test.each([
   '심박수 119를 넘었어요. 일일 요약 다시 만들어 줘',
   '목에 담 걸렸어. 진료 질문 만들어 줘',
   'What is a heart attack? Make visit questions',
-])('allows template when router explicitly classifies context as not-urgent: %s', async (req) => {
-  const { intent } = await runRouter(
-    req,
-    { intent: 'visit-questions', urgency: 'not-urgent' },
-    true,
-  );
+])('allows template when Layer 2 classifies deferred context as not-urgent: %s', async (req) => {
+  const { intent } = await runRouter(req, {
+    intent: 'visit-questions',
+    urgency: 'not-urgent',
+  });
   expect(intent).toBe('visit-questions');
 });
 
-test('fails closed on invalid urgency value, provider failure, or denied consent', async () => {
-  const invalid = await runRouter(
-    '흉통이 뭐야?',
-    { intent: 'visit-questions', urgency: 'maybe' },
-    true,
-  );
-  expect(invalid.intent).toBeUndefined();
+test('fails closed on invalid/uncertain urgency value, provider failure, or denied consent', async () => {
+  for (const invalidUrgency of ['uncertain', 'maybe', 'low']) {
+    const result = await runRouter('흉통이 뭐야?', {
+      intent: 'visit-questions',
+      urgency: invalidUrgency,
+    });
+    expect(result.intent).toBeUndefined();
+  }
 
   const { provider: base, generate } = makeProvider([]);
   const provider = { ...base, capabilities: { ...base.capabilities, toolCalling: true } };
@@ -102,8 +92,7 @@ test('fails closed on invalid urgency value, provider failure, or denied consent
     provider,
     execution: workflowOptions(provider, tool).execution,
     consent: { authorize: async () => 'authorized' },
-    request: '지금 숨을 못 쉬겠어요. 진료 질문 만들어 줘',
-    deterministicUrgent: true,
+    request: '흉통이 뭐야? 진료 질문 만들어 줘',
     signal: new AbortController().signal,
   });
   expect(failed).toBeUndefined();
@@ -112,8 +101,7 @@ test('fails closed on invalid urgency value, provider failure, or denied consent
     provider,
     execution: workflowOptions(provider, tool).execution,
     consent: { authorize: async () => 'denied' },
-    request: '지금 숨을 못 쉬겠어요. 진료 질문 만들어 줘',
-    deterministicUrgent: true,
+    request: '흉통이 뭐야? 진료 질문 만들어 줘',
     signal: new AbortController().signal,
   });
   expect(denied).toBeUndefined();

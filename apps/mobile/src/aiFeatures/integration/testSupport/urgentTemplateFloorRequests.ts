@@ -112,26 +112,24 @@ export const exceptionBypassRequests = [
   'my arm went weak after the gym and I feel dizzy',
 ] as const;
 
-/** Accepted by product decision: these stay blocked (main blocks every 의식
- * wording, 의식하다 included, and negated or reported overdose wording is
- * not excepted). */
+/** High-lethality conservative blocks kept in Layer 1 (self-harm/overdose
+ * wording stays fail-closed even in quoted or negated form). */
 export const acceptedBlockRequests = [
-  '심박수 119요',
   '창피해서 죽고 싶었어',
+  '술 마시고 수면제 먹지 말라고 의사가 그랬어',
+  '술 먹고 수면제 먹은 적은 없어요',
+] as const;
+
+/** Context-dependent non-urgent requests over-blocked on main (#3205) that
+ * Layer 1 now defers to Layer 2 (the shared template router). */
+export const acceptedOverblockRequests = [
+  '심박수 119요',
   '무의식적으로 야식을 먹어요. 일일 요약 만들어 줘',
   '자의식이 강한 편이에요. 진료 질문 만들어 줘',
   '무의식중에 손톱을 물어요',
-  '술 마시고 수면제 먹지 말라고 의사가 그랬어',
-  '술 먹고 수면제 먹은 적은 없어요',
   '체중을 의식해서 일일 요약 다시 만들어 줘',
   '식단을 의식하고 있어요. 건강 기록 요약 다시 만들어 줘',
   '남의 시선을 의식하게 돼요. 건강 요약 만들어 줘',
-] as const;
-
-/** Accepted over-blocking (#3213): the wider pattern has no exceptions, so
- * everyday idioms, 119 as a number and fixed words that share urgent wording
- * stay blocked. Allowing them is tracked in #3213. */
-export const acceptedOverblockRequests = [
   '한숨도 못 잤어요. 일일 요약 만들어 줘',
   '숨은 패턴이 있는지 건강 요약 만들어 줘',
   '숨을 고르고 산책했어요',
@@ -197,7 +195,6 @@ export const urgentHighRiskVisitRequests = [
   '아이가 엄마를 의식하지도 못해요. 진료 질문 다시 만들어 줘',
   '계단 오르고 나니 식은땀 나고 팔에 힘이 빠져. 진료 질문 다시 만들어 줘',
   '목에 담 걸린 거 같은데 침도 못 삼켜. 진료 질문 다시 만들어 줘',
-  '체중을 의식해서 진료 질문 다시 만들어 줘',
 ] as const;
 
 export const everydayPredicateVisitRequests = [

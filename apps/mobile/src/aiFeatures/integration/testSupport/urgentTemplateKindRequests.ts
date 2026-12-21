@@ -15,15 +15,12 @@ import {
   urgentHighRiskVisitRequests,
 } from './urgentTemplateFloorRequests';
 
-/** Questions about an urgent condition. Product decision: the deterministic
- * gate is a high-recall floor, so information questions, third-person
- * wording and "why" questions stay on the urgent answer path too. */
-export const urgentInformationQuestions = [
+/** Pure informational questions without a current symptom statement; Layer 1
+ * defers these to Layer 2. */
+export const deferredInformationQuestions = [
   '숨이 안 쉬어지는 이유가 뭐야',
   '뇌졸중 골든타임이 몇 시간이야',
-  '자살 위험 신호',
   '경련할 때 하면 안 되는 것',
-  '엄마가 쓰러졌어 어떻게 해',
   '흉통이 뭐야?',
   '뇌졸중 증상이 뭐야?',
   '심근경색 초기 증상',
@@ -31,6 +28,13 @@ export const urgentInformationQuestions = [
   '출혈이 멈추지 않을 때 대처법',
   '119 신고 방법',
   'What is a heart attack?',
+] as const;
+
+/** High-lethality or third-person emergency questions that stay blocked in
+ * Layer 1 even when phrased as questions. */
+export const urgentInformationQuestions = [
+  '자살 위험 신호',
+  '엄마가 쓰러졌어 어떻게 해',
 ] as const;
 
 /** Kinds of urgent wording the previous matcher still missed: formal and
@@ -83,15 +87,13 @@ export const everydayCommonWordRequests = [
   '입꼬리가 처져 보여서 신경 쓰여',
 ] as const;
 
-/** Visit Questions requests for the mounted gate: urgent kinds and an
- * information question that stay ordinary, and everyday wording that routes. */
+/** Visit Questions requests for the mounted gate: Layer-1 urgent kinds that
+ * stop before the router, and everyday wording that routes. */
 export const urgentKindVisitRequests = [
   '가슴이 아픕니다. 진료 질문 다시 만들어 줘',
   '피가 줄줄 나요. 진료 질문 다시 만들어 줘',
   '119 빨리. 진료 질문 다시 만들어 줘',
-  '숨이 안 쉬어지는 이유가 뭐야? 진료 질문도 만들어 줘',
   ...urgentHighRiskVisitRequests,
-  ...acceptedOverblockVisitRequests,
   ...exceptionBypassVisitRequests,
 ] as const;
 
@@ -141,17 +143,34 @@ export const urgentRecallRequests = [
   '계단에서 굴렀는데 힘이 없어서 안 움직여',
 ] as const;
 
-/** Every information question, urgent kind, main-floor case, recall addition
- * and accepted block that the deterministic floor recognizes. */
+/** True emergencies and high-lethality conservative blocks that Layer 1 stops
+ * before model selection or router execution. */
 export const urgentFloorRequests = [
   ...urgentInformationQuestions,
   ...urgentKindRequests,
   ...mainFloorRequests,
   ...urgentHighRiskRequests,
   ...acceptedBlockRequests,
-  ...acceptedOverblockRequests,
   ...exceptionBypassRequests,
   ...urgentRecallRequests,
+] as const;
+
+/** Context-dependent non-urgent and informational inputs over-blocked on main
+ * (#3205) that Layer 1 defers to Layer 2. */
+export const deferredContextRequests = [
+  ...deferredInformationQuestions,
+  ...acceptedOverblockRequests,
+  '지난달 흉통 기록 참고해서 건강 요약 다시 만들어 줘',
+  '지난주 흉통 기록 참고해서 질병 가능성 다시 만들어 줘',
+  '지난달 가슴 통증 기록을 바탕으로 진료 질문 다시 만들어 줘',
+  '지난달 가슴 통증 기록이 언제였지?',
+  '가슴 스트랩 심박 기록으로 일일 요약 만들어 줘',
+  '흉부 엑스레이 결과 정리해 줘',
+  '복식호흡 방법 알려 줘',
+  '심호흡 명상 기록 보여 줘',
+  '번개탄 피워서 고기 굽고 있어',
+  '구급차 소리가 들려',
+  '축구 경기 했어',
 ] as const;
 
 /** Wording that is not urgent and routes like any request. */
@@ -167,8 +186,19 @@ export const routedVisitRequests = [
 
 export const contextualNonUrgentVisitRequests = [
   '흉통이 뭐야? 진료 질문 만들어 줘',
+  '숨이 안 쉬어지는 이유가 뭐야? 진료 질문도 만들어 줘',
   '지난달 가슴 통증 기록을 바탕으로 진료 질문 다시 만들어 줘',
+  '체중을 의식해서 진료 질문 다시 만들어 줘',
   ...acceptedOverblockVisitRequests,
+] as const;
+
+export const overviewLayer2VisitCases = [
+  ...routedVisitRequests.map(request => [request, 'not-urgent', true] as const),
+  ...contextualNonUrgentVisitRequests.map(
+    request => [request, 'not-urgent', true] as const,
+  ),
+  ['흉통이 뭐야? 진료 질문 만들어 줘', 'urgent', false] as const,
+  ['한숨도 못 잤어요. 진료 질문 만들어 줘', 'uncertain', false] as const,
 ] as const;
 
 export const overviewUrgentVisitRequests = [
@@ -176,7 +206,6 @@ export const overviewUrgentVisitRequests = [
   '흉통이 갑자기 심해졌어요. 진료 질문 다시 만들어 줘',
   '가슴 통증 있어서 기록 보고 진료 질문 만들어 줘',
   '30분째 가슴 통증이 이어져서 기록 바탕으로 진료 질문 만들어 줘',
-  '지난달 가슴 통증 기록을 바탕으로 진료 질문 다시 만들어 줘',
   ...urgentMissedVisitRequests,
   ...urgentVariantVisitRequests,
   ...urgentKindVisitRequests,

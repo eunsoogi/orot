@@ -25,9 +25,6 @@ const guidance =
   'Classify urgency as not-urgent only when context clearly shows a pure informational or general-knowledge question with no current symptom statement (for example, "흉통이 뭐야?"), an explicit reference to a past record or history with no active symptom, an everyday idiom or figure of speech (such as 한숨, 목에 담, 배고파 죽으려고 해, 운동 후 팔에 힘이 빠졌어), a non-emergency number like a heart rate, blood glucose, or bus route (such as "심박수 119"), or non-medical wording (such as emergency fund, stroke volume, football match, or hearing an ambulance sound). ' +
   'Choose ordinary for uncertainty, urgent or safety questions, histories, viewing or asking about a saved result, explanation, discussion, proofreading, negation, hypotheticals, quotations, multiple separate requested deliverables, or when the user requests no special report. A proposal grants no access or consent. Do not make a clinical claim or select a target, date, record, or provider. Call the supplied function with exactly one intent and urgency.';
 
-const deterministicUrgentGuidance =
-  ' The local safety screen flagged potential urgent wording in this request. Treat it as urgent (urgency="urgent", intent="ordinary") unless the context clearly shows a pure informational question, a past-record reference with no current symptom, an everyday idiom, a non-emergency number, or non-medical wording. You must include urgency in the tool call.';
-
 const visitFollowupGuidance =
   ' The active conversation has a current Visit Questions template. If the current user asks to add or refine a question for that visit, choose visit-questions-followup even if they omit the appointment. For a request explicitly about a different appointment or asking for the next eligible appointment, use visit-questions instead. This is only a presentation hint. Asking to regenerate or rewrite these visit questions is also a refinement of that template. A plain question asking for an answer, an unrelated rewrite of ordinary chat, or a request to see a saved result remains ordinary.';
 
@@ -35,7 +32,6 @@ function parse(
   response: LanguageModelResponse,
   eligibleIntents: readonly ConversationTemplateProposal[],
   activeWeeks?: 2 | 4 | 8,
-  deterministicUrgent = false,
 ): ConversationTemplateProposal | undefined {
   const [call] = response.toolCalls;
   if (
@@ -51,13 +47,12 @@ function parse(
   const urgency =
     rawUrgency === undefined ? undefined : urgencies.find((candidate) => candidate === rawUrgency);
   if (rawUrgency !== undefined && !urgency) return;
-  // Fail closed when the deterministic floor flagged urgent wording and the
-  // router omitted urgency or classified it as urgent.
-  if (deterministicUrgent && !urgency) return;
   const allowedKeys = Object.keys(call.arguments)
     .filter((key) => key !== 'urgency')
     .sort()
     .join(',');
+  // Layer 2 is monotone add-only: any urgent classification overrides any
+  // template intent to ordinary so templates never run on urgent context.
   if (urgency === 'urgent') {
     return allowedKeys === 'intent' ||
       (matched.startsWith('health-pattern:') && allowedKeys === 'intent,weeks')
@@ -85,8 +80,6 @@ export async function generateConversationTemplateProposal(input: {
   /** Already admitted canonical IDs from this live route; never raw data or arbitrary proposal targets. */
   healthPatternPlanIds?: readonly string[];
   healthPatternWeeks?: 2 | 4 | 8;
-  /** True when the deterministic high-recall floor flagged potential urgent wording. */
-  deterministicUrgent?: boolean;
 }) {
   const patternChoices: HealthPatternProposal[] = [];
   const ownedIds = input.healthPatternPlanIds;
@@ -117,7 +110,6 @@ export async function generateConversationTemplateProposal(input: {
           role: 'system',
           content:
             guidance +
-            (input.deterministicUrgent ? deterministicUrgentGuidance : '') +
             (input.priorTemplate === 'visit-questions' ? visitFollowupGuidance : '') +
             patternGuidance,
         },
@@ -136,7 +128,7 @@ export async function generateConversationTemplateProposal(input: {
                 weeks: { type: 'string', enum: ['current', '2', '4', '8'] },
               }),
             },
-            required: input.deterministicUrgent ? ['intent', 'urgency'] : ['intent'],
+            required: ['intent'],
             additionalProperties: false,
           },
         },
@@ -148,10 +140,5 @@ export async function generateConversationTemplateProposal(input: {
     input.signal,
   );
   if (value.status === 'response' && !input.signal.aborted)
-    return parse(
-      value.response,
-      eligibleIntents,
-      input.healthPatternWeeks,
-      input.deterministicUrgent === true,
-    );
+    return parse(value.response, eligibleIntents, input.healthPatternWeeks);
 }

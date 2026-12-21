@@ -1,25 +1,13 @@
-import type { ConversationTemplateUrgency } from '@orot/agent-runtime';
 import { matchesUrgentWording } from './urgentRequestPattern';
 
 /**
- * Shared two-tier urgency gate for template routing across every provider.
- *
- * Layer 1 (`matchesUrgentWording`) is a deterministic high-recall floor with
- * no context exceptions. When called without a router classification (or when
- * the router is unavailable, fails, times out, or omits urgency), the gate
- * fails closed using the deterministic floor.
- *
- * Layer 2 (the existing router model's `urgency` classification) decides
- * context: informational questions, past-record references, everyday idioms,
- * and non-emergency numbers such as a heart rate of 119. A router `urgent`
- * classification always blocks templates, even if the deterministic floor did
- * not match.
+ * Layer-1 deterministic safety gate for template routing, shared with
+ * `validateInitialConversationResponse`. Any request matched here stops before
+ * model selection, router execution, or consent prompts (`0` router calls) and
+ * stays on the ordinary and urgent answer path. Context-dependent non-urgent
+ * inputs pass to Layer 2 (`generateConversationTemplateProposal`), which can
+ * only add urgent blocks (`FinalBlock = Layer1 || Layer2UrgentOrInvalid`).
  */
-export function blocksTemplateForUrgency(
-  request: string,
-  urgency?: ConversationTemplateUrgency,
-): boolean {
-  if (urgency === 'urgent') return true;
-  if (urgency === 'not-urgent') return false;
+export function blocksTemplateForUrgency(request: string): boolean {
   return matchesUrgentWording(request);
 }

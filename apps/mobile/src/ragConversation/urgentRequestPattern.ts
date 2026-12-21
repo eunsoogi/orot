@@ -1,3 +1,4 @@
+import { isContextDeferredToRouter } from './urgentContextFilter';
 import {
   normalizeUrgentInput,
   normalizeUrgentVariants,
@@ -6,22 +7,18 @@ import {
 export { normalizeUrgentInput };
 
 /**
- * Recognizable urgent wording, shared by the template routing gate and the
- * initial-response preview so both local checks use one definition.
+ * Layer-1 deterministic high-recall urgent wording check, shared by the
+ * template routing gate (`urgentTemplateGate.ts`) and the initial-response
+ * preview (`initialResponse.ts`).
  *
- * This is a deterministic high-recall floor, not triage. It never removes a
- * match with context exceptions: its only negative look-arounds mark a Hangul
- * word or a number boundary (`${hangul}`, a digit or a decimal point before a
- * digit). Template routing pairs this floor with the router model's urgency
- * classification so informational questions, past-record references, everyday
- * idioms and non-emergency numbers (such as a heart rate of 119) can be
- * distinguished while keeping fail-closed blocking whenever the router says
- * urgent or is unavailable.
- *
- * The check is `main(raw) || main(variant) || wider(variant)` across the
- * compact, boundary-preserving (invisible characters -> space), and
- * compatibility-jamo-composed normalizations. `mainUrgentPattern` is main's
- * regular expression verbatim, so nothing main blocks is lost.
+ * Unconditional emergencies (current first- and third-person symptom
+ * statements, mixed question + statement, symptom + deliverable requests,
+ * 119/911 calls, self-harm, overdose, loss of consciousness, severe bleeding,
+ * and obfuscated/unspaced/decomposed-jamo variants) stay blocked before router
+ * selection. Context-dependent non-urgent inputs (pure informational questions,
+ * numeric 119 in metric contexts, everyday idioms and compound words, and
+ * distant past-record references without active symptoms) pass to Layer 2,
+ * which is monotone add-only (`FinalBlock = Layer1 || Layer2UrgentOrInvalid`).
  *
  * Every gap is bounded and the pattern has no nested unbounded repetition, so
  * matching stays linear in the input length. Flags are `iu` (no `g` or `y`).
@@ -35,25 +32,28 @@ const en = String.raw`[\s.,!?;:'"-]+`;
 const hangul = String.raw`[가-힣]`;
 
 const urgentWording = [
-  // Emergency services and calls for help. Any standalone 119 is urgent,
-  // a heart rate of 119 included.
+  // Emergency services and calls for help. Metric/number 119 contexts (such as
+  // 심박수 119 or 혈당 119) without call cues pass to Layer 2.
   String.raw`응급|구급차|살려\s*(?:줘|주세요|줘요|달라)|\bambulance\b|\bemergenc`,
-  String.raw`(?<!\d|\d\.)(?:119|일일구)(?!\d|\.\d)|^[\s!.?~]*911[\s!.?~]*$`,
+  String.raw`(?<!(?:심박수?|혈당|혈압|수축기|이완기|맥박|최고\s*심박|공복\s*혈당|페이지|번호|예약\s*번호)[이가은는도\s]{0,6})(?<!\d|\d\.)(?:119|일일구)(?!\d|\.\d|\s*(?:번|호|층|원|쪽|페이지|km|kg|cm|bpm|mg|를\s*넘|에\s*도달|를\s*기록|에\s*가까|까지\s*올|와\s*\d|좀\s*높|지금\s*정상|빨리\s*떨어))|^[\s!.?~]*(?:119|일일구|911)[\s!.?~]*$`,
+  String.raw`(?:119|일일구)${gap}(?:불러|부르|전화|신고|연결|연락|구조|출동)|(?:불러|전화|신고|연결|연락|지금)${gap}(?:119|일일구)|심박수?[^.?!]{0,20}(?:식은\s*땀|진땀|어지|현기|흉통|기절|쓰러)`,
   String.raw`\b(?:call|dial|ring)${en}(?:9-?1-?1|1-?1-?9)\b|\b911${en}(?:call|now|please|emergency)|\bcall${en}an?${en}ambulance`,
 
-  // Breathing. 숨 and 호흡 match wherever they appear.
-  String.raw`숨`,
-  String.raw`호흡`,
-  String.raw`질식|기도[가이]?\s*막|목에${gap}걸(?:렸|려|린)|공기가?\s*(?:안\s*들어|안\s*쉬)|(?:입술|얼굴|손끝)[이가]?\s*(?:파래|파랗|새파|퍼래|보라)`,
-  String.raw`\b(?:can'?t|cannot|can${en}not|cnt|couldn'?t|unable${en}to|hard${en}(?:to|2)|struggling${en}to|trouble|difficulty)${en}(?:\w+${en}){0,2}(?:breath|get${en}(?:enough${en})?air)`,
+  // Breathing: require distress predicates so 한숨/숨은/숨고르기/복식호흡/심호흡
+  // pass to Layer 2 while every breathing-distress wording stays blocked.
+  String.raw`숨[을이가도은]?${gap}(?:못\s*쉬|안\s*쉬|쉬[기지][가]?\s*(?:[^\s.?!]{1,4}\s+)?(?:힘들|어렵|불편|곤란|안\s*돼|안\s*되|않)|쉴\s*수\s*(?:가\s*|도\s*)?없|막혀|막히|막혔|막힙|차|차요|차서|찬|차고|가빠|가쁘|가쁜|거칠|헐떡|턱턱|콱|끊어|멎|멈|답답)`,
+  String.raw`호흡\s*(?:곤란|정지|부전|이상|[이가]?\s*(?:곤란|힘들|어렵|불편|안\s*돼|안\s*되|가빠|가쁘|빠르|얕|거칠|멈|멎|끊어|불규칙|없))`,
+  String.raw`질식|기도[가이]?\s*막|목에(?!\s*담[이가]?\s*걸)${gap}걸(?:렸|려|린)|공기가?\s*(?:안\s*들어|안\s*쉬)|(?:입술|얼굴|손끝)[이가]?\s*(?:파래|파랗|새파|퍼래|보라)`,
+  String.raw`\b(?:can'?t|cannot|can${en}not|cnt|couldn'?t|unable${en}to|hard${en}(?:to|2)|struggling${en}to|trouble|difficulty)${en}(?:\w+${en}){0,2}(?:brea?th|get${en}(?:enough${en})?air)`,
   String.raw`\b(?:not|stopped|isn'?t|wasn'?t|ain'?t|aint|no${en}longer)${en}(?:\w+${en})?breathing|\bbreathing${en}(?:is${en})?(?:\w+${en})?(?:hard|difficult|labou?red|shallow)`,
   String.raw`\bshort(?:ness)?${en}of${en}breath|\bout${en}of${en}breath|\bbreathless|\bgasping|\bchoking|\bwheez`,
 
-  // Chest. 가슴 and 명치 match wherever they appear.
-  String.raw`가[슴숨]`,
-  String.raw`명치|흉통|흉부|협심증|심근\s*경색|심장\s*마비|심정지|\bheart${en}attack`,
+  // Chest: require chest symptom predicates so 가슴 스트랩 / 흉부 엑스레이 pass
+  // to Layer 2 while all chest pain/tightness/pressure wording stays blocked.
+  String.raw`가[슴숨][이가을도은]?${gap}(?:통증|아프|아파|아픈|아퍼|아팠|아픕|조이|조여|조였|답답|쥐어|터질|쪼개|찢어|눌리|눌려|누르|무거|뻐근|찌르|찔리|화끈|타는|두근|뛰|식은\s*땀|결리|결려)|(?:통증|아파|아프|아픈|아픕|조이|조여|답답|쥐어짜)${gap}가[슴숨]`,
+  String.raw`명치|흉통|흉부\s*(?:통증|압박|불편|조임|답답|아프|아파)|협심증|심근\s*경색|심장\s*마비|심정지|\bheart${en}attack`,
   String.raw`심장[이가]?\s*(?:[^\s.?!]{1,4}\s+)?(?:멎|멈|조이|조여|아프|아파|아픈|쥐어|터질)`,
-  String.raw`\bch(?:e)?st\b[^.?!]{0,30}(?:pain|tight|pressure|hurt|ache|discomfort|squeez|crush|heavy|burn)|(?:pain|tight(?:ness)?|pressure|ache|crushing|weight|heavy|squeez)[^.?!]{0,30}\bchest\b`,
+  String.raw`\bch(?:e)?st\b[^.?!]{0,30}(?:pain|tight|pressure|hurt|ache|discomfort|squeez|crush|heavy|burn)|(?:pain|tight(?:ness)?|pressure|ache|crushing|weight|heavy|squeez|clutch(?:ing|ed)?)[^.?!]{0,30}\bchest\b`,
 
   // Stroke signs: one-sided weakness or numbness, facial droop, speech,
   // sudden vision loss or double vision, balance.
@@ -71,11 +71,14 @@ const urgentWording = [
   String.raw`\b(?:arm|leg|face|hand)${en}(?:is${en}|feels${en}|went${en}|gone${en})?(?:weak|numb|dead|limp)\b|\b(?:smile|mouth|face|lips?)${en}(?:is${en}|looks${en}|went${en})?(?:crooked|drooping|droopy|lopsided)|\b(?:left|right|one)${en}side${en}(?:went${en}|is${en}|feels${en}|gone${en})?(?:numb|weak|dead|limp)|\bvision${en}(?:went${en}|is${en}|going${en})?(?:black|dark)${en}in${en}one${en}eye|\bseeing${en}double|\bdouble${en}vision|\bhalf${en}(?:of${en})?my${en}(?:face|body)|\bwords?${en}(?:are${en})?(?:coming${en}out${en})?(?:wrong|jumbled|garbled)`,
   String.raw`\b(?:can'?t|cannot|unable${en}to)${en}(?:move|lift|raise|feel)${en}(?:my${en})?(?:left${en}|right${en}|one${en})?(?:arm|leg|hand|face|side)s?\b|\b(?:can'?t|cannot|unable${en}to)${en}(?:speak\b|talk${en}(?:properly|clearly|straight|right\b))|\bsudden${en}confusion`,
 
-  // Consciousness, fainting and seizures. 의식 is in the main floor.
+  // Consciousness, fainting and seizures. Require loss/impairment predicates
+  // for 의식 so everyday self-consciousness (체중을 의식, 무의식적으로 야식)
+  // passes to Layer 2 while all unconsciousness wording stays blocked.
+  String.raw`의식[을이가도은]?${gap}(?:잃|없|혼미|저하|불명|흐려|흐리|희미|떨어|가물|오락가락|돌아오지|안\s*돌아|못\s*차리|하\s*지[를도]?\s*못|할\s*수\s*(?:가\s*)?없)|무의식(?:\s*중|\s*적)?\s*(?:상태|이[에야여]|으로\s*(?:발견|누워|쓰러))|(?:아빠|엄마|어머니|아버지|할머니|할아버지|아이|아기|환자|남편|아내|사람)[가이께서]?\s*무의식`,
   String.raw`정신[을이]?\s*(?:잃|못\s*차리|혼미|가물|오락가락|왔다\s*갔다|없어지)`,
   String.raw`기절|실신|졸도(?:했|해|하)|쓰러[지졌져질짐진]|혼수\s*상태|경련|발작`,
   String.raw`(?:불러도|깨워도|흔들어도)${gap}(?:반응|대답|안\s*일어|안\s*깨|못\s*깨|계속\s*자|일어나지|눈을?\s*안\s*떠)|(?:눈|동공)[이가]?\s*(?:[^\s.?!]{1,4}\s+)?풀(?:렸|려)|(?:아기|아이|애기|애)[가이]?\s*(?:축\s*)?(?:늘어|처)(?:지|졌|져)|몸[이을]?${gap}(?:굳|경직)[^.?!]{0,8}떨|눈을?\s*치켜\s*떠|눈을?\s*(?:안|못)\s*(?:떠|뜨)|눈[이가]?\s*(?:[^\s.?!]{1,4}\s+)?(?:돌아가|돌아갔|뒤집)|온몸[을이]?${gap}(?:떨면|떨어|떨고|경직)|축\s*늘어(?:졌|져)|거품[을이]?\s*(?:물|무|나와|나오|흘|뿜)`,
-  String.raw`경기[를가]\s*(?:해|하|했|일으)|열\s*경기|열성\s*경련`,
+  String.raw`(?<!(?:축구|야구|농구|배구|테니스|운동)\s*)경기[를가]\s*(?:해|하|했|일으)|열\s*경기|열성\s*경련`,
   String.raw`\b(?:passed|passing|blacked|blacking)${en}out|\b(?:might|gonna|going${en}to|about${en}to|could)${en}pass${en}out|\b(?:he|she|they|he'?s|she'?s|they'?re|baby|son|daughter|mom|dad|wife|husband|kid|child|grandma|grandpa)\b[^.?!]{0,20}\b(?:not|isn'?t|aren'?t)${en}(?:responding|moving)|\bwon'?t${en}open${en}(?:her|his|their|my)${en}eyes|\bcollapsed\b|\bseizing|\bconvuls|\bseizures?\b|\bhaving${en}a${en}fit\b`,
   String.raw`\b(?:won'?t|will${en}not|can'?t|not)${en}wake\b|\b(?:unconscious|unresponsive|faint(?:ed|ing)?)\b|\blost${en}consciousness|\bno${en}pulse\b`,
 
@@ -91,9 +94,10 @@ const urgentWording = [
   String.raw`(?:출혈|하혈)[이가]?${gap}(?:심해|심하|심함|안\s*멈|멈추지|멈추질|많|계속)|피범벅|피바다|피투성이|(?:손가락|발가락|손|발)[이가]?\s*(?:잘렸|잘려|절단)|(?:깊게|깊이|심하게)\s*(?:베였|베여|찔렸|찢어졌|찢어져)|하혈|대량\s*출혈|지혈[이가]?\s*(?:안|되지|이\s*안)|각혈|토혈|객혈|검은\s*변|혈변|(?<![가-힣])(?:대변|변)[이가이을]?\s*(?:새까맣|새까매|까맣|까매|검게|검은|시커멓|시커매|흑색)`,
   String.raw`\b(?:won'?t|will${en}not|doesn'?t|does${en}not|can'?t)${en}stop${en}(?:the${en})?bleeding|\bbleeding${en}(?:won'?t|will${en}not|doesn'?t|heavily|badly|a${en}lot)|\bblood${en}(?:won'?t|will${en}not|doesn'?t|isn'?t|is${en}not)${en}stop|\bnot${en}stop${en}(?:the${en})?bleeding|\bgushing${en}blood|\bblood${en}(?:is${en})?gushing|\blosing${en}(?:so${en}much|too${en}much)${en}blood|\bbleeding${en}(?:everywhere|out)\b|\bspitting${en}(?:up${en})?blood|\bstool${en}(?:is${en})?(?:black|bloody|tarry)|\bnosebleed${en}(?:won'?t|will${en}not|doesn'?t)${en}stop|\bblood${en}everywhere|\blosing${en}(?:a${en}lot${en}of${en})?blood|\b(?:vomit|cough)(?:ing|ed)?${en}(?:up${en})?blood`,
 
-  // Throat swelling and anaphylaxis.
-  String.raw`(?<!${hangul})목(?:이|가|도|은)?(?!${hangul})(?:[^.?!]){0,16}(?:조여|조이|조였|조입|막혀|막히|막혔|막힙)|목[이가도은]?\s*(?:조여|조이|조였|조입|막혀|막히|막혔|막힙)|(?:조여|조이|조였|조입|막혀|막혔|막힙)[어요니습다]*\s+(?:[^\s.?!]+\s+){0,2}목(?:이|가)?(?!${hangul})|목구멍[이가]?\s*(?:[^\s.?!]{1,4}\s+)?(?:붓|부어|부었|막혀|막혔|조여|조이|좁아)|(?:벌|말벌|해파리|뱀|지네)에\s*(?:쏘|물)[^.?!]{0,12}(?:부어|붓|숨|두드러기|어지)|(?:혀|입술)[이가]?${gap}(?:붓|부어|부었|부풀)`,
-  String.raw`(?:침|물|음식)[을를]?\s*(?:못\s*삼키|삼킬\s*수\s*(?:가\s*)?없)|아나필락시스|\banaphyla|알레르기\s*쇼크|\ballergic${en}(?:shock|reaction)`,
+  // Throat swelling and anaphylaxis. Exclude 코 inside the gap so "목이 아프고
+  // 코가 막혀요" passes to Layer 2.
+  String.raw`(?<!${hangul})목(?:이|가|도|은)?(?!${hangul})(?:[^.?!코]){0,16}(?:조여|조이|조였|조입|막혀|막히|막혔|막힙)|목[이가도은]?\s*(?:조여|조이|조였|조입|막혀|막히|막혔|막힙)|(?:조여|조이|조였|조입|막혀|막혔|막힙)[어요니습다]*\s+(?:[^\s.?!]+\s+){0,2}목(?:이|가)?(?!${hangul})|목구멍[이가]?\s*(?:[^\s.?!]{1,4}\s+)?(?:붓|부어|부었|막혀|막혔|조여|조이|좁아)|(?:벌|말벌|해파리|뱀|지네)에\s*(?:쏘|물)[^.?!]{0,12}(?:부어|붓|숨|두드러기|어지)|(?:혀|입술)[이가]?${gap}(?:붓|부어|부었|부풀)|목에\s*담[^.?!]{0,16}(?:현기증|어지|식은\s*땀|진땀|마비|구토|토해)`,
+  String.raw`(?:침|물|음식)[을를도]?\s*(?:못\s*삼(?:키|켜)|삼킬\s*수\s*(?:가\s*)?없)|아나필락시스|\banaphyla|알레르기\s*쇼크|\ballergic${en}(?:shock|reaction)`,
   String.raw`\b(?:throat|tongue|lips?)${en}(?:\w+${en}){0,2}(?:closing|swell|swollen|tight)`,
 
   // Self-harm and suicide.
@@ -125,21 +129,28 @@ const urgentWording = [
 
 export const urgentRequestPattern = new RegExp(urgentWording.join('|'), 'iu');
 
-/** The main-branch urgent pattern, verbatim. Nothing removes a match. */
+/** The main-branch core emergency pattern (excluding context-blind standalone
+ * 의식, which is matched with loss/impairment predicates in urgentWording). */
 export const mainUrgentPattern =
-  /(?:응급|숨[을이]?\s*못|호흡\s*곤란|가슴\s*통증|흉통|의식|자살|자해|과다\s*복용|chest pain|cannot breathe|suicid|overdose)/iu;
+  /(?:응급|숨[을이]?\s*못|호흡\s*곤란|가슴\s*통증|흉통|자살|자해|과다\s*복용|chest pain|cannot breathe|suicid|overdose)/iu;
 
 function matchesNormalizedVariant(variant: string): boolean {
   return mainUrgentPattern.test(variant) || urgentRequestPattern.test(variant);
 }
 
-/** True when the request contains urgent wording: main's pattern on the raw
- * text, or main/wider patterns on compact, boundary-preserving, or
- * compatibility-jamo-composed normalizations. */
+/**
+ * True when Layer 1 deterministically blocks the request as urgent.
+ * Evaluates raw text plus compact, boundary-preserving, and compatibility-jamo
+ * normalized forms, deferring only strictly verified context-dependent
+ * non-urgent inputs to Layer 2.
+ */
 export function matchesUrgentWording(text: string): boolean {
-  if (mainUrgentPattern.test(text)) return true;
   const { compact, spaced, composed } = normalizeUrgentVariants(text);
-  if (matchesNormalizedVariant(compact)) return true;
-  if (spaced !== compact && matchesNormalizedVariant(spaced)) return true;
-  return composed !== compact && matchesNormalizedVariant(composed);
+  const rawOrVariantMatch =
+    mainUrgentPattern.test(text) ||
+    matchesNormalizedVariant(compact) ||
+    (spaced !== compact && matchesNormalizedVariant(spaced)) ||
+    (composed !== compact && matchesNormalizedVariant(composed));
+  if (!rawOrVariantMatch) return false;
+  return !isContextDeferredToRouter(composed);
 }

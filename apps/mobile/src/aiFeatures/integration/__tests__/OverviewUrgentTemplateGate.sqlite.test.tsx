@@ -34,7 +34,7 @@ import {
   installTypedVisitReviewedSave,
 } from '../testSupport/typedVisitReviewedSave';
 import {
-  contextualNonUrgentVisitRequests,
+  overviewLayer2VisitCases,
   overviewUrgentVisitRequests as urgent,
   routedVisitRequests,
 } from '../testSupport/urgentTemplateKindRequests';
@@ -56,7 +56,10 @@ async function mountForcedVisitRoute(
   adapter:
     | (typeof conversationTemplateAdapters)[number]
     | (typeof urgentApiTemplateAdapters)[number],
-  routerChoice: RouterChoice = () => 'visit-questions',
+  routerChoice: RouterChoice = () => ({
+    intent: 'visit-questions',
+    urgency: 'not-urgent',
+  }),
 ) {
   jest.clearAllMocks();
   const transport =
@@ -190,18 +193,14 @@ test.each(
     await submit(request);
     await waitFor(() => expect(ragRunner).toHaveBeenCalledTimes(1));
     expect(ragRunner.mock.calls[0]![0].question).toBe(request);
+    expect(transport.proposals).toEqual([]);
     if ('assertOrdinarySelection' in transport) {
-      expect(transport.proposals).toEqual([]);
       transport.assertOrdinarySelection(
         ragRunner.mock.calls[0]![0].workflow.execution,
         request,
         consent.authorize.mock.calls,
       );
-    } else {
-      // Native adapters consult the shared two-tier router and fail closed
-      // when urgency is omitted or urgent.
-      expect(transport.proposals).toEqual([request]);
-    }
+    } else expect(consent.authorize).not.toHaveBeenCalled();
     expect(generate).not.toHaveBeenCalled();
     expect(screen.queryByTestId('inline-visit-review')).toBeNull();
     expect(defaultVisitQuestionRouteOperations.save).not.toHaveBeenCalled();
@@ -213,30 +212,32 @@ test.each(
 });
 
 test.each(
-  conversationTemplateAdapters.flatMap(adapter => [
-    ...routedVisitRequests.map(request => [adapter, request, false] as const),
-    ...contextualNonUrgentVisitRequests.map(
-      request => [adapter, request, true] as const,
-    ),
-  ]),
+  conversationTemplateAdapters.flatMap(adapter =>
+    overviewLayer2VisitCases.map(entry => [adapter, ...entry] as const),
+  ),
 )(
-  '%s routes non-urgent wording (contextual=%s): %s',
-  async (adapter, request, contextual) => {
+  '%s handles Layer-2 deferred request (urgency=%s, allow=%s): %s',
+  async (adapter, request, urgency, allow) => {
     const { feature, transport, ragRunner, generate } =
-      await mountForcedVisitRoute(adapter, () =>
-        contextual
-          ? { intent: 'visit-questions', urgency: 'not-urgent' }
-          : 'visit-questions',
-      );
+      await mountForcedVisitRoute(adapter, () => ({
+        intent: 'visit-questions',
+        urgency: urgency as 'urgent' | 'not-urgent',
+      }));
     try {
       await feature.mount();
       await submit(request);
-      expect(await screen.findByTestId('inline-visit-review')).toBeVisible();
-      expect(screen.getAllByTestId('inline-visit-review')).toHaveLength(1);
+      if (allow) {
+        expect(await screen.findByTestId('inline-visit-review')).toBeVisible();
+        expect(screen.getAllByTestId('inline-visit-review')).toHaveLength(1);
+        expect(generate).toHaveBeenCalledTimes(1);
+        expect(generate.mock.calls[0]![0].request).toBe(request);
+        expect(ragRunner).not.toHaveBeenCalled();
+      } else {
+        await waitFor(() => expect(ragRunner).toHaveBeenCalledTimes(1));
+        expect(generate).not.toHaveBeenCalled();
+        expect(screen.queryByTestId('inline-visit-review')).toBeNull();
+      }
       expect(transport.proposals).toEqual([request]);
-      expect(generate).toHaveBeenCalledTimes(1);
-      expect(generate.mock.calls[0]![0].request).toBe(request);
-      expect(ragRunner).not.toHaveBeenCalled();
     } finally {
       await feature.close();
       jest.restoreAllMocks();

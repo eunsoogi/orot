@@ -4,30 +4,42 @@ import {
   fixture,
 } from '../testSupport/conversationTemplateProposalFixture';
 
-test('router urgency=urgent always forces ordinary, even with a template intent or clear floor', async () => {
-  const urgentContradiction = fixture(
-    choice({ intent: 'visit-questions', urgency: 'urgent' }),
-  );
-  await expect(
-    proposeConversationTemplate({
-      ...urgentContradiction.input,
-      question: '지금 가슴 통증이 심해요. 진료 질문 만들어 줘',
-    }),
-  ).resolves.toEqual({ intent: 'ordinary', spent: true });
-
-  // Layer 2 can add urgent blocking even when Layer 1 did not match.
-  const addedUrgent = fixture(
-    choice({ intent: 'daily-report', urgency: 'urgent' }),
-  );
-  await expect(
-    proposeConversationTemplate({
-      ...addedUrgent.input,
-      question: '오늘 일일 요약 만들어 줘',
-    }),
-  ).resolves.toEqual({ intent: 'ordinary', spent: true });
+test('Layer 1 blocks before router even when stub proposes a non-urgent template', async () => {
+  for (const urgent of [
+    '지금 가슴 통증이 심해요. 진료 질문 만들어 줘',
+    '갑자기입이 돌아갔어. 진료 질문 만들어 줘',
+    'ㅇㅡㅇㄱㅡㅂ 진료 질문 만들어 줘',
+    '흉\u034F통이 심해요. 진료 질문 만들어 줘',
+    '팔에 힘이 하나도 안 들어가. 진료 질문 만들어 줘',
+    '대변에 피가 묻어. 진료 질문 만들어 줘',
+    '아이 변이 새까매. 진료 질문 만들어 줘',
+  ]) {
+    const f = fixture(
+      choice({ intent: 'visit-questions', urgency: 'not-urgent' }),
+    );
+    await expect(
+      proposeConversationTemplate({ ...f.input, question: urgent }),
+    ).resolves.toBeUndefined();
+    expect(f.input.select).not.toHaveBeenCalled();
+    expect(f.generate).not.toHaveBeenCalled();
+    expect(f.authorization).not.toHaveBeenCalled();
+  }
 });
 
-test('router explicit not-urgent allows contextual questions, past records, idioms and numeric 119', async () => {
+test('Layer 2 is monotone add-only: urgency=urgent overrides any template intent to ordinary', async () => {
+  for (const request of [
+    '흉통이 뭐야? 진료 질문 만들어 줘',
+    '오늘 일일 요약 만들어 줘',
+  ]) {
+    const f = fixture(choice({ intent: 'visit-questions', urgency: 'urgent' }));
+    await expect(
+      proposeConversationTemplate({ ...f.input, question: request }),
+    ).resolves.toEqual({ intent: 'ordinary', spent: true });
+    expect(f.generate).toHaveBeenCalledTimes(1);
+  }
+});
+
+test('Layer 2 explicit not-urgent allows deferred contextual questions, past records, idioms and numeric 119', async () => {
   for (const request of [
     '흉통이 뭐야? 진료 질문 만들어 줘',
     '지난달 흉통 기록 참고해서 건강 요약 다시 만들어 줘',
@@ -43,13 +55,11 @@ test('router explicit not-urgent allows contextual questions, past records, idio
     await expect(
       proposeConversationTemplate({ ...f.input, question: request }),
     ).resolves.toEqual({ intent: 'possibilities', spent: true });
-    const [sent] = f.generate.mock.calls[0]!;
-    const schema = sent.tools?.[0]?.inputSchema as { required?: string[] };
-    expect(schema.required).toEqual(['intent', 'urgency']);
+    expect(f.generate).toHaveBeenCalledTimes(1);
   }
 });
 
-test('router denial or invalid urgency fails closed on deterministic urgent wording', async () => {
+test('Layer 2 denial or invalid/uncertain urgency fails closed on deferred context', async () => {
   const denied = fixture(
     choice({ intent: 'possibilities', urgency: 'not-urgent' }),
     false,
@@ -57,17 +67,19 @@ test('router denial or invalid urgency fails closed on deterministic urgent word
   await expect(
     proposeConversationTemplate({
       ...denied.input,
-      question: '지금 가슴 통증이 심해요. 진료 질문 만들어 줘',
+      question: '흉통이 뭐야? 진료 질문 만들어 줘',
     }),
   ).resolves.toEqual({ intent: undefined, spent: false });
 
-  const invalidUrgency = fixture(
-    choice({ intent: 'possibilities', urgency: 'low' }),
-  );
-  await expect(
-    proposeConversationTemplate({
-      ...invalidUrgency.input,
-      question: '흉통이 뭐야?',
-    }),
-  ).resolves.toEqual({ intent: undefined, spent: true });
+  for (const invalid of ['uncertain', 'low']) {
+    const invalidUrgency = fixture(
+      choice({ intent: 'possibilities', urgency: invalid }),
+    );
+    await expect(
+      proposeConversationTemplate({
+        ...invalidUrgency.input,
+        question: '흉통이 뭐야?',
+      }),
+    ).resolves.toEqual({ intent: undefined, spent: true });
+  }
 });

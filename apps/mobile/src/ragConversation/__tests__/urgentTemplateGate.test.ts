@@ -6,22 +6,23 @@ import {
   urgentReportQuestionRequests,
   urgentVariantRequests,
   urgentMissedRequests,
-  urgentPastContextRequests,
   urgentRecordWordingRequests,
 } from '../../aiFeatures/integration/testSupport/urgentTemplateRequests';
 import {
+  deferredContextRequests,
   nonUrgentRequests,
   urgentFloorRequests,
 } from '../../aiFeatures/integration/testSupport/urgentTemplateKindRequests';
+import { validateInitialConversationResponse } from '../initialResponse';
 import { blocksTemplateForUrgency } from '../urgentTemplateGate';
 import { composeCompatibilityJamo } from '../urgentTextNormalize';
 
-/** Without a router urgency classification, the deterministic high-recall floor
- * fails closed on every recognized urgent wording, including recall additions. */
+/** Layer 1 deterministically blocks every true emergency, mixed question+statement,
+ * current-symptom deliverable request, 119/911 call, high-lethality crisis wording,
+ * and obfuscated/unspaced/decomposed-jamo variant before router selection. */
 test.each([
   ...urgentCurrentRequests,
   ...urgentRecordWordingRequests,
-  ...urgentPastContextRequests,
   ...urgentMissedRequests,
   ...urgentVariantRequests,
   ...urgentObfuscatedRequests,
@@ -29,38 +30,28 @@ test.each([
   ...urgentCallRequests,
   ...urgentFloorRequests,
   'I have chest pain now, regenerate my summary',
-])('deterministic floor blocks: %s', request => {
+])('Layer 1 blocks true emergency: %s', request => {
   expect(blocksTemplateForUrgency(request)).toBe(true);
+  expect(
+    validateInitialConversationResponse('말씀하신 흐름을 살펴볼게요.', request),
+  ).toBeUndefined();
 });
 
+/** Context-dependent non-urgent inputs (informational questions, distant
+ * past-record references, everyday idioms/compound words, metric 119) and plain
+ * non-urgent requests pass Layer 1 to Layer 2, matching the preview guard. */
 test.each([
   '작년 두통 기록 참고해서 건강 요약 다시 만들어 줘',
   '진료 질문 다시 만들어 줘',
   'Make my health summary again',
   ...nonUrgentWordingRequests,
   ...nonUrgentRequests,
-])('deterministic floor allows: %s', request => {
+  ...deferredContextRequests,
+])('Layer 1 allows non-urgent or deferred context to Layer 2: %s', request => {
   expect(blocksTemplateForUrgency(request)).toBe(false);
-});
-
-test('two-tier urgency gate combines deterministic floor with router urgency fail-closed', () => {
-  // Router urgent classification blocks even when deterministic floor did not match.
-  expect(blocksTemplateForUrgency('진료 질문 다시 만들어 줘', 'urgent')).toBe(
-    true,
-  );
-  // Router explicit not-urgent classification allows informational/idiom/numeric context.
-  for (const contextual of [
-    '흉통이 뭐야?',
-    '지난달 흉통 기록 참고해서 건강 요약 다시 만들어 줘',
-    '한숨도 못 잤어요. 일일 요약 만들어 줘',
-    '심박수 119를 넘었어요. 일일 요약 다시 만들어 줘',
-    'emergency fund savings',
-    'show stroke volume chart',
-  ]) {
-    expect(blocksTemplateForUrgency(contextual)).toBe(true);
-    expect(blocksTemplateForUrgency(contextual, 'urgent')).toBe(true);
-    expect(blocksTemplateForUrgency(contextual, 'not-urgent')).toBe(false);
-  }
+  expect(
+    validateInitialConversationResponse('말씀하신 흐름을 살펴볼게요.', request),
+  ).toBe('말씀하신 흐름을 살펴볼게요.');
 });
 
 test('composeCompatibilityJamo composes Hangul syllables and preserves standalone jamo', () => {
@@ -69,4 +60,15 @@ test('composeCompatibilityJamo composes Hangul syllables and preserves standalon
     '숨을 못 쉬겠어',
   );
   expect(composeCompatibilityJamo('ㅋㅋㅋ ㅠㅠ')).toBe('ㅋㅋㅋ ㅠㅠ');
+});
+
+test('stays linear in input length up to 200,000 characters', () => {
+  const longText = '커피 한 잔 마시고 산책했어요. '.repeat(12_000);
+  expect(longText.length).toBeGreaterThanOrEqual(200_000);
+  const start = Date.now();
+  expect(blocksTemplateForUrgency(longText)).toBe(false);
+  expect(blocksTemplateForUrgency(`${longText} 지금 숨을 못 쉬겠어요`)).toBe(
+    true,
+  );
+  expect(Date.now() - start).toBeLessThan(2_000);
 });
