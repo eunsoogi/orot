@@ -27,6 +27,7 @@ module.exports = {
         'orot-design/no-raw-color-literals': 'error',
         'orot-design/no-low-contrast-text-color': 'error',
         'orot-design/no-raw-rn-text': 'error',
+        'orot-design/no-raw-rn-text-input': 'error',
         'orot-design/no-dynamic-type-clamping': 'error',
         'orot-design/no-raw-rn-button': 'error',
         'orot-design/require-pressable-accessibility-role': 'error',
@@ -66,6 +67,15 @@ module.exports = {
         'src/layout/AppButtonListContent.tsx',
       ],
       rules: { 'orot-design/no-raw-rn-text': 'off' },
+    },
+    {
+      // Shared pill input owns the raw TextInput; focus helpers only inspect TextInput.State.
+      files: [
+        'src/layout/PillTextInput.tsx',
+        'src/navigation/useDockedKeyboardPadding.ts',
+        'src/ragConversation/conversationComposerFocusReturn.ts',
+      ],
+      rules: { 'orot-design/no-raw-rn-text-input': 'off' },
     },
     {
       // Legacy: NextVisitQuestionsTheme injects its own string colors (DESIGN.md).

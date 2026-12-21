@@ -124,7 +124,7 @@ function contrast(a: string, b: string) {
 }
 
 test.each(['light', 'dark'] as const)(
-  '%s palette preserves focused text and indicator contrast',
+  '%s palette preserves focused, body, and placeholder text contrast',
   scheme => {
     const colors = appColorPalettes[scheme];
     expect(contrast(colors.text, colors.primarySoft)).toBeGreaterThanOrEqual(
@@ -133,6 +133,11 @@ test.each(['light', 'dark'] as const)(
     expect(
       contrast(colors.primaryText, colors.primarySoft),
     ).toBeGreaterThanOrEqual(3);
+    for (const fg of [colors.text, colors.secondary]) {
+      for (const bg of [colors.surface, colors.background]) {
+        expect(contrast(fg, bg)).toBeGreaterThanOrEqual(4.5);
+      }
+    }
   },
 );
 
