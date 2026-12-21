@@ -160,9 +160,9 @@ final class SelectedEncounterPageModule: RCTEventEmitter {
         _ token: String, resolver resolve: @escaping RCTPromiseResolveBlock, rejecter _: RCTPromiseRejectBlock,
     ) {
         Task { @MainActor in
-            let terminal = await session?.complete(token)
+            let terminal = await session?.completeTurn(token)
             #if OROT_TESTS && targetEnvironment(simulator)
-                SelectedEncounterDeviceFixture.observeCompletion(terminal)
+                SelectedEncounterDeviceFixture.observeCompletion(terminal as? String)
             #endif
             resolve(terminal)
         }

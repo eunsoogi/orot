@@ -23,7 +23,8 @@ struct SelectedEncounterPageClaim: Equatable, Sendable {
               let model = Self.string(entry["model"]),
               let raw = entry["revisions"] as? [NSDictionary], (1 ... 8).contains(raw.count),
               let wire = entry["wire"] as? [String: String],
-              Set(wire.keys) == ["instruction", "transcript", "citations", "schema"],
+              Set(wire.keys).isSubset(of: ["instruction", "transcript", "citations", "schema", "tools", "policy", "continuation"]),
+              wire.values.reduce(0, { $0 + $1.utf8.count }) <= 2_000_000,
               let instruction = Self.string(wire["instruction"], maximum: 2_000_000),
               let transcript = Self.string(wire["transcript"], maximum: 2_000_000),
               let citations = Self.string(wire["citations"], maximum: 2_000_000),
@@ -46,7 +47,9 @@ struct SelectedEncounterPageClaim: Equatable, Sendable {
         self.account = account
         self.model = model
         self.revisions = revisions
-        roles = .init(instruction: instruction, transcript: transcript, citations: citations, schema: schema)
+        roles = .init(instruction: instruction, transcript: transcript, citations: citations, schema: schema,
+                      tools: wire["tools"].map { Data($0.utf8) }, policy: wire["policy"].map { Data($0.utf8) },
+                      continuation: wire["continuation"].map { Data($0.utf8) })
     }
 
     func matches(_ binding: Binding) -> Bool {
@@ -84,6 +87,8 @@ final class SelectedEncounterPageSession {
         var completing = false
     }
 
+    private typealias Binding = ProtectedPlanPageOwner.Binding
+    private var pending: [Data: (Binding, ChatGPTResponsesFunctionCall, String)] = [:]
     private let issue: Issue
     private let protection: () -> String?
     private let client: ChatGPTOAuthClient
@@ -104,12 +109,15 @@ final class SelectedEncounterPageSession {
     }
 
     func prepare(_ claim: SelectedEncounterPageClaim) async -> String? {
-        guard !retired, protection() != nil, attempts.claim(claim.operation) else { return nil }
+        guard !retired, protection() != nil else { return nil }
+        let prior = claim.roles.continuation == nil ? nil : pending.removeValue(forKey: claim.operation)
+        guard claim.roles.continuation == nil ? attempts.claim(claim.operation) : prior != nil else { return nil }
         let token = UUID().uuidString
         let slot = Slot()
         slots[token] = slot
         guard let permit = await issue(claim), slots[token] === slot,
-              claim.matches(permit.binding)
+              claim.matches(permit.binding),
+              prior.map({ $0.0.samePage(permit.binding) }) ?? true
         else {
             retire(token)
             return nil
@@ -117,7 +125,7 @@ final class SelectedEncounterPageSession {
         let owner = ProtectedPlanPageOwner(permit: permit, protection: protection)
         slot.owner = owner
         do {
-            slot.prepared = try await owner.prepare(client: client)
+            slot.prepared = try await owner.prepare(client: client, call: prior?.1)
             guard slots[token] === slot else { return nil }
             return token
         } catch {
@@ -134,24 +142,54 @@ final class SelectedEncounterPageSession {
     }
 
     func complete(_ token: String) async -> String? {
+        await completeTurn(token) as? String
+    }
+
+    func completeTurn(_ token: String) async -> Any? {
         guard let slot = slots[token], !slot.completing,
               let owner = slot.owner, let ticket = slot.prepared
         else { return nil }
         slot.completing = true
-        defer { retire(token) }
-        guard let text = try? await owner.completedText(ticket), slots[token] === slot else { return nil }
-        return text
+        defer { releaseSlot(token) }
+        guard let result = try? await owner.completed(ticket), slots[token] === slot else { return nil }
+        guard let call = result.toolCalls.first else { return result.text }
+        guard result.toolCalls.count == 1, !call.id.isEmpty,
+              let arguments = try? JSONSerialization.jsonObject(with: Data(call.argumentsJSON.utf8)) as? [String: Any]
+        else { return nil }
+        if call.name == "local-saved-recording-transcript" {
+            pending[ticket.binding.operation] = (ticket.binding, call, token)
+        }
+        return ["id": call.id, "name": call.name, "arguments": arguments] as [String: Any]
     }
 
     func retire(_ token: String) {
+        if let entry = pending.first(where: { $0.value.2 == token }) {
+            pending.removeValue(forKey: entry.key)
+        }
+        releaseSlot(token)
+    }
+
+    private func releaseSlot(_ token: String) {
         guard let slot = slots.removeValue(forKey: token) else { return }
         slot.owner?.retire()
     }
 
     func invalidate() {
         retired = true
+        pending.removeAll()
         for token in Array(slots.keys) {
             retire(token)
         }
+    }
+}
+
+private extension ProtectedPlanPageOwner.Binding {
+    func samePage(_ other: Self) -> Bool {
+        var lhs = roles, rhs = other.roles
+        lhs.continuation = nil
+        rhs.continuation = nil
+        return lhs == rhs && operation == other.operation && source == other.source && recordingRevision == other.recordingRevision &&
+            revisions == other.revisions && account == other.account && subject == other.subject && model == other.model &&
+            credentialEpoch == other.credentialEpoch && consentEpoch == other.consentEpoch && protection == other.protection
     }
 }

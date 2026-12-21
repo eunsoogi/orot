@@ -16,7 +16,12 @@ import {
  */
 export interface ConversationToolRequest {
   readonly feature:
-    'conversation' | 'voice-call' | 'disease-possibility' | 'health-pattern';
+    | 'conversation'
+    | 'voice-call'
+    | 'disease-possibility'
+    | 'health-pattern'
+    | 'recording-candidates'
+    | 'recording-recap';
   /** What the selected model can do. */
   readonly model: {
     readonly toolCalling: boolean;

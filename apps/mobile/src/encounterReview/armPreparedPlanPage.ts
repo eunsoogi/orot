@@ -48,9 +48,11 @@ export async function armPreparedPlanPage(
     const terminal = await call.terminal;
     if (
       !terminal ||
-      Object.keys(terminal).length !== 1 ||
+      Object.keys(terminal).length !== (terminal.call ? 2 : 1) ||
       typeof terminal.text !== 'string' ||
-      !terminal.text.trim() ||
+      (terminal.call
+        ? terminal.text !== '' || !terminal.call.id || !terminal.call.name
+        : !terminal.text.trim()) ||
       signal.aborted ||
       !current()
     ) {
