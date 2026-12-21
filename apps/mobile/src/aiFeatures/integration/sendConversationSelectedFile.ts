@@ -3,31 +3,17 @@ import { directFilePort } from '../../providers/directFilePort';
 import type { SelectedApiDocument } from '../../providers/apiKey/apiKeyProviderTypes';
 import { evaluateConversationFileTransfer } from '../../ragConversation/conversationFileTransferPolicy';
 import type { SelectedAiResolution } from './provider';
+import {
+  mediaToolAnswer,
+  sendMediaTurn,
+} from './conversationMediaTurnDispatch';
+import type { ConversationMediaTools } from './conversationMediaToolSource';
 
 type FileSelection = Extract<SelectedAiResolution, { status: 'ready' }>;
 
-export type ConversationSelectedFileDecision = Readonly<{
-  providerName: string;
-  modelName: string;
-  recipient: string;
-  mediaType: 'application/pdf' | 'text/plain';
-  byteCount: number;
-  includesPrompt: boolean;
-  transfer: 'document';
-}>;
+import type * as Types from './conversationSelectedFileTypes';
 
-export type ConversationSelectedFileOutcome =
-  | { readonly status: 'answer'; readonly text: string }
-  | {
-      readonly status:
-        | 'unsupported_model'
-        | 'unsupported_format'
-        | 'size_exceeded'
-        | 'refused'
-        | 'route_changed'
-        | 'cancelled'
-        | 'unavailable';
-    };
+export type * from './conversationSelectedFileTypes';
 
 /**
  * Dispatches one explicitly selected, locally validated PDF or UTF-8 TXT file through
@@ -50,10 +36,16 @@ export function createConversationSelectedFileSend(input: {
   readonly readVerifiedOriginal: () => Promise<SelectedApiDocument | null>;
   readonly subscribeInvalidation: (listener: () => void) => () => void;
   readonly confirm: (
-    decision: ConversationSelectedFileDecision,
+    decision: Types.ConversationSelectedFileDecision,
     signal: AbortSignal,
   ) => Promise<boolean>;
-}): () => Promise<ConversationSelectedFileOutcome> {
+  /** The typed turn's tools for this exact selection. Used only when the
+   * selected file port can continue a turn without sending the file again. */
+  readonly tools?: (
+    signal: AbortSignal,
+    toolTurns: boolean,
+  ) => Promise<ConversationMediaTools | null>;
+}): () => Promise<Types.ConversationSelectedFileOutcome> {
   const {
     selected,
     fileExtension,
@@ -145,7 +137,7 @@ export function createConversationSelectedFileSend(input: {
     };
     // Once consumption starts the original is gone, so a moved route is unavailable.
     let reading = false;
-    const stopped = (): ConversationSelectedFileOutcome => ({
+    const stopped = (): Types.ConversationSelectedFileOutcome => ({
       status: !routeLost()
         ? 'cancelled'
         : reading
@@ -178,7 +170,7 @@ export function createConversationSelectedFileSend(input: {
       if (!port || prompt.length > 4000) return { status: 'unavailable' };
       unsubscribe = subscribeInvalidation(stop);
       if (!current()) return { status: 'cancelled' };
-      const decision: ConversationSelectedFileDecision = Object.freeze({
+      const decision: Types.ConversationSelectedFileDecision = Object.freeze({
         providerName: provider.displayName,
         modelName: selected.option.displayName,
         recipient,
@@ -205,6 +197,10 @@ export function createConversationSelectedFileSend(input: {
       if (!current()) return stopped();
       if (!approved) return { status: 'refused' };
       if (!routeOwned()) return { status: 'route_changed' };
+      // Tools come before the one-time read; a port without tool turns gets none.
+      const media = await input.tools?.(signal, Boolean(port.toolTurns));
+      if (!current()) return stopped();
+      if (!routeOwned()) return { status: 'route_changed' };
       reading = true;
       const document = await readVerifiedOriginal();
       if (!current()) return stopped();
@@ -228,14 +224,15 @@ export function createConversationSelectedFileSend(input: {
         ),
       });
       if (!finalCheck.allowed || !document) return { status: 'unavailable' };
-      const text = await port.send({
+      // The document travels once; later rounds carry only tool results.
+      const reply = await sendMediaTurn(port, media, {
         document,
         text: prompt,
         signal,
         isCurrent: () => current() && routeOwned(),
       });
       if (!current()) return stopped();
-      return text ? { status: 'answer', text } : { status: 'unavailable' };
+      return reply.status === 'answer' ? mediaToolAnswer(reply) : reply;
     } catch {
       return current() ? { status: 'unavailable' } : stopped();
     } finally {

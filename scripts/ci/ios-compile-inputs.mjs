@@ -3,6 +3,8 @@ import { basename, dirname, extname, join, normalize } from 'node:path';
 
 const PROJECT_FILE = 'apps/mobile/ios/OrotMobile.xcodeproj/project.pbxproj';
 const MOBILE_PACKAGE = 'apps/mobile/package.json';
+const LOCAL_SWIFT_PACKAGE_BLOCK =
+  /isa = XCLocalSwiftPackageReference;\s*relativePath = (?:"([^"]+)"|([^;\s]+));/g;
 
 // Dependency, Pods and toolchain manifests change what pnpm, CocoaPods or SwiftPM hand to Xcode,
 // so they count wherever they live (workspace packages, vendored packages and the mobile app).
@@ -57,34 +59,73 @@ export function scriptPhaseInputs(projectText) {
   return inputs;
 }
 
-/** React Native Codegen parses these specs during `pod install` and compiles the generated code. */
-export function codegenSpecs(root, packageText) {
+/** Sources directories of local Swift packages linked into the app Xcode project. */
+export function localSwiftPackageSourcePrefixes(projectText) {
+  const projectDir = dirname(dirname(PROJECT_FILE));
+  const prefixes = new Set();
+  for (const match of projectText.matchAll(LOCAL_SWIFT_PACKAGE_BLOCK)) {
+    const relative = match[1] ?? match[2];
+    const resolved = toPosix(normalize(join(projectDir, relative)));
+    if (inside(resolved)) prefixes.add(resolved.replace(/\/+$/, '') + '/Sources/');
+  }
+  return [...prefixes].sort();
+}
+
+function codegenSpecsFromPaths(packageText, listSpecs) {
   const directory = JSON.parse(packageText).codegenConfig?.jsSrcsDir;
   if (typeof directory !== 'string' || !directory) return { directory: null, specs: [] };
   const base = toPosix(normalize(join(dirname(MOBILE_PACKAGE), directory)));
-  const specs = [];
-  const visit = (relative) => {
-    for (const entry of readdirSync(join(root, relative), { withFileTypes: true })) {
-      const path = relative + '/' + entry.name;
-      if (entry.isDirectory()) visit(path);
-      else if (CODEGEN_SPEC.test(entry.name) && !/\.test\./.test(entry.name)) specs.push(path);
-    }
-  };
-  visit(base);
-  return { directory: base + '/', specs };
+  return { directory: base + '/', specs: listSpecs(base) };
 }
 
-function resolveImport(root, from, specifier) {
+/** React Native Codegen parses these specs during `pod install` and compiles the generated code. */
+export function codegenSpecs(root, packageText) {
+  return codegenSpecsFromPaths(packageText, (base) => {
+    const specs = [];
+    const visit = (relative) => {
+      for (const entry of readdirSync(join(root, relative), { withFileTypes: true })) {
+        const path = relative + '/' + entry.name;
+        if (entry.isDirectory()) visit(path);
+        else if (CODEGEN_SPEC.test(entry.name) && !/\.test\./.test(entry.name)) specs.push(path);
+      }
+    };
+    visit(base);
+    return specs;
+  });
+}
+
+function resolveImportWith(exists, from, specifier) {
   const target = toPosix(normalize(join(dirname(from), specifier)));
   if (!inside(target)) return [];
   const found = RESOLVE_SUFFIXES.map((suffix) => target + suffix).find(
-    (path) => existsSync(join(root, path)) && extname(path),
+    (path) => exists(path) && extname(path),
   );
   // A deleted or renamed import target stays an input under the importer's spelling.
   return [found ?? target];
 }
 
 const SHELL_OR_NODE = new Set(['.sh', '.mjs', '.cjs', '.js']);
+
+function scriptPhaseClosureWith(io, entries) {
+  const inputs = new Set();
+  const executed = new Set();
+  const pending = [...entries].map((path) => [path, SHELL_OR_NODE.has(extname(path))]);
+  while (pending.length) {
+    const [path, runs] = pending.pop();
+    inputs.add(path);
+    if (!runs || executed.has(path)) continue;
+    executed.add(path);
+    if (!EXECUTABLE.has(extname(path)) || !io.exists(path)) continue;
+    const text = io.readFile(path);
+    for (const match of text.matchAll(RELATIVE_IMPORT))
+      for (const target of resolveImportWith(io.exists, path, match[1]))
+        pending.push([target, true]);
+    const shell = extname(path) === '.sh';
+    for (const match of text.matchAll(REPOSITORY_PATH))
+      pending.push([match[1], shell && SHELL_OR_NODE.has(extname(match[1]))]);
+  }
+  return inputs;
+}
 
 /**
  * Follow what script phases actually load. A file is either executed (a shell script, or a module
@@ -95,31 +136,44 @@ const SHELL_OR_NODE = new Set(['.sh', '.mjs', '.cjs', '.js']);
  * seen as data and later imported is still followed; every reached path is an input either way.
  */
 export function scriptPhaseClosure(root, entries) {
-  const inputs = new Set();
-  const executed = new Set();
-  const pending = [...entries].map((path) => [path, SHELL_OR_NODE.has(extname(path))]);
-  while (pending.length) {
-    const [path, runs] = pending.pop();
-    inputs.add(path);
-    if (!runs || executed.has(path)) continue;
-    executed.add(path);
-    if (!EXECUTABLE.has(extname(path)) || !existsSync(join(root, path))) continue;
-    const text = readFileSync(join(root, path), 'utf8');
-    for (const match of text.matchAll(RELATIVE_IMPORT))
-      for (const target of resolveImport(root, path, match[1])) pending.push([target, true]);
-    const shell = extname(path) === '.sh';
-    for (const match of text.matchAll(REPOSITORY_PATH))
-      pending.push([match[1], shell && SHELL_OR_NODE.has(extname(match[1]))]);
-  }
-  return inputs;
+  return scriptPhaseClosureWith(
+    {
+      exists: (path) => existsSync(join(root, path)),
+      readFile: (path) => readFileSync(join(root, path), 'utf8'),
+    },
+    entries,
+  );
+}
+
+/** Compute compile inputs from a checked-out commit tree without reading the working copy. */
+export function loadCompileInputsFromTree(allPaths, readFile) {
+  const pathSet = new Set(allPaths);
+  const projectText = readFile(PROJECT_FILE);
+  const entries = scriptPhaseInputs(projectText);
+  const localSwiftPackageSources = localSwiftPackageSourcePrefixes(projectText);
+  const codegen = codegenSpecsFromPaths(readFile(MOBILE_PACKAGE), (base) => {
+    const prefix = base + '/';
+    return allPaths.filter(
+      (path) =>
+        path.startsWith(prefix) && CODEGEN_SPEC.test(basename(path)) && !/\.test\./.test(path),
+    );
+  });
+  const scriptInputs = scriptPhaseClosureWith(
+    { exists: (path) => pathSet.has(path), readFile },
+    entries,
+  );
+  for (const spec of codegen.specs) scriptInputs.add(spec);
+  return { scriptInputs, codegenDirectory: codegen.directory, localSwiftPackageSources };
 }
 
 export function loadCompileInputs(root) {
-  const entries = scriptPhaseInputs(readFileSync(join(root, PROJECT_FILE), 'utf8'));
+  const projectText = readFileSync(join(root, PROJECT_FILE), 'utf8');
+  const entries = scriptPhaseInputs(projectText);
+  const localSwiftPackageSources = localSwiftPackageSourcePrefixes(projectText);
   const codegen = codegenSpecs(root, readFileSync(join(root, MOBILE_PACKAGE), 'utf8'));
   const scriptInputs = scriptPhaseClosure(root, entries);
   for (const spec of codegen.specs) scriptInputs.add(spec);
-  return { scriptInputs, codegenDirectory: codegen.directory };
+  return { scriptInputs, codegenDirectory: codegen.directory, localSwiftPackageSources };
 }
 
 export function isCodegenSpec(path, directory) {

@@ -41,6 +41,11 @@ export { captureDirectPhotoGroup } from './directPhotoGroup';
 export { isBoundedInlineJPEG } from './directPhotoJpeg';
 export { bindImageInputPort, boundImageInputPort } from './imageInput';
 export type {
+  MediaToolTurnContinuation,
+  MediaToolTurnPort,
+  MediaToolTurnStep,
+} from './mediaToolTurn';
+export type {
   ImageInputDestination,
   ImageInputPort,
   ImageInputRequest,

@@ -16,6 +16,7 @@ export type HistoricalDialogueParent = {
 
 /** Private candidate: persistent identities remain on-device and never enter a model request. */
 export interface ConversationRetentionCandidate {
+  readonly mediaCurrent?: () => boolean;
   readonly question: string;
   readonly submittedInput?: import('./conversationSubmittedInput').ConversationSubmittedInput;
   readonly answer: string;
@@ -65,6 +66,7 @@ export function withoutLiveMemoryAdvice(
 ) {
   return {
     ...candidate,
+    mediaCurrent: undefined,
     proactiveMemory: undefined,
     replyPreferenceSpan: undefined,
     authoredRoutineSpan: undefined,

@@ -125,6 +125,7 @@ export async function performDirectPhotoSend(input: {
         ? transfer.current() && lease?.current() === true
         : ownsPrompt());
     const result = await sendReviewedDirectPhotoGroup({
+      mediaTools: store.mediaTools,
       authorization,
       grant,
       images,
@@ -198,7 +199,7 @@ export async function performDirectPhotoSend(input: {
         !images.some(image => result.text.includes(image)) &&
         (await retain
           .commit(
-            result.text,
+            result,
             admitted,
             grant.retainAuthoredCaption === true &&
               !images.some(image => prompt.includes(image)),

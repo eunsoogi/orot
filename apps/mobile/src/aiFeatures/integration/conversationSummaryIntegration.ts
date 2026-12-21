@@ -62,6 +62,7 @@ export function createConversationSummaryIntegration(input: {
             input.dependencies.selectedAi,
           ),
         loadSavedVisitQuestions: input.loadSavedVisitQuestions,
+        consent: input.consent,
         restoreHealthSummary: async reference =>
           restoreHealthSummary({
             reference,
@@ -198,9 +199,8 @@ export function createConversationSummaryIntegration(input: {
           admission,
           Boolean(report),
         );
-        // The local proposal returns an action only. When no template
-        // takes ownership, it did not display an opening and cannot replace the
-        // ordinary on-device turn's existing reviewed opening.
+        // A local proposal only returns an action. Without a template owner,
+        // keep the ordinary on-device turn's reviewed opening.
         if (proposed?.spent && (target || !proposed.localActionOnly))
           observer = { ...observer, suppressContextualOpening: true };
         if (target?.intent === 'visit-questions' && admission.prepareVisit)
