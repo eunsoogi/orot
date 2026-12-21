@@ -119,107 +119,85 @@ export async function collectAllRecentCatalogPages(
   return all;
 }
 
-function summaryJson(id: string, createdAt: string, health: boolean) {
-  return JSON.stringify({
-    id,
-    createdAt,
-    providerId: 'fixture',
-    modelId: 'fixture',
-    inputLineage: 'complete',
-    sources: [],
-    analysis: {
-      ...(health ? { presentation: 'symptom_summary' } : {}),
-      hypotheses: [],
-    },
-  });
-}
-
-function memoryJson(id: string, createdAt: number) {
-  return JSON.stringify({
-    id,
-    text: 'Memory body',
-    vector: [1],
-    tags: [],
-    entities: [],
-    importance: 0.5,
-    createdAt,
-    reinforcements: 0,
-    meta: {
-      memoryKey: id,
-      kind: 'preference',
-      provenance: { sourceIds: [], reviewState: 'user_confirmed' },
-    },
-  });
-}
-
 /** Seed a balanced dataset across summaries, visit questions, conversations,
- * manual notes, saved agent memories, and symptom entries for scaling tests. */
+ * manual notes, saved agent memories, and symptom entries via set-based SQL. */
 export async function seedMixedRecentRecordsDataset(count: number) {
   const fixture = await openCanonicalRecentCatalogFixture();
   await new SqlCipherAgentMemoryStorage(fixture.database).load();
-  const baseMs = Date.parse('2026-11-01T00:00:00.000Z');
+  const baseSec = Math.floor(Date.parse('2026-11-01T00:00:00.000Z') / 1000);
   const perKind = Math.floor(count / 5);
-  const remainder = count - perKind * 5;
-  const iso = (offsetMs: number) => new Date(baseMs + offsetMs).toISOString();
+  const summaryCount = count - perKind * 4;
+  const iso = (offsetSec: number) =>
+    `strftime('%Y-%m-%dT%H:%M:%S.000Z', ${baseSec} + i * 5 + ${offsetSec}, 'unixepoch')`;
+  const pad = "printf('%05d', i)";
 
   await fixture.database.transaction(async tx => {
     await tx.execute(
       "INSERT OR IGNORE INTO conversation_artifact_sessions (id, generation, hidden, version) VALUES ('sess-1', 0, 0, 1)",
     );
-    for (let i = 0; i < perKind + remainder; i++) {
-      const id = `sum-${String(i).padStart(5, '0')}`;
-      const ts = iso(i * 5000 + 1000);
-      await tx.execute(
-        'INSERT INTO symptom_summary_runs (id, created_at, model_name, result_json) VALUES (?, ?, ?, ?)',
-        [id, ts, 'fixture', summaryJson(id, ts, i % 2 === 0)],
-      );
-    }
-    for (let i = 0; i < perKind; i++) {
-      const pad = String(i).padStart(5, '0');
-      const ts = iso(i * 5000 + 2000);
-      const convTs = iso(i * 5000 + 3000);
-      const noteTs = iso(i * 5000 + 4000);
-      const ms = baseMs + i * 5000 + 5000;
-      await tx.execute(
-        'INSERT INTO visit_questions (id, recorded_at, effective_at, ingested_at, payload_json) VALUES (?, ?, ?, ?, ?)',
-        [
-          `vq-${pad}`,
-          ts,
-          ts,
-          ts,
-          `{"id":"vq-${pad}","appointmentId":"appt-${pad}"}`,
-        ],
-      );
-      await tx.execute(
-        'INSERT INTO symptom_entries (id, recorded_at, effective_at, ingested_at, payload_json) VALUES (?, ?, ?, ?, ?)',
-        [`sym-${pad}`, ts, ts, ts, `{"id":"sym-${i}","startedAt":"${ts}"}`],
-      );
-      await tx.execute(
-        'INSERT INTO conversation_artifacts (id, session_id, created_at, result_json) VALUES (?, ?, ?, ?)',
-        [
-          `conv-${pad}`,
-          'sess-1',
-          convTs,
-          `{"id":"conv-${pad}","sessionId":"sess-1","status":"complete","entryIntent":"possibilities","answer":"Synthetic","createdAt":"${convTs}"}`,
-        ],
-      );
-      await tx.execute(
-        "INSERT INTO conversation_requests (id, session_id, session_version, question, created_at, status) VALUES (?, ?, 1, 'Synthetic?', ?, 'completed')",
-        [`conv-${pad}`, 'sess-1', convTs],
-      );
-      await tx.execute(
-        'INSERT INTO conversation_completions (request_id, session_id, message_id) VALUES (?, ?, ?)',
-        [`conv-${pad}`, 'sess-1', `conv-${pad}`],
-      );
-      await tx.execute(
-        "INSERT INTO manual_history_entries (id, entry_kind, date_known, recorded_at, ingested_at, payload_json) VALUES (?, 'note', 0, ?, ?, '{}')",
-        [`${localConversationMemoryIdPrefix}${pad}`, noteTs, noteTs],
-      );
-      await tx.execute(
-        'INSERT INTO agent_memory_records (id, record_json, recent_metadata_version, recent_created_at_ms, recent_legacy_pending) VALUES (?, ?, 1, ?, 0)',
-        [`mem-${pad}`, memoryJson(`mem-${pad}`, ms), ms],
-      );
-    }
+    await tx.execute(
+      `WITH RECURSIVE seq(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM seq WHERE i + 1 < ?)
+       INSERT INTO symptom_summary_runs (id, created_at, model_name, result_json)
+       SELECT 'sum-'||${pad}, ${iso(1)}, 'fixture',
+         '{"id":"sum-'||${pad}||'","createdAt":"'||${iso(1)}||'","providerId":"fixture","modelId":"fixture","inputLineage":"complete","sources":[],"analysis":{'||
+         CASE WHEN i % 2 = 0 THEN '"presentation":"symptom_summary",' ELSE '' END||'"hypotheses":[]}}'
+       FROM seq`,
+      [summaryCount],
+    );
+    await tx.execute(
+      `WITH RECURSIVE seq(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM seq WHERE i + 1 < ?)
+       INSERT INTO visit_questions (id, recorded_at, effective_at, ingested_at, payload_json)
+       SELECT 'vq-'||${pad}, ${iso(2)}, ${iso(2)}, ${iso(2)},
+         '{"id":"vq-'||${pad}||'","appointmentId":"appt-'||${pad}||'"}'
+       FROM seq`,
+      [perKind],
+    );
+    await tx.execute(
+      `WITH RECURSIVE seq(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM seq WHERE i + 1 < ?)
+       INSERT INTO symptom_entries (id, recorded_at, effective_at, ingested_at, payload_json)
+       SELECT 'sym-'||${pad}, ${iso(2)}, ${iso(2)}, ${iso(2)},
+         '{"id":"sym-'||i||'","startedAt":"'||${iso(2)}||'"}'
+       FROM seq`,
+      [perKind],
+    );
+    await tx.execute(
+      `WITH RECURSIVE seq(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM seq WHERE i + 1 < ?)
+       INSERT INTO conversation_artifacts (id, session_id, created_at, result_json)
+       SELECT 'conv-'||${pad}, 'sess-1', ${iso(3)},
+         '{"id":"conv-'||${pad}||'","sessionId":"sess-1","status":"complete","entryIntent":"possibilities","answer":"Synthetic","createdAt":"'||${iso(3)}||'"}'
+       FROM seq`,
+      [perKind],
+    );
+    await tx.execute(
+      `WITH RECURSIVE seq(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM seq WHERE i + 1 < ?)
+       INSERT INTO conversation_requests (id, session_id, session_version, question, created_at, status)
+       SELECT 'conv-'||${pad}, 'sess-1', 1, 'Synthetic?', ${iso(3)}, 'completed'
+       FROM seq`,
+      [perKind],
+    );
+    await tx.execute(
+      `WITH RECURSIVE seq(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM seq WHERE i + 1 < ?)
+       INSERT INTO conversation_completions (request_id, session_id, message_id)
+       SELECT 'conv-'||${pad}, 'sess-1', 'conv-'||${pad}
+       FROM seq`,
+      [perKind],
+    );
+    await tx.execute(
+      `WITH RECURSIVE seq(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM seq WHERE i + 1 < ?)
+       INSERT INTO manual_history_entries (id, entry_kind, date_known, recorded_at, ingested_at, payload_json)
+       SELECT ?||${pad}, 'note', 0, ${iso(4)}, ${iso(4)}, '{}'
+       FROM seq`,
+      [perKind, localConversationMemoryIdPrefix],
+    );
+    await tx.execute(
+      `WITH RECURSIVE seq(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM seq WHERE i + 1 < ?)
+       INSERT INTO agent_memory_records (id, record_json, recent_metadata_version, recent_created_at_ms, recent_legacy_pending)
+       SELECT 'mem-'||${pad},
+         '{"id":"mem-'||${pad}||'","text":"Memory","vector":[1],"tags":[],"entities":[],"importance":0.5,"createdAt":'||((${baseSec}+i*5+5)*1000)||',"reinforcements":0,"meta":{"memoryKey":"mem-'||${pad}||'","kind":"preference","provenance":{"sourceIds":[],"reviewState":"user_confirmed"}}}',
+         1, (${baseSec} + i * 5 + 5) * 1000, 0
+       FROM seq`,
+      [perKind],
+    );
   });
 
   await settleAllRecentCatalogIndexes(fixture.database);

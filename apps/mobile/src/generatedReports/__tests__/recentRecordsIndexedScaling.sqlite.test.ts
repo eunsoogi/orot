@@ -43,7 +43,7 @@ test('first page uses constant SQL statements, indexed query plans, no result_js
           expect(match).toBeDefined();
           const res = await f.database.execute(
             'EXPLAIN QUERY PLAN ' + match!.sql,
-            match!.params,
+            [...match!.params],
           );
           return res.rows.map(row => String(row.detail)).join('\n');
         };
