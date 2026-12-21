@@ -4,11 +4,19 @@ const fastTransformer = path.resolve(
   __dirname,
   '../../scripts/jest/fast-transformer.cjs',
 );
+const testMapEnvironment = path.resolve(
+  __dirname,
+  '../../scripts/jest/test-map-environment.cjs',
+);
 const assetFileTransformer =
   require.resolve('@react-native/jest-preset/jest/assetFileTransformer.js');
 
 module.exports = {
   preset: '@react-native/jest-preset',
+  // Enable lightweight per-test line and translation-key collection only on trusted map runs.
+  ...(process.env.OROT_MOBILE_TEST_MAP_DIR
+    ? { testEnvironment: testMapEnvironment }
+    : {}),
   // Use bounded multi-core workers by default while keeping explicit --runInBand / --maxWorkers overrides.
   // Leave one core of headroom and allow 15s per test so heavy full-App + SQLite suites do not flake under worker contention.
   maxWorkers: process.env.CI ? '75%' : '50%',

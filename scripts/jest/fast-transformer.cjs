@@ -3,6 +3,13 @@
 const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
+const {
+  buildI18nProxyFooter,
+  computeSupportVersion,
+  getTestMapDir,
+  isKoCatalogFile,
+  writeLineMapForFile,
+} = require('./test-map-support.cjs');
 
 const repoRoot = path.resolve(__dirname, '../..');
 const mobileRoot = path.join(repoRoot, 'apps/mobile');
@@ -15,11 +22,14 @@ const resolveBabelPlugin = (name) =>
 const TRANSFORMER_VERSION = crypto
   .createHash('sha256')
   .update(fs.readFileSync(__filename, 'utf8'))
+  .update('\0')
+  .update(computeSupportVersion())
   .digest('hex')
   .slice(0, 16);
 
 let cachedBabelJest = null;
 let cachedLightBabel = null;
+let cachedLightBabelWithMaps = null;
 let cachedFullBabel = null;
 
 function loadBabelJest() {
@@ -41,36 +51,44 @@ function loadBabelJest() {
   return cachedBabelJest;
 }
 
-function getLightBabelTransformer() {
+function buildLightBabelConfig(sourceMaps) {
+  return {
+    babelrc: false,
+    configFile: false,
+    ...(sourceMaps ? { sourceMaps: true } : {}),
+    plugins: [
+      resolveBabelPlugin('@babel/plugin-transform-export-namespace-from'),
+      [resolveBabelPlugin('@babel/plugin-transform-modules-commonjs'), { allowTopLevelThis: true }],
+    ],
+    overrides: [
+      {
+        test: /\.tsx$/,
+        plugins: [
+          [resolveBabelPlugin('@babel/plugin-transform-typescript'), { isTSX: true }],
+          [resolveBabelPlugin('@babel/plugin-transform-react-jsx'), { runtime: 'automatic' }],
+        ],
+      },
+      {
+        test: /\.ts$/,
+        plugins: [[resolveBabelPlugin('@babel/plugin-transform-typescript'), { isTSX: false }]],
+      },
+    ],
+  };
+}
+
+function getLightBabelTransformer(withSourceMaps = false) {
+  if (withSourceMaps) {
+    if (!cachedLightBabelWithMaps) {
+      cachedLightBabelWithMaps = loadBabelJest().createTransformer(buildLightBabelConfig(true));
+    }
+    return cachedLightBabelWithMaps;
+  }
   if (!cachedLightBabel) {
     // Jest runs on Node 22+, so project TS/TSX modules only need TypeScript stripping,
     // automatic JSX, CommonJS module transforms, and babel-jest's built-in jest-hoist,
     // skipping @react-native/babel-preset's Hermes/ES5 downleveling plugins while
     // preserving exact Babel CommonJS export and spy/mock semantics.
-    cachedLightBabel = loadBabelJest().createTransformer({
-      babelrc: false,
-      configFile: false,
-      plugins: [
-        resolveBabelPlugin('@babel/plugin-transform-export-namespace-from'),
-        [
-          resolveBabelPlugin('@babel/plugin-transform-modules-commonjs'),
-          { allowTopLevelThis: true },
-        ],
-      ],
-      overrides: [
-        {
-          test: /\.tsx$/,
-          plugins: [
-            [resolveBabelPlugin('@babel/plugin-transform-typescript'), { isTSX: true }],
-            [resolveBabelPlugin('@babel/plugin-transform-react-jsx'), { runtime: 'automatic' }],
-          ],
-        },
-        {
-          test: /\.ts$/,
-          plugins: [[resolveBabelPlugin('@babel/plugin-transform-typescript'), { isTSX: false }]],
-        },
-      ],
-    });
+    cachedLightBabel = loadBabelJest().createTransformer(buildLightBabelConfig(false));
   }
   return cachedLightBabel;
 }
@@ -99,28 +117,46 @@ function selectTransformMode(filename) {
 }
 
 function process(sourceText, filename, options) {
+  const mapDir = getTestMapDir();
+  const mode = selectTransformMode(filename);
   const delegate =
-    selectTransformMode(filename) === 'light-babel'
-      ? getLightBabelTransformer()
-      : getFullBabelTransformer();
-  return delegate.process(sourceText, filename, options);
+    mode === 'light-babel' ? getLightBabelTransformer(Boolean(mapDir)) : getFullBabelTransformer();
+  const result = delegate.process(sourceText, filename, options);
+  if (!mapDir) {
+    return result;
+  }
+  const code = typeof result === 'string' ? result : result.code;
+  const map = typeof result === 'object' && result !== null ? result.map : null;
+  writeLineMapForFile(mapDir, filename, code, map);
+  if (isKoCatalogFile(filename)) {
+    const wrapped = code + buildI18nProxyFooter();
+    return typeof result === 'string' ? wrapped : { ...result, code: wrapped };
+  }
+  return result;
 }
 
 function getCacheKey(sourceText, filename, options) {
+  const mapDir = getTestMapDir();
   const mode = selectTransformMode(filename);
-  const delegate = mode === 'light-babel' ? getLightBabelTransformer() : getFullBabelTransformer();
+  const delegate =
+    mode === 'light-babel' ? getLightBabelTransformer(Boolean(mapDir)) : getFullBabelTransformer();
   const baseKey = delegate.getCacheKey(sourceText, filename, options);
-  return crypto
+  const hash = crypto
     .createHash('sha256')
     .update(TRANSFORMER_VERSION)
     .update('\0')
     .update(mode)
     .update('\0')
-    .update(baseKey)
-    .digest('hex');
+    .update(baseKey);
+  if (mapDir) {
+    // Bind collection cache entries to the map output directory so linemaps are always generated.
+    hash.update('\0collect\0').update(mapDir);
+  }
+  return hash.digest('hex');
 }
 
 module.exports = {
+  TRANSFORMER_VERSION,
   process,
   getCacheKey,
   selectTransformMode,

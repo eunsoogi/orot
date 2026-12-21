@@ -171,6 +171,14 @@ jobs:
           UNIT_PACKAGES: ${{ needs.unit_packages.result }}
         run: bash scripts/ci/require-unit-lanes.sh
 
+  # Shadow-only pilot: publishes per-test maps on main and paired PR comparisons without skipping tests.
+  mobile_shadow_pilot:
+    needs: [selection, mobile_shard_1, mobile_shard_2, mobile_shard_3]
+    if: ${{ always() && needs.selection.result == 'success' && needs.selection.outputs.selection_complete == 'true' && needs.selection.outputs.unit_tests == 'true' && (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main')) }}
+    uses: ./.github/workflows/mobile-shadow-pilot.yml
+    with:
+      shards_succeeded: ${{ needs.mobile_shard_1.result == 'success' && needs.mobile_shard_2.result == 'success' && needs.mobile_shard_3.result == 'success' }}
+
   # Pure Swift unit regressions use a Mac runner, not a separate test level.
   host_regressions:
     needs: selection
