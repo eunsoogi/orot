@@ -1,13 +1,18 @@
+import type { CalendarAccessState } from '../calendar/types';
 import type { HealthKitAutoSyncFeature } from '../healthkit/autoSyncCheckpoint';
 import type { RecordSyncOnboardingPort } from './recordSyncOnboardingPort';
 
 export type FirstRunOnboardingStep = 'welcome' | 'assistant' | 'recordSync';
+export type RecordSyncOnboardingVariant =
+  'combined' | 'healthOnly' | 'calendarOnly';
 
 export interface FirstRunOnboardingPlan {
   /** Steps shown in this launch, in order. Empty means enter the app. */
   readonly steps: readonly FirstRunOnboardingStep[];
   /** Categories checked when Record Sync opens. */
   readonly initialSelection: readonly HealthKitAutoSyncFeature[];
+  /** Which Record Sync layout to show when `steps` includes `'recordSync'`. */
+  readonly recordSyncVariant?: RecordSyncOnboardingVariant;
 }
 
 const enterApp: FirstRunOnboardingPlan = { steps: [], initialSelection: [] };
@@ -34,54 +39,93 @@ async function healthDataAvailable(port: RecordSyncOnboardingPort) {
   }
 }
 
+async function readCalendarAccessSafe(
+  port: RecordSyncOnboardingPort,
+): Promise<CalendarAccessState | null> {
+  try {
+    return await port.readCalendarAccess();
+  } catch {
+    return null;
+  }
+}
+
+function variantFor(
+  needsHealth: boolean,
+  needsCalendar: boolean,
+): RecordSyncOnboardingVariant | undefined {
+  if (needsHealth && needsCalendar) return 'combined';
+  if (needsHealth) return 'healthOnly';
+  if (needsCalendar) return 'calendarOnly';
+  return undefined;
+}
+
+async function silentlyMarkCalendarCompleted(port: RecordSyncOnboardingPort) {
+  try {
+    await port.writeCalendarMark('completed');
+  } catch {
+    // The next launch repeats this silent check; the person sees nothing.
+  }
+}
+
 /**
- * Without a saved assistant appearance, Welcome and Assistant always run, and
- * Record Sync follows only on a device that can use Health app records. No
- * mark is read here: a fresh or reset database cannot hold one, and saving the
- * appearance is itself the completion of the first two steps.
+ * Without a saved assistant appearance, Welcome and Assistant always run.
+ * Record Sync follows whenever HealthKit or Calendar (undetermined) should be
+ * asked, including Calendar-only on devices where HealthKit is unavailable.
  */
 export async function planNewUserOnboarding(
   port: RecordSyncOnboardingPort,
 ): Promise<FirstRunOnboardingPlan> {
-  const available = await healthDataAvailable(port);
+  const [needsHealth, calendarAccess] = await Promise.all([
+    healthDataAvailable(port),
+    readCalendarAccessSafe(port),
+  ]);
+  const needsCalendar = calendarAccess === 'notDetermined';
+  if (calendarAccess !== null && !needsCalendar) {
+    await silentlyMarkCalendarCompleted(port);
+  }
+  const variant = variantFor(needsHealth, needsCalendar);
+  if (!variant) {
+    return { steps: ['welcome', 'assistant'], initialSelection: [] };
+  }
   return {
-    steps: available
-      ? ['welcome', 'assistant', 'recordSync']
-      : ['welcome', 'assistant'],
-    initialSelection: port.supportedFeatures(),
+    steps: ['welcome', 'assistant', 'recordSync'],
+    initialSelection: needsHealth ? port.supportedFeatures() : [],
+    recordSyncVariant: variant,
   };
 }
 
-/**
- * With a saved appearance only Record Sync can appear. Any read failure enters
- * the app without writing, so the next launch decides again. An existing user
- * who already opted in to any category gets the completion mark silently.
- */
-export async function planExistingUserOnboarding(
-  port: RecordSyncOnboardingPort,
-): Promise<FirstRunOnboardingPlan> {
+async function evaluateExistingHealth(port: RecordSyncOnboardingPort): Promise<{
+  readonly needsHealth: boolean;
+  readonly initialSelection: readonly HealthKitAutoSyncFeature[];
+}> {
   let mark;
   try {
     mark = await port.readMark();
   } catch {
-    return enterApp;
+    return { needsHealth: false, initialSelection: [] };
   }
-  if (mark === 'completed') return enterApp;
-  if (!(await healthDataAvailable(port))) return enterApp;
+  if (mark === 'completed') {
+    return { needsHealth: false, initialSelection: [] };
+  }
+  if (!(await healthDataAvailable(port))) {
+    return { needsHealth: false, initialSelection: [] };
+  }
   const supported = port.supportedFeatures();
   let saved: HealthKitAutoSyncFeature[];
   try {
     saved = await port.readSelection();
   } catch {
-    return enterApp;
+    return { needsHealth: false, initialSelection: [] };
   }
-  if (!Array.isArray(saved)) return enterApp;
+  if (!Array.isArray(saved)) {
+    return { needsHealth: false, initialSelection: [] };
+  }
   const savedSupported = supported.filter(feature => saved.includes(feature));
   if (mark === 'pending') {
-    // The app closed while the iOS access sheet could still be open. Show the
-    // step again with the selection this step saved.
+    // The app closed while an OS access sheet or sync was still active. Show
+    // the step again with the saved selection.
     return {
-      steps: ['recordSync'],
+      needsHealth: true,
       initialSelection: savedSupported.length ? savedSupported : supported,
     };
   }
@@ -91,7 +135,47 @@ export async function planExistingUserOnboarding(
     } catch {
       // The next launch repeats this silent check; the person sees nothing.
     }
-    return enterApp;
+    return { needsHealth: false, initialSelection: [] };
   }
-  return { steps: ['recordSync'], initialSelection: supported };
+  return { needsHealth: true, initialSelection: supported };
+}
+
+async function evaluateExistingCalendar(
+  port: RecordSyncOnboardingPort,
+): Promise<boolean> {
+  let calendarMark;
+  try {
+    calendarMark = await port.readCalendarMark();
+  } catch {
+    return false;
+  }
+  if (calendarMark === 'completed') return false;
+  const calendarAccess = await readCalendarAccessSafe(port);
+  if (calendarAccess === null) return false;
+  if (calendarAccess !== 'notDetermined') {
+    await silentlyMarkCalendarCompleted(port);
+    return false;
+  }
+  return true;
+}
+
+/**
+ * With a saved appearance only Record Sync can appear. HealthKit and Calendar
+ * marks are evaluated independently so existing users who already answered
+ * HealthKit see only the one-time Calendar question if Calendar is undetermined.
+ */
+export async function planExistingUserOnboarding(
+  port: RecordSyncOnboardingPort,
+): Promise<FirstRunOnboardingPlan> {
+  const [health, needsCalendar] = await Promise.all([
+    evaluateExistingHealth(port),
+    evaluateExistingCalendar(port),
+  ]);
+  const variant = variantFor(health.needsHealth, needsCalendar);
+  if (!variant) return enterApp;
+  return {
+    steps: ['recordSync'],
+    initialSelection: health.initialSelection,
+    recordSyncVariant: variant,
+  };
 }

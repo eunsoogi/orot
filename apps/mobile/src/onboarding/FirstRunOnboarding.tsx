@@ -10,6 +10,10 @@ import {
 } from '../layout/safeAreaHingeEdges';
 import { NavigationGeometryProvider } from '../navigation/NavigationGeometryProvider';
 import {
+  NavigationMotionContext,
+  useNavigationReduceMotion,
+} from '../navigation/NavigationMotionContext';
+import {
   fallbackOnboardingPlan,
   planExistingUserOnboarding,
   planNewUserOnboarding,
@@ -52,6 +56,7 @@ export function FirstRunOnboarding({
   const [plan, setPlan] = useState<FirstRunOnboardingPlan | null>(null);
   const [index, setIndex] = useState(0);
   const [newUser] = useState(needsAppearance);
+  const reduceMotion = useNavigationReduceMotion();
   useEffect(() => {
     let current = true;
     (newUser ? planNewUserOnboarding : planExistingUserOnboarding)(port)
@@ -100,6 +105,7 @@ export function FirstRunOnboarding({
         port={port}
         features={port.supportedFeatures()}
         initialSelection={plan.initialSelection}
+        variant={plan.recordSyncVariant ?? 'healthOnly'}
         step={index + 1}
         totalSteps={steps.length}
         onDone={advance}
@@ -118,10 +124,12 @@ export function FirstRunOnboarding({
       </View>
       {overlay ? (
         <View style={styles.overlay} testID="first-run-onboarding">
-          {/* The overlay sits outside the shell, so it reads its own posture. */}
-          <NavigationGeometryProvider>
-            <OnboardingPane>{overlay}</OnboardingPane>
-          </NavigationGeometryProvider>
+          {/* The overlay sits outside the shell, so it reads its own posture and Reduce Motion. */}
+          <NavigationMotionContext.Provider value={reduceMotion}>
+            <NavigationGeometryProvider>
+              <OnboardingPane>{overlay}</OnboardingPane>
+            </NavigationGeometryProvider>
+          </NavigationMotionContext.Provider>
         </View>
       ) : null}
     </View>
