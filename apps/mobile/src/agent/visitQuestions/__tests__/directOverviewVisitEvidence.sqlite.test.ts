@@ -28,9 +28,7 @@ test.each(['qualified', 'stale', 'cancelled'] as const)(
         },
       );
       const ranked = jest.fn(async () => {
-        throw new Error(
-          'Do not replace the canonical period with ranked search',
-        );
+        throw new Error('Do not replace canonical period with ranked search');
       });
       const prove = jest.fn(
         (...args: Parameters<typeof f.prepared.revalidateEvidence>) =>
@@ -48,7 +46,7 @@ test.each(['qualified', 'stale', 'cancelled'] as const)(
           expect(read).toHaveBeenCalledTimes(1);
           expect(prove).toHaveBeenCalled();
           expect(request.tools?.map(offered => offered.name)).toContain(
-            'visit-question-personal-record-search',
+            'local-personal-records',
           );
           expect(request.toolChoice).not.toBe('required');
           expect(JSON.stringify(request.messages)).toContain('evidence-1');
@@ -191,7 +189,9 @@ test.each([
             toolCalls: [
               {
                 id: 'remaining-local-source',
-                name: 'visit-question-personal-record-search',
+                name: doc
+                  ? 'local-medical-documents'
+                  : 'local-personal-records',
                 arguments: { query: doc ? '콜레스테롤' : '심박수 기록' },
               },
             ],
@@ -200,7 +200,7 @@ test.each([
         ],
         request => {
           expect(request.tools?.map(offered => offered.name)).toContain(
-            'visit-question-personal-record-search',
+            'local-personal-records',
           );
         },
       );

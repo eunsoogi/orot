@@ -91,7 +91,7 @@ test('cold Visit uses one metadata GET and the existing two independently approv
     details,
     {
       id: 'synthetic-read',
-      name: 'visit-question-personal-record-search',
+      name: 'local-personal-records',
       arguments: { query: '최근 합성 검사 결과' },
     },
     final,

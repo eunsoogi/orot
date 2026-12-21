@@ -149,7 +149,7 @@ export function createSyntheticProvider(
           toolCalls: [
             {
               id: 'probe-evidence-call',
-              name: 'visit-question-personal-record-search',
+              name: 'local-personal-records',
               arguments: { query: '합성 검사 결과' },
             },
           ],

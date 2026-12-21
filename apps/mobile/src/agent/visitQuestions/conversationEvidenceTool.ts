@@ -30,7 +30,7 @@ import type { VisitQuestionConversationSource as Source } from '@orot/domain';
 
 type Window = { readonly fromInclusive: string; readonly toExclusive: string };
 
-export const visitConversationToolId = 'visit-question-conversation-period';
+export const visitConversationToolId = 'local-conversation-period';
 /** Local days one request may cover, and how far back it may reach. */
 const MAX_DAYS = 31;
 const MAX_LOOKBACK_DAYS = 365;

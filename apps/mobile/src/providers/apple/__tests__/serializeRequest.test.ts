@@ -1,10 +1,18 @@
 import type { LanguageModelRequest } from '@orot/model-runtime';
-import { healthContextToolDefinition } from '../../../conversationTools/healthContextToolDefinition';
+import { LocalEvidenceReferenceRegistry } from '../../../aiFeatures/integration/evidenceRegistry';
+import { createHealthContextTool } from '../../../conversationTools/healthContextTool';
+import { withNativeHealthDayMinimum } from '../../../conversationTools/healthContextToolDefinition';
 import { serializeAppleRequest } from '../serializeRequest';
 
 describe('Apple native request conversion', () => {
   it('keeps the Visit health-period minimum on the optional Apple SDK tool argument', () => {
-    const period = healthContextToolDefinition('visit');
+    const raw = createHealthContextTool(
+      jest.fn(),
+      new LocalEvidenceReferenceRegistry(),
+      'visit',
+    );
+    expect(raw.inputSchema).not.toHaveProperty('properties.days.minimum');
+    const period = withNativeHealthDayMinimum(raw);
     const request = serializeAppleRequest({
       messages: [{ role: 'user', content: 'Synthetic Visit Questions.' }],
       tools: [

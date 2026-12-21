@@ -29,7 +29,7 @@ const terminalModes = [
 ] as const;
 const lookup: ToolCall = {
   id: 'exact-synthetic-read',
-  name: 'visit-question-personal-record-search',
+  name: 'local-personal-records',
   arguments: { query: '최근 합성 검사 결과' },
 };
 const vendors = [

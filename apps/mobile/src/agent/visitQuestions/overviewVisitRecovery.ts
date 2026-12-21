@@ -140,7 +140,7 @@ function createLegacyOverviewVisitRecovery(
         if (
           localRankedFallback &&
           event.status === 'completed' &&
-          event.toolName === 'visit-question-personal-record-search' &&
+          event.toolName === 'local-personal-records' &&
           event.inputSummary.sourceKind === 'personal_record' &&
           event.resultSummary?.referenceCount === 0 &&
           event.sources.length === 0

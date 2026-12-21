@@ -149,7 +149,7 @@ test('keeps unit correction bounded after two model-selected searches', async ()
       toolCalls: [
         {
           id,
-          name: 'visit-question-personal-record-search',
+          name: 'local-personal-records',
           arguments: { query: '합성 심박수 기록' },
         },
       ],

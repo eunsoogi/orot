@@ -45,6 +45,7 @@ import {
 import { taggedVisitPeriodTool } from './taggedVisitPeriodTool';
 import { createOverviewVisitRecovery as visitRecovery } from './overviewVisitRecovery';
 import { visitNativeToolDenialObserver } from './visitNativeToolDenialObserver';
+import { withNativeHealthDayMinimum } from '../../conversationTools/healthContextToolDefinition';
 export async function runVisitQuestionWorkflow(input: {
   readonly prepared: Extract<VisitQuestionContextResult, { status: 'ready' }>;
   readonly request?: string;
@@ -107,25 +108,32 @@ export async function runVisitQuestionWorkflow(input: {
       })
     : undefined;
   const guidedTools = provider.capabilities.nativeVisitToolGuidance === true;
+  const nativeMinimum = provider.capabilities.nativeToolIntegerMinimum === true;
+  const hasGenerated =
+    input.generatedTools?.some(
+      tool => tool.sourceKind === 'generated_artifact',
+    ) === true;
   const buildTools = (healthContext: EvidenceSearchTool | undefined) =>
     createVisitQuestionEvidenceSearchTools({
       aliases,
-      searchEvidence: (query, maxEvidenceItems, sourceKind, signal, runtime) =>
+      searchEvidence: (query, limit, kind, signal, runtime, ...selection) =>
         input.prepared.searchEvidence(
           query,
-          maxEvidenceItems,
-          sourceKind,
+          limit,
+          kind,
           signal,
           runtime,
+          ...selection,
         ),
       initialEvidenceCount: aliases.batch.items.length,
-      nativeQueryGuidance:
-        guidedTools &&
-        selectedOption.provider.capabilities.toolCalling === true,
+      onDevice: !remoteProcessing,
+      toolCalling: provider.capabilities.toolCalling,
       maxEvidenceItems: budget.maxEvidenceItems,
       healthContextTool: guidedTools
         ? taggedVisitPeriodTool(healthContext, !remoteProcessing)
-        : healthContext,
+        : healthContext && nativeMinimum
+          ? withNativeHealthDayMinimum(healthContext)
+          : healthContext,
       generatedTools: input.generatedTools,
       notePeriodEvidence: item =>
         periodContent.set(item.evidenceId, item.content),
@@ -142,22 +150,14 @@ export async function runVisitQuestionWorkflow(input: {
       recipient: recipient!,
       remoteProcessing,
       consentScope: withMealRecordScope(
-        visitBaseConsentScope(
-          input.generatedTools?.some(
-            tool => tool.sourceKind === 'generated_artifact',
-          ) === true,
-        ),
+        visitBaseConsentScope(hasGenerated),
         input.includesMeals === true,
       ),
       allowedScope: {
         sourceKinds: [
           'personal_record',
           'reviewed_memory',
-          ...(input.generatedTools?.some(
-            tool => tool.sourceKind === 'generated_artifact',
-          )
-            ? ['generated_artifact' as const]
-            : []),
+          ...(hasGenerated ? ['generated_artifact' as const] : []),
         ],
       },
       budget,
