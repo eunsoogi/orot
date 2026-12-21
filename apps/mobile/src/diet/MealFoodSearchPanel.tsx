@@ -6,7 +6,7 @@ import {
   type ReactNode,
   type Ref,
 } from 'react';
-import { ScrollView, TextInput, View } from 'react-native';
+import { ScrollView, type TextInput, View } from 'react-native';
 import { t } from '../i18n';
 import { AppButton } from '../layout/AppButton';
 import { PillTextInput } from '../layout/PillTextInput';

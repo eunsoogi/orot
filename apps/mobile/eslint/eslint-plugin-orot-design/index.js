@@ -11,6 +11,7 @@ module.exports = {
     'no-raw-font-size': require('./rules/no-raw-font-size'),
     'no-raw-rn-button': require('./rules/no-raw-rn-button'),
     'no-raw-rn-text': require('./rules/no-raw-rn-text'),
+    'no-raw-rn-text-input': require('./rules/no-raw-rn-text-input'),
     'no-raw-spacing': require('./rules/no-raw-spacing'),
     'require-pressable-accessibility-role': require('./rules/require-pressable-accessibility-role'),
   },
