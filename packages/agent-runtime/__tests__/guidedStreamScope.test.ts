@@ -55,3 +55,20 @@ test('displayed guided streams keep their existing rules', () => {
     observer: undefined,
   });
 });
+
+test('a watched lookup answer streams privately only when the route declares limits', () => {
+  const watched = Object.assign(jest.fn(), {
+    watchLookupAnswer: true as const,
+  }) as unknown as ModelTextObserver;
+  const limits = { firstProgressMs: 120_000, progressGapMs: 30_000 };
+  const hidden = provider(false, true);
+  expect(guidedStreamObserver(hidden, watched)).toBeUndefined();
+  const declared = {
+    ...hidden,
+    capabilities: { ...hidden.capabilities, lookupAnswerWatchdog: limits },
+  };
+  const stream = guidedStreamObserver(declared, watched);
+  expect(stream?.observer?.watchLookupAnswer).toBe(true);
+  stream!.observer!({ type: 'text_delta', text: 'private' });
+  expect(watched).not.toHaveBeenCalled();
+});

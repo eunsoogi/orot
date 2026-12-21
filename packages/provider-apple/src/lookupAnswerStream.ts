@@ -1,51 +1,53 @@
-import type { AppleCancellationSignal, AppleNativeStreamPacket } from './types';
+import type { AppleGenerationOptions, AppleNativeStreamPacket } from './types';
 import { abortError } from './helpers';
 
-/** Only for local replies with already checked evidence. The terminal response
- * is authoritative. Speculative snapshots drive progress, never presentation. */
+/** Only for replies with already checked evidence. The terminal response is
+ * authoritative. Speculative snapshots report progress, never presentation.
+ * The shared runtime owns the time limits and aborts the call signal. A run
+ * signal abort is Stop, which the provider's own listener already cancels. */
 export async function* lookupAnswerStream(
   source: AsyncIterable<AppleNativeStreamPacket>,
   cancel: () => void,
-  signal?: AppleCancellationSignal,
+  { signal, callSignal, onProgress }: AppleGenerationOptions,
 ): AsyncIterable<AppleNativeStreamPacket> {
   const iterator = source[Symbol.asyncIterator]();
   let previous = '';
-  let interrupted!: (code: 'stopped' | 'silent') => void;
-  const interrupt = new Promise<'stopped' | 'silent'>((resolve) => {
-    interrupted = resolve;
+  let stop!: () => void;
+  const stopped = new Promise<'stopped'>((resolve) => {
+    stop = () => resolve('stopped');
   });
-  const stop = () => interrupted('stopped');
-  const expired = () => interrupted('silent');
-  // Allow the model to load. Once text arrives only a new nonempty snapshot
-  // extends the interval, even if the SDK sends identical snapshots meanwhile.
-  // Successful host requests took up to 119.6s to start with a cold or queued model.
-  let timer = setTimeout(expired, 150_000);
+  // The limit ends only this request: cancel it natively, then stop waiting.
+  const expire = () => {
+    cancel();
+    stop();
+  };
+  const ended = () => signal?.aborted || callSignal?.aborted;
   signal?.addEventListener('abort', stop);
+  callSignal?.addEventListener('abort', expire);
   try {
-    while (!signal?.aborted) {
-      const result = await Promise.race([iterator.next(), interrupt]);
-      if (signal?.aborted || result === 'stopped') throw abortError();
-      if (result === 'silent') {
-        cancel();
-        yield { type: 'error', code: 'LOOKUP_ANSWER_STALLED', message: 'The answer stalled.' };
-        return;
-      }
+    while (!ended()) {
+      const result = await Promise.race([iterator.next(), stopped]);
+      if (ended() || result === 'stopped') throw abortError();
       if (result.done) return;
       const packet = result.value;
       if (packet.type !== 'snapshot') {
         yield packet;
         return;
       }
+      // The SDK can repeat a snapshot. Only new nonempty text is progress.
       if (packet.text.length && packet.text !== previous) {
         previous = packet.text;
-        clearTimeout(timer);
-        timer = setTimeout(expired, 20_000);
+        try {
+          onProgress?.('text');
+        } catch {
+          // Progress observation cannot fail the reply.
+        }
       }
     }
     throw abortError();
   } finally {
-    clearTimeout(timer);
     signal?.removeEventListener('abort', stop);
+    callSignal?.removeEventListener('abort', expire);
     // An unresponsive producer may never settle its outstanding next().
     // Its request has a unique id. Never let a late reply enter the next attempt.
     try {
