@@ -98,14 +98,7 @@ export const toolFreeModelSteps: readonly IntentionalStep[] = Object.freeze([
 ]);
 
 /** Each owner removes its entry as the feature starts using tools. This
- * list may shrink only. Remove the list once the final feature moves. */
+ * list may shrink only. */
 export const modelStepsAwaitingTools: readonly (ToolFreeStep & {
   readonly issue: number;
-})[] = Object.freeze([
-  {
-    step: 'daily summary without local reads',
-    // The feature selects this branch before the budget adapter forwards it.
-    module: integration + 'dailyReportModel.ts',
-    issue: 3942,
-  },
-]);
+})[] = Object.freeze([]);

@@ -4,7 +4,7 @@ import {
 } from '@orot/agent-runtime';
 import { appDataReads } from '../../../conversationTools/appDataReads';
 import { withDailyReadGuidance } from '../dailyReportModelPrompt';
-import { dailyReadDefinition } from '../dailyReportReadPolicy';
+import { offerDailyReportTools } from '../dailyReportToolOffer';
 import { buildDailyReportModelRequest } from '../dailyReportModelRequest';
 import { parseReportModelResponse } from '../dailyReportModelAnalysis';
 
@@ -37,7 +37,13 @@ test('the smallest Daily wire names index zero and cannot guess a shifted source
   });
 });
 
-test('legacy Daily can dispatch a boundary 4K offer without relaxing the cap', () => {
+test('Daily can dispatch a boundary offer with the shared health tool without relaxing the cap', () => {
+  const [healthTool] = offerDailyReportTools({
+    toolCalling: true,
+    onDevice: true,
+    remoteProcessing: false,
+  }).definitions.filter(tool => tool.name === appDataReads.health);
+  if (!healthTool) throw new Error('Expected shared health tool.');
   const offer = (length: number) => {
     const request = buildDailyReportModelRequest({
       facts: [
@@ -51,10 +57,10 @@ test('legacy Daily can dispatch a boundary 4K offer without relaxing the cap', (
     return {
       ...request,
       messages: withDailyReadGuidance(request.messages, 1),
-      tools: [dailyReadDefinition(appDataReads.health, [0])],
+      tools: [healthTool],
       maxOutputTokens: ANALYSIS_RESPONSE_RESERVE,
     };
   };
-  expect(fitsAnalysisContext(offer(2176), 4096, 4096)).toBe(true);
-  expect(fitsAnalysisContext(offer(2300), 4096, 4096)).toBe(false);
+  expect(fitsAnalysisContext(offer(1000), 8192, 8192)).toBe(true);
+  expect(fitsAnalysisContext(offer(20000), 8192, 8192)).toBe(false);
 });

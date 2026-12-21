@@ -18,6 +18,7 @@ export interface ConversationToolRequest {
   readonly feature:
     | 'conversation'
     | 'voice-call'
+    | 'daily-summary'
     | 'disease-possibility'
     | 'health-pattern'
     | 'recording-candidates'

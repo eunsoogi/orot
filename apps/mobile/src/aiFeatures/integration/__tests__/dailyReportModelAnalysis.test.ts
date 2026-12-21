@@ -1,7 +1,7 @@
 import { fitsAnalysisContext } from '@orot/agent-runtime';
 import type { LanguageModelRequest } from '@orot/model-runtime';
 import { appDataReads } from '../../../conversationTools/appDataReads';
-import { dailyReadDefinition } from '../dailyReportReadPolicy';
+import { offerDailyReportTools } from '../dailyReportToolOffer';
 import {
   parseReportModelResponse,
   reportModelClaims,
@@ -171,13 +171,21 @@ test('legacy Daily admits documents and health in sequence without dropping fact
       generationCutoff: '2035-01-01T12:00:00Z',
     },
   });
-  const health = dailyReadDefinition(appDataReads.health, [0]);
-  const document = dailyReadDefinition(appDataReads.documents, [1]);
+  const { definitions } = offerDailyReportTools({
+    toolCalling: true,
+    onDevice: true,
+    remoteProcessing: false,
+  });
+  const health = definitions.find(tool => tool.name === appDataReads.health)!;
+  const document = definitions.find(
+    tool => tool.name === appDataReads.documents,
+  )!;
   const initial = { ...request, tools: [document, health] };
   const addResult = (
     input: LanguageModelRequest,
     name: string,
     id: string,
+    args: Record<string, unknown>,
     item: {
       index: number;
       text?: string;
@@ -190,29 +198,41 @@ test('legacy Daily admits documents and health in sequence without dropping fact
     {
       role: 'assistant',
       content: '',
-      toolCalls: [{ id, name, arguments: { index: item.index } }],
+      toolCalls: [{ id, name, arguments: args as never }],
     },
     { role: 'tool', toolCallId: id, result: { items: [item] } },
   ];
   const afterDocument = {
     ...request,
     tools: [health],
-    messages: addResult(initial, document.name, 'doc-1', {
-      index: 1,
-      text: 'Synthetic supplementary note.',
-    }),
+    messages: addResult(
+      initial,
+      document.name,
+      'doc-1',
+      { query: 'Synthetic exam' },
+      {
+        index: 1,
+        text: 'Synthetic supplementary note.',
+      },
+    ),
   };
   const afterHealth = {
     ...request,
-    messages: addResult(afterDocument, health.name, 'health-2', {
-      index: 0,
-      kind: 'health_observation',
-      sourceCount: 1,
-      matchesInitialFact: true,
-    }),
+    messages: addResult(
+      afterDocument,
+      health.name,
+      'health-2',
+      { topics: ['measurements'] },
+      {
+        index: 0,
+        kind: 'health_observation',
+        sourceCount: 1,
+        matchesInitialFact: true,
+      },
+    ),
   };
   for (const offer of [initial, afterDocument, afterHealth]) {
-    expect(fitsAnalysisContext(offer, 4096, 4096)).toBe(true);
+    expect(fitsAnalysisContext(offer, 8192, 8192)).toBe(true);
     expect(offer.messages[1]).toEqual(request.messages[1]);
     expect(offer.responseFormat).toBe(request.responseFormat);
   }

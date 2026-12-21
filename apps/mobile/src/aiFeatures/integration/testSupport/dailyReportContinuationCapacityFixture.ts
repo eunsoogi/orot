@@ -85,10 +85,6 @@ export async function run(
           });
         const name = sequence[index];
         if (!name) return final;
-        const offered = request.tools?.find(tool => tool.name === name);
-        const factIndex = offered?.description?.match(/Index: (\d+)/u)?.[1];
-        if (factIndex === undefined)
-          throw new Error('Expected eligible canonical tool index');
         return {
           text: '',
           finishReason: 'tool_calls',
@@ -96,7 +92,10 @@ export async function run(
             {
               id: dailyFixtureLinkId(index),
               name,
-              arguments: { index: Number(factIndex) },
+              arguments:
+                name === reads.health
+                  ? { topics: ['measurements'] }
+                  : { query: 'appointment' },
             },
           ],
         };
