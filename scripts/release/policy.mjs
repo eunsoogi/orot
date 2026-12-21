@@ -8,6 +8,8 @@ import { compareVersions, isReleaseVersion } from './version-tags.mjs';
 
 const FULL_SHA = /^[0-9a-f]{40}$/i;
 const MAIN_E2E_WORKFLOW_PATH = '.github/workflows/e2e-test.yml';
+const IOS_COMPILE_WORKFLOW_PATH = '.github/workflows/ios-compile.yml';
+const IOS_REAL_COMPILE_JOB = 'Compile OrotMobile for iOS';
 
 export { REQUIRED_CI_JOBS };
 
@@ -95,6 +97,21 @@ export function validateCandidate(context) {
         `required main check did not pass exactly once with its expected workflow path and selected run (${expectedPath}): ${name}`,
       );
     }
+  }
+
+  // Release candidates require an actual device compile on the exact SHA; reused/skipped jobs do not qualify.
+  const iosCompileRun = runByPath.get(IOS_COMPILE_WORKFLOW_PATH);
+  const realIosCompiles = (context.ciJobs ?? []).filter((job) => job.name === IOS_REAL_COMPILE_JOB);
+  if (
+    realIosCompiles.length !== 1 ||
+    realIosCompiles[0].workflow_path !== IOS_COMPILE_WORKFLOW_PATH ||
+    realIosCompiles[0].workflow_run_id !== iosCompileRun?.id ||
+    realIosCompiles[0].status !== 'completed' ||
+    realIosCompiles[0].conclusion !== 'success'
+  ) {
+    errors.push(
+      `release candidate requires a real completed ${IOS_REAL_COMPILE_JOB} on the exact commit; reused or skipped compiles do not qualify`,
+    );
   }
 
   if (context.previousTag) {

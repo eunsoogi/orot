@@ -36,6 +36,7 @@ export function loadCompileInputs(root = ROOT) {
 export function isIosCompileInput(path, inputs) {
   if (NATIVE_FILES.has(path) || isBuildManifest(path) || inputs.scriptInputs.has(path)) return true;
   if (NATIVE_PREFIXES.some((prefix) => path.startsWith(prefix))) return true;
+  if (inputs.localSwiftPackageSources?.some((prefix) => path.startsWith(prefix))) return true;
   return isCodegenSpec(path, inputs.codegenDirectory);
 }
 
@@ -65,7 +66,7 @@ export function selectIosCompile(eventName, payload, { runDiff, inputs } = {}) {
     : { compile: false, reason: paths.length ? 'no-native-inputs' : 'no-changes', paths: [] };
 }
 
-function main() {
+async function main() {
   const eventName = process.env.GITHUB_EVENT_NAME ?? '';
   let payload = null;
   try {
@@ -74,6 +75,23 @@ function main() {
     // Missing event details take the full compile path through an incomplete comparison.
   }
   const selection = selectIosCompile(eventName, payload);
+  if (eventName === 'push') {
+    try {
+      const { findCompile } = await import('./ios-compile-proof.mjs');
+      const proof = await findCompile(process.env, payload);
+      if (proof.reuse === true) {
+        selection.compile = false;
+        selection.reason = proof.reason || 'verified-real-compile';
+      } else {
+        selection.compile = true;
+        selection.reason = proof.reason || 'full-push-compile';
+      }
+    } catch {
+      selection.compile = true;
+      selection.reason = 'unavailable-compile-proof';
+      console.log('iOS compile decision=build reason=unavailable-compile-proof');
+    }
+  }
   process.stdout.write(
     'iOS compile selection: event=' +
       (eventName || 'unknown') +
@@ -92,7 +110,7 @@ function main() {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    main();
+    await main();
   } catch {
     process.stderr.write('iOS compile selection failed; the required check must fail safe.\n');
     process.exitCode = 1;

@@ -61,6 +61,20 @@ test('package, Pods and Swift package manifests select the compile wherever they
     assert.equal(selectPr(record('M', path)).compile, true, path);
 });
 
+test('local Swift package sources select the compile while JS and Swift tests do not', () => {
+  assert.equal(
+    selectPr(
+      record('M', 'packages/provider-openai/Sources/OpenAIProvider/ChatGPTResponsesTypes.swift'),
+    ).compile,
+    true,
+  );
+  for (const path of [
+    'packages/provider-openai/src/provider.ts',
+    'packages/provider-openai/Tests/OpenAIProviderTests/ChatGPTResponsesClientTests.swift',
+  ])
+    assert.equal(selectPr(record('M', path)).compile, false, path);
+});
+
 test('ordinary application TypeScript still skips the Mac compile', () => {
   for (const path of [
     'apps/mobile/src/nutritionReference/americanoReferenceSearch.ts',
