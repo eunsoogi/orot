@@ -4,6 +4,7 @@ on:
   workflow_call:
 
 permissions:
+  actions: read
   contents: read
 
 env:
@@ -59,6 +60,8 @@ jobs:
           name: ios-production-defaults-${{ github.run_id }}-${{ github.run_attempt }}
           path: artifacts/production-defaults
       - uses: ./.github/actions/ios-production-validation
+        with:
+          github_token: ${{ github.token }}
       - name: Preserve the production receipt independently of test results
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
