@@ -108,7 +108,7 @@ final class HealthImportUITests: OrotFailFastTestCase {
     }
 
     @MainActor
-    func testOverviewWorkoutHeartRateRecoversOnForegroundAfterBusyBridge() throws {
+    func testOverviewWorkoutBusyFailureSurvivesForegroundUntilExplicitRetry() throws {
         let app = XCUIApplication()
         defer { app.terminate() }
         launch(app, scenario: "common-observations", arguments: ["-OROT_HEALTH_FIXTURE_WORKOUT_RECOVERY", "YES"])
@@ -137,11 +137,10 @@ final class HealthImportUITests: OrotFailFastTestCase {
         UITestConditions.waitForForeground(app)
         XCTAssertTrue(try NavigationUITestConditions.navigationAction(app, "navigation-tab-overview").control.isSelected)
         XCTAssertTrue(UITestConditions.text(ordinary).contains("72 BPM"))
-        UITestConditions.value(workout, equals: "건강 앱이 운동에 연결한 심박수, 123 BPM")
-        XCTAssertTrue(ordinary.isHittable && workout.isHittable)
-        XCTAssertTrue(UITestConditions.text(ordinary).contains("72 BPM"))
-        XCTAssertEqual(retry.count, 0)
+        XCTAssertEqual(UITestConditions.text(workout), "불러오지 못함")
+        XCTAssertEqual(retry.count, 1)
         capture(app, "overview-workout-heart-after-foreground")
+        retryOverviewWorkoutHeartRate(app, retry: retry, ordinary: ordinary, workout: workout)
     }
 
     @MainActor
