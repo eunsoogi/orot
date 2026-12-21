@@ -204,3 +204,26 @@ export function isBuildManifest(path) {
   if (BUILD_CONFIG.test(name) || name.endsWith('.podspec')) return true;
   return dirname(path) === 'apps/mobile' && !MOBILE_ROOT_NON_NATIVE.has(name);
 }
+
+// Keep workflow identity and input classification here so the CLI selector and proof module
+// share one definition without forming a circular ESM dependency.
+export const IOS_COMPILE_WORKFLOW = '.github/workflows/ios-compile.yml';
+export const IOS_COMPILE_CHECK = 'iOS app compile';
+
+// Native sources and project, vendored native packages, and the CI tools and actions that prepare
+// the build. docs/code-quality.md lists why each group is an input.
+const NATIVE_PREFIXES = Object.freeze([
+  'apps/mobile/ios/',
+  'vendor/',
+  '.github/actions/',
+  'scripts/ci/',
+  'scripts/nutrition-reference/',
+]);
+const NATIVE_FILES = new Set([IOS_COMPILE_WORKFLOW, 'apps/mobile/app.json']);
+
+export function isIosCompileInput(path, inputs) {
+  if (NATIVE_FILES.has(path) || isBuildManifest(path) || inputs.scriptInputs.has(path)) return true;
+  if (NATIVE_PREFIXES.some((prefix) => path.startsWith(prefix))) return true;
+  if (inputs.localSwiftPackageSources?.some((prefix) => path.startsWith(prefix))) return true;
+  return isCodegenSpec(path, inputs.codegenDirectory);
+}

@@ -1,15 +1,13 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { fileURLToPath } from 'node:url';
-import { loadCompileInputsFromTree } from './ios-compile-inputs.mjs';
 import {
   IOS_COMPILE_CHECK,
   IOS_COMPILE_WORKFLOW,
   isIosCompileInput,
-} from './ios-compile-selection.mjs';
+  loadCompileInputsFromTree,
+} from './ios-compile-inputs.mjs';
 import { findTrackedLocalModelPath } from './local-model-artifact-policy.mjs';
 
-const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const REPOSITORY = 'eunsoogi/orot';
 const WORKFLOW_ID = 454396073;
 const REAL_COMPILE_JOB = 'Compile OrotMobile for iOS';
@@ -71,7 +69,7 @@ function parseTree(output) {
 }
 
 // Hash the commit's complete effective compile inputs and pinned toolchain.
-export function fingerprint(commit, { cwd = ROOT } = {}) {
+export function fingerprint(commit, { cwd = process.cwd() } = {}) {
   if (!SHA.test(commit)) throw new Error('Invalid commit SHA');
   const entries = parseTree(git(cwd, 'ls-tree', '-rz', '--full-tree', commit));
   const paths = new Set(entries.map((e) => e.path));
@@ -205,7 +203,7 @@ function checkEnv(env, payload, cwd) {
   return null;
 }
 
-export async function findCompile(env, payload, { cwd = ROOT } = {}) {
+export async function findCompile(env, payload, { cwd = process.cwd() } = {}) {
   const skip = checkEnv(env, payload, cwd);
   if (skip) return miss(skip);
   const start = Date.now();
