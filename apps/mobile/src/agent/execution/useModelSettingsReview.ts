@@ -4,8 +4,6 @@ import { canDiscloseAnalysisPhoto } from './analysisPhotoScope';
 import type { ReviewedModelInputs } from './settingsConsentCatalog';
 import { canDiscloseDirectPhoto } from './directPhotoConsentScope';
 import { canDiscloseSelectedFile } from './selectedFileConsentScope';
-import { useReadSavedSelectedFileConsent } from '../../providers/selection/useSavedSelectedFileConsent';
-import { apiKeyRecipientDisplayName } from '../../providers/apiKey/apiKeyProviderRegistry';
 import { canReuseConsent, consentRevision } from './consentRevision';
 import { useEffect, useRef } from 'react';
 import { chatGPTCredentialMutation } from '../../providers/chatGPTConsentIdentity';
@@ -31,7 +29,6 @@ export function useModelSettingsReview(
 ) {
   const { reuseApproval, prepareJointCalendarReview } =
     useModelSettingsServices();
-  const readFileConsent = useReadSavedSelectedFileConsent();
   const { reviewDisclosure, disclosureSheet, cancelDisclosure } =
     useSettingsDisclosure();
   const latest = useRef({ owner, key });
@@ -52,7 +49,7 @@ export function useModelSettingsReview(
       isCurrent: () => boolean,
       reviewed: ReviewedModelInputs,
     ) => Promise<void>,
-    // Only the canonical Conversation save may offer a file choice in the sheet.
+    // Only the canonical Conversation save includes selected-file transfer in the unified sheet.
     offered: Pick<ReviewedModelInputs, 'mealGeneration'> & {
       readonly reviewSelectedFile?: boolean;
       readonly saveLocal?: (current: () => boolean) => Promise<void>;
@@ -73,11 +70,12 @@ export function useModelSettingsReview(
           : apiKeyCredentialMutation(option.provider.id);
     const witness = credential ? credential.capture() : () => true;
     if (!witness) return false;
-    const reviewFile =
+    const selectedFileDisclosed = Boolean(
       offered.reviewSelectedFile &&
       enabled &&
       slot === 'conversation' &&
-      canDiscloseSelectedFile(option);
+      canDiscloseSelectedFile(option),
+    );
     const revision = consentRevision();
     const controller = new AbortController();
     pending.current = controller;
@@ -88,7 +86,8 @@ export function useModelSettingsReview(
       pending.current === controller &&
       !controller.signal.aborted &&
       witness() &&
-      (!reviewFile || (canReuseConsent() && consentRevision() === revision)) &&
+      canReuseConsent() &&
+      consentRevision() === revision &&
       apiKeyCatalogOptionCurrent(option) &&
       isConversationResponsesOptionCurrent(option);
     try {
@@ -107,17 +106,18 @@ export function useModelSettingsReview(
         enabled && settingsPhotoReview && slot === 'conversation';
       const photoDisclosed = settings && canDiscloseDirectPhoto(option);
       const analysisPhotos = settings && canDiscloseAnalysisPhoto(option);
-      const reviewed = { directPhoto: photoDisclosed, analysisPhotos };
+      // Fold selected PDF/TXT file transfer into the unified disclosure and single-tap grant.
+      const reviewed = {
+        directPhoto: photoDisclosed,
+        analysisPhotos,
+        selectedFile: selectedFileDisclosed,
+      };
       // Retain a saved meal permission; only Diet Settings can newly offer it.
       const mealGeneration =
         settings && option.privacyBoundary === 'selected-context-remote'
           ? offered.mealGeneration
           : undefined;
       const mealRecords = mealGeneration !== undefined;
-      const file = reviewFile
-        ? await readFileConsent(option, store, controller.signal)
-        : undefined;
-      if (!current() || (reviewFile && !file?.current())) return false;
       const disclosure =
         enabled &&
         disclosureFor(
@@ -130,7 +130,6 @@ export function useModelSettingsReview(
         );
       if (
         disclosure &&
-        !file &&
         (await reuseApproval?.(
           {
             slot,
@@ -138,6 +137,7 @@ export function useModelSettingsReview(
             search,
             photoDisclosed,
             mealRecords,
+            selectedFileDisclosed,
             signal: controller.signal,
             isCurrent: current,
           },
@@ -152,29 +152,17 @@ export function useModelSettingsReview(
         !photoDisclosed &&
         !analysisPhotos &&
         !mealRecords &&
-        !file &&
+        !selectedFileDisclosed &&
         option.privacyBoundary === 'on-device' &&
         search?.medical &&
         !search.web
           ? offered.saveLocal
           : undefined;
       const decision = disclosure
-        ? await reviewDisclosure(
-            disclosure,
-            controller.signal,
-            !!saveLocal,
-            file
-              ? {
-                  enabled: file.enabled,
-                  recipient: apiKeyRecipientDisplayName(disclosure.recipient),
-                  model: option.displayName,
-                }
-              : undefined,
-          )
+        ? await reviewDisclosure(disclosure, controller.signal, !!saveLocal)
         : 'approve';
       if (
         !current() ||
-        (file && !file.current()) ||
         (calendar && !calendar.isCurrent()) ||
         decision === 'cancel'
       )
@@ -189,8 +177,6 @@ export function useModelSettingsReview(
             ...reviewed,
             mealRecords,
             mealGeneration,
-            selectedFile: Boolean(file && decision === 'approve-files'),
-            selectedFileGeneration: file?.generation,
           }
         : {};
       if (calendar) await calendar.commit(written);
