@@ -92,6 +92,13 @@ const catalogOwners = new WeakMap<MedicalDocumentSourceRecord, () => boolean>();
 export const medicalDocumentCatalogOwner = (row: MedicalDocumentSourceRecord) =>
   catalogOwners.get(row);
 
+/** Returns the exact repository and witness captured when this catalog row was loaded. */
+export function medicalDocumentCatalogClaim(row: MedicalDocumentSourceRecord) {
+  const owner = catalogOwners.get(row);
+  const claim = owner ? catalogClaims.get(owner) : undefined;
+  return owner && claim ? { ...claim, owner, title: row.title } : undefined;
+}
+
 export async function readMedicalDocumentCatalog(
   open: () => Promise<RecordRepository>,
   selected?: () => boolean,

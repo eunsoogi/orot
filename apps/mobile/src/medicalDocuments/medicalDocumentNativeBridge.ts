@@ -10,16 +10,18 @@ export type { MedicalDocumentImportErrorCode } from './medicalDocumentImportErro
 export type { StoredMedicalDocumentPhoto } from './medicalDocumentOriginalPhotoTypes';
 import {
   canUseMedicalDocumentGeneration,
-  confirmMedicalDocumentReconciliation,
   currentMedicalDocumentGeneration,
   discardMedicalDocumentFromLifecycle,
   getMedicalDocumentGeneration,
   isPendingMedicalDocumentGeneration,
   markMedicalDocumentPersistedInLifecycle,
-  medicalDocumentReconciliationIds,
   protectedMedicalDocumentSourceIds,
   trackStagedMedicalDocument,
 } from './medicalDocumentLifecycle';
+export {
+  medicalDocumentFileDeletion,
+  type MedicalDocumentFileDeletion,
+} from './medicalDocumentFileDeletionBridge';
 
 export interface MedicalDocumentTextSection {
   readonly id: string;
@@ -35,25 +37,6 @@ export interface StagedMedicalDocument {
   readonly contentHash: `sha256:${string}`;
   readonly sections: readonly MedicalDocumentTextSection[];
   readonly previewData?: string;
-}
-
-export interface MedicalDocumentFileDeletion {
-  reconcile(
-    sourceIds: readonly string[],
-    generation?: number,
-    selected?: () => boolean,
-  ): Promise<void>;
-  stage(sourceId: string): Promise<void>;
-  restore(sourceId: string): Promise<void>;
-  commit(sourceId: string): Promise<void>;
-  ensureOriginal(
-    retainedSourceId: string,
-    stagedSourceId: string,
-    expectedContentHash: string,
-    generation?: number,
-    selected?: () => boolean,
-  ): Promise<void>;
-  discard(sourceId: string): Promise<void>;
 }
 
 interface MedicalDocumentNativeModule {
@@ -74,6 +57,12 @@ interface MedicalDocumentNativeModule {
   stageMedicalDocumentDeletion(sourceId: string): Promise<void>;
   restoreMedicalDocumentDeletion(sourceId: string): Promise<void>;
   commitMedicalDocumentDeletion(sourceId: string): Promise<void>;
+  stageMedicalDocumentIncarnationDeletion(
+    sourceId: string,
+    expectedContentHash: string,
+  ): Promise<string>;
+  restoreMedicalDocumentIncarnationDeletion(receiptId: string): Promise<void>;
+  commitMedicalDocumentIncarnationDeletion(receiptId: string): Promise<void>;
 }
 
 let fileOperationTail: Promise<void> = Promise.resolve();
@@ -115,7 +104,7 @@ function nativeModule(): MedicalDocumentNativeModule {
   return module;
 }
 
-async function callNative<T>(
+export async function callMedicalDocumentNative<T>(
   operation: (module: MedicalDocumentNativeModule) => Promise<T>,
 ): Promise<T> {
   try {
@@ -133,7 +122,7 @@ export const medicalDocumentNativeBridge = {
         throw new MedicalDocumentImportError('IMPORT_FAILED');
       }
       if (selected?.() === false) return null;
-      return callNative(async module => {
+      return callMedicalDocumentNative(async module => {
         const document = await (source === 'photos'
           ? module.pickMedicalDocumentPhoto()
           : module.pickMedicalDocument());
@@ -160,7 +149,9 @@ export const medicalDocumentNativeBridge = {
         !isPendingMedicalDocumentGeneration(sourceId, pendingGeneration)
       )
         return;
-      await callNative(module => module.discardMedicalDocument(sourceId));
+      await callMedicalDocumentNative(module =>
+        module.discardMedicalDocument(sourceId),
+      );
       discardMedicalDocumentFromLifecycle(sourceId);
     }),
   loadOriginalPhoto: (
@@ -172,7 +163,7 @@ export const medicalDocumentNativeBridge = {
       // A queued file operation must still belong to its listing connection.
       if (selected?.() === false)
         throw new MedicalDocumentImportError('STALE_DOCUMENT');
-      const photo = await callNative(module =>
+      const photo = await callMedicalDocumentNative(module =>
         module.loadMedicalDocumentOriginalPhoto(sourceId, expectedContentHash),
       );
       if (selected?.() === false)
@@ -191,60 +182,4 @@ export const medicalDocumentNativeBridge = {
       }
       return photo;
     }),
-};
-
-export const medicalDocumentFileDeletion: MedicalDocumentFileDeletion = {
-  reconcile: (
-    sourceIds,
-    generation = currentMedicalDocumentGeneration(),
-    selected,
-  ) =>
-    serializeFileOperation(async () => {
-      if (selected?.() === false) return;
-      const retainedIds = medicalDocumentReconciliationIds(
-        sourceIds,
-        generation,
-      );
-      if (retainedIds === null) return;
-      await callNative(module =>
-        module.reconcileMedicalDocumentFiles(retainedIds),
-      );
-      if (selected?.() !== false)
-        confirmMedicalDocumentReconciliation(sourceIds, generation);
-    }),
-  stage: sourceId =>
-    serializeFileOperation(() =>
-      callNative(module => module.stageMedicalDocumentDeletion(sourceId)),
-    ),
-  restore: sourceId =>
-    serializeFileOperation(() =>
-      callNative(module => module.restoreMedicalDocumentDeletion(sourceId)),
-    ),
-  /** Native cleanup runs after the database owner has retired its entire source batch. */
-  commit: sourceId =>
-    serializeFileOperation(() =>
-      callNative(module => module.commitMedicalDocumentDeletion(sourceId)),
-    ),
-  ensureOriginal: (
-    retainedSourceId,
-    stagedSourceId,
-    expectedContentHash,
-    generation = currentMedicalDocumentGeneration(),
-    selected,
-  ) =>
-    serializeFileOperation(() => {
-      if (selected?.() === false)
-        throw new MedicalDocumentImportError('STALE_DOCUMENT');
-      if (!canUseMedicalDocumentGeneration(generation)) {
-        throw new MedicalDocumentImportError('IMPORT_FAILED');
-      }
-      return callNative(module =>
-        module.ensureMedicalDocumentOriginal(
-          retainedSourceId,
-          stagedSourceId,
-          expectedContentHash,
-        ),
-      );
-    }),
-  discard: sourceId => medicalDocumentNativeBridge.discard(sourceId),
 };

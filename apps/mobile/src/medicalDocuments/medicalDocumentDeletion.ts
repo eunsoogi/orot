@@ -1,6 +1,11 @@
+import type { SourceRecord } from '@orot/domain';
 import type { RecordRepository } from '@orot/storage';
 import type { MedicalDocumentFileDeletion } from './medicalDocumentNativeBridge';
-import { medicalDocumentFileDeletion } from './medicalDocumentNativeBridge';
+import {
+  MedicalDocumentImportError,
+  medicalDocumentFileDeletion,
+} from './medicalDocumentNativeBridge';
+import type { MedicalDocumentSourceRecord } from './medicalDocumentImportService';
 import {
   startMedicalDocumentDeletion,
   endMedicalDocumentDeletion,
@@ -10,10 +15,40 @@ import {
 export interface MedicalDocumentDeletionResult {
   readonly cleanupPending: boolean;
 }
+export interface OwnedMedicalDocumentDeletionTarget {
+  readonly document: MedicalDocumentSourceRecord;
+  readonly expectedRepository?: RecordRepository;
+  readonly owns: () => boolean;
+}
 interface Dependencies {
   repository: () => Promise<RecordRepository>;
-  removeSource: (id: string) => Promise<{ sourceDeleted: boolean }>;
+  removeSource: (
+    id: string,
+    expectedRepository?: RecordRepository,
+    verifySource?: (source: SourceRecord) => void,
+  ) => Promise<{ sourceDeleted: boolean }>;
   files: MedicalDocumentFileDeletion;
+  isCurrentRepository?: (repository: RecordRepository) => boolean;
+}
+
+const savedHashPattern = /^sha256:[0-9a-f]{64}$/u;
+
+/** Matches the exact catalog incarnation captured when the user tapped the row. */
+export function matchesMedicalDocumentWitness(
+  candidate: SourceRecord | null | undefined,
+  witness: Pick<
+    MedicalDocumentSourceRecord,
+    'id' | 'contentHash' | 'ingestedAt' | 'title'
+  >,
+): boolean {
+  return (
+    candidate != null &&
+    candidate.sourceKind === 'medical_document' &&
+    candidate.id === witness.id &&
+    candidate.contentHash === witness.contentHash &&
+    candidate.ingestedAt === witness.ingestedAt &&
+    candidate.title === witness.title
+  );
 }
 
 /** Stage only the app-owned copy; the source cascade owns RAG, memories and derived records. */
@@ -56,26 +91,157 @@ export function createMedicalDocumentDeletion(dependencies: Dependencies) {
   };
 }
 
+/** Compare-and-stage by exact file hash + one-use receipt + in-transaction row witness. */
+export function createOwnedMedicalDocumentDeletion(dependencies: Dependencies) {
+  return async ({
+    document,
+    expectedRepository,
+    owns,
+  }: OwnedMedicalDocumentDeletionTarget): Promise<MedicalDocumentDeletionResult> => {
+    if (
+      document.sourceKind !== 'medical_document' ||
+      !document.contentHash ||
+      !savedHashPattern.test(document.contentHash)
+    ) {
+      throw new MedicalDocumentImportError('STALE_DOCUMENT');
+    }
+    const { stageIncarnation, restoreIncarnation, commitIncarnation } =
+      dependencies.files;
+    if (!stageIncarnation || !restoreIncarnation || !commitIncarnation) {
+      throw new MedicalDocumentImportError('NATIVE_UNAVAILABLE');
+    }
+    const expectedHash = document.contentHash;
+    startMedicalDocumentDeletion();
+    try {
+      const stillOwned = (repository?: RecordRepository) =>
+        owns() &&
+        (!expectedRepository ||
+          !repository ||
+          repository === expectedRepository) &&
+        (!repository ||
+          !dependencies.isCurrentRepository ||
+          dependencies.isCurrentRepository(repository));
+      if (!stillOwned()) throw new MedicalDocumentImportError('STALE_DOCUMENT');
+      const repository = await dependencies.repository();
+      if (!stillOwned(repository))
+        throw new MedicalDocumentImportError('STALE_DOCUMENT');
+      const current = await repository.sourceRecords.get(document.id);
+      if (
+        !stillOwned(repository) ||
+        !matchesMedicalDocumentWitness(current, document)
+      ) {
+        throw new MedicalDocumentImportError('STALE_DOCUMENT');
+      }
+      const receipt = await stageIncarnation(document.id, expectedHash, () =>
+        stillOwned(repository),
+      );
+      let receiptSettled = false;
+      const restoreReceipt = async () => {
+        if (receiptSettled) return;
+        receiptSettled = true;
+        await restoreIncarnation(receipt);
+      };
+      if (!stillOwned(repository)) {
+        await restoreReceipt();
+        throw new MedicalDocumentImportError('STALE_DOCUMENT');
+      }
+      let verifyRejected = false;
+      let removalResult: { sourceDeleted: boolean };
+      try {
+        removalResult = await dependencies.removeSource(
+          document.id,
+          expectedRepository ?? repository,
+          source => {
+            if (
+              !stillOwned(repository) ||
+              !matchesMedicalDocumentWitness(source, document)
+            ) {
+              verifyRejected = true;
+              throw new MedicalDocumentImportError('STALE_DOCUMENT');
+            }
+          },
+        );
+      } catch (error) {
+        // Restore when verification aborted before commit, or when a fresh owned
+        // read proves the witnessed row is still present; unknown stays staged for reconcile.
+        if (
+          verifyRejected ||
+          (stillOwned(repository) &&
+            matchesMedicalDocumentWitness(
+              await repository.sourceRecords.get(document.id),
+              document,
+            ))
+        ) {
+          await restoreReceipt();
+        }
+        throw error;
+      }
+      if (
+        !removalResult.sourceDeleted ||
+        (stillOwned(repository) &&
+          matchesMedicalDocumentWitness(
+            await repository.sourceRecords.get(document.id),
+            document,
+          ))
+      ) {
+        await restoreReceipt();
+        throw new MedicalDocumentImportError('STALE_DOCUMENT');
+      }
+      retireDeletedMedicalDocumentSources([document.id]);
+      try {
+        receiptSettled = true;
+        await commitIncarnation(receipt);
+        return { cleanupPending: false };
+      } catch {
+        // Native staging survives restart; the next import reconciles hidden leftovers.
+        return { cleanupPending: true };
+      }
+    } finally {
+      endMedicalDocumentDeletion();
+    }
+  };
+}
+
+async function openStockRepository() {
+  const { openLocalStorage } = await import('../storage/secureDatabase');
+  return openLocalStorage();
+}
+
+async function removeStockSource(
+  id: string,
+  expectedRepository?: RecordRepository,
+  verifySource?: (source: SourceRecord) => void,
+) {
+  const [
+    { openLocalAgentMemoryDatabase },
+    { createLocalE5RagService },
+    { openOrReuseLocalAgentMemory },
+    { removeLocalSourceWithMemory },
+  ] = await Promise.all([
+    import('../storage/secureDatabase'),
+    import('../rag/localE5RagService'),
+    import('../memory/localAgentMemory'),
+    import('../memory/removeSourceWithMemory'),
+  ]);
+  const rag = createLocalE5RagService(await openLocalAgentMemoryDatabase());
+  const memory = await openOrReuseLocalAgentMemory(rag.provider);
+  return removeLocalSourceWithMemory(
+    id,
+    memory,
+    undefined,
+    expectedRepository,
+    verifySource,
+  );
+}
+
 export const deleteMedicalDocument = createMedicalDocumentDeletion({
-  repository: async () => {
-    const { openLocalStorage } = await import('../storage/secureDatabase');
-    return openLocalStorage();
-  },
+  repository: openStockRepository,
   files: medicalDocumentFileDeletion,
-  removeSource: async id => {
-    const [
-      { openLocalAgentMemoryDatabase },
-      { createLocalE5RagService },
-      { openOrReuseLocalAgentMemory },
-      { removeLocalSourceWithMemory },
-    ] = await Promise.all([
-      import('../storage/secureDatabase'),
-      import('../rag/localE5RagService'),
-      import('../memory/localAgentMemory'),
-      import('../memory/removeSourceWithMemory'),
-    ]);
-    const rag = createLocalE5RagService(await openLocalAgentMemoryDatabase());
-    const memory = await openOrReuseLocalAgentMemory(rag.provider);
-    return removeLocalSourceWithMemory(id, memory);
-  },
+  removeSource: id => removeStockSource(id),
+});
+
+export const deleteOwnedMedicalDocument = createOwnedMedicalDocumentDeletion({
+  repository: openStockRepository,
+  files: medicalDocumentFileDeletion,
+  removeSource: removeStockSource,
 });
