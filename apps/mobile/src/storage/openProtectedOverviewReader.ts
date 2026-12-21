@@ -8,7 +8,10 @@ export function openProtectedOverviewReader(
   name: string,
   key: string,
   waitForShortCommit = false,
-): ReturnType<Parameters<typeof readIndependentOverviewSnapshot>[0]> {
+): ReturnType<Parameters<typeof readIndependentOverviewSnapshot>[0]> & {
+  /** Stops the running native statement (sqlite3_interrupt). */
+  interrupt(): void;
+} {
   const reader = open({
     name,
     location: IOS_LIBRARY_PATH,
@@ -30,6 +33,7 @@ export function openProtectedOverviewReader(
     await configuration;
   }
   return {
+    interrupt: () => reader.interrupt(),
     async execute(sql, bindings) {
       await configure();
       return reader.execute(sql, bindings);

@@ -87,7 +87,7 @@ index 23505cd..36ff565 100644
  
    bool isConsuming = true;
 diff --git a/cpp/OPDatabase.cpp b/cpp/OPDatabase.cpp
-index 23da58e..9acd804 100644
+index 23da58e..af5865e 100644
 --- a/cpp/OPDatabase.cpp
 +++ b/cpp/OPDatabase.cpp
 @@ -1,4 +1,11 @@
@@ -114,11 +114,9 @@ index 23da58e..9acd804 100644
      throw std::runtime_error(std::string("[op-sqlite][") + function_name +
                               "] database is closed");
 @@ -260,11 +271,13 @@ OPDatabase::OPDatabase(jsi::Runtime &rt, jsi::Object &js_object,
--
-+
+ 
  #endif
--
-+
+ 
 -OPDatabase::OPDatabase(jsi::Runtime &rt, jsi::Object &js_object,
 -                           std::string &base_path, std::string &db_name,
 +OPDatabase::OPDatabase(std::string &base_path, std::string &db_name,
@@ -145,8 +143,7 @@ index 23da58e..9acd804 100644
 +  create_jsi_functions(rt, facade);
 +  facade.setNativeState(rt, shared_from_this());
 +}
--
-+
+ 
  void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
                                          jsi::Object &js_object) {
 @@ -344,7 +361,18 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
@@ -178,7 +175,15 @@ index 23da58e..9acd804 100644
      release_hooks();
  #ifdef OP_SQLITE_USE_LIBSQL
      opsqlite_libsql_close(db);
-@@ -389,11 +420,20 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
+@@ -383,17 +414,27 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
+       throw std::runtime_error("[op-sqlite][interrupt] database is null");
+     }
+ 
+-    sqlite3_interrupt(db);
++    // Also stops async statements already handed to the worker (#4065).
++    statement_interrupt.interrupt(db);
+     return {};
+ #endif
    }));
  
    js_object.setProperty(rt, "delete", HFN(this) {
@@ -199,7 +204,7 @@ index 23da58e..9acd804 100644
      // Abort pending native SQLite work before waiting on the thread pool.
  #if !defined(OP_SQLITE_USE_LIBSQL) && !defined(OP_SQLITE_USE_TURSO)
      if (db != nullptr) {
-@@ -403,6 +443,9 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
+@@ -403,6 +444,9 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
      // Drain any in-flight async queries before closing/removing the db handle.
      // Without this, queued/running work may dereference a freed sqlite handle.
      thread_pool->wait_finished();
@@ -209,7 +214,7 @@ index 23da58e..9acd804 100644
  
      if (delete_db_name.empty()) {
        throw std::runtime_error("[op-sqlite][delete] delete() is not supported "
-@@ -421,6 +464,46 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
+@@ -421,6 +465,46 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
      return {};
    }));
  
@@ -256,7 +261,7 @@ index 23da58e..9acd804 100644
    js_object.setProperty(rt, "executeRaw", HFN(this) {
      throw_if_closed("executeRaw");
  
-@@ -430,7 +513,7 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
+@@ -430,7 +514,7 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
                                                : std::vector<JSVariant>();
  
      return promisify(
@@ -265,13 +270,22 @@ index 23da58e..9acd804 100644
          [this, query, params]() {
            std::vector<std::vector<JSVariant>> results;
  #ifdef OP_SQLITE_USE_LIBSQL
-@@ -496,19 +579,31 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
+@@ -495,20 +579,40 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
+                                         ? to_variant_vec(rt, args[1])
                                          : std::vector<JSVariant>();
  
++#if !defined(OP_SQLITE_USE_LIBSQL) && !defined(OP_SQLITE_USE_TURSO)
++    // An interrupt from now on stops this statement even before it starts.
++    const auto handed_over = statement_interrupt.handOver();
++#endif
      return promisify(
 -        rt, thread_pool,
 +        rt, thread_pool, invoker, alive,
++#if !defined(OP_SQLITE_USE_LIBSQL) && !defined(OP_SQLITE_USE_TURSO)
++        [this, query, params, handed_over]() {
++#else
          [this, query, params]() {
++#endif
  #ifdef OP_SQLITE_USE_LIBSQL
            auto status = opsqlite_libsql_execute(db, query, &params);
 -#else
@@ -280,14 +294,14 @@ index 23da58e..9acd804 100644
            auto status = opsqlite_execute(db, query, &params);
 +#else
 +          // Only the existing async worker uses this cache. No open/key path allocation.
-+          BridgeResult status;
-+          if (params.size() == 3 && orotCacheEligible(query)) {
-+            if (!orot_statement_cache)
-+              orot_statement_cache = std::make_unique<OrotStatementCache>(db, orotCacheEligible);
-+            status = orotExecuteCached(db, query, &params, *orot_statement_cache);
-+          } else {
-+            status = opsqlite_execute(db, query, &params);
-+          }
++          auto status = statement_interrupt.run(db, handed_over, [&] {
++            if (params.size() == 3 && orotCacheEligible(query)) {
++              if (!orot_statement_cache)
++                orot_statement_cache = std::make_unique<OrotStatementCache>(db, orotCacheEligible);
++              return orotExecuteCached(db, query, &params, *orot_statement_cache);
++            }
++            return opsqlite_execute(db, query, &params);
++          });
  #endif
            return status;
          },
@@ -300,7 +314,7 @@ index 23da58e..9acd804 100644
    }));
  
    js_object.setProperty(rt, "executeWithHostObjects", HFN(this) {
-@@ -520,7 +615,7 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
+@@ -520,7 +624,7 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
                                          : std::vector<JSVariant>();
  
      return promisify(
@@ -309,7 +323,7 @@ index 23da58e..9acd804 100644
          [this, query, params]() {
            std::vector<DumbHostObject> results;
            std::shared_ptr<std::vector<SmartHostObject>> metadata =
-@@ -568,7 +663,7 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
+@@ -568,7 +672,7 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
      to_batch_arguments(rt, batchParams, &commands);
  
      return promisify(
@@ -318,7 +332,7 @@ index 23da58e..9acd804 100644
          [this, commands]() {
  #ifdef OP_SQLITE_USE_LIBSQL
            auto batchResult = opsqlite_libsql_execute_batch(db, &commands);
-@@ -629,7 +724,7 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
+@@ -629,7 +733,7 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
      const std::string sqlFileName = args[0].asString(rt).utf8(rt);
  
      return promisify(
@@ -327,7 +341,7 @@ index 23da58e..9acd804 100644
          [this, sqlFileName]() { return import_sql_file(db, sqlFileName); },
          [](jsi::Runtime &rt, std::any prev) {
            auto result = std::any_cast<BatchResult>(std::move(prev));
-@@ -707,6 +802,11 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
+@@ -707,6 +811,11 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
  
    js_object.setProperty(rt, "reactiveExecute", HFN(this) {
      throw_if_closed("reactiveExecute");
@@ -339,7 +353,7 @@ index 23da58e..9acd804 100644
  
      auto query = args[0].asObject(rt);
  
-@@ -772,6 +872,11 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
+@@ -772,6 +881,11 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
  
    js_object.setProperty(rt, "prepareStatement", HFN(this) {
      throw_if_closed("prepareStatement");
@@ -351,7 +365,7 @@ index 23da58e..9acd804 100644
  
      auto query = args[0].asString(rt).utf8(rt);
  #ifdef OP_SQLITE_USE_LIBSQL
-@@ -780,8 +885,12 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
+@@ -780,8 +894,12 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
      sqlite3_stmt *statement = opsqlite_prepare_statement(db, query);
  #endif
      auto preparedStatementHostObject =
@@ -366,7 +380,7 @@ index 23da58e..9acd804 100644
  
      return jsi::Object::createFromHostObject(rt, preparedStatementHostObject);
    }));
-@@ -830,12 +939,145 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
+@@ -830,12 +948,145 @@ void OPDatabase::create_jsi_functions(jsi::Runtime &rt,
    }));
  }
  
@@ -512,7 +526,7 @@ index 23da58e..9acd804 100644
  
    // Abort whatever is currently inside sqlite3_step so the drain below can
    // actually finish. Parity with the close and delete host functions, which
-@@ -850,6 +1092,9 @@ void OPDatabase::invalidate() {
+@@ -850,6 +1101,9 @@ void OPDatabase::invalidate() {
  
    // Drain in-flight thread pool work before closing the db handle.
    thread_pool->wait_finished();
@@ -522,7 +536,7 @@ index 23da58e..9acd804 100644
    release_hooks();
  
  #ifdef OP_SQLITE_USE_LIBSQL
-@@ -862,6 +1107,14 @@ void OPDatabase::invalidate() {
+@@ -862,6 +1116,14 @@ void OPDatabase::invalidate() {
  #endif
  }
  
@@ -539,22 +553,23 @@ index 23da58e..9acd804 100644
  
  } // namespace opsqlite
 diff --git a/cpp/OPDatabase.hpp b/cpp/OPDatabase.hpp
-index 9e387a6..b3095c2 100644
+index 9e387a6..88a034f 100644
 --- a/cpp/OPDatabase.hpp
 +++ b/cpp/OPDatabase.hpp
-@@ -17,6 +17,11 @@
+@@ -17,6 +17,12 @@
  #include <memory>
  #include <vector>
  
 +#include "OrotCanonicalRetirement.hpp"
 +#if !defined(OP_SQLITE_USE_LIBSQL) && !defined(OP_SQLITE_USE_TURSO)
++#include "OrotStatementInterrupt.hpp"
 +#include "OrotWorkerTransaction.hpp"
 +#endif
 +
  namespace opsqlite {
  
  namespace jsi = facebook::jsi;
-@@ -41,15 +46,20 @@ struct ReactiveQuery {
+@@ -41,15 +47,20 @@ struct ReactiveQuery {
    std::shared_ptr<jsi::Value> callback;
  };
  
@@ -579,7 +594,7 @@ index 9e387a6..b3095c2 100644
  
  #ifdef OP_SQLITE_USE_LIBSQL
    // Constructor for remoteOpen, purely for remote databases
-@@ -77,9 +87,17 @@ public:
+@@ -77,9 +88,17 @@ public:
    void on_commit();
    void on_rollback();
    void invalidate();
@@ -597,7 +612,7 @@ index 9e387a6..b3095c2 100644
    std::set<std::shared_ptr<ReactiveQuery>> pending_reactive_queries;
    void sync_update_hook_registration();
    void release_hooks();
-@@ -88,8 +106,8 @@ private:
+@@ -88,8 +107,8 @@ private:
    void flush_pending_reactive_queries(const std::shared_ptr<jsi::Value> &resolve);
  
    std::string base_path;
@@ -608,7 +623,7 @@ index 9e387a6..b3095c2 100644
    //
    // NOTE: these deliberately shadow the process-global opsqlite::invoker and
    // opsqlite::generation_alive inside every member function, which is what
-@@ -101,6 +119,24 @@ private:
+@@ -101,6 +120,25 @@ private:
    std::shared_ptr<react::CallInvoker> invoker = opsqlite::invoker;
    std::shared_ptr<std::atomic<bool>> alive = opsqlite::generation_alive;
    std::shared_ptr<ThreadPool> thread_pool;
@@ -629,11 +644,12 @@ index 9e387a6..b3095c2 100644
 +  jsi::Value make_owned_transaction(jsi::Runtime &rt,
 +      const orot::WorkerTransaction::Lease &lease);
 +  std::unique_ptr<OrotStatementCache> orot_statement_cache;
++  orot::StatementInterrupt statement_interrupt;
 +#endif
    std::string db_name;
    std::string delete_db_name;
    std::shared_ptr<jsi::Value> update_hook_callback;
-@@ -110,6 +146,10 @@ private:
+@@ -110,6 +148,10 @@ private:
    std::vector<PendingReactiveInvocation> pending_reactive_invocations;
    bool is_update_hook_registered = false;
    bool invalidated = false;
@@ -1999,6 +2015,83 @@ index 0000000..72ba1d2
 +};
 +
 +} // namespace opsqlite
+diff --git a/cpp/OrotStatementInterrupt.hpp b/cpp/OrotStatementInterrupt.hpp
+new file mode 100644
+index 0000000..3a19358
+--- /dev/null
++++ b/cpp/OrotStatementInterrupt.hpp
+@@ -0,0 +1,71 @@
++#pragma once
++
++#include "sqlite3.h"
++#include <atomic>
++#include <cstdint>
++#include <stdexcept>
++
++namespace orot {
++
++/** Interrupts for a connection whose async statements run on one worker
++ * thread. sqlite3_interrupt() stops only a statement that is already running:
++ * one that starts later clears it. Each async statement records the interrupt
++ * generation when it is handed to the worker; an interrupt after that stops it
++ * whether it is running or has not started yet. A statement handed over after
++ * the interrupt runs normally (#4065). */
++class StatementInterrupt {
++public:
++  using Generation = std::uint64_t;
++
++  /** On the calling thread, when a statement is handed to the worker. */
++  Generation handOver() const noexcept {
++    return generation_.load(std::memory_order_acquire);
++  }
++
++  /** Stops every statement handed over before this call. */
++  void interrupt(sqlite3 *db) noexcept {
++    generation_.fetch_add(1, std::memory_order_acq_rel);
++    if (db != nullptr) sqlite3_interrupt(db);
++  }
++
++  /** On the worker: runs `statement` unless an interrupt came after
++   * `handedOver`, and stops it as soon as one comes. */
++  template <typename Statement>
++  auto run(sqlite3 *db, Generation handedOver, Statement &&statement) {
++    if (stale(handedOver))
++      throw std::runtime_error("[op-sqlite] sqlite query error: interrupted");
++    const Watch watch(*this, db, handedOver);
++    return statement();
++  }
++
++private:
++  class Watch {
++  public:
++    Watch(StatementInterrupt &owner, sqlite3 *db, Generation handedOver)
++        : db_(db) {
++      owner.current_.store(handedOver, std::memory_order_release);
++      sqlite3_progress_handler(db_, kInstructionsPerCheck, &check, &owner);
++    }
++    ~Watch() { sqlite3_progress_handler(db_, 0, nullptr, nullptr); }
++    Watch(const Watch &) = delete;
++    Watch &operator=(const Watch &) = delete;
++
++  private:
++    sqlite3 *db_;
++  };
++
++  static int check(void *context) noexcept {
++    const auto &owner = *static_cast<const StatementInterrupt *>(context);
++    return owner.stale(owner.current_.load(std::memory_order_acquire)) ? 1 : 0;
++  }
++
++  bool stale(Generation handedOver) const noexcept {
++    return generation_.load(std::memory_order_acquire) != handedOver;
++  }
++
++  static constexpr int kInstructionsPerCheck = 100;
++  std::atomic<Generation> generation_{0};
++  std::atomic<Generation> current_{0};
++};
++
++} // namespace orot
 diff --git a/cpp/OrotWorkerTransaction.hpp b/cpp/OrotWorkerTransaction.hpp
 new file mode 100644
 index 0000000..0133933

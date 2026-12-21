@@ -8,5 +8,5 @@ export async function setupConversationDerivedIndexes(tx: SqlExecutor) {
   await installRecentConversationIndex(tx);
   await setupRecentCatalogMutationReceipt(tx);
   // History's activity records observe every conversation table, so install them last.
-  await setupConversationSessionList(tx);
+  await setupConversationSessionList(tx, { settleOnInstall: true });
 }

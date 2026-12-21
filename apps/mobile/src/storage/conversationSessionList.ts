@@ -88,9 +88,12 @@ function triggerDefinitions() {
  * Every write that can change a session's eligibility or time marks it pending
  * in the same statement. History reads settled records from the time index and
  * computes pending sessions from their rows, so the list equals the aggregate
- * at every commit. Each listing settles one bounded batch in its own short
- * transaction; an interrupted batch leaves its sessions pending and repeats. */
-export async function setupConversationSessionList(tx: SqlExecutor) {
+ * at every commit. Installation can settle one bounded batch. Pending sessions
+ * remain visible through the live query, without writes during listing. */
+export async function setupConversationSessionList(
+  tx: SqlExecutor,
+  options?: { settleOnInstall: boolean },
+) {
   const existing = await tx.execute(
     "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'conversation_session_list'",
   );
@@ -111,9 +114,11 @@ export async function setupConversationSessionList(tx: SqlExecutor) {
   for (const sql of triggerDefinitions())
     await replaceTriggerDefinition(tx, sql);
   await setupConversationArtifactTitles(tx);
+  if (!existing.rows.length && options?.settleOnInstall)
+    await settlePendingSessions(tx, settleBatch);
 }
 
-// Large enough that a typical history settles in one listing after an upgrade,
+// Large enough that a typical history settles in one setup after an upgrade,
 // small enough to keep each write transaction short.
 const settleBatch = 500;
 
@@ -124,32 +129,37 @@ export async function settleConversationSessionList(
 ) {
   let remaining = false;
   await database.transaction(async tx => {
-    const pending = await tx.execute(
-      'SELECT session_id FROM conversation_session_list_pending ORDER BY session_id LIMIT ?',
-      [limit + 1],
-    );
-    remaining = pending.rows.length > limit;
-    const ids = JSON.stringify(
-      pending.rows.slice(0, limit).map(row => row.session_id),
-    );
-    if (ids === '[]') return;
-    const scope = '(SELECT value FROM json_each(?))';
-    await tx.execute(
-      `DELETE FROM conversation_session_list WHERE session_id IN ${scope}`,
-      [ids],
-    );
-    const params = Array.from({ length: 7 }, () => ids);
-    await tx.execute(
-      `INSERT INTO conversation_session_list (session_id, updated_at)
+    remaining = await settlePendingSessions(tx, limit);
+  });
+  return remaining;
+}
+
+async function settlePendingSessions(tx: SqlExecutor, limit: number) {
+  const pending = await tx.execute(
+    'SELECT session_id FROM conversation_session_list_pending ORDER BY session_id LIMIT ?',
+    [limit + 1],
+  );
+  const remaining = pending.rows.length > limit;
+  const ids = JSON.stringify(
+    pending.rows.slice(0, limit).map(row => row.session_id),
+  );
+  if (ids === '[]') return false;
+  const scope = '(SELECT value FROM json_each(?))';
+  await tx.execute(
+    `DELETE FROM conversation_session_list WHERE session_id IN ${scope}`,
+    [ids],
+  );
+  const params = Array.from({ length: 7 }, () => ids);
+  await tx.execute(
+    `INSERT INTO conversation_session_list (session_id, updated_at)
        SELECT a.session_id, MAX(a.created_at) FROM (${conversationSessionActivity(scope)}) a
        WHERE ${canonicalActivityTime('a.created_at')}
        GROUP BY a.session_id`,
-      params,
-    );
-    await tx.execute(
-      `DELETE FROM conversation_session_list_pending WHERE session_id IN ${scope}`,
-      [ids],
-    );
-  });
+    params,
+  );
+  await tx.execute(
+    `DELETE FROM conversation_session_list_pending WHERE session_id IN ${scope}`,
+    [ids],
+  );
   return remaining;
 }
