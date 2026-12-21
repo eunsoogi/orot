@@ -132,7 +132,6 @@ function setup(
     loadData: reads,
     selectedAi: select,
     registry: { resolve: reads } as unknown as Mutation['registry'],
-    diseaseRunner: reads,
     sendRagMessage: forward as unknown as Parameters<
       typeof createConversationSummaryIntegration
     >[0]['sendRagMessage'],

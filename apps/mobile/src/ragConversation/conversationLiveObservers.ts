@@ -24,7 +24,6 @@ import {
 } from './conversationRequestPreview';
 import { retainedHistoryTurns } from './conversationHistoryPayload';
 import { requestIdentityObserver } from './conversationRequestIdentity';
-import { observeSummaryCommit } from './conversationSummaryCommit';
 import type {
   ConversationSession,
   ConversationSessionOptions,
@@ -243,7 +242,6 @@ export function liveConversationObservers(
     onArtifactContinuation(value) {
       if (current()) owner.update(id, { artifactContinuation: value });
     },
-    ...observeSummaryCommit(request),
     ...activity.observer,
     ...(preview ? conversationPreviewObserver(preview, activity) : {}),
   };

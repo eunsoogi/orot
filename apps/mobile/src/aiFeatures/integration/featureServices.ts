@@ -221,7 +221,6 @@ export function createAiFeatureServices(
       selectText: conversationDependencies.selectedAi,
       selectRetainedSession: selectReportSession(selectedAi),
       registry,
-      diseaseRunner,
       sendRagMessage,
       dailyReport,
       dailyReportSources,

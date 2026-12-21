@@ -105,10 +105,6 @@ export function ConversationReadOnlyRoute({
   const messages = currentConversationMessages(
     session,
     canPaint || retainHistory,
-  ).map(message =>
-    message.retryHealthSummary
-      ? { ...message, retryHealthSummary: undefined }
-      : message,
   );
   return (
     <ConversationSourcePresentationScopes

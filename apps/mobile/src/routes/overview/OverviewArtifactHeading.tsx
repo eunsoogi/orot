@@ -17,18 +17,13 @@ const identities = {
     'overview.artifact.possibilityTitle',
     'doc.text.magnifyingglass',
   ],
-  'health-summary': [
-    'ragConversation.conversation.healthSummary.title',
-    'heart.text.square',
-  ],
 } as const;
 
 export function overviewArtifactDate(props: OverviewArtifactWidgetProps) {
   if (props.state.status !== 'settled') return undefined;
-  if (props.intent === 'daily-report') return props.state.artifact.reportDate;
-  if (props.intent !== 'health-summary') return undefined;
-  const summary = props.state.artifact.summary.result.analysis.savedSummary;
-  return summary?.status === 'saved' ? summary.createdAt : undefined;
+  return props.intent === 'daily-report'
+    ? props.state.artifact.reportDate
+    : undefined;
 }
 
 /** Artifact owners share title and icon even when their protected bodies differ. */

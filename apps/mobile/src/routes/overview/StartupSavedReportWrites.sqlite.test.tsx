@@ -17,20 +17,16 @@ import {
   useStartupOverviewSelectionReceipt,
 } from '../../appEntry/StartupOverviewViewReceipts';
 import { collectStartupOverviewReceipts } from '../../appEntry/collectStartupOverviewReceipts';
-import * as summaryRead from './overviewHealthSummaryRead';
 import * as possibilityRead from '../../generatedReports/readLatestOwnedPossibility';
 import { StartupOverviewSelectedReportPreparation } from './StartupOverviewReportPreparation';
 import { useStartupOverviewReportViews } from './StartupOverviewReportViews';
 
-const summaryError = '저장한 건강 기록 요약을 불러오지 못했어요.';
 const possibilityError = '저장한 질병 가능성 보고서를 불러오지 못했어요.';
-const summaryEmpty =
-  '아직 저장된 건강 기록 요약이 없어요. 기록의 주요 내용을 요약해 만들 수 있어요.';
 const possibilityEmpty =
   '아직 저장된 질병 가능성 보고서가 없어요. 건강 기록을 바탕으로 만들 수 있어요.';
 const selection = {
   state: 'resolved',
-  expects: new Set(['healthSummary', 'possibility'] as const),
+  expects: new Set(['possibility'] as const),
 } as const;
 
 function ReportViews() {
@@ -40,12 +36,7 @@ function ReportViews() {
   useStartupOverviewGroupReceipt('dailySummary', 'verified-empty');
   useStartupOverviewGroupReceipt('ordinary', 'ready');
   const reports = useStartupOverviewReportViews();
-  return (
-    <>
-      {reports.summary}
-      {reports.possibility}
-    </>
-  );
+  return <>{reports.possibility}</>;
 }
 
 /** Cold launch with saved reports while ordinary app work (HealthKit import,
@@ -53,13 +44,10 @@ function ReportViews() {
  * unrelated write is not a read failure and must not replace saved content. */
 test.each([
   ['possibility', 'write after display'],
-  ['summary', 'write after display'],
   ['possibility', 'write during startup read'],
-  ['summary', 'write during startup read'],
   ['no session', 'write after display'],
   ['no conversation', 'write after display'],
   ['possibility', 'deletion notice'],
-  ['summary', 'deletion notice'],
 ] as const)(
   'cold saved %s stays readable through an unrelated %s',
   async (mode, timing) => {
@@ -76,9 +64,7 @@ test.each([
     );
     const scene = installOverviewNativeSceneFixture();
     const controller = new AbortController();
-    const actualSummaryRead = summaryRead.readOverviewHealthSummary;
     const actualPossibilityRead = possibilityRead.readLatestOwnedPossibility;
-    const summaryReads = jest.spyOn(summaryRead, 'readOverviewHealthSummary');
     const possibilityReads = jest.spyOn(
       possibilityRead,
       'readLatestOwnedPossibility',
@@ -89,7 +75,6 @@ test.each([
       await database.execute(
         'CREATE TABLE synthetic_unrelated_import (value INTEGER)',
       );
-      summaryReads.mockClear();
       possibilityReads.mockClear();
       const write = (value: number) =>
         database.transaction(async tx => {
@@ -107,9 +92,6 @@ test.each([
           await writing;
           return value;
         };
-        summaryReads.mockImplementationOnce((...args) =>
-          hook(() => actualSummaryRead(...args)),
-        );
         possibilityReads.mockImplementationOnce((...args) =>
           hook(() => actualPossibilityRead(...args)),
         );
@@ -158,7 +140,6 @@ test.each([
           await writing;
         });
         // Only an actual failed read may produce these alerts.
-        expect(screen.queryByText(summaryError)).toBeNull();
         expect(screen.queryByText(possibilityError)).toBeNull();
         const deleted = timing === 'deletion notice';
         if (mode === 'possibility')
@@ -167,10 +148,6 @@ test.each([
               deleted ? possibilityEmpty : answer.observations,
             ),
           ).toBeVisible();
-        if (mode === 'summary')
-          if (deleted)
-            expect(await screen.findByText(summaryEmpty)).toBeVisible();
-          else expect(screen.getByTestId('health-summary-card')).toBeVisible();
         if (mode === 'no session' || mode === 'no conversation')
           expect(screen.getByText(possibilityEmpty)).toBeVisible();
         // One startup read per saved widget. Writes never re-run it; only a
@@ -178,11 +155,9 @@ test.each([
         // conversation is read too (saved reports show whichever model saved
         // them); only an archive without any conversation reads nothing.
         const expected = mode === 'no conversation' ? 0 : deleted ? 2 : 1;
-        expect(summaryReads).toHaveBeenCalledTimes(expected);
         expect(possibilityReads).toHaveBeenCalledTimes(expected);
         console.info(
           `startup ${mode} ${timing}: settled ${settledMs.toFixed(0)} ms, ` +
-            `summary reads ${summaryReads.mock.calls.length}, ` +
             `possibility reads ${possibilityReads.mock.calls.length}`,
         );
       } finally {
@@ -191,7 +166,6 @@ test.each([
         lease?.retire();
       }
     } finally {
-      summaryReads.mockRestore();
       possibilityReads.mockRestore();
       controller.abort();
       seeded.close();

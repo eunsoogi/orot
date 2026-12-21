@@ -1,5 +1,4 @@
 import { createHealthContextTool } from '../../../conversationTools/healthContextTool';
-import { bindSummaryWindow } from '../summaryWindowTool';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import type { HealthContextReader } from '../../../healthEvidence/healthContext/reader';
 import { healthContextDays } from '../../../healthEvidence/healthContext/window';
@@ -81,24 +80,4 @@ test('empty availability and missing capability never invent a recent period; re
     allowedScope: { sourceKinds: ['personal_record'], sourceIds: ['only'] },
   });
   expect(empty).not.toHaveBeenCalled();
-});
-
-test('summary resolves one fixed all-topic period and rejects a changed period', async () => {
-  const f = fixture();
-  const bound = bindSummaryWindow(
-    createHealthContextTool(f.read, f.registry, 'rag', false, f.resolve),
-    { endAt: window.toExclusive, timeZone: 'UTC', resolveWindow: f.resolve },
-  );
-  expect(bound.tool.parseInput(f.request.input)).not.toHaveProperty('window');
-  await bound.tool.search(f.request);
-  await bound.tool.search({
-    ...f.request,
-    input: { topics: ['measurements'] },
-  });
-  expect(f.resolve).toHaveBeenCalledTimes(1);
-  expect(bound.admittedWindow()).toEqual(window);
-  expect(f.read.mock.calls.map(call => call[0])).toEqual([window, window]);
-  await expect(
-    bound.tool.search({ ...f.request, input: { days: 7 } }),
-  ).rejects.toThrow('changed');
 });

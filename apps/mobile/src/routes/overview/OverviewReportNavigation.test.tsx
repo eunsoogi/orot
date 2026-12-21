@@ -1,23 +1,20 @@
-import { formatDateTime } from '../../i18n';
+import { formatDateTime, t } from '../../i18n';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
 import { appSpacing } from '../../layout/appSpacing';
-import {
-  savedHealthSummaryLauncher,
-  type HealthSummaryResult,
-} from '../../ragConversation/healthSummary';
 import { pageHeadingHorizontalInset } from '../../layout/pageHeadingPresentation';
 import { OverviewArtifactCreateAction } from './OverviewArtifactCreateAction';
 import { OverviewArtifactStatus } from './OverviewArtifactStatus';
+import { StartupOverviewViewReceipts } from '../../appEntry/StartupOverviewViewReceipts';
 import {
   OverviewAllHistoryEligibility,
   OverviewReportDetail,
   OverviewReportLauncher,
-  type OverviewReportKind,
 } from './OverviewReportNavigation';
+import { OverviewHealthPatternLauncher } from './OverviewHealthPatternLauncher';
 
-const kinds = ['health-summary', 'possibilities'] as const;
+const kinds = ['possibilities'] as const;
 const inlineLabel = 'Synthetic shared capsule';
 const decemberInstant = '2026-12-10T00:00:00.000Z';
 const decemberLabel = `기록 시각: ${formatDateTime(new Date(decemberInstant))}`;
@@ -39,7 +36,7 @@ function Fixture({
   retry: () => void;
   openSource: () => void;
 }) {
-  const [kind, setKind] = useState<OverviewReportKind>();
+  const [kind, setKind] = useState<(typeof kinds)[number]>();
   return kind ? (
     <>
       <OverviewReportDetail kind={kind} onBack={() => setKind(undefined)}>
@@ -152,7 +149,7 @@ test.each(kinds)(
     expect(actions.openSource).toHaveBeenCalledTimes(1);
     await fireEvent.press(screen.getByTestId('overview-analysis-back'));
     expect(screen.queryByText('synthetic saved source')).toBeNull();
-    expect(screen.getAllByText(decemberLabel)).toHaveLength(2);
+    expect(screen.getAllByText(decemberLabel)).toHaveLength(1);
     expect(launcher()).toHaveStyle({
       gap: appSpacing.sm,
       minHeight: 44,
@@ -215,34 +212,27 @@ test('only proven absence disables an empty launcher; saved and unread reports r
   expect(open).toHaveBeenCalledTimes(1);
 });
 
-test.each([
-  ['2026-10-03T00:00:00Z', true],
-  ['2026-10-05T00:00:00Z', false],
-] as const)(
-  'projects only the genuine saved Summary range (%s)',
-  async (fromInclusive, recent) => {
-    const summary = {
-      analysis: {
-        savedSummary: { status: 'saved', createdAt: '2026-10-10T00:00:00Z' },
-      },
-      reference: {
-        window: {
-          fromInclusive,
-          toExclusive: '2026-10-10T00:00:00Z',
-          timeZone: 'UTC',
-        },
-      },
-    } as HealthSummaryResult;
-    await render(
-      <OverviewReportLauncher
-        kind="health-summary"
-        summarySaved={savedHealthSummaryLauncher(summary)}
-        onOpen={jest.fn()}
-      />,
-    );
-    const date = `기록 시각: ${formatDateTime(new Date('2026-10-10T00:00:00Z'))}`;
-    expect(
-      screen.getByText(recent ? `지난 7일 기록 ${date}` : date),
-    ).toBeVisible();
-  },
-);
+test('the old Summary slot opens Health Pattern Finder without a saved summary read or receipt', async () => {
+  const open = jest.fn();
+  const record = jest.fn(() => () => {});
+  const scope = { record, selection: () => () => {} };
+  await render(
+    <StartupOverviewViewReceipts.Provider value={scope}>
+      <OverviewHealthPatternLauncher onOpen={open} />
+    </StartupOverviewViewReceipts.Provider>,
+  );
+  const launcher = screen.getByTestId('overview-open-analysis-health-summary');
+  expect(screen.getByRole('button', { name: t('healthPatterns.title') })).toBe(
+    launcher,
+  );
+  // Health Record Summary was removed: no saved date and no create action.
+  expect(screen.queryByText(/기록 시각:/)).toBeNull();
+  expect(screen.queryByText('건강 기록 요약')).toBeNull();
+  expect(
+    screen.queryByTestId('overview-artifact-health-summary-create'),
+  ).toBeNull();
+  // At a Glance starts no summary read, so this slot holds no startup group.
+  expect(record).not.toHaveBeenCalled();
+  await fireEvent.press(launcher);
+  expect(open).toHaveBeenCalledTimes(1);
+});

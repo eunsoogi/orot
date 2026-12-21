@@ -131,7 +131,6 @@ export const overviewKo = {
   'visitDayQuestions.provenance': '저장된 근거 안내',
 
   'overview.analysis.savedReportDate': '기록 시각: {date}',
-  'overview.analysis.sevenDays': '지난 7일 기록',
   'overview.analysis.open': '분석 화면 열기',
   'overview.analysis.needsRecords': '건강 기록이 필요해요',
   'overview.analysis.back': '한눈에로 돌아가기',
@@ -217,14 +216,8 @@ export const overviewKo = {
   'overview.artifact.visitTitle': generatedMaterialTitles.visit_questions,
   'overview.artifact.dailyTitle': generatedMaterialTitles.daily_report,
   'overview.artifact.possibilityTitle': generatedMaterialTitles.possibilities,
-  'overview.artifact.summarySourceChanged':
-    '요약에 사용한 기록이 바뀌었어요. 새 요약을 만들어 확인해 주세요.',
-  'overview.artifact.summaryRegenerate': '요약 다시 만들기',
   'overview.artifact.error': '결과를 준비하지 못했어요.',
   'overview.artifact.retryRead': '다시 불러오기',
-  'overview.artifact.summaryUnsaved': '최근 요약을 저장하지 못했어요.',
-  'overview.artifact.summaryUnsavedSource':
-    '원본을 확인하지 못해 최근 요약을 저장하지 못했어요.',
   'overview.savedQuestionCount': '저장한 질문 {count}개',
   'overview.newRecording': '새 상담 녹음',
   'overview.preparationQuestions': '진료 전 확인할 질문',

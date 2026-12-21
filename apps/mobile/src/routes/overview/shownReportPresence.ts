@@ -31,23 +31,19 @@ function keyInstant(value: unknown) {
  * it (`details.artifactIds`, `details.summaryIds`); that is exact. Otherwise
  * what the shown artifacts depend on is read once after display
  * (`readShownReportDependencies`). A deletion
- * without record IDs, one before that read finished, a Summary shown without
- * its run ID, or one that does not report removed Summary runs counts as a
- * change. */
+ * without record IDs, one before that read finished, or one that does not
+ * report removed Summary runs counts as a change. At a Glance shows no Health
+ * Record Summary; a shown report can still cite a saved Summary run. */
 export function shownReportPresence(database?: SqlDatabase) {
   const artifacts: string[] = [];
-  const summaries: (string | undefined)[] = [];
   let found: ShownReportDependencies | undefined;
   return {
     showArtifact(artifactId: string) {
       artifacts.push(artifactId);
     },
-    showSummary(summaryId: string | undefined) {
-      summaries.push(summaryId);
-    },
     /** Something saved was displayed. */
     shows() {
-      return artifacts.length > 0 || summaries.length > 0;
+      return artifacts.length > 0;
     },
     /** Display finished: learn what the shown artifacts depend on. */
     async settle() {
@@ -91,8 +87,7 @@ export function shownReportPresence(database?: SqlDatabase) {
       if (
         origin === 'local' &&
         details?.scopedDerivedDeletion &&
-        artifacts.length &&
-        !summaries.length
+        artifacts.length
       ) {
         const removedReports = details.artifactIds;
         const removedRuns = details.summaryIds;
@@ -118,8 +113,7 @@ export function shownReportPresence(database?: SqlDatabase) {
       if (
         origin === 'local' &&
         details?.legacySymptomFence &&
-        artifacts.length &&
-        !summaries.length
+        artifacts.length
       ) {
         if (!found || found.opaque || found.citedSummaries.size) return true;
         const { id, effectiveAt } = details.legacySymptomFence;
@@ -141,7 +135,6 @@ export function shownReportPresence(database?: SqlDatabase) {
       const removedRuns = details?.summaryIds;
       const runGone = (id: string | undefined) =>
         id === undefined || !removedRuns || removedRuns.has(id);
-      if (summaries.some(runGone)) return true;
       // Every removed conversation artifact is named. A report whose earlier
       // answer was removed can stay stored but is no longer readable.
       const removedReports = details?.artifactIds;

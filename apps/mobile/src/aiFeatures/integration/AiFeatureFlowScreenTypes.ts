@@ -74,7 +74,6 @@ export interface AiFeatureFlowScreenProps {
   readonly onOpenVisitQuestions?: () => void;
   readonly onOpenDiseaseHypotheses: () => void;
   readonly onOpenDailyReport?: () => void;
-  readonly onOpenHealthSummary?: () => void;
   readonly onOpenDailyReportChat?: (
     target: NonNullable<ConversationEntryContext['dailyReport']>,
   ) => void;

@@ -24,13 +24,7 @@ import {
   nonUrgentRequests,
   urgentFloorRequests,
 } from '../testSupport/urgentTemplateKindRequests';
-test.each([
-  'daily-report',
-  'health-summary',
-  'possibilities',
-  'visit-questions',
-  'ordinary',
-])(
+test.each(['daily-report', 'possibilities', 'visit-questions', 'ordinary'])(
   'one authorized tool-only proposal preserves the original prompt: %s',
   async intent => {
     const f = fixture(choice({ intent }));
@@ -61,6 +55,8 @@ test.each([
 test.each([
   choice({ intent: 'visit-questions', appointmentId: 'forged' }),
   choice({ intent: 'unsupported' }),
+  // Health Record Summary was removed; a stale model choice of it is refused.
+  choice({ intent: 'health-summary' }),
   {
     text: '',
     finishReason: 'tool_calls',
@@ -156,7 +152,7 @@ test.each([
   ...urgentFloorRequests,
   '지난달 가슴 통증 기록이 언제였지?',
 ])('never routes urgent wording: %s', async request => {
-  const f = fixture(choice({ intent: 'health-summary' }));
+  const f = fixture(choice({ intent: 'possibilities' }));
   await expect(
     proposeConversationTemplate({ ...f.input, question: request }),
   ).resolves.toBeUndefined();
@@ -171,10 +167,10 @@ test.each([
 test.each([...nonUrgentRequests])(
   'routes non-urgent wording through the model: %s',
   async request => {
-    const f = fixture(choice({ intent: 'health-summary' }));
+    const f = fixture(choice({ intent: 'possibilities' }));
     await expect(
       proposeConversationTemplate({ ...f.input, question: request }),
-    ).resolves.toEqual({ intent: 'health-summary', spent: true });
+    ).resolves.toEqual({ intent: 'possibilities', spent: true });
     expect(f.generate).toHaveBeenCalledTimes(1);
     const [sent] = f.generate.mock.calls[0]!;
     expect(sent.messages.filter(message => message.role !== 'system')).toEqual([

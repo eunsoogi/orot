@@ -2,8 +2,7 @@ import { createContext, useContext, useSyncExternalStore } from 'react';
 
 type RequiredGroup =
   'nextVisit' | 'savedVisitQuestions' | 'dailySummary' | 'ordinary';
-type SelectedGroup =
-  'ordinary' | 'workoutHeart' | 'healthSummary' | 'possibility';
+type SelectedGroup = 'ordinary' | 'workoutHeart' | 'possibility';
 export type StartupOverviewGroup = RequiredGroup | SelectedGroup;
 export type StartupOverviewCommittedGroup =
   'ready' | 'verified-empty' | 'unavailable';

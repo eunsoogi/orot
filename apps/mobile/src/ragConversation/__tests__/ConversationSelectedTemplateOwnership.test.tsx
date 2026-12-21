@@ -136,7 +136,6 @@ test.each([
       }),
       selectedAi: async () => selected,
       registry: new LocalEvidenceReferenceRegistry(),
-      diseaseRunner: jest.fn(),
       sendRagMessage: rag,
       loadSavedVisitQuestions: jest.fn(),
     });

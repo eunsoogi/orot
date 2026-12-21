@@ -79,10 +79,6 @@ export type RagConversationOutcome =
       readonly healthSources?: import('./conversationHealthDeletion').HealthSourceDependencies;
       /** Set only after the selected comparison is accepted by the stock retention owner. */
       readonly healthPatternResult?: true;
-      readonly healthSummary?: import('./healthSummary').HealthSummaryResult;
-      readonly retryHealthSummary?: () => Promise<
-        import('./healthSummary').HealthSummaryResult | null
-      >;
       readonly visitQuestions?: import('./conversationVisitQuestions').ConversationVisitQuestions;
     }
   | {

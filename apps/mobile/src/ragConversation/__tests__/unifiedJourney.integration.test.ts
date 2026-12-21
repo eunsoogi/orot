@@ -30,8 +30,10 @@ import { runRagConversationTurn } from '../service';
 import { fixture, response } from '../testSupport/conversationEnvelopeFixtures';
 import { scriptedLiteratureProvider } from '../testSupport/unifiedJourneyFixture';
 
-/** One session owns all turns; the model, summary, candidate and HTTP transport are synthetic. */
-test('keeps summary, follow-up, grounded literature and edited visit questions in one conversation', async () => {
+/** One session owns all turns; the model, candidate and HTTP transport are synthetic.
+ * The opening summary request is an ordinary answer because Health Record
+ * Summary creation was retired. */
+test('keeps a summary request, follow-up, grounded literature and edited visit questions in one conversation', async () => {
   const opened = openSqliteTestDatabase(':memory:');
   const store = createConversationSessions();
   try {
@@ -41,31 +43,11 @@ test('keeps summary, follow-up, grounded literature and edited visit questions i
     await records.put('source_record', sourceRecord as never);
     await records.put('evidence_span', evidenceSpan as never);
     const session = store.getSnapshot().activeId;
-    const summary = {
-      reference: {
-        summaryId: 'synthetic-summary',
-        window: {
-          fromInclusive: '2026-10-01T00:00:00Z',
-          toExclusive: '2026-10-05T00:00:00Z',
-          timeZone: 'UTC',
-        },
-      },
-      analysis: {
-        hypotheses: [],
-        savedSummary: {
-          status: 'saved' as const,
-          id: 'synthetic-summary',
-          createdAt: '2026-10-05T00:00:00Z',
-          modelName: 'Synthetic',
-        },
-      },
-    };
     store.setDraft(session, '건강 기록을 요약해줘');
     await store.send(session, async () => ({
       status: 'answer',
       answer: '합성 건강 요약',
       citations: [],
-      healthSummary: summary,
     }));
 
     const followup = fixture();
@@ -233,10 +215,9 @@ test('keeps summary, follow-up, grounded literature and edited visit questions i
     ]);
     expect(store.getSnapshot().sessions).toHaveLength(1);
     expect(store.getSnapshot().sessions[0]!.messages).toHaveLength(8);
-    expect(
-      store.getSnapshot().sessions[0]!.messages[1]!.healthSummary?.reference
-        .summaryId,
-    ).toBe('synthetic-summary');
+    expect(store.getSnapshot().sessions[0]!.messages[1]!.healthSummary).toBe(
+      undefined,
+    );
   } finally {
     store.dispose();
     opened.close();

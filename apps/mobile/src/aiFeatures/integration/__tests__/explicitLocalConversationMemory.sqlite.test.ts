@@ -183,13 +183,12 @@ it('a previously local-only typed summary never sends or falsely claims a save',
       loadData: f.load,
       selectedAi: select,
       registry: new LocalEvidenceReferenceRegistry(),
-      diseaseRunner: downstream,
       sendRagMessage: downstream,
       loadSavedVisitQuestions: jest.fn(),
     });
     const local = await sendRagMessage(question, [], signal, observer, {
-      intent: 'health-summary',
-      entryKey: 'synthetic-summary',
+      intent: 'possibilities',
+      entryKey: 'synthetic-possibilities',
     });
     expect(local).toEqual({
       status: 'failure',

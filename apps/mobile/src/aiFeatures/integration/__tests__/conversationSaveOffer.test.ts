@@ -113,7 +113,7 @@ test.each([
 // Also prove that a missing tool has exactly one declared reason.
 test.each([
   ['save combinations', saveCombinations, 8192],
-  ['further inputs and pairs', additionalSaveInputs, 280],
+  ['further inputs and pairs', additionalSaveInputs, 266],
 ] as const)('%s match the complete prepared list', async (_, cases, count) => {
   const everBuilt = new Set<string>();
   const differences: number[] = [];

@@ -10,7 +10,6 @@ import { OverviewPossibilityArtifact } from './OverviewPossibilityArtifact';
 const shared = [
   ['visit-questions', 'visit'],
   ['daily-report', 'daily'],
-  ['health-summary', 'summary'],
 ] as const;
 
 test.each(shared)(

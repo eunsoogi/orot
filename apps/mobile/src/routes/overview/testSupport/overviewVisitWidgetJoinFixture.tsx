@@ -17,9 +17,8 @@ import { createConversationArtifactStorage } from '../../../storage/conversation
 import { useOverviewSavedVisitPreview } from '../useOverviewSavedVisitPreview';
 import { useOverviewVisitQuestionsArtifact } from '../useOverviewVisitQuestionsArtifact';
 
-import { overviewHealthSummaryFixture } from './overviewHealthSummaryFixture';
+import { overviewFeatureServicesFixture } from './overviewFeatureServicesFixture';
 import { stockSender } from './overviewPossibilityFixture';
-import { useOverviewHealthSummaryArtifact } from '../useOverviewHealthSummaryArtifact';
 import { createArchiveFixturePath } from './freshGuardedArchiveFixture';
 import { guardedNativeDatabase } from '../../../storage/protectedReadEpoch';
 import { OverviewPossibilityArtifact } from '../OverviewPossibilityArtifact';
@@ -30,7 +29,7 @@ import { agentMemoryDatabaseFacade } from '../../../storage/agentMemoryDatabaseF
 export async function openVisitWidgetJoinFixture() {
   const { path, cleanup } = createArchiveFixturePath();
   const f = await visitHealthFixture('sleep', path);
-  const seed = await overviewHealthSummaryFixture(path);
+  const seed = await overviewFeatureServicesFixture(path);
   const sql: string[] = [];
   const trace = (q: string) => {
     if (/^(INSERT|UPDATE|DELETE|CREATE)/i.test(q.trim()))
@@ -110,17 +109,6 @@ export async function openVisitWidgetJoinFixture() {
       now: () => now,
     }),
   });
-  function Summary() {
-    return (
-      useOverviewHealthSummaryArtifact({
-        active: true,
-        store,
-        services: seed.services,
-        onOpenSource: jest.fn(),
-        onLinkError: jest.fn(),
-      }) ?? null
-    );
-  }
   let release!: () => void;
   const held = new Promise<void>(r => {
     release = r;
@@ -207,7 +195,6 @@ export async function openVisitWidgetJoinFixture() {
     row,
     runtime,
     Possibility,
-    Summary,
     Visit,
     held,
     release,

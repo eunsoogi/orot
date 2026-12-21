@@ -166,8 +166,6 @@ export type PendingTurn = {
   readonly restorePromptToComposer: boolean;
   saving: boolean;
   committed: boolean;
-  summarySaving: boolean;
-  summaryCommitted: boolean;
   readonly liveFinalResponseId?: number;
   readonly coldResponseId?: number;
   coldStopping?: boolean;

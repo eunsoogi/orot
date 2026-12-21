@@ -7,7 +7,6 @@ import { t } from '../../i18n';
 export type ConversationIntent =
   | 'daily-report'
   | 'conversation'
-  | 'health-summary'
   | 'possibilities'
   | 'visit-questions'
   | 'medical-literature';
@@ -53,7 +52,6 @@ export interface DailyReportConversationIntent {
 export const conversationIntentRequests: Record<ConversationIntent, string> = {
   conversation: '',
   'daily-report': t('dailyReport.title'),
-  'health-summary': t('conversationIntent.healthSummary'),
   possibilities: t('conversationIntent.possibilities'),
   'visit-questions': t('conversationIntent.visitQuestions'),
   'medical-literature': t('conversationIntent.medicalLiterature'),
@@ -68,16 +66,17 @@ export function directOverviewVisitRequestText(question: string): string {
   );
 }
 
-/** Legacy links keep their meaning while using the same conversation surface. */
+/** Legacy links keep their meaning while using the same conversation surface.
+ * Health Record Summary was removed, so its legacy route opens an ordinary
+ * conversation and never prepares a request that creates a new summary. */
 export function conversationIntentForRoute(
   route: FeatureScreenRoute,
 ): ConversationIntent | null {
   switch (route) {
     case 'entry':
     case 'conversation-follow-up':
-      return 'conversation';
     case 'health-summary':
-      return 'health-summary';
+      return 'conversation';
     case 'disease-hypotheses':
       return 'possibilities';
     case 'visit-questions':

@@ -19,7 +19,7 @@ const selectedHistory = [
 test.each([
   'ordinary',
   'consumed daily task',
-  'targeted summary',
+  'targeted possibility',
   'selected report',
   'retired owner',
   'second retirement',
@@ -48,8 +48,8 @@ test.each([
         reportRequest: identity,
       });
     }
-    if (mode === 'targeted summary')
-      entry = { intent: 'health-summary', entryKey: 'synthetic-summary' };
+    if (mode === 'targeted possibility')
+      entry = { intent: 'possibilities', entryKey: 'synthetic-possibility' };
     if (mode === 'selected report')
       entry = {
         intent: 'conversation',
@@ -164,7 +164,7 @@ test.each([
       expect(read).toHaveBeenCalledTimes(
         mode === 'selected report'
           ? 0
-          : mode === 'targeted summary' || mode === 'cancelled'
+          : mode === 'targeted possibility' || mode === 'cancelled'
             ? 1
             : 2,
       );

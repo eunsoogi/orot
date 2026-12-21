@@ -13,10 +13,6 @@ import {
 import { AppState, DeviceEventEmitter, Text } from 'react-native';
 import { getGenericPassword, STORAGE_TYPE } from 'react-native-keychain';
 import { createRecordRepository } from '@orot/storage';
-import { apple } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
-import { createConversationSessions } from '../../ragConversation/conversationSessions';
-import { overviewHealthSummaryFixture } from './testSupport/overviewHealthSummaryFixture';
-import { useOverviewHealthSummaryArtifact } from './useOverviewHealthSummaryArtifact';
 import { healthContextFixture } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { completeCanonicalLocalStorageSetup } from '../../storage/canonicalLocalStorageSetup';
 import { answer } from '../../ragConversation/testSupport/structuredPossibilityReportFixture';
@@ -40,7 +36,7 @@ import { StartupOverviewSelectedReportPreparation } from './StartupOverviewRepor
 import { useStartupOverviewReportViews } from './StartupOverviewReportViews';
 const selection = {
   state: 'resolved',
-  expects: new Set(['healthSummary', 'possibility'] as const),
+  expects: new Set(['possibility'] as const),
 } as const;
 function ReportViews() {
   useStartupOverviewSelectionReceipt(selection);
@@ -49,14 +45,9 @@ function ReportViews() {
   useStartupOverviewGroupReceipt('dailySummary', 'verified-empty');
   useStartupOverviewGroupReceipt('ordinary', 'ready');
   const reports = useStartupOverviewReportViews();
-  return (
-    <>
-      {reports.summary}
-      {reports.possibility}
-    </>
-  );
+  return <>{reports.possibility}</>;
 }
-test.each(['possibility', 'summary', 'none', 'owner unavailable'] as const)(
+test.each(['possibility', 'none', 'owner unavailable'] as const)(
   'owned saved reports close one committed startup frame: %s',
   async mode => {
     const finishTrace = captureColdOverviewHostTrace(
@@ -65,9 +56,7 @@ test.each(['possibility', 'summary', 'none', 'owner unavailable'] as const)(
     const appState = AppState.currentState;
 
     AppState.currentState = 'active';
-    const summaryFixture =
-      mode === 'summary' ? await overviewHealthSummaryFixture() : undefined;
-    const f = summaryFixture ?? (await healthContextFixture());
+    const f = await healthContextFixture();
     let allow = true;
     const restoreExecution = installNativeModule(
       'ConversationExecutionModule',
@@ -78,11 +67,8 @@ test.each(['possibility', 'summary', 'none', 'owner unavailable'] as const)(
       },
     );
     const scene = installOverviewNativeSceneFixture();
-    installProtection(mode === 'summary');
-    const model =
-      mode === 'summary'
-        ? { providerId: apple.provider.id, modelId: apple.modelId }
-        : { providerId: 'sample', modelId: 'sample' };
+    installProtection();
+    const model = { providerId: 'sample', modelId: 'sample' };
     jest.mocked(getGenericPassword).mockResolvedValue({
       service: 'com.orot.mobile.provider-selection.v1',
       username: 'provider-selection',
@@ -109,39 +95,6 @@ test.each(['possibility', 'summary', 'none', 'owner unavailable'] as const)(
         expect(generate).toHaveBeenCalledTimes(1);
         await fixture.unmount();
         expect(await storage.list('selected')).toMatchObject({ items: [{}] });
-      }
-      if (summaryFixture) {
-        const seeded = createConversationSessions(
-          summaryFixture.services.conversationSessionOptions!(),
-        );
-        function SeedSummary() {
-          return (
-            useOverviewHealthSummaryArtifact({
-              active: true,
-              store: seeded,
-              services: summaryFixture!.services,
-              openStorage: summaryFixture!.openStorage,
-              onOpenSource: jest.fn(),
-              onLinkError: jest.fn(),
-            }) ?? null
-          );
-        }
-        await seeded.synchronizeModel();
-        const screenOwner = await render(<SeedSummary />);
-        try {
-          const create = screen.getByTestId(
-            'overview-artifact-health-summary-create',
-          );
-          await waitFor(() => expect(create).toBeEnabled());
-          await fireEvent.press(create);
-          expect(
-            await screen.findByTestId('health-summary-card'),
-          ).toBeVisible();
-          expect(summaryFixture.synthesize).toHaveBeenCalledTimes(1);
-        } finally {
-          await screenOwner.unmount();
-          seeded.dispose();
-        }
       }
       await storage.continuousSession(
         model,
@@ -180,42 +133,25 @@ test.each(['possibility', 'summary', 'none', 'owner unavailable'] as const)(
         const possibility =
           mode === 'possibility'
             ? 'ready'
-            : mode === 'none' || mode === 'summary'
+            : mode === 'none'
               ? 'verified-empty'
               : 'unavailable';
         expect(frames).toHaveBeenLastCalledWith(
           expect.objectContaining({
-            groups: expect.objectContaining({
-              healthSummary:
-                mode === 'owner unavailable'
-                  ? 'unavailable'
-                  : mode === 'summary'
-                    ? 'ready'
-                    : 'verified-empty',
-              possibility,
-            }),
+            groups: expect.objectContaining({ possibility }),
           }),
+        );
+        // At a Glance no longer reads or waits for a Health Record Summary.
+        expect(frames.mock.lastCall?.[0].groups).not.toHaveProperty(
+          'healthSummary',
         );
         await view.rerender(<Mounted floor={false} />);
         expect(screen.getByText('visible overview')).toBeVisible();
         expect(screen.queryByTestId('overview-create-possibility')).toBeNull();
-        expect(
-          screen.queryByTestId('overview-artifact-health-summary-create'),
-        ).toBeNull();
         if (mode === 'possibility')
           expect(screen.getByText(answer.observations)).toBeVisible();
-        if (summaryFixture) {
-          expect(screen.getByTestId('health-summary-card')).toBeVisible();
-          expect(summaryFixture.synthesize).toHaveBeenCalledTimes(1);
-          // The saved source label shows as an inert chip.
-          expect(
-            screen.getByTestId(
-              'overview-artifact-health-summary-section-0-citation-0',
-            ),
-          ).toBeDisabled();
-        }
         if (mode === 'owner unavailable')
-          expect(screen.getAllByRole('alert')).toHaveLength(2);
+          expect(screen.getAllByRole('alert')).toHaveLength(1);
         await act(async () => {
           allow = false;
           DeviceEventEmitter.emit('ConversationExecutionChanged', {
