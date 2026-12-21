@@ -35,6 +35,7 @@ const nativeCodes = new Set<MedicalDocumentImportErrorCode>([
   'EMPTY_DOCUMENT',
   'FILE_PROTECTION_UNAVAILABLE',
   'CLEANUP_FAILED',
+  'STALE_DOCUMENT',
   ...medicalDocumentOriginalPhotoErrorCodes,
   'NATIVE_UNAVAILABLE',
   'IMPORT_FAILED',

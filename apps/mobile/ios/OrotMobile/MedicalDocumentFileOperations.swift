@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import React
 
 enum MedicalDocumentFileOperationsFailure: Error {
     case coordinatedReadUnavailable
@@ -207,5 +208,38 @@ extension MedicalDocumentFileStore {
     static func contentHash(_ data: Data) -> String {
         let digest = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
         return "sha256:\(digest)"
+    }
+}
+
+public extension MedicalDocumentImportModule {
+    /// Stages an original only if its current bytes match the tapped document incarnation.
+    @objc(stageMedicalDocumentIncarnationDeletion:expectedContentHash:resolver:rejecter:)
+    func stageMedicalDocumentIncarnationDeletion(
+        _ sourceID: String, expectedContentHash: String,
+        resolver resolve: @escaping RCTPromiseResolveBlock, rejecter reject: @escaping RCTPromiseRejectBlock,
+    ) {
+        perform(resolve: resolve, reject: reject) {
+            try self.fileStore.stageIncarnation(sourceID, expectedContentHash: expectedContentHash)
+        }
+    }
+
+    @objc(restoreMedicalDocumentIncarnationDeletion:resolver:rejecter:)
+    func restoreMedicalDocumentIncarnationDeletion(
+        _ receiptID: String, resolver resolve: @escaping RCTPromiseResolveBlock, rejecter reject: @escaping RCTPromiseRejectBlock,
+    ) {
+        perform(resolve: resolve, reject: reject) {
+            try self.fileStore.restoreIncarnation(receiptID: receiptID)
+            return NSNull()
+        }
+    }
+
+    @objc(commitMedicalDocumentIncarnationDeletion:resolver:rejecter:)
+    func commitMedicalDocumentIncarnationDeletion(
+        _ receiptID: String, resolver resolve: @escaping RCTPromiseResolveBlock, rejecter reject: @escaping RCTPromiseRejectBlock,
+    ) {
+        perform(resolve: resolve, reject: reject) {
+            try self.fileStore.commitIncarnation(receiptID: receiptID)
+            return NSNull()
+        }
     }
 }

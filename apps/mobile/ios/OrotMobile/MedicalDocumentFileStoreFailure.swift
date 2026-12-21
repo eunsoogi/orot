@@ -10,6 +10,8 @@ enum MedicalDocumentFileStoreFailure: Error {
     case originalUnavailable
     case unsupportedOriginal
     case corruptOriginal
+    case incarnationMismatch
+    case staleReceipt
 }
 
 /// A failed backup exclusion keeps reporting `fileProtectionUnavailable`: for medical

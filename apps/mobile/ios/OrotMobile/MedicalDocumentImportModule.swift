@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 /// Presents the user-selected file picker and returns only locally extracted text and provenance.
 @objc(MedicalDocumentImportModule)
 public final class MedicalDocumentImportModule: NSObject, UIDocumentPickerDelegate, UIAdaptivePresentationControllerDelegate {
-    private let fileStore = MedicalDocumentFileStore()
+    let fileStore = MedicalDocumentFileStore()
     private let photoPicker = MedicalDocumentPhotoPicker()
     private var pendingPicker: UIDocumentPickerViewController?
     private var pendingPromise: (resolve: RCTPromiseResolveBlock, reject: RCTPromiseRejectBlock)?
@@ -218,7 +218,7 @@ public final class MedicalDocumentImportModule: NSObject, UIDocumentPickerDelega
         ]
     }
 
-    private func perform(
+    func perform(
         resolve: @escaping RCTPromiseResolveBlock,
         reject: @escaping RCTPromiseRejectBlock,
         operation: @escaping () throws -> Any,
