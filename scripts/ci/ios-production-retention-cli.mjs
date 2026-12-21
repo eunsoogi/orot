@@ -1,28 +1,35 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { planProductionCacheRetention } from './ios-production-retention.mjs';
+import { PRODUCTION_CACHE_REF, planProductionCacheRetention } from './ios-production-retention.mjs';
 import {
   formatRetentionLogLine,
   inspectLiveProductionCaches,
   redactSecrets,
 } from './ios-production-retention-api.mjs';
+import {
+  applyProductionCacheRetention,
+  emptyApplyResult,
+} from './ios-production-retention-apply.mjs';
 
-const FORBIDDEN_FLAGS = new Set(['--delete', '--apply', '--execute']);
-const DRY_RUN_REQUIRED_ERROR =
-  'Dry-run mode (--dry-run) is required; separate approval is required before deleting shared caches.';
+const FORBIDDEN_FLAGS = new Set(['--delete', '--execute']);
+const UNSAFE_FLAG_ERROR =
+  'Use safe default --dry-run or explicit --apply; arbitrary delete flags are rejected.';
+const PR_EVENTS = new Set(['pull_request', 'pull_request_target']);
 
 function parseArgs(argv) {
   const options = {
     dryRun: false,
+    apply: false,
     diagnosticOnly: false,
     fullInventory: false,
     jsonOut: null,
   };
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
-    if (FORBIDDEN_FLAGS.has(arg)) throw new Error(DRY_RUN_REQUIRED_ERROR);
+    if (FORBIDDEN_FLAGS.has(arg)) throw new Error(UNSAFE_FLAG_ERROR);
     if (arg === '--dry-run') options.dryRun = true;
+    else if (arg === '--apply') options.apply = true;
     else if (arg === '--diagnostic-only') options.diagnosticOnly = true;
     else if (arg === '--full-inventory') options.fullInventory = true;
     else if (arg === '--json-out') {
@@ -34,8 +41,19 @@ function parseArgs(argv) {
       throw new Error(`Unknown argument: ${arg}`);
     }
   }
-  if (!options.dryRun) throw new Error(DRY_RUN_REQUIRED_ERROR);
+  if (options.dryRun && options.apply) throw new Error('Cannot combine --dry-run and --apply.');
+  if (!options.apply) options.dryRun = true;
   return options;
+}
+
+/** Block CI deletion on PRs, non-main refs, or fork repositories even if --apply is passed. */
+export function isApplyAllowedInEnvironment(env) {
+  if (env?.GITHUB_ACTIONS !== 'true') return true;
+  return (
+    env.GITHUB_REF === PRODUCTION_CACHE_REF &&
+    !PR_EVENTS.has(env.GITHUB_EVENT_NAME ?? '') &&
+    env.OROT_PRODUCTION_REPOSITORY_FORK !== 'true'
+  );
 }
 
 function readWorkflowContext(env) {
@@ -57,10 +75,10 @@ function readWorkflowContext(env) {
   };
 }
 
-function buildCompactSummary(plan, context, snapshot) {
+function buildCompactSummary(plan, context, snapshot, applyResult) {
   return {
-    mode: plan.mode,
-    deletionAuthorized: plan.deletionAuthorized,
+    mode: applyResult ? 'apply' : plan.mode,
+    deletionAuthorized: applyResult ? applyResult.deletionAuthorized : plan.deletionAuthorized,
     blocked: plan.blocked,
     reason: plan.reason,
     retainedId: plan.retained?.id ?? null,
@@ -79,12 +97,26 @@ function buildCompactSummary(plan, context, snapshot) {
     },
     inventoryIncompleteReason: snapshot.inventory.incompleteReason ?? null,
     activeRunsIncompleteReason: snapshot.activeRuns.incompleteReason ?? null,
+    ...(applyResult
+      ? {
+          apply: {
+            applied: applyResult.applied,
+            reason: applyResult.reason,
+            deletedIds: applyResult.deletedIds,
+            alreadyEvictedIds: applyResult.alreadyEvictedIds,
+            failedIds: applyResult.failedIds,
+            reclaimedBytes: applyResult.reclaimedBytes,
+            hadError: applyResult.hadError,
+          },
+        }
+      : {}),
   };
 }
 
 async function main(argv = process.argv.slice(2), env = process.env) {
   const token = env.GITHUB_TOKEN ?? '';
   const options = parseArgs(argv);
+  const modeLabel = options.apply ? 'apply' : 'dry-run';
   try {
     const repository = env.GITHUB_REPOSITORY ?? '';
     const apiUrl = env.GITHUB_API_URL || 'https://api.github.com';
@@ -104,8 +136,20 @@ async function main(argv = process.argv.slice(2), env = process.env) {
       receiptOutcome: context.receiptOutcome,
       expectedRetainedKey: context.expectedRetainedKey,
     });
-    const summary = buildCompactSummary(plan, context, snapshot);
-    const logLine = redactSecrets(formatRetentionLogLine(plan), [token]);
+    let applyResult = null;
+    if (options.apply) {
+      applyResult = isApplyAllowedInEnvironment(env)
+        ? await applyProductionCacheRetention({
+            expectedRepository: repository,
+            snapshot,
+            plan,
+            token,
+            apiUrl,
+          })
+        : emptyApplyResult(false, 'apply_disallowed_for_event_or_ref');
+    }
+    const summary = buildCompactSummary(plan, context, snapshot, applyResult);
+    const logLine = redactSecrets(formatRetentionLogLine(plan, applyResult), [token]);
     const jsonSummary = redactSecrets(JSON.stringify(summary), [token]);
     process.stdout.write(`${logLine}\n${jsonSummary}\n`);
     if (options.jsonOut) {
@@ -117,6 +161,7 @@ async function main(argv = process.argv.slice(2), env = process.env) {
             repository,
             retained: plan.retained,
             evict: plan.evict,
+            applyDetails: applyResult,
             nonConsumerActiveRuns: plan.nonConsumerActiveRuns,
             selfRuns: plan.selfRuns,
             prefixBreakdown: snapshot.prefixBreakdown,
@@ -130,6 +175,15 @@ async function main(argv = process.argv.slice(2), env = process.env) {
       mkdirSync(dirname(resolve(options.jsonOut)), { recursive: true });
       writeFileSync(resolve(options.jsonOut), fullReport, 'utf8');
     }
+    if (applyResult?.hadError && !options.diagnosticOnly) {
+      process.stderr.write(
+        redactSecrets(
+          `Production cache retention apply failed: ${applyResult.reason} (failed=${applyResult.failedIds.join(',')})\n`,
+          [token],
+        ),
+      );
+      process.exitCode = 1;
+    }
   } catch (error) {
     const safeMessage = redactSecrets(error?.message ?? String(error), [token]).replace(
       /\s+/g,
@@ -137,7 +191,7 @@ async function main(argv = process.argv.slice(2), env = process.env) {
     );
     if (options.diagnosticOnly) {
       process.stdout.write(
-        `IOS_PRODUCTION_CACHE_RETENTION mode=dry-run deletion_authorized=false status=unavailable evict_count=0 reason=${JSON.stringify(safeMessage)}\n`,
+        `IOS_PRODUCTION_CACHE_RETENTION mode=${modeLabel} deletion_authorized=false status=unavailable evict_count=0 reason=${JSON.stringify(safeMessage)}\n`,
       );
       return;
     }

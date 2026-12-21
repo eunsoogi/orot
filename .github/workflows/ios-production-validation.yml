@@ -4,7 +4,6 @@ on:
   workflow_call:
 
 permissions:
-  actions: read
   contents: read
 
 env:
@@ -19,6 +18,8 @@ jobs:
     name: Production defaults
     runs-on: xcode-27
     timeout-minutes: 20
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { persist-credentials: false }
@@ -50,6 +51,9 @@ jobs:
     needs: defaults
     runs-on: xcode-27
     timeout-minutes: 20
+    permissions:
+      actions: write
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { persist-credentials: false }
