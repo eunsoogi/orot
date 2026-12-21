@@ -32,6 +32,11 @@ struct FormScrollGeometry {
         return usable
     }
 
+    /// Include a valid floating composer overlay unless the revealed target is the overlay or a descendant.
+    static func floatingComposerOcclusion(_ frame: CGRect?, targetIsOverlayOrDescendant: Bool) -> CGRect? {
+        !targetIsOverlayOrDescendant ? frame.flatMap { valid($0) ? $0 : nil } : nil
+    }
+
     /// Only one window containing one identified scroll establishes ownership.
     static func uniqueOwnerIndex(_ matchingCounts: [Int]) -> Int? {
         let owners = matchingCounts.indices.filter { matchingCounts[$0] > 0 }

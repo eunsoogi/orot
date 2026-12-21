@@ -31,9 +31,7 @@ final class FormScrollGeometryUITests: XCTestCase {
         let keyboardClipped = try XCTUnwrap(FormScrollGeometry(application: window, scroll: tallerScroll, keyboard: keyboard))
         XCTAssertFalse(keyboardClipped.contains(CGRect(x: 170.67, y: 430, width: 526, height: 48)))
         let origin = CGPoint(x: 11, y: 23)
-        let shifted = try XCTUnwrap(FormScrollGeometry(application: window.offsetBy(dx: origin.x, dy: origin.y),
-                                                       scroll: scroll.offsetBy(dx: origin.x, dy: origin.y),
-                                                       keyboard: keyboard.offsetBy(dx: origin.x, dy: origin.y)))
+        let shifted = try XCTUnwrap(FormScrollGeometry(application: window.offsetBy(dx: origin.x, dy: origin.y), scroll: scroll.offsetBy(dx: origin.x, dy: origin.y), keyboard: keyboard.offsetBy(dx: origin.x, dy: origin.y)))
         let drag = try XCTUnwrap(shifted.gesture(target: CGRect(x: 170.67, y: 362, width: 526, height: 48).offsetBy(dx: origin.x, dy: origin.y), towardTop: false, horizontalPosition: 0.5))
         for point in [drag.start, drag.end] {
             XCTAssertTrue(shifted.viewport.contains(CGPoint(x: point.dx + origin.x, y: point.dy + origin.y)))
@@ -135,10 +133,7 @@ final class FormScrollGeometryUITests: XCTestCase {
         XCTAssertTrue(save.contains(CGPoint(x: editor.midX, y: editor.midY)))
         for origin in [CGPoint.zero, CGPoint(x: 11, y: 23)] {
             let movedEditor = editor.offsetBy(dx: origin.x, dy: origin.y)
-            let safe = FormScrollGeometry.unobstructedScrollFrame(
-                scroll.offsetBy(dx: origin.x, dy: origin.y), target: movedEditor,
-                controls: [save.offsetBy(dx: origin.x, dy: origin.y)],
-            )
+            let safe = FormScrollGeometry.unobstructedScrollFrame(scroll.offsetBy(dx: origin.x, dy: origin.y), target: movedEditor, controls: [save.offsetBy(dx: origin.x, dy: origin.y)])
             XCTAssertEqual(safe.maxY, 792 + origin.y)
             let geometry = try XCTUnwrap(FormScrollGeometry(application: app.offsetBy(dx: origin.x, dy: origin.y), scroll: safe, keyboard: nil))
             XCTAssertFalse(geometry.contains(movedEditor))
@@ -158,14 +153,19 @@ final class FormScrollGeometryUITests: XCTestCase {
         let focused = try XCTUnwrap(FormScrollGeometry(application: app, scroll: safe, keyboard: keyboard))
         XCTAssertEqual(focused.viewport.maxY, 590)
         XCTAssertFalse(focused.contains(editor))
+        // Floating composer above the tab bar clips lower Overview rows unless the target belongs to the composer.
+        let composer = CGRect(x: 0, y: 718, width: 402, height: 156)
+        let workoutRow = CGRect(x: 20, y: 726, width: 362, height: 44)
+        let withComposer = FormScrollGeometry.unobstructedScrollFrame(scroll, target: workoutRow, controls: [save] + [FormScrollGeometry.floatingComposerOcclusion(composer, targetIsOverlayOrDescendant: false)].compactMap(\.self))
+        XCTAssertEqual(withComposer.maxY, 718)
+        XCTAssertFalse(try XCTUnwrap(FormScrollGeometry(application: app, scroll: withComposer, keyboard: nil)).contains(workoutRow))
+        XCTAssertNil(FormScrollGeometry.floatingComposerOcclusion(composer, targetIsOverlayOrDescendant: true))
     }
 }
 
 /// Resolves the real native confirmation action independently of the staged journey.
 extension AppointmentConsentUITests {
-    enum ActivationError: Error {
-        case unproven
-    }
+    enum ActivationError: Error { case unproven }
 
     @MainActor
     func startMeasuredClassification(_ app: XCUIApplication, anchor: ClassificationStageWindowAnchor?) throws {

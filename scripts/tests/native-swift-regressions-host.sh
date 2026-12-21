@@ -156,13 +156,7 @@ xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-mac
   -o "$orot_host_root/navigation-page-icon-shape"
 "$orot_host_root/navigation-page-icon-shape"
 
-# Shipping title-blur sources with real UIKit and Accelerate through Mac Catalyst:
-# the system material keeps only its blur (no fill, tint or color filter), missing,
-# unrecognized and nested blur filters are handled, and the app-rendered fallback
-# blurs synthetic content while an empty canvas keeps its exact color. The surface
-# waits for its window before choosing the fallback, the fallback leaves out its
-# title host and everything painted after it, and redraws at once on size and
-# appearance changes while idling at rest.
+# Shipping title-blur sources with real UIKit and Accelerate through Mac Catalyst.
 xcrun swiftc -parse-as-library -sdk "$macos_sdk" -target arm64-apple-ios15.1-macabi \
   -Fsystem "$macos_sdk/System/iOSSupport/System/Library/Frameworks" \
   -I "$macos_sdk/System/iOSSupport/usr/lib/swift" -L "$macos_sdk/System/iOSSupport/usr/lib/swift" \
@@ -247,3 +241,10 @@ xcrun swiftc -parse-as-library \
   "$repository_root/scripts/tests/HttpEventStreamHostRegression.swift" \
   -o "$orot_host_root/http-event-stream"
 "$orot_host_root/http-event-stream"
+
+# FormScrollGeometry floating composer occlusion and self-exclusion boundary on macOS host.
+xcrun swiftc -parse-as-library \
+  "$repository_root/apps/mobile/ios/OrotUITests/FormScrollGeometry.swift" \
+  "$repository_root/scripts/tests/FormScrollGeometryHostRegression.swift" \
+  -o "$orot_host_root/form-scroll-geometry"
+"$orot_host_root/form-scroll-geometry"
