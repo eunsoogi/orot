@@ -5,7 +5,8 @@ import UIKit
 
 /// Re-fetches day-photo assets under the current Photos permission and local day.
 /// Previewing never creates files; a changed asset must be reviewed again.
-// Benchmark probe: warm xcode-cas run 2.
+// Benchmark probe: intentional app compile error on warm xcode-cas hit.
+private let intentionalWarmCacheCompileErrorProbe: Int = "not-an-int"
 extension MealPhotoModule {
     private func dayOptions(_ day: String) -> PHFetchOptions? {
         let formatter = DateFormatter()
