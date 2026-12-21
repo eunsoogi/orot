@@ -14,7 +14,7 @@ const selected = {
   isCurrent: () => true,
 };
 const typedTarget = {
-  intent: 'health-summary',
+  intent: 'possibilities',
   entryKey: 'synthetic-target',
 } as const;
 
@@ -27,7 +27,6 @@ function fixture() {
     loadData: jest.fn(async () => ({ saveConversationHistory: save }) as never),
     selectedAi: jest.fn(),
     registry: new LocalEvidenceReferenceRegistry(),
-    diseaseRunner: jest.fn(),
     sendRagMessage: downstream,
     loadSavedVisitQuestions: jest.fn(),
   });

@@ -113,9 +113,9 @@ export function patternRecommendationTask(summary: ReadySummary):
     request: proposalRequest,
     task: {
       taskType: 'health_pattern_recommendation',
-      taskVersion: '2',
+      taskVersion: '3',
       systemPrompt:
-        'Suggest up to six question plans by combining available observation metrics, alignment and grouping. Prefer diverse topics. For comparisons, compose a questionAst with comparison and outcome in either order, then difference or similarity. Omit questionAst for observed_nights, a recorded sleep average only. The app fills in the exact metrics, time and grouping. No other prose, names, numerical findings, clinical advice, diagnosis or causal claims. Use no tools and cite nothing. Empty plans is valid if none apply.',
+        'Suggest up to six question plans by combining available observation metrics, alignment and grouping. Prefer diverse topics. For comparisons, compose a questionAst with comparison and outcome in either order, then difference or similarity. Omit questionAst for observed_nights, a recorded sleep average only. The app fills in the exact metrics, time and grouping. No other prose, names, numerical findings, clinical advice, diagnosis or causal claims. Offered tools read only the selected period; a read never makes an unavailable plan available. Empty plans is valid if none apply.',
       resultSchema: {
         type: 'object',
         additionalProperties: false,
@@ -153,9 +153,11 @@ export function patternRecommendationTask(summary: ReadySummary):
         },
       ],
       isEvidenceIndependentResult: value => parse(value) !== undefined,
-      validateResult(value, _input, citations) {
+      // Citations are optional: a plan states no finding, and the app checks
+      // each one against the period's eligible plans before showing it.
+      validateResult(value) {
         const plans = parse(value);
-        return plans && !citations?.length
+        return plans
           ? { status: 'valid', value: plans }
           : {
               status: 'invalid',

@@ -124,9 +124,7 @@ export async function matchMealMenuExample(
   const catalog = await resolveCatalog(
     [...new Set(candidates.map(example => example.name))],
     current,
-    undefined,
-    undefined,
-    'canonical-only',
+    { mode: 'canonical-only' },
   );
   if (!current()) return;
   const voters = new Set(

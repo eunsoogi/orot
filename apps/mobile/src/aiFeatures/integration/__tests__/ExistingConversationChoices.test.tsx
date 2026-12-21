@@ -9,7 +9,6 @@ import { createAiFeatureServices } from '../featureServices';
 test.each([
   ['conversation-open-possibilities', 'possibilities'],
   ['conversation-open-visit-questions', 'visit-questions'],
-  ['conversation-open-health-summary', 'health-summary'],
 ] as const)(
   'keeps %s inside the current conversation',
   async (button, intent) => {

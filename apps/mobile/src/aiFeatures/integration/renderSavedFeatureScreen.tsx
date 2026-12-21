@@ -19,7 +19,6 @@ export function renderSavedFeatureScreen(
     services,
     selectedAiRevision,
     onFeatureNavigationStateChange,
-    onOpenHealthSummary,
     onRestoreSummary,
   }: AiFeatureFlowScreenProps,
   conversation: ReactElement,
@@ -51,7 +50,6 @@ export function renderSavedFeatureScreen(
         <ConversationSummaryHistory
           navigationRouteKey={navigationRouteKey}
           onNavigationStateChange={onFeatureNavigationStateChange}
-          onRegenerate={onOpenHealthSummary}
           history={services.summaryHistory}
           onOpenSource={onOpenSource}
         />
@@ -59,7 +57,6 @@ export function renderSavedFeatureScreen(
     case 'summary-history':
       return services.summaryHistory && onRestoreSummary ? (
         <SummaryHistoryScreen
-          onRegenerate={onOpenHealthSummary}
           history={services.summaryHistory}
           onRestore={onRestoreSummary}
         />

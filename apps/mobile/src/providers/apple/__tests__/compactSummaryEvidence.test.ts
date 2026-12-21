@@ -5,7 +5,6 @@ import {
   remoteSummaryOption,
 } from '../../testSupport/summaryOptions';
 import { publicSummaryTaskForProvider } from '../../../aiFeatures/integration/publicSummaryTask';
-import { localOnlyHealthSummaryTask } from '../../../aiFeatures/integration/localOnlyHealthSummaryTask';
 import { healthContextFixture } from '../../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { LocalEvidenceReferenceRegistry } from '../../../aiFeatures/integration/evidenceRegistry';
 import {
@@ -15,7 +14,7 @@ import {
 import { serializeAppleRequest } from '../serializeRequest';
 
 test.each([localSummaryOption, privateCloudOption])(
-  'compacts only owned aggregate rows on both actual Summary task routes for $modelId',
+  'compacts only owned aggregate rows on the Summary task route for $modelId',
   async option => {
     const fixture = await healthContextFixture();
     try {
@@ -35,7 +34,6 @@ test.each([localSummaryOption, privateCloudOption])(
       const foreign = new LocalEvidenceReferenceRegistry();
       for (const [factory, extra] of [
         [publicSummaryTaskForProvider, [raw, external]],
-        [localOnlyHealthSummaryTask, [raw]],
       ] as const) {
         const taskInput = {
           ...input,

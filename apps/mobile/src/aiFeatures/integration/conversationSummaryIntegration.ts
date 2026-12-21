@@ -5,23 +5,21 @@ import { isOnDeviceAppDataProvider } from '../../agent/execution/appDataModelAll
 import { proposeOwnedComposerFeature } from './resolveComposerHealthPattern';
 import { createConversationDailyReport } from './conversationDailyReport';
 import type { MultiAgentWorkflowOptions } from '@orot/agent-runtime';
-import type { runDiseaseHypothesisAnalysis } from '../../diseaseHypotheses/task';
 import type { AiFeatureServiceDependencies } from './featureServiceDependencies';
 import type { AiFeatureLocalData } from './localData';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import type { requireSelectedAi } from './provider';
 import type { createRagConversationService } from './ragConversationService';
-import { createHealthSummaryService } from './healthSummaryService';
-import { createConversationHealthSummary } from './conversationHealthSummary';
 import { captureNativeConversationSelectionWitness } from './conversationNativeSelectionWitness';
 import { createConversationSessionOptions } from './conversationSessionOptions';
 import { openSummaryStorage } from './symptomSummaryPersistence';
 import { restoreHealthSummary } from './restoreHealthSummary';
-import { operationRunId } from './featureRunIdentity';
 import { appOrdinaryConversationMemory } from './appOrdinaryConversationMemory';
 
 type DailyReportInput = Parameters<typeof createConversationDailyReport>[0];
-/** Wire only an explicit summary turn to its own generation, storage and retry operation. */
+/** Wire typed conversation turns to their template owners. Health Record
+ * Summary was removed: saved summaries are only restored for reading here,
+ * and no turn creates a new one. */
 export function createConversationSummaryIntegration(input: {
   dailyReport?: DailyReportInput['feature'];
   dailyReportSources?: DailyReportInput['sources'];
@@ -36,7 +34,6 @@ export function createConversationSummaryIntegration(input: {
     signal: AbortSignal,
   ) => Promise<ReturnType<typeof requireSelectedAi>>;
   registry: LocalEvidenceReferenceRegistry;
-  diseaseRunner: typeof runDiseaseHypothesisAnalysis;
   sendRagMessage: ReturnType<typeof createRagConversationService>;
   loadSavedVisitQuestions: import('./featureServices').AiFeatureServices['loadSavedVisitQuestions'];
 }) {
@@ -48,17 +45,6 @@ export function createConversationSummaryIntegration(input: {
           registry: input.registry,
         })
       : undefined;
-  const summarize = createConversationHealthSummary(
-    createHealthSummaryService({
-      selectedAi: input.selectedAi,
-      loadData: input.loadData,
-      registry: input.registry,
-      consent: input.consent,
-      runner: input.diseaseRunner,
-      storage: input.dependencies.summaryStorage,
-      createRunId: input.dependencies.createOperationRunId ?? operationRunId,
-    }),
-  );
   return {
     conversationSessionOptions: () =>
       createConversationSessionOptions({
@@ -76,6 +62,7 @@ export function createConversationSummaryIntegration(input: {
             input.dependencies.selectedAi,
           ),
         loadSavedVisitQuestions: input.loadSavedVisitQuestions,
+        consent: input.consent,
         restoreHealthSummary: async reference =>
           restoreHealthSummary({
             reference,
@@ -212,9 +199,8 @@ export function createConversationSummaryIntegration(input: {
           admission,
           Boolean(report),
         );
-        // The local proposal returns an action only. When no template
-        // takes ownership, it did not display an opening and cannot replace the
-        // ordinary on-device turn's existing reviewed opening.
+        // A local proposal only returns an action. Without a template owner,
+        // keep the ordinary on-device turn's reviewed opening.
         if (proposed?.spent && (target || !proposed.localActionOnly))
           observer = { ...observer, suppressContextualOpening: true };
         if (target?.intent === 'visit-questions' && admission.prepareVisit)
@@ -242,9 +228,7 @@ export function createConversationSummaryIntegration(input: {
               context.regenerateDailyReport,
             )
           : ({ status: 'failure', kind: 'unavailable' } as const);
-      return context?.intent === 'health-summary' && !observer?.photoInput
-        ? summarize({ question }, operationSignal, observer)
-        : input.sendRagMessage(question, history, signal, observer, context);
+      return input.sendRagMessage(question, history, signal, observer, context);
     },
   };
 }

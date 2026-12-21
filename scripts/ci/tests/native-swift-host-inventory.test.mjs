@@ -44,8 +44,56 @@ test('host regressions retain every migrated test outside the iOS inventory', ()
   assert.equal(host['runs-on'], 'xcode-27');
   assert.equal(host.env.DEVELOPER_DIR, '/Applications/Xcode_27.2.app/Contents/Developer');
   assert.equal(host['timeout-minutes'], 15);
-  assert.equal(host.needs, undefined);
-  assert.equal(host.if, undefined);
+  assert.equal(host.needs, 'selection');
+  assert.equal(
+    host.if,
+    "${{ !cancelled() && (needs.selection.result != 'success' || needs.selection.outputs.selection_complete != 'true' || needs.selection.outputs.host_regressions != 'false') }}",
+  );
+  assert.equal(
+    unitWorkflow.jobs.selection.outputs.host_regressions,
+    '${{ steps.select.outputs.host_regressions }}',
+  );
+  const reusable = workflow('.github/workflows/ios-swift-host-regressions.yml');
+  const reusableHost = reusable.jobs.host_regressions;
+  assert.deepEqual(Object.keys(reusable.on), ['workflow_call']);
+  assert.deepEqual(reusable.permissions, { contents: 'read' });
+  assert.deepEqual(reusableHost.steps, host.steps);
+  assert.equal(reusableHost['runs-on'], host['runs-on']);
+  assert.equal(reusableHost.env.DEVELOPER_DIR, host.env.DEVELOPER_DIR);
+  assert.equal(reusableHost['timeout-minutes'], host['timeout-minutes']);
+  assert.equal(reusableHost['continue-on-error'], undefined);
+  assert.ok(reusableHost.steps.every((step) => step['continue-on-error'] === undefined));
+
+  const release = workflow('.github/workflows/release.yml').jobs;
+  assert.equal(release.host_regressions.uses, './.github/workflows/ios-swift-host-regressions.yml');
+  assert.equal(release.host_regressions.needs, 'verify');
+  assert.deepEqual(release.host_regressions.permissions, { contents: 'read' });
+  assert.equal(release.host_regressions.if, undefined);
+  assert.equal(release.host_regressions['continue-on-error'], undefined);
+  assert.deepEqual(release.publish.needs, ['verify', 'host_regressions']);
+
+  const e2eHost = workflow('.github/workflows/e2e-test.yml').jobs.host_regressions;
+  assert.equal(e2eHost.uses, './.github/workflows/ios-swift-host-regressions.yml');
+  assert.equal(e2eHost.needs, 'selection');
+  assert.equal(
+    e2eHost.if,
+    "${{ !cancelled() && needs.selection.result == 'success' && needs.selection.outputs.run_ios == 'true' }}",
+  );
+  assert.equal(e2eHost['continue-on-error'], undefined);
+
+  assert.deepEqual(unitWorkflow.jobs.selection.permissions, {
+    contents: 'read',
+    actions: 'read',
+  });
+  // Required Unit Test checks must never wait on the optional host job.
+  for (const requiredJob of ['typecheck', 'unit_tests']) {
+    const needs = unitWorkflow.jobs[requiredJob].needs;
+    const list = Array.isArray(needs) ? needs : needs ? [needs] : [];
+    assert.ok(
+      !list.includes('host_regressions'),
+      `${requiredJob} must not depend on host_regressions`,
+    );
+  }
   assert.deepEqual(unitWorkflow.permissions, { contents: 'read' });
   const commands = host.steps.filter((step) => step.run).map((step) => step.run);
   assert.deepEqual(commands, [

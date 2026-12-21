@@ -2,41 +2,19 @@ import '../../generatedReports/testSupport/mockReportReader';
 import '../../../test-support/mocks/conversationExecution';
 import '../../../test-support/mocks/ownedMemoryDatabase';
 import { detail } from './testSupport/overviewRemovalHost';
-import {
-  act,
-  cleanup,
-  fireEvent,
-  screen,
-  waitFor,
-} from '@testing-library/react-native';
+import { act, cleanup, waitFor } from '@testing-library/react-native';
 import { AppState } from 'react-native';
 import {
   reportRequest,
   reportService,
 } from '../../aiFeatures/integration/testSupport/dailyReportFailureStageFixtures';
-import {
-  listGeneratedReports,
-  listRecentMaterial,
-} from '../../generatedReports/catalog';
-import { recentRemovalSelection } from '../../generatedReports/catalogRowOwner';
-import {
-  bindRecentSummaryTap,
-  reopenCertifiedRecentSummary,
-} from '../../generatedReports/recentSummaryTap';
-import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
-import { createConversationSessions } from '../../ragConversation/conversationSessions';
 import { isCurrentLocalAgentMemoryDatabase } from '../../storage/secureDatabase';
 import {
   dailyArtifactFixture,
   identity,
 } from './testSupport/overviewDailyArtifactTestFixture';
-import { overviewHealthSummaryFixture } from './testSupport/overviewHealthSummaryFixture';
 import { OverviewReportRemoval } from './OverviewReportRemoval';
 import { registerOverviewNativeSceneFixture } from './testSupport/overviewNativeSceneFixture';
-import {
-  useOverviewHealthSummaryArtifact,
-  type OverviewHealthSummaryOwner,
-} from './useOverviewHealthSummaryArtifact';
 
 jest.mock('../../encounterReview/localEncounterProtection');
 registerOverviewNativeSceneFixture();
@@ -105,71 +83,6 @@ test.each([
     ).toHaveLength(outcome === 'commit' ? 0 : 1);
   } finally {
     await cleanup();
-    f.close();
-  }
-});
-
-function Summary(props: OverviewHealthSummaryOwner) {
-  return useOverviewHealthSummaryArtifact(props) ?? null;
-}
-
-test('live Overview Health Summary can delete the rendered saved run', async () => {
-  const f = await overviewHealthSummaryFixture();
-  const page = detail(f.database);
-  jest.mocked(conversationExecutionNative).mockReturnValue({
-    bridgeAvailable: true,
-    currentPhase: () => 'active',
-    protectedDataAvailable: async () => true,
-    begin: async () => true,
-    end: jest.fn(),
-    isActive: async () => true,
-    subscribe: () => () => {},
-  });
-  const store = createConversationSessions(
-    f.services.conversationSessionOptions!(),
-  );
-  try {
-    await store.synchronizeModel();
-    await page.show(
-      <Summary
-        active
-        store={store}
-        services={f.services}
-        openStorage={f.openStorage}
-        onOpenSource={jest.fn()}
-        onLinkError={jest.fn()}
-      />,
-    );
-    const create = 'overview-artifact-health-summary-create';
-    await waitFor(() => expect(screen.getByTestId(create)).toBeEnabled());
-    await fireEvent.press(screen.getByTestId(create));
-    await screen.findByTestId('health-summary-card');
-    // Both Records projections must refer to this one Overview run.
-    const [row] = await listGeneratedReports(f.database, undefined, true);
-    const recent = (await listRecentMaterial(f.database)).find(
-      r => r.key === row?.key,
-    );
-    if (!recent || !row?.removalVersion) throw Error('Missing shared run');
-    bindRecentSummaryTap(recent, {
-      database: f.database,
-      isCurrent: () => true,
-    });
-    const selected = await reopenCertifiedRecentSummary(recent, () => true);
-    expect(recentRemovalSelection(selected!)?.version).toBe(row.removalVersion);
-    const buttons = await page.prompt();
-    await act(async () => buttons[1]?.onPress?.());
-    await waitFor(() => expect(page.back).toHaveBeenCalledTimes(1));
-    expect(await f.storage.list()).toHaveLength(0);
-    expect(
-      (await listRecentMaterial(f.database)).map(item => item.key),
-    ).not.toContain(row.key);
-    expect(
-      await reopenCertifiedRecentSummary(recent, () => true),
-    ).toBeUndefined();
-    expect(await listGeneratedReports(f.database)).toHaveLength(0);
-  } finally {
-    await cleanup();
-    store.dispose();
     f.close();
   }
 });

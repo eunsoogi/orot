@@ -12,7 +12,7 @@ import { conversationIntentRequests } from '../../aiFeatures/integration/convers
 
 const context = {
   entryKey: 'synthetic-entry',
-  intent: 'health-summary' as const,
+  intent: 'possibilities' as const,
 };
 /** Actual attachment publishes one restoring id before source-checked restoration settles. */
 test('same-id restoration completion applies the original entry intent exactly once', async () => {
@@ -74,7 +74,7 @@ test('same-id restoration completion applies the original entry intent exactly o
     expect(conversationEntryForSession(store, id)).toEqual(context);
     expect(
       store.getSnapshot().sessions.find(s => s.id === id)!.entryPrompt,
-    ).toBe(conversationIntentRequests['health-summary']);
+    ).toBe(conversationIntentRequests.possibilities);
   } finally {
     store.dispose();
     f.close();

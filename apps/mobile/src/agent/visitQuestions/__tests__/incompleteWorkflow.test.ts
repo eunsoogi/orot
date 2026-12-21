@@ -43,7 +43,7 @@ it('returns source-free clarification questions after a completed empty search',
       toolCalls: [
         {
           id: 'search',
-          name: 'visit-question-personal-record-search',
+          name: 'local-personal-records',
           arguments: { query: '진료 기록' },
         },
       ],

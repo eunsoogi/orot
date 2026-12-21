@@ -66,7 +66,6 @@ test.each([
           retainedActions={{
             possibilities: jest.fn(),
             visitQuestions: jest.fn(),
-            healthSummary: jest.fn(),
           }}
           onSend={async () => ({
             status: 'answer',
@@ -165,7 +164,7 @@ test.each([
         within(screen.getByTestId('conversation-quick-choices')).getAllByRole(
           'button',
         ),
-      ).toHaveLength(4);
+      ).toHaveLength(3);
       const serialized = () => JSON.stringify(screen.toJSON());
       expect(serialized().indexOf('Synthetic old answer')).toBeLessThan(
         serialized().indexOf('conversation-choices-divider'),

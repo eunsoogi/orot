@@ -112,7 +112,7 @@ test.each(['ready', 'assets-lost', 'unsupported'] as const)(
             toolCalls: [
               {
                 id: 'synthetic-visit-search',
-                name: 'visit-question-personal-record-search',
+                name: 'local-personal-records',
                 arguments: { query: '수면 기록' },
               },
             ],

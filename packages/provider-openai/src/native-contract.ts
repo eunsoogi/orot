@@ -105,6 +105,12 @@ export type ChatGPTPlanNativeEvent =
       readonly steerId?: string;
     }
   | { readonly requestId: string; readonly type: 'text_delta'; readonly text: string }
+  /** Content-free progress for the lookup-answer watchdog. Keep-alives never send it. */
+  | {
+      readonly requestId: string;
+      readonly type: 'progress';
+      readonly kind: 'reasoning' | 'tool_arguments';
+    }
   | {
       readonly requestId: string;
       readonly type: 'tool_call';

@@ -1,8 +1,9 @@
-import { createRecordRepository } from '@orot/storage';
+import {
+  modelWireWithoutSelectedPeriod,
+  syntheticHealthPatternTools,
+} from '../testSupport/healthPatternToolsFixture';
 import { healthPatternPlanFor } from '../../../healthEvidence/healthContext/healthPatternCatalog';
 import { compareHealthPattern } from '../../../healthEvidence/healthContext/healthPatternComparison';
-import { initializeMemoryOnlyTempStore } from '../../../storage/memoryOnlyTempStore';
-import { openFinalSaveSqlite } from '../../../storage/testSupport/finalSaveSqlite';
 import {
   supportsSelectedHealthPatternPlan,
   createSelectedPatternQuantityReader,
@@ -16,21 +17,18 @@ import {
   readCommittedHealthPatternRecommendations,
 } from '../../../healthEvidence/healthContext/healthPatternSummary';
 import {
-  prepareReportDatabase,
   reportObservation,
   reportProvider,
   selectedReportProvider,
 } from '../testSupport/dailyReportFailureStageFixtures';
-
-const at = (day: number, time: string) =>
-  `2035-01-${String(day).padStart(2, '0')}T${time}:00Z`;
+import {
+  openSelectedPatternDatabase,
+  syntheticJanuaryInstant as at,
+} from '../testSupport/selectedPatternDatabase';
 
 test('selected sleep/workout comparisons reprove exactly matched original sources', async () => {
-  const f = openFinalSaveSqlite(true);
+  const { sqlite: f, repository } = await openSelectedPatternDatabase();
   try {
-    await prepareReportDatabase(f.database);
-    await initializeMemoryOnlyTempStore(f.database);
-    const repository = createRecordRepository(f.database);
     for (let day = 2; day <= 8; day++) {
       const workoutStart = at(day, '16:00');
       const workoutEnd = at(day, '17:30');
@@ -187,6 +185,7 @@ test('selected sleep/workout comparisons reprove exactly matched original source
       selectedAi: async () =>
         requireSelectedAi(selectedReportProvider(provider)),
       consent: { authorize },
+      tools: syntheticHealthPatternTools(),
     });
     const question = {
       plan: following,
@@ -213,9 +212,9 @@ test('selected sleep/workout comparisons reprove exactly matched original source
     expect(answer.references).toHaveLength(12);
     expect(generate).toHaveBeenCalledTimes(1);
     expect(authorize).not.toHaveBeenCalled();
-    expect(JSON.stringify(generate.mock.calls)).not.toMatch(
-      /workout-3|synthetic.watch|2035-01-/,
-    );
+    expect(
+      modelWireWithoutSelectedPeriod(generate.mock.calls, scope.window),
+    ).not.toMatch(/workout-3|synthetic.watch|2035-01-/);
     const retained = answer.references[0]!;
     expect(await analysis.openSource(answer, retained, info)).not.toEqual({
       status: 'changed',

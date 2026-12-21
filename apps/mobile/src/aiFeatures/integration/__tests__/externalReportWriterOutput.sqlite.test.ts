@@ -115,7 +115,7 @@ describe.each(externalReportVendors)('%s stock external writer', vendor => {
           {
             tool: {
               id: 'owned-visit-read',
-              name: 'visit-question-personal-record-search',
+              name: 'local-personal-records',
               arguments: { query: '최근 합성 검사 결과' },
             },
           },
@@ -160,10 +160,10 @@ describe.each(externalReportVendors)('%s stock external writer', vendor => {
         authorized: outbound.authorized,
         phases: [
           {
-            offered: 2,
+            offered: 3,
             ...(phase === 'required' && { required: true as const }),
           },
-          { offered: 2 },
+          { offered: 3 },
           ...(closedCorrection ? [{ offered: 0 }] : []),
         ],
       });

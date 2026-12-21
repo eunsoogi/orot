@@ -40,6 +40,14 @@ export function createBoundedVisitQuestionChunkBuilder(
     const candidates = await data.readCandidates(
       selection.query!,
       selection.signal,
+      ...(selection.documentsOnly
+        ? [
+            {
+              selection: 'medical_documents' as const,
+              documentBrowse: true as const,
+            },
+          ]
+        : []),
     );
     if (!candidates.catalog.inventoryComplete)
       throw new Error(

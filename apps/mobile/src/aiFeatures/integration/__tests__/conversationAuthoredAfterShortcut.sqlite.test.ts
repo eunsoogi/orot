@@ -19,7 +19,11 @@ const modelId = 'synthetic-model';
 const previousAnswerTool = 'remember-conversation-answer';
 
 /** Exercise the canonical shortcut sender, production tool assembly and SQLite write. */
-test.each(['ordinary', 'after-health-summary', 'after-possibilities'] as const)(
+test.each([
+  'ordinary',
+  'after-report-shortcut',
+  'after-possibilities',
+] as const)(
   'typed explicit authored detail is saved in the canonical %s Conversation',
   async mode => {
     const f = await healthContextFixture();
@@ -48,17 +52,17 @@ test.each(['ordinary', 'after-health-summary', 'after-possibilities'] as const)(
         }),
         setEntryPrompt: jest.fn(),
       } as unknown as ConversationSessions;
-      if (mode === 'after-health-summary') {
+      if (mode === 'after-report-shortcut') {
         setConversationEntryForSession(store, 1, {
-          intent: 'health-summary',
-          entryKey: 'synthetic-summary-shortcut',
+          intent: 'possibilities',
+          entryKey: 'synthetic-report-shortcut',
         });
         await entryIntentSender(
           store,
           1,
           async (_q, _h, _s, observer, entry) => {
             expect(observer?.inputOrigin).toBe('shortcut');
-            expect(entry?.intent).toBe('health-summary');
+            expect(entry?.intent).toBe('possibilities');
             return {
               status: 'answer',
               answer: 'Synthetic report',
@@ -152,7 +156,7 @@ test.each(['ordinary', 'after-health-summary', 'after-possibilities'] as const)(
                 ? { intent: 'possibilities', entryKey: 'restored' }
                 : {
                     intent: 'conversation',
-                    entryKey: 'synthetic-summary-shortcut',
+                    entryKey: 'synthetic-report-shortcut',
                   },
           );
           return send(_q, _h, _s, observer, entry);

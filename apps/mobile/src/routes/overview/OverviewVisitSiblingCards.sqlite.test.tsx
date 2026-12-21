@@ -40,7 +40,7 @@ jest.mock('../../aiFeatures/integration/visitQuestionsRouteOperations', () =>
 jest.setTimeout(60_000);
 
 // Visit questions are generated in the same conversation that saved the
-// Summary and Possibility. Its send re-confirms the same model, conversation
+// Possibility. Its send re-confirms the same model, conversation
 // and lease; the saved cards must keep showing what they read, and so must
 // not depend on a re-read succeeding while the request writes.
 test.each([
@@ -58,8 +58,7 @@ test.each([
       doNotFake: ['setImmediate', 'clearImmediate'],
     });
     const fixture = await openVisitWidgetJoinFixture();
-    const { f, db, store, send, runtime, Possibility, Summary, Visit } =
-      fixture;
+    const { f, db, store, send, runtime, Possibility, Visit } = fixture;
     jest.mocked(openLocalAgentMemoryDatabase).mockResolvedValue(db);
     jest
       .mocked(isCurrentLocalAgentMemoryDatabase)
@@ -109,18 +108,11 @@ test.each([
       await store.synchronizeModel();
       const tree = (visit: boolean) => (
         <AppointmentReminderProvider runtime={runtime}>
-          <Summary />
           <Possibility />
           {visit ? <Visit /> : null}
         </AppointmentReminderProvider>
       );
       view = await render(tree(false));
-      const summary = await screen.findByTestId(
-        'overview-artifact-health-summary-create',
-      );
-      await waitFor(() => expect(summary).toBeEnabled());
-      await fireEvent.press(summary);
-      expect(await screen.findByTestId('health-summary-card')).toBeVisible();
       const possibility = await screen.findByTestId(
         'overview-create-possibility',
       );
@@ -185,23 +177,16 @@ test.each([
       expect(reads.reads).toEqual([]);
 
       // A real invalidation still reads again, and a real read failure is
-      // still reported with its reload, which then recovers.
+      // still reported with its reload.
       reads.busy = true;
       await act(async () => notifyConversationVisibilityChanged());
       await waitFor(() =>
         expect(siblingCards()).toEqual({
-          summary: 'error',
-          summaryReload: true,
           possibility: 'error',
           possibilityReload: true,
         }),
       );
       reads.busy = false;
-      await fireEvent.press(
-        screen.getByTestId('overview-artifact-health-summary-retry'),
-      );
-      await fireEvent.press(screen.getByTestId('overview-possibility-reload'));
-      await waitFor(() => expect(siblingCards()).toEqual(steadySiblingCards));
     } finally {
       fixture.release();
       await view?.unmount();

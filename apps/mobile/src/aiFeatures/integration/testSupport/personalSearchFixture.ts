@@ -56,7 +56,7 @@ export function createPersonalSearchFixture(feature?: 'rag' | 'disease') {
     feature === undefined
       ? toolsFor(undefined, source.data, registry)
       : toolsFor(undefined, source.data, registry, 8, true, feature);
-  return { ...source, tools, registry };
+  return { ...source, tools, registry, record: record.record };
 }
 export function personalSearchRequest() {
   return {

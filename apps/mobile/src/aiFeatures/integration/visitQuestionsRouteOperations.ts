@@ -181,13 +181,8 @@ async function generate(
           },
         }
       : {}),
-    async searchEvidence(query, maxEvidenceItems, sourceKind, signal) {
-      const result = await context.searchEvidence(
-        query,
-        maxEvidenceItems,
-        sourceKind,
-        signal,
-      );
+    async searchEvidence(...args) {
+      const result = await context.searchEvidence(...args);
       // Personal-search gaps and conflicts must reach the review beside its questions.
       collections.push(result);
       return result;

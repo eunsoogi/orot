@@ -1,7 +1,10 @@
+import { photoCitationArchive } from './directPhotoCitationArchive';
+import { assertConversationArtifactCurrent } from './conversationArtifactFreshness';
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import type { ConversationHistoryPresentation } from './conversationArchivePresentationRow';
 
 export type DirectPhotoReply = {
+  readonly sources?: readonly import('../diseaseHypotheses/savedSummaries').SavedSummarySource[];
   readonly id: string;
   readonly createdAt: string;
   readonly text: string;
@@ -34,7 +37,7 @@ export async function setupDirectPhotoReplies(tx: SqlExecutor) {
   await tx.execute(`CREATE TABLE IF NOT EXISTS conversation_direct_photo_replies (
     id TEXT NOT NULL PRIMARY KEY, session_id TEXT NOT NULL,
     created_at TEXT NOT NULL, reply_text TEXT NOT NULL, authored_caption TEXT, submitted_at TEXT,
-    photo_count INTEGER)`);
+    photo_count INTEGER, tool_sources TEXT)`);
   // An older reply cannot attest its user's caption; leave it NULL.
   const columns = await tx.execute(
     'PRAGMA table_info(conversation_direct_photo_replies)',
@@ -47,6 +50,10 @@ export async function setupDirectPhotoReplies(tx: SqlExecutor) {
   if (!columns.rows.some(column => column.name === 'submitted_at'))
     await tx.execute(
       'ALTER TABLE conversation_direct_photo_replies ADD COLUMN submitted_at TEXT',
+    );
+  if (!columns.rows.some(column => column.name === 'tool_sources'))
+    await tx.execute(
+      'ALTER TABLE conversation_direct_photo_replies ADD COLUMN tool_sources TEXT',
     );
   // Older groups have an attachment event but no reliable image count.
   if (!columns.rows.some(column => column.name === 'photo_count'))
@@ -95,6 +102,9 @@ export function createDirectPhotoReplyWriter(
       !isDirectPhotoReplyText(text)
     )
       throw new Error('Invalid photo reply.');
+    const raw = reply.sources?.length ? JSON.stringify(reply.sources) : null;
+    const archive = photoCitationArchive(id, sessionId, createdAt, raw);
+    if (raw && !archive) throw new Error('Invalid photo citations.');
     const assertCurrent = () => {
       if (!current()) throw new Error('Conversation photo request retired.');
     };
@@ -107,8 +117,8 @@ export function createDirectPhotoReplyWriter(
         // Put the owner predicate in the INSERT itself so an intervening same-connection
         // Hide/Delete cannot leave a newly inserted orphan after the purge trigger ran.
         const inserted = await tx.execute(
-          `INSERT INTO conversation_direct_photo_replies (id, session_id, created_at, reply_text, authored_caption, submitted_at, photo_count)
-           SELECT ?, owner.id, ?, ?, ?, ?, ? FROM (${ownedDirectPhotoSession}) owner
+          `INSERT INTO conversation_direct_photo_replies (id, session_id, created_at, reply_text, authored_caption, submitted_at, photo_count, tool_sources)
+           SELECT ?, owner.id, ?, ?, ?, ?, ?, ? FROM (${ownedDirectPhotoSession}) owner
            WHERE NOT EXISTS (SELECT 1 FROM conversation_deleted_artifacts d WHERE d.id = ?)`,
           [
             id,
@@ -117,6 +127,7 @@ export function createDirectPhotoReplyWriter(
             caption,
             submittedAt ?? null,
             photoCount ?? null,
+            raw,
             sessionId,
             version,
             id,
@@ -136,6 +147,8 @@ export function createDirectPhotoReplyWriter(
           );
           return;
         }
+        if (archive)
+          await assertConversationArtifactCurrent(tx, database, archive, true);
         // The pinned native COMMIT is synchronous. Checking currentness then
         // leaving COMMIT to op-sqlite after its awaited callback would admit
         // revocation during that gap. There is no await between this check and publication.
@@ -157,11 +170,11 @@ async function readDirectPhotoReplyPresentations(
   tx: SqlExecutor,
   sessionId: string,
   ids: readonly string[],
-): Promise<readonly ConversationHistoryPresentation[]> {
+) {
   const candidates = ids.filter(id => photoId.test(id));
   if (!candidates.length) return [];
   const { rows } = await tx.execute(
-    `SELECT p.id, p.created_at, p.reply_text, p.authored_caption, p.submitted_at FROM conversation_direct_photo_replies p
+    `SELECT p.id, p.created_at, p.reply_text, p.authored_caption, p.submitted_at, p.tool_sources FROM conversation_direct_photo_replies p
      JOIN json_each(?) j ON j.value = p.id WHERE p.session_id = ?
      AND NOT EXISTS (SELECT 1 FROM conversation_deleted_artifacts d WHERE d.id = p.id)
      AND NOT EXISTS (SELECT 1 FROM conversation_invalid_parents d WHERE d.id = p.id)`,
@@ -174,6 +187,12 @@ async function readDirectPhotoReplyPresentations(
     isDirectPhotoReplyText(row.reply_text)
       ? [
           {
+            archive: photoCitationArchive(
+              row.id,
+              sessionId,
+              row.created_at,
+              row.tool_sources,
+            ),
             id: row.id,
             sessionId,
             createdAt: row.created_at,
@@ -202,7 +221,7 @@ export async function mergePhotoRows<T>(
   pending: Map<string, T>,
   project: (
     id: string,
-    value: undefined,
+    value: Record<string, unknown> | undefined,
     row: ConversationHistoryPresentation,
   ) => T | null,
 ) {
@@ -213,7 +232,8 @@ export async function mergePhotoRows<T>(
   )) {
     if (pending.has(photo.id)) pending.delete(photo.id);
     else {
-      const projected = project(photo.id, undefined, photo);
+      const { archive, ...row } = photo;
+      const projected = project(photo.id, archive, row);
       if (projected !== null) pending.set(photo.id, projected);
     }
   }

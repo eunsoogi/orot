@@ -9,6 +9,7 @@ import { readSelectedOverviewProjection } from './selectedOverviewSnapshot';
 import { useOverviewMetrics } from './useOverviewMetrics';
 import { OverviewMetrics } from './OverviewMetrics';
 import { OverviewArtifactWidget } from './OverviewArtifactWidget';
+import { OverviewHealthPatternLauncher } from './OverviewHealthPatternLauncher';
 import { OverviewPossibilityArtifact } from './OverviewPossibilityArtifact';
 
 jest.mock('./useOverviewMetrics');
@@ -69,11 +70,7 @@ test('committed stock presenters report only exact sampled selection and visible
             />
           }
           healthSummaryWidget={
-            <OverviewArtifactWidget
-              intent="health-summary"
-              state={{ status: settled ? 'empty' : 'loading' }}
-              onCreate={created}
-            />
+            <OverviewHealthPatternLauncher onOpen={jest.fn()} />
           }
           diseasePossibilityWidget={
             <OverviewPossibilityArtifact
@@ -101,7 +98,7 @@ test('committed stock presenters report only exact sampled selection and visible
     await scene.rerender(draw(true));
     expect(selection).toHaveBeenLastCalledWith({
       state: 'resolved',
-      expects: new Set(['workoutHeart', 'healthSummary', 'possibility']),
+      expects: new Set(['workoutHeart', 'possibility']),
     });
     expect(record).toHaveBeenCalledWith('nextVisit', 'verified-empty');
     expect(record).toHaveBeenCalledWith('ordinary', 'verified-empty');
@@ -113,7 +110,9 @@ test('committed stock presenters report only exact sampled selection and visible
       'savedVisitQuestions',
       expect.anything(),
     );
-    expect(record).toHaveBeenCalledWith('healthSummary', 'verified-empty');
+    // At a Glance starts no Health Record Summary read, so its old slot
+    // (now Health Pattern Finder) holds no startup group.
+    expect(record).not.toHaveBeenCalledWith('healthSummary', expect.anything());
     expect(screen.getByTestId('overview-summary-widget-slot')).toBeVisible();
     expect(screen.getByTestId('overview-disease-widget-slot')).toBeVisible();
     expect(created).not.toHaveBeenCalled();

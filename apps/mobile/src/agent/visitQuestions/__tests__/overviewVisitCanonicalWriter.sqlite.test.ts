@@ -28,11 +28,13 @@ const noTopic = {
   message: NO_SUPPORTED_OVERVIEW_VISIT_TOPIC,
 };
 
+// Non-stock declared catalog read: passes offerConversationTools while keeping
+// hasOnlyPassiveVisitDiscovery false so staged_read_selection still runs.
 const custom: EvidenceSearchTool = {
-  id: 'selected-visit-note',
+  id: appDataReads.research,
   sourceKind: 'generated_artifact',
   execution: 'local_read_only',
-  description: 'Synthetic explicitly selected note.',
+  description: 'Synthetic explicitly selected research artifact.',
   inputSchema: { type: 'object', additionalProperties: false },
   parseInput: () => ({}),
   async search() {

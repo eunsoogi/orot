@@ -14,12 +14,13 @@ test.each(['retire', 'replaced'] as const)(
     try {
       await prepareBorrowedDatabase(f.database);
       const reports = await readStartupOverviewReports({
-        selected: new Set(['summary', 'possibility']),
+        selected: new Set(['possibility']),
         database: f.database,
         isCurrentDatabase: candidate => owns && candidate === f.database,
         signal: input.signal,
       });
-      expect(reports.summary.status).toBe('verified-empty');
+      // At a Glance reads no Health Record Summary at startup.
+      expect(reports).not.toHaveProperty('summary');
       expect(reports.possibility.status).toBe('verified-empty');
       expect(reports.current()).toBe(true);
       await expect(reports.confirm()).resolves.toBe(true);
@@ -39,12 +40,11 @@ test.each(['retire', 'replaced'] as const)(
 test('unavailable database is not represented as verified empty', async () => {
   await withMigratedConnection(openFinalSaveSqlite(true), async f => {
     const reports = await readStartupOverviewReports({
-      selected: new Set(['summary', 'possibility']),
+      selected: new Set(['possibility']),
       database: f.database,
       isCurrentDatabase: () => false,
       signal: new AbortController().signal,
     });
-    expect(reports.summary.status).not.toBe('verified-empty');
     expect(reports.possibility.status).not.toBe('verified-empty');
     expect(reports.current()).toBe(false);
     await expect(reports.confirm()).resolves.toBe(false);

@@ -140,6 +140,8 @@ final class ChatGPTResponsesClientTests: XCTestCase {
         let stream = try await client.streamResponse(request, for: accountAccess())
         var iterator = stream.makeAsyncIterator()
 
+        let progress = try await iterator.next()
+        XCTAssertEqual(progress, .progress(.toolArguments))
         let firstEvent = try await iterator.next()
         XCTAssertEqual(firstEvent, .toolCall(ChatGPTResponsesFunctionCall(
             id: "call_synthetic",
@@ -164,6 +166,8 @@ final class ChatGPTResponsesClientTests: XCTestCase {
         let stream = try await client.streamResponse(request, for: accountAccess())
         var iterator = stream.makeAsyncIterator()
 
+        let progress = try await iterator.next()
+        XCTAssertEqual(progress, .progress(.toolArguments))
         let firstEvent = try await iterator.next()
         XCTAssertEqual(firstEvent, .toolCall(ChatGPTResponsesFunctionCall(
             id: "call_synthetic",

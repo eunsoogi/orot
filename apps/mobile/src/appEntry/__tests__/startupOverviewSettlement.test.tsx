@@ -15,7 +15,7 @@ jest.unmock('../useStartupMinimumDisplay');
 const populated: StartupOverviewFrame = {
   selection: {
     state: 'resolved',
-    expects: new Set(['workoutHeart', 'healthSummary', 'possibility']),
+    expects: new Set(['workoutHeart', 'possibility']),
   },
   groups: {
     nextVisit: 'ready',
@@ -23,7 +23,6 @@ const populated: StartupOverviewFrame = {
     dailySummary: 'ready',
     ordinary: 'ready',
     workoutHeart: 'ready',
-    healthSummary: 'ready',
     possibility: 'verified-empty',
   },
 };
@@ -76,7 +75,6 @@ test('early committed populated content never shortens the existing splash floor
 
 test.each([
   'workoutHeart',
-  'healthSummary',
   'possibility',
   'ordinary',
   'dailySummary',
@@ -97,7 +95,7 @@ test.each([
 
 test('explicit unavailable selection unblocks only after actionable states are committed', async () => {
   const unavailable: StartupOverviewFrame = {
-    selection: { state: 'unavailable', expects: new Set(['healthSummary']) },
+    selection: { state: 'unavailable', expects: new Set(['possibility']) },
     groups: {
       nextVisit: 'verified-empty',
       savedVisitQuestions: 'verified-empty',
@@ -118,7 +116,7 @@ test('explicit unavailable selection unblocks only after actionable states are c
     <Fixture
       frame={{
         ...unavailable,
-        groups: { ...unavailable.groups, healthSummary: 'unavailable' },
+        groups: { ...unavailable.groups, possibility: 'unavailable' },
       }}
     />,
   );

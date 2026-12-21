@@ -1,12 +1,9 @@
-import { savedHealthSummary } from '../../ragConversation/testSupport/reportA2UIFixtures';
 import { act, render, screen, within } from '@testing-library/react-native';
-import { Dimensions, StyleSheet } from 'react-native';
+import { Dimensions } from 'react-native';
 import { GeneratedReportDetailPresentation } from '../../generatedReports/GeneratedReportDetailPresentation';
 import { t } from '../../i18n';
-import { appColors } from '../../layout/appColors';
 import { appSpacing } from '../../layout/appSpacing';
 import { ConversationMessageText } from '../../ragConversation/ConversationMessageText';
-import { OverviewArtifactWidget } from './OverviewArtifactWidget';
 import { OverviewDailyReportContent } from './OverviewDailyReportDetail';
 import { OverviewPossibilityArtifact } from './OverviewPossibilityArtifact';
 import { OverviewReportDetail } from './OverviewReportNavigation';
@@ -59,35 +56,6 @@ test.each([
             report={report}
             savedSources={savedDailySources.savedSources}
             sourceTimeZone={savedDailySources.timeZone}
-          />
-        </OverviewReportDetail>
-        <OverviewReportDetail kind="health-summary">
-          <OverviewArtifactWidget
-            intent="health-summary"
-            onCreate={noop}
-            state={{
-              status: 'settled',
-              artifact: {
-                summary: {
-                  result: {
-                    reference: {
-                      summaryId: 'synthetic',
-                      window: {
-                        fromInclusive: '2035-04-01T00:00:00Z',
-                        toExclusive: '2035-04-02T00:00:00Z',
-                        timeZone: 'UTC',
-                      },
-                    },
-                    analysis: {
-                      hypotheses: [],
-                      savedSummary: savedHealthSummary,
-                    },
-                  },
-                  onOpenSource: noop,
-                  onLinkError: noop,
-                },
-              },
-            }}
           />
         </OverviewReportDetail>
         <OverviewReportDetail kind="possibilities">
@@ -150,15 +118,10 @@ test.each([
     }
     for (const id of [
       'overview-analysis-daily-summary',
-      'overview-analysis-health-summary',
       'overview-analysis-possibilities',
       'generated-material-detail',
     ])
       expect(screen.getByTestId(id)).toHaveStyle(reportColumn);
-    expect(screen.getByTestId('overview-analysis-health-summary')).toHaveStyle({
-      gap: appSpacing.sm,
-      paddingVertical: appSpacing.sm,
-    });
 
     // Let the actual ready Possibility prose finish its 320 ms glyph fade.
     await act(() => jest.advanceTimersByTime(320));
@@ -178,20 +141,6 @@ test.each([
       expect(within(sources).getByText(sourceLabel)).toBeVisible();
     }
 
-    const summary = screen.getByTestId('overview-artifact-health-summary');
-    const possibilityFrame = screen.getByTestId(
-      'overview-possibility-artifact',
-    );
-    expect(summary).toHaveStyle(
-      StyleSheet.flatten(possibilityFrame.props.style),
-    );
-    expect(summary).not.toHaveStyle({
-      backgroundColor: appColors.overviewWidgetSurface,
-    });
-    expect(
-      screen.getByTestId('overview-artifact-health-summary-body'),
-    ).toHaveStyle(sectionStack);
-    expect(screen.getByTestId('health-summary-card')).toHaveStyle(sectionStack);
     const possibility = within(
       screen.getByTestId('overview-analysis-possibilities'),
     );

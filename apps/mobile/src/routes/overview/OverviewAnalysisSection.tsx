@@ -63,9 +63,12 @@ export function OverviewAnalysisSection({
                 style={styles.launcherSlot}
               >
                 <OverviewReportInGridCard.Provider value>
-                  {reports[metric] ?? (
-                    <OverviewArtifactHeading intent={metric} />
-                  )}
+                  {reports[metric] ??
+                    // The Health Pattern Finder slot has no saved-report
+                    // heading: Health Record Summary was removed.
+                    (metric === 'possibilities' ? (
+                      <OverviewArtifactHeading intent={metric} />
+                    ) : null)}
                 </OverviewReportInGridCard.Provider>
               </View>
             </View>

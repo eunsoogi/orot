@@ -6,7 +6,12 @@ const completed: AppleNativeStreamPacket = { type: 'completed', response };
 const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 const snapshot = (text: string): AppleNativeStreamPacket => ({ type: 'snapshot', text });
 
-function run(stream: () => AsyncGenerator<AppleNativeStreamPacket>, watch = true, cloud = false) {
+function run(
+  stream: () => AsyncGenerator<AppleNativeStreamPacket>,
+  watch = true,
+  cloud = false,
+  onProgress?: (kind: 'text' | 'reasoning' | 'tool_arguments') => void,
+) {
   const bridge = new FakeNativeBridge();
   bridge.stream = stream;
   const provider = new AppleFoundationModelsProvider(
@@ -19,6 +24,7 @@ function run(stream: () => AsyncGenerator<AppleNativeStreamPacket>, watch = true
     for await (const event of provider.stream(request, {
       signal: controller.signal,
       ...(watch ? { watchLookupAnswer: true as const } : {}),
+      ...(onProgress ? { onProgress } : {}),
     }))
       observed.push(event);
     return observed;
@@ -53,56 +59,43 @@ test.each([
   },
 );
 
-test('non-empty changes reset 20 seconds, duplicates and late completions do not', async () => {
+test('watched snapshots stay private and only new nonempty text reports progress', async () => {
   const gate = deferred<void>();
-  const { result, observed, bridge } = run(async function* () {
-    yield snapshot('never show this');
-    await delay(13_000);
-    yield snapshot('last output');
-    await delay(15_000);
-    yield snapshot('last output');
-    yield snapshot('');
-    await gate.promise;
-    yield completed;
-  });
-  await jest.advanceTimersByTimeAsync(32_999);
+  const onProgress = jest.fn();
+  const { result, observed, bridge } = run(
+    async function* () {
+      yield snapshot('never show this');
+      yield snapshot('never show this');
+      yield snapshot('');
+      yield snapshot('last output');
+      await gate.promise;
+      yield completed;
+    },
+    true,
+    false,
+    onProgress,
+  );
+  await jest.advanceTimersByTimeAsync(1);
+  expect(onProgress.mock.calls).toEqual([['text'], ['text']]);
   expect(observed).toEqual([]);
-  expect(bridge.cancelled).toEqual([]);
-  await jest.advanceTimersByTimeAsync(1);
-  expect(await result).toMatchObject([{ ok: false, error: { code: 'response_stalled' } }]);
-  expect(bridge.cancelled).toHaveLength(1);
   gate.resolve();
-  await jest.advanceTimersByTimeAsync(1);
-  expect(observed).toHaveLength(1);
+  expect(await result).toEqual([{ ok: true, value: { type: 'completed', response } }]);
   expect(JSON.stringify(observed)).not.toContain('never show this');
-  expect(jest.getTimerCount()).toBe(0);
+  expect(bridge.cancelled).toEqual([]);
 });
 
-test('separate first-output limit allows a cold model but bounds a silent first request', async () => {
-  const { result, bridge } = run(async function* () {
+test('the adapter has no timer of its own: the shared runtime owns the limits', async () => {
+  const { result, observed, bridge, controller } = run(async function* () {
     yield snapshot('');
     await new Promise<void>(() => {});
   });
-  await jest.advanceTimersByTimeAsync(149_999);
-  expect(bridge.cancelled).toEqual([]);
-  await jest.advanceTimersByTimeAsync(1);
-  expect(await result).toMatchObject([{ ok: false, error: { code: 'response_stalled' } }]);
-  expect(bridge.cancelled).toHaveLength(1);
-});
-
-test('continuous progress can exceed both limits and the final response is the only output', async () => {
-  const { result, bridge } = run(async function* () {
-    await delay(120_000);
-    for (const text of ['one', 'two', 'three', 'four']) {
-      yield snapshot(text);
-      await delay(19_999);
-    }
-    yield completed;
-  });
-  await jest.advanceTimersByTimeAsync(200_000);
-  expect(await result).toEqual([{ ok: true, value: { type: 'completed', response } }]);
+  await jest.advanceTimersByTimeAsync(600_000);
+  expect(observed).toEqual([]);
   expect(bridge.cancelled).toEqual([]);
   expect(jest.getTimerCount()).toBe(0);
+  controller.abort();
+  await expect(result).rejects.toMatchObject({ name: 'AbortError' });
+  expect(bridge.cancelled).toHaveLength(1);
 });
 
 test('Stop interrupts a blocked iterator immediately and cancels just once', async () => {
@@ -118,18 +111,30 @@ test('Stop interrupts a blocked iterator immediately and cancels just once', asy
   expect(jest.getTimerCount()).toBe(0);
 });
 
-test.each([
-  [false, false],
-  [true, true],
-])('ordinary and cloud streams are unchanged (watch=%s, cloud=%s)', async (watch, cloud) => {
+test('a watched cloud reply is private too, without the local fresh session', async () => {
+  const onProgress = jest.fn();
+  const { result } = run(
+    async function* () {
+      yield snapshot('private');
+      yield completed;
+    },
+    true,
+    true,
+    onProgress,
+  );
+  expect(await result).toEqual([{ ok: true, value: { type: 'completed', response } }]);
+  expect(onProgress).toHaveBeenCalledWith('text');
+});
+
+test('an ordinary stream is unchanged', async () => {
   const { result, bridge } = run(
     async function* () {
       yield snapshot('visible');
       await delay(80_000);
       yield completed;
     },
-    watch,
-    cloud,
+    false,
+    false,
   );
   await jest.advanceTimersByTimeAsync(80_001);
   expect((await result)[0]).toMatchObject({

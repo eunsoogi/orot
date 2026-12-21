@@ -7,7 +7,7 @@ type PackagedFoodFixtureRow = readonly [
   code: string,
   name: string,
   manufacturer: number | null,
-  kcal: number,
+  kcal: number | null,
   kind?: number,
   foodWeight?: string | null,
   servingReference?: string,

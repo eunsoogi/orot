@@ -61,8 +61,6 @@ export function createConversationColdRequest(
       restorePromptToComposer: false,
       saving: false,
       committed: false,
-      summarySaving: false,
-      summaryCommitted: false,
       coldResponseId: bubble.id,
       stopCold() {
         if (stopFence) return;

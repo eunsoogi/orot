@@ -5,7 +5,7 @@ import {
 } from '../testSupport/conversationTemplateProposalFixture';
 
 test('unknown mode, unavailable and unsupported provider choices produce no proposal', async () => {
-  const f = fixture(choice({ intent: 'health-summary' }));
+  const f = fixture(choice({ intent: 'possibilities' }));
   const ready = await f.input.select();
   if (ready.status !== 'ready') throw new Error('No fixture selection');
   for (const selection of [

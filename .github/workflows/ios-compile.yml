@@ -24,6 +24,9 @@ env:
 
 jobs:
   selection:
+    permissions:
+      contents: read
+      actions: read
     name: Select iOS compile scope
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -42,6 +45,9 @@ jobs:
           node-version-file: .nvmrc
       - name: Select compile for changed native inputs
         id: select
+        env:
+          GITHUB_TOKEN: ${{ github.event_name == 'push' && github.token || '' }}
+          IOS_COMPILE_REUSE: ${{ vars.IOS_COMPILE_REUSE }}
         run: node scripts/ci/ios-compile-selection.mjs
 
   # Allocate a Mac only when native sources or their build inputs changed.
@@ -63,6 +69,23 @@ jobs:
       - uses: ./.github/actions/ios-platform-dependencies
       - name: Compile the app target without signing
         run: scripts/ci/run-command.sh ios-compile artifacts/ios-compile/compile.log -- scripts/ci/compile-ios-app.sh artifacts/ios-compile/DerivedData
+      - name: Identify device compiler
+        id: identity
+        run: |
+          xcode_version="$(xcodebuild -version)"
+          sdk_build="$(xcrun --sdk iphoneos --show-sdk-build-version)"
+          arch="$(uname -m)"
+          printf 'device_compiler developer_dir=%s xcode=%s sdk_build=%s arch=%s\n' \
+            "${DEVELOPER_DIR:-}" "$(printf '%s' "$xcode_version" | tr '\n' ' ')" "$sdk_build" "$arch"
+          if [[ "${DEVELOPER_DIR:-}" == '/Applications/Xcode_27.2.app/Contents/Developer' &&
+                "$xcode_version" == $'Xcode 27.2\nBuild version 27B52' &&
+                "$sdk_build" == 24B8118 &&
+                "$arch" == arm64 ]]; then
+            echo 'verified=true' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Verified 27B52-24B8118-arm64
+        if: steps.identity.outputs.verified == 'true'
+        run: echo 'Device compiler matches the pinned build'
       - name: Preserve compile diagnostics
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a

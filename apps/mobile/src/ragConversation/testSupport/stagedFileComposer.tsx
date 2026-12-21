@@ -9,13 +9,16 @@ import { createConversationSessions } from '../conversationSessions';
  * file through the attachment sheet. Callers must mock
  * `conversationFileNativeModule`; no real file is picked or read.
  */
-export async function renderStagedFileComposer(draftText: string) {
+export async function renderStagedFileComposer(
+  draftText: string,
+  options?: Parameters<typeof createConversationSessions>[0],
+) {
   jest.mocked(fileNative.pickConversationFile).mockResolvedValueOnce({
     id: 'synthetic-receipt',
     mediaType: 'text/plain',
     byteCount: 11,
   });
-  const store = createConversationSessions();
+  const store = createConversationSessions(options);
   const id = store.getSnapshot().activeId;
   store.setDraft(id, draftText);
   const send = jest.fn(async () => ({ status: 'unavailable' as const }));

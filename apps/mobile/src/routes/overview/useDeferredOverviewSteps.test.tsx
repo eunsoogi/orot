@@ -204,13 +204,12 @@ test('a protected committed Steps continuation does not wait for the reveal it o
     await act(async () => {
       scope.selection({
         state: 'resolved',
-        expects: new Set(['healthSummary', 'possibility', 'workoutHeart']),
+        expects: new Set(['possibility', 'workoutHeart']),
       });
       for (const group of [
         'nextVisit',
         'savedVisitQuestions',
         'dailySummary',
-        'healthSummary',
         'possibility',
         'workoutHeart',
       ] as const) {

@@ -10,7 +10,6 @@ type ReadStatus =
 
 const groups = {
   'daily-report': 'dailySummary',
-  'health-summary': 'healthSummary',
   'visit-questions': 'savedVisitQuestions',
   possibilities: undefined,
 } as const;

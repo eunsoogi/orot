@@ -1,4 +1,4 @@
-import type { LanguageModelCapabilities } from '@orot/model-runtime';
+import { REMOTE_LOOKUP_ANSWER_WATCHDOG, type LanguageModelCapabilities } from '@orot/model-runtime';
 
 const sharedCapabilities: LanguageModelCapabilities = {
   inputTypes: ['text'],
@@ -19,7 +19,9 @@ export const APPLE_PROVIDER_CAPABILITIES: LanguageModelCapabilities = {
   ...sharedCapabilities,
   processing: 'on-device',
   compactConversationPrompt: true,
-  lookupAnswerWatchdog: true,
+  // Successful host requests took up to 119.6s to start with a cold or queued
+  // model. Once text arrives, only a new nonempty snapshot extends the interval.
+  lookupAnswerWatchdog: Object.freeze({ firstProgressMs: 150_000, progressGapMs: 20_000 }),
 };
 
 /** Private Cloud Compute runs the same native interface but processes the
@@ -27,6 +29,6 @@ export const APPLE_PROVIDER_CAPABILITIES: LanguageModelCapabilities = {
 export const APPLE_PCC_PROVIDER_CAPABILITIES: LanguageModelCapabilities = {
   ...sharedCapabilities,
   processing: 'remote',
+  lookupAnswerWatchdog: REMOTE_LOOKUP_ANSWER_WATCHDOG,
   analysisContinuationContext: 'compact',
-  lookupAnswerWatchdog: undefined,
 };
