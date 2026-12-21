@@ -67,8 +67,53 @@ jobs:
         uses: ./.github/actions/ios-host-bootstrap
       - uses: ./.github/actions/ios-native-toolchain
       - uses: ./.github/actions/ios-platform-dependencies
+      - name: Resolve iOS compile cache key
+        id: compile_cache_key
+        env:
+          IOS_COMPILE_CACHE: ${{ vars.IOS_COMPILE_CACHE }}
+        run: node scripts/ci/ios-compile-cache-cli.mjs fingerprint
+      - name: Restore iOS compile cache
+        id: compile_cache_restore
+        if: steps.compile_cache_key.outputs.cache_enabled == 'true'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ steps.compile_cache_key.outputs.cache_path }}
+          key: ${{ steps.compile_cache_key.outputs.cache_key }}
+      - name: Validate iOS compile cache
+        id: compile_cache_prepare
+        if: steps.compile_cache_key.outputs.cache_enabled == 'true'
+        env:
+          IOS_COMPILE_CACHE: ${{ steps.compile_cache_key.outputs.cache_mode }}
+          IOS_COMPILE_TOOLCHAIN_JSON: ${{ steps.compile_cache_key.outputs.toolchain_json }}
+          IOS_COMPILE_DEP_FINGERPRINT: ${{ steps.compile_cache_key.outputs.dependency_fingerprint }}
+          IOS_COMPILE_GEN_FINGERPRINT: ${{ steps.compile_cache_key.outputs.generated_fingerprint }}
+          IOS_COMPILE_FLAGS_FINGERPRINT: ${{ steps.compile_cache_key.outputs.flags_fingerprint }}
+        run: node scripts/ci/ios-compile-cache-cli.mjs prepare "${{ steps.compile_cache_key.outputs.cache_path }}"
       - name: Compile the app target without signing
+        env:
+          IOS_COMPILE_CACHE_MODE: ${{ steps.compile_cache_key.outputs.cache_mode }}
+          IOS_COMPILE_CAS_PATH: ${{ steps.compile_cache_key.outputs.cache_mode == 'xcode-cas' && steps.compile_cache_key.outputs.cache_path || '' }}
         run: scripts/ci/run-command.sh ios-compile artifacts/ios-compile/compile.log -- scripts/ci/compile-ios-app.sh artifacts/ios-compile/DerivedData
+      - name: Report compile cache metrics
+        if: always()
+        run: node scripts/ci/ios-compile-cache-cli.mjs metrics artifacts/ios-compile/compile.log
+      - name: Finalize iOS compile cache
+        id: compile_cache_finalize
+        if: success() && steps.compile_cache_key.outputs.cache_enabled == 'true' && steps.compile_cache_prepare.outputs.cache_hit != 'true'
+        env:
+          IOS_COMPILE_CACHE: ${{ steps.compile_cache_key.outputs.cache_mode }}
+          IOS_COMPILE_TOOLCHAIN_JSON: ${{ steps.compile_cache_key.outputs.toolchain_json }}
+          IOS_COMPILE_DEP_FINGERPRINT: ${{ steps.compile_cache_key.outputs.dependency_fingerprint }}
+          IOS_COMPILE_GEN_FINGERPRINT: ${{ steps.compile_cache_key.outputs.generated_fingerprint }}
+          IOS_COMPILE_FLAGS_FINGERPRINT: ${{ steps.compile_cache_key.outputs.flags_fingerprint }}
+        run: node scripts/ci/ios-compile-cache-cli.mjs finalize "${{ steps.compile_cache_key.outputs.cache_path }}"
+      - name: Save iOS compile cache
+        id: compile_cache_save
+        if: success() && steps.compile_cache_finalize.outputs.cache_saveable == 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: ${{ steps.compile_cache_key.outputs.cache_path }}
+          key: ${{ steps.compile_cache_key.outputs.cache_key }}
       - name: Identify device compiler
         id: identity
         run: |
