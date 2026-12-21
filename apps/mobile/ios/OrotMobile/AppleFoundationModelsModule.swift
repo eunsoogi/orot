@@ -37,29 +37,8 @@ public final class AppleFoundationModelsModule: RCTEventEmitter {
         generateBound(payload, requestId: requestId, resolve: resolve, reject: reject)
     }
 
-    @objc(generateEncounterPage:requestId:receipt:page:resolver:rejecter:)
-    public func generateEncounterPage(_ payload: NSDictionary, requestId: String, receipt: [AnyHashable: Any],
-                                      page: Int, resolver resolve: @escaping RCTPromiseResolveBlock,
-                                      rejecter reject: @escaping RCTPromiseRejectBlock)
-    {
-        guard payload["modelRoute"] == nil, payload["profile"] == nil,
-              payload["mode"] as? String == "structured", let prompt = payload["prompt"] as? String
-        else {
-            rejectApplePromise(reject, appleFoundationModelsFailure("INVALID_REQUEST", "Invalid protected page request.", nil))
-            return
-        }
-        generateBound(payload, requestId: requestId, resolve: resolve, reject: reject) { [weak self] consume in
-            guard let registry = self?.moduleRegistry else { return false }
-            return OrotAppleTranscriptPages.validateModelReceipt(
-                receipt, page: page, consume: consume, moduleRegistry: registry,
-            ) { rows, source in
-                AppleTranscriptPageProjection.matches(prompt: prompt, rows: rows, source: source)
-            }
-        }
-    }
-
-    private func generateBound(_ payload: NSDictionary, requestId: String, resolve: @escaping RCTPromiseResolveBlock,
-                               reject: @escaping RCTPromiseRejectBlock, admission: (@MainActor (Bool) -> Bool)? = nil)
+    func generateBound(_ payload: NSDictionary, requestId: String, resolve: @escaping RCTPromiseResolveBlock,
+                       reject: @escaping RCTPromiseRejectBlock, pageOwner: Data? = nil, admission: (@MainActor (Bool) -> Bool)? = nil)
     {
         #if canImport(FoundationModels)
             guard #available(iOS 26.0, *) else { rejectApplePromise(reject, appleFoundationModelsFailure("APPLE_MODEL_UNAVAILABLE", "Foundation Models requires iOS 26.", "unsupportedDevice")); return }
@@ -78,7 +57,7 @@ public final class AppleFoundationModelsModule: RCTEventEmitter {
             let task = Task { [weak self] in
                 guard let self, isActive(slot) else { return }
                 do {
-                    let result = try await AppleFoundationModelsSession.generate(payload, requestId: requestId, admission: admission)
+                    let result = try await AppleFoundationModelsSession.generate(payload, requestId: requestId, pageOwner: pageOwner, admission: admission)
                     if let admission, await !(MainActor.run(body: { admission(false) })) {
                         throw appleFoundationModelsFailure("INVALID_REQUEST", "Protected page retired.", nil)
                     }

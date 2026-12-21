@@ -86,6 +86,7 @@
                 argumentsJSON: #"{"sourceId":"source-42"}"#,
             )
             XCTAssertEqual(firstEvents, [
+                .progress(.toolArguments),
                 .toolCall(toolCall),
                 .completed(ChatGPTResponsesResult(
                     text: "",

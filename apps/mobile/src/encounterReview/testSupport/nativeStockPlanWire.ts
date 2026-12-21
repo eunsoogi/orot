@@ -30,4 +30,9 @@ export function assertNativeStockPlanWire(wire: NativePlanPageEntry['wire']) {
     createHash('sha256').update(message).digest('hex');
   expect(swift).toContain(`let instructionDigest = "${sha(header)}"`);
   expect(swift).toContain(`let schemaDigest = "${sha(wire.schema)}"`);
+  if (wire.tools) {
+    expect(swift).toContain(sha(wire.policy!));
+    for (const definition of JSON.parse(wire.tools))
+      expect(swift).toContain(sha(definition));
+  }
 }
