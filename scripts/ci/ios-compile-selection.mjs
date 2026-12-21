@@ -36,6 +36,7 @@ export function loadCompileInputs(root = ROOT) {
 export function isIosCompileInput(path, inputs) {
   if (NATIVE_FILES.has(path) || isBuildManifest(path) || inputs.scriptInputs.has(path)) return true;
   if (NATIVE_PREFIXES.some((prefix) => path.startsWith(prefix))) return true;
+  if (inputs.localSwiftPackageSources?.some((prefix) => path.startsWith(prefix))) return true;
   return isCodegenSpec(path, inputs.codegenDirectory);
 }
 
@@ -77,14 +78,19 @@ async function main() {
   if (eventName === 'push') {
     try {
       const { findCompile } = await import('./ios-compile-proof.mjs');
-      if (await findCompile(process.env, payload)) {
+      const proof = await findCompile(process.env, payload);
+      if (proof.reuse === true) {
         selection.compile = false;
-        selection.reason = 'verified-real-compile';
+        selection.reason = proof.reason || 'verified-real-compile';
+      } else {
+        selection.compile = true;
+        selection.reason = proof.reason || 'full-push-compile';
       }
     } catch {
+      selection.compile = true;
       selection.reason = 'unavailable-compile-proof';
+      console.log('iOS compile decision=build reason=unavailable-compile-proof');
     }
-    if (selection.compile) console.log('iOS compile miss: real build required');
   }
   process.stdout.write(
     'iOS compile selection: event=' +

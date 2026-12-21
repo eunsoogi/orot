@@ -231,3 +231,16 @@ test('does not treat a draft or prerelease on the exact tag as a published relea
     assert.match(result.errors.join(' '), /not published/);
   }
 });
+
+test('release requires a real device compile even when the protected check passed', () => {
+  const skipped = validContext().ciJobs.map((job) =>
+    job.name === 'Compile OrotMobile for iOS' ? { ...job, conclusion: 'skipped' } : job,
+  );
+  const missing = validContext().ciJobs.filter((job) => job.name !== 'Compile OrotMobile for iOS');
+  for (const ciJobs of [skipped, missing]) {
+    const result = validateCandidate(validContext({ ciJobs }));
+    assert.equal(result.valid, false);
+    assert.match(result.errors.join(' '), /real completed Compile OrotMobile for iOS/);
+  }
+  assert.equal(REQUIRED_CI_JOBS.length, 18);
+});

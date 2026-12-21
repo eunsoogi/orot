@@ -72,9 +72,15 @@ jobs:
       - name: Identify device compiler
         id: identity
         run: |
-          if [[ "$(xcodebuild -version)" == $'Xcode 27.2\nBuild version 27B52' &&
-                "$(xcrun --sdk iphoneos --show-sdk-build-version)" == 24B8118 &&
-                "$(uname -m)" == arm64 ]]; then
+          xcode_version="$(xcodebuild -version)"
+          sdk_build="$(xcrun --sdk iphoneos --show-sdk-build-version)"
+          arch="$(uname -m)"
+          printf 'device_compiler developer_dir=%s xcode=%s sdk_build=%s arch=%s\n' \
+            "${DEVELOPER_DIR:-}" "$(printf '%s' "$xcode_version" | tr '\n' ' ')" "$sdk_build" "$arch"
+          if [[ "${DEVELOPER_DIR:-}" == '/Applications/Xcode_27.2.app/Contents/Developer' &&
+                "$xcode_version" == $'Xcode 27.2\nBuild version 27B52' &&
+                "$sdk_build" == 24B8118 &&
+                "$arch" == arm64 ]]; then
             echo 'verified=true' >> "$GITHUB_OUTPUT"
           fi
       - name: Verified 27B52-24B8118-arm64
