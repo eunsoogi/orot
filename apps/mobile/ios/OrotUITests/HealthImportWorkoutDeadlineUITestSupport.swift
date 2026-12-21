@@ -22,9 +22,24 @@ extension HealthImportUITests {
     @MainActor
     func retryOverviewWorkoutHeartRate(_ app: XCUIApplication, retry: XCUIElementQuery, ordinary: XCUIElement, workout: XCUIElement) {
         FormUITestConditions.reveal(retry.firstMatch, in: app, scrollID: "navigation-route-scroll", keyboardMayBeVisible: false)
+        let identity = node(app, "assistant-floating-identity")
+        XCTAssertFalse(identity.exists && identity.frame.intersects(retry.firstMatch.frame), "The assistant identity covers Retry: \(identity.frame), \(retry.firstMatch.frame)")
         retry.firstMatch.tap()
-        // A second refusal is terminal and has its own sentence. The first failure's label can outlive the tap, so it must not reject.
-        UITestConditions.value(workout, equals: "건강 앱이 운동에 연결한 심박수, 123 BPM", rejectingLabelPrefix: "운동 기록에 접근할 수 없어요.")
+        // An accepted press withdraws Retry at once. A press taken by the identity opens its editor instead.
+        let editor = node(app, "assistant-appearance-scroll")
+        let answered = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in editor.exists || retry.count == 0 }, object: nil)
+        let response = XCTWaiter.wait(for: [answered], timeout: 15)
+        XCTAssertFalse(editor.exists, "The Retry press opened the assistant editor")
+        XCTAssertEqual(response, .completed, "The Retry press had no effect")
+        // The app ends one read within its 15 second setup and 35 second transport limits. A second refusal has its own sentence.
+        let expected = "건강 앱이 운동에 연결한 심박수, 123 BPM"
+        var label = ""
+        let settled = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            label = workout.exists ? UITestConditions.text(workout) : ""
+            return label == expected || label.hasPrefix("운동 기록에 접근할 수 없어요.")
+        }, object: nil)
+        _ = XCTWaiter.wait(for: [settled], timeout: 60)
+        XCTAssertEqual(label, expected)
         // Removing the section alert and Retry moves the panel, so measure it again before checking hit targets.
         FormUITestConditions.reveal(node(app, "overview-heart-panel"), in: app, scrollID: "navigation-route-scroll", requireHittable: false, keyboardMayBeVisible: false)
         XCTAssertTrue(ordinary.isHittable && workout.isHittable)
