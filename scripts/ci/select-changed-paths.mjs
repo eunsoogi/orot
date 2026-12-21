@@ -1,4 +1,5 @@
-import { hostReason } from './swift-host-selection.mjs';
+import { resolveHostDecision } from './swift-host-selection.mjs';
+import { checkMainHostRecovery } from './swift-host-recovery.mjs';
 import { appendFileSync, readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { resolve } from 'node:path';
@@ -27,7 +28,8 @@ export function parseNameStatusOutput(output) {
   const paths = [];
   for (let index = 0; index < fields.length;) {
     const status = fields[index++];
-    if (!/^(?:[AMDT]|[RC]\d{1,3})$/.test(status ?? '')) {
+    // Git rename/copy similarity scores are percentages 0..100 (000..100); reject impossible scores such as R999.
+    if (!/^(?:[AMDT]|[RC](?:100|0?\d{1,2}))$/.test(status ?? '')) {
       throw new Error('git diff returned an invalid name-status record');
     }
     const count = status.startsWith('R') || status.startsWith('C') ? 2 : 1;
@@ -150,7 +152,7 @@ export function resolveFullValidationDeferred(eventName, payload) {
   return eventName === 'pull_request' && payload?.pull_request?.draft === true;
 }
 
-function main() {
+async function main() {
   const eventName = process.env.GITHUB_EVENT_NAME ?? '';
   let payload = null;
   try {
@@ -190,12 +192,20 @@ function main() {
       String(process.env.FORCE_SWIFT_HOST ?? '')
         .trim()
         .toLowerCase() === 'true';
-    const reason = hostReason(selection, force);
-    const run = reason !== 'unchanged';
-    console.log('Swift host regressions: run=' + run + ' reason=' + reason);
+    const checkRecovery =
+      process.env.GITHUB_ACTIONS === 'true' || process.env.SWIFT_HOST_RECOVERY_CHECK === 'true'
+        ? () => checkMainHostRecovery({ env: process.env })
+        : null;
+    const decision = await resolveHostDecision(selection, { force, checkRecovery });
+    const details = decision.recovery?.failedRunId
+      ? ` failed_run=${decision.recovery.failedRunId} failed_sha=${decision.recovery.failedSha}`
+      : '';
+    console.log(
+      'Swift host regressions: run=' + decision.run + ' reason=' + decision.reason + details,
+    );
     // Leave local runs without GITHUB_OUTPUT readable; writeSelectionOutputs still fails closed in Actions.
     if (process.env.GITHUB_OUTPUT) {
-      appendFileSync(process.env.GITHUB_OUTPUT, 'host_regressions=' + run + '\n');
+      appendFileSync(process.env.GITHUB_OUTPUT, 'host_regressions=' + decision.run + '\n');
     }
   }
   writeSelectionReport(selection, eventName, payload, fullValidationDeferred);
@@ -204,7 +214,7 @@ function main() {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
-    main();
+    await main();
   } catch {
     process.stderr.write('CI path selection output failed; required checks must fail safe.\n');
     process.exitCode = 1;

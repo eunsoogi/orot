@@ -37,9 +37,12 @@ function discoverHostInventory() {
   const files = new Set([
     ...anchors,
     '.github/workflows/release.yml',
+    '.github/workflows/ios-swift-host-regressions.yml',
+    '.github/workflows/e2e-test.yml',
     'scripts/ci/suppress-hosted-spotlight.mjs',
     'scripts/ci/select-changed-paths.mjs',
     'scripts/ci/swift-host-selection.mjs',
+    'scripts/ci/swift-host-recovery.mjs',
   ]);
   for (const [regex, prefix] of [
     [/for source in ([\s\S]*?); do/g, 'apps/mobile/ios/OrotMobile/'],
@@ -162,6 +165,22 @@ test('manual, release, schedule, uncertain comparisons and rollback switch never
   }
   for (const diff of ['', docs + 'R100\0docs/old.md\0', 'M\0docs/a.md', 'X\0docs/a.md\0']) {
     assert.notEqual(hostReason(select(diff)), 'unchanged', diff);
+  }
+  for (const bad of ['R999', 'R101', 'C999', 'R', 'R0100']) {
+    const raw = `${bad}\0docs/a.md\0docs/b.md\0`;
+    for (const [ev, p] of [
+      ['push', { before: base, after: head }],
+      ['pull_request', pr()],
+    ]) {
+      const sel = selectChecksForEvent(ev, p, () => raw);
+      assert.equal(sel.all, true, `${ev} ${bad}`);
+      assert.equal(sel.reason, 'comparison-unavailable', `${ev} ${bad}`);
+      assert.equal(hostReason(sel), 'comparison-unavailable', `${ev} ${bad}`);
+    }
+  }
+  for (const okScore of ['R000', 'R050', 'R092', 'R100', 'C000', 'C100']) {
+    const sel = select(`${okScore}\0docs/a.md\0docs/b.md\0`);
+    assert.equal(hostReason(sel), 'unchanged', okScore);
   }
   const badSelections = [
     selectChecksForEvent('pull_request', { pull_request: { base: { sha: base } } }, () => docs),

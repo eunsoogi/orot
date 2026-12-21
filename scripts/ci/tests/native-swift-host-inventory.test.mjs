@@ -53,13 +53,38 @@ test('host regressions retain every migrated test outside the iOS inventory', ()
     unitWorkflow.jobs.selection.outputs.host_regressions,
     '${{ steps.select.outputs.host_regressions }}',
   );
+  const reusable = workflow('.github/workflows/ios-swift-host-regressions.yml');
+  const reusableHost = reusable.jobs.host_regressions;
+  assert.deepEqual(Object.keys(reusable.on), ['workflow_call']);
+  assert.deepEqual(reusable.permissions, { contents: 'read' });
+  assert.deepEqual(reusableHost.steps, host.steps);
+  assert.equal(reusableHost['runs-on'], host['runs-on']);
+  assert.equal(reusableHost.env.DEVELOPER_DIR, host.env.DEVELOPER_DIR);
+  assert.equal(reusableHost['timeout-minutes'], host['timeout-minutes']);
+  assert.equal(reusableHost['continue-on-error'], undefined);
+  assert.ok(reusableHost.steps.every((step) => step['continue-on-error'] === undefined));
+
   const release = workflow('.github/workflows/release.yml').jobs;
-  assert.deepEqual(release.host_regressions.steps, host.steps);
-  assert.equal(release.host_regressions['runs-on'], host['runs-on']);
-  assert.equal(release.host_regressions.env.DEVELOPER_DIR, host.env.DEVELOPER_DIR);
+  assert.equal(release.host_regressions.uses, './.github/workflows/ios-swift-host-regressions.yml');
+  assert.equal(release.host_regressions.needs, 'verify');
   assert.deepEqual(release.host_regressions.permissions, { contents: 'read' });
   assert.equal(release.host_regressions.if, undefined);
+  assert.equal(release.host_regressions['continue-on-error'], undefined);
   assert.deepEqual(release.publish.needs, ['verify', 'host_regressions']);
+
+  const e2eHost = workflow('.github/workflows/e2e-test.yml').jobs.host_regressions;
+  assert.equal(e2eHost.uses, './.github/workflows/ios-swift-host-regressions.yml');
+  assert.equal(e2eHost.needs, 'selection');
+  assert.equal(
+    e2eHost.if,
+    "${{ !cancelled() && needs.selection.result == 'success' && needs.selection.outputs.run_ios == 'true' }}",
+  );
+  assert.equal(e2eHost['continue-on-error'], undefined);
+
+  assert.deepEqual(unitWorkflow.jobs.selection.permissions, {
+    contents: 'read',
+    actions: 'read',
+  });
   // Required Unit Test checks must never wait on the optional host job.
   for (const requiredJob of ['typecheck', 'unit_tests']) {
     const needs = unitWorkflow.jobs[requiredJob].needs;

@@ -70,3 +70,24 @@ export function hostReason(selection, force, complete = checkoutComplete) {
   }
   return 'inventory-unavailable';
 }
+
+/** Combine path/inventory selection with automatic missed-failure recovery before skipping the Mac.
+ * Keeps hostReason synchronous while failing closed if the trusted main recovery check fails or errors.
+ */
+export async function resolveHostDecision(
+  selection,
+  { force = false, complete = checkoutComplete, checkRecovery = null } = {},
+) {
+  const reason = hostReason(selection, force, complete);
+  if (reason !== 'unchanged') return { run: true, reason };
+  if (!checkRecovery) return { run: false, reason: 'unchanged' };
+  try {
+    const recovery = await checkRecovery();
+    if (recovery?.healthy === true) {
+      return { run: false, reason: 'unchanged', recovery };
+    }
+    return { run: true, reason: recovery?.reason || 'recovery-check-unavailable', recovery };
+  } catch {
+    return { run: true, reason: 'recovery-check-unavailable' };
+  }
+}

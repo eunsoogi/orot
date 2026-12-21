@@ -27,6 +27,7 @@ env:
 jobs:
   selection:
     name: Select Unit Test scope
+    permissions: { contents: read, actions: read }
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
@@ -49,6 +50,7 @@ jobs:
         env:
           SELECT_SWIFT_HOST: 'true'
           FORCE_SWIFT_HOST: ${{ vars.OROT_FORCE_SWIFT_HOST }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: node scripts/ci/select-changed-paths.mjs
 
   # Keep typecheck and unit results separate; policy contracts run in Policy Check.
