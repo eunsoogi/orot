@@ -123,7 +123,9 @@ test('Daily keeps remote providers isolated, preserves historical reports, and n
     );
     expect(remoteResult.status).toBe('completed');
     expect(remoteGenerate).toHaveBeenCalledTimes(1);
-    expect(remoteGenerate.mock.calls[0]?.[0].tools).toBeUndefined();
+    expect(
+      remoteGenerate.mock.calls[0]?.[0].tools?.map(tool => tool.name),
+    ).toEqual([appDataReads.health, appDataReads.personal]);
     expect(openNativeDailyDocumentOwner).not.toHaveBeenCalled();
     expect(
       await Promise.all([

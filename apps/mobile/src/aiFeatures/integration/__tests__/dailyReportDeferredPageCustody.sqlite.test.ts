@@ -107,7 +107,7 @@ test.each(custodyCases)(
                 {
                   id: readId,
                   name: documentTool,
-                  arguments: { index: indexes.first },
+                  arguments: { query: 'page 1' },
                 },
               ],
             };
@@ -128,7 +128,6 @@ test.each(custodyCases)(
           expect(stage).toBe('DailyReportResult');
           expect(wire.nativeToolCalls).toEqual([]);
           expect(wire.nativeToolResults).toEqual([]);
-          expect(wire.toolNames).not.toContain(documentTool);
           expect(wire.prompt).not.toContain(prefix);
           expect(wire.prompt).toContain('exactExcerptQuotes');
           expect(wire.prompt).toContain(quote);

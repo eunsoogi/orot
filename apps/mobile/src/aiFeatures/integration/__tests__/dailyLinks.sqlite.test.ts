@@ -12,6 +12,7 @@ import { createDailyReportFeature } from '../dailyReportFeature';
 import { interactiveDailyMode } from '../dailyLinkConsent';
 import { openDailyReportDatabase } from '../openDailyReportDatabase';
 import {
+  dailyFixtureLinkArgs,
   dailyFixtureLinkId,
   expectDailyLinkedReceipt,
   linkCalls,
@@ -88,24 +89,26 @@ test.each([
         return row;
       });
     jest.spyOn(bridge, 'cancel').mockImplementation(() => {});
-    jest
-      .spyOn(bridge, 'getAvailability')
-      .mockResolvedValue({ status: 'available' });
+    jest.spyOn(bridge, 'getAvailability').mockResolvedValue({
+      status: 'available',
+      contextWindowTokens: 8192,
+      nativeContextAdmission: true,
+    });
     const payloads: ReturnType<typeof serializeAppleRequest>[] = [];
     let [heartIndex, workoutIndex] = [0, -1];
     jest.spyOn(bridge, 'generate').mockImplementation(async request => {
       if (declined && !payloads.length) {
         const message = request.messages.find(item => item.role === 'user');
-        const content = message?.role === 'user' ? message.content : undefined;
-        if (typeof content !== 'string') throw new Error('Missing Daily input');
-        const facts = JSON.parse(content).facts as { text: string }[];
-        heartIndex = facts.findIndex(fact => fact.text.includes('heart_rate'));
-        workoutIndex = facts.findIndex(fact =>
-          fact.text.includes('workout_duration'),
+        if (message?.role !== 'user' || typeof message.content !== 'string')
+          throw new Error('Missing Daily input');
+        const facts = JSON.parse(message.content).facts as { text: string }[];
+        heartIndex = facts.findIndex(f => f.text.includes('heart_rate'));
+        workoutIndex = facts.findIndex(f =>
+          f.text.includes('workout_duration'),
         );
         expect([heartIndex, workoutIndex]).not.toContain(-1);
       }
-      expect(fitsAnalysisContext(request, 4096, 4096)).toBe(true);
+      expect(fitsAnalysisContext(request, 8192, 8192)).toBe(true);
       const payload = serializeAppleRequest(request);
       payloads.push(payload);
       const count = payload.nativeToolResults.length;
@@ -118,18 +121,19 @@ test.each([
             {
               id: dailyFixtureLinkId(count),
               name,
-              arguments: { index: heartIndex },
+              arguments: dailyFixtureLinkArgs(name),
             },
           ],
         };
+      const evidenceIndexes = declined ? [heartIndex, workoutIndex] : [0];
       return {
         text: JSON.stringify({
-          indexes: declined ? [heartIndex, workoutIndex] : [0],
+          indexes: evidenceIndexes,
           analysis: [
             {
               kind: 'interpretation',
               text: 'private generated phrase',
-              evidenceIndexes: declined ? [heartIndex, workoutIndex] : [0],
+              evidenceIndexes,
             },
           ],
         }),
@@ -137,7 +141,7 @@ test.each([
         toolCalls: [],
       };
     });
-    selectDailyAppleProvider();
+    selectDailyAppleProvider(8192);
     const feature = createDailyReportFeature(
       { authorize: async () => 'renewal_required' },
       { createOperationRunId: () => 'direct', selectedAi: {} },
@@ -148,13 +152,17 @@ test.each([
     if (started.status !== 'started') throw new Error(started.status);
     cancel = started.cancel;
     const result = await started.result;
+    const storage = createDailyReportStorage(database);
     if (declined) {
       expect(retrieval).not.toHaveBeenCalled();
       expect(payloads[1]?.nativeToolCalls[0]).toMatchObject({
         name: linkCalls[0],
-        arguments: { index: heartIndex },
+        arguments: { query: 'linked' },
       });
-      expect(payloads[1]?.nativeToolResults[0]?.result).toEqual([]);
+      expect(payloads[1]?.nativeToolResults[0]?.result).toEqual({
+        items: [],
+        reason: 'link_consent_declined',
+      });
       for (const linkName of linkCalls)
         expect(payloads[1]?.toolNames).not.toContain(linkName);
       expect(ask).toHaveBeenCalledTimes(1);
@@ -172,8 +180,7 @@ test.each([
           { source: 'health_observation', recordId: linkedWorkoutId },
         ],
       });
-      const reopened =
-        await createDailyReportStorage(database).lookup(identity);
+      const reopened = await storage.lookup(identity);
       expect(reopened).toMatchObject({
         status: 'saved',
         report: result.report,
@@ -191,28 +198,23 @@ test.each([
         code: 'persistence_failed',
       });
       expect(stage).not.toHaveBeenCalled();
-      expect(
-        (await createDailyReportStorage(database).lookup(identity)).status,
-      ).toBe('missing');
+      expect((await storage.lookup(identity)).status).toBe('missing');
       return;
     }
     if (modeCase !== 'allow') {
+      const before = modeCase === 'cancel-before';
       expect(ask).toHaveBeenCalledTimes(1);
-      expect(retrieval).toHaveBeenCalledTimes(
-        modeCase === 'cancel-before' ? 0 : 1,
-      );
-      if (modeCase !== 'cancel-before')
+      expect(retrieval).toHaveBeenCalledTimes(before ? 0 : 1);
+      if (!before)
         expect(await retrieval.mock.results[0]?.value).toMatchObject({
           id: memory.id,
         });
       expect(payloads).toHaveLength(1);
       expect(result.status).not.toBe('completed');
-      expect(
-        (await readAtomicReportPersistence(database, 'direct')).heads,
-      ).toEqual([]);
-      expect(
-        (await createDailyReportStorage(database).lookup(identity)).status,
-      ).toBe('missing');
+      const heads = (await readAtomicReportPersistence(database, 'direct'))
+        .heads;
+      expect(heads).toEqual([]);
+      expect((await storage.lookup(identity)).status).toBe('missing');
       return;
     }
     for (const [n, name] of linkCalls.entries()) {
@@ -220,17 +222,15 @@ test.each([
       expectDailyLinkedReceipt(payloads[n + 1], n);
     }
     expect(ask).toHaveBeenCalledTimes(6);
-    expect(result.status).toBe('completed');
     if (result.status !== 'completed') throw new Error('Missing report');
-    expect(
-      result.report.observations.flatMap(x => x.sourceReferences),
-    ).toContainEqual({
+    const obsRefs = result.report.observations.flatMap(x => x.sourceReferences);
+    expect(obsRefs).toContainEqual({
       source: 'health_observation',
       recordId: reportObservation.id,
     });
     const persisted = await readAtomicReportPersistence(database, 'direct');
+    const reopened = await storage.lookup(identity);
     expect(persisted.heads).toHaveLength(1);
-    const reopened = await createDailyReportStorage(database).lookup(identity);
     expect(reopened).toMatchObject({ status: 'saved', report: result.report });
     expect(JSON.stringify([persisted, reopened])).not.toMatch(
       /private |linkedAt|originalIndex|synthetic-answer|synthetic-summary/,

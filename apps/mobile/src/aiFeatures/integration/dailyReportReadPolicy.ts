@@ -1,3 +1,4 @@
+import type { JsonObject, JsonValue } from '@orot/model-runtime';
 import { appDataReads } from '../../conversationTools/appDataReads';
 import type { DailyReportSnapshotResult } from '../../healthEvidence/healthContext/dailyReportSnapshotResult';
 import {
@@ -16,19 +17,86 @@ import { stableJson, utf8ByteLength } from './evidenceUtils';
 
 type Read = (typeof appDataReads)[keyof typeof appDataReads];
 
-// A local model is not a grant to open another feature's registry. New common
-// reads must make an explicit decision here before Daily can advertise them.
+/**
+ * Every shared app-data read has an explicit Daily Summary decision resolved
+ * through `offerConversationTools` (#3938, #3942). No `requires-…`
+ * placeholder remains: each read is either offered bound to the report day
+ * window or excluded by a declared precondition (`read-consent`, catalog
+ * presence, or `search-consent`).
+ */
 export const dailyReadPolicy = {
-  [appDataReads.health]: 'observation',
-  [appDataReads.personal]: 'record',
-  [appDataReads.documents]: 'excerpt',
-  [appDataReads.memory]: 'requires-reviewed-memory-snapshot',
-  [appDataReads.generated]: 'requires-artifact-owner',
-  [appDataReads.conversation]: 'requires-conversation-scope',
-  [appDataReads.research]: 'requires-research-snapshot',
-  [appDataReads.personalSource]: 'requires-artifact-reference',
-  [appDataReads.memorySource]: 'requires-artifact-reference',
+  [appDataReads.health]: 'offered-window-bound',
+  [appDataReads.personal]: 'offered-window-bound',
+  [appDataReads.documents]: 'offered-on-device-read-consent',
+  [appDataReads.memory]: 'offered-on-device-read-consent',
+  [appDataReads.generated]: 'offered-with-summary-catalog',
+  [appDataReads.conversation]: 'offered-with-conversation-catalog',
+  [appDataReads.research]: 'offered-with-research-catalog',
+  [appDataReads.personalSource]: 'offered-with-artifact-catalog',
+  [appDataReads.memorySource]: 'offered-with-artifact-catalog',
 } as const satisfies Record<Read, string>;
+
+export const DAILY_OUT_OF_WINDOW_REASON =
+  'requested_window_outside_daily_report_window';
+export const DAILY_NO_MATCH_REASON =
+  'no_matching_records_in_daily_report_window';
+
+/** Stated empty result when a tool asks for data outside the report's authorized day window. */
+export function dailyOutOfWindowResult(
+  day: DailyReportCalendarWindow,
+): JsonValue {
+  return {
+    items: [],
+    status: 'out_of_window',
+    reason: DAILY_OUT_OF_WINDOW_REASON,
+    authorizedWindow: {
+      localDate: day.identity.localDate,
+      timeZone: day.identity.timeZone,
+      fromInclusive: day.interval.fromInclusive,
+      toExclusive: day.effectiveCutoff,
+    },
+  };
+}
+
+/** Reject any health-context request whose relative day count or explicit window
+ * reaches outside the report's authorized calendar day `[fromInclusive, effectiveCutoff)`. */
+export function isHealthRequestInDailyWindow(
+  day: DailyReportCalendarWindow,
+  parsed: JsonObject,
+): boolean {
+  if (typeof parsed.days === 'number' && parsed.days > 1) return false;
+  const window = parsed.window as
+    { fromInclusive?: string; toExclusive?: string } | undefined;
+  if (!window) return true;
+  const reqFrom = Date.parse(window.fromInclusive ?? '');
+  const reqTo = Date.parse(window.toExclusive ?? '');
+  const dayFrom = Date.parse(day.interval.fromInclusive);
+  const dayTo = Date.parse(day.interval.toExclusive);
+  const cutoff = Date.parse(day.effectiveCutoff);
+  if (
+    !Number.isFinite(reqFrom) ||
+    !Number.isFinite(reqTo) ||
+    !Number.isFinite(dayFrom) ||
+    !Number.isFinite(dayTo) ||
+    !Number.isFinite(cutoff) ||
+    reqFrom >= reqTo
+  )
+    return false;
+  return reqFrom >= dayFrom && reqTo <= dayTo && reqFrom < cutoff;
+}
+
+const ISO_DATE_PATTERN = /\b(\d{4}-\d{2}-\d{2})\b/gu;
+
+/** Detect an explicit ISO calendar date in a search query that points outside the report day. */
+export function queryMentionsOutOfWindowDate(
+  day: DailyReportCalendarWindow,
+  query: string,
+): boolean {
+  for (const match of query.matchAll(ISO_DATE_PATTERN)) {
+    if (match[1] && match[1] !== day.identity.localDate) return true;
+  }
+  return false;
+}
 
 type Groups = readonly (readonly number[])[];
 export function dailyReadAt(
@@ -88,27 +156,6 @@ export function dailyReadAt(
   };
 }
 export type DailyRead = NonNullable<ReturnType<typeof dailyReadAt>>;
-
-export function dailyReadDefinition(
-  name: DailyRead['name'],
-  indexes: number[],
-) {
-  const purpose = {
-    observation: 'Verify observation or sensor stats/count.',
-    record: 'Verify symptom, dose, recording or visit plan (not attendance).',
-    excerpt: 'Read approved document excerpt.',
-  }[dailyReadPolicy[name]];
-  return {
-    name,
-    description: purpose + ' Index: ' + indexes.join(', ') + '.',
-    inputSchema: {
-      type: 'object',
-      required: ['index'],
-      properties: { index: { type: 'integer' } },
-      additionalProperties: false,
-    },
-  } as const;
-}
 
 /** Rebuild from the fresh DB read. Never unfold a sensor group, expose raw IDs,
  * or use the model's index as a row offset. */
@@ -178,19 +225,6 @@ export async function projectDailyRead(
   return item.text === initialFactText
     ? { ...key, matchesInitialFact: true }
     : { ...key, text: item.text };
-}
-
-export function requestedIndex(value: unknown) {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return;
-  const args = value as Record<string, unknown>;
-  if (
-    Object.keys(args).length !== 1 ||
-    typeof args.index !== 'number' ||
-    !Number.isSafeInteger(args.index) ||
-    args.index < 0
-  )
-    return;
-  return args.index;
 }
 
 /** A normal callback can add a scoped count or a redacted value. Only a

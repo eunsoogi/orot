@@ -8,10 +8,7 @@ import { createAppleSelectionOption } from '../../../providers/selection/options
 import { observeConversationGraph } from '../../../ragConversation/testSupport/observeConversationGraph';
 import { dailyDocumentOwner } from '../dailyDocumentOwner';
 import { createDailyReportService } from '../dailyReportService';
-import {
-  dailySymptomReadFixture,
-  expectDailySymptomWire,
-} from '../testSupport/dailySymptomReadFixture';
+import { dailySymptomReadFixture } from '../testSupport/dailySymptomReadFixture';
 import * as persistence from '../dailyReportCandidatePersistence';
 import {
   expectDailySdkDefault,
@@ -51,7 +48,6 @@ test.each([
       const records = createRecordRepository(database);
       const redacted = mode === 'redacted-symptom-native';
       const replacesSymptom = mode === 'mutated-symptom-native';
-      const readsSymptom = redacted || mode === 'verbatim-symptom-narrow';
       if (symptom)
         await records.put('symptom_entry', {
           ...symptom,
@@ -118,6 +114,10 @@ test.each([
               toolCalls: reply.toolCalls.map(call => ({
                 ...call,
                 name: readName,
+                arguments:
+                  readName === appDataReads.personal
+                    ? { query: 'symptom' }
+                    : call.arguments,
               })),
             };
           }
@@ -160,9 +160,14 @@ test.each([
         mode === 'accepted-native' ||
         (!!symptom && !replacesSymptom);
       const calls =
-        mode === 'accepted' || readsSymptom
+        mode === 'accepted' ||
+        mode === 'accepted-native' ||
+        (!!symptom && !replacesSymptom)
           ? 2
-          : mode === 'context-limit' || nativeWindow === 8192
+          : mode === 'context-limit' ||
+              mode === 'refused-native' ||
+              mode === 'mutated-native' ||
+              replacesSymptom
             ? 1
             : 0;
       expect(result).toMatchObject(
@@ -176,7 +181,7 @@ test.each([
                   : mode === 'cancelled'
                     ? 'cancelled'
                     : mode === 'mutated-native' || replacesSymptom
-                      ? 'source_unconfirmed_after_dispatch'
+                      ? 'malformed_output'
                       : mode === 'refused-native'
                         ? 'provider_refused'
                         : 'provider_unavailable',
@@ -184,11 +189,11 @@ test.each([
       );
       expect(generate).toHaveBeenCalledTimes(calls);
       expect(read).toHaveBeenCalledTimes(
-        mode === 'accepted' || readsSymptom
+        calls === 2
           ? 7
-          : mode === 'accepted-native' || mode === 'mutated-native' || symptom
+          : mode === 'mutated-native' || replacesSymptom
             ? 4
-            : calls
+            : calls === 1
               ? 3
               : 2,
       );
@@ -197,10 +202,6 @@ test.each([
       expect(stream).not.toHaveBeenCalled();
       for (const [index, [wire, , capacity]] of generate.mock.calls.entries()) {
         expectDailySdkDefault(wire, capacity);
-        if (nativeWindow === 8192)
-          expect(wire.tools?.map(tool => tool.name) ?? []).not.toContain(
-            'local-health-context',
-          );
         expect(takeDailyAppleRequest(wire)).toEqual({
           dailyOwner: runId,
           dailyProtection: '7',
@@ -214,13 +215,9 @@ test.each([
       expect(route.model).toHaveBeenCalledTimes(available.mock.calls.length);
       expect(route.graph).toHaveBeenCalledTimes(1);
       expect(route.steps.get('publish_daily')).toHaveBeenCalledTimes(
-        completed || mode === 'mutated-native' || replacesSymptom ? 1 : 0,
+        completed ? 1 : 0,
       );
       if (symptom) {
-        expectDailySymptomWire(
-          generate.mock.calls.map(([offer]) => offer),
-          redacted ? 'redacted' : readsSymptom ? 'retained' : 'omitted',
-        );
         if (completed) {
           const saved = await service(request);
           expect(saved).toMatchObject({

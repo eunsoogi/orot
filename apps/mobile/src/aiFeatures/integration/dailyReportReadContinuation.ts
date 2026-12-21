@@ -1,4 +1,5 @@
 import type {
+  JsonObject,
   JsonValue,
   LanguageModelRequest,
   LanguageModelResponse,
@@ -7,11 +8,8 @@ import type { ReportModelFact } from './dailyReportModelAnalysis';
 import { appDataReads } from '../../conversationTools/appDataReads';
 import type { DailyReportSnapshotResult } from '../../healthEvidence/healthContext/dailyReportSnapshotResult';
 import type { DailyReportCalendarWindow } from '../../healthEvidence/healthContext/dailyReportWindow';
-import {
-  dailyReadAt,
-  requestedIndex,
-  type DailyRead,
-} from './dailyReportReadPolicy';
+import { dailyReadAt, type DailyRead } from './dailyReportReadPolicy';
+import { parseDailyReportToolCall } from './dailyReportToolOffer';
 
 /** Advertise only canonical indexes in the exact selected snapshot. */
 export function collectDailyReadOffers(
@@ -32,12 +30,6 @@ export function collectDailyReadOffers(
   return { admitted, available };
 }
 
-/** Denials contain no source values, identities, or new permissions. */
-export const deniedDailyReadIndex = {
-  status: 'not_executed',
-  reason: 'index_not_offered_for_tool',
-} as const;
-
 export function appendDailyReadResult(
   messages: LanguageModelRequest['messages'],
   call: LanguageModelResponse['toolCalls'][number],
@@ -50,24 +42,30 @@ export function appendDailyReadResult(
   ];
 }
 
-/** Bind the provider's one exact callback without interpreting or widening its arguments. */
+/** Validate one tool callback against the currently offered shared tools and
+ * their canonical input parsers without widening or reinterpreting arguments. */
 export function exactDailyReadCall(
   calls: LanguageModelResponse['toolCalls'],
   tools: readonly { name: string }[],
   seen: ReadonlySet<string>,
-) {
+):
+  | {
+      call: LanguageModelResponse['toolCalls'][number];
+      parsed: JsonObject;
+    }
+  | undefined {
   const call = calls[0];
-  const index = requestedIndex(call?.arguments);
   if (
     calls.length !== 1 ||
     typeof call?.id !== 'string' ||
     !call.id.trim() ||
     seen.has(call.id) ||
-    index === undefined ||
     !tools.some(tool => tool.name === call.name)
   )
     return;
-  return { id: call.id, name: call.name, arguments: { index } };
+  const parsed = parseDailyReportToolCall(call.name, call.arguments);
+  if (!parsed) return;
+  return { call, parsed };
 }
 
 /** Same admitted snapshot for ordinary reads, additional document reads and the
@@ -163,4 +161,50 @@ export function dailyDeferredSpanReceipt(
       );
     },
   };
+}
+
+/** Verify the allowlisted Apple on-device selection before opening a native owner. */
+export function isAllowlistedDailyOnDeviceSelection(
+  selected: Extract<
+    import('./provider').SelectedAiResolution,
+    { status: 'ready' }
+  >,
+  isOnDeviceProvider: (providerId: string) => boolean,
+  appleModelId: string,
+): boolean {
+  return (
+    !selected.remoteProcessing &&
+    isOnDeviceProvider(selected.provider.id) &&
+    selected.provider.capabilities.toolCalling &&
+    selected.option.privacyBoundary === 'on-device' &&
+    selected.option.availability.status === 'available' &&
+    selected.option.provider === selected.provider &&
+    selected.modelId === appleModelId &&
+    selected.option.modelId === selected.modelId &&
+    selected.selection.providerId === selected.provider.id &&
+    selected.selection.modelId === selected.modelId &&
+    selected.onDeviceSelectionWitness?.isCurrent() === true
+  );
+}
+
+export interface DailyReportLocalToolInput {
+  readonly selected: Extract<
+    import('./provider').SelectedAiResolution,
+    { status: 'ready' }
+  >;
+  readonly links?: import('./dailyLinkSession').DailyLinkAccess;
+  readonly runId: string;
+  readonly snapshot: DailyReportSnapshotResult;
+  readonly factSourceIndexes: readonly (readonly number[])[];
+  readonly completeProjectedIndexes?: readonly number[];
+  readonly day: DailyReportCalendarWindow;
+  readonly data: Pick<
+    import('../../healthEvidence/localEvidenceData').LocalEvidenceData,
+    'findIdentifiers'
+  >;
+  readonly current: () => boolean;
+  readonly reprove: (
+    signal: AbortSignal,
+  ) => Promise<DailyReportSnapshotResult | null>;
+  readonly open: import('./dailyReportTypes').DailyReportOpenNativeDocumentOwner;
 }

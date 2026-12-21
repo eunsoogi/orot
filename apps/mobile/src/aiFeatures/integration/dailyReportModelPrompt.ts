@@ -17,7 +17,7 @@ export function dailyReportModelPrompt(allowAnalysis: boolean) {
 }
 
 const dailyReadGuide =
-  'Use offered reads only for missing evidence; one at a time, once each, using its admitted index. Links prove linkage: [time,o|m] original/memory; [parent] verified; [] unavailable.';
+  'Use offered reads only for missing same-day evidence within the report window, one at a time, using each tool schema.';
 
 /** Narrow only an exact app-authored system message, never evidence text. */
 export function compactDailyReadGuide(
@@ -29,7 +29,7 @@ export function compactDailyReadGuide(
         {
           ...first,
           content:
-            'Read missing evidence only: one offered index at a time, each tool once. Linkage: [time,o|m] original/memory; [parent] verified; [] unavailable.',
+            'Read missing same-day evidence within the report window, one tool call at a time.',
         },
         ...messages.slice(1),
       ]

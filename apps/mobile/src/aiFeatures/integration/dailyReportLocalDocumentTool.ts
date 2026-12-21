@@ -1,94 +1,69 @@
-import { ANALYSIS_CONTEXT_TOKENS } from '@orot/agent-runtime';
+import { appDataReads } from '../../conversationTools/appDataReads';
 import { selectedAppleReportContext } from './selectedAppleReportContext';
-import {
-  appendDailyReadResult,
-  dailySnapshotReadSession,
-  deniedDailyReadIndex,
-  exactDailyReadCall,
-  dailyDeferredSpanReceipt,
-} from './dailyReportReadContinuation';
-import {
-  assertDailyAnalysisContext,
-  dailyNativeContextWindow,
-} from './dailyReportContextBudget';
+import * as continuation from './dailyReportReadContinuation';
+import { assertDailyAnalysisContext } from './dailyReportContextBudget';
 import { compactSettledDailyLinkIds } from './dailyReportLinkedHistory';
-import { dailyLinkSession, type DailyLinkAccess } from './dailyLinkSession';
+import { dailyLinkSession } from './dailyLinkSession';
 import { isOnDeviceAppDataProvider } from '../../agent/execution/appDataModelAllowlist';
-import type {
-  LanguageModelRequest,
-  LanguageModelResponse,
-} from '@orot/model-runtime';
-import type { LocalEvidenceData } from '../../healthEvidence/localEvidenceData';
-import type { DailyReportSnapshotResult } from '../../healthEvidence/healthContext/dailyReportSnapshotResult';
-import type { DailyReportCalendarWindow } from '../../healthEvidence/healthContext/dailyReportWindow';
+import type { LanguageModelRequest } from '@orot/model-runtime';
 import { APPLE_FOUNDATION_MODEL_SELECTION_ID } from '../../providers/selection/options';
-import type { SelectedAiResolution } from './provider';
 import { withDailyReadGuidance } from './dailyReportModelPrompt';
 import type { ReportModelFact } from './dailyReportModelAnalysis';
-import type { DailyReportOpenNativeDocumentOwner } from './dailyReportTypes';
 import {
   dailyQuoteProject,
   prepareDailyDocumentQuoteFlow,
 } from './dailyReportDocumentQuoteStage';
 import { dailyScopedReadDispatch } from './dailyReportScopedReadDispatch';
-import { dailyReadDefinition, projectDailyRead } from './dailyReportReadPolicy';
-type Selected = Extract<SelectedAiResolution, { status: 'ready' }>;
-/** Binds optional local reads to the exact staged snapshot and selected local model. */
-export function bindDailyReportLocalDocumentTool(input: {
-  readonly selected: Selected;
-  readonly links?: DailyLinkAccess;
-  readonly runId: string;
-  readonly snapshot: DailyReportSnapshotResult;
-  readonly factSourceIndexes: readonly (readonly number[])[];
-  readonly completeProjectedIndexes?: readonly number[];
-  readonly day: DailyReportCalendarWindow;
-  readonly data: Pick<LocalEvidenceData, 'findIdentifiers'>;
-  readonly current: () => boolean;
-  readonly reprove: (
-    signal: AbortSignal,
-  ) => Promise<DailyReportSnapshotResult | null>;
-  readonly open: DailyReportOpenNativeDocumentOwner;
-}) {
-  const { selected, snapshot, day } = input;
+import { offerDailyReportTools } from './dailyReportToolOffer';
+import {
+  executeDailyScopedRead,
+  selectDailyDocumentRead,
+} from './dailyReportSharedReadExecution';
+
+const MAX_DAILY_TOOL_ROUNDS = 12;
+
+/** Binds shared local reads to the exact staged snapshot and allowlisted Apple on-device owner. */
+export function bindDailyReportLocalDocumentTool(
+  input: continuation.DailyReportLocalToolInput,
+) {
+  const { selected, snapshot, day, factSourceIndexes: groups } = input;
   const witness = selected.onDeviceSelectionWitness;
+  const allow = continuation.isAllowlistedDailyOnDeviceSelection;
   if (
-    selected.remoteProcessing ||
-    !isOnDeviceAppDataProvider(selected.provider.id) ||
-    !selected.provider.capabilities.toolCalling ||
-    selected.option.privacyBoundary !== 'on-device' ||
-    selected.option.availability.status !== 'available' ||
-    selected.option.provider !== selected.provider ||
-    selected.modelId !== APPLE_FOUNDATION_MODEL_SELECTION_ID ||
-    selected.option.modelId !== selected.modelId ||
-    selected.selection.providerId !== selected.provider.id ||
-    selected.selection.modelId !== selected.modelId ||
-    !witness?.isCurrent() ||
-    !input.current()
+    !witness ||
+    !input.current() ||
+    !allow(
+      selected,
+      isOnDeviceAppDataProvider,
+      APPLE_FOUNDATION_MODEL_SELECTION_ID,
+    )
   )
     return;
-  const groups = input.factSourceIndexes;
-  // Only the verified analysis route may omit an already identical local read.
-  const reads = dailySnapshotReadSession(
+  const { admitted, matches, used } = continuation.dailySnapshotReadSession(
     snapshot,
     groups,
     day,
-    dailyNativeContextWindow(selected) === ANALYSIS_CONTEXT_TOKENS
-      ? (input.completeProjectedIndexes ?? [])
-      : [],
+    [],
   );
-  if (!reads.admitted.size) return;
-  const { admitted, available, matches, used } = reads;
-  const native = input.open({
-    selected,
-    runId: input.runId,
-    day: day.identity,
+  const { definitions } = offerDailyReportTools({
+    toolCalling: true,
+    onDevice: true,
+    remoteProcessing: false,
+    hasLinks: Boolean(input.links),
+    boundScope: day.identity.key,
+    nativeToolIntegerMinimum:
+      selected.provider.capabilities.nativeToolIntegerMinimum === true,
   });
+  const native =
+    admitted.size && definitions.length
+      ? input.open({ selected, runId: input.runId, day: day.identity })
+      : undefined;
   if (!native) return;
   const retire = () => {
     try {
       native.retire();
     } catch {
-      // No retry or fallback can revive a retired native owner.
+      /* retired */
     }
   };
   if (!native.current() || !input.current() || !witness.isCurrent()) {
@@ -97,9 +72,9 @@ export function bindDailyReportLocalDocumentTool(input: {
   }
   let retired = false;
   let dispatched = false;
-  const owns = (signal: AbortSignal) =>
+  const owns = (s: AbortSignal) =>
     !retired &&
-    !signal.aborted &&
+    !s.aborted &&
     input.current() &&
     witness.isCurrent() &&
     native.current();
@@ -108,7 +83,7 @@ export function bindDailyReportLocalDocumentTool(input: {
     : undefined;
   const dispatch = dailyScopedReadDispatch(
     owns,
-    request => assertDailyAnalysisContext(request, selected),
+    r => assertDailyAnalysisContext(r, selected),
     (...args) => native.dispatch(...args),
     selectedAppleReportContext(selected) !== undefined,
   );
@@ -124,122 +99,140 @@ export function bindDailyReportLocalDocumentTool(input: {
       request: LanguageModelRequest,
       facts: readonly ReportModelFact[],
       signal: AbortSignal,
-    ): Promise<
-      | { response: LanguageModelResponse; facts: readonly ReportModelFact[] }
-      | undefined
-    > {
+    ) {
       if (dispatched || !owns(signal) || request.tools?.length) return;
       dispatched = true;
-      const ids = new Set<string>();
-      const linkIds = new Set<string>();
+      const [ids, linkIds, consumed, quotedSpans] = [
+        new Set<string>(),
+        new Set<string>(),
+        new Set<string>(),
+        new Set<number>(),
+      ];
       const project = dailyQuoteProject(input.data, signal);
+      const spans = [...admitted.values()].flatMap(r =>
+        r.span ? [r.span] : [],
+      );
       const quotes = await prepareDailyDocumentQuoteFlow(
         request,
-        [...admitted.values()].flatMap(read => (read.span ? [read.span] : [])),
+        spans,
         project(snapshot.values),
         { values: snapshot.values, groups },
       );
-      let messages = quotes.opening;
-      let evidence = facts;
-      let correction: 'unused' | 'awaiting' | 'consumed' = 'unused';
-      const spanReceipt = dailyDeferredSpanReceipt(admitted);
-      const readCurrent = async () => {
-        const fresh = await input.reprove(signal);
-        if (!fresh || !owns(signal) || !matches(fresh)) return false;
-        return (!links || (await links.recheck())) && owns(signal);
+      let [messages, evidence, rounds] = [quotes.opening, facts, 0];
+      const spanReceipt = continuation.dailyDeferredSpanReceipt(admitted);
+      const reproveMatches = async () => {
+        const renewed = await input.reprove(signal);
+        return renewed && owns(signal) && matches(renewed) ? renewed : null;
       };
-      while (owns(signal)) {
-        const tools = [
-          ...Array.from(available, ([name, indexes]) =>
-            dailyReadDefinition(name, indexes),
-          ),
-          ...(correction === 'awaiting' ? [] : (links?.definitions() ?? [])),
-        ];
-        const guided = withDailyReadGuidance(messages, tools.length);
-        const offer: LanguageModelRequest = {
-          ...request,
-          messages: compactSettledDailyLinkIds(guided, linkIds),
-          ...(tools.length ? { tools } : {}),
-        };
-        const response = await dispatch(offer, signal, readCurrent);
+      const readCurrent = async () =>
+        !!(await reproveMatches()) &&
+        (!links || (await links.recheck())) &&
+        owns(signal);
+      while (owns(signal) && rounds++ <= MAX_DAILY_TOOL_ROUNDS) {
+        const tools = definitions.filter(
+          t =>
+            !consumed.has(t.name) &&
+            (!links?.isLinkTool(t.name) || links.isEligible(t.name)),
+        );
+        const response = await dispatch(
+          {
+            ...request,
+            messages: compactSettledDailyLinkIds(
+              withDailyReadGuidance(messages, tools.length),
+              linkIds,
+            ),
+            ...(tools.length ? { tools } : {}),
+          },
+          signal,
+          readCurrent,
+        );
         if (!response) return;
         if (response.finishReason !== 'tool_calls') {
           if (used.length && !(await readCurrent())) return;
-          return {
-            response,
-            facts: spanReceipt.forPublication(evidence),
-          };
+          return { response, facts: spanReceipt.forPublication(evidence) };
         }
-        const accepted = exactDailyReadCall(response.toolCalls, tools, ids);
+        const accepted = continuation.exactDailyReadCall(
+          response.toolCalls,
+          tools,
+          ids,
+        );
         if (!accepted) return;
-        const { index } = accepted.arguments;
-        ids.add(accepted.id);
-        const canonical = [...available].find(
-          ([name]) => name === accepted.name,
-        )?.[1];
-        if (canonical && !canonical.includes(index)) {
-          if (correction !== 'unused') return;
-          correction = 'awaiting';
-          spanReceipt.deny(index);
-          messages = appendDailyReadResult(
-            messages,
-            accepted,
-            deniedDailyReadIndex,
+        const { call, parsed } = accepted;
+        ids.add(call.id);
+        const fresh = await reproveMatches();
+        if (!fresh) return;
+        if (links?.isLinkTool(call.name)) {
+          const item = await links.lookup(
+            call.name,
+            parsed,
+            signal,
+            () => owns(signal),
+            async () => !!(await reproveMatches()),
           );
+          if (!item || !owns(signal)) return;
+          linkIds.add(call.id);
+          quotes.note({ name: call.name, index: 0, result: item });
+          messages = continuation.appendDailyReadResult(messages, call, item);
           continue;
         }
-        const read = admitted.get(index);
-        if (!read || facts[index]?.role !== 'evidence') return;
-        if (correction === 'awaiting') {
-          if (!canonical) return;
-          // The correction consumed the denial pair. It is not later evidence.
-          messages = messages.slice(0, -2);
-          correction = 'consumed';
-        }
-        used.push(read);
-        const fresh = await input.reprove(signal);
-        if (!fresh || !owns(signal) || !matches(fresh)) return;
-        const base = accepted.name === read.name;
-        if (base && !available.delete(read.name)) return;
-        if (base && read.span) {
-          const quotation = await quotes.select({
-            call: accepted,
-            span: read.span,
+        if (call.name === appDataReads.documents) {
+          const sel = selectDailyDocumentRead(
+            day,
+            admitted,
+            quotedSpans,
+            String(parsed.query ?? ''),
+          );
+          if (sel.status !== 'span') {
+            messages = continuation.appendDailyReadResult(
+              messages,
+              call,
+              sel.result,
+            );
+            continue;
+          }
+          used.push(sel.read);
+          quotedSpans.add(sel.read.index);
+          if (spans.every(s => quotedSpans.has(s.index)))
+            consumed.add(appDataReads.documents);
+          const q = await quotes.select({
+            call,
+            span: sel.read.span!,
             evidence,
             project: project(fresh.values),
             current: () => owns(signal),
-            dispatch: quote => dispatch(quote, signal, readCurrent),
+            dispatch: req => dispatch(req, signal, readCurrent),
           });
-          if (!quotation) return;
-          spanReceipt.quote(read.index, quotation.evidence);
-          ({ messages, evidence } = quotation);
+          if (!q) return;
+          spanReceipt.quote(sel.read.index, q.evidence);
+          ({ messages, evidence } = q);
           continue;
         }
-        const item = !base
-          ? await links?.lookup(
-              accepted.name,
-              read.index,
-              signal,
-              () => owns(signal),
-              async () => {
-                const renewed = await input.reprove(signal);
-                return !!renewed && matches(renewed);
-              },
-            )
-          : await projectDailyRead(
-              read,
-              fresh,
-              groups,
-              input.data,
-              signal,
-              facts[read.index]?.text,
-            );
-        if (!item || !owns(signal)) return;
-        if (!base) linkIds.add(accepted.id);
-        const result = base ? { items: [item] } : item;
-        quotes.note({ name: accepted.name, index: read.index, result });
-        messages = appendDailyReadResult(messages, accepted, result);
+        const ex = await executeDailyScopedRead(
+          {
+            day,
+            fresh,
+            groups,
+            admitted,
+            facts: evidence,
+            data: input.data,
+            signal,
+          },
+          call.name,
+          parsed,
+        );
+        if (!owns(signal)) return;
+        if (ex.reads.length) {
+          used.push(...ex.reads);
+          consumed.add(call.name);
+        }
+        quotes.note({ name: call.name, index: 0, result: ex.result });
+        messages = continuation.appendDailyReadResult(
+          messages,
+          call,
+          ex.result,
+        );
       }
+      return undefined;
     },
   };
 }

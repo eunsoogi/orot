@@ -123,16 +123,15 @@ test.each([
                 : 1,
       );
       if (mode === 'local-health-context') {
-        // The SDK-default path can deliver the denial without the former app
-        // veto. It may not read or persist the wrong deferred document.
         const correction = serializeAppleRequest(generate.mock.calls[1]![0]);
         expect(correction.nativeToolResults).toEqual([
           {
             toolCallId: 'synthetic-call',
-            result: {
-              status: 'not_executed',
-              reason: 'index_not_offered_for_tool',
-            },
+            result: expect.objectContaining({
+              items: [],
+              status: 'out_of_window',
+              reason: 'requested_window_outside_daily_report_window',
+            }),
           },
         ]);
         expect(correction.prompt).not.toContain(supplement);
