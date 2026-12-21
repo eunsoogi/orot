@@ -12,7 +12,7 @@ const NON_CONSUMER_NAMES = (
   'ios-candidate.yml ios-compile.yml ios-debug-tests.yml ios-focused-selection.yml ios-focused.yml ' +
   'ios-full-selection.yml ios-navigation-tests.yml ios-oauth-build.yml ios-oauth-execution.yml ' +
   'ios-question-tests.yml ios-recording-tests.yml ios-release-tests.yml ios-required-statuses.yml ' +
-  'ios-swift-host-regressions.yml ios-test-completeness.yml ios-test-products-build.yml policy-check.yml release.yml ' +
+  'ios-swift-host-regressions.yml ios-test-completeness.yml ios-test-products-build.yml mobile-shadow-pilot.yml policy-check.yml release.yml ' +
   'unit-test-lane.yml unit-test.yml version-pr.yml'
 ).split(' ');
 export const VERIFIED_NON_CONSUMER_WORKFLOWS = Object.freeze(
