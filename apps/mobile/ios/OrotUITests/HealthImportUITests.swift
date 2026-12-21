@@ -138,7 +138,7 @@ final class HealthImportUITests: OrotFailFastTestCase {
         XCTAssertTrue(try NavigationUITestConditions.navigationAction(app, "navigation-tab-overview").control.isSelected)
         XCTAssertTrue(UITestConditions.text(ordinary).contains("72 BPM"))
         XCTAssertEqual(UITestConditions.text(workout), "불러오지 못함")
-        XCTAssertEqual(retry.count, 1)
+        XCTAssertTrue(retry.count == 1 && retry.firstMatch.isEnabled)
         capture(app, "overview-workout-heart-after-foreground")
         retryOverviewWorkoutHeartRate(app, retry: retry, ordinary: ordinary, workout: workout)
     }
