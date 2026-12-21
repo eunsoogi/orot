@@ -1,8 +1,7 @@
 name: E2E Test
 on:
   # Run the complete inventory nightly or by explicit dispatch from main.
-  schedule:
-    - cron: '0 18 * * *'
+  schedule: [{ cron: '0 18 * * *' }]
   workflow_dispatch:
     inputs:
       mode: { type: choice, options: [full, candidate, report], default: full }
@@ -57,8 +56,7 @@ jobs:
         with: { node-version-file: .nvmrc }
       - name: Find a successful Ready validation for this exact PR head and base
         id: discover
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
+        env: { GITHUB_TOKEN: '${{ github.token }}' }
         run: node scripts/ci/ios-ready-validation-evidence.mjs discover artifacts/ios-e2e-reuse/candidate.json
       - name: Download the exact source selection report
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
@@ -89,6 +87,11 @@ jobs:
           name: ios-e2e-reuse-${{ github.run_id }}-${{ github.run_attempt }}
           path: artifacts/ios-e2e-reuse.json
           if-no-files-found: error
+  host_regressions:
+    name: Test
+    needs: selection
+    if: ${{ !cancelled() && needs.selection.result == 'success' && needs.selection.outputs.run_ios == 'true' }}
+    uses: ./.github/workflows/ios-swift-host-regressions.yml
   plan:
     name: Plan / Coverage
     needs: selection
@@ -191,20 +194,17 @@ jobs:
   completeness:
     name: Validate
     needs:
-      [
-        selection,
-        plan,
-        production_validation,
-        oauth_products,
-        oauth_execution,
-        debug_products,
-        release_products,
-        debug_execution,
-        release_execution,
-        authentication,
-      ]
+      - selection
+      - plan
+      - production_validation
+      - oauth_products
+      - oauth_execution
+      - debug_products
+      - release_products
+      - debug_execution
+      - release_execution
+      - authentication
     if: ${{ always() && (needs.plan.result != 'skipped' || inputs.mode == 'report') }}
-    # The called diagnostic summary reads this attempt's Actions job timestamps.
     permissions: { actions: read, contents: read }
     uses: ./.github/workflows/ios-test-completeness.yml
     with:
@@ -222,7 +222,6 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      # GitHub must check out this repository before it can load a local composite action.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { persist-credentials: false }
       - uses: ./.github/actions/ios-e2e-validation-receipt

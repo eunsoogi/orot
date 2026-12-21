@@ -162,6 +162,7 @@ test('the supervisor preserves a completed operation status and output', () => {
 test('every native producer and consumer suppresses indexing before dependencies or product download', () => {
   const stages = [
     workflow('.github/workflows/unit-test.yml').jobs.host_regressions.steps,
+    workflow('.github/workflows/ios-swift-host-regressions.yml').jobs.host_regressions.steps,
     workflow('.github/workflows/ios-test-products-build.yml').jobs.validation.steps,
     workflow('.github/workflows/ios-production-validation.yml').jobs.validation.steps,
     workflow('.github/workflows/ios-focused.yml').jobs.products.steps,
