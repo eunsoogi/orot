@@ -76,13 +76,13 @@ xcrun swiftc -parse-as-library "$memory_sources/SavedMemoryShareAccess.swift" \
   -o "$orot_host_root/memory-access"
 "$orot_host_root/memory-access"
 
-# Recording export copies with the shared protected-file guard: on a host that cannot
-# create or read protected files those cases are skipped with a reason; the rest still run.
-TMPDIR="$orot_host_root" "$repository_root/scripts/tests/recording-export-files-host.sh"
-
-# Recording backup eligibility: a recording excluded moments earlier reads as included,
-# in this process and in a second one, once the recording store returns. Same skip guard.
-TMPDIR="$orot_host_root" "$repository_root/scripts/tests/recording-backup-eligibility-host.sh"
+# Hosts that check protected files. Recording export and backup cases that need real
+# protected files are skipped with a reason where the Mac has none; the rest still run.
+# The canonical database check scripts Foundation's answers, so it always runs in full.
+for protected_host in scripts/tests/recording-export-files-host.sh \
+  scripts/tests/recording-backup-eligibility-host.sh scripts/tests/canonical-protection-host.sh; do
+  TMPDIR="$orot_host_root" "$repository_root/$protected_host"
+done
 
 # Exercise the shipping admission method with deterministic platform doubles.
 (cd "$repository_root" && node scripts/tests/extract-continued-work-host.mjs "$orot_host_root/ContinuedWork.swift")

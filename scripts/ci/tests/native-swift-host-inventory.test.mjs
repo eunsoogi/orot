@@ -120,6 +120,8 @@ test('host regressions retain every migrated test outside the iOS inventory', ()
   // A flag that stays excluded runs through a generated readback copy, never a shipping change.
   assert.match(backupHost, /node scripts\/tests\/extract-recording-backup-stuck-host\.mjs/);
   assert.match(backupHost, /RecordingBackupEligibilityStuckHostRegression\.swift/);
+  // The canonical file check runs as test Simulator, device and ordinary products here.
+  assert.match(runner, /scripts\/tests\/canonical-protection-host\.sh/);
   const project = readFileSync('apps/mobile/ios/OrotMobile.xcodeproj/project.pbxproj', 'utf8');
   for (const [suite, methods] of Object.entries(candidates)) {
     const source = readFileSync(`scripts/tests/${suite}.swift`, 'utf8');
