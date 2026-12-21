@@ -120,8 +120,7 @@ final class HealthImportUITests: OrotFailFastTestCase {
         let workout = node(app, "overview-workout-heart-rate-result")
         UITestConditions.value(workout, equals: "불러오지 못함")
         XCTAssertTrue(ordinary.waitForAppearance())
-        FormUITestConditions.reveal(node(app, "overview-heart-panel"), in: app, scrollID: "navigation-route-scroll",
-                                    requireHittable: false, keyboardMayBeVisible: false)
+        FormUITestConditions.reveal(node(app, "overview-heart-panel"), in: app, scrollID: "navigation-route-scroll", requireHittable: false, keyboardMayBeVisible: false)
         XCTAssertTrue(ordinary.isHittable && workout.isHittable)
         XCTAssertTrue(UITestConditions.text(ordinary).contains("72 BPM"))
         XCTAssertFalse(app.buttons["overview-metric-workoutHeartRate-retry"].exists)
@@ -135,6 +134,7 @@ final class HealthImportUITests: OrotFailFastTestCase {
         }, object: nil)
         XCTAssertEqual(UITestConditions.wait(for: [background]), .completed)
         app.activate()
+        UITestConditions.waitForForeground(app)
         XCTAssertTrue(try NavigationUITestConditions.navigationAction(app, "navigation-tab-overview").control.isSelected)
         XCTAssertTrue(UITestConditions.text(ordinary).contains("72 BPM"))
         UITestConditions.value(workout, equals: "건강 앱이 운동에 연결한 심박수, 123 BPM")

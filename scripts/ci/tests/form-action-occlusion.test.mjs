@@ -81,3 +81,22 @@ test('Swift parity extraction ignores commentary and fails before compiling inco
     formReplaceBody('    private static func navigationControlFrames(\n    static func replace('),
   );
 });
+
+test('foreground return waits for runningForeground and settled navigation control geometry', () => {
+  const health = source('HealthImportUITests.swift');
+  const activateIndex = health.indexOf('app.activate()');
+  const waitIndex = health.indexOf('UITestConditions.waitForForeground(app)', activateIndex);
+  const navIndex = health.indexOf(
+    'NavigationUITestConditions.navigationAction(app, "navigation-tab-overview")',
+    waitIndex,
+  );
+  assert.ok(activateIndex >= 0 && waitIndex > activateIndex && navIndex > waitIndex);
+
+  const nav = source('NavigationRootBoundaryUITestConditions.swift');
+  assert.ok(
+    nav.includes('FormScrollGeometry.containsNavigationControl(control.frame, in: barFrame)'),
+  );
+  assert.ok(nav.includes('activeNavigationAction(app, identifier: identifier, query: query)'));
+  assert.ok(nav.includes('UITestConditions.wait(for: [ready])'));
+  assert.ok(nav.includes('NSError(domain: "NavigationUITests", code: 1'));
+});
