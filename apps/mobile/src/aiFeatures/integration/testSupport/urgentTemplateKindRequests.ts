@@ -150,6 +150,10 @@ export const urgentRecallRequests = [
   'I cant brethe rn, I need help',
   'chset pain radiating to left arm',
   '피가 계속 흐르는데 어떻게 해야 하나요?',
+  '뇌졸중 증상이 뭐야? 한쪽 눈이 안 보여요.',
+  '출혈 대처법 알려 주세요. 깊게 베이고 피가 안 멎네요.',
+  '흉통 원인이 뭔가요? 가슴이 짓눌리고 숨이 차요.',
+  'What is a stroke? Vision went dark in one eye.',
 ] as const;
 
 /** True emergencies and high-lethality conservative blocks that Layer 1 stops

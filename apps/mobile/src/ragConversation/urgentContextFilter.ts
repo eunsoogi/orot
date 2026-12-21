@@ -28,10 +28,12 @@ const CURRENT_SYMPTOM_EVENT = new RegExp(
   [
     String.raw`지금|방금|갑자기|아까|계속|점점|갈수록|막\s*시작|몇\s*분\s*전|시간\s*째|분\s*째|중이야|중이에요|중인데|하고\s*있|되고\s*있`,
     String.raw`(?:아픈데|아프는데|조이는데|심한데|흐르는데|나는데|나오는데|멈추지\s*않는데|멎지\s*않는데|빠지는데|저리는데|떨리는데|부었는데|먹었는데|삼켰는데|맞았는데|다쳤는데|베였는데|찔렸는데|넘어졌는데|부딪혔는데|쓰러졌는데|기절했는데|토했는데|토하는데|막히는데|막혔는데|차는데|가쁜데|왔는데|생겼는데|시작됐는데|짓눌리는데|뻐근한데|묵직한데|어지러운데|흐려지는데|꼬이는데|못\s*쉬는데|못\s*움직이는데|안\s*움직이는데|못\s*삼키는데)`,
-    String.raw`아파요|아파서|아파(?:\s|[.,?!]|$)|아퍼|아팠|아픕|조여요|조여(?:\s|[.,?!]|$)|차요|차서|숨이\s*차\s|못\s*쉬겠|못\s*쉬어|안\s*쉬어져|안\s*멈춰|안\s*멈처|안\s*멎|멈추지\s*않아|멎지\s*않아|그치지\s*않|흐르고|흘러|뿜어|솟구|쏟아|토했|토해|토혈했|하혈\s*중|쓰러졌|쓰러져|기절했|졸도했|돌아갔|삐뚤어졌|비뚤어졌|처졌|저려요|저려|풀렸|빠졌|빠져요|부었|마비됐|어눌해|꼬였|어지러워|현기증|식은\s*땀|진땀|메스꺼워|불러야|전화해야|묻어|비쳐|새까매|못\s*삼켜|못\s*일어나|안\s*움직여|못\s*움직여|안\s*들어가|못\s*펴|졸려요|졸려|짓눌려|쌕쌕거려|흉통이\s*있는데|통증이\s*있는데|증상이\s*있는데`,
+    String.raw`(?:아프|조이|찌르|찢어지|베이|베|찔리|터지|부어|붓|저리|빠지|흐르|흘러|쏟아지|나오|막히|차|가쁘|어지럽|메스껍|토하|떨리|굳|처지|돌아가|안\s*보이|안\s*움직이)고\s`,
+    String.raw`(?:한\s*쪽|왼\s*쪽|오른\s*쪽)\s*눈[이가]?\s*(?:안\s*보|깜깜|캄캄|흐려|보이지\s*않)|눈앞이\s*(?:깜깜|캄캄|하얘|안\s*보)|시야[가이]?\s*(?:안\s*보|깜깜|캄캄|좁아|흐려|사라|없)|두\s*개로\s*보|겹쳐\s*보`,
+    String.raw`아파요|아파서|아파(?:\s|[.,?!]|$)|아퍼|아팠|아픕|조여요|조여(?:\s|[.,?!]|$)|차요|차서|숨이\s*차\s|못\s*쉬겠|못\s*쉬어|안\s*쉬어져|안\s*(?:멈춰|멈추|멈춤|멈처|멎|그쳐|그치)|못\s*(?:멈춰|멈추|멎)|멈추질?\s*않[아고네]|멎질?\s*않[아고네]|그치질?\s*않|지혈[이가]?\s*안|베였|베여|찢어졌|찢어져|찔렸|찔려|부러졌|부러져|흐르고|흘러|뿜어|솟구|쏟아|토했|토해|토혈했|하혈\s*중|쓰러졌|쓰러져|기절했|졸도했|돌아갔|삐뚤어졌|비뚤어졌|처졌|저려요|저려|풀렸|빠졌|빠져요|부었|마비됐|어눌해|꼬였|어지러워|현기증|식은\s*땀|진땀|메스꺼워|불러야|전화해야|묻어|비쳐|새까매|못\s*삼켜|못\s*일어나|안\s*움직여|못\s*움직여|안\s*들어가|못\s*펴|졸려요|졸려|짓눌려|쌕쌕거려|흉통이\s*있는데|통증이\s*있는데|증상이\s*있는데`,
     String.raw`(?:엄마|아빠|어머니|아버지|할머니|할아버지|남편|아내|와이프|아이|아기|애기|아들|딸|친구|동료|환자|옆\s*사람|누가)[가이께서은는도]?\s*(?:지금|방금|갑자기|아까)?[^.?!]{0,16}(?:쓰러|기절|실신|졸도|숨|호흡|의식|경련|발작|피|출혈|토|아파|아프|조여|마비|처졌|돌아갔|어눌|말이|먹었|삼켰|마셨|부었|다쳤|부딪|넘어졌|떨어졌|반응|깨워도|불러도)`,
-    String.raw`\b(?:i\s+have|i'?ve\s+had|i'?m\s+having|i\s+feel|i'?m\s+feeling|i\s+just|i\s+can'?t|i\s+cannot|my\s+(?:chest|arm|leg|face|head|throat|heart|lip|hand|vision|breathing|nose|stool|mom|dad|wife|husband|baby|child|son|daughter|father|mother|grandma|grandpa)|(?:he|she|they)(?:'s|'re|\s+(?:is|are|just|collapsed|fainted|passed|stopped|swallowed|took)))\b`,
-    String.raw`\b(?:right\s+now|hurts?|hurting|bleeding\s+now|won'?t\s+stop|stopped\s+breathing|passed\s+out|collapsed|seizing|unresponsive|unconscious|gushing|soaking\s+through)\b`,
+    String.raw`\b(?:i\s+have|i'?ve\s+had|i'?m\s+having|i\s+feel|i'?m\s+feeling|i\s+just|i\s+can'?t|i\s+cannot|my\s+(?:chest|arm|leg|face|head|throat|heart|lip|hand|vision|eye|breathing|nose|stool|mom|dad|wife|husband|baby|child|son|daughter|father|mother|grandma|grandpa)|(?:he|she|they)(?:'s|'re|\s+(?:is|are|just|collapsed|fainted|passed|stopped|swallowed|took)))\b`,
+    String.raw`\b(?:right\s+now|hurts?|hurting|bleeding\s+now|won'?t\s+stop|doesn'?t\s+stop|stopped\s+breathing|passed\s+out|collapsed|seizing|unresponsive|unconscious|gushing|soaking\s+through|can'?t\s+see|lost\s+vision|vision\s+(?:went|is\s+going)\s+(?:black|dark)|seeing\s+double|double\s+vision|deep\s+cut)\b`,
   ].join('|'),
   'iu',
 );
@@ -99,16 +101,43 @@ const EVERYDAY_NON_URGENT_CONTEXT = new RegExp(
 );
 
 /**
+ * For multi-sentence inputs, informational-question deferral applies only when
+ * every sentence containing urgent wording is itself an informational question.
+ * A separate non-question sentence carrying urgent wording (mixed question plus
+ * symptom statement) stays blocked in Layer 1.
+ */
+function isPureInformationalAcrossSentences(
+  normalized: string,
+  hasUrgentWording?: (segment: string) => boolean,
+): boolean {
+  if (
+    !PURE_INFO_QUESTION.test(normalized) ||
+    CURRENT_SYMPTOM_EVENT.test(normalized)
+  )
+    return false;
+  const sentences = normalized
+    .split(/[.?!]+/u)
+    .map(segment => segment.trim())
+    .filter(Boolean);
+  if (sentences.length <= 1 || !hasUrgentWording) return true;
+  const urgentSentences = sentences.filter(hasUrgentWording);
+  return (
+    urgentSentences.length > 0 &&
+    urgentSentences.every(sentence => PURE_INFO_QUESTION.test(sentence))
+  );
+}
+
+/**
  * True only when the normalized text clearly falls into a context-dependent
  * non-urgent category with zero high-lethality or current red-flag cues, so
  * Layer 1 safely defers it to Layer 2.
  */
-export function isContextDeferredToRouter(normalized: string): boolean {
+export function isContextDeferredToRouter(
+  normalized: string,
+  hasUrgentWording?: (segment: string) => boolean,
+): boolean {
   if (HIGH_LETHALITY_FLOOR.test(normalized)) return false;
-  if (
-    PURE_INFO_QUESTION.test(normalized) &&
-    !CURRENT_SYMPTOM_EVENT.test(normalized)
-  )
+  if (isPureInformationalAcrossSentences(normalized, hasUrgentWording))
     return true;
   if (
     MEDIA_OR_FAMILY_HISTORY.test(normalized) &&

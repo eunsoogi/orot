@@ -142,5 +142,5 @@ export function matchesUrgentWording(text: string): boolean {
     (spaced !== compact && matchesNormalizedVariant(spaced)) ||
     (composed !== compact && matchesNormalizedVariant(composed));
   if (!rawOrVariantMatch) return false;
-  return !isContextDeferredToRouter(composed);
+  return !isContextDeferredToRouter(composed, matchesNormalizedVariant);
 }
