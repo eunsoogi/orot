@@ -42,11 +42,7 @@ function writeOutputs(entries) {
   appendFileSync(outputPath, `${lines.join('\n')}\n`);
 }
 
-function cachePathForMode(mode) {
-  return mode === 'xcode-cas'
-    ? 'artifacts/ios-compile/CompilationCache'
-    : 'artifacts/ios-compile/DerivedData';
-}
+const CACHE_PATH = 'artifacts/ios-compile/CompilationCache';
 
 function main() {
   const [command, arg] = process.argv.slice(2);
@@ -82,7 +78,6 @@ function main() {
     const toolchain = observeToolchain();
     const fingerprints = computeCompileCacheFingerprints();
     const key = buildCompileCacheKey(policy.mode, toolchain, fingerprints);
-    const cachePath = cachePathForMode(policy.mode);
     console.log(
       `IOS_COMPILE_CACHE policy enabled=true mode=${policy.mode} key=${key} dep_inputs=${fingerprints.dependencyInputCount}`,
     );
@@ -91,7 +86,7 @@ function main() {
       cache_mode: policy.mode,
       cache_reason: policy.reason,
       cache_key: key,
-      cache_path: cachePath,
+      cache_path: CACHE_PATH,
       toolchain_json: JSON.stringify(toolchain),
       dependency_fingerprint: fingerprints.dependencyFingerprint,
       generated_fingerprint: fingerprints.generatedInputFingerprint,
@@ -102,7 +97,7 @@ function main() {
 
   if (command === 'prepare' || command === 'finalize') {
     if (!policy.enabled) return;
-    const cachePath = arg || cachePathForMode(policy.mode);
+    const cachePath = arg || CACHE_PATH;
     const expected = {
       mode: policy.mode,
       toolchain: JSON.parse(process.env.IOS_COMPILE_TOOLCHAIN_JSON || '{}'),

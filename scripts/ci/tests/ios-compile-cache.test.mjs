@@ -71,13 +71,16 @@ test('disable switch and mode resolution fail safe to clean build on off or unkn
       reason: 'cache-disabled',
     });
   }
+  assert.equal(resolveCompileCachePolicy('').mode, 'xcode-cas');
   assert.equal(resolveCompileCachePolicy('xcode-cas').mode, 'xcode-cas');
-  assert.equal(resolveCompileCachePolicy('dep-products').mode, 'dep-products');
-  assert.deepEqual(resolveCompileCachePolicy('unexpected-mode'), {
-    enabled: false,
-    mode: 'off',
-    reason: 'unknown-cache-mode',
-  });
+  // Rejected dep-products and unknown modes fail safe to a clean build.
+  for (const rejected of ['dep-products', 'unexpected-mode']) {
+    assert.deepEqual(resolveCompileCachePolicy(rejected), {
+      enabled: false,
+      mode: 'off',
+      reason: 'unknown-cache-mode',
+    });
+  }
 });
 
 test('cold cache miss returns miss without failing', () => {
@@ -104,29 +107,13 @@ test('warm xcode-cas cache finalizes and validates as a hit', () => {
   });
 });
 
-test('dep-products prunes app intermediates and app bundle while preserving Pods products', () => {
-  withTempDir((dir) => {
-    const dd = join(dir, 'DerivedData');
-    seedTree(dd, {
-      'Build/Intermediates.noindex/Pods.build/Release-iphoneos/React.build/a.o': 'pod-obj',
-      'Build/Products/Release-iphoneos/React/libReact.a': 'pod-lib',
-      'Build/Intermediates.noindex/OrotMobile.build/Release-iphoneos/App.o': 'app-obj',
-      'Build/Products/Release-iphoneos/Orot.app/Orot': 'app-bin',
-      'Logs/Build/log.xcactivitylog': 'log',
-      'Index.noindex/data': 'index',
-    });
-    const saved = finalizeCompileCache(dd, EXPECTED('dep-products'));
-    assert.equal(saved.saveable, true);
-    assert.equal(saved.fileCount, 2);
-    assert.equal(existsSync(join(dd, 'Build/Intermediates.noindex/OrotMobile.build')), false);
-    assert.equal(existsSync(join(dd, 'Build/Products/Release-iphoneos/Orot.app')), false);
-    assert.equal(existsSync(join(dd, 'Build/Products/Release-iphoneos/React/libReact.a')), true);
-
-    // Warm hit validates and guarantees app sources must recompile (so #3839 errors still fail).
-    const prepared = prepareCompileCache(dd, EXPECTED('dep-products'));
-    assert.equal(prepared.hit, true);
-    assert.equal(existsSync(join(dd, 'Build/Intermediates.noindex/OrotMobile.build')), false);
-  });
+test('workflow wires disable switch and keeps pre-release builds independent', () => {
+  const compileWf = readFileSync('.github/workflows/ios-compile.yml', 'utf8');
+  const releaseWf = readFileSync('.github/workflows/release.yml', 'utf8');
+  const prodWf = readFileSync('.github/workflows/ios-production-validation.yml', 'utf8');
+  assert.match(compileWf, /IOS_COMPILE_CACHE:\s*\$\{\{\s*vars\.IOS_COMPILE_CACHE\s*\}\}/);
+  assert.doesNotMatch(releaseWf, /ios-compile-cache|CompilationCache/);
+  assert.doesNotMatch(prodWf, /ios-compile-cache|CompilationCache/);
 });
 
 test('incompatible toolchain, dependency, generated input, or flags invalidate cleanly', () => {

@@ -29,16 +29,6 @@ const FORBIDDEN_PATH_PATTERNS = [
   /\.realm$/i,
 ];
 
-const NARROW_PRUNE_RELATIVE_PATHS = [
-  'Build/Intermediates.noindex/OrotMobile.build',
-  'Build/Products/Release-iphoneos/Orot.app',
-  'Index.noindex',
-  'Logs',
-  'TextIndex',
-  'ModuleCache.noindex',
-  'info.plist',
-];
-
 /** Walk a cache directory, enforce symlink/forbidden-artifact guards, and compute an integrity digest. */
 export function scanCacheTree(cacheRoot) {
   const root = resolve(cacheRoot);
@@ -83,15 +73,6 @@ export function scanCacheTree(cacheRoot) {
     hash.update('\n');
   }
   return { ok: true, fileCount: entries.length, totalBytes, integritySha256: hash.digest('hex') };
-}
-
-/** Remove app-specific intermediates, app bundle, and noisy index/log trees before saving dep-products. */
-export function pruneNarrowDependencyProducts(derivedDataRoot) {
-  const root = resolve(derivedDataRoot);
-  for (const rel of NARROW_PRUNE_RELATIVE_PATHS) {
-    const target = join(root, rel);
-    if (existsSync(target)) rmSync(target, { recursive: true, force: true });
-  }
 }
 
 const cleanCacheRoot = (root) => existsSync(root) && rmSync(root, { recursive: true, force: true });
@@ -165,7 +146,6 @@ export function prepareCompileCache(cacheRoot, expected) {
   ) {
     return invalidate(root, 'payload_corrupted');
   }
-  if (expected.mode === 'dep-products') pruneNarrowDependencyProducts(root);
   return {
     hit: true,
     classification: 'hit',
@@ -176,13 +156,12 @@ export function prepareCompileCache(cacheRoot, expected) {
   };
 }
 
-/** Prune (if narrow dep-products), verify guards & size budget, and atomically write the manifest. */
+/** Verify forbidden-artifact guards & size budget, and atomically write the manifest. */
 export function finalizeCompileCache(cacheRoot, expected, { maxBytes = MAX_CACHE_BYTES } = {}) {
   const root = resolve(cacheRoot);
   if (!existsSync(root) || lstatSync(root).isSymbolicLink() || !lstatSync(root).isDirectory()) {
     return { saveable: false, reason: 'cache_root_missing' };
   }
-  if (expected.mode === 'dep-products') pruneNarrowDependencyProducts(root);
   const scan = scanCacheTree(root);
   if (!scan.ok) return { saveable: false, reason: scan.reason };
   if (scan.fileCount === 0 || scan.totalBytes === 0)
