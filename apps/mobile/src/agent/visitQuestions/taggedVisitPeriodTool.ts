@@ -26,6 +26,10 @@ function objectRecord(value: unknown): Record<string, unknown> | undefined {
     : undefined;
 }
 
+// Keep the wire hint consistent with TimestampSchema without changing admission.
+const visitWindowGuidance =
+  'Period [fromInclusive,toExclusive). Use full ISO instants with Z or ±HH:MM (e.g. +09:00, not +0900 or dates alone), and an IANA zone like Asia/Seoul, not an offset.';
+
 const windowKeys = ['fromInclusive', 'toExclusive', 'timeZone'] as const;
 
 function exactFields(
@@ -63,8 +67,7 @@ export function taggedVisitPeriodTool(
   if (!windowSchema || !fields || !start || !end) return undefined;
   const guidedWindow = {
     ...windowSchema,
-    description:
-      'The explicit period window, with two ISO instants and an IANA time zone.',
+    description: visitWindowGuidance,
     properties: !localApple
       ? {
           ...fields,
