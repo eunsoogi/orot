@@ -70,7 +70,7 @@ test.each(['exact empty', 'other tool', 'changed window'] as const)(
                 id: 'fixture-local-read',
                 name: canonical
                   ? 'local-health-context'
-                  : 'visit-question-personal-record-search',
+                  : 'local-personal-records',
                 arguments: canonical ? period : ranked,
               },
             ],

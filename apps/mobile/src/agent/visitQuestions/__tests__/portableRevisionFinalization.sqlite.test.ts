@@ -53,7 +53,7 @@ test.each([
           requests.push(request);
           if (requests.length === 1) {
             expect(request.toolChoice).toBe('required');
-            expect(request.tools).toHaveLength(3);
+            expect(request.tools).toHaveLength(4);
             expect(request.responseFormat).toBeUndefined();
             expect(
               request.messages.some(
@@ -68,7 +68,7 @@ test.each([
           if (
             request.responseFormat?.name === 'revision_finalization_decision'
           ) {
-            expect(request.tools).toHaveLength(3);
+            expect(request.tools).toHaveLength(4);
             expect(
               request.messages.some(
                 message =>

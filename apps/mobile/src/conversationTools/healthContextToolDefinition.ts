@@ -7,10 +7,6 @@ import {
   HEALTH_CONTEXT_TOPICS,
 } from '../healthEvidence/healthContext/types';
 
-// Keep the wire hint consistent with TimestampSchema without changing admission.
-const visitTimestampHint =
-  'Use full ISO instants with Z or ±HH:MM (e.g. +09:00, not +0900 or dates alone), and an IANA zone like Asia/Seoul, not an offset.';
-
 export type HealthContextToolDefinition = Pick<
   EvidenceSearchTool,
   | 'id'
@@ -58,7 +54,6 @@ export function healthContextToolDefinition(
     id: appDataReads.health,
     sourceKind: 'personal_record',
     execution: 'local_read_only',
-    ...(feature === 'visit' ? { nativeToolIntegerMinimum: true } : {}),
     description: healthContextToolDescription(feature, 'top-level', heartRate),
     inputSchema: {
       type: 'object',
@@ -66,7 +61,6 @@ export function healthContextToolDefinition(
         // The parser validates an explicit positive day count; omission never inserts a time cutoff.
         days: {
           type: 'integer',
-          ...(feature === 'visit' ? { minimum: 1 } : {}),
           description:
             'Positive local calendar days only for a requested relative period; omit for all available history.',
         },
@@ -82,10 +76,7 @@ export function healthContextToolDefinition(
           window: {
             type: 'object',
             description:
-              (feature === 'visit'
-                ? 'Period [fromInclusive,toExclusive). Omit days. ' +
-                  visitTimestampHint
-                : 'Period for selected topics: explicit ISO instant fromInclusive and toExclusive, IANA timeZone. Omit days.') +
+              'Period for selected topics: explicit ISO instant fromInclusive and toExclusive, IANA timeZone. Omit days.' +
               (feature === 'rag'
                 ? ' Optional doseHistory { medicationName?: exact name, page: zero-based integer, pageSize: 1-20 } is medications-only.'
                 : ''),

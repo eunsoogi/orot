@@ -116,7 +116,7 @@ test('the selected real Apple private-cloud Visit authorizes SDK-default read an
   const f = await privateCloudFixture([
     toolReply({
       id: 'pcc-visit-read',
-      name: 'visit-question-personal-record-search',
+      name: 'local-personal-records',
       arguments: { query: '최근 검사 결과' },
     }),
     complete(final),

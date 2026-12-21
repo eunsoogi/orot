@@ -12,7 +12,7 @@ test('artifact search keeps redacted detail tokens available to the source tool'
     conflicts: [],
   });
   const search: EvidenceSearchTool = {
-    id: 'generated',
+    id: 'local-generated-artifacts',
     sourceKind: 'generated_artifact',
     execution: 'local_read_only',
     description: 'synthetic',
@@ -56,7 +56,7 @@ test('artifact search keeps redacted detail tokens available to the source tool'
       search,
       {
         ...search,
-        id: 'detail',
+        id: 'artifact-personal-source',
         sourceKind: 'personal_record',
         search: detail,
       },
@@ -74,12 +74,12 @@ test('artifact search keeps redacted detail tokens available to the source tool'
     signal: new AbortController().signal,
   };
   const batch = await tools
-    .find(tool => tool.id === 'generated')!
+    .find(tool => tool.id === 'local-generated-artifacts')!
     .search(request);
   if ('status' in batch) throw new Error('Unexpected consent');
   expect(JSON.parse(batch.items[0]!.content).sources[0].evidenceId).toBe('e42');
   await tools
-    .find(tool => tool.id === 'detail')!
+    .find(tool => tool.id === 'artifact-personal-source')!
     .search({ ...request, input: { evidenceId: 'e42' } });
   expect(detail).toHaveBeenCalledWith(
     expect.objectContaining({ input: { evidenceId: 'e42' } }),
@@ -125,7 +125,7 @@ test.each([false, true])(
       maxEvidenceItems: 8,
       generatedTools: [
         {
-          id: 'generated',
+          id: 'local-generated-artifacts',
           sourceKind: 'generated_artifact',
           execution: 'local_read_only',
           description: 'synthetic',
@@ -145,7 +145,7 @@ test.each([false, true])(
       ...(unbounded ? { executionLimits: 'unbounded' as const } : {}),
       signal: new AbortController().signal,
     };
-    const tool = tools.find(item => item.id === 'generated')!;
+    const tool = tools.find(item => item.id === 'local-generated-artifacts')!;
     await tool.search(request);
     await tool.search(request);
     await tool.search(request);

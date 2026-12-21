@@ -10,7 +10,7 @@ import {
   type VisitQuestionEvidenceRepository,
   type VisitQuestionQueryPort,
 } from './evidenceRevalidation';
-import { localEvidenceFingerprint } from './evidence';
+import { localEvidenceFingerprint, visitQuestionCitationKey } from './evidence';
 import { selectedVisitQuery } from './selectedVisitQuery';
 import type { VisitQuestionEvidenceCollection } from './evidenceCollection';
 import { hasConflictingHealthObservations } from './evidenceCollection';
@@ -30,7 +30,6 @@ import {
   type VisitConversationSourcePort,
 } from './conversationEvidence';
 import { reloadPersonalVisitEvidence } from './reloadPersonalEvidence';
-import { visitQuestionCitationKey } from './evidence';
 import {
   searchVisitQuestionEvidence,
   type VisitQuestionSearchSource,
@@ -63,6 +62,7 @@ export type VisitQuestionContextResult =
         sourceKind: VisitQuestionSearchSource,
         signal?: AbortSignal,
         runtime?: EvidenceSearchRuntime,
+        documentsOnly?: boolean,
       ) => Promise<VisitQuestionEvidenceCollection>;
       readonly revalidateEvidence: (
         citations: readonly VisitQuestionEvidenceItem[],
@@ -155,12 +155,14 @@ export async function prepareVisitQuestionContext(input: {
     sourceKind: VisitQuestionSearchSource,
     signal?: AbortSignal,
     runtime?: EvidenceSearchRuntime,
+    documentsOnly?: boolean,
   ) => {
     const raw = await searchVisitQuestionEvidence({
       query: searchQuery,
       maxEvidenceItems,
       sourceKind,
       store: runtime?.store,
+      documentsOnly,
       repository: input.repository,
       rag: input.rag,
       buildChunks,

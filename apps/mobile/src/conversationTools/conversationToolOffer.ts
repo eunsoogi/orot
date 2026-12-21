@@ -21,7 +21,8 @@ export interface ConversationToolRequest {
     | 'disease-possibility'
     | 'health-pattern'
     | 'recording-candidates'
-    | 'recording-recap';
+    | 'recording-recap'
+    | 'visit-questions';
   /** What the selected model can do. */
   readonly model: {
     readonly toolCalling: boolean;

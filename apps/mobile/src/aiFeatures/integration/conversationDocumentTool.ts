@@ -6,20 +6,7 @@ import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
 import { loadFeatureEvidenceSnapshot } from './featureEvidenceSnapshot';
 import type { AiFeatureLocalData } from './localData';
 
-/**
- * Keeps the SQL page order (query-word score, then exam date, date-unknown
- * last). A broad request shares no words with an excerpt, so a lexical or
- * vector re-rank could drop every excerpt; the page is already bounded.
- */
-const sqlPageOrder = {
-  search: async <T>(_query: string, chunks: readonly T[], limit?: number) =>
-    chunks.slice(0, limit ?? chunks.length).map((chunk, index) => ({
-      chunk,
-      score: 1 / (index + 1),
-      lexicalRank: index + 1,
-      vectorRank: null,
-    })),
-};
+import { sqlPageOrder } from '../../conversationTools/evidenceSearchQuery';
 
 /**
  * Excerpts (pages, not documents) one read may return. It matches the SQL

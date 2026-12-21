@@ -110,18 +110,18 @@ export async function runVisitQuestionWorkflow(input: {
   const buildTools = (healthContext: EvidenceSearchTool | undefined) =>
     createVisitQuestionEvidenceSearchTools({
       aliases,
-      searchEvidence: (query, maxEvidenceItems, sourceKind, signal, runtime) =>
+      searchEvidence: (query, limit, kind, signal, runtime, ...selection) =>
         input.prepared.searchEvidence(
           query,
-          maxEvidenceItems,
-          sourceKind,
+          limit,
+          kind,
           signal,
           runtime,
+          ...selection,
         ),
       initialEvidenceCount: aliases.batch.items.length,
-      nativeQueryGuidance:
-        guidedTools &&
-        selectedOption.provider.capabilities.toolCalling === true,
+      onDevice: !remoteProcessing,
+      toolCalling: provider.capabilities.toolCalling,
       maxEvidenceItems: budget.maxEvidenceItems,
       healthContextTool: guidedTools
         ? taggedVisitPeriodTool(healthContext, !remoteProcessing)

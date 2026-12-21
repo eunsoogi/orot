@@ -113,7 +113,7 @@ test.each(['ready', 'clarification', 'stale', 'invalid'] as const)(
       toolCalls: [
         {
           id: 'synthetic-search',
-          name: 'visit-question-personal-record-search',
+          name: 'local-personal-records',
           arguments: { query: '수면 기록' },
         },
       ],

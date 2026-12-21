@@ -54,6 +54,8 @@ export function taggedVisitPeriodTool(
     return undefined;
   const { days, window, topics, detail, numeric } = properties as JsonObject;
   if (!days || !window || !topics || !detail) return undefined;
+  const daySchema = objectRecord(days);
+  if (!daySchema) return undefined;
   const windowSchema = objectRecord(window);
   const fields = objectRecord(windowSchema?.properties);
   const start = objectRecord(fields?.fromInclusive);
@@ -126,6 +128,8 @@ export function taggedVisitPeriodTool(
   };
   return {
     ...tool,
+    // The native integer guide cannot express the shared parser's positive bound implicitly.
+    nativeToolIntegerMinimum: true,
     description:
       healthContextToolDescription('visit', 'tagged') +
       ' Supply complete ISO instants with Z or a numeric UTC offset; date-only bounds are not accepted.',
@@ -135,7 +139,10 @@ export function taggedVisitPeriodTool(
       properties: {
         period: {
           anyOf: [
-            periodChoice('relative', 'days', days),
+            periodChoice('relative', 'days', {
+              ...(daySchema as JsonObject),
+              minimum: 1,
+            }),
             periodChoice('explicit', 'window', guidedWindow),
           ],
         },

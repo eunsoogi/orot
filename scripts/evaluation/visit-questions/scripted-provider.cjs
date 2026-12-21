@@ -163,9 +163,7 @@ function createScriptedProvider(testCase) {
             : undefined;
       if (nextSource) {
         const name =
-          nextSource === 'personal_record'
-            ? 'visit-question-personal-record-search'
-            : 'visit-question-reviewed-memory-search';
+          nextSource === 'personal_record' ? 'local-personal-records' : 'local-reviewed-memory';
         if (!offeredTools.includes(name)) {
           providerTurns.push(JSON.stringify({ missingTool: name, offeredTools, toolResults }));
           throw new Error(`The standard runtime did not offer ${name}.`);
