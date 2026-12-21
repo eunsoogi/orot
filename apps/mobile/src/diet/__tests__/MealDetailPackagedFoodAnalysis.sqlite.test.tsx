@@ -25,8 +25,8 @@ import { localPackagedFoodReference } from '../testSupport/localPackagedFoodRefe
 import { lookupFixture } from '../testSupport/mealMenuRecognitionTestSupport';
 
 test.each([
-  ['onDevice', 'on-device', '포테도치 (농심 감자칩)'],
-  ['privateCloud', 'private-cloud-compute', '포테도치 [상표=포테도치]'],
+  ['onDevice', 'on-device', '포테토칩 오리지널'],
+  ['privateCloud', 'private-cloud-compute', '포테토칩 오리지널'],
 ] as const)(
   'existing meal detail persists canonical public nutrition through %s native-shaped analysis',
   async (selected, expectedRoute, raw) => {
@@ -105,8 +105,8 @@ test.each([
         }),
         expect.objectContaining({
           name: '콘스낵',
-          foodRef: null,
-          nutritionSource: null,
+          nutritionSource: 'official_db',
+          foodRef: expect.objectContaining({ code: 'corn-branded' }),
         }),
       ]);
     } finally {

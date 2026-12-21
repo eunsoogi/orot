@@ -19,7 +19,7 @@ import {
   readMealMenuExamples,
   type MealMenuExample,
 } from './mealMenuExamples';
-import { includeExactPersonalMealFoods } from './mealMenuPersonalCatalog';
+import { resolveRecognizedCatalogWithPersonal } from './mealMenuPersonalCatalog';
 import { fillRecognizedMenu, type MealMenuAutoFill } from './mealMenuAutoFill';
 import type { ResolveMealMenuCatalog } from './mealMenuCatalog';
 
@@ -67,7 +67,7 @@ export interface MealMenuRecognitionStore {
       readonly current: () => boolean;
       readonly evidence?: MealMenuExample;
       readonly source?: MealMenuPhotoScope;
-      readonly personalNames?: ReadonlySet<string>;
+      readonly includePersonal?: boolean;
       readonly fallback?: {
         readonly names: readonly string[];
         readonly catalog?: ReadonlyMap<string, MealMenuItem>;
@@ -172,23 +172,21 @@ export function createMealMenuRecognitionStore(
             };
           }
           if (input?.current() === false) return;
-          const personal =
-            source && input?.personalNames?.size
-              ? await includeExactPersonalMealFoods(
-                  tx,
-                  recognized.names,
-                  stored.meal.menuItems,
-                  recognized.catalog,
-                  input.personalNames,
-                  input.current,
-                )
-              : recognized.catalog;
+          if (source && input?.includePersonal) {
+            recognized = await resolveRecognizedCatalogWithPersonal(
+              tx,
+              recognized,
+              input.evidence ? input.fallback : undefined,
+              stored.meal.menuItems,
+              input.current,
+            );
+          }
           if (input?.current() === false) return;
           const fill = fillRecognizedMenu(
             stored.meal,
             recognized.names,
             now,
-            personal,
+            recognized.catalog,
           );
           if (fill.added.length) await updateMeal(tx, fill.meal);
           // The local read can outlast consent or the selected model. Roll back
