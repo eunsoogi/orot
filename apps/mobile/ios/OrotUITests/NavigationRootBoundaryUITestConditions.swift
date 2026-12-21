@@ -86,9 +86,7 @@ extension NavigationGeometryUITestConditions {
 
 @MainActor
 extension NavigationUITestConditions {
-    static func navigationAction(_ app: XCUIApplication, _ identifier: String) throws -> NavigationAction {
-        let query = app.buttons.matching(identifier: identifier)
-        XCTAssertTrue(UITestConditions.exists(query.firstMatch), app.debugDescription)
+    private static func activeNavigationAction(_ app: XCUIApplication, identifier: String, query: XCUIElementQuery) -> NavigationAction? {
         if identifier == "navigation-tab-settings" {
             // A Settings-only floating host may render with no other top chrome.
             // Other rail assertions must still use the physical glass host.
@@ -96,8 +94,7 @@ extension NavigationUITestConditions {
             for top in containers.map({ UITestConditions.element(app, $0) }) where top.exists {
                 let barFrame = top.frame
                 for control in query.allElementsBoundByIndex where control.isHittable {
-                    let frame = control.frame
-                    if frame.width >= 44, frame.height >= 44, barFrame.insetBy(dx: -1, dy: -1).contains(frame) {
+                    if FormScrollGeometry.containsNavigationControl(control.frame, in: barFrame) {
                         return NavigationAction(control: control, toolbar: top)
                     }
                 }
@@ -109,11 +106,31 @@ extension NavigationUITestConditions {
         for bar in bars where bar.exists && bar.isHittable {
             let barFrame = bar.frame
             for control in query.allElementsBoundByIndex where control.exists {
-                let frame = control.frame
-                if frame.width >= 44, frame.height >= 44, barFrame.insetBy(dx: -1, dy: -1).contains(frame) {
+                if FormScrollGeometry.containsNavigationControl(control.frame, in: barFrame) {
                     return NavigationAction(control: control, toolbar: bar)
                 }
             }
+        }
+        return nil
+    }
+
+    static func navigationAction(_ app: XCUIApplication, _ identifier: String) throws -> NavigationAction {
+        let query = app.buttons.matching(identifier: identifier)
+        XCTAssertTrue(UITestConditions.exists(query.firstMatch), app.debugDescription)
+        if let immediate = activeNavigationAction(app, identifier: identifier, query: query) {
+            return immediate
+        }
+        // SpringBoard foreground return or transition animations can shift AX frames between bar and control reads.
+        // Wait up to 10s for an active 44-point control to settle inside its container before failing.
+        var settled: NavigationAction?
+        let deadline = ProcessInfo.processInfo.systemUptime + 10
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            settled = activeNavigationAction(app, identifier: identifier, query: query)
+            return settled != nil || ProcessInfo.processInfo.systemUptime >= deadline
+        }, object: nil)
+        _ = UITestConditions.wait(for: [ready])
+        if let settled {
+            return settled
         }
         throw NSError(domain: "NavigationUITests", code: 1,
                       userInfo: [NSLocalizedDescriptionKey: "No active 44-point navigation control: \(identifier); \(app.debugDescription)"])

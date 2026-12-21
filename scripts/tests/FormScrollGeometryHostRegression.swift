@@ -98,5 +98,16 @@ enum FormScrollGeometryHostRegression {
         let sideRailControls = [FormScrollGeometry.floatingComposerOcclusion(composerOverlay, targetIsOverlayOrDescendant: false)].compactMap(\.self)
         let sideRailSafe = FormScrollGeometry.unobstructedScrollFrame(scroll, target: workoutRow, controls: sideRailControls)
         expect(sideRailSafe.maxY == 718, "composer overlay clips scroll viewport even without a bottom navigation bar")
+
+        // Navigation control containment: settled tab fits inside backdrop; transient SpringBoard animation offset is rejected.
+        let backdrop = CGRect(x: 116, y: 798, width: 170, height: 52)
+        let overviewTab = CGRect(x: 116, y: 798, width: 54, height: 52)
+        expect(FormScrollGeometry.containsNavigationControl(overviewTab, in: backdrop), "settled overview tab fits inside root glass backdrop")
+        expect(FormScrollGeometry.containsNavigationControl(overviewTab.offsetBy(dx: -1, dy: 1), in: backdrop), "1-point tolerance accepts sub-point AX rounding")
+        expect(!FormScrollGeometry.containsNavigationControl(overviewTab.offsetBy(dx: 0, dy: 2.5), in: backdrop), "shifted frame during foreground animation is rejected until settled")
+        expect(!FormScrollGeometry.containsNavigationControl(CGRect(x: 116, y: 798, width: 43, height: 52), in: backdrop), "navigation control narrower than 44pt is rejected")
+        expect(!FormScrollGeometry.containsNavigationControl(CGRect(x: 116, y: 798, width: 54, height: 43), in: backdrop), "navigation control shorter than 44pt is rejected")
+        expect(!FormScrollGeometry.containsNavigationControl(.zero, in: backdrop), "zero control frame is rejected")
+        expect(!FormScrollGeometry.containsNavigationControl(overviewTab, in: .zero), "zero backdrop frame is rejected")
     }
 }

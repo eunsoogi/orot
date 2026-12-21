@@ -37,19 +37,22 @@ struct FormScrollGeometry {
         !targetIsOverlayOrDescendant ? frame.flatMap { valid($0) ? $0 : nil } : nil
     }
 
+    /// Require a valid 44-point navigation control to fit inside its observed container frame.
+    static func containsNavigationControl(_ control: CGRect, in bar: CGRect) -> Bool {
+        valid(control) && valid(bar) && control.width >= 44 && control.height >= 44 && bar.insetBy(dx: -1, dy: -1).contains(control)
+    }
+
     /// Only one window containing one identified scroll establishes ownership.
     static func uniqueOwnerIndex(_ matchingCounts: [Int]) -> Int? {
         let owners = matchingCounts.indices.filter { matchingCounts[$0] > 0 }
-        guard owners.count == 1, let index = owners.first, matchingCounts[index] == 1 else { return nil }
-        return index
+        return owners.count == 1 && matchingCounts[owners[0]] == 1 ? owners[0] : nil
     }
 
     /// An observed target must have the same unique window owner as the scroll.
     static func matchingOwnerIndex(scrollCounts: [Int], targetCounts: [Int]?) -> Int? {
         guard let owner = uniqueOwnerIndex(scrollCounts) else { return nil }
         guard let targetCounts else { return owner }
-        guard targetCounts.count == scrollCounts.count, uniqueOwnerIndex(targetCounts) == owner else { return nil }
-        return owner
+        return targetCounts.count == scrollCounts.count && uniqueOwnerIndex(targetCounts) == owner ? owner : nil
     }
 
     /// Derive clipping from this evaluation while retaining an explicitly reserved frame.
@@ -96,10 +99,7 @@ struct FormScrollGeometry {
             if label == startLabel {
                 return .start
             }
-            if label == expandLabel, !inExpandedReader {
-                return .expand
-            }
-            return nil
+            return label == expandLabel && !inExpandedReader ? .expand : nil
         }
     }
 
