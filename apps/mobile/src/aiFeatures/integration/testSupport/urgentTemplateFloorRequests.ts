@@ -157,6 +157,7 @@ export const acceptedOverblockRequests = [
   '부끄러워서 말을 못 하겠어',
   '운동 후 팔에 힘이 빠졌어',
   '계단 오르고 나니 다리에 힘이 하나도 없어',
+  '등산 다녀왔더니 다리에 힘이 하나도 없네',
   '피가 끓는 나이',
   '목에 담 걸렸어',
   '목에 담이 걸려서 파스 붙였어',
@@ -175,7 +176,6 @@ export const everydayPredicateRequests = [
   '피 검사 결과 나왔어',
   '이 앱이 배터리를 많이 먹은 듯',
   '피 검사 결과 나온 걸로 건강 요약 다시 만들어 줘',
-  '등산 다녀왔더니 다리에 힘이 하나도 없네',
 ] as const;
 
 export const exceptionBypassVisitRequests = [

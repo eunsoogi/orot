@@ -137,8 +137,8 @@ test.each([
   );
 });
 
-/** Recognized urgent wording is blocked before any router call, even with a
- * router that would force a template and with past or record wording. */
+/** Deterministic urgent wording fails closed when the router omits urgency;
+ * it never dispatches a template. */
 test.each([
   '지금 가슴 통증이 심해요. 진료 질문도 만들어 줘',
   ...urgentCurrentRequests,
@@ -151,15 +151,16 @@ test.each([
   ...urgentCallRequests,
   ...urgentFloorRequests,
   '지난달 가슴 통증 기록이 언제였지?',
-])('never routes urgent wording: %s', async request => {
-  const f = fixture(choice({ intent: 'possibilities' }));
-  await expect(
-    proposeConversationTemplate({ ...f.input, question: request }),
-  ).resolves.toBeUndefined();
-  expect(f.input.select).not.toHaveBeenCalled();
-  expect(f.generate).not.toHaveBeenCalled();
-  expect(f.authorization).not.toHaveBeenCalled();
-});
+])(
+  'fails closed on urgent wording when urgency is omitted: %s',
+  async request => {
+    const f = fixture(choice({ intent: 'possibilities' }));
+    await expect(
+      proposeConversationTemplate({ ...f.input, question: request }),
+    ).resolves.toEqual({ intent: undefined, spent: true });
+    expect(f.generate).toHaveBeenCalledTimes(1);
+  },
+);
 
 /** Everyday common words with no symptom predicate (피 검사, 감기약 다
  * 먹었어) are not urgent wording; the request reaches

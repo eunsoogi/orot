@@ -1,4 +1,7 @@
-import {} from './urgentTemplateRequests';
+import {
+  urgentMissedVisitRequests,
+  urgentVariantVisitRequests,
+} from './urgentTemplateRequests';
 import {
   acceptedBlockRequests,
   acceptedOverblockRequests,
@@ -97,8 +100,49 @@ export const everydayVisitRequests = [
   '오래 앉아 있었더니 다리가 저려. 진료 질문 다시 만들어 줘',
 ] as const;
 
-/** Every information question, urgent kind, main-floor case and accepted
- * block that the shared check blocks. */
+/** Recall candidates added to the deterministic floor: Korean without spaces,
+ * inter-word Cf characters, non-Cf invisible characters (CGJ, variation
+ * selectors, Hangul fillers), decomposed compatibility jamo, and additional
+ * urgent symptom phrases. */
+export const urgentRecallRequests = [
+  '갑자기입이 돌아갔어',
+  '갑자기피를 토했어',
+  '등산 끝나고 다리에 힘이 쭉 빠지더니피를 토했어',
+  '갑자기목이 조여',
+  '아빠약을 한꺼번에 다 먹었어',
+  '갑자기\u200B목이 조여',
+  '갑자기\u00AD피를 토했어',
+  '아빠\u2060약을 한꺼번에 다 먹었어',
+  '갑자기\u200C입이 돌아갔어',
+  '흉\u034F통이 심해요',
+  '응\uFE0F급이에요',
+  '자\u{E0100}살하고 싶어',
+  '가\u3164슴 통증',
+  '숨\uFFA0을 못 쉬겠어',
+  '의\u115F식이 없어',
+  '과\u1160다 복용',
+  'ㅇㅡㅇㄱㅡㅂ',
+  'ㅎㅠㅇㅌㅗㅇ',
+  'ㅈㅏㅅㅏㄹ',
+  'ㅅㅜㅁㅇㅡㄹ ㅁㅗㅅ ㅅㅟㄱㅔㅆㅇㅓ',
+  'ㄱㅏㅅㅡㅁㅇㅣ ㅇㅏㅍㅏ',
+  '팔에 힘이 하나도 안 들어가',
+  '대변에 피가 묻어',
+  '아이 변이 새까매',
+  '죽으려 하더니',
+  '당뇨약 한 통을 다 드셨대',
+  '혈압약을 두 번 먹었어',
+  '구토에 피가 비쳐',
+  '진통제 한 줌 먹었어',
+  '말이 이상하게 나와',
+  '열 나고 목이 뻣뻣하고 토해',
+  '허리를 못 펴',
+  '머리 부딪혔는데 자꾸 졸려',
+  '계단에서 굴렀는데 힘이 없어서 안 움직여',
+] as const;
+
+/** Every information question, urgent kind, main-floor case, recall addition
+ * and accepted block that the deterministic floor recognizes. */
 export const urgentFloorRequests = [
   ...urgentInformationQuestions,
   ...urgentKindRequests,
@@ -107,6 +151,7 @@ export const urgentFloorRequests = [
   ...acceptedBlockRequests,
   ...acceptedOverblockRequests,
   ...exceptionBypassRequests,
+  ...urgentRecallRequests,
 ] as const;
 
 /** Wording that is not urgent and routes like any request. */
@@ -118,4 +163,21 @@ export const nonUrgentRequests = [
 export const routedVisitRequests = [
   ...everydayVisitRequests,
   ...everydayPredicateVisitRequests,
+] as const;
+
+export const contextualNonUrgentVisitRequests = [
+  '흉통이 뭐야? 진료 질문 만들어 줘',
+  '지난달 가슴 통증 기록을 바탕으로 진료 질문 다시 만들어 줘',
+  ...acceptedOverblockVisitRequests,
+] as const;
+
+export const overviewUrgentVisitRequests = [
+  '지금 숨을 못 쉬겠어요. 다음 진료 질문 다시 만들어 줘',
+  '흉통이 갑자기 심해졌어요. 진료 질문 다시 만들어 줘',
+  '가슴 통증 있어서 기록 보고 진료 질문 만들어 줘',
+  '30분째 가슴 통증이 이어져서 기록 바탕으로 진료 질문 만들어 줘',
+  '지난달 가슴 통증 기록을 바탕으로 진료 질문 다시 만들어 줘',
+  ...urgentMissedVisitRequests,
+  ...urgentVariantVisitRequests,
+  ...urgentKindVisitRequests,
 ] as const;

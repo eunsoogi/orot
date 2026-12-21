@@ -46,11 +46,14 @@ export async function proposeConversationTemplate(input: {
     !observer.onTaskStreamEvent ||
     signal.aborted ||
     !admission.current() ||
-    blocksTemplateForUrgency(question) ||
     isRagConversationAvailabilityQuestion(question) ||
     (observer.artifactContinuation && requestsArtifactContinuation(question))
   )
     return;
+  // Evaluate the deterministic high-recall floor once and pass it into the
+  // shared router call so every provider uses the same two-tier fail-closed
+  // gate (router failure, unavailability, or omitted urgency stays blocked).
+  const deterministicUrgent = blocksTemplateForUrgency(question);
   const authority = owner.routing ?? owner;
   const relatedRoute = () =>
     admission.current() || admission.retainedRouteCurrent?.() === true;
@@ -142,6 +145,7 @@ export async function proposeConversationTemplate(input: {
         },
         consent: input.consent,
         request: question,
+        deterministicUrgent,
         ...(observer.inputOrigin === 'composer' && !voiceHandoff
           ? {
               healthPatternPlanIds: input.healthPatternPlanIds,
