@@ -122,7 +122,6 @@ test.each(['owned', 'ordinary', 'denied'] as const)(
       },
       selectedAi: select,
       registry: new LocalEvidenceReferenceRegistry(),
-      diseaseRunner: jest.fn(),
       sendRagMessage: ordinary,
       loadSavedVisitQuestions: jest.fn(),
     });

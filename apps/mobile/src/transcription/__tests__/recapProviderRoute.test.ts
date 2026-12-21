@@ -9,7 +9,7 @@ import {
   appleFoundationModelsNativeBridge,
   appleRecapNativeBridge,
 } from '../../providers/apple/nativeBridge';
-import { serializeAppleRecapRequest } from '../../providers/apple/serializeRequest';
+import { serializeAppleRequest } from '../../providers/apple/serializeRequest';
 import { createAppleSelectionOption } from '../../providers/selection/options';
 import { selectedOption } from '../../agent/visitQuestions/testSupport/workflowFixtures';
 import { createRecapCompletion } from '../recapCompletion';
@@ -79,10 +79,9 @@ test.each([
     const transform = jest
       .spyOn(appleRecapNativeBridge, 'generate')
       .mockImplementation(async request => {
-        expect(serializeAppleRecapRequest(request).profile).toBe(
-          'recap-transformation',
+        expect(serializeAppleRequest(request).toolNames).toContain(
+          'local-saved-recording-transcript',
         );
-        expect(request.tools).toBeUndefined();
         expect(request.responseFormat).toBeUndefined();
         const text = request.messages[1]!;
         if (text.role !== 'user' || typeof text.content !== 'string')

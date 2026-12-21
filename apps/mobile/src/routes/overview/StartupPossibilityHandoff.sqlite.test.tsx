@@ -116,9 +116,7 @@ test.each([
         database,
         isCurrentDatabase,
         signal: controller.signal,
-        selected: new Set(
-          archiveSetupFailure ? ['summary', 'possibility'] : ['possibility'],
-        ),
+        selected: new Set(['possibility'] as const),
       });
       const stagedReads = reads.mock.calls.length;
       expect(stagedReads).toBe(1);

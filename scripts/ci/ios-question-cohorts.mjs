@@ -34,7 +34,6 @@ export const questionCohorts = {
       'KeyboardSafeAreaUITests/testConversationLongTitlesAndFullSwipeAcrossTextSizes',
       'ConversationComposerDockUITests/testFailureKeepsComposerReachable',
       'ConversationComposerDockUITests/testCompactContinuousConversationRetainsEarlierTurns',
-      'ConversationHealthSummaryUITests/testSyntheticSummaryCardSourceRetryAndVoiceOver',
       'ConversationA2UIAccessibilityUITests/testCompletedReplyAccessibilityLayoutScalesWithDynamicType',
       'ConversationA2UIAccessibilityUITests/testVoiceOverReadsCompletedReplyInOrder',
       'ConversationVisitPreparationUITests/testLongPreparedQuestionKeepsAccessibleOrderWithLargeTextAndKeyboard',

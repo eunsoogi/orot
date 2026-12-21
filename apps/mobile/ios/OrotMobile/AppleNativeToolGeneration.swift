@@ -3,13 +3,6 @@ import Foundation
 /// One SDK generation owns one accepted Tool callback; additional proposals are declined. Bridge replies and SDK
 /// termination are separate: publishing the accepted call must not release its suspended native producer.
 final class AppleNativeToolGeneration: @unchecked Sendable {
-    enum FailureCategory: String {
-        case requiredToolMissing = "required_tool_missing"
-        case callbackConflict = "callback_conflict"
-        case toolArguments = "tool_arguments"
-        case bridgeState = "bridge_state"
-    }
-
     /// The SDK output hook throws only this marker, after the admitted callback returned. Ordinary producer failures and caller cancellation must still fail the waiting request.
     struct ResultDelivered: Error {}
     enum Phase { case generating, waiting, draining, terminated }
@@ -32,14 +25,16 @@ final class AppleNativeToolGeneration: @unchecked Sendable {
     private let watchdogScheduler: WatchdogScheduler
     let requestId: String
     let modelRoute: String
+    let pageOwner: Data?
     let dailyOwner: String?
     private let admitted: () -> Bool
     // This is application correlation identity, never an SDK-generated transcript ID.
     let callId: String
     let onTermination: () -> Void
 
-    /// Interactive work ends through caller cancellation; finite watchdogs are explicit opt-ins. The scheduler seam lets tests exercise deadline behavior without a wall-clock wait.
-    init(requestId: String, modelRoute: String = "on-device", dailyOwner: String? = nil,
+    /// Interactive work ends through caller cancellation; finite watchdogs are explicit opt-ins.
+    /// The scheduler seam lets tests exercise deadline behavior without a wall-clock wait.
+    init(requestId: String, modelRoute: String = "on-device", dailyOwner: String? = nil, pageOwner: Data? = nil,
          stopAfterResult: Bool = false, handoff: AppleNativeToolHandoff? = nil,
          admitted: @escaping () -> Bool = { true }, timeoutSeconds: TimeInterval? = nil,
          watchdogScheduler: @escaping WatchdogScheduler = { item, interval in
@@ -49,6 +44,7 @@ final class AppleNativeToolGeneration: @unchecked Sendable {
     {
         self.stopAfterResult = stopAfterResult
         self.handoff = handoff
+        self.pageOwner = pageOwner
         self.dailyOwner = dailyOwner
         self.admitted = admitted
         self.requestId = requestId
@@ -241,10 +237,5 @@ final class AppleNativeToolGeneration: @unchecked Sendable {
 
     private func failure(_ message: String) -> NSError {
         Self.failure(message)
-    }
-
-    static func failure(_ message: String, category: FailureCategory = .bridgeState) -> NSError {
-        NSError(domain: "AppleFoundationModels", code: 1,
-                userInfo: [NSLocalizedDescriptionKey: message, "code": "GENERATION_FAILED", "diagnosticCategory": category.rawValue])
     }
 }

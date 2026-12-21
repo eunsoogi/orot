@@ -77,8 +77,6 @@ export function prepareConversationRequest(
     restorePromptToComposer,
     saving: false,
     committed: false,
-    summarySaving: false,
-    summaryCommitted: false,
   };
   const change: Partial<ConversationSession> = {
     preparingQuickChoice: undefined,

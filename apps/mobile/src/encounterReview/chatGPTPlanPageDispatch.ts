@@ -1,3 +1,4 @@
+import { pageToolExchange } from './pageToolExchange';
 import { armPreparedPlanPage } from './armPreparedPlanPage';
 import type {
   EncounterTranscript,
@@ -8,6 +9,7 @@ import {
   providerFailure,
   providerSuccess,
   type LanguageModelProvider,
+  type ToolCall,
 } from '@orot/model-runtime';
 import {
   encounterPageWire,
@@ -25,7 +27,7 @@ export type NativePlanPageEntry = Readonly<{
 
 export type NativePlanPageSubmission = Readonly<{
   stop: () => void;
-  terminal: Promise<Readonly<{ text: string }> | null>;
+  terminal: Promise<Readonly<{ text: string; call?: ToolCall }> | null>;
 }>;
 
 export interface PreparedNativePlanPage {
@@ -45,15 +47,6 @@ export interface NativeChatGPTEncounterPageOwner {
   ): Promise<PreparedNativePlanPage | null>;
 }
 
-function sameWire(a: EncounterPageWire, b: EncounterPageWire) {
-  return (
-    a.instruction === b.instruction &&
-    a.transcript === b.transcript &&
-    a.citations === b.citations &&
-    a.schema === b.schema
-  );
-}
-
 /** Binds one stock authorized outbound page to one native submission. */
 export function bindChatGPTPlanPageDispatch(input: {
   consent: ExecutionConsentPort;
@@ -68,6 +61,7 @@ export function bindChatGPTPlanPageDispatch(input: {
 }): {
   consent: ExecutionConsentPort;
   generate: LanguageModelProvider['generate'];
+  dispose(): void;
 } {
   const { consent, native, account, model, operation, recipient, providerId } =
     input;
@@ -79,6 +73,9 @@ export function bindChatGPTPlanPageDispatch(input: {
   );
   let approved: OutboundProcessingRequest | undefined;
   let wire: EncounterPageWire | undefined;
+  const exchange = pageToolExchange();
+  let snapshot: string | undefined;
+  let outstanding: PreparedNativePlanPage | undefined;
   let attempted = false;
   let submitted = false;
   let retired = false;
@@ -113,7 +110,7 @@ export function bindChatGPTPlanPageDispatch(input: {
   const current = (r: OutboundProcessingRequest): boolean => {
     if (approved !== r) return false;
     try {
-      const saved = wire && encounterPageWire(r.payload);
+      const saved = JSON.stringify(r.payload);
       return Boolean(
         approved === r &&
         !r.signal.aborted &&
@@ -121,7 +118,7 @@ export function bindChatGPTPlanPageDispatch(input: {
         scope(r) &&
         saved &&
         wire &&
-        sameWire(wire, saved) &&
+        snapshot === saved &&
         consent.isAuthorizationCurrent?.(r) === true,
       );
     } catch {
@@ -135,6 +132,10 @@ export function bindChatGPTPlanPageDispatch(input: {
       retryable: false,
     });
   return {
+    dispose() {
+      retired = true;
+      outstanding?.cancel();
+    },
     consent: {
       async authorize(r) {
         if (
@@ -147,9 +148,12 @@ export function bindChatGPTPlanPageDispatch(input: {
         )
           return 'renewal_required';
         attempted = true;
-        const payload = encounterPageWire(r.payload);
+        const projected = exchange.project(r.payload);
+        const payload = projected && encounterPageWire(projected);
+        snapshot = JSON.stringify(r.payload);
         if (!payload || (await consent.authorize(r)) !== 'authorized')
           return 'renewal_required';
+        submitted = false;
         approved = r;
         wire = payload;
         return current(r) ? 'authorized' : 'renewal_required';
@@ -180,8 +184,7 @@ export function bindChatGPTPlanPageDispatch(input: {
           !current(saved)
         )
           return unavailable();
-        const payload = encounterPageWire(request);
-        if (!payload || !sameWire(wire, payload) || !current(saved))
+        if (snapshot !== JSON.stringify(request) || !current(saved))
           return unavailable();
         // Preparing refreshes the selected account but cannot start Responses.
         // The exact original grant is live again before the opaque native arm.
@@ -191,6 +194,7 @@ export function bindChatGPTPlanPageDispatch(input: {
           signal,
         );
         if (!prepared) return unavailable();
+        outstanding = undefined;
         if (signal.aborted || !current(saved)) {
           prepared.cancel();
           return unavailable();
@@ -200,6 +204,18 @@ export function bindChatGPTPlanPageDispatch(input: {
         );
         if (!terminal || signal.aborted || !current(saved))
           return unavailable();
+        if (terminal.call) {
+          outstanding = prepared;
+          if (!wire.tools) return unavailable();
+          const answer = {
+            text: '',
+            toolCalls: [terminal.call],
+            finishReason: 'tool_calls' as const,
+          };
+          exchange.received(answer);
+          attempted = false;
+          return providerSuccess(answer);
+        }
         return providerSuccess({
           text: terminal.text,
           toolCalls: [],

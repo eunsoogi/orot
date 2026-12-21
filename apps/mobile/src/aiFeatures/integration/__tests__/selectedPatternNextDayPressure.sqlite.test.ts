@@ -1,3 +1,7 @@
+import {
+  modelWireWithoutSelectedPeriod,
+  syntheticHealthPatternTools,
+} from '../testSupport/healthPatternToolsFixture';
 import { createRecordRepository } from '@orot/storage';
 import { shiftDate } from '../../../healthEvidence/healthContext/calendarDate';
 import { healthPatternPlanFor } from '../../../healthEvidence/healthContext/healthPatternCatalog';
@@ -143,6 +147,7 @@ test('selected next-civil-day pressure uses a previous singleton mass and same-t
       selectedAi: async () =>
         requireSelectedAi(selectedReportProvider(provider)),
       consent: { authorize: async () => 'authorized' },
+      tools: syntheticHealthPatternTools(),
     });
     const question = { plan: plans[0]!, question: 'Synthetic next civil day' };
     expect(
@@ -157,9 +162,9 @@ test('selected next-civil-day pressure uses a previous singleton mass and same-t
     if (answer.status !== 'ready')
       throw Error('Missing common next-day response: ' + answer.status);
     expect(answer.references).toHaveLength(12);
-    expect(JSON.stringify(generate.mock.calls)).not.toMatch(
-      /mass-0|synthetic.cuff|2026-11-/,
-    );
+    expect(
+      modelWireWithoutSelectedPeriod(generate.mock.calls, scope.window),
+    ).not.toMatch(/mass-0|synthetic.cuff|2026-11-/);
     await expect(
       service.openSource(answer, answer.references[0]!, request),
     ).resolves.toMatchObject({ status: 'available' });

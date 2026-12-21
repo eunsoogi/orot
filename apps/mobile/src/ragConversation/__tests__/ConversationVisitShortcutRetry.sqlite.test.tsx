@@ -208,7 +208,7 @@ test.each([
       if (owner === 'replaced')
         await act(() => {
           expect(
-            selectConversationChoice(store, 'health-summary', () => true),
+            selectConversationChoice(store, 'possibilities', () => true),
           ).toBe(true);
         });
       if (sessionReplaced) {

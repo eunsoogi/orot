@@ -136,13 +136,8 @@ test('owned report slots keep their identity and order independent of old report
           onCreate={create}
         />
       }
-      healthSummaryWidget={
-        <OverviewArtifactWidget
-          intent="health-summary"
-          state={{ status: 'empty' }}
-          onCreate={create}
-        />
-      }
+      // The old summary slot now hosts the Health Pattern Finder launcher.
+      healthSummaryWidget={<Text>건강 기록 요약</Text>}
     />,
   );
   const disease = 'overview-disease-widget-slot';

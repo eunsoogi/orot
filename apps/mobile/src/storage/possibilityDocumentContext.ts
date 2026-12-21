@@ -39,6 +39,7 @@ export function withPossibilityDocumentAppend<
       value: ConversationArtifact,
       signal?: AbortSignal,
       expectedSessionVersion?: number,
+      mediaCurrent?: () => boolean,
     ): Promise<void>;
     withPossibilityDocuments?(
       value: ConversationArtifact,
@@ -52,12 +53,10 @@ export function withPossibilityDocumentAppend<
     append: (
       value: ConversationArtifact,
       signal?: AbortSignal,
-      expectedSessionVersion?: number,
+      ...args: [expectedSessionVersion?: number, mediaCurrent?: () => boolean]
     ) =>
       needsDocuments(value)
-        ? add(value).then(stored =>
-            storage.append(stored, signal, expectedSessionVersion),
-          )
-        : storage.append(value, signal, expectedSessionVersion),
+        ? add(value).then(stored => storage.append(stored, signal, ...args))
+        : storage.append(value, signal, ...args),
   };
 }

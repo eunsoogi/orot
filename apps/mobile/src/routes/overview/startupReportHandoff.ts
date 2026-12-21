@@ -1,6 +1,5 @@
 import type { SqlDatabase } from '@orot/storage';
 import type { readOverviewPossibilitySelection } from './readOverviewPossibilitySelection';
-import type { ReadSummary } from './OverviewHealthSummaryResult';
 
 export type StartupReportLease = Readonly<{ id: string; version: number }>;
 export type StartupPossibilityStamp = Readonly<{
@@ -16,7 +15,6 @@ export type StartupPossibility = Awaited<
 >;
 
 type Projection = {
-  summary?: ReadSummary | null;
   possibility?: StartupPossibility;
   possibilityStamp?: StartupPossibilityStamp;
   /** The artifact the preview showed, own or a predecessor's. */

@@ -164,7 +164,6 @@ test.each([
       for (const intent of [
         'possibilities',
         'visit-questions',
-        'health-summary',
         'conversation',
       ] as const) {
         const outcome = await send(
@@ -223,9 +222,9 @@ test.each([
         expect(originalHistory[0]?.content).toBe('question selected');
       } else {
         expect(ragRunner).toHaveBeenCalledTimes(
-          state === 'valid' ? 4 : races ? 1 : 0,
+          state === 'valid' ? 3 : races ? 1 : 0,
         );
-        expect(generate).toHaveBeenCalledTimes(state === 'valid' ? 4 : 0);
+        expect(generate).toHaveBeenCalledTimes(state === 'valid' ? 3 : 0);
         if (races) expect(fixture.authorize).toHaveBeenCalledTimes(1);
       }
     });

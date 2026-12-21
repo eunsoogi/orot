@@ -26,13 +26,13 @@ it('selects the Recap transformation profile for plain text only', () => {
   ).toThrow();
 });
 
-it('keeps the selected provider identity while disabling guided tools and streaming', () => {
+it('keeps the selected provider identity while keeping tool calls and disabling streaming', () => {
   const recap = appleRecapProvider();
   expect(recap.id).toBe(appleFoundationModelsProvider.id);
   expect(recap.capabilities).toMatchObject({
     streaming: false,
     structuredOutput: false,
-    toolCalling: false,
+    toolCalling: true,
   });
   expect(appleFoundationModelsProvider.capabilities).toMatchObject({
     streaming: true,

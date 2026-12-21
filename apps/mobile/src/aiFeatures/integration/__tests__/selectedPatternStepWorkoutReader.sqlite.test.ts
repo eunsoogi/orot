@@ -1,3 +1,7 @@
+import {
+  modelWireWithoutSelectedPeriod,
+  syntheticHealthPatternTools,
+} from '../testSupport/healthPatternToolsFixture';
 import { createHealthContextReader } from '../../../healthEvidence/healthContext/reader';
 import {
   readCommittedHealthPatternRecommendations,
@@ -162,6 +166,7 @@ test('canonical Steps→workout cohorts publish one Steps group and exact origin
       selectedAi: async () =>
         requireSelectedAi(selectedReportProvider(provider)),
       consent: { authorize: async () => 'authorized' },
+      tools: syntheticHealthPatternTools(),
     });
     const question = { plan, question: 'Synthetic recorded days' };
     expect(
@@ -176,9 +181,9 @@ test('canonical Steps→workout cohorts publish one Steps group and exact origin
     if (result.status !== 'ready')
       throw Error('Missing actual comparison result: ' + result.status);
     expect(result.references).toHaveLength(20);
-    expect(JSON.stringify(generate.mock.calls)).not.toMatch(
-      /step-1-0|synthetic.source|2035-01-/,
-    );
+    expect(
+      modelWireWithoutSelectedPeriod(generate.mock.calls, scope.window),
+    ).not.toMatch(/step-1-0|synthetic.source|2035-01-/);
     const day = result.references.find(ref => ref.unit === 'count')!;
     expect(
       await service.openSource(result, day, { signal, isCurrent: owns }),

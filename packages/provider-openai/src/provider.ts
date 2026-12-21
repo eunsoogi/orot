@@ -1,6 +1,8 @@
 import { supportsMidTurnSteering } from './mid-turn-steering';
 import {
+  eitherAbortSignal,
   providerFailure,
+  REMOTE_LOOKUP_ANSWER_WATCHDOG,
   providerSuccess,
   type LanguageModelProvider,
   type ProviderResult,
@@ -75,6 +77,8 @@ export function createChatGPTPlanProvider(
       // expose its prefix, and closing the iterator cancels that response.
       orderedStructuredStream: true,
       toolCalling: true,
+      // Text, reasoning and function-argument deltas are progress.
+      lookupAnswerWatchdog: REMOTE_LOOKUP_ANSWER_WATCHDOG,
       orderedConversationPrefix: true,
       toolChoiceNone: true,
       reportsCacheReadStatus: true,
@@ -98,6 +102,8 @@ export function createChatGPTPlanProvider(
       });
     },
     stream(request, execution) {
+      // The lookup-answer limit ends only this request through its call signal.
+      const linked = eitherAbortSignal(execution?.signal, execution?.callSignal);
       return cancellableStream(
         createChatGPTPlanStream(
           options,
@@ -106,8 +112,10 @@ export function createChatGPTPlanProvider(
           continuationsByCallID,
           execution?.midTurnSteering,
           execution?.onResponseStarted,
+          execution?.onProgress,
         ),
-        execution?.signal,
+        linked.signal,
+        linked.release,
       );
     },
   };

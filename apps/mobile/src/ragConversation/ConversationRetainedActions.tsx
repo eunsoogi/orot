@@ -6,10 +6,10 @@ import { generatedMaterialRequestLabels } from '../i18n/generatedMaterialTitles'
 export interface RetainedHealthActions {
   readonly possibilities?: () => void;
   readonly visitQuestions?: () => void;
-  readonly healthSummary?: () => void;
 }
 
-/** Submit an explicit in-place purpose without replacing existing input; sender consent still applies. */
+/** Submit an explicit in-place purpose without replacing existing input; sender consent still applies.
+ * Health Record Summary was removed, so it has no action here. */
 export function ConversationRetainedActions({
   actions,
   disabled = false,
@@ -39,13 +39,6 @@ export function ConversationRetainedActions({
           onPress={actions.visitQuestions ?? (() => {})}
         />
       )}
-      <AppButton
-        title={generatedMaterialRequestLabels.health_summary}
-        testID="conversation-open-health-summary"
-        variant="secondary"
-        disabled={disabled || !actions.healthSummary}
-        onPress={actions.healthSummary ?? (() => {})}
-      />
     </>
   );
 }

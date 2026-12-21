@@ -103,36 +103,6 @@ export const modelStepsAwaitingTools: readonly (ToolFreeStep & {
   readonly issue: number;
 })[] = Object.freeze([
   {
-    step: 'health pattern answer',
-    module: integration + 'healthPatternAnswerTask.ts',
-    issue: 3960,
-  },
-  {
-    step: 'health pattern question suggestions',
-    module: integration + 'healthPatternRecommendations.ts',
-    issue: 3960,
-  },
-  {
-    step: 'recording medication and plan candidates',
-    module: mobile + 'agent/encounter/extraction.ts',
-    issue: 3968,
-  },
-  {
-    step: 'recording recap',
-    module: runtime + 'recap/extract.ts',
-    issue: 3968,
-  },
-  {
-    step: 'conversation photo answer',
-    module: integration + 'sendConversationPhotoImage.ts',
-    issue: 3970,
-  },
-  {
-    step: 'conversation file answer',
-    module: integration + 'sendConversationSelectedFile.ts',
-    issue: 3970,
-  },
-  {
     step: 'daily summary without local reads',
     // The feature selects this branch before the budget adapter forwards it.
     module: integration + 'dailyReportModel.ts',

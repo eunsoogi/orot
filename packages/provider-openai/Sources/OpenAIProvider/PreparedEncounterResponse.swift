@@ -30,7 +30,7 @@ public final class PreparedEncounterResponse: @unchecked Sendable {
         try await terminal().text
     }
 
-    func terminal() async throws -> ChatGPTResponsesResult {
+    public func terminal() async throws -> ChatGPTResponsesResult {
         guard lock.withLock({ () -> Bool in
             guard !terminalClaimed else { return false }
             terminalClaimed = true

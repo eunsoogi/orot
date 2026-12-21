@@ -35,21 +35,15 @@ const mockDaily = jest.fn(async () => ({
   answer: '합성 일일 보고서',
   citations: [],
 }));
-const mockSummary = jest.fn(async () => ({
-  status: 'answer' as const,
-  answer: '합성 건강 요약',
-  citations: [],
-}));
 jest.mock('../../aiFeatures/integration/conversationDailyReport', () => ({
   createConversationDailyReport: () => mockDaily,
-}));
-jest.mock('../../aiFeatures/integration/conversationHealthSummary', () => ({
-  createConversationHealthSummary: () => mockSummary,
 }));
 
 test.each([
   ['visit-questions', '다음 진료에 가져갈 질문을 만들어 줘'],
   ['daily-report', '오늘의 보고서를 만들어 줘'],
+  // Health Record Summary was removed: even a stale model choice of it gets
+  // an ordinary answer.
   ['health-summary', '내 건강 기록을 요약해 줘'],
   ['possibilities', '질병 가능성 보고서를 작성해 줘'],
   ['ordinary', '건강 요약 기능은 어떻게 동작해?'],
@@ -57,7 +51,6 @@ test.each([
   'mounted selected-provider proposal reaches the corresponding workflow: %s',
   async (mode, prompt) => {
     mockDaily.mockClear();
-    mockSummary.mockClear();
     const fixture = await setup();
     const selection = {
       providerId: APPLE_PCC_PROVIDER_ID,
@@ -145,7 +138,6 @@ test.each([
       },
       selectedAi: select,
       registry: new LocalEvidenceReferenceRegistry(),
-      diseaseRunner: jest.fn(),
       sendRagMessage: ordinary,
       loadSavedVisitQuestions: jest.fn(),
     });
@@ -174,11 +166,7 @@ test.each([
       await screen.findByTestId('rag-conversation-input');
       await submitVisitFixturePrompt(prompt);
       await screen.findByText(
-        mode === 'daily-report'
-          ? '합성 일일 보고서'
-          : mode === 'health-summary'
-            ? '합성 건강 요약'
-            : '합성 결과',
+        mode === 'daily-report' ? '합성 일일 보고서' : '합성 결과',
       );
       expect(authorize).toHaveBeenCalledTimes(1);
       expect(authorize.mock.calls[0]?.[0]).toMatchObject({
@@ -204,8 +192,14 @@ test.each([
         ).toEqual([{ role: 'user', content: prompt }]);
       }
       expect(ordinary).toHaveBeenCalledTimes(
-        mode === 'ordinary' || mode === 'possibilities' ? 1 : 0,
+        mode === 'ordinary' ||
+          mode === 'health-summary' ||
+          mode === 'possibilities'
+          ? 1
+          : 0,
       );
+      if (mode === 'health-summary')
+        expect(ordinary.mock.calls[0]?.[4]).toBeUndefined();
       if (mode === 'possibilities')
         expect(ordinary.mock.calls[0]?.[4]).toMatchObject({
           intent: 'possibilities',
@@ -213,11 +207,9 @@ test.each([
         });
       expect(visit).toHaveBeenCalledTimes(mode === 'visit-questions' ? 1 : 0);
       expect(mockDaily).toHaveBeenCalledTimes(mode === 'daily-report' ? 1 : 0);
-      expect(mockSummary).toHaveBeenCalledTimes(
-        mode === 'health-summary' ? 1 : 0,
-      );
       if (
         mode === 'ordinary' ||
+        mode === 'health-summary' ||
         mode === 'possibilities' ||
         mode === 'visit-questions'
       )

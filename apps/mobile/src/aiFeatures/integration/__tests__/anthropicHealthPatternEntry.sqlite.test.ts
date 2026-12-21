@@ -13,6 +13,7 @@ import { seedDensePatternObservations } from '../../../routes/overview/testSuppo
 import { prepareReportDatabase } from '../testSupport/dailyReportFailureStageFixtures';
 import { prepareSyntheticReportWire } from '../testSupport/anthropicReportSurfaceWire';
 import { createAiFeatureServices } from '../featureServices';
+import { localData } from '../testSupport/featureServiceFixtures';
 import { apiKeyCredentialStore } from '../../../providers/apiKey/apiKeyCredentialStore';
 import { apiKeyProviderDescriptor } from '../../../providers/apiKey/apiKeyProviderRegistry';
 import { loadReportApiKeyOption } from '../../../providers/apiKey/reportApiKeySelection';
@@ -118,6 +119,7 @@ test.each(['recommend', 'selected', 'sparse', 'denied', 'metadata'] as const)(
       const consent = { authorize };
       markSettingsOnlyExecutionConsent(consent);
       const services = createAiFeatureServices(consent, {
+        loadLocalData: async () => localData([]).data,
         selectedAi: {
           loadReportApiKeyOption: (descriptor, choice, options) =>
             loadReportApiKeyOption(descriptor, choice, {

@@ -5,7 +5,6 @@ import { dailyReportFields } from './dailyReportSectionLayout';
 import type { ConversationSession } from './conversationSessionTypes';
 import type { createConversationTurnActivity } from './conversationTurnActivity';
 import { bindLiveConversationA2UILocalDraft } from './conversationA2UILocalDraftFrames';
-import { healthSummaryRetry } from './healthSummaryRetry';
 import { answerUsesDeletedHealthEvidence } from './conversationHealthDeletion';
 import { restoreFailedPrompt } from './conversationFailedPrompt';
 import { completionNotice, getRagConversationFailureCopy } from './copy';
@@ -190,9 +189,7 @@ export function conversationCompletedAnswer(input: {
               !input.dailyReport &&
               !outcome.dailyReport &&
               !outcome.visitQuestions &&
-              !outcome.healthSummary &&
               !outcome.healthPatternResult &&
-              !outcome.retryHealthSummary &&
               !outcome.committedPossibilityOriginal &&
               !outcome.committedOverviewPossibilityOriginal &&
               !outcome.a2uiPresentation &&
@@ -229,17 +226,7 @@ export function conversationCompletedAnswer(input: {
                 ? { healthPatternResult: true as const }
                 : {}),
               healthSources: outcome.healthSources,
-              healthSummary: outcome.healthSummary,
               visitQuestions: outcome.visitQuestions,
-              retryHealthSummary: outcome.retryHealthSummary
-                ? healthSummaryRetry({
-                    id,
-                    messageId,
-                    retry: outcome.retryHealthSummary,
-                    find,
-                    update,
-                  })
-                : undefined,
             }
           : { healthSources: [] }),
       },

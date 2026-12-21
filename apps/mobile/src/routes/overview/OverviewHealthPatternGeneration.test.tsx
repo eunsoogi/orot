@@ -1,3 +1,4 @@
+import { syntheticHealthPatternTools } from '../../aiFeatures/integration/testSupport/healthPatternToolsFixture';
 import {
   act,
   fireEvent,
@@ -48,6 +49,7 @@ test.each([
       createOwnedHealthPatternRoute({
         selectedAi,
         consent: { authorize: async () => 'authorized' },
+        tools: syntheticHealthPatternTools(),
       }),
       lease => {
         source = lease;
@@ -140,6 +142,7 @@ test.each(['inactive', 'background', 'lock'] as const)(
       createOwnedHealthPatternRoute({
         selectedAi,
         consent: { authorize: async () => 'authorized' },
+        tools: syntheticHealthPatternTools(),
       }),
     );
     try {

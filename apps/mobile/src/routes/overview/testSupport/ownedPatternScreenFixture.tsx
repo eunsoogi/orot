@@ -1,3 +1,4 @@
+import { syntheticHealthPatternTools } from '../../../aiFeatures/integration/testSupport/healthPatternToolsFixture';
 import {
   PersonalToolSourceRoute,
   type PersonalSourceLease,
@@ -81,7 +82,11 @@ export function ownedPatternScreenFixture() {
     });
   const authorize = jest.fn(async () => 'authorized' as const);
   const consent = { authorize };
-  const features = createHealthPatternFeatures(consent, selectedAi);
+  const features = createHealthPatternFeatures(
+    consent,
+    selectedAi,
+    syntheticHealthPatternTools(),
+  );
   const summary = jest.fn(features.readCommittedHealthPatternSummary);
   const recommend = jest.fn(features.recommendHealthPatterns);
   let activeOwner: HealthPatternReadOwner | undefined;
@@ -120,6 +125,14 @@ export function ownedPatternScreenFixture() {
     launch,
     repository,
     sid,
+    /** One suggestion request makes one model call, plus retries of an
+     * unusable proposal within its model-call limit of three. */
+    suggestionCallsSince(before: number) {
+      const made = generate.mock.calls.length - before;
+      expect(made).toBeGreaterThanOrEqual(1);
+      expect(made).toBeLessThanOrEqual(3);
+      return generate.mock.calls.length;
+    },
     get activeOwner() {
       return activeOwner;
     },

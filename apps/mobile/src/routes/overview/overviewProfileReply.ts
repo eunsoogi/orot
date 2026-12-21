@@ -85,7 +85,8 @@ export function overviewProfileReply(
   if (!pending || pending.withholdHealthBody) return undefined;
   return opening?.source !== 'receipt' && opening?.text.trim()
     ? { type: 'opening' as const, text: opening.text }
-    : analysis
+    : // Health Pattern Finder, the other analysis view, has no generation copy.
+      analysis === 'possibilities'
       ? {
           type: 'opening' as const,
           text: t(overviewArtifactCopy[analysis].generating),

@@ -1,3 +1,4 @@
+import { syntheticHealthPatternTools } from './healthPatternToolsFixture';
 import {
   InMemoryFakeLanguageModelProvider,
   providerSuccess,
@@ -13,6 +14,7 @@ import {
   type HealthPatternSeries,
 } from '../../../healthEvidence/healthContext/healthPatternPairing';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
+import type { HealthPatternToolSource } from '../healthPatternSharedTools';
 import { createSelectedHealthPatternService } from '../selectedHealthPatternService';
 
 const window = {
@@ -33,11 +35,17 @@ const reporter = (value: unknown) =>
     toolCalls: [],
   });
 
-export function selectedPatternServiceFixture(remoteProcessing = false) {
+export function selectedPatternServiceFixture(
+  remoteProcessing = false,
+  options: { toolCalling?: boolean; tools?: HealthPatternToolSource } = {},
+) {
   const question = { plan, question: 'Synthetic pattern question' };
   const untouched = { plan, question: 'Synthetic pattern question' };
   const provider = new InMemoryFakeLanguageModelProvider({
-    capabilities: { streaming: false },
+    capabilities: {
+      streaming: false,
+      ...(options.toolCalling ? { toolCalling: true } : {}),
+    },
   });
   const generate = jest.spyOn(provider, 'generate').mockResolvedValue(
     reporter({
@@ -85,6 +93,7 @@ export function selectedPatternServiceFixture(remoteProcessing = false) {
   const service = createSelectedHealthPatternService({
     selectedAi,
     consent: { authorize },
+    tools: options.tools ?? syntheticHealthPatternTools(),
   });
   const records = new Map<string, string>();
   const registry = new LocalEvidenceReferenceRegistry();
@@ -152,6 +161,8 @@ export function selectedPatternServiceFixture(remoteProcessing = false) {
       readSelectedSeries: reads,
     });
   return {
+    window,
+    provider,
     question,
     untouched,
     service,

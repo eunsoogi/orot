@@ -10,6 +10,11 @@ import type { PatternPresentation } from './healthPatternAnswerTask';
 import { stableJson } from './evidenceUtils';
 
 export type Ready = Parameters<typeof executionOptions>[0]['selected'];
+export type PatternAiSelector = (
+  signal?: AbortSignal,
+  isCurrent?: () => boolean,
+  kind?: 'report' | 'report-membership',
+) => Promise<Ready>;
 export type Question = Readonly<{ plan: HealthPatternPlan; question: string }>;
 export type Window = Readonly<HealthContextWindow>;
 export type Selection = Readonly<{ signal: AbortSignal; isCurrent(): boolean }>;

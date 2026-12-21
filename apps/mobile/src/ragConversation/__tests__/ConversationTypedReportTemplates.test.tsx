@@ -20,32 +20,11 @@ const typedPossibilities = '질병 가능성 보고서를 근거 중심으로 �
 const typedSummary = '최근 건강 기록을 수면 위주로 요약해 줘.';
 const ordinary = '식사 후 두통이 생길 가능성이 있나요?';
 
-const healthSummary = {
-  reference: {
-    summaryId: 'one',
-    window: {
-      fromInclusive: '2026-10-01T00:00:00Z',
-      toExclusive: '2026-10-05T00:00:00Z',
-      timeZone: 'UTC',
-    },
-  },
-  analysis: {
-    hypotheses: [
-      {
-        title: '수면',
-        summary: '합성 수면 요약',
-        uncertainty: '',
-        missingData: [],
-        supportingEvidence: [],
-        contraryEvidence: [],
-      },
-    ],
-  },
-};
-
 test.each([
   ['possibilities', typedPossibilities, 'rag-conversation-answer-body'],
-  ['health-summary', typedSummary, 'health-summary-card'],
+  // A typed summary request now stays an ordinary Conversation turn because
+  // Health Record Summary creation was retired.
+  ['ordinary', typedSummary, 'rag-conversation-answer-body'],
   ['ordinary', ordinary, 'rag-conversation-answer-body'],
   [
     'ordinary',
@@ -64,13 +43,6 @@ test.each([
     const task = jest.fn();
     const send = jest.fn<ReturnType<Send>, Parameters<Send>>(
       async (request, previousMessages, _signal, observer, context) => {
-        if (context?.intent === 'health-summary')
-          return {
-            status: 'answer',
-            answer: '합성 건강 기록 요약',
-            citations: [],
-            healthSummary,
-          };
         const runOptions = {
           entryIntent: context?.intent,
           previousMessages,
@@ -108,9 +80,7 @@ test.each([
           onBack={jest.fn()}
           onOpenSource={jest.fn()}
           onSend={scriptedTemplateSender(send, () =>
-            mode === 'health-summary' || mode === 'possibilities'
-              ? mode
-              : 'ordinary',
+            mode === 'possibilities' ? mode : 'ordinary',
           )}
           retainedActions={{ possibilities: choices.onOpenDiseaseHypotheses }}
         />
@@ -138,11 +108,9 @@ test.each([
     expect(send.mock.calls[0]?.[3]?.inputOrigin).toBe(
       mode === 'shortcut' ? 'shortcut' : 'composer',
     );
-    if (mode === 'health-summary') {
-      expect(send.mock.calls[0]?.[4]?.intent).toBe('health-summary');
-      expect(screen.getByText('합성 수면 요약')).toBeTruthy();
-      expect(task).not.toHaveBeenCalled();
-    } else if (mode === 'ordinary') {
+    if (mode === 'ordinary') {
+      expect(send.mock.calls[0]?.[4]?.intent).toBeUndefined();
+      expect(screen.queryByTestId('health-summary-card')).toBeNull();
       expect(screen.getByText('합성 일반 응답')).toBeTruthy();
       expect(task.mock.calls[0]?.[1]).not.toHaveProperty(
         'properties.answer.anyOf',

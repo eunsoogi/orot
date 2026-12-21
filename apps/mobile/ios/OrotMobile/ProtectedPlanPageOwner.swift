@@ -32,6 +32,9 @@ final class ProtectedPlanPageOwner {
             let transcript: Data
             let citations: Data
             let schema: Data
+            var tools: Data?
+            var policy: Data?
+            var continuation: Data?
         }
 
         let operation: Data
@@ -105,7 +108,7 @@ final class ProtectedPlanPageOwner {
     final class Prepared {
         fileprivate let owner: UUID
         fileprivate let generation: UUID
-        fileprivate let binding: Binding
+        let binding: Binding
         fileprivate init(owner: UUID, generation: UUID, binding: Binding) {
             self.owner = owner
             self.generation = generation
@@ -136,7 +139,7 @@ final class ProtectedPlanPageOwner {
         self.generation == generation && protection() == binding.protection && permit.currentBinding() == binding
     }
 
-    func prepare(client: ChatGPTOAuthClient) async throws -> Prepared {
+    func prepare(client: ChatGPTOAuthClient, call: ChatGPTResponsesFunctionCall? = nil) async throws -> Prepared {
         let binding = permit.binding
         let start = generation
         guard case .idle = operation, permit.available, !binding.recordingRevision.isEmpty, !binding.revisions.isEmpty,
@@ -147,13 +150,23 @@ final class ProtectedPlanPageOwner {
               let instruction = String(data: binding.roles.instruction, encoding: .utf8),
               let transcript = String(data: binding.roles.transcript, encoding: .utf8),
               let citations = String(data: binding.roles.citations, encoding: .utf8),
-              let schema = String(data: binding.roles.schema, encoding: .utf8)
+              let schema = String(data: binding.roles.schema, encoding: .utf8),
+              let tools = SelectedEncounterPageWire.tools(binding.roles)
         else { throw Denied.stale }
+        let policy = binding.roles.policy.map { "\n\n" + String(decoding: $0, as: UTF8.self) } ?? ""
+        var exchange: [ChatGPTResponsesMessage] = []
+        if let data = binding.roles.continuation {
+            guard let call, let read = try? JSONDecoder().decode(SelectedEncounterPageWire.Read.self, from: data),
+                  read.id.utf8.elementsEqual(call.id.utf8), call.name == "local-saved-recording-transcript" else { throw Denied.stale }
+            let output = try JSONSerialization.data(withJSONObject: ["excerpts": read.output.excerpts])
+            exchange = [.functionCall(callID: call.id, name: call.name, argumentsJSON: call.argumentsJSON),
+                        .functionCallOutput(callID: call.id, output: String(decoding: output, as: UTF8.self))]
+        }
         operation = .preparing
         do {
             let suspended = try await client.prepareSelectedEncounterPage(
-                .init(accountID: account, subject: subject, model: model, instruction: instruction,
-                      transcript: transcript, citations: citations, schema: schema),
+                .init(accountID: account, subject: subject, model: model, instruction: instruction + policy,
+                      transcript: transcript, citations: citations, schema: schema, tools: tools, exchange: exchange),
                 admitted: { [weak self] in
                     await self?.matches(binding, generation: start) == true
                 },
@@ -179,16 +192,13 @@ final class ProtectedPlanPageOwner {
               prepared === ticket
         else { return false }
         guard !Task.isCancelled, ticket.binding == binding,
-              matches(binding, generation: ticket.generation)
+              matches(binding, generation: ticket.generation),
+              permit.dispatch({
+                  suspended.admitAndResume(admitted: {
+                      !Task.isCancelled && matches(binding, generation: ticket.generation)
+                  })
+              })
         else {
-            retire()
-            return false
-        }
-        guard permit.dispatch({
-            suspended.admitAndResume(admitted: {
-                !Task.isCancelled && matches(binding, generation: ticket.generation)
-            })
-        }) else {
             retire()
             return false
         }
@@ -197,9 +207,13 @@ final class ProtectedPlanPageOwner {
     }
 
     func completedText(_ ticket: Prepared) async throws -> String {
+        try await completed(ticket).text
+    }
+
+    func completed(_ ticket: Prepared) async throws -> ChatGPTResponsesResult {
         guard ticket.owner == owner, case let .submitted(submitted, response) = operation, submitted === ticket else { throw Denied.stale }
         do {
-            let text = try await response.completedText()
+            let text = try await response.terminal()
             guard case let .submitted(finalOwner, _) = operation, finalOwner === ticket,
                   !Task.isCancelled, matches(ticket.binding, generation: ticket.generation)
             else { throw Denied.stale }
