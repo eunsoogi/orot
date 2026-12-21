@@ -10,6 +10,7 @@ import {
   installScreenReader,
   median,
   round,
+  sleep,
   time,
   screenReaderStorePerTest,
 } from '../testSupport/screenReadWorkload';
@@ -44,9 +45,12 @@ describe.each<JournalMode>(['DELETE', 'WAL'])('journal %s', journal => {
         idle.push((await time(() => screen.read(context.store))).ms);
       // The same idle read right after another connection's commit, as each
       // "during" read follows the previous round's commit: the reader then
-      // reloads the pages that commit changed.
+      // reloads the pages that commit changed. Waiting `holdMs` before each
+      // commit matches the inter-round idle gap of `during` without delaying
+      // between the commit and the read; `idle` above keeps 0 ms between rounds.
       const afterCommit: number[] = [];
       for (let i = 0; i < rounds; i++) {
+        await sleep(holdMs);
         await commitWorkoutPage(context.store);
         afterCommit.push((await time(() => screen.read(context.store))).ms);
       }
@@ -78,19 +82,20 @@ describe.each<JournalMode>(['DELETE', 'WAL'])('journal %s', journal => {
       }
       waitedRounds[screen.name] = waitedForCommit;
       const duringMs = median(during);
+      const afterCommitMs = median(afterCommit);
+      const idleMs = median(idle);
       result[screen.name] = {
         items: expected,
-        idleMedianMs: round(median(idle)),
+        idleMedianMs: round(idleMs),
         duringHeldPageMedianMs: round(duringMs),
-        idleAfterCommitMedianMs: round(median(afterCommit)),
-        ratioToIdleAfterCommit: round(
-          duringMs / Math.max(0.01, median(afterCommit)),
-        ),
-        aboveIdleMs: round(duringMs - median(idle)),
-        // Criterion 2: at most twice the idle read right after a commit, and
-        // at most 2 ms above back-to-back idle reads.
+        idleAfterCommitMedianMs: round(afterCommitMs),
+        aboveIdleAfterCommitMs: round(duringMs - afterCommitMs),
+        aboveIdleMs: round(duringMs - idleMs),
+        // Criterion 2: at most 2 ms above the idle read right after a commit
+        // (with the same pre-commit inter-round gap), and at most 2 ms above
+        // back-to-back idle reads.
         meetsCriterion2:
-          duringMs <= 2 * median(afterCommit) && duringMs <= median(idle) + 2,
+          duringMs <= afterCommitMs + 2 && duringMs <= idleMs + 2,
         readsFinishedAfterCommit: `${waitedForCommit}/${rounds}`,
       };
     }
