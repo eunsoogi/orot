@@ -9,6 +9,11 @@ import {
   type SqlDatabase,
 } from '@orot/storage';
 import { AppState } from 'react-native';
+import { restoreICloudBackup } from '../../backup/iCloudBackupRestore';
+import {
+  installed,
+  setup as restoreSetup,
+} from '../../backup/testSupport/iCloudBackupRestoreTestSupport';
 import { readProtectedRecentMaterialPage } from '../../generatedReports/certifiedRecentMaterialPage';
 import {
   now,
@@ -192,3 +197,51 @@ test('the chart is delivered unchanged while the Keychain does not answer', asyn
   await reads['At a Glance chart']('ordinary');
   expect(await stored()).toEqual([]);
 });
+
+test.each([
+  ['no date', []],
+  ['the date from before the loss', ['2026-12-07']],
+])(
+  'an in-app restore over %s writes nothing until a read returns a restored record',
+  async (_, before) => {
+    // The Keychain survived the lost container; the backup holds one record.
+    for (const password of before)
+      items.set('com.orot.mobile.stored-records-seen-date.v1', {
+        account: 'date',
+        password,
+      });
+    await add['recent recordings and documents']();
+    delete mockOwner.database;
+    jest.useFakeTimers({ now: new Date(2026, 11, 22, 9), advanceTimers: true });
+    try {
+      const { dependencies, native } = restoreSetup();
+      // Native code places the restored file; the app opens it as a new owner.
+      native.installRestore.mockImplementationOnce(async () => {
+        const reopened = { ...file.database };
+        owner = guardedNativeDatabase(reopened) as unknown as DB;
+        mockOwner.database = owner;
+        return installed;
+      });
+      await expect(
+        restoreICloudBackup(
+          'synthetic-snapshot',
+          { allowsCellularAccess: false },
+          dependencies,
+        ),
+      ).resolves.toEqual(installed);
+      expect(mockOwner.database).toBe(owner);
+      expect(await stored()).toEqual(before);
+      // Opening and setting up the restored database is not a read of records.
+      await completeCanonicalLocalStorageSetup(
+        owner,
+        createRecordRepository(owner),
+        () => true,
+      );
+      expect(await stored()).toEqual(before);
+      await reads['recent recordings and documents']();
+      expect(await stored()).toEqual(['2026-12-22']);
+    } finally {
+      jest.useRealTimers();
+    }
+  },
+);
