@@ -9,7 +9,7 @@ export const compactLiveVoiceSpeechDiagnostic =
 /** These cases require a disposable install, explicit process boundaries, or a scheduled system event. */
 export const iosAcceptanceDiagnosticTests = [
   // Select the Debug HealthKit fixture explicitly on a clean owned Simulator.
-  'OrotUITests/HealthImportUITests/testOverviewWorkoutHeartRateRecoversOnForegroundAfterBusyBridge',
+  'OrotUITests/HealthImportUITests/testOverviewWorkoutBusyFailureSurvivesForegroundUntilExplicitRetry',
   // This fresh-install probe reads protected Apple pages without configuring a model.
   'OrotUITests/AppleProtectedTranscriptUITests/testFreshInstallReadsRevisedTranscriptThroughProtectedOwner',
   // Use a fresh native Apple protected owner and a finite synthetic model script.

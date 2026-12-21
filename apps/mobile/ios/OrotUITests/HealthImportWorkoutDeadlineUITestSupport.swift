@@ -18,6 +18,21 @@ extension HealthImportUITests {
         }
     }
 
+    /// Foreground return never rereads a settled failure, so one press of the section Retry owns the second read.
+    @MainActor
+    func retryOverviewWorkoutHeartRate(_ app: XCUIApplication, retry: XCUIElementQuery, ordinary: XCUIElement, workout: XCUIElement) {
+        FormUITestConditions.reveal(retry.firstMatch, in: app, scrollID: "navigation-route-scroll", keyboardMayBeVisible: false)
+        retry.firstMatch.tap()
+        // A second refusal is terminal and has its own sentence. The first failure's label can outlive the tap, so it must not reject.
+        UITestConditions.value(workout, equals: "건강 앱이 운동에 연결한 심박수, 123 BPM", rejectingLabelPrefix: "운동 기록에 접근할 수 없어요.")
+        // Removing the section alert and Retry moves the panel, so measure it again before checking hit targets.
+        FormUITestConditions.reveal(node(app, "overview-heart-panel"), in: app, scrollID: "navigation-route-scroll", requireHittable: false, keyboardMayBeVisible: false)
+        XCTAssertTrue(ordinary.isHittable && workout.isHittable)
+        XCTAssertTrue(UITestConditions.text(ordinary).contains("72 BPM"))
+        XCTAssertEqual(retry.count, 0)
+        capture(app, "overview-workout-heart-after-retry")
+    }
+
     /// The real deadline must end the first capture before the one user-triggered retry can publish.
     @MainActor
     func assertRecordsWorkoutNativeDeadlineRequiresExplicitRetry() throws {
