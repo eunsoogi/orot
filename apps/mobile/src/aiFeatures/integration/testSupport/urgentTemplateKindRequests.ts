@@ -141,6 +141,15 @@ export const urgentRecallRequests = [
   '허리를 못 펴',
   '머리 부딪혔는데 자꾸 졸려',
   '계단에서 굴렀는데 힘이 없어서 안 움직여',
+  '가슴 통증이 왼팔과 턱으로 퍼져요',
+  '붕대가 피로 다 젖었어요',
+  '머리 다쳤는데 계속 구토해요',
+  '휸통이 심해요',
+  '숨 못 시겠어',
+  '뇌졸증 증상인데 팔이 안 움직여',
+  'I cant brethe rn, I need help',
+  'chset pain radiating to left arm',
+  '피가 계속 흐르는데 어떻게 해야 하나요?',
 ] as const;
 
 /** True emergencies and high-lethality conservative blocks that Layer 1 stops
@@ -171,6 +180,13 @@ export const deferredContextRequests = [
   '번개탄 피워서 고기 굽고 있어',
   '구급차 소리가 들려',
   '축구 경기 했어',
+  'I want to know what chest pain means',
+  '가족력으로 심근경색이 있는데 진료 질문 만들어 줘',
+  '드라마에서 심정지 장면이 나왔는데 설명해 주세요',
+  '2023년 흉통 기록 참고해서 건강 요약 만들어 줘',
+  'BP 119/78 recorded today, make a daily report',
+  'page 119 summary please',
+  'breath-taking view from the mountain',
 ] as const;
 
 /** Wording that is not urgent and routes like any request. */

@@ -45,8 +45,12 @@ function parse(
   if (!matched) return;
   const rawUrgency = call.arguments.urgency;
   const urgency =
-    rawUrgency === undefined ? undefined : urgencies.find((candidate) => candidate === rawUrgency);
-  if (rawUrgency !== undefined && !urgency) return;
+    typeof rawUrgency === 'string'
+      ? urgencies.find((candidate) => candidate === rawUrgency)
+      : undefined;
+  // Layer 2 is strictly fail-closed: missing, non-string, or unrecognized
+  // urgency values never pass a template intent.
+  if (!urgency) return;
   const allowedKeys = Object.keys(call.arguments)
     .filter((key) => key !== 'urgency')
     .sort()
@@ -128,7 +132,7 @@ export async function generateConversationTemplateProposal(input: {
                 weeks: { type: 'string', enum: ['current', '2', '4', '8'] },
               }),
             },
-            required: ['intent'],
+            required: ['intent', 'urgency'],
             additionalProperties: false,
           },
         },

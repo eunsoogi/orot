@@ -44,7 +44,7 @@ test('exposes urgency enum and context classification guidance on the shared rou
     required?: string[];
     properties: { urgency: { enum: string[] } };
   };
-  expect(schema.required).toEqual(['intent']);
+  expect(schema.required).toEqual(['intent', 'urgency']);
   expect(schema.properties.urgency.enum).toEqual(['urgent', 'not-urgent']);
   expect(String(sent?.messages[0]?.content)).toContain('Classify urgency as urgent');
   expect(String(sent?.messages[0]?.content)).toContain('Classify urgency as not-urgent');
@@ -74,8 +74,13 @@ test.each([
   expect(intent).toBe('visit-questions');
 });
 
-test('fails closed on invalid/uncertain urgency value, provider failure, or denied consent', async () => {
-  for (const invalidUrgency of ['uncertain', 'maybe', 'low']) {
+test('fails closed on missing, non-string, or invalid urgency value, provider failure, or denied consent', async () => {
+  const omitted = await runRouter('흉통이 뭐야? 진료 질문 만들어 줘', {
+    intent: 'visit-questions',
+  });
+  expect(omitted.intent).toBeUndefined();
+
+  for (const invalidUrgency of ['uncertain', 'maybe', 'not_urgent', 'low']) {
     const result = await runRouter('흉통이 뭐야?', {
       intent: 'visit-questions',
       urgency: invalidUrgency,
@@ -85,6 +90,28 @@ test('fails closed on invalid/uncertain urgency value, provider failure, or deni
 
   const { provider: base, generate } = makeProvider([]);
   const provider = { ...base, capabilities: { ...base.capabilities, toolCalling: true } };
+  generate.mockResolvedValueOnce(
+    providerSuccess({
+      text: '',
+      finishReason: 'tool_calls',
+      toolCalls: [
+        {
+          id: 'non-string-urgency',
+          name: 'propose_conversation_template',
+          arguments: { intent: 'visit-questions', urgency: false },
+        },
+      ],
+    }),
+  );
+  const nonString = await generateConversationTemplateProposal({
+    provider,
+    execution: workflowOptions(provider, tool).execution,
+    consent: { authorize: async () => 'authorized' },
+    request: '흉통이 뭐야? 진료 질문 만들어 줘',
+    signal: new AbortController().signal,
+  });
+  expect(nonString).toBeUndefined();
+
   generate.mockResolvedValueOnce(
     providerFailure({ kind: 'timeout', message: 'synthetic timeout', retryable: true }),
   );

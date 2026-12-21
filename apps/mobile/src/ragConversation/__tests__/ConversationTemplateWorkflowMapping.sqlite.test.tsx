@@ -74,6 +74,7 @@ test.each([
             name: 'propose_conversation_template',
             arguments: {
               intent: mode,
+              urgency: 'not-urgent',
             },
           },
         ],

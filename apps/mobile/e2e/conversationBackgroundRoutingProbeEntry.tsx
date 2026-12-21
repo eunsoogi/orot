@@ -76,7 +76,7 @@ const provider = new AppleFoundationModelsProvider({
           {
             id: 'synthetic',
             name: 'propose_conversation_template',
-            arguments: { intent: 'ordinary' },
+            arguments: { intent: 'ordinary', urgency: 'not-urgent' },
           },
         ],
       };

@@ -72,7 +72,7 @@ export function healthSummarySectionModel(
           {
             id: 'ordinary-stock-proposal',
             name: tool,
-            arguments: { intent: 'ordinary' },
+            arguments: { intent: 'ordinary', urgency: 'not-urgent' },
           },
         ],
       });

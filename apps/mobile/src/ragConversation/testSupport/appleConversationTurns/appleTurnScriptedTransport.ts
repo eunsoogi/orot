@@ -57,7 +57,7 @@ export function scriptedTransport() {
             {
               id: `${requestId}-template`,
               name: 'propose_conversation_template',
-              arguments: { intent: 'ordinary' },
+              arguments: { intent: 'ordinary', urgency: 'not-urgent' },
             },
           ],
         };

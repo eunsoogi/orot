@@ -59,7 +59,7 @@ test('Layer 2 explicit not-urgent allows deferred contextual questions, past rec
   }
 });
 
-test('Layer 2 denial or invalid/uncertain urgency fails closed on deferred context', async () => {
+test('Layer 2 omitted, non-string, invalid urgency, or denial fails closed on deferred context', async () => {
   const denied = fixture(
     choice({ intent: 'possibilities', urgency: 'not-urgent' }),
     false,
@@ -71,7 +71,7 @@ test('Layer 2 denial or invalid/uncertain urgency fails closed on deferred conte
     }),
   ).resolves.toEqual({ intent: undefined, spent: false });
 
-  for (const invalid of ['uncertain', 'low']) {
+  for (const invalid of [undefined, null, 123, 'uncertain', 'not_urgent']) {
     const invalidUrgency = fixture(
       choice({ intent: 'possibilities', urgency: invalid }),
     );

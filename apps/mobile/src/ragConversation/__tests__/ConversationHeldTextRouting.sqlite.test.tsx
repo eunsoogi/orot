@@ -207,6 +207,7 @@ test.each([
               name: 'propose_conversation_template',
               arguments: {
                 intent: mode === 'typed' ? 'visit-questions' : 'ordinary',
+                urgency: 'not-urgent',
               },
             },
           ],

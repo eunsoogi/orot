@@ -16,7 +16,10 @@ export function syntheticTemplateTransport(
   const verdict = () => ({
     id: 'synthetic-function',
     name: 'propose_conversation_template',
-    arguments: { intent: typeof intent === 'function' ? intent() : intent },
+    arguments: {
+      intent: typeof intent === 'function' ? intent() : intent,
+      urgency: 'not-urgent',
+    },
   });
   if (route === 'apple' || route === 'pcc') {
     const generate = jest.fn(
