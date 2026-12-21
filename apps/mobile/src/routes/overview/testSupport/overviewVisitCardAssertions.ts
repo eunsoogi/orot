@@ -46,16 +46,16 @@ export const visitCard = {
     ).toBeEnabled();
   },
   async generated(text: string, rationale?: string) {
-    await screen.findByDisplayValue(text);
-    expect(card().getByDisplayValue(text)).toBeVisible();
+    await screen.findByText(text);
+    expect(card().getByText(text)).toBeVisible();
     expect(
-      StyleSheet.flatten(card().getByDisplayValue(text).props.style).fontWeight,
+      StyleSheet.flatten(card().getByText(text).props.style).fontWeight,
     ).toBe('700');
     expect(
-      card().getAllByTestId('overview-visit-question-bullet', {
+      card().queryByTestId('overview-visit-question-bullet', {
         includeHiddenElements: true,
       }),
-    ).not.toHaveLength(0);
+    ).toBeNull();
     expect(card().getAllByRole('header')).toHaveLength(1);
     if (rationale) {
       expect(card().getByText(rationale, { exact: true })).toBeVisible();

@@ -17,8 +17,8 @@ function expectHeadingOrder(expected: readonly string[]) {
   expect(positions).toEqual([...positions].sort((a, b) => a - b));
 }
 
-/** Component contracts prove spacing/controls, not UIKit geometry or Dynamic Type rendering. */
-test('removes nested inline padding while preserving full wording, touch targets and edit controls', async () => {
+/** Component contracts prove unified card layout, touch targets and edit controls. */
+test('renders full-width unified candidate cards without side columns while preserving touch targets and edit controls', async () => {
   let sequence = 0;
   const state = createInlineVisitReview(
     'synthetic-spacing',
@@ -38,37 +38,35 @@ test('removes nested inline padding while preserving full wording, touch targets
     />,
   );
   expect(screen.getByTestId('inline-visit-review')).toHaveStyle({ gap: 8 });
-  expect(screen.getByTestId('question-number-0')).toHaveTextContent('1');
+  expect(screen.queryByTestId('question-number-0')).toBeNull();
+  expect(
+    screen.queryByTestId('overview-visit-question-bullet', {
+      includeHiddenElements: true,
+    }),
+  ).toBeNull();
+  expect(screen.getByTestId('next-visit-question-preview-0')).toHaveTextContent(
+    questions[0]!.questionText,
+  );
   expect(screen.getByTestId('visit-rationale-preview-0')).toHaveTextContent(
     questions[0]!.rationale,
   );
-  const expectedOrder = [
-    'inline-visit-select-0',
-    'question-number-0',
-    'next-visit-question-text-0',
-    'next-visit-question-details-0',
-  ];
-  expectHeadingOrder(expectedOrder);
-  expect(createQuestionCardStyles(theme, true).headingRow).toMatchObject({
-    gap: 8,
-  });
-  expect(createQuestionCardStyles(theme, true).headingRow).not.toHaveProperty(
-    'marginHorizontal',
-  );
-  expect(createQuestionCardStyles(theme).headingRow).toMatchObject({
-    gap: 8,
-  });
   expect(screen.getByTestId('next-visit-question-0')).toHaveStyle({
-    paddingHorizontal: 0,
-    paddingVertical: 4,
-  });
-  expect(screen.getByTestId('inline-visit-select-0')).toHaveStyle({
-    minHeight: 44,
+    width: '100%',
+    padding: 16,
   });
   expect(screen.getByTestId('next-visit-question-details-0')).toHaveStyle({
     minWidth: 44,
     minHeight: 44,
   });
+  expect(
+    screen.getByTestId('inline-visit-check-badge-0', {
+      includeHiddenElements: true,
+    }),
+  ).toHaveStyle({
+    minWidth: 44,
+    minHeight: 44,
+  });
+  await fireEvent.press(screen.getByTestId('next-visit-question-details-0'));
   expect(screen.getByTestId('next-visit-question-text-0')).toHaveStyle({
     minHeight: 44,
     fontSize: 16,
@@ -79,7 +77,6 @@ test('removes nested inline padding while preserving full wording, touch targets
   expect(screen.getByTestId('next-visit-question-text-0').props.value).toBe(
     questions[0]!.questionText,
   );
-  await fireEvent.press(screen.getByTestId('next-visit-question-details-0'));
   expect(
     screen.getByTestId('next-visit-question-rationale-0').props.scrollEnabled,
   ).toBe(false);
