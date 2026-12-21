@@ -37,7 +37,7 @@ test('the hosted execution plan never advertises a test allowance above 20 minut
 });
 
 for (const [suite, count] of [
-  ['navigation', 4],
+  ['navigation', 5],
   ['recordings', 3],
   ['calendar', 2],
 ]) {

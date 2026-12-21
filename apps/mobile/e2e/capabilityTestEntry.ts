@@ -128,6 +128,12 @@ export function registerCapabilityTestEntry(
     case 'provider-selection':
       require('./providerSelectionProbeEntry');
       break;
+    case 'route-responsiveness':
+      // Real App routes over synthetic rows; observation still needs its own opt-in.
+      require('./routeResponsivenessEntry').registerRouteResponsiveness(
+        settings,
+      );
+      break;
     case 'settings-scroll-indicator':
       require('./settingsScrollIndicatorProbeEntry');
       break;

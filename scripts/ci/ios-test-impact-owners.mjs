@@ -38,6 +38,10 @@ export const maintainedNativeTestOwners = new Map([
   ],
   ['apps/mobile/ios/orotuitests/pagedhealthrecordsuitests.swift', ['navigation-routes']],
   [
+    'apps/mobile/ios/orotuitests/foregroundresponsivenessuitests.swift',
+    ['navigation-responsiveness'],
+  ],
+  [
     'apps/mobile/ios/orotuitests/unifiedimportuitests.swift',
     ['core-ui', 'health-observations', 'health-recovery', 'navigation-imports'],
   ],

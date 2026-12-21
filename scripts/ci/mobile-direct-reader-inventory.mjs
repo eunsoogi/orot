@@ -32,6 +32,10 @@ const HELPER_BASENAME_PATTERN =
 export const VERIFIED_DIRECT_FILE_READER_INVENTORY = [
   { path: 'apps/mobile/e2e/__tests__/LeaseProbeOverlay.test.js', kind: 'fs-read' },
   {
+    path: 'apps/mobile/e2e/__tests__/routeResponsivenessObservation.test.ts',
+    kind: 'fs-read',
+  },
+  {
     path: 'apps/mobile/src/aiFeatures/integration/__tests__/attendedRecordingConversation.sqlite.test.ts',
     kind: 'fs-read',
   },

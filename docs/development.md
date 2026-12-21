@@ -417,6 +417,8 @@ workflow나 `scripts/ci`가 비교 범위에 포함된 PR은 공유 영향이 �
 
 완료 후 정확한 run과 attempt의 `ios-candidate-selection-*` 및 `ios-focused-result-*` artifact와 실행 로그, Simulator 정리 결과를 확인합니다. 결과에는 선택한 식별자, 제품 manifest digest와 실제 runtime 관측이 포함됩니다. 선택 실행은 기록된 사례만 증명하며 Full 또는 release 증거가 아닙니다. `ios-focused.yml`은 Full E2E의 Keychain authentication에도 재사용됩니다.
 
+화면 전환 시간은 `ios/fixtures`의 `ForegroundResponsivenessUITests` 한 사례로 측정합니다. 여섯 화면을 실제 라우터로 오가며 합성 운동 200건 쓰기를 끈 실행과 켠 실행을 같은 데이터로 비교하고, 첨부한 `route-responsiveness-summary`에 최초 방문, 재방문, 첫 표시, 백그라운드 복귀를 나눠 적습니다. 시간은 손을 뗀 뒤 저장된 내용을 처음 누를 수 있는 프레임까지입니다. `writer` 열이 `overlapped`인 행만 쓰기와 겹친 표본이며 `missed`는 비교에 쓰지 않습니다. 측정 결과에는 시간 합격 기준이 없습니다. 관측기는 테스트 제품에서 `OROT_TEST_ROUTE_RESPONSIVENESS=YES`로 실행할 때만 켜집니다.
+
 PR 상태 변경과 제목·본문 수정, main push는 E2E를 시작하지 않습니다. `main`의 수동 Full 실행은 동일한 검증 graph를 실행하지만 release 증거가 되지는 않습니다. 실패·누락·취소·오래된 결과가 있으면 nightly Full receipt와 release 검증은 실패하며, 다음 일일 schedule의 exact main SHA 결과를 기다려야 합니다.
 
 ## Separate protected-document security integration

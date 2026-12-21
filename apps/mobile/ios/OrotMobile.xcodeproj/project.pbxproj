@@ -127,6 +127,7 @@
 		06A9F32CD67B3D539A7D4521 /* GeneratedRecordsRoutesUITestConditions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06A9F32CD67B3D539A7D4522 /* GeneratedRecordsRoutesUITestConditions.swift */; };
 		06A9F32CD67B3D539A7D4523 /* RoutesVisibleContentUITestConditions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06A9F32CD67B3D539A7D4524 /* RoutesVisibleContentUITestConditions.swift */; };
 		06A9F32CD67B3D539A7D4525 /* RoutesVisibleInterval.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06A9F32CD67B3D539A7D4526 /* RoutesVisibleInterval.swift */; };
+		ACA587D7258035F616AD24AA /* ForegroundResponsivenessUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69E9E0AE836BAFF7A33EA6F6 /* ForegroundResponsivenessUITests.swift */; };
 		06960A3893E8BA0656A77B3C /* synthetic-korean.json in Resources */ = {isa = PBXBuildFile; fileRef = 418ED459FC663BD5BF8F8725 /* synthetic-korean.json */; };
 		075691B923F74861CF38AF97 /* RecordingPlaybackUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 56193BCDFC252774044F643A /* RecordingPlaybackUITests.swift */; };
 		33A558BEDCD0FEDDD2F84E4E /* RecordingBackgroundRecoveryUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7D0958D88C7DACC50305B2F /* RecordingBackgroundRecoveryUITests.swift */; };
@@ -253,6 +254,10 @@
 		85B2B813A2354189AB1E6C62 /* NavigationDockedKeyboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F1FECA3375145879A1A4513 /* NavigationDockedKeyboard.swift */; };
 		ECB8520EAC3B4160993B6DE0 /* NavigationDockedKeyboardDiagnostics.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB061C7E918D42E195DB7CF6 /* NavigationDockedKeyboardDiagnostics.swift */; };
 		F94600000000000000000001 /* MenuPresentationTestObservation.swift in Sources */ = {isa = PBXBuildFile; fileRef = F94600000000000000000002 /* MenuPresentationTestObservation.swift */; };
+		BD816A37149154B6AE42522D /* RouteResponsivenessObservation.m in Sources */ = {isa = PBXBuildFile; fileRef = EA872EBEBD803A4EBFF48F37 /* RouteResponsivenessObservation.m */; };
+		7D676310BA59796AF9E53217 /* RouteResponsivenessObservation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7BC3A01A309D816BD0D78265 /* RouteResponsivenessObservation.swift */; };
+		CF5D310C14F44FA7B0178243 /* RouteResponsivenessObserver.swift in Sources */ = {isa = PBXBuildFile; fileRef = EEFD36A02D2AE6E02A5E2889 /* RouteResponsivenessObserver.swift */; };
+		5BCE3605B1BB4BA903CC7F79 /* RouteResponsivenessProbe.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E3F05826CA199E49AA06AE7 /* RouteResponsivenessProbe.swift */; };
 		F26700000000000000000001 /* NavigationGeometryTestObservation.swift in Sources */ = {isa = PBXBuildFile; fileRef = F26700000000000000000003 /* NavigationGeometryTestObservation.swift */; };
 		FC18F5927B564B7F949DE701 /* LiveVoiceGeometryObservation.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC18F5927B564B7F949DE702 /* LiveVoiceGeometryObservation.swift */; };
 		758C6BC402C846F0B8531FF3 /* NavigationControlGeometryObservation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 058E3261C8134B628E13FE14 /* NavigationControlGeometryObservation.swift */; };
@@ -861,6 +866,7 @@
 		06A9F32CD67B3D539A7D4522 /* GeneratedRecordsRoutesUITestConditions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = GeneratedRecordsRoutesUITestConditions.swift; sourceTree = "<group>"; };
 		06A9F32CD67B3D539A7D4524 /* RoutesVisibleContentUITestConditions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RoutesVisibleContentUITestConditions.swift; sourceTree = "<group>"; };
 		06A9F32CD67B3D539A7D4526 /* RoutesVisibleInterval.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RoutesVisibleInterval.swift; sourceTree = "<group>"; };
+		69E9E0AE836BAFF7A33EA6F6 /* ForegroundResponsivenessUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ForegroundResponsivenessUITests.swift; sourceTree = "<group>"; };
 		9840C21D343A6892D0D28121 /* BackupPersistenceUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BackupPersistenceUITests.swift; sourceTree = "<group>"; };
 		9D1F2599E8536B0460BD0C9B /* DebugUITestConditions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DebugUITestConditions.swift; sourceTree = "<group>"; };
 		9EF88F1E409293D4CBB0D0F3 /* NavigationUITestConditions.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NavigationUITestConditions.swift; sourceTree = "<group>"; };
@@ -911,6 +917,10 @@
 		7F1FECA3375145879A1A4513 /* NavigationDockedKeyboard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationDockedKeyboard.swift; sourceTree = "<group>"; };
 		BB061C7E918D42E195DB7CF6 /* NavigationDockedKeyboardDiagnostics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NavigationDockedKeyboardDiagnostics.swift; sourceTree = "<group>"; };
 		F94600000000000000000002 /* MenuPresentationTestObservation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MenuPresentationTestObservation.swift; path = OrotMobile/MenuPresentationTestObservation.swift; sourceTree = "<group>"; };
+		EA872EBEBD803A4EBFF48F37 /* RouteResponsivenessObservation.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = RouteResponsivenessObservation.m; path = OrotMobile/RouteResponsivenessObservation.m; sourceTree = "<group>"; };
+		7BC3A01A309D816BD0D78265 /* RouteResponsivenessObservation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RouteResponsivenessObservation.swift; path = OrotMobile/RouteResponsivenessObservation.swift; sourceTree = "<group>"; };
+		EEFD36A02D2AE6E02A5E2889 /* RouteResponsivenessObserver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RouteResponsivenessObserver.swift; path = OrotMobile/RouteResponsivenessObserver.swift; sourceTree = "<group>"; };
+		2E3F05826CA199E49AA06AE7 /* RouteResponsivenessProbe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RouteResponsivenessProbe.swift; path = OrotMobile/RouteResponsivenessProbe.swift; sourceTree = "<group>"; };
 		F26700000000000000000003 /* NavigationGeometryTestObservation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = NavigationGeometryTestObservation.swift; path = OrotMobile/NavigationGeometryTestObservation.swift; sourceTree = "<group>"; };
 		FC18F5927B564B7F949DE702 /* LiveVoiceGeometryObservation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LiveVoiceGeometryObservation.swift; path = OrotMobile/LiveVoiceGeometryObservation.swift; sourceTree = "<group>"; };
 		058E3261C8134B628E13FE14 /* NavigationControlGeometryObservation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = NavigationControlGeometryObservation.swift; path = OrotMobile/NavigationControlGeometryObservation.swift; sourceTree = "<group>"; };
@@ -1651,6 +1661,10 @@
 				9422961FF39A9392CEC9AE63 /* TestControl.swift */,
 				AABB00000000000000000002 /* HealthScrollCapture.swift */,
 				F94600000000000000000002 /* MenuPresentationTestObservation.swift */,
+				EA872EBEBD803A4EBFF48F37 /* RouteResponsivenessObservation.m */,
+				7BC3A01A309D816BD0D78265 /* RouteResponsivenessObservation.swift */,
+				EEFD36A02D2AE6E02A5E2889 /* RouteResponsivenessObserver.swift */,
+				2E3F05826CA199E49AA06AE7 /* RouteResponsivenessProbe.swift */,
 				F26700000000000000000003 /* NavigationGeometryTestObservation.swift */,
 				FC18F5927B564B7F949DE702 /* LiveVoiceGeometryObservation.swift */,
 				058E3261C8134B628E13FE14 /* NavigationControlGeometryObservation.swift */,
@@ -2007,6 +2021,7 @@
 				06A9F32CD67B3D539A7D4522 /* GeneratedRecordsRoutesUITestConditions.swift */,
 				06A9F32CD67B3D539A7D4524 /* RoutesVisibleContentUITestConditions.swift */,
 				06A9F32CD67B3D539A7D4526 /* RoutesVisibleInterval.swift */,
+				69E9E0AE836BAFF7A33EA6F6 /* ForegroundResponsivenessUITests.swift */,
 				FFFC0126BBDBB73F12A72691 /* NextVisitReviewUITests.swift */,
 				0F162445FF500226AAD110A3 /* ProviderSelectionUITests.swift */,
 				AEF784FA4D244CFEB17D4068 /* SettingsConsentUITests.swift */,
@@ -2394,6 +2409,10 @@
 				85B2B813A2354189AB1E6C62 /* NavigationDockedKeyboard.swift in Sources */,
 				ECB8520EAC3B4160993B6DE0 /* NavigationDockedKeyboardDiagnostics.swift in Sources */,
 				F94600000000000000000001 /* MenuPresentationTestObservation.swift in Sources */,
+				BD816A37149154B6AE42522D /* RouteResponsivenessObservation.m in Sources */,
+				7D676310BA59796AF9E53217 /* RouteResponsivenessObservation.swift in Sources */,
+				CF5D310C14F44FA7B0178243 /* RouteResponsivenessObserver.swift in Sources */,
+				5BCE3605B1BB4BA903CC7F79 /* RouteResponsivenessProbe.swift in Sources */,
 				F26700000000000000000001 /* NavigationGeometryTestObservation.swift in Sources */,
 				FC18F5927B564B7F949DE701 /* LiveVoiceGeometryObservation.swift in Sources */,
 				758C6BC402C846F0B8531FF3 /* NavigationControlGeometryObservation.swift in Sources */,
@@ -2840,6 +2859,7 @@
 				06A9F32CD67B3D539A7D4521 /* GeneratedRecordsRoutesUITestConditions.swift in Sources */,
 				06A9F32CD67B3D539A7D4523 /* RoutesVisibleContentUITestConditions.swift in Sources */,
 				06A9F32CD67B3D539A7D4525 /* RoutesVisibleInterval.swift in Sources */,
+				ACA587D7258035F616AD24AA /* ForegroundResponsivenessUITests.swift in Sources */,
 				FFCBD7CE26AD205C3F9D7048 /* NextVisitReviewUITests.swift in Sources */,
 				12D0939BEAED8755996F1E07 /* ProviderSelectionUITests.swift in Sources */,
 				AEF784FA4D244CFEB17D4067 /* SettingsConsentUITests.swift in Sources */,

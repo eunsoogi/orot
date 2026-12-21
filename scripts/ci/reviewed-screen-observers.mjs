@@ -48,6 +48,8 @@ export const reviewedScreenObservers = {
   // Meter permission, playback stop and pending capture only. Never stop ongoing capture.
   'ios/OrotMobile/RecordingMeteringPermission.swift': 'scene scene',
   'ios/OrotMobile/RecordingModule.swift': 'scene scene',
+  // Test products only. Read displayed content before and after a return; change no view or data.
+  'ios/OrotMobile/RouteResponsivenessObserver.swift': 'scene scene',
   // Transport OS phase and lock events separately. Wait only for missing startup state.
   'src/appEntry/appForeground.ts': 'app phase phase',
   'src/ragConversation/conversationExecutionNative.ts': 'bridge phase phase',
