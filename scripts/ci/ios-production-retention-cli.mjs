@@ -2,20 +2,28 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PRODUCTION_CACHE_REF, planProductionCacheRetention } from './ios-production-retention.mjs';
-import {
-  formatRetentionLogLine,
-  inspectLiveProductionCaches,
-  redactSecrets,
-} from './ios-production-retention-api.mjs';
+import { inspectLiveProductionCaches, redactSecrets } from './ios-production-retention-api.mjs';
 import {
   applyProductionCacheRetention,
   emptyApplyResult,
 } from './ios-production-retention-apply.mjs';
+import { buildCompactSummary, formatRetentionLogLine } from './ios-production-retention-report.mjs';
 
 const FORBIDDEN_FLAGS = new Set(['--delete', '--execute']);
 const UNSAFE_FLAG_ERROR =
   'Use safe default --dry-run or explicit --apply; arbitrary delete flags are rejected.';
 const PR_EVENTS = new Set(['pull_request', 'pull_request_target']);
+const CONSISTENCY_BLOCK_REASONS = new Set([
+  'expected_retained_key_not_newest',
+  'expected_retained_key_missing',
+]);
+
+function clampInt(value, fallback, min, max) {
+  if (value === undefined || value === '') return fallback;
+  const parsed = Number.parseInt(String(value), 10);
+  if (!Number.isSafeInteger(parsed)) return fallback;
+  return Math.min(max, Math.max(min, parsed));
+}
 
 function parseArgs(argv) {
   const options = {
@@ -46,14 +54,13 @@ function parseArgs(argv) {
   return options;
 }
 
-/** Block CI deletion on PRs, non-main refs, or fork repositories even if --apply is passed. */
+/** Block deletion on PR events, fork repositories, or any explicit non-main ref. */
 export function isApplyAllowedInEnvironment(env) {
-  if (env?.GITHUB_ACTIONS !== 'true') return true;
-  return (
-    env.GITHUB_REF === PRODUCTION_CACHE_REF &&
-    !PR_EVENTS.has(env.GITHUB_EVENT_NAME ?? '') &&
-    env.OROT_PRODUCTION_REPOSITORY_FORK !== 'true'
-  );
+  if (PR_EVENTS.has(env?.GITHUB_EVENT_NAME ?? '')) return false;
+  if (env?.OROT_PRODUCTION_REPOSITORY_FORK === 'true') return false;
+  if (env?.GITHUB_REF && env.GITHUB_REF !== PRODUCTION_CACHE_REF) return false;
+  if (env?.GITHUB_ACTIONS === 'true') return env.GITHUB_REF === PRODUCTION_CACHE_REF;
+  return true;
 }
 
 function readWorkflowContext(env) {
@@ -75,42 +82,42 @@ function readWorkflowContext(env) {
   };
 }
 
-function buildCompactSummary(plan, context, snapshot, applyResult) {
-  return {
-    mode: applyResult ? 'apply' : plan.mode,
-    deletionAuthorized: applyResult ? applyResult.deletionAuthorized : plan.deletionAuthorized,
-    blocked: plan.blocked,
-    reason: plan.reason,
-    retainedId: plan.retained?.id ?? null,
-    retainedKey: plan.retained?.key ?? null,
-    evictIds: plan.evictIds,
-    outOfScopeCount: plan.outOfScopeCount,
-    storage: plan.storage,
-    blockingRuns: plan.blockingRuns,
-    nonConsumerActiveRunCount: plan.nonConsumerActiveRuns.length,
-    selfRunCount: plan.selfRuns.length,
-    workflowContext: {
-      cacheHit: context.saveOutcome === 'hit',
-      saveOutcome: context.saveOutcome ?? null,
-      receiptOutcome: context.receiptOutcome ?? null,
-      appReusable: context.appReusable ?? null,
-    },
-    inventoryIncompleteReason: snapshot.inventory.incompleteReason ?? null,
-    activeRunsIncompleteReason: snapshot.activeRuns.incompleteReason ?? null,
-    ...(applyResult
-      ? {
-          apply: {
-            applied: applyResult.applied,
-            reason: applyResult.reason,
-            deletedIds: applyResult.deletedIds,
-            alreadyEvictedIds: applyResult.alreadyEvictedIds,
-            failedIds: applyResult.failedIds,
-            reclaimedBytes: applyResult.reclaimedBytes,
-            hadError: applyResult.hadError,
-          },
-        }
-      : {}),
-  };
+/**
+ * Re-query cache inventory briefly when a just-saved primary key is not yet visible
+ * due to GitHub Actions REST API eventual consistency; still fails closed if absent.
+ */
+export async function inspectAndPlanWithConsistencyRetry({
+  repository,
+  token,
+  apiUrl,
+  fullInventory,
+  context,
+  maxRetries = 2,
+  retryDelayMs = 2_000,
+  inspectImpl = inspectLiveProductionCaches,
+  sleepImpl = (ms) => new Promise((done) => setTimeout(done, ms)),
+}) {
+  let consistencyRetries = 0;
+  for (;;) {
+    const snapshot = await inspectImpl({ repository, token, apiUrl, fullInventory });
+    const plan = planProductionCacheRetention({
+      expectedRepository: repository,
+      inventory: snapshot.inventory,
+      activeRuns: snapshot.activeRuns,
+      currentRunId: context.currentRunId,
+      saveOutcome: context.saveOutcome,
+      receiptOutcome: context.receiptOutcome,
+      expectedRetainedKey: context.expectedRetainedKey,
+    });
+    const shouldRetry =
+      Boolean(context.expectedRetainedKey) &&
+      plan.blocked === true &&
+      CONSISTENCY_BLOCK_REASONS.has(plan.reason) &&
+      consistencyRetries < maxRetries;
+    if (!shouldRetry) return { snapshot, plan, consistencyRetries };
+    consistencyRetries += 1;
+    await sleepImpl(retryDelayMs);
+  }
 }
 
 async function main(argv = process.argv.slice(2), env = process.env) {
@@ -121,20 +128,21 @@ async function main(argv = process.argv.slice(2), env = process.env) {
     const repository = env.GITHUB_REPOSITORY ?? '';
     const apiUrl = env.GITHUB_API_URL || 'https://api.github.com';
     const context = readWorkflowContext(env);
-    const snapshot = await inspectLiveProductionCaches({
+    const maxRetries = clampInt(env.OROT_PRODUCTION_RETENTION_CONSISTENCY_RETRIES, 2, 0, 5);
+    const retryDelayMs = clampInt(
+      env.OROT_PRODUCTION_RETENTION_CONSISTENCY_DELAY_MS,
+      2_000,
+      0,
+      10_000,
+    );
+    const { snapshot, plan, consistencyRetries } = await inspectAndPlanWithConsistencyRetry({
       repository,
       token,
       apiUrl,
       fullInventory: options.fullInventory,
-    });
-    const plan = planProductionCacheRetention({
-      expectedRepository: repository,
-      inventory: snapshot.inventory,
-      activeRuns: snapshot.activeRuns,
-      currentRunId: context.currentRunId,
-      saveOutcome: context.saveOutcome,
-      receiptOutcome: context.receiptOutcome,
-      expectedRetainedKey: context.expectedRetainedKey,
+      context,
+      maxRetries,
+      retryDelayMs,
     });
     let applyResult = null;
     if (options.apply) {
@@ -145,11 +153,13 @@ async function main(argv = process.argv.slice(2), env = process.env) {
             plan,
             token,
             apiUrl,
+            currentRunId: context.currentRunId,
           })
         : emptyApplyResult(false, 'apply_disallowed_for_event_or_ref');
     }
-    const summary = buildCompactSummary(plan, context, snapshot, applyResult);
-    const logLine = redactSecrets(formatRetentionLogLine(plan, applyResult), [token]);
+    const meta = { consistencyRetries };
+    const summary = buildCompactSummary(plan, context, snapshot, applyResult, meta);
+    const logLine = redactSecrets(formatRetentionLogLine(plan, applyResult, meta), [token]);
     const jsonSummary = redactSecrets(JSON.stringify(summary), [token]);
     process.stdout.write(`${logLine}\n${jsonSummary}\n`);
     if (options.jsonOut) {
@@ -178,7 +188,7 @@ async function main(argv = process.argv.slice(2), env = process.env) {
     if (applyResult?.hadError && !options.diagnosticOnly) {
       process.stderr.write(
         redactSecrets(
-          `Production cache retention apply failed: ${applyResult.reason} (failed=${applyResult.failedIds.join(',')})\n`,
+          `Production cache retention apply failed: ${applyResult.reason} (failed=${applyResult.failedIds.join(',')} remaining=${applyResult.remainingIds.join(',')})\n`,
           [token],
         ),
       );

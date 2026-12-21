@@ -1,14 +1,18 @@
 import {
-  PRODUCTION_CACHE_PREFIX,
-  PRODUCTION_CACHE_REF,
-  isManagedProductionCacheKey,
-} from './ios-production-retention.mjs';
-import { redactSecrets, resolveRepositoryApiContext } from './ios-production-retention-api.mjs';
+  inspectActiveWorkflowRuns,
+  redactSecrets,
+  resolveRepositoryApiContext,
+} from './ios-production-retention-api.mjs';
+import {
+  collectSafeDeletionTargets,
+  recheckActiveRunsBeforeDelete,
+} from './ios-production-retention-guards.mjs';
+
+export { collectSafeDeletionTargets } from './ios-production-retention-guards.mjs';
 
 const REQUEST_TIMEOUT_MS = 15_000;
-const isPositiveInt = (value) => Number.isSafeInteger(value) && value > 0;
 
-export function emptyApplyResult(deletionAuthorized, reason) {
+export function emptyApplyResult(deletionAuthorized, reason, extra = {}) {
   return {
     mode: 'apply',
     deletionAuthorized,
@@ -20,56 +24,33 @@ export function emptyApplyResult(deletionAuthorized, reason) {
     deletedIds: [],
     alreadyEvictedIds: [],
     failedIds: [],
+    remainingIds: [],
+    partialDelete: false,
+    recheckBlockingRuns: [],
     reclaimedBytes: 0,
     hadError: false,
+    ...extra,
   };
 }
 
-/**
- * Enforce defense-in-depth guards before deleting any GitHub Actions cache entry.
- * Only superseded, repository-owned main-ref production builds may be targeted.
- */
-export function collectSafeDeletionTargets({ expectedRepository, snapshot, plan }) {
-  if (plan?.blocked !== false) return { allowed: false, reason: 'plan_blocked', targets: [] };
-  if (plan?.retained == null || !isPositiveInt(plan.retained.id)) {
-    return { allowed: false, reason: 'missing_retained_entry', targets: [] };
+function resolveApplyReason({ recheckAbortReason, failed, deleted, alreadyEvicted }) {
+  if (recheckAbortReason) return recheckAbortReason;
+  if (failed.some((item) => item.status === 401 || item.status === 403)) {
+    return 'apply_permission_denied';
   }
-  if (!Array.isArray(plan?.blockingRuns) || plan.blockingRuns.length > 0) {
-    return { allowed: false, reason: 'blocking_runs_present', targets: [] };
+  if (failed.length > 0 && deleted.length > 0) return 'apply_partial_failure';
+  if (failed.some((item) => item.status >= 500)) return 'apply_server_error';
+  if (failed.length > 0 && failed.every((item) => item.status === null)) {
+    return 'apply_transport_error';
   }
-  if (
-    snapshot?.inventory?.complete !== true ||
-    (snapshot.inventory.incompleteReason ?? null) !== null
-  ) {
-    return { allowed: false, reason: 'incomplete_inventory', targets: [] };
-  }
-  if (
-    snapshot?.activeRuns?.complete !== true ||
-    (snapshot.activeRuns.incompleteReason ?? null) !== null
-  ) {
-    return { allowed: false, reason: 'incomplete_active_runs', targets: [] };
-  }
-  if (!Array.isArray(plan?.evict)) {
-    return { allowed: false, reason: 'invalid_evict_list', targets: [] };
-  }
-  for (const entry of plan.evict) {
-    const validTarget =
-      entry?.ref === PRODUCTION_CACHE_REF &&
-      typeof entry?.key === 'string' &&
-      entry.key.startsWith(PRODUCTION_CACHE_PREFIX) &&
-      isManagedProductionCacheKey(entry.key) &&
-      entry?.owned === true &&
-      entry?.repository === expectedRepository &&
-      isPositiveInt(entry?.id) &&
-      entry.id !== plan.retained.id;
-    if (!validTarget) return { allowed: false, reason: 'unsafe_deletion_target', targets: [] };
-  }
-  return { allowed: true, reason: null, targets: plan.evict };
+  if (failed.length > 0) return 'apply_partial_failure';
+  if (deleted.length > 0 && alreadyEvicted.length > 0) return 'applied_with_already_evicted';
+  return deleted.length > 0 ? 'applied' : 'already_evicted';
 }
 
 /**
  * Delete only verified superseded production cache entries; 404 is treated as already evicted.
- * Stops immediately on 401/403 or transport errors and redacts tokens from every recorded error.
+ * Rechecks active runs before each DELETE and stops fail-closed on any non-404 error.
  */
 export async function applyProductionCacheRetention({
   expectedRepository,
@@ -78,6 +59,9 @@ export async function applyProductionCacheRetention({
   token,
   apiUrl = 'https://api.github.com',
   fetchImpl = fetch,
+  currentRunId,
+  nonConsumerWorkflowPaths,
+  recheckActiveRuns,
 }) {
   const guard = collectSafeDeletionTargets({ expectedRepository, snapshot, plan });
   if (!guard.allowed) return emptyApplyResult(false, guard.reason);
@@ -88,12 +72,36 @@ export async function applyProductionCacheRetention({
     token,
     apiUrl,
   );
+  const checkRuns =
+    recheckActiveRuns ??
+    (() => inspectActiveWorkflowRuns({ repository: expectedRepository, token, apiUrl, fetchImpl }));
   const deleted = [];
   const alreadyEvicted = [];
   const failed = [];
+  let remainingIds = [];
+  let recheckAbortReason = null;
+  let recheckBlockingRuns = [];
+  let recheckHadError = false;
+  let recheckError = null;
   let reclaimedBytes = 0;
 
-  for (const target of guard.targets) {
+  for (let i = 0; i < guard.targets.length; i += 1) {
+    const target = guard.targets[i];
+    const recheck = await recheckActiveRunsBeforeDelete({
+      checkRuns,
+      expectedRepository,
+      currentRunId,
+      nonConsumerWorkflowPaths,
+      token,
+    });
+    if (!recheck.ok) {
+      remainingIds = guard.targets.slice(i).map((item) => item.id);
+      recheckAbortReason = recheck.reason;
+      recheckBlockingRuns = recheck.blockingRuns;
+      recheckHadError = recheck.hadError;
+      recheckError = recheck.error;
+      break;
+    }
     const url = `${apiBase}${repoPath}/actions/caches/${encodeURIComponent(String(target.id))}`;
     if (new URL(url).origin !== expectedOrigin) {
       failed.push({
@@ -103,6 +111,7 @@ export async function applyProductionCacheRetention({
         status: null,
         error: 'GitHub API DELETE request left its configured origin.',
       });
+      remainingIds = guard.targets.slice(i + 1).map((item) => item.id);
       break;
     }
     try {
@@ -139,7 +148,8 @@ export async function applyProductionCacheRetention({
           status: response.status,
           error: redactSecrets(`GitHub API DELETE returned HTTP ${response.status}`, [token]),
         });
-        if (response.status === 401 || response.status === 403) break;
+        remainingIds = guard.targets.slice(i + 1).map((item) => item.id);
+        break;
       }
     } catch (error) {
       failed.push({
@@ -149,32 +159,27 @@ export async function applyProductionCacheRetention({
         status: null,
         error: redactSecrets(error?.message ?? String(error), [token]),
       });
+      remainingIds = guard.targets.slice(i + 1).map((item) => item.id);
       break;
     }
   }
 
-  let reason = 'already_evicted';
-  if (failed.some((item) => item.status === 401 || item.status === 403)) {
-    reason = 'apply_permission_denied';
-  } else if (failed.length > 0) {
-    reason = 'apply_partial_failure';
-  } else if (deleted.length > 0 && alreadyEvicted.length > 0) {
-    reason = 'applied_with_already_evicted';
-  } else if (deleted.length > 0) {
-    reason = 'applied';
-  }
   return {
     mode: 'apply',
     deletionAuthorized: true,
     applied: deleted.length > 0,
-    reason,
+    reason: resolveApplyReason({ recheckAbortReason, failed, deleted, alreadyEvicted }),
     deleted,
     alreadyEvicted,
     failed,
     deletedIds: deleted.map((item) => item.id),
     alreadyEvictedIds: alreadyEvicted.map((item) => item.id),
     failedIds: failed.map((item) => item.id),
+    remainingIds,
+    partialDelete: deleted.length > 0 && (failed.length > 0 || remainingIds.length > 0),
+    recheckBlockingRuns,
+    ...(recheckError ? { recheckError } : {}),
     reclaimedBytes,
-    hadError: failed.length > 0,
+    hadError: failed.length > 0 || recheckHadError,
   };
 }

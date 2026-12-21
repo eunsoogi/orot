@@ -4,6 +4,7 @@ import {
   PRODUCTION_CACHE_REF,
   isManagedProductionCacheKey,
 } from './ios-production-retention.mjs';
+export { formatRetentionLogLine } from './ios-production-retention-report.mjs';
 
 const DEFAULT_API_URL = 'https://api.github.com';
 const REQUEST_TIMEOUT_MS = 15_000;
@@ -122,6 +123,53 @@ function normalizeCacheRow(row, repository, usageFullName) {
   };
 }
 
+/** Collect all active workflow runs across monitored statuses using read-only GET pagination. */
+export async function inspectActiveWorkflowRuns({
+  repository,
+  token,
+  apiUrl = DEFAULT_API_URL,
+  fetchImpl = fetch,
+}) {
+  const { apiBase, expectedOrigin, repoPath } = resolveRepositoryApiContext(
+    repository,
+    token,
+    apiUrl,
+  );
+  const reqOpts = { token, fetchImpl, expectedOrigin };
+  const runsById = new Map();
+  let runsComplete = true;
+  let runsIncompleteReason = null;
+  for (const status of ACTIVE_RUN_STATUSES) {
+    const runPage = await fetchPaginated(
+      `${apiBase}${repoPath}/actions/runs?status=${encodeURIComponent(status)}&per_page=100`,
+      'workflow_runs',
+      { ...reqOpts, maxPages: 5 },
+    );
+    if (!runPage.complete) {
+      runsComplete = false;
+      runsIncompleteReason = `${status}:${runPage.reason}`;
+    }
+    for (const r of runPage.items) {
+      if (r?.id == null) continue;
+      runsById.set(String(r.id), {
+        id: r.id,
+        path: r.path,
+        name: r.name,
+        status: r.status,
+        event: r.event,
+        headBranch: r.head_branch,
+        createdAt: r.created_at,
+        repository: r.repository?.full_name,
+      });
+    }
+  }
+  return {
+    complete: runsComplete,
+    runs: [...runsById.values()],
+    incompleteReason: runsIncompleteReason,
+  };
+}
+
 /** Collect a read-only GitHub Actions cache and active-run snapshot for retention planning. */
 export async function inspectLiveProductionCaches({
   repository,
@@ -157,16 +205,18 @@ export async function inspectLiveProductionCaches({
   const totalCount = Number.isSafeInteger(usage?.active_caches_count)
     ? usage.active_caches_count
     : null;
-  const managedRows = cachePage.items.filter(
+  // Prefix-filtered rows include both main (managed) and non-main (outOfScope) entries,
+  // so subtracting prefix totals leaves only unrelated caches while summarizeStorage splits the two.
+  const prefixRows = cachePage.items.filter(
     (r) => typeof r?.key === 'string' && r.key.startsWith(PRODUCTION_CACHE_PREFIX),
   );
-  const managedBytes = managedRows.reduce((sum, r) => sum + safeInt(r.size_in_bytes), 0);
+  const prefixBytes = prefixRows.reduce((sum, r) => sum + safeInt(r.size_in_bytes), 0);
   const extraUnrelated =
     fullInventory || totalCount === null || totalBytes === null
       ? {}
       : {
-          preservedUnrelatedCount: Math.max(0, totalCount - managedRows.length),
-          preservedUnrelatedBytes: Math.max(0, totalBytes - managedBytes),
+          preservedUnrelatedCount: Math.max(0, totalCount - prefixRows.length),
+          preservedUnrelatedBytes: Math.max(0, totalBytes - prefixBytes),
         };
   const inventory = {
     complete: cachePage.complete && usage?.full_name === repository,
@@ -178,40 +228,10 @@ export async function inspectLiveProductionCaches({
     incompleteReason:
       usage?.full_name !== repository ? 'usage_repository_mismatch' : cachePage.reason,
   };
-  const runsById = new Map();
-  let runsComplete = true;
-  let runsIncompleteReason = null;
-  for (const status of ACTIVE_RUN_STATUSES) {
-    const runPage = await fetchPaginated(
-      `${apiBase}${repoPath}/actions/runs?status=${encodeURIComponent(status)}&per_page=100`,
-      'workflow_runs',
-      { ...reqOpts, maxPages: 5 },
-    );
-    if (!runPage.complete) {
-      runsComplete = false;
-      runsIncompleteReason = `${status}:${runPage.reason}`;
-    }
-    for (const r of runPage.items) {
-      if (r?.id == null) continue;
-      runsById.set(String(r.id), {
-        id: r.id,
-        path: r.path,
-        name: r.name,
-        status: r.status,
-        event: r.event,
-        headBranch: r.head_branch,
-        createdAt: r.created_at,
-        repository: r.repository?.full_name,
-      });
-    }
-  }
+  const activeRuns = await inspectActiveWorkflowRuns({ repository, token, apiUrl, fetchImpl });
   return {
     inventory,
-    activeRuns: {
-      complete: runsComplete,
-      runs: [...runsById.values()],
-      incompleteReason: runsIncompleteReason,
-    },
+    activeRuns,
     usage: {
       fullName: usage?.full_name ?? null,
       activeCachesSizeInBytes: totalBytes,
@@ -219,30 +239,4 @@ export async function inspectLiveProductionCaches({
     },
     prefixBreakdown: fullInventory ? summarizePrefixes(cachePage.items) : null,
   };
-}
-
-export function formatRetentionLogLine(plan, applyResult = null) {
-  const s = plan?.storage ?? {};
-  const parts = [
-    'IOS_PRODUCTION_CACHE_RETENTION',
-    `mode=${applyResult ? 'apply' : (plan?.mode ?? 'dry-run')}`,
-    `deletion_authorized=${Boolean(applyResult ? applyResult.deletionAuthorized : plan?.deletionAuthorized)}`,
-    `blocked=${Boolean(plan?.blocked)}`,
-    `reason=${plan?.reason ?? 'unknown'}`,
-    `managed_count=${s.managedCount ?? 0}`,
-    `evict_count=${plan?.evictIds?.length ?? 0}`,
-    `retained_id=${plan?.retained?.id ?? 'none'}`,
-    `retained_key=${plan?.retained?.key ?? 'none'}`,
-    `observed_total_bytes=${s.observedTotalBytes ?? 'unknown'}`,
-    `managed_bytes_before=${s.managedBytesBefore ?? 0}`,
-    `reclaimable_bytes=${s.reclaimableBytes ?? 0}`,
-    `projected_total_bytes_after=${s.projectedTotalBytesAfter ?? 'unknown'}`,
-    `blocking_runs=${plan?.blockingRuns?.length ?? 0}`,
-  ];
-  if (applyResult) {
-    parts.push(
-      `deleted_count=${applyResult.deletedIds.length} already_evicted_count=${applyResult.alreadyEvictedIds.length} failed_count=${applyResult.failedIds.length} reclaimed_bytes=${applyResult.reclaimedBytes} apply_reason=${applyResult.reason}`,
-    );
-  }
-  return parts.join(' ');
 }

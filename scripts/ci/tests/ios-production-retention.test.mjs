@@ -8,23 +8,8 @@ import {
   planProductionCacheRetention,
   supersededProductionCaches,
 } from '../ios-production-retention.mjs';
+import { REPO, makeCacheEntry as makeEntry } from './fixtures/ios-production-retention.mjs';
 
-const REPO = 'eunsoogi/orot';
-const key = (d, macos = '27.0.1') =>
-  `orot-ios-production-v1-macOS-ARM64-macos-${macos}-xcode-${'a'.repeat(64)}-platform-${'b'.repeat(64)}-source-${d.repeat(64)}`;
-const makeEntry = ({ digit = '1', ...rest } = {}) => ({
-  id: 100,
-  key: key(digit),
-  ref: PRODUCTION_CACHE_REF,
-  createdAt: '2026-12-19T21:54:32.154694Z',
-  sizeInBytes: 1_149_000_000,
-  repository: REPO,
-  owned: true,
-  active: false,
-  usable: true,
-  upload: 'success',
-  ...rest,
-});
 const older = makeEntry({ id: 10, digit: '1', createdAt: 1_000, sizeInBytes: 1_100 });
 const middle = makeEntry({ id: 11, digit: '2', createdAt: 2_000, sizeInBytes: 1_200 });
 const newer = makeEntry({ id: 12, digit: '3', createdAt: 3_000, sizeInBytes: 1_300 });
@@ -58,11 +43,14 @@ test('keeps only the newest usable main cache and preserves unrelated caches', (
   assert.equal(r.retained.id, 12);
   assert.deepEqual(r.evictIds, [11, 10]);
   assert.equal(r.outOfScopeCount, 1);
+  assert.equal(r.outOfScopeBytes, 700);
   assert.deepEqual(r.storage, {
     observedTotalBytes: 6_450,
     observedTotalCount: 11,
     managedCount: 3,
     managedBytesBefore: 3_600,
+    outOfScopeCount: 1,
+    outOfScopeBytes: 700,
     retainedBytes: 1_300,
     reclaimableBytes: 2_300,
     projectedManagedBytesAfter: 1_300,
@@ -70,6 +58,10 @@ test('keeps only the newest usable main cache and preserves unrelated caches', (
     preservedUnrelatedCount: 7,
     preservedUnrelatedBytes: 2_150,
   });
+  assert.equal(
+    r.storage.managedBytesBefore + r.storage.outOfScopeBytes + r.storage.preservedUnrelatedBytes,
+    r.storage.observedTotalBytes,
+  );
 });
 
 test('single entry and empty inventory evict nothing', () => {
@@ -101,7 +93,10 @@ test('partial builds and malformed keys preserve the last valid build', () => {
     [{ ...newer, usable: false }, 'unusable_partial_build'],
     [{ ...newer, sizeInBytes: 0 }, 'partial_empty_cache'],
     [{ ...newer, key: 'orot-ios-production-v1-partial' }, 'malformed_managed_key'],
-    [{ ...newer, key: key('3').replace(`-source-${'3'.repeat(64)}`, '') }, 'malformed_managed_key'],
+    [
+      { ...newer, key: newer.key.replace(`-source-${'3'.repeat(64)}`, '') },
+      'malformed_managed_key',
+    ],
     [{ ...newer, createdAt: '2026-12-20T00:00:00' }, 'invalid_created_at'],
     [{ ...newer, id: 0 }, 'invalid_cache_id'],
   ];

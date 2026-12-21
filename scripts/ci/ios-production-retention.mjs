@@ -1,3 +1,5 @@
+import { makeRetentionPlan as makePlan } from './ios-production-retention-report.mjs';
+
 // Pure dry-run policy for production validation caches; it performs no I/O or deletions.
 export const PRODUCTION_CACHE_PREFIX = 'orot-ios-production-v1-';
 export const PRODUCTION_CACHE_REF = 'refs/heads/main';
@@ -10,7 +12,7 @@ const NON_CONSUMER_NAMES = (
   'ios-candidate.yml ios-compile.yml ios-debug-tests.yml ios-focused-selection.yml ios-focused.yml ' +
   'ios-full-selection.yml ios-navigation-tests.yml ios-oauth-build.yml ios-oauth-execution.yml ' +
   'ios-question-tests.yml ios-recording-tests.yml ios-release-tests.yml ios-required-statuses.yml ' +
-  'ios-test-completeness.yml ios-test-products-build.yml policy-check.yml release.yml ' +
+  'ios-swift-host-regressions.yml ios-test-completeness.yml ios-test-products-build.yml policy-check.yml release.yml ' +
   'unit-test-lane.yml unit-test.yml version-pr.yml'
 ).split(' ');
 export const VERIFIED_NON_CONSUMER_WORKFLOWS = Object.freeze(
@@ -26,11 +28,8 @@ const MANAGED_KEY_PATTERN =
 const ISO_UTC_OR_OFFSET_PATTERN =
   /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/;
 const POSITIVE_INT_STRING_PATTERN = /^[1-9]\d*$/;
-const isNonNegInt = (v) => Number.isSafeInteger(v) && v >= 0;
 const isPosInt = (v) => Number.isSafeInteger(v) && v > 0;
 const isManagedKey = (e) => typeof e?.key === 'string' && e.key.startsWith(PRODUCTION_CACHE_PREFIX);
-const sumBytes = (list) =>
-  list.reduce((s, e) => s + (isNonNegInt(e?.sizeInBytes) ? e.sizeInBytes : 0), 0);
 
 export function isManagedProductionCacheKey(key) {
   return typeof key === 'string' && MANAGED_KEY_PATTERN.test(key);
@@ -44,56 +43,8 @@ export function parseTimestampMs(value) {
   return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
 }
 
-function summarizeStorage(inv, managed, unrelated, evict) {
-  const managedBytesBefore = sumBytes(managed);
-  const reclaimableBytes = sumBytes(evict);
-  const entries = Array.isArray(inv?.entries) ? inv.entries : null;
-  const totalCount = isNonNegInt(inv?.observedTotalCount)
-    ? inv.observedTotalCount
-    : (entries?.length ?? null);
-  const totalBytes = isNonNegInt(inv?.observedTotalBytes)
-    ? inv.observedTotalBytes
-    : entries
-      ? sumBytes(entries)
-      : null;
-  const retainedBytes = Math.max(0, managedBytesBefore - reclaimableBytes);
-  return {
-    observedTotalBytes: totalBytes,
-    observedTotalCount: totalCount,
-    managedCount: managed.length,
-    managedBytesBefore,
-    retainedBytes,
-    reclaimableBytes,
-    projectedManagedBytesAfter: retainedBytes,
-    projectedTotalBytesAfter:
-      totalBytes === null ? null : Math.max(0, totalBytes - reclaimableBytes),
-    preservedUnrelatedCount: isNonNegInt(inv?.preservedUnrelatedCount)
-      ? inv.preservedUnrelatedCount
-      : unrelated.length,
-    preservedUnrelatedBytes: isNonNegInt(inv?.preservedUnrelatedBytes)
-      ? inv.preservedUnrelatedBytes
-      : sumBytes(unrelated),
-  };
-}
-
-function makePlan(blocked, reason, ctx, retained = null, evict = []) {
-  return {
-    mode: 'dry-run',
-    deletionAuthorized: false,
-    blocked,
-    reason,
-    retained,
-    evict,
-    evictIds: evict.map((entry) => entry.id),
-    outOfScopeCount: ctx.outOfScope.length,
-    blockingRuns: ctx.blockingRuns,
-    nonConsumerActiveRuns: ctx.nonConsumerActiveRuns,
-    selfRuns: ctx.selfRuns,
-    storage: summarizeStorage(ctx.inventory, ctx.managed, ctx.unrelated, evict),
-  };
-}
-
-function classifyActiveRuns(activeRuns, expectedRepository, currentRunId, nonConsumers) {
+/** Classify active workflow runs into blocking consumers/unknowns, non-consumers, and self run. */
+export function classifyActiveRuns(activeRuns, expectedRepository, currentRunId, nonConsumers) {
   const nonConsumerSet = new Set(nonConsumers ?? VERIFIED_NON_CONSUMER_WORKFLOWS);
   for (const consumer of PRODUCTION_CACHE_CONSUMER_WORKFLOWS) nonConsumerSet.delete(consumer);
   const validSelfId =

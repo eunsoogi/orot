@@ -3,7 +3,7 @@ description: Build the default app and retain its SDK and Keychain boundaries in
 # Coordinate this action and its policy tests with the dependency cache experiment.
 inputs:
   github_token:
-    description: Read-only token for dry-run production cache retention diagnostics.
+    description: GitHub token for dry-run diagnostics and main-ref bounded cache retention.
     required: false
     default: ''
 runs:
