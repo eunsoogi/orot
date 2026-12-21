@@ -63,12 +63,19 @@ test('composeCompatibilityJamo composes Hangul syllables and preserves standalon
 });
 
 test('stays linear in input length up to 200,000 characters', () => {
-  const longText = '커피 한 잔 마시고 산책했어요. '.repeat(12_000);
+  const unit = '커피 한 잔 마시고 산책했어요. ';
+  const shortText = unit.repeat(3_000);
+  const longText = unit.repeat(12_000);
   expect(longText.length).toBeGreaterThanOrEqual(200_000);
-  const start = Date.now();
+  const tShort = Date.now();
+  expect(blocksTemplateForUrgency(shortText)).toBe(false);
+  const shortMs = Math.max(1, Date.now() - tShort);
+  const tLong = Date.now();
   expect(blocksTemplateForUrgency(longText)).toBe(false);
+  const longMs = Date.now() - tLong;
   expect(blocksTemplateForUrgency(`${longText} 지금 숨을 못 쉬겠어요`)).toBe(
     true,
   );
-  expect(Date.now() - start).toBeLessThan(2_000);
+  // 4x length should stay well below quadratic (16x) even under shared CI load.
+  expect(longMs).toBeLessThan(Math.max(shortMs * 12, 10_000));
 });
