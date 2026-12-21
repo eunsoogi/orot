@@ -63,9 +63,10 @@ async function provisionFileGrant(
     await fireEvent.press(view.getByTestId('provider-option-0'));
     expect(view.queryByTestId('settings-consent-selected-file')).toBeNull();
     await fireEvent.press(view.getByTestId('provider-selection-confirm'));
-    const choice = await view.findByTestId('settings-consent-selected-file');
-    expect(choice).toHaveProp('value', false);
-    await fireEvent(choice, 'valueChange', true);
+    expect(await view.findByTestId('inference-disclosure-allow')).toHaveProp(
+      'accessibilityLabel',
+      '통합 동의',
+    );
     expect(await fixture.reloaded.read('conversation')).toBeNull();
     await fireEvent.press(view.getByTestId('inference-disclosure-allow'));
     await waitFor(() => expect(fixture.commit).toHaveBeenCalledTimes(1));
@@ -127,7 +128,7 @@ test('requires Settings selected-file consent, confirms per send, consumes utf8T
     await fireEvent.press(view.getByTestId('rag-conversation-send'));
     expect(
       await view.findByText(
-        '설정의 기능별 모델에서 대화 모델을 선택해 저장을 누른 뒤, 외부 전송 동의에서 파일 전송을 허용하세요. 또는 첨부 파일을 제거해 주세요.',
+        '설정의 기능별 모델에서 대화 모델을 선택해 저장을 누른 뒤, 외부 전송 동의에서 통합 동의하세요. 또는 첨부 파일을 제거해 주세요.',
       ),
     ).toBeTruthy();
     expect(fileNative.consumeVerifiedConversationFile).not.toHaveBeenCalled();

@@ -1,12 +1,6 @@
 import { openSavedWebSettingsFixture } from '../testSupport/SavedWebSearchRoundTrip.fixture';
 import { verifiedAnthropicSettingsCatalog } from '../testSupport/verifiedAnthropicSettingsCatalog';
-import {
-  act,
-  fireEvent,
-  render,
-  renderHook,
-  waitFor,
-} from '@testing-library/react-native';
+import { fireEvent, render, waitFor } from '@testing-library/react-native';
 import {
   beginConsentReset,
   finishConsentReset,
@@ -14,15 +8,10 @@ import {
 import { directPhotoPermission } from '../../../agent/execution/directPhotoConsentScope';
 import { saveModelSettingsConsent } from '../../../agent/execution/saveModelSettingsConsent';
 import { isExactSelectedFilePermission } from '../../../agent/execution/selectedFileConsentScope';
-import {
-  productionSettingsConsentReadServices,
-  SettingsConsentReadServicesContext,
-} from '../../../agent/execution/SettingsConsentReadServices';
 import { calendarModelStore } from '../../../calendarModelSettings/calendarModelStore';
 import { createSelectedFileSettingsAuthorization } from '../../../ragConversation/conversationSelectedFileAuthorization';
 import { photoSelection } from '../../apiKey/testSupport/apiKeyPhotoSelection';
 import { providerSelectionStore } from '../keychainSelectionStore';
-import { useReadSavedSelectedFileConsent } from '../useSavedSelectedFileConsent';
 
 async function seedConsent(saved: boolean, joint = false) {
   const { selected, http, descriptor } = photoSelection(
@@ -39,38 +28,23 @@ async function seedConsent(saved: boolean, joint = false) {
       selected.option.displayName,
     );
     if (joint) await calendarModelStore.save(fixture.calendarChoice);
-    await saveModelSettingsConsent({
-      slot: 'conversation',
-      selection,
-      recipient,
-      remote: true,
-      reviewedPhotoOption: catalog.option,
-      ...(saved ? { reviewedSelectedFileOption: catalog.option } : {}),
-      search: { web: false, medical: true },
-      store: providerSelectionStore,
-      signal,
-      isCurrent: () => true,
-    });
+    if (saved) {
+      await saveModelSettingsConsent({
+        slot: 'conversation',
+        selection,
+        recipient,
+        remote: true,
+        reviewedPhotoOption: catalog.option,
+        reviewedSelectedFileOption: catalog.option,
+        search: { web: false, medical: true },
+        store: providerSelectionStore,
+        signal,
+        isCurrent: () => true,
+      });
+    }
     const before = await fixture.reloaded.read('conversation');
-    expect(before?.permissions).toContainEqual(directPhotoPermission);
     const authorize = createSelectedFileSettingsAuthorization();
     expect(Boolean(await authorize(selected, signal))).toBe(saved);
-    let release!: () => void;
-    const pending = new Promise<void>(resolve => {
-      release = resolve;
-    });
-    let deferred = false;
-    const readGrant = jest.fn<
-      ReturnType<typeof productionSettingsConsentReadServices.readGrant>,
-      Parameters<typeof productionSettingsConsentReadServices.readGrant>
-    >(async (slot, domain) => {
-      if (deferred && slot === 'conversation' && domain === 'model') {
-        await pending;
-        return before;
-      }
-      return productionSettingsConsentReadServices.readGrant(slot, domain);
-    });
-    const services = { ...productionSettingsConsentReadServices, readGrant };
     return {
       ...fixture,
       catalog,
@@ -80,12 +54,6 @@ async function seedConsent(saved: boolean, joint = false) {
       http,
       before,
       authorize,
-      services,
-      release,
-      deferGrant: () => {
-        deferred = true;
-        readGrant.mockClear();
-      },
     };
   } catch (error) {
     fixture.sql.close();
@@ -93,75 +61,60 @@ async function seedConsent(saved: boolean, joint = false) {
   }
 }
 
-// Delay only the mounted sheet's saved-choice read. Confirmation and authorization
-// still read the real synthetic SQLite store through the production services.
 test.each([
-  { saved: false, edits: [true], joint: false },
-  { saved: true, edits: [true, false], joint: false },
-  { saved: false, edits: [true], joint: true },
-  { saved: true, edits: [true, false], joint: true },
-  { saved: true, edits: [], joint: false },
-  { saved: false, edits: [], joint: false },
-  { saved: true, edits: [false], joint: false, cancel: true },
-  { saved: true, edits: [], joint: true, retire: true },
+  { joint: false, cancel: false, retire: false },
+  { joint: true, cancel: false, retire: false },
+  { joint: false, cancel: true, retire: false },
+  { joint: true, cancel: false, retire: true },
 ])(
-  'file consent persists edits $edits over $saved with calendar $joint',
-  async ({ saved, edits, joint, cancel, retire }) => {
-    const f = await seedConsent(saved, joint);
-    const { services, selectionView, selected, reloaded, signal } = f;
-    const { release, authorize, before, commit, http, sql } = f;
-    const { readGrant } = services;
-    const expected = cancel ? saved : (edits.at(-1) ?? saved);
+  'unified consent grants selected-file scope in one tap without toggles (calendar $joint, cancel $cancel, retire $retire)',
+  async ({ joint, cancel, retire }) => {
+    const f = await seedConsent(false, joint);
+    const { selectionView, selected, reloaded, signal } = f;
+    const { authorize, before, commit, http, sql } = f;
     try {
-      const view = await render(
-        <SettingsConsentReadServicesContext.Provider value={services}>
-          {selectionView()}
-        </SettingsConsentReadServicesContext.Provider>,
-      );
+      const view = await render(selectionView());
       try {
-        const toggle = () => view.getByTestId('settings-consent-selected-file');
         const press = (id: string) => fireEvent.press(view.getByTestId(id));
         await press('provider-option-0');
-        expect(view.queryByTestId('settings-consent-selected-file')).toBeNull();
         await waitFor(() =>
           expect(view.getByTestId('provider-selection-confirm')).toBeEnabled(),
         );
-        f.deferGrant();
         await press('provider-selection-confirm');
-        await waitFor(() =>
-          expect(readGrant).toHaveBeenCalledWith('conversation', 'model'),
-        );
+        const allow = await view.findByTestId('inference-disclosure-allow');
+        expect(allow).toHaveProp('accessibilityLabel', '통합 동의');
+        expect(view.queryAllByRole('switch')).toHaveLength(0);
         expect(view.queryByTestId('settings-consent-selected-file')).toBeNull();
-        await act(release);
-        await view.findByTestId('settings-consent-selected-file');
-        expect(toggle().props.value).toBe(saved);
-        for (const checked of edits) {
-          await fireEvent(toggle(), 'valueChange', checked);
-          expect(toggle().props.value).toBe(checked);
-        }
-        expect(
-          view.getByTestId('settings-selected-file-consent'),
-        ).toHaveTextContent(/PDF 또는 UTF-8 TXT 파일 원본과 질문/);
+        expect(view.queryByTestId('settings-selected-file-consent')).toBeNull();
+        const scope = view.getByTestId('inference-disclosure-scope');
+        expect(scope).toHaveTextContent(
+          /선택한 PDF 또는 UTF-8 TXT 파일 원본과 입력한 질문/,
+        );
+        expect(scope).not.toHaveTextContent(/사진 전송과는 별도로 허용해요/);
         expect(await reloaded.read('conversation')).toEqual(before);
-        if (retire) await f.authority.revoke();
+
+        if (retire) {
+          beginConsentReset();
+          await f.authority.revoke();
+          finishConsentReset();
+        }
         await press(
           cancel ? 'inference-disclosure-cancel' : 'inference-disclosure-allow',
         );
         if (cancel || retire) {
           expect(commit).not.toHaveBeenCalled();
           expect(await reloaded.read('conversation')).toEqual(before);
-          expect(Boolean(await authorize(selected, signal))).toBe(
-            saved && !retire,
-          );
+          expect(await authorize(selected, signal)).toBeNull();
           expect(http.requests).toHaveLength(0);
           return;
         }
         await waitFor(() => expect(commit).toHaveBeenCalledTimes(1));
         const stored = await reloaded.read('conversation');
         expect(stored?.permissions).toContainEqual(directPhotoPermission);
-        const file = stored?.permissions.some(isExactSelectedFilePermission);
-        expect(file).toBe(expected);
-        expect(Boolean(await authorize(selected, signal))).toBe(expected);
+        expect(stored?.permissions.some(isExactSelectedFilePermission)).toBe(
+          true,
+        );
+        expect(await authorize(selected, signal)).toBeTruthy();
         expect(
           (await reloaded.read('conversation', 'medical-search'))?.identity
             .recipient,
@@ -176,8 +129,11 @@ test.each([
         expect(f.catalog.requests.map(request => request.method)).toEqual([
           'GET',
         ]);
+
+        // Revoking unified consent cleanly revokes selected-file authorization as well.
+        await f.authority.revoke();
+        expect(await authorize(selected, signal)).toBeNull();
       } finally {
-        release();
         await view.unmount();
       }
     } finally {
@@ -186,62 +142,56 @@ test.each([
   },
 );
 
-test.each(['model', 'recipient', 'reset', 'revocation'] as const)(
-  'a delayed file grant cannot survive a change of %s',
-  async change => {
-    const f = await seedConsent(true);
-    const view = await renderHook(() => useReadSavedSelectedFileConsent(), {
-      wrapper: ({ children }) => (
-        <SettingsConsentReadServicesContext.Provider value={f.services}>
-          {children}
-        </SettingsConsentReadServicesContext.Provider>
-      ),
+test('an existing grant without selected-file scope reopens unified consent and grants it in one tap', async () => {
+  const { selected, http, descriptor } = photoSelection(
+    'anthropic-api',
+    'offline',
+  );
+  const fixture = openSavedWebSettingsFixture(selected);
+  const signal = new AbortController().signal;
+  try {
+    const catalog = await verifiedAnthropicSettingsCatalog(
+      fixture,
+      descriptor,
+      selected.option.displayName,
+    );
+    await saveModelSettingsConsent({
+      slot: 'conversation',
+      selection: fixture.selection,
+      recipient: fixture.recipient,
+      remote: true,
+      reviewedPhotoOption: catalog.option,
+      search: { web: false, medical: true },
+      store: providerSelectionStore,
+      signal,
+      isCurrent: () => true,
     });
+    const authorize = createSelectedFileSettingsAuthorization();
+    expect(await authorize(selected, signal)).toBeNull();
+    const view = await render(fixture.selectionView(false, catalog.option));
     try {
-      const { result } = view;
-      const { option } = f.selected;
-      f.deferGrant();
-      const selected = new AbortController();
-      const review = result.current(
-        option,
-        providerSelectionStore,
-        selected.signal,
-      );
+      await fireEvent.press(view.getByTestId('provider-option-0'));
       await waitFor(() =>
-        expect(f.services.readGrant).toHaveBeenCalledTimes(1),
+        expect(view.getByTestId('provider-selection-confirm')).toBeEnabled(),
       );
-      await act(async () => {
-        if (change === 'model') {
-          await providerSelectionStore.save({
-            ...f.selection,
-            modelId: 'another-model',
-          });
-        } else if (change === 'recipient') {
-          const other = photoSelection('gemini-api', 'offline').selected;
-          await providerSelectionStore.save({
-            providerId: other.provider.id,
-            modelId: other.option.modelId,
-          });
-        } else if (change === 'reset') {
-          beginConsentReset();
-          try {
-            await f.reloaded.clear();
-          } finally {
-            finishConsentReset();
-          }
-        } else {
-          await f.authority.revoke();
-        }
-        f.release();
-      });
-      expect(await review).toBeNull();
-      expect(f.commit).not.toHaveBeenCalled();
-      expect(f.http.requests).toHaveLength(0);
-      expect(f.catalog.requests).toHaveLength(1);
+      await fireEvent.press(view.getByTestId('provider-selection-confirm'));
+      expect(await view.findByTestId('inference-disclosure-allow')).toHaveProp(
+        'accessibilityLabel',
+        '통합 동의',
+      );
+      expect(view.queryAllByRole('switch')).toHaveLength(0);
+      await fireEvent.press(view.getByTestId('inference-disclosure-allow'));
+      await waitFor(() => expect(fixture.commit).toHaveBeenCalledTimes(1));
+      const stored = await fixture.reloaded.read('conversation');
+      expect(stored?.permissions.some(isExactSelectedFilePermission)).toBe(
+        true,
+      );
+      expect(await authorize(selected, signal)).toBeTruthy();
+      expect(http.requests).toHaveLength(0);
     } finally {
-      f.release();
       await view.unmount();
-      f.sql.close();
     }
-  },
-);
+  } finally {
+    fixture.sql.close();
+  }
+});

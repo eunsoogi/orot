@@ -24,17 +24,15 @@ const file = (rows: readonly SettingsConsentPermission[] = []) =>
 const image = (rows: readonly SettingsConsentPermission[] = []) =>
   rows.some(row => row.dataCategories.includes('sent_conversation_image'));
 
-// Independent Settings screens preserve each scope without widening any other grant.
+// Unified model consent grants file and photo scopes in one tap while keeping Diet record sharing separate.
 test.each([
-  { meals: false, files: true, joint: false },
-  { meals: true, files: false, joint: false },
-  { meals: true, files: true, joint: false },
-  { meals: false, files: true, joint: true },
-  { meals: true, files: false, joint: true },
-  { meals: true, files: true, joint: true },
+  { meals: false, joint: false },
+  { meals: true, joint: false },
+  { meals: false, joint: true },
+  { meals: true, joint: true },
 ])(
-  'meal $meals and file $files stay separate after saving and reopening (calendar $joint)',
-  async ({ meals, files, joint }) => {
+  'unified consent grants selected files in one tap while keeping meal $meals separate (calendar $joint)',
+  async ({ meals, joint }) => {
     const { selected, http, descriptor } = photoSelection(
       'anthropic-api',
       'offline',
@@ -80,19 +78,16 @@ test.each([
         ).toBeNull();
         expect(view.queryByTestId('settings-consent-selected-file')).toBeNull();
         await press('provider-selection-confirm');
-        const toggle = await view.findByTestId(
-          'settings-consent-selected-file',
-        );
-        expect(toggle.props.value).toBe(false);
-        if (files) await fireEvent(toggle, 'valueChange', true);
+        expect(
+          await view.findByTestId('inference-disclosure-allow'),
+        ).toHaveProp('accessibilityLabel', '통합 동의');
+        expect(view.queryAllByRole('switch')).toHaveLength(0);
         const scope = view.getByTestId('inference-disclosure-scope');
         const mealCopy = /식단 기록/;
         const fileCopy = /PDF 또는 UTF-8 TXT/;
         expect(scope).not.toHaveTextContent(mealCopy);
-        expect(scope).not.toHaveTextContent(fileCopy);
-        expect(
-          view.getByTestId('settings-selected-file-consent'),
-        ).toHaveTextContent(fileCopy);
+        expect(scope).toHaveTextContent(fileCopy);
+        expect(scope).not.toHaveTextContent(/사진 전송과는 별도로 허용해요/);
         await press('inference-disclosure-allow');
         await waitFor(() => expect(commit).toHaveBeenCalledTimes(1));
 
@@ -120,13 +115,13 @@ test.each([
         }
         const saved = await reloaded.read('conversation');
         expect(meal(saved?.permissions)).toBe(meals);
-        expect(file(saved?.permissions)).toBe(files);
+        expect(file(saved?.permissions)).toBe(true);
         // Image use follows the image-capable Settings disclosure alone.
         expect(image(saved?.permissions)).toBe(
           canDiscloseAnalysisPhoto(option),
         );
         const authorize = createSelectedFileSettingsAuthorization();
-        expect(Boolean(await authorize(selected, signal))).toBe(files);
+        expect(Boolean(await authorize(selected, signal))).toBe(true);
         for (const domain of ['public-web', 'medical-search'] as const) {
           const rows = (await reloaded.read('conversation', domain))
             ?.permissions;
@@ -145,24 +140,14 @@ test.each([
         ]).toEqual([false, false, false]);
         expect(http.requests).toHaveLength(0);
 
-        // Reopening shows each saved choice on its own switch.
+        // Reopening Diet section still shows saved meal sharing state without altering file consent.
         const cached = await catalog.reopen();
         expect(cached?.modelId).toBe(option.modelId);
         await view.rerender(selectionView(false, cached));
         expect(catalog.requests.map(request => request.method)).toEqual([
           'GET',
         ]);
-        await open();
-        expect(view.queryByTestId('settings-consent-selected-file')).toBeNull();
-        await press('provider-selection-confirm');
-        expect(
-          (await view.findByTestId('settings-consent-selected-file')).props
-            .value,
-        ).toBe(files);
-        await press('inference-disclosure-cancel');
-        expect(
-          view.queryByTestId('settings-diet-record-sharing-toggle'),
-        ).toBeNull();
+        expect(view.queryAllByRole('switch')).toHaveLength(0);
         await view.rerender(<SettingsDietRecordSharingSection />);
         await waitFor(() =>
           expect(
