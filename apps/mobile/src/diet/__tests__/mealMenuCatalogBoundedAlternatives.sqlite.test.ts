@@ -1,4 +1,5 @@
 import { manualMenuItem } from '../mealEdits';
+import { searchMealFoods } from '../mealFoodSearch';
 import { printedMeal } from '../testSupport/printedMealCatalogFixture';
 
 const reported = '푸른샘 바나나맛우유';
@@ -10,7 +11,7 @@ const original = {
 };
 
 describe.each(['manual', 'registration'] as const)(
-  '%s bounded automatic candidate selection',
+  '%s All search candidate selection without tie vetoes',
   trigger => {
     test.each([
       { tied: false, reverse: false },
@@ -18,7 +19,7 @@ describe.each(['manual', 'registration'] as const)(
       { tied: true, reverse: false },
       { tied: true, reverse: true },
     ])(
-      'evaluates a structured candidate hidden from the first page (tie=$tied, reversed=$reverse)',
+      'persists the same top All search result deterministically (tie=$tied, reversed=$reverse)',
       async ({ tied, reverse }) => {
         const primary = [
           'primary-literal',
@@ -30,23 +31,28 @@ describe.each(['manual', 'registration'] as const)(
         const run = await printedMeal(trigger, {
           reply: [reported, '가지'].join('\n'),
           photos: 2,
-          groups: async ids =>
-            ids.map(photoId => ({
-              photoId,
-              complete: true,
-              lines: ['별도 표시 문구'],
-            })),
           extraProducts: reverse ? [...rows].reverse() : rows,
           menu: [original],
         });
         try {
+          const expected = await searchMealFoods(
+            {
+              listCustomFoods: async () => [],
+              openReference: run.openReference,
+            },
+            reported,
+            'all',
+          );
+          expect(expected[0]).toMatchObject({ kind: 'public' });
+          const expectedCode =
+            expected[0]?.kind === 'public' ? expected[0].food.code : null;
           await run.run();
           const items = (await run.saved())!.meal.menuItems;
           expect(items[0]).toEqual(original);
           expect(items[1]).toMatchObject({
             name: reported,
-            foodRef: tied ? null : { code: splitMaker[0] },
-            nutrientsPerServing: { energyKcal: tied ? null : 21.3 },
+            foodRef: { kind: 'official_db', code: expectedCode },
+            nutritionSource: 'official_db',
           });
           expect(items[2]).toMatchObject({
             name: '가지',

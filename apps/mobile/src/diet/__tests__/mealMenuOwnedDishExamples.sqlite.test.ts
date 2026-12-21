@@ -5,12 +5,12 @@ import { fakeNative } from '../testSupport/dietTestSupport';
 import { printedMeal } from '../testSupport/printedMealCatalogFixture';
 
 describe.each(['registration', 'manual'] as const)(
-  '%s: current owned visual examples with a bounded SQLite catalog',
+  '%s: owned visual examples and competing packaged nutrition',
   trigger => {
     test.each([
-      ['matching dish in first order', false, false],
-      ['matching dish in reverse order', true, false],
-      ['conflicting packaged nutrition', false, true],
+      ['unmatched dish triggers example fallback (first order)', false, false],
+      ['unmatched dish triggers example fallback (reverse order)', true, false],
+      ['conflicting packaged nutrition links All search winner', false, true],
     ] as const)('%s', async (_, reverse, packaged) => {
       const chosen = [
         'approved-sqlite',
@@ -31,7 +31,7 @@ describe.each(['registration', 'manual'] as const)(
         '100g',
       ] as const;
       const fixture = await printedMeal(trigger, {
-        reply: packaged ? '검증포장김밥' : '김밥류',
+        reply: packaged ? '검증포장김밥' : '없음',
         extraProducts: reverse ? [competing, chosen] : [chosen, competing],
       });
       try {
@@ -61,8 +61,11 @@ describe.each(['registration', 'manual'] as const)(
           expect(items).toMatchObject([
             {
               name: chosen[1],
-              foodRef: null,
-              nutrientsPerServing: { energyKcal: null },
+              foodRef: { kind: 'official_db', code: chosen[0] },
+              nutrientsPerServing: { energyKcal: 83 },
+              servingAmount: 100,
+              servingUnit: 'g',
+              portion: 1,
             },
           ]);
         } else {
