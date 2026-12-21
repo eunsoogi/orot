@@ -10,20 +10,17 @@ import type {
 import type { ArtifactContinuation } from './artifactContinuation';
 import type { createConversationSessionRetention } from './conversationSessionRetention';
 import type { EvidenceReference } from '@orot/agent-runtime';
+import type { DirectPhotoSessionOptions } from './directPhotoSessionOptions';
 export type ConversationSessions = ReturnType<
   typeof import('./conversationSessions').createConversationSessions
 >;
 export type { SourceDeletionEvent } from '../storage/localDataClearEvents';
 type Retention = ReturnType<typeof createConversationSessionRetention>;
-export interface ConversationSessionOptions {
+export interface ConversationSessionOptions extends DirectPhotoSessionOptions {
   readonly possibilityRollback?: ConversationPossibilityRollbackPort;
   readonly retryConfirmedPhotoCleanup?: () => Promise<void>;
   readonly useProtectedPromptHistory?: boolean;
   readonly ordinaryMemory?: import('./ordinaryConversationMemoryTask').OrdinaryConversationMemoryPort;
-  readonly writeDirectPhotoReply?: ReturnType<
-    typeof import('../storage/conversationDirectPhotoReplies').createDirectPhotoReplyWriter
-  >;
-  readonly storeDirectPhoto?: import('./conversationStoredPhotos').StoreDirectPhoto;
   readonly readPreviousDisplay?: import('./usePreviousConversationDisplay').ReadPreviousConversationDisplay;
   readonly readSavedHistoryDisplay?: import('./conversationSavedHistoryDisplay').ReadSavedHistoryDisplay;
   readonly readPlainContextPage?: ReturnType<

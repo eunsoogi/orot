@@ -103,6 +103,7 @@ export async function dispatchConversationFileSend(input: {
     submitted: string,
     _history: readonly unknown[],
     storeSignal?: AbortSignal,
+    observer?: import('./service').RagConversationObserver,
   ) => {
     // Session preparation may have yielded after the user changed the question.
     if (submitted !== question) return { status: 'unavailable' as const };
@@ -133,15 +134,66 @@ export async function dispatchConversationFileSend(input: {
         };
       },
       confirm: ports.confirm,
+      ...(store.mediaTools
+        ? {
+            tools: (toolSignal: AbortSignal, toolTurns: boolean) =>
+              store.mediaTools!({
+                selected: authorization.selected,
+                signal: toolSignal,
+                toolTurns,
+              }),
+          }
+        : {}),
     });
     outcome = await run();
+    if (
+      outcome.status === 'answer' &&
+      outcome.mediaConsentCurrent?.() === false
+    )
+      outcome = { status: 'cancelled' };
     if (outcome.status === 'answer') {
+      const reply = outcome;
+      if (reply.mediaSources?.length && observer?.onRetentionCandidate) {
+        const mediaCurrent = () =>
+          stillCurrent() &&
+          authorization.current() &&
+          grant.current() &&
+          reply.mediaConsentCurrent?.() === true;
+        const abortSave = () => {
+          if (!storeSignal?.aborted) store.cancel(id);
+          return { status: 'unavailable' as const };
+        };
+        outcome = { status: 'cancelled' };
+        if (!mediaCurrent()) return abortSave();
+        try {
+          await observer.onRetentionCandidate(
+            {
+              question,
+              answer: reply.text,
+              providerId: authorization.selected.provider.id,
+              modelId: authorization.selected.modelId,
+              sources: reply.mediaSources,
+              citations: reply.mediaSources.map(source => source.reference),
+              mediaCurrent,
+            },
+            storeSignal ?? signal,
+          );
+        } catch {
+          return abortSave();
+        }
+        if (!mediaCurrent()) return abortSave();
+        outcome = reply;
+      }
       answered = true;
       onConsumed();
       return {
         status: 'answer' as const,
         answer: outcome.text,
-        citations: [],
+        ...(outcome.mediaConsentCurrent && {
+          mediaConsentCurrent: outcome.mediaConsentCurrent,
+        }),
+        // Sources of facts a tool returned, shown as in a typed turn.
+        citations: outcome.citations ?? [],
       };
     }
     if (outcome.status === 'unavailable') onConsumed();

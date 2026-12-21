@@ -1,4 +1,8 @@
-import type { LanguageModelProvider, ProviderError } from '@orot/model-runtime';
+import type {
+  LanguageModelProvider,
+  MediaToolTurnPort,
+  ProviderError,
+} from '@orot/model-runtime';
 import {
   connectionErrorKind,
   fetchApiHttpTransport,
@@ -27,6 +31,9 @@ export interface DirectFilePort {
   readonly recipient: string;
   readonly maximumBytes: number;
   send(input: ApiDocumentSendInput): Promise<string | null>;
+  /** Present only when the adapter can continue a turn after a tool call
+   * without sending the document again. Absent means the port cannot take tools. */
+  readonly toolTurns?: MediaToolTurnPort<ApiDocumentSendInput>;
 }
 
 const documentPorts = new WeakMap<LanguageModelProvider, DirectFilePort>();

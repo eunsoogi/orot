@@ -1,4 +1,5 @@
 import type { LanguageModelProvider, ProviderError, StructuredOutputFormat } from './contracts';
+import type { MediaToolTurnPort } from './mediaToolTurn';
 
 /**
  * Provider-neutral image input contract shared by every feature that sends photos
@@ -49,6 +50,9 @@ export interface ImageInputPort {
   support?(): Promise<ImageInputSupport>;
   /** Resolves the model's text, or `null` after any failure or cancellation. */
   send(request: ImageInputRequest): Promise<string | null>;
+  /** Present only when the adapter can continue a turn after a tool call
+   * without sending the photos again. Absent means the port cannot take tools. */
+  readonly toolTurns?: MediaToolTurnPort<Omit<ImageInputRequest, 'responseFormat'>>;
 }
 
 const ports = new WeakMap<LanguageModelProvider, ImageInputPort>();
