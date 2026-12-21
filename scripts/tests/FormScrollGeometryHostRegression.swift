@@ -1,0 +1,102 @@
+import CoreGraphics
+import Foundation
+
+private func expect(_ condition: Bool, _ message: String) {
+    if !condition {
+        fatalError("FormScrollGeometryHostRegression failed: \(message)")
+    }
+    print("ok - \(message)")
+}
+
+/// Verifies FormScrollGeometry's floating composer occlusion boundary, self-exclusion,
+/// invalid/absent overlay preservation, and shifted-window coordinates on macOS host.
+@main
+enum FormScrollGeometryHostRegression {
+    static func main() {
+        let app = CGRect(x: 0, y: 0, width: 402, height: 874)
+        let scroll = CGRect(x: 0, y: 62, width: 402, height: 778)
+        let tabBarButton = CGRect(x: 25, y: 784, width: 353, height: 90)
+        let composerOverlay = CGRect(x: 0, y: 718, width: 402, height: 156)
+        let workoutRow = CGRect(x: 20, y: 726, width: 362, height: 44)
+        let composerInput = CGRect(x: 20, y: 732, width: 310, height: 40)
+
+        // Baseline without floating composer: only the tab bar boundary (y=784) applies.
+        let tabOnly = FormScrollGeometry.unobstructedScrollFrame(scroll, target: workoutRow, controls: [tabBarButton])
+        expect(tabOnly.maxY == 784, "tab bar alone leaves viewport maxY at 784")
+        if let tabGeometry = FormScrollGeometry(application: app, scroll: tabOnly, keyboard: nil) {
+            expect(tabGeometry.contains(workoutRow), "workout row below y=718 was previously treated as visible without composer occlusion")
+        } else {
+            fatalError("expected valid tab-only geometry")
+        }
+
+        // With floating composer above the tab bar: unobstructedScrollFrame subtracts composerOverlay (y=718).
+        for origin in [CGPoint.zero, CGPoint(x: 11, y: 23)] {
+            let shiftedApp = app.offsetBy(dx: origin.x, dy: origin.y)
+            let shiftedScroll = scroll.offsetBy(dx: origin.x, dy: origin.y)
+            let shiftedTab = tabBarButton.offsetBy(dx: origin.x, dy: origin.y)
+            let shiftedComposer = composerOverlay.offsetBy(dx: origin.x, dy: origin.y)
+            let shiftedWorkout = workoutRow.offsetBy(dx: origin.x, dy: origin.y)
+            let shiftedInput = composerInput.offsetBy(dx: origin.x, dy: origin.y)
+
+            let included = FormScrollGeometry.floatingComposerOcclusion(shiftedComposer, targetIsOverlayOrDescendant: false)
+            expect(included == shiftedComposer, "valid composer overlay is included for external scroll targets (origin=\(origin))")
+
+            let unobstructed = FormScrollGeometry.unobstructedScrollFrame(
+                shiftedScroll,
+                target: shiftedWorkout,
+                controls: [shiftedTab] + [included].compactMap(\.self),
+            )
+            expect(unobstructed.maxY == 718 + origin.y, "composer above tab bar clips unobstructed viewport to y=718 (origin=\(origin))")
+
+            guard let geometry = FormScrollGeometry(application: shiftedApp, scroll: unobstructed, keyboard: nil) else {
+                fatalError("expected valid geometry with composer occlusion")
+            }
+            expect(!geometry.contains(shiftedWorkout), "workout row behind composer is not contained (origin=\(origin))")
+            guard let drag = geometry.gesture(target: shiftedWorkout, towardTop: false, horizontalPosition: 0.5) else {
+                fatalError("expected valid scroll gesture to reveal workout row")
+            }
+            expect(drag.end.dy < drag.start.dy, "gesture scrolls upward to lift covered workout row above composer (origin=\(origin))")
+            expect(geometry.contains(shiftedWorkout.offsetBy(dx: 0, dy: -60)), "workout row lifted above y=718 is contained (origin=\(origin))")
+
+            // Self-exclusion: targeting the composer overlay itself or a descendant inside it excludes the overlay.
+            let excludedSelf = FormScrollGeometry.floatingComposerOcclusion(shiftedComposer, targetIsOverlayOrDescendant: true)
+            expect(excludedSelf == nil, "composer overlay does not occlude itself or its descendants (origin=\(origin))")
+            let forComposerControl = FormScrollGeometry.unobstructedScrollFrame(
+                shiftedScroll,
+                target: shiftedInput,
+                controls: [shiftedTab] + [excludedSelf].compactMap(\.self),
+            )
+            expect(forComposerControl.maxY == 784 + origin.y, "self-excluded composer keeps tab bar boundary only (origin=\(origin))")
+            guard let composerGeometry = FormScrollGeometry(application: shiftedApp, scroll: forComposerControl, keyboard: nil) else {
+                fatalError("expected valid geometry when revealing composer control")
+            }
+            expect(composerGeometry.contains(shiftedInput), "composer descendant remains contained above tab bar (origin=\(origin))")
+        }
+
+        // Screens without a floating composer or with invalid/hidden overlay frames keep existing geometry unchanged.
+        expect(FormScrollGeometry.floatingComposerOcclusion(nil, targetIsOverlayOrDescendant: false) == nil, "absent composer returns nil")
+        let invalidFrames: [CGRect] = [
+            .zero,
+            .null,
+            .infinite,
+            CGRect(x: 0, y: 718, width: 0, height: 156),
+            CGRect(x: 0, y: 718, width: 402, height: -10),
+            CGRect(x: CGFloat.nan, y: 718, width: 402, height: 156),
+            CGRect(x: 0, y: CGFloat.greatestFiniteMagnitude, width: 402, height: CGFloat.greatestFiniteMagnitude),
+        ]
+        for frame in invalidFrames {
+            expect(FormScrollGeometry.floatingComposerOcclusion(frame, targetIsOverlayOrDescendant: false) == nil, "invalid composer frame \(frame) is ignored")
+        }
+        let unchanged = FormScrollGeometry.unobstructedScrollFrame(
+            scroll,
+            target: workoutRow,
+            controls: [tabBarButton] + [FormScrollGeometry.floatingComposerOcclusion(.zero, targetIsOverlayOrDescendant: false)].compactMap(\.self),
+        )
+        expect(unchanged == tabOnly, "invalid or absent composer leaves unobstructed scroll frame unchanged")
+
+        // Side-rail layout (no bottom navigation-action-bar-overlay): composer alone still clips bottom scroll area.
+        let sideRailControls = [FormScrollGeometry.floatingComposerOcclusion(composerOverlay, targetIsOverlayOrDescendant: false)].compactMap(\.self)
+        let sideRailSafe = FormScrollGeometry.unobstructedScrollFrame(scroll, target: workoutRow, controls: sideRailControls)
+        expect(sideRailSafe.maxY == 718, "composer overlay clips scroll viewport even without a bottom navigation bar")
+    }
+}

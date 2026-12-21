@@ -32,6 +32,13 @@ test('form reveal and both focused checks apply measured action-button exclusion
       '.filter { $0.exists && $0.isHittable && (identifier == nil || identifier?.isEmpty == true || $0.identifier != identifier) }.map(\\.frame)',
     ),
   );
+  assert.ok(helper.includes('"conversation-floating-composer-overlay"'));
+  assert.ok(helper.includes('FormScrollGeometry.floatingComposerOcclusion('));
+  assert.ok(
+    helper.includes(
+      'composer.descendants(matching: .any).matching(identifier: $0).firstMatch.exists',
+    ),
+  );
   assert.ok(helper.includes('FormScrollGeometry.unobstructedScrollFrame(scroll, target: target'));
 });
 
