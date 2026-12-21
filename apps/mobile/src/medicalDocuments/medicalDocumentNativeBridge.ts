@@ -18,10 +18,11 @@ import {
   protectedMedicalDocumentSourceIds,
   trackStagedMedicalDocument,
 } from './medicalDocumentLifecycle';
-export {
-  medicalDocumentFileDeletion,
+import {
+  createMedicalDocumentFileDeletion,
   type MedicalDocumentFileDeletion,
 } from './medicalDocumentFileDeletionBridge';
+export type { MedicalDocumentFileDeletion };
 
 export interface MedicalDocumentTextSection {
   readonly id: string;
@@ -183,3 +184,10 @@ export const medicalDocumentNativeBridge = {
       return photo;
     }),
 };
+
+export const medicalDocumentFileDeletion: MedicalDocumentFileDeletion =
+  createMedicalDocumentFileDeletion({
+    callNative: callMedicalDocumentNative,
+    serialize: serializeFileOperation,
+    discard: sourceId => medicalDocumentNativeBridge.discard(sourceId),
+  });

@@ -1,4 +1,4 @@
-import { openEncryptedStorage } from '@orot/storage';
+import { openEncryptedStorage, type HashedSourceRecord } from '@orot/storage';
 import {
   createDatabase,
   options,
@@ -18,6 +18,7 @@ import {
 } from '../medicalDocumentNativeBridge';
 import type { MedicalDocumentSourceRecord } from '../medicalDocumentImportService';
 
+type HashedMedicalDoc = MedicalDocumentSourceRecord & HashedSourceRecord;
 const locator = {
   kind: 'text_range' as const,
   startOffset: 0,
@@ -28,12 +29,8 @@ function makeMedicalDoc(
   id: string,
   hash: typeof hashA,
   title = 'Synthetic report.pdf',
-): MedicalDocumentSourceRecord {
-  return {
-    ...sourceRecord(id, hash),
-    sourceKind: 'medical_document',
-    title,
-  };
+): HashedMedicalDoc {
+  return { ...sourceRecord(id, hash), sourceKind: 'medical_document', title };
 }
 
 function mockIncarnationFiles() {
@@ -50,23 +47,17 @@ function mockIncarnationFiles() {
   };
 }
 
-test('deletes only the witnessed incarnation with one-use receipt commit', async () => {
-  const database = createDatabase();
-  try {
-    const repository = await openEncryptedStorage(options(database));
-    const doc = (await repository.sourceRecords.create(
-      makeMedicalDoc('doc-owned', hashA),
-    )) as MedicalDocumentSourceRecord;
-    await repository.evidenceSpans.create(
-      evidenceSpan('doc-owned-span', doc.id, locator),
-    );
-    const files = mockIncarnationFiles();
-    const removeOwned = createOwnedMedicalDocumentDeletion({
-      repository: async () => repository,
-      files,
-      removeSource: async (id, expected, verify) => {
-        expect(expected).toBe(repository);
-        const deleted = await repository.sourceRecords.delete(
+function makeOwnedRemover(
+  repository: Awaited<ReturnType<typeof openEncryptedStorage>>,
+  files: ReturnType<typeof mockIncarnationFiles>,
+) {
+  return createOwnedMedicalDocumentDeletion({
+    repository: async () => repository,
+    files,
+    removeSource: async (id, expected, verify) => {
+      expect(expected).toBe(repository);
+      return {
+        sourceDeleted: await repository.sourceRecords.delete(
           id,
           undefined,
           undefined,
@@ -75,16 +66,31 @@ test('deletes only the witnessed incarnation with one-use receipt commit', async
             after: async () => undefined,
             verifySource: verify,
           },
-        );
-        return { sourceDeleted: deleted };
-      },
-    });
-    const result = await removeOwned({
-      document: doc,
-      expectedRepository: repository,
-      owns: () => true,
-    });
-    expect(result).toEqual({ cleanupPending: false });
+        ),
+      };
+    },
+  });
+}
+
+test('deletes only the witnessed incarnation with one-use receipt commit', async () => {
+  const database = createDatabase();
+  try {
+    const repository = await openEncryptedStorage(options(database));
+    const doc = (await repository.sourceRecords.create(
+      makeMedicalDoc('doc-owned', hashA),
+    )) as HashedMedicalDoc;
+    await repository.evidenceSpans.create(
+      evidenceSpan('doc-owned-span', doc.id, locator),
+    );
+    const files = mockIncarnationFiles();
+    const removeOwned = makeOwnedRemover(repository, files);
+    expect(
+      await removeOwned({
+        document: doc,
+        expectedRepository: repository,
+        owns: () => true,
+      }),
+    ).toEqual({ cleanupPending: false });
     expect(files.stageIncarnation).toHaveBeenCalledWith(
       doc.id,
       hashA,
@@ -108,24 +114,8 @@ test('rejects replacement under the same UUID before staging or inside SQL trans
       makeMedicalDoc('doc-replaced', hashB, 'Restored.pdf'),
     );
     const files = mockIncarnationFiles();
-    const removeOwned = createOwnedMedicalDocumentDeletion({
-      repository: async () => repository,
-      files,
-      removeSource: async (id, _expected, verify) => ({
-        sourceDeleted: await repository.sourceRecords.delete(
-          id,
-          undefined,
-          undefined,
-          {
-            before: async () => undefined,
-            after: async () => undefined,
-            verifySource: verify,
-          },
-        ),
-      }),
-    });
+    const removeOwned = makeOwnedRemover(repository, files);
 
-    // Replaced before staging: never stages or deletes.
     await expect(
       removeOwned({
         document: original,
@@ -139,10 +129,9 @@ test('rejects replacement under the same UUID before staging or inside SQL trans
       title: 'Restored.pdf',
     });
 
-    // Replaced between staging and SQL transaction: rolls back SQL and restores receipt.
     const doc2 = (await repository.sourceRecords.create(
       makeMedicalDoc('doc-midflight', hashA, 'Before.pdf'),
-    )) as MedicalDocumentSourceRecord;
+    )) as HashedMedicalDoc;
     files.stageIncarnation.mockImplementationOnce(async () => {
       await repository.sourceRecords.update({
         ...doc2,
@@ -173,27 +162,11 @@ test('rejects revoked ownership, locked storage, and reports cleanupPending on c
     const repository = await openEncryptedStorage(options(database));
     const doc = (await repository.sourceRecords.create(
       makeMedicalDoc('doc-guard', hashA),
-    )) as MedicalDocumentSourceRecord;
+    )) as HashedMedicalDoc;
     const files = mockIncarnationFiles();
+    const removeOwned = makeOwnedRemover(repository, files);
     let owned = true;
-    const removeOwned = createOwnedMedicalDocumentDeletion({
-      repository: async () => repository,
-      files,
-      removeSource: async (id, _expected, verify) => ({
-        sourceDeleted: await repository.sourceRecords.delete(
-          id,
-          undefined,
-          undefined,
-          {
-            before: async () => undefined,
-            after: async () => undefined,
-            verifySource: verify,
-          },
-        ),
-      }),
-    });
 
-    // Ownership revoked after staging -> restores receipt, leaves DB intact.
     files.stageIncarnation.mockImplementationOnce(async () => {
       owned = false;
       return 'receipt-revoked';
@@ -208,7 +181,6 @@ test('rejects revoked ownership, locked storage, and reports cleanupPending on c
     expect(files.restoreIncarnation).toHaveBeenCalledWith('receipt-revoked');
     expect(await repository.sourceRecords.get(doc.id)).toEqual(doc);
 
-    // Locked file storage -> rejects before DB delete.
     owned = true;
     files.stageIncarnation.mockRejectedValueOnce(
       new MedicalDocumentImportError('FILE_PROTECTION_UNAVAILABLE'),
@@ -222,16 +194,16 @@ test('rejects revoked ownership, locked storage, and reports cleanupPending on c
     ).rejects.toMatchObject({ code: 'FILE_PROTECTION_UNAVAILABLE' });
     expect(await repository.sourceRecords.get(doc.id)).toEqual(doc);
 
-    // Commit failure after DB delete -> returns cleanupPending: true.
     files.commitIncarnation.mockRejectedValueOnce(
       new MedicalDocumentImportError('CLEANUP_FAILED'),
     );
-    const result = await removeOwned({
-      document: doc,
-      expectedRepository: repository,
-      owns: () => true,
-    });
-    expect(result).toEqual({ cleanupPending: true });
+    expect(
+      await removeOwned({
+        document: doc,
+        expectedRepository: repository,
+        owns: () => true,
+      }),
+    ).toEqual({ cleanupPending: true });
     expect(await repository.sourceRecords.get(doc.id)).toBeNull();
   } finally {
     await database.closeAsync?.();
@@ -239,20 +211,16 @@ test('rejects revoked ownership, locked storage, and reports cleanupPending on c
 });
 
 test('native incarnation bridge forwards hash/receipt and preserves STALE_DOCUMENT code', async () => {
-  const stageMedicalDocumentIncarnationDeletion = jest
+  const stage = jest
     .fn()
     .mockResolvedValueOnce('receipt-native')
     .mockRejectedValueOnce({ code: 'STALE_DOCUMENT' });
-  const restoreMedicalDocumentIncarnationDeletion = jest
-    .fn()
-    .mockResolvedValue(undefined);
-  const commitMedicalDocumentIncarnationDeletion = jest
-    .fn()
-    .mockResolvedValue(undefined);
+  const restoreNative = jest.fn().mockResolvedValue(undefined);
+  const commitNative = jest.fn().mockResolvedValue(undefined);
   const restore = installNativeModule('MedicalDocumentImportModule', {
-    stageMedicalDocumentIncarnationDeletion,
-    restoreMedicalDocumentIncarnationDeletion,
-    commitMedicalDocumentIncarnationDeletion,
+    stageMedicalDocumentIncarnationDeletion: stage,
+    restoreMedicalDocumentIncarnationDeletion: restoreNative,
+    commitMedicalDocumentIncarnationDeletion: commitNative,
   });
   try {
     expect(
@@ -260,16 +228,9 @@ test('native incarnation bridge forwards hash/receipt and preserves STALE_DOCUME
     ).toBe('receipt-native');
     await medicalDocumentFileDeletion.restoreIncarnation!('receipt-native');
     await medicalDocumentFileDeletion.commitIncarnation!('receipt-native');
-    expect(stageMedicalDocumentIncarnationDeletion).toHaveBeenCalledWith(
-      'doc-1',
-      hashA,
-    );
-    expect(restoreMedicalDocumentIncarnationDeletion).toHaveBeenCalledWith(
-      'receipt-native',
-    );
-    expect(commitMedicalDocumentIncarnationDeletion).toHaveBeenCalledWith(
-      'receipt-native',
-    );
+    expect(stage).toHaveBeenCalledWith('doc-1', hashA);
+    expect(restoreNative).toHaveBeenCalledWith('receipt-native');
+    expect(commitNative).toHaveBeenCalledWith('receipt-native');
     await expect(
       medicalDocumentFileDeletion.stageIncarnation!('doc-1', hashB),
     ).rejects.toMatchObject({ code: 'STALE_DOCUMENT' });

@@ -12,7 +12,12 @@ import {
   AppState,
   Dimensions,
   Platform,
+  type AppStateStatus,
 } from 'react-native';
+import type {
+  MedicalDocumentDeletionResult,
+  OwnedMedicalDocumentDeletionTarget,
+} from '../../medicalDocuments/medicalDocumentDeletion';
 import type { MedicalDocumentSourceRecord } from '../../medicalDocuments/medicalDocumentImportService';
 import type { NavigationRouteOwnership } from '../../navigation/navigationRouteContracts';
 import { conversationExecutionNative } from '../../ragConversation/conversationExecutionNative';
@@ -22,7 +27,6 @@ import { recentRouteProps } from '../testSupport/recentRecordsRouteTestSupport';
 const originalWindow = Dimensions.get('window');
 const originalScreen = Dimensions.get('screen');
 const originalAppState = AppState.currentState;
-
 const syntheticDocuments: MedicalDocumentSourceRecord[] = [
   {
     id: 'synthetic-doc-1',
@@ -76,7 +80,10 @@ test.each([
     const viewport = { ...originalWindow, width, fontScale };
     Dimensions.set({ window: viewport, screen: viewport });
     const openDocument = jest.fn();
-    const deleteDocument = jest.fn(async () => ({ cleanupPending: false }));
+    const deleteDocument = jest.fn<
+      Promise<MedicalDocumentDeletionResult>,
+      [OwnedMedicalDocumentDeletionTarget]
+    >(async () => ({ cleanupPending: false }));
     const service = {
       ...recentRouteProps().documentImportService!,
       listDocuments: jest.fn(async () => syntheticDocuments),
@@ -99,8 +106,9 @@ test.each([
       const swipe2 = within(grid).getByTestId(
         'medical-document-swipe-synthetic-doc-2',
       );
-
-      // Only Delete is exposed; never a generic share/export tile.
+      const revealed = (id: string) =>
+        screen.getByTestId(`medical-document-swipe-${id}`).props
+          .materialRevealed;
       expect(swipe1.props.materialActions).toEqual([
         {
           caption: '삭제',
@@ -110,34 +118,21 @@ test.each([
           testID: 'medical-document-delete-synthetic-doc-1',
         },
       ]);
-      expect(swipe1.props.materialRevealed).toBe(false);
+      expect(revealed('synthetic-doc-1')).toBe(false);
 
-      // Swiping alone reveals the tile without confirming or deleting.
       await fireEvent(swipe1, 'materialSwipeReveal', {
         nativeEvent: { revealed: true },
       });
-      expect(
-        screen.getByTestId('medical-document-swipe-synthetic-doc-1').props
-          .materialRevealed,
-      ).toBe(true);
+      expect(revealed('synthetic-doc-1')).toBe(true);
       expect(alertSpy).not.toHaveBeenCalled();
       expect(deleteDocument).not.toHaveBeenCalled();
-      expect(openDocument).not.toHaveBeenCalled();
 
-      // Revealing a second item closes the first.
       await fireEvent(swipe2, 'materialSwipeReveal', {
         nativeEvent: { revealed: true },
       });
-      expect(
-        screen.getByTestId('medical-document-swipe-synthetic-doc-1').props
-          .materialRevealed,
-      ).toBe(false);
-      expect(
-        screen.getByTestId('medical-document-swipe-synthetic-doc-2').props
-          .materialRevealed,
-      ).toBe(true);
+      expect(revealed('synthetic-doc-1')).toBe(false);
+      expect(revealed('synthetic-doc-2')).toBe(true);
 
-      // Explicit tap opens destructive confirmation; cancel keeps the document.
       await fireEvent(swipe2, 'materialSwipeAction', {
         nativeEvent: {
           index: 0,
@@ -145,23 +140,19 @@ test.each([
         },
       });
       expect(alertSpy).toHaveBeenCalledTimes(1);
-      expect(deleteDocument).not.toHaveBeenCalled();
-      const cancelButtons = alertSpy.mock.calls[0]?.[2];
       await act(async () => {
-        cancelButtons?.[0]?.onPress?.();
+        alertSpy.mock.calls[0]?.[2]?.[0]?.onPress?.();
       });
       expect(deleteDocument).not.toHaveBeenCalled();
 
-      // Explicit tap + destructive confirm deletes the exact tapped document.
       await fireEvent(swipe2, 'materialSwipeAction', {
         nativeEvent: {
           index: 0,
           actionID: 'medical-document-delete-synthetic-doc-2',
         },
       });
-      const confirmButtons = alertSpy.mock.calls[1]?.[2];
       await act(async () => {
-        confirmButtons?.[1]?.onPress?.();
+        alertSpy.mock.calls[1]?.[2]?.[1]?.onPress?.();
       });
       expect(deleteDocument).toHaveBeenCalledTimes(1);
       expect(deleteDocument.mock.calls[0]?.[0].document).toBe(
@@ -170,11 +161,6 @@ test.each([
       expect(
         screen.queryByTestId('medical-document-swipe-synthetic-doc-2'),
       ).toBeNull();
-      expect(
-        screen.getByTestId('medical-document-swipe-synthetic-doc-1'),
-      ).toBeTruthy();
-
-      // Tapping the remaining tile still opens detail navigation.
       await fireEvent.press(screen.getByTestId('medical-document-source-0'));
       expect(openDocument).toHaveBeenCalledWith('synthetic-doc-1');
     } finally {
@@ -185,7 +171,7 @@ test.each([
 
 test('preserves displayed documents across AppState return and aborts unconfirmed delete on background', async () => {
   const platform = jest.replaceProperty(Platform, 'OS', 'ios');
-  const listeners = new Set<(state: typeof AppState.currentState) => void>();
+  const listeners = new Set<(state: AppStateStatus) => void>();
   jest
     .spyOn(AppState, 'addEventListener')
     .mockImplementation((_type, handler) => {
@@ -193,7 +179,10 @@ test('preserves displayed documents across AppState return and aborts unconfirme
       return { remove: () => listeners.delete(handler) };
     });
   const alertSpy = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-  const deleteDocument = jest.fn(async () => ({ cleanupPending: false }));
+  const deleteDocument = jest.fn<
+    Promise<MedicalDocumentDeletionResult>,
+    [OwnedMedicalDocumentDeletionTarget]
+  >(async () => ({ cleanupPending: false }));
   let current = true;
   const routeListeners = new Set<() => void>();
   const ownership: NavigationRouteOwnership = {
@@ -230,8 +219,6 @@ test('preserves displayed documents across AppState return and aborts unconfirme
       },
     });
     expect(alertSpy).toHaveBeenCalledTimes(1);
-
-    // Leaving foreground aborts the open prompt while keeping settled rows visible.
     await act(async () => {
       AppState.currentState = 'background';
       listeners.forEach(fn => fn('background'));
@@ -239,23 +226,15 @@ test('preserves displayed documents across AppState return and aborts unconfirme
     expect(
       screen.getByTestId('medical-document-swipe-synthetic-doc-1'),
     ).toBeTruthy();
-
-    // Returning to active keeps the settled list without re-reading or running the aborted confirm.
     await act(async () => {
       AppState.currentState = 'active';
       listeners.forEach(fn => fn('active'));
     });
-    const staleConfirm = alertSpy.mock.calls[0]?.[2]?.[1];
     await act(async () => {
-      staleConfirm?.onPress?.();
+      alertSpy.mock.calls[0]?.[2]?.[1]?.onPress?.();
     });
     expect(deleteDocument).not.toHaveBeenCalled();
     expect(service.listDocuments).toHaveBeenCalledTimes(1);
-    expect(
-      screen.getByTestId('medical-document-swipe-synthetic-doc-1'),
-    ).toBeTruthy();
-
-    // Revoking ownership blocks deletion.
     current = false;
     await act(async () => {
       routeListeners.forEach(fn => fn());

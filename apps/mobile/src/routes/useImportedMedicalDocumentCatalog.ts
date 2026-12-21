@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert } from 'react-native';
-import { subscribeToAppStateChanges } from '../appEntry/appForeground';
 import { t } from '../i18n';
 import {
   deleteOwnedMedicalDocument,
@@ -70,7 +69,7 @@ export function useImportedMedicalDocumentCatalog({
     setState({ status: 'loading' });
     setRevision(value => value + 1);
   }, [retire]);
-  const { canAct, ownsData } = useRetainedRouteDataAccess(
+  const { actionVersion, canAct, ownsData } = useRetainedRouteDataAccess(
     active === true,
     ownership,
     invalidate,
@@ -79,16 +78,17 @@ export function useImportedMedicalDocumentCatalog({
     undefined,
     true,
   );
+  const lastActionVersion = useRef(actionVersion.current);
+  if (lastActionVersion.current !== actionVersion.current) {
+    // Foreground exit or route retirement advances actionVersion; abort any open prompt.
+    lastActionVersion.current = actionVersion.current;
+    abortConfirmation();
+  }
   useEffect(() => {
     mounted.current = true;
-    const subscription = subscribeToAppStateChanges(next => {
-      // Leaving foreground retires any unconfirmed delete prompt without clearing settled rows.
-      if (next !== 'active') abortConfirmation();
-    });
     return () => {
       mounted.current = false;
       abortConfirmation();
-      subscription.remove();
     };
   }, [abortConfirmation]);
   useEffect(() => subscribeRecentSourceSaved(invalidate), [invalidate]);

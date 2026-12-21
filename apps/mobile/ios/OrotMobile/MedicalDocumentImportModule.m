@@ -24,8 +24,8 @@ RCT_EXTERN_METHOD(restoreMedicalDocumentDeletion : (NSString *)sourceID resolver
     RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(commitMedicalDocumentDeletion : (NSString *)sourceID resolver : (
     RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)reject)
-RCT_EXTERN_METHOD(stageMedicalDocumentIncarnationDeletion : (NSString *)sourceID
-                      expectedContentHash : (NSString *)expectedContentHash resolver : (
+RCT_EXTERN_METHOD(stageMedicalDocumentIncarnationDeletion : (NSString *)
+                      sourceID expectedContentHash : (NSString *)expectedContentHash resolver : (
                           RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)reject)
 RCT_EXTERN_METHOD(restoreMedicalDocumentIncarnationDeletion : (NSString *)receiptID resolver : (
     RCTPromiseResolveBlock)resolve rejecter : (RCTPromiseRejectBlock)reject)
