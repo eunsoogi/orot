@@ -12,6 +12,12 @@ enum AppleTranscriptProjectionTest {
         func matches(_ text: String, _ rows: [Data] = [raw], _ source: String = "recording") -> Bool {
             AppleTranscriptPageProjection.matches(prompt: text, rows: rows, source: source)
         }
+        func accepts(_ excerpt: String) -> Bool {
+            AppleTranscriptPageProjection.matches(prompt: prompt, rows: [raw], source: "recording",
+                                                  results: [["result": ["excerpts": [excerpt]]]])
+        }
+        precondition(accepts("page"))
+        precondition(!accepts("foreign"))
         precondition(matches(prompt))
         precondition(!matches(prompt, []))
         precondition(!matches(prompt, [raw], "other"))
@@ -21,6 +27,6 @@ enum AppleTranscriptProjectionTest {
         precondition(!matches(prompt.replacingOccurrences(of: #""revision":1"#, with: #""revision":2"#)))
         precondition(!matches(prompt.replacingOccurrences(of: #""id":"synthetic/r1""#,
                                                           with: #""id":"other/r1","id":"synthetic/r1""#)))
-        print("PASS: canonical Apple prompt projection and seven rejection cases")
+        print("PASS: canonical Apple prompt projection and same-page read and rejection cases")
     }
 }

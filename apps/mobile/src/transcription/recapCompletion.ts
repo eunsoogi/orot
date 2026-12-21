@@ -10,6 +10,9 @@ import type { SelectedAiResolution } from '../aiFeatures/integration/provider';
 import { EVIDENCE_WORKFLOW_BUDGET } from '../agent/evidenceWorkflowBudget';
 import { latestRecapTranscript } from './recapTranscriptSnapshot';
 import { transcriptRecapPort } from '../providers/transcriptRecap';
+import type { AiFeatureLocalData } from '../aiFeatures/integration/localData';
+import { openRecordingReviewData } from '../conversationTools/recordingReviewData';
+import { prepareRecordingReviewTools } from '../conversationTools/recordingReviewTools';
 
 export type RecapCompletionOutcome =
   RecapExtractionOutcome | { status: 'not_linked' | 'selection_required' };
@@ -23,6 +26,8 @@ export interface RecapCompletionPorts {
   loadCurrent: (sourceId: string) => Promise<RecapInput | null>;
   consent: ExecutionConsentPort;
   resolveSelected?: () => Promise<SelectedAiResolution>;
+  /** The local data the shared tools read. Defaults to the app's own. */
+  localData?: () => Promise<AiFeatureLocalData>;
   /** Downstream automatic saving owns its atomic freshness guard; this callback never requests content approval. */
   onOutcome: (
     outcome: RecapCompletionOutcome,
@@ -103,44 +108,71 @@ export function createRecapCompletion(ports: RecapCompletionPorts) {
         outcome = { status: 'unavailable', errorCode: 'provider_unavailable' };
       else {
         const port = transcriptRecapPort(selected.value);
+        const ready = selected.value;
+        const input = parsed.data;
+        const isCurrent = async (snapshot: RecapInput) => {
+          const current = RecapInputSchema.safeParse(
+            await ports.loadCurrent(sourceId),
+          );
+          return (
+            current.success &&
+            JSON.stringify(snapshot) === JSON.stringify(current.data)
+          );
+        };
+        const scope = {
+          sourceKinds: ['personal_record' as const],
+          sourceIds: [sourceId],
+        };
+        // The shared builder decides the tools, as for every AI feature
+        // (#3937). Only this recording's transcript can be read; the recap
+        // runs without a prompt and offers no save.
+        const data = port.errorCode
+          ? undefined
+          : await observePreparation(
+              ports.localData ?? openRecordingReviewData,
+              signal,
+            );
         outcome = port.errorCode
           ? { status: 'unavailable', errorCode: port.errorCode }
-          : await extractTranscriptRecap({
-              ...port,
-              input: parsed.data,
-              consent: ports.consent,
-              signal,
-              execution: {
-                operationRunId: `recap:${sourceId}`,
-                providerId: selected.value.provider.id,
-                modelId: selected.value.modelId,
-                recipient: selected.value.recipient,
-                remoteProcessing: selected.value.remoteProcessing,
-                allowedScope: {
-                  sourceKinds: ['personal_record'],
-                  sourceIds: [sourceId],
+          : !data || data.cancelled || signal.aborted
+            ? { status: 'cancelled' }
+            : await extractTranscriptRecap({
+                ...port,
+                tools: prepareRecordingReviewTools({
+                  feature: 'recording-recap',
+                  toolCalling: port.provider.capabilities.toolCalling === true,
+                  onDevice: !ready.remoteProcessing,
+                  data: data.value,
+                  scope,
+                  recording: {
+                    sourceId,
+                    current: () => !signal.aborted,
+                    isCurrent: () => isCurrent(input),
+                  },
+                }).tools,
+                input,
+                consent: ports.consent,
+                signal,
+                execution: {
+                  operationRunId: `recap:${sourceId}`,
+                  providerId: ready.provider.id,
+                  modelId: ready.modelId,
+                  recipient: ready.recipient,
+                  remoteProcessing: ready.remoteProcessing,
+                  allowedScope: scope,
+                  // Chunking controls each extraction request, not the total transcript admitted.
+                  budget: EVIDENCE_WORKFLOW_BUDGET,
+                  consentScope: {
+                    purpose: 'visit_recap',
+                    dataCategories: [
+                      'selected_recording_transcript',
+                      'prepared_visit_questions',
+                    ],
+                    policyVersion: 'transcript-recap-v1',
+                  },
                 },
-                // Chunking controls each extraction request, not the total transcript admitted.
-                budget: EVIDENCE_WORKFLOW_BUDGET,
-                consentScope: {
-                  purpose: 'visit_recap',
-                  dataCategories: [
-                    'selected_recording_transcript',
-                    'prepared_visit_questions',
-                  ],
-                  policyVersion: 'transcript-recap-v1',
-                },
-              },
-              isCurrent: async snapshot => {
-                const current = RecapInputSchema.safeParse(
-                  await ports.loadCurrent(sourceId),
-                );
-                return (
-                  current.success &&
-                  JSON.stringify(snapshot) === JSON.stringify(current.data)
-                );
-              },
-            });
+                isCurrent,
+              });
       }
     }
     await ports.onOutcome(outcome, signal);

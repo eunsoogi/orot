@@ -11,6 +11,8 @@ public struct ChatGPTSelectedEncounterPage: Sendable {
     fileprivate let transcript: String
     fileprivate let citations: String
     fileprivate let schema: String
+    fileprivate let tools: [ChatGPTResponsesToolDefinition]
+    fileprivate let exchange: [ChatGPTResponsesMessage]
 
     public init(
         accountID: String,
@@ -20,6 +22,8 @@ public struct ChatGPTSelectedEncounterPage: Sendable {
         transcript: String,
         citations: String,
         schema: String,
+        tools: [ChatGPTResponsesToolDefinition] = [],
+        exchange: [ChatGPTResponsesMessage] = [],
     ) {
         self.accountID = accountID
         self.subject = subject
@@ -28,6 +32,8 @@ public struct ChatGPTSelectedEncounterPage: Sendable {
         self.transcript = transcript
         self.citations = citations
         self.schema = schema
+        self.tools = tools
+        self.exchange = exchange
     }
 }
 
@@ -41,7 +47,7 @@ public extension ChatGPTOAuthClient {
     ) async throws -> PreparedEncounterResponse {
         let page = try ProtectedEncounterTranscriptPage(
             wire: .init(instruction: selection.instruction, transcript: selection.transcript,
-                        citations: selection.citations, schema: selection.schema),
+                        citations: selection.citations, schema: selection.schema, tools: selection.tools, exchange: selection.exchange),
             accountID: selection.accountID, accountSubject: selection.subject, selectedModel: selection.model,
         )
         return try await prepareSuspendedEncounterPage(

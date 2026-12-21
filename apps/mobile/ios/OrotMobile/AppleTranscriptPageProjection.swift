@@ -24,12 +24,20 @@ enum AppleTranscriptPageProjection {
         }
     }
 
-    static func matches(prompt: String, rows: [Data], source: String) -> Bool {
+    static func matches(prompt: String, rows: [Data], source: String, results: [[String: Any]] = []) -> Bool {
         guard (1 ... 8).contains(rows.count) else { return false }
         let decoder = JSONDecoder()
         guard let segments = try? rows.map({ try decoder.decode(Segment.self, from: $0) }),
               segments.allSatisfy({ $0.recordingSourceId.utf8.elementsEqual(source.utf8) })
         else { return false }
+        for result in results {
+            guard let batch = result["result"] as? [String: [String]], batch.count == 1,
+                  let excerpts = batch["excerpts"], !excerpts.isEmpty,
+                  excerpts.allSatisfy({ excerpt in
+                      !excerpt.isEmpty && segments.contains { $0.text.utf8.firstRange(of: excerpt.utf8) != nil }
+                  })
+            else { return false }
+        }
         let head = "user: {\"request\":\"Extract reviewable medication and follow-up plan candidates.\",\"segments\":["
         let citations = "user: Allowed citation references (return citations as their evidenceId strings; do not invent IDs):\n"
         let transcript = segments.map(\.wire).joined(separator: ",")

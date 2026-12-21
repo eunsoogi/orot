@@ -21,7 +21,7 @@ export const applePrivateCloudComputeProvider =
     'private-cloud-compute',
   );
 
-/** The selected Apple identity remains unchanged while Recap uses a text-only transformation. */
+/** The selected Apple identity remains unchanged while Recap uses shared reads. */
 export function appleRecapProvider() {
   return recapTransformation(appleFoundationModelsProvider);
 }
