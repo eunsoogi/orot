@@ -5,7 +5,7 @@ import { hashCurrentInputs } from './ios-cache-inputs.mjs';
 import { IOS_COMPILE_WORKFLOW, loadCompileInputs } from './ios-compile-inputs.mjs';
 
 export const COMPILE_CACHE_SCHEMA_VERSION = 1;
-export const DEFAULT_COMPILE_CACHE_MODE = 'xcode-cas';
+export const DEFAULT_COMPILE_CACHE_MODE = 'dep-products';
 
 const DISABLED_VALUES = new Set(['off', 'false', '0', 'disabled', 'none', 'clean']);
 const ENABLED_MODES = new Set(['xcode-cas', 'dep-products']);
