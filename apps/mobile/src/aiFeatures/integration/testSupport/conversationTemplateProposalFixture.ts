@@ -79,14 +79,21 @@ export function fixture(response: LanguageModelResponse, allowed = true) {
   };
 }
 
-export function choice(args: Record<string, string>): LanguageModelResponse {
+export function choice(args: Record<string, unknown>): LanguageModelResponse {
+  const normalized =
+    'urgency' in args ? args : { ...args, urgency: 'not-urgent' };
+  const clean: Record<string, string | number | boolean | null> = {};
+  for (const [key, value] of Object.entries(normalized)) {
+    if (value !== undefined)
+      clean[key] = value as string | number | boolean | null;
+  }
   return {
     text: 'This text is never displayed or accepted.',
     toolCalls: [
       {
         id: 'test-call',
         name: 'propose_conversation_template',
-        arguments: args,
+        arguments: clean,
       },
     ],
     finishReason: 'tool_calls',

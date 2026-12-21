@@ -32,7 +32,10 @@ type Adapter = (typeof conversationTemplateAdapters)[number];
 export function stockConversationTemplateTransport(
   adapter: Adapter,
   /** The router double sees the user text and the router's system guidance. */
-  intent: (prompt: string, guidance: string) => string,
+  intent: (
+    prompt: string,
+    guidance: string,
+  ) => string | { intent: string; urgency?: 'urgent' | 'not-urgent' },
   workflow: (
     request: Pick<LanguageModelRequest, 'messages' | 'responseFormat'> & {
       tools?: readonly { name: string }[];
@@ -46,12 +49,17 @@ export function stockConversationTemplateTransport(
   const proposals: string[] = [];
   const suggest = (prompt: string, guidance: unknown) => {
     proposals.push(prompt);
+    const chosen = intent(prompt, typeof guidance === 'string' ? guidance : '');
+    const args: Record<string, string> =
+      typeof chosen === 'string'
+        ? { intent: chosen, urgency: 'not-urgent' }
+        : chosen.urgency !== undefined
+          ? { intent: chosen.intent, urgency: chosen.urgency }
+          : { intent: chosen.intent };
     return {
       id: 'synthetic-template-choice',
       name: 'propose_conversation_template',
-      arguments: {
-        intent: intent(prompt, typeof guidance === 'string' ? guidance : ''),
-      },
+      arguments: args,
     };
   };
   const account = {

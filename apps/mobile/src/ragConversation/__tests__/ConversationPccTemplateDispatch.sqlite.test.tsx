@@ -56,6 +56,7 @@ test.each(['owned', 'ordinary', 'denied'] as const)(
             name: 'propose_conversation_template',
             arguments: {
               intent: mode === 'ordinary' ? 'ordinary' : 'visit-questions',
+              urgency: 'not-urgent',
             },
           },
         ],

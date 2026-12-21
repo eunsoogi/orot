@@ -17,10 +17,10 @@ import {
   urgentObfuscatedRequests,
   urgentReportQuestionRequests,
   urgentVariantRequests,
-  urgentPastContextRequests,
   urgentRecordWordingRequests,
 } from '../testSupport/urgentTemplateRequests';
 import {
+  deferredContextRequests,
   nonUrgentRequests,
   urgentFloorRequests,
 } from '../testSupport/urgentTemplateKindRequests';
@@ -137,22 +137,21 @@ test.each([
   );
 });
 
-/** Recognized urgent wording is blocked before any router call, even with a
- * router that would force a template and with past or record wording. */
+/** Layer-1 urgent wording stops before model selection, router execution, or
+ * consent prompts (0 calls), even when a stubbed router would choose a
+ * non-urgent template. */
 test.each([
   '지금 가슴 통증이 심해요. 진료 질문도 만들어 줘',
   ...urgentCurrentRequests,
   ...urgentRecordWordingRequests,
-  ...urgentPastContextRequests,
   ...urgentMissedRequests,
   ...urgentVariantRequests,
   ...urgentObfuscatedRequests,
   ...urgentReportQuestionRequests,
   ...urgentCallRequests,
   ...urgentFloorRequests,
-  '지난달 가슴 통증 기록이 언제였지?',
-])('never routes urgent wording: %s', async request => {
-  const f = fixture(choice({ intent: 'possibilities' }));
+])('Layer 1 blocks before router selection: %s', async request => {
+  const f = fixture(choice({ intent: 'possibilities', urgency: 'not-urgent' }));
   await expect(
     proposeConversationTemplate({ ...f.input, question: request }),
   ).resolves.toBeUndefined();
@@ -161,13 +160,14 @@ test.each([
   expect(f.authorization).not.toHaveBeenCalled();
 });
 
-/** Everyday common words with no symptom predicate (피 검사, 감기약 다
- * 먹었어) are not urgent wording; the request reaches
- * the router once with the exact user text. */
-test.each([...nonUrgentRequests])(
-  'routes non-urgent wording through the model: %s',
+/** Plain non-urgent wording and Layer-1 deferred context requests reach Layer 2
+ * once with the exact user text. */
+test.each([...nonUrgentRequests, ...deferredContextRequests])(
+  'routes non-urgent or deferred context through Layer 2: %s',
   async request => {
-    const f = fixture(choice({ intent: 'possibilities' }));
+    const f = fixture(
+      choice({ intent: 'possibilities', urgency: 'not-urgent' }),
+    );
     await expect(
       proposeConversationTemplate({ ...f.input, question: request }),
     ).resolves.toEqual({ intent: 'possibilities', spent: true });

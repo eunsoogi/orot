@@ -21,7 +21,7 @@ async function route(choice: string, priorTemplate?: 'visit-questions') {
         {
           id: 'synthetic-choice',
           name: 'propose_conversation_template',
-          arguments: { intent: choice },
+          arguments: { intent: choice, urgency: 'not-urgent' },
         },
       ],
     });

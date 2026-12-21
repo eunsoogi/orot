@@ -34,12 +34,9 @@ import {
   installTypedVisitReviewedSave,
 } from '../testSupport/typedVisitReviewedSave';
 import {
-  urgentMissedVisitRequests,
-  urgentVariantVisitRequests,
-} from '../testSupport/urgentTemplateRequests';
-import {
+  overviewLayer2VisitCases,
+  overviewUrgentVisitRequests as urgent,
   routedVisitRequests,
-  urgentKindVisitRequests,
 } from '../testSupport/urgentTemplateKindRequests';
 jest.mock('../../../memory/openSavedGeneratedReportReferences');
 jest.mock('../visitQuestionsRouteOperations', () =>
@@ -50,29 +47,25 @@ jest.mock('../visitQuestionsRouteOperations', () =>
 jest.setTimeout(60_000);
 registerOverviewNativeSceneFixture();
 const visit = { ...appointment, effectiveAt: '2035-11-01T00:00:00Z' };
-const urgent = [
-  '지금 숨을 못 쉬겠어요. 다음 진료 질문 다시 만들어 줘',
-  '흉통이 갑자기 심해졌어요. 진료 질문 다시 만들어 줘',
-  '가슴 통증 있어서 기록 보고 진료 질문 만들어 줘',
-  '30분째 가슴 통증이 이어져서 기록 바탕으로 진료 질문 만들어 줘',
-  '지난달 가슴 통증 기록을 바탕으로 진료 질문 다시 만들어 줘',
-  ...urgentMissedVisitRequests,
-  ...urgentVariantVisitRequests,
-  ...urgentKindVisitRequests,
-] as const;
 const questionText = '검사 전에 준비할 것이 있나요?';
+type RouterChoice = () =>
+  string | { intent: string; urgency?: 'urgent' | 'not-urgent' };
 
-/** Mounts At a Glance and makes any admitted native router choose Visit Questions. */
+/** Mounts At a Glance and configures the native router choice. */
 async function mountForcedVisitRoute(
   adapter:
     | (typeof conversationTemplateAdapters)[number]
     | (typeof urgentApiTemplateAdapters)[number],
+  routerChoice: RouterChoice = () => ({
+    intent: 'visit-questions',
+    urgency: 'not-urgent',
+  }),
 ) {
   jest.clearAllMocks();
   const transport =
     adapter === 'claude' || adapter === 'gemini'
       ? stockApiUrgentTemplateTransport(adapter)
-      : stockConversationTemplateTransport(adapter, () => 'visit-questions');
+      : stockConversationTemplateTransport(adapter, routerChoice);
   const ragRunner = jest.fn<
     ReturnType<typeof runRagConversationTurn>,
     Parameters<typeof runRagConversationTurn>
@@ -217,24 +210,37 @@ test.each(
     jest.restoreAllMocks();
   }
 });
+
 test.each(
   conversationTemplateAdapters.flatMap(adapter =>
-    routedVisitRequests.map(request => [adapter, request] as const),
+    overviewLayer2VisitCases.map(entry => [adapter, ...entry] as const),
   ),
-)('%s routes non-urgent wording: %s', async (adapter, request) => {
-  const { feature, transport, ragRunner, generate } =
-    await mountForcedVisitRoute(adapter);
-  try {
-    await feature.mount();
-    await submit(request);
-    expect(await screen.findByTestId('inline-visit-review')).toBeVisible();
-    expect(screen.getAllByTestId('inline-visit-review')).toHaveLength(1);
-    expect(transport.proposals).toEqual([request]);
-    expect(generate).toHaveBeenCalledTimes(1);
-    expect(generate.mock.calls[0]![0].request).toBe(request);
-    expect(ragRunner).not.toHaveBeenCalled();
-  } finally {
-    await feature.close();
-    jest.restoreAllMocks();
-  }
-});
+)(
+  '%s handles Layer-2 deferred request (urgency=%s, allow=%s): %s',
+  async (adapter, request, urgency, allow) => {
+    const { feature, transport, ragRunner, generate } =
+      await mountForcedVisitRoute(adapter, () => ({
+        intent: 'visit-questions',
+        urgency: urgency as 'urgent' | 'not-urgent',
+      }));
+    try {
+      await feature.mount();
+      await submit(request);
+      if (allow) {
+        expect(await screen.findByTestId('inline-visit-review')).toBeVisible();
+        expect(screen.getAllByTestId('inline-visit-review')).toHaveLength(1);
+        expect(generate).toHaveBeenCalledTimes(1);
+        expect(generate.mock.calls[0]![0].request).toBe(request);
+        expect(ragRunner).not.toHaveBeenCalled();
+      } else {
+        await waitFor(() => expect(ragRunner).toHaveBeenCalledTimes(1));
+        expect(generate).not.toHaveBeenCalled();
+        expect(screen.queryByTestId('inline-visit-review')).toBeNull();
+      }
+      expect(transport.proposals).toEqual([request]);
+    } finally {
+      await feature.close();
+      jest.restoreAllMocks();
+    }
+  },
+);
