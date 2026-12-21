@@ -21,6 +21,7 @@ import {
 } from '../storage/secureDatabase';
 import { forgetDerivedDatabaseKeys } from '../storage/derivedDatabaseKeys';
 import { suspendScreenReads } from '../storage/committedScreenRead';
+import { withStoredRecordsSeenDateRemoved } from '../storage/storedRecordsSeenDate';
 import { notifyLocalDataCleared } from '../storage/localDataClearEvents';
 
 export type AllLocalDataDeletionResult = Awaited<
@@ -42,12 +43,15 @@ export interface AllLocalDataDeletionDependencies {
 }
 
 /** Clears local data while reversible media staging preserves originals on failure.
- * The screen reader is closed first and stays closed until the clear settles. */
+ * The last-seen date is removed first, so none survives a completed clear. The
+ * screen reader is then closed and stays closed until the clear settles. */
 export function removeAllLocalDataWithMemory(
   memory: AgentMemoryService,
   dependencies: AllLocalDataDeletionDependencies = {},
 ): Promise<AllLocalDataDeletionResult> {
-  return suspendScreenReads(() => removeAllLocalData(memory, dependencies));
+  return withStoredRecordsSeenDateRemoved(() =>
+    suspendScreenReads(() => removeAllLocalData(memory, dependencies)),
+  );
 }
 
 async function removeAllLocalData(

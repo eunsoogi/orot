@@ -12,6 +12,7 @@ import {
   StoredDataRestoreError,
   type StoredDataRestore,
 } from './storedDataRestore';
+import { useStoredRecordsSeenLine } from './useStoredRecordsSeenLine';
 import { storedDataRecoveryStyles as styles } from './storedDataRecoveryStyles';
 
 /** Apple's guide to restoring an iPhone from an iCloud backup. */
@@ -34,13 +35,14 @@ const copy: Record<StoredDataRecovery, SectionCopy> = {
   },
 };
 
-function Section({ title, body }: SectionCopy) {
+function Section({ title, body, note }: SectionCopy & { note?: string }) {
   return (
     <View style={styles.section}>
       <AppText accessibilityRole="header" style={styles.heading}>
         {t(title)}
       </AppText>
       <AppText style={styles.body}>{t(body)}</AppText>
+      {note ? <AppText style={styles.body}>{note}</AppText> : null}
     </View>
   );
 }
@@ -62,6 +64,7 @@ export function StartupStoredDataRecoveryScreen({
   /** An in-app restore offered first, when one is available. */
   restore?: StoredDataRestore;
 }) {
+  const lastSeen = useStoredRecordsSeenLine();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const canStartFresh = reason === 'file-missing' && onStartFresh;
@@ -191,6 +194,7 @@ export function StartupStoredDataRecoveryScreen({
         <Section
           title="storageRecovery.check.title"
           body="storageRecovery.check.body"
+          note={lastSeen}
         />
         <Section
           title="storageRecovery.restore.title"

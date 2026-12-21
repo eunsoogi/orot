@@ -12,6 +12,7 @@ import { bindCatalogRowOwner } from './catalogRowOwner';
 import { bindRecentAgentMemoryTap } from './recentMemoryTap';
 import { bindRecentSummaryTap } from './recentSummaryTap';
 import { createOwnedRecentPageContinuation } from '../storage/ownedRecentPageContinuation';
+import { observeStoredRecordsRead } from '../storage/storedRecordsSeenDate';
 
 type Position = { readonly key: string; readonly clock: string };
 type Row = { readonly key: string; readonly createdAt: string };
@@ -135,6 +136,7 @@ export async function readProtectedRecentMaterialPage(
   // The probe asks no writer-settlement admission: a concurrent writer can
   // neither refuse nor delay this page. Only a lost owner refuses entry.
   const probe = enter();
+  const noteRead = observeStoredRecordsRead();
   const witness = { ...probe.witness, dispose: probe.close };
   const width = 20;
   type Step =
@@ -200,6 +202,7 @@ export async function readProtectedRecentMaterialPage(
           bindRecentSummaryTap(row, lease);
           bindRecentAgentMemoryTap(row, lease);
         }
+        noteRead(rows.length > 0);
         return {
           kind: 'complete',
           witness,
