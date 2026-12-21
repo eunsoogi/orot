@@ -141,6 +141,14 @@ test.each([
       if (revoke) {
         expect(current).toBe(false);
         expect(raw.rows).toHaveLength(0);
+        if (!isPhoto) {
+          const reqs = await db.database.execute(
+            'SELECT status, interruption_reason FROM conversation_requests',
+          );
+          expect(reqs.rows).toEqual([
+            { status: 'interrupted', interruption_reason: 'user-stopped' },
+          ]);
+        }
         return;
       }
       expect(raw.rows).toHaveLength(1);

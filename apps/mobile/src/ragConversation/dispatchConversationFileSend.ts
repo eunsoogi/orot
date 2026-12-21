@@ -159,21 +159,29 @@ export async function dispatchConversationFileSend(input: {
           authorization.current() &&
           grant.current() &&
           reply.mediaConsentCurrent?.() === true;
+        const abortSave = () => {
+          if (!storeSignal?.aborted) store.cancel(id);
+          return { status: 'unavailable' as const };
+        };
         outcome = { status: 'cancelled' };
-        if (!mediaCurrent()) return { status: 'unavailable' as const };
-        await observer.onRetentionCandidate(
-          {
-            question,
-            answer: reply.text,
-            providerId: authorization.selected.provider.id,
-            modelId: authorization.selected.modelId,
-            sources: reply.mediaSources,
-            citations: reply.mediaSources.map(source => source.reference),
-            mediaCurrent,
-          },
-          storeSignal ?? signal,
-        );
-        if (!mediaCurrent()) return { status: 'unavailable' as const };
+        if (!mediaCurrent()) return abortSave();
+        try {
+          await observer.onRetentionCandidate(
+            {
+              question,
+              answer: reply.text,
+              providerId: authorization.selected.provider.id,
+              modelId: authorization.selected.modelId,
+              sources: reply.mediaSources,
+              citations: reply.mediaSources.map(source => source.reference),
+              mediaCurrent,
+            },
+            storeSignal ?? signal,
+          );
+        } catch {
+          return abortSave();
+        }
+        if (!mediaCurrent()) return abortSave();
         outcome = reply;
       }
       answered = true;

@@ -267,13 +267,21 @@ the original cannot be sent again during the tool calls.
   declined. Model arguments cannot set the read scope.
 - Cancelling, revoking the Settings grant or changing the model ends the turn
   without an answer. Sources from tool results are shown as in a typed turn.
+- For new photo replies with verified tool citations, only the verified source
+  references are stored bound to the reply in protected
+  `conversation_direct_photo_replies.tool_sources`. No raw text, excerpts, extra
+  image copies or automatic re-requests are stored. On restart the same
+  citations display and revalidate on open; deleted or changed sources do not
+  open, and previously stored photo replies are not retroactively populated.
 
 A port without `toolTurns` counts as unable to call tools for that port only.
 Its request stays the plain request, and the turn is not sent to another
-model or provider. None of the shipped photo or file ports has `toolTurns`.
+model or provider. Zero shipped remote photo or file ports have `toolTurns`.
 Each sends the original inline, and the vendor API keeps no turn that can be
 continued without it. Continuing after a tool call would need the original
-again, which the one-transfer grant does not cover.
+again, which the one-transfer grant does not cover. There is no resending,
+vendor upload, separate cache or server-side storage. Apple Intelligence local
+files are handled separately (#4186).
 
 | Port                            | Wire                                                 | Why it has no tool turns                                                                                                                                                                  |
 | ------------------------------- | ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
