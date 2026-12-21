@@ -94,10 +94,6 @@ test('maintained native tests select each cohort that owns their assertions', ()
     ],
     ['apps/mobile/ios/OrotUITests/PagedHealthRecordsUITests.swift', ['navigation-routes']],
     [
-      'apps/mobile/ios/OrotUITests/ForegroundResponsivenessUITests.swift',
-      ['navigation-responsiveness'],
-    ],
-    [
       'apps/mobile/ios/OrotUITests/UnifiedImportUITests.swift',
       ['core-ui', 'health-observations', 'health-recovery', 'navigation-imports'],
     ],

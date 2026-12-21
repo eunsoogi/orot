@@ -8,6 +8,7 @@ const { readFileSync } = require('node:fs') as {
 const { resolve } = require('node:path') as {
   resolve(...parts: string[]): string;
 };
+declare const __dirname: string;
 const mobile = (path: string) =>
   readFileSync(resolve(__dirname, '../..', path), 'utf8');
 

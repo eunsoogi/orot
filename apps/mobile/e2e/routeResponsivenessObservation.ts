@@ -1,10 +1,12 @@
-import { NativeEventEmitter, type NativeModule } from 'react-native';
+import { NativeEventEmitter } from 'react-native';
 import { requireNativeModule } from '../src/native/requireNativeModule';
 import type { WriterStage } from './routeResponsivenessWriter';
 
-interface Observer extends NativeModule {
+interface Observer {
   arm(): void;
   recordWriter(sequence: number, stage: WriterStage): void;
+  addListener(eventName: string): void;
+  removeListeners(count: number): void;
 }
 
 /** Arm the native observer only for an explicit launch opt-in. Without it the
