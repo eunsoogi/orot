@@ -10,8 +10,8 @@ import { t } from '../../i18n';
 import { OverviewArtifactWidget } from './OverviewArtifactWidget';
 import { overviewArtifactCopy } from './overviewArtifactCopy';
 import { InlineVisitQuestionCard } from '../../nextVisitQuestions/InlineVisitQuestionCard';
-import { overviewQuestionBulletWidth } from '../../nextVisitQuestions/OverviewQuestionBullet';
 import { createInlineVisitReview } from '../../nextVisitQuestions/inlineVisitReview';
+import { appRadii } from '../../layout/appRadii';
 import {
   questions,
   theme,
@@ -105,19 +105,21 @@ test('the existing inline Visit editor selects, edits and saves without invoking
   expect(within(body).queryAllByRole('header')).toHaveLength(0);
   expect(within(body).getByTestId('inline-visit-review')).toBeVisible();
   expect(within(body).queryByTestId('question-number-0')).toBeNull();
+  expect(
+    within(body).queryByTestId('overview-visit-question-bullet', {
+      includeHiddenElements: true,
+    }),
+  ).toBeNull();
   expect(within(body).getByTestId('next-visit-question-0')).toHaveStyle({
-    paddingVertical: 0,
+    width: '100%',
+    padding: theme.tokens.spacing.lg,
+    borderRadius: theme.tokens.radii.card,
   });
   expect(within(body).getByTestId('visit-rationale-preview-0')).toHaveStyle({
-    marginStart:
-      theme.tokens.minTouchTarget +
-      overviewQuestionBulletWidth +
-      2 * theme.tokens.spacing.xs,
-    marginEnd: theme.tokens.spacing.sm,
-    marginBottom: theme.tokens.spacing.xs,
+    width: '100%',
   });
-  expect(within(body).getByTestId('visit-question-heading-0')).toHaveStyle({
-    gap: theme.tokens.spacing.xs,
+  expect(within(body).getByTestId('inline-visit-save')).toHaveStyle({
+    borderRadius: appRadii.full,
   });
   expect(within(body).getByTestId('next-visit-question-details-0')).toHaveStyle(
     {

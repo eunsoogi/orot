@@ -216,7 +216,7 @@ test.each([
         mode === 'empty no usable topic'
       ) {
         await visitCard.failedGeneration(hasSaved);
-        expect(screen.queryByDisplayValue(generatedText)).toBeNull();
+        expect(screen.queryByText(generatedText)).toBeNull();
         if (mode === 'empty no usable topic')
           expect(await storage.listCompletionIdentities()).toEqual([]);
       } else {
@@ -228,9 +228,7 @@ test.each([
           screen.queryByTestId('overview-saved-visit-questions'),
         ).toBeNull();
         if (mode === 'saved success')
-          expect(
-            screen.getByDisplayValue(f.question.questionText),
-          ).toBeVisible();
+          expect(screen.getByText(f.question.questionText)).toBeVisible();
       }
       expect(await f.records.list('visit_question')).toEqual(before);
     } finally {

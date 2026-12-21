@@ -211,7 +211,7 @@ test.each(['ready', 'assets-lost', 'unsupported'] as const)(
       await act(async () => main.open());
       if (outcome === 'ready') {
         expect(await screen.findByTestId('inline-visit-review')).toBeTruthy();
-        expect(screen.getByDisplayValue(question)).toBeTruthy();
+        expect(screen.getByText(question)).toBeTruthy();
         expect(searchEvidence).toHaveBeenCalledTimes(1);
       } else {
         const key =
