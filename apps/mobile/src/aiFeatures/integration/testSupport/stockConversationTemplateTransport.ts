@@ -50,7 +50,7 @@ export function stockConversationTemplateTransport(
   const suggest = (prompt: string, guidance: unknown) => {
     proposals.push(prompt);
     const chosen = intent(prompt, typeof guidance === 'string' ? guidance : '');
-    const args =
+    const args: Record<string, string> =
       typeof chosen === 'string'
         ? { intent: chosen }
         : chosen.urgency !== undefined
