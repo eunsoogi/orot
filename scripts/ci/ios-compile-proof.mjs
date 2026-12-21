@@ -146,7 +146,8 @@ export async function verifyCompile(run, commit, read, now) {
   return cur.id === run.id && cur.run_attempt === run.run_attempt && trustedRun(cur, commit, now);
 }
 
-// Walk contiguous same-fingerprint ancestors; skip pending/absent runs and stop on any failure.
+// Walk contiguous same-fingerprint ancestors from newest to oldest; skip pending/absent runs and
+// stop at a failure boundary so newer successes can still be verified without looking past it.
 export async function matchHistory(ancestors, runs, key, read, start, opts = {}) {
   const { compute = fingerprint, currentRunId = null, maxProbes = 5 } = opts;
   const trusted = runs.filter(
@@ -163,7 +164,10 @@ export async function matchHistory(ancestors, runs, key, read, start, opts = {})
         b.id - a.id,
     );
     if (!bySha.length || bySha[0].status !== 'completed') continue;
-    if (bySha[0].conclusion !== 'success') return miss('prior-compile-not-successful');
+    if (bySha[0].conclusion !== 'success') {
+      if (!candidates.length) return miss('prior-compile-not-successful');
+      break;
+    }
     if (trustedRun(bySha[0], commit, start)) candidates.push({ commit, run: bySha[0] });
   }
   if (!candidates.length) return miss('no-matching-ancestor-compile');
