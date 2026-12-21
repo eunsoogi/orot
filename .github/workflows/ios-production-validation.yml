@@ -18,6 +18,8 @@ jobs:
     name: Production defaults
     runs-on: xcode-27
     timeout-minutes: 20
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { persist-credentials: false }
@@ -49,6 +51,9 @@ jobs:
     needs: defaults
     runs-on: xcode-27
     timeout-minutes: 20
+    permissions:
+      actions: write
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with: { persist-credentials: false }
@@ -59,6 +64,8 @@ jobs:
           name: ios-production-defaults-${{ github.run_id }}-${{ github.run_attempt }}
           path: artifacts/production-defaults
       - uses: ./.github/actions/ios-production-validation
+        with:
+          github_token: ${{ github.token }}
       - name: Preserve the production receipt independently of test results
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a

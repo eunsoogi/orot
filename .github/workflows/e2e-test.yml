@@ -120,6 +120,7 @@ jobs:
   production_validation:
     name: Build
     needs: plan
+    permissions: { actions: write, contents: read }
     uses: ./.github/workflows/ios-production-validation.yml
   oauth_products:
     name: Build
