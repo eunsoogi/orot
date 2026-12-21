@@ -59,10 +59,8 @@ test('PillTextInput and A2UI inputs inherit semantic placeholder contrast', asyn
       <ConversationA2UIComposedChoice
         control={{
           kind: 'choice',
-          id: 'c1',
           label: '증상 선택',
           multiple: false,
-          chips: false,
           filterable: true,
           options: [{ label: '두통', value: 'headache' }],
         }}
@@ -71,7 +69,6 @@ test('PillTextInput and A2UI inputs inherit semantic placeholder contrast', asyn
       <ConversationA2UIComposedControl
         control={{
           kind: 'text',
-          id: 't1',
           label: '메모',
           placeholder: '세부 내용 입력',
           multiline: true,
