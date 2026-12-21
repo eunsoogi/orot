@@ -20,6 +20,7 @@ import {
 } from './medicalDocumentLifecycle';
 import {
   createMedicalDocumentFileDeletion,
+  type MedicalDocumentDeletionNativeModule,
   type MedicalDocumentFileDeletion,
 } from './medicalDocumentFileDeletionBridge';
 export type { MedicalDocumentFileDeletion };
@@ -40,7 +41,7 @@ export interface StagedMedicalDocument {
   readonly previewData?: string;
 }
 
-interface MedicalDocumentNativeModule {
+interface MedicalDocumentNativeModule extends MedicalDocumentDeletionNativeModule {
   readonly pickConversationImage?: () => Promise<unknown>;
   pickMedicalDocument(): Promise<StagedMedicalDocument | null>;
   pickMedicalDocumentPhoto(): Promise<StagedMedicalDocument | null>;
@@ -49,21 +50,6 @@ interface MedicalDocumentNativeModule {
     expectedContentHash: string | null,
   ): Promise<StoredMedicalDocumentPhoto>;
   discardMedicalDocument(sourceId: string): Promise<void>;
-  ensureMedicalDocumentOriginal(
-    retainedSourceId: string,
-    stagedSourceId: string,
-    expectedContentHash: string,
-  ): Promise<void>;
-  reconcileMedicalDocumentFiles(sourceIds: string[]): Promise<void>;
-  stageMedicalDocumentDeletion(sourceId: string): Promise<void>;
-  restoreMedicalDocumentDeletion(sourceId: string): Promise<void>;
-  commitMedicalDocumentDeletion(sourceId: string): Promise<void>;
-  stageMedicalDocumentIncarnationDeletion(
-    sourceId: string,
-    expectedContentHash: string,
-  ): Promise<string>;
-  restoreMedicalDocumentIncarnationDeletion(receiptId: string): Promise<void>;
-  commitMedicalDocumentIncarnationDeletion(receiptId: string): Promise<void>;
 }
 
 let fileOperationTail: Promise<void> = Promise.resolve();

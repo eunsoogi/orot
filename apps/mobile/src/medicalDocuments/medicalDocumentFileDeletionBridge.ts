@@ -34,7 +34,7 @@ export interface MedicalDocumentFileDeletion {
   discard(sourceId: string): Promise<void>;
 }
 
-interface DeletionNativeOperations {
+export interface MedicalDocumentDeletionNativeModule {
   reconcileMedicalDocumentFiles(sourceIds: string[]): Promise<void>;
   stageMedicalDocumentDeletion(sourceId: string): Promise<void>;
   restoreMedicalDocumentDeletion(sourceId: string): Promise<void>;
@@ -59,7 +59,7 @@ export function createMedicalDocumentFileDeletion({
   discard,
 }: {
   callNative: <T>(
-    operation: (module: DeletionNativeOperations) => Promise<T>,
+    operation: (module: MedicalDocumentDeletionNativeModule) => Promise<T>,
   ) => Promise<T>;
   serialize: <T>(operation: () => Promise<T>) => Promise<T>;
   discard: (sourceId: string) => Promise<void>;
