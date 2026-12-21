@@ -9,6 +9,7 @@ import {
 } from '../../navigation/navigationGeometry';
 import { onboardingColumnPlacement } from '../useOnboardingColumn';
 import { RecordSyncOnboardingScreen } from '../RecordSyncOnboardingScreen';
+import { mockOnboardingPort } from '../testSupport/onboardingPortMock';
 import { WelcomeOnboardingScreen } from '../WelcomeOnboardingScreen';
 
 jest.mock('../../assistantAppearance/appearanceStore', () => ({
@@ -139,7 +140,7 @@ const steps: readonly (readonly [string, string, () => ReactNode])[] = [
     'onboarding-sync-scroll',
     () => (
       <RecordSyncOnboardingScreen
-        port={{ configure: jest.fn(), writeMark: jest.fn() }}
+        port={mockOnboardingPort}
         features={['bloodPressure', 'sleep']}
         initialSelection={['bloodPressure']}
         step={3}
