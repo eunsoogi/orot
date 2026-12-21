@@ -1,47 +1,22 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import * as proof from '../ios-compile-proof.mjs';
-
-const commit = 'a'.repeat(40);
-const now = Date.now();
-const repo = { full_name: 'eunsoogi/orot', fork: false };
-const ok = { status: 'completed', conclusion: 'success' };
-const iso = (ms) => new Date(now + ms).toISOString();
-const steps = ['Compile the app target without signing', 'Verified ' + proof.TOOLCHAIN_ID].map(
-  (name) => ({ ...ok, name }),
-);
-const baseMeta = { run_id: 12, run_attempt: 1, head_sha: commit };
-const makeRun = (o = {}) => ({
-  ...ok,
-  id: 12,
-  run_number: 12,
-  run_attempt: 1,
-  workflow_id: 454396073,
-  path: '.github/workflows/ios-compile.yml',
-  head_sha: commit,
-  head_branch: 'main',
-  event: 'push',
-  created_at: iso(-600000),
-  run_started_at: iso(-600000),
-  updated_at: iso(-10000),
-  repository: repo,
-  head_repository: repo,
-  ...o,
-});
-const buildJob = (o = {}) => ({
-  ...ok,
-  ...baseMeta,
-  name: 'Compile OrotMobile for iOS',
-  runner_id: 3,
-  labels: ['xcode-27'],
+import {
+  buildJob,
+  commit,
+  createRepo,
+  gateJob,
+  iso,
+  makeHistoryRead,
+  makeRun,
+  miss,
+  now,
+  repo,
+  sameKey,
   steps,
-  ...o,
-});
-const gateJob = (o = {}) => ({ ...ok, ...baseMeta, name: 'iOS app compile', ...o });
+} from './ios-compile-proof-fixtures.mjs';
+
 const check = (source = {}, build = {}, current = {}, gate = {}, extra = {}) => {
   const run = makeRun(source);
   const jobs = extra.jobs ?? [buildJob(build), gateJob(gate)];
@@ -127,53 +102,12 @@ test('manual runs, releases, reruns, disabled flags, forced pushes and missing t
     [{ IOS_COMPILE_REUSE: 'wrong-pin' }, 'toolchain-pin-mismatch'],
     [{ GITHUB_TOKEN: '' }, 'missing-token'],
   ])
-    assert.deepEqual(await proof.findCompile({ ...base, ...env }, payload), {
-      reuse: false,
-      reason,
-    });
-  assert.deepEqual(await proof.findCompile(base, { ...payload, forced: true }), {
-    reuse: false,
-    reason: 'invalid-push-payload',
-  });
+    assert.deepEqual(await proof.findCompile({ ...base, ...env }, payload), miss(reason));
+  assert.deepEqual(
+    await proof.findCompile(base, { ...payload, forced: true }),
+    miss('invalid-push-payload'),
+  );
 });
-
-function createRepo(t) {
-  const root = mkdtempSync(join(tmpdir(), 'ios-proof-repo-'));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
-  const git = (...a) => execFileSync('git', ['-C', root, ...a], { encoding: 'utf8' }).trim();
-  const put = (files) => {
-    for (const [p, text] of Object.entries(files)) {
-      mkdirSync(dirname(join(root, p)), { recursive: true });
-      writeFileSync(join(root, p), text);
-    }
-    git('add', '.');
-    git('commit', '-qm', 'update');
-    return git('rev-parse', 'HEAD');
-  };
-  git('init', '-q');
-  git('config', 'user.email', 'ci@example.com');
-  git('config', 'user.name', 'CI');
-  const pbx =
-    'isa = XCLocalSwiftPackageReference;\nrelativePath = "../../../packages/provider-openai";\n' +
-    'inputPaths = (\n\t"$(SRCROOT)/../../../scripts/phase/run.sh",\n);\n';
-  const initial = put({
-    'apps/mobile/ios/OrotMobile.xcodeproj/project.pbxproj': pbx,
-    'apps/mobile/ios/Podfile.lock': 'PODS: []\n',
-    'apps/mobile/ios/OrotMobile/Preview.swift': 'func render() -> Int { 1 }\n',
-    'apps/mobile/package.json': JSON.stringify({ codegenConfig: { jsSrcsDir: 'src/calendar' } }),
-    'apps/mobile/src/calendar/NativeWidget.ts': 'export const spec = 1;\n',
-    'apps/mobile/src/ui/Screen.tsx': 'export const screen = 1;\n',
-    'packages/provider-openai/Sources/OpenAIProvider/Types.swift': 'struct S {}\n',
-    'scripts/phase/run.sh': 'exec node "$root/scripts/phase/entry.mjs"\n',
-    'scripts/phase/entry.mjs': "import { x } from '../../apps/mobile/src/shared/dep.ts';\n",
-    'apps/mobile/src/shared/dep.ts': 'export const x = 1;\n',
-    'pnpm-lock.yaml': 'lockfileVersion: 9.0\n',
-    'scripts/ci/compile-ios-app.sh': '#!/usr/bin/env bash\n',
-    '.github/workflows/ios-compile.yml': 'name: iOS Compile\n',
-    'docs/notes.md': 'initial\n',
-  });
-  return { root, put, initial };
-}
 
 test('fingerprint ignores non-native changes and invalidates on every native or model input', (t) => {
   const { root, put, initial } = createRepo(t);
@@ -200,7 +134,7 @@ test('fingerprint ignores non-native changes and invalidates on every native or 
     assert.notEqual(proof.fingerprint(put({ [p]: text }), { cwd: root }), baseKey, p);
 });
 
-test('history lookup handles long skip chains, out-of-order deliveries and failed ancestors', async () => {
+test('history lookup handles long skip chains and out-of-order deliveries', async () => {
   const shas = Array.from({ length: 13 }, (_, i) => i.toString(16).padStart(40, '0'));
   const realSha = shas[12];
   const realRun = makeRun({ id: 100, head_sha: realSha, updated_at: iso(-1000) });
@@ -209,38 +143,86 @@ test('history lookup handles long skip chains, out-of-order deliveries and faile
     .map((sha, i) =>
       makeRun({ id: 200 + i, head_sha: sha, run_started_at: iso(-30000), updated_at: iso(-10000) }),
     );
-  const queried = [];
-  const read = async (p) => {
-    queried.push(p);
-    const id = Number(p.split('/')[1]);
-    if (!p.includes('/jobs')) return id === 100 ? realRun : skipped.find((r) => r.id === id);
-    const sha = id === 100 ? realSha : skipped.find((r) => r.id === id).head_sha;
-    const conclusion = id === 100 ? 'success' : 'skipped';
-    return {
-      jobs: [
-        buildJob({ run_id: id, head_sha: sha, conclusion }),
-        gateJob({ run_id: id, head_sha: sha }),
-      ],
-      total_count: 2,
-    };
-  };
-  const same = { compute: () => 'same' };
-  const hit = await proof.matchHistory(shas, [...skipped, realRun], 'same', read, now, same);
+  const { queried, read } = makeHistoryRead(
+    [...skipped, realRun],
+    new Set(skipped.map((r) => r.id)),
+  );
+  const hit = await proof.matchHistory(shas, [...skipped, realRun], 'same', read, now, sameKey);
   assert.equal(hit.reuse, true);
   assert.equal(hit.source, realSha);
   assert.equal(queried[0], 'runs/100/attempts/1/jobs?per_page=100');
   const tip = makeRun({ id: 999, head_sha: 'f'.repeat(40), updated_at: iso(0) });
-  assert.equal((await proof.matchHistory([realSha], [tip], 'same', read, now, same)).reuse, false);
-  const failed = makeRun({ id: 300, head_sha: shas[0], conclusion: 'cancelled' });
-  assert.deepEqual(await proof.matchHistory(shas, [failed, realRun], 'same', read, now, same), {
-    reuse: false,
-    reason: 'prior-compile-not-successful',
-  });
+  assert.equal(
+    (await proof.matchHistory([realSha], [tip], 'same', read, now, sameKey)).reuse,
+    false,
+  );
   const broken = async () => {
     throw new Error('unavailable');
   };
   await assert.rejects(
-    proof.matchHistory([realSha], [realRun], 'same', broken, now, same),
+    proof.matchHistory([realSha], [realRun], 'same', broken, now, sameKey),
     /unavailable/,
   );
+});
+
+test('history lookup reuses latest verified compile when an older ancestor failed', async () => {
+  const [newest, olderFailed] = ['1'.repeat(40), '2'.repeat(40)];
+  const runs = [
+    makeRun({ id: 401, head_sha: newest, updated_at: iso(-1000) }),
+    makeRun({ id: 402, head_sha: olderFailed, conclusion: 'cancelled', updated_at: iso(-5000) }),
+  ];
+  const { queried, read } = makeHistoryRead(runs);
+  const hit = await proof.matchHistory([newest, olderFailed], runs, 'same', read, now, sameKey);
+  assert.equal(hit.reuse, true);
+  assert.equal(hit.source, newest);
+  assert.equal(hit.runId, 401);
+  assert.ok(queried.every((p) => p.startsWith('runs/401')));
+});
+
+test('history lookup fails closed when the latest completed ancestor failed', async () => {
+  const [latestFailed, olderReal] = ['3'.repeat(40), '4'.repeat(40)];
+  const runs = [
+    makeRun({ id: 501, head_sha: latestFailed, conclusion: 'cancelled' }),
+    makeRun({ id: 502, head_sha: olderReal, updated_at: iso(-1000) }),
+  ];
+  const { queried, read } = makeHistoryRead(runs);
+  assert.deepEqual(
+    await proof.matchHistory([latestFailed, olderReal], runs, 'same', read, now, sameKey),
+    miss('prior-compile-not-successful'),
+  );
+  assert.equal(queried.length, 0);
+});
+
+test('history lookup stops at a failed ancestor and ignores older compiles beyond it', async () => {
+  const [newest, failed, oldest] = ['5'.repeat(40), '6'.repeat(40), '7'.repeat(40)];
+  const skippedRuns = [
+    makeRun({ id: 601, head_sha: newest, run_started_at: iso(-30000), updated_at: iso(-10000) }),
+    makeRun({ id: 602, head_sha: failed, conclusion: 'failure' }),
+    makeRun({ id: 603, head_sha: oldest, run_started_at: iso(-700000), updated_at: iso(-1000) }),
+  ];
+  const skipRead = makeHistoryRead(skippedRuns, new Set([601]));
+  assert.deepEqual(
+    await proof.matchHistory(
+      [newest, failed, oldest],
+      skippedRuns,
+      'same',
+      skipRead.read,
+      now,
+      sameKey,
+    ),
+    miss('no-verified-real-compile'),
+  );
+  assert.deepEqual(skipRead.queried, ['runs/601/attempts/1/jobs?per_page=100']);
+  const realRead = makeHistoryRead(skippedRuns);
+  const hit = await proof.matchHistory(
+    [newest, failed, oldest],
+    skippedRuns,
+    'same',
+    realRead.read,
+    now,
+    sameKey,
+  );
+  assert.equal(hit.reuse, true);
+  assert.equal(hit.source, newest);
+  assert.ok(realRead.queried.every((p) => p.startsWith('runs/601')));
 });
