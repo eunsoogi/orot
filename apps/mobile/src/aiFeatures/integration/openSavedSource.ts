@@ -70,10 +70,7 @@ async function openSavedResearch(
   if (!discovery?.openSaved) return;
   const saved = await discovery.openSaved(source.id);
   if (signal.aborted) return unavailable;
-  if (!saved)
-    return (await discovery.readUnavailableMetadata?.(source.id))
-      ? { ...unavailable, reason: 'unverifiable_legacy_period' }
-      : { status: 'missing' };
+  if (!saved) return { status: 'missing' };
   const links: EvidenceReference[] = [];
   for (const input of saved.content.inputSources) {
     // Research that this result was built on brings its own links along, so

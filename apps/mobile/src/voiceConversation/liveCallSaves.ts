@@ -12,8 +12,8 @@ import { optionalVoiceRealtimeModule } from './voiceRealtimeModule';
 export type LiveCallSaves = Readonly<{
   /** Originals whose write has no receipt. Never write them again. */
   uncertain: Set<string>;
-  /** The most recent answer at a save request. Read it once for every save of
-   * the call, so the words around that save never become an answer. */
+  /** The most recent answer at a save request. Read it once for every save
+   * the user asks for, so the words around that save never become an answer. */
   answerAtRequest(): Promise<CallAnswerTarget>;
   /** End this observation together with the call's own subscription. */
   closeWith(detach: () => void): () => void;

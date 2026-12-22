@@ -9,7 +9,11 @@ import {
 import type { HealthContextWindow } from './types';
 import { validateHealthContextWindow } from './window';
 
-export const MAX_SELECTED_HEALTH_PATTERN_REFERENCES = 64;
+/** Up to this many, a result cites every record on its own. */
+export const MAX_INDIVIDUAL_HEALTH_PATTERN_REFERENCES = 64;
+/** Beyond it a result cites one source per day and record kind. Eight weeks,
+ * the longest period offered, need one for each side of 56 days. */
+export const MAX_SELECTED_HEALTH_PATTERN_REFERENCES = 2 * 56;
 
 /** Pre-aggregated, protected summary witness. Counts are app-only eligibility,
  * never copied from a model response or sent to a provider. */
@@ -81,11 +85,13 @@ function fitsSelectedHealthPatternReferences(
       ? item.comparablePairs
       : 2 * item.comparablePairs;
   const count = oneReferencePerSide ? minimum : item.selectedReferenceCount;
+  // `count` is every cited record. More of them than fit one by one are cited
+  // per day, which needs `minimum` sources, so many records never hide a plan.
   return (
     count !== undefined &&
     Number.isSafeInteger(count) &&
     count >= minimum &&
-    count <= MAX_SELECTED_HEALTH_PATTERN_REFERENCES
+    minimum <= MAX_SELECTED_HEALTH_PATTERN_REFERENCES
   );
 }
 

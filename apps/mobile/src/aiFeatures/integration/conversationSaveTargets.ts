@@ -1,13 +1,10 @@
-import { isOnDeviceAppDataSelection } from '../../agent/execution/appDataModelAllowlist';
 import { currentStatementReminder } from '../../manualHistory/conversationHistoryIntent';
+import { isUsersOwnRequest } from '../../conversationTools/conversationToolContext';
 import type { CapturedVisitQuestionsLinkAdmission } from '../../storage/visitQuestionsLinkBookmark';
 import type { RagConversationObserver } from '../../ragConversation/service';
 import type { ConversationSaveTargetFact } from '../../conversationTools/conversationToolRequest';
 import { admittedMutationAnswerIds } from './conversationMemoryReceipts';
-import {
-  conversationAnswerMemoryProviderOwner,
-  conversationSaveOwner,
-} from './conversationAnswerMemoryProviderOwner';
+import { conversationSaveOwner } from './conversationAnswerMemoryProviderOwner';
 import { conversationEntryLanes } from './conversationEntryLanes';
 import type { ConversationEntryContext } from './conversationIntent';
 import type { FreshConversationHistory } from './freshConversationDialogue';
@@ -48,40 +45,23 @@ export interface ConversationSaveRequest {
  */
 export function conversationSaveTargets(input: ConversationSaveRequest) {
   const { observer, selected, data, question, history } = input;
-  const localModel = isOnDeviceAppDataSelection(selected);
   const runId = input.baseExecution.execution.operationRunId;
   // A cued statement binds only its exact current sentence, even if the
   // conversation still holds other targets.
   const isolated =
-    observer?.inputOrigin === 'composer' &&
-    Boolean(currentStatementReminder(question));
+    isUsersOwnRequest(observer) && Boolean(currentStatementReminder(question));
   const {
     entry,
     untargetedComposerEntry,
     authoredPossibilityFollowup,
     plainAuthoredEntry,
   } = conversationEntryLanes(input.remoteMemory, observer?.inputOrigin);
-  const ordinaryModelOwner = observer?.templateProposalOwner;
-  const localOwnerReady =
-    ordinaryModelOwner?.providerId === selected.provider.id &&
-    ordinaryModelOwner.modelId === selected.modelId &&
-    ordinaryModelOwner.current();
-  // One proof for every stored answer and result, and every selected model.
+  // One proof for every save and every selected model.
   const owner = conversationSaveOwner(selected, observer);
-  // The user asked to save something already on screen, so nothing is picked
-  // from the message or the history instead.
-  const command = observer?.memoryCommand === true;
-  const planOwner =
-    !isolated && (input.remoteMemory === true || plainAuthoredEntry)
-      ? conversationAnswerMemoryProviderOwner(selected, observer)
-      : undefined;
-  const authoredOwner =
-    planOwner ??
-    (!isolated && authoredPossibilityFollowup
-      ? conversationAnswerMemoryProviderOwner(selected, observer)
-      : undefined);
+  // The user asked to remember something, so a statement the automatic-save
+  // setting does not cover is confirmed instead of being dropped.
+  const command = isolated || observer?.memoryCommand === true;
   const standingLane =
-    !isolated &&
     !command &&
     observer?.authorizeStandingAuthoredMemory &&
     observer.inputOrigin === 'composer' &&
@@ -91,19 +71,14 @@ export function conversationSaveTargets(input: ConversationSaveRequest) {
     (!entry ||
       plainAuthoredEntry ||
       authoredPossibilityFollowup ||
-      (localModel && untargetedComposerEntry && input.standingAuthoredNote));
-  const authoredTerminal =
-    authoredOwner && runId
-      ? { owner: authoredOwner, runId }
-      : standingLane && localModel && runId && localOwnerReady
-        ? { owner: ordinaryModelOwner, runId }
-        : undefined;
+      (untargetedComposerEntry && input.standingAuthoredNote));
+  const authoredTerminal = owner && runId ? { owner, runId } : undefined;
   const standing = standingLane
     ? {
         standing: observer.authorizeStandingAuthoredMemory,
         generalStanding: input.standingAuthoredNote,
       }
-    : undefined;
+    : { automatic: observer?.authorizeStandingAuthoredMemory };
   const answer = {
     data,
     observer,
@@ -114,6 +89,7 @@ export function conversationSaveTargets(input: ConversationSaveRequest) {
   const prior = Boolean(
     observer &&
     runId &&
+    owner &&
     (!entry || untargetedComposerEntry || authoredPossibilityFollowup) &&
     priorAuthoredMemoryAvailable({ data, observer, history }),
   );
@@ -121,13 +97,12 @@ export function conversationSaveTargets(input: ConversationSaveRequest) {
   const reportReady = owner && reportBookmarkAvailable(observer, runId);
   const facts: Record<ConversationSaveTargetFact, unknown> = {
     'open-ended-request': !isolated,
-    // OCR is not an authored statement. A bound earlier statement also
-    // replaces the history save on a local turn.
+    // OCR is not an authored statement. An explicit remember request saves
+    // its own statement, never a message picked from the history.
     'health-history-to-save':
       !input.photo &&
       !observer?.protectedLocalInput &&
       !command &&
-      !(prior && localModel) &&
       conversationHistoryAvailable(data, observer),
     'ordinary-memory-to-propose':
       !input.photo &&
@@ -136,18 +111,15 @@ export function conversationSaveTargets(input: ConversationSaveRequest) {
       !observer?.expectedVoiceSelection &&
       runId &&
       (!entry || plainAuthoredEntry || authoredPossibilityFollowup) &&
-      localOwnerReady &&
+      owner &&
       observer?.bindOrdinaryMemorySidecar &&
       observer.ordinaryMemorySidecarReady?.() !== false,
-    'statement-to-remember':
-      (localModel || authoredTerminal) &&
-      (!standingLane || authoredTerminal) &&
-      authoredMemoryAvailable({
-        data,
-        observer,
-        standing: standing?.standing,
-        terminal: authoredTerminal,
-      }),
+    'statement-to-remember': authoredMemoryAvailable({
+      data,
+      observer,
+      standing: standing.standing,
+      terminal: authoredTerminal,
+    }),
     'prior-user-statement': prior,
     'answer-to-save': owner && answerMemoryAvailable(answer),
     'daily-report-to-bookmark': reportReady && report?.kind === 'daily-report',
@@ -167,7 +139,7 @@ export function conversationSaveTargets(input: ConversationSaveRequest) {
   return {
     facts,
     runId,
-    ordinaryModelOwner,
+    owner,
     authoredTerminal,
     standing,
     answer,

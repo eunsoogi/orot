@@ -94,14 +94,6 @@ test.each(cases)(
       const row = await find();
       if (!row) throw Error('Expected exact archived listing');
       const signal = new AbortController().signal;
-      // An explicit invalidation before the replacement is never undone by it.
-      if (scenario === 'prior invalidation') {
-        expect(row.unavailable).toBe(true);
-        expect(
-          await reader.read(row, signal, undefined, undefined, true),
-        ).toBeNull();
-        return;
-      }
       expect(row.unavailable).toBe(false);
       const opened = jest.fn<void, [GeneratedReportRow]>();
       await tapCatalogRow(
@@ -228,8 +220,12 @@ test.each(cases)(
           );
         else await store.invalidate(changed);
       }
-      // What happens to the newer report never changes the older saved text.
-      if (scenario.startsWith('successor')) {
+      // What happens to the newer report never changes the older saved text, and
+      // neither does a photo or meal that could not be proven after saving.
+      if (
+        scenario.startsWith('successor') ||
+        scenario.endsWith('invalidation')
+      ) {
         expect(await read()).toEqual(original);
         return;
       }

@@ -12,7 +12,7 @@ export interface DailyReportWarmCheckpointIdentity {
 const identifiers = (i: DailyReportWarmCheckpointIdentity) =>
   [i.requestId, i.sessionId, i.sessionVersion] as const;
 
-async function setup(db: SqlExecutor) {
+export async function setupDailyReportWarmCheckpoints(db: SqlExecutor) {
   await db.execute(`CREATE TABLE IF NOT EXISTS daily_report_warm_checkpoints (
     request_id TEXT PRIMARY KEY NOT NULL, fingerprint TEXT NOT NULL,
     phase TEXT NOT NULL CHECK (phase IN ('armed', 'paused', 'claimed', 'dispatch_possible')))`);
@@ -49,10 +49,12 @@ export function createDailyReportWarmCheckpoint(
     operation: (tx: SqlExecutor) => Promise<boolean>,
   ) {
     if (!current()) return false;
-    prepared ??= db.transaction(setup).catch(error => {
-      prepared = undefined;
-      throw error;
-    });
+    prepared ??= db
+      .transaction(setupDailyReportWarmCheckpoints)
+      .catch(error => {
+        prepared = undefined;
+        throw error;
+      });
     await prepared;
     if (!current()) return false;
     let accepted = false;

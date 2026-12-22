@@ -1,9 +1,7 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import { DeviceEventEmitter } from 'react-native';
 import { emitFakeLiveSystemCall } from './fakeLiveCommonNative';
-import type { liveStoredSaveCall } from './liveStoredSaveCall';
-
-type LiveSaveCall = Parameters<Parameters<typeof liveStoredSaveCall>[1]>[0];
+import type { LiveSaveCall } from './openLiveSaveCall';
 
 export const press = (id: string) => fireEvent.press(screen.getByTestId(id));
 export const approve = () => press('voice-action-save');

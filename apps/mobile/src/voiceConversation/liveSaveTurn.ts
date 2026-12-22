@@ -1,6 +1,5 @@
 import {
   bindOwnedLiveStoredTarget,
-  type LiveToolBatch,
   type LiveToolCall,
   type MultiAgentWorkflowOptions,
 } from '@orot/agent-runtime';
@@ -10,9 +9,12 @@ import {
   ragConversationTask,
   type GroundedRagAnswer,
 } from '../ragConversation/task';
+import { statementSaveDeclaration } from '../conversationTools/statementSaveDeclarations';
+import type { LiveSpokenRequests } from './liveSpokenRequests';
 import { ownedLiveTurnCatalog } from './ownedLiveConversationDeclarations';
 import type { LiveCommonTurn } from './liveCommonConversationRun';
 import type {
+  LiveCommonBatch,
   LiveCommonRegistration,
   nativeLiveCommonConversation,
 } from './nativeLiveCommonConversation';
@@ -21,26 +23,36 @@ type Native = NonNullable<ReturnType<typeof nativeLiveCommonConversation>>;
 type Workflow = MultiAgentWorkflowOptions<GroundedRagAnswer>;
 
 /** Admit one registered save. Native attests the whole catalog of the call;
- * the turn carries no read, no request text and no writer of its own. */
-export function liveStoredSaveTurn(input: {
-  readonly batch: LiveToolBatch;
+ * the turn carries no read and no writer of its own. A save of the user's own
+ * words is bound to the line the app finalized, a save of a stored original to
+ * no words at all. */
+export function liveSaveTurn(input: {
+  readonly batch: LiveCommonBatch;
   readonly call: LiveToolCall;
   readonly data: AiFeatureLocalData;
   readonly registration: LiveCommonRegistration;
   readonly native: Pick<Native, 'attestTurn'>;
   readonly nativeRetirement: AbortSignal;
+  readonly spoken?: Pick<LiveSpokenRequests, 'finalize'>;
   readonly owns: (call: LiveToolCall) => boolean;
   readonly workflow: Pick<Workflow, 'execution' | 'provider' | 'consent'>;
 }): LiveCommonTurn | undefined {
   const { batch, call, data, native, nativeRetirement, registration } = input;
   const owns = () => input.owns(call);
   const declaration = registration.tools.find(tool => tool.name === call.name);
-  const utterance = bindOwnedLiveStoredTarget({
-    owner: batch.owner,
-    toolId: call.name,
-    signal: nativeRetirement,
-    current: owns,
-  });
+  const saysWords = Boolean(statementSaveDeclaration(call.name));
+  const spoken = saysWords
+    ? input.spoken?.finalize(batch.owner, nativeRetirement)
+    : undefined;
+  // Without a transcript the turn only reports that nothing was saved.
+  const utterance = saysWords
+    ? (spoken?.utterance ?? { kind: 'context-free' as const, current: owns })
+    : bindOwnedLiveStoredTarget({
+        owner: batch.owner,
+        toolId: call.name,
+        signal: nativeRetirement,
+        current: owns,
+      });
   if (
     !declaration ||
     !utterance ||
@@ -48,7 +60,7 @@ export function liveStoredSaveTurn(input: {
   )
     return;
   return {
-    owner: batch.owner,
+    owner: spoken?.owner ?? batch.owner,
     nativeRetirement,
     queuedCurrent: owns,
     utterance,
@@ -63,10 +75,10 @@ export function liveStoredSaveTurn(input: {
       ...input.workflow,
       initialEvidence: { items: [], coverage: [], conflicts: [] },
       task: ragConversationTask,
-      request: '',
+      request: spoken?.utterance.request ?? '',
       tools: [],
       revalidateEvidence: async () => false,
     },
-    storedSave: { call, data },
+    save: { call, data, ...(saysWords && { lines: spoken?.lines ?? [] }) },
   };
 }

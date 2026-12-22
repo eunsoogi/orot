@@ -1,4 +1,3 @@
-import { isOnDeviceAppDataSelection } from '../../agent/execution/appDataModelAllowlist';
 import { conversationMutationExecution } from './conversationMutationExecution';
 import {
   bindPreparedAnswerArchive,
@@ -24,8 +23,7 @@ export async function prepareConversationMutation(
     typeof unprepared.remoteMemory === 'object'
       ? unprepared.remoteMemory
       : undefined;
-  const allowMixedLocalNote =
-    isOnDeviceAppDataSelection(selected) &&
+  const allowMixedNote =
     unprepared.remoteMemory !== false &&
     !unprepared.photo &&
     !observer?.selectedRecordingTranscript &&
@@ -42,7 +40,7 @@ export async function prepareConversationMutation(
   const standingAuthoredNote =
     !signal.aborted &&
     (await observer
-      ?.hasStandingAuthoredNote?.(allowMixedLocalNote)
+      ?.hasStandingAuthoredNote?.(allowMixedNote)
       .catch(() => false)) === true;
   const visitAdmission =
     !signal.aborted &&

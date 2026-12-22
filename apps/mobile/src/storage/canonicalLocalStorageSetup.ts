@@ -8,6 +8,7 @@ import {
   type SqlDatabase,
 } from '@orot/storage';
 import { setupRecentCatalogMutationReceipt } from './recentCatalogMutationReceipt';
+import { installFirstWriteSchema } from './firstWriteSchema';
 import { installRecentSummaryIndex } from './recentSummaryCatalogIndex';
 import { installRecentManualNoteTapSchema } from './recentManualNoteTapSchema';
 import { installRecentAgentMemoryTapSchema } from './recentAgentMemoryTapSchema';
@@ -23,7 +24,6 @@ import { setupVisitQuestionPeriods } from './visitQuestionPeriods';
 import { setupVisitPeriodPolicy } from './legacyVisitPeriodQuarantine';
 import { setupOfficialVisitPeriodPolicy } from './legacyOfficialVisitPeriodQuarantine';
 import { createResearchArtifactStorage } from './researchArtifactStorage';
-import { setupHeardCallAnswers } from './heardCallAnswerStore';
 import { bindProtectedLocalRepositories } from './workoutStepAnchorContract';
 
 import { localDatabaseCommitWaitSql } from './localDatabaseCommitWait';
@@ -110,9 +110,10 @@ export async function completeCanonicalLocalStorageSetup(
         async tx => {
           assertCurrent();
           await installRecentSummaryIndex(tx);
-          await setupHeardCallAnswers(tx);
           assertCurrent();
           await setupRecentCatalogMutationReceipt(tx);
+          assertCurrent();
+          await installFirstWriteSchema(tx);
         },
       );
       await summary.prepareRetentionGuards();

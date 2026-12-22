@@ -2,7 +2,7 @@ import type { SqlExecutor } from '../src';
 import { readVisitQuestionRevision } from '../src';
 import { setupAutomatic as setup } from './visitQuestionAutomaticSupport';
 
-test('automatic records are idempotent, preserve edits and disappear with their source and history', async () => {
+test('automatic records are idempotent, preserve edits and lose the transcript with its recording', async () => {
   const x = await setup();
   try {
     const [saved] = await x.official.saveAutomatic(x.result, {
@@ -53,8 +53,10 @@ test('automatic records are idempotent, preserve edits and disappear with their 
     ).rejects.toThrow('preserve the user edit');
     expect(await x.official.history(saved.id)).toEqual([saved, edited]);
     await x.records.sourceRecords.delete(x.result.recordingSourceId);
-    expect(await x.official.listForAppointment(x.result.appointmentId)).toEqual([]);
-    expect(await x.official.history(saved.id)).toEqual([]);
+    const [kept] = await x.official.listForAppointment(x.result.appointmentId);
+    expect(kept.answer).toBe(edited.answer);
+    expect(kept.automaticSource?.result.answers).toEqual([]);
+    expect(await x.official.history(saved.id)).toHaveLength(2);
   } finally {
     x.close();
   }

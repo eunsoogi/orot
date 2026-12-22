@@ -1,5 +1,6 @@
 import type { EvidenceReference } from '@orot/agent-runtime';
 import type { SqlDatabase } from '@orot/storage';
+import { selectedPatternMemberLimit } from '../../healthEvidence/healthContext/healthPatternMemberLimit';
 import {
   HEALTH_PATTERN_METRICS,
   type HealthPatternPlan,
@@ -24,10 +25,8 @@ import {
   mealSleepReferenceMode,
   pairedMealNights,
 } from '../../healthEvidence/healthContext/healthPatternSleepMealCohorts';
-import {
-  projectSelectedPatternSleepOperand,
-  readSelectedPatternSleepOperand,
-} from '../../healthEvidence/healthContext/selectedPatternSleepOperand';
+import { readSelectedPatternSleepOperand } from '../../healthEvidence/healthContext/selectedPatternSleepOperand';
+import { projectSelectedPatternSleepOperand } from '../../healthEvidence/healthContext/selectedPatternSleepSeries';
 import {
   healthContextDays,
   validateHealthContextWindow,
@@ -71,6 +70,7 @@ export function createSelectedPatternSleepMealReader(
     )
       return notComparable;
 
+    const memberLimit = selectedPatternMemberLimit(window);
     const snapshot = await readProtectedPatternSnapshot(
       database,
       owner,
@@ -91,11 +91,12 @@ export function createSelectedPatternSleepMealReader(
             mealDays,
             window.timeZone,
             entry => entry === plan,
+            memberLimit,
           ).length
         )
           return;
         const pairs = pairedMealNights(plan, mealNights, mealDays);
-        const mode = mealSleepReferenceMode(pairs);
+        const mode = mealSleepReferenceMode(pairs, memberLimit);
         if (!mode) return;
         const evenings = new Set(pairs.map(pair => pair.episode.bedtimeDate));
         const meals = await readSelectedPatternMeals(
@@ -119,16 +120,17 @@ export function createSelectedPatternSleepMealReader(
     );
     if (snapshot.status !== 'ready') return snapshot;
     const { operand, meals, mode } = snapshot.value;
-    const evidence = buildSelectedPatternRegistry(
+    const evidence = await buildSelectedPatternRegistry(
       database,
       operand.records,
-      input.signal,
+      input,
     );
     if (!evidence) return notComparable;
-    const outcome = projectSelectedPatternSleepOperand(
+    const outcome = await projectSelectedPatternSleepOperand(
       operand,
       scope,
       evidence.references,
+      evidence.current,
       mode === 'episode'
         ? selectedSleepNightReceipt({
             database,

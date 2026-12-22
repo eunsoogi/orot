@@ -6,13 +6,9 @@ import {
 import { readHealthPatternSleepEpisodes } from '../../healthEvidence/healthContext/healthPatternSleepAggregate';
 import { supportsFollowingWorkoutClockSleepMetric } from '../../healthEvidence/healthContext/healthPatternSleepWorkoutCohorts';
 import { readHealthPatternWorkoutDays } from '../../healthEvidence/healthContext/healthPatternWorkoutAggregate';
-import {
-  projectSelectedPatternSleepOperand,
-  readSelectedPatternSleepOperand,
-} from '../../healthEvidence/healthContext/selectedPatternSleepOperand';
+import { readSelectedPatternSleepOperand } from '../../healthEvidence/healthContext/selectedPatternSleepOperand';
 import {
   isPatternWorkoutClock,
-  projectSelectedPatternWorkoutOperand,
   readSelectedPatternWorkoutOperand,
 } from '../../healthEvidence/healthContext/selectedPatternWorkoutOperand';
 import {
@@ -21,6 +17,8 @@ import {
 } from '../../healthEvidence/healthContext/window';
 import { readProtectedPatternSnapshot } from './protectedPatternReadSnapshot';
 import { buildSelectedPatternRegistry } from './selectedPatternObservationRegistry';
+import { projectSelectedPatternSleepEvidence } from './selectedPatternSleepNightReceipt';
+import { projectSelectedPatternWorkoutEvidence } from './selectedPatternWorkoutEvidence';
 import type { HealthPatternQuestionOwner } from './selectedHealthPatternTypes';
 
 const sleepMetrics = [
@@ -144,24 +142,29 @@ export function createSelectedPatternSleepWorkoutReader(
     );
     if (snapshot.status !== 'ready') return snapshot;
     const { sleep, workout } = snapshot.value;
-    const evidence = buildSelectedPatternRegistry(
+    const evidence = await buildSelectedPatternRegistry(
       database,
       [...sleep.records, ...workout.records],
-      input.signal,
+      input,
     );
     if (!evidence) return nonComparable;
-    const { registry, references } = evidence;
+    const { registry } = evidence;
     if (!(await snapshot.reproveScope(input.signal)) || !input.isCurrent())
       return { status: 'denied' };
-    const sleepSeries = projectSelectedPatternSleepOperand(
-      sleep,
+    const sleepSeries = await projectSelectedPatternSleepEvidence({
+      database,
+      owner,
       scope,
-      references,
-    );
-    const workoutSeries = projectSelectedPatternWorkoutOperand(
+      operand: sleep,
+      evidence,
+      snapshot,
+    });
+    const workoutSeries = projectSelectedPatternWorkoutEvidence(
+      database,
       workout,
       scope,
-      references,
+      evidence,
+      snapshot,
     );
     if (!sleepSeries || !workoutSeries) return nonComparable;
     return {

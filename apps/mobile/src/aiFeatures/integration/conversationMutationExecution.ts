@@ -69,8 +69,8 @@ export function conversationMutationExecution(input: {
     );
   let offer = decide();
   const ordinaryMemorySidecar =
-    offer.offers(ids.ordinaryMemory) && runId && lanes.ordinaryModelOwner
-      ? observer?.bindOrdinaryMemorySidecar?.(runId, lanes.ordinaryModelOwner)
+    offer.offers(ids.ordinaryMemory) && runId && lanes.owner
+      ? observer?.bindOrdinaryMemorySidecar?.(runId, lanes.owner)
       : undefined;
   // Installing the owner watch can fail after the readiness check. Do
   // not retry the binding or drop the action outside the common decision.
