@@ -133,14 +133,14 @@ test('Records deletes a closed older version and keeps the current version of it
   ));
 
 test.each([
-  ['readable', () => {}],
+  ['a readable', () => {}],
   [
-    'unavailable',
+    'an unavailable',
     (database: Parameters<typeof replacedDay>[0]) =>
       leaveUnverified(database, second),
   ],
 ])(
-  'one confirmation on a %s current version removes the day with its older versions',
+  'one confirmation on %s current version removes the day with its older versions',
   (_name, change) =>
     withRecords(change, async (ui, confirm, runs) => {
       await ui.findByTestId(`generated-report-summary:${first}`);
