@@ -149,7 +149,7 @@ test('a stale, mismatched or empty map and an oversized selection run the comple
   assert.equal(plan([change('docs/guide.md')]).reason, 'no-selected-tests');
 });
 
-test('forks, stacked bases, repeated runs, the manual switch and every other event run in full', () => {
+test('forks, repeated runs, the manual switch and every other event run in full', () => {
   const event = (overrides = {}) =>
     completeRunReason({
       eventName: 'pull_request',
@@ -167,8 +167,8 @@ test('forks, stacked bases, repeated runs, the manual switch and every other eve
     'untrusted-head-repository',
   );
   assert.equal(event({ payload: null }), 'untrusted-head-repository');
-  const stacked = { ...base, ref: 'work/parent' };
-  assert.equal(event({ payload: pullRequest({ base: stacked }) }), 'base-is-not-default-branch');
+  const foreign = { ...base, repo: { full_name: 'someone/orot' } };
+  assert.equal(event({ payload: pullRequest({ base: foreign }) }), 'untrusted-base-repository');
   assert.equal(event({ runAttempt: '2' }), 'repeated-run');
   for (const force of ['true', '1', 'on', 'no']) assert.equal(event({ force }), 'forced');
   for (const eventName of ['push', 'schedule', 'workflow_dispatch', ''])

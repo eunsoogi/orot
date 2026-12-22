@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url';
+import { affectedPaths } from './check-scope.mjs';
 import { readMainHistory, selectionHealth } from './mobile-selection-health.mjs';
 import { mobileTestInputs, runtimeIdentity } from './mobile-selection-inputs.mjs';
 import {
@@ -33,6 +34,7 @@ export async function decidePlan({
   tests,
   qualification,
   evidence,
+  readChanges = affectedPaths,
   readInputs = mobileTestInputs,
   predictTests = predict,
 }) {
@@ -45,6 +47,10 @@ export async function decidePlan({
     }) ?? (qualification.selection ? null : qualification.reason);
   if (completeReason) return planMobileTests({ tests, completeReason });
   try {
+    // The comparison shared by all workflows rejects stacked bases, shared inputs and partial diffs.
+    const changes = readChanges(env.GITHUB_EVENT_NAME, payload);
+    if (changes.mode !== 'affected')
+      return planMobileTests({ tests, completeReason: changes.reason });
     const source = evidence();
     const { observations, states } = await readMainHistory(source);
     const { isAncestor } = source;

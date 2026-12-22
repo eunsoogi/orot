@@ -6,7 +6,14 @@ import {
   nextHealthState,
 } from '../mobile-selection-health.mjs';
 import { evaluateQualification } from '../mobile-selection-qualification.mjs';
-import { BASE, correction, DIGESTS, sha, testPath } from './mobile-selection-fixtures.mjs';
+import {
+  BASE,
+  correction,
+  DIGESTS,
+  pullRequest,
+  sha,
+  testPath,
+} from './mobile-selection-fixtures.mjs';
 import {
   decide,
   failing,
@@ -34,6 +41,28 @@ test('a healthy main and a qualifying report are both needed for a selected run'
   );
   for (const env of [{ OROT_FULL_MOBILE_TESTS: 'true' }, { GITHUB_RUN_ATTEMPT: '2' }])
     assert.equal((await decide(github, qualification, { env })).mode, 'full');
+});
+
+test('the shared comparison keeps the complete suite for stacked bases and unclear changes', async () => {
+  const github = hosted();
+  const qualification = qualify();
+  await mainRun(github, 1);
+  await mainRun(github, 2, { qualification });
+  const { base } = pullRequest().pull_request;
+  const stacked = pullRequest({ base: { ...base, sha: sha(999), ref: 'work/parent' } });
+  const cases = [
+    [{ payload: stacked }, /^base-is-not-default-branch$/],
+    [{ changed: '' }, /^no-changed-paths$/],
+    [{ changed: 'M\0pnpm-lock.yaml\0' }, /^global-input /],
+    [{ changed: 'M\0apps/mobile/jest.config.js\0' }, /^global-input /],
+    [{ changed: 'M\0.github/workflows/unit-test.yml\0' }, /^global-input /],
+    [{ changed: 'M\0apps/mobile/src/alpha.ts' }, /./],
+  ];
+  for (const [options, reason] of cases) {
+    const plan = await decide(github, qualification, options);
+    assert.equal(plan.mode, 'full', JSON.stringify(options));
+    assert.match(plan.reason, reason);
+  }
 });
 
 test('a missed failure restores the complete suite until its correction is qualified', async () => {

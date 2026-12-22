@@ -38,6 +38,42 @@ Decision and safety properties:
 - **Correctness, invalidation, and isolation**: `DerivedData` remains clean on every run; only the validated CAS directory is restored by exact key over OS/arch/macOS/Xcode build/SDK build, lockfiles, Pods/SwiftPM/vendor/codegen inputs, generated `Pods/Manifest.lock` + codegen outputs, and compile scripts/flags. Missing, incompatible, corrupted, symlink-escaping, or oversized (>2.5 GB) entries are deleted and fall back to a clean build. Forbidden paths (`Orot.app`, `OrotMobile.build`, provisioning profiles, certificates, keychains, databases) are never cached. Warm-hit run [50869961821](https://github.com/eunsoogi/orot/actions/runs/50869961821) confirmed an introduced app Swift compile error still fails the required `iOS app compile` check. Full pre-release builds (`release.yml`, `ios-production-validation.yml`) remain independent.
 - **Disable switch**: Set repository variable `IOS_COMPILE_CACHE=off` (also accepts `false`, `0`, `disabled`, `none`, `clean`; unknown values fail safe to a clean build) to bypass restore, validation, CAS flags, and save without changing required check names or runner count.
 
+## Shared change detection and affected-file checks (#4279)
+
+`Code Quality`, `Unit Test`, `Policy Check` and `iOS Compile` share one change record per event, base and head. On an eligible pull request, formatting, four lint surfaces and policy tests check only affected inputs. The rules and their limits are in [code-quality.md](code-quality.md#변경-범위-선택).
+
+The comparison ran the same synthetic commits on `main` at `6030b10dd` (#4318) and on the candidate workflows (#4319). The candidate side used a temporary base branch. Its scope code accepted that branch as the default branch and did not wait for the first audited `main` run. Both sides started together on `ubuntu-24.04`, and no change selected a Mac. Runner time is the sum of job durations; elapsed time runs from the first workflow to the last job. Every value comes from the GitHub job records.
+
+| Measure | 2 paths, `main` | 2 paths, candidate | 13 paths, `main` | 13 paths, candidate | 13 paths repeat, `main` | 13 paths repeat, candidate |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Commit | `f9a4c075c` | `c26d0d1e4` | `ce2bd0a87` | `62ca3ce2b` | `fbfe87cf7` | `d7c1a2f43` |
+| Jobs that used a runner | 16 | 16 | 16 | 16 | 16 | 16 |
+| Jobs that installed the workspace | 6 | 6 | 6 | 6 | 6 | 6 |
+| Total runner time | 39m01s | 37m53s | 41m35s | 32m38s | 39m06s | 31m57s |
+| Code Quality and Policy Check runner time | 10m09s | 5m08s | 10m41s | 4m48s | 9m41s | 4m36s |
+| Format check | 2m42s | 37s | 3m31s | 48s | 2m30s | 55s |
+| Lint / TypeScript | 1m42s | 47s | 1m53s | 1m01s | 1m33s | 49s |
+| CI, release, and quality gate tests | 3m44s | 1m44s | 3m21s | 1m02s | 3m44s | 1m07s |
+| Queue time, median / longest job | 1m56s / 6m04s | 1m31s / 6m03s | 5s / 1m19s | 29s / 1m27s | 2s / 1m39s | 6s / 52s |
+| Code Quality and Policy Check elapsed | 7m18s | 7m44s | 4m48s | 2m37s | 4m42s | 2m11s |
+| Pull request elapsed | 17m31s | 18m08s | 12m24s | 11m08s | 10m11s | 9m00s |
+
+In the 2-path run, two policy tests failed on the candidate side because the temporary branch setting contradicted their `main` fixtures. The setting was corrected before the other runs, which passed. The 13 paths include one deletion and one rename.
+
+- **Setup jobs** did not decrease. Required check names map to separate jobs, and combining them would let one cancelled job hide several checks.
+- **Pull request elapsed time** is set by the mobile Jest shards, which this change does not alter. Differences in elapsed and queue time between the two sides are not evidence of a speedup.
+- **Shared record**: in each candidate run, one job computed the comparison and the other three selection jobs and both narrowed quality jobs reused it. The comparison itself takes at most about 1.5s, so sharing gives one consistent answer rather than a measurable saving.
+- **Added cost**: `Policy test input audit` took 6m20s in [run 50957853689](https://github.com/eunsoogi/orot/actions/runs/50957853689). It runs daily and when `scripts/` or the input list changes, after the required policy check. The daily complete run of `Code Quality` and `Policy Check` is also new. Reading `main` results takes one run list and at least four job lists for each of the two workflows on an eligible pull request, and at most 41 requests per workflow. Starting from each of the 60 newest `main` runs on 2026-12-22, finding the newest result of every quality check needed at most 17 job lists. A check that needs more than 40 runs stays complete.
+
+Detection was compared before the switch:
+
+- One seeded commit contained a formatting error, two ESLint findings, a changed native view name that only a cross-file policy test checks, and a deleted policy test input. Both hosted sides failed `Format check`, `Lint / TypeScript` and the policy check with identical findings, including the same four failing policy tests.
+- Replaying the 225 failed format, lint and policy jobs from pull requests between 2026-12-02 and 2026-12-21 widened 113 to complete runs and caught 91 with affected inputs. The other 21 were all `ios-test-inventory.test.mjs` failures that already existed on each pull request's `main` base. `main` had skipped its policy tests on seven of those nine bases. `main` now always runs every policy test, and the pull request that adds such a test selects this policy test.
+- The first per-test audit traced 324 of 324 policy tests and found one undeclared input, which was then added.
+- Unfinished work does not pass. In [run 50965599387](https://github.com/eunsoogi/orot/actions/runs/50965599387) GitHub never assigned a Mac to the selected compile job, and the required `iOS app compile` check failed with `result=abandoned`.
+
+Checks that stay complete are the inventory, Source LOC, duplication, `Lint / Shell` and `Lint / YAML`, because each reads other files or covers the whole repository. Ruby, JSON, XML and Properties stay complete because tool setup dominates their time. Set the repository variable `OROT_FULL_QUALITY_CHECKS=true` to restore complete checks everywhere without a code change.
+
 ## Selected mobile tests and same-PR reuse (#4278)
 
 Selection and reuse are implemented but inactive. Every pull request still runs all three mobile shards, so there is no measured speedup to report. The conditions for activation are in [development.md](development.md#선택된-모바일-테스트).

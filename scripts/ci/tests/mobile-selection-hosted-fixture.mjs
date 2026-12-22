@@ -1,3 +1,4 @@
+import { affectedPaths } from '../check-scope.mjs';
 import { decidePlan } from '../mobile-selection-decision.mjs';
 import { createEvidenceReader } from '../mobile-selection-evidence.mjs';
 import {
@@ -144,6 +145,7 @@ export const decide = (
     env = {},
     payload = pullRequest({ base: { ...pullRequest().pull_request.base, sha: sha(999) } }),
     inputs = inputsFixture(),
+    changed = `M\0${sourcePath('alpha')}\0`,
   } = {},
 ) =>
   decidePlan({
@@ -158,6 +160,7 @@ export const decide = (
     tests: TESTS,
     qualification,
     evidence: () => github.evidence,
+    readChanges: (event, details) => affectedPaths(event, details, () => changed),
     readInputs: () => inputs,
     predictTests: (map, comparisons) =>
       predictAffectedTests({

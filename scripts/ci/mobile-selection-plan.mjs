@@ -1,4 +1,5 @@
 import { createRequire } from 'node:module';
+import { fullChecksForced } from './check-scope.mjs';
 import { isMobileTestPath } from './mobile-direct-reader-inventory.mjs';
 import { computeShadowSelection } from './mobile-shadow-selector.mjs';
 import { isAttributedSource } from './mobile-selection-inputs.mjs';
@@ -9,30 +10,17 @@ export const PLAN_SCHEMA_VERSION = 1;
 // A selected run replaces three shards with one job, so it may hold one shard's share of the suite.
 const MAX_SELECTED_FRACTION = 1 / 3;
 
-/** Repository variable that restores the complete suite without a code change. */
-export function fullRunForced(value) {
-  return !['', 'false'].includes(
-    String(value ?? '')
-      .trim()
-      .toLowerCase(),
-  );
-}
-
 /** Explain why this event must run every mobile test before any evidence is considered. */
 export function completeRunReason({ eventName, payload, runAttempt, force }) {
   // Main, daily, manual and release runs are the complete evidence that selection relies on.
   if (eventName !== 'pull_request') return `complete-${eventName || 'unknown'}-validation`;
-  if (fullRunForced(force)) return 'forced';
+  if (fullChecksForced(force)) return 'forced';
   if (String(runAttempt) !== '1') return 'repeated-run';
   const pull = payload?.pull_request;
   const repository = payload?.repository?.full_name;
   if (!repository || pull?.head?.repo?.full_name !== repository || pull.head.repo.fork !== false)
     return 'untrusted-head-repository';
-  if (
-    pull.base?.repo?.full_name !== repository ||
-    pull.base.ref !== payload.repository.default_branch
-  )
-    return 'base-is-not-default-branch';
+  if (pull.base?.repo?.full_name !== repository) return 'untrusted-base-repository';
   return null;
 }
 
