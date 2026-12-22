@@ -1,4 +1,7 @@
-import { createDailyReportIdentity } from '@orot/domain';
+import {
+  calendarDateKeyFromFormattedParts,
+  createDailyReportIdentity,
+} from '@orot/domain';
 import type { DailyReportContextRequest } from '@orot/domain';
 import { civilTimeFormatter, deviceTimeZone } from '../i18n/civilTime';
 
@@ -66,9 +69,13 @@ export function parseDailyReminderEntry(
       day: '2-digit',
     }).formatToParts(instant);
     const part = (type: string) =>
-      parts.find(item => item.type === type)?.value;
+      parts.find(item => item.type === type)!.value;
     const identity = createDailyReportIdentity(
-      `${part('year')}-${part('month')}-${part('day')}`,
+      calendarDateKeyFromFormattedParts(
+        part('year'),
+        part('month'),
+        part('day'),
+      ),
       zone,
     );
     return {

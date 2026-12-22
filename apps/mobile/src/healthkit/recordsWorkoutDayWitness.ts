@@ -1,3 +1,4 @@
+import { calendarDateKeyFromFormattedParts } from '@orot/domain';
 import { civilTimeFormatter } from '../i18n/civilTime';
 
 export type WorkoutDayStatistics = Readonly<{
@@ -34,8 +35,12 @@ function formatLocalDay(timeZone: string) {
   return (value: string | number) => {
     const parts = format.formatToParts(new Date(value));
     const part = (type: Intl.DateTimeFormatPartTypes) =>
-      parts.find(item => item.type === type)?.value;
-    return `${part('year')}-${part('month')}-${part('day')}`;
+      parts.find(item => item.type === type)!.value;
+    return calendarDateKeyFromFormattedParts(
+      part('year'),
+      part('month'),
+      part('day'),
+    );
   };
 }
 
