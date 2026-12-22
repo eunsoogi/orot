@@ -20,21 +20,24 @@ async function leaveDuring(
     let left = false;
     let before = 0;
     let after = 0;
-    const real: (...input: never[]) => unknown =
-      LocalEvidenceReferenceRegistry.prototype[step];
-    jest
-      .spyOn(LocalEvidenceReferenceRegistry.prototype, step)
-      .mockImplementation(function (this: unknown, ...input: never[]) {
-        if (before + after === 0)
-          setTimeout(() => {
-            left = true;
-            if (how === 'stop') controller.abort();
-            else shown = false;
-          }, 0);
-        if (left) after++;
-        else before++;
-        return real.apply(this, input) as never;
-      });
+    const registry = LocalEvidenceReferenceRegistry.prototype as unknown as {
+      [name in typeof step]: (...input: unknown[]) => unknown;
+    };
+    const real = registry[step];
+    jest.spyOn(registry, step).mockImplementation(function (
+      this: unknown,
+      ...input: unknown[]
+    ) {
+      if (before + after === 0)
+        setTimeout(() => {
+          left = true;
+          if (how === 'stop') controller.abort();
+          else shown = false;
+        }, 0);
+      if (left) after++;
+      else before++;
+      return real.apply(this, input);
+    });
     const outcome = await f.launch(plan, 8, {
       signal: controller.signal,
       isCurrent: () => shown,
