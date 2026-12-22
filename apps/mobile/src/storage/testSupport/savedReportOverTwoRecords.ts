@@ -8,13 +8,13 @@ export const otherRecord = {
   ingestedAt: '2026-10-02T01:00:00Z',
 };
 
-/** One more answer, which cites the fixture's record and a second one. */
-export async function saveReportOverTwoRecords(
-  f: Awaited<ReturnType<typeof setup>>,
-) {
+type Fixture = Awaited<ReturnType<typeof setup>>;
+
+/** Save the second record and return it as a source that a result can cite. */
+export async function saveOtherRecord(f: Fixture) {
   await f.repository.put('health_observation', otherRecord);
   const revision = fingerprint(otherRecord);
-  const kept = {
+  return {
     reference: {
       ...f.personal.reference,
       sourceId: otherRecord.id,
@@ -26,6 +26,11 @@ export async function saveReportOverTwoRecords(
       { kind: 'health_observation' as const, id: otherRecord.id, revision },
     ],
   };
+}
+
+/** One more answer, which cites the fixture's record and a second one. */
+export async function saveReportOverTwoRecords(f: Fixture) {
+  const kept = await saveOtherRecord(f);
   await f.save('two-records', {
     answer: savedAnswer,
     entryIntent: 'possibilities',
