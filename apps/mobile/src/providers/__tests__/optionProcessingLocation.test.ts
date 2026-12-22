@@ -72,9 +72,8 @@ const explainedSites: Readonly<Record<string, number>> = {
   'aiFeatures/integration/nextVisitQuestionsRoutePresentation.ts': 1,
   // Forwards `selected.option.privacyBoundary` to the selected-file disclosure check.
   'aiFeatures/integration/sendConversationSelectedFile.ts': 1,
-  // Describes the call's own consented voice transport to the save path as always remote.
+  // A consented voice transport, not a language model option. A call's save path is always remote.
   'voiceConversation/runLiveStoredSave.ts': 1,
-  // Voice consent input for a voice transport, not a language model option.
   'voiceSettings/useVoiceConsentSave.ts': 1,
   // Native UI test probe that builds a synthetic selection, not a selectable option.
   'encounterReview/NativeReviewProbe.tsx': 1,

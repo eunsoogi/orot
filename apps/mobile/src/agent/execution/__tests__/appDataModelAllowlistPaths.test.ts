@@ -101,7 +101,9 @@ describe('on-device app-data paths with a declared but unlisted provider', () =>
     expect(select).not.toHaveBeenCalled();
   });
 
-  it('the Visit Questions bookmark follows its model owner, not the provider', () => {
+  // The app stores and proves the original, so its bookmark needs no listed
+  // provider. The selected model must still be its current owner.
+  it('the Visit Questions bookmark follows the current owner, not the list', () => {
     const offer = (providerId: string, current = true) =>
       conversationVisitQuestionsBookmarkAction(
         {
