@@ -242,9 +242,9 @@ xcrun swiftc -parse-as-library \
   -o "$orot_host_root/http-event-stream"
 "$orot_host_root/http-event-stream"
 
-# FormScrollGeometry floating composer occlusion and self-exclusion boundary on macOS host.
+# FormScrollGeometry floating composer and assistant identity occlusion boundaries on macOS host.
 xcrun swiftc -parse-as-library \
-  "$repository_root/apps/mobile/ios/OrotUITests/FormScrollGeometry.swift" \
+  "$repository_root/apps/mobile/ios/OrotUITests/"FormScroll{Geometry,TopOcclusion}.swift \
   "$repository_root/scripts/tests/FormScrollGeometryHostRegression.swift" \
   -o "$orot_host_root/form-scroll-geometry"
 "$orot_host_root/form-scroll-geometry"
