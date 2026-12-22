@@ -68,7 +68,8 @@ export type RagConversationObserver = Pick<
     text: string,
     signal: AbortSignal,
   ) => Promise<boolean>;
-  /** Fresh local composer opt-in; neither typed routing nor the model grants it. */
+  /** Opt-in is from the composer dispatch, never inferred from typed route or model output. */
+  /** Exact standing local enrollment for a fresh human composer, not model policy. */
   readonly authorizeStandingAuthoredMemory?: (
     statement: string,
     signal: AbortSignal,
@@ -119,13 +120,7 @@ export type RagConversationObserver = Pick<
   /** Runtime-only admission captured from the current Pattern Finder route, never restored from chat history. */
   readonly healthPatternComposerTurn?: import('./healthPatternComposerTurn').HealthPatternComposerTurn;
   readonly templateProposalOwner?: import('./conversationTemplateOwner').ConversationTemplateOwner;
-  readonly preparedTemplateOpening?: Readonly<{
-    request: string;
-    owner: NonNullable<RagConversationObserver['templateProposalOwner']>;
-    recipient: string;
-    remoteProcessing: boolean;
-    opening?: Readonly<{ text: string; layout: 'plain' | 'card' }>;
-  }>;
+  readonly preparedTemplateOpening?: import('./conversationTemplateOwner').PreparedTemplateOpening;
   /** A model-only routing stage already used this send's optional opening budget. */
   readonly suppressContextualOpening?: true;
   /** Local-only storage permission; available only to the live request owner. */

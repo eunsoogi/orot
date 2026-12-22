@@ -1,9 +1,7 @@
 import { providerProcessingLocation } from '@orot/model-runtime';
-import type { ConversationTemplatePrelude } from '@orot/agent-runtime';
 import { blocksTemplateForUrgency } from './urgentTemplateGate';
 import {
   DEFAULT_MULTI_AGENT_BUDGET,
-  generateConversationTemplateProposal,
   generateConversationTemplatePrelude,
 } from '@orot/agent-runtime';
 import type { ExecutionConsentPort } from '@orot/agent-runtime';
@@ -141,47 +139,44 @@ export async function proposeConversationTemplate(input: {
           recipient: selected.recipient,
           remoteProcessing: selected.remoteProcessing,
         };
-      const request: Parameters<
-        typeof generateConversationTemplateProposal
-      >[0] = {
-        provider: selected.provider,
-        execution: {
-          operationRunId: operationRunId(),
-          providerId: selected.provider.id,
-          modelId: selected.modelId,
-          recipient: selected.recipient,
-          remoteProcessing: selected.remoteProcessing,
-          consentScope: evidenceConsentScope({
-            purpose: 'record_conversation',
-            generatedArtifacts: false,
-            external: false,
-            publicWeb: false,
-          }),
-          allowedScope: { sourceKinds: [] },
-          budget: {
-            ...DEFAULT_MULTI_AGENT_BUDGET,
-            maxModelCalls: 1,
+      const request: Parameters<typeof generateConversationTemplatePrelude>[0] =
+        {
+          provider: selected.provider,
+          execution: {
+            operationRunId: operationRunId(),
+            providerId: selected.provider.id,
+            modelId: selected.modelId,
+            recipient: selected.recipient,
+            remoteProcessing: selected.remoteProcessing,
+            consentScope: evidenceConsentScope({
+              purpose: 'record_conversation',
+              generatedArtifacts: false,
+              external: false,
+              publicWeb: false,
+            }),
+            allowedScope: { sourceKinds: [] },
+            budget: {
+              ...DEFAULT_MULTI_AGENT_BUDGET,
+              maxModelCalls: 1,
+            },
           },
-        },
-        consent: input.consent,
-        request: question,
-        ...(observer.inputOrigin === 'composer' && !voiceHandoff
-          ? {
-              healthPatternPlanIds: input.healthPatternPlanIds,
-              healthPatternWeeks: input.healthPatternWeeks,
-            }
-          : {}),
-        ...(admission.visitFollowup
-          ? { priorTemplate: 'visit-questions' }
-          : {}),
-        signal: linked.controller.signal,
-      };
-      const result: ConversationTemplatePrelude | undefined =
-        prelude.combinedOpening
-          ? await generateConversationTemplatePrelude(request)
-          : await generateConversationTemplateProposal(request).then(intent =>
-              intent ? { intent } : undefined,
-            );
+          consent: input.consent,
+          request: question,
+          ...(observer.inputOrigin === 'composer' && !voiceHandoff
+            ? {
+                healthPatternPlanIds: input.healthPatternPlanIds,
+                healthPatternWeeks: input.healthPatternWeeks,
+              }
+            : {}),
+          ...(admission.visitFollowup
+            ? { priorTemplate: 'visit-questions' }
+            : {}),
+          signal: linked.controller.signal,
+        };
+      const result = await generateConversationTemplatePrelude(
+        request,
+        prelude.combinedOpening,
+      );
       if (!result || !current()) return;
       const verified = await authority.recheck(linked.controller.signal);
       if (current() && !verified) ownerChanged = true;
@@ -199,7 +194,10 @@ export async function proposeConversationTemplate(input: {
           unreviewedOpening: current() ? result?.unreviewedOpening : undefined,
         }),
       spent: prelude.spent,
-      ...(prelude.localActionOnly ? { localActionOnly: true } : {}),
+      // An urgent turn keeps no opening, also not a separately generated one.
+      ...(prelude.localActionOnly && !result?.urgent
+        ? { localActionOnly: true }
+        : {}),
       ...(ownerChanged || !authority.current() ? { ownerChanged: true } : {}),
     };
   } catch {

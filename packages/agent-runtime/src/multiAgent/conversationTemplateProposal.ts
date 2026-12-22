@@ -123,13 +123,15 @@ export async function generateConversationTemplateProposal(input: TemplateInput)
 
 export type ConversationTemplatePrelude = Readonly<{
   intent: ConversationTemplateProposal;
+  /** The model called this turn urgent, so no opening of any kind may come first. */
+  urgent?: true;
   unreviewedOpening?: Readonly<{ text: string; layout: 'plain' | 'card' }>;
 }>;
 
 /** The app binds an exact live owner; callModel authorizes the selected recipient. */
-export async function generateConversationTemplatePrelude(input: TemplateInput) {
+export async function generateConversationTemplatePrelude(input: TemplateInput, combined = true) {
   if (!input.provider.capabilities.toolCalling || input.signal.aborted) return;
-  return generatePrelude(input, true);
+  return generatePrelude(input, combined);
 }
 
 async function generatePrelude(
@@ -197,33 +199,31 @@ async function generatePrelude(
   );
   if (value.status !== 'response' || input.signal.aborted) return;
   const response = value.response;
-  if (!combined) {
-    const intent = parse(response, eligibleIntents, input.healthPatternWeeks);
-    return intent ? { intent } : undefined;
-  }
   const [call] = response.toolCalls;
+  const choose = (reply: LanguageModelResponse): ConversationTemplatePrelude | undefined => {
+    const intent = parse(reply, eligibleIntents, input.healthPatternWeeks);
+    if (!intent) return;
+    return call?.arguments.urgency === 'urgent' ? { intent, urgent: true } : { intent };
+  };
   if (
+    !combined ||
     !call?.arguments ||
     typeof call.arguments !== 'object' ||
     Array.isArray(call.arguments) ||
     (!Object.prototype.hasOwnProperty.call(call.arguments, 'opening') &&
       !Object.prototype.hasOwnProperty.call(call.arguments, 'openingLayout'))
-  ) {
-    const intent = parse(response, eligibleIntents, input.healthPatternWeeks);
-    return intent ? { intent } : undefined;
-  }
+  )
+    return choose(response);
   const { opening, openingLayout, ...args } = call.arguments;
   if (response.toolCalls.length !== 1) return;
-  const intent = parse(
-    { ...response, toolCalls: [{ ...call, arguments: args }] },
-    eligibleIntents,
-    input.healthPatternWeeks,
-  );
-  if (!intent) return;
-  if (intent !== 'ordinary' || args.urgency !== 'not-urgent') return { intent };
+  const chosen = choose({ ...response, toolCalls: [{ ...call, arguments: args }] });
+  if (chosen?.intent !== 'ordinary' || chosen.urgent) return chosen;
   const text = typeof opening === 'string' && opening.length <= 240 ? lastSentence(opening) : '';
   // The layout is only a presentation hint. A missing or unknown one is plain.
   return text
-    ? { intent, unreviewedOpening: { text, layout: openingLayout === 'card' ? 'card' : 'plain' } }
-    : { intent };
+    ? {
+        ...chosen,
+        unreviewedOpening: { text, layout: openingLayout === 'card' ? 'card' : 'plain' },
+      }
+    : chosen;
 }

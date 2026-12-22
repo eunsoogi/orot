@@ -58,7 +58,7 @@ test.each([
   [{ ...ordinary, opening: '  ' }, 'ordinary'],
   [{ ...ordinary, opening: 7 }, 'ordinary'],
   [{ ...ordinary, opening: '가'.repeat(241) }, 'ordinary'],
-  [{ intent: 'ordinary', urgency: 'urgent', opening: text }, 'ordinary'],
+
   [{ intent: 'daily-report', urgency: 'not-urgent', opening: text }, 'daily-report'],
 ] as const)('keeps the choice and drops an unusable opening: %j', async (args, intent) => {
   const { result } = await prelude(args);
@@ -74,4 +74,9 @@ test.each([
 ] as const)('hands on only the last sentence of an opening: %s', async (opening, last) => {
   const { result } = await prelude({ ...ordinary, opening });
   expect(result?.unreviewedOpening?.text).toBe(last);
+});
+
+test('says that the model called the turn urgent and hands on no opening', async () => {
+  const { result } = await prelude({ intent: 'ordinary', urgency: 'urgent', opening: text });
+  expect(result).toEqual({ intent: 'ordinary', urgent: true });
 });

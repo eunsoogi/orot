@@ -2,6 +2,10 @@ import type { generateContextualInitialReply } from '@orot/agent-runtime';
 import type { ConversationTemplateOwner } from '../../ragConversation/conversationTemplateOwner';
 import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
 import type { SelectedAiResolution } from './provider';
+import {
+  recordingSelectionRecipient,
+  sameRecordingRecipient,
+} from './recordingSelectionRecipient';
 
 type Prepared = NonNullable<
   Parameters<typeof generateContextualInitialReply>[0]['preparedOpening']
@@ -17,10 +21,15 @@ export function readPreparedTemplateOpening(
   const { owner, opening, request } = prepared;
   if (
     owner !== observer.templateProposalOwner ||
-    owner.providerId !== selected.provider.id ||
-    owner.modelId !== selected.modelId ||
-    prepared.recipient !== selected.recipient ||
-    prepared.remoteProcessing !== selected.remoteProcessing
+    !sameRecordingRecipient(
+      {
+        providerId: owner.providerId,
+        modelId: owner.modelId,
+        recipient: prepared.recipient,
+        remoteProcessing: prepared.remoteProcessing,
+      },
+      recordingSelectionRecipient(selected),
+    )
   )
     return false;
   const structured = allowStructured && Boolean(observer.onReviewedOpening);

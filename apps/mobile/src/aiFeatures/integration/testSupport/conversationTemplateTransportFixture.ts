@@ -16,6 +16,7 @@ export function syntheticTemplateTransport(
     opening: string;
     review: 'ALLOW' | 'DENY';
     finalText?: string;
+    urgency?: 'urgent' | 'not-urgent';
   }>,
 ) {
   const verdict = () => ({
@@ -23,15 +24,24 @@ export function syntheticTemplateTransport(
     name: 'propose_conversation_template',
     arguments: {
       intent: typeof intent === 'function' ? intent() : intent,
-      urgency: 'not-urgent',
+      urgency: prepared?.urgency ?? 'not-urgent',
       ...(prepared
         ? { opening: prepared.opening, openingLayout: 'plain' }
         : {}),
     },
   });
+  let finalCalls = 0;
   if (route === 'apple' || route === 'pcc') {
     const generate = jest.fn(
-      async (_request: LanguageModelRequest, _id: string) => {
+      async (request: LanguageModelRequest, _id: string) => {
+        if (prepared?.finalText !== undefined && !request.tools?.length) {
+          finalCalls++;
+          return {
+            text: prepared.finalText,
+            finishReason: 'complete' as const,
+            toolCalls: [],
+          };
+        }
         after();
         return {
           text: 'Never render this proposal prose.',
@@ -65,7 +75,7 @@ export function syntheticTemplateTransport(
     );
     return {
       provider,
-      calls: () => generate.mock.calls.length,
+      calls: () => generate.mock.calls.length - finalCalls,
       reviews: () => review.mock.calls.length,
       assertRequest(question: string, expectedGuidance?: string, index = 0) {
         const [wire, id] = generate.mock.calls[index]!;
@@ -88,7 +98,6 @@ export function syntheticTemplateTransport(
     };
   }
   let receive: (event: ChatGPTPlanNativeEvent) => void = () => {};
-  let finalCalls = 0;
   const start = jest.fn(
     async (
       requestId: string,

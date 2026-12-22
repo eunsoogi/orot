@@ -6,7 +6,6 @@ import type { ExecutionConsentPort } from '@orot/agent-runtime';
 import * as openAI from '../../../providers/openai';
 import { nativeChatGPTSelectionServices } from '../../../providers/selection/chatGPTServices';
 import { providerSelectionStore } from '../../../providers/selection/keychainSelectionStore';
-import type { ProviderSelectionOption } from '../../../providers/selection/types';
 import { ConversationScreen } from '../../../ragConversation/ConversationScreen';
 import {
   ConversationSessionsProvider,
@@ -19,8 +18,10 @@ import {
 import { submitVisitFixturePrompt } from '../../../ragConversation/testSupport/mountedVisitTemplateFixture';
 import { continuousSessionOption } from '../continuousSessionOption';
 import { createAiFeatureServices } from '../featureServices';
-import { combinedPreludeApiFixture } from '../testSupport/combinedPreludeApiFixture';
-import { syntheticTemplateTransport } from '../testSupport/conversationTemplateTransportFixture';
+import {
+  composerOpeningRoute,
+  composerOpeningRoutes,
+} from '../testSupport/composerOpeningRoute';
 import {
   localData,
   selectionStore,
@@ -35,20 +36,27 @@ const question = '최근 합성 측정 기록을 알려줘.';
 const opening = '함께 살펴볼게요.';
 const copy = '합성 최종 답변이에요.';
 const openingId = 'conversation-assistant-opening-message';
-const modelId = 'selected-model';
 const account = {
   issuedClientID: 'synthetic',
   hasDirectPlanAccess: true,
   requiresSignIn: false,
 };
 
-const cases = (['chatgpt', 'claude', 'gemini'] as const).flatMap(route =>
-  (['ALLOW', 'DENY'] as const).map(verdict => [route, verdict] as const),
+const cases = composerOpeningRoutes.flatMap(route =>
+  (['ALLOW', 'DENY', 'urgent'] as const).map(
+    outcome => [route, outcome] as const,
+  ),
 );
 
 test.each(cases)(
-  'renders an ordinary remote composer reply after its independent review: %s %s',
-  async (route, verdict) => {
+  'shows only a reviewed opening before the answer, and none for an urgent turn: %s %s',
+  async (route, outcome) => {
+    const urgent = outcome === 'urgent';
+    // An urgent turn would show its opening if anything still asked for a review.
+    const verdict = outcome === 'DENY' ? 'DENY' : 'ALLOW';
+    const reviews = urgent ? 0 : 1;
+    const shown = outcome === 'ALLOW' ? 1 : 0;
+    const urgency = urgent ? 'urgent' : 'not-urgent';
     const f = await setup();
     const events: string[] = [];
     const restore = installReceiptFixturePlatform(event => events.push(event));
@@ -59,31 +67,23 @@ test.each(cases)(
     const permitFinal = deferred();
     const reviewGateSeen = jest.fn();
     const finalSeen = jest.fn();
-    const transport =
-      route === 'chatgpt'
-        ? syntheticTemplateTransport(route, 'ordinary', () => {}, undefined, {
-            opening,
-            review: verdict,
-            finalText: copy,
-          })
-        : combinedPreludeApiFixture(route, opening, verdict, copy);
+    const answerStarted = jest.fn();
+    const { transport, option, modelId } = composerOpeningRoute(route, {
+      opening,
+      review: verdict,
+      finalText: copy,
+      urgency,
+    });
     const listModels = jest.fn(async () => ({ ok: true as const, value: [] }));
     const provider = transport.provider;
     const selection = { providerId: provider.id, modelId };
-    const option: ProviderSelectionOption = {
-      provider,
-      modelId,
-      displayName: provider.displayName,
-      privacyBoundary: 'selected-context-remote',
-      availability: { status: 'available' },
-    };
     const selected = {
       status: 'ready' as const,
       selection,
       provider,
       modelId,
       option,
-      remoteProcessing: true,
+      remoteProcessing: route !== 'apple',
       recipient: 'Synthetic selected recipient',
     };
     jest.spyOn(providerSelectionStore, 'load').mockResolvedValue(selection);
@@ -120,6 +120,8 @@ test.each(cases)(
         selectedAi: {
           selectionStore: selectionStore(selection),
           loadSavedApiKeyOption: async () => option,
+          loadAppleOption: async () => option,
+          loadPccOption: async () => option,
           chatGPTServices: {
             listAccounts: async () => [account],
             listModels,
@@ -133,6 +135,7 @@ test.each(cases)(
           openConversationArtifactStorage: async () => f.storage,
         }),
         ragRunner: async options => {
+          answerStarted();
           await permitFinal.promise;
           // Use the same selected adapter, but keep the final orchestration deterministic.
           const response = await options.workflow.provider.generate({
@@ -182,21 +185,31 @@ test.each(cases)(
         await store?.synchronizeModel();
       });
       await submitVisitFixturePrompt(question);
-      await waitFor(() => expect(reviewGateSeen).toHaveBeenCalledTimes(1));
+      if (urgent) {
+        await waitFor(() => expect(answerStarted).toHaveBeenCalledTimes(1));
+        expect(reviewGateSeen).not.toHaveBeenCalled();
+      } else {
+        // The on-device model needs no transfer consent, so nothing holds its review.
+        if (route !== 'apple') {
+          await waitFor(() => expect(reviewGateSeen).toHaveBeenCalledTimes(1));
+          expect(transport.reviews()).toBe(0);
+          expect(answerStarted).not.toHaveBeenCalled();
+          expect(screen.queryByTestId(openingId)).toBeNull();
+          await act(async () => reviewAuthorization.resolve());
+        }
+        await waitFor(() =>
+          expect(events).toContain(
+            verdict === 'ALLOW'
+              ? 'opening_display:completed'
+              : 'opening_review:invalid_output',
+          ),
+        );
+      }
       expect(transport.calls()).toBe(1);
-      expect(transport.reviews()).toBe(0);
-      expect(screen.queryByTestId(openingId)).toBeNull();
-      expect(screen.queryByText(copy)).toBeNull();
-      await act(async () => reviewAuthorization.resolve());
-      const outcome =
-        verdict === 'ALLOW'
-          ? 'opening_display:completed'
-          : 'opening_review:invalid_output';
-      await waitFor(() => expect(events).toContain(outcome));
-      expect(transport.reviews()).toBe(1);
+      expect(transport.reviews()).toBe(reviews);
       expect(finalSeen).not.toHaveBeenCalled();
       expect(screen.queryByText(copy)).toBeNull();
-      if (verdict === 'ALLOW') {
+      if (shown) {
         expect(await screen.findByTestId(openingId)).toHaveTextContent(opening);
       } else {
         expect(screen.queryByTestId(openingId)).toBeNull();
@@ -206,15 +219,16 @@ test.each(cases)(
         expect(screen.getByText(new RegExp(copy))).toBeVisible(),
       );
       expect(finalSeen).toHaveBeenCalledTimes(1);
-      expect(transport.calls()).toBe(route === 'chatgpt' ? 1 : 2);
-      expect(transport.reviews()).toBe(1);
+      // The API fixtures count the answer request as well.
+      expect(transport.calls()).toBe(
+        route === 'claude' || route === 'gemini' ? 2 : 1,
+      );
+      expect(transport.reviews()).toBe(reviews);
       if (route === 'chatgpt') expect(listModels).not.toHaveBeenCalled();
       expect(
         events.filter(event => event === 'opening_delivery:completed'),
-      ).toHaveLength(verdict === 'ALLOW' ? 1 : 0);
-      expect(screen.queryAllByTestId(openingId)).toHaveLength(
-        verdict === 'ALLOW' ? 1 : 0,
-      );
+      ).toHaveLength(shown);
+      expect(screen.queryAllByTestId(openingId)).toHaveLength(shown);
       expect(await f.storage.listCompletionIdentities()).toHaveLength(1);
     } finally {
       reviewAuthorization.resolve();

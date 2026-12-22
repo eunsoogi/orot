@@ -22,6 +22,15 @@ export interface ConversationTemplateOwner extends Model, ProposalOwner {
   readonly savesOnly?: true;
 }
 
+/** An opening that came with the template choice and still needs its review. */
+export type PreparedTemplateOpening = Readonly<{
+  request: string;
+  owner: ConversationTemplateOwner;
+  recipient: string;
+  remoteProcessing: boolean;
+  opening?: Readonly<{ text: string; layout: 'plain' | 'card' }>;
+}>;
+
 /** Bind one retained, foreground send without changing how its provider or OS lease was admitted. */
 export function captureConversationTemplateOwner(
   store: ContinuousConversationStore,

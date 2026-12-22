@@ -39,6 +39,7 @@ export function fixture(
       streaming: false,
       structuredOutput: false,
       toolCalling: true,
+      processing: local ? 'on-device' : 'remote',
     },
     generate,
   } satisfies LanguageModelProvider;

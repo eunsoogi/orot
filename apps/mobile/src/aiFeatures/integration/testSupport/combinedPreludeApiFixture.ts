@@ -14,6 +14,7 @@ export function combinedPreludeApiFixture(
   opening: string,
   verdict: 'ALLOW' | 'DENY',
   finalText?: string,
+  urgency: 'urgent' | 'not-urgent' = 'not-urgent',
 ) {
   const claude = route === 'claude';
   const descriptor = apiKeyProviderDescriptor(
@@ -22,7 +23,7 @@ export function combinedPreludeApiFixture(
   const name = 'propose_conversation_template';
   const args = {
     intent: 'ordinary',
-    urgency: 'not-urgent',
+    urgency,
     opening,
     openingLayout: 'plain',
   };
