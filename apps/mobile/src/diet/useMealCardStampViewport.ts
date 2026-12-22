@@ -1,6 +1,7 @@
 import {
   type ComponentRef,
   useCallback,
+  useContext,
   useEffect,
   useRef,
   useState,
@@ -8,6 +9,7 @@ import {
 import { useWindowDimensions, type View } from 'react-native';
 import { useNavigationContentFrame } from '../navigation/navigationContentFrame';
 import { useNavigationRouteScrollPosition } from '../navigation/NavigationRouteScrollView';
+import { DietMealCardPlacementContext } from './dietMealCardPlacement';
 
 /** A mounted day is not necessarily visible. Stamp only a measured photo frame
  * inside the active route viewport; never use scroll position as photo authority. */
@@ -71,6 +73,9 @@ export function useMealCardStampViewport(current: () => boolean) {
       remove?.();
     };
   }, [invalidateMeasurement, onLayout, owned, scroll]);
+  const placement = useContext(DietMealCardPlacementContext);
+  // The grid can move this card into view without a scroll or a layout event.
+  useEffect(() => onLayout(), [onLayout, placement]);
   const isCurrent = useCallback(
     () => visibleRef.current && owner.current(),
     [],
