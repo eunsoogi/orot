@@ -176,6 +176,19 @@ export function withRoutedPossibilitySourceBinding<T>(
       );
     },
     validateResult(value, input, citations) {
+      // A provider may still put its exact aliases in the ordinary envelope.
+      // The graph rebound those to current records, so they are the selection;
+      // discarding the report only for that position would lose a valid result.
+      if (
+        isObject(value) &&
+        (value.answerKind === 'grounded' ||
+          value.answerKind === 'prior_output') &&
+        !['supportingEvidenceIds', 'literature', 'localClaims'].some(field =>
+          Object.hasOwn(value, field),
+        ) &&
+        citations?.length
+      )
+        return task.validateResult(value, input, citations);
       const ids = sourceIds(value);
       const selected = new Set(ids);
       // The graph has already rebound these aliases to exact current records.
