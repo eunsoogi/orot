@@ -30,14 +30,13 @@ export async function setupConversationRecordGuards(tx: SqlExecutor) {
   await replaceTriggerDefinition(
     tx,
     `CREATE TRIGGER conversation_source_removed_meal_record AFTER DELETE ON meal_entries BEGIN
-    ${withdrawCitedSources(citedMeal)} END`,
+    ${retainCitingReports(citedMeal)} END`,
   );
   await replaceTriggerDefinition(
     tx,
     `CREATE TRIGGER conversation_source_changed_meal_record AFTER UPDATE ON meal_entries
     WHEN OLD.id IS NOT NEW.id OR OLD.effective_at IS NOT NEW.effective_at BEGIN
-    ${retainEditedReports(`OLD.id IS NEW.id AND ${citedMeal}`)}
-    ${withdrawCitedSources(`OLD.id IS NOT NEW.id AND ${citedMeal}`)} END`,
+    ${retainCitingReports(citedMeal)} END`,
   );
   for (const [kind, { table }] of Object.entries(STORAGE_TABLES)) {
     const cited = `s.record_kind = '${kind}' AND s.record_id = OLD.id`;

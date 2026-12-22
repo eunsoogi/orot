@@ -122,58 +122,67 @@ test.each(ways)(
     ),
 );
 
-// A symptom, a document or recording, and a manual note each have their own
-// deletion rules beside the ones for a health observation.
-test.each(['symptom_entry', 'source_record', 'manual_history'] as const)(
-  'saved reports outlive a deleted %s',
-  kind =>
-    withSavedReports(
-      async f => {
-        const id = `synthetic-${kind}`;
-        const at = '2026-10-01T02:00:00.000Z';
-        if (kind === 'symptom_entry')
-          await f.repository.put(kind, {
-            id,
-            description: 'Synthetic symptom',
-            status: 'active',
-            effectiveAt: at,
-            recordedAt: at,
-            ingestedAt: at,
-            provenance: { origin: 'user_reported', sourceRecordIds: [] },
-            reviewState: { status: 'unreviewed' },
-          });
-        else if (kind === 'source_record')
-          await f.repository.put(kind, audioSource(id));
-        else
-          await f.db.execute(
-            "INSERT INTO manual_history_entries (id, entry_kind, date_known, recorded_at, ingested_at, payload_json) VALUES (?, 'note', 0, ?, ?, '{}')",
-            [id, at, at],
-          );
-        for (const report of conversations)
-          await f.db.execute(
-            'INSERT INTO conversation_artifact_sources VALUES (?, ?, ?)',
-            [report, kind, id],
-          );
-        for (const report of ['standalone-possibility', 'health-summary'])
-          await f.db.execute(
-            'INSERT INTO symptom_summary_sources VALUES (?, ?, ?)',
-            [report, kind, id],
-          );
-        if (kind === 'symptom_entry') await f.repository.delete(kind, id);
-        else if (kind === 'source_record')
-          await f.repository.sourceRecords.delete(id);
-        else
-          await f.db.execute(
-            'DELETE FROM manual_history_entries WHERE id = ?',
-            [id],
-          );
-      },
-      async opened => {
-        await expectSavedText(opened);
-        for (const id of ['typed', 'visit'])
-          expect(await opened.storage.read(id).catch(() => null)).toBeNull();
-      },
-    ),
+// A symptom, a document or recording, a manual note and a meal each have their
+// own deletion rules beside the ones for a health observation.
+test.each([
+  'symptom_entry',
+  'source_record',
+  'manual_history',
+  'meal_record',
+] as const)('saved reports outlive a deleted %s', kind =>
+  withSavedReports(
+    async f => {
+      const id = `synthetic-${kind}`;
+      const at = '2026-10-01T02:00:00.000Z';
+      if (kind === 'symptom_entry')
+        await f.repository.put(kind, {
+          id,
+          description: 'Synthetic symptom',
+          status: 'active',
+          effectiveAt: at,
+          recordedAt: at,
+          ingestedAt: at,
+          provenance: { origin: 'user_reported', sourceRecordIds: [] },
+          reviewState: { status: 'unreviewed' },
+        });
+      else if (kind === 'source_record')
+        await f.repository.put(kind, audioSource(id));
+      else if (kind === 'meal_record')
+        await f.db.execute(
+          "INSERT INTO meal_entries (id, effective_at, local_date, ingested_at, payload_json) VALUES (?, ?, '2026-10-01', ?, '{}')",
+          [id, at, at],
+        );
+      else
+        await f.db.execute(
+          "INSERT INTO manual_history_entries (id, entry_kind, date_known, recorded_at, ingested_at, payload_json) VALUES (?, 'note', 0, ?, ?, '{}')",
+          [id, at, at],
+        );
+      for (const report of conversations)
+        await f.db.execute(
+          'INSERT INTO conversation_artifact_sources VALUES (?, ?, ?)',
+          [report, kind, id],
+        );
+      for (const report of ['standalone-possibility', 'health-summary'])
+        await f.db.execute(
+          'INSERT INTO symptom_summary_sources VALUES (?, ?, ?)',
+          [report, kind, id],
+        );
+      if (kind === 'symptom_entry') await f.repository.delete(kind, id);
+      else if (kind === 'source_record')
+        await f.repository.sourceRecords.delete(id);
+      else if (kind === 'meal_record')
+        await f.db.execute('DELETE FROM meal_entries WHERE id = ?', [id]);
+      else
+        await f.db.execute('DELETE FROM manual_history_entries WHERE id = ?', [
+          id,
+        ]);
+    },
+    async opened => {
+      await expectSavedText(opened);
+      for (const id of ['typed', 'visit'])
+        expect(await opened.storage.read(id).catch(() => null)).toBeNull();
+    },
+  ),
 );
 
 test('deleting a kept report, its conversation or all data still removes it', () =>
