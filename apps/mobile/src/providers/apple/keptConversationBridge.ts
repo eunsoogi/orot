@@ -128,7 +128,9 @@ export function keepAppleConversation(
   }
 
   return {
-    ...bridge,
+    cancel: requestId => bridge.cancel(requestId),
+    retireToolCallback: async (requestId, callId) =>
+      bridge.retireToolCallback?.(requestId, callId),
     async getAvailability() {
       const value = await bridge.getAvailability();
       supported = value.keepsConversationSession === true;

@@ -24,11 +24,11 @@ test.each(routes)(
       question,
       true,
     );
-    // Only the on-device adapter declares the compact dialogue layout, and
-    // only the API-key and ChatGPT wires declare the ordered request layout.
+    // Only the on-device adapter declares the compact dialogue layout. Private
+    // Cloud Compute alone keeps the earlier request layout.
     expect(run.task.taskVersion).toBe(
       route === 'Apple Intelligence'
-        ? '89-ordered-p1'
+        ? '89-ordered-p1-prefix'
         : route === 'Private Cloud Compute'
           ? '88-ordered-p1'
           : '88-ordered-p1-prefix',
