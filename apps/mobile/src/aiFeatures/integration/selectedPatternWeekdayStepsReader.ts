@@ -80,20 +80,19 @@ export function createSelectedPatternWeekdayStepsReader(
     );
     if (snapshot.status !== 'ready') return snapshot;
     const operand = snapshot.value;
-    const source = buildSelectedPatternRegistry(
+    const source = await buildSelectedPatternRegistry(
       database,
       operand.records,
-      input.signal,
+      input,
     );
     if (!source) return nonComparable;
     if (!(await snapshot.reproveScope(input.signal)) || !input.isCurrent())
       return { status: 'denied' };
-    const series = projectSelectedPatternStepEvidence(
+    const series = await projectSelectedPatternStepEvidence(
       database,
       operand,
       scope,
-      source.registry,
-      source.references,
+      source,
       snapshot,
     );
     if (!series) return nonComparable;

@@ -88,15 +88,15 @@ export function createSelectedPatternSleepStepsReader(
     );
     if (snapshot.status !== 'ready') return snapshot;
     const { sleep, observed } = snapshot.value;
-    const evidence = buildSelectedPatternRegistry(
+    const evidence = await buildSelectedPatternRegistry(
       database,
       [...sleep.records, ...observed.records],
-      input.signal,
+      input,
     );
     if (!evidence) return nonComparable;
     if (!(await snapshot.reproveScope(input.signal)) || !input.isCurrent())
       return { status: 'denied' };
-    const sleepSeries = projectSelectedPatternSleepEvidence({
+    const sleepSeries = await projectSelectedPatternSleepEvidence({
       database,
       owner,
       scope,
@@ -104,12 +104,11 @@ export function createSelectedPatternSleepStepsReader(
       evidence,
       snapshot,
     });
-    const stepsSeries = projectSelectedPatternStepEvidence(
+    const stepsSeries = await projectSelectedPatternStepEvidence(
       database,
       observed,
       scope,
-      evidence.registry,
-      evidence.references,
+      evidence,
       snapshot,
       Boolean(beforeBed),
     );

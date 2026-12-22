@@ -6,8 +6,9 @@ export interface EvidenceIdentifierSnapshot {
 /** Keeps textual redaction and source-scope aliases local across supplemental searches. */
 export class LocalEvidenceIdentifiers {
   private readonly sensitive = new Map<string, string>();
-  /** The same pairs, longest identifier first and otherwise as registered. */
-  private readonly longestFirst: (readonly [string, string])[] = [];
+  /** The same pairs by identifier length, each in registration order. */
+  private readonly byLength = new Map<number, (readonly [string, string])[]>();
+  private lengths: readonly number[] = [];
   private readonly sources = new Map<string, string>();
   private readonly aliases = new Map<string, string>();
 
@@ -57,14 +58,12 @@ export class LocalEvidenceIdentifiers {
     if (existing) return existing;
     const alias = `local-id-${this.sensitive.size + 1}`;
     this.sensitive.set(value, alias);
-    let low = 0;
-    let high = this.longestFirst.length;
-    while (low < high) {
-      const middle = Math.floor((low + high) / 2);
-      if (this.longestFirst[middle]![0].length < value.length) high = middle;
-      else low = middle + 1;
+    const sameLength = this.byLength.get(value.length);
+    if (sameLength) sameLength.push([value, alias]);
+    else {
+      this.byLength.set(value.length, [[value, alias]]);
+      this.lengths = [...this.byLength.keys()].sort((a, b) => b - a);
     }
-    this.longestFirst.splice(low, 0, [value, alias]);
     return alias;
   }
 
@@ -89,12 +88,15 @@ export class LocalEvidenceIdentifiers {
 
   redact(value: string, replacement?: string, noteMatch?: () => void): string {
     // Replace long IDs first so a prefix ID cannot expose the rest of another identifier.
-    return this.longestFirst.reduce((text, [identifier, alias]) => {
-      if (!text.includes(identifier)) return text;
-      // A raw identifier can equal its assigned alias even though the
-      // callback's replacement choice would change the text.
-      noteMatch?.();
-      return text.split(identifier).join(replacement ?? alias);
-    }, value);
+    let text = value;
+    for (const length of this.lengths)
+      for (const [identifier, alias] of this.byLength.get(length)!) {
+        if (!text.includes(identifier)) continue;
+        // A raw identifier can equal its assigned alias even though the
+        // callback's replacement choice would change the text.
+        noteMatch?.();
+        text = text.split(identifier).join(replacement ?? alias);
+      }
+    return text;
   }
 }

@@ -2,6 +2,7 @@ import type { EvidenceReference } from '@orot/agent-runtime';
 import type { HealthPatternPair } from '../../../healthEvidence/healthContext/healthPatternPairing';
 import { citedPatternReferences } from '../citedPatternReferences';
 
+const current = () => true;
 const reference = (id: string): EvidenceReference => ({
   sourceKind: 'personal_record',
   sourceId: id,
@@ -35,17 +36,17 @@ function pairs(days: number, members: (day: number) => number, group = true) {
   return { value, register };
 }
 
-test('64 sources stay one per record and register no day source', () => {
+test('64 sources stay one per record and register no day source', async () => {
   const { value, register } = pairs(16, () => 3);
-  const cited = citedPatternReferences(value)!;
+  const cited = (await citedPatternReferences(value, current))!;
   expect(cited).toHaveLength(64);
   expect(cited[0]!.evidenceId).toBe('sleep-0-0');
   expect(register).not.toHaveBeenCalled();
 });
 
-test('above 64, only a day with several records is cited as one source', () => {
+test('above 64, only a day with several records is cited as one source', async () => {
   const { value, register } = pairs(16, day => (day === 0 ? 1 : 4));
-  const cited = citedPatternReferences(value)!;
+  const cited = (await citedPatternReferences(value, current))!;
   expect(cited).toHaveLength(32);
   expect(cited.slice(0, 3).map(item => item.evidenceId)).toEqual([
     'sleep-0-0',
@@ -55,21 +56,36 @@ test('above 64, only a day with several records is cited as one source', () => {
   expect(register).toHaveBeenCalledTimes(15);
 });
 
-test('one series on both sides is cited once a day', () => {
+test('one series on both sides is cited once a day', async () => {
   const { value, register } = pairs(56, () => 2);
   const series = value.map(pair => ({
     ...pair,
     outcomeReferences: pair.exposureReferences,
     outcomeDayReference: pair.exposureDayReference,
   }));
-  expect(citedPatternReferences(series)).toHaveLength(56);
+  expect(await citedPatternReferences(series, current)).toHaveLength(56);
   expect(register).toHaveBeenCalledTimes(56);
 });
 
-test('a day that no source can open, or a period over 8 weeks, gives no sources', () => {
-  expect(citedPatternReferences(pairs(16, () => 4, false).value)).toBe(
+test('a day that no source can open, or a period over 8 weeks, gives no sources', async () => {
+  expect(
+    await citedPatternReferences(pairs(16, () => 4, false).value, current),
+  ).toBe(undefined);
+  expect(
+    await citedPatternReferences(pairs(56, () => 1).value, current),
+  ).toHaveLength(112);
+  expect(await citedPatternReferences(pairs(57, () => 1).value, current)).toBe(
     undefined,
   );
-  expect(citedPatternReferences(pairs(56, () => 1).value)).toHaveLength(112);
-  expect(citedPatternReferences(pairs(57, () => 1).value)).toBe(undefined);
+});
+
+test('leaving the screen stops the grouping before every day has a source', async () => {
+  const { value, register } = pairs(56, () => 40);
+  let owned = true;
+  const cited = citedPatternReferences(value, () => owned);
+  setTimeout(() => {
+    owned = false;
+  }, 0);
+  await expect(cited).resolves.toBeUndefined();
+  expect(register.mock.calls.length).toBeLessThan(10);
 });

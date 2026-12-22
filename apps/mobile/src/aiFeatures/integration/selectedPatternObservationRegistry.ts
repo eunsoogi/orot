@@ -1,3 +1,4 @@
+import type { EvidenceReference } from '@orot/agent-runtime';
 import type { SqlDatabase } from '@orot/storage';
 import { captureIndependentReadRevision } from '../../storage/protectedReadRevision';
 import { chunkStructuredRecord, type EvidenceChunk } from '@orot/rag';
@@ -10,7 +11,13 @@ import { bindPatternObservationRowProof } from './currentPersonalEvidenceRecord'
 import type { LocalHealthEvidenceRecord } from '../../healthEvidence/localEvidenceRepository';
 import { createLocalHealthEvidenceRepository } from '../../healthEvidence/localEvidenceRepository';
 import { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
-import { buildPersonalEvidence } from './personalEvidence';
+import {
+  indexPersonalRecord,
+  personalEvidenceSource,
+} from './personalEvidenceSource';
+import { workInTurns } from '../../healthEvidence/workInTurns';
+import type { Selection } from './selectedHealthPatternTypes';
+import { registerLivePersonalLocation } from './verifiedBoundToolRead';
 
 type Observed = Extract<
   LocalHealthEvidenceRecord,
@@ -19,11 +26,12 @@ type Observed = Extract<
 
 /** Issue stock local evidence aliases from already selected exact observations.
  * The current-chunk projection accepts only those original IDs on reproof. */
-export function buildSelectedPatternRegistry(
+export async function buildSelectedPatternRegistry(
   database: SqlDatabase,
   records: readonly Observed[],
-  signal: AbortSignal,
+  { signal, isCurrent }: Selection,
 ) {
+  const current = () => !signal.aborted && isCurrent();
   const registry = new LocalEvidenceReferenceRegistry();
   const recordsByBatch = new WeakMap<
     readonly EvidenceChunk[],
@@ -54,11 +62,8 @@ export function buildSelectedPatternRegistry(
     const proof = recordsByBatch.get(chunks);
     return proof && { record: proof.records.get(id), current: proof.current };
   });
-  const evidence = buildPersonalEvidence({
+  const sources = {
     records,
-    persistedChunks: records.map(({ kind, record }) =>
-      chunkStructuredRecord(kind, record),
-    ),
     loadCurrentPersistedChunks: () =>
       readCurrentEvidenceChunks(
         database,
@@ -67,19 +72,35 @@ export function buildSelectedPatternRegistry(
         true,
       ),
     loadCurrentPersistedChunksFor: readSelectedProof,
-    staleArtifacts: [],
     loadCurrentStaleArtifacts: async () => [],
     repository: createLocalHealthEvidenceRepository(database),
-    registry,
-  });
-  const references = new Map(
-    evidence.items.flatMap(item => {
-      const id = evidence.recordsByEvidenceId.get(item.evidenceId)?.record.id;
-      return id === undefined ? [] : [[id, item] as const];
-    }),
-  );
-  return references.size === records.length &&
-    references.size === evidence.items.length
-    ? { registry, references }
+  };
+  const recordsById = new Map<string, LocalHealthEvidenceRecord[]>();
+  const references = new Map<string, EvidenceReference>();
+  // Every record is indexed first, because one can name another as its source.
+  // Only citations are issued. The model gets one receipt from a registry of
+  // its own, so nothing reads redacted text or a search chunk of a record.
+  const built =
+    (await workInTurns(records, current, entry =>
+      indexPersonalRecord(recordsById, registry, entry),
+    )) &&
+    (await workInTurns(records, current, entry => {
+      const { kind, record } = entry;
+      const { source } = personalEvidenceSource(
+        sources,
+        recordsById,
+        entry,
+        chunkStructuredRecord(kind, record),
+      );
+      const reference = registry.addReference(source);
+      registerLivePersonalLocation(registry, reference);
+      references.set(record.id, reference);
+    }));
+  return built && references.size === records.length
+    ? { registry, references, current }
     : undefined;
 }
+
+export type SelectedPatternEvidence = NonNullable<
+  Awaited<ReturnType<typeof buildSelectedPatternRegistry>>
+>;

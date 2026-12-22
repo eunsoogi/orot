@@ -77,13 +77,13 @@ export function createSelectedPatternWeekdayQuantityReader(
     );
     if (snapshot.status !== 'ready') return snapshot;
     const { points, source } = snapshot.value;
-    const evidence = buildSelectedPatternRegistry(
+    const evidence = await buildSelectedPatternRegistry(
       database,
       points.map(({ record }) => ({
         kind: 'health_observation' as const,
         record,
       })),
-      input.signal,
+      input,
     );
     if (!evidence) return nonComparable;
     if (!(await snapshot.reproveScope(input.signal)) || !input.isCurrent())

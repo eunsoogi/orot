@@ -109,7 +109,7 @@ export function createSelectedPatternSleepPressureReader(
     );
     if (snapshot.status !== 'ready') return snapshot;
     const { sleep, pressure, points } = snapshot.value;
-    const evidence = buildSelectedPatternRegistry(
+    const evidence = await buildSelectedPatternRegistry(
       database,
       [
         ...sleep.records,
@@ -118,13 +118,13 @@ export function createSelectedPatternSleepPressureReader(
           record,
         })),
       ],
-      input.signal,
+      input,
     );
     if (!evidence) return nonComparable;
     if (!(await snapshot.reproveScope(input.signal)) || !input.isCurrent())
       return { status: 'denied' };
     const { registry, references } = evidence;
-    const exposure = projectSelectedPatternSleepEvidence({
+    const exposure = await projectSelectedPatternSleepEvidence({
       database,
       owner,
       scope,

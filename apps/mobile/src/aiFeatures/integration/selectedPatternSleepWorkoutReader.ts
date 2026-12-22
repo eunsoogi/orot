@@ -142,16 +142,16 @@ export function createSelectedPatternSleepWorkoutReader(
     );
     if (snapshot.status !== 'ready') return snapshot;
     const { sleep, workout } = snapshot.value;
-    const evidence = buildSelectedPatternRegistry(
+    const evidence = await buildSelectedPatternRegistry(
       database,
       [...sleep.records, ...workout.records],
-      input.signal,
+      input,
     );
     if (!evidence) return nonComparable;
     const { registry } = evidence;
     if (!(await snapshot.reproveScope(input.signal)) || !input.isCurrent())
       return { status: 'denied' };
-    const sleepSeries = projectSelectedPatternSleepEvidence({
+    const sleepSeries = await projectSelectedPatternSleepEvidence({
       database,
       owner,
       scope,

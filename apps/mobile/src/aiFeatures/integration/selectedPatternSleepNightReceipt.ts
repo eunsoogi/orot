@@ -6,17 +6,17 @@ import {
 } from '../../healthEvidence/healthContext/calendarDate';
 import type { SleepNightScope } from '../../healthEvidence/healthContext/healthPatternSleepNights';
 import {
-  projectSelectedPatternSleepOperand,
   readSelectedPatternSleepOperand,
   type SelectedEpisode,
   type SleepOperand,
 } from '../../healthEvidence/healthContext/selectedPatternSleepOperand';
+import { projectSelectedPatternSleepOperand } from '../../healthEvidence/healthContext/selectedPatternSleepSeries';
 import {
   readProtectedPatternSnapshot,
   type ProtectedPatternOwner,
 } from './protectedPatternReadSnapshot';
 import { registerSelectedPatternMemberGroup } from './selectedPatternMemberEvidence';
-import type { buildSelectedPatternRegistry } from './selectedPatternObservationRegistry';
+import type { SelectedPatternEvidence } from './selectedPatternObservationRegistry';
 
 /** One openable receipt for a complete night, used when citing every sleep
  * record would exceed the shared reference budget. */
@@ -33,7 +33,7 @@ export function selectedSleepNightReceipt({
   owner: ProtectedPatternOwner;
   scope: SleepOperand['scope'];
   operand: SleepOperand;
-  evidence: NonNullable<ReturnType<typeof buildSelectedPatternRegistry>>;
+  evidence: SelectedPatternEvidence;
   snapshot: Readonly<{
     reproveSourceOwner(signal: AbortSignal): Promise<boolean>;
     reproveScope(signal: AbortSignal): Promise<boolean>;
@@ -103,6 +103,7 @@ export function projectSelectedPatternSleepEvidence(
     input.operand,
     input.scope,
     input.evidence.references,
+    input.evidence.current,
     undefined,
     selectedSleepNightReceipt(input),
   );

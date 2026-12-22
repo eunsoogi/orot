@@ -25,10 +25,8 @@ import {
   mealSleepReferenceMode,
   pairedMealNights,
 } from '../../healthEvidence/healthContext/healthPatternSleepMealCohorts';
-import {
-  projectSelectedPatternSleepOperand,
-  readSelectedPatternSleepOperand,
-} from '../../healthEvidence/healthContext/selectedPatternSleepOperand';
+import { readSelectedPatternSleepOperand } from '../../healthEvidence/healthContext/selectedPatternSleepOperand';
+import { projectSelectedPatternSleepOperand } from '../../healthEvidence/healthContext/selectedPatternSleepSeries';
 import {
   healthContextDays,
   validateHealthContextWindow,
@@ -122,16 +120,17 @@ export function createSelectedPatternSleepMealReader(
     );
     if (snapshot.status !== 'ready') return snapshot;
     const { operand, meals, mode } = snapshot.value;
-    const evidence = buildSelectedPatternRegistry(
+    const evidence = await buildSelectedPatternRegistry(
       database,
       operand.records,
-      input.signal,
+      input,
     );
     if (!evidence) return notComparable;
-    const outcome = projectSelectedPatternSleepOperand(
+    const outcome = await projectSelectedPatternSleepOperand(
       operand,
       scope,
       evidence.references,
+      evidence.current,
       mode === 'episode'
         ? selectedSleepNightReceipt({
             database,

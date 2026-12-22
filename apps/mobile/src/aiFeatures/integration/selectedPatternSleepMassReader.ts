@@ -73,7 +73,7 @@ export function createSelectedPatternSleepMassReader(
     );
     if (snapshot.status !== 'ready') return snapshot;
     const { sleep, mass } = snapshot.value;
-    const evidence = buildSelectedPatternRegistry(
+    const evidence = await buildSelectedPatternRegistry(
       database,
       [
         ...sleep.records,
@@ -82,13 +82,13 @@ export function createSelectedPatternSleepMassReader(
           record,
         })),
       ],
-      input.signal,
+      input,
     );
     if (!evidence) return notComparable;
     if (!(await snapshot.reproveScope(input.signal)) || !input.isCurrent())
       return denied;
     const { registry, references } = evidence;
-    const exposure = projectSelectedPatternSleepEvidence({
+    const exposure = await projectSelectedPatternSleepEvidence({
       database,
       owner,
       scope,

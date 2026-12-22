@@ -5,7 +5,7 @@ import {
   type SelectedWorkoutOperand,
 } from '../../healthEvidence/healthContext/selectedPatternWorkoutOperand';
 import { registerSelectedPatternMemberGroup } from './selectedPatternMemberEvidence';
-import type { buildSelectedPatternRegistry } from './selectedPatternObservationRegistry';
+import type { SelectedPatternEvidence } from './selectedPatternObservationRegistry';
 
 /** Cite each workout on its own, and let a result with too many of them cite
  * a day once. The day's source holds exactly the workouts the day counted. */
@@ -13,10 +13,7 @@ export function projectSelectedPatternWorkoutEvidence(
   database: SqlDatabase,
   operand: SelectedWorkoutOperand,
   scope: HealthPatternSeries['scope'],
-  {
-    registry,
-    references,
-  }: NonNullable<ReturnType<typeof buildSelectedPatternRegistry>>,
+  { registry, references }: SelectedPatternEvidence,
   snapshot: { reproveSourceOwner(signal: AbortSignal): Promise<boolean> },
 ) {
   return projectSelectedPatternWorkoutOperand(operand, scope, references, day =>

@@ -111,10 +111,10 @@ export function createSelectedPatternWorkoutNextStepsReader(
     );
     if (snapshot.status !== 'ready') return snapshot;
     const { workout, steps } = snapshot.value;
-    const evidence = buildSelectedPatternRegistry(
+    const evidence = await buildSelectedPatternRegistry(
       database,
       [...workout.records, ...steps.records],
-      input.signal,
+      input,
     );
     if (!evidence) return nonComparable;
     if (!(await snapshot.reproveScope(input.signal)) || !input.isCurrent())
@@ -126,12 +126,11 @@ export function createSelectedPatternWorkoutNextStepsReader(
       evidence,
       snapshot,
     );
-    const outcome = projectSelectedPatternStepEvidence(
+    const outcome = await projectSelectedPatternStepEvidence(
       database,
       steps,
       scope,
-      evidence.registry,
-      evidence.references,
+      evidence,
       snapshot,
     );
     if (!exposure || !outcome) return nonComparable;

@@ -161,7 +161,8 @@ export function createSelectedHealthPatternService({
           result.status === 'observed'
             ? result.observed.pairs
             : [...result.lower.pairs, ...result.upper.pairs];
-        const references = citedPatternReferences(pairs);
+        const references = await citedPatternReferences(pairs, actionCurrent);
+        if (!actionCurrent()) return cancelled;
         if (
           !references?.length ||
           (result.status === 'observed' && references.length < pairs.length) ||

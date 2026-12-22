@@ -4,6 +4,7 @@ import { readCommittedHealthPatternRecommendations } from '../../../healthEviden
 import { createHealthContextReader } from '../../../healthEvidence/healthContext/reader';
 import { requireSelectedAi } from '../provider';
 import { createSelectedHealthPatternService } from '../selectedHealthPatternService';
+import type { Selection } from '../selectedHealthPatternTypes';
 import {
   createSelectedPatternQuantityReader,
   supportsSelectedHealthPatternPlan,
@@ -59,6 +60,20 @@ export async function openDailyPatterns(density?: DailyPatternDensity) {
     database,
     owner,
   );
+  const launch = (
+    plan: HealthPatternPlan,
+    weeks: number,
+    input: Selection = dailyPatternInput,
+  ) => {
+    const question = { plan, question: 'Synthetic question' };
+    service.prepare({
+      question,
+      window: dailyPatternWindow(weeks),
+      isCurrent,
+      readSelectedSeries,
+    });
+    return service.launch(question, input);
+  };
   return {
     ...f,
     database,
@@ -78,15 +93,9 @@ export async function openDailyPatterns(density?: DailyPatternDensity) {
         ),
       );
     },
+    launch,
     async compare(plan: HealthPatternPlan, weeks: number, open = true) {
-      const question = { plan, question: 'Synthetic question' };
-      service.prepare({
-        question,
-        window: dailyPatternWindow(weeks),
-        isCurrent,
-        readSelectedSeries,
-      });
-      const result = await service.launch(question, dailyPatternInput);
+      const result = await launch(plan, weeks);
       if (
         result.status !== 'ready' &&
         result.status !== 'no-meaningful-difference'

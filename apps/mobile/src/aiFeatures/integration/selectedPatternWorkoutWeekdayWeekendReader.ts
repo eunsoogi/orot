@@ -74,10 +74,10 @@ export function createSelectedPatternWorkoutWeekdayWeekendReader(
       ).length
     )
       return nonComparable;
-    const evidence = buildSelectedPatternRegistry(
+    const evidence = await buildSelectedPatternRegistry(
       database,
       workout.records,
-      input.signal,
+      input,
     );
     if (!evidence) return nonComparable;
     if (!(await snapshot.reproveScope(input.signal)) || !input.isCurrent())

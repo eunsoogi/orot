@@ -3,6 +3,7 @@ import type { SqlDatabase } from '@orot/storage';
 import type { LocalHealthEvidenceRecord } from '../../healthEvidence/localEvidenceRepository';
 import { acquireIndependentReadEpoch } from '../../storage/protectedReadEpoch';
 import type { LocalEvidenceReferenceRegistry } from './evidenceRegistry';
+import { countTurns } from '../../healthEvidence/workInTurns';
 import { fingerprint } from './evidenceUtils';
 
 type Member = Extract<
@@ -31,6 +32,11 @@ type Group = Readonly<{
 const sleepReadFences = new WeakMap<
   LocalEvidenceReferenceRegistry,
   Map<string, SqlDatabase>
+>();
+
+const turnsByRegistry = new WeakMap<
+  LocalEvidenceReferenceRegistry,
+  ReturnType<typeof countTurns>
 >();
 
 /** Only exact sleep aliases issued by this reader carry a route-spanning fence. */
@@ -78,8 +84,14 @@ export function registerSelectedPatternMemberGroup(
     if (!fences) sleepReadFences.set(registry, (fences = new Map()));
     fences.set(id, database);
   }
-  const reproveMembers = (signal: AbortSignal) =>
-    registry.revalidateEvidence(exact, signal);
+  const turns = turnsByRegistry.get(registry) ?? countTurns();
+  turnsByRegistry.set(registry, turns);
+  const reproveMembers = async (signal: AbortSignal) => {
+    // A result can prove more than 100 days in a row.
+    if (turns.due()) await turns.take();
+    turns.add(exact.length);
+    return !signal.aborted && registry.revalidateEvidence(exact, signal);
+  };
   async function validateSleep(
     signal: AbortSignal,
     proof: NonNullable<ReturnType<typeof acquireIndependentReadEpoch>>,

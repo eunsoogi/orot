@@ -79,7 +79,7 @@ export function createSelectedPatternNextWorkoutMassReader(
     );
     if (snapshot.status !== 'ready') return snapshot;
     const { workout, mass } = snapshot.value;
-    const evidence = buildSelectedPatternRegistry(
+    const evidence = await buildSelectedPatternRegistry(
       database,
       [
         ...workout.records,
@@ -88,7 +88,7 @@ export function createSelectedPatternNextWorkoutMassReader(
           record,
         })),
       ],
-      input.signal,
+      input,
     );
     if (!evidence) return notComparable;
     if (!(await snapshot.reproveScope(input.signal)) || !input.isCurrent())

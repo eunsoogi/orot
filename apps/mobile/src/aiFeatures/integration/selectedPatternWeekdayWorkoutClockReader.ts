@@ -72,10 +72,10 @@ export function createSelectedPatternWeekdayWorkoutClockReader(
       },
     );
     if (snapshot.status !== 'ready') return snapshot;
-    const evidence = buildSelectedPatternRegistry(
+    const evidence = await buildSelectedPatternRegistry(
       database,
       snapshot.value.records,
-      input.signal,
+      input,
     );
     if (!evidence) return nonComparable;
     if (!(await snapshot.reproveScope(input.signal)) || !input.isCurrent())

@@ -7,6 +7,7 @@ import {
 } from '@orot/storage';
 import { currentEvidenceCondition } from '../evidenceCandidateScope';
 import { readSelectedEvidenceRows } from '../readSelectedEvidenceRows';
+import { workInTurns } from '../workInTurns';
 import { quantitySensorSourceSql } from './quantitySensorSourceSql';
 import { selectedPatternMemberLimit } from './healthPatternMemberLimit';
 import { readSelectedHealthPatternStepDays } from './healthPatternStepAggregate';
@@ -71,32 +72,37 @@ export async function readSelectedPatternStepOperand(
   );
   if (signal.aborted || rows.length !== ids.length) return;
   const records = new Map<string, HealthObservation>();
-  for (const row of rows) {
-    if (
-      typeof row.id !== 'string' ||
-      !admitted.delete(row.id) ||
-      row.source_key !== sourceKey ||
-      typeof row.effective_at !== 'string' ||
-      typeof row.payload_json !== 'string'
-    )
-      return;
-    const record = parseRecord(
-      'health_observation',
-      JSON.parse(row.payload_json),
-    );
-    if (
-      record.id !== row.id ||
-      compareTimestamps(record.effectiveAt, row.effective_at) !== 0 ||
-      record.concept.toLowerCase() !== 'step_count' ||
-      record.observationKind !== 'measurement' ||
-      record.value.kind !== 'quantity' ||
-      record.value.unit !== 'count' ||
-      !Number.isSafeInteger(record.value.amount) ||
-      record.value.amount < 0
-    )
-      return;
-    records.set(record.id, record);
-  }
+  const parsed = await workInTurns(
+    rows,
+    () => !signal.aborted,
+    row => {
+      if (
+        typeof row.id !== 'string' ||
+        !admitted.delete(row.id) ||
+        row.source_key !== sourceKey ||
+        typeof row.effective_at !== 'string' ||
+        typeof row.payload_json !== 'string'
+      )
+        return false;
+      const record = parseRecord(
+        'health_observation',
+        JSON.parse(row.payload_json),
+      );
+      if (
+        record.id !== row.id ||
+        compareTimestamps(record.effectiveAt, row.effective_at) !== 0 ||
+        record.concept.toLowerCase() !== 'step_count' ||
+        record.observationKind !== 'measurement' ||
+        record.value.kind !== 'quantity' ||
+        record.value.unit !== 'count' ||
+        !Number.isSafeInteger(record.value.amount) ||
+        record.value.amount < 0
+      )
+        return false;
+      records.set(record.id, record);
+    },
+  );
+  if (!parsed) return;
   const days: Day[] = [];
   for (const day of selected) {
     const members = day.contributors?.map(id => records.get(id));
@@ -136,26 +142,33 @@ export async function readSelectedPatternStepOperand(
 
 /** Registry callers supply the exact authorized daily contribution alias.
  * No partial/foreign-scope series nor individual raw packet leaves this operand. */
-export function projectSelectedPatternStepOperand(
+export async function projectSelectedPatternStepOperand(
   operand: SelectedStepOperand,
   scope: Scope,
   referenceForDay: (day: Day) => EvidenceReference | undefined,
+  current: () => boolean,
   usePacketEnd = false,
-): HealthPatternSeries | undefined {
+): Promise<HealthPatternSeries | undefined> {
   if (scope !== operand.scope) return;
   const observations: HealthPatternSeries['observations'][number][] = [];
-  for (const day of operand.days) {
-    const reference = referenceForDay(day);
-    if (!reference) return;
-    observations.push({
-      from: day.from,
-      through: usePacketEnd ? day.latestPacketEnd : day.through,
-      value: day.count,
-      count: day.ids.length,
-      sourceKey: operand.sourceKey,
-      references: [reference],
-    });
-  }
+  const complete = await workInTurns(
+    operand.days,
+    current,
+    day => {
+      const reference = referenceForDay(day);
+      if (!reference) return false;
+      observations.push({
+        from: day.from,
+        through: usePacketEnd ? day.latestPacketEnd : day.through,
+        value: day.count,
+        count: day.ids.length,
+        sourceKey: operand.sourceKey,
+        references: [reference],
+      });
+    },
+    day => day.ids.length,
+  );
+  if (!complete) return;
   return {
     scope,
     metric: 'steps',
