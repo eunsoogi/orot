@@ -88,6 +88,9 @@ async function verify(
   const revision = fingerprint(original);
   if (
     shown?.archivedSummaryRevision !== revision ||
+    // Only an unverified period gets here; the marker is excluded above.
+    (shown.analysis.savedSummary?.status === 'saved' &&
+      shown.analysis.savedSummary.sourceChanged) ||
     (expected?.revision && expected.revision !== revision)
   )
     return;

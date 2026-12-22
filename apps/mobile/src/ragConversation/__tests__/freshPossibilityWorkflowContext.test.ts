@@ -34,15 +34,22 @@ const options = {
   },
 } as unknown as RagConversationRunOptions;
 
-test('fresh local 4K Analyze keeps user history, and omits only its own prior generated report', () => {
-  expect(conversationWorkflowContext(options)).toEqual({
-    history: previousMessages,
-    intent: 'possibilities',
-    explicitPossibilityChoice: true,
-    priorDialogue: [other, malformed],
-  });
-  expect(options.validatedPriorTurns).toEqual([other, retained, malformed]);
-});
+test.each([false, true])(
+  'fresh 4K Analyze keeps user history, and omits only its own prior generated report (remote: %s)',
+  remoteProcessing => {
+    const workflow = {
+      ...options.workflow,
+      execution: { ...options.workflow.execution, remoteProcessing },
+    };
+    expect(conversationWorkflowContext({ ...options, workflow })).toEqual({
+      history: previousMessages,
+      intent: 'possibilities',
+      explicitPossibilityChoice: true,
+      priorDialogue: [other, malformed],
+    });
+    expect(options.validatedPriorTurns).toEqual([other, retained, malformed]);
+  },
+);
 
 test.each([
   { explicitPossibilityChoice: false },
@@ -85,11 +92,6 @@ test.each([
   },
   {
     workflow: {
-      execution: { ...options.workflow.execution, remoteProcessing: true },
-    },
-  },
-  {
-    workflow: {
       execution: {
         ...options.workflow.execution,
         budget: {
@@ -100,7 +102,7 @@ test.each([
     },
   },
 ])(
-  'non-quick, authored, remote, or different-context request keeps report bytes (%j)',
+  'non-quick, authored, or different-context request keeps report bytes (%j)',
   override => {
     expect(
       conversationWorkflowContext({
