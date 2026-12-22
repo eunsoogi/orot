@@ -9,7 +9,7 @@ import { createProductFixture } from './ios-test-products-fixture.mjs';
 
 for (const [cohort, count] of [
   ['core-ui', 9],
-  ['recording-evidence', 6],
+  ['recording-evidence', 8],
 ]) {
   test(`${cohort} forwards its exact subset through native execution and result verification`, () => {
     const repository = process.cwd();

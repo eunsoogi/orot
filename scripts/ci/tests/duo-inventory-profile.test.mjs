@@ -66,8 +66,6 @@ test('Duo remains opt-in with its exact native test inventory', () => {
     'OrotUITests/KeyboardSafeAreaUITests/testConversationOutputComposerAndSwipeUndoAcrossAppearances';
   const conversationLongTitlesAndFullSwipe =
     'OrotUITests/KeyboardSafeAreaUITests/testConversationLongTitlesAndFullSwipeAcrossTextSizes';
-  const savedOutputActions =
-    'OrotUITests/ConversationHistoryDuoUITests/testSavedOutputActionsOpenAndReturnFromHistory';
   const historyRotationAccessibility =
     'OrotUITests/ConversationHistoryDuoUITests/testLandscapeHistoryKeepsLargeTextAndVoiceOverOrder';
   const conversationFailureRecovery =
@@ -168,7 +166,7 @@ test('Duo remains opt-in with its exact native test inventory', () => {
     medicationHistoryReflow,
     keyboardUndoReflow,
     conversationLongTitlesAndFullSwipe,
-    savedOutputActions,
+    'OrotUITests/ConversationHistoryDuoUITests/testSavedOutputActionsOpenAndReturnFromHistory',
     historyRotationAccessibility,
     conversationFailureRecovery,
     'OrotUITests/ConversationComposerDockUITests/testDuoComposerAndActionsRemainReachable',
@@ -177,6 +175,7 @@ test('Duo remains opt-in with its exact native test inventory', () => {
     recordingReviewReflow,
     activeTranscriptionReflow,
     savedRecordingsSelectionSummary,
+    'OrotUITests/PageActionDeletePlaceUITests/testDeleteKeepsItsPlaceOnDuoAcrossRotation',
   ]);
   // Only cases with an iPhone counterpart also belong to Core or fixtures.
   assert.ok(iPhoneFixtures.includes(homeSummary));

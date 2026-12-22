@@ -74,4 +74,5 @@ export const duoTests = [
   'OrotUITests/RecordingDuoUITests/testRecordingReviewRetainsTranscriptDraftAndSelectionAcrossWindowReflow',
   'OrotUITests/AutomaticTranscriptionUITests/testActiveTranscriptionSurvivesDuoReflow',
   'OrotUITests/RecordingLibraryUITests/testSavedRecordingsSelectionSummaryReflowsAfterReturningFromReview',
+  'OrotUITests/PageActionDeletePlaceUITests/testDeleteKeepsItsPlaceOnDuoAcrossRotation',
 ];
