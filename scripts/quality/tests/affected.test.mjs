@@ -128,7 +128,8 @@ test('local ESLint rules inspect only the file they receive', () => {
   );
   assert.ok(sources.includes('index.js') && sources.length > 5);
   for (const path of sources) {
-    const source = readFileSync(join(plugin, path), 'utf8');
+    const text = readFileSync(join(plugin, path), 'utf8');
+    const source = text.replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, '');
     for (const [, name] of source.matchAll(/\brequire\s*\(\s*([^)]*)\)/g))
       assert.match(name.trim(), /^'\.{1,2}\//, `${path} loads ${name}`);
     assert.doesNotMatch(source, /^import\s|getFilesystem|parserServices/m, path);
