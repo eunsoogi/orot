@@ -12,10 +12,8 @@ import { setupConversationAnswerMemory } from './conversationAnswerMemoryStore';
 import { setupTerminalAnswerBookmarks } from './conversationAnswerMemoryTerminalReceipt';
 import { installConversationColdResume } from './conversationColdResumeSchema';
 import { setupConversationDisplayPredecessor } from './conversationDisplayPredecessor';
-import {
-  setupConversationHistoryReceipts,
-  setupHistoryOperationReceipts,
-} from './conversationHistoryOperationReceipt';
+import { setupHistoryOperationReceipts } from './conversationHistoryOperationReceipt';
+import { setupConversationHistoryReceipts } from './conversationHistoryReceipts';
 import { installConversationOperationJournal } from './conversationOperationJournalSchema';
 import { setupConversationReadingPositionSchema } from './conversationReadingPositionSchema';
 import { installConversationSteering } from './conversationSteeringSchema';
