@@ -76,10 +76,14 @@ const sleepConversation = [
 ] as const;
 
 function conversationHistory(exchanges: number) {
-  return sleepConversation.slice(0, exchanges).flatMap(([user, assistant]) => [
-    { role: 'user' as const, content: user },
-    { role: 'assistant' as const, content: assistant },
-  ]);
+  return Array.from({ length: exchanges }, (_, index) => {
+    const [user, assistant] =
+      sleepConversation[index % sleepConversation.length]!;
+    return [
+      { role: 'user' as const, content: user },
+      { role: 'assistant' as const, content: assistant },
+    ];
+  }).flat();
 }
 
 /** One conversation in order. Turn 4 reads records; the others need no lookup. */
@@ -125,6 +129,12 @@ export const APPLE_TURN_SCENARIOS: readonly AppleTurnScenario[] = [
     title: 'Follow-up, turn 6 of one conversation',
     question: followUp,
     history: conversationHistory(5),
+  },
+  {
+    id: 'long-conversation',
+    title: 'Follow-up after 40 exchanges, which need a summary to fit',
+    question: followUp,
+    history: conversationHistory(40),
   },
   ...liveConversation.map((question, index) => ({
     id: `live-${index + 1}`,

@@ -29,7 +29,7 @@ test('a deleted covered turn, or a different model window, never reuses the old 
       await compact(onDeviceModel(), first);
 
       // A changed window is another model route: start over.
-      const larger = onDeviceModel(8192);
+      const larger = onDeviceModel(6144);
       const other = conversation(larger, first);
       await other.send();
       expect(larger.generate).toHaveBeenCalled();

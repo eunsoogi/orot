@@ -33,6 +33,7 @@ test('the fixed scenario set is synthetic composer text and history only', () =>
     'answer-before-evidence',
     'follow-up-2',
     'follow-up-6',
+    'long-conversation',
     'live-1',
     'live-2',
     'live-3',
@@ -137,7 +138,7 @@ test('a Conversation turn reaches the host only through the app serializer and b
       // the open conversation read everything again, so none is made.
       const count = jest.spyOn(transport, 'countTokens');
       for (const followUp of APPLE_TURN_SCENARIOS.filter(
-        s => s.history.length,
+        s => s.history.length && s.id !== 'long-conversation',
       )) {
         await runAppleTurn(services, followUp, 1);
         expect(count).not.toHaveBeenCalled();
