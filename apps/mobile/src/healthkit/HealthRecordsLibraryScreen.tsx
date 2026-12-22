@@ -203,6 +203,7 @@ export function HealthRecordsLibraryScreen({
                         category={category}
                         hasMore={read(category).cursor !== null}
                         loadState={read(category).loadState}
+                        monthStart={monthWindow.fromInclusive}
                         monthChart={
                           loadObservations.readMonthChart && {
                             load: loadObservations.readMonthChart,
