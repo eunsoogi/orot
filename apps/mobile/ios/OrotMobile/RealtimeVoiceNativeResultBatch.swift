@@ -1,7 +1,7 @@
 import Foundation
 
-/// Dormant typed native adapter for a manifest-approved multi-output transport.
-/// A future call owner must supply one independently approved result per slot.
+/// Typed native adapter for one response's several outputs. Tool results need a trusted
+/// proof source, which the app does not configure; the app only answers calls it did not run.
 @MainActor
 final class LiveNativeResultBatch {
     struct Owner: Equatable {
@@ -140,6 +140,35 @@ final class LiveNativeResultBatch {
 
     private func current() -> Bool {
         owns(owner) && outputs.allSatisfy { $0.check() } && owns(owner)
+    }
+}
+
+extension LiveResponsesAdmission {
+    /// Sent for every call of a response that asked for several. It carries no record and
+    /// lets the model ask again, one tool at a time, with each tool's usual checks.
+    static let notRun = #"{"reason":"one_call_at_a_time","status":"not_run"}"#
+
+    /// The service rejects a continuation while any call lacks an output, so answer them
+    /// all in one ordered batch. The receipt then reopens the call for its next request.
+    func queueNotRun(_ requests: [Request], continuation: String, current: @escaping () -> Bool,
+                     send: (@MainActor (LiveNativeResultBatch) -> Bool)?) -> Bool
+    {
+        guard let send, let serialV3, let first = requests.first, Thread.isMainThread else { return false }
+        return MainActor.assumeIsolated {
+            // No grant is consulted: nothing was read, and `current` still pins the exact call.
+            let recipient = LiveNativeResultBatch.Recipient(provider: "", model: backendModel, accountEpoch: "", grantGeneration: "")
+            let owner = LiveNativeResultBatch.Owner(call: first.owner.callID, session: first.owner.sessionID, epoch: first.owner.epoch,
+                                                    delegation: first.delegationID, response: first.responseID, recipient: recipient)
+            let outputs = requests.map {
+                LiveNativeResultBatch.Proof(owner: owner, function: $0.functionID, text: Self.notRun, kind: .aggregate,
+                                            sourceCurrent: { _, _, _ in true }, release: {})
+            }
+            guard let batch = LiveNativeResultBatch(owner: owner, functions: requests.map(\.functionID), outputs: outputs, continuation: continuation,
+                                                    acknowledgesContinuation: { serialV3.acknowledgeBatch(requests) }, owns: { _ in current() })
+            else { return false }
+            guard send(batch) else { batch.retire(); return false }
+            return true
+        }
     }
 }
 
