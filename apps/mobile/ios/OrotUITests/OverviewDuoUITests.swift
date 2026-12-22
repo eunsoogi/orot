@@ -199,7 +199,10 @@ final class OverviewDuoUITests: OrotFailFastTestCase {
             XCTAssertGreaterThanOrEqual(frame.minX, pageFrame.minX - 1)
             XCTAssertLessThanOrEqual(frame.maxX, pageFrame.maxX + 1)
             if identifier == "overview-metrics-edit" {
-                UITestConditions.scrollToAndTap(action, in: homeScroll)
+                // A whole-element swipe toward the top starts on the floating assistant in landscape, so use the measured reveal.
+                XCTAssertNotNil(FormUITestConditions.reveal(action, in: app, scroll: homeScroll,
+                                                            maximumScrollFraction: 0.7, keyboardMayBeVisible: false))
+                action.tap()
                 NavigationUITestConditions.route(app, markers: ["overview-metric-selection-screen"])
                 XCTAssertTrue(app.staticTexts["지표를 2개 이상 선택하세요. 심박수는 단독으로 표시할 수 있어요."].waitForAppearance())
                 let editorScroll = UITestConditions.element(app, "navigation-route-scroll")

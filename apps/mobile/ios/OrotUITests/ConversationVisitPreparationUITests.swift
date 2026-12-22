@@ -144,38 +144,41 @@ final class ConversationVisitPreparationUITests: OrotFailFastTestCase {
         let question = FormUITestConditions.multilineInput(app, identifier: "next-visit-question-text-0")
         let edit = app.buttons.matching(identifier: "next-visit-question-details-0").firstMatch
         let priority = UITestConditions.element(app, "next-visit-question-priority-0")
+        let rationale = FormUITestConditions.multilineInput(app, identifier: "next-visit-question-rationale-0")
         let save = app.buttons.matching(identifier: "inline-visit-save").firstMatch
 
         XCTAssertTrue(UITestConditions.exists(answer) && UITestConditions.exists(review))
         XCTAssertTrue(UITestConditions.exists(selection) && UITestConditions.exists(edit))
         XCTAssertLessThanOrEqual(answer.frame.maxY, review.frame.minY + 1)
         // A prepared question starts as a preview. Its editor and priority appear only after the edit action.
-        XCTAssertFalse(question.exists || priority.exists, review.debugDescription)
+        XCTAssertFalse(question.exists || priority.exists || rationale.exists, review.debugDescription)
         XCTAssertFalse(save.isEnabled)
         revealAndTap(selection, in: app, history: history)
         XCTAssertTrue(save.isEnabled)
         revealAndTap(edit, in: app, history: history)
-        XCTAssertTrue(UITestConditions.exists(question) && UITestConditions.exists(priority))
+        XCTAssertTrue(UITestConditions.exists(question) && UITestConditions.exists(priority) && UITestConditions.exists(rationale))
         XCTAssertEqual(question.value as? String, "진료 전에 지난 한 달 동안 증상이 처음 시작된 날짜와 강도를 기록한 시점, 복용 중인 약의 변경 시기, 수면과 활동량의 변화가 서로 어떤 순서로 나타났는지 의사에게 어떻게 설명하면 좋을까요?")
         let expectedAccessibilityOrder = [
             "next-visit-question-text-0",
             "next-visit-question-priority-0",
+            "next-visit-question-rationale-0",
             "next-visit-question-details-0",
             "inline-visit-select-0",
             "inline-visit-save",
         ]
         // Opening the card leaves its long question above the screen; the order must hold there and with the question on screen.
-        let orderAfterEdit = try accessibilityOrder(expectedAccessibilityOrder, of: review, in: app, stage: "after-edit")
+        let orderAfterEdit = try accessibilityOrder(expectedAccessibilityOrder, of: history, in: app, stage: "after-edit")
         XCTAssertEqual(orderAfterEdit, expectedAccessibilityOrder)
         XCTAssertNotNil(reveal(question, in: app, history: history, towardTop: true))
-        let observedAccessibilityOrder = try accessibilityOrder(expectedAccessibilityOrder, of: review, in: app, stage: "question-revealed")
+        let observedAccessibilityOrder = try accessibilityOrder(expectedAccessibilityOrder, of: history, in: app, stage: "question-revealed")
         XCTAssertEqual(observedAccessibilityOrder, expectedAccessibilityOrder)
         // Record one native sample so an invalid AX frame is distinct from real row placement.
-        let (questionFrame, priorityFrame) = (question.frame, priority.frame)
+        let (questionFrame, priorityFrame, rationaleFrame) = (question.frame, priority.frame, rationale.frame)
         let (editFrame, selectionFrame, saveFrame) = (edit.frame, selection.frame, save.frame)
-        let geometry = "history=\(history.frame) question=\(questionFrame) priority=\(priorityFrame) edit=\(editFrame) selection=\(selectionFrame) save=\(saveFrame)"
+        let geometry = "history=\(history.frame) question=\(questionFrame) priority=\(priorityFrame) rationale=\(rationaleFrame) edit=\(editFrame) selection=\(selectionFrame) save=\(saveFrame)"
         XCTAssertLessThanOrEqual(questionFrame.maxY, priorityFrame.minY + 1, geometry)
-        XCTAssertLessThanOrEqual(priorityFrame.maxY, editFrame.minY + 1, geometry)
+        XCTAssertLessThanOrEqual(priorityFrame.maxY, rationaleFrame.minY + 1, geometry)
+        XCTAssertLessThanOrEqual(rationaleFrame.maxY, editFrame.minY + 1, geometry)
         XCTAssertLessThanOrEqual(editFrame.maxX, selectionFrame.minX + 1, geometry)
         XCTAssertLessThanOrEqual(selectionFrame.maxY, saveFrame.minY + 1, geometry)
         RecordingFixtureUITestConditions.capture(app, "visit-preparation-question-at-accessibility-xxxl", testCase: self)
@@ -200,9 +203,10 @@ final class ConversationVisitPreparationUITests: OrotFailFastTestCase {
     }
 
     /// Read the prepared block's interactive sequence and keep each frame, so list order can be compared with screen order.
+    /// The tagged review view has no children of its own, so read from the transcript that holds every target.
     @MainActor
-    private func accessibilityOrder(_ identifiers: [String], of review: XCUIElement, in app: XCUIApplication, stage: String) throws -> [String] {
-        let observed = try AccessibilityReadingOrder.elements(in: review.snapshot(), matching: identifiers)
+    private func accessibilityOrder(_ identifiers: [String], of transcript: XCUIElement, in app: XCUIApplication, stage: String) throws -> [String] {
+        let observed = try AccessibilityReadingOrder.elements(in: transcript.snapshot(), matching: identifiers)
             .map { (identifier: $0.identifier, frame: $0.frame) }
         let details = XCTAttachment(string: observed.map { "\($0.identifier) \($0.frame)" }.joined(separator: "\n"))
         details.name = "visit-preparation-accessibility-order-\(stage)"
@@ -210,7 +214,9 @@ final class ConversationVisitPreparationUITests: OrotFailFastTestCase {
         add(details)
         print("OROT_VISIT_ACCESSIBILITY_ORDER stage=\(stage) \(observed)")
         RecordingFixtureUITestConditions.capture(app, "visit-preparation-order-\(stage)", testCase: self)
-        return observed.map(\.identifier)
+        let order = observed.map(\.identifier)
+        XCTAssertEqual(AccessibilityReadingOrder.miscounted(identifiers, in: order), [], "Each control must appear once before its order counts: \(stage)")
+        return order
     }
 
     /// Bring a control, or the leading 44 points of one taller than the transcript, above the floating composer.

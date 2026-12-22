@@ -112,13 +112,13 @@ enum OverviewMetricScrollUITestConditions {
                 return
             }
             let towardTop = target.minY < geometry.viewport.minY
-            guard let gesture = geometry.gesture(
+            guard let gesture = FormDragStart.clear(geometry.gesture(
                 target: target,
                 towardTop: towardTop,
                 horizontalPosition: horizontalPosition,
                 maximumScrollFraction: 0.7,
-            ) else {
-                XCTFail("The Home metric produced invalid measured scroll coordinates")
+            ), in: geometry, of: try? app.snapshot(), outside: cardFrame) else {
+                XCTFail("The Home metric has no measured drag start outside \(card.identifier) and the floating assistant")
                 return
             }
 
@@ -205,12 +205,12 @@ enum OverviewMetricScrollUITestConditions {
             } else {
                 horizontalPosition = 0.5
             }
-            guard let gesture = geometry.gesture(
+            guard let gesture = FormDragStart.clear(geometry.gesture(
                 target: targetFrame,
                 towardTop: towardTop,
                 horizontalPosition: horizontalPosition,
-            ) else {
-                XCTFail("The Home metric produced invalid measured scroll coordinates")
+            ), in: geometry, of: try? app.snapshot(), outside: targetFrame) else {
+                XCTFail("The Home metric has no measured drag start outside its hit target and the floating assistant")
                 return
             }
 

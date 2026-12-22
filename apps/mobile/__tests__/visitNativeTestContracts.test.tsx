@@ -65,6 +65,6 @@ test('the prepared-question journey follows the controls of the opened candidate
   const observed = screen
     .getAllByTestId(new RegExp(`^(?:${expected.join('|')})$`))
     .map(element => element.props.testID);
-  expect(expected).toHaveLength(5);
+  expect(expected).toHaveLength(6);
   expect(observed).toEqual(expected);
 });
