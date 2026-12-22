@@ -8,7 +8,10 @@ import { healthContextDays } from '../../healthEvidence/healthContext/window';
 import type { SavedHealthPattern } from '../../storage/savedHealthPattern';
 import { healthPatternQuestion, labels } from './healthPatternQuestionLabels';
 import { t } from '../../i18n';
-import { healthPatternWeekpartRule } from './healthPatternWeekpartRule';
+import {
+  healthPatternSplitRuleKey,
+  healthPatternWeekpartRule,
+} from './healthPatternWeekpartRule';
 import type {
   ComparableHealthPattern,
   HealthPatternWindowWeeks,
@@ -128,7 +131,7 @@ function presentHealthPattern(
   period: string,
   result: OwnedHealthPatternComparison,
 ): ComparableHealthPattern | undefined {
-  const { exposure, outcome, id, group, alignment } = selected.plan;
+  const { exposure, outcome, id, group } = selected.plan;
   if ('observed' in result.comparison) {
     const { observed, planId } = result.comparison;
     if (
@@ -218,26 +221,10 @@ function presentHealthPattern(
     ),
     rule: weekpart
       ? healthPatternWeekpartRule(outcome)
-      : timing
-        ? t(
-            alignment === 'same_civil_day' &&
-              outcome === 'steps' &&
-              (exposure === 'workout-start-clock' ||
-                exposure === 'workout-end-clock')
-              ? 'healthPatterns.comparison.workoutClockStepsRule'
-              : 'healthPatterns.comparison.timingRule',
-            { exposure: t(labels[exposure]), split },
-          )
-        : t(
-            exposure === 'steps' &&
-              alignment === 'same_civil_day' &&
-              (outcome === 'workout-active-minutes' ||
-                outcome === 'workout-elapsed-minutes' ||
-                outcome === 'workout-sessions')
-              ? 'healthPatterns.comparison.stepWorkoutRule'
-              : 'healthPatterns.comparison.rule',
-            { split },
-          ),
+      : t(healthPatternSplitRuleKey(selected.plan), {
+          exposure: t(labels[exposure]),
+          split,
+        }),
     references: result.references,
   };
 }
