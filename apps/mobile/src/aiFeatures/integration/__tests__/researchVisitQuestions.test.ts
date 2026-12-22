@@ -120,7 +120,8 @@ test('visit questions discover and save a research parent through the production
         }),
       ],
     });
+    const kept = await records.get('visit_question', questionId);
     await research.remove(1);
-    expect(await records.get('visit_question', questionId)).toBeNull();
+    expect(await records.get('visit_question', questionId)).toEqual(kept);
   });
 });

@@ -17,7 +17,9 @@ test.each([
   ['generated_summary', 'manual_confirmation'],
   ['generated_conversation', 'user_edit'],
   ['generated_summary', 'historical answer'],
-  ['generated_conversation', 'restore failure'],
+  ['visit_questions', 'manual_confirmation'],
+  ['visit_questions', 'historical answer'],
+  ['visit_questions', 'restore failure'],
 ] as const)(
   'deletes %s while preserving independent answers: %s',
   async (kind, scenario) => {
@@ -29,6 +31,8 @@ test.each([
       const date = '2026-10-05T00:00:00.000Z';
       const id = 'synthetic-parent';
       const conversation = kind === 'generated_conversation';
+      // Only the deletion of the questions themselves detaches the answers.
+      const questions = kind === 'visit_questions';
       if (conversation) {
         await f.save(id, { entryIntent: 'possibilities' });
       } else {
@@ -53,12 +57,22 @@ test.each([
           [id, 'current'],
         );
       }
-      const sources = [{ kind, id }];
+      const sources = [
+        conversation
+          ? { kind, id, type: 'conversation_turn', revision: 'r1' }
+          : {
+              kind: 'generated_summary',
+              id,
+              type: 'disease_possibilities',
+              revision: 'r1',
+            },
+      ];
       const write = (table: string, key: string, payload: object) =>
         f.db.execute(
           `INSERT INTO ${table}(id,effective_at,recorded_at,ingested_at,payload_json) VALUES (?,?,?,?,?)`,
           [key, date, date, date, JSON.stringify(payload)],
         );
+      await write('appointments', 'visit', {});
       await write('visit_questions', 'prepared', {
         appointmentId: 'visit',
         generatedArtifactSources: sources,
@@ -117,9 +131,13 @@ test.each([
       };
       await write('visit_question_records', 'neighbor', neighbor);
       const before = await read();
+      const allRevisions =
+        'SELECT * FROM visit_question_record_history ORDER BY record_id,revision';
+      const savedHistory = (await f.db.execute(allRevisions)).rows;
       const catalog = await listGeneratedReports(f.db, undefined, true);
       const recent = await listRecentMaterial(f.db);
-      const row = catalog.find(item => item.id === id);
+      const deletedId = questions ? 'visit' : id;
+      const row = catalog.find(item => item.id === deletedId);
       if (!row) throw new Error('Missing synthetic material');
       const prepare = conversation
         ? prepareConversationCatalogRemoval
@@ -157,12 +175,11 @@ test.each([
       ).toEqual(before.rows.find(record => record.id === 'neighbor'));
       expect(
         (await listGeneratedReports(f.db)).map(item => item.id),
-      ).not.toContain(id);
+      ).not.toContain(deletedId);
       expect(
         (await listRecentMaterial(f.db)).map(item => item.id),
-      ).not.toContain(id);
-      // The deleted Conversation report retains its own authored prompt
-      // only; the independent Visit answer remains in its detached history.
+      ).not.toContain(deletedId);
+      // The deleted Conversation report retains its own authored prompt only.
       if (conversation)
         expect(await f.display([id])).toEqual([
           {
@@ -173,17 +190,37 @@ test.each([
             status: 'authored',
           },
         ]);
-      const originalTable = conversation
-        ? 'conversation_artifacts'
-        : 'symptom_summary_runs';
+      const [originalTable, originalId] = questions
+        ? ['visit_questions', 'prepared']
+        : [
+            conversation ? 'conversation_artifacts' : 'symptom_summary_runs',
+            id,
+          ];
       expect(
-        (await f.db.execute(`SELECT id FROM ${originalTable} WHERE id=?`, [id]))
-          .rows,
+        (
+          await f.db.execute(`SELECT id FROM ${originalTable} WHERE id=?`, [
+            originalId,
+          ])
+        ).rows,
       ).toEqual([]);
       f.close();
       open = false;
       const reopened = openSqliteTestDatabase(path);
       try {
+        if (!questions) {
+          // The questions and the answers built on the result stay as saved.
+          expect(
+            (
+              await reopened.database.execute(
+                'SELECT id,payload_json FROM visit_question_records ORDER BY id',
+              )
+            ).rows,
+          ).toEqual(before.rows);
+          expect((await reopened.database.execute(allRevisions)).rows).toEqual(
+            savedHistory,
+          );
+          return;
+        }
         const answers = await createManualVisitRecords(
           reopened.database,
         ).loadDeletedSourceAnswers('visit');
@@ -228,7 +265,7 @@ test.each([
         ).toEqual(answers);
         expect(
           (await listRecentMaterial(reopened.database)).map(item => item.id),
-        ).not.toContain(id);
+        ).not.toContain(deletedId);
       } finally {
         reopened.close();
       }

@@ -155,13 +155,14 @@ async function scenario(
         'SELECT * FROM summary_period_policy ORDER BY summary_id',
       )
     ).rows;
-    // A missing record keeps the result and the summaries built on it. The
-    // uncommitted turn goes, and with it the memory of what it said; only a
-    // missing reviewed memory still removes a summary.
+    // A missing record or reviewed memory keeps the result and the summaries
+    // built on it. The uncommitted turn goes, and with it the memory of what it
+    // said.
     expect(rows.map(row => row.id)).toEqual([
       'child',
       'legacy',
-      ...(fail ? ['memory-child', 'memory-orphan'] : []),
+      'memory-child',
+      'memory-orphan',
       'orphan',
       'unrelated',
     ]);
@@ -207,7 +208,7 @@ test.each([
       ...baseline,
       cleanup: undefined,
     });
-    expect(baseline.cleanup).toBe(29);
-    expect(candidate.cleanup).toBe(3);
+    expect(baseline.cleanup).toBe(30);
+    expect(candidate.cleanup).toBe(2);
   },
 );

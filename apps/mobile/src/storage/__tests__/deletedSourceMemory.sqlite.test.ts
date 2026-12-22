@@ -162,8 +162,8 @@ test('reports that cite a typed note and its memory outlive the deleted note', (
     },
   ));
 
-test.each(['removeMemory', 'forget'] as const)(
-  'deleting only the memory still removes the reports that cite it (%s)',
+test.each(['removeMemory', 'forget', 'hideMemory'] as const)(
+  'reports that cite a memory outlive it when the person deletes only the memory (%s)',
   way =>
     withSavedReports(
       async f => {
@@ -173,53 +173,68 @@ test.each(['removeMemory', 'forget'] as const)(
           'source_record',
         );
         await cite(f, made, 'source_record');
-        expect(await made[way]()).toBe(true);
-        // Deleting the recording afterwards brings nothing back.
-        await made.removeRecording();
+        await saveReportWithLinks(f, made);
+        await made[way]();
       },
       async opened => {
-        for (const id of ['typed', 'visit'])
-          expect(await opened.conversation(id)).toBeNull();
-        for (const id of ['typed', ...summaries])
-          expect(await opened.records(id)).toBe('not listed');
+        await expectKept(opened);
+        await opened.summaries.list();
+        await expectKept(opened);
+        // The memory stays deleted. Its link says so, and the others open.
+        expect(await opened.data.loadMemoryRecords!()).toEqual([]);
+        for (const [ordinal, status] of [
+          'available',
+          'missing',
+          'available',
+        ].entries())
+          expect(await opened.tapFirstSource('links', ordinal)).toMatchObject({
+            status,
+          });
       },
     ),
 );
 
-test('an existing database gets the new rule for a memory that goes with its recording', () =>
-  withSavedReports(
-    async f => {
-      const made = await memoryMadeFromRecord(
-        f.db,
-        f.repository,
-        'source_record',
-      );
-      await cite(f, made, 'source_record');
-      for (const [name, body] of [
-        [
-          'summary_memory_deleted',
-          "DELETE FROM symptom_summary_runs WHERE id IN (SELECT summary_id FROM symptom_summary_sources WHERE record_kind = 'reviewed_memory' AND record_id = OLD.id)",
-        ],
-        [
-          'conversation_source_removed_reviewed_memory',
-          "DELETE FROM conversation_artifacts WHERE id IN (SELECT artifact_id FROM conversation_artifact_sources WHERE record_kind = 'reviewed_memory' AND record_id = OLD.id)",
-        ],
-      ]) {
-        await f.db.execute(`DROP TRIGGER ${name}`);
-        await f.db.execute(
-          `CREATE TRIGGER ${name} AFTER DELETE ON agent_memory_records BEGIN ${body}; END`,
+test.each(['removeRecording', 'removeMemory'] as const)(
+  'an existing database gets the new rule for a deleted memory (%s)',
+  way =>
+    withSavedReports(
+      async f => {
+        const made = await memoryMadeFromRecord(
+          f.db,
+          f.repository,
+          'source_record',
         );
-      }
-    },
-    async opened => {
-      // The app installs the rules before it hands out its records.
-      await opened.summaries.list();
-      const { removeRecording } = recordRemovals(
-        opened.database,
-        opened.repository,
-        await openMemory(opened.database),
-      );
-      expect(await removeRecording()).toMatchObject({ memoriesDeleted: 1 });
-      await expectKept(opened);
-    },
-  ));
+        await cite(f, made, 'source_record');
+        for (const [name, body] of [
+          [
+            'summary_memory_deleted',
+            "DELETE FROM symptom_summary_runs WHERE id IN (SELECT summary_id FROM symptom_summary_sources WHERE record_kind = 'reviewed_memory' AND record_id = OLD.id)",
+          ],
+          [
+            'conversation_source_removed_reviewed_memory',
+            "DELETE FROM conversation_artifacts WHERE id IN (SELECT artifact_id FROM conversation_artifact_sources WHERE record_kind = 'reviewed_memory' AND record_id = OLD.id)",
+          ],
+        ]) {
+          await f.db.execute(`DROP TRIGGER ${name}`);
+          await f.db.execute(
+            `CREATE TRIGGER ${name} AFTER DELETE ON agent_memory_records BEGIN ${body}; END`,
+          );
+        }
+      },
+      async opened => {
+        // The app installs the rules before it hands out its records.
+        await opened.summaries.list();
+        const [{ id }] = await new SqlCipherAgentMemoryStorage(
+          opened.database,
+        ).listRecords();
+        await recordRemovals(
+          opened.database,
+          opened.repository,
+          await openMemory(opened.database),
+          id,
+        )[way]();
+        expect(await memories(opened)).toEqual([]);
+        await expectKept(opened);
+      },
+    ),
+);

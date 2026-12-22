@@ -141,10 +141,11 @@ test('a saved question citing a research result is shown without reading it and 
     const link = restored.questions[0]!.generatedArtifactContext![0]!;
     expect((await registry.readSource(link, signal)).status).toBe('available');
     expect(reads).toHaveBeenCalled();
+    const kept = await records.get('visit_question', questionId);
     await research.remove(1);
     expect((await registry.readSource(link, signal)).status).not.toBe(
       'available',
     );
-    expect(await records.get('visit_question', questionId)).toBeNull();
+    expect(await records.get('visit_question', questionId)).toEqual(kept);
   });
 });

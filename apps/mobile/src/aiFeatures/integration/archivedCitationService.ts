@@ -15,6 +15,11 @@ import type { EvidenceSourceReadResult } from './evidenceSourceDocument';
 
 const isGeneratedResearch = (source: object) =>
   'kind' in source && source.kind === 'generated_research';
+const isGeneratedResult = (source: object) =>
+  isGeneratedResearch(source) ||
+  ('kind' in source &&
+    (source.kind === 'generated_summary' ||
+      source.kind === 'generated_conversation'));
 
 /** No archive read until a source chip is pressed. Only this selected reference
  * can reach the canonical viewer; the viewer re-checks the same protected row
@@ -111,10 +116,10 @@ export function createArchivedCitationService(
           !!target.summary ||
           ('savedReportDisplay' in source &&
             source.savedReportDisplay === true);
-        // A research result opens as it was saved from any answer.
+        // An earlier AI result opens as it was saved from any answer.
         const registry = new LocalEvidenceReferenceRegistry();
         const opened =
-          savedReport || isGeneratedResearch(source)
+          savedReport || isGeneratedResult(source)
             ? await openSavedSource(source, entry.data, registry, signal)
             : undefined;
         if (opened)
