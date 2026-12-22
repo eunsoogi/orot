@@ -102,6 +102,26 @@ Detection was compared before the switch:
 
 Checks that stay complete are the inventory, Source LOC, duplication, `Lint / Shell` and `Lint / YAML`, because each reads other files or covers the whole repository. Ruby, JSON, XML and Properties stay complete because tool setup dominates their time. Set the repository variable `OROT_FULL_QUALITY_CHECKS=true` to restore complete checks everywhere without a code change.
 
+## Selected mobile tests and same-PR reuse (#4278)
+
+Selection and reuse are implemented but inactive. Every pull request still runs all three mobile shards, so there is no measured speedup to report. The conditions for activation are in [development.md](development.md#선택된-모바일-테스트).
+
+**Evidence.** Only comparisons that record the current selector version count. The selector changed in #4358, so the count restarted: at 2026-12-22 09:55 UTC it was 0 of 200. The earlier sample stays excluded. Its first selector had missed three failures.
+
+**Expected saving.** #4358 recalculated 86 earlier pull request runs with the current selector. 81 of them need the complete suite and five select 2.9% to 7.0% of it, so 94.5% of all test files would still run. Before setup and planning cost, that limits the average saving to about 5.5% of mobile test time. Most pull requests would see no difference. Reuse has no estimate, because no run has proposed it.
+
+**Added scheduled cost**, estimated from GitHub job records of 2026-12-19 to 2026-12-22:
+
+| Added run | Linux per run | Mac per run | Basis |
+| --- | ---: | ---: | --- |
+| Daily complete `Unit Test` | about 33 min | 0 | Median of 40 successful `main` runs (longest 43 min) |
+| Daily clean `iOS Compile` | under 1 min | about 12 min | Median of 94 compiles without a cache (longest 15.5 min) |
+| Each `Release` run, both checks | about 33 min | about 12 min | Same medians |
+
+The daily runs add about 16 Linux hours and 6 Mac hours in 30 days. For comparison, `iOS Compile` alone used 131 to 643 Mac minutes a day in that period, and the two nightly E2E runs that started 34 Mac jobs used 649 and 681. The larger risk is allocation: 11 of 249 compile jobs never received a Mac, seven of them on 2026-12-22, when the wait was 20 minutes or more for one job in ten. A daily compile without a Mac fails on `main` but blocks no pull request. The same failure in `Release` blocks publication until it is rerun. The nightly E2E build targets the Simulator, so it does not replace this device compile.
+
+**Reuse inputs.** Reuse compares each test's import closure, all shared files, the base commit and the runtime. On `cffbfb009`, 3,961 of 4,238 tests had inputs that this can list; the other 277 always run. The closure was checked against the executed-line map from the same commit. Of 468,120 recorded test and file pairs, one attributed source file was outside its test's closure: `dietUndo.ts`, whose module-level lines the map does not show as executed for that test. That is consistent with a timer left by an earlier test in the same Jest worker.
+
 ## Paged-list visibility failure after successful producer builds
 
 [Run 38694960845](https://github.com/eunsoogi/orot/actions/runs/38694960845), attempt 1, tested PR head `8a915197b514e76ede0832f44e28a6833012f5ae` at merge checkout `424da66cb6cabe28568399c46c2218a3257745c1`. Both producers used pinned Xcode 27 build 27A266a, macOS 27.0.1 arm64 and iOS 27 build 24A434. This execution planned one Debug, one Release and one Speech cohort, with no additional focused observations.

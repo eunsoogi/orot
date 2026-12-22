@@ -57,10 +57,6 @@ export interface AiFeatureServices extends VisitQuestionSourceService {
     typeof createConversationArtifactDiscovery
   > | null>;
   readonly summaryHistory?: SymptomSummaryHistory;
-  summarizeSymptoms?(
-    signal?: AbortSignal,
-    observer?: AiWorkflowObserver,
-  ): Promise<DiseaseHypothesisRunOutcome>;
   readonly externalEvidence: EuropePmcMedicalEvidenceService;
   loadSavedVisitQuestions(
     appointmentId: string,

@@ -227,11 +227,21 @@
 | `scripts/ci/tests/medical-document-photo-fixture.test.mjs` | `tools` |
 | `scripts/ci/tests/medical-document-security-scope.test.mjs` | `apps/mobile/ios/OrotIntegrationTests/MedicalDocumentFileOperationsTests.swift`, `apps/mobile/ios/OrotIntegrationTests/MedicalDocumentOriginalPhotoTests.swift` |
 | `scripts/ci/tests/medical-photo-copy.test.mjs` | `apps/mobile/ios/OrotMobile.xcodeproj/project.pbxproj`, `apps/mobile/ios/OrotMobile/MedicalDocumentPhotoPicker.swift`, `apps/mobile/ios/OrotMobile/NativeInterfaceCopy.strings`, `apps/mobile/src/medicalDocuments/medicalDocumentImportRecords.ts` |
+| `scripts/ci/tests/mobile-change-inputs.test.mjs` | `tools` |
 | `scripts/ci/tests/mobile-direct-reader-inventory.test.mjs` | `always` |
 | `scripts/ci/tests/mobile-jest-discovery.test.mjs` | `always` |
+| `scripts/ci/tests/mobile-selection-commands.test.mjs` | `always` |
+| `scripts/ci/tests/mobile-selection-evidence.test.mjs` | `tools` |
+| `scripts/ci/tests/mobile-selection-history.test.mjs` | `tools` |
+| `scripts/ci/tests/mobile-selection-inputs.test.mjs` | `tools` |
+| `scripts/ci/tests/mobile-selection-plan.test.mjs` | `tools` |
+| `scripts/ci/tests/mobile-selection-qualification.test.mjs` | `tools` |
+| `scripts/ci/tests/mobile-selection-recovery.test.mjs` | `tools` |
+| `scripts/ci/tests/mobile-selection-workflow.test.mjs` | `always` |
 | `scripts/ci/tests/mobile-shadow-compare.test.mjs` | `tools` |
 | `scripts/ci/tests/mobile-shadow-selector.test.mjs` | `tools` |
 | `scripts/ci/tests/mobile-test-map-collector.test.mjs` | `apps/browserslist`, `apps/mobile/browserslist` |
+| `scripts/ci/tests/model-location-checks.test.mjs` | `always` |
 | `scripts/ci/tests/native-cache-header-isolation.test.mjs` | `apps/mobile/ios/OrotMobile.xcodeproj/project.pbxproj`, `apps/mobile/ios/OrotMobile/NativeCacheFixtureSetup.mm`, `apps/mobile/ios/OrotMobile/NativeCacheOwnerFixture.mm`, `apps/mobile/ios/OrotMobile/NativeCacheTestModule.mm`, `apps/mobile/ios/OrotMobile/NativeCacheTestTrace.h` |
 | `scripts/ci/tests/native-cache-host-contract.test.mjs` | `tools` |
 | `scripts/ci/tests/native-cache-owner-boundaries.test.mjs` | `apps/mobile/ios/OrotMobile/NativeCacheFixtureSetup.mm`, `apps/mobile/ios/OrotMobile/NativeCacheFixtureState.h`, `apps/mobile/ios/OrotMobile/NativeCacheOwnerFixture.h`, `apps/mobile/ios/OrotMobile/NativeCacheOwnerFixture.mm`, `apps/mobile/ios/OrotMobile/NativeCacheTestModule.mm`, `apps/mobile/ios/OrotMobile/NativeCacheTestTrace.h` |

@@ -20,9 +20,23 @@ import { installRecentVisitStampIndex } from './recentVisitStampSchema';
 import { installRecentVisitIndex } from './recentVisitCatalogIndex';
 import { installRecentManualIndex } from './recentManualCatalogIndex';
 import { setupVisitQuestionPeriods } from './visitQuestionPeriods';
+import { setupVisitPeriodPolicy } from './legacyVisitPeriodQuarantine';
+import { setupOfficialVisitPeriodPolicy } from './legacyOfficialVisitPeriodQuarantine';
+import { createResearchArtifactStorage } from './researchArtifactStorage';
 import { bindProtectedLocalRepositories } from './workoutStepAnchorContract';
 
 import { localDatabaseCommitWaitSql } from './localDatabaseCommitWait';
+
+/** Research storage owns its schema and creates it on first use, which would
+ * refuse every saved report listed before that. Install it once, before any
+ * listing. Later launches keep its guards current with the conversation schema. */
+async function installMissingResearchSchema(database: SqlDatabase) {
+  const { rows } = await database.execute(
+    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='research_period_policy'",
+  );
+  if (!rows.length)
+    await createResearchArtifactStorage(database).currentGeneration();
+}
 
 /** The keyed primary must finish app-level setup on the exact migrated facade
  * that created its repository. This is not a native readiness grant. */
@@ -50,6 +64,8 @@ export async function completeCanonicalLocalStorageSetup(
   await database.transaction(async transaction => {
     assertCurrent();
     await setupVisitQuestionPeriods(transaction);
+    await setupVisitPeriodPolicy(transaction);
+    await setupOfficialVisitPeriodPolicy(transaction);
     await installAuthoredMemoryRetirement(transaction);
     await installRecentAgentMemoryTapSchema(transaction);
     assertCurrent();
@@ -58,6 +74,8 @@ export async function completeCanonicalLocalStorageSetup(
     // commit the Visit bootstrap on an owner that can no longer be adopted.
     assertCurrent();
   });
+  assertCurrent();
+  await installMissingResearchSchema(database);
   assertCurrent();
   // Install while the native handle is still private. Only an adopted
   // repository may drain this connection-local trigger's committed log.

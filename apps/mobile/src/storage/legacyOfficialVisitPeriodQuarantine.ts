@@ -8,18 +8,23 @@ import {
 import { readHealthContextReport } from '../healthEvidence/healthContext/reader';
 import { healthContextRevision } from '../healthEvidence/healthContext/scope';
 
-/** Official-record snapshots have their own policy identity; an unrelated parent or
- * an opaque source object cannot promote a legacy official record into trusted evidence. */
-export async function officialVisitPeriodAvailable(
-  tx: SqlExecutor,
-  record: VisitQuestionRecord,
-) {
+/** Startup installs this so that checking the first record changes no schema. */
+export async function setupOfficialVisitPeriodPolicy(tx: SqlExecutor) {
   await tx.execute(
     'CREATE TABLE IF NOT EXISTS official_visit_period_policy (record_id TEXT NOT NULL, revision TEXT NOT NULL, status TEXT NOT NULL, PRIMARY KEY(record_id,revision))',
   );
   await tx.execute(
     'CREATE TRIGGER IF NOT EXISTS official_visit_period_policy_deleted AFTER DELETE ON visit_question_records BEGIN DELETE FROM official_visit_period_policy WHERE record_id=OLD.id; END',
   );
+}
+
+/** Official-record snapshots have their own policy identity; an unrelated parent or
+ * an opaque source object cannot promote a legacy official record into trusted evidence. */
+export async function officialVisitPeriodAvailable(
+  tx: SqlExecutor,
+  record: VisitQuestionRecord,
+) {
+  await setupOfficialVisitPeriodPolicy(tx);
   for (const snapshot of record.questionSources ?? [])
     if (
       !(await visitGeneratedSourcesAvailable(

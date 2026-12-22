@@ -160,7 +160,7 @@ test.each(authoredTerminalGraphModes)(
             omitted: false,
             excludedQuestions: [],
           },
-          remoteAnswerMemory: true,
+          remoteMemory: true,
         },
       );
       const actions =

@@ -40,6 +40,7 @@ import {
 import { savedConversationPossibilityPhotos } from './savedConversationPossibilityPhotos';
 import { retainedDisplayOwner } from './retainedConversationReportOwner';
 import { savedReportPublicCitationUrl } from './savedReportPublicCitation';
+import { readSavedLegacyPossibility } from '../storage/readSavedLegacyPossibility';
 import { hasPossibilitySourceReceipt } from '../conversationTools/possibilityConsultedSources';
 
 /** Bind the already selected answer to its exact durable lease. No source
@@ -97,11 +98,11 @@ export async function readConversationReportEvidence(
         current: proof.current,
         confirmProtected: proof.confirm,
       }));
-    let saved: Awaited<ReturnType<typeof storage.read>>;
+    let saved: ConversationArtifact | null;
     try {
-      [saved = null] = typed
-        ? [exact ? (exact.savedArtifact ?? null) : null]
-        : await storage.readSessionMany(sessionId, sessionVersion, [row.id]);
+      saved = typed
+        ? (exact?.savedArtifact ?? null)
+        : await readSavedLegacyPossibility(database, storage, lease, row.id);
     } catch (error) {
       if (!current()) return null;
       if ((await storage.activeSessionVersion(sessionId)) !== sessionVersion)

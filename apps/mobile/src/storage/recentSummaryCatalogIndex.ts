@@ -17,6 +17,7 @@ import {
   reviewedMemoryFollowsSymptom,
   visiblePeriodSummarySources,
 } from './symptomSummaryQuarantine';
+import { retireTriggerDefinitions } from './triggerDefinition';
 import {
   currentDailySummary,
   summaryBody,
@@ -24,8 +25,8 @@ import {
   summaryPresentation,
 } from '../generatedReports/summaryCatalogProjection';
 
-export const recentSummaryTable = 'recent_summary_catalog_v4';
-export const recentSummaryFill = 'recent_summary_catalog_fill_v4';
+export const recentSummaryTable = 'recent_summary_catalog_v6';
+export const recentSummaryFill = 'recent_summary_catalog_fill_v6';
 const columns =
   'id,created_at,rank,presentation,body_ok,history_ok,reviewed_ok';
 const validClock =
@@ -45,9 +46,7 @@ const project = `SELECT r.id,r.created_at,${rank},${summaryPresentation},${summa
     ELSE 0 END
     AND (${currentDailySummary(policyTables, true)})
     AND (${visibleDirectSummarySources})
-    AND (${visiblePeriodSummarySources})
-    AND NOT EXISTS (SELECT 1 FROM summary_period_policy p
-      WHERE p.summary_id=r.id AND p.status='quarantined')`;
+    AND (${visiblePeriodSummarySources})`;
 const provenance = (row: string, field: string) =>
   `json_extract(${safeReviewedMemoryBody(row + '.record_json')},'$.meta.provenance.${field}')`;
 const reviewColumn = 'reviewed_ok';
@@ -122,12 +121,11 @@ const index: RecentCatalogIndex = {
           WHERE record_kind='reviewed_memory' AND record_id=${memory}`,
       },
     },
-    // Denial only: reverse only the existing exact typed source edge, never
-    // infer uncited inputs or materialize any protected access decision.
+    // Reverse only the existing exact typed source edge, never infer uncited
+    // inputs. The refresh keeps or drops each row by the denials above.
     {
       table: 'legacy_symptom_deleted',
       id: 'id',
-      denyOnInsert: true,
       target: {
         column: 'id',
         source: 'r.id',
@@ -152,7 +150,27 @@ export async function installRecentSummaryIndex(tx: SqlExecutor) {
   const { rows } = await tx.execute(
     "SELECT name FROM sqlite_master WHERE type='table' AND name IN ('symptom_summary_runs','summary_period_policy','daily_report_revisions','daily_report_heads','legacy_symptom_deleted','symptom_summary_sources','symptom_summary_periods','symptom_entries','agent_memory_records')",
   );
-  if (rows.length === 9) await installRecentCatalogIndex(tx, index);
+  if (rows.length !== 9) return;
+  await retirePriorIndex(tx);
+  await installRecentCatalogIndex(tx, index);
+}
+
+/** Earlier builds' indexes denied results that cite a deleted symptom (v4) or
+ * whose period is unverified (v5). They are only caches of row metadata, so
+ * their writers and rows go once. Every version has the same trigger names
+ * apart from its number. */
+async function retirePriorIndex(tx: SqlExecutor) {
+  for (const version of ['_v4', '_v5']) {
+    const prior = (name: string) => name.replace('_v6', version);
+    const { rows } = await tx.execute(
+      "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
+      [prior(recentSummaryTable)],
+    );
+    if (!rows.length) continue;
+    await retireTriggerDefinitions(tx, recentSummaryTriggers.map(prior));
+    for (const table of [recentSummaryTable, recentSummaryFill])
+      await tx.execute(`DROP TABLE IF EXISTS ${prior(table)}`);
+  }
 }
 export const advanceRecentSummaryIndex = (
   tx: SqlExecutor,

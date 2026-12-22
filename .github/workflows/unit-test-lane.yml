@@ -6,6 +6,14 @@ on:
       lane:
         required: true
         type: string
+      mobile_plan:
+        description: Plan artifact whose selected tests replace this lane's shard.
+        required: false
+        type: string
+    outputs:
+      results:
+        description: Artifact that holds this lane's results.
+        value: ${{ jobs.test.outputs.results }}
 
 permissions:
   contents: read
@@ -21,6 +29,8 @@ jobs:
     name: ${{ inputs.lane }}
     runs-on: ubuntu-24.04
     timeout-minutes: 35
+    outputs:
+      results: ci-unit-component-${{ inputs.lane }}-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       - name: Check out source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -52,9 +62,14 @@ jobs:
         if: ${{ inputs.lane == 'packages' }}
         run: scripts/ci/run-command.sh native-cache artifacts/unit/native-cache.log -- bash scripts/native-cache/run-tests.sh
 
+      - name: Download the selected mobile tests
+        if: ${{ inputs.mobile_plan != '' }}
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with: { name: '${{ inputs.mobile_plan }}', path: artifacts/mobile-plan }
+
       - name: Run unit and component tests
         env:
-          UNIT_LANE: ${{ inputs.lane }}
+          UNIT_LANE: ${{ inputs.mobile_plan != '' && 'mobile-selected' || inputs.lane }}
           # Collect lightweight per-test line and translation-key maps only on trusted main runs.
           OROT_MOBILE_TEST_MAP_COLLECT: ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main') && '1' || '0' }}
         run: scripts/ci/run-test-suite.sh "$UNIT_LANE" artifacts/unit

@@ -149,7 +149,10 @@ export async function readTerminalAnswerBookmark(
 
 export async function confirmTerminalAnswerBookmark(
   database: SqlDatabase,
-  input: AnswerMemoryTerminalBinding & { readonly current: () => boolean },
+  input: AnswerMemoryTerminalBinding & {
+    readonly requestless?: boolean;
+    readonly current: () => boolean;
+  },
   op: AnswerMemoryTerminalOperation | undefined,
   offered: AnswerMemoryTerminalOperation,
   admit: (tx: SqlExecutor) => Promise<unknown>,
@@ -168,15 +171,17 @@ export async function confirmTerminalAnswerBookmark(
       if (!found || !(await admit(tx)) || !input.current()) return;
       // This terminal acknowledgement is not an ordinary answer artifact.
       // Close only the exact still-active request whose pin just revalidated.
-      const settled = await tx.execute(
-        `UPDATE conversation_requests
+      const settled = input.requestless
+        ? undefined
+        : await tx.execute(
+            `UPDATE conversation_requests
          SET status = 'completed'
          WHERE id = ? AND session_id = ? AND session_version = ?
            AND status = 'active' AND input_json IS NULL
            AND interruption_reason IS NULL AND local_outcome_json IS NULL`,
-        [input.currentRequestId, input.owner.id, input.owner.version],
-      );
-      if (settled.rowsAffected !== 1 || !input.current())
+            [input.currentRequestId, input.owner.id, input.owner.version],
+          );
+      if ((settled && settled.rowsAffected !== 1) || !input.current())
         throw new Error('The answer bookmark request is no longer owned.');
       tx.commit();
       matched = found;

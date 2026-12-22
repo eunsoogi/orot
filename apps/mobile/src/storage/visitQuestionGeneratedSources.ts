@@ -1,4 +1,9 @@
 import { replaceTriggerDefinition } from './triggerDefinition';
+import {
+  ensureSavedReportSourceEdits,
+  reportSourceEdited,
+  SAVED_REPORT_SOURCE_EDITS,
+} from './savedReportSourceEdits';
 import type { SqlExecutor } from '@orot/storage';
 
 const sourceRows = (kind: string, parentId: string) => `
@@ -42,10 +47,22 @@ async function revokeQuestionsForParent(
   );
 }
 
-/** Deletes a derived question when its exact generated parent is removed or invalidated. */
+/** Deletes a derived question when its exact generated parent is removed or
+ * invalidated for any reason other than an in-place source edit. */
 export async function setupVisitQuestionGeneratedSourceGuards(tx: SqlExecutor) {
   await tx.execute(
     'CREATE TABLE IF NOT EXISTS agent_memory_removed_sources (source_id TEXT PRIMARY KEY NOT NULL)',
+  );
+  await ensureSavedReportSourceEdits(tx);
+  // The questions stay, but the memory saved from them stops being used.
+  await replaceTriggerDefinition(
+    tx,
+    `CREATE TRIGGER visit_question_generated_source_edited AFTER INSERT ON ${SAVED_REPORT_SOURCE_EDITS} WHEN NEW.closed = 1 BEGIN
+    INSERT INTO agent_memory_removed_sources (source_id)
+      SELECT DISTINCT 'generated-artifact:' || source_kind || ':' || source_id
+      FROM (${sourceRows('generated_summary', 'NEW.report_id')} UNION ${sourceRows('generated_conversation', 'NEW.report_id')} UNION ${sourceRows('generated_research', 'NEW.report_id')})
+      WHERE source_kind = NEW.report_kind AND NOT EXISTS (SELECT 1 FROM agent_memory_removed_sources known
+        WHERE known.source_id = 'generated-artifact:' || source_kind || ':' || source_id); END`,
   );
   const tables = await tx.execute(
     "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('symptom_summary_runs', 'conversation_artifacts', 'conversation_invalid_summaries', 'conversation_invalid_parents')",
@@ -92,6 +109,8 @@ export async function setupVisitQuestionGeneratedSourceGuards(tx: SqlExecutor) {
       'generated_summary',
       'NEW.id',
       'INSERT ON conversation_invalid_summaries',
+      // An edited source leaves the saved questions as they are.
+      `WHEN NOT ${reportSourceEdited('generated_summary', 'NEW.id')}`,
     );
   }
   if (present.has('conversation_invalid_parents')) {

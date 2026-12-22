@@ -1,3 +1,4 @@
+import { reportSourceEdited } from './savedReportSourceEdits';
 import {
   createConversationAncestryTraversal,
   type ConversationSharedAncestry,
@@ -61,6 +62,20 @@ export async function assertConversationArtifactCurrent(
         'The selected report changed before saving.',
       );
   }
+  // A typed report kept after a source edit stays readable as saved text, but
+  // is closed here even when a later edit restores the original value. Its
+  // descendants are closed through the parent query below.
+  if (
+    !requireGeneration &&
+    (artifact.possibilityOriginal || artifact.visitQuestions) &&
+    (
+      await tx.execute(
+        `SELECT 1 WHERE ${reportSourceEdited('generated_conversation', '?', true)}`,
+        [artifact.id],
+      )
+    ).rows.length
+  )
+    throw new RetainedSourceInvalidError('The saved report is out of date.');
   const ancestry = createConversationAncestryTraversal(
     tx,
     requireGeneration || collectValidated || canBatchOrdinary
@@ -129,7 +144,8 @@ export async function assertConversationArtifactCurrent(
             `SELECT a.result_json, a.id, a.session_id, a.created_at FROM conversation_artifacts a
           JOIN conversation_artifact_sessions s ON s.id = a.session_id AND s.hidden = 0
           JOIN conversation_artifact_generation g ON g.singleton = 1 AND s.generation = g.generation
-          WHERE a.id = ? AND NOT EXISTS (SELECT 1 FROM conversation_invalid_parents i WHERE i.id = a.id) AND NOT EXISTS (SELECT 1 FROM conversation_deleted_artifacts d WHERE d.id = a.id)`,
+          WHERE a.id = ? AND NOT EXISTS (SELECT 1 FROM conversation_invalid_parents i WHERE i.id = a.id) AND NOT EXISTS (SELECT 1 FROM conversation_deleted_artifacts d WHERE d.id = a.id)
+          AND NOT ${reportSourceEdited('generated_conversation', 'a.id', true)}`,
             [source.id],
           );
           finishRead?.('completed');
