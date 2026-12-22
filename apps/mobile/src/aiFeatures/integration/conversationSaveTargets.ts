@@ -1,4 +1,5 @@
 import { currentStatementReminder } from '../../manualHistory/conversationHistoryIntent';
+import { isUsersOwnRequest } from '../../conversationTools/conversationToolContext';
 import type { CapturedVisitQuestionsLinkAdmission } from '../../storage/visitQuestionsLinkBookmark';
 import type { RagConversationObserver } from '../../ragConversation/service';
 import type { ConversationSaveTargetFact } from '../../conversationTools/conversationToolRequest';
@@ -48,8 +49,7 @@ export function conversationSaveTargets(input: ConversationSaveRequest) {
   // A cued statement binds only its exact current sentence, even if the
   // conversation still holds other targets.
   const isolated =
-    observer?.inputOrigin === 'composer' &&
-    Boolean(currentStatementReminder(question));
+    isUsersOwnRequest(observer) && Boolean(currentStatementReminder(question));
   const {
     entry,
     untargetedComposerEntry,

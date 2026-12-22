@@ -3,7 +3,8 @@ import { AppState } from 'react-native';
 import { conversationToolIds as ids } from '../../../conversationTools/conversationToolDeclarations';
 import { t } from '../../../i18n';
 import { getRagConversationFailureCopy } from '../../../ragConversation/copy';
-import { modelReply, typedRemember } from '../testSupport/typedRememberFixture';
+import { modelReply } from '../testSupport/rememberingModel';
+import { typedRemember } from '../testSupport/typedRememberFixture';
 
 // Jest's host-only file reader; the app's own TypeScript target has none.
 declare const __dirname: string;

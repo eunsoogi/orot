@@ -75,6 +75,7 @@ export async function openLiveSaveCall(
   );
   NativeModules.VoiceRealtimeModule = native;
   const onSend = jest.fn();
+  const resolveSelectedAi = jest.fn();
   try {
     await audio.seed({ audio: true, tool: false, wrongRecipient: false });
     const view = await render(
@@ -95,7 +96,7 @@ export async function openLiveSaveCall(
           busy={false}
           photoPending={false}
           store={input.store}
-          resolveSelectedAi={jest.fn()}
+          resolveSelectedAi={resolveSelectedAi}
           onSend={onSend}
         />
       </SettingsConsentReadServicesContext.Provider>,
@@ -143,6 +144,8 @@ export async function openLiveSaveCall(
       });
       // A save on a call never becomes a typed request.
       expect(onSend).not.toHaveBeenCalled();
+      // The chosen Conversation model takes no part, so it cannot change a save.
+      expect(resolveSelectedAi).not.toHaveBeenCalled();
     } finally {
       await view.unmount();
     }

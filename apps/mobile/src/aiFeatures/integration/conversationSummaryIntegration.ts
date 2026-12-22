@@ -1,4 +1,5 @@
 import { rememberHealthSummarySection } from './rememberHealthSummarySection';
+import { namesStoredOriginal } from '../../conversationTools/generatedSaveRequest';
 import * as intent from '../../manualHistory/conversationHistoryIntent';
 import { conversationTemplateTarget } from '../../ragConversation/conversationTemplateTarget';
 import { isOnDeviceAppDataProvider } from '../../agent/execution/appDataModelAllowlist';
@@ -101,8 +102,12 @@ export function createConversationSummaryIntegration(input: {
         typed &&
         originalObserver.protectedLocalInput === true &&
         originalObserver.reportBookmark?.kind === 'daily-report';
-      const memoryCommand =
-        typed && intent.hasConversationMemoryCommand(question);
+      // Every selected model gets a remember request like any other message,
+      // whether it states something or only names a stored original.
+      const memoryCommand = namesStoredOriginal(question)
+        ? typed
+        : (typed || originalObserver?.spokenRequest === true) &&
+          intent.hasConversationMemoryCommand(question);
       if (
         protectedLocalInput &&
         !isOnDeviceAppDataProvider(
@@ -138,9 +143,10 @@ export function createConversationSummaryIntegration(input: {
           suppressContextualOpening: true,
         });
       }
+      const saveRequest = protectedLocalInput || memoryCommand;
       const scopedMemory = await rememberHealthSummarySection({
         question,
-        protectedRequest: protectedLocalInput || memoryCommand,
+        protectedRequest: saveRequest,
         observer: originalObserver,
         signal: operationSignal,
         loadData: input.loadData,
@@ -154,16 +160,12 @@ export function createConversationSummaryIntegration(input: {
         scopedMemory === 'ordinary' && originalObserver
           ? { ...originalObserver, reportBookmark: undefined }
           : originalObserver;
-      if (protectedLocalInput || scopedMemory === 'whole-summary')
+      if (saveRequest || scopedMemory === 'whole-summary')
         return input.sendRagMessage(question, history, signal, {
           ...observer,
-          protectedLocalInput: true,
-          suppressContextualOpening: true,
-        });
-      if (memoryCommand)
-        return input.sendRagMessage(question, history, signal, {
-          ...observer,
-          memoryCommand: true,
+          ...(memoryCommand && !protectedLocalInput
+            ? { memoryCommand }
+            : { protectedLocalInput: true }),
           suppressContextualOpening: true,
         });
       let context = original;

@@ -1,3 +1,4 @@
+import { isReferentialHistoryCommand } from '../manualHistory/conversationHistoryIntent';
 import { conversationToolIds as ids } from './conversationToolDeclarations';
 
 // Only an explicit, whole-message reference can produce a local refusal.
@@ -33,3 +34,8 @@ export function missingGeneratedSave(
   const match = references.find(([, expression]) => expression.test(target));
   return Boolean(match && !has(match[0]));
 }
+
+/** Whether the whole message only points at something already on screen to
+ * save. Such a message states nothing about the user. */
+export const namesStoredOriginal = (request: string) =>
+  isReferentialHistoryCommand(request) || missingGeneratedSave(request, []);

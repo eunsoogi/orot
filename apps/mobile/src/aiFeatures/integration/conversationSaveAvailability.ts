@@ -1,4 +1,5 @@
 import type { RagConversationObserver } from '../../ragConversation/conversationObserver';
+import { isUsersOwnRequest } from '../../conversationTools/conversationToolContext';
 import type { CapturedVisitQuestionsLinkAdmission } from '../../storage/visitQuestionsLinkBookmark';
 import {
   hasConversationMemoryCommand,
@@ -83,7 +84,7 @@ export function visitQuestionsBookmarkAvailable(
   );
 }
 
-/** The current typed statement can be remembered: the request is retained,
+/** The current typed or spoken statement can be remembered: the request is retained,
  * the save can be confirmed (or a standing approval replaces the
  * confirmation), and the model that answers is still current. */
 export function authoredMemoryAvailable(input: {
@@ -94,7 +95,8 @@ export function authoredMemoryAvailable(input: {
 }): boolean {
   const { data, observer, standing, terminal } = input;
   return Boolean(
-    observer?.inputOrigin === 'composer' &&
+    observer &&
+    isUsersOwnRequest(observer) &&
     !observer.photoInput &&
     !observer.selectedRecordingTranscript &&
     observer.retentionRequestId &&

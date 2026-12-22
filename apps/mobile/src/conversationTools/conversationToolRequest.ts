@@ -1,6 +1,9 @@
 import { isOnDeviceAppDataSelection } from '../agent/execution/appDataModelAllowlist';
 import type { AiFeatureLocalData } from '../aiFeatures/integration/localData';
-import type { ConversationToolContext } from './conversationToolContext';
+import {
+  isUsersOwnRequest,
+  type ConversationToolContext,
+} from './conversationToolContext';
 import type { ConversationToolRequest } from './conversationToolOffer';
 import {
   conversationRequestContents,
@@ -77,15 +80,16 @@ export function describeConversationToolRequest(input: {
 }): ConversationToolRequest {
   const { observer, selected } = input;
   const own =
-    observer?.inputOrigin === 'composer' &&
-    !observer.selectedRecordingTranscript;
+    isUsersOwnRequest(observer) && !observer?.selectedRecordingTranscript;
   // A call that saves a stored original carries no finalized words.
   const storedTarget = observer?.liveSaveCurrent;
   const facts: Partial<Record<ConversationRequestContent, unknown>> = {
     ...input.saveTargets,
     'finalized-user-request': !storedTarget,
     'user-authored-request': own,
-    'generated-save-request': storedTarget ? storedTarget() : own,
+    'generated-save-request': storedTarget
+      ? storedTarget()
+      : own && observer?.inputOrigin === 'composer',
     'recording-in-request':
       input.savedRecordings &&
       !input.literatureOnly &&

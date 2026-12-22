@@ -87,7 +87,8 @@ export async function readRetainedRecordRows(
   }
   const rows = new Map<string, CurrentRow>();
   for (const [kind, ids] of groups) {
-    if (kind === 'manual_history') continue;
+    // These two have their own current-row check in the freshness pass.
+    if (kind === 'manual_history' || kind === 'meal_record') continue;
     const proof = isReusableTypedKind(kind) ? typedProofs.get(tx) : undefined;
     const missing = proof
       ? ids.filter(id => {
