@@ -36,8 +36,11 @@ export function NavigationBottomPageActions({
     ...pageActionDescriptor(action, disabled),
     layoutWidth: pageWidths?.[index],
   }));
+  // The row ends with Delete in every state, so More stands before it.
+  const moreIndex =
+    actions.length - Number(actions.at(-1)?.destructive === true);
   if (includeMore)
-    descriptors.push({
+    descriptors.splice(moreIndex, 0, {
       ...navigationMoreDescriptor(false),
       disabled,
       layoutWidth: moreWidth,
@@ -49,6 +52,23 @@ export function NavigationBottomPageActions({
     if (action && !action.disabled)
       settleNavigationRequest(Promise.resolve(action.onPress()));
   };
+  const button = (action: NavigationRouteAction) => (
+    <NavigationActionButton
+      clearChrome
+      key={action.id}
+      accessibilityHint={action.accessibilityHint}
+      accessibilityLabel={action.accessibilityLabel}
+      busy={action.busy}
+      disabled={disabled || action.disabled === true}
+      isDarkAppearance={isDarkAppearance}
+      symbol={action.systemImageName}
+      onPress={() => dispatch(`page:${action.id}`)}
+      destructive={action.destructive === true}
+      primary={action.emphasis !== 'secondary'}
+      circular
+      testID={action.testID}
+    />
+  );
   return (
     <Surface
       clearChrome
@@ -60,23 +80,7 @@ export function NavigationBottomPageActions({
       testID="navigation-page-action-surface"
     >
       <View style={styles.actions}>
-        {actions.map(action => (
-          <NavigationActionButton
-            clearChrome
-            key={action.id}
-            accessibilityHint={action.accessibilityHint}
-            accessibilityLabel={action.accessibilityLabel}
-            busy={action.busy}
-            disabled={disabled || action.disabled === true}
-            isDarkAppearance={isDarkAppearance}
-            symbol={action.systemImageName}
-            onPress={() => dispatch(`page:${action.id}`)}
-            destructive={action.destructive === true}
-            primary={action.emphasis !== 'secondary'}
-            circular
-            testID={action.testID}
-          />
-        ))}
+        {actions.slice(0, moreIndex).map(button)}
         {includeMore ? (
           <NavigationActionButton
             clearChrome
@@ -92,6 +96,7 @@ export function NavigationBottomPageActions({
             testID="navigation-page-action-overflow"
           />
         ) : null}
+        {actions.slice(moreIndex).map(button)}
       </View>
     </Surface>
   );
