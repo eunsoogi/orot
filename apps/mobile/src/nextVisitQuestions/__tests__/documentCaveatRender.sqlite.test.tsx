@@ -62,7 +62,9 @@ test('the inline card puts the notice after the questions and before the restore
   expect(notice.props.accessibilityRole).toBe('text');
   expect(notice.props.numberOfLines).toBeUndefined();
   expect(notice).toHaveStyle({ color: theme.colors.textMuted });
-  expect(position('next-visit-question-text-1')).toBeLessThan(position(INLINE));
+  expect(position('next-visit-question-preview-1')).toBeLessThan(
+    position(INLINE),
+  );
   expect(position(INLINE)).toBeLessThan(
     position('inline-visit-restoration-notice'),
   );

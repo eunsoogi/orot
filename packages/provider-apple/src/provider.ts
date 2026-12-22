@@ -117,9 +117,11 @@ export class AppleFoundationModelsProvider implements LanguageModelProvider {
     try {
       finishTools = this.toolLifetime.begin(request, options.signal);
       const watch = options.watchLookupAnswer && this.capabilities.lookupAnswerWatchdog;
+      // Only the local model starts a fresh session for a watched reply.
+      const fresh = watch && this.capabilities.processing === 'on-device';
       const args: [number?, 'fresh'?, (() => void)?] =
         this.capabilities.orderedStructuredStream || watch
-          ? [options.analysisContextWindow, watch ? 'fresh' : undefined, cancel]
+          ? [options.analysisContextWindow, fresh ? 'fresh' : undefined, cancel]
           : analysisArguments(options);
       const started = await runAppleNativeHandoff(options, () => {
         startedNative = true;
@@ -129,9 +131,7 @@ export class AppleFoundationModelsProvider implements LanguageModelProvider {
         yield refusedAppleHandoff();
         return;
       }
-      const packets = watch
-        ? lookupAnswerStream(started.value, cancel, options.signal)
-        : started.value;
+      const packets = watch ? lookupAnswerStream(started.value, cancel, options) : started.value;
       for await (const packet of packets) {
         if (options.signal?.aborted) throw abortError();
         const result = nativeStreamPacket(

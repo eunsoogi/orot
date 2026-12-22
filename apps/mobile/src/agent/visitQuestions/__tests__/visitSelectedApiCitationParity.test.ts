@@ -39,7 +39,7 @@ describe.each(externalReportVendors)('%s selected Visit Questions', vendor => {
         {
           tool: {
             id: 'owned-synthetic-visit-read',
-            name: 'visit-question-personal-record-search',
+            name: 'local-personal-records',
             arguments: { query: '최근 합성 검사 결과' },
           },
         },
@@ -67,7 +67,7 @@ describe.each(externalReportVendors)('%s selected Visit Questions', vendor => {
       vendor,
       observations,
       authorized: outbound.authorized,
-      phases: [{ offered: 2 }, { offered: 2 }],
+      phases: [{ offered: 3 }, { offered: 3 }],
     });
     expect(prepared.searchEvidence).toHaveBeenCalledTimes(1);
     expect(review.status).toBe(expected);

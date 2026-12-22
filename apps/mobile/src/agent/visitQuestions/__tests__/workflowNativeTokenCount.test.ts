@@ -15,7 +15,7 @@ import {
 import { runVisitQuestionWorkflow } from '../workflow';
 import { numericTable } from '../../../../../../packages/agent-runtime/__tests__/nativeTokenFixtures';
 
-const localRead = 'visit-question-personal-record-search';
+const localRead = 'local-personal-records';
 const tableHeader = 'date|sleep_min|rhr|steps';
 
 /** A native on-device route whose staged read selection is sized by native

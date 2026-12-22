@@ -1,9 +1,9 @@
 import { t } from '../i18n';
 import { OverviewQuestionBullet } from './OverviewQuestionBullet';
-import { ActionButton } from './QuestionCardActionButton';
 import { useState, type ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { AppSymbol } from '../layout/AppSymbol';
+import { QuestionCardEditDetails } from './QuestionCardEditDetails';
 import { QuestionPriorityControl } from './QuestionPriorityControl';
 import { nextVisitQuestionsCopy as copy } from './copy';
 import type {
@@ -139,59 +139,18 @@ export function QuestionCard<TReference extends NextVisitEvidenceReference>({
           </Text>
         ) : null}
         {editable && detailsOpen ? (
-          <View style={styles.actions}>
-            {priorityInDetails ? (
-              <QuestionPriorityControl
-                question={question}
-                index={index}
-                disabled={disabled}
-                theme={theme}
-                onUpdate={onUpdate}
-                compact
-              />
-            ) : null}
-            <ActionButton
-              accessibilityLabel={copy.review.moveUp(number)}
-              disabled={disabled || index === 0}
-              onPress={() => onMove(-1)}
-              theme={theme}
-              testID={`next-visit-question-up-${index}`}
-              title={t('visitCard.up')}
-            />
-            <ActionButton
-              accessibilityLabel={copy.review.moveDown(number)}
-              disabled={disabled || index === count - 1}
-              onPress={() => onMove(1)}
-              theme={theme}
-              testID={`next-visit-question-down-${index}`}
-              title={t('visitCard.down')}
-            />
-            <ActionButton
-              accessibilityLabel={copy.review.remove(number)}
-              disabled={disabled}
-              onPress={onRemove}
-              theme={theme}
-              testID={`next-visit-question-remove-${index}`}
-              title={t('visitCard.remove')}
-            />
-          </View>
-        ) : null}
-        {editable && detailsOpen ? (
-          <View style={styles.inputGroup}>
-            <Text style={styles.inputLabel}>
-              {copy.review.rationaleLabel(number)}
-            </Text>
-            <AutoGrowingQuestionInput
-              key={`rationale-${theme.colors.text}`}
-              accessibilityLabel={copy.review.rationaleLabel(number)}
-              editable={!disabled}
-              onChangeText={rationale => onUpdate({ rationale })}
-              pillTone={overviewWidget ? 'surface' : 'background'}
-              style={styles.rationaleInput}
-              testID={`next-visit-question-rationale-${index}`}
-              value={question.rationale}
-            />
-          </View>
+          <QuestionCardEditDetails
+            question={question}
+            index={index}
+            count={count}
+            disabled={disabled}
+            theme={theme}
+            priorityInDetails={priorityInDetails}
+            rationalePillTone={overviewWidget ? 'surface' : 'background'}
+            onUpdate={onUpdate}
+            onMove={onMove}
+            onRemove={onRemove}
+          />
         ) : null}
         {!archived &&
         (!priorityInDetails || detailsOpen) &&

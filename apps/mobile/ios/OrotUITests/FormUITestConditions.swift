@@ -33,10 +33,7 @@ enum FormUITestConditions {
             let targetFrame = target.exists ? target.frame : nil
             let unobstructedFrame = unobstructedScrollFrame(scrollFrame, target: targetFrame, in: app, excluding: target.exists ? target.identifier : nil)
             lastObservation = "target=\(String(describing: targetFrame)), scroll=\(scrollFrame), panel=\(String(describing: panelFrame)), application=\(applicationFrame), keyboard=\(String(describing: keyboardFrame))"
-            guard let geometry = FormScrollGeometry.current(application: applicationFrame, scroll: unobstructedFrame, keyboard: keyboardFrame, input: nil, referenceSize: referenceSize, reservedKeyboard: focusedKeyboardFrame) else {
-                XCTFail("The form has no finite visible viewport: application=\(applicationFrame), scroll=\(scrollFrame), keyboard=\(String(describing: keyboardFrame))")
-                return nil
-            }
+            guard let geometry = FormScrollGeometry.current(application: applicationFrame, scroll: unobstructedFrame, keyboard: keyboardFrame, input: nil, referenceSize: referenceSize, reservedKeyboard: focusedKeyboardFrame) else { XCTFail("The form has no finite visible viewport: application=\(applicationFrame), scroll=\(scrollFrame), keyboard=\(String(describing: keyboardFrame))"); return nil }
             lastObservation += ", usableViewport=\(geometry.viewport), focusedViewport=\(String(describing: focusedViewport))"
             let projectedFrame = targetFrame.map { frame -> CGRect in
                 if multilineTouchBand {
@@ -183,17 +180,29 @@ enum FormUITestConditions {
         print("OROT_FORM_UI_TIMING {\"step\":\"\(step)\",\"elapsedMs\":\(elapsedMs)}")
     }
 
-    /// Native buttons consume touches; transparent dock gaps pass through. An explicitly targeted action must not occlude itself.
+    /// Native buttons and the floating composer overlay consume touches; transparent dock gaps pass through. An explicitly targeted control must not occlude itself.
     private static func navigationControlFrames(_ app: XCUIApplication, excluding identifier: String?) -> [CGRect] {
         let bar = UITestConditions.element(app, "navigation-action-bar-overlay")
-        guard bar.exists else { return [] }
-        return bar.descendants(matching: .button).allElementsBoundByIndex
-            .filter { $0.exists && $0.isHittable && (identifier == nil || identifier?.isEmpty == true || $0.identifier != identifier) }.map(\.frame)
+        var frames = bar.exists ? bar.descendants(matching: .button).allElementsBoundByIndex
+            .filter { $0.exists && $0.isHittable && (identifier == nil || identifier?.isEmpty == true || $0.identifier != identifier) }.map(\.frame) : []
+        let composerID = "conversation-floating-composer-overlay"
+        let composer = UITestConditions.element(app, composerID)
+        if composer.exists {
+            let isTarget = identifier == composerID || (identifier.map { !$0.isEmpty && composer.descendants(matching: .any).matching(identifier: $0).firstMatch.exists } ?? false)
+            if let overlay = FormScrollGeometry.floatingComposerOcclusion(composer.frame, targetIsOverlayOrDescendant: isTarget) {
+                frames.append(overlay)
+            }
+        }
+        return frames
     }
 
-    /// Bottom content padding permits scrolling past the floating bar; it does not make covered input pixels readable.
+    /// Bottom content padding permits scrolling past the floating bar; it does not make covered input pixels readable. The top assistant identity can stay in the tree behind a sheet, so it counts only while it can take a touch.
     static func unobstructedScrollFrame(_ scroll: CGRect, target: CGRect?, in app: XCUIApplication, excluding identifier: String? = nil, controls: [CGRect]? = nil) -> CGRect {
-        FormScrollGeometry.unobstructedScrollFrame(scroll, target: target, controls: controls ?? navigationControlFrames(app, excluding: identifier))
+        let usable = FormScrollGeometry.unobstructedScrollFrame(scroll, target: target, controls: controls ?? navigationControlFrames(app, excluding: identifier))
+        let identity = UITestConditions.element(app, "assistant-floating-identity")
+        guard let target, identity.exists else { return usable }
+        let cleared = FormScrollGeometry.scrollFrame(usable, below: identity.frame, for: target, targetBelongsToIdentity: identifier.map { !$0.isEmpty && ($0 == identity.identifier || identity.descendants(matching: .any).matching(identifier: $0).firstMatch.exists) } ?? false)
+        return cleared == usable || identity.isHittable ? cleared : usable
     }
 
     /// Reserve the current keyboard boundary before revealing a focused form input.
@@ -207,10 +216,7 @@ enum FormUITestConditions {
         let scrollFrame = scroll.frame
         let inputFrame = input.frame
         let unobstructedFrame = unobstructedScrollFrame(scrollFrame, target: inputFrame, in: app, excluding: input.identifier)
-        guard let geometry = FormScrollGeometry.current(application: applicationFrame, scroll: unobstructedFrame, keyboard: keyboardFrame, input: nil, referenceSize: referenceSize) else {
-            XCTFail("The focused input has no finite keyboard viewport")
-            return nil
-        }
+        guard let geometry = FormScrollGeometry.current(application: applicationFrame, scroll: unobstructedFrame, keyboard: keyboardFrame, input: nil, referenceSize: referenceSize) else { XCTFail("The focused input has no finite keyboard viewport"); return nil }
         // Record the frames already queried by containment, without another AX read or private input value.
         // Native activity timestamps pair these observations with the existing test video if editing fails.
         XCTContext.runActivity(named: "Focused form viewport: application=\(applicationFrame), scroll=\(scrollFrame), keyboard=\(String(describing: keyboardFrame)), input=\(String(describing: inputFrame)), viewport=\(geometry.viewport), referenceSize=\(referenceSize)") { _ in }
@@ -226,17 +232,11 @@ enum FormUITestConditions {
         let actualScrollFrame = scroll.frame
         let actualInputFrame = input.frame
         let actualUnobstructedFrame = unobstructedScrollFrame(actualScrollFrame, target: actualInputFrame, in: app, excluding: input.identifier)
-        guard let actual = FormScrollGeometry(application: actualApplicationFrame, scroll: actualUnobstructedFrame, keyboard: actualKeyboardFrame) else {
-            XCTFail("The refocused input has no finite keyboard viewport")
-            return nil
-        }
+        guard let actual = FormScrollGeometry(application: actualApplicationFrame, scroll: actualUnobstructedFrame, keyboard: actualKeyboardFrame) else { XCTFail("The refocused input has no finite keyboard viewport"); return nil }
         let contained = actual.contains(actualInputFrame, referenceSize: referenceSize)
         let hittable = contained && input.isHittable
         XCTContext.runActivity(named: "Refocused form viewport: application=\(actualApplicationFrame), scroll=\(actualScrollFrame), keyboard=\(String(describing: actualKeyboardFrame)), input=\(actualInputFrame), viewport=\(actual.viewport), referenceSize=\(referenceSize), contained=\(contained), hittable=\(hittable)") { _ in }
-        guard contained, hittable else {
-            XCTFail("The refocused input must fit the actual keyboard viewport before editing")
-            return nil
-        }
+        guard contained, hittable else { XCTFail("The refocused input must fit the actual keyboard viewport before editing"); return nil }
         return (application: actualApplicationFrame, input: actualInputFrame)
     }
 

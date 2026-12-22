@@ -14,6 +14,8 @@ export const storageRecoveryKo = {
   'storageRecovery.check.title': '1. 마지막 백업 시각 확인',
   'storageRecovery.check.body':
     '설정 > 사용자 이름 > iCloud > iCloud 백업에서 마지막으로 성공한 백업 시각을 확인해 주세요. 기록이 사라지기 전 시각이어야 그 백업에 기록이 들어 있어요.',
+  'storageRecovery.check.lastSeen':
+    '이 iPhone에 기록이 있는 것을 마지막으로 확인한 날은 {date}이에요. 이날 이후에 만든 백업은 기록이 사라진 뒤의 것일 수 있어요.',
   'storageRecovery.restore.title': '2. iCloud 기기 백업으로 iPhone 복원',
   'storageRecovery.restore.body':
     'iPhone 전체를 iCloud 기기 백업으로 되돌리는 방법이에요. iPhone을 지운 뒤 처음 설정 화면에서 iCloud 백업을 골라야 하고, iPhone 전체가 그 백업 시점으로 돌아가요. 자세한 방법은 Apple 안내를 확인해 주세요.',

@@ -7,21 +7,16 @@ import { createMealMenuCatalogResolver } from '../mealMenuCatalog';
 import { manualMenuItem } from '../mealEdits';
 import { recognitionTarget } from '../mealMenuRecognitionGate';
 import { agreeToMealMenuAutoAnalysis } from '../mealMenuAutoAnalysisSetting';
-import type { MealPhotoPackageLabelGroup } from '../mealPhotoPackageEvidence';
-import { packageLabelGroupsFixture } from './packageLabelGroupsFixture';
 import { lookupFixture } from './mealMenuRecognitionTestSupport';
 
 export async function printedMeal(
   trigger: 'registration' | 'manual',
   options: {
     readonly reply?: string;
-    readonly labels?: () => Promise<readonly string[]>;
-    readonly groups?: (
-      ids: readonly string[],
-    ) => Promise<readonly MealPhotoPackageLabelGroup[]>;
     readonly photos?: number;
     readonly failFirstReferenceOpen?: boolean;
     readonly failFirstReferenceSearch?: boolean;
+    readonly onBeforeSearch?: () => Promise<void>;
     readonly extraProducts?: Parameters<typeof localPackagedFoodReference>[1];
     readonly menu?: ReturnType<typeof manualMenuItem>[];
   },
@@ -42,17 +37,13 @@ export async function printedMeal(
     });
     let current = true;
     const example = jest.spyOn(meals.store, 'example');
-    const packageLabelGroups = jest.fn(async (ids: readonly string[]) =>
-      options.groups
-        ? options.groups(ids)
-        : packageLabelGroupsFixture(ids, [(await options.labels?.()) ?? []]),
-    );
     let failSearch = options.failFirstReferenceSearch;
     const openReference = jest.fn(async () => {
       const database = await reference.open();
       return {
         ...database,
         async search(...args: Parameters<typeof database.search>) {
+          if (options.onBeforeSearch) await options.onBeforeSearch();
           if (failSearch) {
             failSearch = false;
             throw Error('synthetic transient catalog search');
@@ -70,7 +61,7 @@ export async function printedMeal(
       setting: meals.setting,
       consent: meals.consent,
       store: meals.store,
-      photos: { ...meals.photoSource, packageLabelGroups },
+      photos: meals.photoSource,
       resolveCatalog: createMealMenuCatalogResolver(openReference),
       fence: () => () => current,
       subscribeModel: () => () => undefined,
@@ -93,7 +84,6 @@ export async function printedMeal(
       database: meals.database,
       photo,
       example,
-      packageLabelGroups,
       openReference,
       retire: () => {
         current = false;

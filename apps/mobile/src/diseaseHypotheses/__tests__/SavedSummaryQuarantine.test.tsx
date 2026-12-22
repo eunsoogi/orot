@@ -12,7 +12,7 @@ const unavailable = {
   reason: 'legacy_period_unverified' as const,
 };
 
-test('keeps only quarantined history metadata and opens the existing regeneration route without reading text', async () => {
+test('keeps only quarantined history metadata, offers no regeneration and reads no text', async () => {
   const history = {
     list: jest.fn(async () => [
       { ...row, unavailableReason: unavailable.reason },
@@ -23,23 +23,17 @@ test('keeps only quarantined history metadata and opens the existing regeneratio
     })),
     readStatus: jest.fn(async () => unavailable),
   };
-  const regenerate = jest.fn();
   const restore = jest.fn();
-  await render(
-    <SummaryHistoryScreen
-      history={history}
-      onRestore={restore}
-      onRegenerate={regenerate}
-    />,
-  );
+  await render(<SummaryHistoryScreen history={history} onRestore={restore} />);
   expect(
     await screen.findByText(/원본 기록 삭제 이력을 확인할 수 없어/),
   ).toBeTruthy();
   expect(screen.getByRole('button', { name: /Synthetic/ })).toBeDisabled();
-  await fireEvent.press(
-    screen.getByRole('button', { name: '현재 기록으로 새 요약 만들기' }),
-  );
-  expect(regenerate).toHaveBeenCalledTimes(1);
+  // Health Record Summary was removed, so nothing can create a new one here.
+  expect(
+    screen.queryByRole('button', { name: '현재 기록으로 새 요약 만들기' }),
+  ).toBeNull();
+  expect(screen.queryByTestId('regenerate-summary')).toBeNull();
   expect(history.read).not.toHaveBeenCalled();
   expect(history.readStatus).not.toHaveBeenCalled();
   expect(restore).not.toHaveBeenCalled();
@@ -59,7 +53,6 @@ test('a newly quarantined read returns only its reason, never calls restore or f
       expanded
       disabled={false}
       onRestore={restore}
-      onRegenerate={jest.fn()}
     />,
   );
   await fireEvent.press(

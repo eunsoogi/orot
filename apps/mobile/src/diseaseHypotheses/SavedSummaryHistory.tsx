@@ -26,9 +26,7 @@ export function SavedSummaryHistory({
   disabled,
   expanded,
   onRestore,
-  onRegenerate,
 }: {
-  readonly onRegenerate?: () => void;
   readonly history: SymptomSummaryHistory;
   readonly current?: DiseaseHypothesisAnalysis['savedSummary'];
   readonly disabled: boolean;
@@ -111,19 +109,6 @@ export function SavedSummaryHistory({
   }
   const quarantined = unavailable || rows.some(row => row.unavailableReason);
   const hasDock = useNavigationRouteActions([
-    ...(quarantined && onRegenerate
-      ? [
-          {
-            id: 'regenerate-summary',
-            label: t('summaryHistory.regenerate'),
-            accessibilityLabel: t('summaryHistory.regenerate'),
-            testID: 'summary-period-regenerate',
-            systemImageName: 'arrow.clockwise',
-            disabled: disabled || busy,
-            onPress: onRegenerate,
-          },
-        ]
-      : []),
     ...(current?.status === 'failed' || current?.status === 'source_unavailable'
       ? [
           {
@@ -156,12 +141,7 @@ export function SavedSummaryHistory({
   if (!current && !expanded && !error) return null;
   return (
     <View style={styles.container} testID="symptom-summary-history">
-      {quarantined ? (
-        <SavedSummaryUnavailable
-          disabled={disabled || busy}
-          onRegenerate={hasDock ? undefined : onRegenerate}
-        />
-      ) : null}
+      {quarantined ? <SavedSummaryUnavailable /> : null}
       {current?.status === 'saved' ? (
         <AppText testID="symptom-summary-saved">
           {t('summaryHistory.saved', {

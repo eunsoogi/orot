@@ -28,6 +28,8 @@ enum MedicalDocumentImportErrorMapper {
                 reject("UNSUPPORTED_ORIGINAL", "The saved original is not a supported photo.", nil)
             case .corruptOriginal:
                 reject("CORRUPT_ORIGINAL", "The saved original photo could not be verified.", nil)
+            case .incarnationMismatch, .staleReceipt:
+                reject("STALE_DOCUMENT", "The document file no longer matches the selected item.", nil)
             case .directoryUnavailable, .invalidIdentifier:
                 reject("IMPORT_FAILED", "The document file operation could not be completed.", nil)
             }

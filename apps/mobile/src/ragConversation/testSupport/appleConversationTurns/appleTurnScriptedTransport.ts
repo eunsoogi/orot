@@ -73,6 +73,7 @@ export function scriptedTransport() {
               name: 'propose_conversation_template',
               arguments: {
                 intent: 'ordinary',
+                urgency: 'not-urgent',
                 ...(combined && {
                   opening: '함께 살펴볼게요.',
                   openingLayout: 'plain',

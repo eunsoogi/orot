@@ -16,7 +16,6 @@ export type ConversationToolContext = Pick<
     | null;
   readonly possibilityReceipt?: OverviewPossibilityReceipt;
   readonly preparedVisitReceipt?: PreparedVisitReceipt;
-  readonly overviewSummaryReceipt?: import('./overviewSummaryReceipt').OverviewSummaryReceipt;
   readonly protectedLocalInput?: true;
   readonly conversationScope?: string;
   readonly retentionSession?: ResearchSessionLease;

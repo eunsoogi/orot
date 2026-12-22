@@ -1,3 +1,4 @@
+import type { JsonObject, JsonValue } from '@orot/model-runtime';
 import type { SqlDatabase } from '@orot/storage';
 import { appDataReads as r } from '../../conversationTools/appDataReads';
 import type { DailyReportCalendarWindow } from '../../healthEvidence/healthContext/dailyReportWindow';
@@ -9,33 +10,42 @@ import {
   type Parent,
 } from './dailyLinkedSource';
 import type { askDailyLink } from './dailyLinkConsent';
-import type { DailyRead } from './dailyReportReadPolicy';
+import {
+  DAILY_NO_MATCH_REASON,
+  dailyOutOfWindowResult,
+  queryMentionsOutOfWindowDate,
+  type DailyRead,
+} from './dailyReportReadPolicy';
 
-/** The paired tool call already binds the domain and original fact index. */
-type DailyLinkReceipt =
-  | readonly []
-  | readonly [verifiedParent: Parent]
-  | readonly [linkedAt: string, via: 'o' | 'm'];
+const LINK_DOMAINS: ReadonlySet<DailyLinkName> = new Set([
+  r.memory,
+  r.generated,
+  r.conversation,
+  r.research,
+  r.personalSource,
+  r.memorySource,
+]);
+const MAX_LINK_PROMPTS = LINK_DOMAINS.size;
 
-const descriptions = {
-  [r.memory]: 'Linked reviewed memory.',
-  [r.generated]: 'Linked saved summary.',
-  [r.conversation]: 'Linked saved answer.',
-  [r.research]: 'Linked saved research; no web.',
-  [r.personalSource]: 'Verify linked original record.',
-  [r.memorySource]: 'Verify linked reviewed memory.',
-} as const;
-const MAX_LINK_PROMPTS = Object.keys(descriptions).length;
 export type DailyLinkAccess = {
   database: SqlDatabase;
   ask: typeof askDailyLink;
   consulted?: boolean;
 };
 
-// One generation, one request per domain. Declining or failing a prompt stops
-// further link prompts in the same report to avoid modal fatigue. Durable
-// report citations remain original facts; no parent ID, alias, prose, or
-// permission is serializable.
+type DisclosedSource = {
+  readonly domain: typeof r.personalSource | typeof r.memorySource;
+  readonly index: number;
+  readonly parent: Parent;
+  readonly row: LinkedRow;
+};
+
+/**
+ * Same-day linked-record session for `local-reviewed-memory`, saved artifacts,
+ * and their `artifact-*-source` drill-downs. Uses shared query / evidenceId
+ * inputs rather than Daily-only `{ index }` arguments. One request per domain
+ * per generation; declining or failing a prompt stops further link prompts.
+ */
 export function dailyLinkSession(
   access: DailyLinkAccess,
   day: DailyReportCalendarWindow,
@@ -55,49 +65,26 @@ export function dailyLinkSession(
   );
   const used = new Set<DailyLinkName>();
   const proofs: (() => Promise<boolean>)[] = [];
-  let memory: { index: number; row: LinkedRow } | undefined;
-  const parents = new Map<
-    DailyLinkName,
-    { index: number; name: Parent; row: LinkedRow }
-  >();
+  const memories = new Map<number, LinkedRow>();
+  const disclosed = new Map<string, DisclosedSource>();
+  let sequence = 0;
   let closed = false;
   let declined = false;
   let prompted = 0;
-  const eligible = (name: DailyLinkName) => {
-    if (closed || declined || used.has(name)) return [];
-    if (name === r.personalSource || name === r.memorySource) {
-      const parent = parents.get(name);
-      return parent ? [parent.index] : [];
-    }
-    return [...anchors.keys()];
-  };
-  const definitions = () =>
-    Object.keys(descriptions).flatMap(key => {
-      const name = key as DailyLinkName;
-      const indexes = eligible(name);
-      return indexes.length
-        ? [
-            {
-              name,
-              description:
-                descriptions[name] + ' Index: ' + indexes.join(', ') + '.',
-              inputSchema: {
-                type: 'object',
-                required: ['index'],
-                properties: { index: { type: 'integer' } },
-                additionalProperties: false,
-              },
-            } as const,
-          ]
-        : [];
-    });
+
+  const isEligible = (name: DailyLinkName) =>
+    !closed && !declined && !used.has(name);
+
   const recheck = async () => {
     if (closed) return false;
     for (const proof of proofs) if (!(await proof()) || closed) return false;
     return true;
   };
+
   return {
-    definitions,
+    isLinkTool: (name: string): name is DailyLinkName =>
+      LINK_DOMAINS.has(name as DailyLinkName),
+    isEligible,
     recheck,
     // True only after an approved lookup began, so skipping or prompt failure
     // does not strip model analysis when zero linked records were consulted.
@@ -105,29 +92,39 @@ export function dailyLinkSession(
     close() {
       closed = true;
       proofs.length = 0;
-      parents.clear();
-      memory = undefined;
+      disclosed.clear();
+      memories.clear();
     },
     async lookup(
       raw: string,
-      index: number,
+      args: JsonObject,
       signal: AbortSignal,
       owns: () => boolean,
       refresh: () => Promise<boolean>,
-    ): Promise<DailyLinkReceipt | undefined> {
+    ): Promise<JsonValue | undefined> {
       const name = raw as DailyLinkName;
-      const anchor = anchors.get(index);
       const current = () => !closed && !signal.aborted && owns();
-      if (
-        !anchor ||
-        !current() ||
-        !Object.prototype.hasOwnProperty.call(descriptions, name) ||
-        !eligible(name).includes(index)
-      )
-        return;
+      if (!current() || !LINK_DOMAINS.has(name)) return;
+      if (!isEligible(name))
+        return { items: [], reason: DAILY_NO_MATCH_REASON };
+
+      if (name !== r.personalSource && name !== r.memorySource) {
+        const query = String(args.query ?? '');
+        if (queryMentionsOutOfWindowDate(day, query))
+          return dailyOutOfWindowResult(day);
+      }
+
+      const empty = { items: [], reason: DAILY_NO_MATCH_REASON } as const;
+      if (name === r.personalSource || name === r.memorySource) {
+        const evidenceId = String(args.evidenceId ?? '');
+        const prior = disclosed.get(evidenceId);
+        if (!prior || prior.domain !== name) return empty;
+      } else if (!anchors.size) {
+        return empty;
+      }
+
       used.add(name);
       prompted += 1;
-      const denied = [] as const;
       try {
         const allowed = await access.ask(name, signal, {
           current: prompted,
@@ -136,65 +133,106 @@ export function dailyLinkSession(
         if (!current()) return;
         if (!allowed) {
           declined = true;
-          return denied;
+          return { items: [], reason: 'link_consent_declined' };
         }
         access.consulted = true;
         if (!(await refresh()) || !current()) return;
         if (!(await recheck()) || !current()) return;
-        const prior = parents.get(name);
-        const source = memory?.index === index ? memory.row : undefined;
-        const linked = source
-          ? {
-              kind: 'reviewed_memory' as const,
-              localId: source.id,
-              revision: source.revision,
-            }
-          : undefined;
+
         const read = (
           domain: Parent | typeof r.memory,
           target: Parameters<typeof readDailyLink>[3],
         ) => readDailyLink(access.database, domain, day, target, current);
+
         if (name === r.personalSource || name === r.memorySource) {
-          if (!prior || prior.index !== index) return;
-          // The caller has already refreshed the original clinical row. A memory
-          // drill-down also needs the separate active memory and its exact parent.
+          const evidenceId = String(args.evidenceId ?? '');
+          const prior = disclosed.get(evidenceId);
+          if (!prior || prior.domain !== name) return empty;
+          const anchor = anchors.get(prior.index);
+          const source = memories.get(prior.index);
+          const linked = source
+            ? {
+                kind: 'reviewed_memory' as const,
+                localId: source.id,
+                revision: source.revision,
+              }
+            : undefined;
           const target = name === r.personalSource ? anchor : linked;
           if (!target || !current()) return;
           const check = async () =>
-            (await read(prior.name, target))?.stamp === prior.row.stamp &&
+            (await read(prior.parent, target))?.stamp === prior.row.stamp &&
             (name !== r.memorySource ||
-              (await read(r.memory, anchor))?.stamp === source?.stamp);
+              (anchor !== undefined &&
+                (await read(r.memory, anchor))?.stamp === source?.stamp));
           if (!(await check()) || !current()) return;
           proofs.push(check);
-          return [prior.name];
+          return {
+            items: [
+              { evidenceId, index: prior.index, verifiedParent: prior.parent },
+            ],
+          };
         }
-        let target: Parameters<typeof readDailyLink>[3] = anchor;
-        let row = await read(name, target);
-        if (
-          !row &&
-          linked &&
-          name !== r.memory &&
-          name !== r.research &&
-          current()
-        ) {
-          target = linked;
-          row = await read(name, target);
+
+        const items: JsonValue[] = [];
+        for (const [index, anchor] of anchors) {
+          if (!current()) return;
+          const source = memories.get(index);
+          const linked = source
+            ? {
+                kind: 'reviewed_memory' as const,
+                localId: source.id,
+                revision: source.revision,
+              }
+            : undefined;
+          let target: Parameters<typeof readDailyLink>[3] = anchor;
+          let row = await read(name, target);
+          if (
+            !row &&
+            linked &&
+            name !== r.memory &&
+            name !== r.research &&
+            current()
+          ) {
+            target = linked;
+            row = await read(name, target);
+          }
+          if (!current()) return;
+          if (!row) continue;
+          const expected = row.stamp;
+          const boundTarget = target;
+          proofs.push(
+            async () => (await read(name, boundTarget))?.stamp === expected,
+          );
+          if (name === r.memory) {
+            memories.set(index, row);
+            items.push({ index, linkedAt: row.createdAt, via: 'o' });
+          } else if (name === r.research) {
+            items.push({
+              index,
+              linkedAt: row.createdAt,
+              via: boundTarget === anchor ? 'o' : 'm',
+            });
+          } else {
+            const evidenceId = `e${++sequence}`;
+            disclosed.set(evidenceId, {
+              domain:
+                boundTarget === anchor ? r.personalSource : r.memorySource,
+              index,
+              parent: name,
+              row,
+            });
+            items.push({
+              evidenceId,
+              index,
+              linkedAt: row.createdAt,
+              via: boundTarget === anchor ? 'o' : 'm',
+            });
+          }
         }
-        if (!current()) return;
-        if (!row) return denied;
-        const expected = row.stamp;
-        proofs.push(async () => (await read(name, target))?.stamp === expected);
-        if (name === r.memory) memory = { index, row };
-        else if (name !== r.research)
-          parents.set(target === anchor ? r.personalSource : r.memorySource, {
-            index,
-            name,
-            row,
-          });
-        return [row.createdAt, target === anchor ? 'o' : 'm'];
+        return items.length ? { items } : empty;
       } catch {
         if (!access.consulted) declined = true;
-        return current() ? denied : undefined;
+        return current() ? empty : undefined;
       }
     },
   };

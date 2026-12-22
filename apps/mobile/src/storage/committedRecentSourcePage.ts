@@ -5,6 +5,7 @@ import {
   type RecentSourceRow,
   type SqlDatabase,
 } from '@orot/storage';
+import { readCommittedScreen } from './committedScreenRead';
 
 /** One indexed read takes a single turn on the shared connection. Exclusive
  * transaction admission already keeps any other statement out of it, so its
@@ -60,5 +61,9 @@ export async function readCommittedRecentSourcePage(
   ownerCurrent: () => boolean = () => true,
 ): Promise<readonly RecentSourceRow[]> {
   if (signal?.aborted || !ownerCurrent()) return [];
-  return readPage(database, before, signal, ownerCurrent);
+  return readCommittedScreen(
+    database,
+    reader => readPage(reader, before, signal, ownerCurrent),
+    'one',
+  );
 }

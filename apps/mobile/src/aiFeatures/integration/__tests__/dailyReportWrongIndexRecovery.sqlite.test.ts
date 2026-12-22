@@ -22,19 +22,14 @@ afterEach(() => {
 });
 
 test.each([
-  'other-fact',
-  'unlisted',
-  'repeat',
+  'out-of-window-then-quote',
   'retired',
   'cancelled',
   'sdk-context-limit',
-  'denied-span-valid-final',
-  'denied-span-then-quote',
-  'denied-span-invalid-quote',
-  'settled-quote-denied-later',
+  'settled-quote-out-of-window-later',
   'replay',
   'final',
-] as const)('Daily wrong registered tool index: %s', async mode => {
+] as const)('Daily out-of-window shared tool recovery: %s', async mode => {
   const connection = openSqliteTestDatabase(':memory:');
   try {
     const { database } = connection;
@@ -62,35 +57,23 @@ test.each([
           : {}),
       };
     });
-    const rejectsDeferredSpan = mode.startsWith('denied-span-');
     const model = dailyReadAppleProvider('read', false, prefix);
     const { generate } = model;
     const originalGenerate = generate.getMockImplementation()!;
-    const quoteAlreadySettled = mode === 'settled-quote-denied-later';
+    const quoteAlreadySettled = mode === 'settled-quote-out-of-window-later';
     const finishSettled = settledQuoteThenWrongRead(model);
     let first: Awaited<ReturnType<typeof originalGenerate>> | undefined;
-    let wrongIndex = -1;
     let count = 0;
     generate.mockImplementation(async (...args) => {
       if (quoteAlreadySettled) return finishSettled(...args);
       if (++count === 1) {
         first = await originalGenerate(...args);
-        wrongIndex = rejectsDeferredSpan
-          ? model.indexes.index
-          : mode === 'unlisted'
-            ? 9999
-            : model.indexes.plan;
-        if (!rejectsDeferredSpan)
-          expect(wrongIndex).not.toBe(model.indexes.index);
         return {
           ...first,
           toolCalls: [
             {
               ...first.toolCalls[0]!,
-              ...(rejectsDeferredSpan
-                ? { name: 'local-personal-records' }
-                : {}),
-              arguments: { index: wrongIndex },
+              arguments: { query: '2034-12-31 checkup' },
             },
           ],
         };
@@ -101,28 +84,19 @@ test.each([
         expect(wire.nativeToolResults).toEqual([
           {
             toolCallId: 'synthetic-call',
-            result: {
-              status: 'not_executed',
-              reason: 'index_not_offered_for_tool',
-            },
+            result: expect.objectContaining({
+              items: [],
+              status: 'out_of_window',
+              reason: 'requested_window_outside_daily_report_window',
+            }),
           },
         ]);
         expect(wire.prompt).not.toContain(supplement);
-        expect(wire.nativeToolCalls[0]!.arguments).toEqual({
-          index: wrongIndex,
-        });
-        expect(wire.toolNames).toEqual([
-          ...(mode === 'sdk-context-limit' ? ['local-health-context'] : []),
-          'local-personal-records',
-          'local-medical-documents',
-        ]);
-        // Only the SDK's real context-error shape may stop a valid follow-up
-        // here; the old app-estimated ceiling must not prevent the dispatch.
         if (mode === 'sdk-context-limit')
           throw Object.assign(new Error('Synthetic SDK context limit.'), {
             code: 'CONTEXT_LIMIT_EXCEEDED',
           });
-        if (mode === 'final' || mode === 'denied-span-valid-final')
+        if (mode === 'final')
           return {
             finishReason: 'complete',
             text: JSON.stringify({ indexes: [model.indexes.heart] }),
@@ -135,23 +109,9 @@ test.each([
             {
               ...first.toolCalls[0]!,
               id: mode === 'replay' ? 'synthetic-call' : 'corrected-call',
-              arguments: {
-                index: mode === 'repeat' ? wrongIndex : model.indexes.index,
-              },
+              arguments: { query: 'Synthetic checkup' },
             },
           ],
-        };
-      }
-      if (mode === 'denied-span-invalid-quote' && count === 3) {
-        const wire = serializeAppleRequest(args[0]);
-        expect(args[0].responseFormat?.name).toBe('DailyDocumentQuoteRanges');
-        expect(wire.nativeToolResults.at(-1)?.toolCallId).toBe(
-          'corrected-call',
-        );
-        return {
-          text: '{"ranges":[{"start":0,"end":99999}]}',
-          toolCalls: [],
-          finishReason: 'complete',
         };
       }
       return originalGenerate(...args);
@@ -181,36 +141,14 @@ test.each([
     if (started.status !== 'started') throw new Error(started.status);
     controller.signal.addEventListener('abort', started.cancel);
     const result = await started.result;
-    const quoted = [
-      'other-fact',
-      'unlisted',
-      'denied-span-then-quote',
-    ].includes(mode);
-    const invalidQuote = mode === 'denied-span-invalid-quote';
-    const expectedSuccess =
-      quoted ||
-      quoteAlreadySettled ||
-      mode === 'final' ||
-      mode === 'denied-span-valid-final';
+    const quoted = mode === 'out-of-window-then-quote';
+    const expectedSuccess = quoted || quoteAlreadySettled || mode === 'final';
     const saved = await readAtomicReportPersistence(database, runId);
     expect(await readSources()).toEqual(originalSources);
-    let expectedCalls = 1;
-    if (quoted) expectedCalls = 5;
-    else if (quoteAlreadySettled) expectedCalls = 4;
-    else if (invalidQuote) expectedCalls = 3;
-    else if (
-      ['repeat', 'replay', 'final'].includes(mode) ||
-      mode === 'sdk-context-limit' ||
-      mode === 'denied-span-valid-final'
-    )
-      expectedCalls = 2;
-    expect(generate).toHaveBeenCalledTimes(expectedCalls);
     const excerptReads = projections.mock.calls.filter(([, , facts]) =>
       facts.some(fact => fact.modelText === prefix + supplement),
     );
-    expect(excerptReads).toHaveLength(
-      quoted || quoteAlreadySettled || invalidQuote ? 1 : 0,
-    );
+    expect(excerptReads).toHaveLength(quoted || quoteAlreadySettled ? 1 : 0);
     if (!expectedSuccess) {
       expect(result.status).toBe('failed');
       expect(saved).toEqual({ heads: [], row: [] });
@@ -221,18 +159,6 @@ test.each([
     expect(result.status).toBe('completed');
     if (result.status !== 'completed') throw new Error('No result saved');
     expect(saved.heads).toHaveLength(1);
-    if (quoted) {
-      const laterOffers = JSON.stringify(generate.mock.calls.slice(2));
-      expect(laterOffers).not.toContain('index_not_offered_for_tool');
-      expect(laterOffers).not.toContain('synthetic-call');
-      const quote = serializeAppleRequest(generate.mock.calls[2]![0]);
-      expect(quote.nativeToolResults).toEqual([
-        {
-          toolCallId: 'corrected-call',
-          result: { index: model.indexes.index, quoteSelectionPending: true },
-        },
-      ]);
-    }
     const reopened = await createDailyReportStorage(database).lookup(
       createDailyReportIdentity('2035-01-01', 'UTC'),
     );

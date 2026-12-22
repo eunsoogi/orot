@@ -12,7 +12,9 @@ export const voiceConversationKo = {
   'ragConversation.voice.unavailableObservedCaptions':
     '자막을 불러올 수 없어요.',
   'ragConversation.voice.observedCaptionsNotice':
-    '통화 중 확인된 일부 자막입니다. 전체 전사는 아닙니다.',
+    '통화 중 받은 자막이에요. 일부가 빠지거나 실제로 들린 말과 다를 수 있어요.',
+  'ragConversation.voice.observedCaptionsTruncated':
+    '저장된 자막은 여기까지예요. 이후 통화 내용은 저장되지 않았어요.',
   'ragConversation.voice.observedUser': '나',
   'ragConversation.voice.observedAssistant': 'AI',
   'ragConversation.voice.endedDuration': '{minutes}분 {seconds}초',

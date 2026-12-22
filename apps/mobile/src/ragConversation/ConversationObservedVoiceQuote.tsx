@@ -6,6 +6,7 @@ import {
 import { AppState, Pressable, StyleSheet, View } from 'react-native';
 import { useAssistantAppearance } from '../assistantAppearance/AssistantAppearanceProvider';
 import { defaultAssistantName } from '../assistantAppearance/appearance';
+import { joinObservedCaptionLines } from '../voiceConversation/observedVoiceCaptions';
 import { AppText } from '../layout/AppText';
 import { appColors } from '../layout/appColors';
 import { t } from '../i18n';
@@ -26,31 +27,8 @@ export type ReadObservedVoiceQuote = (
   signal: AbortSignal,
 ) => Promise<Quote | undefined>;
 
-function observedTurns(lines: Quote['lines']) {
-  const turns: Array<Quote['lines'][number]> = [];
-  let previousOrder: number | undefined;
-  for (const line of lines) {
-    const previous = turns.at(-1);
-    // The stored Live wire entries are additive deltas. Preserve literal spacing,
-    // and never merge across an observed speaker change or a gap in the sequence.
-    if (
-      previous?.role === line.role &&
-      previousOrder !== undefined &&
-      line.order === previousOrder + 1
-    ) {
-      turns[turns.length - 1] = {
-        ...previous,
-        text: previous.text + line.text,
-      };
-    } else {
-      turns.push(line);
-    }
-    previousOrder = line.order;
-  }
-  return turns;
-}
-
-/** Explicit tap reveals only this locally owned quote. It never changes the composer or provider input. */
+/** Shows the saved captions of one call: the same joined text that later
+ * model input receives. Opening it never changes the composer. */
 export function ConversationObservedVoiceQuote({
   read,
 }: {
@@ -129,7 +107,7 @@ export function ConversationObservedVoiceQuote({
           <AppText style={styles.notice}>
             {t('ragConversation.voice.observedCaptionsNotice')}
           </AppText>
-          {observedTurns(state.lines).map(line => (
+          {joinObservedCaptionLines(state.lines).map(line => (
             <AppText key={line.order}>
               {line.role === 'user'
                 ? t('ragConversation.voice.observedUser')
@@ -137,6 +115,11 @@ export function ConversationObservedVoiceQuote({
               : {line.text}
             </AppText>
           ))}
+          {state.truncated ? (
+            <AppText style={styles.notice}>
+              {t('ragConversation.voice.observedCaptionsTruncated')}
+            </AppText>
+          ) : null}
         </View>
       ) : null}
     </View>

@@ -29,7 +29,6 @@ interface InferenceDisclosureModalPanelProps {
   readonly calendar: boolean;
   readonly summary?: SettingsDisclosureSummary;
   readonly localSaveAction?: ReactNode;
-  readonly settingsChoices?: ReactNode;
 }
 
 /** Measures and lays out disclosure content within the native Modal window. */
@@ -40,7 +39,6 @@ export default function InferenceDisclosureModalPanel({
   calendar,
   summary,
   localSaveAction,
-  settingsChoices,
 }: InferenceDisclosureModalPanelProps) {
   const realtimeResult =
     request?.providerId === 'openai-realtime' && !request.consentScope;
@@ -161,7 +159,6 @@ export default function InferenceDisclosureModalPanel({
             ) : null}
           </View>
         </View>
-        {settingsChoices}
         <ApiKeyVendorNotices
           notices={summary?.vendorNotices}
           testID="inference-disclosure-vendor-notice"

@@ -2,6 +2,7 @@ import {
   emptyMealNutrients,
   MEAL_LIMITS,
   MEAL_NUTRIENT_KEYS,
+  MealMenuItemSchema,
   MealNutrientValuesSchema,
   storedNutrientValue,
   type MealMenuItem,
@@ -164,6 +165,15 @@ export function canLinkMealFoodNutrition(item: MealMenuItem): boolean {
     item.foodRef === null &&
     item.nutritionSource === null
   );
+}
+
+/** Validate a catalog snapshot for automatic linking without vetoing missing
+ * nutrients. Source serving fields and null nutrient values remain unchanged. */
+export function parseMealFoodSnapshot(
+  result: MealFoodSearchResult,
+): MealMenuItem | undefined {
+  const parsed = MealMenuItemSchema.safeParse(mealFoodSnapshot(result));
+  return parsed.success ? parsed.data : undefined;
 }
 
 export function hasLinkableMealFoodNutrition(item: MealMenuItem): boolean {

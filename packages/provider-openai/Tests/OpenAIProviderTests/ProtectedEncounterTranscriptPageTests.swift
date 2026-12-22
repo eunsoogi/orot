@@ -45,6 +45,27 @@ final class ProtectedEncounterTranscriptPageTests: XCTestCase {
         XCTAssertFalse(page.claim(accountID: account, accountSubject: subject))
     }
 
+    func testDedicatedReadMatchesOnlyTheAuthorizedToolAndLinkedOutput() throws {
+        let name = "local-saved-recording-transcript"
+        var wire = ProtectedEncounterTranscriptPage.Wire(
+            instruction: "Read", transcript: "Synthetic page", citations: "Citation", schema: "Schema",
+            tools: [.init(name: name, description: "Read", parametersJSON: #"{"type":"object"}"#)],
+            exchange: [.functionCall(callID: "one", name: name, argumentsJSON: "{}"),
+                       .functionCallOutput(callID: "one", output: "Synthetic")],
+        )
+        func makePage() throws -> ProtectedEncounterTranscriptPage {
+            try ProtectedEncounterTranscriptPage(wire: wire, accountID: account, accountSubject: subject, selectedModel: model)
+        }
+        let page = try makePage()
+        let request = try ChatGPTResponsesRequestBuilder.build(page.request, accessToken: "fixture")
+        try page.requireExactPreparedBody(request.httpBody)
+        var body = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(request.httpBody)) as? [String: Any])
+        body["tools"] = []
+        XCTAssertThrowsError(try page.requireExactPreparedBody(JSONSerialization.data(withJSONObject: body)))
+        wire.exchange[1] = .functionCallOutput(callID: "another", output: "Synthetic")
+        XCTAssertThrowsError(try makePage())
+    }
+
     func testPreparedBodyRejectsChangedRoleBytesAndExtraProviderState() throws {
         let wire = ProtectedEncounterTranscriptPage.Wire(
             instruction: "Synthetic instructions", transcript: "café: \"synthetic\" 🧪",

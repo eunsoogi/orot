@@ -91,7 +91,7 @@ test('Conversation, Calendar and paired Voice Save require explicit disclosures 
     expect(await grants.read('conversation', 'medical-search')).toBeNull();
     expect(view.getByTestId('inference-disclosure-allow')).toHaveProp(
       'accessibilityLabel',
-      '동의',
+      '통합 동의',
     );
     await fireEvent.press(view.getByTestId('inference-disclosure-cancel'));
     expect(states.get('conversation')).toBeUndefined();
@@ -130,7 +130,7 @@ test('Conversation, Calendar and paired Voice Save require explicit disclosures 
     expect(states.get('calendar')).toBeUndefined();
     expect(view.getByTestId('inference-disclosure-allow')).toHaveProp(
       'accessibilityLabel',
-      '동의',
+      '통합 동의',
     );
     await fireEvent.press(
       await view.findByTestId('inference-disclosure-allow'),
@@ -154,7 +154,7 @@ test('Conversation, Calendar and paired Voice Save require explicit disclosures 
     expect(states.get('voice')).toBeUndefined();
     expect(view.getByTestId('inference-disclosure-allow')).toHaveProp(
       'accessibilityLabel',
-      '동의',
+      '통합 동의',
     );
     await fireEvent.press(view.getByTestId('inference-disclosure-allow'));
     await waitFor(() =>

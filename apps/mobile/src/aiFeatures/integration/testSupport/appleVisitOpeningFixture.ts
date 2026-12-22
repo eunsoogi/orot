@@ -88,7 +88,7 @@ export function expectAppleVisitNativeTools(request: LanguageModelRequest) {
       ],
     },
   });
-  expect(payload.toolNames).toContain('visit-question-personal-record-search');
+  expect(payload.toolNames).toContain('local-personal-records');
 }
 
 export function appleVisitFinalResult(question: string, evidenceId: string) {

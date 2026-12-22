@@ -43,6 +43,7 @@ interface MedicalDocumentSourceLibraryProps {
   readonly thumbnailScope?: MedicalDocumentThumbnailScope;
   readonly message: string | null;
   readonly onOpenDocument: (sourceId: string) => void;
+  readonly onDeleteDocument?: (document: MedicalDocumentSourceRecord) => void;
 }
 
 /** One scroll owner for the protected catalog and its accessible reading layout. */
@@ -56,6 +57,7 @@ export function MedicalDocumentSourceLibrary({
   thumbnailScope,
   message,
   onOpenDocument,
+  onDeleteDocument,
 }: MedicalDocumentSourceLibraryProps) {
   const [headerHeight, setHeaderHeight] = useState(
     medicalDocumentLibraryInitialTitleHeight,
@@ -195,6 +197,7 @@ export function MedicalDocumentSourceLibrary({
             }
             viewport={{ height: viewport.height, y: viewport.y - contentTop }}
             onOpenDocument={onOpenDocument}
+            onDeleteDocument={onDeleteDocument}
           />
         ) : null}
         {openingSource ? (

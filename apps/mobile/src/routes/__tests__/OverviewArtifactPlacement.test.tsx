@@ -13,6 +13,7 @@ import {
   OverviewArtifactWidget,
   type OverviewArtifactIntent,
 } from '../overview/OverviewArtifactWidget';
+import { OverviewHealthPatternLauncher } from '../overview/OverviewHealthPatternLauncher';
 import { appointment } from '../../agent/visitQuestions/testSupport/persistenceFixtures';
 
 jest.mock('../OverviewPreparedVisits', () => ({
@@ -58,7 +59,8 @@ function artwork(onCreate: jest.Mock): Partial<OverviewRouteProps> {
     visitQuestionsTemplate: empty('visit-questions'),
     dailyReportTemplate: empty('daily-report'),
     diseasePossibilityWidget: empty('possibilities'),
-    healthSummaryWidget: empty('health-summary'),
+    // The old summary slot hosts the Health Pattern Finder launcher.
+    healthSummaryWidget: <OverviewHealthPatternLauncher onOpen={jest.fn()} />,
   };
 }
 
@@ -115,20 +117,18 @@ test('places actual typed widgets in their exact sections', async () => {
       analysis.getByTestId('overview-artifact-possibilities'),
     ).toBeVisible();
     expect(
-      analysis.getByTestId('overview-artifact-health-summary'),
+      analysis.getByTestId('overview-open-analysis-health-summary'),
     ).toBeVisible();
+    expect(screen.queryByTestId('overview-artifact-health-summary')).toBeNull();
     const health = within(
       screen.getByTestId('overview-health-overview-section'),
     );
     expect(health.queryByTestId('overview-artifact-daily-report')).toBeNull();
-    expect(health.queryByTestId('overview-artifact-health-summary')).toBeNull();
+    expect(
+      health.queryByTestId('overview-open-analysis-health-summary'),
+    ).toBeNull();
     expect(create).not.toHaveBeenCalled();
-    for (const kind of [
-      'visit-questions',
-      'daily-report',
-      'possibilities',
-      'health-summary',
-    ]) {
+    for (const kind of ['visit-questions', 'daily-report', 'possibilities']) {
       await fireEvent.press(
         screen.getByTestId(`overview-artifact-${kind}-create`),
       );
@@ -171,7 +171,7 @@ test('report launchers share width and stack for scaled type', async () => {
     expect(surface(slot).borderRadius).toBeUndefined();
     expect(surface(slot).padding).toBeUndefined();
     expect(
-      surface('overview-artifact-health-summary').borderWidth,
+      surface('overview-artifact-possibilities').borderWidth,
     ).toBeUndefined();
     await fireEvent(screen.getByTestId(launchers), 'layout', {
       nativeEvent: { layout: { width: 669, height: 200, x: 0, y: 0 } },

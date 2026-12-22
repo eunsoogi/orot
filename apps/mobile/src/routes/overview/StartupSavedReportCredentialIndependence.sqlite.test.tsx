@@ -20,7 +20,7 @@ test('the encrypted saved report settles without waiting for provider Keychain',
   });
   const owner = new AbortController();
   const scene = installOverviewNativeSceneFixture();
-  const seeded = await seedStartupSavedReport('summary', owner.signal);
+  const seeded = await seedStartupSavedReport('possibility', owner.signal);
   let keyRead!: () => void;
   let releaseKey!: () => void;
   const observedKeychain = new Promise<'credential read blocked'>(resolve => {
@@ -53,13 +53,15 @@ test('the encrypted saved report settles without waiting for provider Keychain',
       // This models a native lookup that has not settled (not credentials
       // missing). The already-open protected archive is its own display owner.
       expect(blocked).not.toHaveBeenCalled();
-      expect(await screen.findByTestId('health-summary-card')).toBeVisible();
+      expect(
+        await screen.findByTestId('overview-possibility-artifact'),
+      ).toBeVisible();
       expect(receipts).toEqual(
         expect.arrayContaining([
           'savedReports:writer:completed',
           'savedReports:projection:completed',
           'savedReports:admission:completed',
-          'healthSummary:read:ready',
+          'possibility:read:ready',
         ]),
       );
     } finally {

@@ -26,7 +26,7 @@ const agree = (photo: ReturnType<typeof fakePhotoInput>) =>
   f.consent.grant(recognitionTarget(photo.input));
 const stored = async (id: string) => (await readMeal(f.database, id))!;
 
-test('photo menus link the best valid catalog reference while unrelated results and edits stay untouched', async () => {
+test('photo menus link the first All search result while existing edits stay untouched', async () => {
   const existing = { ...manualMenuItem('기존 메뉴'), portion: 0.5 };
   await f.addMeal('catalog', { menu: [existing] });
   const roll = officialDish('김밥', '100g', '230g', 100, {
@@ -38,44 +38,21 @@ test('photo menus link the best valid catalog reference while unrelated results 
     representative: '액상커피',
     category: '음료류',
   });
-  const powdered = officialDish('커피(타먹는커피)', '100ml', '100ml', 140);
-  const dessert = officialDish(
-    '커피남홈코코넛스위튼아이스',
-    '100ml',
-    '330ml',
-    180,
-    {
-      kind: 2,
-      representative: '빙과',
-      category: '빙과류',
-    },
-  );
-  const branded = { ...coffee, manufacturer: '합성 브랜드' };
+  const salad = officialDish('샐러드 (소스별도)', '100g', '150g', 20, {
+    code: 'salad-synthetic',
+  });
   const photo = fakePhotoInput(() =>
-    text('김밥\n아이스 커피\n샐러드\n기존메뉴'),
+    text('김밥\n아이스 커피\n샐러드\n없는메뉴\n기존메뉴'),
   );
   await agree(photo);
-  const search = jest.fn(async (name: string, options?: { kind?: string }) => {
+  const search = jest.fn(async (name: string) => {
     if (name === '김밥')
       return [
-        officialDish('김밥', '100ml', '168.32ml', 160, {
-          code: 'D501-synthetic',
-        }),
         roll,
         officialDish('김밥', '100ml', '330ml', 150, { code: 'D701-synthetic' }),
       ];
-    if (name === '커피')
-      return options?.kind === 'processed'
-        ? [branded, dessert, coffee]
-        : [powdered];
-    if (name === '아이스 커피')
-      return [
-        officialDish('아이스아메리카노', '100ml', '300ml', 5),
-        branded,
-        dessert,
-      ];
-    if (name === '샐러드')
-      return [officialDish('샐러드 (소스별도)', '100g', '150g', 20)];
+    if (name === '아이스 커피') return [coffee];
+    if (name === '샐러드') return [salad];
     return [];
   });
   const resolveCatalog = createMealMenuCatalogResolver(async () => ({
@@ -83,7 +60,7 @@ test('photo menus link the best valid catalog reference while unrelated results 
   }));
   await expect(
     run(photo, ['catalog'], { resolveCatalog }),
-  ).resolves.toMatchObject({ outcomes: [{ status: 'found', added: 3 }] });
+  ).resolves.toMatchObject({ outcomes: [{ status: 'found', added: 4 }] });
   const items = (await stored('catalog')).meal.menuItems;
   expect(items[0]).toEqual(existing);
   expect(items[1]).toMatchObject({
@@ -101,7 +78,7 @@ test('photo menus link the best valid catalog reference while unrelated results 
     nutrientsPerServing: { energyKcal: 230, fatG: 0, proteinG: null },
   });
   expect(items[2]).toMatchObject({
-    name: '아이스 커피',
+    name: '커피',
     nameSource: 'ai',
     servingAmount: 240,
     servingUnit: 'ml',
@@ -113,6 +90,10 @@ test('photo menus link the best valid catalog reference while unrelated results 
     nameSource: 'ai',
     nutritionSource: 'official_db',
     nutrientsPerServing: { energyKcal: 30 },
+  });
+  expect(items[4]).toEqual({
+    ...manualMenuItem('없는메뉴'),
+    nameSource: 'ai',
   });
   expect(search).toHaveBeenCalledWith('김밥', { limit: 30 });
   await expect(
@@ -159,47 +140,4 @@ test('cancelling a pending catalog lookup leaves the menu and recognition state 
   await expect(result).resolves.toEqual({ status: 'skipped', outcomes: [] });
   expect((await stored('retired')).meal.menuItems).toEqual([]);
   expect((await stored('retired')).menuRecognition).toBeNull();
-});
-
-test('cold coffee excludes unrelated products and a flavor can fall back to its generic drink', async () => {
-  await f.addMeal('unmatched');
-  await f.addMeal('qualified');
-  const generic = officialDish('커피', '100ml', '240ml', 5, {
-    kind: 2,
-    representative: '액상커피',
-    category: '음료류',
-  });
-  const resolveRejected = createMealMenuCatalogResolver(async () => ({
-    search: async () => [
-      { ...generic, manufacturer: '합성 브랜드' },
-      { ...generic, name: '아이스아메리카노', kind: 'dish' },
-      { ...generic, name: '커피(타먹는커피)', kind: 'dish' },
-      {
-        ...generic,
-        name: '커피맛 빙과',
-        representativeName: '빙과',
-        category: '빙과류',
-      },
-    ],
-  }));
-  const photo = fakePhotoInput(() => text('아이스 커피'));
-  await agree(photo);
-  await run(photo, ['unmatched'], { resolveCatalog: resolveRejected });
-  expect((await stored('unmatched')).meal.menuItems).toEqual([
-    { ...manualMenuItem('아이스 커피'), nameSource: 'ai' },
-  ]);
-  const narrowed = fakePhotoInput(() => text('아이스 커피 (바닐라)'));
-  await agree(narrowed);
-  const openReference = jest.fn(async () => ({
-    search: async () => [generic],
-  }));
-  await run(narrowed, ['qualified'], {
-    resolveCatalog: createMealMenuCatalogResolver(openReference),
-  });
-  expect(openReference).toHaveBeenCalledTimes(1);
-  expect((await stored('qualified')).meal.menuItems[0]).toMatchObject({
-    name: '아이스 커피',
-    foodRef: { code: generic.code },
-    nutrientsPerServing: { energyKcal: 12 },
-  });
 });

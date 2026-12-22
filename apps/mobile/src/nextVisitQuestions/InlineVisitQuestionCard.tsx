@@ -1,10 +1,8 @@
-import { usePreparedQuestionRemovalConfirmation } from './usePreparedQuestionRemovalConfirmation';
-import { VisitQuestionTemplate } from './VisitQuestionTemplate';
 import { useRef } from 'react';
-import { Pressable, StyleSheet, Text } from 'react-native';
-import { CheckboxIndicator } from '../layout/CheckboxIndicator';
-import { QuestionCard } from './QuestionCard';
-import { ActionButton } from './NextVisitComponents';
+import { AppButton } from '../layout/AppButton';
+import { AppText } from '../layout/AppText';
+import { t } from '../i18n';
+import { DOCUMENT_CAVEAT_CODE, documentCaveatText } from './documentCaveat';
 import {
   inlineReviewMove,
   inlineReviewRemove,
@@ -20,8 +18,9 @@ import type {
   NextVisitEvidenceReference,
   NextVisitQuestionsTheme,
 } from './types';
-import { t } from '../i18n';
-import { DOCUMENT_CAVEAT_CODE, documentCaveatText } from './documentCaveat';
+import { usePreparedQuestionRemovalConfirmation } from './usePreparedQuestionRemovalConfirmation';
+import { VisitQuestionCandidateCard } from './VisitQuestionCandidateCard';
+import { VisitQuestionTemplate } from './VisitQuestionTemplate';
 
 /** A conversation owner supplies state for one message and controls save completion. */
 export function InlineVisitQuestionCard<T extends NextVisitEvidenceReference>({
@@ -35,7 +34,6 @@ export function InlineVisitQuestionCard<T extends NextVisitEvidenceReference>({
   saveMessage,
   restorationNotice,
   restorationWarning,
-  presentation,
 }: {
   readonly state: InlineVisitReview<T>;
   readonly onChange: (state: InlineVisitReview<T>) => void;
@@ -55,6 +53,7 @@ export function InlineVisitQuestionCard<T extends NextVisitEvidenceReference>({
     controlsDisabled || isSaving ? null : state,
   );
   const selection = inlineReviewSelection(state);
+  const selectedCount = state.items.filter(item => item.selected).length;
   const disabled = isSaving || controlsDisabled;
   // New candidates speak for their own generation; saved rows only when alone.
   const candidates = state.items.filter(item => item.origin === 'candidate');
@@ -85,45 +84,15 @@ export function InlineVisitQuestionCard<T extends NextVisitEvidenceReference>({
       {state.items.map((item, index) => {
         const id = item.question.identity!.id;
         return (
-          <QuestionCard
+          <VisitQuestionCandidateCard
             key={id}
-            compact
-            presentation={presentation}
-            priorityInDetails
-            selectionControl={
-              <Pressable
-                accessibilityRole="checkbox"
-                accessibilityLabel={t('visitQuestions.inline.question.select', {
-                  number: index + 1,
-                })}
-                accessibilityState={{
-                  checked: item.selected,
-                  disabled,
-                }}
-                disabled={disabled}
-                onPress={() => onChange(inlineReviewToggle(state, id))}
-                style={[
-                  styles.selectionRow,
-                  {
-                    minWidth: theme.tokens.minTouchTarget,
-                    minHeight: theme.tokens.minTouchTarget,
-                  },
-                ]}
-                testID={`inline-visit-select-${index}`}
-              >
-                <CheckboxIndicator
-                  checked={item.selected}
-                  color={theme.colors.accentText}
-                  disabled={disabled}
-                />
-              </Pressable>
-            }
             question={item.question}
+            selected={item.selected}
             index={index}
             count={state.items.length}
-            editable
             disabled={disabled}
             theme={theme}
+            onToggleSelection={() => onChange(inlineReviewToggle(state, id))}
             onUpdate={update => onChange(inlineReviewUpdate(state, id, update))}
             onMove={offset => onChange(inlineReviewMove(state, id, offset))}
             onRemove={() => onChange(inlineReviewRemove(state, id))}
@@ -132,7 +101,7 @@ export function InlineVisitQuestionCard<T extends NextVisitEvidenceReference>({
         );
       })}
       {documentCaveat ? (
-        <Text
+        <AppText
           accessibilityRole="text"
           testID={`inline-visit-document-caveat-${DOCUMENT_CAVEAT_CODE}`}
           style={{
@@ -142,10 +111,10 @@ export function InlineVisitQuestionCard<T extends NextVisitEvidenceReference>({
           }}
         >
           {documentCaveat}
-        </Text>
+        </AppText>
       ) : null}
       {restorationNotice ? (
-        <Text
+        <AppText
           testID="inline-visit-restoration-notice"
           accessibilityRole={restorationWarning ? 'alert' : undefined}
           style={{
@@ -155,32 +124,37 @@ export function InlineVisitQuestionCard<T extends NextVisitEvidenceReference>({
           }}
         >
           {restorationNotice}
-        </Text>
+        </AppText>
       ) : null}
       {saveMessage ? (
-        <Text accessibilityRole="alert" style={{ color: theme.colors.danger }}>
+        <AppText
+          accessibilityRole="alert"
+          style={{ color: theme.colors.danger }}
+        >
           {saveMessage}
-        </Text>
+        </AppText>
       ) : null}
-      <ActionButton
-        label={
+      <AppButton
+        title={
           isSaving
             ? t('visitQuestions.inline.actions.saving')
             : !selection
               ? t('visitQuestions.inline.actions.save')
               : t('visitQuestions.inline.actions.saveCount', {
-                  count: state.items.filter(item => item.selected).length,
+                  count: selectedCount,
                 })
         }
+        variant="primary"
+        style={{ backgroundColor: theme.colors.accent }}
+        titleStyle={{ color: theme.colors.onAccent }}
         disabled={!selection || disabled}
-        onPress={submit}
-        theme={theme}
+        busy={isSaving}
+        onPress={() => {
+          // Async confirmation and save publish their own state; keep press synchronous.
+          submit();
+        }}
         testID="inline-visit-save"
       />
     </VisitQuestionTemplate>
   );
 }
-
-const styles = StyleSheet.create({
-  selectionRow: { alignItems: 'center', justifyContent: 'center' },
-});

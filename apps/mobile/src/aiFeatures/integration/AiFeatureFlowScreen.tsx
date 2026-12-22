@@ -54,7 +54,6 @@ function EditableFeatureScreen(props: AiFeatureFlowScreenProps) {
     onOpenProviderSelection,
     onOpenConversationHistory,
     onOpenDailyReport,
-    onOpenHealthSummary,
     onOpenVisitQuestions,
     onOpenDiseaseHypotheses,
     reportOwnsOperation,
@@ -198,7 +197,6 @@ function EditableFeatureScreen(props: AiFeatureFlowScreenProps) {
       retainedActions={{
         possibilities: onOpenDiseaseHypotheses,
         visitQuestions: onOpenVisitQuestions,
-        healthSummary: onOpenHealthSummary,
       }}
       onSend={services.sendRagMessage}
       onOpenSource={onOpenSource}

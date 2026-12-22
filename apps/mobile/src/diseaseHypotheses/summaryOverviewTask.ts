@@ -14,6 +14,7 @@ import {
   overviewObject,
   shareSensorFields,
 } from './summaryOverviewWritingPrompt';
+import { deviceTimeZone } from '../i18n/civilTime';
 
 /** Production wrapper binds supported grouped quantities to source rows before the normal safety validator. */
 export function withSourceBoundOverview(
@@ -47,7 +48,7 @@ export function withSourceBoundOverview(
             role: 'user',
             content: JSON.stringify({
               request: input.request,
-              zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+              zone: deviceTimeZone(),
               sourceKind: 'personal_record',
               // Every row remains in the exact source batch. Share only equal
               // wire fields and avoid quoting typed facts inside a JSON string.

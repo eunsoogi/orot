@@ -95,7 +95,6 @@ export type RagConversationObserver = Pick<
     | null;
   readonly possibilityReceipt?: import('./composerOverviewPossibilityReceipt').ComposerOverviewPossibilityReceipt;
   readonly preparedVisitReceipt?: import('../aiFeatures/integration/prepareOwnedVisitQuestionFact').PreparedVisitReceipt;
-  readonly overviewSummaryReceipt?: import('../conversationTools/overviewSummaryReceipt').OverviewSummaryReceipt;
   readonly reportBookmark?: import('./semanticReportBookmarkSender').BoundReportBookmark;
   readonly possibilityBookmark?: import('./semanticReportBookmarkSender').BoundPossibilityBookmark;
   readonly visitQuestionsBookmark?: import('./semanticReportBookmarkSender').BoundVisitQuestionsBookmark;
@@ -192,8 +191,6 @@ export type RagConversationObserver = Pick<
   /** Durable request identity, distinct from a transient UI response number. */
   readonly retentionRequestId?: string;
   readonly retentionRequestCreatedAt?: string;
-  /** Current app-owned Summary button operation, never carried by voice or model proposals. */
-  readonly explicitHealthSummaryDiagnosticShortcut?: () => boolean;
   /** The continuous session binds dispatch to its already selected model, without granting consent. */
   readonly expectedConversationModel?: {
     readonly providerId: string;
@@ -215,13 +212,12 @@ export type RagConversationObserver = Pick<
     readonly id: string;
     readonly question: string;
   }[];
+  /** Call-end markers in this conversation that have saved captions. */
+  readonly retainedVoiceCallIds?: readonly string[];
   readonly artifactContinuation?: ArtifactContinuation | null;
   readonly onArtifactContinuation?: (
     value: ArtifactContinuation | null,
   ) => void;
-  /** Summary and conversation commits are independent; cancellation waits for the summary write. */
-  readonly onSummarySaveStart?: () => void;
-  readonly onSummarySaveSettled?: (committed: boolean) => void;
   /** Resolution means the atomic retention commit won even if cancellation arrived afterward. */
   readonly onRetentionCandidate?: (
     candidate: ConversationRetentionCandidate,

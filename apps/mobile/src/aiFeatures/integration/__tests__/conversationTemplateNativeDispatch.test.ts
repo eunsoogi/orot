@@ -3,11 +3,10 @@ import { syntheticTemplateTransport } from '../testSupport/conversationTemplateT
 import type { RagConversationObserver } from '../../../ragConversation/conversationObserver';
 import { createConversationSummaryIntegration } from '../conversationSummaryIntegration';
 import { createConversationDailyReport } from '../conversationDailyReport';
-import { createConversationHealthSummary } from '../conversationHealthSummary';
 import { LocalEvidenceReferenceRegistry } from '../evidenceRegistry';
 import type { SelectedAiResolution } from '../provider';
 jest.mock('../conversationDailyReport');
-jest.mock('../conversationHealthSummary');
+
 const today = createDailyReportIdentity('2035-01-02', 'Asia/Seoul');
 const answer = {
   status: 'answer' as const,
@@ -16,7 +15,7 @@ const answer = {
 };
 const intents = [
   'daily-report',
-  'health-summary',
+  'summary-request',
   'possibilities',
   'visit-questions',
   'ordinary',
@@ -27,7 +26,8 @@ const intents = [
 ] as const;
 const typed = {
   'daily-report': '오늘 하루 건강 기록으로 오늘의 보고서를 만들어 줘.',
-  'health-summary': '지금까지 내 건강 정보에서 중요한 부분을 요약해 줘.',
+  // A summary request is ordinary, even if a stale model picks the retired choice.
+  'summary-request': '내 건강 기록 요약해 줘',
   possibilities: '내 기록에서 살펴볼 질병 가능성을 따로 보고서로 만들어 줘.',
   'visit-questions': '내 다음 일정에 물어볼 질문 좀 준비해줘',
   ordinary: '근데 내 다음 일정이 뭐지? 같이 알려줘',
@@ -62,7 +62,9 @@ test.each(cases)(
         ? 'visit-questions'
         : beforeDispatchStop || intent === 'nonmedical'
           ? 'ordinary'
-          : intent,
+          : intent === 'summary-request'
+            ? 'health-summary'
+            : intent,
       () => {
         if (intent === 'changed-owner') ownerCurrent = false;
       },
@@ -88,14 +90,12 @@ test.each(cases)(
       provider,
     } as const;
     const daily = jest.fn(async () => answer);
-    const summary = jest.fn(async () => answer);
     const visit = jest.fn(async () => answer);
     const rag = jest.fn(async () => answer);
     const dispatchCounts = () =>
-      [daily, summary, visit, rag].map(handler => handler.mock.calls.length);
+      [daily, visit, rag].map(handler => handler.mock.calls.length);
     const authorize = jest.fn(async () => 'authorized' as const);
     jest.mocked(createConversationDailyReport).mockReturnValue(daily);
-    jest.mocked(createConversationHealthSummary).mockReturnValue(summary);
     const config: Parameters<typeof createConversationSummaryIntegration>[0] = {
       dailyReport: {} as never,
       dailyReportSources: {} as never,
@@ -106,7 +106,6 @@ test.each(cases)(
       }),
       selectedAi: async () => selected,
       registry: new LocalEvidenceReferenceRegistry(),
-      diseaseRunner: jest.fn(),
       sendRagMessage: rag,
       loadSavedVisitQuestions: jest.fn(),
     };
@@ -180,13 +179,13 @@ test.each(cases)(
     );
     if (intent === 'changed-owner') {
       expect(native.calls()).toBe(1);
-      expect(dispatchCounts()).toEqual([0, 0, 0, 0]);
+      expect(dispatchCounts()).toEqual([0, 0, 0]);
       return;
     }
     expect(native.calls()).toBe(Number(supported));
     if (!supported) {
       expect(authorize).not.toHaveBeenCalled();
-      expect(dispatchCounts()).toEqual([0, 0, 0, 1]);
+      expect(dispatchCounts()).toEqual([0, 0, 1]);
       expect(rag).toHaveBeenCalledWith(
         authored,
         history,
@@ -206,15 +205,13 @@ test.each(cases)(
     expect(config.loadData).not.toHaveBeenCalled();
     expect(observer.onRetentionCandidate).not.toHaveBeenCalled();
     expect(observer.onTaskStreamEvent).not.toHaveBeenCalled();
+    const ordinaryTurn = ['ordinary', 'nonmedical', 'summary-request'].includes(
+      intent,
+    );
     expect(dispatchCounts()).toEqual([
       Number(intent === 'daily-report'),
-      Number(intent === 'health-summary'),
       Number(intent === 'visit-questions'),
-      Number(
-        intent === 'ordinary' ||
-          intent === 'nonmedical' ||
-          intent === 'possibilities',
-      ),
+      Number(ordinaryTurn || intent === 'possibilities'),
     ]);
     if (intent === 'daily-report')
       expect(daily).toHaveBeenCalledWith(
@@ -233,7 +230,7 @@ test.each(cases)(
         expect.objectContaining({ suppressContextualOpening: true }),
         expect.objectContaining({ intent, typedPossibilityReport: true }),
       );
-    if (intent === 'ordinary' || intent === 'nonmedical')
+    if (ordinaryTurn)
       expect(rag).toHaveBeenCalledWith(
         authored,
         history,

@@ -91,7 +91,8 @@ export function PillTextInputShell({
   );
 }
 
-/** One borderless input shell without changing its native editing, ref, or keyboard. */
+/** One borderless input shell without changing its native editing, ref, or keyboard.
+ * Defaults placeholderTextColor to appColors.secondary so light and dark contrast stay legible. */
 export function PillTextInput({
   leading,
   tone,
@@ -101,6 +102,7 @@ export function PillTextInput({
   inputRef,
   multilineMinHeight,
   multilineMaxHeight,
+  placeholderTextColor = appColors.secondary,
   ...input
 }: PillTextInputProps) {
   const minimum =
@@ -121,6 +123,7 @@ export function PillTextInput({
     >
       <PillTextEditingInput
         {...input}
+        placeholderTextColor={placeholderTextColor}
         inputRef={inputRef}
         style={[
           styles.input,

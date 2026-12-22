@@ -4,7 +4,6 @@ import {
   type OverviewDailyReportLookup,
   type CaptureOverviewDailyReportProtection,
 } from './overviewDailyReportView';
-import { withOverviewHealthSummaryView } from './overviewHealthSummaryView';
 import { withOverviewPossibilityView } from './overviewPossibilityView';
 import { withOverviewStepView } from './overviewStepView';
 import { withOverviewHeartRateView } from './overviewHeartRateView';
@@ -100,7 +99,6 @@ export function createConversationToolBundle(input: {
     }),
   );
   const receipt = input.observer?.preparedVisitReceipt;
-  const summary = input.observer?.overviewSummaryReceipt;
   const possibility = input.observer?.possibilityReceipt;
   const turn = input.preparationOwner;
   const tools = offer.select([
@@ -162,19 +160,13 @@ export function createConversationToolBundle(input: {
           const prepared = receipt
             ? withPreparedVisitView(tool, { ...common, receipt })
             : tool;
-          const withSummary = summary
-            ? withOverviewHealthSummaryView(prepared, {
-                ...common,
-                receipt: summary,
-              })
-            : prepared;
           // These views extend one canonical conversation-artifact schema.
           const withPossibility = possibility
-            ? withOverviewPossibilityView(withSummary, {
+            ? withOverviewPossibilityView(prepared, {
                 ...common,
                 receipt: possibility,
               })
-            : withSummary;
+            : prepared;
           return input.overviewDailyReport &&
             input.captureOverviewDailyReportProtection
             ? withOverviewDailyReportView({

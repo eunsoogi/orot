@@ -41,7 +41,7 @@ test('tool guidance is present only on an exact open offer without changing the 
   const open = withDailyReadGuidance(request.messages, 1);
   expect(open[0]).toMatchObject({
     role: 'system',
-    content: expect.stringContaining('using its admitted index'),
+    content: expect.stringContaining('within the report window'),
   });
   expect(open.slice(1)).toEqual(closed);
   expect(JSON.stringify(closed)).not.toContain('Use offered reads');

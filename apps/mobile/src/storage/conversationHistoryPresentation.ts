@@ -1,3 +1,4 @@
+import { mergePhotoRows } from './conversationDirectPhotoReplies';
 import { applyVerifiedWindow } from './recoverSummaryCompletion';
 import { mergeDisplayOnlyHistoryRows } from './removedMaterialQuestion';
 import * as steeringHistory from './conversationSteeringHistory';
@@ -17,8 +18,7 @@ import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { withSavedCitations } from './savedCitationProjection';
 import { withdrawArchivedEvidence } from './conversationWithdrawnEvidence';
 import { suppressExplicitlyRemovedHistory } from './conversationHistoryDisplayAncestorFence';
-type ConversationHistoryPresentation =
-  archiveRow.ConversationHistoryPresentation;
+type Row = archiveRow.ConversationHistoryPresentation;
 /** Read verified-at-save text. Existing checkpoints must agree. */
 function createOwnedArchiveReader<T>(
   database: SqlDatabase,
@@ -26,7 +26,7 @@ function createOwnedArchiveReader<T>(
   project: (
     id: string,
     value: Record<string, unknown> | undefined,
-    row: ConversationHistoryPresentation,
+    row: Row,
   ) => T | null,
   authorize?: (tx: SqlExecutor, value: T) => Promise<T | null>,
   readSavedSummaryCards?: true,
@@ -111,7 +111,7 @@ function createOwnedArchiveReader<T>(
         string,
         {
           value: Record<string, unknown>;
-          row: ConversationHistoryPresentation;
+          row: Row;
           owner: ArchivedHealthSummaryOwner;
         }
       >();
@@ -159,6 +159,8 @@ function createOwnedArchiveReader<T>(
       await decorate?.(tx, sessionId, version, pending, schema);
       if (readSavedSummaryCards)
         await mergeDisplayOnlyHistoryRows(tx, sessionId, ids, pending, project);
+      else if (authorize && ids.some(id => id.startsWith('photo-reply:')))
+        await mergePhotoRows(tx, sessionId, ids, pending, project);
       for (const id of ids) {
         const projected = pending.get(id) ?? null;
         output.push(
@@ -176,33 +178,30 @@ export function createConversationProjectionReaders(
   database: SqlDatabase,
   ensure: () => Promise<void>,
 ) {
-  const readSessionPresentationMany =
-    createOwnedArchiveReader<ConversationHistoryPresentation>(
-      database,
-      ensure,
-      (_id, value, row) => withSavedCitations(row, value?.citations),
-      undefined,
-      true,
-      async (tx, sessionId, version, rows, schema) => {
-        await withdrawArchivedEvidence(tx, rows);
-        const complete = [...rows].filter(
-          ([, row]) => row.status === 'complete',
+  const readSessionPresentationMany = createOwnedArchiveReader<Row>(
+    database,
+    ensure,
+    (_id, value, row) => withSavedCitations(row, value?.citations),
+    undefined,
+    true,
+    async (tx, sessionId, version, rows, schema) => {
+      await withdrawArchivedEvidence(tx, rows);
+      const complete = [...rows].filter(([, row]) => row.status === 'complete');
+      const receipts =
+        await steeringHistory.readConversationSteeringHistoryMany(
+          tx,
+          sessionId,
+          version,
+          complete.map(([id]) => id),
+          schema,
         );
-        const receipts =
-          await steeringHistory.readConversationSteeringHistoryMany(
-            tx,
-            sessionId,
-            version,
-            complete.map(([id]) => id),
-            schema,
-          );
-        for (const [id, row] of complete) {
-          const steeringInstructions = receipts.get(id);
-          if (row.status === 'complete' && steeringInstructions?.length)
-            rows.set(id, { ...row, steeringInstructions });
-        }
-      },
-    );
+      for (const [id, row] of complete) {
+        const steeringInstructions = receipts.get(id);
+        if (row.status === 'complete' && steeringInstructions?.length)
+          rows.set(id, { ...row, steeringInstructions });
+      }
+    },
+  );
   return {
     ...createProtectedPromptHistory(database, ensure),
     readSessionPresentationMany,

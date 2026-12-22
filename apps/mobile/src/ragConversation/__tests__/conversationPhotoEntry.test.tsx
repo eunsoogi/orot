@@ -21,7 +21,7 @@ test('a specialized route leaves the app-owned photo-only draft in its original 
   expect(store.photoDrafts.get(original).status).toBe('ready');
   await renderHook(() =>
     useConversationEntryIntent(store, {
-      intent: 'health-summary',
+      intent: 'possibilities',
       entryKey: 'route',
     }),
   );

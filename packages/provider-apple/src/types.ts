@@ -39,6 +39,10 @@ export interface AppleGenerationOptions {
   readonly analysisContextWindow?: number;
   /** Ephemeral observation only. Never included in the request or its identity. */
   readonly watchLookupAnswer?: true;
+  /** Ephemeral progress for the shared lookup-answer watchdog. */
+  readonly onProgress?: (kind: 'text' | 'reasoning' | 'tool_arguments') => void;
+  /** Ends only this request when the shared lookup-answer limit expires. */
+  readonly callSignal?: AppleCancellationSignal;
 }
 
 export type AppleNativeStreamPacket =

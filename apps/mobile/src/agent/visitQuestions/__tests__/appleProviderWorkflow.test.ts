@@ -122,7 +122,7 @@ test.each([
   ],
   [
     'arguments_rejected',
-    'visit-question-personal-record-search',
+    'local-personal-records',
     { disallowed: 'synthetic-private-query' },
   ],
 ] as const)(

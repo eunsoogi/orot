@@ -25,7 +25,7 @@ const calendar = createDailyReportCalendarWindow({
   requestedAt: '2035-01-01T12:00:00Z',
 });
 
-test('a Daily scope cannot inherit the conversation registry or a reviewed memory grant', () => {
+test('every shared app-data read has an explicit Daily decision with zero requires- placeholders', () => {
   expect(Object.keys(dailyReadPolicy).sort()).toEqual(
     Object.values(appDataReads).sort(),
   );
@@ -33,14 +33,7 @@ test('a Daily scope cannot inherit the conversation registry or a reviewed memor
     Object.entries(dailyReadPolicy)
       .filter(([, rule]) => rule.startsWith('requires-'))
       .map(([name]) => name),
-  ).toEqual([
-    appDataReads.memory,
-    appDataReads.generated,
-    appDataReads.conversation,
-    appDataReads.research,
-    appDataReads.personalSource,
-    appDataReads.memorySource,
-  ]);
+  ).toEqual([]);
 });
 
 test.each([

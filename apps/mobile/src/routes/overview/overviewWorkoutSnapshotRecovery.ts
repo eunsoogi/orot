@@ -4,6 +4,7 @@ import type {
   PeriodWorkout,
   WorkoutPeriod,
 } from '../../healthkit/workoutPeriodCohort';
+import { deviceTimeZone } from '../../i18n/civilTime';
 
 export type OverviewWorkoutRecovery = {
   readonly database: SqlDatabase;
@@ -74,16 +75,14 @@ export function overviewWorkoutReadWindow(
     now.getMonth(),
     now.getDate() + 1,
   ).getTime();
-  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const zone = deviceTimeZone();
   return {
     period: previous ?? {
       fromInclusive: from.toISOString(),
       toExclusive: now.toISOString(),
     },
     delay: Math.max(1, midnight - now.getTime()),
-    currentWindow: () =>
-      Date.now() < midnight &&
-      zone === Intl.DateTimeFormat().resolvedOptions().timeZone,
+    currentWindow: () => Date.now() < midnight && zone === deviceTimeZone(),
   };
 }
 

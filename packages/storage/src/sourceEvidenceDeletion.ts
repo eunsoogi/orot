@@ -1,4 +1,4 @@
-import { RecordIdSchema } from '@orot/domain';
+import { RecordIdSchema, type SourceRecord } from '@orot/domain';
 import { timeOwnedSqlTransaction, timeSqlWork } from './ownedSqlTiming';
 import type { SqlTimingObserver } from './ownedSqlTiming';
 import { deleteStoredRecord, readStoredRecord } from './recordPersistence';
@@ -15,6 +15,8 @@ export type SourceDeletionCapture = {
     transaction: SqlExecutor,
     references: Awaited<ReturnType<typeof readOwnedDeletionReferences>>,
   ) => Promise<void>;
+  /** Runs inside the SQL transaction before fences or cascades; throwing rolls back. */
+  readonly verifySource?: (source: SourceRecord) => void | Promise<void>;
 };
 
 /** Keep vector fences, dependency cascades and context cleanup on the same SQL owner. */
@@ -31,7 +33,9 @@ export async function deleteSourceEvidence(
     async (transaction) => {
       const sourceId = RecordIdSchema.parse(id);
       const references = await timeSqlWork(observe, 'references', async () => {
-        if (!(await readStoredRecord(transaction, 'source_record', sourceId))) return;
+        const stored = await readStoredRecord(transaction, 'source_record', sourceId);
+        if (!stored) return;
+        if (capture?.verifySource) await capture.verifySource(stored);
         // Record kinds before the cascade inserts identity-only fences; retain unknown legacy fences.
         await transaction.execute(
           'CREATE TABLE IF NOT EXISTS typed_deletion_markers (marker_table TEXT NOT NULL, source_id TEXT NOT NULL, kind TEXT NOT NULL, PRIMARY KEY (marker_table, source_id, kind))',

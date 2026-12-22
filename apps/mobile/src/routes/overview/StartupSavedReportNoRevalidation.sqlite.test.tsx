@@ -124,34 +124,6 @@ test('saved Possibility display, reopen, app return and detail run no validation
     }
   }));
 
-test('saved Health Record Summary display and reopen run no validation', () =>
-  withScene(async () => {
-    const controller = new AbortController();
-    const seeded = await seedStartupSavedReport(
-      'summary',
-      controller.signal,
-      undefined,
-      { periodObservations },
-    );
-    const validation = spyValidation();
-    try {
-      validation.reset();
-      for (let open = 0; open < 2; open++) {
-        const preview = await mountStartupPreview(seeded.database);
-        try {
-          expect(screen.getByTestId('health-summary-card')).toBeVisible();
-        } finally {
-          await preview.unmount();
-        }
-      }
-      expect(validation.calls()).toEqual([0, 0, 0]);
-    } finally {
-      validation.restore();
-      controller.abort();
-      seeded.close();
-    }
-  }));
-
 /** The save path still validates: a strict read of the same report (what
  * tools, bookmarks and new answers reuse) checks the evidence again. */
 test('a strict read of the saved Possibility still validates', () =>

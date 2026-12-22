@@ -3,6 +3,7 @@ export {
   generateConversationTemplatePrelude,
   type ConversationTemplatePrelude,
   type ConversationTemplateProposal,
+  type ConversationTemplateUrgency,
 } from './multiAgent/conversationTemplateProposal';
 export type { StreamedEvidenceLookup } from './multiAgent/initialToolResponseContract';
 export { createInitialReplyDeadline } from './multiAgent/initialReplyDeadline';

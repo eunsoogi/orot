@@ -31,6 +31,7 @@ export type VisitQuestionChunkBuilder = (
   repository: PersistedEvidenceReader,
   selection?: {
     readonly query?: string;
+    readonly documentsOnly?: boolean;
     readonly identities?: readonly EvidenceRecordIdentity[];
     readonly signal?: AbortSignal;
   },

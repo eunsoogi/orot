@@ -31,6 +31,7 @@ export async function consumeTaskModelResponse<TResult>(
 ): Promise<Partial<WorkflowState>> {
   context.responseCorrectionInstruction = undefined;
   context.responseCorrectionOmitRejectedResponse = undefined;
+  context.responseCorrectionMayRecover = undefined;
   if (
     context.options.task.stagedNativeAnalysis ||
     shouldStageOverflowingNativeInitialRead(context, state, request, input, revised) ||
@@ -203,8 +204,10 @@ async function consumeInitialOutcome<TResult>(
   const result = await consumeResponderResponse(context, state, outcome.response, input, revised);
   const correctionInstruction = context.responseCorrectionInstruction;
   const omitRejectedResponse = context.responseCorrectionOmitRejectedResponse;
+  const mayRecover = context.responseCorrectionMayRecover;
   context.responseCorrectionInstruction = undefined;
   context.responseCorrectionOmitRejectedResponse = undefined;
+  context.responseCorrectionMayRecover = undefined;
   if (!correctionInstruction) return result;
   if (context.signal.aborted) {
     canceled(context);
@@ -224,6 +227,7 @@ async function consumeInitialOutcome<TResult>(
       input,
       correctionInstruction,
       omitRejectedResponse ? undefined : outcome.response,
+      mayRecover,
     ),
   );
 }

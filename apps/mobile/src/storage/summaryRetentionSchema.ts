@@ -5,6 +5,7 @@ import { setupLegacySummaryPeriodQuarantine } from './legacySummaryPeriodQuarant
 import { setupSummaryPeriods } from './symptomSummaryPeriods';
 import { memoryContentChangedPredicate } from './memoryContentChange';
 import { setupSummaryParentMutationGuards } from './summaryParentMutationGuards';
+import { setupDailyReportHistoricalBodies } from './dailyReportHistoricalBody';
 import { setupResearchArtifactGuards } from './researchArtifactGuards';
 import { setupResearchInputGuards } from './researchInputGuards';
 import { completeSummaryDeletion } from './summaryDeletionPolicy';
@@ -56,6 +57,7 @@ export async function setupSummaryRetentionSchema(tx: SqlExecutor) {
     'CREATE TABLE IF NOT EXISTS agent_memory_records (id TEXT PRIMARY KEY NOT NULL, record_json TEXT NOT NULL)',
   );
   await setupSummaryParentMutationGuards(tx);
+  await setupDailyReportHistoricalBodies(tx);
   await setupResearchArtifactGuards(tx);
   await setupResearchInputGuards(tx);
   await replaceTriggerDefinition(

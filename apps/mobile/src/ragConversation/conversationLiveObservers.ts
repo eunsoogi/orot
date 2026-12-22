@@ -22,9 +22,8 @@ import {
   conversationPreviewObserver,
   type createConversationRequestPreview,
 } from './conversationRequestPreview';
-import { retainedHistoryTurns } from './conversationHistoryPayload';
+import { retainedHistoryTurns, savedCalls } from './conversationHistoryPayload';
 import { requestIdentityObserver } from './conversationRequestIdentity';
-import { observeSummaryCommit } from './conversationSummaryCommit';
 import type {
   ConversationSession,
   ConversationSessionOptions,
@@ -238,12 +237,12 @@ export function liveConversationObservers(
       priorRetainedAnswerId: retainedHistory.at(-1)?.id,
     }),
     retainedHistory,
+    retainedVoiceCallIds: savedCalls(session.taskCards),
     ...requestIdentityObserver(owner.retention, retained, id),
     artifactContinuation: session.artifactContinuation ?? null,
     onArtifactContinuation(value) {
       if (current()) owner.update(id, { artifactContinuation: value });
     },
-    ...observeSummaryCommit(request),
     ...activity.observer,
     ...(preview ? conversationPreviewObserver(preview, activity) : {}),
   };

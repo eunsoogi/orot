@@ -9,7 +9,7 @@ import {
 import { startupSplashCeilingMs } from '../src/appEntry/StartupOverviewCanonicalEntry';
 
 /** On an ordinary cold launch the splash stays until the At a Glance saved
- * report cards show their first result (shown, verified empty or error),
+ * report card shows their first result (shown, verified empty or error),
  * however slow the saved read. After that first display, the live widgets
  * read again, possibly from another conversation; until their own result
  * settles the first display stays, never an initial loading state. */
@@ -30,7 +30,7 @@ async function startup(scenario: StartupTimelineScenario) {
 function expectRevealedWithout(
   events: readonly { event: string; task: number }[],
   reveal: number,
-  first: { summary: string; possibility: string },
+  first: { possibility: string },
 ) {
   // The appearance splash hands over to the At a Glance splash within one
   // synchronous commit, so no frame shows the scene before the reveal.
@@ -41,35 +41,19 @@ function expectRevealedWithout(
       .find(({ event: name }) => name.startsWith('splash '));
     expect(next).toMatchObject({ event: 'splash shown', task: event.task });
   });
-  for (const card of ['summary', 'possibility'] as const) {
-    // Each card committed its first display before the splash hid.
-    const before = events
-      .slice(0, reveal)
-      .map(({ event }) => event)
-      .filter(event => event.startsWith(`card ${card} startup `));
-    expect(before.at(-1)).toBe(`card ${card} startup ${first[card]} shown`);
-    expect(statesAfterReveal(events, card)).not.toContain('loading');
-  }
+  // The saved report card committed its first display before the splash hid.
+  const before = events
+    .slice(0, reveal)
+    .map(({ event }) => event)
+    .filter(event => event.startsWith('card possibility startup '));
+  expect(before.at(-1)).toBe(
+    `card possibility startup ${first.possibility} shown`,
+  );
+  expect(statesAfterReveal(events, 'possibility')).not.toContain('loading');
   expect(statesAfterReveal(events, 'daily')).not.toContain('loading');
 }
 
 jest.setTimeout(60_000);
-
-test('a slow saved Summary read keeps the splash, and the live widget never shows loading after it', async () => {
-  const { events, at, reveal } = await startup({
-    name: 'slow-saved-summary',
-    seed: 'summary',
-    startupSummaryMs: 1_500,
-    liveSummaryOpenMs: 300,
-  });
-  expect(at('summary saved read completed')).toBeLessThan(reveal);
-  expectRevealedWithout(events, reveal, {
-    summary: 'shown',
-    possibility: 'empty',
-  });
-  // The shown Summary is never replaced by a provisional empty state either.
-  expect(statesAfterReveal(events, 'summary')).toEqual(['shown']);
-});
 
 test('a slow saved Possibility read from another conversation stays shown while the live widget reads again', async () => {
   const { events, at, reveal } = await startup({
@@ -81,7 +65,6 @@ test('a slow saved Possibility read from another conversation stays shown while 
   });
   expect(at('possibility saved read completed')).toBeLessThan(reveal);
   expectRevealedWithout(events, reveal, {
-    summary: 'empty',
     possibility: 'shown',
   });
   expect(statesAfterReveal(events, 'possibility').at(-1)).toBe('shown');
@@ -92,29 +75,23 @@ test('a verified empty archive releases the splash and stays empty without loadi
     name: 'empty-archive',
     seed: 'no conversation',
     livePossibilityMs: 300,
-    liveSummaryOpenMs: 300,
   });
   expectRevealedWithout(events, reveal, {
-    summary: 'empty',
     possibility: 'empty',
   });
-  expect(statesAfterReveal(events, 'summary').at(-1)).toBe('empty');
   expect(statesAfterReveal(events, 'possibility').at(-1)).toBe('empty');
 });
 
-test('a failed saved Summary read releases the splash with its error and recovers without loading', async () => {
+test('a failed saved Possibility read releases the splash with its error and recovers without loading', async () => {
   const { events, reveal } = await startup({
-    name: 'failed-saved-summary',
-    seed: 'summary',
-    failStartup: 'summary',
-    liveSummaryOpenMs: 300,
+    name: 'failed-saved-possibility',
+    seed: 'possibility',
+    failStartup: 'possibility',
+    livePossibilityMs: 300,
   });
-  expectRevealedWithout(events, reveal, {
-    summary: 'error',
-    possibility: 'empty',
-  });
-  // The live widget reads again and shows the saved Summary.
-  expect(statesAfterReveal(events, 'summary').at(-1)).toBe('shown');
+  expectRevealedWithout(events, reveal, { possibility: 'error' });
+  // The live widget reads again and shows the saved Possibility.
+  expect(statesAfterReveal(events, 'possibility').at(-1)).toBe('shown');
 });
 
 test('a live re-read after first display keeps the displayed reports', async () => {
@@ -123,7 +100,6 @@ test('a live re-read after first display keeps the displayed reports', async () 
     seed: 'possibility',
     liveModelId: 'synthetic-live-model',
     livePossibilityMs: 800,
-    liveSummaryOpenMs: 300,
   });
   // The live re-read starts only after the first display.
   const reread = events.findIndex(
@@ -133,7 +109,6 @@ test('a live re-read after first display keeps the displayed reports', async () 
   expect(reread).toBeGreaterThan(reveal);
   expect(at('live conversation attach started')).toBeGreaterThan(reveal);
   expectRevealedWithout(events, reveal, {
-    summary: 'empty',
     possibility: 'shown',
   });
   expect(statesAfterReveal(events, 'possibility')).toEqual(['shown']);
@@ -144,7 +119,6 @@ test('a saved read that outlasts the ceiling releases the splash, and its late r
     name: 'startup-past-ceiling',
     seed: 'possibility',
     startupPossibilityMs: startupSplashCeilingMs + 1_000,
-    liveSummaryOpenMs: 300,
   });
   // The ceiling, not the read, released the splash.
   expect(reveal).toBeLessThan(at('possibility saved read completed'));

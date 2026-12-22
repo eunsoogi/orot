@@ -7,7 +7,6 @@ import { NavigationContentFrameContext } from '../../navigation/navigationConten
 import { appointment } from '../../nextVisitQuestions/testSupport/fixtures';
 import { OverviewNextVisitCard } from '../OverviewNextVisitCard';
 import { overviewArtifactCopy } from './overviewArtifactCopy';
-import { OverviewArtifactWidget } from './OverviewArtifactWidget';
 import { OverviewPossibilityArtifact } from './OverviewPossibilityArtifact';
 import { OverviewReportDetail } from './OverviewReportNavigation';
 import { OverviewRetainedDailyWidget } from './OverviewRetainedDailyWidget';
@@ -51,16 +50,6 @@ test.each([350, 824])(
             onCreate={create}
           />
         </OverviewNextVisitCard>
-        <OverviewReportDetail kind="health-summary" onBack={jest.fn()}>
-          <OverviewArtifactWidget
-            intent="health-summary"
-            state={{ status: 'empty' }}
-            onCreate={create}
-            disabled
-            actionBusy
-            verifiedEmptyAnalysis
-          />
-        </OverviewReportDetail>
         <OverviewReportDetail kind="possibilities" onBack={jest.fn()}>
           <OverviewPossibilityArtifact
             artifact={{

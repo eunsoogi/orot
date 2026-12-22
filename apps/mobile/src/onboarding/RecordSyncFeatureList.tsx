@@ -8,12 +8,60 @@ import { appRadii } from '../layout/appRadii';
 import { appSpacing } from '../layout/appSpacing';
 import { appFontWeights, appTypography } from '../layout/appTypography';
 
+export interface RecordSyncChoiceItem {
+  readonly id: string;
+  readonly label: string;
+  readonly checked: boolean;
+  readonly testID: string;
+  readonly onToggle: () => void;
+}
+
 /**
- * One-line checkbox rows for onboarding. Settings keeps its two-line rows with
- * an on/off status; here the summary above the card replaces that status so
- * nine rows fit in less height. Selection is shown by shape and by the
+ * Shared one-line checkbox card for onboarding sync choices (both Health app
+ * categories and the Calendar events row). Selection is shown by shape and
  * checkbox state, not by color alone.
  */
+export function RecordSyncChoiceList({
+  items,
+  disabled,
+}: {
+  readonly items: readonly RecordSyncChoiceItem[];
+  readonly disabled: boolean;
+}) {
+  return (
+    <View style={styles.card}>
+      {items.map((item, index) => (
+        <View key={item.id}>
+          {index > 0 ? <View style={styles.divider} /> : null}
+          <Pressable
+            accessibilityRole="checkbox"
+            accessibilityLabel={item.label}
+            accessibilityState={{ checked: item.checked, disabled }}
+            disabled={disabled}
+            onPress={item.onToggle}
+            style={styles.row}
+            testID={item.testID}
+          >
+            <AppText style={styles.rowTitle}>{item.label}</AppText>
+            <View
+              style={styles.symbol}
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+            >
+              <AccentCheckboxIndicator
+                checked={item.checked}
+                compact
+                disabled={disabled}
+              />
+            </View>
+          </Pressable>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** One-line checkbox rows for Health app categories in onboarding. */
 export function RecordSyncFeatureList({
   features,
   selected,
@@ -25,44 +73,14 @@ export function RecordSyncFeatureList({
   readonly disabled: boolean;
   readonly onToggle: (feature: HealthKitAutoSyncFeature) => void;
 }) {
-  return (
-    <View style={styles.card}>
-      {features.map((feature, index) => {
-        const checked = selected.has(feature);
-        return (
-          <View key={feature}>
-            {index > 0 ? <View style={styles.divider} /> : null}
-            <Pressable
-              accessibilityRole="checkbox"
-              accessibilityLabel={t(
-                `healthkit.unifiedImport.feature.${feature}`,
-              )}
-              accessibilityState={{ checked, disabled }}
-              disabled={disabled}
-              onPress={() => onToggle(feature)}
-              style={styles.row}
-              testID={`onboarding-sync-feature-${feature}`}
-            >
-              <AppText style={styles.rowTitle}>
-                {t(`healthkit.unifiedImport.feature.${feature}`)}
-              </AppText>
-              <View
-                style={styles.symbol}
-                accessibilityElementsHidden
-                importantForAccessibility="no-hide-descendants"
-              >
-                <AccentCheckboxIndicator
-                  checked={checked}
-                  compact
-                  disabled={disabled}
-                />
-              </View>
-            </Pressable>
-          </View>
-        );
-      })}
-    </View>
-  );
+  const items: RecordSyncChoiceItem[] = features.map(feature => ({
+    id: feature,
+    label: t(`healthkit.unifiedImport.feature.${feature}`),
+    checked: selected.has(feature),
+    testID: `onboarding-sync-feature-${feature}`,
+    onToggle: () => onToggle(feature),
+  }));
+  return <RecordSyncChoiceList items={items} disabled={disabled} />;
 }
 
 const styles = StyleSheet.create({

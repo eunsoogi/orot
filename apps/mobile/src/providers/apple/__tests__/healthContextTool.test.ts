@@ -11,6 +11,8 @@ import { executionOptions } from '../../../aiFeatures/integration/featureService
 import { buildDailyReportModelRequest } from '../../../aiFeatures/integration/dailyReportModelRequest';
 import { serializeAppleRequest } from '../serializeRequest';
 import { createHealthContextTool } from '../../../conversationTools/healthContextTool';
+import { withNativeHealthDayMinimum } from '../../../conversationTools/healthContextToolDefinition';
+import { taggedVisitPeriodTool } from '../../../agent/visitQuestions/taggedVisitPeriodTool';
 import { LocalEvidenceReferenceRegistry } from '../../../aiFeatures/integration/evidenceRegistry';
 
 test('serializes the actual longitudinal tool before selection on Apple native tool calling', () => {
@@ -74,7 +76,9 @@ test.each(['visit', 'disease', 'rag'] as const)(
       const selected = requireSelectedAi(readySelection(selection, [option]));
       const bound =
         feature === 'visit'
-          ? [tool]
+          ? apple
+            ? [withNativeHealthDayMinimum(tool)]
+            : [tool]
           : executionOptions({
               selected,
               registry,
@@ -128,11 +132,8 @@ test.each(['visit', 'disease', 'rag'] as const)(
       dose,
     );
     expect(tool.inputSchema).toHaveProperty('properties.days.type', 'integer');
-    expect(tool.nativeToolIntegerMinimum).toBe(
-      feature === 'visit' ? true : undefined,
-    );
-    if (feature !== 'visit')
-      expect(tool.inputSchema).not.toHaveProperty('properties.days.minimum');
+    expect(tool.nativeToolIntegerMinimum).toBeUndefined();
+    expect(tool.inputSchema).not.toHaveProperty('properties.days.minimum');
     const explicit = {
       fromInclusive: '2026-10-01T00:00:00Z',
       toExclusive: '2026-10-03T00:00:00Z',
@@ -175,10 +176,11 @@ test('guides Visit native window timestamps into the existing canonical offset f
   });
   const registry = new LocalEvidenceReferenceRegistry();
   const visit = createHealthContextTool(read, registry, 'visit');
+  const guided = taggedVisitPeriodTool(visit, true)!;
   const apple = serializeAppleRequest({
     messages: [{ role: 'user', content: 'Synthetic explicit Visit window' }],
     tools: conversationToolDefinitionsForProvider(
-      [visit],
+      [guided],
       APPLE_PROVIDER_CAPABILITIES,
     ),
     toolChoice: 'required',
@@ -186,56 +188,62 @@ test('guides Visit native window timestamps into the existing canonical offset f
   const parameters = apple.nativeTools[0]?.parameters;
   if (parameters?.kind !== 'object')
     throw new Error('Expected the native longitudinal tool object.');
-  const windowField = parameters.properties.find(
-    parameter => parameter.name === 'window',
+  const period = parameters.properties.find(p => p.name === 'period');
+  if (period?.schema.kind !== 'union')
+    throw new Error('Expected the tagged native period union.');
+  expect(period.optional).toBe(true);
+  const fields = period.schema.choices.flatMap(item =>
+    item.kind === 'object' ? item.properties : [],
   );
+  const pick = (name: string) => fields.find(item => item.name === name);
+  expect(pick('days')).toMatchObject({
+    optional: false,
+    schema: { kind: 'integer', minimum: 1 },
+  });
+  const windowField = pick('window');
   if (windowField?.schema.kind !== 'object')
     throw new Error('Expected the native explicit window object.');
-  expect(windowField.optional).toBe(true);
-  for (const name of ['fromInclusive', 'toExclusive', 'timeZone']) {
+  expect(windowField.optional).toBe(false);
+  for (const name of ['fromInclusive', 'toExclusive', 'timeZone'])
     expect(
-      windowField.schema.properties.find(parameter => parameter.name === name),
+      windowField.schema.properties.find(p => p.name === name),
     ).toMatchObject({ optional: false, schema: { kind: 'string' } });
-  }
-  for (const guidance of [
+  const hints = [
     '[fromInclusive,toExclusive)',
     '+09:00',
     'not +0900',
     'or dates alone',
     'IANA zone',
     'not an offset',
-  ]) {
-    expect(windowField.description).toContain(guidance);
-  }
-  expect(
-    parameters.properties.find(parameter => parameter.name === 'numeric'),
-  ).toMatchObject({
-    schema: { kind: 'string' },
+  ];
+  for (const hint of hints) expect(windowField.description).toContain(hint);
+  expect(parameters.properties.find(p => p.name === 'numeric')).toMatchObject({
     optional: true,
-    description: expect.stringContaining(
-      'beforeStart,beforeEnd,afterStart,afterEnd',
-    ),
+    schema: { kind: 'object' },
   });
+  expect(visit.inputSchema).toHaveProperty(
+    'properties.numeric.description',
+    expect.stringContaining('beforeStart,beforeEnd,afterStart,afterEnd'),
+  );
   const window = {
     fromInclusive: '2026-01-01T08:30:00+09:00',
     toExclusive: '2026-01-02T00:00:00+09:00',
     timeZone: 'Asia/Seoul',
   };
   expect(visit.parseInput({ window })).toMatchObject({ window });
-  for (const bad of [
+  const invalid = [
     { window: { ...window, fromInclusive: '2026-01-01T08:30:00+0900' } },
     { window: { ...window, fromInclusive: '2026-01-01' } },
     { window, days: 1 },
     { window: null },
-  ])
-    expect(visit.parseInput(bad)).toBeUndefined();
+  ];
+  for (const bad of invalid) expect(visit.parseInput(bad)).toBeUndefined();
   expect(visit.parseInput({})?.window).toBeUndefined();
-  for (const feature of ['disease', 'rag'] as const) {
+  for (const feature of ['visit', 'disease', 'rag'] as const)
     expect(
       createHealthContextTool(read, registry, feature).inputSchema,
     ).not.toHaveProperty(
       'properties.window.properties.fromInclusive.description',
     );
-  }
   expect(read).not.toHaveBeenCalled();
 });

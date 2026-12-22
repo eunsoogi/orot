@@ -225,7 +225,6 @@ test('existing remote conversation offers only an opaque target and ends with a 
       loadData: async () => data,
       registry,
       selectedAi,
-      diseaseRunner: jest.fn(),
       sendRagMessage,
       loadSavedVisitQuestions: jest.fn(),
     });

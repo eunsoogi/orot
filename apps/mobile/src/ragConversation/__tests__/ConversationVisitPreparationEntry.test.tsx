@@ -88,12 +88,12 @@ test('Home visit entry preserves drafts and prepares only after an explicit tap'
     appointmentId: 'appointment-a',
   });
   expect(prepare).not.toHaveBeenCalled();
-  entry = { intent: 'health-summary', entryKey: 'summary-entry' };
+  entry = { intent: 'possibilities', entryKey: 'possibility-entry' };
   await act(async () => {
     view.rerender(<Host context={entry} />);
   });
-  const summarySessionId = store.getSnapshot().activeId;
-  expect(summarySessionId).not.toBe(activeId);
+  const possibilitySessionId = store.getSnapshot().activeId;
+  expect(possibilitySessionId).not.toBe(activeId);
   entry = {
     intent: 'visit-questions',
     entryKey: 'home-visit',

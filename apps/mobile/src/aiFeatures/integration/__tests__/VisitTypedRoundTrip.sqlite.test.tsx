@@ -159,7 +159,7 @@ test.each(
       const heading = t('visitQuestions.inline.title');
       expect(await screen.findByTestId('inline-visit-review')).toBeVisible();
       expect(screen.queryByText(heading)).toBeNull();
-      expect(screen.getByDisplayValue(questionText)).toBeVisible();
+      expect(screen.getByText(questionText)).toBeVisible();
       await fireEvent.press(screen.getByTestId('inline-visit-select-0'));
 
       expect(screen.getByTestId('inline-visit-save')).toBeEnabled();
@@ -179,7 +179,7 @@ test.each(
       });
       expect(screen.getAllByTestId('inline-visit-review')).toHaveLength(1);
       await submit(followup);
-      expect(await screen.findByDisplayValue(followupQuestion)).toBeVisible();
+      expect(await screen.findByText(followupQuestion)).toBeVisible();
       expect(
         defaultVisitQuestionRouteOperations.loadAppointment,
       ).toHaveBeenLastCalledWith(expect.any(String), appointment.id);

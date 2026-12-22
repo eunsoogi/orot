@@ -23,6 +23,7 @@ export function syntheticTemplateTransport(
     name: 'propose_conversation_template',
     arguments: {
       intent: typeof intent === 'function' ? intent() : intent,
+      urgency: 'not-urgent',
       ...(prepared
         ? { opening: prepared.opening, openingLayout: 'plain' }
         : {}),

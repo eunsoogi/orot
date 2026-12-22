@@ -25,4 +25,6 @@ export interface ConversationSessionOptionInput {
     import('../../ragConversation/healthSummary').HealthSummaryResult | null
   >;
   readonly loadSavedVisitQuestions?: AiFeatureServices['loadSavedVisitQuestions'];
+  /** The typed turn's consent port; photo and file turns reuse it for tools. */
+  readonly consent?: import('@orot/agent-runtime').ExecutionConsentPort;
 }

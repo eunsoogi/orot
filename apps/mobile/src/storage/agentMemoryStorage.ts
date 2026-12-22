@@ -1,5 +1,6 @@
 import {
   memoryParentAvailable,
+  memoryParentQuarantineSources,
   unavailableMemoryMetadata,
 } from './agentMemoryParentQuarantine';
 import { observeDatabaseOwner } from './databaseOwnerDiagnostics';
@@ -33,7 +34,6 @@ import {
   listRemovedAgentMemorySourceIds,
   referencesAnySource,
 } from './agentMemoryStorageRecords';
-
 import { ensureAgentMemorySchema } from './agentMemorySchema';
 /** Persists only Rememori records inside the app's existing SQLCipher database. */
 export class SqlCipherAgentMemoryStorage implements AgentMemoryStorageAdapter {
@@ -63,22 +63,21 @@ export class SqlCipherAgentMemoryStorage implements AgentMemoryStorageAdapter {
     let changed = false;
     await this.database.transaction(executor =>
       observeDatabaseOwner('memory', async () => {
-        const transaction = selectedSavedMemoryExecutor(
+        const tx = selectedSavedMemoryExecutor(
           executor,
           this.selectedReadCurrent,
         );
         const removedSourceIds = new Set(
-          await listRemovedAgentMemorySourceIds(transaction),
+          await listRemovedAgentMemorySourceIds(tx),
         );
         const invalidatedSourceIds =
-          await listSupersededTranscriptRevisionIds(transaction);
-        const removedSymptoms = await deletedSymptomIds(transaction);
-        const result = await transaction.execute(
+          await listSupersededTranscriptRevisionIds(tx);
+        const removedSymptoms = await deletedSymptomIds(tx);
+        const result = await tx.execute(
           'SELECT id, record_json FROM agent_memory_records ORDER BY id',
         );
-        const retired = new Set(
-          await exactAgentMemoryDeletionRevision(transaction),
-        );
+        const retired = new Set(await exactAgentMemoryDeletionRevision(tx));
+        const parents = await memoryParentQuarantineSources(tx);
         for (const row of result.rows) {
           if (retired.has(row.id)) continue;
           const record = decodeAgentMemoryRecord(row.record_json);
@@ -87,12 +86,12 @@ export class SqlCipherAgentMemoryStorage implements AgentMemoryStorageAdapter {
             referencesAnySource(record, removedSourceIds) ||
             referencesAnySource(record, invalidatedSourceIds)
           ) {
-            const deleted = await transaction.execute(
+            const deleted = await tx.execute(
               'DELETE FROM agent_memory_records WHERE id = ?',
               [record.id],
             );
             changed = (deleted.rowsAffected ?? 0) > 0 || changed;
-          } else if (await memoryParentAvailable(transaction, record)) {
+          } else if (await memoryParentAvailable(tx, record, parents)) {
             retained.push(record);
             if (row.id === record.id && typeof row.record_json === 'string')
               this.observeAdmitted?.(record.id, row.record_json);
@@ -177,12 +176,11 @@ export class SqlCipherAgentMemoryStorage implements AgentMemoryStorageAdapter {
       this.pending.removedSourceIds.add(normalizedId);
       const prior = this.pending.removedKinds.get(normalizedId);
       const seen = this.pending.removedKinds.has(normalizedId);
-      this.pending.removedKinds.set(
-        normalizedId,
+      const merged =
         !kinds || (seen && !prior)
           ? undefined
-          : [...new Set([...(prior ?? []), ...kinds])],
-      );
+          : [...new Set([...(prior ?? []), ...kinds])];
+      this.pending.removedKinds.set(normalizedId, merged);
       return;
     }
     await this.executeWrites(

@@ -170,7 +170,14 @@ export function prepareOverviewPossibilityHistory(
   // exact preset projection may admit a shortcut that arrived with history.
   if (omitEarlierChat && receipt) historyProjected.add(receipt);
   return prepareConversationHistory(
-    omitEarlierChat ? { ...input, messages: [], retainedHistory: [] } : input,
+    omitEarlierChat
+      ? {
+          ...input,
+          messages: [],
+          retainedHistory: [],
+          retainedVoiceCallIds: [],
+        }
+      : input,
     report,
     route,
     selected,

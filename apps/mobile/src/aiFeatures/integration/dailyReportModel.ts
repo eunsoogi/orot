@@ -1,4 +1,9 @@
 import type { DailyReportLocalDocumentTool } from './dailyReportLocalDocumentTool';
+import {
+  createDailyGuardedDispatch,
+  raceDailyAbort,
+  type DailyReportRemoteTools,
+} from './dailyReportRemoteTools';
 import { buildDailyReportModelRequest as buildRequest } from './dailyReportModelRequest';
 import { dailyReportConsentRequest } from './dailyReportConsentRequest';
 import * as reportAuth from './dailyReportAuthorizationWait';
@@ -19,7 +24,6 @@ import {
 import {
   type ConsentDecision,
   type ExecutionConsentPort,
-  guardProviderAuthorization,
   isExecutionConsentCurrent,
 } from '@orot/agent-runtime';
 import { observeDailyReportProvider } from './dailyReportProviderObservation';
@@ -52,14 +56,16 @@ export async function selectDailyReportFacts(input: {
   deadlineContext: DailyReportDeadlineContext;
   dispatchAuthority?: DailyReportDispatchAuthority;
   localDocumentTool?: DailyReportLocalDocumentTool;
+  remoteTools?: DailyReportRemoteTools;
   revalidate: (signal: AbortSignal) => Promise<boolean>;
 }): Promise<
   | { status: 'selected'; indexes: number[]; analysis: ReportModelAnalysis[] }
   | { status: 'failed'; code: Failure }
 > {
+  const fail = (code: Failure) => ({ status: 'failed' as const, code });
   if (input.signal.aborted) {
     input.localDocumentTool?.close();
-    return { status: 'failed', code: 'cancelled' };
+    return fail('cancelled');
   }
   input.deadlineContext.stage = 'workflow';
   const { provider, remoteProcessing } = input.selected;
@@ -81,32 +87,22 @@ export async function selectDailyReportFacts(input: {
     },
     input.timeoutMs,
   );
-  const localDocumentTool = input.selected.remoteProcessing
+  const localDocumentTool = remoteProcessing
     ? undefined
     : input.localDocumentTool;
-  const request = dailyAnalysisRequest(buildRequest(input), output);
+  const remoteTools = remoteProcessing ? input.remoteTools : undefined;
+  const request = dailyAnalysisRequest(
+    buildRequest({ ...input, tools: remoteTools?.initialTools }),
+    output,
+  );
   const original = stableJson(request);
-  const cancelled = () => ({
-    status: 'failed' as const,
-    code: timeout ? ('timeout' as const) : ('cancelled' as const),
-  });
+  const cancelled = () => fail(timeout ? 'timeout' : 'cancelled');
   const invalidOutput = () => {
     reportDailyModelDiagnostic('validation', 'invalid_output');
-    return { status: 'failed' as const, code: 'malformed_output' as const };
+    return fail('malformed_output');
   };
   const wait = <T>(operation: Promise<T>) =>
-    Promise.race([
-      operation,
-      new Promise<never>((_, reject) => {
-        if (controller.signal.aborted) reject(new Error('cancelled'));
-        else
-          controller.signal.addEventListener(
-            'abort',
-            () => reject(new Error('cancelled')),
-            { once: true },
-          );
-      }),
-    ]);
+    raceDailyAbort(operation, controller.signal);
   const outbound = dailyReportConsentRequest(
     input.selected,
     input.runId,
@@ -134,11 +130,11 @@ export async function selectDailyReportFacts(input: {
       } catch {
         if (controller.signal.aborted) return cancelled();
         reportDailyModelDiagnostic('workflow', 'consent_required');
-        return { status: 'failed', code: 'consent_required' };
+        return fail('consent_required');
       }
       if (decision !== 'authorized' || stableJson(request) !== original) {
         reportDailyModelDiagnostic('workflow', 'consent_required');
-        return { status: 'failed', code: 'consent_required' };
+        return fail('consent_required');
       }
     }
     if (controller.signal.aborted) return cancelled();
@@ -148,64 +144,68 @@ export async function selectDailyReportFacts(input: {
     try {
       current = await wait(input.revalidate(controller.signal));
     } catch {
-      if (controller.signal.aborted) return cancelled();
-      return { status: 'failed', code: 'source_read_failed' };
+      return controller.signal.aborted
+        ? cancelled()
+        : fail('source_read_failed');
     }
-    if (!current) return { status: 'failed', code: 'source_revision_changed' };
+    if (!current) return fail('source_revision_changed');
     if (controller.signal.aborted) return cancelled();
     if (stableJson(request) !== original || !consentCurrent())
-      return { status: 'failed', code: 'consent_required' };
+      return fail('consent_required');
     const { observed, partial } = observeDailyReportProvider(provider);
-    const guarded = guardProviderAuthorization(
+    const guarded = createDailyGuardedDispatch(
       observed,
+      input.consent,
+      outbound,
       () =>
         !controller.signal.aborted &&
         stableJson(request) === original &&
         consentCurrent(),
-      listener =>
-        input.consent.subscribeAuthorizationInvalidation?.(
-          outbound,
-          listener,
-        ) ?? (() => {}),
     );
     let response;
     let facts = input.facts;
     input.deadlineContext.stage = 'provider';
     reportDailyModelDiagnostic('provider_error', 'started');
     try {
-      const result = await wait(
-        localDocumentTool
-          ? localDocumentTool.run(request, facts, controller.signal)
+      const dispatch = localDocumentTool
+        ? localDocumentTool.run(request, facts, controller.signal)
+        : remoteTools
+          ? remoteTools.run(
+              request,
+              facts,
+              guarded.next,
+              controller.signal,
+              consentCurrent,
+            )
           : invokeDailyAnalysis(
-              guarded.provider,
+              guarded.next(),
               request,
               controller.signal,
               input.selected,
-            ).then(value => ({ response: value, facts })),
-      );
+            ).then(value => ({ response: value, facts }));
+      const result = await wait(dispatch);
       if (!result) return invalidOutput();
       ({ response, facts } = result);
       reportDailyModelDiagnostic('provider_error', 'completed');
     } catch (error) {
       if (controller.signal.aborted) return cancelled();
-      if (guarded.wasDenied())
-        return { status: 'failed', code: 'consent_required' };
+      if (guarded.wasDenied()) return fail('consent_required');
       const budget = dailyReportBudgetBoundary(error);
       if (budget) return reportDailyBudgetFailure(budget);
       reportDailyModelDiagnostic('provider_error', 'failed');
       const refused = reportDailyProviderFailure(error);
-      return {
-        status: 'failed',
-        code:
-          refused ?? (partial() ? 'partial_stream' : 'provider_unavailable'),
-      };
+      return fail(
+        refused ?? (partial() ? 'partial_stream' : 'provider_unavailable'),
+      );
     }
     input.deadlineContext.stage = 'validation';
     if (response.finishReason !== 'complete' || response.toolCalls.length) {
       reportDailyModelDiagnostic('validation', 'invalid_output');
-      return response.finishReason === 'length_limit'
-        ? { status: 'failed', code: 'partial_stream' }
-        : { status: 'failed', code: 'malformed_output' };
+      return fail(
+        response.finishReason === 'length_limit'
+          ? 'partial_stream'
+          : 'malformed_output',
+      );
     }
     let value: unknown;
     try {

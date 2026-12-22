@@ -136,7 +136,6 @@ test.each([
       }),
       selectedAi: async () => selected,
       registry: new LocalEvidenceReferenceRegistry(),
-      diseaseRunner: jest.fn(),
       sendRagMessage: rag,
       loadSavedVisitQuestions: jest.fn(),
     });
@@ -171,6 +170,7 @@ test.each([
         name: 'propose_conversation_template',
         arguments: {
           intent: mode === 'ordinary' ? 'ordinary' : 'visit-questions',
+          urgency: 'not-urgent',
           ...(mode === 'malformed' ? { modelAppointmentId: 'invalid' } : {}),
         },
       };

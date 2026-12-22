@@ -62,15 +62,13 @@ test.each([
         preview + tail,
       );
       const at = '2035-01-01T06:00:00.000Z';
-      if (mode !== 'health-only')
-        await saveSyntheticDocument(
-          connection.database,
-          document,
+      if (mode !== 'health-only') {
+        const exam =
           mode === 'old-date'
             ? '2034-12-31T00:00:00+00:00'
-            : '2035-01-01T00:00:00+00:00',
-          at,
-        );
+            : '2035-01-01T00:00:00+00:00';
+        await saveSyntheticDocument(connection.database, document, exam, at);
+      }
       const [excerpt] = makeMedicalDocumentEvidenceSpans(document, at);
       if (!excerpt) throw new Error('Missing synthetic excerpt.');
       const remoteProcessing = mode === 'pcc';
@@ -97,8 +95,10 @@ test.each([
           return singleObservationCall();
         }
         if (mode === 'old-date') {
-          expect(request.tools?.map(tool => tool.name)).toEqual([
+          expect(request.tools?.map(t => t.name)).toEqual([
             'local-health-context',
+            'local-personal-records',
+            'local-medical-documents',
           ]);
           expect(JSON.stringify(request)).not.toContain(tail);
           return final;
@@ -137,9 +137,10 @@ test.each([
             {
               id: 'synthetic-native-call',
               name: 'local-medical-documents',
-              arguments: {
-                index: mode === 'wrong-index' ? 9999 : selectedIndex,
-              },
+              arguments:
+                mode === 'wrong-index'
+                  ? ({ query: '' } as never)
+                  : { query: 'Synthetic summary' },
             },
           ],
         };
@@ -207,27 +208,26 @@ test.each([
         expect(persisted.heads).toHaveLength(1);
         if (result.status !== 'completed')
           throw new Error('Missing saved report.');
-        expect(result.report.observations).toEqual(
-          expect.arrayContaining([
-            expect.objectContaining({
-              sourceReferences: expect.arrayContaining([
-                { source: 'evidence_span', recordId: excerpt.id },
-              ]),
-            }),
-          ]),
-        );
+        expect(
+          result.report.observations.flatMap(o => o.sourceReferences),
+        ).toContainEqual({ source: 'evidence_span', recordId: excerpt.id });
         expect(JSON.stringify(result.report)).not.toContain(tail);
       } else if (mode === 'health-only') {
         expect(result.status).toBe('completed');
-        expect(requests[0]?.tools?.map(tool => tool.name)).toEqual([
+        expect(requests[0]?.tools?.map(t => t.name)).toEqual([
           'local-health-context',
+          'local-personal-records',
+          'local-medical-documents',
         ]);
         expect(requests[1]?.messages.at(-1)).toMatchObject({
           role: 'tool',
           toolCallId: 'only',
           result: { items: [{ index: 0, kind: 'health_observation' }] },
         });
-        expect(requests[1]?.tools).toBeUndefined();
+        expect(requests[1]?.tools?.map(t => t.name)).toEqual([
+          'local-personal-records',
+          'local-medical-documents',
+        ]);
       } else if (mode === 'old-date') {
         expect(result.status).toBe('completed');
         expect(requests).toHaveLength(1);
@@ -238,7 +238,7 @@ test.each([
         expect(ordinary).toHaveBeenCalledTimes(1);
       } else {
         expect(result.status).toBe('failed');
-        expect(requests).toHaveLength(mode === 'wrong-index' ? 2 : 1);
+        expect(requests).toHaveLength(1);
         expect(persisted.heads).toHaveLength(0);
       }
       if (!denied) expect(ordinary).not.toHaveBeenCalled();

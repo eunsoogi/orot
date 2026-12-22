@@ -56,9 +56,16 @@ jobs:
           OROT_VERSION: ${{ inputs.version }}
         run: node scripts/release/check.mjs
 
+  host_regressions:
+    name: Release
+    needs: verify
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ios-swift-host-regressions.yml
+
   publish:
     name: Release / Publish
-    needs: verify
+    needs: [verify, host_regressions]
     if: ${{ inputs.mode == 'publish' && needs.verify.outputs.publication_allowed == 'true' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 20

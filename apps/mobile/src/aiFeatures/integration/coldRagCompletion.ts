@@ -50,6 +50,8 @@ export async function readColdRagCompletion(
     (saved.entryContext !== null &&
       (!saved.entryContext ||
         typeof saved.entryContext.entryKey !== 'string' ||
+        // A checkpoint saved before Health Record Summary was removed may
+        // still name it; it replays with its saved input and creates nothing.
         ![
           'conversation',
           'health-summary',

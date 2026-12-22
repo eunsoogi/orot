@@ -74,17 +74,30 @@ export type ApiHttpStreamPacket =
       readonly body: string;
     }
   | { readonly type: 'end' }
-  | { readonly type: 'failure' };
+  | { readonly type: 'failure' }
+  /** A watched answer went idle at the transport; sent only for `watchedAnswer`. */
+  | { readonly type: 'stalled' };
+
+export interface ApiHttpStreamOptions {
+  /** The lookup-answer watchdog guards this reply. The transport then lifts its
+   * idle and total limits so the watchdog decides, and reports its own timeout
+   * as `stalled`. Never part of the request or its identity. */
+  readonly watchedAnswer?: true;
+  readonly onTransportDispatch?: () => void;
+}
 
 export type ApiHttpStreamTransport = (
   request: ApiHttpRequest,
   signal?: AbortSignal,
-  onTransportDispatch?: () => void,
+  options?: ApiHttpStreamOptions,
 ) => AsyncIterable<ApiHttpStreamPacket>;
 
 export interface ApiKeyStreamDecoder {
   /** Returns only answer text deltas. Tool calls are held until the turn is complete. */
   push(json: unknown): readonly string[];
+  /** Classifies one vendor frame that carries model output other than answer
+   * text. Keep-alive and metadata frames return undefined. */
+  progress?(json: unknown): 'reasoning' | 'tool_arguments' | undefined;
   /** Undefined means the connection ended before the vendor's terminal message. */
   finish(
     request: LanguageModelRequest,

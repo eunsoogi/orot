@@ -26,6 +26,8 @@ export const visitQuestionDisplayKo = {
   'visitCard.singleSource': '근거 1개 보기',
   'visitCard.openDocumentSource': '근거 열기',
   'visitCard.sourceOrdinal': '근거 {number}',
+  'visitCard.edit': '수정',
+  'visitCard.doneEditing': '완료',
   'visitCard.editDetails': '질문 {number} 세부 수정',
   'visitCard.generatedSource': '생성에 사용한 이전 AI 결과 보기',
 } as const;

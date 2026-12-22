@@ -1,4 +1,9 @@
 import type { SqlExecutor } from '@orot/storage';
+import {
+  inConversationOrder,
+  voiceCallMarkerSql,
+  voiceCallPromptTurns,
+} from './voiceCallPromptTurns';
 
 export type HistoricalDialogueParent = Readonly<{
   id: string;
@@ -7,6 +12,7 @@ export type HistoricalDialogueParent = Readonly<{
 type PromptTurn = HistoricalDialogueParent & {
   readonly question: string;
   readonly answer: string;
+  readonly transcriptPart?: true;
 };
 
 // The permanent artifact invalidation/deletion ledgers fence even update/restore
@@ -43,6 +49,12 @@ const eligibleText = `${visible}
  AND json_type(${document}, '$.submittedInput') IS NULL
  AND json_type(${document}, '$.treatmentContext') IS NULL`;
 
+/** Saved call captions of the active owner, joined to their call-end marker.
+ * Removing the session, the marker or the caption row removes them here. */
+export const PROTECTED_PROMPT_CALLS_SQL = `owner o
+  JOIN conversation_voice_end_markers m ON m.session_id=o.id
+  JOIN conversation_voice_observed_captions c ON c.session_id=m.session_id AND c.marker_id=m.id`;
+
 /** Shared with the full-session prompt reader so both apply the same owner
  * and committed text eligibility. Alias `a` is a `conversation_artifacts` row. */
 export const PROTECTED_PROMPT_OWNER_SQL = owner;
@@ -54,7 +66,9 @@ export function createProtectedPromptHistory(
   ensure: () => Promise<void>,
 ) {
   const reader = {
-    /** Detect an older eligible turn in the same snapshot without returning its text. */
+    /** Detect an older eligible turn in the same snapshot without returning its text.
+     * `expectedIds` may also name call-end markers, which return every saved
+     * part of that call. The implicit window counts call parts like turns. */
     async readProtectedPromptHistoryWindow(
       sessionId: string,
       version: number,
@@ -83,12 +97,15 @@ export function createProtectedPromptHistory(
           WHERE ${eligibleText}
         )
         SELECT r.id, r.created_at, r.question, r.answer,
-          EXISTS(SELECT 1 FROM lookahead LIMIT 1 OFFSET 4) AS has_older_turns FROM owner o
-        LEFT JOIN text_rows r ON 1 ORDER BY r.created_at ASC, r.id ASC)`,
+          EXISTS(SELECT 1 FROM lookahead LIMIT 1 OFFSET 4) AS has_older_turns, NULL AS caption_json FROM owner o
+        LEFT JOIN text_rows r ON 1
+        UNION ALL SELECT m.id, m.created_at, NULL, NULL, 0, c.caption_json FROM ${PROTECTED_PROMPT_CALLS_SQL}
+          WHERE m.id IN (SELECT id FROM wanted) OR (? = 1 AND NOT EXISTS (SELECT 1 FROM wanted)))`,
         [
           sessionId,
           version,
           JSON.stringify([...new Set(expectedIds)]),
+          Number(includeRecent),
           Number(includeRecent),
         ],
       );
@@ -96,6 +113,14 @@ export function createProtectedPromptHistory(
       const turns: PromptTurn[] = [];
       for (const row of rows) {
         if (
+          typeof row.id === 'string' &&
+          typeof row.created_at === 'string' &&
+          typeof row.caption_json === 'string'
+        )
+          turns.push(
+            ...voiceCallPromptTurns(row.id, row.created_at, row.caption_json),
+          );
+        else if (
           typeof row.id === 'string' &&
           typeof row.created_at === 'string' &&
           typeof row.question === 'string' &&
@@ -108,7 +133,14 @@ export function createProtectedPromptHistory(
             answer: row.answer,
           });
       }
-      return { turns, hasOlderEligibleTurns: rows[0]?.has_older_turns === 1 };
+      const ordered = inConversationOrder(turns);
+      const window = expectedIds.length ? ordered : ordered.slice(-4);
+      return {
+        turns: window,
+        hasOlderEligibleTurns:
+          window.length < ordered.length ||
+          rows.some(row => row.has_older_turns === 1),
+      };
     },
     /** Recheck only the active owner and admitted committed identities, never sources. */
     async protectedPromptHistoryIsCurrent(
@@ -129,6 +161,10 @@ export function createProtectedPromptHistory(
           SELECT 1 FROM wanted w WHERE NOT EXISTS (
             SELECT 1 FROM conversation_artifacts a
             WHERE a.session_id=o.id AND a.id=w.id AND a.created_at=w.created_at AND ${visible}
+          ) AND NOT EXISTS (
+            SELECT 1 FROM conversation_voice_end_markers m
+            JOIN conversation_voice_observed_captions c ON c.session_id=m.session_id AND c.marker_id=m.id
+            WHERE m.session_id=o.id AND m.id=${voiceCallMarkerSql('w.id')} AND m.created_at=w.created_at
           )
         ))`,
         [sessionId, version, JSON.stringify(parents)],

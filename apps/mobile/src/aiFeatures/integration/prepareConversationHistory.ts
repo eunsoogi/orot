@@ -4,6 +4,7 @@ import {
 } from './freshConversationDialogue';
 import { discoveryPromptStorage } from './conversationParentReadOwner';
 import { remoteDialogueOwner } from './remoteDialogueGuard';
+import { conversationHistoryFits } from './conversationHistoryFits';
 import { remoteConversationDialogue } from './remoteConversationDialogue';
 import { loadConversationHistory } from './conversationHistorySources';
 import { conversationInputsAreCurrent } from './conversationEntryTargets';
@@ -17,7 +18,7 @@ import { optionalPossibilityLiteratureRequest } from '../../ragConversation/lite
  * opening response is pending. On recovery, close its speculative gate and let only
  * the guarded task proceed. History is never sent to that preview. */
 export async function prepareConversationHistory(
-  input: Parameters<typeof loadConversationHistory>[0],
+  input: Parameters<typeof loadFreshConversationDialogue>[0],
   report: Parameters<typeof conversationInputsAreCurrent>[3],
   route?: {
     entry?: ConversationEntryContext;
@@ -69,7 +70,12 @@ export async function prepareConversationHistory(
       }
     : input;
   const readProtectedDialogue = () =>
-    loadFreshConversationDialogue(boundInput, recoverImplicitHistory);
+    loadFreshConversationDialogue(
+      boundInput,
+      recoverImplicitHistory,
+      // A route with an owner applies its budget in the context workflow.
+      !owner && selected ? conversationHistoryFits(selected) : undefined,
+    );
   let history: FreshConversationHistory =
     (await readProtectedDialogue()) ??
     (await loadConversationHistory({ ...boundInput, recoverImplicitHistory }));

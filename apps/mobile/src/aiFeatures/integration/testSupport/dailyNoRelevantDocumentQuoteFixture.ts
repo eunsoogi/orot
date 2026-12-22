@@ -102,7 +102,7 @@ export function scriptDailyNoRelevantQuote(
               {
                 id: callbackId,
                 name: appDataReads.documents,
-                arguments: { index: document },
+                arguments: { query: 'document_excerpt' },
               },
             ],
           };
@@ -152,7 +152,8 @@ export function scriptDailyNoRelevantQuote(
         }
         expect(scopes).toHaveLength(3);
         expect(stage).toBe('DailyReportResult');
-        expect(wire.toolNames).not.toContain(appDataReads.documents);
+        if (mode !== 'select unread same-document sibling only')
+          expect(wire.toolNames).not.toContain(appDataReads.documents);
         expect(wire.nativeToolCalls).toEqual([]);
         expect(wire.nativeToolResults).toEqual([]);
         expect(wire.prompt).not.toContain(callbackId);

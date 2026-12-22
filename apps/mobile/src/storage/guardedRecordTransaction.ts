@@ -1,3 +1,4 @@
+import type { GuardedQueryDependencies } from './guardedSqlQuery';
 import type { SqlDatabase, SqlExecutor, SqlResult } from '@orot/storage';
 import {
   withOwnedMemoryDelete,
@@ -17,6 +18,10 @@ import {
   clearSettlementFailure,
   markSettlementFailure,
 } from './settlementFailureDiagnostics';
+import {
+  aroundSynchronousCommit,
+  pauseScreenReadsForCommit,
+} from './screenReadCommitGate';
 import {
   traceDatabaseWork,
   type DatabaseTraceSpan,
@@ -68,24 +73,13 @@ export async function withObservedTransactionOwner<T>(
   }
 }
 
-type Dependencies = {
+type Dependencies = GuardedQueryDependencies & {
   native: SqlDatabase;
   nativeSettlement?: NativeSettledTransaction;
   epoch: ProtectedReadEpoch;
   open: Set<GuardedTransactionScope>;
   markDirty(scope: GuardedTransactionScope): void;
   notify(): void;
-  track<R>(
-    call: () => R,
-    trace?: GuardedMutationBoundary,
-    metadataOnly?: boolean,
-    owner?: GuardedTransactionScope,
-  ): R;
-  query(
-    sql: string,
-    call: () => Promise<SqlResult>,
-    owner?: GuardedTransactionScope,
-  ): Promise<SqlResult>;
   deleteTrace?: GuardedMutationBoundary | undefined;
 };
 
@@ -110,6 +104,8 @@ export function createGuardedRecordTransaction({
     let completedNatively = false;
     let callbackFailure: { error: unknown } | undefined;
     let accepting = true;
+    let finished = false;
+    let reopenScreenReads: (() => void) | undefined;
     const pending = new Set<Promise<SqlResult>>();
     const submit = async (execute: () => Promise<SqlResult>) => {
       if (!accepting) throw new Error('The database transaction ended.');
@@ -131,6 +127,7 @@ export function createGuardedRecordTransaction({
       const control = (apply: () => ReturnType<typeof tx.commit>) => {
         if (!accepting || pending.size)
           throw new Error('A database statement is still pending.');
+        finished = true;
         return track(apply, undefined, false, scope);
       };
       const executor = {
@@ -150,7 +147,8 @@ export function createGuardedRecordTransaction({
                 )
               : run();
           }),
-        commit: () => control(() => tx.commit()),
+        // A synchronous COMMIT cannot wait for a running screen read.
+        commit: () => control(() => aroundSynchronousCommit(() => tx.commit())),
         rollback: () => control(() => tx.rollback()),
       };
       if (nativeSettlement) {
@@ -167,9 +165,11 @@ export function createGuardedRecordTransaction({
               // the user action inside the last native control, not before it.
               if (!live() || pending.size || commitStarted)
                 throw new Error('The database transaction cannot be sealed.');
-              requireCurrent();
-              commitStarted = true;
-              return tx.commit();
+              return aroundSynchronousCommit(() => {
+                requireCurrent();
+                commitStarted = true;
+                return tx.commit();
+              });
             });
           },
         });
@@ -194,6 +194,13 @@ export function createGuardedRecordTransaction({
         );
         if (pending.size)
           throw new Error('A database statement escaped its transaction.');
+        // The driver commits right after this callback: screen reads pause
+        // from here until the transaction settles (#4065).
+        if (!finished) {
+          const gate = pauseScreenReadsForCommit();
+          reopenScreenReads = gate.reopen;
+          if (gate.running) await gate.running;
+        }
       } catch (error) {
         accepting = false;
         if (pending.size) await Promise.allSettled([...pending]);
@@ -226,25 +233,11 @@ export function createGuardedRecordTransaction({
         markSettlementFailure(epoch, 'writer_generic');
       throw error;
     } finally {
+      reopenScreenReads?.();
       open.delete(scope);
       if (scope.dirty) epoch.dirtyTransactions--;
       if (committedExactly && open.size === 0) clearSettlementFailure(epoch);
       notify();
     }
-  };
-}
-
-export function createGuardedSqlQuery(
-  track: Dependencies['track'],
-  epoch: ProtectedReadEpoch,
-): Dependencies['query'] {
-  return (sql, call, owner) => {
-    if (protectedSqlRead(sql)) return call();
-    return track(
-      () => afterPhysicalReadersClose(epoch, call),
-      undefined,
-      false,
-      owner,
-    );
   };
 }

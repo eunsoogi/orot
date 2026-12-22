@@ -54,13 +54,12 @@ test.each(['manual', 'registration'] as const)(
 );
 
 test.each(['manual', 'registration'] as const)(
-  '%s links a close compatible reference without changing the recognized producer',
+  '%s links the same top reference as All search even when a manufacturer is set',
   async trigger => {
     const makerFood = ['maker-tofu', '두부', 3, 35000] as const;
     const run = await printedMeal(trigger, {
       reply: '두푸\n가지',
       extraProducts: [makerFood, baseFood[1]],
-      groups: async () => [],
     });
     try {
       const manual = await searchMealFoods(
@@ -68,12 +67,10 @@ test.each(['manual', 'registration'] as const)(
         '두푸',
         'all',
       );
-      expect(manual).toContainEqual(
-        expect.objectContaining({
-          kind: 'public',
-          food: expect.objectContaining({ code: makerFood[0] }),
-        }),
-      );
+      expect(manual[0]).toMatchObject({
+        kind: 'public',
+        food: { code: makerFood[0] },
+      });
       await run.run();
       const items = (await run.saved())!.meal.menuItems;
       expect(items).toMatchObject([
@@ -101,7 +98,13 @@ const old = '합성 편집 완료';
 const closeName = '합성 콩 요리 간장식';
 const now = '2099-01-01T00:00:00.000Z';
 
-function myFood(id: string, name: string, value: number, amount = 50) {
+function myFood(
+  id: string,
+  name: string,
+  value: number,
+  amount = 50,
+  lastUsedAt: string | null = null,
+) {
   return {
     id,
     name,
@@ -113,12 +116,12 @@ function myFood(id: string, name: string, value: number, amount = 50) {
     estimatedBy: null,
     createdAt: now,
     updatedAt: now,
-    lastUsedAt: null,
+    lastUsedAt,
   };
 }
 
 test.each(['manual', 'registration'] as const)(
-  '%s snaps a unique personal food locally, without replacing the recorded menu',
+  '%s snaps personal foods using All search matching and order without replacing recorded edits',
   async trigger => {
     const edited = {
       ...manualMenuItem(old),
@@ -151,11 +154,14 @@ test.each(['manual', 'registration'] as const)(
           portion: 1,
           nutrientsPerServing: { energyKcal: 42, sodiumMg: null },
         },
-        { name: '합성 콩 요리', foodRef: null, nutritionSource: null },
-      ]);
-      expect(items.slice(1).map(item => mealFoodPortionLabel(item))).toEqual([
-        '1인분',
-        '1인분',
+        {
+          name: closeName,
+          foodRef: { kind: 'custom_food', id: 'closename' },
+          nameSource: 'ai',
+          nutritionSource: 'user_custom',
+          portion: 1,
+          nutrientsPerServing: { energyKcal: 31, sodiumMg: null },
+        },
       ]);
       expect(JSON.stringify(run.photo.requests)).not.toContain(personal);
       expect(JSON.stringify(run.photo.requests)).not.toContain('closename');
@@ -165,41 +171,58 @@ test.each(['manual', 'registration'] as const)(
   },
 );
 
-test.each(['multiple definitions', 'removed before saving'] as const)(
-  'does not let a private %s choose an automatic reference',
-  async mode => {
-    const run = await printedMeal('registration', {
-      reply: personal,
-      labels: async () => {
-        if (mode === 'removed before saving')
-          await deleteCustomFood(run.database, 'personal');
-        return [];
+test('multiple personal definitions pick the most recently used row, and removed ones stay unlinked', async () => {
+  const run = await printedMeal('registration', {
+    reply: personal,
+  });
+  try {
+    await createCustomFood(
+      run.database,
+      myFood('older', personal, 42, 50, '2099-01-01T00:00:00.000Z'),
+    );
+    await createCustomFood(
+      run.database,
+      myFood('newer', personal, 43, 90, '2099-02-01T00:00:00.000Z'),
+    );
+    await run.run();
+    expect((await run.saved())!.meal.menuItems).toMatchObject([
+      {
+        name: personal,
+        foodRef: { kind: 'custom_food', id: 'newer' },
+        servingAmount: 90,
+        nutrientsPerServing: { energyKcal: 43 },
       },
-    });
-    try {
-      await createCustomFood(run.database, myFood('personal', personal, 42));
-      if (mode === 'multiple definitions')
-        await createCustomFood(run.database, myFood('other', personal, 43, 90));
-      await run.run();
-      expect((await run.saved())!.meal.menuItems).toMatchObject([
-        {
-          name: personal,
-          foodRef: null,
-          nutrientsPerServing: { energyKcal: null },
-        },
-      ]);
-    } finally {
-      run.close();
-    }
-  },
-);
+    ]);
+  } finally {
+    run.close();
+  }
 
-test('an explicit model brand cannot fill an unverified branded package with no manufacturer column', async () => {
+  const removed = await printedMeal('registration', {
+    reply: personal,
+    onBeforeSearch: async () => {
+      await deleteCustomFood(removed.database, 'personal');
+    },
+  });
+  try {
+    await createCustomFood(removed.database, myFood('personal', personal, 42));
+    await removed.run();
+    expect((await removed.saved())!.meal.menuItems).toMatchObject([
+      {
+        name: personal,
+        foodRef: null,
+        nutrientsPerServing: { energyKcal: null },
+      },
+    ]);
+  } finally {
+    removed.close();
+  }
+});
+
+test('a transient search failure leaves only the failed item unlinked while sibling items link', async () => {
   const tagged = '푸른샘 감자두부';
   const run = await printedMeal('registration', {
-    reply: tagged + ' [상표=푸른샘]\n가지',
+    reply: tagged + '\n가지',
     extraProducts: [['source-without-maker', tagged, null, 4500], baseFood[1]],
-    groups: async () => [],
     failFirstReferenceSearch: true,
   });
   try {

@@ -5,6 +5,7 @@ import {
 } from './iCloudBackupNativeModule';
 import type { SqlDatabase } from '@orot/storage';
 import type { ExclusiveDatabaseSection } from '../storage/exclusiveDatabaseSection';
+import { suspendScreenReads } from '../storage/committedScreenRead';
 import {
   ICLOUD_BACKUP_AVAILABILITY,
   type ICloudBackupAvailability,
@@ -111,9 +112,9 @@ async function backUp(
   const target = readTarget(prepared);
   let schemaVersion: number;
   try {
-    schemaVersion = await exportDatabaseSnapshot(
-      await dependencies.database(),
-      target,
+    // The export runs with the screen reader closed, as before #4065.
+    schemaVersion = await suspendScreenReads(async () =>
+      exportDatabaseSnapshot(await dependencies.database(), target),
     );
     await verifyDatabaseSnapshot(
       dependencies.openSnapshot(target),

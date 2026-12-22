@@ -1,4 +1,3 @@
-import { providerDiagnostic } from '../../providers/diagnostics';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { ConversationComposer } from '../ConversationComposer';
 import { createConversationSessions } from '../conversationSessions';
@@ -49,24 +48,23 @@ test('acknowledges pending cancellation without allowing another send or Stop', 
   expect(props.onSend).toHaveBeenCalledTimes(1);
 });
 
-test('publishes cancelling immediately while preserving the summary commit fence', async () => {
-  jest.mocked(providerDiagnostic).mockClear();
+// Without a Health Record Summary save there is no commit fence: a stopped
+// ordinary turn settles at once and its late answer is never shown.
+test('a stopped ordinary turn settles at once and drops its late answer', async () => {
   const sessions = createConversationSessions();
   let release!: () => void;
   let signal!: AbortSignal;
-  sessions.setDraft(1, 'Synthetic summary');
+  sessions.setDraft(1, 'Synthetic question');
   const pending = sessions.send(
     1,
-    async (_question, _history, currentSignal, observer) => {
+    async (_question, _history, currentSignal) => {
       signal = currentSignal!;
-      observer?.onSummarySaveStart?.();
       await new Promise<void>(resolve => {
         release = resolve;
       });
-      observer?.onSummarySaveSettled?.(true);
       return {
         status: 'answer',
-        answer: 'Synthetic saved summary',
+        answer: 'Synthetic late answer',
         citations: [],
       };
     },
@@ -74,21 +72,11 @@ test('publishes cancelling immediately while preserving the summary commit fence
   sessions.cancel(1);
   expect(signal.aborted).toBe(true);
   expect(sessions.getSnapshot().sessions[0]).toMatchObject({
-    busy: true,
-    requestActivity: { stage: 'cancelling' },
+    busy: false,
+    requestActivity: null,
   });
-  expect(providerDiagnostic).toHaveBeenCalledWith(
-    'rag',
-    'stop_settlement',
-    'started',
-  );
   release();
   await pending;
-  expect(providerDiagnostic).toHaveBeenCalledWith(
-    'rag',
-    'stop_settlement',
-    'completed',
-  );
   expect(sessions.getSnapshot().sessions[0]).toMatchObject({
     busy: false,
     requestActivity: null,
@@ -97,8 +85,8 @@ test('publishes cancelling immediately while preserving the summary commit fence
     sessions
       .getSnapshot()
       .sessions[0]!.messages.some(
-        message => message.content === 'Synthetic saved summary',
+        message => message.content === 'Synthetic late answer',
       ),
-  ).toBe(true);
+  ).toBe(false);
   sessions.dispose();
 });

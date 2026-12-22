@@ -1,4 +1,5 @@
 import type {
+  JsonObject,
   LanguageModelRequest,
   LanguageModelResponse,
 } from '@orot/model-runtime';
@@ -54,21 +55,19 @@ export function dailyReadAppleProvider(
             toolCalls: [],
             finishReason: 'complete',
           };
-        // Follow actual app offers: the current observation may already be
-        // proven, but a distinct plan read remains eligible.
-        const next = [
-          ['local-health-context', 'lookup-1', heart],
-          ['local-personal-records', 'lookup-2', plan],
-        ] as const;
+        const next: readonly (readonly [string, string, JsonObject])[] = [
+          ['local-health-context', 'lookup-1', { topics: ['measurements'] }],
+          ['local-personal-records', 'lookup-2', { query: 'appointment' }],
+        ];
         const offered = next.find(([name]) =>
           serialized.toolNames.includes(name),
         );
         if (offered) {
-          const [name, id, readIndex] = offered;
+          const [name, id, args] = offered;
           return {
             text: '',
             finishReason: 'tool_calls',
-            toolCalls: [{ id, name, arguments: { index: readIndex } }],
+            toolCalls: [{ id, name, arguments: args }],
           };
         }
         return {
@@ -78,6 +77,8 @@ export function dailyReadAppleProvider(
         };
       }
       if (mode === 'read' && (count === 1 || count === 2)) {
+        const args: JsonObject =
+          count === 1 ? { topics: ['measurements'] } : { query: 'appointment' };
         return {
           text: '',
           finishReason: 'tool_calls',
@@ -86,7 +87,7 @@ export function dailyReadAppleProvider(
               id: 'lookup-' + count,
               name:
                 count === 1 ? 'local-health-context' : 'local-personal-records',
-              arguments: { index: count === 1 ? heart : plan },
+              arguments: args,
             },
           ],
         };
@@ -117,18 +118,23 @@ export function dailyReadAppleProvider(
             fact.text.includes('06:00:00') &&
             !fact.text.includes('Synthetic checkup'),
         )?.index ?? -1;
+      const toolName = denied
+        ? mode
+        : mode === 'write'
+          ? 'remember-daily-report'
+          : 'local-medical-documents';
+      const toolArgs: JsonObject =
+        toolName === 'local-health-context'
+          ? { days: 7 }
+          : { query: 'Synthetic checkup' };
       return {
         text: '',
         finishReason: 'tool_calls',
         toolCalls: [
           {
             id: 'synthetic-call',
-            name: denied
-              ? mode
-              : mode === 'write'
-                ? 'remember-daily-report'
-                : 'local-medical-documents',
-            arguments: { index },
+            name: toolName,
+            arguments: toolArgs,
           },
         ],
       };
@@ -185,7 +191,7 @@ export function singleObservationCall(): LanguageModelResponse {
       {
         id: 'only',
         name: 'local-health-context',
-        arguments: { index: 0 },
+        arguments: { topics: ['measurements'] },
       },
     ],
   };
@@ -214,15 +220,19 @@ export function settledQuoteThenWrongRead(
           {
             id: 'wrong-after-quote',
             name: 'local-personal-records',
-            arguments: { index },
+            arguments: { query: '2034-12-31' },
           },
         ],
       };
     }
     expect(stage).toBe(4);
-    expect(wire.nativeToolResults.at(-1)).toEqual({
+    expect(wire.nativeToolResults.at(-1)).toMatchObject({
       toolCallId: 'wrong-after-quote',
-      result: { status: 'not_executed', reason: 'index_not_offered_for_tool' },
+      result: {
+        items: [],
+        status: 'out_of_window',
+        reason: 'requested_window_outside_daily_report_window',
+      },
     });
     return {
       text: JSON.stringify({ indexes: [heart, index] }),

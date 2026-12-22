@@ -21,6 +21,7 @@ type NativeOpenAIProviderPacket =
       readonly steerId?: string;
     }
   | { readonly type: 'text_delta'; readonly text: string }
+  | { readonly type: 'progress'; readonly kind: 'reasoning' | 'tool_arguments' }
   | { readonly type: 'tool_call'; readonly toolCall: ChatGPTPlanNativeToolCall }
   | {
       readonly type: 'completed';
@@ -61,6 +62,8 @@ export function isPacket(value: unknown): value is NativeOpenAIProviderPacket {
     );
   if (packet.type === 'text_snapshot') return typeof packet.text === 'string';
   if (packet.type === 'text_delta') return typeof packet.text === 'string';
+  if (packet.type === 'progress')
+    return packet.kind === 'reasoning' || packet.kind === 'tool_arguments';
   if (packet.type === 'tool_call') return isToolCall(packet.toolCall);
   if (packet.type === 'completed') {
     return (

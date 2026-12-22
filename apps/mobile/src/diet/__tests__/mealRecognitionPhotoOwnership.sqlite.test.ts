@@ -10,50 +10,44 @@ import { createDietMenuAnalysisPorts } from '../dietMenuAnalysisPorts';
 import { createMealMenuCatalogResolver } from '../mealMenuCatalog';
 import { manualMenuItem } from '../mealEdits';
 import { localPackagedFoodReference } from '../testSupport/localPackagedFoodReference';
-import { packageLabelGroupsFixture } from '../testSupport/packageLabelGroupsFixture';
 import { lookupFixture } from '../testSupport/mealMenuRecognitionTestSupport';
 
 type Edit =
   'remove-sent' | 'remove-unsent' | 'reorder' | 'delete-meal' | 'newer-run';
 const later = '2099-08-01T00:00:00.000Z';
 
-async function whileReadingPackage(
+async function whileReadingCatalog(
   trigger: 'manual' | 'registration',
   edit: Edit,
 ) {
   const meals = await lookupFixture();
   const reference = localPackagedFoodReference();
   let startedReading!: () => void;
-  let finishReading!: (lines: readonly string[]) => void;
+  let releaseRead!: () => void;
   const reading = new Promise<void>(resolve => {
     startedReading = resolve;
   });
-  const lines = new Promise<readonly string[]>(resolve => {
-    finishReading = resolve;
+  const gateRead = new Promise<void>(resolve => {
+    releaseRead = resolve;
   });
   const manual = manualMenuItem('직접 기록한 식사');
   const mealId = 'updated-meal-while-reading';
   try {
     const created = await meals.addMeal(mealId, { photos: 4, menu: [manual] });
     const provider = appleImageInputFixture({
-      reply: async () => ({ text: '요구르트' }),
+      reply: async () => ({ text: '푸른샘 딸기 요구르트' }),
     });
     const ports = createDietMenuAnalysisPorts({
       resolveSelected: async () => provider.onDevice,
       setting: meals.setting,
       consent: meals.consent,
       store: meals.store,
-      photos: {
-        ...meals.photoSource,
-        packageLabelGroups: async ids => {
-          expect(ids).toEqual(
-            created.photos.slice(0, 3).map(photo => photo.id),
-          );
-          startedReading();
-          return packageLabelGroupsFixture(ids, [await lines]);
-        },
-      },
-      resolveCatalog: createMealMenuCatalogResolver(reference.open),
+      photos: meals.photoSource,
+      resolveCatalog: createMealMenuCatalogResolver(async () => {
+        startedReading();
+        await gateRead;
+        return reference.open();
+      }),
       fence: () => () => true,
       subscribeModel: () => () => undefined,
     });
@@ -88,23 +82,23 @@ async function whileReadingPackage(
         mealId,
         created.photos[edit === 'remove-sent' ? 0 : 3]!.id,
       );
-    finishReading(['푸른샘 딸기 요구르트']);
+    releaseRead();
     const run = await result;
     const saved = await readMeal(meals.database, mealId, {
       includePendingDeletion: true,
     });
     return { run, saved, manual, created, requests: provider.requests };
   } finally {
-    finishReading([]);
+    releaseRead();
     meals.close();
     reference.close();
   }
 }
 
 test.each(['registration', 'manual'] as const)(
-  '%s leaves the user edit and retires menu recognition if a sent photo is removed during OCR',
+  '%s leaves the user edit and retires menu recognition if a sent photo is removed during catalog read',
   async trigger => {
-    const { run, saved, manual, created, requests } = await whileReadingPackage(
+    const { run, saved, manual, created, requests } = await whileReadingCatalog(
       trigger,
       'remove-sent',
     );
@@ -121,7 +115,7 @@ test.each(['registration', 'manual'] as const)(
 test.each(['remove-unsent', 'reorder'] as const)(
   'editing photo membership does not block valid receipt when sent pixels are still owned: %s',
   async edit => {
-    const { run, saved, manual, requests } = await whileReadingPackage(
+    const { run, saved, manual, requests } = await whileReadingCatalog(
       'manual',
       edit,
     );
@@ -136,9 +130,9 @@ test.each(['remove-unsent', 'reorder'] as const)(
 );
 
 test.each(['delete-meal', 'newer-run'] as const)(
-  'a late OCR receipt never writes to a deleted meal or clears a newer run: %s',
+  'a late catalog receipt never writes to a deleted meal or clears a newer run: %s',
   async edit => {
-    const { run, saved, manual, requests } = await whileReadingPackage(
+    const { run, saved, manual, requests } = await whileReadingCatalog(
       'manual',
       edit,
     );

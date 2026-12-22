@@ -177,7 +177,6 @@ test.each([
         dependencies: {},
         registry,
         loadData,
-        diseaseRunner: jest.fn(),
         loadSavedVisitQuestions: jest.fn(),
         sendRagMessage,
       });

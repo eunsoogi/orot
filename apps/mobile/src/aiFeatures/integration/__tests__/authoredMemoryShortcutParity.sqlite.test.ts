@@ -106,8 +106,8 @@ test.each([
                   entryKey: 'synthetic-possibilities',
                 }
               : {
-                  intent: 'health-summary' as const,
-                  entryKey: 'synthetic-summary-shortcut',
+                  intent: 'possibilities' as const,
+                  entryKey: 'synthetic-report-shortcut',
                 };
       const write = jest.fn(
         (

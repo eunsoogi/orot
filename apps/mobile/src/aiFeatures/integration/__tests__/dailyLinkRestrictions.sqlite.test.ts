@@ -9,12 +9,23 @@ import type { DailyLinkName } from '../dailyLinkedSource';
 import { linkCalls, prepareLinkedRows } from '../testSupport/dailyLinkedRows';
 
 const linkedAt = '2035-01-01T04:00:00.000Z';
-const receipt = (name: DailyLinkName) =>
+const receipt = (name: DailyLinkName, evidenceId = 'e1') =>
   name === r.personalSource
-    ? [r.conversation]
+    ? { items: [{ evidenceId, index: 0, verifiedParent: r.conversation }] }
     : name === r.memorySource
-      ? [r.generated]
-      : [linkedAt, name === r.generated ? 'm' : 'o'];
+      ? { items: [{ evidenceId, index: 0, verifiedParent: r.generated }] }
+      : name === r.generated || name === r.conversation
+        ? {
+            items: [
+              {
+                evidenceId,
+                index: 0,
+                linkedAt,
+                via: name === r.generated ? 'm' : 'o',
+              },
+            ],
+          }
+        : { items: [{ index: 0, linkedAt, via: 'o' }] };
 
 test('a request can ask once and cannot recover prompt rights from storage', () => {
   const mode = interactiveDailyMode({ kind: 'generate' });
@@ -56,10 +67,16 @@ test.each(linkCalls)(
           [[0]],
           new Map([[0, row]]),
         );
-      const call = (session: ReturnType<typeof start>, domain: DailyLinkName) =>
+      const call = (
+        session: ReturnType<typeof start>,
+        domain: DailyLinkName,
+        evidenceId = 'e1',
+      ) =>
         session.lookup(
           domain,
-          0,
+          domain === r.personalSource || domain === r.memorySource
+            ? { evidenceId }
+            : { query: 'linked' },
           controller.signal,
           () => current,
           async () => renewed,
@@ -76,16 +93,22 @@ test.each(linkCalls)(
           expect(await call(session, r.conversation)).toEqual(
             receipt(r.conversation),
           );
-        expect(session.definitions().map(x => x.name)).toContain(name);
+        expect(session.isEligible(name)).toBe(true);
         return session;
       };
       const denied = await ready();
       allowed = false;
       transaction.mockClear();
-      expect(await call(denied, name)).toEqual([]);
+      expect(await call(denied, name)).toEqual({
+        items: [],
+        reason: 'link_consent_declined',
+      });
       expect(transaction).not.toHaveBeenCalled();
       allowed = true;
-      expect(await call(denied, name)).toBeUndefined();
+      expect(await call(denied, name)).toEqual({
+        items: [],
+        reason: 'no_matching_records_in_daily_report_window',
+      });
       denied.close();
       const stale = await ready();
       renewed = false;
@@ -101,18 +124,21 @@ test.each(linkCalls)(
       expect(await active.recheck()).toBe(false);
       active.close();
       current = true;
-      expect(active.definitions()).toEqual([]);
+      expect(active.isEligible(name)).toBe(false);
       expect(await active.recheck()).toBe(false);
       const restored = await ready();
       ask.mockClear();
       allowed = false;
-      expect(await call(restored, name)).toEqual([]);
+      expect(await call(restored, name)).toEqual({
+        items: [],
+        reason: 'link_consent_declined',
+      });
       expect(ask).toHaveBeenCalledWith(
         name,
         controller.signal,
         expect.objectContaining({ max: 6 }),
       );
-      expect(restored.definitions()).toEqual([]);
+      expect(restored.isEligible(name)).toBe(false);
       restored.close();
       allowed = true;
       const refreshed = await ready();
@@ -155,14 +181,14 @@ test('skipping or throwing inside access.ask keeps consulted false and suppresse
     expect(
       await declined.lookup(
         r.memory,
-        0,
+        { query: 'linked' },
         controller.signal,
         () => true,
         async () => true,
       ),
-    ).toEqual([]);
+    ).toEqual({ items: [], reason: 'link_consent_declined' });
     expect(declined.consulted()).toBe(false);
-    expect(declined.definitions()).toEqual([]);
+    expect(declined.isEligible(r.generated)).toBe(false);
     declined.close();
     const failing = dailyLinkSession(
       {
@@ -179,14 +205,17 @@ test('skipping or throwing inside access.ask keeps consulted false and suppresse
     expect(
       await failing.lookup(
         r.memory,
-        0,
+        { query: 'linked' },
         controller.signal,
         () => true,
         async () => true,
       ),
-    ).toEqual([]);
+    ).toEqual({
+      items: [],
+      reason: 'no_matching_records_in_daily_report_window',
+    });
     expect(failing.consulted()).toBe(false);
-    expect(failing.definitions()).toEqual([]);
+    expect(failing.isEligible(r.generated)).toBe(false);
     failing.close();
   } finally {
     jest.restoreAllMocks();
