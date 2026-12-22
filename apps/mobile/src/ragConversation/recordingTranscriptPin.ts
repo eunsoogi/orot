@@ -1,5 +1,5 @@
 import type { SqlDatabase } from '@orot/storage';
-import type { HoldRecordingTime } from '../aiFeatures/integration/selectedRecordingTimestampProof';
+import type { HoldRecordingRevision } from '../aiFeatures/integration/recordingRevisionHold';
 import {
   isRecentAudioPageCurrent,
   type RecentMediaRow,
@@ -94,7 +94,7 @@ export async function pinRecordingTranscript(row: RecentMediaRow) {
   const retire = () => {
     token = null;
   };
-  const hold: HoldRecordingTime = async () => {
+  const hold: HoldRecordingRevision = async () => {
     let reading: Awaited<ReturnType<typeof sample>>;
     let acquired = false;
     try {

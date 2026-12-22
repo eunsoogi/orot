@@ -13,7 +13,7 @@ import { conversationReadTargets } from '../conversationTools/conversationToolRe
 /**
  * The request a voice call describes when it registers its tools. The call
  * registers once, at call start, before the user has said anything, so it
- * carries no finalized request and nothing to save or transcribe.
+ * carries no finalized request and nothing to save.
  * Its realtime model supports tool calls. `searchConsent` reflects the
  * existing search permissions in the Conversation tab at call start.
  */
@@ -21,6 +21,7 @@ export function voiceCallToolRequest(
   searchConsent: readonly string[] = [],
   transfer?: readonly { readonly name: string }[],
   readTargets = conversationReadTargets(),
+  savedRecordings = true,
 ): ConversationToolRequest {
   return {
     feature: 'voice-call',
@@ -28,7 +29,10 @@ export function voiceCallToolRequest(
     searchConsent,
     // Older grants need a new consent before any additional read can be offered.
     readConsent: transfer?.map(tool => tool.name),
-    contains: readTargets,
+    // The user names a recording while the call runs, not before it.
+    contains: savedRecordings
+      ? [...readTargets, 'recording-in-request']
+      : readTargets,
   };
 }
 
