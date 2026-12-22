@@ -1,3 +1,4 @@
+import { calendarDateKeyFromFormattedParts } from '@orot/domain';
 import type { OverviewChartHealthContext } from '../../healthEvidence/healthContext/healthContextReport';
 import { civilTimeFormatter } from '../../i18n/civilTime';
 
@@ -15,7 +16,11 @@ export function overviewChartDays(
   }).formatToParts(new Date(report.window.toExclusive));
   const part = (name: string) =>
     currentParts.find(item => item.type === name)!.value;
-  const today = `${part('year')}-${part('month')}-${part('day')}`;
+  const today = calendarDateKeyFromFormattedParts(
+    part('year'),
+    part('month'),
+    part('day'),
+  );
   const chartDays =
     report.days.at(-1)?.date === today
       ? report.days
