@@ -120,7 +120,7 @@ test.each([
       commonToolsPolicy: 'common-tools-v5',
       credentialEpoch: v5.credentialEpoch,
       nativeGrant: {
-        backendModel: v5.backendModel,
+        backendModel: 'gpt-6-sol',
         generation: v5.generation,
         grantID: v5.grantID,
       },
