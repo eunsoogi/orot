@@ -41,6 +41,8 @@ const pending = [
 /** What an answer in progress and an interrupted one keep to continue. */
 async function interruptWork(database: SqlDatabase) {
   for (const statement of [
+    "conversation_requests (id, session_id, session_version, question, created_at, status) VALUES ('request', 'session', 0, 'Synthetic question', '2026-10-05T00:00:00.000Z', 'active')",
+    "conversation_request_identities VALUES ('request')",
     "conversation_operation_journal VALUES ('request', 'run', 'operation', '{}', '[]', 'pending', 1, 'claim', NULL, NULL)",
     "conversation_steering VALUES ('request', 'run', 'steer', 1, 'Synthetic', 'accepted')",
     "conversation_steering_bindings VALUES ('request', 'run', 'operation', '{}', '{}', 1)",

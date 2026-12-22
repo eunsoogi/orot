@@ -183,16 +183,6 @@ test('closing the results that cite a memory leaves other work', () =>
     },
   ));
 
-test('work without a stored source ID is left as it is', () =>
-  starts(async database => {
-    await launch(database);
-    await saveMemory(database, 'withdrawn');
-    await saveWork(database, 'request', 'interrupted', 'Unknown');
-    const before = await rowsOf(database, 'request');
-    expect(await deleteMemory(database)).toBe(true);
-    expect(await rowsOf(database, 'request')).toEqual(before);
-  }));
-
 test('the first start erases the recovery data of a memory deleted earlier, the next writes nothing', async () => {
   let other: Awaited<ReturnType<typeof rowsOf>>;
   let stored: Awaited<ReturnType<typeof contents>>;

@@ -1,6 +1,9 @@
 import type { SqlDatabase, SqlExecutor } from '@orot/storage';
 import { exactMemoryMarker } from './agentMemoryDeletionMarkers';
-import { eraseRetiredMemoryRecovery } from './retiredMemoryRecovery';
+import {
+  eraseRetiredMemoryRecovery,
+  eraseStoppedWaitingRequests,
+} from './retiredMemoryRecovery';
 
 /** Memory keys that the app derives from a record ID. They hold no words of the
  * memory, and `enqueueExistingHistoryMemories` and the visit-question cleanup
@@ -71,6 +74,7 @@ export async function eraseRetiredAgentMemory(
   tx: SqlExecutor,
   id: string,
   serialized: string,
+  starting = false,
 ) {
   const erased = await tx.execute(
     `UPDATE agent_memory_records SET record_json = ?
@@ -80,7 +84,7 @@ export async function eraseRetiredAgentMemory(
   );
   if (erased.rowsAffected !== 1)
     throw new Error('Retired Memory text was not erased exactly once.');
-  await eraseRetiredMemoryRecovery(tx, id);
+  await eraseRetiredMemoryRecovery(tx, id, starting);
 }
 
 const retiredText = `SELECT m.id, m.record_json FROM typed_deletion_markers d
@@ -94,6 +98,7 @@ const retiredText = `SELECT m.id, m.record_json FROM typed_deletion_markers d
  * without such a row writes nothing. Call after the current content-change
  * triggers are installed: an older definition can remove citing results. */
 export async function eraseEarlierRetiredAgentMemories(database: SqlDatabase) {
+  await eraseStoppedWaitingRequests(database);
   if (!(await database.execute(retiredText)).rows.length) return;
   await database.transaction(async tx => {
     for (const row of (await tx.execute(retiredText)).rows)
@@ -101,6 +106,7 @@ export async function eraseEarlierRetiredAgentMemories(database: SqlDatabase) {
         tx,
         String(row.id),
         String(row.record_json),
+        true,
       );
   });
 }

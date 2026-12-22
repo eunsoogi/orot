@@ -112,18 +112,42 @@ export async function saveWork(
     await database.execute(`INSERT INTO ${statement}`);
 }
 
+/** The continuation owner. Only a pause gives it a boundary. */
+export const owner = (request: string, claimed = 0, paused = true) =>
+  `conversation_workflow_resumes VALUES ('${request}', '${JSON.stringify({
+    operationRunId: `run-${request}`,
+    threadId: `thread-${request}`,
+  })}', ${paused ? "'checkpoint', '{}'" : 'NULL, NULL'}, 0, ${claimed})`;
+
+/** What makes a request continuable after the app ended. */
+export const snapshots = {
+  'a pause': (request, memory = 'memory') => [
+    owner(request),
+    `conversation_cold_resumes VALUES ('${request}', '${JSON.stringify({
+      attempt: 0,
+      checkpointId: 'checkpoint',
+      reconstruction: reconstruction(memory, 'Other evidence', false),
+    })}', '{}', 0)`,
+  ],
+  'a finished save': (request, memory = 'memory') => [
+    owner(request, 0, false),
+    `langgraph_checkpoints (thread_id, checkpoint_ns, checkpoint_id, checkpoint_type, checkpoint, metadata_type, metadata) VALUES ('thread-${request}', '', 'checkpoint', 'json', x'00', 'json', x'00')`,
+    `conversation_action_recovery VALUES ('${request}', '${JSON.stringify({
+      attempt: 0,
+      claimed: 0,
+      checkpointId: 'checkpoint',
+      reconstruction: {
+        reconstruction: reconstruction(memory, 'Other evidence', false),
+      },
+    })}', 'committed', 'entry', 0)`,
+  ],
+} satisfies Record<string, (request: string, memory?: string) => string[]>;
+
 /** Work that did not read the memory, although its search listed it. */
 export const saveOtherWork = (database: SqlDatabase, memory = 'memory') =>
   saveWork(database, 'other', 'interrupted', 'Other', [
     ...readings['an interrupted preview']('other', 'kept'),
-    `conversation_cold_resumes VALUES ('other', '${JSON.stringify({
-      reconstruction: reconstruction(memory, 'Other evidence', false),
-    })}', '{}', 0)`,
-    `conversation_action_recovery VALUES ('other', '${JSON.stringify({
-      reconstruction: {
-        reconstruction: reconstruction(memory, 'Other evidence', false),
-      },
-    })}', 'staged', NULL, 0)`,
+    ...snapshots['a pause']('other', memory),
   ]);
 
 /** The rows of one request in every conversation table. */
