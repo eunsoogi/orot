@@ -171,11 +171,11 @@ test.each(['delete', 'invalidate', 'correct', 'upgrade'] as const)(
           ['parent-summary'],
         );
       }
-      // A corrected source leaves the saved questions as they are. Every
-      // action, including that one, still stops the memory made from them.
+      // A corrected source or a deleted parent leaves the saved questions as
+      // they are. Every action still stops the memory made from them.
       for (const id of [questionId, 'synthetic-question-2']) {
         const kept = await records.get('visit_question', id);
-        if (action !== 'correct') {
+        if (action !== 'correct' && action !== 'delete') {
           expect(kept).toBeNull();
           continue;
         }

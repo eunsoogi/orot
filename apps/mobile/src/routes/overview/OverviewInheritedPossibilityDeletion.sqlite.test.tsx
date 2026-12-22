@@ -37,11 +37,10 @@ registerOverviewNativeSceneFixture();
 
 const parentSource = 'synthetic-parent-source';
 
-/** A Possibility report built on an earlier conversation answer is removed
- * with that answer (conversation_parent_* descendants), and the answer with
- * its own sources. An unrelated HealthKit deletion keeps the displayed
- * report without loading or a read; deleting the answer's own source record
- * retracts it. */
+/** A Possibility report built on an earlier conversation answer keeps its
+ * saved text when that answer is deleted, directly or with the answer's own
+ * source. Only deleting the report itself removes it. An unrelated HealthKit
+ * deletion also needs no loading and no read. */
 test.each([
   'unrelated record',
   'legacy symptom with a colliding record ID',
@@ -176,7 +175,7 @@ test.each([
               true,
             ),
           );
-          if (target === id) receipts.expectDescendant(database, id, saved!.id);
+          if (target === id) receipts.expectKept(database, id, saved!.id);
         } finally {
           receipts.stop();
         }
@@ -190,12 +189,6 @@ test.each([
           );
         });
       }
-      if (deleted === 'earlier catalog report') {
-        await waitFor(() =>
-          expect(screen.getByText('Synthetic preceding answer')).toBeVisible(),
-        );
-        return;
-      }
       if (deleted === 'shown catalog report') {
         await waitFor(() =>
           expect(screen.queryByText(answer.observations)).toBeNull(),
@@ -204,20 +197,21 @@ test.each([
         expect(screen.queryByTestId('overview-possibility-reload')).toBeNull();
         return;
       }
-      if (pattern || deleted === 'earlier answer source') {
+      if (
+        pattern ||
+        deleted === 'earlier catalog report' ||
+        deleted === 'earlier answer source'
+      ) {
         expect(await storage.read(id)).toBeNull();
-        expect(await storage.read(saved!.id)).toBeNull();
-        expect(reads.mock.calls.length).toBeGreaterThan(start);
-        await waitFor(() =>
-          expect(screen.queryByText(answer.observations)).toBeNull(),
-        );
-        expect(
-          await screen.findByText(
-            pattern
-              ? '연결된 자료가 삭제되어 이 결과를 더 이상 표시하지 않아요.'
-              : '저장한 질병 가능성 보고서를 불러오지 못했어요.',
-          ),
-        ).toBeVisible();
+        expect(screen.getByText(answer.observations)).toBeVisible();
+        expect(screen.queryByRole('alert')).toBeNull();
+        expect(screen.queryByTestId('overview-possibility-reload')).toBeNull();
+        expect(generate).toHaveBeenCalledTimes(1);
+        // It is still there when the screen opens again.
+        await unmount();
+        ({ unmount } = await render(<Screen store={store} send={send} />));
+        expect(await screen.findByText(answer.observations)).toBeVisible();
+        expect(generate).toHaveBeenCalledTimes(1);
         return;
       }
       expect(await storage.read(saved!.id)).not.toBeNull();
