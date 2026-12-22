@@ -13,7 +13,7 @@ final class SavedDocumentNavigationUITests: OrotFailFastTestCase {
         ]
         app.launch()
         defer { app.terminate() }
-        XCTAssertTrue(UITestConditions.element(app, "rag-conversation-screen").waitForAppearance(), app.debugDescription)
+        XCTAssertTrue(FixtureSetupUITestConditions.appears(UITestConditions.element(app, "rag-conversation-screen"), in: app))
         try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
         XCTAssertFalse(UITestConditions.element(app, "records-recent-view-all").exists)
         let source = UITestConditions.element(app, "medical-document-source-0")
@@ -43,7 +43,7 @@ final class SavedDocumentNavigationUITests: OrotFailFastTestCase {
         ]
         defer { app.terminate() }
         app.launch()
-        XCTAssertTrue(UITestConditions.element(app, "rag-conversation-screen").waitForAppearance())
+        XCTAssertTrue(FixtureSetupUITestConditions.appears(UITestConditions.element(app, "rag-conversation-screen"), in: app))
         try NavigationUITestConditions.openTab(app, "records", markers: ["records-title"])
         let showAll = UITestConditions.element(app, "records-open-imported-medical-documents")
         FormUITestConditions.reveal(showAll, in: app, scrollID: "navigation-route-scroll")
@@ -200,7 +200,7 @@ enum MedicalDocumentImportLaunchConditions {
             "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
         ] + (largeText ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] : [])
         app.launch()
-        XCTAssertTrue(UITestConditions.element(app, "rag-conversation-screen").waitForAppearance(), app.debugDescription)
+        XCTAssertTrue(FixtureSetupUITestConditions.appears(UITestConditions.element(app, "rag-conversation-screen"), in: app))
         DebugUITestConditions.dismissWarningToast(app)
     }
 }

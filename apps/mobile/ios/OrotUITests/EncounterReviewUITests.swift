@@ -141,7 +141,7 @@ final class EncounterReviewUITests: OrotFailFastTestCase {
         let remove = UITestConditions.element(app, "encounter-probe-remove-source")
         XCTAssertTrue(remove.isHittable)
         remove.tap()
-        UITestConditions.value(UITestConditions.element(app, "encounter-probe-report"), equals: "removed")
+        FixtureSetupUITestConditions.waitForReviewReport(app, equals: "removed")
         tools(app, open: false)
         tap(app, "encounter-save")
         status(app, contains: "사용할 수 없어요")
@@ -173,7 +173,7 @@ final class EncounterReviewUITests: OrotFailFastTestCase {
             app.launchArguments += ["-OROT_TEST_ENCOUNTER_INPUT_OBSERVATION", inputObservation.run.uuidString]
         }
         app.launch()
-        UITestConditions.value(UITestConditions.element(app, "encounter-probe-ready"), equals: "ready")
+        FixtureSetupUITestConditions.waitForReview(app)
         tools(app, open: false)
     }
 
@@ -244,7 +244,7 @@ final class EncounterReviewUITests: OrotFailFastTestCase {
         XCTAssertTrue(UITestConditions.exists(button))
         XCTAssertTrue(button.isHittable)
         button.tap()
-        UITestConditions.value(UITestConditions.element(app, "encounter-probe-report"), equals: "cleaned")
+        FixtureSetupUITestConditions.waitForReviewReport(app, equals: "cleaned")
         app.terminate()
     }
 }

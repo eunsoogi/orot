@@ -69,11 +69,11 @@ final class SettingsConsentUITests: OrotFailFastTestCase {
         }
         app.launch()
         if canonicalQueue {
-            XCTAssertTrue(UITestConditions.exists(node(app, "settings-canonical-queue-status")))
+            XCTAssertTrue(FixtureSetupUITestConditions.appears(node(app, "settings-canonical-queue-status"), in: app))
         } else if boundaries {
-            XCTAssertTrue(UITestConditions.exists(node(app, "settings-boundary-status")))
+            XCTAssertTrue(FixtureSetupUITestConditions.appears(node(app, "settings-boundary-status"), in: app))
         } else if phase != "cleanup" {
-            XCTAssertTrue(UITestConditions.exists(node(app, "settings-consent-native-inspect")))
+            XCTAssertTrue(FixtureSetupUITestConditions.appears(node(app, "settings-consent-native-inspect"), in: app))
         }
     }
 
@@ -242,9 +242,7 @@ final class SettingsConsentUITests: OrotFailFastTestCase {
 
     @MainActor
     private func wait(_ condition: @escaping @MainActor () -> Bool) -> Bool {
-        let expectation = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            MainActor.assumeIsolated { condition() }
-        }, object: nil)
-        return UITestConditions.wait(for: [expectation]) == .completed
+        // A failed probe status is final; the default target is the app this case launched.
+        FixtureSetupUITestConditions.wait(in: XCUIApplication(), until: condition)
     }
 }
