@@ -1,4 +1,6 @@
+import type { LanguageModelProvider } from '@orot/model-runtime';
 import { APPLE_PCC_MODEL_ID } from '../../../providers/selection/privateCloudCompute';
+import { OPENAI_RESPONSES_PROVIDER_ID } from '../../../providers/openAiResponses/openAiResponsesIdentity';
 import type { ProviderSelectionOption } from '../../../providers/selection/types';
 import { PREPARED_REVIEW_GRACE_MS } from '../preparedOpeningConsent';
 import { combinedPreludeApiFixture } from './combinedPreludeApiFixture';
@@ -13,7 +15,14 @@ export const composerOpeningRoutes = [
   'pcc',
 ] as const;
 
-export const composerOpeningCases = composerOpeningRoutes.flatMap(route =>
+/** Also the API-key OpenAI model, over the same synthetic Responses protocol. */
+export type ComposerOpeningRoute =
+  (typeof composerOpeningRoutes)[number] | 'openai';
+
+export const composerOpeningCases = [
+  ...composerOpeningRoutes,
+  'openai' as const,
+].flatMap(route =>
   (['ALLOW', 'DENY', 'urgent', 'late'] as const).map(
     outcome => [route, outcome] as const,
   ),
@@ -39,23 +48,30 @@ export function holdReviewLimit() {
 
 /** One selectable model per shipping adapter, over a synthetic transport. */
 export function composerOpeningRoute(
-  route: (typeof composerOpeningRoutes)[number],
+  route: ComposerOpeningRoute,
   reply: Readonly<{
     opening: string;
     review: 'ALLOW' | 'DENY';
     finalText: string;
     urgency: 'urgent' | 'not-urgent';
     beforeVerdict?: () => Promise<void>;
+    /** Runs while the combined request is in flight. */
+    duringChoice?: () => Promise<void>;
   }>,
 ) {
+  let choosing = true;
+  const beforeReply = async () => {
+    if (choosing) await reply.duringChoice?.();
+    choosing = false;
+  };
   const native = route === 'apple' || route === 'pcc';
   const transport =
-    native || route === 'chatgpt'
+    route !== 'claude' && route !== 'gemini'
       ? syntheticTemplateTransport(
-          route,
+          route === 'openai' ? 'chatgpt' : route,
           'ordinary',
           () => {},
-          undefined,
+          beforeReply,
           reply,
         )
       : combinedPreludeApiFixture(
@@ -65,8 +81,11 @@ export function composerOpeningRoute(
           reply.finalText,
           reply.urgency,
           reply.beforeVerdict,
+          beforeReply,
         );
-  const { provider } = transport;
+  const made: LanguageModelProvider = transport.provider;
+  const provider =
+    route === 'openai' ? { ...made, id: OPENAI_RESPONSES_PROVIDER_ID } : made;
   const modelId =
     route === 'apple'
       ? apple.modelId
@@ -82,5 +101,5 @@ export function composerOpeningRoute(
       route === 'apple' ? 'on-device' : 'selected-context-remote',
     availability: { status: 'available' },
   };
-  return { transport, option, modelId };
+  return { transport, provider, option, modelId };
 }
