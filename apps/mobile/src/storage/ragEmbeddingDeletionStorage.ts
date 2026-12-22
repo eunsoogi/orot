@@ -46,6 +46,19 @@ export async function ensureRagEmbeddingDeletionSchema(
   }
 }
 
+export async function installRagEmbeddingTables(executor: SqlExecutor) {
+  for (const ddl of [embeddingSchema.models, embeddingSchema.vectors])
+    await executor.execute(createEmbeddingSchemaIfAbsent(ddl));
+}
+
+/** Runs after the tables, in the caller's transaction. */
+export async function installRagEmbeddingIndexes(executor: SqlExecutor) {
+  await executor.execute(
+    createEmbeddingSchemaIfAbsent(embeddingSchema.modelIndex),
+  );
+  await ensureRagEmbeddingDeletionSchema(executor);
+}
+
 export async function upsertRagEmbeddingSources(
   executor: SqlExecutor,
   chunkId: string,

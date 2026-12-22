@@ -89,7 +89,8 @@ test.each([
           () => true,
         );
         const database = agentMemoryDatabaseFacade(primary);
-        // Genuine first-use workflow DDL happens before the real catalog/list produces its tap receipt.
+        // Startup already installed the workflow and reading position schema,
+        // so their first use leaves the schema version as it was.
         const initialCookie = await database.execute('PRAGMA schema_version');
         await ensureConversationWorkflowResumeSchema(database);
         await setupConversationOperationJournal(database);
@@ -104,7 +105,7 @@ test.each([
             },
           );
         }
-        expect(await database.execute('PRAGMA schema_version')).not.toEqual(
+        expect(await database.execute('PRAGMA schema_version')).toEqual(
           initialCookie,
         );
         const unavailable = jest.fn(async () => {

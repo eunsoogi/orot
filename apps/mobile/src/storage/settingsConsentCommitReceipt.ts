@@ -1,9 +1,19 @@
-import type { SqlDatabase, SqlTransaction } from '@orot/storage';
+import type { SqlDatabase, SqlExecutor, SqlTransaction } from '@orot/storage';
 
-export const settingsConsentReceiptSchema = `CREATE TABLE IF NOT EXISTS settings_joint_activation_receipts (
+const settingsConsentReceiptSchema = `CREATE TABLE IF NOT EXISTS settings_joint_activation_receipts (
       activation_id TEXT PRIMARY KEY NOT NULL)`;
 export const clearSettingsConsentReceipts =
   'DELETE FROM settings_joint_activation_receipts';
+
+/** Empty tables hold no pending or active grant. */
+export async function setupSettingsConsentGrants(tx: SqlExecutor) {
+  await tx.execute(`CREATE TABLE IF NOT EXISTS settings_inference_grants (
+      activation_id TEXT PRIMARY KEY NOT NULL, slot TEXT NOT NULL, domain TEXT NOT NULL,
+      state TEXT NOT NULL CHECK(state IN ('pending', 'active')), grant_json TEXT NOT NULL)`);
+  await tx.execute(`CREATE UNIQUE INDEX IF NOT EXISTS settings_inference_active_slot
+      ON settings_inference_grants(slot, domain) WHERE state = 'active'`);
+  await tx.execute(settingsConsentReceiptSchema);
+}
 
 /** Conclude the exact joint decision using the pinned synchronous SQLCipher
  * transaction commit. JS owner checks and COMMIT have no asynchronous gap.

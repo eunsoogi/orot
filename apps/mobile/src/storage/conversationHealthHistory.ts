@@ -12,6 +12,7 @@ import {
 import {
   additionalHistoryOperation,
   insertHistoryOperationReceipt,
+  setupConversationHistoryReceipts,
 } from './conversationHistoryOperationReceipt';
 import { commitConversationActionRecovery } from './commitConversationActionRecovery';
 import { validAuthoredMemoryTerminal } from './conversationAuthoredMemoryTerminal';
