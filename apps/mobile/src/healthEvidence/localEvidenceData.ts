@@ -28,6 +28,7 @@ import {
   createSavedRecordingFinder,
   type FindSavedRecordings,
 } from './savedRecordingCatalog';
+import { readMealTimeSource } from './mealTimeSource';
 import { t } from '../i18n';
 import {
   createHealthContextReader,
@@ -65,6 +66,11 @@ export interface LocalEvidenceData {
   /** Finds saved recordings by the title, time or visit the user said. */
   readonly findSavedRecordings?: FindSavedRecordings;
   readonly manualHistory: ManualHistoryRepository;
+  /** Opens the meal behind a saved meal-time citation after a user tap. */
+  readonly readMealTimeSource?: (
+    meal: Parameters<typeof readMealTimeSource>[1],
+    signal: AbortSignal,
+  ) => ReturnType<typeof readMealTimeSource>;
   readManualHistoryCandidates(
     query: string,
     signal?: AbortSignal,
@@ -156,6 +162,8 @@ export function createLocalEvidenceData(
   };
   return {
     manualHistory,
+    readMealTimeSource: (meal, signal) =>
+      readMealTimeSource(database, meal, signal),
     readSelectedHealthRecords: (selected, signal) =>
       readSelectedHealthRecords(database, selected, signal),
     readTypedHeartRateEvidence: createTypedHeartRateEvidenceReader(database),
