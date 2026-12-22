@@ -138,11 +138,18 @@ test('the mounted Pattern citation retains only its own source read after the sh
     await expect(
       owner.readSource(result, { ...admitted.reference }, () => true, signal),
     ).resolves.toMatchObject({ status: 'changed' });
+    // A read admitted before the lock never publishes, even after unlock.
+    const interrupted = admitted.read(signal);
     await act(async () => f.lock());
+    await expect(admitted.read(signal)).resolves.toEqual({
+      status: 'unavailable',
+    });
     await act(async () => f.unlock());
+    await expect(interrupted).resolves.toEqual({ status: 'unavailable' });
     expect(sheet?.current()).toBe(true);
+    // Resuming the same open sheet proves access and the source again.
     await expect(admitted.read(signal)).resolves.toMatchObject({
-      status: 'changed',
+      status: 'available',
     });
     sheet?.retire();
     expect(sheet?.prepare?.()).toBeUndefined();
@@ -154,8 +161,8 @@ test('the mounted Pattern citation retains only its own source read after the sh
       status: 'available',
     });
     ownsRoute = false;
-    await expect(other.read(signal)).resolves.toMatchObject({
-      status: 'changed',
+    await expect(other.read(signal)).resolves.toEqual({
+      status: 'unavailable',
     });
     sheet?.retire();
   } finally {
