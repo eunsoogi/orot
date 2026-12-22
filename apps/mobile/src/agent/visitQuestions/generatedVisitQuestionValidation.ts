@@ -1,3 +1,4 @@
+import { reportSourceEdited } from '../../storage/savedReportSourceEdits';
 import { legacySummaryPeriodAvailable } from '../../storage/legacySummaryPeriodQuarantine';
 import type { SqlExecutor, ManualHistoryRepository } from '@orot/storage';
 import { validateDailyReportArtifact } from '../../storage/dailyReportArtifactValidation';
@@ -111,6 +112,7 @@ export async function assertGeneratedVisitQuestionSource(
        JOIN conversation_artifact_generation g ON g.singleton = 1 AND s.generation = g.generation
        WHERE a.id = ?
        AND NOT EXISTS (SELECT 1 FROM conversation_invalid_parents i WHERE i.id = a.id)
+       AND NOT ${reportSourceEdited('generated_conversation', 'a.id', true)}
        AND NOT EXISTS (SELECT 1 FROM conversation_deleted_artifacts d WHERE d.id = a.id)`,
     [source.id],
   );

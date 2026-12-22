@@ -140,7 +140,9 @@ test('production daily save and revise preserves exact historical metadata, neve
     ).toEqual({ status: 'saved' });
     const rows = await reader.list();
     expect(rows.map(r => r.id)).toEqual(['run-two', 'run-one']);
-    expect(rows.find(r => r.id === 'run-one')?.unavailable).toBe(true);
+    expect(rows.find(r => r.id === 'run-one')?.unavailable).toBeFalsy();
+    // Only an owned Records tap opens the replaced text; this reader has no
+    // owner, and it never answers with the active text instead.
     expect(await reader.read(first, new AbortController().signal)).toBeNull();
     expect(
       (await reader.read(rows[0]!, new AbortController().signal))?.dailyReport

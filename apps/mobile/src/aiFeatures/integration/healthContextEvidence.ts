@@ -191,6 +191,17 @@ export function registerHealthContextEvidence(input: {
     originalRead,
   );
   const item = input.registry.add({
+    openSaved: async signal =>
+      signal.aborted
+        ? { status: 'unavailable' }
+        : {
+            status: 'available',
+            document: {
+              sourceKind: 'health_context_period',
+              scope,
+              report: await originalRead(scope.window, [scope.topic], signal),
+            },
+          },
     reference: input.original ?? {
       sourceKind: 'personal_record',
       sourceId: id,
