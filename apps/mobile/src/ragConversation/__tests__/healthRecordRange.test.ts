@@ -1,4 +1,5 @@
 import { localQueryTimestampKey } from '@orot/storage';
+import { healthRecordPeriodStart } from '../../healthkit/healthRecordsLibraryModel';
 import { applyHealthRecordRange } from '../healthRecordRange';
 
 const seoul = 'Asia/Seoul';
@@ -86,4 +87,20 @@ test.each([
   expect(
     applyHealthRecordRange({ kind: 'custom', from, to }, now, seoul),
   ).toBeUndefined();
+});
+
+test.each([
+  ['an ordinary afternoon', '2026-12-22T06:00:00Z', seoul],
+  ['a local day ahead of UTC', '2026-07-14T15:30:00Z', seoul],
+  ['a local day behind UTC', '2026-08-01T02:00:00Z', newYork],
+  ['the end of a longer month', '2026-03-31T12:00:00Z', 'UTC'],
+  ['a leap day', '2028-02-29T12:00:00Z', newYork],
+  ['a 23 hour first day', '2026-04-07T17:00:00Z', newYork],
+  ['a 25 hour day inside the month', '2026-11-20T17:00:00Z', newYork],
+  ['a year boundary', '2027-01-01T00:00:00Z', 'UTC'],
+])('Health Records starts with the picker on %s', (_name, at, timeZone) => {
+  for (const kind of ['month', 'year'] as const)
+    expect(healthRecordPeriodStart(kind, at, timeZone)?.toISOString()).toBe(
+      applyHealthRecordRange({ kind }, new Date(at), timeZone)?.fromInclusive,
+    );
 });

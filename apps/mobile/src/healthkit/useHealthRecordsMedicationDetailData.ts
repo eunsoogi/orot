@@ -4,6 +4,7 @@ import {
   subscribeLocalDataClear,
   subscribeLocalSourceDeletion,
 } from '../storage/localDataClearEvents';
+import { deviceTimeZone } from '../i18n/civilTime';
 import type { HealthRecordPeriod } from './healthRecordsLibraryModel';
 import { healthRecordPeriodStart } from './healthRecordsLibraryModel';
 import { buildHealthRecordsMedicationDetailRows } from './healthRecordsMedicationDetailModel';
@@ -29,9 +30,11 @@ export function useHealthRecordsMedicationDetailData(
   const pending = useRef(false);
   const [cursor, setCursor] = useState<HealthObservationCursor | null>(null);
   const now = useRef(new Date().toISOString()).current;
+  // Later pages keep the period start of the first one, even after travel.
+  const [timeZone] = useState(deviceTimeZone);
   const rows = useMemo(
-    () => buildHealthRecordsMedicationDetailRows(data, period, now),
-    [data, now, period],
+    () => buildHealthRecordsMedicationDetailRows(data, period, now, timeZone),
+    [data, now, period, timeZone],
   );
 
   const reload = useCallback(
@@ -41,7 +44,11 @@ export function useHealthRecordsMedicationDetailData(
       const request = ++generation.current;
       setLoadState('loading');
       try {
-        const start = healthRecordPeriodStart(period, now)?.toISOString();
+        const start = healthRecordPeriodStart(
+          period,
+          now,
+          timeZone,
+        )?.toISOString();
         const next = await loadMedicationData({
           cursor: after,
           fromInclusive: start,
@@ -84,7 +91,7 @@ export function useHealthRecordsMedicationDetailData(
         }
       }
     },
-    [loadMedicationData, now, period],
+    [loadMedicationData, now, period, timeZone],
   );
 
   useEffect(() => {

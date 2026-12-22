@@ -52,7 +52,7 @@ test.each([
       expect(shown?.rule).toContain(
         boundary + '를 기준으로 이른 기록과 늦은 기록',
       );
-      expect(shown?.rule).toContain('차이의 원인이나 진단을 뜻하지 않아요.');
+      expect(shown?.rule).not.toContain('뜻하지 않아요');
       expect(shown?.comparison).toContain('110 mmHg');
     }
   },
