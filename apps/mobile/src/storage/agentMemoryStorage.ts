@@ -32,9 +32,12 @@ import {
   decodeAgentMemoryRecord,
   listSupersededTranscriptRevisionIds,
   listRemovedAgentMemorySourceIds,
-  referencesAnySource,
 } from './agentMemoryStorageRecords';
 import { ensureAgentMemorySchema } from './agentMemorySchema';
+import {
+  settleBeforeRead,
+  settleRemovedMemorySources,
+} from './agentMemoryWithdrawal';
 /** Persists only Rememori records inside the app's existing SQLCipher database. */
 export class SqlCipherAgentMemoryStorage implements AgentMemoryStorageAdapter {
   private tableReady: Promise<void> | null = null;
@@ -67,11 +70,7 @@ export class SqlCipherAgentMemoryStorage implements AgentMemoryStorageAdapter {
           executor,
           this.selectedReadCurrent,
         );
-        const removedSourceIds = new Set(
-          await listRemovedAgentMemorySourceIds(tx),
-        );
-        const invalidatedSourceIds =
-          await listSupersededTranscriptRevisionIds(tx);
+        ({ changed } = await settleRemovedMemorySources(tx));
         const removedSymptoms = await deletedSymptomIds(tx);
         const result = await tx.execute(
           'SELECT id, record_json FROM agent_memory_records ORDER BY id',
@@ -82,16 +81,7 @@ export class SqlCipherAgentMemoryStorage implements AgentMemoryStorageAdapter {
           if (retired.has(row.id)) continue;
           const record = decodeAgentMemoryRecord(row.record_json);
           if (referencesDeletedSymptom(record, removedSymptoms)) continue;
-          if (
-            referencesAnySource(record, removedSourceIds) ||
-            referencesAnySource(record, invalidatedSourceIds)
-          ) {
-            const deleted = await tx.execute(
-              'DELETE FROM agent_memory_records WHERE id = ?',
-              [record.id],
-            );
-            changed = (deleted.rowsAffected ?? 0) > 0 || changed;
-          } else if (await memoryParentAvailable(tx, record, parents)) {
+          if (await memoryParentAvailable(tx, record, parents)) {
             retained.push(record);
             if (row.id === record.id && typeof row.record_json === 'string')
               this.observeAdmitted?.(record.id, row.record_json);
@@ -156,6 +146,10 @@ export class SqlCipherAgentMemoryStorage implements AgentMemoryStorageAdapter {
 
   listQuarantineRevision = async () => {
     await this.ensureTable();
+    // Settle first: a withdrawal between two revisions of one list read would
+    // look like a change during that read.
+    if (await settleBeforeRead(this.database))
+      notifyCommittedAgentMemoryVisibility(this.database);
     return savedAgentMemoryRevision(this.database);
   };
   async listUnavailableMetadata() {

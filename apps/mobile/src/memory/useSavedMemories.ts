@@ -1,7 +1,7 @@
 import { resumeStatementMemoryAfterRead } from './resumeStatementMemoryAfterRead';
 import { reportSavedMemoryRead } from './savedMemoryReadDiagnostics';
 import {
-  withHistoricalSnapshot,
+  withReviewRequest,
   presentSavedMemoryRead,
   type SavedMemoryReadIdentity,
   type ReadySavedMemoryRead,
@@ -112,13 +112,13 @@ export function useSavedMemories(
           selectedOwner?.() !== false &&
           generation.current === request &&
           (!quiet || quietToken.current === token);
+        const readStored = () =>
+          loadUnifiedLocalMemories(
+            pendingRead,
+            historicalDetailId === undefined,
+          );
         const rows =
-          load === loadUnifiedLocalMemories
-            ? await loadUnifiedLocalMemories(
-                pendingRead,
-                historicalDetailId === undefined,
-              )
-            : await load();
+          load === loadUnifiedLocalMemories ? await readStored() : await load();
         if (quiet) {
           if (
             generation.current !== base ||
@@ -136,25 +136,28 @@ export function useSavedMemories(
         const isLive = () => generation.current === request && ownsData();
         const canDisplay = () => isLive() && owned();
         const isCurrent = () => canDisplay() && canAct();
-        if (!canDisplay()) {
+        const retired = () => {
           if (isLive() && !owned()) setState('invalidated');
-          return;
-        }
+          return !canDisplay();
+        };
+        if (retired()) return;
         const selectedDetail = rows.find(row => row.id === historicalDetailId);
         const missingCurrentSource =
           load === loadUnifiedLocalMemories &&
           selectedDetail &&
           'unavailableReason' in selectedDetail &&
           selectedDetail.unavailableReason;
-        const result = missingCurrentSource
-          ? await withHistoricalSnapshot(
-              rows,
-              selectedDetail,
-              canDisplay,
-              await import('../storage/readHistoricalSavedMemory'),
-            )
-          : rows;
-        if (!canDisplay()) return;
+        const result =
+          selectedDetail && missingCurrentSource === 'unverifiable_parent'
+            ? await withReviewRequest(
+                rows,
+                selectedDetail,
+                canDisplay,
+                await import('../storage/readHistoricalSavedMemory'),
+                readStored,
+              )
+            : rows;
+        if (retired()) return;
         if (!quiet) reportSavedMemoryRead('saved_memory_wait', 'completed');
         const resume = resumeMaintenance && load === loadUnifiedLocalMemories;
         const isHealthSummary =

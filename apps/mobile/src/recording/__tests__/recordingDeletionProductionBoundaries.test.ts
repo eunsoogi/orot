@@ -1,3 +1,4 @@
+import { RecordingPartialDeletionError } from '../recordingDeletionFailure';
 import { verifyRecordingPartialDeletion } from '../testSupport/verifyRecordingPartialDeletion';
 import {
   holdMetadataResult,
@@ -89,7 +90,10 @@ test('concurrent production opens reuse one limited facade after the storage sin
   expect(Object.keys(first).sort()).toEqual(['execute', 'transaction']);
 });
 
-async function harness(sourceId: string) {
+async function harness(
+  sourceId: string,
+  removeSource: typeof removeLocalSourceWithMemory = removeLocalSourceWithMemory,
+) {
   const repository = await openLocalStorage();
   // This unit begins at the native stop result; it does not simulate microphone capture.
   await saveRecordingSource(
@@ -111,7 +115,7 @@ async function harness(sourceId: string) {
   const library = createRecordingLibraryService({
     loadRepository: openLocalStorage,
     openMemory: async () => memory,
-    removeSource: removeLocalSourceWithMemory,
+    removeSource,
     assertRecordingStopped: async () => {},
     audioDeletion: {
       reconcile: async () => {},
@@ -239,7 +243,33 @@ test('completed metadata delivery cannot hold deletion behind the production fac
 test('separates a held pre-Memory snapshot from a held post-provenance Memory commit', () =>
   verifyRecordingDeletionPhaseIsolation(harness));
 
-test.each(['rollback', 'unchanged', 'empty', 'fence', 'unverified'] as const)(
-  'reports only confirmed partial recording deletion and permits retry (%s)',
+test.each(['rollback', 'unchanged', 'empty', 'fence'] as const)(
+  'a failed recording deletion reports no deleted memory and permits retry (%s)',
   mode => verifyRecordingPartialDeletion(harness, mode),
+);
+
+test.each([true, false])(
+  'a deletion that stopped after deleting a memory is reported only when the recording is confirmed (%s)',
+  async confirmed => {
+    const id = `partial-recording-confirmed-${confirmed}`;
+    const { library, memory, repository, audioOrder } = await harness(
+      id,
+      async () => {
+        if (!confirmed)
+          jest
+            .spyOn(repository, 'get')
+            .mockRejectedValueOnce(new Error('read unavailable'));
+        return { sourceDeleted: false, memoriesDeleted: 1 };
+      },
+    );
+    try {
+      const failure = await library.deleteRecording(id).catch(error => error);
+      expect(failure).toBeInstanceOf(Error);
+      expect(failure instanceof RecordingPartialDeletionError).toBe(confirmed);
+      expect(audioOrder).toEqual(['stage', 'restore']);
+      expect(await repository.get('source_record', id)).not.toBeNull();
+    } finally {
+      await memory.close();
+    }
+  },
 );

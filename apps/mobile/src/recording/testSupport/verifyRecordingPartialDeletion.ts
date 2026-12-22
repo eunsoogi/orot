@@ -4,7 +4,7 @@ import type { verifyRecordingDeletionPhaseIsolation } from './verifyRecordingDel
 
 export async function verifyRecordingPartialDeletion(
   harness: Parameters<typeof verifyRecordingDeletionPhaseIsolation>[0],
-  mode: 'rollback' | 'unchanged' | 'empty' | 'fence' | 'unverified',
+  mode: 'rollback' | 'unchanged' | 'empty' | 'fence',
 ) {
   const id = 'partial-recording-' + mode;
   const { library, memory, repository, audioOrder, storage } =
@@ -25,20 +25,14 @@ export async function verifyRecordingPartialDeletion(
     if (mode !== 'empty') await memory.remember(input);
     if (mode === 'fence') commit.mockRejectedValueOnce(new Error('fence'));
     else if (mode === 'unchanged') remove.mockResolvedValueOnce(false);
-    else if (mode === 'unverified')
-      remove.mockImplementationOnce(async () => {
-        read.mockRejectedValueOnce(new Error('read unavailable'));
-        throw new Error('rollback');
-      });
     else remove.mockRejectedValueOnce(new Error('rollback'));
     const receipt = jest.fn();
     const failure = await library.deleteRecordingWithCommit!(id, receipt).catch(
       error => error,
     );
     expect(failure).toBeInstanceOf(Error);
-    expect(failure instanceof RecordingPartialDeletionError).toBe(
-      mode === 'rollback' || mode === 'unchanged',
-    );
+    // The memory keeps its text without the recording, so nothing was deleted.
+    expect(failure).not.toBeInstanceOf(RecordingPartialDeletionError);
     expect(receipt).not.toHaveBeenCalled();
     expect(audioOrder).toEqual(['stage', 'restore']);
     expect(await repository.get('source_record', id)).not.toBeNull();

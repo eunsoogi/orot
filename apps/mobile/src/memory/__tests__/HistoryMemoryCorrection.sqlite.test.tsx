@@ -84,8 +84,7 @@ it('reopens the exact committed dated correction in the same Memory detail', asy
               // Keep its real transaction slot held during the simulated native delay.
               if (
                 delaySavedMemoryRead &&
-                query ===
-                  'SELECT source_id FROM agent_memory_removed_sources ORDER BY source_id'
+                query.startsWith('SELECT m.id, m.record_json')
               ) {
                 waitingReads += 1;
                 try {
