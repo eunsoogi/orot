@@ -9,7 +9,8 @@ export interface SavedRecordSummarySource {
   readonly documentExcerptCoverage?: DocumentExcerptCoverage;
   readonly reference: EvidenceReference;
   readonly records: readonly {
-    readonly kind: RecordKind | 'reviewed_memory' | 'manual_history';
+    readonly kind:
+      RecordKind | 'reviewed_memory' | 'manual_history' | 'meal_record';
     readonly id: string;
     readonly revision: string;
   }[];
