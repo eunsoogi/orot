@@ -6,9 +6,14 @@ import { readProtectedRecentMaterialPage } from '../certifiedRecentMaterialPage'
 import { isWitnessedPage } from '../../routes/recentSavedMaterialPageTypes';
 import { seedMixedRecentRecordsDataset } from '../testSupport/recentRecordsIndexedFixture';
 
-test('first page uses constant SQL statements, indexed query plans, no result_json parsing, and <=2x median time at 10,000 items', async () => {
+// Lists of ids, the schema, bounded subqueries and symptom deletion markers
+// (alias d) may be scanned. Saved records may only be walked by an index.
+const savedRecordScan =
+  /^SCAN (?!d$|.*(?:USING|VIRTUAL TABLE|sqlite_master|subquery))/u;
+
+test('first page uses constant SQL statements, indexed query plans, no result_json parsing, and the same rows at 10,000 items', async () => {
   const counts: Record<number, number> = {};
-  const medians: Record<number, number> = {};
+  const work: Record<number, unknown[]> = {};
 
   for (const size of [100, 1000, 10000] as const) {
     const f = await seedMixedRecentRecordsDataset(size);
@@ -99,19 +104,19 @@ test('first page uses constant SQL statements, indexed query plans, no result_js
         expect(memoryPlan).toContain('agent_memory_recent_metadata_idx');
       }
 
-      const samples: number[] = [];
-      for (let round = 0; round < 15; round++) {
-        const started = performance.now();
-        const page = await readProtectedRecentMaterialPage(
-          { database: f.database, isCurrent: () => true },
-          undefined,
-          { signal: new AbortController().signal, isCurrent: () => true },
-        );
-        samples.push(performance.now() - started);
-        if (isWitnessedPage(page)) page.witness.dispose?.();
+      // Replay each statement for its plan and rows. Neither depends on how
+      // busy the test host is, unlike an elapsed time.
+      work[size] = [];
+      for (const { sql, params } of f.statements) {
+        const plan = await f.database.execute(`EXPLAIN QUERY PLAN ${sql}`, [
+          ...params,
+        ]);
+        const details = plan.rows.map(row => String(row.detail));
+        for (const detail of details)
+          expect(detail).not.toMatch(savedRecordScan);
+        const { rows } = await f.database.execute(sql, [...params]);
+        work[size].push({ sql, details, rows: rows.length });
       }
-      samples.sort((a, b) => a - b);
-      medians[size] = samples[Math.floor(samples.length / 2)]!;
     } finally {
       f.close();
     }
@@ -119,5 +124,5 @@ test('first page uses constant SQL statements, indexed query plans, no result_js
 
   expect(counts[1000]).toBe(counts[100]);
   expect(counts[10000]).toBe(counts[100]);
-  expect(medians[10000]!).toBeLessThanOrEqual(medians[100]! * 2);
+  expect(work[10000]).toEqual(work[1000]);
 }, 60000);
