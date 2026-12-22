@@ -20,6 +20,7 @@ enum RealtimeVoiceNativeRegistryAssertions {
             let configuration = try XCTUnwrap(registry.configuration(for: owned))
             let responses = try XCTUnwrap(configuration["responses"] as? [String: Any])
             XCTAssertEqual(responses["model"] as? String, model)
+            XCTAssertEqual(responses["parallel_tool_calls"] as? Bool, false)
             let tools = try XCTUnwrap(responses["tools"] as? [[String: Any]])
             XCTAssertEqual(tools.compactMap { $0["name"] as? String }, LiveCommonToolCatalog.v3.names)
             let parameters = try XCTUnwrap(tools.first?["parameters"] as? [String: Any])
