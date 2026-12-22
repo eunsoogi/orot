@@ -30,18 +30,16 @@ enum OverviewMetricScrollUITestConditions {
             let routeFrame = homeScroll.frame
             let scrollFrame = scrollView.frame
             let navigationFrame = navigationOcclusion.frame
-            guard let viewport = OverviewMetricScrollGeometry.unobscuredViewport(
+            // Home also floats the conversation composer above the tab bar; reuse the form boundary that excludes it.
+            let usableFrame = OverviewMetricScrollGeometry.unobscuredViewport(
                 application: applicationFrame,
                 window: windowFrame,
                 route: routeFrame,
                 scroll: scrollFrame,
                 navigationOcclusion: navigationFrame,
-            ),
-                let geometry = FormScrollGeometry(
-                    application: applicationFrame,
-                    scroll: viewport,
-                    keyboard: nil,
-                )
+            ).map { FormUITestConditions.unobstructedScrollFrame($0, target: card.exists ? card.frame : nil, in: app) }
+            guard let usableFrame,
+                  let geometry = FormScrollGeometry(application: applicationFrame, scroll: usableFrame, keyboard: nil)
             else {
                 XCTFail(
                     "The Home metric has no finite unobscured viewport: app=\(applicationFrame), " +

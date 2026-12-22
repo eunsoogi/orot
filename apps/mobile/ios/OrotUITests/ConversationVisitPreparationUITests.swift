@@ -115,8 +115,8 @@ final class ConversationVisitPreparationUITests: OrotFailFastTestCase {
         XCTAssertEqual(readyHistoryOwnerWindowCount, 1, readinessObservation)
         XCTAssertTrue(readyPrepareExists && readyPrepareEnabledValue == true, readinessObservation)
         RecordingFixtureUITestConditions.capture(app, "visit-preparation-action-before-scroll", testCase: self)
-        // Accessibility text can expand the conversation header beyond the initial viewport.
-        scrollToAndMeasure(prepare, in: history)
+        // Largest text puts the action behind the floating composer. Each measured drag stays on the transcript beside it.
+        XCTAssertNotNil(reveal(prepare, in: app, history: history))
         let postScrollObservationStartedAt = Date().timeIntervalSince1970
         let prepareExistsAfterScroll = prepare.exists
         let prepareHittableAfterScroll: Bool? = prepareExistsAfterScroll ? prepare.isHittable : nil
@@ -142,44 +142,26 @@ final class ConversationVisitPreparationUITests: OrotFailFastTestCase {
         let review = UITestConditions.element(app, "inline-visit-review")
         let selection = UITestConditions.element(app, "inline-visit-select-0")
         let question = FormUITestConditions.multilineInput(app, identifier: "next-visit-question-text-0")
-        let details = UITestConditions.element(app, "next-visit-question-details-0")
+        let edit = app.buttons.matching(identifier: "next-visit-question-details-0").firstMatch
         let priority = UITestConditions.element(app, "next-visit-question-priority-0")
         let save = app.buttons.matching(identifier: "inline-visit-save").firstMatch
 
-        XCTAssertTrue(UITestConditions.exists(answer))
-        XCTAssertTrue(UITestConditions.exists(review) && UITestConditions.exists(question))
-        XCTAssertTrue(UITestConditions.exists(selection) && UITestConditions.exists(details) && UITestConditions.exists(priority))
-        XCTAssertEqual(question.value as? String, "진료 전에 지난 한 달 동안 증상이 처음 시작된 날짜와 강도를 기록한 시점, 복용 중인 약의 변경 시기, 수면과 활동량의 변화가 서로 어떤 순서로 나타났는지 의사에게 어떻게 설명하면 좋을까요?")
-        // Reveal the long preparation section inside its transcript before checking its geometry.
-        for _ in 1 ... 8 where !question.isHittable {
-            history.swipeDown()
-        }
-        // Record one post-action native sample so an invalid AX frame is distinct from real row placement.
-        let (selectionFrame, questionFrame) = (selection.frame, question.frame)
-        let (detailsFrame, priorityFrame) = (details.frame, priority.frame)
-        let historyOwnerWindows = app.windows.containing(.any, identifier: "rag-conversation-history")
-        let geometry = """
-        post-reveal history-owner-window count=\(historyOwnerWindows.count) exists=\(historyOwnerWindows.firstMatch.exists) frame=\(historyOwnerWindows.firstMatch.frame)
-        history viewport=\(history.frame)
-        question exists=\(question.exists) frame=\(questionFrame) null=\(questionFrame.isNull) infinite=\(questionFrame.isInfinite) hittable=\(question.isHittable)
-        details exists=\(details.exists) frame=\(detailsFrame)
-        priority exists=\(priority.exists) frame=\(priorityFrame)
-        """
-        RecordingFixtureUITestConditions.capture(app, "visit-preparation-post-action-before-frame-order", testCase: self)
-        XCTAssertTrue(question.isHittable, geometry)
+        XCTAssertTrue(UITestConditions.exists(answer) && UITestConditions.exists(review))
+        XCTAssertTrue(UITestConditions.exists(selection) && UITestConditions.exists(edit))
         XCTAssertLessThanOrEqual(answer.frame.maxY, review.frame.minY + 1)
-        XCTAssertLessThanOrEqual(selectionFrame.minY, questionFrame.minY + 1)
-        XCTAssertLessThan(questionFrame.minX, detailsFrame.minX, geometry)
-        XCTAssertLessThan(detailsFrame.minX, priorityFrame.minX)
-        RecordingFixtureUITestConditions.capture(app, "visit-preparation-question-at-accessibility-xxxl", testCase: self)
-
-        selection.tap()
+        // A prepared question starts as a preview. Its editor and priority appear only after the edit action.
+        XCTAssertFalse(question.exists || priority.exists, review.debugDescription)
+        XCTAssertFalse(save.isEnabled)
+        revealAndTap(selection, in: app, history: history)
         XCTAssertTrue(save.isEnabled)
+        revealAndTap(edit, in: app, history: history)
+        XCTAssertTrue(UITestConditions.exists(question) && UITestConditions.exists(priority))
+        XCTAssertEqual(question.value as? String, "진료 전에 지난 한 달 동안 증상이 처음 시작된 날짜와 강도를 기록한 시점, 복용 중인 약의 변경 시기, 수면과 활동량의 변화가 서로 어떤 순서로 나타났는지 의사에게 어떻게 설명하면 좋을까요?")
         let expectedAccessibilityOrder = [
-            "inline-visit-select-0",
             "next-visit-question-text-0",
-            "next-visit-question-details-0",
             "next-visit-question-priority-0",
+            "next-visit-question-details-0",
+            "inline-visit-select-0",
             "inline-visit-save",
         ]
         // Filter one native snapshot to the prepared block's interactive sequence instead of dumping the full hierarchy.
@@ -188,9 +170,23 @@ final class ConversationVisitPreparationUITests: OrotFailFastTestCase {
             .allElementsBoundByIndex
             .map(\.identifier)
         XCTAssertEqual(observedAccessibilityOrder, expectedAccessibilityOrder)
-        question.tap()
+        XCTAssertNotNil(reveal(question, in: app, history: history, towardTop: true))
+        // Record one native sample so an invalid AX frame is distinct from real row placement.
+        let (questionFrame, priorityFrame) = (question.frame, priority.frame)
+        let (editFrame, selectionFrame, saveFrame) = (edit.frame, selection.frame, save.frame)
+        let geometry = "history=\(history.frame) question=\(questionFrame) priority=\(priorityFrame) edit=\(editFrame) selection=\(selectionFrame) save=\(saveFrame)"
+        XCTAssertLessThanOrEqual(questionFrame.maxY, priorityFrame.minY + 1, geometry)
+        XCTAssertLessThanOrEqual(priorityFrame.maxY, editFrame.minY + 1, geometry)
+        XCTAssertLessThanOrEqual(editFrame.maxX, selectionFrame.minX + 1, geometry)
+        XCTAssertLessThanOrEqual(selectionFrame.maxY, saveFrame.minY + 1, geometry)
+        RecordingFixtureUITestConditions.capture(app, "visit-preparation-question-at-accessibility-xxxl", testCase: self)
+
+        revealAndTap(question, in: app, history: history, towardTop: true)
         ConversationComposerDockUITestConditions.waitForVisibleKeyboard(in: app)
-        XCTAssertTrue(question.isHittable)
+        // The complete long question is taller than the space above the keyboard; its editor must stay on screen.
+        XCTAssertTrue(question.frame.intersects(history.frame), question.debugDescription)
+        let focused = app.textViews.matching(NSPredicate(format: "identifier == %@ AND hasKeyboardFocus == true", "next-visit-question-text-0"))
+        XCTAssertTrue(focused.firstMatch.exists, question.debugDescription)
         XCTAssertTrue(app.keyboards.firstMatch.exists)
         XCTAssertTrue(input.exists && input.isHittable)
         XCTAssertLessThanOrEqual(history.frame.maxY, composer.frame.minY + 1)
@@ -198,53 +194,24 @@ final class ConversationVisitPreparationUITests: OrotFailFastTestCase {
         RecordingFixtureUITestConditions.capture(app, "visit-preparation-question-keyboard-at-accessibility-xxxl", testCase: self)
     }
 
-    /// Records target and viewport geometry around each gesture without weakening the hit-target assertion.
+    /// Bring a control, or the leading 44 points of one taller than the transcript, above the floating composer.
+    /// Drag the transcript's side padding because question editors consume a drag that starts on their text.
     @MainActor
-    private func scrollToAndMeasure(_ element: XCUIElement, in container: XCUIElement) {
-        for step in 1 ... 8 {
-            let existsBefore = element.exists
-            let frameBefore: CGRect? = existsBefore ? element.frame : nil
-            let containerFrameBefore = container.frame
-            let hittableBefore = existsBefore ? element.isHittable : false
-            let orientationBefore = XCUIDevice.shared.orientation.rawValue
-            if existsBefore && hittableBefore {
-                return
-            }
+    private func reveal(_ target: XCUIElement, in app: XCUIApplication, history: XCUIElement, towardTop: Bool = false) -> CGRect? {
+        FormUITestConditions.reveal(target, in: app, scroll: history, towardTop: towardTop, horizontalPosition: 0.03,
+                                    requireHittable: false, maximumScrollFraction: 0.7, readingEdgeBottom: false)
+    }
 
-            let swipeDown = frameBefore.map { $0.midY < containerFrameBefore.midY } ?? false
-            let direction = swipeDown ? "down" : "up"
-            if swipeDown {
-                container.swipeDown()
-            } else {
-                container.swipeUp()
-            }
-
-            let existsAfter = element.exists
-            let frameAfter: CGRect? = existsAfter ? element.frame : nil
-            let containerFrameAfter = container.frame
-            let hittableAfter = existsAfter ? element.isHittable : false
-            let orientationAfter = XCUIDevice.shared.orientation.rawValue
-            let deltaY = if let frameBefore, let frameAfter {
-                String(format: "%.1f", frameAfter.midY - frameBefore.midY)
-            } else {
-                "unavailable"
-            }
-            let targetFrameBefore = frameBefore.map { String(describing: $0) } ?? "unavailable"
-            let targetFrameAfter = frameAfter.map { String(describing: $0) } ?? "unavailable"
-            let observation = """
-            step=\(step) direction=\(direction) orientationBefore=\(orientationBefore) orientationAfter=\(orientationAfter)
-            before: target exists=\(existsBefore) hittable=\(hittableBefore) frame=\(targetFrameBefore)
-            before: container frame=\(containerFrameBefore)
-            after: target exists=\(existsAfter) hittable=\(hittableAfter) frame=\(targetFrameAfter) deltaY=\(deltaY)
-            after: container frame=\(containerFrameAfter)
-            """
-            let attachment = XCTAttachment(string: observation)
-            attachment.name = "visit-preparation-reveal-step-\(step)"
-            attachment.lifetime = .keepAlways
-            XCTContext.runActivity(named: "Measure visit preparation reveal gesture \(step)") { activity in
-                activity.add(attachment)
-            }
+    /// Tap inside the measured visible part; the centre of a control taller than the transcript can still be covered.
+    @MainActor
+    private func revealAndTap(_ target: XCUIElement, in app: XCUIApplication, history: XCUIElement, towardTop: Bool = false) {
+        guard let visible = reveal(target, in: app, history: history, towardTop: towardTop) else {
+            XCTFail(target.debugDescription)
+            return
         }
-        XCTAssertTrue(element.exists && element.isHittable, element.debugDescription)
+        XCTAssertGreaterThanOrEqual(visible.width, 44, target.debugDescription)
+        XCTAssertGreaterThanOrEqual(visible.height, 44, target.debugDescription)
+        app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: visible.midX - app.frame.minX, dy: visible.midY - app.frame.minY)).tap()
     }
 }

@@ -1,0 +1,40 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+
+const root = new URL('../../../', import.meta.url);
+const source = (path) => readFileSync(new URL(path, root), 'utf8');
+const uiTest = (name) => source(`apps/mobile/ios/OrotUITests/${name}`);
+
+test('the documented Visit retry variable reaches the native test that reads it', () => {
+  const [, variable] = uiTest('ConversationVisitRetryUITests.swift').match(
+    /processInfo\.environment\["(OROT_TEST_VISIT_RETRY_[A-Z_]+)"\]/iu,
+  );
+  // xcodebuild strips only the TEST_RUNNER_ prefix, so a shortened name silently selects the other mode.
+  const documented = [
+    ...source('docs/development.md').matchAll(/TEST_RUNNER_(OROT_[A-Z_]*VISIT_RETRY[A-Z_]*)=1/gu),
+  ].map((match) => match[1]);
+  assert.deepEqual(documented, [variable]);
+});
+
+test('the Visit retry diagnostic waits for a natural expiry only when that is requested', () => {
+  const helper = uiTest('ConversationVisitRetryUITests.swift');
+  // XCTest holds a background assertion on the app, so the OS does not expire the lease on its own.
+  assert.ok(helper.includes('let controlledRelease = !naturalExpiry'));
+  assert.ok(helper.includes('"expiry:0 released:1" : "expiry:1 released:0"'));
+});
+
+test('the prepared question journey scrolls the transcript beside its floating composer', () => {
+  const journey = uiTest('ConversationVisitPreparationUITests.swift');
+  assert.ok(journey.includes('FormUITestConditions.reveal('));
+  // A whole-element swipe can start on the composer input that floats over the transcript and scroll that instead.
+  assert.doesNotMatch(journey, /\.swipe(?:Up|Down)\(\)/u);
+});
+
+test('the Overview metric reveal also excludes the floating composer', () => {
+  assert.ok(
+    uiTest('OverviewMetricScrollUITestConditions.swift').includes(
+      'FormUITestConditions.unobstructedScrollFrame($0, target:',
+    ),
+  );
+});
