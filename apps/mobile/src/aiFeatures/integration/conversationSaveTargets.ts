@@ -4,7 +4,10 @@ import type { CapturedVisitQuestionsLinkAdmission } from '../../storage/visitQue
 import type { RagConversationObserver } from '../../ragConversation/service';
 import type { ConversationSaveTargetFact } from '../../conversationTools/conversationToolRequest';
 import { admittedMutationAnswerIds } from './conversationMemoryReceipts';
-import { conversationAnswerMemoryProviderOwner } from './conversationAnswerMemoryProviderOwner';
+import {
+  conversationAnswerMemoryProviderOwner,
+  userStatementOwner,
+} from './conversationAnswerMemoryProviderOwner';
 import { conversationEntryLanes } from './conversationEntryLanes';
 import type { ConversationEntryContext } from './conversationIntent';
 import type { FreshConversationHistory } from './freshConversationDialogue';
@@ -60,7 +63,7 @@ export function conversationSaveTargets(input: ConversationSaveRequest) {
     plainAuthoredEntry,
   } = conversationEntryLanes(input.remoteMemory, observer?.inputOrigin);
   const ordinaryModelOwner = observer?.templateProposalOwner;
-  const localOwnerReady =
+  const modelOwnerReady =
     ordinaryModelOwner?.providerId === selected.provider.id &&
     ordinaryModelOwner.modelId === selected.modelId &&
     ordinaryModelOwner.current();
@@ -72,11 +75,12 @@ export function conversationSaveTargets(input: ConversationSaveRequest) {
   const remoteOwner = allowRemoteAnswer
     ? conversationAnswerMemoryProviderOwner(selected, observer)
     : undefined;
+  // The on-device model keeps its own approval path below.
   const authoredOwner =
-    remoteOwner ??
-    (!isolated && authoredPossibilityFollowup
-      ? conversationAnswerMemoryProviderOwner(selected, observer)
-      : undefined);
+    !localModel &&
+    (allowRemoteAnswer || (!isolated && authoredPossibilityFollowup))
+      ? userStatementOwner(selected, observer)
+      : undefined;
   const standingLane =
     !isolated &&
     observer?.authorizeStandingAuthoredMemory &&
@@ -91,7 +95,7 @@ export function conversationSaveTargets(input: ConversationSaveRequest) {
   const authoredTerminal =
     authoredOwner && runId
       ? { owner: authoredOwner, runId }
-      : standingLane && localModel && runId && localOwnerReady
+      : standingLane && localModel && runId && modelOwnerReady
         ? { owner: ordinaryModelOwner, runId }
         : undefined;
   const standing = standingLane
@@ -111,6 +115,7 @@ export function conversationSaveTargets(input: ConversationSaveRequest) {
   const prior = Boolean(
     observer &&
     runId &&
+    modelOwnerReady &&
     (!entry || untargetedComposerEntry || authoredPossibilityFollowup) &&
     priorAuthoredMemoryAvailable({ data, observer, history }),
   );
@@ -131,7 +136,7 @@ export function conversationSaveTargets(input: ConversationSaveRequest) {
       !observer?.expectedVoiceSelection &&
       runId &&
       (!entry || plainAuthoredEntry || authoredPossibilityFollowup) &&
-      localOwnerReady &&
+      modelOwnerReady &&
       observer?.bindOrdinaryMemorySidecar &&
       observer.ordinaryMemorySidecarReady?.() !== false,
     'statement-to-remember':

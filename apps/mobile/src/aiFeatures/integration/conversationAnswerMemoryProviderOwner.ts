@@ -10,10 +10,21 @@ export function conversationAnswerMemoryProviderOwner(
   selected: Extract<SelectedAiResolution, { status: 'ready' }>,
   observer?: RagConversationObserver,
 ): Owner | undefined {
+  return selected.remoteProcessing &&
+    isRemoteAnswerMemoryProvider(selected.provider.id)
+    ? userStatementOwner(selected, observer)
+    : undefined;
+}
+
+/** Whichever tool-calling model the user selected may propose saving the
+ * user's own words; the exact-text, confirmation and storage checks decide.
+ * Voice and protected local input keep their separate owners. */
+export function userStatementOwner(
+  selected: Extract<SelectedAiResolution, { status: 'ready' }>,
+  observer?: RagConversationObserver,
+): Owner | undefined {
   const proof = observer?.templateProposalOwner;
   if (
-    !selected.remoteProcessing ||
-    !isRemoteAnswerMemoryProvider(selected.provider.id) ||
     !selected.provider.capabilities.toolCalling ||
     observer?.protectedLocalInput ||
     observer?.expectedVoiceSelection ||

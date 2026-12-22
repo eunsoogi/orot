@@ -2,7 +2,6 @@ import { conversationToolIds } from '../conversationTools/conversationToolDeclar
 import type { LocalActionTool } from '@orot/agent-runtime';
 import type { LocalConversationMemoryScope } from '../storage/ordinaryConversationMemoryEnrollment';
 import {
-  authoredMemorySegments,
   validateAuthoredRoutineSpan,
   validateReplyPreferenceSpan,
 } from './authoredReplyPreferenceSpan';
@@ -13,21 +12,22 @@ type Authored = { scope: LocalConversationMemoryScope; statement: string };
 function pick(
   question: string,
   originalScope: LocalConversationMemoryScope | undefined,
-  ordinal: number,
+  statement: string,
 ): Authored | undefined {
   if (originalScope)
-    return ordinal === 1
-      ? { scope: originalScope, statement: question }
+    return statement === question
+      ? { scope: originalScope, statement }
       : undefined;
-  const statement = authoredMemorySegments(question)[ordinal - 1];
   if (validateReplyPreferenceSpan(question, statement))
     return { scope: 'reply-preferences', statement };
   if (validateAuthoredRoutineSpan(question, statement))
     return { scope: 'authored-routine', statement };
 }
 
-/** Only the model nominates an ordinal. No model-authored text or command pattern
- * can become a note. Actual storage requires a separate completed source. */
+/** The model nominates words the user already said, typed or spoken. Text that is
+ * not exactly one complete statement of the current message is ignored, so no
+ * model-authored text can become a note. Actual storage requires a separate
+ * completed source. */
 export function createOrdinaryMemorySidecar(input: {
   question: string;
   runId: string;
@@ -36,29 +36,27 @@ export function createOrdinaryMemorySidecar(input: {
 }): LocalActionTool {
   return {
     id: conversationToolIds.ordinaryMemory,
-    version: '1',
+    version: '2',
     completion: 'host_sidecar',
     description:
-      'Optionally nominate one directly stated, lasting reply preference or recurring non-sensitive practice from this current user message. Choose only when useful across future chats, without needing a remember command. Supply its one-based complete-sentence position in the current message; if the entire message is the statement, use 1. Do not select questions, quotes, prior turns, sensitive records, or model inferences. An optional nomination is not a save receipt; give the normal answer and never claim it was saved.',
+      'Optionally nominate one directly stated, lasting reply preference or recurring non-sensitive practice from this current user message. Choose only when useful across future chats, without needing a remember command. Copy its exact complete sentence from the current message, word for word; if the entire message is the statement, copy the entire message. Use an empty string when nothing qualifies. Do not select questions, quotes, prior turns, sensitive records, or model inferences. An optional nomination is not a save receipt; give the normal answer and never claim it was saved.',
     inputSchema: {
       type: 'object',
-      properties: { sentence: { type: 'integer', minimum: 0, maximum: 6 } },
-      required: ['sentence'],
+      properties: { statement: { type: 'string', maxLength: 900 } },
+      required: ['statement'],
       additionalProperties: false,
     },
     parseInput(value) {
-      const sentence =
+      const statement =
         value &&
         typeof value === 'object' &&
-        'sentence' in value &&
+        'statement' in value &&
         Object.keys(value).length === 1 &&
-        typeof value.sentence === 'number' &&
-        Number.isSafeInteger(value.sentence) &&
-        value.sentence >= 1 &&
-        value.sentence <= 6
-          ? value.sentence
-          : 0;
-      return { sentence };
+        typeof value.statement === 'string' &&
+        value.statement.length <= 900
+          ? value.statement
+          : '';
+      return { statement };
     },
     async authorize() {
       // This authorizes only an in-memory nomination, never the durable write.
@@ -68,8 +66,8 @@ export function createOrdinaryMemorySidecar(input: {
       const witness =
         operationRunId === input.runId &&
         !signal.aborted &&
-        typeof choice.sentence === 'number' &&
-        pick(input.question, input.originalScope, choice.sentence);
+        typeof choice.statement === 'string' &&
+        pick(input.question, input.originalScope, choice.statement);
       const staged = witness && (await input.stage(witness, signal));
       return { ...empty, sidecarStatus: staged ? 'staged' : 'ignored' };
     },

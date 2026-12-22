@@ -26,7 +26,7 @@ const at = '2026-11-26T00:00:00.000Z';
 const modes = [
   'nominated',
   'omitted',
-  'invalid ordinal',
+  'not the user’s words',
   'retired',
   'opted out',
   'revoked before commit',
@@ -53,6 +53,7 @@ test.each(routes.flatMap(route => modes.map(mode => ({ route, mode }))))(
         tool,
         output,
         mode,
+        { statement: preference },
       );
       const model = { providerId: provider.id, modelId: authoredPlanModel };
       const owner = testOrdinaryMemoryOwner();
@@ -170,7 +171,7 @@ test.each(routes.flatMap(route => modes.map(mode => ({ route, mode }))))(
               callID: 'nomination',
               output: JSON.stringify({
                 status:
-                  mode === 'invalid ordinal' || mode === 'opted out'
+                  mode === 'not the user’s words' || mode === 'opted out'
                     ? 'ignored'
                     : 'staged',
               }),
