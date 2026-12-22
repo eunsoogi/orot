@@ -1,4 +1,5 @@
 import { STORAGE_TABLES, type SqlExecutor } from '@orot/storage';
+import { memoryRemovedWithSource } from './memoryRemovedWithSource';
 import { replaceTriggerDefinition } from './triggerDefinition';
 
 type SavedReportKind = 'generated_summary' | 'generated_conversation';
@@ -34,7 +35,8 @@ export const reportSourceEdited = (
     WHERE receipt.report_kind = '${kind}' AND receipt.report_id = ${id}${closedOnly ? ' AND receipt.closed = 1' : ''})`;
 
 /** SQL condition: the record that the citation `built` names is gone. A symptom
- * counts as gone from the moment its deletion is fenced. */
+ * counts as gone from the moment its deletion is fenced, and a memory only
+ * when it went with its record. */
 const citedRecordGone = `CASE built.record_kind ${Object.entries({
   ...Object.fromEntries(
     Object.entries(STORAGE_TABLES).map(([kind, records]) => [
@@ -52,7 +54,9 @@ const citedRecordGone = `CASE built.record_kind ${Object.entries({
           : ''
       })`,
   )
-  .join(' ')} ELSE 0 END`;
+  .join(
+    ' ',
+  )} WHEN 'reviewed_memory' THEN ${memoryRemovedWithSource('built.record_id')} ELSE 0 END`;
 
 /** SQL condition: summary `id` is kept although a record it cites is gone. */
 export const summaryOutlivedRecord = (id: string) =>

@@ -12,6 +12,10 @@ import {
   completeSummaryDeletion,
 } from './summaryDeletionPolicy';
 import { markEditedSummaries } from './conversationSourceWithdrawals';
+import {
+  memoryRemovedWithSource,
+  setupMemoryRemovedWithSource,
+} from './memoryRemovedWithSource';
 
 /** Install Summary's owned dependency guards within the caller's transaction. */
 export async function setupSummaryRetentionSchema(tx: SqlExecutor) {
@@ -67,13 +71,18 @@ export async function setupSummaryRetentionSchema(tx: SqlExecutor) {
   await tx.execute(
     'CREATE TABLE IF NOT EXISTS agent_memory_records (id TEXT PRIMARY KEY NOT NULL, record_json TEXT NOT NULL)',
   );
+  await setupMemoryRemovedWithSource(tx);
   await setupSummaryParentMutationGuards(tx);
   await setupDailyReportHistoricalBodies(tx);
   await setupResearchArtifactGuards(tx);
   await setupResearchInputGuards(tx);
+  const citing =
+    "SELECT summary_id FROM symptom_summary_sources WHERE record_kind = 'reviewed_memory' AND record_id = OLD.id";
   await replaceTriggerDefinition(
     tx,
-    `CREATE TRIGGER summary_memory_deleted AFTER DELETE ON agent_memory_records BEGIN DELETE FROM symptom_summary_runs WHERE ${completeSummaryDeletion} AND id IN (SELECT summary_id FROM symptom_summary_sources WHERE record_kind = 'reviewed_memory' AND record_id = OLD.id); END`,
+    `CREATE TRIGGER summary_memory_deleted AFTER DELETE ON agent_memory_records BEGIN
+    ${markEditedSummaries(completeSummaries(`${citing} AND ${memoryRemovedWithSource('OLD.id')}`))}
+    DELETE FROM symptom_summary_runs WHERE ${completeSummaryDeletion} AND id IN (${citing} AND NOT ${memoryRemovedWithSource('OLD.id')}); END`,
   );
   await replaceTriggerDefinition(
     tx,

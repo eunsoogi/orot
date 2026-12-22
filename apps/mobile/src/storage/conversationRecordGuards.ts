@@ -4,6 +4,10 @@ import {
   withdrawCitedSources,
 } from './conversationSourceWithdrawals';
 import { STORAGE_TABLES, type SqlExecutor } from '@orot/storage';
+import {
+  memoryRemovedWithSource,
+  setupMemoryRemovedWithSource,
+} from './memoryRemovedWithSource';
 import { healthObservationQuantityCorrection } from './healthObservationQuantityCorrection';
 import {
   jsonValueChangedPredicate,
@@ -88,18 +92,22 @@ export async function setupConversationRecordGuards(tx: SqlExecutor) {
     `CREATE TRIGGER conversation_source_removed_manual_history AFTER DELETE ON manual_history_entries BEGIN
     ${retainCitingReports("s.record_kind = 'manual_history' AND s.record_id = OLD.id")} END`,
   );
-  // A removed memory still removes the reports that cite it.
+  // A memory that went with its record keeps the reports that cite it, like the
+  // record. A memory that the person deleted still removes them.
+  await setupMemoryRemovedWithSource(tx);
+  const memory = "s.record_kind = 'reviewed_memory' AND s.record_id = OLD.id";
   await replaceTriggerDefinition(
     tx,
     `CREATE TRIGGER conversation_source_removed_reviewed_memory AFTER DELETE ON agent_memory_records BEGIN
-    ${withdrawCitedSources("s.record_kind = 'reviewed_memory' AND s.record_id = OLD.id")} END`,
+    ${retainCitingReports(`${memory} AND ${memoryRemovedWithSource('OLD.id')}`)}
+    ${withdrawCitedSources(`${memory} AND NOT ${memoryRemovedWithSource('OLD.id')}`)} END`,
   );
   // Vector or ranking changes leave source content unchanged; text or metadata changes close it to new use.
   await replaceTriggerDefinition(
     tx,
     `CREATE TRIGGER conversation_memory_changed AFTER UPDATE ON agent_memory_records
     WHEN ${memoryContentChangedPredicate()} BEGIN
-    ${retainCitingReports(`OLD.id IS NEW.id AND s.record_kind = 'reviewed_memory' AND s.record_id = OLD.id`)}
-    ${withdrawCitedSources(`OLD.id IS NOT NEW.id AND s.record_kind = 'reviewed_memory' AND s.record_id = OLD.id`)} END`,
+    ${retainCitingReports(`OLD.id IS NEW.id AND ${memory}`)}
+    ${withdrawCitedSources(`OLD.id IS NOT NEW.id AND ${memory}`)} END`,
   );
 }

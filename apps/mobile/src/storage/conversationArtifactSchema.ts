@@ -4,6 +4,7 @@ import {
   conversationArtifactDescendants,
   conversationParentMutationTriggers,
 } from './conversationParentMutationTriggers';
+import { memoryRemovedWithSource } from './memoryRemovedWithSource';
 import { replaceTriggerDefinition } from './triggerDefinition';
 import { setupConversationRecordGuards } from './conversationRecordGuards';
 import { setupSavedReportSourceEdits } from './savedReportSourceEdits';
@@ -163,7 +164,6 @@ export async function setupConversationArtifactSchema(tx: SqlExecutor) {
   await tx.execute(
     'CREATE TABLE IF NOT EXISTS agent_memory_removed_sources (source_id TEXT PRIMARY KEY NOT NULL)',
   );
-  await ensureTypedDeletionMarkers(tx);
   await tx.execute(`CREATE TRIGGER IF NOT EXISTS conversation_session_removed AFTER DELETE ON conversation_artifact_sessions BEGIN
     INSERT OR IGNORE INTO conversation_artifact_removed_sessions (id) VALUES (OLD.id);
     DELETE FROM conversation_artifacts WHERE session_id = OLD.id; END`);
@@ -215,7 +215,7 @@ export async function setupConversationArtifactSchema(tx: SqlExecutor) {
     await replaceTriggerDefinition(
       tx,
       `CREATE TRIGGER conversation_logical_removal_${table} AFTER INSERT ON ${table} BEGIN
-      ${withdrawCitedSources(cited("= 'reviewed_memory'"), edges, committed)}
+      ${withdrawCitedSources(`${cited("= 'reviewed_memory'")} AND NOT ${memoryRemovedWithSource('NEW.source_id')}`, edges, committed)}
       ${recordRemoval}
       UPDATE health_context_generation SET mutations = mutations + 1, deletions = deletions + 1 WHERE singleton = 1 AND (${affectedRows}); END`,
     );

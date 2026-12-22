@@ -16,6 +16,7 @@ import { firstDisplayablePossibility } from '../../generatedReports/firstDisplay
 import { createGeneratedReportReader } from '../../generatedReports/readers';
 import { selectPossibilityCandidates } from '../../generatedReports/selectPossibilityCandidates';
 import { createHealthEvidenceTestDatabase } from '../../healthEvidence/testSupport/localEvidenceTestSupport';
+import { SqlCipherAgentMemoryStorage } from '../agentMemoryStorage';
 import { createConversationArtifactStorage } from '../conversationArtifactStorage';
 import { guardedNativeDatabase } from '../protectedReadEpoch';
 import { createSymptomSummaryStorage } from '../symptomSummaryStorage';
@@ -155,6 +156,8 @@ async function reopen(database: ReturnType<typeof guardedNativeDatabase>) {
   const data: AiFeatureLocalData = {
     openConversationArtifactStorage: async () => storage,
     repository: { readRecord: repository.get },
+    loadMemoryRecords: () =>
+      new SqlCipherAgentMemoryStorage(database).listRecords(),
     // A changed source also queues its search index for a rebuild.
     loadStaleArtifacts: async () => [{ kind: 'health_observation' }],
     conversationArtifactDiscovery: async (
