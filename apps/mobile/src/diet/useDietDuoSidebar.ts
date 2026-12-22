@@ -1,5 +1,5 @@
 import { t } from '../i18n';
-import { useNavigationPageRailCapacity } from '../navigation/useNavigationPageRailCapacity';
+import { useNavigationActionPlacement } from '../navigation/useNavigationActionPlacement';
 import type { NavigationRouteAction } from '../navigation/useNavigationPrimaryAction';
 import { useNavigationRouteActions } from '../navigation/useNavigationRouteActions';
 import {
@@ -53,28 +53,16 @@ export function useDietHomeSidebar({
   };
   const exports = homeExportActions(exportRail);
   const undoActions = pendingUndo ? [dietUndoNavigationAction(onUndo)] : [];
-  const actions = [
-    ...undoActions,
-    ...(exportRail.selecting ? [] : [add]),
-    ...exports,
-  ];
-  const { admitted, capacity } = useNavigationPageRailCapacity({
-    rootTabs: true,
-    // Diet's root actions must remain at the top on wide no-rail layouts too.
-    floatWithoutRail: 'all',
-    actionCount: actions.length,
-  });
-  const priority =
-    exportRail.selecting && capacity < actions.length
-      ? (exports.find(action => action.destructive && !action.disabled) ??
-        undoActions[0] ??
-        exports.find(action => action.id === 'diet-export-cancel'))
-      : undefined;
-  // The shared dock chooses the visible prefix, never spill actions into the list body.
+  // The shared dock shows a prefix and moves the rest to More. During selection
+  // a late undo joins the end, so it cannot push Delete out of its place; the
+  // undo bar in the page stays available for it.
+  const actions = exportRail.selecting
+    ? [...exports, ...undoActions]
+    : [...undoActions, add, ...exports];
+  // Diet's root actions must remain at the top on wide no-rail layouts too.
+  const admitted = useNavigationActionPlacement('all') === 'contextual';
   const hasDock = useNavigationRouteActions(
-    priority
-      ? [priority, ...actions.filter(action => action !== priority)]
-      : actions,
+    actions,
     // A verified bottom viewport can own this group's shared floating title lane.
     admitted && !floatingHomeActions,
   );

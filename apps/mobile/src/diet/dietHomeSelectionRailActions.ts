@@ -16,6 +16,11 @@ export interface DietHomeExportRail {
   readonly onDelete: () => void | Promise<void>;
 }
 
+/**
+ * Selection order is fixed: Delete, Share, Close. Busy or disabled state and the
+ * room on the rail never reorder it, so nothing else takes the place of Delete.
+ * No action asks for bottom-row priority, which would skip Delete for Share.
+ */
 export function homeExportActions(
   rail: DietHomeExportRail,
 ): NavigationRouteAction[] {
@@ -37,19 +42,6 @@ export function homeExportActions(
   const { meals, photos, exporting, deleting } = rail;
   return [
     {
-      id: 'diet-export-execute',
-      label: t('diet.export.title'),
-      accessibilityLabel: t('diet.export.executeLabel', { meals, photos }),
-      accessibilityHint: t('diet.export.executeHint'),
-      testID: 'diet-export-execute',
-      systemImageName: 'square.and.arrow.up',
-      navigationPriority: 'primary',
-      emphasis: 'primary',
-      disabled: photos === 0 || exporting || deleting,
-      busy: exporting,
-      onPress: rail.onExport,
-    },
-    {
       id: 'diet-export-delete',
       label: t('diet.export.deleteSelected'),
       accessibilityLabel: t('diet.export.deleteSelected'),
@@ -59,6 +51,18 @@ export function homeExportActions(
       disabled: !rail.canDelete || exporting || deleting,
       busy: deleting,
       onPress: rail.onDelete,
+    },
+    {
+      id: 'diet-export-execute',
+      label: t('diet.export.title'),
+      accessibilityLabel: t('diet.export.executeLabel', { meals, photos }),
+      accessibilityHint: t('diet.export.executeHint'),
+      testID: 'diet-export-execute',
+      systemImageName: 'square.and.arrow.up',
+      emphasis: 'primary',
+      disabled: photos === 0 || exporting || deleting,
+      busy: exporting,
+      onPress: rail.onExport,
     },
     {
       id: 'diet-export-cancel',

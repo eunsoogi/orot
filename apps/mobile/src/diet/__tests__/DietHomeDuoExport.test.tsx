@@ -71,7 +71,7 @@ describe('식단 목록 내보내기', () => {
     expect(screen.queryByTestId('diet-export-select')).toBeNull();
   });
 
-  test('three selection slots place Export, Delete and Cancel on the rail', async () => {
+  test('three selection slots place Delete, Export and Cancel on the rail', async () => {
     const kept = await saveExportMeal(fixture, '2026-12-07T05:00:00.000Z', 2);
     await render(
       <DuoHost fixture={fixture} layout={duo}>
@@ -88,19 +88,19 @@ describe('식단 목록 내보내기', () => {
     await pressRail('diet-export-select');
     await waitFor(() => expect(railIds()).toContain('diet-export-cancel'));
     expect(railIds()).toEqual([
-      'diet-export-execute',
       'diet-export-delete',
+      'diet-export-execute',
       'diet-export-cancel',
     ]);
     expect(screen.queryByTestId('diet-export-execute')).toBeNull();
     // Keep the existing Export and Cancel hints across placements.
     expect(railActions().map(action => action.accessibilityHint)).toEqual([
-      '식사 시각을 새긴 사진을 공유할 앱을 골라요.',
       undefined,
+      '식사 시각을 새긴 사진을 공유할 앱을 골라요.',
       '고른 식사를 해제하고 선택을 마쳐요.',
     ]);
     await fireEvent.press(screen.getByTestId(`diet-meal-card-${kept.mealId}`));
-    expect(railActions()[0]).toEqual(
+    expect(railActions()[1]).toEqual(
       expect.objectContaining({
         accessibilityLabel: '식사 1개, 사진 2장 내보내기',
         disabled: false,
@@ -116,7 +116,7 @@ describe('식단 목록 내보내기', () => {
     );
   });
 
-  test('selection on a short rail keeps every action registered with safe priority', async () => {
+  test('selection on a short rail keeps Delete, Export and Cancel in one order', async () => {
     const mealId = await saveDuoMeal(fixture);
     await saveExportMeal(fixture, '2026-12-07T05:00:00.000Z', 1);
     await render(
@@ -127,9 +127,9 @@ describe('식단 목록 내보내기', () => {
     await screen.findByTestId('diet-meals');
     await pressRail('diet-export-select');
     expect(railIds()).toEqual([
-      'diet-export-cancel',
-      'diet-export-execute',
       'diet-export-delete',
+      'diet-export-execute',
+      'diet-export-cancel',
     ]);
     expect(
       railActions().find(action => action.id === 'diet-export-delete')
@@ -141,10 +141,10 @@ describe('식단 목록 내보내기', () => {
     );
     await screen.findByTestId('diet-undo-bar');
     expect(railIds()).toEqual([
-      'diet-undo-delete',
-      'diet-export-execute',
       'diet-export-delete',
+      'diet-export-execute',
       'diet-export-cancel',
+      'diet-undo-delete',
     ]);
     expect(screen.queryByTestId('diet-export-execute')).toBeNull();
     await pressRail('diet-export-cancel');
@@ -192,7 +192,10 @@ test.each(['left', 'right'] as const)(
     await pressRail('diet-export-select');
     expect(dock().props.layoutMode).toBe(railSide);
     expect(dock().props.actions).toEqual([
-      expect.objectContaining({ id: 'page:diet-export-cancel' }),
+      expect.objectContaining({
+        id: 'page:diet-export-delete',
+        disabled: true,
+      }),
       expect.objectContaining({ id: 'page:overflow' }),
     ]);
     expect(
@@ -216,9 +219,9 @@ test.each(['left', 'right'] as const)(
     expect(dock().props.layoutMode).toBe(railSide);
     expect(railIds()).toEqual([
       'diet-export-delete',
-      'diet-undo-delete',
       'diet-export-execute',
       'diet-export-cancel',
+      'diet-undo-delete',
     ]);
     expect(dock().props.actions.map((item: { id: string }) => item.id)).toEqual(
       ['page:overflow'],
