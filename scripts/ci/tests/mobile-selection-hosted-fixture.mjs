@@ -36,6 +36,7 @@ export const prediction = (tests) => ({
 /** Simulate the Actions API for one repository, with run IDs in commit order on main. */
 export function hosted() {
   const runs = [];
+  const pulls = [];
   const files = new Map();
   const repository = { full_name: REPOSITORY, fork: false };
   const add = (run, artifacts = {}, jobs = {}) => {
@@ -72,8 +73,14 @@ export function hosted() {
           conclusion,
         })),
       };
+    if (url.pathname.endsWith('/pulls')) return pulls;
     const branch = url.searchParams.get('branch');
-    return { workflow_runs: runs.filter((run) => run.head_branch === branch) };
+    const head = url.searchParams.get('head_sha');
+    return {
+      workflow_runs: runs.filter((run) =>
+        head ? run.head_sha === head : run.head_branch === branch,
+      ),
+    };
   };
   const evidence = createEvidenceReader({
     repository: REPOSITORY,
@@ -81,7 +88,7 @@ export function hosted() {
     download: (id, name) => files.get(`${id}/${name}`),
     isAncestor: (older, newer) => newer === MERGE || Number(`0x${older}`) <= Number(`0x${newer}`),
   });
-  return { add, evidence, files, runs };
+  return { add, evidence, files, pulls };
 }
 
 /** Run one complete main validation the way the audit command does. */

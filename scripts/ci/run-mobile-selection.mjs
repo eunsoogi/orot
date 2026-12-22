@@ -8,6 +8,7 @@ import {
   findMissedFailures,
   HEALTH_ARTIFACT,
   nextHealthState,
+  readMainHistory,
 } from './mobile-selection-health.mjs';
 import { mobileTestInputs, runtimeIdentity } from './mobile-selection-inputs.mjs';
 import {
@@ -88,13 +89,17 @@ function verify(env, [planPath, lanes]) {
 }
 
 /** Record this run's passes, and test reuse against the authoritative results without using it. */
-async function observe(env, [lanes, passDirectory, comparisonPath]) {
+export async function observe(
+  env,
+  [lanes, passDirectory, comparisonPath],
+  { evidence = reader(env), readInputs = mobileTestInputs, diff = runGitUnifiedZeroDiff } = {},
+) {
   const { pull_request: pull } = readJson(env.GITHUB_EVENT_PATH);
   const runtimes = [
     ...new Set(readLanes(lanes, 'runtime.json').map((value) => JSON.stringify(value))),
   ];
   const runtime = runtimes.length === 1 ? JSON.parse(runtimes[0]) : null;
-  const inputs = mobileTestInputs({ root: ROOT, baseSha: pull.base.sha, runtime });
+  const inputs = readInputs({ root: ROOT, baseSha: pull.base.sha, runtime });
   const shards = readLanes(lanes, 'jest-sanitized.json');
   const results = mergeAuthoritativeShardResults(shards, 3);
   const identity = {
@@ -113,14 +118,12 @@ async function observe(env, [lanes, passDirectory, comparisonPath]) {
     ...identity,
     passed,
   });
-  const priorPasses = await reader(env).priorPasses({
+  const priorPasses = await evidence.priorPasses({
     prNumber: pull.number,
     branch: pull.head.ref,
     runId: env.GITHUB_RUN_ID,
   });
-  const changed = new Set(
-    runGitUnifiedZeroDiff(pull.base.sha, pull.head.sha, ROOT).map((entry) => entry.newPath),
-  );
+  const changed = new Set(diff(pull.base.sha, pull.head.sha, ROOT).map((entry) => entry.newPath));
   const proposed = inputs.tests.filter(
     (test) => !changed.has(test) && reusablePass(test, inputs, priorPasses),
   );
@@ -140,16 +143,23 @@ async function observe(env, [lanes, passDirectory, comparisonPath]) {
 }
 
 /** Compare a complete main run with its predicted tests and carry missed failures forward. */
-async function audit(env, [lanes, output]) {
-  const evidence = reader(env);
+export async function audit(
+  env,
+  [lanes, output],
+  {
+    evidence = reader(env),
+    readInputs = mobileTestInputs,
+    predictTests = predict,
+    qualification = readQualification(ROOT),
+  } = {},
+) {
   const revision = env.GITHUB_SHA;
   const runId = Number(env.GITHUB_RUN_ID);
-  const qualification = readQualification(ROOT);
   const results = mergeAuthoritativeShardResults(readLanes(lanes, 'jest-sanitized.json'), 3);
-  const inputs = mobileTestInputs({ root: ROOT, baseSha: revision, runtime: null });
+  const inputs = readInputs({ root: ROOT, baseSha: revision, runtime: null });
   const map = await evidence.mainMap(revision, { strict: true });
   const prediction = map
-    ? predict(map, [[map.commitSha, revision]], inputs)
+    ? predictTests(map, [[map.commitSha, revision]], inputs)
     : { complete: false, reason: 'map-unavailable' };
   const active = qualification.selection ? qualification : null;
   const pullRequestPlan =
