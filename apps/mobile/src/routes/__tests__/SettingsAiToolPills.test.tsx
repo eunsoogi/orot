@@ -35,6 +35,10 @@ test('route support shows as pills from the catalog, not as text fragments', asy
   await render(<SettingsAiToolsRoute />);
 
   expect(pillsOf('health')).toEqual([filled('글 대화'), filled('음성 통화')]);
+  expect(pillsOf('recordingTranscript')).toEqual([
+    filled('글 대화'),
+    filled('음성 통화'),
+  ]);
   expect(pillsOf('web')).toEqual([
     filled('글 대화'),
     filled('음성 통화'),
@@ -50,7 +54,7 @@ test('route support shows as pills from the catalog, not as text fragments', asy
     .filter(row => row.live === 'pending')
     .map(row => row.copyKey);
   expect(pending).toEqual(
-    expect.arrayContaining(['statedMemory', 'recordingTranscript']),
+    expect.arrayContaining(['statedMemory', 'currentStatement']),
   );
   for (const key of generatedSaves) {
     expect(pending).not.toContain(key);

@@ -18,14 +18,18 @@ import {
   reportRequest,
   selectedReportProvider,
 } from '../testSupport/dailyReportFailureStageFixtures';
+import { conversationToolIds } from '../../../conversationTools/conversationToolDeclarations';
 import { publicEvidenceFixture } from '../testSupport/publicWebEvidenceTestSupport';
 
 test('inventory parity holds across text chat, Live v4, and Daily policy', async () => {
   const catalog = Object.values(appDataReads);
   expect(catalog).toHaveLength(9);
-  // A call registers every shared read, then only the saves of stored originals.
+  // A saved recording is read only when the user names it, so the Daily report,
+  // which runs without a user request, does not have that read. A call also
+  // registers the saves of stored originals after every read.
+  const asked = [...catalog, conversationToolIds.recordingTranscript];
   expect([...registeredLiveConversationTools]).toEqual([
-    ...catalog,
+    ...asked,
     ...generatedSaveDeclarations.map(({ name }) => name),
   ]);
   expect(Object.keys(dailyReadPolicy).sort()).toEqual([...catalog].sort());
@@ -50,16 +54,14 @@ test('inventory parity holds across text chat, Live v4, and Daily policy', async
     conversation.tools.every(tool => tool.execution === 'local_read_only'),
   ).toBe(true);
   expect(conversation.tools.map(tool => tool.id).sort()).toEqual(
-    [...catalog].sort(),
+    [...asked].sort(),
   );
   const prepared = conversation.prepareExecution({
     selected,
     operationRunId: 'conversation-matrix',
     consent,
   });
-  expect(prepared.tools.map(tool => tool.id).sort()).toEqual(
-    [...catalog].sort(),
-  );
+  expect(prepared.tools.map(tool => tool.id).sort()).toEqual([...asked].sort());
 });
 
 test('Daily keeps remote providers isolated, preserves historical reports, and never mutates DB records', async () => {

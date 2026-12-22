@@ -1,5 +1,5 @@
 /**
- * Wire declarations of the eight canonical Conversation read tools that a
+ * Wire declarations of the canonical Conversation read tools that a
  * common-tools-v4 Live call registers after local-health-context, in the
  * order of `conversationToolDeclarations` (#1131, #3895). This module stays import-free so the native attestation
  * generator can load it. A Jest drift test proves each entry equals the stock
@@ -149,6 +149,36 @@ export const liveConversationReadDeclarations = Object.freeze([
           description: 'A disclosed source ID: e followed by 1 to 12 digits.',
         },
       },
+    },
+  },
+  {
+    name: 'local-saved-recording-transcript',
+    sourceKind: 'personal_record',
+    description:
+      'Read the transcript of one saved recording the user names. Pass every detail the user said in the first call. saved_recording_candidate items mean several recordings matched and none was read: never choose one or call again; ask the user which one by title and time, and after the answer call with its title and recordedAt. An unavailable result means the recording is missing, deleted or has no transcript: say it is unavailable, not empty. Captions of this conversation or call are not saved recordings.',
+    parameters: {
+      type: 'object',
+      required: ['query'],
+      properties: {
+        query: {
+          type: 'string',
+          description: 'What to find in the transcript.',
+        },
+        title: {
+          type: 'string',
+          description: 'Title words the user said.',
+        },
+        recordedAt: {
+          type: 'string',
+          description:
+            'today, yesterday, YYYY, YYYY-MM, YYYY-MM-DD or the recordedAt of a candidate, only as precise as the user said. Omit other relative dates.',
+        },
+        visit: {
+          type: 'string',
+          description: 'Clinic or visit reason the user said.',
+        },
+      },
+      additionalProperties: false,
     },
   },
 ] as const);

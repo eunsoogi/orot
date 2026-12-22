@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import {
   isOverviewArtifactChoice,
@@ -12,6 +12,8 @@ import {
 import { AppText } from '../../layout/AppText';
 import { NativeGlassBackdrop } from '../../layout/NativeGlassBackdrop';
 import { appRadii } from '../../layout/appRadii';
+import { packTwoColumnTiles } from '../../layout/packTwoColumnTiles';
+import { useMeasuredTileHeights } from '../../layout/useMeasuredTileHeights';
 import { t } from '../../i18n';
 import { overviewWidgetInsertionSlots } from './overviewWidgetInsertionSlots';
 import { useOverviewWidgetReorder } from './useOverviewWidgetReorder';
@@ -19,10 +21,8 @@ import {
   overviewMetricGridColumnGap,
   resolveOverviewMetricGridLayout,
 } from './overviewMetricLayout';
-import { packOverviewTiles } from './packOverviewTiles';
 
 const rowGap = 16;
-type Size = { width: number; height: number };
 
 /** Keep tiles under one React parent in selection order. Changing the measured
  * placement must not remount a report, reset its controls or restart its read. */
@@ -46,30 +46,19 @@ export function OverviewMetricTiles({
     fontScale,
     windowHeight,
   );
-  const [sizes, setSizes] = useState<
-    Partial<Record<OverviewWidgetChoice, Size>>
-  >({});
-  const measured = useRef(sizes);
   const layout = resolveOverviewMetricGridLayout(
     width,
     choices.length,
     fontScale,
     compactDashboard,
   );
-  const heights = choices.map(choice => {
-    const size = sizes[choice];
-    // Yoga's reported width can be rounded to a physical pixel.
-    return size &&
-      typeof layout.cardWidth === 'number' &&
-      Math.abs(size.width - layout.cardWidth) < 1
-      ? size.height
-      : undefined;
-  });
+  const { heightOf, record } = useMeasuredTileHeights(layout.cardWidth);
+  const heights = choices.map(choice => heightOf(choice));
   const packed =
     layout.columns === 2 &&
     typeof layout.cardWidth === 'number' &&
     heights.every((height): height is number => height !== undefined)
-      ? packOverviewTiles(
+      ? packTwoColumnTiles(
           heights,
           layout.cardWidth,
           overviewMetricGridColumnGap,
@@ -89,7 +78,7 @@ export function OverviewMetricTiles({
     typeof layout.cardWidth === 'number' &&
     heights.every((height): height is number => height !== undefined)
       ? layout.columns === 2
-        ? packOverviewTiles(
+        ? packTwoColumnTiles(
             visual.map(index => heights[index]!),
             layout.cardWidth,
             overviewMetricGridColumnGap,
@@ -152,25 +141,8 @@ export function OverviewMetricTiles({
               placement && { start: placement.x, top: placement.y },
             ]}
             onLayout={({ nativeEvent }) => {
-              const { width: observedWidth, height } = nativeEvent.layout;
-              // Keep the most recent actual layout even in one column. A
-              // later return to the old wide width must not revive measurements
-              // from before this compact layout.
-              if (
-                measured.current[choice]?.width === observedWidth &&
-                measured.current[choice]?.height === height
-              )
-                return;
-              reorder.invalidateGeometry();
-              const next = {
-                ...measured.current,
-                [choice]:
-                  height > 0 && observedWidth > 0
-                    ? { width: observedWidth, height }
-                    : undefined,
-              };
-              measured.current = next;
-              setSizes(next);
+              if (record(choice, nativeEvent.layout))
+                reorder.invalidateGeometry();
             }}
           >
             <OverviewReorderGrip.Provider

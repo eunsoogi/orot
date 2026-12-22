@@ -1,6 +1,7 @@
 import { registeredReadBoundary } from './liveRegisteredReadBoundary';
 import type { prepareLiveConversationSearch } from './liveConversationSearch';
 import { startLiveCommonHealthTiming } from './liveCommonHealthTiming';
+import { recordingChoiceByRequest } from '../conversationTools/savedRecordingTranscriptTool';
 import { prepareOwnedConversationReadSelection } from '../conversationTools/ownedConversationReadSelection';
 import { bindOwnedLiveConversationInvocation } from './ownedLiveConversationInvocation';
 import { LocalEvidenceReferenceRegistry } from '../aiFeatures/integration/evidenceRegistry';
@@ -59,6 +60,8 @@ export function createLiveCommonHealthPort(input: {
   const reads = registration.tools.filter(tool => !isLiveSaveTool(tool.name));
   // Keep evidence aliases across reads of the same call.
   const registry = new LocalEvidenceReferenceRegistry();
+  // One delegation is one spoken request of the user.
+  const recordingChoice = recordingChoiceByRequest();
   let retained: CommonHealthSource | undefined;
   const owner = liveCommonCallOwner(
     () => current() && input.toolOwnerCurrent(),
@@ -127,6 +130,7 @@ export function createLiveCommonHealthPort(input: {
             > = bindOwnedLiveConversationInvocation({
               data,
               registry,
+              recordingChoice: recordingChoice(call.delegationId),
               search: input.search,
               registration: registration.tools,
               current: () => owns(call),

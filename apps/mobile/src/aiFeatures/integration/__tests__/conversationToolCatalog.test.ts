@@ -128,10 +128,10 @@ test('follows a wider Live offer when the registration carries it', () => {
     resolve(registered)
       .groups.flatMap(group => group.tools)
       .find(row => row.id === recordingTranscript.id)!.live;
-  expect(state(widestLive())).toBe('text-only');
-  const wider = [...widestLive(), recordingTranscript.id];
-  expect(state(wider)).toBe('available');
-  expect(resolve(wider).livePending).toBeLessThan(base.livePending);
+  const narrower = widestLive().filter(id => id !== recordingTranscript.id);
+  expect(state(narrower)).toBe('text-only');
+  expect(state(widestLive())).toBe('available');
+  expect(resolve(widestLive()).livePending).toBe(base.livePending);
 });
 
 test('being prepared for Live follows from the voice call offer alone', () => {

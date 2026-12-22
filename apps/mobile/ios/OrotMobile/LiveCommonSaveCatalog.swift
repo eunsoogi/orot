@@ -76,6 +76,7 @@ extension LiveNativeToolRegistry {
         case researchArtifacts = "local-research-artifacts"
         case artifactPersonalSource = "artifact-personal-source"
         case artifactReviewedMemorySource = "artifact-reviewed-memory-source"
+        case savedRecordingTranscript = "local-saved-recording-transcript"
         case rememberConversationAnswer = "remember-conversation-answer"
         case rememberDailyReport = "remember-daily-report"
         case rememberPossibilitiesReport = "remember-possibilities-report"
@@ -88,6 +89,8 @@ extension LiveNativeToolRegistry {
             switch self {
             case .canonicalHealthContext:
                 "Request only the enabled local health context. Use only independently approved results."
+            case .savedRecordingTranscript:
+                "Read only the one saved recording the user names. When several match, ask which one and wait for the answer."
             case .publicWebSearch, .medicalSearch:
                 "Select only app-owned public topics. Never pass personal records, transcripts or identifiers to search."
             case .rememberConversationAnswer, .rememberDailyReport, .rememberPossibilitiesReport,

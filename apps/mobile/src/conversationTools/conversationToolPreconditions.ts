@@ -43,7 +43,8 @@ export const conversationToolPreconditions = Object.freeze({
    * words, or during a call, where approving the exact original on screen
    * stands in for finalized words. */
   'generated-save-request': 'request-lacks-target',
-  /** The request asks about a saved recording and can ask which one. */
+  /** The user can name a saved recording in this request, typed or during a
+   * call, and it can be looked up; or the request is bound to one. */
   'recording-in-request': 'request-lacks-target',
   /** The request is not narrowed to one statement the user cued to
    * remember. A cued request binds only that statement, so it has no target

@@ -122,7 +122,9 @@ test('shows grouped, read-only tools with both route states', async () => {
   expect(
     screen.getByTestId('settings-ai-tool-recordingTranscript').props
       .accessibilityLabel,
-  ).toMatch(/음성 통화에서는 준비 중이에요\.$/);
+  ).toBe(
+    '저장된 녹음 전사 확인. 말한 제목·날짜·진료로 저장된 녹음을 찾아 전사 내용을 읽어요. 글 대화에서 지원. 음성 통화에서 지원.',
+  );
   expect(
     screen.getByTestId('settings-ai-tool-visitQuestions').props
       .accessibilityLabel,

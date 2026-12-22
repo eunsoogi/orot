@@ -11,7 +11,7 @@ extension LiveNativeToolRegistryHostRegression {
         precondition(LiveCommonToolCatalog.v3.names == ["local-health-context"], "v3 stays health only")
         let names = ["local-health-context", "local-personal-records", "local-reviewed-memory", "local-medical-documents",
                      "local-generated-artifacts", "local-conversation-artifacts", "local-research-artifacts",
-                     "artifact-personal-source", "artifact-reviewed-memory-source"] + saveNames
+                     "artifact-personal-source", "artifact-reviewed-memory-source", "local-saved-recording-transcript"] + saveNames
         precondition(v4.names == names, "generated v4 catalog order")
         precondition(v4.attests(v4.descriptors), "exact v4 descriptors attest")
         var changed = v4.descriptors
@@ -48,6 +48,7 @@ extension LiveNativeToolRegistryHostRegression {
                      "valid read result")
         precondition(LiveCommonToolCatalog.validResult("local-reviewed-memory", read("local-reviewed-memory", [], false)),
                      "an empty incomplete read is a result")
+        checkUnavailableResult(item)
         precondition(!LiveCommonToolCatalog.validResult("local-personal-records", read("local-reviewed-memory", [item])),
                      "result names another tool")
         precondition(!LiveCommonToolCatalog.validResult("local-personal-records", read("local-personal-records", [item], "yes")),
@@ -64,6 +65,25 @@ extension LiveNativeToolRegistryHostRegression {
                      "health ticket refuses a read result")
         checkSearchCatalog(v4)
         print("read catalog: v3 health, v4 exact reads, v5 optional search subsets")
+    }
+
+    /// A saved recording that is deleted or has no transcript is never an empty read.
+    private static func checkUnavailableResult(_ item: [String: String]) {
+        let tool = "local-saved-recording-transcript"
+        func valid(_ items: [[String: String]], complete: Bool, unavailable: Any, extra: Bool = false) -> Bool {
+            var body: [String: Any] = ["tool": tool, "items": items, "complete": complete, "unavailable": unavailable]
+            if extra {
+                body["reason"] = "x"
+            }
+            let data = try! JSONSerialization.data(withJSONObject: body)
+            return LiveCommonToolCatalog.validResult(tool, String(decoding: data, as: UTF8.self))
+        }
+        precondition(valid([], complete: false, unavailable: true), "an unavailable source is a result")
+        precondition(!valid([item], complete: false, unavailable: true), "an unavailable source carries no item")
+        precondition(!valid([], complete: true, unavailable: true), "an unavailable source is never complete")
+        precondition(!valid([], complete: false, unavailable: false), "availability is only stated when missing")
+        precondition(!valid([], complete: false, unavailable: 1), "availability is a boolean")
+        precondition(!valid([], complete: false, unavailable: true, extra: true), "no other result key")
     }
 
     private static func checkSearchCatalog(_ v4: LiveCommonToolCatalog) {

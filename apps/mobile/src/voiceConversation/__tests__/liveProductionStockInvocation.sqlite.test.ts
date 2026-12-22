@@ -44,7 +44,7 @@ test.each(['valid', 'valid-v4', 'changed', 'deny', 'retire'] as const)(
           })),
         };
       });
-    // V3 stays the health-only catalog; V4 registers the eight reads after it.
+    // V3 stays the health-only catalog; V4 registers the reads after it.
     const policy = mode === 'valid-v4' ? 'common-tools-v4' : 'common-tools-v3';
     const registration = canonicalLiveCommonRegistration({
       ...witness,
@@ -134,7 +134,7 @@ test.each(['valid', 'valid-v4', 'changed', 'deny', 'retire'] as const)(
               .map(tool => tool.name)
               .filter(name => !generatedSaveDeclaration(name)),
           );
-          expect(registration.tools).toHaveLength(mode === 'valid-v4' ? 14 : 1);
+          expect(registration.tools).toHaveLength(mode === 'valid-v4' ? 15 : 1);
           if (mode === 'valid-v4') {
             // Drift: the generated Live reads equal the stock Chat tools.
             const reads = accepted.mock.calls[0]![0].workflow.tools.slice(1);
@@ -164,7 +164,7 @@ test.each(['valid', 'valid-v4', 'changed', 'deny', 'retire'] as const)(
   },
 );
 
-test('only a v4 registration admits the eight conversation reads', () => {
+test('only a v4 registration admits the conversation reads', () => {
   const args = (name: string) =>
     name.startsWith('artifact-')
       ? '{"evidenceId":"synthetic-evidence"}'
