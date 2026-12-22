@@ -1,5 +1,5 @@
 import { act, render, waitFor } from '@testing-library/react-native';
-import { createManualHistoryRepository, type SqlDatabase } from '@orot/storage';
+import { createManualHistoryRepository } from '@orot/storage';
 import { Alert, AppState } from 'react-native';
 import { pressAlertButton } from '../../../test-support/pressAlertButton';
 import { captureNativeConversationSelectionWitness } from '../../aiFeatures/integration/conversationNativeSelectionWitness';
@@ -7,6 +7,7 @@ import { continuousSessionOption } from '../../aiFeatures/integration/continuous
 import { apple } from '../../aiFeatures/integration/testSupport/featureServiceFixtures';
 import { rememberingModel } from '../../aiFeatures/integration/testSupport/rememberingModel';
 import { providerSelectionStore } from '../../providers/selection/keychainSelectionStore';
+import { serializeTransactions } from '../../storage/testSupport/serializeTransactions';
 import { conversationVoiceDependencies } from '../../voiceConversation/conversationVoiceDependencies';
 import { ConversationScreen } from '../ConversationScreen';
 import {
@@ -17,20 +18,6 @@ import type { ConversationSessions } from '../conversationSessionTypes';
 import { selectedModelOption } from './apiKeyModelSend';
 import { activeSessionExecution, setup } from './continuousSessionFixture';
 import { submitPossibilityFixture as submit } from './semanticPossibilityBookmarkFixture';
-
-/** The device database runs one transaction at a time; the test one does not. */
-function serializeTransactions(database: SqlDatabase) {
-  const execute = database.transaction.bind(database);
-  let idle = Promise.resolve();
-  database.transaction = work => {
-    const pending = idle.then(() => execute(work));
-    idle = pending.then(
-      () => {},
-      () => {},
-    );
-    return pending;
-  };
-}
 
 /** One remember request through the app's own screen or voice turn, model
  * choice, session, confirmation and store. Only the model is synthetic. */

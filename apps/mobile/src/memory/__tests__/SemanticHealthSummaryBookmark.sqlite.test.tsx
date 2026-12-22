@@ -1,5 +1,4 @@
 import { withUnownedBookmarkCatalogFixture } from '../../storage/testSupport/unownedBookmarkCatalogFixture';
-import { conversationModelConsent } from '../../agent/execution/testSupport/conversationModelConsent';
 import { createConversationSummaryIntegration } from '../../aiFeatures/integration/conversationSummaryIntegration';
 import {
   fireEvent,
@@ -27,6 +26,7 @@ import { ConversationScreen } from '../../ragConversation/ConversationScreen';
 import { ConversationSessionsProvider } from '../../ragConversation/ConversationSessionsContext';
 import { createConversationSessionRetention } from '../../ragConversation/conversationSessionRetention';
 import { setup } from '../../storage/testSupport/conversationHistoryDisplayFixture';
+import { serializeTransactions } from '../../storage/testSupport/serializeTransactions';
 import { healthSummarySectionSelectedModel } from '../testSupport/healthSummarySectionSelectedModel';
 import { openSavedGeneratedReportReferences } from '../openSavedGeneratedReportReferences';
 jest.mock('../openSavedGeneratedReportReferences');
@@ -39,14 +39,7 @@ test.each([
   'saves the completed Health Summary, never user-authored memory: %s on %s',
   async (mode, where) => {
     const f = await setup();
-    // Mirror OP-SQLite's transaction admission on the synchronous test host.
-    const transaction = f.database.transaction.bind(f.database);
-    let idle = Promise.resolve();
-    f.database.transaction = work => {
-      const pending = idle.then(() => transaction(work));
-      idle = pending.catch(() => {});
-      return pending;
-    };
+    serializeTransactions(f.database);
     const before = AppState.currentState;
     AppState.currentState = 'active';
     const restore = installReceiptFixturePlatform(() => {});
@@ -102,7 +95,7 @@ test.each([
           ],
         });
       });
-      const { model, selectedAi } = healthSummarySectionSelectedModel(
+      const { model, selectedAi, consent } = healthSummarySectionSelectedModel(
         {
           ...apple,
           provider: {
@@ -122,11 +115,6 @@ test.each([
         ...localData([]).data,
         openConversationArtifactStorage: async () => f.storage,
       });
-      const consent = conversationModelConsent(
-        model,
-        'Synthetic remote',
-        'saved-results',
-      );
       const observedTarget = jest.fn();
       const observedOutcome = jest.fn();
       const run = createRagConversationService({

@@ -1,12 +1,9 @@
-import { handleExplicitVisitQuestionsBookmark } from './explicitVisitQuestionsBookmark';
 import {
   latestReportArtifact,
   latestConversationPossibilityArtifact,
-  semanticReportBookmarkSender,
 } from './semanticReportBookmarkSender';
 import { openSavedGeneratedReportReferences } from '../memory/openSavedGeneratedReportReferences';
 import { confirmHistorySave } from './confirmHistorySave';
-import { dispatchConversationMessage } from './conversationVisitDispatch';
 import { explicitReportBookmarkCommand } from './explicitReportBookmarkCommand';
 import { Alert, AppState } from 'react-native';
 import {
@@ -17,7 +14,7 @@ import { t } from '../i18n';
 import type { ConversationSessions } from './conversationSessions';
 import { visibleSavedHistoryDisplay } from './conversationSavedHistoryDisplay';
 
-type Owner = Readonly<{
+export type ReportBookmarkOwner = Readonly<{
   store: ConversationSessions;
   id: number;
   current?: ReportBookmarkVisibility;
@@ -28,7 +25,7 @@ type DailyTarget = Readonly<{
   date: string;
 }>;
 
-export function currentReportBookmarkOwner(owner: Owner) {
+export function currentReportBookmarkOwner(owner: ReportBookmarkOwner) {
   const { sessions, activeId } = owner.store.getSnapshot();
   const session = sessions.find(row => row.id === owner.id);
   return AppState.currentState === 'active' &&
@@ -44,7 +41,7 @@ export function currentReportBookmarkOwner(owner: Owner) {
     : undefined;
 }
 
-function candidates(owner: Owner) {
+function candidates(owner: ReportBookmarkOwner) {
   const session = currentReportBookmarkOwner(owner);
   const targets = new Map<string, DailyTarget>();
   if (!session) return [];
@@ -83,7 +80,9 @@ function matchesAdjacentReport(
 
 /** Only an explicit, whole-message, local command is handled; never ask a model to find a bookmark.
  * The app saves the link itself whichever model is selected, so nothing is sent for the command. */
-export function handleExplicitDailyReportBookmark(owner: Owner): boolean {
+export function handleExplicitDailyReportBookmark(
+  owner: ReportBookmarkOwner,
+): boolean {
   const { store, id } = owner;
   const draftOwner = store.getSnapshot().sessions.find(row => row.id === id);
   if (!draftOwner) return false;
@@ -231,33 +230,4 @@ export function handleExplicitDailyReportBookmark(owner: Owner): boolean {
     notice('generatedReportUnavailable');
   }
   return true;
-}
-
-/** The regular composer retains its existing route and provider dispatch. */
-export function composerSendWithReportBookmark(
-  store: Parameters<typeof dispatchConversationMessage>[0],
-  id: Parameters<typeof dispatchConversationMessage>[1],
-  current: Owner['current'],
-  send: Parameters<typeof dispatchConversationMessage>[2],
-  prepare: Parameters<typeof dispatchConversationMessage>[3],
-) {
-  return () => {
-    if (current && !current()) return;
-    const owner = { store, id, current };
-    if (
-      handleExplicitVisitQuestionsBookmark(owner, () =>
-        currentReportBookmarkOwner(owner),
-      ) ||
-      handleExplicitDailyReportBookmark(owner)
-    )
-      return;
-    const bound = semanticReportBookmarkSender(store, id, current, send);
-    return dispatchConversationMessage(
-      store,
-      id,
-      bound.send,
-      prepare,
-      current,
-    ).finally(bound.close);
-  };
 }

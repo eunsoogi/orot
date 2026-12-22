@@ -1,3 +1,4 @@
+import { conversationModelConsent } from '../../agent/execution/testSupport/conversationModelConsent';
 import {
   requireSelectedAi,
   resolveSelectedAiProvider,
@@ -11,14 +12,17 @@ import type { ProviderSelectionOption } from '../../providers/selection/types';
 export function healthSummarySectionSelectedModel(
   option: ProviderSelectionOption,
   where: 'on-device' | 'cloud',
+  covers: Parameters<typeof conversationModelConsent>[2] = 'saved-results',
 ) {
   const model =
     where === 'cloud'
       ? { providerId: 'chatgpt-plan:synthetic', modelId: 'synthetic-remote' }
       : { providerId: option.provider.id, modelId: option.modelId };
   jest.spyOn(providerSelectionStore, 'load').mockResolvedValue(model);
+  const recipient = 'Synthetic remote';
   return {
     model,
+    consent: conversationModelConsent(model, recipient, covers),
     selectedAi: async () =>
       where === 'cloud'
         ? {
@@ -37,7 +41,7 @@ export function healthSummarySectionSelectedModel(
             },
             selection: model,
             modelId: model.modelId,
-            recipient: 'Synthetic remote',
+            recipient,
             remoteProcessing: true,
           }
         : requireSelectedAi(

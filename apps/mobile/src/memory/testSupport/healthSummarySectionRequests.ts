@@ -1,3 +1,4 @@
+import type { conversationModelConsent } from '../../agent/execution/testSupport/conversationModelConsent';
 import type { setup } from '../../storage/testSupport/conversationHistoryDisplayFixture';
 import { window } from '../../aiFeatures/integration/testSupport/healthContextPersistenceFixture';
 import { fireEvent, screen } from '@testing-library/react-native';
@@ -48,11 +49,33 @@ export const healthSummarySectionCases = [
   { mode: 'stop-during-classifier', question: originalQuestion },
 ] as const;
 
-export const replaceSelection = () =>
+export const healthSummarySectionCasesOnEveryModel = (
+  ['on-device', 'cloud'] as const
+).flatMap(where =>
+  healthSummarySectionCases
+    // Nothing leaves the device, so only a cloud model needs a permission.
+    .filter(({ mode }) => where === 'cloud' || mode !== 'no-artifact-consent')
+    .map(fixture => ({ ...fixture, where })),
+);
+
+const replaceSelection = () =>
   providerSelectionStore.save({
     providerId: apple.provider.id,
     modelId: 'different-synthetic-model',
   });
+
+/** Another model is chosen while the offer of the parts waits for permission. */
+export function replaceSelectionBeforeSection(
+  authorize: ReturnType<typeof conversationModelConsent>['authorize'],
+  sectionText: string,
+) {
+  const permit = authorize.getMockImplementation()!;
+  authorize.mockImplementation(async request => {
+    if (JSON.stringify(request.payload).includes(sectionText))
+      await replaceSelection();
+    return permit(request);
+  });
+}
 
 export function healthSummarySectionModel(
   { mode, question }: (typeof healthSummarySectionCases)[number],
