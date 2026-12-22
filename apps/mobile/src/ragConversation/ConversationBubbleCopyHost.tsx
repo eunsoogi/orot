@@ -11,7 +11,7 @@ export type ConversationBubbleCopy = {
   readonly copyLabel: string;
 };
 
-const name = 'ConversationBubbleCopyView';
+const name = 'SeededBubbleCopyView';
 export const ConversationBubbleCopyHost =
   Platform.OS === 'ios'
     ? requireNativeComponent<ViewProps & ConversationBubbleCopy>(name)
