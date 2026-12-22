@@ -169,7 +169,7 @@ test('a press that the call no longer owns says on screen that nothing was saved
   });
 });
 
-test('leaving after the press never writes in the background', async () => {
+test('leaving after the press ends that decision, even after a quick return', async () => {
   await liveSpokenSaveCall(async call => {
     await askSpoken(call);
     let release!: (available: boolean) => void;
@@ -181,9 +181,9 @@ test('leaving after the press never writes in the background', async () => {
     );
     await approve();
     await leaveForBackground(call);
+    await returnFromBackground(call);
     await act(async () => release(true));
     await settles(call, spokenTool, 'not_saved');
-    await returnFromBackground(call);
     expect(call.writes).toEqual([]);
     expect(await call.saved()).toEqual([]);
   });
