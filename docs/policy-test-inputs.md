@@ -230,6 +230,7 @@
 | `scripts/ci/tests/mobile-shadow-compare.test.mjs` | `tools` |
 | `scripts/ci/tests/mobile-shadow-selector.test.mjs` | `tools` |
 | `scripts/ci/tests/mobile-test-map-collector.test.mjs` | `apps/browserslist`, `apps/mobile/browserslist` |
+| `scripts/ci/tests/model-location-checks.test.mjs` | `always` |
 | `scripts/ci/tests/native-cache-header-isolation.test.mjs` | `apps/mobile/ios/OrotMobile.xcodeproj/project.pbxproj`, `apps/mobile/ios/OrotMobile/NativeCacheFixtureSetup.mm`, `apps/mobile/ios/OrotMobile/NativeCacheOwnerFixture.mm`, `apps/mobile/ios/OrotMobile/NativeCacheTestModule.mm`, `apps/mobile/ios/OrotMobile/NativeCacheTestTrace.h` |
 | `scripts/ci/tests/native-cache-host-contract.test.mjs` | `tools` |
 | `scripts/ci/tests/native-cache-owner-boundaries.test.mjs` | `apps/mobile/ios/OrotMobile/NativeCacheFixtureSetup.mm`, `apps/mobile/ios/OrotMobile/NativeCacheFixtureState.h`, `apps/mobile/ios/OrotMobile/NativeCacheOwnerFixture.h`, `apps/mobile/ios/OrotMobile/NativeCacheOwnerFixture.mm`, `apps/mobile/ios/OrotMobile/NativeCacheTestModule.mm`, `apps/mobile/ios/OrotMobile/NativeCacheTestTrace.h` |

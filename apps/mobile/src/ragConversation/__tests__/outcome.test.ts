@@ -203,13 +203,13 @@ test.each([
 );
 
 test.each([
-  ['on-device', false, 'provider_context_limit'],
-  ['remote', true, 'provider_internal'],
-  [undefined, false, 'provider_internal'],
-  ['on-device', true, 'provider_internal'],
+  ['on-device', false],
+  ['remote', true],
+  [undefined, false],
+  ['on-device', true],
 ] as const)(
-  'typed analysis overflow follows processing and the selected boundary (%s, remote=%s)',
-  async (processing, remoteProcessing, kind) => {
+  'a report that does not fit says so with every model (%s, remote=%s)',
+  async (processing, remoteProcessing) => {
     const f = fixture();
     const provider = new InMemoryFakeLanguageModelProvider({
       id: 'synthetic-context-rejection',
@@ -237,6 +237,9 @@ test.each([
       },
     });
     expect(send).toHaveBeenCalledTimes(1);
-    expect(result).toEqual({ status: 'failure', kind });
+    expect(result).toEqual({
+      status: 'failure',
+      kind: 'provider_context_limit',
+    });
   },
 );
