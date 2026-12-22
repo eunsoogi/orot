@@ -69,3 +69,5 @@ export async function readICloudBackupAvailability(
     ? (value as ICloudBackupAvailability)
     : 'failed';
 }
+
+// Synthetic comparison input 2.

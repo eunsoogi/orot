@@ -50,3 +50,5 @@ export function useAppForegroundTransitions(
     return () => sub.remove();
   }, []);
 }
+
+// Synthetic comparison input 2.
