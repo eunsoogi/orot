@@ -4,6 +4,7 @@ import { recentVisitTable } from '../../storage/recentVisitCatalogIndex';
 import { recentManualTable } from '../../storage/recentManualCatalogIndex';
 import { readProtectedRecentMaterialPage } from '../certifiedRecentMaterialPage';
 import { isWitnessedPage } from '../../routes/recentSavedMaterialPageTypes';
+import { visiblePeriodSummarySources } from '../../storage/symptomSummaryQuarantine';
 import { seedMixedRecentRecordsDataset } from '../testSupport/recentRecordsIndexedFixture';
 
 // Lists of ids, the schema, bounded subqueries and symptom deletion markers
@@ -126,3 +127,12 @@ test('first page uses constant SQL statements, indexed query plans, no result_js
   expect(counts[10000]).toBe(counts[100]);
   expect(work[10000]).toEqual(work[1000]);
 }, 60000);
+
+// The SQLite in the app (3.53.4) reorders a plain join here and scans every
+// symptom entry for each summary. Node's older SQLite does not, so its query
+// plan cannot show the difference; the fixed join order is checked instead.
+test('the symptom deletion check starts from deletion markers in every SQLite version', () => {
+  expect(visiblePeriodSummarySources).toMatch(
+    /FROM symptom_summary_periods p\s+CROSS JOIN legacy_symptom_deleted d\s+CROSS JOIN symptom_entries h ON h\.id=d\.id/u,
+  );
+});

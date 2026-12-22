@@ -144,10 +144,6 @@ export async function seedMixedRecentRecordsDataset(count: number) {
        FROM seq`,
       [summaryCount],
     );
-    // Every summary covers a symptom period, so its deletion check runs.
-    await tx.execute(
-      "INSERT INTO symptom_summary_periods SELECT id, 'symptoms', '0', '9' FROM symptom_summary_runs",
-    );
     await tx.execute(
       `WITH RECURSIVE seq(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM seq WHERE i + 1 < ?)
        INSERT INTO visit_questions (id, recorded_at, effective_at, ingested_at, payload_json)
@@ -201,6 +197,10 @@ export async function seedMixedRecentRecordsDataset(count: number) {
          1, (${baseSec} + i * 5 + 5) * 1000, 0
        FROM seq`,
       [perKind],
+    );
+    // Every summary covers a symptom period, so its deletion check runs.
+    await tx.execute(
+      "INSERT INTO symptom_summary_periods SELECT id, 'symptoms', '0', '9' FROM symptom_summary_runs",
     );
   });
 
